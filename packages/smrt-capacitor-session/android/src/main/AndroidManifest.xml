@@ -1,2 +1,27 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- In-app APK updates (#5908): needed to hand an APK to the system installer.
+         Nothing happens unless the host lists plugins.SmrtSession.updates. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+
+    <!-- Android 11+ package visibility: lets the plugin find the system package installer. -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.VIEW" />
+            <data android:mimeType="application/vnd.android.package-archive" />
+        </intent>
+    </queries>
+
+    <application>
+        <!-- The plugin's own provider (its own authority), so it never collides with the host's. -->
+        <provider
+            android:name="com.happyvertical.smrt.capacitor.session.SmrtSessionFileProvider"
+            android:authorities="${applicationId}.smrt.session.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/smrt_session_update_paths" />
+        </provider>
+    </application>
 </manifest>

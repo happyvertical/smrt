@@ -17,6 +17,10 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+import com.getcapacitor.JSObject;
 import com.getcapacitor.Logger;
 import com.getcapacitor.Plugin;
 import com.getcapacitor.PluginCall;
@@ -63,11 +67,20 @@ import com.getcapacitor.annotation.CapacitorPlugin;
  * lists path prefixes, a navigation to one of them on {@code server.url}'s
  * origin is handed to the system (a browser) instead of the WebView, which
  * cannot download files. See {@link ExternalPathPolicy}.
+ *
+ * <p>Opt-in in-app updates (#5908): when {@code plugins.SmrtSession.updates}
+ * lists path prefixes, {@code installUpdate({url, sha256, build})} downloads an
+ * APK from {@code server.url}'s origin over https, verifies its SHA-256 and
+ * opens the system package installer. See {@link UpdatePolicy} and
+ * {@link UpdateInstaller}.
  */
 @CapacitorPlugin(name = "SmrtSession")
 public class SmrtSessionPlugin extends Plugin {
 
     static final long POLL_MS = 500;
+
+    private static final ExecutorService UPDATES = Executors.newSingleThreadExecutor();
+    private static final AtomicBoolean UPDATE_IN_FLIGHT = new AtomicBoolean(false);
 
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final CookieFlushPolicy policy = new CookieFlushPolicy();
@@ -186,6 +199,86 @@ public class SmrtSessionPlugin extends Plugin {
         } catch (ClassCastException e) {
             // Capacitor's getArray casts each item to String. Ignore a malformed list.
             return null;
+        }
+    }
+
+    private List<String> updatePaths() {
+        try {
+            String[] paths = getConfig().getArray("updates");
+            return paths == null ? null : Arrays.asList(paths);
+        } catch (ClassCastException e) {
+            // Capacitor's getArray casts each item to String. Ignore a malformed list.
+            return null;
+        }
+    }
+
+    /**
+     * Installs a published APK (#5908). Resolves {@code {status: "installing"}}
+     * once the system installer is open, or {@code {status: "needs-permission"}}
+     * after opening "Install unknown apps" for this app (the caller asks again
+     * once the person has allowed it); rejects, with a fixed message, when the
+     * page is not on {@code server.url}'s origin, the URL is not an allowed
+     * update URL, another install is running, the download fails, the checksum
+     * differs, or the archive is not a newer build of this app signed the same.
+     */
+    @PluginMethod
+    public void installUpdate(PluginCall call) {
+        if (getBridge() == null || getBridge().getWebView() == null) {
+            call.reject("That is not an update this app may install.");
+            return;
+        }
+        // WebView.getUrl() is main-thread only.
+        getBridge().executeOnMainThread(() -> {
+            String current = getBridge().getWebView().getUrl();
+            String serverUrl = getBridge().getConfig() == null ? null : getBridge().getConfig().getServerUrl();
+            if (!UpdatePolicy.sameOrigin(current, serverUrl)) {
+                call.reject("That is not an update this app may install.");
+                return;
+            }
+            startUpdate(call, serverUrl);
+        });
+    }
+
+    private void startUpdate(PluginCall call, String serverUrl) {
+        String url = UpdatePolicy.accept(call.getString("url"), serverUrl, updatePaths());
+        String sha256 = UpdatePolicy.normalizeSha256(call.getString("sha256"));
+        Integer build = call.getInt("build");
+        if (url == null) {
+            call.reject("That is not an update this app may install.");
+            return;
+        }
+        if (sha256 == null || build == null || build < 1) {
+            call.reject("An update needs a build number and its SHA-256.");
+            return;
+        }
+        if (!UpdateInstaller.ensureMayInstall(getContext())) {
+            JSObject result = new JSObject();
+            result.put("status", "needs-permission");
+            call.resolve(result);
+            return;
+        }
+        if (!UPDATE_IN_FLIGHT.compareAndSet(false, true)) {
+            call.reject("An update is already being installed.");
+            return;
+        }
+        try {
+            UPDATES.execute(() -> {
+                try {
+                    UpdateInstaller.open(getContext(), UpdateInstaller.download(getContext(), url, sha256, build));
+                    JSObject result = new JSObject();
+                    result.put("status", "installing");
+                    call.resolve(result);
+                } catch (Exception e) {
+                    Logger.error(getLogTag(), "update failed", e);
+                    call.reject(e instanceof UpdateInstaller.UpdateException ? e.getMessage() : "The update failed.");
+                } finally {
+                    UPDATE_IN_FLIGHT.set(false);
+                }
+            });
+        } catch (RuntimeException e) {
+            UPDATE_IN_FLIGHT.set(false);
+            Logger.error(getLogTag(), "update could not start", e);
+            call.reject("The update failed.");
         }
     }
 

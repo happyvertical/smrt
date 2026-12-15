@@ -7,6 +7,7 @@
   "type": "module",
   "files": [
     "android/src/main/",
+    "types/",
     "android/build.gradle",
     "CLAUDE.md",
     "AGENTS.md"
@@ -39,5 +40,6 @@
     "type": "git",
     "url": "https://github.com/happyvertical/smrt.git",
     "directory": "packages/smrt-capacitor-session"
-  }
+  },
+  "types": "types/index.d.ts"
 }
