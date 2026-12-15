@@ -525,7 +525,7 @@ describe('builder routes as staff', () => {
     '/api/shell/app/receive/',
   ];
 
-  it('refuses every other route handler: 403 for staff, 401 for nobody', async () => {
+  it('requires authentication and keeps builder routes owner-only', async () => {
     const seen: string[] = [];
     for (const [file, mod] of Object.entries(routes)) {
       if (/\/api\/(apps|approvals|_changes|_events|_resources)\b/.test(file))
@@ -557,7 +557,16 @@ describe('builder routes as staff', () => {
             body: verb === 'GET' ? undefined : {},
           }),
         );
-        expect(staffRes.status, `${verb} ${route} as staff`).toBe(403);
+        const isContextHelp =
+          verb === 'GET' && route === '/api/shell/help/context';
+        expect(staffRes.status, `${verb} ${route} as staff`).toBe(
+          isContextHelp ? 400 : 403,
+        );
+        // context-help.test.ts exercises the same endpoint with current grants.
+        if (isContextHelp)
+          expect(await staffRes.json()).toEqual({
+            error: 'Invalid Help context.',
+          });
         const anon = await handler(
           ev(null, path, {
             method: verb,
@@ -571,6 +580,7 @@ describe('builder routes as staff', () => {
     expect(seen).toEqual(
       expect.arrayContaining([
         'GET /api/shell/describe',
+        'GET /api/shell/help/context',
         'GET /api/shell/history',
         'POST /api/shell/changes/apply',
         'POST /api/shell/undo',

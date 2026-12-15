@@ -42,7 +42,10 @@ import {
 import { readTransactionDocument } from '../lib/server/transactions.ts';
 import { load as loadLayout } from './+layout.server.ts';
 import { POST as applyRoute } from './api/shell/changes/apply/+server.ts';
-import { POST as createRecord } from './api/shell/records/[model]/+server.ts';
+import {
+  POST as createRecord,
+  GET as listRecords,
+} from './api/shell/records/[model]/+server.ts';
 import {
   GET as readRecord,
   PUT as updateRecord,
@@ -265,7 +268,16 @@ it.each([
         unitPrice: 100,
       }),
     );
-    expect(invalid.status).toBe(400);
+    expect(invalid.status).toBe(409);
+    expect(await invalid.json()).toEqual({
+      code: 'refused',
+      error: 'The transaction parent is unavailable.',
+    });
+    const items = await listRecords(recordRequest('GET', line));
+    expect(items.status).toBe(200);
+    expect((await items.json()).records).toMatchObject([
+      { id: item.id, document: draft.id },
+    ]);
     const updated = await updateRecord(
       recordRequest('PUT', model, draft.id, {
         number: 'AR-011',
