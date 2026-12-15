@@ -19,8 +19,8 @@ describe('project source runtime contract', () => {
       import { ObjectRegistry } from './packages/core/dist/index.js';
       await import('./packages/projects/src/index.ts');
       for (const [name, required] of Object.entries({
-        Project: ['kind', 'projectTypeKey', 'capabilityOverrides'],
-        ProjectQuestion: ['prompt', 'ownerId', 'revision'],
+        Project: ['kind', 'projectTypeKey', 'capabilityOverrides', 'externalProjectRef'],
+        ProjectQuestion: ['prompt', 'ownerId', 'revision', 'externalProjectRef'],
         ProjectDecision: ['decisionOptions', 'outcome', 'rationale'],
         ProjectGovernanceEvent: ['actorId', 'fromOwnerId', 'toOwnerId'],
         ProjectSpecification: ['cookbook', 'revision'],
@@ -63,6 +63,14 @@ describe('project source runtime contract', () => {
       type: 'TEXT',
       notNull: false,
     });
+    expect(project.schema.columns.external_project_ref).toMatchObject({
+      type: 'JSON',
+      notNull: false,
+    });
+    expect(
+      manifest.objects['@happyvertical/smrt-projects:ProjectQuestion'].schema
+        .columns.external_project_ref,
+    ).toMatchObject({ type: 'TEXT', notNull: false });
     expect(board.schema.columns.project_id.type).toBe('UUID');
     expect(board.schema.columns.provider_project_id.type).toBe('TEXT');
     const recipe = manifest.recipes.find(

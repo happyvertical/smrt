@@ -1,11 +1,20 @@
-import { APIGenerator, getTestDatabase } from '@happyvertical/smrt-core';
+import {
+  APIGenerator,
+  generateDDLForEngine,
+  getTestDatabase,
+  ObjectRegistry,
+} from '@happyvertical/smrt-core';
+import {
+  getPendingSchemaStatements,
+  migrateSmrtSchemas,
+} from '@happyvertical/smrt-core/migrations';
 import {
   disableTenancy,
   enableTenancy,
   withTenant,
 } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ProjectCollection } from '../collections/Projects.js';
 import { Project } from '../models/Project.js';
 import { withProjectTypeRegistry } from '../project-type-scope.js';
@@ -150,19 +159,44 @@ describe.each([
     };
 
     await withTenant({ tenantId: tenantA }, async () => {
-      const header = await send('POST', '', { title: 'A regular project' });
+      const externalProjectRef = {
+        product: 'work',
+        tenantId: tenantB,
+        projectId: 'remote-project',
+        projectTypeKey: 'unknown-remote-type',
+      };
+      const header = await send('POST', '', {
+        title: 'A regular project',
+        externalProjectRef,
+      });
       expect(header.status).toBe(201);
       const { id, slug } = (await header.json()) as {
         id: string;
         slug: string;
       };
       const path = `/${id}`;
+      const invalidRef = { ...externalProjectRef, tenantId: '/invalid' };
+      for (const request of [
+        () =>
+          send('POST', '', {
+            title: 'Invalid ref',
+            externalProjectRef: invalidRef,
+          }),
+        () => send('PATCH', path, { externalProjectRef: invalidRef }),
+      ]) {
+        const response = await request();
+        expect(response.status).toBe(400);
+        expect(await response.json()).toMatchObject({
+          error: { code: 'VALIDATION_EXTERNAL_PROJECT_REF' },
+        });
+      }
       const selection = {
         projectTypeKey: 'job',
         capabilityOverrides: '{"disable":["questions"]}',
       };
       const denied = await send('PATCH', path, {
         title: 'Denied edit',
+        externalProjectRef: { ...externalProjectRef, projectId: 'relabelled' },
         ...selection,
       });
       expect(denied.status).toBe(403);
@@ -173,6 +207,7 @@ describe.each([
         title: 'A regular project',
         projectTypeKey: null,
         capabilityOverrides: null,
+        externalProjectRef,
       });
       expect(
         (await send('POST', '', { title: 'Rejected creation', ...selection }))
@@ -360,6 +395,57 @@ describe.each([
         ),
       ).toMatchObject({ projectTypeKey: 'job', capabilityOverrides: null });
     });
+  });
+
+  it('adds the correlation column to a populated Project table without rewriting existing records', async () => {
+    const legacy = await getTestDatabase({
+      type,
+      url: ':memory:',
+      classes: [],
+    });
+    const { projects: schema } = ObjectRegistry.getAllSchemasAsDefinitions();
+    const columns = { ...schema.columns };
+    delete columns.external_project_ref;
+    const engine = type === 'pglite' ? 'postgres' : type;
+    const ddl = generateDDLForEngine({ ...schema, columns }, engine);
+    const id = crypto.randomUUID();
+    const original = {
+      id,
+      slug: 'already-deployed',
+      title: 'Already deployed',
+      kind: 'client',
+      project_type_key: 'job',
+    };
+    const registry = vi
+      .spyOn(ObjectRegistry, 'getAllSchemasAsDefinitions')
+      .mockReturnValue({ projects: schema });
+    try {
+      for (const statement of [
+        ddl.createTable,
+        ...ddl.indexes,
+        ...ddl.triggers,
+      ])
+        await legacy.query(statement);
+      await legacy.insert('projects', original);
+      const plan = await getPendingSchemaStatements(legacy);
+      expect(plan.statements.join(' ')).toContain('external_project_ref');
+      expect(plan.statements.join(' ')).not.toMatch(/DROP TABLE|DELETE FROM/i);
+      expect(
+        await migrateSmrtSchemas({ db: legacy, postgresSafe: false }),
+      ).toMatchObject({ applied: true });
+      expect((await getPendingSchemaStatements(legacy)).hasChanges).toBe(false);
+      expect(
+        (
+          await legacy.query(
+            'SELECT CAST(id AS VARCHAR) AS id, slug, title, kind, project_type_key, external_project_ref FROM projects WHERE id = ?',
+            id,
+          )
+        ).rows,
+      ).toMatchObject([{ ...original, external_project_ref: null }]);
+    } finally {
+      registry.mockRestore();
+      await legacy.close?.();
+    }
   });
 
   it('validates bulk writes and rolls the batch back on an unknown key', async () => {

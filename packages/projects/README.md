@@ -417,7 +417,13 @@ to `project_questions`, and `answer_selection` to `project_governance_events`.
 Consumers must run their normal manifest-driven database migration before using
 the new released surface. It introduces no new model or table.
 
-### Durable Attention for project questions
+### Project correlation and Durable Attention
+
+Canonical projects can store the same optional `externalProjectRef` on create
+or update through the host's normal Project authorization. Set it to `null`
+to clear the link. A remote type key is independent of the local project type
+registry. Run the normal manifest-driven migration to add the nullable column
+to `projects`.
 
 Pass an optional `externalProjectRef` to `ProjectQuestionsService.ask`. The
 reference contains `product`, `tenantId`, `projectId`, and an optional
