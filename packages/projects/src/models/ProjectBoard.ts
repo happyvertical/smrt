@@ -491,19 +491,41 @@ export class ProjectBoard extends SmrtObject {
     this.tenantId = tenant;
     const committedProjectId = this.projectId;
     const committedTenantId = tenant;
+    const priorBinding = this.#binding;
     if (!this.isPersisted) {
       // An existing board keeps its owner even when a new board uses its key.
       this.requireInsertOnSave({ preserveDerivedSlug: true });
     }
     try {
-      await super.save(options);
-    } finally {
-      if (this.isPersisted && !this.#binding) {
-        this.#binding = {
-          projectId: committedProjectId,
-          tenantId: committedTenantId,
-        };
+      await runWithPersistenceSaveGuard(
+        this,
+        (rowData) => {
+          if (
+            rowData.project_id !== committedProjectId ||
+            (rowData.tenant_id ?? null) !== committedTenantId
+          ) {
+            throw new Error('A project board cannot change project or tenant.');
+          }
+          if (!this.#binding) {
+            this.#binding = {
+              projectId: committedProjectId,
+              tenantId: committedTenantId,
+            };
+          }
+        },
+        () => super.save(options),
+      );
+    } catch (error) {
+      if (!this.isPersisted) {
+        this.#binding = priorBinding;
       }
+      throw error;
+    }
+    if (this.isPersisted && !this.#binding) {
+      this.#binding = {
+        projectId: committedProjectId,
+        tenantId: committedTenantId,
+      };
     }
     return this;
   }

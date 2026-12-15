@@ -2940,6 +2940,66 @@ describe('smrt-projects models', () => {
       );
       unsavedBoard.projectId = owningProject.id as string;
 
+      // First-save rejects beforeSave owner mutation and blocks concurrent owner move while afterSave is pending
+      const beforeSaveMutatedBoard = new ProjectBoard({
+        db,
+        projectId: owningProject.id as string,
+        providerProjectId: 'beforesave-mutated-board',
+        providerType: 'github',
+        tokenConfigKey: TOKEN_KEY,
+      });
+      await beforeSaveMutatedBoard.initialize();
+      const pausedAfterSaveBoard = new ProjectBoard({
+        db,
+        projectId: owningProject.id as string,
+        providerProjectId: 'paused-aftersave-board',
+        providerType: 'github',
+        tokenConfigKey: TOKEN_KEY,
+      });
+      await pausedAfterSaveBoard.initialize();
+      let pausedAfterSaveReached = false;
+      let releasePausedAfterSave!: () => void;
+      GlobalInterceptors.register({
+        name: 'test-board-first-save-owner-guards',
+        beforeSave(instance) {
+          if (instance === beforeSaveMutatedBoard) {
+            beforeSaveMutatedBoard.projectId = otherOwningProject.id as string;
+          }
+        },
+        async afterSave(instance) {
+          if (instance === pausedAfterSaveBoard) {
+            pausedAfterSaveReached = true;
+            await new Promise<void>((resolve) => {
+              releasePausedAfterSave = resolve;
+            });
+          }
+        },
+      });
+      try {
+        await expect(beforeSaveMutatedBoard.save()).rejects.toThrow(
+          'A project board cannot change project or tenant.',
+        );
+        expect(beforeSaveMutatedBoard.isPersisted).toBe(false);
+
+        const pendingFirstSave = pausedAfterSaveBoard.save();
+        await vi.waitFor(() => {
+          expect(pausedAfterSaveReached).toBe(true);
+        });
+        pausedAfterSaveBoard.projectId = otherOwningProject.id as string;
+        await expect(pausedAfterSaveBoard.save()).rejects.toThrow(
+          'A project board cannot change project or tenant.',
+        );
+        pausedAfterSaveBoard.projectId = owningProject.id as string;
+        releasePausedAfterSave();
+        await pendingFirstSave;
+        const reloadedPausedBoard = await boards.get({
+          id: pausedAfterSaveBoard.id as string,
+        });
+        expect(reloadedPausedBoard?.projectId).toBe(owningProject.id);
+      } finally {
+        GlobalInterceptors.unregister('test-board-first-save-owner-guards');
+      }
+
       // 10. Request-scoped sync() accepts canonical owner/repository spelling returned by the provider:
       const canonicalGithubRepo = await repos.create({
         owner: 'happyvertical',
