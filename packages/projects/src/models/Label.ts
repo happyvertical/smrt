@@ -11,6 +11,11 @@ import {
   type SmrtObjectOptions,
   smrt,
 } from '@happyvertical/smrt-core';
+import { callRepositoryProvider } from '../repository-client-scope';
+import {
+  runActivePersistenceSaveGuards,
+  runWithPersistenceSaveGuard,
+} from './Repository';
 
 export interface LabelOptions extends SmrtObjectOptions {
   repositoryId?: string;
@@ -152,59 +157,158 @@ export class Label extends SmrtObject {
     return this.color.startsWith('#') ? this.color : `#${this.color}`;
   }
 
+  protected override normalizePersistenceData(
+    data: Readonly<Record<string, unknown>>,
+  ): Record<string, unknown> | undefined {
+    runActivePersistenceSaveGuards(this, data);
+    return super.normalizePersistenceData(data);
+  }
+
   /**
    * Create a label in the repository
    */
   async createInRepository(): Promise<void> {
-    if (!this.repositoryId) {
+    const requestedRepositoryId = this.repositoryId;
+    if (!requestedRepositoryId) {
       throw new Error('Label must have a repositoryId');
     }
+    const labelPayload = {
+      name: this.name,
+      color: this.color,
+      description: this.description,
+    };
 
     const { RepositoryCollection } = await import(
       '../collections/Repositories'
     );
+    const {
+      assertLiveRepositoryClientTarget,
+      buildRepositoryClientCacheKey,
+      RepositoryRemoteCreateReconciliationError,
+    } = await import('./Repository');
     const collection = await RepositoryCollection.create(this.options);
-    const repo = await collection.get({ id: this.repositoryId });
+    const repo = await collection.get({ id: requestedRepositoryId });
 
     if (!repo) {
-      throw new Error(`Repository ${this.repositoryId} not found`);
+      throw new Error(`Repository ${requestedRepositoryId} not found`);
     }
 
-    const client = await repo.getClient();
-    await client.createLabel({
-      name: this.name,
-      color: this.color,
-      description: this.description,
-    });
+    const assertLiveLabelTarget = (
+      rowData?: Readonly<Record<string, unknown>>,
+    ): void => {
+      if (
+        !this.repositoryId ||
+        this.repositoryId !== requestedRepositoryId ||
+        repo.id !== requestedRepositoryId ||
+        this.name !== labelPayload.name ||
+        this.color !== labelPayload.color ||
+        this.description !== labelPayload.description ||
+        (rowData !== undefined &&
+          rowData.repository_id !== requestedRepositoryId)
+      ) {
+        throw new Error(
+          'Label repository or fields changed while operation was in progress.',
+        );
+      }
+    };
 
-    await this.save();
+    assertLiveLabelTarget();
+    const expectedRepoKey = buildRepositoryClientCacheKey(repo);
+    const client = await repo.getClient();
+    assertLiveLabelTarget();
+    assertLiveRepositoryClientTarget(repo, expectedRepoKey, client);
+
+    await callRepositoryProvider(repo.providerType, () =>
+      client.createLabel(labelPayload),
+    );
+
+    try {
+      assertLiveLabelTarget();
+      assertLiveRepositoryClientTarget(repo, expectedRepoKey, client);
+      await runWithPersistenceSaveGuard(
+        this,
+        (rowData) => {
+          assertLiveLabelTarget(rowData);
+          assertLiveRepositoryClientTarget(repo, expectedRepoKey, client);
+        },
+        () => this.save(),
+      );
+    } catch (cause) {
+      throw cause instanceof RepositoryRemoteCreateReconciliationError
+        ? cause
+        : new RepositoryRemoteCreateReconciliationError({
+            operation: 'createLabel',
+            remoteId: labelPayload.name,
+            remoteResult: labelPayload,
+            cause,
+          });
+    }
   }
 
   /**
    * Update this label in the repository
    */
   async updateInRepository(): Promise<void> {
-    if (!this.repositoryId) {
+    const requestedRepositoryId = this.repositoryId;
+    if (!requestedRepositoryId) {
       throw new Error('Label must have a repositoryId');
     }
+    const labelPayload = {
+      name: this.name,
+      color: this.color,
+      description: this.description,
+    };
 
     const { RepositoryCollection } = await import(
       '../collections/Repositories'
     );
+    const { assertLiveRepositoryClientTarget, buildRepositoryClientCacheKey } =
+      await import('./Repository');
     const collection = await RepositoryCollection.create(this.options);
-    const repo = await collection.get({ id: this.repositoryId });
+    const repo = await collection.get({ id: requestedRepositoryId });
 
     if (!repo) {
-      throw new Error(`Repository ${this.repositoryId} not found`);
+      throw new Error(`Repository ${requestedRepositoryId} not found`);
     }
 
-    const client = await repo.getClient();
-    await client.updateLabel(this.name, {
-      name: this.name,
-      color: this.color,
-      description: this.description,
-    });
+    const assertLiveLabelTarget = (
+      rowData?: Readonly<Record<string, unknown>>,
+    ): void => {
+      if (
+        !this.repositoryId ||
+        this.repositoryId !== requestedRepositoryId ||
+        repo.id !== requestedRepositoryId ||
+        this.name !== labelPayload.name ||
+        this.color !== labelPayload.color ||
+        this.description !== labelPayload.description ||
+        (rowData !== undefined &&
+          rowData.repository_id !== requestedRepositoryId)
+      ) {
+        throw new Error(
+          'Label repository or fields changed while operation was in progress.',
+        );
+      }
+    };
 
-    await this.save();
+    assertLiveLabelTarget();
+    const expectedRepoKey = buildRepositoryClientCacheKey(repo);
+    const client = await repo.getClient();
+    assertLiveLabelTarget();
+    assertLiveRepositoryClientTarget(repo, expectedRepoKey, client);
+
+    await callRepositoryProvider(repo.providerType, () =>
+      client.updateLabel(labelPayload.name, labelPayload),
+    );
+
+    assertLiveLabelTarget();
+    assertLiveRepositoryClientTarget(repo, expectedRepoKey, client);
+    await runWithPersistenceSaveGuard(
+      this,
+      (rowData) => {
+        assertLiveLabelTarget(rowData);
+        assertLiveRepositoryClientTarget(repo, expectedRepoKey, client);
+      },
+      () => this.save(),
+    );
   }
 }

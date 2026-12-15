@@ -73,6 +73,11 @@ describe('project source runtime contract', () => {
     ).toMatchObject({ type: 'TEXT', notNull: false });
     expect(board.schema.columns.project_id.type).toBe('UUID');
     expect(board.schema.columns.provider_project_id.type).toBe('TEXT');
+    expect(
+      manifest.objects['@happyvertical/smrt-projects:Repository'].fields
+        .providerType.enum,
+    ).toContain('forgejo');
+    expect(board.fields.providerType.enum).toContain('forgejo');
     const recipe = manifest.recipes.find(
       ({ id }: { id: string }) => id === 'projects.tracker',
     );

@@ -14,8 +14,11 @@ import {
   withTenant,
 } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
-import { Project } from '../models/Project.js';
-import type { ProjectBoard } from '../models/ProjectBoard.js';
+import { Project, syncProjectWithResolvedBoard } from '../models/Project.js';
+import {
+  isSdkProjectClientProvider,
+  type ProjectBoard,
+} from '../models/ProjectBoard.js';
 import type { ProjectProviderType } from '../types.js';
 import {
   ProjectBoardAmbiguityError,
@@ -101,12 +104,19 @@ export class ProjectCollection extends SmrtCollection<Project> {
       );
       if (existing) return existing;
 
+      const providerType = options.providerType ?? 'github';
       const project = await projects.create({
         ...options,
+        providerType,
+        tokenConfigKey:
+          options.tokenConfigKey ??
+          (providerType === 'forgejo' ? 'FORGEJO_TOKEN' : 'GITHUB_TOKEN'),
         projectId,
         tenantId: tenantId ?? null,
       });
-      await project.sync({ force: true });
+      if (isSdkProjectClientProvider(project.providerType)) {
+        await project.sync({ force: true });
+      }
       return project;
     };
     if (isDatabaseTransactionActive(this.db)) return ensure(this.db);
@@ -133,8 +143,9 @@ export class ProjectCollection extends SmrtCollection<Project> {
     const synced: Project[] = [];
     for (const project of projects) {
       await inTrackerTenant(project.tenantId, async () => {
-        if (!(await project.getBoard())) return;
-        await project.sync(options);
+        const board = await project.getBoard();
+        if (!board || !isSdkProjectClientProvider(board.providerType)) return;
+        await syncProjectWithResolvedBoard(project, board, options);
         synced.push(project);
       });
     }

@@ -577,13 +577,17 @@ function summarizeReceipts(
   };
 }
 
-/** Trusted project ownership scope, authorized by the application before reading. */
+/**
+ * Trusted project or explicit projectless ownership scope, authorized by the
+ * application before reading.
+ */
 export interface ExternalAgentUsageQuery {
   tenantId: string;
   workspaceId: string;
   /** Pass null explicitly for projectless usage. */
   projectId: string | null;
-  taskId?: string;
+  /** Filter to one task within a project, or pass null for taskless sessions. */
+  taskId?: string | null;
   sessionId?: string;
 }
 /** Per-session summaries only: inclusive parent totals are never added to children. */
@@ -598,17 +602,20 @@ export async function summarizeExternalAgentUsage(
     'taskId',
     'sessionId',
   ]);
-  text(scope.tenantId);
-  text(scope.workspaceId);
-  if (scope.projectId !== null) text(scope.projectId);
-  if (scope.taskId !== undefined) {
-    text(scope.taskId);
-    if (scope.projectId === null) reject('task requires a project');
+  const { tenantId, workspaceId, projectId, taskId, sessionId } = scope;
+  text(tenantId);
+  text(workspaceId);
+  if (projectId === undefined)
+    reject('project scope required; pass null for projectless usage');
+  if (projectId !== null) text(projectId);
+  if (taskId !== undefined && taskId !== null) {
+    text(taskId);
+    if (projectId === null) reject('task requires a project');
   }
-  if (scope.sessionId !== undefined) text(scope.sessionId);
+  if (sessionId !== undefined) text(sessionId);
   const result = await db.query(
     "SELECT tags, class_name FROM _smrt_ai_usage WHERE tenant_id = ? AND operation = ? AND id LIKE 'external-agent:%'",
-    scope.tenantId,
+    tenantId,
     EXTERNAL_AGENT_USAGE_OPERATION,
   );
   // One read: the summaries are computed from the same receipts, grouped
@@ -618,7 +625,7 @@ export async function summarizeExternalAgentUsage(
   for (const row of result.rows) {
     const receipt = JSON.parse(String(row.tags)) as ExternalAgentUsageReceipt;
     const candidate = receipt.report.binding;
-    if (candidate.tenantId !== scope.tenantId)
+    if (candidate.tenantId !== tenantId)
       reject('persisted tenant binding mismatch');
     // Grouped by the row's stream column, as the per-session read keys it.
     const stream = String(row.class_name);
@@ -626,10 +633,10 @@ export async function summarizeExternalAgentUsage(
     if (list) list.push(receipt);
     else byStream.set(stream, [receipt]);
     if (
-      candidate.workspaceId !== scope.workspaceId ||
-      (candidate.projectId ?? null) !== scope.projectId ||
-      (scope.taskId !== undefined && candidate.taskId !== scope.taskId) ||
-      (scope.sessionId !== undefined && candidate.sessionId !== scope.sessionId)
+      candidate.workspaceId !== workspaceId ||
+      (candidate.projectId ?? null) !== projectId ||
+      (taskId !== undefined && (candidate.taskId ?? null) !== taskId) ||
+      (sessionId !== undefined && candidate.sessionId !== sessionId)
     )
       continue;
     sessions.set(candidate.sessionId, candidate);

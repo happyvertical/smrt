@@ -1664,9 +1664,9 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/projects/dist/i18n/catalog.js',
     publicSha256:
-      'a3a4f63bac8d9065c73758a71b154c542c97671e6f1d59393ff9f558461a269c',
+      '9ccc441d4eadedabf92cd7384a9d1c2655a53b663c08dc74e8c559b2bfbb5cb3',
     payloadSha256:
-      '3b0e740f23aef8ca301b2a6f87a75f54a1fd90502a0cb31ef69ea01d5158def2',
+      'b86fc41de19c9c254c2a82047def1c3fb809ddbc4a076bdd905349765adcea5f',
     sourceFiles: {
       'packages/projects/src/i18n/catalog.es.ts':
         '4be6e34fc8753504b922eab20b0a29b187a016b327b4c9f135939a1eb37f0c49',
@@ -1675,9 +1675,9 @@ export const stockCatalogProvenance = [
       'packages/projects/src/i18n/catalog.ts':
         '343ff30ba5dd7532cd927e2286e63318130c853779d0fe1d05ca6ae08f16ac50',
       'packages/projects/src/i18n/enum-catalog.es.ts':
-        '25e22dc95454eb7743d547b4006cb430813c4e366cb04cf135c8119843ad0dac',
+        'fe0dd38f6f6d80f88af0a5e60cc4a8aa2764207f23717ae8b03121bc39f9babd',
       'packages/projects/src/i18n/enum-messages.ts':
-        '2bd0642522ded93472c947bdb45dacab00f547ceef97722b6622e134610b7479',
+        '540c018476deff476404bd3b16568feb927ed87de6ccd613d31a3275ca8931f1',
       'packages/projects/src/i18n/field-catalog.es.ts':
         'a2bccec74ec41b7ea55ea5f5e9e58c3b1a618e237c65f1a1dfe15c2017846be1',
       'packages/projects/src/i18n/field-messages.ts':

@@ -2,6 +2,8 @@ import type { DatabaseInterface } from '@happyvertical/sql';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { AiUsagePersistenceHandler } from '../adapters/ai-usage.js';
 import {
+  type ExternalAgentUsageBinding,
+  type ExternalAgentUsageQuery,
   ExternalAgentUsageRecorder,
   type ExternalAgentUsageReport,
   normalizeExternalAgentUsageReport,
@@ -350,6 +352,310 @@ export function externalAgentUsageSuite(
           }),
         ).counters.cacheReadTokens,
       ).toBe(5);
+    });
+    it('records and summarizes projectless session trees with sequence, epoch, and replay rules while isolating project and projectless queries (#5948)', async () => {
+      const rootBinding: ExternalAgentUsageBinding = {
+        tenantId: fixtureTenantId,
+        workspaceId: 'workspace-a',
+        sessionId: 'projectless-root',
+        role: 'foreman',
+      };
+      const childBinding: ExternalAgentUsageBinding = {
+        tenantId: fixtureTenantId,
+        workspaceId: 'workspace-a',
+        sessionId: 'projectless-worker',
+        parentSessionId: 'projectless-root',
+        role: 'worker',
+      };
+      const projectOnlyBinding: ExternalAgentUsageBinding = {
+        tenantId: fixtureTenantId,
+        workspaceId: 'workspace-a',
+        projectId: 'project-a',
+        sessionId: 'project-only-session',
+        role: 'planner',
+      };
+
+      // Reject taskId without projectId in both recorder construction and normalization.
+      expect(
+        () =>
+          new ExternalAgentUsageRecorder(db, {
+            tenantId: fixtureTenantId,
+            workspaceId: 'workspace-a',
+            taskId: 'orphan-task',
+            sessionId: 'orphan-session',
+            role: 'worker',
+          }),
+      ).toThrow(/task requires a project/);
+      expect(() =>
+        normalizeExternalAgentUsageReport(
+          fact({
+            binding: {
+              tenantId: fixtureTenantId,
+              workspaceId: 'workspace-a',
+              taskId: 'orphan-task',
+              sessionId: 'orphan-session',
+              role: 'worker',
+            },
+          }),
+        ),
+      ).toThrow(/task requires a project/);
+
+      const rootRecorder = new ExternalAgentUsageRecorder(db, rootBinding);
+      const childRecorder = new ExternalAgentUsageRecorder(db, childBinding);
+      const projectTaskRecorder = new ExternalAgentUsageRecorder(db, binding);
+      const projectOnlyRecorder = new ExternalAgentUsageRecorder(
+        db,
+        projectOnlyBinding,
+      );
+
+      // Projectless root: cumulative seq 0 -> seq 1 -> idempotent replay -> epoch 1 reset.
+      const root0 = await rootRecorder.record(
+        fact({
+          binding: rootBinding,
+          provenance: {
+            harness: 'fixture',
+            source: 'fixture.usage',
+            eventId: 'pl-root-0',
+          },
+          counters: { inputTokens: 12, outputTokens: 4, totalTokens: 16 },
+        }),
+      );
+      expect(
+        await rootRecorder.record(
+          fact({
+            binding: rootBinding,
+            provenance: {
+              harness: 'fixture',
+              source: 'fixture.usage',
+              eventId: 'pl-root-0',
+            },
+            counters: { inputTokens: 12, outputTokens: 4, totalTokens: 16 },
+          }),
+        ),
+      ).toEqual(root0);
+      await rootRecorder.record(
+        next({
+          binding: rootBinding,
+          provenance: {
+            harness: 'fixture',
+            source: 'fixture.usage',
+            eventId: 'pl-root-1',
+          },
+          counters: { inputTokens: 30, outputTokens: 10, totalTokens: 40 },
+        }),
+      );
+      await expect(
+        rootRecorder.record(
+          next({
+            binding: rootBinding,
+            sequence: 2,
+            provenance: {
+              harness: 'fixture',
+              source: 'fixture.usage',
+              eventId: 'pl-root-decrease',
+            },
+            counters: { inputTokens: 5, outputTokens: 2, totalTokens: 7 },
+          }),
+        ),
+      ).rejects.toThrow(/counter decreased without reset/);
+      await rootRecorder.record(
+        next({
+          binding: rootBinding,
+          sequence: 2,
+          epoch: 1,
+          provenance: {
+            harness: 'fixture',
+            source: 'fixture.usage',
+            eventId: 'pl-root-2',
+          },
+          counters: { inputTokens: 5, outputTokens: 2, totalTokens: 7 },
+        }),
+      );
+
+      // Projectless child session linked by parentSessionId, plus project-bound sessions.
+      await childRecorder.record(
+        fact({
+          binding: childBinding,
+          basis: 'delta',
+          provenance: {
+            harness: 'fixture',
+            source: 'fixture.usage',
+            eventId: 'pl-child-0',
+          },
+          counters: { inputTokens: 8, outputTokens: 3, totalTokens: 11 },
+        }),
+      );
+      await projectTaskRecorder.record(fact());
+      await projectOnlyRecorder.record(
+        fact({
+          binding: projectOnlyBinding,
+          provenance: {
+            harness: 'fixture',
+            source: 'fixture.usage',
+            eventId: 'proj-only-0',
+          },
+          counters: { inputTokens: 4, outputTokens: 1, totalTokens: 5 },
+        }),
+      );
+
+      // Rebinding a projectless session to a project (or project-bound to projectless) fails closed.
+      const reboundToProject: ExternalAgentUsageBinding = {
+        ...rootBinding,
+        projectId: 'project-a',
+      };
+      await expect(
+        new ExternalAgentUsageRecorder(db, reboundToProject).record(
+          next({
+            binding: reboundToProject,
+            sequence: 3,
+            epoch: 1,
+            provenance: {
+              harness: 'fixture',
+              source: 'fixture.usage',
+              eventId: 'pl-rebind',
+            },
+          }),
+        ),
+      ).rejects.toThrow(/stream attribution changed/);
+      await expect(
+        new ExternalAgentUsageRecorder(db, reboundToProject).summarize(),
+      ).rejects.toThrow(/ownership binding mismatch/);
+
+      const reboundToProjectless: ExternalAgentUsageBinding = {
+        tenantId: binding.tenantId,
+        workspaceId: binding.workspaceId,
+        sessionId: binding.sessionId,
+        role: binding.role,
+      };
+      await expect(
+        new ExternalAgentUsageRecorder(db, reboundToProjectless).record(
+          next({ binding: reboundToProjectless }),
+        ),
+      ).rejects.toThrow(/stream attribution changed/);
+
+      // Query validation: omitting projectId or combining projectId: null with taskId rejects.
+      await expect(
+        summarizeExternalAgentUsage(db, {
+          tenantId: fixtureTenantId,
+          workspaceId: 'workspace-a',
+        } as unknown as ExternalAgentUsageQuery),
+      ).rejects.toThrow(/project scope required/);
+      await expect(
+        summarizeExternalAgentUsage(db, {
+          tenantId: fixtureTenantId,
+          workspaceId: 'workspace-a',
+          projectId: null,
+          taskId: 'task-a',
+        }),
+      ).rejects.toThrow(/task requires a project/);
+
+      // Explicit projectless query returns only the projectless session tree.
+      const projectless = await summarizeExternalAgentUsage(db, {
+        tenantId: fixtureTenantId,
+        workspaceId: 'workspace-a',
+        projectId: null,
+      });
+      expect(
+        projectless.map((summary) => summary.binding.sessionId).sort(),
+      ).toEqual(['projectless-root', 'projectless-worker']);
+      const rootSummary = projectless.find(
+        (summary) => summary.binding.sessionId === 'projectless-root',
+      );
+      const childSummary = projectless.find(
+        (summary) => summary.binding.sessionId === 'projectless-worker',
+      );
+      expect(rootSummary?.binding).toEqual(rootBinding);
+      expect(rootSummary?.reports).toBe(3);
+      expect(rootSummary?.counters).toMatchObject({
+        inputTokens: 35,
+        outputTokens: 12,
+        totalTokens: 47,
+      });
+      expect(childSummary?.binding).toEqual(childBinding);
+      expect(childSummary?.counters).toMatchObject({
+        inputTokens: 8,
+        outputTokens: 3,
+        totalTokens: 11,
+      });
+
+      // Project-scoped queries never return projectless rows, even when naming a projectless sessionId.
+      const projectAll = await summarizeExternalAgentUsage(db, {
+        tenantId: fixtureTenantId,
+        workspaceId: 'workspace-a',
+        projectId: 'project-a',
+      });
+      expect(
+        projectAll.map((summary) => summary.binding.sessionId).sort(),
+      ).toEqual(['project-only-session', 'session-a']);
+      expect(
+        await summarizeExternalAgentUsage(db, {
+          tenantId: fixtureTenantId,
+          workspaceId: 'workspace-a',
+          projectId: 'project-a',
+          taskId: 'task-a',
+        }),
+      ).toMatchObject([{ binding: { sessionId: 'session-a' } }]);
+      expect(
+        await summarizeExternalAgentUsage(db, {
+          tenantId: fixtureTenantId,
+          workspaceId: 'workspace-a',
+          projectId: 'project-a',
+          taskId: null,
+        }),
+      ).toMatchObject([{ binding: { sessionId: 'project-only-session' } }]);
+      expect(
+        await summarizeExternalAgentUsage(db, {
+          tenantId: fixtureTenantId,
+          workspaceId: 'workspace-a',
+          projectId: 'project-a',
+          sessionId: 'projectless-root',
+        }),
+      ).toEqual([]);
+      expect(
+        await summarizeExternalAgentUsage(db, {
+          tenantId: fixtureTenantId,
+          workspaceId: 'workspace-a',
+          projectId: null,
+          sessionId: 'session-a',
+        }),
+      ).toEqual([]);
+      expect(
+        await summarizeExternalAgentUsage(db, {
+          tenantId: fixtureTenantId,
+          workspaceId: 'other-workspace',
+          projectId: null,
+        }),
+      ).toEqual([]);
+
+      // In-flight caller mutation of the query object cannot switch an authorized project read to projectless.
+      const mutableQuery: ExternalAgentUsageQuery = {
+        tenantId: fixtureTenantId,
+        workspaceId: 'workspace-a',
+        projectId: 'project-a',
+        taskId: 'task-a',
+      };
+      const mutatingDb = new Proxy(db, {
+        get(target, property, receiver) {
+          if (property === 'query') {
+            return async (...args: Parameters<DatabaseInterface['query']>) => {
+              const rows = await target.query(...args);
+              mutableQuery.projectId = null;
+              delete mutableQuery.taskId;
+              mutableQuery.workspaceId = 'workspace-a';
+              return rows;
+            };
+          }
+          const value = Reflect.get(target, property, receiver);
+          return typeof value === 'function' ? value.bind(target) : value;
+        },
+      });
+      const snapshotted = await summarizeExternalAgentUsage(
+        mutatingDb,
+        mutableQuery,
+      );
+      expect(snapshotted.map((summary) => summary.binding.sessionId)).toEqual([
+        'session-a',
+      ]);
     });
   });
 }
