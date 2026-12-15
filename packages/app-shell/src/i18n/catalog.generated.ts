@@ -6013,6 +6013,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'The change was refused.',
     },
     {
+      key: 'app_shell.stock.add_product',
+      locale: 'en',
+      template: 'Add product',
+    },
+    {
       key: 'app_shell.stock.workbook_note',
       locale: 'en',
       template:

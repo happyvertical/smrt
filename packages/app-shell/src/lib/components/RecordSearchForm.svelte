@@ -16,7 +16,7 @@ let {
   persistent,
   clearHref,
   tools,
-  compact = false,
+  fieldMenu = false,
 }: {
   action: string;
   options: ReturnType<typeof recordSearchOptions>;
@@ -26,13 +26,19 @@ let {
   persistent: Record<string, string>;
   clearHref: string;
   tools?: Snippet<[Snippet?]>;
-  compact?: boolean;
+  fieldMenu?: boolean;
 } = $props();
 
 const { t } = useI18n();
 let selected = $state(untrack(() => field));
+let value = $state(untrack(() => query));
 const selectedField = $derived(
   options.find((option) => option.name === selected),
+);
+const searchLabel = $derived(
+  selectedField
+    ? t(M['app_shell.record_search.by_field'], { field: selectedField.label })
+    : t(M['app_shell.record_search.query']),
 );
 </script>
 
@@ -40,8 +46,12 @@ const selectedField = $derived(
   <Select
     class="record-search__field"
     aria-label={t(M['app_shell.record_search.field'])}
-    name={compact ? undefined : 'searchField'}
-    bind:value={selected}
+    name={fieldMenu ? undefined : 'searchField'}
+    value={selected}
+    onchange={(event) => {
+      selected = event.currentTarget.value;
+      value = selected === field ? query : '';
+    }}
   >
     {#each options as option (option.name)}
       <option value={option.name}>{option.label}</option>
@@ -49,20 +59,20 @@ const selectedField = $derived(
   </Select>
 {/snippet}
 
-<form method="GET" {action} class="smrt-app-shell__record-search" class:smrt-app-shell__record-search--compact={compact}>
+<form method="GET" {action} class="smrt-app-shell__record-search">
   {#each Object.entries(persistent) as [name, value] (name)}
     <input type="hidden" {name} {value} />
   {/each}
   {#if sort}
     <input type="hidden" name="sort" value={sort} />
   {/if}
-  {#if compact}
+  {#if fieldMenu}
     <input type="hidden" name="searchField" value={selected} />
   {:else}
     {@render fieldPicker()}
   {/if}
   <div class="smrt-app-shell__record-search__entry">
-    <div class="smrt-app-shell__record-search__input-group" data-integrated={compact && selectedField?.def.type !== 'choice' || undefined}>
+    <div class="smrt-app-shell__record-search__input-group" data-integrated={selectedField?.def.type !== 'choice' || undefined}>
       {#key selected}
         {#if selectedField?.def.type === 'choice'}
           <Select
@@ -70,7 +80,7 @@ const selectedField = $derived(
             aria-label={t(M['app_shell.record_search.query'])}
             name="q"
             required
-            value={selected === field ? query : ''}
+            bind:value
           >
             <option value="">{t(M['app_shell.record_search.choose'])}</option>
             {#each selectedField.def.choices ?? [] as choice (choice)}
@@ -80,30 +90,27 @@ const selectedField = $derived(
         {:else}
           <Input
             class="record-search__query"
-            aria-label={compact && selectedField
-              ? t(M['app_shell.record_search.by_field'], { field: selectedField.label })
-              : t(M['app_shell.record_search.query'])}
-            placeholder={compact && selectedField
-              ? t(M['app_shell.record_search.by_field'], { field: selectedField.label })
-              : t(M['app_shell.record_search.query'])}
+            aria-label={searchLabel}
+            placeholder={searchLabel}
+            title={searchLabel}
             type="search"
             name="q"
             maxlength={RECORD_SEARCH_QUERY_LENGTH}
             inputmode={selectedField?.def.type === 'integer' ? 'numeric' : 'search'}
-            value={selected === field ? query : ''}
+            bind:value
             required
           />
         {/if}
       {/key}
       <Button
         type="submit"
-        variant={compact ? 'ghost' : 'primary'}
+        variant="ghost"
+        disabled={!value.trim()}
         aria-label={t(M['app_shell.record_search.submit'])}
         title={t(M['app_shell.record_search.submit'])}
         class="smrt-app-shell__record-search__submit"
       >
         <Icon name="search" size={18} />
-        {#if !compact}{t(M['app_shell.record_search.submit'])}{/if}
       </Button>
     </div>
     {#if query}
@@ -117,7 +124,7 @@ const selectedField = $derived(
       </Button>
     {/if}
   </div>
-  {@render tools?.(compact && options.length > 1 ? fieldPicker : undefined)}
+  {@render tools?.(fieldMenu && options.length > 1 ? fieldPicker : undefined)}
 </form>
 
 <style>
@@ -143,7 +150,7 @@ const selectedField = $derived(
   .smrt-app-shell__record-search__entry {
     display: flex;
     align-items: center;
-    flex: 3 1 13rem;
+    flex: 3 1 10rem;
     gap: var(--smrt-spacing-xs);
     min-inline-size: 0;
   }
@@ -160,11 +167,12 @@ const selectedField = $derived(
   .smrt-app-shell__record-search__input-group[data-integrated] :global(.smrt-app-shell__record-search__submit) {
     position: absolute;
     inset-inline-end: 0;
-    min-inline-size: 2.5rem;
+    min-inline-size: max(var(--smrt-control-height), var(--smrt-control-target-min));
+    padding-inline: var(--smrt-spacing-xs);
   }
 
   .smrt-app-shell__record-search__input-group[data-integrated] :global(.record-search__query) {
-    padding-inline-end: 2.75rem;
+    padding-inline-end: calc(max(var(--smrt-control-height), var(--smrt-control-target-min)) + var(--smrt-spacing-xs));
   }
 
   .smrt-app-shell__record-search :global(.record-search__query) {
@@ -172,8 +180,11 @@ const selectedField = $derived(
     min-inline-size: 0;
   }
 
-  .smrt-app-shell__record-search--compact .smrt-app-shell__record-search__entry {
-    flex-basis: 11rem;
+}
+@layer smrt.theme {
+  .smrt-app-shell__record-search :global(.smrt-app-shell__record-search__submit:disabled) {
+    opacity: 1;
+    color: var(--smrt-color-on-surface-variant);
   }
 }
 </style>

@@ -271,6 +271,7 @@ export const M = defineMessages({
   'app_shell.sale.no_stock': 'Add a product to Stock before posting a sale.',
   'app_shell.sale.stock_limit': 'This picker shows the first {count} products.',
   'app_shell.sale.posted': 'Posted sale',
+  'app_shell.stock.add_product': 'Add product',
   'app_shell.stock.workbook_note':
     'On-hand counts update when you post a sale. Other workbook columns may show values saved at import.',
   'app_shell.sale.changes_waiting':

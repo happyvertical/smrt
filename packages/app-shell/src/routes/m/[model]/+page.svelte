@@ -165,6 +165,9 @@ const filterLabel = $derived(
     : (filter?.id ?? ''),
 );
 const ownerSale = $derived(description?.salePosting?.sale.model === data.model);
+const stockModel = $derived(
+  description?.salePosting?.stock.model === data.model,
+);
 const draft = $derived(
   description &&
     documentDrafts(description).find(({ model }) => model === data.model),
@@ -173,9 +176,11 @@ const createLabel = $derived(
   createTask?.label ??
     (ownerSale
       ? shellT(ShellM['app_shell.workbook_design.operation_sale'])
-      : draft
-        ? shellT(ShellM[draft.label])
-        : undefined),
+      : stockModel
+        ? shellT(ShellM['app_shell.stock.add_product'])
+        : draft
+          ? shellT(ShellM[draft.label])
+          : undefined),
 );
 const newHref = $derived(
   filter
@@ -205,6 +210,9 @@ const newHref = $derived(
             <span>{shellT(ShellM['app_shell.record_search.field'])}</span>
             {@render searchField()}
           </div>
+        {/if}
+        {#if description && hasWorkbookStock(description, data.model)}
+          <p class="smrt-app-shell__muted smrt-app-shell__record-stock-note">{shellT(ShellM['app_shell.stock.workbook_note'])}</p>
         {/if}
         <div class="smrt-app-shell__record-field-picker__options">
           {#each fieldOptions as { name, label } (name)}
@@ -241,8 +249,8 @@ const newHref = $derived(
         {/if}
       </div>
       {#if !picker && !data.parentEntryOnly && can(description, data.model, 'create') && (!ownerSale || (!description.staff && description.mode === 'live'))}
-        <Button href={newHref}>
-          {createLabel ?? shellT(ShellM['app_shell.model.create_record'], { model: info.label })}
+        <Button href={newHref} aria-label={createLabel ? undefined : shellT(ShellM['app_shell.model.create_record'], { model: info.label })}>
+          {createLabel ?? shellT(ShellM['app_shell.page.add'])}
         </Button>
       {/if}
     </header>
@@ -267,7 +275,7 @@ const newHref = $derived(
               sort={searchForm.sort}
               persistent={data.persistent}
               clearHref={recordSearchHref(pathname, searchParams, { q: null, searchField: null, page: null })}
-              compact={Boolean(transaction)}
+              fieldMenu={!picker && fieldOptions.length > 0}
               tools={fieldPicker}
             />
           {/key}
@@ -275,12 +283,9 @@ const newHref = $derived(
           {@render fieldPicker()}
         {/if}
       </div>
-      {#if searchForm && searchOptions.length && !search && !data.searchError && (!transaction || (data.browse?.total ?? 0) >= 500)}
+      {#if searchForm && searchOptions.length && !search && !data.searchError && Math.max(data.browse?.total ?? 0, data.rows.length) >= 500}
         <p class="smrt-app-shell__muted smrt-app-shell__record-search-note">{shellT(ShellM['app_shell.record_search.browse_limit'])}</p>
       {/if}
-    {/if}
-    {#if hasWorkbookStock(description, data.model)}
-      <p class="smrt-app-shell__muted smrt-app-shell__record-search-note">{shellT(ShellM['app_shell.stock.workbook_note'])}</p>
     {/if}
     {#if data.searchError}
       <Alert variant="error">
@@ -304,7 +309,6 @@ const newHref = $derived(
         lockedIds={data.lockedIds}
         visibleFields={picker ? undefined : visibleFields}
         {picker}
-        {createLabel}
         onSearchViewChange={changeSearchView}
       />
     {/if}
@@ -325,6 +329,7 @@ const newHref = $derived(
   }
 
   .smrt-app-shell__record-field-picker {
+    flex: 0 0 auto;
     margin-inline-start: auto;
     --smrt-popover-panel-padding: var(--smrt-spacing-sm);
   }
@@ -356,6 +361,11 @@ const newHref = $derived(
   .smrt-app-shell__record-field-picker__options :global([data-smrt-component='Checkbox']) {
     --smrt-control-hit-size: 2rem;
     min-block-size: max(2rem, var(--smrt-control-target-min));
+  }
+
+  .smrt-app-shell__record-stock-note {
+    max-inline-size: min(16rem, 60vw);
+    margin: var(--smrt-spacing-xs);
   }
 
   .smrt-app-shell__record-search-note {

@@ -1,5 +1,5 @@
 <script lang="ts">
-import { Button } from '@happyvertical/smrt-ui';
+import { Button, Icon } from '@happyvertical/smrt-ui';
 import {
   createDataTableController,
   DataTable,
@@ -67,7 +67,6 @@ interface Props {
   browseSort?: DataTableSortRule;
   returnTo?: string;
   lockedIds?: string[];
-  createLabel?: string;
   picker?: Extract<AppExperienceTask, { kind: 'related' }> | null;
   onSearchViewChange?: (page: number, sort?: DataTableSortRule) => void;
 }
@@ -88,7 +87,6 @@ let {
   browseSort,
   returnTo,
   lockedIds = [],
-  createLabel,
   picker,
   onSearchViewChange,
 }: Props = $props();
@@ -138,13 +136,6 @@ const sorted = $derived(
 const lookup = $derived(indexReferences(references));
 const methods = $derived(Object.entries(info.methods));
 const base = $derived(modelHref(model));
-const canCreate = $derived(
-  !picker &&
-    !parentEntryOnly &&
-    can(description, model, 'create') &&
-    (description.salePosting?.sale.model !== model ||
-      (!description.staff && description.mode === 'live')),
-);
 const canUpdate = $derived(!picker && can(description, model, 'update'));
 const canDelete = $derived(!picker && can(description, model, 'delete'));
 
@@ -154,6 +145,9 @@ const tableColumns = $derived.by((): DataTableColumn<RecordRow>[] => {
   const fields: DataTableColumn<RecordRow>[] = columns.map((column) => ({
     id: column.name,
     label: column.label,
+    align: ['integer', 'number', 'money'].includes(column.def.type)
+      ? 'right'
+      : undefined,
     sortable: !search || sortableSearchFields.has(column.name),
   }));
   if (!fields.length)
@@ -166,6 +160,7 @@ const tableColumns = $derived.by((): DataTableColumn<RecordRow>[] => {
       id: actionsColumnId,
       label: shellT(ShellM['app_shell.record_list.actions']),
       role: 'action',
+      width: '1%',
     });
   }
   return fields;
@@ -333,7 +328,7 @@ let deleteError = $state('');
 let pending: PendingApproval | null = $state(null);
 
 async function confirmDelete() {
-  if (!target) return;
+  if (!target || deleting) return;
   deleting = true;
   deleteError = '';
   try {
@@ -360,7 +355,7 @@ async function confirmDelete() {
   {#if picker}
     {text || recordLabel(info, row)}
   {:else}
-    <a class="smrt-app-shell__link" href={recordHref(row)} data-smrt-part="link">
+    <a class="smrt-app-shell__link smrt-record-list__identity" href={recordHref(row)} data-smrt-part="link">
       {text || recordLabel(info, row)}
     </a>
   {/if}
@@ -372,21 +367,27 @@ async function confirmDelete() {
       {shellT(ShellM['app_shell.experience.choose_record'], { record: recordLabel(info, row) })}
     </Button>
   {:else if canUpdate && !locked.has(row.id)}
-    <Button variant="ghost" size="sm" href={recordHref(row)} data-smrt-part="trigger">
-      {shellT(ShellM['app_shell.record_list.edit'])}<span class="smrt-record-list__sr-only" data-smrt-part="label">{' '}{recordLabel(info, row)}</span>
+    {@const label = `${shellT(ShellM['app_shell.record_list.edit'])} ${recordLabel(info, row)}`}
+    <Button variant="ghost" size="sm" href={recordHref(row)} aria-label={label} title={label} class="smrt-record-list__row-action" data-smrt-part="trigger">
+      <Icon name="edit" size={18} />
     </Button>
   {/if}
   {#if canDelete && !locked.has(row.id)}
-  <Button
-    variant="ghost"
-    size="sm"
-    onclick={() => {
-      deleteError = '';
-      target = row;
-    }} data-smrt-part="trigger"
-  >
-    {shellT(ShellM['app_shell.record_list.delete'])}<span class="smrt-record-list__sr-only" data-smrt-part="label">{' '}{recordLabel(info, row)}</span>
-  </Button>
+    {@const label = `${shellT(ShellM['app_shell.record_list.delete'])} ${recordLabel(info, row)}`}
+    <Button
+      variant="ghost"
+      size="sm"
+      class="smrt-record-list__row-action smrt-record-list__row-action--delete"
+      aria-label={label}
+      title={label}
+      onclick={() => {
+        deleteError = '';
+        target = row;
+      }}
+      data-smrt-part="trigger"
+    >
+      <Icon name="trash" size={18} />
+    </Button>
   {/if}
 {/snippet}
 
@@ -404,9 +405,6 @@ async function confirmDelete() {
     <p><strong>{shellT(ShellM['app_shell.record_list.empty'], { label: info.label })}</strong></p>
     {#if parentEntryOnly}
       <p class="smrt-app-shell__muted" data-smrt-part="description">{shellT(ShellM['app_shell.record_list.parent_entry'])}</p>
-    {:else if canCreate}
-      <p class="smrt-app-shell__muted" data-smrt-part="description">{shellT(ShellM['app_shell.record_list.add_the_first_one_to_get_started'])}</p>
-      <Button href="{base}/new" data-smrt-part="trigger">{createLabel ?? `${shellT(ShellM['app_shell.record_list.new'])} ${singularLabel(info.label).toLowerCase()}`}</Button>
     {/if}
   </div>
 {:else if transaction}
@@ -451,6 +449,8 @@ async function confirmDelete() {
           {@const text = cellText(info.fields[column.id], row[column.id], description.models, lookup)}
           {#if column.id === columns[0]?.name}
             {@render recordLink(row, text)}
+          {:else if column.align === 'right'}
+            <span class="smrt-record-list__number">{text}</span>
           {:else}
             {text}
           {/if}
@@ -499,14 +499,22 @@ async function confirmDelete() {
 
   .smrt-record-list__row-actions {
     display: flex;
-    flex-wrap: wrap;
     gap: var(--smrt-spacing-xs);
+  }
+
+  .smrt-record-list__row-actions :global(.smrt-record-list__row-action) {
+    min-inline-size: max(2.25rem, var(--smrt-control-target-min));
+    min-block-size: max(2.25rem, var(--smrt-control-target-min));
+    padding-inline: var(--smrt-spacing-xs);
+  }
+
+  .smrt-record-list__number {
+    font-variant-numeric: tabular-nums;
   }
 
   .smrt-record-list__methods {
     margin-block-start: var(--smrt-spacing-xl, 1.5rem);
   }
-  .smrt-record-list__sr-only,
   .smrt-record-list__table :global(caption[data-smrt-part='caption']) {
     position: absolute;
     width: 1px;
@@ -517,4 +525,29 @@ async function confirmDelete() {
   }
 }
 
+@layer smrt.theme {
+  .smrt-record-list__identity {
+    color: var(--smrt-color-on-surface);
+    font-weight: var(--smrt-typography-weight-semibold);
+    text-decoration: none;
+    overflow-wrap: anywhere;
+  }
+
+  .smrt-record-list__identity:is(:hover, :focus-visible) {
+    color: var(--smrt-color-primary);
+    text-decoration: underline;
+  }
+
+  .smrt-record-list__row-actions :global(.smrt-record-list__row-action) {
+    color: var(--smrt-color-on-surface-variant);
+  }
+
+  .smrt-record-list__row-actions :global(.smrt-record-list__row-action:is(:hover, :focus-visible)) {
+    color: var(--smrt-color-primary);
+  }
+
+  .smrt-record-list__row-actions :global(.smrt-record-list__row-action--delete:is(:hover, :focus-visible)) {
+    color: var(--smrt-color-error);
+  }
+}
 </style>
