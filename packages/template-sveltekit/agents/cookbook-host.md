@@ -101,7 +101,13 @@ inference defaults resolve through the shared keyless-local callback. The local
 cookbook host accepts the standard loopback Ollama endpoint and its default
 port only. Unsupported explicit local targets are unavailable. Connect AI
 may select the ready API engine, and any previously selected engine keeps
-precedence until the owner changes it. `host.cookbookApp(tenantId)` projects navigation through the
+precedence until the owner changes it. The native cookbook assistant requires a
+fresh owner selection when the local provider or model changes. This path needs
+Ollama 0.40.22 or later and an SDK client with strict Ollama context support.
+Each request names the model with Ollama's local-only qualifier and caps its
+context at 32,768 tokens or the lower limit known from the model or host. Output
+is limited to a quarter of that window at most. Ollama rejects overlong requests
+without dropping messages or tool output. `host.cookbookApp(tenantId)` projects navigation through the
 same gate. Only pass the trusted session tenant. Direct model URLs must resolve
 an entry from that projection before rendering.
 

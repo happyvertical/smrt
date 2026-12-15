@@ -198,6 +198,7 @@ describe('mountAssistantRoutes defaults (#3414)', () => {
     setInferenceResolver(undefined);
     smrtConfig.reset();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
     clearRuntimeConfig();
     for (const key of AI_ENV) {
       if (savedEnv[key] === undefined) delete process.env[key];
@@ -440,6 +441,208 @@ describe('mountAssistantRoutes defaults (#3414)', () => {
   // ---- ai from smrt.config -------------------------------------------------
 
   describe('ai default', () => {
+    function stubOllamaMetadata(modelContext = 262_144, parameters?: string) {
+      const fetch = vi.fn().mockImplementation(async (url: string) =>
+        Response.json(
+          url.endsWith('/version')
+            ? { version: '0.40.22' }
+            : {
+                parameters,
+                model_info: {
+                  'general.architecture': 'qwen3',
+                  'qwen3.context_length': modelContext,
+                },
+              },
+        ),
+      );
+      vi.stubGlobal('fetch', fetch);
+      return fetch;
+    }
+
+    function useCookbookOllama(context: number | false, model = 'qwen3:4b') {
+      setInferenceResolver({
+        resolve: async (request) => ({
+          tierResolved: request.tier === 'auto' ? 'good' : request.tier,
+          target: {
+            provider: 'ollama',
+            baseUrl: 'http://127.0.0.1:11434',
+            apiKey: 'smrt-local',
+            model,
+            source: 'local',
+            params: { cookbookLocalOllamaContext: context },
+          },
+          via: 'resolver',
+        }),
+      });
+    }
+
+    it('bounds every native cookbook Ollama round and keeps the complete read result', async () => {
+      useCookbookOllama(65_536);
+      const metadata = stubOllamaMetadata();
+      const guidance = 'Answer the question with the available read tools.';
+      const client = scriptedAI([
+        callTool('assistant_route_tasks-read'),
+        text('There are no tasks.'),
+      ]);
+      const rounds: { messages: AIMessage[]; bytes: number }[] = [];
+      const chat = vi.fn((messages: AIMessage[], options?: ChatOptions) => {
+        rounds.push({
+          messages: structuredClone(messages),
+          bytes: Buffer.byteLength(
+            JSON.stringify({ messages, tools: options?.tools }),
+          ),
+        });
+        return client.chat(messages, options);
+      });
+      getAI.mockResolvedValue({ supportsStrictContext: true, chat });
+      const routes = mount({
+        ai: undefined,
+        allowedTools: [READ],
+        systemPrompt: guidance,
+        maxTokens: 16_384,
+      });
+      const thread = await createThread(routes, ownerA);
+      expect(
+        await events(await send(routes, thread, ownerA, 'ollama')),
+      ).toContainEqual(expect.objectContaining({ type: 'done' }));
+      expect(getAI).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          model: 'qwen3:4b',
+          contextLength: 32_768,
+          strictContext: true,
+          rejectRedirects: true,
+        }),
+      );
+      expect(chat).toHaveBeenCalledTimes(2);
+      expect(metadata).toHaveBeenNthCalledWith(
+        2,
+        'http://127.0.0.1:11434/api/show',
+        expect.objectContaining({
+          redirect: 'error',
+          body: '{"model":"qwen3:4b:local"}',
+        }),
+      );
+      for (const [messages, options] of chat.mock.calls) {
+        expect(options).toMatchObject({
+          model: 'qwen3:4b:local',
+          contextLength: 32_768,
+          strictContext: true,
+          maxTokens: 8192,
+          tools: [
+            expect.objectContaining({
+              function: expect.objectContaining({
+                name: 'assistant_route_tasks-read',
+              }),
+            }),
+          ],
+        });
+        expect(messages[0]).toMatchObject({ role: 'system' });
+      }
+      const [first, second] = rounds;
+      expect(second.messages.slice(0, first.messages.length)).toEqual(
+        first.messages,
+      );
+      expect(second.messages.at(-1)).toMatchObject({
+        role: 'tool',
+        content: expect.any(String),
+      });
+      // Synthetic request sizes only. These are bytes, before the model's tool
+      // template and tokenizer, so the daemon still checks exact capacity.
+      expect(first.bytes).toBeGreaterThan(Buffer.byteLength(guidance));
+      expect(second.bytes).toBeGreaterThan(first.bytes);
+    });
+
+    it('preserves smaller bounds and reports context overflow without provider text', async () => {
+      useCookbookOllama(16_384);
+      stubOllamaMetadata(8192, 'num_ctx                          6000\n');
+      const chat = vi.fn().mockRejectedValue(
+        Object.assign(new Error('synthetic provider prompt'), {
+          code: 'CONTEXT_LENGTH_EXCEEDED',
+        }),
+      );
+      getAI.mockResolvedValue({ supportsStrictContext: true, chat });
+      const routes = mount({ ai: undefined, maxTokens: 1234 });
+      const thread = await createThread(routes, ownerA);
+      const seen = await events(await send(routes, thread, ownerA, 'overflow'));
+      expect(seen).toContainEqual(
+        expect.objectContaining({
+          type: 'error',
+          code: 'local_ollama_context_exceeded',
+        }),
+      );
+      expect(JSON.stringify(seen)).not.toContain('synthetic provider prompt');
+      expect(chat).toHaveBeenCalledExactlyOnceWith(
+        expect.any(Array),
+        expect.objectContaining({
+          contextLength: 6000,
+          maxTokens: 1234,
+        }),
+      );
+    });
+
+    it.each([
+      [false, 'local_ollama_selection_required'],
+      [32_768, 'local_ollama_context_unsupported'],
+    ] as const)('sends nothing when local policy %s is unavailable', async (setting, code) => {
+      useCookbookOllama(setting);
+      const chat = vi.fn();
+      getAI.mockResolvedValue({ chat });
+      const routes = mount({ ai: undefined });
+      const thread = await createThread(routes, ownerA);
+      const response = await send(routes, thread, ownerA, 'closed');
+      expect(response.status).toBe(503);
+      expect(await response.json()).toMatchObject({ code });
+      expect(chat).not.toHaveBeenCalled();
+      expect(await storedMessages(routes, thread, ownerA)).toEqual([]);
+    });
+    it.each([
+      'qwen3:cloud',
+      'qwen3:4b-cloud',
+      'qwen3:4b:cloud:local',
+    ])('refuses cloud model name %s before contacting Ollama', async (model) => {
+      useCookbookOllama(32_768, model);
+      const metadata = stubOllamaMetadata();
+      const routes = mount({ ai: undefined });
+      const thread = await createThread(routes, ownerA);
+      const response = await send(routes, thread, ownerA, 'cloud');
+      expect(response.status).toBe(503);
+      expect(metadata).not.toHaveBeenCalled();
+      expect(getAI).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      'old',
+      'remote',
+    ] as const)('refuses %s daemon metadata before generation', async (kind) => {
+      useCookbookOllama(32_768);
+      const metadata = stubOllamaMetadata();
+      if (kind === 'old') {
+        metadata.mockResolvedValueOnce(Response.json({ version: '0.40.21' }));
+      } else {
+        metadata.mockResolvedValueOnce(Response.json({ version: '0.40.22' }));
+        metadata.mockResolvedValueOnce(
+          Response.json({
+            remote_host: 'https://remote.example',
+            model_info: {
+              'general.architecture': 'qwen3',
+              'qwen3.context_length': 8192,
+            },
+          }),
+        );
+      }
+      const chat = vi.fn();
+      getAI.mockResolvedValue({ supportsStrictContext: true, chat });
+      const routes = mount({ ai: undefined });
+      const thread = await createThread(routes, ownerA);
+      const response = await send(routes, thread, ownerA, 'unverified');
+      expect(response.status).toBe(503);
+      expect(await response.json()).toMatchObject({
+        code: 'local_ollama_model_unverified',
+      });
+      expect(metadata).toHaveBeenCalledTimes(kind === 'old' ? 1 : 2);
+      expect(chat).not.toHaveBeenCalled();
+    });
+
     it.each([
       'alternative',
       'unavailable',

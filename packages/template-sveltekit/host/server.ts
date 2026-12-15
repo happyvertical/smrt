@@ -254,6 +254,8 @@ export interface CookbookHostOptions {
   title?: string;
   /** Optional statically compiled recipe operations and their approved settings. */
   nativeRecipes?: NativeCookbookRecipeOptions;
+  /** A lower known context limit for the native cookbook's local Ollama model. */
+  localOllamaContextLength?: number;
   /** Opt-in first-run composition; owner sign-in remains runtime-owned. */
   onboarding?: boolean;
   assistant?: Pick<
@@ -467,7 +469,8 @@ export function createCookbookHost(options: CookbookHostOptions) {
       actor.tenantId !== principal.tenantId
     )
       return undefined;
-    const { localRevision } = allowUnselectedApiProbe.getStore()
+    const probing = allowUnselectedApiProbe.getStore();
+    const { localRevision } = probing
       ? {}
       : await readCookbookEngineBinding(
           await runtime.database(),
@@ -477,9 +480,27 @@ export function createCookbookHost(options: CookbookHostOptions) {
     const { selection, revision } = await resolveLocalChoice(principal);
     // A configured client can only come from the same accepted local snapshot.
     // This terminal result blocks vault, tier and environment fallbacks.
-    return localRevision && localRevision !== revision
-      ? { mode: 'local' }
-      : selection;
+    if (localRevision && localRevision !== revision) return { mode: 'local' };
+    if (
+      options.nativeRecipes &&
+      selection?.mode === 'local' &&
+      selection.target
+    ) {
+      return {
+        ...selection,
+        target: {
+          ...selection.target,
+          params: {
+            ...selection.target.params,
+            cookbookLocalOllamaContext:
+              probing || localRevision
+                ? (options.localOllamaContextLength ?? 32_768)
+                : false,
+          },
+        },
+      };
+    }
+    return selection;
   };
   const inference = createInferenceSettingsHost({
     database: () => runtime.database(),
@@ -2824,10 +2845,14 @@ export function createCookbookHost(options: CookbookHostOptions) {
             principal.tenantId,
             principal.userId,
           );
-          return binding.localRevision &&
-            binding.localRevision !== (await localChoiceRevision(principal))
-            ? null
-            : binding.engine;
+          if (
+            binding.localRevision ||
+            (options.nativeRecipes && binding.engine === 'api')
+          ) {
+            const revision = await localChoiceRevision(principal);
+            if (binding.localRevision !== revision) return null;
+          }
+          return binding.engine;
         },
         select: (engine) =>
           host.state.select(principal.tenantId, principal.userId, engine),
