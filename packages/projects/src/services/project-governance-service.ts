@@ -123,12 +123,16 @@ export class ProjectGovernanceService {
       const questions = await ProjectQuestionCollection.create({ db });
       const question = await withTenant({ tenantId: input.tenantId }, () =>
         questions.create({
-          ...(extra.id ? { id: extra.id } : {}),
+          ...(extra.id ? { id: extra.id, _insertOnly: true } : {}),
           visibility: input.visibility ?? 'internal',
           tenantId: input.tenantId,
           metaType: input.projectType,
           metaId: input.projectId,
           prompt,
+          externalProjectRef:
+            input.externalProjectRef === undefined
+              ? null
+              : JSON.stringify(input.externalProjectRef),
           // Unverified media references are never stored.
           questionOptions: serializeQuestionOptions(
             input.options === undefined

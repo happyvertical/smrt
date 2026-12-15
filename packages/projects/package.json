@@ -84,6 +84,7 @@
     "@happyvertical/logger": "catalog:",
     "@happyvertical/projects": "catalog:",
     "@happyvertical/repos": "catalog:",
+    "@happyvertical/smrt-attention": "workspace:*",
     "@happyvertical/smrt-config": "workspace:*",
     "@happyvertical/smrt-core": "workspace:*",
     "@happyvertical/smrt-prompts": "workspace:*",

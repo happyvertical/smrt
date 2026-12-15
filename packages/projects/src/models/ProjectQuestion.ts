@@ -1,3 +1,4 @@
+import { parseExternalProjectRef } from '@happyvertical/smrt-attention';
 import {
   field,
   SmrtPolymorphicAssociation,
@@ -5,6 +6,7 @@ import {
   smrt,
 } from '@happyvertical/smrt-core';
 import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
+import type { ExternalProjectRef } from '@happyvertical/smrt-types';
 import type {
   ProjectContextReference,
   ProjectGovernanceActorType,
@@ -34,6 +36,7 @@ export interface ProjectQuestionOptions
   ownerType?: ProjectGovernanceActorType | '';
   ownerId?: string;
   contextReferences?: ProjectContextReference[] | string;
+  externalProjectRef?: ExternalProjectRef | string | null;
   revision?: number;
   answeredAt?: Date | null;
 }
@@ -87,6 +90,12 @@ export class ProjectQuestion extends SmrtPolymorphicAssociation {
   /** JSON array; use getContextReferences()/setContextReferences(). */
   contextReferences = '[]';
 
+  /** JSON correlation snapshot set when asked. */
+  @field({ type: 'text', nullable: true })
+  readonly externalProjectRef: string | null = null;
+
+  #externalProjectRefAtAsk: string | null = null;
+
   revision = 1;
 
   @field({ type: 'datetime', nullable: true })
@@ -114,6 +123,12 @@ export class ProjectQuestion extends SmrtPolymorphicAssociation {
         ? serializeContextReferences(options.contextReferences)
         : options.contextReferences;
     }
+    if (options.externalProjectRef != null)
+      this.externalProjectRef =
+        typeof options.externalProjectRef === 'string'
+          ? options.externalProjectRef
+          : JSON.stringify(parseExternalProjectRef(options.externalProjectRef));
+    this.#externalProjectRefAtAsk = this.externalProjectRef;
     if (options.revision !== undefined) this.revision = options.revision;
     if (options.answeredAt !== undefined) this.answeredAt = options.answeredAt;
   }
@@ -141,7 +156,22 @@ export class ProjectQuestion extends SmrtPolymorphicAssociation {
     this.contextReferences = serializeContextReferences(value);
   }
 
+  getExternalProjectRef(): ExternalProjectRef | undefined {
+    if (this.externalProjectRef == null) return undefined;
+    return parseExternalProjectRef(JSON.parse(this.externalProjectRef));
+  }
+
+  override async loadDataFromDb(data: Record<string, unknown>): Promise<void> {
+    await super.loadDataFromDb(data);
+    this.#externalProjectRefAtAsk = this.externalProjectRef ?? null;
+  }
+
   protected override async validateBeforeSave(): Promise<void> {
+    if ((this.externalProjectRef ?? null) !== this.#externalProjectRefAtAsk)
+      throw new TypeError(
+        'Project question correlation cannot change after ask.',
+      );
+    this.getExternalProjectRef();
     this.questionOptions = serializeQuestionOptions(
       parseQuestionOptions(this.questionOptions),
     );

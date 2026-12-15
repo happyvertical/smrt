@@ -1,3 +1,4 @@
+import { parseExternalProjectRef } from '@happyvertical/smrt-attention';
 import {
   field,
   foreignKey,
@@ -15,6 +16,7 @@ import {
   TenantScoped,
   tenantId,
 } from '@happyvertical/smrt-tenancy';
+import type { ExternalProjectRef } from '@happyvertical/smrt-types';
 import { hasTrackerEvidence } from '../project-board-evidence.js';
 import { assertProjectTenant } from '../project-scope.js';
 import { getProjectTypeWriteRegistry } from '../project-type-scope.js';
@@ -69,9 +71,22 @@ export interface ProjectOptions extends SmrtObjectOptions, LegacyBoardOptions {
   kind?: ProjectKind | null;
   projectTypeKey?: string | null;
   capabilityOverrides?: string | null;
+  externalProjectRef?: ExternalProjectRef | null;
   tenantId?: string | null;
   parentId?: string | null;
   lifecycleState?: ProjectLifecycleState;
+}
+
+function normalizeExternalProjectRef(
+  value: unknown,
+): ExternalProjectRef | null {
+  if (value === null) return null;
+  try {
+    return parseExternalProjectRef(value);
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error;
+    throw new WriteInputError(error.message, 'VALIDATION_EXTERNAL_PROJECT_REF');
+  }
 }
 
 /** The canonical project header. Use ProjectBoard for tracker configuration. */
@@ -132,6 +147,13 @@ export class Project extends SmrtHierarchical {
   })
   capabilityOverrides: string | null = null;
 
+  @field({
+    type: 'json',
+    nullable: true,
+    description: 'Correlation coordinates in another product deployment.',
+  })
+  externalProjectRef: ExternalProjectRef | null = null;
+
   @field({ description: 'The lifecycle state of the project.' })
   lifecycleState: ProjectLifecycleState = 'draft';
 
@@ -148,6 +170,9 @@ export class Project extends SmrtHierarchical {
     this.kind = options.kind ?? null;
     this.projectTypeKey = options.projectTypeKey ?? null;
     this.capabilityOverrides = options.capabilityOverrides ?? null;
+    this.externalProjectRef = normalizeExternalProjectRef(
+      options.externalProjectRef ?? null,
+    );
     this.tenantId = options.tenantId ?? null;
     this.parentId = options.parentId ?? null;
     this.lifecycleState = options.lifecycleState ?? 'draft';
@@ -243,6 +268,10 @@ export class Project extends SmrtHierarchical {
 
   override async loadDataFromDb(data: Record<string, unknown>): Promise<void> {
     await super.loadDataFromDb(data);
+    this.externalProjectRef =
+      this.externalProjectRef == null
+        ? null
+        : parseExternalProjectRef(this.externalProjectRef);
     this.#storedTenant = this.tenantId;
     this.#pendingBoard = null;
   }
@@ -311,6 +340,9 @@ export class Project extends SmrtHierarchical {
   }
 
   protected override async validateBeforeSave(): Promise<void> {
+    this.externalProjectRef = normalizeExternalProjectRef(
+      this.externalProjectRef,
+    );
     const registry = getProjectTypeWriteRegistry(this.tenantId);
     let rejection: ValidationError | undefined;
     if (registry) {

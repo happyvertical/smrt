@@ -19,6 +19,12 @@ vi.mock('@happyvertical/projects', () => ({ getProject: vi.fn() }));
 
 const tenantA = '11111111-1111-4111-8111-111111111111';
 const tenantB = '22222222-2222-4222-8222-222222222222';
+const externalProjectRef = {
+  product: 'work',
+  tenantId: tenantB,
+  projectId: 'remote-project',
+  projectTypeKey: 'future-remote-type',
+};
 
 describe.each([
   'sqlite',
@@ -76,6 +82,111 @@ describe.each([
       projects.update(id, { lifecycleState: 'unknown' as never }),
     ).rejects.toThrow(/lifecycle state/);
     expect((await projects.get(id))?.tenantId).toBe(tenantA);
+  });
+
+  it('round-trips optional correlation through authorized Project creates and updates', async () => {
+    const created = await withTenant({ tenantId: tenantA }, () =>
+      projects.create({ title: 'Cross-deployment', externalProjectRef }),
+    );
+    const id = created.id as string;
+    expect(created.externalProjectRef).toEqual(externalProjectRef);
+    expect(created.tenantId).toBe(tenantA);
+    expect(created.projectTypeKey).toBeNull();
+    expect(await created.getBoard()).toBeNull();
+    expect(created.toJSON()).toMatchObject({ externalProjectRef });
+
+    const reload = () =>
+      withTenant({ tenantId: tenantA }, () =>
+        projects.get(id, { cache: false }),
+      );
+    expect((await reload())?.externalProjectRef).toEqual(externalProjectRef);
+    expect(
+      await withTenant({ tenantId: tenantB }, () => projects.get(id)),
+    ).toBeNull();
+    expect(
+      await withTenant({ tenantId: tenantB }, () =>
+        projects.update(id, { externalProjectRef: null }),
+      ),
+    ).toBeNull();
+
+    const updated = {
+      product: 'work',
+      tenantId: tenantB,
+      projectId: 'replacement',
+    };
+    await expect(
+      withTenant({ tenantId: tenantA }, () =>
+        projects.update(id, {
+          externalProjectRef: updated,
+          projectTypeKey: 'job',
+        }),
+      ),
+    ).rejects.toMatchObject({
+      code: 'VALIDATION_PROJECT_TYPE_AUTHORITY_REQUIRED',
+    });
+    expect((await reload())?.externalProjectRef).toEqual(externalProjectRef);
+    await withTenant({ tenantId: tenantA }, () =>
+      projects.update(id, { externalProjectRef: updated }),
+    );
+    expect((await reload())?.externalProjectRef).toEqual(updated);
+    await withTenant({ tenantId: tenantA }, () =>
+      projects.update(id, { externalProjectRef: null }),
+    );
+    expect((await reload())?.externalProjectRef).toBeNull();
+    const legacy = await withTenant({ tenantId: tenantA }, () =>
+      projects.create({ title: 'Unlinked' }),
+    );
+    expect(legacy.externalProjectRef).toBeNull();
+  });
+
+  it('rejects malformed correlation on create, update and hydration without persisting partial changes', async () => {
+    const create = (input: Parameters<typeof projects.create>[0]) =>
+      withTenant({ tenantId: tenantA }, () => projects.create(input));
+    for (const malformed of [
+      { ...externalProjectRef, tenantId: '/invalid' },
+      { ...externalProjectRef, projectId: undefined },
+      { ...externalProjectRef, unknown: true },
+      [externalProjectRef],
+      JSON.stringify(externalProjectRef),
+    ]) {
+      await expect(
+        create({
+          title: 'Invalid',
+          projectId: 'must-not-create-a-board',
+          externalProjectRef: malformed as typeof externalProjectRef,
+        }),
+      ).rejects.toThrow(/external project reference/i);
+    }
+    expect(await projects.findByTitle('Invalid')).toBeNull();
+    expect(
+      await boards.findByProviderProjectId('must-not-create-a-board', tenantA),
+    ).toBeNull();
+
+    const created = await create({ title: 'Keep', externalProjectRef });
+    const id = created.id as string;
+    const malformed = { ...externalProjectRef, projectId: 'unsafe/path' };
+    await expect(
+      withTenant({ tenantId: tenantA }, () =>
+        projects.update(id, {
+          title: 'Changed',
+          externalProjectRef: malformed,
+        }),
+      ),
+    ).rejects.toThrow(/external project reference/i);
+    expect(await projects.get(id, { cache: false })).toMatchObject({
+      title: 'Keep',
+      externalProjectRef,
+    });
+    await db.query(
+      'UPDATE projects SET external_project_ref = ? WHERE id = ?',
+      JSON.stringify(malformed),
+      id,
+    );
+    await expect(
+      withTenant({ tenantId: tenantA }, () =>
+        projects.get(id, { cache: false }),
+      ),
+    ).rejects.toThrow(/external project reference/i);
   });
 
   it('enforces tenant-safe hierarchy through create, update and moveTo', async () => {

@@ -1,5 +1,7 @@
 import { isLocalHref } from './local-href.js';
 
+export type { ExternalProjectRef } from '@happyvertical/smrt-types';
+
 export {
   DEFAULT_DURABLE_ATTENTION_ACTION_PREFIX,
   DURABLE_ATTENTION_MAX_FEED_BYTES,
@@ -11,12 +13,19 @@ export {
   type DurableAttentionAuthority,
   type DurableAttentionFeed,
   type DurableAttentionItem,
+  type DurableAttentionUrgency,
   durableAttentionActionHref,
-  isDurableAttentionId,
-  isDurableAttentionSourceId,
   parseDurableAttentionActionHref,
   parseDurableAttentionFeed,
 } from './durable.js';
+export {
+  isDurableAttentionId,
+  isDurableAttentionSourceId,
+} from './durable-wire-values.js';
+export {
+  externalProjectRefSchema,
+  parseExternalProjectRef,
+} from './external-project-ref.js';
 
 export interface AttentionRecipient {
   readonly type: 'human' | 'agent';
