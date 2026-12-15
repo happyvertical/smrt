@@ -1040,13 +1040,17 @@ describe('smrt-projects models', () => {
       const fake = projectClient();
       vi.mocked(getProject).mockResolvedValue(fake);
 
-      project.lastSyncedAt = new Date();
+      const board = await project.getBoard();
+      if (!board) throw new Error('Expected a board');
+      board.lastSyncedAt = new Date();
+      await board.save();
       await project.sync();
       expect(getProject).not.toHaveBeenCalled();
       expect(fake.getProject).not.toHaveBeenCalled();
 
       await project.sync({ force: true });
-      expect(project.title).toBe('Synced project');
+      expect(project.title).toBe('old');
+      expect((await project.getBoard())?.title).toBe('Synced project');
       expect(project.statuses.map((s) => s.name)).toEqual(['Todo', 'Done']);
     });
 
@@ -1132,7 +1136,9 @@ describe('smrt-projects models', () => {
           listStatuses: vi.fn(async () => [{ name: 'Todo' }, { name: 'Done' }]),
         }),
       );
-      const doSpy = vi.spyOn(project, 'do').mockResolvedValue('Healthy board.');
+      const board = await project.getBoard();
+      if (!board) throw new Error('Expected a board');
+      const doSpy = vi.spyOn(board, 'do').mockResolvedValue('Healthy board.');
 
       expect(await project.analyzeHealth()).toBe('Healthy board.');
       const prompt = doSpy.mock.calls[0]?.[0] as string;

@@ -1,3 +1,5 @@
+import type { ExternalProjectRef } from '@happyvertical/smrt-types';
+
 export type ProjectQuestionStatus =
   | 'open'
   | 'answered'
@@ -50,6 +52,7 @@ export interface ProjectGovernanceOwner {
 
 export interface ProjectQuestionCreateInput extends ProjectGovernanceScope {
   prompt: string;
+  externalProjectRef?: ExternalProjectRef;
   /** Single-choice suggestions; Other is supplied by the service. */
   options?: ProjectQuestionOption[];
   owner?: ProjectGovernanceOwner | null;

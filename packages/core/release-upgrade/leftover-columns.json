@@ -1,1 +1,56 @@
-[]
+[
+  {
+    "table": "projects",
+    "column": "fields",
+    "since": "0.78.10",
+    "reason": "Legacy tracker data retained for the additive ProjectBoard backfill and coordinated rollback (#6251)."
+  },
+  {
+    "table": "projects",
+    "column": "last_synced_at",
+    "since": "0.78.10",
+    "reason": "Legacy tracker data retained for the additive ProjectBoard backfill and coordinated rollback (#6251)."
+  },
+  {
+    "table": "projects",
+    "column": "project_id",
+    "since": "0.78.10",
+    "reason": "Legacy tracker data retained for the additive ProjectBoard backfill and coordinated rollback (#6251)."
+  },
+  {
+    "table": "projects",
+    "column": "project_number",
+    "since": "0.78.10",
+    "reason": "Legacy tracker data retained for the additive ProjectBoard backfill and coordinated rollback (#6251)."
+  },
+  {
+    "table": "projects",
+    "column": "provider_type",
+    "since": "0.78.10",
+    "reason": "Legacy tracker data retained for the additive ProjectBoard backfill and coordinated rollback (#6251)."
+  },
+  {
+    "table": "projects",
+    "column": "status_field_id",
+    "since": "0.78.10",
+    "reason": "Legacy tracker data retained for the additive ProjectBoard backfill and coordinated rollback (#6251)."
+  },
+  {
+    "table": "projects",
+    "column": "status_options",
+    "since": "0.78.10",
+    "reason": "Legacy tracker data retained for the additive ProjectBoard backfill and coordinated rollback (#6251)."
+  },
+  {
+    "table": "projects",
+    "column": "statuses",
+    "since": "0.78.10",
+    "reason": "Legacy tracker data retained for the additive ProjectBoard backfill and coordinated rollback (#6251)."
+  },
+  {
+    "table": "projects",
+    "column": "token_config_key",
+    "since": "0.78.10",
+    "reason": "Legacy tracker data retained for the additive ProjectBoard backfill and coordinated rollback (#6251)."
+  }
+]

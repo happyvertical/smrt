@@ -6,6 +6,7 @@ export { CommentCollection } from './Comments';
 export { DevelopmentRequestHistoryCollection } from './DevelopmentRequestHistories';
 export { DevelopmentRequestCollection } from './DevelopmentRequests';
 export { IssueCollection } from './Issues';
+export * from './ProjectBoards.js';
 export { ProjectDecisionCollection } from './ProjectDecisions';
 export { ProjectGovernanceEventCollection } from './ProjectGovernanceEvents';
 export { ProjectIntegrationAuditCollection } from './ProjectIntegrationAudits';

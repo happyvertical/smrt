@@ -9143,14 +9143,20 @@
     },
     {
       "objectRef": "@happyvertical/smrt-projects:Project",
+      "field": "capabilityOverrides",
+      "labelKey": "projects.fields.Project.capabilityOverrides.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:Project",
       "field": "description",
       "labelKey": "projects.fields.Project.description.label",
       "synthetic": false
     },
     {
       "objectRef": "@happyvertical/smrt-projects:Project",
-      "field": "fields",
-      "labelKey": "projects.fields.Project.fields.label",
+      "field": "externalProjectRef",
+      "labelKey": "projects.fields.Project.externalProjectRef.label",
       "synthetic": false
     },
     {
@@ -9161,8 +9167,8 @@
     },
     {
       "objectRef": "@happyvertical/smrt-projects:Project",
-      "field": "lastSyncedAt",
-      "labelKey": "projects.fields.Project.lastSyncedAt.label",
+      "field": "lifecycleState",
+      "labelKey": "projects.fields.Project.lifecycleState.label",
       "synthetic": false
     },
     {
@@ -9173,50 +9179,20 @@
     },
     {
       "objectRef": "@happyvertical/smrt-projects:Project",
-      "field": "projectId",
-      "labelKey": "projects.fields.Project.projectId.label",
+      "field": "parentId",
+      "labelKey": "projects.fields.Project.parentId.label",
       "synthetic": false
     },
     {
       "objectRef": "@happyvertical/smrt-projects:Project",
-      "field": "projectNumber",
-      "labelKey": "projects.fields.Project.projectNumber.label",
-      "synthetic": false
-    },
-    {
-      "objectRef": "@happyvertical/smrt-projects:Project",
-      "field": "providerType",
-      "labelKey": "projects.fields.Project.providerType.label",
-      "synthetic": false
-    },
-    {
-      "objectRef": "@happyvertical/smrt-projects:Project",
-      "field": "statuses",
-      "labelKey": "projects.fields.Project.statuses.label",
-      "synthetic": false
-    },
-    {
-      "objectRef": "@happyvertical/smrt-projects:Project",
-      "field": "statusFieldId",
-      "labelKey": "projects.fields.Project.statusFieldId.label",
-      "synthetic": false
-    },
-    {
-      "objectRef": "@happyvertical/smrt-projects:Project",
-      "field": "statusOptions",
-      "labelKey": "projects.fields.Project.statusOptions.label",
+      "field": "projectTypeKey",
+      "labelKey": "projects.fields.Project.projectTypeKey.label",
       "synthetic": false
     },
     {
       "objectRef": "@happyvertical/smrt-projects:Project",
       "field": "title",
       "labelKey": "projects.fields.Project.title.label",
-      "synthetic": false
-    },
-    {
-      "objectRef": "@happyvertical/smrt-projects:Project",
-      "field": "tokenConfigKey",
-      "labelKey": "projects.fields.Project.tokenConfigKey.label",
       "synthetic": false
     },
     {
@@ -16627,6 +16603,7 @@
     "@happyvertical/smrt-projects:Issue",
     "@happyvertical/smrt-projects:Label",
     "@happyvertical/smrt-projects:Project",
+    "@happyvertical/smrt-projects:ProjectBoard",
     "@happyvertical/smrt-projects:ProjectIntegration",
     "@happyvertical/smrt-projects:ProjectRepository",
     "@happyvertical/smrt-projects:PullRequest",
@@ -16988,6 +16965,12 @@
       "child": "@happyvertical/smrt-profiles:ProfileRelationship",
       "singular": "profiles.models.ProfileRelationship.contexts.profiles.models.Profile.label",
       "plural": "profiles.models.ProfileRelationship.contexts.profiles.models.Profile.plural_label"
+    },
+    {
+      "parent": "@happyvertical/smrt-projects:Project",
+      "child": "@happyvertical/smrt-projects:ProjectBoard",
+      "singular": "projects.models.ProjectBoard.contexts.projects.models.Project.label",
+      "plural": "projects.models.ProjectBoard.contexts.projects.models.Project.plural_label"
     },
     {
       "parent": "@happyvertical/smrt-projects:Project",

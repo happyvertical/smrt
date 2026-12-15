@@ -19,7 +19,8 @@ describe('project source runtime contract', () => {
       import { ObjectRegistry } from './packages/core/dist/index.js';
       await import('./packages/projects/src/index.ts');
       for (const [name, required] of Object.entries({
-        ProjectQuestion: ['prompt', 'ownerId', 'revision'],
+        Project: ['kind', 'projectTypeKey', 'capabilityOverrides', 'externalProjectRef'],
+        ProjectQuestion: ['prompt', 'ownerId', 'revision', 'externalProjectRef'],
         ProjectDecision: ['decisionOptions', 'outcome', 'rationale'],
         ProjectGovernanceEvent: ['actorId', 'fromOwnerId', 'toOwnerId'],
         ProjectSpecification: ['cookbook', 'revision'],
@@ -38,6 +39,46 @@ describe('project source runtime contract', () => {
       },
     );
     expect(output).toContain('source runtime fields registered');
+  });
+
+  it('registers board storage alongside the tracker recipe and keeps Project fields canonical', () => {
+    const manifest = JSON.parse(
+      readFileSync(
+        new URL('../manifest/manifest.json', import.meta.url),
+        'utf8',
+      ),
+    );
+    const project = manifest.objects['@happyvertical/smrt-projects:Project'];
+    const collection =
+      manifest.objects['@happyvertical/smrt-projects:ProjectCollection'];
+    const board = manifest.objects['@happyvertical/smrt-projects:ProjectBoard'];
+    expect(collection.schema).toEqual(project.schema);
+    expect(project.fields).not.toHaveProperty('projectId');
+    expect(project.fields).not.toHaveProperty('statuses');
+    expect(project.schema.columns.project_type_key).toMatchObject({
+      type: 'TEXT',
+      notNull: false,
+    });
+    expect(project.schema.columns.capability_overrides).toMatchObject({
+      type: 'TEXT',
+      notNull: false,
+    });
+    expect(project.schema.columns.external_project_ref).toMatchObject({
+      type: 'JSON',
+      notNull: false,
+    });
+    expect(
+      manifest.objects['@happyvertical/smrt-projects:ProjectQuestion'].schema
+        .columns.external_project_ref,
+    ).toMatchObject({ type: 'TEXT', notNull: false });
+    expect(board.schema.columns.project_id.type).toBe('UUID');
+    expect(board.schema.columns.provider_project_id.type).toBe('TEXT');
+    const recipe = manifest.recipes.find(
+      ({ id }: { id: string }) => id === 'projects.tracker',
+    );
+    expect(recipe.models).toContain(
+      '@happyvertical/smrt-projects:ProjectBoard',
+    );
   });
 
   it('ships portable source schema with nullable participant integration and title', () => {

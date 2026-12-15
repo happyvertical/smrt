@@ -63,7 +63,8 @@ await issue.rollback();
 | `ProjectRepository` | Link between a `Project` and a `Repository` with a `role` (`primary`, `shared-library`, `infrastructure`); many-to-many |
 | `Issue` | Issue/ticket (STI base). Methods: `sync()`, `incorporateFeedback()`, `rollback()`, `suggestLabels()`, `close()`, `addLabels()`, `addComment()` |
 | `PullRequest` | Pull request (STI subclass of Issue). Methods: `sync()`, `summarize()`, `merge()`, `markReady()`, `convertToDraft()`, `requestReviewers()`, `findLinkedIssue()` |
-| `Project` | Project board (GitHub Projects V2). Methods: `sync()`, `addItem()`, `moveItem()`, `listItems()`, `updateItemStatus()`, `analyzeHealth()` |
+| `Project` | Canonical project identity, tenant, title, kind, parent and lifecycle. |
+| `ProjectBoard` | Tracker configuration, provider metadata and item operations for a project. |
 | `ProjectQuestion` | A requested fact whose lifecycle is `open`, `answered`, `deferred`, or `superseded`. |
 | `ProjectDecision` | An owner choice with options, outcome, and rationale whose lifecycle is `open`, `decided`, `deferred`, or `superseded`. |
 | `ProjectGovernanceEvent` | Immutable question/decision history with actor, action, status transition, and revision. |
@@ -79,10 +80,75 @@ await issue.rollback();
 | `CommentCollection` | Standard CRUD (project-native issue comments) |
 | `IssueCollection` | `discover()`, `findByProject()`, `findByRepository()`, `findOpen()`, `findByLabel()`, `findByAssignee()`, `findNeedingReview()`, `findWithUnincorporatedFeedback()`, `batchSync()` |
 | `PullRequestCollection` | `discover()`, `findByRepository()`, `findOpen()`, `batchSync()` |
-| `ProjectCollection` | Standard CRUD, `findByTitle()` |
+| `ProjectCollection` | Standard CRUD, `findByTitle()`, provider compatibility helpers. |
+| `ProjectBoardCollection` | `resolve(projectId, tenantId)`, `findByProviderProjectId(providerProjectId, tenantId, providerType?)`. |
 | `ProjectQuestionCollection` | Tenant-safe project listing and lookup. |
 | `ProjectDecisionCollection` | Tenant-safe project listing and lookup. |
 | `ProjectGovernanceEventCollection` | Ordered history for a question or decision. |
+
+### Canonical projects and tracker boards
+
+`Project.id` is the existing UUID used by project questions, issues, repository
+links and domains. The project owns its title and lifecycle. It starts in
+`draft` and can be `operating`, `paused` or `archived`. Its optional
+`parentId` must identify an existing project in the same tenant. Global projects
+can have global parents. Cyclic parent assignments are rejected. A new project
+with a duplicate explicit slug and context in the same tenant raises a
+uniqueness error. When two titles produce the same slug, the second project
+gets a distinct derived slug. To edit an existing project, load it by ID or
+use `getOrUpsert` with its ID or exact slug and context.
+
+A project may have any number of `ProjectBoard` rows. A board's `projectId`
+references its canonical project, while `providerProjectId` is the provider's
+opaque board identifier. Use `project.getBoard()` for the only board or the unique
+board with `isDefault: true`. A boardless project returns null. Multiple boards
+without a unique default require an explicit choice. Use the board UUID or a
+provider-qualified lookup scoped to the owning tenant. A provider ID collision
+within the requested scope raises an error. A new board with an explicit
+slug and context already used by a board in that tenant raises a uniqueness
+error. Load the existing board by ID in its owning tenant to edit its metadata.
+
+Existing Project SDK item methods and generated Project CLI/MCP commands resolve
+their board using the same rule and keep their existing permission names. A
+server-side `ProjectCollection.create({ projectId: providerId, ... })` creates a
+project and its legacy default board together. For new code, create the header
+and pass its ID when creating a board via the board collection. Use board fields
+for provider metadata, including in queries. Sync records the provider's title
+on the board. The Project compatibility command fills empty canonical header
+values and preserves established values. Managed integrations keep their
+provider-ID binding and select a same-tenant match first, then a global match
+when the tenant has no match. Ambiguity fails before any provider call.
+
+Trusted maintenance jobs that use `syncAll`, `findWithItemsInStatus`,
+`findByProvider`, `getStatistics` or `getOrCreate` across tenants must run
+inside `withSystemContext(() => ...)` from `@happyvertical/smrt-tenancy`.
+Batch jobs use each selected project's owning tenant for provider operations.
+When a system lookup by provider ID matches boards in different scopes, choose
+an explicit tenant with `withTenant({ tenantId }, () => ...)` or load the board
+by UUID in its owning scope. A call with no context searches only global
+boards. If `getOrCreate` cannot find a global match in that mode, it requires
+an explicit context before creating anything. Use `withSystemContext` to
+create a global project for an unused provider ID, or `withTenant` to create
+one in a specific tenant.
+
+#### Existing databases
+
+Stop old tracker writers and run the host's normal `smrt db:migrate`. Then call
+`await migrateProjectBoards(db)` from `@happyvertical/smrt-projects` in the
+deployment's migration step before switching over application processes.
+The generated schema adds the board table and the canonical parent and lifecycle
+columns. The data migration copies rows with explicit tracker evidence, including
+incomplete configurations, and preserves separate rows when provider IDs
+collide. A migrated board with a missing provider ID needs configuration before
+calling the provider. Projects with only legacy defaults remain boardless.
+
+The copy and its migration marker commit together. If the copy fails, correct
+the reported problem and rerun it. Legacy columns remain in place for inspection
+and recovery and retain their values from before cutover. Changes after cutover
+write to the board table. Roll back before resuming writes using the host's
+pre-upgrade database backup and previous app build. After new writes, preserve
+the board data and reconcile it explicitly before restoring an older version,
+whose schema represents only one board per project.
 
 ### Project questions and decisions
 
@@ -356,6 +422,51 @@ This additive contract adds `question_options` and `selected_option_id` columns
 to `project_questions`, and `answer_selection` to `project_governance_events`.
 Consumers must run their normal manifest-driven database migration before using
 the new released surface. It introduces no new model or table.
+
+### Project correlation and Durable Attention
+
+Canonical projects can store the same optional `externalProjectRef` on create
+or update through the host's normal Project authorization. Set it to `null`
+to clear the link. A remote type key is independent of the local project type
+registry. Run the normal manifest-driven migration to add the nullable column
+to `projects`.
+
+Pass an optional `externalProjectRef` to `ProjectQuestionsService.ask`. The
+reference contains `product`, `tenantId`, `projectId`, and an optional
+`projectTypeKey` in the destination deployment. It is stored with the question
+and returned on reads. The ask authorizer receives the reference alongside the
+native target. A request-key retry must provide the same reference, including
+omission for an older unlinked question. Run the host's normal manifest-driven
+migration to add the nullable column to `project_questions`.
+
+For a system or agent raiser, use `askForAttempt` with a stable `cause` and a
+new `attempt` whenever the same cause starts a fresh execution or enters a
+new blocking state. Retries reuse both values. Call `supersede` with the
+question ID and observed revision when the cause stops blocking. The host
+authorizer must allow the distinct `supersede` action. Only open or deferred
+questions can be retired by automation, so a human answer can complete its
+effect. An identical authorized retry does not produce another history event.
+
+Mount `createProjectQuestionsAttentionSource({ service, resolveProject })` from
+`@happyvertical/smrt-projects/questions` in an opted-in durable producer. The
+source uses the verified grant's tenant and human subject, then checks the
+question's current assignment, pending state, and read permission. For grouped
+items, have `resolveProject` check local project access for that subject and
+return the matching-tenant project identity. Return `true` for an authorized
+projectless question or `null` to omit a question. If the resolver is omitted,
+items are projectless. Hosts route IDs prefixed with `project-question-` to
+their question handlers and reauthorize the native action for the user who
+opens it. A remote reference is a grouping hint which consumers verify against
+their own tenant and project permissions.
+
+For a Work and Ergot deployment, upgrade Work's consumer first. Verify that
+it can read both v2 feed shapes. Before grouping an item, Work checks the
+reference's product and tenant against the active destination and verifies the
+viewer's local project access. In Ergot, mount and verify the authorized native
+routes for project-backed and projectless questions before setting
+`emitExtendedFeed: true`. Keep extended emission disabled while a legacy
+consumer still reads that feed. To roll back, disable Ergot's extended emission
+before reverting the Work consumer.
 
 ## Localization
 

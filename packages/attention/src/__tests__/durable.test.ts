@@ -6,14 +6,17 @@ import {
   DURABLE_ATTENTION_RESOURCE_PATH,
   DURABLE_ATTENTION_SCOPE,
   durableAttentionActionHref,
+  externalProjectRefSchema,
   isDurableAttentionId,
   isDurableAttentionSourceId,
   parseDurableAttentionActionHref,
   parseDurableAttentionFeed,
+  parseExternalProjectRef,
 } from '../index.js';
 
 const origin = 'https://product.example';
 const config = { origin };
+const projectlessConfig = { origin, allowProjectless: true };
 const coordinates = {
   companyId: 'Company_1',
   projectId: 'project~1',
@@ -36,6 +39,28 @@ const row = {
 };
 const feed = { authority, company, items: [row] };
 
+const projectlessCoordinates = { companyId: company.id, id: 'standalone-42' };
+const projectlessHref = `${origin}/app/attention/open/${company.id}/standalone-42`;
+const projectless = {
+  sourceId: row.sourceId,
+  id: projectlessCoordinates.id,
+  title: row.title,
+  href: projectlessHref,
+};
+const externalProjectRef = {
+  product: 'consumer-app',
+  tenantId: 'different-tenant',
+  projectId: 'different-project',
+  projectTypeKey: 'future-type',
+};
+const metadata = {
+  externalProjectRef,
+  kind: 'project-question',
+  raisedAt: '2028-02-28T07:08:09.000Z',
+  dueAt: '2028-02-29T08:09:10.123Z',
+  urgency: 'high',
+};
+
 describe('durable attention action links', () => {
   it('publishes the v2 resource, scope and default action route', () => {
     expect(DURABLE_ATTENTION_RESOURCE_PATH).toBe('/api/attention/v2');
@@ -43,6 +68,55 @@ describe('durable attention action links', () => {
     expect(DEFAULT_DURABLE_ATTENTION_ACTION_PREFIX).toBe('/app/attention/open');
     expect(durableAttentionActionHref(config, coordinates)).toBe(href);
     expect(parseDurableAttentionActionHref(href, config)).toEqual(coordinates);
+  });
+
+  it('distinguishes projectless actions from project actions by path length', () => {
+    expect(durableAttentionActionHref(config, projectlessCoordinates)).toBe(
+      projectlessHref,
+    );
+    expect(
+      parseDurableAttentionActionHref(projectlessHref, projectlessConfig),
+    ).toStrictEqual(projectlessCoordinates);
+    expect(parseDurableAttentionActionHref(projectlessHref, config)).toBeNull();
+    expect(
+      parseDurableAttentionActionHref(projectlessHref, {
+        ...config,
+        allowProjectless: false,
+      }),
+    ).toBeNull();
+    expect(
+      parseDurableAttentionActionHref(`${projectlessHref}/42`, config),
+    ).toStrictEqual({
+      companyId: company.id,
+      projectId: projectless.id,
+      id: '42',
+    });
+    expect(
+      durableAttentionActionHref(config, {
+        ...projectlessCoordinates,
+        projectId: '',
+      }),
+    ).toBeNull();
+  });
+
+  it.each([
+    (link: string) => `${link}?next=https://other.example`,
+    (link: string) => `${link}#fragment`,
+    (link: string) => `${link}/`,
+    (link: string) => link.replace('standalone-42', '..'),
+    (link: string) => link.replace('standalone-42', '%2e%2e'),
+    (link: string) => link.replace('standalone-42', 'id%2fother'),
+    (link: string) => link.replace('standalone-42', 'id\\other'),
+    (link: string) => link.replace('standalone-42', 'id\n'),
+    (link: string) =>
+      link.replace('product.example', 'product.example@other.example'),
+  ])('rejects unsafe projectless action URLs', (mutate) => {
+    expect(
+      parseDurableAttentionActionHref(
+        mutate(projectlessHref),
+        projectlessConfig,
+      ),
+    ).toBeNull();
   });
 
   it('uses an explicitly configured prefix and canonical origin with a port', () => {
@@ -150,6 +224,57 @@ describe('durable attention feed', () => {
     expect(
       parseDurableAttentionFeed({ ...feed, items: [] }, config).items,
     ).toEqual([]);
+  });
+
+  it('copies valid correlation metadata without changing local coordinates', () => {
+    const input = { ...feed, items: [row, { ...projectless, ...metadata }] };
+    const parsed = parseDurableAttentionFeed(input, config);
+    expect(parsed).toStrictEqual(input);
+    expect(parsed.items[1].externalProjectRef).not.toBe(externalProjectRef);
+    expect(
+      parseDurableAttentionActionHref(parsed.items[1].href, projectlessConfig),
+    ).toStrictEqual(projectlessCoordinates);
+  });
+
+  it.each([
+    { ...projectless, projectId: 'only-id' },
+    { ...projectless, projectName: 'Name without an ID' },
+    { ...projectless, projectId: null, projectName: null },
+    { ...projectless, href },
+    {
+      ...projectless,
+      href: projectlessHref.replace(company.id, externalProjectRef.tenantId),
+    },
+    { ...projectless, kind: 'Invalid Kind' },
+    { ...projectless, kind: 'a'.repeat(65) },
+    { ...projectless, raisedAt: '2028-02-29T12:00:00Z' },
+    { ...projectless, dueAt: '2027-02-29T12:00:00.000Z' },
+    { ...projectless, urgency: 'urgent' },
+    { ...projectless, externalProjectRef: null },
+    {
+      ...projectless,
+      externalProjectRef: { ...externalProjectRef, projectType: 'legacy-name' },
+    },
+  ])('fails closed when an extended item is malformed', (item) => {
+    expect(() =>
+      parseDurableAttentionFeed({ ...feed, items: [row, item] }, config),
+    ).toThrow(TypeError);
+  });
+
+  it('rejects a repeated projectless action across registered sources', () => {
+    expect(() =>
+      parseDurableAttentionFeed(
+        {
+          ...feed,
+          items: [
+            row,
+            projectless,
+            { ...projectless, sourceId: 'another-source' },
+          ],
+        },
+        config,
+      ),
+    ).toThrow(TypeError);
   });
 
   it('accepts exactly the item and display text limits', () => {
@@ -270,5 +395,42 @@ describe('durable attention feed', () => {
     expect(() => parseDurableAttentionFeed(input, config)).toThrow(
       'Invalid durable attention feed',
     );
+  });
+});
+
+describe('external project reference', () => {
+  it('accepts opaque bounded coordinates and an optional unknown type key', () => {
+    const reference = {
+      product: 'p'.repeat(64),
+      tenantId: 'T'.repeat(128),
+      projectId: 'P.1_~-',
+    };
+    expect(parseExternalProjectRef(reference)).toStrictEqual(reference);
+    expect(parseExternalProjectRef(externalProjectRef)).toStrictEqual(
+      externalProjectRef,
+    );
+    expect(parseExternalProjectRef(externalProjectRef)).not.toBe(
+      externalProjectRef,
+    );
+    expect(externalProjectRefSchema.required).toStrictEqual([
+      'product',
+      'tenantId',
+      'projectId',
+    ]);
+    expect(externalProjectRefSchema.additionalProperties).toBe(false);
+  });
+
+  it.each([
+    null,
+    [],
+    { ...externalProjectRef, product: 'https://other.example' },
+    { ...externalProjectRef, tenantId: 'T'.repeat(129) },
+    { ...externalProjectRef, projectId: 'project%2fother' },
+    { ...externalProjectRef, projectTypeKey: 'P'.repeat(65) },
+    { ...externalProjectRef, projectTypeKey: undefined },
+    { ...externalProjectRef, projectId: undefined },
+    { ...externalProjectRef, secret: true },
+  ])('rejects a malformed destination reference', (value) => {
+    expect(() => parseExternalProjectRef(value)).toThrow(TypeError);
   });
 });

@@ -442,6 +442,16 @@ export const fieldSpanishMessages: readonly ApplicationMessage[] = [
     template: 'Estado',
   },
   {
+    key: 'projects.fields.Project.capabilityOverrides.description',
+    locale: 'es',
+    template: 'Funciones activadas o desactivadas para este proyecto.',
+  },
+  {
+    key: 'projects.fields.Project.capabilityOverrides.label',
+    locale: 'es',
+    template: 'Ajustes de funciones',
+  },
+  {
     key: 'projects.fields.Project.description.description',
     locale: 'es',
     template: 'De qué trata el proyecto.',
@@ -450,6 +460,17 @@ export const fieldSpanishMessages: readonly ApplicationMessage[] = [
     key: 'projects.fields.Project.description.label',
     locale: 'es',
     template: 'Descripción',
+  },
+  {
+    key: 'projects.fields.Project.externalProjectRef.description',
+    locale: 'es',
+    template:
+      'El proyecto correspondiente en otro producto, si está vinculado.',
+  },
+  {
+    key: 'projects.fields.Project.externalProjectRef.label',
+    locale: 'es',
+    template: 'Proyecto externo',
   },
   {
     key: 'projects.fields.Project.fields.label',
@@ -473,6 +494,17 @@ export const fieldSpanishMessages: readonly ApplicationMessage[] = [
     template: 'Última sincronización completada',
   },
   {
+    key: 'projects.fields.Project.lifecycleState.description',
+    locale: 'es',
+    template:
+      'Indica si el proyecto está en borrador, activo, en pausa o archivado.',
+  },
+  {
+    key: 'projects.fields.Project.lifecycleState.label',
+    locale: 'es',
+    template: 'Estado del proyecto',
+  },
+  {
     key: 'projects.fields.Project.owner.description',
     locale: 'es',
     template: 'Quién es responsable del proyecto o lo dirige.',
@@ -483,6 +515,17 @@ export const fieldSpanishMessages: readonly ApplicationMessage[] = [
     template: 'Responsable',
   },
   {
+    key: 'projects.fields.Project.parentId.description',
+    locale: 'es',
+    template:
+      'El proyecto más amplio al que pertenece este proyecto, si lo hay.',
+  },
+  {
+    key: 'projects.fields.Project.parentId.label',
+    locale: 'es',
+    template: 'Proyecto principal',
+  },
+  {
     key: 'projects.fields.Project.projectId.label',
     locale: 'es',
     template: 'ID del proyecto',
@@ -491,6 +534,17 @@ export const fieldSpanishMessages: readonly ApplicationMessage[] = [
     key: 'projects.fields.Project.projectNumber.label',
     locale: 'es',
     template: 'Número del proyecto',
+  },
+  {
+    key: 'projects.fields.Project.projectTypeKey.description',
+    locale: 'es',
+    template:
+      'El tipo de proyecto que determina sus funciones predeterminadas.',
+  },
+  {
+    key: 'projects.fields.Project.projectTypeKey.label',
+    locale: 'es',
+    template: 'Tipo de proyecto',
   },
   {
     key: 'projects.fields.Project.providerType.label',
@@ -716,6 +770,165 @@ export const fieldSpanishMessages: readonly ApplicationMessage[] = [
     key: 'projects.fields.ProjectGovernanceEvent.value.label',
     locale: 'es',
     template: 'Valor',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.description.description',
+    locale: 'es',
+    template: 'Para qué se utiliza el tablero.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.description.label',
+    locale: 'es',
+    template: 'Descripción',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.fields.description',
+    locale: 'es',
+    template:
+      'La información adicional que el servicio de seguimiento registra para los elementos de este tablero.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.fields.label',
+    locale: 'es',
+    template: 'Campos personalizados',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.isDefault.description',
+    locale: 'es',
+    template: 'Usa este tablero cuando no se elige uno específico.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.isDefault.label',
+    locale: 'es',
+    template: 'Tablero predeterminado',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.lastSyncedAt.description',
+    locale: 'es',
+    template:
+      'Cuándo se actualizó por última vez la información del tablero desde el servicio de seguimiento.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.lastSyncedAt.label',
+    locale: 'es',
+    template: 'Última sincronización',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.owner.description',
+    locale: 'es',
+    template:
+      'La persona u organización propietaria del tablero en el servicio de seguimiento.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.owner.label',
+    locale: 'es',
+    template: 'Propietario',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.projectId.description',
+    locale: 'es',
+    template: 'El proyecto al que pertenece este tablero.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.projectId.label',
+    locale: 'es',
+    template: 'Proyecto',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.projectNumber.description',
+    locale: 'es',
+    template:
+      'El número que el servicio de seguimiento muestra para este tablero.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.projectNumber.label',
+    locale: 'es',
+    template: 'Número del tablero',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.providerProjectId.description',
+    locale: 'es',
+    template:
+      'El identificador que el servicio de seguimiento asigna al tablero.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.providerProjectId.label',
+    locale: 'es',
+    template: 'Identificador del tablero',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.providerType.description',
+    locale: 'es',
+    template: 'El servicio que aloja el tablero.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.providerType.label',
+    locale: 'es',
+    template: 'Servicio de seguimiento',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.statusFieldId.description',
+    locale: 'es',
+    template:
+      'El campo del servicio de seguimiento que determina la etapa de un elemento.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.statusFieldId.label',
+    locale: 'es',
+    template: 'Identificador del campo de estado',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.statusOptions.description',
+    locale: 'es',
+    template:
+      'Relaciona cada etapa visible con su opción en el servicio de seguimiento.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.statusOptions.label',
+    locale: 'es',
+    template: 'Correspondencias de estados',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.statuses.description',
+    locale: 'es',
+    template: 'Las etapas disponibles para el trabajo de este tablero.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.statuses.label',
+    locale: 'es',
+    template: 'Estados',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.title.description',
+    locale: 'es',
+    template:
+      'El nombre que el servicio de seguimiento muestra para este tablero.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.title.label',
+    locale: 'es',
+    template: 'Título',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.tokenConfigKey.description',
+    locale: 'es',
+    template:
+      'El nombre del ajuste que proporciona la credencial para conectarse al tablero.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.tokenConfigKey.label',
+    locale: 'es',
+    template: 'Ajuste de conexión',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.url.description',
+    locale: 'es',
+    template: 'Un enlace para abrir el tablero en el servicio de seguimiento.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.url.label',
+    locale: 'es',
+    template: 'Enlace al tablero',
   },
   {
     key: 'projects.fields.ProjectIntegration.capabilities.label',

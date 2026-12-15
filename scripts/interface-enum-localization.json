@@ -5304,10 +5304,10 @@
     },
     {
       "package": "projects",
-      "objectRef": "@happyvertical/smrt-projects:Project",
+      "objectRef": "@happyvertical/smrt-projects:ProjectBoard",
       "field": "providerType",
-      "sourcePath": "packages/projects/src/models/Project.ts",
-      "sourceSha256": "38d131f5b4f4d7d5d2464a275b4adee09cf301195e24b9ecdd0503dea3cbfbea",
+      "sourcePath": "packages/projects/src/models/ProjectBoard.ts",
+      "sourceSha256": "df251c8c0a2baa3d5dc07320054ca5e426c6fbb2112203413de52c2f3810dad5",
       "values": [
         "github",
         "jira",
@@ -5315,10 +5315,10 @@
         "zenhub"
       ],
       "keys": [
-        "projects.fields.Project.providerType.values.github.label",
-        "projects.fields.Project.providerType.values.jira.label",
-        "projects.fields.Project.providerType.values.linear.label",
-        "projects.fields.Project.providerType.values.zenhub.label"
+        "projects.fields.ProjectBoard.providerType.values.github.label",
+        "projects.fields.ProjectBoard.providerType.values.jira.label",
+        "projects.fields.ProjectBoard.providerType.values.linear.label",
+        "projects.fields.ProjectBoard.providerType.values.zenhub.label"
       ]
     },
     {

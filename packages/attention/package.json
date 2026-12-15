@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-attention",
-  "version": "0.78.10",
+  "version": "0.78.11",
   "description": "Tenant- and recipient-scoped attention projection with shared Svelte components",
   "type": "module",
   "engines": {
@@ -24,6 +24,9 @@
     "test": "vitest run",
     "typecheck": "svelte-check --tsconfig tsconfig.json",
     "verify:pack": "node ../../scripts/verify-package-types-exports.js ."
+  },
+  "dependencies": {
+    "@happyvertical/smrt-types": "workspace:*"
   },
   "peerDependencies": {
     "svelte": "^5.57.1"

@@ -1078,6 +1078,9 @@
       "@happyvertical/smrt-projects/playground": [
         "./packages/projects/src/playground.ts"
       ],
+      "@happyvertical/smrt-projects/project-types": [
+        "./packages/projects/src/project-types.ts"
+      ],
       "@happyvertical/smrt-projects/questions": [
         "./packages/projects/src/questions.ts"
       ],

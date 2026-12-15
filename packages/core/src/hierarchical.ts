@@ -124,6 +124,14 @@ export class SmrtHierarchical extends SmrtObject {
   }
 
   /**
+   * Additional conditions every traversal must enforce for this instance.
+   * Override for an ownership boundary that also applies to system reads.
+   */
+  protected _hierarchyWhere(): Record<string, string | null> | undefined {
+    return undefined;
+  }
+
+  /**
    * The parent row, or `null` when this row is top-level.
    *
    * Single query. Returns the hydrated row (STI dispatch applies, so an
@@ -132,8 +140,15 @@ export class SmrtHierarchical extends SmrtObject {
   async getParent(): Promise<this | null> {
     if (!this.parentId) return null;
     const collection = await this._hierarchyCollection();
-    const parent = await collection.get({ id: this.parentId });
-    return parent as this | null;
+    const scope = this._hierarchyWhere();
+    if (scope) {
+      const [parent] = await collection.list({
+        where: { ...scope, id: this.parentId },
+        limit: 1,
+      });
+      return parent ?? null;
+    }
+    return (await collection.get({ id: this.parentId })) as this | null;
   }
 
   /**
@@ -143,7 +158,7 @@ export class SmrtHierarchical extends SmrtObject {
     if (!this.id) return [];
     const collection = await this._hierarchyCollection();
     const children = await collection.list({
-      where: { parentId: this.id },
+      where: { ...this._hierarchyWhere(), parentId: this.id },
     });
     return children as this[];
   }
@@ -193,6 +208,7 @@ export class SmrtHierarchical extends SmrtObject {
   async getDescendants(): Promise<this[]> {
     if (!this.id) return [];
     const collection = await this._hierarchyCollection();
+    const scope = this._hierarchyWhere();
     const descendants: this[] = [];
     const visited = new Set<string>([this.id]);
     let frontier: string[] = [this.id];
@@ -205,7 +221,7 @@ export class SmrtHierarchical extends SmrtObject {
       // overall ordering remains breadth-first.
       for (const idChunk of chunkArray(frontier, IN_LIST_CHUNK_SIZE)) {
         const children = (await collection.list({
-          where: { parentId: idChunk },
+          where: { ...scope, parentId: idChunk },
         })) as this[];
 
         for (const child of children) {
