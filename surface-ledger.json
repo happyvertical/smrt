@@ -1123,6 +1123,17 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-chat#./headless",
+    "issue": 6144,
+    "nearest": [
+      "@happyvertical/smrt-chat#.",
+      "@happyvertical/smrt-chat#./sveltekit",
+      "@happyvertical/smrt-chat#./internal/agent-runtime"
+    ],
+    "reason": "First-party Node workers need the existing model/tool turn with explicit host capabilities and live principal authorization through a supported entry independent of the HTTP route, room authoring bridge, and broad tool-loop configuration."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-chat#./helper-preferences",
     "grandfathered": true
   },

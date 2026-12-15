@@ -39,6 +39,7 @@ export default defineConfig(async ({ command, mode }) => {
         'assistant-conversations',
         'assistant-conversation-operations',
         'engines',
+        'headless',
         // Internal agent-runtime surface (S5 #1392): emitted under a dedicated
         // subpath, NOT folded into the package index, so only trusted in-process
         // agent runtimes opt into `sendAgentReply`.
