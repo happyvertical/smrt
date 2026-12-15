@@ -169,6 +169,81 @@ describe.each([
     });
   });
 
+  it('rejects duplicate event appends without overwriting history', async () => {
+    const items = await WorkItemCollection.create({ db });
+    const events = await WorkItemEventCollection.create({ db });
+    const originalOwner = await inTenant(createItem);
+    const alternateOwner = await inTenant(() =>
+      items.create({ title: 'Alternate owner' }),
+    );
+    const original = {
+      tenantId: tenant,
+      workItemId: originalOwner.id as string,
+      slug: 'event-with-explicit-key',
+      context: 'test-history',
+      version: 1,
+      type: 'title.changed',
+      actorId: 'actor-original',
+      correlationId: 'request-original',
+      data: JSON.stringify({ title: 'Original title' }),
+    };
+    const duplicate = {
+      ...original,
+      workItemId: alternateOwner.id as string,
+      version: 2,
+      type: 'body.changed',
+      actorId: 'actor-replacement',
+      correlationId: 'request-replacement',
+      data: JSON.stringify({ body: 'Attempted replacement' }),
+    };
+
+    await expect(events.create(original)).rejects.toThrow(/tenant/i);
+    await withTenant({ tenantId: other }, async () => {
+      await expect(
+        events.create({ ...original, tenantId: other }),
+      ).rejects.toThrow(/tenant/i);
+      expect(await events.list()).toEqual([]);
+    });
+
+    await inTenant(async () => {
+      const first = await events.create(original);
+      const id = first.id as string;
+      const initialRow = await db.get('work_item_events', { id });
+      expect(first).toMatchObject(original);
+      expect(initialRow).toMatchObject({ slug: original.slug, version: 1 });
+
+      await expect(events.create(duplicate)).rejects.toMatchObject({
+        code: 'VALIDATION_UNIQUE_CONSTRAINT',
+      });
+      expect(await db.get('work_item_events', { id })).toEqual(initialRow);
+
+      const distinct = { ...duplicate, slug: 'another-event' };
+      await expect(
+        db.transaction(async (tx) => {
+          const scoped = await WorkItemEventCollection.create({ db: tx });
+          await scoped.create(distinct);
+          await scoped.create(duplicate);
+        }),
+      ).rejects.toMatchObject({ code: 'VALIDATION_UNIQUE_CONSTRAINT' });
+      expect(await events.list()).toHaveLength(1);
+      expect(await db.get('work_item_events', { id })).toEqual(initialRow);
+
+      first.data = '{}';
+      await expect(first.save()).rejects.toMatchObject({
+        cause: expect.objectContaining({
+          message: expect.stringMatching(/append-only/i),
+        }),
+      });
+      await expect(first.delete()).rejects.toThrow(/append-only/i);
+
+      const appended = await events.create(distinct);
+      expect(appended.id).not.toBe(id);
+      expect(appended).toMatchObject(distinct);
+      expect(await events.list()).toHaveLength(2);
+      expect(await db.get('work_item_events', { id })).toEqual(initialRow);
+    });
+  });
+
   it('guards child ownership and preserves opaque origin identifiers', async () => {
     const item = await inTenant(createItem);
     const workItemId = item.id as string;

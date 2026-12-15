@@ -79,6 +79,7 @@ export class WorkItemEvent extends SmrtObject {
     }
     await validateWorkItemOwner(this.db, this.workItemId, this.tenantId);
     await super.validateBeforeSave();
+    this.requireInsertOnSave();
   }
 }
 

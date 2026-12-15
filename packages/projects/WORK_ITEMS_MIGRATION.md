@@ -18,6 +18,9 @@ The package manifest registers `RepositoryDiscussion` so both concrete
 classes inherit its fields and methods. The internal abstract class owns no
 table and offers no generated REST, CLI, or MCP operations.
 
+Work item events are append-only. An append with an existing key fails and
+leaves the recorded event unchanged.
+
 ## Upgrade an existing database
 
 1. Back up the database and stop the legacy issue, pull-request, and comment
