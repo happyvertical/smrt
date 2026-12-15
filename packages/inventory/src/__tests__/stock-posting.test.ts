@@ -1,0 +1,317 @@
+import { randomUUID } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { resolveDatabase } from '@happyvertical/smrt-core';
+import {
+  ProductCollection,
+  SkuCollection,
+} from '@happyvertical/smrt-products/collections';
+import {
+  disableTenancy,
+  enableTenancy,
+  withTenant,
+} from '@happyvertical/smrt-tenancy';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  createStockService,
+  InsufficientStockError,
+  StockOperationConflictError,
+  type StockReceiptInput,
+  type StockService,
+} from '../services/StockService.js';
+
+const pglite = process.env.SMRT_TEST_PGLITE === '1';
+
+describe(`transactional stock posting (${pglite ? 'PGlite' : 'SQLite'})`, () => {
+  let scratch: string;
+  let db: Awaited<ReturnType<typeof resolveDatabase>>;
+  let stock: StockService;
+  let tenantId: string;
+  let input: StockReceiptInput;
+
+  async function createTarget() {
+    const products = await ProductCollection.create({ db });
+    const skus = await SkuCollection.create({ db });
+    const product = await products.create({ name: 'Carrots' });
+    if (!product.id) throw new Error('Missing fixture product ID');
+    const sku = await skus.create({
+      productId: product.id,
+      code: randomUUID(),
+    });
+    const location = await stock.locations.create({
+      code: randomUUID(),
+      name: 'Receiving',
+    });
+    if (!sku.id || !location.id)
+      throw new Error('Missing fixture stock target ID');
+    return { skuId: sku.id, locationId: location.id };
+  }
+
+  beforeEach(async () => {
+    scratch = mkdtempSync(join(tmpdir(), 'stock-posting-'));
+    db = await resolveDatabase(
+      pglite
+        ? { type: 'pglite', url: 'memory://', dbid: randomUUID() }
+        : { type: 'sqlite', url: join(scratch, 'stock.db') },
+    );
+    stock = await createStockService({ db });
+    enableTenancy();
+    tenantId = randomUUID();
+    input = await withTenant({ tenantId }, async () => ({
+      ...(await createTarget()),
+      operationId: 'receipt-1',
+      qty: 10,
+      effectiveAt: '2025-09-17T00:00:00.000Z',
+      reasonCode: 'harvest',
+      sourceType: 'HarvestLog',
+      sourceId: 'plot-2',
+      actorProfileId: randomUUID(),
+      note: 'North field',
+    }));
+  });
+
+  afterEach(async () => {
+    disableTenancy();
+    await db?.close?.();
+    rmSync(scratch, { recursive: true, force: true });
+  });
+
+  it('writes dated attribution, persists replay, and refuses changed intent', async () => {
+    await withTenant({ tenantId }, async () => {
+      const result = await stock.postReceipt(input);
+      expect(result.effectiveAt).toBe(input.effectiveAt);
+      expect(Date.parse(result.recordedAt)).toBeGreaterThan(
+        Date.parse(result.effectiveAt),
+      );
+      const reopened = await createStockService({ db });
+      expect(
+        await reopened.postReceipt({
+          ...input,
+          effectiveAt: new Date(result.effectiveAt),
+        }),
+      ).toEqual(result);
+      await expect(reopened.postReceipt({ ...input, qty: 11 })).rejects.toThrow(
+        StockOperationConflictError,
+      );
+      await expect(
+        reopened.postCorrection({ ...input, delta: -1, reasonCode: 'count' }),
+      ).rejects.toThrow(StockOperationConflictError);
+      const correction = await reopened.postCorrection({
+        ...input,
+        operationId: 'correction-1',
+        delta: -1,
+        reasonCode: 'count',
+        effectiveAt: undefined,
+      });
+      expect(correction.recordedAt).toBe(correction.effectiveAt);
+      expect(
+        await reopened.postCorrection({
+          ...input,
+          operationId: 'correction-1',
+          delta: -1,
+          reasonCode: 'count',
+          effectiveAt: undefined,
+        }),
+      ).toEqual(correction);
+      const ledger = await reopened.movements.findBySku(input.skuId);
+      expect(ledger).toHaveLength(2);
+      expect(ledger.find(({ id }) => id === result.movementId)).toMatchObject({
+        reasonCode: 'harvest',
+        sourceType: 'HarvestLog',
+        sourceId: 'plot-2',
+        note: 'North field',
+        actorProfileId: input.actorProfileId,
+      });
+      expect(
+        Number(
+          (await reopened.levels.getLevel(input.skuId, input.locationId))?.qty,
+        ),
+      ).toBe(9);
+    });
+  });
+
+  it('rejects malformed and insufficient postings and keeps the refused ID reusable', async () => {
+    await withTenant({ tenantId }, async () => {
+      await expect(
+        stock.postReceipt({ ...input, operationId: ' ' }),
+      ).rejects.toThrow(/operation ID/);
+      await expect(
+        stock.postReceipt({ ...input, effectiveAt: 'bad date' }),
+      ).rejects.toThrow(/effective date/);
+      await expect(stock.postReceipt({ ...input, qty: 0 })).rejects.toThrow(
+        /positive/,
+      );
+      await expect(
+        stock.postCorrection({ ...input, delta: -1, reasonCode: '' }),
+      ).rejects.toThrow(/reason/);
+      const correction = { ...input, delta: -1, reasonCode: 'count' };
+      await expect(stock.postCorrection(correction)).rejects.toThrow(
+        InsufficientStockError,
+      );
+      expect(await stock.movements.findBySku(input.skuId)).toHaveLength(0);
+      await stock.postReceipt({ ...input, operationId: 'opening' });
+      await stock.postCorrection(correction);
+      expect(
+        Number(
+          (await stock.levels.getLevel(input.skuId, input.locationId))?.qty,
+        ),
+      ).toBe(9);
+    });
+  });
+
+  it('scopes both targets and replay to the ambient tenant', async () => {
+    await expect(stock.postReceipt(input)).rejects.toThrow(/active tenant/);
+    await withTenant({ tenantId }, () => stock.postReceipt(input));
+    await withTenant({ tenantId: randomUUID() }, async () => {
+      const targets = await createTarget();
+      await expect(stock.postReceipt(input)).rejects.toThrow(
+        /unavailable in this tenant/,
+      );
+      await expect(
+        stock.postReceipt({ ...input, skuId: targets.skuId }),
+      ).rejects.toThrow(/unavailable in this tenant/);
+      await expect(
+        stock.postReceipt({ ...input, locationId: targets.locationId }),
+      ).rejects.toThrow(/unavailable in this tenant/);
+      await stock.postReceipt({ ...input, ...targets });
+      expect(await stock.movements.findBySku(targets.skuId)).toHaveLength(1);
+    });
+  });
+
+  it('rolls back sibling business rows, the balance, movement, and replay record together', async () => {
+    await withTenant({ tenantId }, async () => {
+      const headerId = randomUUID();
+      const lineId = randomUUID();
+      let abortedMovementId: string | undefined;
+      await expect(
+        stock.withTransaction(async (tx) => {
+          // Real durable rows used as stand-ins for an application's header and line.
+          const headers = await ProductCollection.create({ db: tx.db });
+          const lines = await SkuCollection.create({ db: tx.db });
+          await headers.create({ id: headerId, name: 'Business transaction' });
+          await lines.create({ id: lineId, productId: headerId, code: lineId });
+          abortedMovementId = (await tx.postReceipt(input)).movementId;
+          throw new Error('business write failed');
+        }),
+      ).rejects.toThrow('business write failed');
+      const headers = await ProductCollection.create({ db });
+      const lines = await SkuCollection.create({ db });
+      expect(await headers.list({ where: { id: headerId } })).toHaveLength(0);
+      expect(await lines.list({ where: { id: lineId } })).toHaveLength(0);
+      expect(
+        await stock.levels.getLevel(input.skuId, input.locationId),
+      ).toBeNull();
+      expect(await stock.movements.findBySku(input.skuId)).toHaveLength(0);
+      const retry = await stock.postReceipt(input);
+      expect(retry.movementId).not.toBe(abortedMovementId);
+      expect(await stock.postReceipt(input)).toEqual(retry);
+    });
+  });
+
+  it('rolls back the enclosing transaction when its caller catches a failed posting', async () => {
+    await withTenant({ tenantId }, async () => {
+      await expect(
+        stock.withTransaction(
+          async (tx) => {
+            await tx.postReceipt(input);
+            await expect(
+              tx.postCorrection({
+                ...input,
+                operationId: 'short',
+                delta: -11,
+                reasonCode: 'count',
+              }),
+            ).rejects.toThrow(InsufficientStockError);
+          },
+          { requireTransaction: true },
+        ),
+      ).rejects.toThrow(InsufficientStockError);
+      expect(
+        await stock.levels.getLevel(input.skuId, input.locationId),
+      ).toBeNull();
+      expect(await stock.movements.findBySku(input.skuId)).toHaveLength(0);
+    });
+  });
+
+  it('refuses strict composition before running a callback on an adapter without transactions', async () => {
+    const transaction = db.transaction;
+    try {
+      db.transaction = undefined;
+      let reached = false;
+      await expect(
+        stock.withTransaction(
+          async () => {
+            reached = true;
+          },
+          { requireTransaction: true },
+        ),
+      ).rejects.toThrow(/requires a database transaction/);
+      expect(reached).toBe(false);
+      await withTenant({ tenantId }, async () => {
+        await expect(stock.postReceipt(input)).rejects.toThrow(
+          /requires a database transaction/,
+        );
+        expect(await stock.movements.findBySku(input.skuId)).toHaveLength(0);
+      });
+    } finally {
+      db.transaction = transaction;
+    }
+  });
+
+  it('persists one receipt under concurrent duplicate requests', async () => {
+    await withTenant({ tenantId }, async () => {
+      const overlap = await Promise.allSettled([
+        stock.postReceipt(input),
+        stock.postReceipt(input),
+      ]);
+      const result = await stock.postReceipt(input);
+      for (const attempt of overlap) {
+        if (attempt.status === 'fulfilled')
+          expect(attempt.value).toEqual(result);
+      }
+      expect(overlap.some(({ status }) => status === 'fulfilled')).toBe(true);
+      expect(await stock.movements.findBySku(input.skuId)).toHaveLength(1);
+      expect(
+        Number(
+          (await stock.levels.getLevel(input.skuId, input.locationId))?.qty,
+        ),
+      ).toBe(10);
+    });
+  });
+
+  it('rejects a second concurrent depletion and replays a matching retry', async () => {
+    await withTenant({ tenantId }, async () => {
+      await stock.postReceipt(input);
+      const results = await Promise.allSettled(
+        ['one', 'two'].map((operationId) =>
+          stock.postCorrection({
+            ...input,
+            operationId,
+            delta: -7,
+            reasonCode: 'count',
+          }),
+        ),
+      );
+      expect(
+        results.filter((result) => result.status === 'fulfilled'),
+      ).toHaveLength(1);
+      expect(
+        Number(
+          (await stock.levels.getLevel(input.skuId, input.locationId))?.qty,
+        ),
+      ).toBe(3);
+      const winningOperation =
+        results[0].status === 'fulfilled' ? 'one' : 'two';
+      expect(
+        await stock.postCorrection({
+          ...input,
+          operationId: winningOperation,
+          delta: -7,
+          reasonCode: 'count',
+        }),
+      ).toEqual(results.find((result) => result.status === 'fulfilled')?.value);
+      expect(await stock.movements.findBySku(input.skuId)).toHaveLength(2);
+    });
+  });
+});

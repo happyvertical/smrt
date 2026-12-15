@@ -34,7 +34,11 @@ export {
 export {
   createStockService,
   InsufficientStockError,
+  type StockCorrectionInput,
   type StockMutationOptions,
+  StockOperationConflictError,
+  type StockPostingResult,
+  type StockReceiptInput,
   StockService,
   type StockServiceOptions,
 } from './StockService.js';

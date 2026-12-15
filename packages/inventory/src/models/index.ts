@@ -22,3 +22,4 @@ export { LotStockLevel, type LotStockLevelOptions } from './LotStockLevel.js';
 export { LotUsage, type LotUsageOptions } from './LotUsage.js';
 export { StockLevel, type StockLevelOptions } from './StockLevel.js';
 export { StockMovement, type StockMovementOptions } from './StockMovement.js';
+export { StockOperationReceipt } from './StockOperationReceipt.js';

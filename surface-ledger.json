@@ -6663,6 +6663,16 @@
   },
   {
     "kind": "model",
+    "name": "@happyvertical/smrt-inventory:StockOperationReceipt",
+    "issue": 6272,
+    "nearest": [
+      "@happyvertical/smrt-inventory:StockMovement",
+      "@happyvertical/smrt-fields:FieldUsageReportReceipt"
+    ],
+    "reason": "Persist a tenant-scoped replay key and semantic fingerprint in the Inventory movement transaction."
+  },
+  {
+    "kind": "model",
     "name": "@happyvertical/smrt-jobs:ForgeDelivery",
     "grandfathered": true
   },
