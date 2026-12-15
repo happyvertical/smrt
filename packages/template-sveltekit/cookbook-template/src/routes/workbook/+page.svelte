@@ -51,7 +51,7 @@ const regions = $derived((data.upload?.regions ?? []).map((region) => ({
 })));
 
 function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
-  const query = new URLSearchParams(page.url.searchParams);
+  const query = new URLSearchParams(page.url.search);
   for (const key of query.keys()) if (key.startsWith('/')) query.delete(key);
   return '/workbook?' + (query.size ? query + '&' : '') + '/' + name;
 }

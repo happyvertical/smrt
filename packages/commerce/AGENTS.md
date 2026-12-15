@@ -33,10 +33,9 @@ language for end users and update them when a recipe's fields change. See
 [core recipes](../core/agents/recipes.md).
 
 QuickBooks for tenants (#5136-#5139): [connection](agents/accounting-connection.md), [mappings](agents/accounting-mapping.md), [live gate](agents/accounting-live-gate.md), [payment sync](agents/accounting-payment-sync.md).
-See [historical issued sales](agents/historical-sales.md) for exact original source
-money, immutable source children and combined historical/live customer funds.
-See [historical sales log](agents/historical-sales-log.md) for reviewed workbook
-sales, source row claims and separate historical totals.
+[Issued sales](agents/historical-sales.md) covers exact money, immutable rows
+and historical/live funds. [Workbook sales](agents/historical-sales-log.md)
+covers row claims and totals.
 See [payment allocation integrity](agents/payment-allocations.md) for atomic splits,
 retry identity, parent corrections and supported dialects.
 See [settlement accounts](agents/settlement-accounts.md) for the default per-tenant ledger and chart that lets `recordPayment` settle payments.
