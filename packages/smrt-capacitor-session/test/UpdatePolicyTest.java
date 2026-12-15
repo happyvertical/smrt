@@ -34,6 +34,27 @@ public final class UpdatePolicyTest {
         check(!ok(null, updates), "null url");
         check(!ok("file:///data/a.apk", updates), "file scheme");
 
+        check(ok("HTTPS://HEARTHED.ORG/download/android/a.apk", updates), "uppercase scheme and host");
+        check(ok("https://hearthed.org:443/download/android/a.apk", updates), "explicit default port");
+        check(!ok("https://hearthed.org:8443/download/android/a.apk", updates), "mismatched port");
+        check(!ok("https://hearthed.org/download/android/%2e%2e/account", updates), "encoded dots");
+        check(!ok("https://hearthed.org/download/android/%2E%2E/account", updates), "encoded dots upper case");
+        check(!ok("https://hearthed.org/download/android%2fa.apk", updates), "encoded slash");
+        check(!ok("https://hearthed.org/download/android\\..\\account", updates), "backslashes");
+        check(!ok("https://hearthed.org/anything.apk", Collections.singletonList("/")), "a / entry is refused");
+        check(!ok("https://hearthed.org/download/android/a.apk", java.util.Arrays.asList("/", "/other")), "a / entry among others grants nothing");
+        check(ok("https://hearthed.org/download/android/a.apk", java.util.Arrays.asList("/", "/download/android")), "other entries still work beside /");
+        check(ok("https://hearthed.org/download/android/a.apk?x=1#frag", updates), "query and fragment are kept");
+        check(!ok("https://hearthed.org/download/android/../x.apk?y=/download/android/", updates), "traversal with a query");
+
+        check(UpdatePolicy.sameOrigin("https://hearthed.org/lessons?a=1", "https://hearthed.org"), "page on the server origin");
+        check(UpdatePolicy.sameOrigin("HTTPS://Hearthed.org:443/x", "https://hearthed.org/"), "origin compare ignores case and default port");
+        check(!UpdatePolicy.sameOrigin("https://evil.test/", "https://hearthed.org"), "page on another origin");
+        check(!UpdatePolicy.sameOrigin("http://hearthed.org/", "https://hearthed.org"), "page on another scheme");
+        check(!UpdatePolicy.sameOrigin(null, "https://hearthed.org"), "no page");
+        check(!UpdatePolicy.sameOrigin("about:blank", "https://hearthed.org"), "about:blank");
+        check(!UpdatePolicy.sameOrigin("https://hearthed.org/", null), "no server url");
+
         String digest = "a".repeat(64);
         check(UpdatePolicy.normalizeSha256(digest.toUpperCase()).equals(digest), "digest lower-cased");
         check(UpdatePolicy.normalizeSha256("abc") == null, "short digest");

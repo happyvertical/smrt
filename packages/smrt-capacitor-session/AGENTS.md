@@ -28,7 +28,7 @@ native-bearer stack, which has no WebView.
   (`plugins.SmrtSession.external`, #5703; used by `shouldOverrideLoad`); `test/ExternalPathPolicyTest.java`.
 - `.../UpdatePolicy.java`, `.../UpdateInstaller.java`, `.../SmrtSessionFileProvider.java`: opt-in in-app APK install
   (`plugins.SmrtSession.updates`, `installUpdate`, #5908). `UpdatePolicy` is the pure rule (https, `server.url` origin,
-  listed path via `AppLinkPolicy`, 64-hex SHA-256 match; `test/UpdatePolicyTest.java`). `UpdateInstaller` asks for
+  listed path via `AppLinkPolicy`, 64-hex SHA-256 match; `test/UpdatePolicyTest.java`); `UpdateIdentity` is the pure package/version/signer check on the downloaded archive (`test/UpdateIdentityTest.java`). `UpdateInstaller` asks for
   "Install unknown apps", downloads into `cache/smrt-updates/`, verifies, and opens the installer with an explicit
   `ACTION_VIEW` on a FileProvider URI. The provider is a subclass because a host's own `FileProvider` would collide;
   `res/xml/smrt_session_update_paths.xml` shares only that folder. The library manifest carries `REQUEST_INSTALL_PACKAGES`,

@@ -3,6 +3,10 @@ package com.happyvertical.smrt.capacitor.session;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
+import android.content.pm.PackageInfo;
+import android.content.pm.PackageManager;
+import android.content.pm.Signature;
+import android.os.Build;
 import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.provider.Settings;
@@ -14,7 +18,10 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.security.MessageDigest;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import com.getcapacitor.Logger;
 
 /**
  * Downloads an APK into app cache, checks its SHA-256 and opens the system
@@ -31,6 +38,15 @@ final class UpdateInstaller {
     static final String APK_MIME = "application/vnd.android.package-archive";
     static final String CACHE_DIR = "smrt-updates";
 
+    private static final String TAG = "SmrtSession";
+
+    /** An error whose message is safe to hand to the web page. */
+    static final class UpdateException extends IOException {
+        UpdateException(String message) {
+            super(message);
+        }
+    }
+
     private UpdateInstaller() {}
 
     static String authority(Context context) {
@@ -39,7 +55,8 @@ final class UpdateInstaller {
 
     /** Opens "Install unknown apps" for this app when it may not install packages yet. */
     static boolean ensureMayInstall(Context context) {
-        if (context.getPackageManager().canRequestPackageInstalls()) {
+        // The per-app "Install unknown apps" gate exists from API 26; below it the system install screen asks.
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O || context.getPackageManager().canRequestPackageInstalls()) {
             return true;
         }
         Intent allow = new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + context.getPackageName()));
@@ -48,67 +65,141 @@ final class UpdateInstaller {
         return false;
     }
 
-    /** Downloads {@code url} (already accepted by UpdatePolicy) and verifies it; deletes the file on any failure. */
+    /**
+     * Downloads {@code url} (already accepted by UpdatePolicy), verifies its digest and its
+     * package identity, and returns the file. The caller must hold the single in-flight slot:
+     * only files other than the target are removed first.
+     */
     static File download(Context context, String url, String sha256, int build) throws Exception {
         File dir = new File(context.getCacheDir(), CACHE_DIR);
         if (!dir.isDirectory() && !dir.mkdirs()) {
-            throw new IOException("No room to save the update.");
+            throw new UpdateException("No room to save the update.");
         }
+        String name = "update-" + build + ".apk";
         File[] old = dir.listFiles();
         if (old != null) {
             for (File file : old) {
-                file.delete();
+                if (!file.getName().equals(name)) {
+                    file.delete();
+                }
             }
         }
-        File apk = new File(dir, "update-" + build + ".apk");
+        File part = new File(dir, name + ".part");
+        File apk = new File(dir, name);
+        long deadline = System.nanoTime() + UpdatePolicy.DEADLINE_MS * 1_000_000L;
         HttpURLConnection connection = (HttpURLConnection) new URL(url).openConnection();
+        connection.setInstanceFollowRedirects(false);
         connection.setConnectTimeout(15000);
         connection.setReadTimeout(30000);
         try {
-            if (connection.getResponseCode() != 200) {
-                throw new IOException("The update could not be downloaded (" + connection.getResponseCode() + ").");
+            int code = connection.getResponseCode();
+            if (code != 200) {
+                Logger.warn(TAG, "update download answered " + code);
+                throw new UpdateException("The update could not be downloaded.");
             }
             if (!"https".equals(connection.getURL().getProtocol())) {
-                throw new IOException("The update was not served over https.");
+                throw new UpdateException("The update could not be downloaded.");
+            }
+            if (connection.getContentLengthLong() > UpdatePolicy.MAX_BYTES) {
+                throw new UpdateException("The update is larger than expected.");
             }
             MessageDigest digest = MessageDigest.getInstance("SHA-256");
             long total = 0;
-            try (InputStream in = connection.getInputStream(); FileOutputStream out = new FileOutputStream(apk)) {
+            try (InputStream in = connection.getInputStream(); FileOutputStream out = new FileOutputStream(part)) {
                 byte[] buffer = new byte[64 * 1024];
                 int read;
                 while ((read = in.read(buffer)) != -1) {
                     total += read;
                     if (total > UpdatePolicy.MAX_BYTES) {
-                        throw new IOException("The update is larger than expected.");
+                        throw new UpdateException("The update is larger than expected.");
+                    }
+                    if (System.nanoTime() > deadline) {
+                        throw new UpdateException("The update took too long to download.");
                     }
                     digest.update(buffer, 0, read);
                     out.write(buffer, 0, read);
                 }
             }
             if (!UpdatePolicy.matches(sha256, digest.digest())) {
-                throw new IOException("The downloaded update is damaged. Try again.");
+                throw new UpdateException("The downloaded update is damaged. Try again.");
+            }
+            verifyIdentity(context, part, build);
+            apk.delete();
+            if (!part.renameTo(apk)) {
+                throw new UpdateException("No room to save the update.");
             }
             return apk;
         } catch (Exception error) {
-            apk.delete();
+            part.delete();
             throw error;
         } finally {
             connection.disconnect();
         }
     }
 
+    private static long versionOf(PackageInfo info) {
+        return Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ? info.getLongVersionCode() : info.versionCode;
+    }
+
+    @SuppressWarnings("deprecation")
+    private static Set<String> certsOf(PackageInfo info) throws Exception {
+        Signature[] signatures = null;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+            if (info.signingInfo != null) {
+                signatures = info.signingInfo.getApkContentsSigners();
+            }
+        } else {
+            signatures = info.signatures;
+        }
+        Set<String> certs = new HashSet<>();
+        if (signatures != null) {
+            for (Signature signature : signatures) {
+                certs.add(UpdatePolicy.hex(MessageDigest.getInstance("SHA-256").digest(signature.toByteArray())));
+            }
+        }
+        return certs;
+    }
+
+    /** Requires the archive to be this app, the requested newer build, signed like the installed app. */
+    @SuppressWarnings("deprecation")
+    static void verifyIdentity(Context context, File apk, int build) throws Exception {
+        PackageManager pm = context.getPackageManager();
+        int flags = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P ? PackageManager.GET_SIGNING_CERTIFICATES : PackageManager.GET_SIGNATURES;
+        PackageInfo archive = pm.getPackageArchiveInfo(apk.getAbsolutePath(), flags);
+        PackageInfo installed = pm.getPackageInfo(context.getPackageName(), flags);
+        String problem = archive == null
+                ? "archive could not be parsed"
+                : UpdateIdentity.problem(
+                        context.getPackageName(),
+                        archive.packageName,
+                        versionOf(archive),
+                        build,
+                        versionOf(installed),
+                        certsOf(archive),
+                        certsOf(installed));
+        if (problem != null) {
+            Logger.warn(TAG, "update refused: " + problem);
+            throw new UpdateException("That update is not for this app.");
+        }
+    }
+
     /** Starts the system installer on the verified file. */
-    static void open(Context context, File apk) {
+    static void open(Context context, File apk) throws UpdateException {
         Uri content = FileProvider.getUriForFile(context, authority(context), apk);
         Intent install = new Intent(Intent.ACTION_VIEW);
         install.setDataAndType(content, APK_MIME);
         install.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK);
         List<ResolveInfo> handlers = context.getPackageManager().queryIntentActivities(install, 0);
+        boolean pinned = false;
         for (ResolveInfo handler : handlers) {
             if ((handler.activityInfo.applicationInfo.flags & ApplicationInfo.FLAG_SYSTEM) != 0) {
                 install.setPackage(handler.activityInfo.packageName);
+                pinned = true;
                 break;
             }
+        }
+        if (!pinned) {
+            throw new UpdateException("This device has no system installer for the update.");
         }
         context.startActivity(install);
     }

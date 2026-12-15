@@ -95,8 +95,21 @@ installer is started with an explicit `ACTION_VIEW` on a `content://` URI of the
 An `external` entry for the same path stays useful as the link fallback.
 
 The plugin manifest adds `REQUEST_INSTALL_PACKAGES`, a `<queries>` entry for the installer and
-the FileProvider (authority `${applicationId}.smrt.session.fileprovider`); hosts merge them. Apps
-already on devices need one reinstall of a build that includes this before it applies.
+the FileProvider (authority `${applicationId}.smrt.session.fileprovider`); hosts merge them. The
+permission merges into every host manifest, including hosts that never set `updates`; those can
+strip it with `<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />`.
+Apps already on devices need one reinstall of a build that includes this before it applies.
+
+Safeguards beyond the checksum:
+
+- `installUpdate` rejects unless the WebView's current page is on `server.url`'s origin.
+- A `/` entry in `updates` is ignored; list real prefixes. Redirects are not followed (any 3xx
+  fails), the download is capped at 300 MB (also by `Content-Length`) and 10 minutes, and only
+  one install runs at a time.
+- After the checksum, the archive must be this app's package, versionCode equal to `build` and
+  newer than the installed version, signed by the same certificates as the installed app.
+- With no system package installer to pin the intent to, the call rejects instead of sending an
+  implicit intent. Rejections carry fixed messages; detail goes to logcat.
 
 ## Emailed sign-in links (opt-in)
 

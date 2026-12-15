@@ -51,6 +51,8 @@ const SPEC = [
       'public void installUpdate(PluginCall call)',
       'UpdatePolicy.accept',
       'UpdateInstaller.ensureMayInstall',
+      'UpdatePolicy.sameOrigin',
+      'UPDATE_IN_FLIGHT',
     ],
   },
   { path: WATCH, mustContain: ['PerformanceObserver', 'checkCookies'] },
@@ -64,9 +66,11 @@ const SPEC = [
   { path: 'test/ExternalPathPolicyTest.java' },
   { path: `${JAVA}/UpdatePolicy.java`, mustContain: ['static String accept', 'normalizeSha256'] },
   { path: 'test/UpdatePolicyTest.java' },
+  { path: `${JAVA}/UpdateIdentity.java`, mustContain: ['static String problem'] },
+  { path: 'test/UpdateIdentityTest.java' },
   {
     path: `${JAVA}/UpdateInstaller.java`,
-    mustContain: ['application/vnd.android.package-archive', 'FLAG_GRANT_READ_URI_PERMISSION', 'canRequestPackageInstalls', 'SHA-256', 'FileProvider.getUriForFile'],
+    mustContain: ['application/vnd.android.package-archive', 'FLAG_GRANT_READ_URI_PERMISSION', 'canRequestPackageInstalls', 'SHA-256', 'FileProvider.getUriForFile', 'setInstanceFollowRedirects(false)', 'getPackageArchiveInfo', 'UpdateIdentity.problem'],
   },
   { path: `${JAVA}/SmrtSessionFileProvider.java`, mustContain: ['extends FileProvider'] },
   { path: 'android/src/main/res/xml/smrt_session_update_paths.xml', mustContain: ['smrt-updates/'] },
@@ -188,15 +192,17 @@ if (process.argv.includes('--test')) {
           join(PKG, JAVA, 'SpentLinks.java'),
           join(PKG, JAVA, 'ExternalPathPolicy.java'),
           join(PKG, JAVA, 'UpdatePolicy.java'),
+          join(PKG, JAVA, 'UpdateIdentity.java'),
           join(PKG, 'test/CookieFlushPolicyTest.java'),
           join(PKG, 'test/AppLinkPolicyTest.java'),
           join(PKG, 'test/SpentLinksTest.java'),
           join(PKG, 'test/ExternalPathPolicyTest.java'),
           join(PKG, 'test/UpdatePolicyTest.java'),
+          join(PKG, 'test/UpdateIdentityTest.java'),
         ],
         { stdio: 'inherit' },
       );
-      for (const test of ['CookieFlushPolicyTest', 'AppLinkPolicyTest', 'SpentLinksTest', 'ExternalPathPolicyTest', 'UpdatePolicyTest'])
+      for (const test of ['CookieFlushPolicyTest', 'AppLinkPolicyTest', 'SpentLinksTest', 'ExternalPathPolicyTest', 'UpdatePolicyTest', 'UpdateIdentityTest'])
         execFileSync('java', ['-cp', out, `com.happyvertical.smrt.capacitor.session.${test}`], { stdio: 'inherit' });
     } catch (error) {
       console.error(`validate-plugin: policy test failed: ${error.message}`);

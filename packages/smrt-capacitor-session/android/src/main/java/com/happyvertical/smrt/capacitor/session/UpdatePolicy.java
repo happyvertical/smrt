@@ -1,5 +1,8 @@
 package com.happyvertical.smrt.capacitor.session;
 
+import java.net.URI;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.regex.Pattern;
 
@@ -16,6 +19,7 @@ final class UpdatePolicy {
 
     private static final Pattern SHA256 = Pattern.compile("^[0-9a-fA-F]{64}$");
     static final long MAX_BYTES = 300L * 1024 * 1024;
+    static final long DEADLINE_MS = 10L * 60 * 1000;
 
     private UpdatePolicy() {}
 
@@ -24,7 +28,28 @@ final class UpdatePolicy {
         if (url == null || !url.trim().toLowerCase(Locale.ROOT).startsWith("https://")) {
             return null;
         }
-        return AppLinkPolicy.accept(url, serverUrl, updates);
+        if (updates == null) {
+            return null;
+        }
+        // A "/" entry would make the whole origin an update source; refuse it.
+        List<String> listed = new ArrayList<>();
+        for (String raw : updates) {
+            String p = AppLinkPolicy.prefix(raw);
+            if (p != null && !p.equals("/")) {
+                listed.add(raw);
+            }
+        }
+        return AppLinkPolicy.accept(url, serverUrl, listed);
+    }
+
+    /** Whether the WebView's current page is on {@code server.url}'s origin. */
+    static boolean sameOrigin(String currentUrl, String serverUrl) {
+        try {
+            String current = AppLinkPolicy.origin(currentUrl == null ? null : URI.create(currentUrl.trim()));
+            return current != null && current.equals(AppLinkPolicy.origin(serverUrl == null ? null : URI.create(serverUrl.trim())));
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 
     /** Lower-case hex of a valid expected digest, or null. */
