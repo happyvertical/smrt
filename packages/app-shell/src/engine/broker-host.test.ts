@@ -163,14 +163,56 @@ describe('acceptance 1: no principal, zero broker statements', () => {
     expect(log).toEqual([]);
   });
 
-  it('OP_LANES: only the dump and purge work is the owner lane, pruneSnapshots touches no database', () => {
+  it('keeps backup, purge and restore history checks in the engine owner lane', () => {
     expect(
       Object.entries(OP_LANES)
         .filter(([, lane]) => lane === 'owner')
         .map(([op]) => op)
         .sort(),
-    ).toEqual(['copyTo', 'purgeArchives', 'snapshot']);
+    ).toEqual([
+      'copyTo',
+      'hasOfficialHistory',
+      'officialHistoryState',
+      'purgeArchives',
+      'snapshot',
+    ]);
     expect(OP_LANES.pruneSnapshots).toBe('none');
+    expect(
+      [
+        'adoptOfficialDocumentNumber',
+        'createInvoiceDraft',
+        'describeInvoiceDraft',
+        'documentListCounterparties',
+        'documentRecordState',
+        'issueDocument',
+        'lockedDocumentRecords',
+        'prepareDocumentIssue',
+        'previewOfficialDocumentNumber',
+      ].map((op) => OP_LANES[op as keyof typeof OP_LANES]),
+    ).toEqual(Array(9).fill('data'));
+  });
+});
+
+describe('issued history custody', () => {
+  it('refuses direct history access even to the app owner and only runs the engine checks as the schema owner', async () => {
+    for (const op of ['hasOfficialHistory', 'officialHistoryState'] as const) {
+      log = [];
+      await expect(
+        internals().onApp(hostOwner(host), op),
+      ).rejects.toBeInstanceOf(PermissionDeniedError);
+      await expect(
+        internals().app.call(op, hostOwner(host)),
+      ).rejects.toMatchObject({
+        code: 'forbidden',
+        message: `permission denied: ${op} is for the engine`,
+      });
+      expect(log).toEqual([]);
+      await expect(internals().callApp(op)).resolves.toBe(
+        op === 'hasOfficialHistory' ? false : null,
+      );
+      expect(log.map(({ sql }) => sql)).toContain('SET LOCAL ROLE "app_o"');
+      expect(log.map(({ sql }) => sql)).not.toContain('SET LOCAL ROLE "app_r"');
+    }
   });
 });
 
