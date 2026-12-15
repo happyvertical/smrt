@@ -56,6 +56,7 @@ import {
 import {
   completedWriteClaim,
   directMutationLanguage,
+  looksLikeRecordDetail,
   noWriteAnswer,
 } from './mutation-requests.ts';
 import { assistantMode, type ModeContext, STRUCTURAL_TOOLS } from './scope.ts';
@@ -63,6 +64,7 @@ import {
   appendMessage,
   historyFor,
   isFirstSetupTurn,
+  priorRecordDetailLanguage,
   threadApprovalIds,
 } from './threads.ts';
 
@@ -349,7 +351,6 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
   const { principal, thread, emit, signal } = options;
   const limits = { ...DEFAULT_LIMITS, ...options.limits };
   const hold = options.hold ?? holdForUser;
-  const mutationRequest = directMutationLanguage(options.text);
   let activeMs = 0;
   let tokens = 0;
 
@@ -358,6 +359,11 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
     role: 'user',
     content: options.text,
   });
+  const mutationRequest =
+    directMutationLanguage(options.text) ??
+    (looksLikeRecordDetail(options.text)
+      ? await priorRecordDetailLanguage(userMessage)
+      : null);
   const history: AIMessage[] = await historyFor(thread.id as string);
 
   // The system guidance is the registered prompt, layers and overrides
@@ -836,6 +842,13 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
     // A lookup helps identify the record but cannot confirm a requested write.
     const unconfirmedWrite =
       mutationRequest ?? completedWriteClaim(safeAnswer, !appLookupSucceeded);
+    const awaitingRecordDetail =
+      !kept.length &&
+      !receipts.length &&
+      !changedIn &&
+      (needsRecordDetail || safeAnswer.trimEnd().endsWith('?'))
+        ? mutationRequest
+        : null;
     const content = kept.length
       ? !unconfirmedWrite &&
         kept.every(({ name }) => STRUCTURAL_TOOLS.has(name))
@@ -846,11 +859,7 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
         : unconfirmedWrite
           ? changedIn
             ? ''
-            : noWriteAnswer(
-                unconfirmedWrite,
-                safeAnswer,
-                !!mutationRequest && needsRecordDetail,
-              )
+            : noWriteAnswer(unconfirmedWrite, awaitingRecordDetail !== null)
           : appLookupFailed && !appLookupSucceeded
             ? 'The app lookup did not return a verified result.'
             : safeAnswer;
@@ -864,7 +873,16 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
       role: 'assistant',
       content,
       ...(keptCalls.length ? { toolCalls: keptCalls } : {}),
-      ...(noAppTools ? { meta: { noAppTools: true } } : {}),
+      ...(awaitingRecordDetail
+        ? {
+            meta: {
+              awaitingRecordDetail,
+              ...(noAppTools ? { noAppTools: true } : {}),
+            },
+          }
+        : noAppTools
+          ? { meta: { noAppTools: true } }
+          : {}),
     });
     history.push({
       role: 'assistant',

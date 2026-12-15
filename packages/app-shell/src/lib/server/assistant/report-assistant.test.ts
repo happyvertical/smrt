@@ -135,14 +135,19 @@ it('advertises typed single-day bounds and returns only the matching total', asy
     });
     expect(created.isError).not.toBe(true);
   }
-  for (const [request, answer] of [
+  for (const [request, answer, expected = answer] of [
     [
       'Please add up the sales for January 15, 2025 UTC.',
       'Four sales totaled $10.00.',
     ],
     [
+      '¿Cuánto vendimos el 15 de enero de 2025 UTC?',
+      'Cuatro ventas sumaron $10.00.',
+    ],
+    [
       '¿Puedes registrar cuánto vendimos el 15 de enero de 2025 UTC?',
       'Cuatro ventas sumaron $10.00.',
+      'No se confirmó ningún cambio en los registros.',
     ],
   ]) {
     const { model, requests } = scripted([
@@ -187,9 +192,9 @@ it('advertises typed single-day bounds and returns only the matching total', asy
       ok: true,
       report: { result: { rows: [{ sale_count: 4, total: 1000 }] } },
     });
-    expect(out.events).toContainEqual({ type: 'text', delta: answer });
+    expect(out.events).toContainEqual({ type: 'text', delta: expected });
     expect(await historyFor(out.threadId)).toContainEqual(
-      expect.objectContaining({ role: 'assistant', content: answer }),
+      expect.objectContaining({ role: 'assistant', content: expected }),
     );
   }
 });

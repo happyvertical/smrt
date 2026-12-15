@@ -18,6 +18,7 @@ import {
 import { getShellDb } from '../host.ts';
 import type { Principal } from '../owner.ts';
 import { answerToolCall, assistantAnswer } from './answer-boundary.ts';
+import type { RequestLanguage } from './mutation-requests.ts';
 
 /** Messages replayed to the model per turn (older ones stay stored). */
 export const HISTORY_MESSAGES = 40;
@@ -84,6 +85,7 @@ export interface NewMessage {
     | { cliSession: { tool: string; id: string } }
     | { block: 'changes' }
     | { noAppTools: true }
+    | { awaitingRecordDetail: RequestLanguage; noAppTools?: true }
     | { source: 'blank-setup' };
 }
 
@@ -241,6 +243,23 @@ function parse<T>(text: string): T | undefined {
   } catch {
     return undefined;
   }
+}
+
+/** Only an immediately preceding, server-authored clarification can carry intent. */
+export async function priorRecordDetailLanguage(
+  userMessage: AssistantMessage,
+): Promise<RequestLanguage | null> {
+  if (userMessage.seq <= 1) return null;
+  const [previous] = await (await messagesColl()).list({
+    where: { threadId: userMessage.threadId, seq: userMessage.seq - 1 },
+    limit: 1,
+  });
+  const language =
+    previous?.role === 'assistant'
+      ? parse<{ awaitingRecordDetail?: unknown }>(previous.meta)
+          ?.awaitingRecordDetail
+      : undefined;
+  return language === 'en' || language === 'es' ? language : null;
 }
 
 /** The thread as the dock shows it (tool calls folded into their chips). */

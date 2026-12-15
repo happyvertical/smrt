@@ -8,8 +8,10 @@ it.each([
   ['QA_CONTROL_NOOP Please add a new record.', 'en'],
   ['¿Podrías eliminar el registro?', 'es'],
   ['Por favor, añade un registro.', 'es'],
-  ['¿Puedes registrar cuánto vendimos en marzo?', null],
+  ['¿Puedes registrar cuánto vendimos en marzo?', 'es'],
   ['¿Puedes registrar un pago en la factura?', 'es'],
+  ['¿Cuánto vendimos en marzo?', null],
+  ['¿Puedes registrar cuánto vendimos y actualizar el total?', 'es'],
   ['How do I add a record?', null],
   ['Could you show me how to add a record?', null],
   ['What are the customer fields?', null],
@@ -23,17 +25,15 @@ it.each([
   expect(directMutationLanguage(request)).toBe(language);
 });
 
-it('keeps a real clarification and withholds unsupported completion prose', () => {
-  expect(
-    noWriteAnswer('en', 'I have updated it. Which record should I update?'),
-  ).toBe('Which record should I update?');
-  expect(noWriteAnswer('es', 'Lo hice. ¿Cuál registro quieres cambiar?')).toBe(
-    '¿Cuál registro quieres cambiar?',
+it('uses server-authored copy for unconfirmed writes', () => {
+  expect(noWriteAnswer('en')).toBe('No record change was confirmed.');
+  expect(noWriteAnswer('en', true)).toBe(
+    'No record change was confirmed. What is the exact record name or another detail that identifies it?',
   );
-  expect(noWriteAnswer('en', 'I have created the record.')).toBe(
-    'No record change was confirmed.',
-  );
-  expect(noWriteAnswer('es', 'Ya eliminé el registro.')).toBe(
+  expect(noWriteAnswer('es')).toBe(
     'No se confirmó ningún cambio en los registros.',
+  );
+  expect(noWriteAnswer('es', true)).toBe(
+    'No se confirmó ningún cambio en los registros. ¿Cuál es el nombre exacto del registro u otro dato que lo distinga?',
   );
 });
