@@ -500,7 +500,7 @@ describe('mountAssistantRoutes defaults (#3414)', () => {
       });
       getAI.mockResolvedValue({ supportsStrictContext: true, chat });
       const routes = mount({
-        ai: undefined,
+        ai: configuredAssistantAI,
         allowedTools: [READ],
         systemPrompt: guidance,
         maxTokens: 16_384,
@@ -565,7 +565,7 @@ describe('mountAssistantRoutes defaults (#3414)', () => {
         }),
       );
       getAI.mockResolvedValue({ supportsStrictContext: true, chat });
-      const routes = mount({ ai: undefined, maxTokens: 1234 });
+      const routes = mount({ ai: configuredAssistantAI, maxTokens: 1234 });
       const thread = await createThread(routes, ownerA);
       const seen = await events(await send(routes, thread, ownerA, 'overflow'));
       expect(seen).toContainEqual(
@@ -592,7 +592,7 @@ describe('mountAssistantRoutes defaults (#3414)', () => {
         finishReason: 'length',
       });
       getAI.mockResolvedValue({ supportsStrictContext: true, chat });
-      const routes = mount({ ai: undefined, maxTokens: 20 });
+      const routes = mount({ ai: configuredAssistantAI, maxTokens: 20 });
       const thread = await createThread(routes, ownerA);
       const seen = await events(await send(routes, thread, ownerA, 'length'));
       expect(seen).toContainEqual(
@@ -655,7 +655,7 @@ describe('mountAssistantRoutes defaults (#3414)', () => {
       useCookbookOllama(setting);
       const chat = vi.fn();
       getAI.mockResolvedValue({ chat });
-      const routes = mount({ ai: undefined });
+      const routes = mount({ ai: configuredAssistantAI });
       const thread = await createThread(routes, ownerA);
       const response = await send(routes, thread, ownerA, 'closed');
       expect(response.status).toBe(503);
@@ -670,7 +670,7 @@ describe('mountAssistantRoutes defaults (#3414)', () => {
     ])('refuses cloud model name %s before contacting Ollama', async (model) => {
       useCookbookOllama(32_768, model);
       const metadata = stubOllamaMetadata();
-      const routes = mount({ ai: undefined });
+      const routes = mount({ ai: configuredAssistantAI });
       const thread = await createThread(routes, ownerA);
       const response = await send(routes, thread, ownerA, 'cloud');
       expect(response.status).toBe(503);
@@ -700,7 +700,7 @@ describe('mountAssistantRoutes defaults (#3414)', () => {
       }
       const chat = vi.fn();
       getAI.mockResolvedValue({ supportsStrictContext: true, chat });
-      const routes = mount({ ai: undefined });
+      const routes = mount({ ai: configuredAssistantAI });
       const thread = await createThread(routes, ownerA);
       const response = await send(routes, thread, ownerA, 'unverified');
       expect(response.status).toBe(503);
