@@ -1,3 +1,4 @@
+import { withTenant } from '@happyvertical/smrt-tenancy';
 import {
   afterAll,
   afterEach,
@@ -29,13 +30,13 @@ for (const replaced of [false, true]) {
     for (const kind of ['Issue', 'PullRequest'] as const) {
       it(`create${kind} creates the exact effective class, initialized before save`, async () => {
         const lifecycle: string[] = [];
-        vi.spyOn(Issue.prototype, 'initialize').mockImplementation(
-          async function () {
-            lifecycle.push('initialize');
-            return this;
-          },
-        );
-        vi.spyOn(Issue.prototype, 'save').mockImplementation(async function () {
+        const prototype =
+          kind === 'Issue' ? Issue.prototype : PullRequest.prototype;
+        vi.spyOn(prototype, 'initialize').mockImplementation(async function () {
+          lifecycle.push('initialize');
+          return this;
+        });
+        vi.spyOn(prototype, 'save').mockImplementation(async function () {
           lifecycle.push('save');
           return this;
         });
@@ -62,14 +63,15 @@ for (const replaced of [false, true]) {
           createIssue: vi.fn().mockResolvedValue(created),
           createPullRequest: vi.fn().mockResolvedValue(created),
         } as Awaited<ReturnType<Repository['getClient']>>);
-        const child =
+        const child = await withTenant({ tenantId: 'tenant-1' }, () =>
           kind === 'Issue'
-            ? await repository.createIssue({ title: 'input' })
-            : await repository.createPullRequest({
+            ? repository.createIssue({ title: 'input' })
+            : repository.createPullRequest({
                 title: 'input',
                 headRef: 'feature',
                 baseRef: 'main',
-              });
+              }),
+        );
         expect(child.constructor).toBe(
           kind === 'Issue' ? expectedIssue : expectedPR,
         );

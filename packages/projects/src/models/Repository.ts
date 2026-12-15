@@ -13,7 +13,12 @@ import {
   smrt,
   toSnakeCase,
 } from '@happyvertical/smrt-core';
-import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
+import {
+  requireTenantId,
+  TenantIsolationError,
+  TenantScoped,
+  tenantId,
+} from '@happyvertical/smrt-tenancy';
 import { SYNC_THROTTLE_MS } from '../constants';
 import { getScopedRepositoryClient } from '../repository-client-scope';
 import { resolveRepositoryToken } from '../repository-token';
@@ -369,6 +374,10 @@ export class Repository extends SmrtObject {
       throw new Error('Repository must be saved before creating issues');
     }
 
+    const tenantId = requireTenantId();
+    if (this.tenantId !== tenantId) {
+      throw new TenantIsolationError('Repository belongs to another tenant.');
+    }
     const client = await this.getClient();
     const created = await client.createIssue(data);
 
@@ -377,6 +386,7 @@ export class Repository extends SmrtObject {
     const issue = new (ObjectRegistry.resolveEffectiveConstructor(Issue))({
       ...this.childOptions(),
       repositoryId,
+      tenantId,
       number: created.number,
       nodeId: created.id,
       title: created.title,

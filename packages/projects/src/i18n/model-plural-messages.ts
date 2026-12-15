@@ -9,4 +9,5 @@ export const modelPluralEnglishMessages: Record<string, string> = {
   'projects.models.Repository.plural_label': 'Repositories',
   'projects.models.ProjectRepository.plural_label': 'Project repositories',
   'projects.models.PullRequest.plural_label': 'Pull requests',
+  'projects.models.WorkItem.plural_label': 'Work items',
 };

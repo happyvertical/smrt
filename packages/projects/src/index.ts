@@ -66,6 +66,7 @@ export { ProjectCollection } from './collections/Projects';
 export { ProjectWaitingItemCollection } from './collections/ProjectWaitingItems.js';
 export { PullRequestCollection } from './collections/PullRequests';
 export { RepositoryCollection } from './collections/Repositories';
+export { WorkItemCollection } from './collections/WorkItems';
 export { ManagedProjectClient } from './managed-client';
 // Major-units → integer minor-units migration (#2401)
 export {
@@ -78,6 +79,11 @@ export {
   migrateProjectBoards,
   PROJECT_BOARDS_BACKFILL,
 } from './migrations/projectBoards.js';
+export {
+  migrateWorkItems,
+  WORK_ITEMS_BACKFILL,
+  type WorkItemsBackfillResult,
+} from './migrations/workItems';
 // Export models
 export { Comment, type CommentOptions } from './models/Comment';
 export {
@@ -142,6 +148,10 @@ export {
 export { PullRequest, type PullRequestOptions } from './models/PullRequest';
 export { Repository, type RepositoryOptions } from './models/Repository';
 export * from './models/service-evidence.js';
+export { WorkItem, type WorkItemOptions } from './models/WorkItem';
+export * from './models/WorkItemEvent';
+export * from './models/WorkItemOrigin';
+export * from './models/WorkItemWatch';
 export type { ProjectBoardMoveIntent } from './project-board-types.js';
 export type {
   ProjectContextReference,

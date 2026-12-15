@@ -7156,11 +7156,6 @@
   },
   {
     "kind": "model",
-    "name": "@happyvertical/smrt-projects:Issue",
-    "grandfathered": true
-  },
-  {
-    "kind": "model",
     "name": "@happyvertical/smrt-projects:Label",
     "grandfathered": true
   },
@@ -8379,5 +8374,50 @@
       "@happyvertical/smrt-svelte#./support"
     ],
     "reason": "Recipe panels and the support page load other packages. A host mounts these tools beside the assistant dock only."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-projects:RepositoryDiscussion",
+    "issue": 6276,
+    "nearest": [
+      "@happyvertical/smrt-projects:PullRequest"
+    ],
+    "reason": "An abstract model shares provider and discussion behavior with PullRequest while keeping canonical work and forge pull requests in separate tables."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-projects:WorkItem",
+    "issue": 6276,
+    "nearest": [
+      "@happyvertical/smrt-projects:PullRequest"
+    ],
+    "reason": "Consolidates native, repository-backed, and standalone actions under the same tenant-required UUID. Issue remains a compatibility alias."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-projects:WorkItemEvent",
+    "issue": 6276,
+    "nearest": [
+      "@happyvertical/smrt-projects:ProjectGovernanceEvent"
+    ],
+    "reason": "Work item history is keyed to a canonical work UUID and mutation version rather than the project governance lifecycle."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-projects:WorkItemOrigin",
+    "issue": 6276,
+    "nearest": [
+      "@happyvertical/smrt-projects:DevelopmentRequestWorkLink"
+    ],
+    "reason": "Source identity maps an external authority tuple to the canonical item and retains source tombstones independently of development intake."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-projects:WorkItemWatch",
+    "issue": 6276,
+    "nearest": [
+      "@happyvertical/smrt-projects:WorkItem"
+    ],
+    "reason": "Watchers are independent of assignment and require a tenant-and-work-item membership constraint."
   }
 ]

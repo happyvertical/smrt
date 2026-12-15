@@ -13,6 +13,7 @@ import {
   smrt,
 } from '@happyvertical/smrt-core';
 import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
+import { validateWorkItemOwner } from './work-item-ownership';
 
 const logger = createLogger({ level: 'info' });
 
@@ -31,6 +32,8 @@ function isCommentSentiment(value: string): value is CommentSentiment {
 
 export interface CommentOptions extends SmrtObjectOptions {
   issueId?: string;
+  workItemId?: string;
+  pullRequestId?: string;
   commentId?: string;
   body?: string;
   author?: string;
@@ -40,25 +43,33 @@ export interface CommentOptions extends SmrtObjectOptions {
   tenantId?: string | null;
 }
 
-@TenantScoped({ mode: 'optional' })
+@TenantScoped({ mode: 'required' })
 @smrt({
+  tableName: 'work_item_comments',
   api: { include: ['list', 'get'] },
   mcp: { include: ['list', 'get'] },
   cli: { include: ['list', 'get'] },
 })
 export class Comment extends SmrtObject {
-  /**
-   * Tenant ID for multi-tenant isolation
-   */
-  @tenantId({ nullable: true })
-  tenantId: string | null = null;
+  @tenantId()
+  tenantId = '';
 
-  /**
-   * Issue this comment belongs to
-   */
-  @field({ description: 'The issue this comment is on.' })
-  @foreignKey('Issue')
-  issueId?: string;
+  @field({ description: 'The work item this comment is on.' })
+  @foreignKey('WorkItem', { onUpdate: 'NO ACTION' })
+  workItemId?: string;
+
+  @field({ description: 'The pull request this comment is on.' })
+  @foreignKey('PullRequest', { onUpdate: 'NO ACTION' })
+  pullRequestId?: string;
+
+  /** Compatibility accessor for comments addressed to a legacy issue or PR. */
+  get issueId(): string | undefined {
+    return this.workItemId ?? this.pullRequestId;
+  }
+
+  set issueId(id: string | undefined) {
+    this.workItemId = id;
+  }
 
   /**
    * Provider-specific comment ID
@@ -94,14 +105,49 @@ export class Comment extends SmrtObject {
 
   constructor(options: CommentOptions = {}) {
     super(options);
-    if (options.issueId !== undefined) this.issueId = options.issueId;
+    this.workItemId = options.workItemId ?? options.issueId;
+    if (options.pullRequestId !== undefined)
+      this.pullRequestId = options.pullRequestId;
     if (options.commentId !== undefined) this.commentId = options.commentId;
     if (options.body !== undefined) this.body = options.body;
     if (options.author !== undefined) this.author = options.author;
     if (options.createdAt !== undefined) this.createdAt = options.createdAt;
     if (options.updatedAt !== undefined) this.updatedAt = options.updatedAt;
     if (options.url !== undefined) this.url = options.url;
-    if (options.tenantId !== undefined) this.tenantId = options.tenantId;
+    if (options.tenantId != null) this.tenantId = options.tenantId;
+  }
+
+  override async loadRelated(
+    fieldName: Parameters<SmrtObject['loadRelated']>[0],
+    options?: Parameters<SmrtObject['loadRelated']>[1],
+  ) {
+    return super.loadRelated(
+      fieldName === 'issueId'
+        ? this.pullRequestId
+          ? 'pullRequestId'
+          : 'workItemId'
+        : fieldName,
+      options,
+    );
+  }
+
+  protected override async validateBeforeSave(): Promise<void> {
+    if (Boolean(this.workItemId) === Boolean(this.pullRequestId)) {
+      throw new TypeError(
+        'A comment must belong to exactly one work item or pull request.',
+      );
+    }
+    if (this.workItemId) {
+      await validateWorkItemOwner(this.db, this.workItemId, this.tenantId);
+    } else if (this.pullRequestId) {
+      await validateWorkItemOwner(
+        this.db,
+        this.pullRequestId,
+        this.tenantId,
+        'pull_requests',
+      );
+    }
+    await super.validateBeforeSave();
   }
 
   /**

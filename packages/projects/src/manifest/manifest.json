@@ -9,11 +9,12 @@
       "className": "CommentCollection",
       "qualifiedName": "@happyvertical/smrt-projects:CommentCollection",
       "collection": "comments",
-      "filePath": "packages/projects/src/collections/Comments.ts",
+      "filePath": "src/collections/Comments.ts",
       "packageName": "@happyvertical/smrt-projects",
       "fields": {},
       "methods": {},
       "decoratorConfig": {
+        "tableName": "work_item_comments",
         "api": {
           "include": [
             "list",
@@ -37,9 +38,15 @@
       "extendsTypeArg": "Comment",
       "exportName": "CommentCollection",
       "collectionExportName": "CommentCollectionCollection",
+      "collectionOf": "@happyvertical/smrt-projects:Comment",
+      "inheritedExposure": [
+        "api",
+        "mcp",
+        "cli"
+      ],
       "schema": {
-        "tableName": "comments",
-        "ddl": "CREATE TABLE IF NOT EXISTS \"comments\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID,\n  \"issue_id\" UUID,\n  \"comment_id\" TEXT DEFAULT '',\n  \"body\" TEXT DEFAULT '',\n  \"author\" TEXT DEFAULT '',\n  \"url\" TEXT DEFAULT ''\n);",
+        "tableName": "work_item_comments",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"work_item_comments\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"work_item_id\" UUID,\n  \"pull_request_id\" UUID,\n  \"comment_id\" TEXT DEFAULT '',\n  \"body\" TEXT DEFAULT '',\n  \"author\" TEXT DEFAULT '',\n  \"url\" TEXT DEFAULT ''\n);",
         "columns": {
           "id": {
             "type": "UUID",
@@ -69,19 +76,31 @@
           "tenant_id": {
             "type": "UUID",
             "referenceKind": "tenantId",
-            "notNull": false,
+            "notNull": true,
             "unique": false
           },
-          "issue_id": {
+          "work_item_id": {
             "type": "UUID",
             "referenceKind": "foreignKey",
             "notNull": false,
             "unique": false,
             "foreignKey": {
-              "table": "issues",
+              "table": "work_items",
               "column": "id",
               "onDelete": "NO ACTION",
-              "onUpdate": "CASCADE"
+              "onUpdate": "NO ACTION"
+            }
+          },
+          "pull_request_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": false,
+            "unique": false,
+            "foreignKey": {
+              "table": "pull_requests",
+              "column": "id",
+              "onDelete": "NO ACTION",
+              "onUpdate": "NO ACTION"
             }
           },
           "comment_id": {
@@ -111,30 +130,35 @@
         },
         "indexes": [
           {
-            "name": "comments_slug_context_idx",
+            "name": "work_item_comments_slug_context_idx",
             "columns": [
               "tenant_id",
               "slug",
               "context"
             ],
-            "unique": true,
-            "nullsNotDistinct": true
+            "unique": true
           },
           {
-            "name": "comments_tenant_id_created_at_idx",
+            "name": "work_item_comments_tenant_id_created_at_idx",
             "columns": [
               "tenant_id",
               "created_at"
             ]
           },
           {
-            "name": "comments_issue_id_idx",
+            "name": "work_item_comments_work_item_id_idx",
             "columns": [
-              "issue_id"
+              "work_item_id"
+            ]
+          },
+          {
+            "name": "work_item_comments_pull_request_id_idx",
+            "columns": [
+              "pull_request_id"
             ]
           }
         ],
-        "version": "ffcc1937"
+        "version": "59e8c163"
       },
       "importPath": "@happyvertical/smrt-projects"
     },
@@ -518,12 +542,12 @@
       },
       "importPath": "@happyvertical/smrt-projects"
     },
-    "@happyvertical/smrt-projects:IssueCollection": {
-      "name": "issuecollection",
-      "className": "IssueCollection",
-      "qualifiedName": "@happyvertical/smrt-projects:IssueCollection",
+    "@happyvertical/smrt-projects:WorkItemCollection": {
+      "name": "workitemcollection",
+      "className": "WorkItemCollection",
+      "qualifiedName": "@happyvertical/smrt-projects:WorkItemCollection",
       "collection": "issues",
-      "filePath": "packages/projects/src/collections/Issues.ts",
+      "filePath": "src/collections/WorkItems.ts",
       "packageName": "@happyvertical/smrt-projects",
       "fields": {},
       "methods": {
@@ -541,7 +565,7 @@
               ]
             }
           ],
-          "returnType": "Promise<Issue[]>",
+          "returnType": "Promise<WorkItem[]>",
           "isStatic": false,
           "isPublic": true
         },
@@ -555,7 +579,7 @@
               "optional": false
             }
           ],
-          "returnType": "Promise<Issue[]>",
+          "returnType": "Promise<WorkItem[]>",
           "isStatic": false,
           "isPublic": true
         },
@@ -569,7 +593,7 @@
               "optional": false
             }
           ],
-          "returnType": "Promise<Issue[]>",
+          "returnType": "Promise<WorkItem[]>",
           "isStatic": false,
           "isPublic": true
         },
@@ -583,7 +607,7 @@
               "optional": true
             }
           ],
-          "returnType": "Promise<Issue[]>",
+          "returnType": "Promise<WorkItem[]>",
           "isStatic": false,
           "isPublic": true
         },
@@ -602,7 +626,7 @@
               "optional": true
             }
           ],
-          "returnType": "Promise<Issue[]>",
+          "returnType": "Promise<WorkItem[]>",
           "isStatic": false,
           "isPublic": true
         },
@@ -621,7 +645,7 @@
               "optional": true
             }
           ],
-          "returnType": "Promise<Issue[]>",
+          "returnType": "Promise<WorkItem[]>",
           "isStatic": false,
           "isPublic": true
         },
@@ -635,7 +659,7 @@
               "optional": true
             }
           ],
-          "returnType": "Promise<Issue[]>",
+          "returnType": "Promise<WorkItem[]>",
           "isStatic": false,
           "isPublic": true
         },
@@ -654,7 +678,7 @@
               "optional": false
             }
           ],
-          "returnType": "Promise<Issue | null>",
+          "returnType": "Promise<WorkItem | null>",
           "isStatic": false,
           "isPublic": true
         },
@@ -668,7 +692,7 @@
               "optional": true
             }
           ],
-          "returnType": "Promise<Issue[]>",
+          "returnType": "Promise<WorkItem[]>",
           "isStatic": false,
           "isPublic": true
         },
@@ -690,7 +714,7 @@
               ]
             }
           ],
-          "returnType": "Promise<Issue[]>",
+          "returnType": "Promise<WorkItem[]>",
           "isStatic": false,
           "isPublic": true
         },
@@ -704,7 +728,7 @@
               "optional": false
             }
           ],
-          "returnType": "Promise<Issue[]>",
+          "returnType": "Promise<WorkItem[]>",
           "isStatic": false,
           "isPublic": true
         },
@@ -712,7 +736,7 @@
           "name": "findGlobal",
           "async": true,
           "parameters": [],
-          "returnType": "Promise<Issue[]>",
+          "returnType": "Promise<WorkItem[]>",
           "isStatic": false,
           "isPublic": true
         },
@@ -726,18 +750,68 @@
               "optional": false
             }
           ],
-          "returnType": "Promise<Issue[]>",
+          "returnType": "Promise<WorkItem[]>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "findByProviderNodeId": {
+          "name": "findByProviderNodeId",
+          "async": true,
+          "parameters": [
+            {
+              "name": "repositoryId",
+              "type": "string",
+              "optional": false
+            },
+            {
+              "name": "nodeId",
+              "type": "string",
+              "optional": false
+            }
+          ],
+          "returnType": "Promise<WorkItem | null>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "findByOrigin": {
+          "name": "findByOrigin",
+          "async": true,
+          "parameters": [
+            {
+              "name": "key",
+              "type": "WorkItemOriginKey",
+              "optional": false
+            }
+          ],
+          "returnType": "Promise<WorkItem | null>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "getForMutation": {
+          "name": "getForMutation",
+          "async": true,
+          "parameters": [
+            {
+              "name": "options",
+              "type": "object",
+              "optional": false,
+              "memberTypes": [
+                "string",
+                "number"
+              ]
+            }
+          ],
+          "returnType": "Promise<WorkItem | null>",
           "isStatic": false,
           "isPublic": true
         }
       },
       "decoratorConfig": {
+        "tableName": "work_items",
         "api": {
           "include": [
             "list",
-            "get",
-            "create",
-            "update"
+            "get"
           ]
         },
         "mcp": {
@@ -755,12 +829,18 @@
         }
       },
       "extends": "SmrtCollection",
-      "extendsTypeArg": "Issue",
-      "exportName": "IssueCollection",
-      "collectionExportName": "IssueCollectionCollection",
+      "extendsTypeArg": "WorkItem",
+      "exportName": "WorkItemCollection",
+      "collectionExportName": "WorkItemCollectionCollection",
+      "collectionOf": "@happyvertical/smrt-projects:WorkItem",
+      "inheritedExposure": [
+        "api",
+        "mcp",
+        "cli"
+      ],
       "schema": {
-        "tableName": "issues",
-        "ddl": "CREATE TABLE IF NOT EXISTS \"issues\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"_meta_type\" TEXT NOT NULL,\n  \"_meta_data\" JSON,\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID,\n  \"repository_id\" UUID,\n  \"project_id\" UUID,\n  \"number\" INTEGER DEFAULT 0,\n  \"node_id\" TEXT DEFAULT '',\n  \"title\" TEXT DEFAULT '',\n  \"body\" TEXT DEFAULT '',\n  \"state\" TEXT DEFAULT 'open',\n  \"author\" TEXT DEFAULT '',\n  \"labels\" JSON DEFAULT '[]',\n  \"assignees\" JSON DEFAULT '[]',\n  \"comments_count\" INTEGER DEFAULT 0,\n  \"last_synced_at\" TIMESTAMP,\n  \"original_body\" TEXT DEFAULT '',\n  \"synthesis_count\" INTEGER DEFAULT 0,\n  \"head_ref\" TEXT DEFAULT '',\n  \"base_ref\" TEXT DEFAULT '',\n  \"merged\" BOOLEAN DEFAULT FALSE,\n  \"merged_at\" TIMESTAMP,\n  \"mergeable\" BOOLEAN DEFAULT TRUE,\n  \"draft\" BOOLEAN DEFAULT FALSE,\n  \"additions\" INTEGER DEFAULT 0,\n  \"deletions\" INTEGER DEFAULT 0,\n  \"changed_files\" INTEGER DEFAULT 0\n);",
+        "tableName": "work_items",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"work_items\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"repository_id\" UUID,\n  \"project_id\" UUID,\n  \"number\" INTEGER DEFAULT 0,\n  \"node_id\" TEXT DEFAULT '',\n  \"title\" TEXT DEFAULT '',\n  \"body\" TEXT DEFAULT '',\n  \"state\" TEXT DEFAULT 'open',\n  \"author\" TEXT DEFAULT '',\n  \"labels\" JSON DEFAULT '[]',\n  \"assignees\" JSON DEFAULT '[]',\n  \"comments_count\" INTEGER DEFAULT 0,\n  \"last_synced_at\" TIMESTAMP,\n  \"original_body\" TEXT DEFAULT '',\n  \"synthesis_count\" INTEGER DEFAULT 0,\n  \"tenant_id\" UUID NOT NULL,\n  \"version\" INTEGER NOT NULL DEFAULT 0,\n  \"priority\" INTEGER NOT NULL DEFAULT 0,\n  \"needed_by\" TIMESTAMP\n);",
         "columns": {
           "id": {
             "type": "UUID",
@@ -777,14 +857,6 @@
             "notNull": true,
             "default": ""
           },
-          "_meta_type": {
-            "type": "TEXT",
-            "notNull": true
-          },
-          "_meta_data": {
-            "type": "JSON",
-            "notNull": false
-          },
           "created_at": {
             "type": "TIMESTAMP",
             "notNull": true,
@@ -795,176 +867,172 @@
             "notNull": true,
             "default": "current_timestamp"
           },
-          "tenant_id": {
-            "type": "UUID",
-            "referenceKind": "tenantId",
-            "notNull": false
-          },
           "repository_id": {
             "type": "UUID",
             "referenceKind": "foreignKey",
             "notNull": false,
+            "unique": false,
             "foreignKey": {
               "table": "repositories",
               "column": "id",
               "onDelete": "NO ACTION",
-              "onUpdate": "CASCADE"
+              "onUpdate": "NO ACTION"
             }
           },
           "project_id": {
             "type": "UUID",
             "referenceKind": "foreignKey",
             "notNull": false,
+            "unique": false,
             "foreignKey": {
               "table": "projects",
               "column": "id",
               "onDelete": "NO ACTION",
-              "onUpdate": "CASCADE"
+              "onUpdate": "NO ACTION"
             }
           },
           "number": {
             "type": "INTEGER",
             "notNull": false,
+            "unique": false,
             "default": 0
           },
           "node_id": {
             "type": "TEXT",
             "notNull": false,
+            "unique": false,
             "default": ""
           },
           "title": {
             "type": "TEXT",
             "notNull": false,
+            "unique": false,
             "default": ""
           },
           "body": {
             "type": "TEXT",
             "notNull": false,
+            "unique": false,
             "default": ""
           },
           "state": {
             "type": "TEXT",
             "notNull": false,
+            "unique": false,
             "default": "open"
           },
           "author": {
             "type": "TEXT",
             "notNull": false,
+            "unique": false,
             "default": ""
           },
           "labels": {
             "type": "JSON",
             "notNull": false,
+            "unique": false,
             "default": []
           },
           "assignees": {
             "type": "JSON",
             "notNull": false,
+            "unique": false,
             "default": []
           },
           "comments_count": {
             "type": "INTEGER",
             "notNull": false,
+            "unique": false,
             "default": 0
           },
           "last_synced_at": {
             "type": "TIMESTAMP",
-            "notNull": false
+            "notNull": false,
+            "unique": false
           },
           "original_body": {
             "type": "TEXT",
             "notNull": false,
+            "unique": false,
             "default": ""
           },
           "synthesis_count": {
             "type": "INTEGER",
             "notNull": false,
+            "unique": false,
             "default": 0
           },
-          "head_ref": {
-            "type": "TEXT",
-            "notNull": false,
-            "default": ""
+          "tenant_id": {
+            "type": "UUID",
+            "referenceKind": "tenantId",
+            "notNull": true,
+            "unique": false
           },
-          "base_ref": {
-            "type": "TEXT",
-            "notNull": false,
-            "default": ""
+          "version": {
+            "type": "INTEGER",
+            "notNull": true,
+            "unique": false,
+            "default": 0
           },
-          "merged": {
-            "type": "BOOLEAN",
-            "notNull": false,
-            "default": false
+          "priority": {
+            "type": "INTEGER",
+            "notNull": true,
+            "unique": false,
+            "default": 0
           },
-          "merged_at": {
+          "needed_by": {
             "type": "TIMESTAMP",
-            "notNull": false
-          },
-          "mergeable": {
-            "type": "BOOLEAN",
             "notNull": false,
-            "default": true
-          },
-          "draft": {
-            "type": "BOOLEAN",
-            "notNull": false,
-            "default": false
-          },
-          "additions": {
-            "type": "INTEGER",
-            "notNull": false,
-            "default": 0
-          },
-          "deletions": {
-            "type": "INTEGER",
-            "notNull": false,
-            "default": 0
-          },
-          "changed_files": {
-            "type": "INTEGER",
-            "notNull": false,
-            "default": 0
+            "unique": false
           }
         },
         "indexes": [
           {
-            "name": "issues_slug_context_meta_type_idx",
+            "name": "work_items_slug_context_idx",
             "columns": [
               "tenant_id",
               "slug",
-              "context",
-              "_meta_type"
+              "context"
             ],
-            "unique": true,
-            "nullsNotDistinct": true
+            "unique": true
           },
           {
-            "name": "issues_meta_type_idx",
+            "name": "work_items_repository_number_idx",
             "columns": [
-              "_meta_type"
+              "tenant_id",
+              "repository_id",
+              "number"
             ]
           },
           {
-            "name": "issues_tenant_id_created_at_idx",
+            "name": "work_items_repository_node_idx",
+            "columns": [
+              "tenant_id",
+              "repository_id",
+              "node_id"
+            ]
+          },
+          {
+            "name": "work_items_tenant_id_created_at_idx",
             "columns": [
               "tenant_id",
               "created_at"
             ]
           },
           {
-            "name": "issues_repository_id_idx",
+            "name": "work_items_repository_id_idx",
             "columns": [
               "repository_id"
             ]
           },
           {
-            "name": "issues_project_id_idx",
+            "name": "work_items_project_id_idx",
             "columns": [
               "project_id"
             ]
           }
         ],
-        "version": "83fb5e05"
+        "version": "09a2b5bc"
       },
       "importPath": "@happyvertical/smrt-projects"
     },
@@ -2803,8 +2871,8 @@
       "name": "pullrequestcollection",
       "className": "PullRequestCollection",
       "qualifiedName": "@happyvertical/smrt-projects:PullRequestCollection",
-      "collection": "issues",
-      "filePath": "packages/projects/src/collections/PullRequests.ts",
+      "collection": "pullrequests",
+      "filePath": "src/collections/PullRequests.ts",
       "packageName": "@happyvertical/smrt-projects",
       "fields": {},
       "methods": {
@@ -3030,7 +3098,7 @@
         }
       },
       "decoratorConfig": {
-        "tableName": "issues",
+        "tableName": "pull_requests",
         "api": {
           "include": [
             "list",
@@ -3057,9 +3125,15 @@
       "extendsTypeArg": "PullRequest",
       "exportName": "PullRequestCollection",
       "collectionExportName": "PullRequestCollectionCollection",
+      "collectionOf": "@happyvertical/smrt-projects:PullRequest",
+      "inheritedExposure": [
+        "api",
+        "mcp",
+        "cli"
+      ],
       "schema": {
-        "tableName": "issues",
-        "ddl": "CREATE TABLE IF NOT EXISTS \"issues\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"_meta_type\" TEXT NOT NULL,\n  \"_meta_data\" JSON,\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID,\n  \"repository_id\" UUID,\n  \"project_id\" UUID,\n  \"number\" INTEGER DEFAULT 0,\n  \"node_id\" TEXT DEFAULT '',\n  \"title\" TEXT DEFAULT '',\n  \"body\" TEXT DEFAULT '',\n  \"state\" TEXT DEFAULT 'open',\n  \"author\" TEXT DEFAULT '',\n  \"labels\" JSON DEFAULT '[]',\n  \"assignees\" JSON DEFAULT '[]',\n  \"comments_count\" INTEGER DEFAULT 0,\n  \"last_synced_at\" TIMESTAMP,\n  \"original_body\" TEXT DEFAULT '',\n  \"synthesis_count\" INTEGER DEFAULT 0,\n  \"head_ref\" TEXT DEFAULT '',\n  \"base_ref\" TEXT DEFAULT '',\n  \"merged\" BOOLEAN DEFAULT FALSE,\n  \"merged_at\" TIMESTAMP,\n  \"mergeable\" BOOLEAN DEFAULT TRUE,\n  \"draft\" BOOLEAN DEFAULT FALSE,\n  \"additions\" INTEGER DEFAULT 0,\n  \"deletions\" INTEGER DEFAULT 0,\n  \"changed_files\" INTEGER DEFAULT 0\n);",
+        "tableName": "pull_requests",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"pull_requests\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"repository_id\" UUID,\n  \"project_id\" UUID,\n  \"number\" INTEGER DEFAULT 0,\n  \"node_id\" TEXT DEFAULT '',\n  \"title\" TEXT DEFAULT '',\n  \"body\" TEXT DEFAULT '',\n  \"state\" TEXT DEFAULT 'open',\n  \"author\" TEXT DEFAULT '',\n  \"labels\" JSON DEFAULT '[]',\n  \"assignees\" JSON DEFAULT '[]',\n  \"comments_count\" INTEGER DEFAULT 0,\n  \"last_synced_at\" TIMESTAMP,\n  \"original_body\" TEXT DEFAULT '',\n  \"synthesis_count\" INTEGER DEFAULT 0,\n  \"tenant_id\" UUID,\n  \"head_ref\" TEXT DEFAULT '',\n  \"base_ref\" TEXT DEFAULT '',\n  \"merged\" BOOLEAN DEFAULT FALSE,\n  \"merged_at\" TIMESTAMP,\n  \"mergeable\" BOOLEAN DEFAULT TRUE,\n  \"draft\" BOOLEAN DEFAULT FALSE,\n  \"additions\" INTEGER DEFAULT 0,\n  \"deletions\" INTEGER DEFAULT 0,\n  \"changed_files\" INTEGER DEFAULT 0\n);",
         "columns": {
           "id": {
             "type": "UUID",
@@ -3076,14 +3150,6 @@
             "notNull": true,
             "default": ""
           },
-          "_meta_type": {
-            "type": "TEXT",
-            "notNull": true
-          },
-          "_meta_data": {
-            "type": "JSON",
-            "notNull": false
-          },
           "created_at": {
             "type": "TIMESTAMP",
             "notNull": true,
@@ -3094,176 +3160,193 @@
             "notNull": true,
             "default": "current_timestamp"
           },
-          "tenant_id": {
-            "type": "UUID",
-            "referenceKind": "tenantId",
-            "notNull": false
-          },
           "repository_id": {
             "type": "UUID",
             "referenceKind": "foreignKey",
             "notNull": false,
+            "unique": false,
             "foreignKey": {
               "table": "repositories",
               "column": "id",
               "onDelete": "NO ACTION",
-              "onUpdate": "CASCADE"
+              "onUpdate": "NO ACTION"
             }
           },
           "project_id": {
             "type": "UUID",
             "referenceKind": "foreignKey",
             "notNull": false,
+            "unique": false,
             "foreignKey": {
               "table": "projects",
               "column": "id",
               "onDelete": "NO ACTION",
-              "onUpdate": "CASCADE"
+              "onUpdate": "NO ACTION"
             }
           },
           "number": {
             "type": "INTEGER",
             "notNull": false,
+            "unique": false,
             "default": 0
           },
           "node_id": {
             "type": "TEXT",
             "notNull": false,
+            "unique": false,
             "default": ""
           },
           "title": {
             "type": "TEXT",
             "notNull": false,
+            "unique": false,
             "default": ""
           },
           "body": {
             "type": "TEXT",
             "notNull": false,
+            "unique": false,
             "default": ""
           },
           "state": {
             "type": "TEXT",
             "notNull": false,
+            "unique": false,
             "default": "open"
           },
           "author": {
             "type": "TEXT",
             "notNull": false,
+            "unique": false,
             "default": ""
           },
           "labels": {
             "type": "JSON",
             "notNull": false,
+            "unique": false,
             "default": []
           },
           "assignees": {
             "type": "JSON",
             "notNull": false,
+            "unique": false,
             "default": []
           },
           "comments_count": {
             "type": "INTEGER",
             "notNull": false,
+            "unique": false,
             "default": 0
           },
           "last_synced_at": {
             "type": "TIMESTAMP",
-            "notNull": false
+            "notNull": false,
+            "unique": false
           },
           "original_body": {
             "type": "TEXT",
             "notNull": false,
+            "unique": false,
             "default": ""
           },
           "synthesis_count": {
             "type": "INTEGER",
             "notNull": false,
+            "unique": false,
             "default": 0
+          },
+          "tenant_id": {
+            "type": "UUID",
+            "referenceKind": "tenantId",
+            "notNull": false,
+            "unique": false
           },
           "head_ref": {
             "type": "TEXT",
             "notNull": false,
+            "unique": false,
             "default": ""
           },
           "base_ref": {
             "type": "TEXT",
             "notNull": false,
+            "unique": false,
             "default": ""
           },
           "merged": {
             "type": "BOOLEAN",
             "notNull": false,
+            "unique": false,
             "default": false
           },
           "merged_at": {
             "type": "TIMESTAMP",
-            "notNull": false
+            "notNull": false,
+            "unique": false
           },
           "mergeable": {
             "type": "BOOLEAN",
             "notNull": false,
+            "unique": false,
             "default": true
           },
           "draft": {
             "type": "BOOLEAN",
             "notNull": false,
+            "unique": false,
             "default": false
           },
           "additions": {
             "type": "INTEGER",
             "notNull": false,
+            "unique": false,
             "default": 0
           },
           "deletions": {
             "type": "INTEGER",
             "notNull": false,
+            "unique": false,
             "default": 0
           },
           "changed_files": {
             "type": "INTEGER",
             "notNull": false,
+            "unique": false,
             "default": 0
           }
         },
         "indexes": [
           {
-            "name": "issues_slug_context_meta_type_idx",
+            "name": "pull_requests_slug_context_idx",
             "columns": [
               "tenant_id",
               "slug",
-              "context",
-              "_meta_type"
+              "context"
             ],
             "unique": true,
             "nullsNotDistinct": true
           },
           {
-            "name": "issues_meta_type_idx",
-            "columns": [
-              "_meta_type"
-            ]
-          },
-          {
-            "name": "issues_tenant_id_created_at_idx",
+            "name": "pull_requests_tenant_id_created_at_idx",
             "columns": [
               "tenant_id",
               "created_at"
             ]
           },
           {
-            "name": "issues_repository_id_idx",
+            "name": "pull_requests_repository_id_idx",
             "columns": [
               "repository_id"
             ]
           },
           {
-            "name": "issues_project_id_idx",
+            "name": "pull_requests_project_id_idx",
             "columns": [
               "project_id"
             ]
           }
         ],
-        "version": "0ebf6fbd"
+        "version": "6df682e4"
       },
       "importPath": "@happyvertical/smrt-projects"
     },
@@ -3564,74 +3647,145 @@
       "className": "Comment",
       "qualifiedName": "@happyvertical/smrt-projects:Comment",
       "collection": "comments",
-      "filePath": "packages/projects/src/models/Comment.ts",
+      "filePath": "src/models/Comment.ts",
       "packageName": "@happyvertical/smrt-projects",
       "fields": {
         "tenantId": {
           "type": "text",
-          "required": false,
           "_meta": {
-            "sqlType": "UUID",
-            "nullable": true,
             "__tenancy": {
               "isTenantIdField": true,
               "autoFilter": true,
-              "required": false,
+              "required": true,
               "autoPopulate": true,
-              "nullable": true,
-              "mode": "optional",
+              "nullable": false,
+              "mode": "required",
               "field": "tenantId",
               "allowSuperAdminBypass": false
-            }
-          }
+            },
+            "__statedOptions": [
+              "sqlType",
+              "requiredFor",
+              "__tenancy"
+            ],
+            "sqlType": "UUID",
+            "requiredFor": "tenant-scope"
+          },
+          "required": true
         },
-        "issueId": {
+        "workItemId": {
           "type": "foreignKey",
-          "required": false,
-          "related": "Issue",
-          "description": "The issue this comment is on.",
           "_meta": {
-            "description": "The issue this comment is on."
-          }
+            "__statedOptions": [
+              "description",
+              "onUpdate",
+              "related"
+            ],
+            "description": "The work item this comment is on.",
+            "onUpdate": "NO ACTION"
+          },
+          "required": false,
+          "related": "WorkItem",
+          "description": "The work item this comment is on."
+        },
+        "pullRequestId": {
+          "type": "foreignKey",
+          "_meta": {
+            "__statedOptions": [
+              "description",
+              "onUpdate",
+              "related"
+            ],
+            "description": "The pull request this comment is on.",
+            "onUpdate": "NO ACTION"
+          },
+          "required": false,
+          "related": "PullRequest",
+          "description": "The pull request this comment is on."
         },
         "commentId": {
           "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
           "required": false,
           "default": ""
         },
         "body": {
           "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "description",
+              "default"
+            ],
+            "description": "The comment text."
+          },
           "required": false,
           "default": "",
-          "description": "The comment text.",
-          "_meta": {
-            "description": "The comment text."
-          }
+          "description": "The comment text."
         },
         "author": {
           "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "description",
+              "default"
+            ],
+            "description": "Who wrote it."
+          },
           "required": false,
           "default": "",
-          "description": "Who wrote it.",
-          "_meta": {
-            "description": "Who wrote it."
-          }
+          "description": "Who wrote it."
         },
         "createdAt": {
           "type": "datetime",
+          "_meta": {
+            "__statedOptions": []
+          },
           "required": false
         },
         "updatedAt": {
           "type": "datetime",
+          "_meta": {
+            "__statedOptions": []
+          },
           "required": false
         },
         "url": {
           "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
           "required": false,
           "default": ""
         }
       },
       "methods": {
+        "loadRelated": {
+          "name": "loadRelated",
+          "async": true,
+          "parameters": [
+            {
+              "name": "fieldName",
+              "type": "any",
+              "optional": false,
+              "typeUnresolved": true
+            },
+            {
+              "name": "options",
+              "type": "any",
+              "optional": true,
+              "typeUnresolved": true
+            }
+          ],
+          "returnType": "any",
+          "isStatic": false,
+          "isPublic": true
+        },
         "isQuestion": {
           "name": "isQuestion",
           "async": true,
@@ -3682,6 +3836,7 @@
         }
       },
       "decoratorConfig": {
+        "tableName": "work_item_comments",
         "api": {
           "include": [
             "list",
@@ -3701,7 +3856,7 @@
           ]
         },
         "tenantScoped": {
-          "mode": "optional"
+          "mode": "required"
         },
         "conflictColumns": [
           "tenant_id",
@@ -3712,9 +3867,10 @@
       "extends": "SmrtObject",
       "exportName": "Comment",
       "collectionExportName": "CommentCollection",
+      "validationRules": [],
       "schema": {
-        "tableName": "comments",
-        "ddl": "CREATE TABLE IF NOT EXISTS \"comments\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID,\n  \"issue_id\" UUID,\n  \"comment_id\" TEXT DEFAULT '',\n  \"body\" TEXT DEFAULT '',\n  \"author\" TEXT DEFAULT '',\n  \"url\" TEXT DEFAULT ''\n);",
+        "tableName": "work_item_comments",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"work_item_comments\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"work_item_id\" UUID,\n  \"pull_request_id\" UUID,\n  \"comment_id\" TEXT DEFAULT '',\n  \"body\" TEXT DEFAULT '',\n  \"author\" TEXT DEFAULT '',\n  \"url\" TEXT DEFAULT ''\n);",
         "columns": {
           "id": {
             "type": "UUID",
@@ -3744,19 +3900,31 @@
           "tenant_id": {
             "type": "UUID",
             "referenceKind": "tenantId",
-            "notNull": false,
+            "notNull": true,
             "unique": false
           },
-          "issue_id": {
+          "work_item_id": {
             "type": "UUID",
             "referenceKind": "foreignKey",
             "notNull": false,
             "unique": false,
             "foreignKey": {
-              "table": "issues",
+              "table": "work_items",
               "column": "id",
               "onDelete": "NO ACTION",
-              "onUpdate": "CASCADE"
+              "onUpdate": "NO ACTION"
+            }
+          },
+          "pull_request_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": false,
+            "unique": false,
+            "foreignKey": {
+              "table": "pull_requests",
+              "column": "id",
+              "onDelete": "NO ACTION",
+              "onUpdate": "NO ACTION"
             }
           },
           "comment_id": {
@@ -3786,30 +3954,35 @@
         },
         "indexes": [
           {
-            "name": "comments_slug_context_idx",
+            "name": "work_item_comments_slug_context_idx",
             "columns": [
               "tenant_id",
               "slug",
               "context"
             ],
-            "unique": true,
-            "nullsNotDistinct": true
+            "unique": true
           },
           {
-            "name": "comments_tenant_id_created_at_idx",
+            "name": "work_item_comments_tenant_id_created_at_idx",
             "columns": [
               "tenant_id",
               "created_at"
             ]
           },
           {
-            "name": "comments_issue_id_idx",
+            "name": "work_item_comments_work_item_id_idx",
             "columns": [
-              "issue_id"
+              "work_item_id"
+            ]
+          },
+          {
+            "name": "work_item_comments_pull_request_id_idx",
+            "columns": [
+              "pull_request_id"
             ]
           }
         ],
-        "version": "ffcc1937"
+        "version": "59e8c163"
       },
       "importPath": "@happyvertical/smrt-projects"
     },
@@ -4334,90 +4507,100 @@
       },
       "importPath": "@happyvertical/smrt-projects"
     },
-    "@happyvertical/smrt-projects:Issue": {
-      "name": "issue",
-      "className": "Issue",
-      "qualifiedName": "@happyvertical/smrt-projects:Issue",
+    "@happyvertical/smrt-projects:WorkItem": {
+      "name": "workitem",
+      "className": "WorkItem",
+      "qualifiedName": "@happyvertical/smrt-projects:WorkItem",
       "collection": "issues",
-      "filePath": "packages/projects/src/models/Issue.ts",
+      "filePath": "src/models/WorkItem.ts",
       "packageName": "@happyvertical/smrt-projects",
       "fields": {
-        "created_at": {
-          "type": "datetime",
-          "required": false
-        },
-        "updated_at": {
-          "type": "datetime",
-          "required": false
-        },
-        "tenantId": {
-          "type": "text",
-          "required": false,
-          "_meta": {
-            "sqlType": "UUID",
-            "nullable": true,
-            "__tenancy": {
-              "isTenantIdField": true,
-              "autoFilter": true,
-              "required": false,
-              "autoPopulate": true,
-              "nullable": true,
-              "mode": "optional",
-              "field": "tenantId",
-              "allowSuperAdminBypass": false
-            }
-          }
-        },
         "repositoryId": {
           "type": "foreignKey",
+          "_meta": {
+            "__statedOptions": [
+              "onUpdate",
+              "related"
+            ],
+            "onUpdate": "NO ACTION"
+          },
           "required": false,
           "related": "Repository"
         },
         "projectId": {
           "type": "foreignKey",
+          "_meta": {
+            "__statedOptions": [
+              "description",
+              "onUpdate",
+              "related"
+            ],
+            "description": "The project this issue belongs to.",
+            "onUpdate": "NO ACTION"
+          },
           "required": false,
           "related": "Project",
-          "description": "The project this issue belongs to.",
-          "_meta": {
-            "description": "The project this issue belongs to."
-          }
+          "description": "The project this issue belongs to."
         },
         "number": {
           "type": "integer",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
           "required": false,
           "default": 0
         },
         "nodeId": {
           "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
           "required": false,
           "default": ""
         },
         "title": {
           "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "description",
+              "default"
+            ],
+            "description": "A short summary of the issue."
+          },
           "required": false,
           "default": "",
-          "description": "A short summary of the issue.",
-          "_meta": {
-            "description": "A short summary of the issue."
-          }
+          "description": "A short summary of the issue."
         },
         "body": {
           "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "description",
+              "default"
+            ],
+            "description": "The full description."
+          },
           "required": false,
           "default": "",
-          "description": "The full description.",
-          "_meta": {
-            "description": "The full description."
-          }
+          "description": "The full description."
         },
         "state": {
           "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "description",
+              "default",
+              "enum"
+            ],
+            "description": "open or closed."
+          },
           "required": false,
           "default": "open",
           "description": "open or closed.",
-          "_meta": {
-            "description": "open or closed."
-          },
           "enum": [
             "open",
             "closed"
@@ -4425,49 +4608,129 @@
         },
         "author": {
           "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "description",
+              "default"
+            ],
+            "description": "Who raised the issue."
+          },
           "required": false,
           "default": "",
-          "description": "Who raised the issue.",
-          "_meta": {
-            "description": "Who raised the issue."
-          }
+          "description": "Who raised the issue."
         },
         "labels": {
           "type": "json",
+          "_meta": {
+            "__statedOptions": [
+              "description",
+              "default"
+            ],
+            "description": "The labels attached to the issue."
+          },
           "required": false,
           "default": [],
-          "description": "The labels attached to the issue.",
-          "_meta": {
-            "description": "The labels attached to the issue."
-          }
+          "description": "The labels attached to the issue."
         },
         "assignees": {
           "type": "json",
+          "_meta": {
+            "__statedOptions": [
+              "description",
+              "default"
+            ],
+            "description": "The people working on it."
+          },
           "required": false,
           "default": [],
-          "description": "The people working on it.",
-          "_meta": {
-            "description": "The people working on it."
-          }
+          "description": "The people working on it."
         },
         "commentsCount": {
           "type": "integer",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
           "required": false,
           "default": 0
         },
         "lastSyncedAt": {
           "type": "datetime",
+          "_meta": {
+            "__statedOptions": []
+          },
           "required": false
         },
         "originalBody": {
           "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
           "required": false,
           "default": ""
         },
         "synthesisCount": {
           "type": "integer",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
           "required": false,
           "default": 0
+        },
+        "tenantId": {
+          "type": "text",
+          "_meta": {
+            "__tenancy": {
+              "isTenantIdField": true,
+              "autoFilter": true,
+              "required": true,
+              "autoPopulate": true,
+              "nullable": false,
+              "mode": "required",
+              "field": "tenantId",
+              "allowSuperAdminBypass": false
+            },
+            "__statedOptions": [
+              "sqlType",
+              "requiredFor",
+              "__tenancy"
+            ],
+            "sqlType": "UUID",
+            "requiredFor": "tenant-scope"
+          },
+          "required": true
+        },
+        "version": {
+          "type": "integer",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": true,
+          "default": 0
+        },
+        "priority": {
+          "type": "integer",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": true,
+          "default": 0
+        },
+        "neededBy": {
+          "type": "datetime",
+          "_meta": {
+            "__statedOptions": []
+          },
+          "required": false
         }
       },
       "methods": {
@@ -4656,16 +4919,33 @@
           "returnType": "string",
           "isStatic": false,
           "isPublic": true
+        },
+        "save": {
+          "name": "save",
+          "async": true,
+          "parameters": [
+            {
+              "name": "options",
+              "type": "SmrtSaveOptions",
+              "optional": true
+            }
+          ],
+          "returnType": "Promise<this>",
+          "isStatic": false,
+          "isPublic": true
         }
       },
       "decoratorConfig": {
-        "tableStrategy": "sti",
+        "tableName": "work_items",
+        "collection": "issues",
+        "previousQualifiedNames": [
+          "@happyvertical/smrt-projects:Issue"
+        ],
         "api": {
+          "path": "issues",
           "include": [
             "list",
-            "get",
-            "create",
-            "update"
+            "get"
           ]
         },
         "mcp": {
@@ -4686,23 +4966,52 @@
           ],
           "skipApiCheck": true
         },
+        "indexes": [
+          {
+            "name": "work_items_repository_number_idx",
+            "columns": [
+              "tenantId",
+              "repositoryId",
+              "number"
+            ]
+          },
+          {
+            "name": "work_items_repository_node_idx",
+            "columns": [
+              "tenantId",
+              "repositoryId",
+              "nodeId"
+            ]
+          }
+        ],
         "tenantScoped": {
-          "mode": "optional"
+          "mode": "required"
         },
         "conflictColumns": [
           "tenant_id",
           "slug",
-          "context",
-          "_meta_type"
+          "context"
         ]
       },
-      "extends": "SmrtObject",
-      "exportName": "Issue",
-      "collectionExportName": "IssueCollection",
+      "extends": "RepositoryDiscussion",
+      "exportName": "WorkItem",
+      "collectionExportName": "WorkItemCollection",
       "displayLabelField": "title",
+      "validationRules": [
+        {
+          "field": "version",
+          "rule": "required",
+          "fieldType": "integer"
+        },
+        {
+          "field": "priority",
+          "rule": "required",
+          "fieldType": "integer"
+        }
+      ],
       "schema": {
-        "tableName": "issues",
-        "ddl": "CREATE TABLE IF NOT EXISTS \"issues\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"_meta_type\" TEXT NOT NULL,\n  \"_meta_data\" JSON,\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID,\n  \"repository_id\" UUID,\n  \"project_id\" UUID,\n  \"number\" INTEGER DEFAULT 0,\n  \"node_id\" TEXT DEFAULT '',\n  \"title\" TEXT DEFAULT '',\n  \"body\" TEXT DEFAULT '',\n  \"state\" TEXT DEFAULT 'open',\n  \"author\" TEXT DEFAULT '',\n  \"labels\" JSON DEFAULT '[]',\n  \"assignees\" JSON DEFAULT '[]',\n  \"comments_count\" INTEGER DEFAULT 0,\n  \"last_synced_at\" TIMESTAMP,\n  \"original_body\" TEXT DEFAULT '',\n  \"synthesis_count\" INTEGER DEFAULT 0,\n  \"head_ref\" TEXT DEFAULT '',\n  \"base_ref\" TEXT DEFAULT '',\n  \"merged\" BOOLEAN DEFAULT FALSE,\n  \"merged_at\" TIMESTAMP,\n  \"mergeable\" BOOLEAN DEFAULT TRUE,\n  \"draft\" BOOLEAN DEFAULT FALSE,\n  \"additions\" INTEGER DEFAULT 0,\n  \"deletions\" INTEGER DEFAULT 0,\n  \"changed_files\" INTEGER DEFAULT 0\n);",
+        "tableName": "work_items",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"work_items\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"repository_id\" UUID,\n  \"project_id\" UUID,\n  \"number\" INTEGER DEFAULT 0,\n  \"node_id\" TEXT DEFAULT '',\n  \"title\" TEXT DEFAULT '',\n  \"body\" TEXT DEFAULT '',\n  \"state\" TEXT DEFAULT 'open',\n  \"author\" TEXT DEFAULT '',\n  \"labels\" JSON DEFAULT '[]',\n  \"assignees\" JSON DEFAULT '[]',\n  \"comments_count\" INTEGER DEFAULT 0,\n  \"last_synced_at\" TIMESTAMP,\n  \"original_body\" TEXT DEFAULT '',\n  \"synthesis_count\" INTEGER DEFAULT 0,\n  \"tenant_id\" UUID NOT NULL,\n  \"version\" INTEGER NOT NULL DEFAULT 0,\n  \"priority\" INTEGER NOT NULL DEFAULT 0,\n  \"needed_by\" TIMESTAMP\n);",
         "columns": {
           "id": {
             "type": "UUID",
@@ -4719,14 +5028,6 @@
             "notNull": true,
             "default": ""
           },
-          "_meta_type": {
-            "type": "TEXT",
-            "notNull": true
-          },
-          "_meta_data": {
-            "type": "JSON",
-            "notNull": false
-          },
           "created_at": {
             "type": "TIMESTAMP",
             "notNull": true,
@@ -4737,176 +5038,172 @@
             "notNull": true,
             "default": "current_timestamp"
           },
-          "tenant_id": {
-            "type": "UUID",
-            "referenceKind": "tenantId",
-            "notNull": false
-          },
           "repository_id": {
             "type": "UUID",
             "referenceKind": "foreignKey",
             "notNull": false,
+            "unique": false,
             "foreignKey": {
               "table": "repositories",
               "column": "id",
               "onDelete": "NO ACTION",
-              "onUpdate": "CASCADE"
+              "onUpdate": "NO ACTION"
             }
           },
           "project_id": {
             "type": "UUID",
             "referenceKind": "foreignKey",
             "notNull": false,
+            "unique": false,
             "foreignKey": {
               "table": "projects",
               "column": "id",
               "onDelete": "NO ACTION",
-              "onUpdate": "CASCADE"
+              "onUpdate": "NO ACTION"
             }
           },
           "number": {
             "type": "INTEGER",
             "notNull": false,
+            "unique": false,
             "default": 0
           },
           "node_id": {
             "type": "TEXT",
             "notNull": false,
+            "unique": false,
             "default": ""
           },
           "title": {
             "type": "TEXT",
             "notNull": false,
+            "unique": false,
             "default": ""
           },
           "body": {
             "type": "TEXT",
             "notNull": false,
+            "unique": false,
             "default": ""
           },
           "state": {
             "type": "TEXT",
             "notNull": false,
+            "unique": false,
             "default": "open"
           },
           "author": {
             "type": "TEXT",
             "notNull": false,
+            "unique": false,
             "default": ""
           },
           "labels": {
             "type": "JSON",
             "notNull": false,
+            "unique": false,
             "default": []
           },
           "assignees": {
             "type": "JSON",
             "notNull": false,
+            "unique": false,
             "default": []
           },
           "comments_count": {
             "type": "INTEGER",
             "notNull": false,
+            "unique": false,
             "default": 0
           },
           "last_synced_at": {
             "type": "TIMESTAMP",
-            "notNull": false
+            "notNull": false,
+            "unique": false
           },
           "original_body": {
             "type": "TEXT",
             "notNull": false,
+            "unique": false,
             "default": ""
           },
           "synthesis_count": {
             "type": "INTEGER",
             "notNull": false,
+            "unique": false,
             "default": 0
           },
-          "head_ref": {
-            "type": "TEXT",
-            "notNull": false,
-            "default": ""
+          "tenant_id": {
+            "type": "UUID",
+            "referenceKind": "tenantId",
+            "notNull": true,
+            "unique": false
           },
-          "base_ref": {
-            "type": "TEXT",
-            "notNull": false,
-            "default": ""
+          "version": {
+            "type": "INTEGER",
+            "notNull": true,
+            "unique": false,
+            "default": 0
           },
-          "merged": {
-            "type": "BOOLEAN",
-            "notNull": false,
-            "default": false
+          "priority": {
+            "type": "INTEGER",
+            "notNull": true,
+            "unique": false,
+            "default": 0
           },
-          "merged_at": {
+          "needed_by": {
             "type": "TIMESTAMP",
-            "notNull": false
-          },
-          "mergeable": {
-            "type": "BOOLEAN",
             "notNull": false,
-            "default": true
-          },
-          "draft": {
-            "type": "BOOLEAN",
-            "notNull": false,
-            "default": false
-          },
-          "additions": {
-            "type": "INTEGER",
-            "notNull": false,
-            "default": 0
-          },
-          "deletions": {
-            "type": "INTEGER",
-            "notNull": false,
-            "default": 0
-          },
-          "changed_files": {
-            "type": "INTEGER",
-            "notNull": false,
-            "default": 0
+            "unique": false
           }
         },
         "indexes": [
           {
-            "name": "issues_slug_context_meta_type_idx",
+            "name": "work_items_slug_context_idx",
             "columns": [
               "tenant_id",
               "slug",
-              "context",
-              "_meta_type"
+              "context"
             ],
-            "unique": true,
-            "nullsNotDistinct": true
+            "unique": true
           },
           {
-            "name": "issues_meta_type_idx",
+            "name": "work_items_repository_number_idx",
             "columns": [
-              "_meta_type"
+              "tenant_id",
+              "repository_id",
+              "number"
             ]
           },
           {
-            "name": "issues_tenant_id_created_at_idx",
+            "name": "work_items_repository_node_idx",
+            "columns": [
+              "tenant_id",
+              "repository_id",
+              "node_id"
+            ]
+          },
+          {
+            "name": "work_items_tenant_id_created_at_idx",
             "columns": [
               "tenant_id",
               "created_at"
             ]
           },
           {
-            "name": "issues_repository_id_idx",
+            "name": "work_items_repository_id_idx",
             "columns": [
               "repository_id"
             ]
           },
           {
-            "name": "issues_project_id_idx",
+            "name": "work_items_project_id_idx",
             "columns": [
               "project_id"
             ]
           }
         ],
-        "version": "83fb5e05"
+        "version": "09a2b5bc"
       },
       "importPath": "@happyvertical/smrt-projects"
     },
@@ -8605,24 +8902,180 @@
       "name": "pullrequest",
       "className": "PullRequest",
       "qualifiedName": "@happyvertical/smrt-projects:PullRequest",
-      "collection": "issues",
-      "filePath": "packages/projects/src/models/PullRequest.ts",
+      "collection": "pullrequests",
+      "filePath": "src/models/PullRequest.ts",
       "packageName": "@happyvertical/smrt-projects",
       "fields": {
-        "created_at": {
+        "repositoryId": {
+          "type": "foreignKey",
+          "_meta": {
+            "__statedOptions": [
+              "onUpdate",
+              "related"
+            ],
+            "onUpdate": "NO ACTION"
+          },
+          "required": false,
+          "related": "Repository"
+        },
+        "projectId": {
+          "type": "foreignKey",
+          "_meta": {
+            "__statedOptions": [
+              "description",
+              "onUpdate",
+              "related"
+            ],
+            "description": "The project this issue belongs to.",
+            "onUpdate": "NO ACTION"
+          },
+          "required": false,
+          "related": "Project",
+          "description": "The project this issue belongs to."
+        },
+        "number": {
+          "type": "integer",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": false,
+          "default": 0
+        },
+        "nodeId": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": false,
+          "default": ""
+        },
+        "title": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "description",
+              "default"
+            ],
+            "description": "A short summary of the issue."
+          },
+          "required": false,
+          "default": "",
+          "description": "A short summary of the issue."
+        },
+        "body": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "description",
+              "default"
+            ],
+            "description": "The full description."
+          },
+          "required": false,
+          "default": "",
+          "description": "The full description."
+        },
+        "state": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "description",
+              "default",
+              "enum"
+            ],
+            "description": "open or closed."
+          },
+          "required": false,
+          "default": "open",
+          "description": "open or closed.",
+          "enum": [
+            "open",
+            "closed"
+          ]
+        },
+        "author": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "description",
+              "default"
+            ],
+            "description": "Who raised the issue."
+          },
+          "required": false,
+          "default": "",
+          "description": "Who raised the issue."
+        },
+        "labels": {
+          "type": "json",
+          "_meta": {
+            "__statedOptions": [
+              "description",
+              "default"
+            ],
+            "description": "The labels attached to the issue."
+          },
+          "required": false,
+          "default": [],
+          "description": "The labels attached to the issue."
+        },
+        "assignees": {
+          "type": "json",
+          "_meta": {
+            "__statedOptions": [
+              "description",
+              "default"
+            ],
+            "description": "The people working on it."
+          },
+          "required": false,
+          "default": [],
+          "description": "The people working on it."
+        },
+        "commentsCount": {
+          "type": "integer",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": false,
+          "default": 0
+        },
+        "lastSyncedAt": {
           "type": "datetime",
+          "_meta": {
+            "__statedOptions": []
+          },
           "required": false
         },
-        "updated_at": {
-          "type": "datetime",
-          "required": false
+        "originalBody": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": false,
+          "default": ""
+        },
+        "synthesisCount": {
+          "type": "integer",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": false,
+          "default": 0
         },
         "tenantId": {
           "type": "text",
-          "required": false,
           "_meta": {
-            "sqlType": "UUID",
-            "nullable": true,
             "__tenancy": {
               "isTenantIdField": true,
               "autoFilter": true,
@@ -8632,151 +9085,103 @@
               "mode": "optional",
               "field": "tenantId",
               "allowSuperAdminBypass": false
-            }
-          }
-        },
-        "repositoryId": {
-          "type": "foreignKey",
-          "required": false,
-          "related": "Repository"
-        },
-        "projectId": {
-          "type": "foreignKey",
-          "required": false,
-          "related": "Project",
-          "description": "The project this issue belongs to.",
-          "_meta": {
-            "description": "The project this issue belongs to."
-          }
-        },
-        "number": {
-          "type": "integer",
-          "required": false,
-          "default": 0
-        },
-        "nodeId": {
-          "type": "text",
-          "required": false,
-          "default": ""
-        },
-        "title": {
-          "type": "text",
-          "required": false,
-          "default": "",
-          "description": "A short summary of the issue.",
-          "_meta": {
-            "description": "A short summary of the issue."
-          }
-        },
-        "body": {
-          "type": "text",
-          "required": false,
-          "default": "",
-          "description": "The full description.",
-          "_meta": {
-            "description": "The full description."
-          }
-        },
-        "state": {
-          "type": "text",
-          "required": false,
-          "default": "open",
-          "description": "open or closed.",
-          "_meta": {
-            "description": "open or closed."
+            },
+            "__statedOptions": [
+              "sqlType",
+              "nullable",
+              "__tenancy",
+              "required"
+            ],
+            "sqlType": "UUID",
+            "nullable": true,
+            "required": false
           },
-          "enum": [
-            "open",
-            "closed"
-          ]
-        },
-        "author": {
-          "type": "text",
-          "required": false,
-          "default": "",
-          "description": "Who raised the issue.",
-          "_meta": {
-            "description": "Who raised the issue."
-          }
-        },
-        "labels": {
-          "type": "json",
-          "required": false,
-          "default": [],
-          "description": "The labels attached to the issue.",
-          "_meta": {
-            "description": "The labels attached to the issue."
-          }
-        },
-        "assignees": {
-          "type": "json",
-          "required": false,
-          "default": [],
-          "description": "The people working on it.",
-          "_meta": {
-            "description": "The people working on it."
-          }
-        },
-        "commentsCount": {
-          "type": "integer",
-          "required": false,
-          "default": 0
-        },
-        "lastSyncedAt": {
-          "type": "datetime",
           "required": false
-        },
-        "originalBody": {
-          "type": "text",
-          "required": false,
-          "default": ""
-        },
-        "synthesisCount": {
-          "type": "integer",
-          "required": false,
-          "default": 0
         },
         "headRef": {
           "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
           "required": false,
           "default": ""
         },
         "baseRef": {
           "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
           "required": false,
           "default": ""
         },
         "merged": {
           "type": "boolean",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
           "required": false,
           "default": false
         },
         "mergedAt": {
           "type": "datetime",
+          "_meta": {
+            "__statedOptions": []
+          },
           "required": false
         },
         "mergeable": {
           "type": "boolean",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
           "required": false,
           "default": true
         },
         "draft": {
           "type": "boolean",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
           "required": false,
           "default": false
         },
         "additions": {
           "type": "integer",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
           "required": false,
           "default": 0
         },
         "deletions": {
           "type": "integer",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
           "required": false,
           "default": 0
         },
         "changedFiles": {
           "type": "integer",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
           "required": false,
           "default": 0
         }
@@ -9055,6 +9460,7 @@
         }
       },
       "decoratorConfig": {
+        "tableName": "pull_requests",
         "api": {
           "include": [
             "list",
@@ -9086,16 +9492,19 @@
         "tenantScoped": {
           "mode": "optional"
         },
-        "tableName": "issues",
-        "tableStrategy": "sti"
+        "conflictColumns": [
+          "tenant_id",
+          "slug",
+          "context"
+        ]
       },
-      "extends": "Issue",
+      "extends": "RepositoryDiscussion",
       "exportName": "PullRequest",
       "collectionExportName": "PullRequestCollection",
       "displayLabelField": "title",
       "schema": {
-        "tableName": "issues",
-        "ddl": "CREATE TABLE IF NOT EXISTS \"issues\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"_meta_type\" TEXT NOT NULL,\n  \"_meta_data\" JSON,\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID,\n  \"repository_id\" UUID,\n  \"project_id\" UUID,\n  \"number\" INTEGER DEFAULT 0,\n  \"node_id\" TEXT DEFAULT '',\n  \"title\" TEXT DEFAULT '',\n  \"body\" TEXT DEFAULT '',\n  \"state\" TEXT DEFAULT 'open',\n  \"author\" TEXT DEFAULT '',\n  \"labels\" JSON DEFAULT '[]',\n  \"assignees\" JSON DEFAULT '[]',\n  \"comments_count\" INTEGER DEFAULT 0,\n  \"last_synced_at\" TIMESTAMP,\n  \"original_body\" TEXT DEFAULT '',\n  \"synthesis_count\" INTEGER DEFAULT 0,\n  \"head_ref\" TEXT DEFAULT '',\n  \"base_ref\" TEXT DEFAULT '',\n  \"merged\" BOOLEAN DEFAULT FALSE,\n  \"merged_at\" TIMESTAMP,\n  \"mergeable\" BOOLEAN DEFAULT TRUE,\n  \"draft\" BOOLEAN DEFAULT FALSE,\n  \"additions\" INTEGER DEFAULT 0,\n  \"deletions\" INTEGER DEFAULT 0,\n  \"changed_files\" INTEGER DEFAULT 0\n);",
+        "tableName": "pull_requests",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"pull_requests\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"repository_id\" UUID,\n  \"project_id\" UUID,\n  \"number\" INTEGER DEFAULT 0,\n  \"node_id\" TEXT DEFAULT '',\n  \"title\" TEXT DEFAULT '',\n  \"body\" TEXT DEFAULT '',\n  \"state\" TEXT DEFAULT 'open',\n  \"author\" TEXT DEFAULT '',\n  \"labels\" JSON DEFAULT '[]',\n  \"assignees\" JSON DEFAULT '[]',\n  \"comments_count\" INTEGER DEFAULT 0,\n  \"last_synced_at\" TIMESTAMP,\n  \"original_body\" TEXT DEFAULT '',\n  \"synthesis_count\" INTEGER DEFAULT 0,\n  \"tenant_id\" UUID,\n  \"head_ref\" TEXT DEFAULT '',\n  \"base_ref\" TEXT DEFAULT '',\n  \"merged\" BOOLEAN DEFAULT FALSE,\n  \"merged_at\" TIMESTAMP,\n  \"mergeable\" BOOLEAN DEFAULT TRUE,\n  \"draft\" BOOLEAN DEFAULT FALSE,\n  \"additions\" INTEGER DEFAULT 0,\n  \"deletions\" INTEGER DEFAULT 0,\n  \"changed_files\" INTEGER DEFAULT 0\n);",
         "columns": {
           "id": {
             "type": "UUID",
@@ -9112,14 +9521,6 @@
             "notNull": true,
             "default": ""
           },
-          "_meta_type": {
-            "type": "TEXT",
-            "notNull": true
-          },
-          "_meta_data": {
-            "type": "JSON",
-            "notNull": false
-          },
           "created_at": {
             "type": "TIMESTAMP",
             "notNull": true,
@@ -9130,176 +9531,193 @@
             "notNull": true,
             "default": "current_timestamp"
           },
-          "tenant_id": {
-            "type": "UUID",
-            "referenceKind": "tenantId",
-            "notNull": false
-          },
           "repository_id": {
             "type": "UUID",
             "referenceKind": "foreignKey",
             "notNull": false,
+            "unique": false,
             "foreignKey": {
               "table": "repositories",
               "column": "id",
               "onDelete": "NO ACTION",
-              "onUpdate": "CASCADE"
+              "onUpdate": "NO ACTION"
             }
           },
           "project_id": {
             "type": "UUID",
             "referenceKind": "foreignKey",
             "notNull": false,
+            "unique": false,
             "foreignKey": {
               "table": "projects",
               "column": "id",
               "onDelete": "NO ACTION",
-              "onUpdate": "CASCADE"
+              "onUpdate": "NO ACTION"
             }
           },
           "number": {
             "type": "INTEGER",
             "notNull": false,
+            "unique": false,
             "default": 0
           },
           "node_id": {
             "type": "TEXT",
             "notNull": false,
+            "unique": false,
             "default": ""
           },
           "title": {
             "type": "TEXT",
             "notNull": false,
+            "unique": false,
             "default": ""
           },
           "body": {
             "type": "TEXT",
             "notNull": false,
+            "unique": false,
             "default": ""
           },
           "state": {
             "type": "TEXT",
             "notNull": false,
+            "unique": false,
             "default": "open"
           },
           "author": {
             "type": "TEXT",
             "notNull": false,
+            "unique": false,
             "default": ""
           },
           "labels": {
             "type": "JSON",
             "notNull": false,
+            "unique": false,
             "default": []
           },
           "assignees": {
             "type": "JSON",
             "notNull": false,
+            "unique": false,
             "default": []
           },
           "comments_count": {
             "type": "INTEGER",
             "notNull": false,
+            "unique": false,
             "default": 0
           },
           "last_synced_at": {
             "type": "TIMESTAMP",
-            "notNull": false
+            "notNull": false,
+            "unique": false
           },
           "original_body": {
             "type": "TEXT",
             "notNull": false,
+            "unique": false,
             "default": ""
           },
           "synthesis_count": {
             "type": "INTEGER",
             "notNull": false,
+            "unique": false,
             "default": 0
+          },
+          "tenant_id": {
+            "type": "UUID",
+            "referenceKind": "tenantId",
+            "notNull": false,
+            "unique": false
           },
           "head_ref": {
             "type": "TEXT",
             "notNull": false,
+            "unique": false,
             "default": ""
           },
           "base_ref": {
             "type": "TEXT",
             "notNull": false,
+            "unique": false,
             "default": ""
           },
           "merged": {
             "type": "BOOLEAN",
             "notNull": false,
+            "unique": false,
             "default": false
           },
           "merged_at": {
             "type": "TIMESTAMP",
-            "notNull": false
+            "notNull": false,
+            "unique": false
           },
           "mergeable": {
             "type": "BOOLEAN",
             "notNull": false,
+            "unique": false,
             "default": true
           },
           "draft": {
             "type": "BOOLEAN",
             "notNull": false,
+            "unique": false,
             "default": false
           },
           "additions": {
             "type": "INTEGER",
             "notNull": false,
+            "unique": false,
             "default": 0
           },
           "deletions": {
             "type": "INTEGER",
             "notNull": false,
+            "unique": false,
             "default": 0
           },
           "changed_files": {
             "type": "INTEGER",
             "notNull": false,
+            "unique": false,
             "default": 0
           }
         },
         "indexes": [
           {
-            "name": "issues_slug_context_meta_type_idx",
+            "name": "pull_requests_slug_context_idx",
             "columns": [
               "tenant_id",
               "slug",
-              "context",
-              "_meta_type"
+              "context"
             ],
             "unique": true,
             "nullsNotDistinct": true
           },
           {
-            "name": "issues_meta_type_idx",
-            "columns": [
-              "_meta_type"
-            ]
-          },
-          {
-            "name": "issues_tenant_id_created_at_idx",
+            "name": "pull_requests_tenant_id_created_at_idx",
             "columns": [
               "tenant_id",
               "created_at"
             ]
           },
           {
-            "name": "issues_repository_id_idx",
+            "name": "pull_requests_repository_id_idx",
             "columns": [
               "repository_id"
             ]
           },
           {
-            "name": "issues_project_id_idx",
+            "name": "pull_requests_project_id_idx",
             "columns": [
               "project_id"
             ]
           }
         ],
-        "version": "0ebf6fbd"
+        "version": "6df682e4"
       },
       "importPath": "@happyvertical/smrt-projects"
     },
@@ -12564,6 +12982,1709 @@
         "version": "c5ff19f7"
       },
       "importPath": "@happyvertical/smrt-projects"
+    },
+    "@happyvertical/smrt-projects:WorkItemEvent": {
+      "name": "workitemevent",
+      "className": "WorkItemEvent",
+      "qualifiedName": "@happyvertical/smrt-projects:WorkItemEvent",
+      "collection": "workitemevents",
+      "filePath": "src/models/WorkItemEvent.ts",
+      "packageName": "@happyvertical/smrt-projects",
+      "fields": {
+        "tenantId": {
+          "type": "text",
+          "_meta": {
+            "__tenancy": {
+              "isTenantIdField": true,
+              "autoFilter": true,
+              "required": true,
+              "autoPopulate": true,
+              "nullable": false,
+              "mode": "required",
+              "field": "tenantId",
+              "allowSuperAdminBypass": false
+            },
+            "__statedOptions": [
+              "sqlType",
+              "requiredFor",
+              "__tenancy"
+            ],
+            "sqlType": "UUID",
+            "requiredFor": "tenant-scope"
+          },
+          "required": true
+        },
+        "workItemId": {
+          "type": "foreignKey",
+          "_meta": {
+            "__statedOptions": [
+              "onUpdate",
+              "related"
+            ],
+            "onUpdate": "NO ACTION"
+          },
+          "required": false,
+          "related": "WorkItem"
+        },
+        "version": {
+          "type": "integer",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": true,
+          "default": 0
+        },
+        "type": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": []
+          },
+          "required": false
+        },
+        "actorId": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": []
+          },
+          "required": false
+        },
+        "correlationId": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": []
+          },
+          "required": false
+        },
+        "data": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": []
+          },
+          "required": false
+        }
+      },
+      "methods": {
+        "beforeDelete": {
+          "name": "beforeDelete",
+          "async": true,
+          "parameters": [],
+          "returnType": "Promise<void>",
+          "isStatic": false,
+          "isPublic": true
+        }
+      },
+      "decoratorConfig": {
+        "tableName": "work_item_events",
+        "api": false,
+        "cli": false,
+        "mcp": false,
+        "hooks": {
+          "beforeDelete": "beforeDelete"
+        },
+        "indexes": [
+          {
+            "name": "work_item_events_item_version_idx",
+            "columns": [
+              "tenantId",
+              "workItemId",
+              "version"
+            ]
+          }
+        ],
+        "tenantScoped": {
+          "mode": "required"
+        },
+        "conflictColumns": [
+          "tenant_id",
+          "slug",
+          "context"
+        ]
+      },
+      "extends": "SmrtObject",
+      "exportName": "WorkItemEvent",
+      "collectionExportName": "WorkItemEventCollection",
+      "validationRules": [
+        {
+          "field": "version",
+          "rule": "required",
+          "fieldType": "integer"
+        }
+      ],
+      "schema": {
+        "tableName": "work_item_events",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"work_item_events\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"work_item_id\" UUID,\n  \"version\" INTEGER NOT NULL DEFAULT 0,\n  \"type\" TEXT,\n  \"actor_id\" TEXT,\n  \"correlation_id\" TEXT,\n  \"data\" TEXT\n);",
+        "columns": {
+          "id": {
+            "type": "UUID",
+            "primaryKey": true,
+            "referenceKind": "id",
+            "notNull": true
+          },
+          "slug": {
+            "type": "TEXT",
+            "notNull": true
+          },
+          "context": {
+            "type": "TEXT",
+            "notNull": true,
+            "default": ""
+          },
+          "created_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "updated_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "tenant_id": {
+            "type": "UUID",
+            "referenceKind": "tenantId",
+            "notNull": true,
+            "unique": false
+          },
+          "work_item_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": false,
+            "unique": false,
+            "foreignKey": {
+              "table": "work_items",
+              "column": "id",
+              "onDelete": "NO ACTION",
+              "onUpdate": "NO ACTION"
+            }
+          },
+          "version": {
+            "type": "INTEGER",
+            "notNull": true,
+            "unique": false,
+            "default": 0
+          },
+          "type": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "actor_id": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "correlation_id": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "data": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          }
+        },
+        "indexes": [
+          {
+            "name": "work_item_events_slug_context_idx",
+            "columns": [
+              "tenant_id",
+              "slug",
+              "context"
+            ],
+            "unique": true
+          },
+          {
+            "name": "work_item_events_item_version_idx",
+            "columns": [
+              "tenant_id",
+              "work_item_id",
+              "version"
+            ]
+          },
+          {
+            "name": "work_item_events_tenant_id_created_at_idx",
+            "columns": [
+              "tenant_id",
+              "created_at"
+            ]
+          },
+          {
+            "name": "work_item_events_work_item_id_idx",
+            "columns": [
+              "work_item_id"
+            ]
+          }
+        ],
+        "version": "95b59620"
+      },
+      "importPath": "@happyvertical/smrt-projects"
+    },
+    "@happyvertical/smrt-projects:WorkItemEventCollection": {
+      "name": "workitemeventcollection",
+      "className": "WorkItemEventCollection",
+      "qualifiedName": "@happyvertical/smrt-projects:WorkItemEventCollection",
+      "collection": "workitemevents",
+      "filePath": "src/models/WorkItemEvent.ts",
+      "packageName": "@happyvertical/smrt-projects",
+      "fields": {},
+      "methods": {},
+      "decoratorConfig": {
+        "tableName": "work_item_events",
+        "api": false,
+        "mcp": false,
+        "cli": false
+      },
+      "extends": "SmrtCollection",
+      "extendsTypeArg": "WorkItemEvent",
+      "exportName": "WorkItemEventCollection",
+      "collectionExportName": "WorkItemEventCollectionCollection",
+      "collectionOf": "@happyvertical/smrt-projects:WorkItemEvent",
+      "inheritedExposure": [
+        "api",
+        "mcp",
+        "cli"
+      ],
+      "schema": {
+        "tableName": "work_item_events",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"work_item_events\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"work_item_id\" UUID,\n  \"version\" INTEGER NOT NULL DEFAULT 0,\n  \"type\" TEXT,\n  \"actor_id\" TEXT,\n  \"correlation_id\" TEXT,\n  \"data\" TEXT\n);",
+        "columns": {
+          "id": {
+            "type": "UUID",
+            "primaryKey": true,
+            "referenceKind": "id",
+            "notNull": true
+          },
+          "slug": {
+            "type": "TEXT",
+            "notNull": true
+          },
+          "context": {
+            "type": "TEXT",
+            "notNull": true,
+            "default": ""
+          },
+          "created_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "updated_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "tenant_id": {
+            "type": "UUID",
+            "referenceKind": "tenantId",
+            "notNull": true,
+            "unique": false
+          },
+          "work_item_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": false,
+            "unique": false,
+            "foreignKey": {
+              "table": "work_items",
+              "column": "id",
+              "onDelete": "NO ACTION",
+              "onUpdate": "NO ACTION"
+            }
+          },
+          "version": {
+            "type": "INTEGER",
+            "notNull": true,
+            "unique": false,
+            "default": 0
+          },
+          "type": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "actor_id": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "correlation_id": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "data": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          }
+        },
+        "indexes": [
+          {
+            "name": "work_item_events_slug_context_idx",
+            "columns": [
+              "tenant_id",
+              "slug",
+              "context"
+            ],
+            "unique": true
+          },
+          {
+            "name": "work_item_events_item_version_idx",
+            "columns": [
+              "tenant_id",
+              "work_item_id",
+              "version"
+            ]
+          },
+          {
+            "name": "work_item_events_tenant_id_created_at_idx",
+            "columns": [
+              "tenant_id",
+              "created_at"
+            ]
+          },
+          {
+            "name": "work_item_events_work_item_id_idx",
+            "columns": [
+              "work_item_id"
+            ]
+          }
+        ],
+        "version": "95b59620"
+      },
+      "importPath": "@happyvertical/smrt-projects"
+    },
+    "@happyvertical/smrt-projects:WorkItemOrigin": {
+      "name": "workitemorigin",
+      "className": "WorkItemOrigin",
+      "qualifiedName": "@happyvertical/smrt-projects:WorkItemOrigin",
+      "collection": "workitemorigins",
+      "filePath": "src/models/WorkItemOrigin.ts",
+      "packageName": "@happyvertical/smrt-projects",
+      "fields": {
+        "tenantId": {
+          "type": "text",
+          "_meta": {
+            "__tenancy": {
+              "isTenantIdField": true,
+              "autoFilter": true,
+              "required": true,
+              "autoPopulate": true,
+              "nullable": false,
+              "mode": "required",
+              "field": "tenantId",
+              "allowSuperAdminBypass": false
+            },
+            "__statedOptions": [
+              "sqlType",
+              "requiredFor",
+              "__tenancy"
+            ],
+            "sqlType": "UUID",
+            "requiredFor": "tenant-scope"
+          },
+          "required": true
+        },
+        "workItemId": {
+          "type": "foreignKey",
+          "_meta": {
+            "__statedOptions": [
+              "nullable",
+              "onUpdate",
+              "related",
+              "required"
+            ],
+            "nullable": true,
+            "onUpdate": "NO ACTION",
+            "required": false
+          },
+          "required": false,
+          "related": "WorkItem"
+        },
+        "connectionId": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": []
+          },
+          "required": false
+        },
+        "sourceType": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": []
+          },
+          "required": false
+        },
+        "externalId": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": []
+          },
+          "required": false
+        },
+        "href": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": []
+          },
+          "required": false
+        },
+        "deletedAt": {
+          "type": "datetime",
+          "_meta": {
+            "__statedOptions": []
+          },
+          "required": false
+        },
+        "sourceRevision": {
+          "type": "integer",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": true,
+          "default": 0
+        },
+        "sourceDigest": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": []
+          },
+          "required": false
+        }
+      },
+      "methods": {},
+      "decoratorConfig": {
+        "tableName": "work_item_origins",
+        "api": false,
+        "mcp": false,
+        "cli": false,
+        "indexes": [
+          {
+            "name": "work_item_origins_identity_key",
+            "unique": true,
+            "columns": [
+              "tenantId",
+              "connectionId",
+              "sourceType",
+              "externalId"
+            ]
+          },
+          {
+            "name": "work_item_origins_item_idx",
+            "columns": [
+              "workItemId"
+            ]
+          }
+        ],
+        "tenantScoped": {
+          "mode": "required"
+        },
+        "conflictColumns": [
+          "tenant_id",
+          "slug",
+          "context"
+        ]
+      },
+      "extends": "SmrtObject",
+      "exportName": "WorkItemOrigin",
+      "collectionExportName": "WorkItemOriginCollection",
+      "validationRules": [
+        {
+          "field": "sourceRevision",
+          "rule": "required",
+          "fieldType": "integer"
+        }
+      ],
+      "schema": {
+        "tableName": "work_item_origins",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"work_item_origins\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"work_item_id\" UUID,\n  \"connection_id\" TEXT,\n  \"source_type\" TEXT,\n  \"external_id\" TEXT,\n  \"href\" TEXT,\n  \"deleted_at\" TIMESTAMP,\n  \"source_revision\" INTEGER NOT NULL DEFAULT 0,\n  \"source_digest\" TEXT\n);",
+        "columns": {
+          "id": {
+            "type": "UUID",
+            "primaryKey": true,
+            "referenceKind": "id",
+            "notNull": true
+          },
+          "slug": {
+            "type": "TEXT",
+            "notNull": true
+          },
+          "context": {
+            "type": "TEXT",
+            "notNull": true,
+            "default": ""
+          },
+          "created_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "updated_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "tenant_id": {
+            "type": "UUID",
+            "referenceKind": "tenantId",
+            "notNull": true,
+            "unique": false
+          },
+          "work_item_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": false,
+            "unique": false,
+            "foreignKey": {
+              "table": "work_items",
+              "column": "id",
+              "onDelete": "NO ACTION",
+              "onUpdate": "NO ACTION"
+            }
+          },
+          "connection_id": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "source_type": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "external_id": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "href": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "deleted_at": {
+            "type": "TIMESTAMP",
+            "notNull": false,
+            "unique": false
+          },
+          "source_revision": {
+            "type": "INTEGER",
+            "notNull": true,
+            "unique": false,
+            "default": 0
+          },
+          "source_digest": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          }
+        },
+        "indexes": [
+          {
+            "name": "work_item_origins_slug_context_idx",
+            "columns": [
+              "tenant_id",
+              "slug",
+              "context"
+            ],
+            "unique": true
+          },
+          {
+            "name": "work_item_origins_identity_key",
+            "columns": [
+              "tenant_id",
+              "connection_id",
+              "source_type",
+              "external_id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "work_item_origins_item_idx",
+            "columns": [
+              "work_item_id"
+            ]
+          },
+          {
+            "name": "work_item_origins_tenant_id_created_at_idx",
+            "columns": [
+              "tenant_id",
+              "created_at"
+            ]
+          }
+        ],
+        "version": "3008103c"
+      },
+      "importPath": "@happyvertical/smrt-projects"
+    },
+    "@happyvertical/smrt-projects:WorkItemOriginCollection": {
+      "name": "workitemorigincollection",
+      "className": "WorkItemOriginCollection",
+      "qualifiedName": "@happyvertical/smrt-projects:WorkItemOriginCollection",
+      "collection": "workitemorigins",
+      "filePath": "src/models/WorkItemOrigin.ts",
+      "packageName": "@happyvertical/smrt-projects",
+      "fields": {},
+      "methods": {},
+      "decoratorConfig": {
+        "tableName": "work_item_origins",
+        "api": false,
+        "mcp": false,
+        "cli": false
+      },
+      "extends": "SmrtCollection",
+      "extendsTypeArg": "WorkItemOrigin",
+      "exportName": "WorkItemOriginCollection",
+      "collectionExportName": "WorkItemOriginCollectionCollection",
+      "collectionOf": "@happyvertical/smrt-projects:WorkItemOrigin",
+      "inheritedExposure": [
+        "api",
+        "mcp",
+        "cli"
+      ],
+      "schema": {
+        "tableName": "work_item_origins",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"work_item_origins\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"work_item_id\" UUID,\n  \"connection_id\" TEXT,\n  \"source_type\" TEXT,\n  \"external_id\" TEXT,\n  \"href\" TEXT,\n  \"deleted_at\" TIMESTAMP,\n  \"source_revision\" INTEGER NOT NULL DEFAULT 0,\n  \"source_digest\" TEXT\n);",
+        "columns": {
+          "id": {
+            "type": "UUID",
+            "primaryKey": true,
+            "referenceKind": "id",
+            "notNull": true
+          },
+          "slug": {
+            "type": "TEXT",
+            "notNull": true
+          },
+          "context": {
+            "type": "TEXT",
+            "notNull": true,
+            "default": ""
+          },
+          "created_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "updated_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "tenant_id": {
+            "type": "UUID",
+            "referenceKind": "tenantId",
+            "notNull": true,
+            "unique": false
+          },
+          "work_item_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": false,
+            "unique": false,
+            "foreignKey": {
+              "table": "work_items",
+              "column": "id",
+              "onDelete": "NO ACTION",
+              "onUpdate": "NO ACTION"
+            }
+          },
+          "connection_id": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "source_type": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "external_id": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "href": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "deleted_at": {
+            "type": "TIMESTAMP",
+            "notNull": false,
+            "unique": false
+          },
+          "source_revision": {
+            "type": "INTEGER",
+            "notNull": true,
+            "unique": false,
+            "default": 0
+          },
+          "source_digest": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          }
+        },
+        "indexes": [
+          {
+            "name": "work_item_origins_slug_context_idx",
+            "columns": [
+              "tenant_id",
+              "slug",
+              "context"
+            ],
+            "unique": true
+          },
+          {
+            "name": "work_item_origins_identity_key",
+            "columns": [
+              "tenant_id",
+              "connection_id",
+              "source_type",
+              "external_id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "work_item_origins_item_idx",
+            "columns": [
+              "work_item_id"
+            ]
+          },
+          {
+            "name": "work_item_origins_tenant_id_created_at_idx",
+            "columns": [
+              "tenant_id",
+              "created_at"
+            ]
+          }
+        ],
+        "version": "3008103c"
+      },
+      "importPath": "@happyvertical/smrt-projects"
+    },
+    "@happyvertical/smrt-projects:WorkItemWatch": {
+      "name": "workitemwatch",
+      "className": "WorkItemWatch",
+      "qualifiedName": "@happyvertical/smrt-projects:WorkItemWatch",
+      "collection": "workitemwatches",
+      "filePath": "src/models/WorkItemWatch.ts",
+      "packageName": "@happyvertical/smrt-projects",
+      "fields": {
+        "tenantId": {
+          "type": "text",
+          "_meta": {
+            "__tenancy": {
+              "isTenantIdField": true,
+              "autoFilter": true,
+              "required": true,
+              "autoPopulate": true,
+              "nullable": false,
+              "mode": "required",
+              "field": "tenantId",
+              "allowSuperAdminBypass": false
+            },
+            "__statedOptions": [
+              "sqlType",
+              "requiredFor",
+              "__tenancy"
+            ],
+            "sqlType": "UUID",
+            "requiredFor": "tenant-scope"
+          },
+          "required": true
+        },
+        "workItemId": {
+          "type": "foreignKey",
+          "_meta": {
+            "__statedOptions": [
+              "onUpdate",
+              "related"
+            ],
+            "onUpdate": "NO ACTION"
+          },
+          "required": false,
+          "related": "WorkItem"
+        },
+        "watcherId": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": []
+          },
+          "required": false
+        }
+      },
+      "methods": {},
+      "decoratorConfig": {
+        "tableName": "work_item_watches",
+        "api": false,
+        "cli": false,
+        "mcp": false,
+        "indexes": [
+          {
+            "name": "work_item_watches_watcher_key",
+            "unique": true,
+            "columns": [
+              "tenantId",
+              "workItemId",
+              "watcherId"
+            ]
+          }
+        ],
+        "tenantScoped": {
+          "mode": "required"
+        },
+        "conflictColumns": [
+          "tenant_id",
+          "slug",
+          "context"
+        ]
+      },
+      "extends": "SmrtObject",
+      "exportName": "WorkItemWatch",
+      "collectionExportName": "WorkItemWatchCollection",
+      "validationRules": [],
+      "schema": {
+        "tableName": "work_item_watches",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"work_item_watches\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"work_item_id\" UUID,\n  \"watcher_id\" TEXT\n);",
+        "columns": {
+          "id": {
+            "type": "UUID",
+            "primaryKey": true,
+            "referenceKind": "id",
+            "notNull": true
+          },
+          "slug": {
+            "type": "TEXT",
+            "notNull": true
+          },
+          "context": {
+            "type": "TEXT",
+            "notNull": true,
+            "default": ""
+          },
+          "created_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "updated_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "tenant_id": {
+            "type": "UUID",
+            "referenceKind": "tenantId",
+            "notNull": true,
+            "unique": false
+          },
+          "work_item_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": false,
+            "unique": false,
+            "foreignKey": {
+              "table": "work_items",
+              "column": "id",
+              "onDelete": "NO ACTION",
+              "onUpdate": "NO ACTION"
+            }
+          },
+          "watcher_id": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          }
+        },
+        "indexes": [
+          {
+            "name": "work_item_watches_slug_context_idx",
+            "columns": [
+              "tenant_id",
+              "slug",
+              "context"
+            ],
+            "unique": true
+          },
+          {
+            "name": "work_item_watches_watcher_key",
+            "columns": [
+              "tenant_id",
+              "work_item_id",
+              "watcher_id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "work_item_watches_tenant_id_created_at_idx",
+            "columns": [
+              "tenant_id",
+              "created_at"
+            ]
+          },
+          {
+            "name": "work_item_watches_work_item_id_idx",
+            "columns": [
+              "work_item_id"
+            ]
+          }
+        ],
+        "version": "4706738f"
+      },
+      "importPath": "@happyvertical/smrt-projects"
+    },
+    "@happyvertical/smrt-projects:WorkItemWatchCollection": {
+      "name": "workitemwatchcollection",
+      "className": "WorkItemWatchCollection",
+      "qualifiedName": "@happyvertical/smrt-projects:WorkItemWatchCollection",
+      "collection": "workitemwatches",
+      "filePath": "src/models/WorkItemWatch.ts",
+      "packageName": "@happyvertical/smrt-projects",
+      "fields": {},
+      "methods": {},
+      "decoratorConfig": {
+        "tableName": "work_item_watches",
+        "api": false,
+        "mcp": false,
+        "cli": false
+      },
+      "extends": "SmrtCollection",
+      "extendsTypeArg": "WorkItemWatch",
+      "exportName": "WorkItemWatchCollection",
+      "collectionExportName": "WorkItemWatchCollectionCollection",
+      "collectionOf": "@happyvertical/smrt-projects:WorkItemWatch",
+      "inheritedExposure": [
+        "api",
+        "mcp",
+        "cli"
+      ],
+      "schema": {
+        "tableName": "work_item_watches",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"work_item_watches\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"work_item_id\" UUID,\n  \"watcher_id\" TEXT\n);",
+        "columns": {
+          "id": {
+            "type": "UUID",
+            "primaryKey": true,
+            "referenceKind": "id",
+            "notNull": true
+          },
+          "slug": {
+            "type": "TEXT",
+            "notNull": true
+          },
+          "context": {
+            "type": "TEXT",
+            "notNull": true,
+            "default": ""
+          },
+          "created_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "updated_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "tenant_id": {
+            "type": "UUID",
+            "referenceKind": "tenantId",
+            "notNull": true,
+            "unique": false
+          },
+          "work_item_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": false,
+            "unique": false,
+            "foreignKey": {
+              "table": "work_items",
+              "column": "id",
+              "onDelete": "NO ACTION",
+              "onUpdate": "NO ACTION"
+            }
+          },
+          "watcher_id": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          }
+        },
+        "indexes": [
+          {
+            "name": "work_item_watches_slug_context_idx",
+            "columns": [
+              "tenant_id",
+              "slug",
+              "context"
+            ],
+            "unique": true
+          },
+          {
+            "name": "work_item_watches_watcher_key",
+            "columns": [
+              "tenant_id",
+              "work_item_id",
+              "watcher_id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "work_item_watches_tenant_id_created_at_idx",
+            "columns": [
+              "tenant_id",
+              "created_at"
+            ]
+          },
+          {
+            "name": "work_item_watches_work_item_id_idx",
+            "columns": [
+              "work_item_id"
+            ]
+          }
+        ],
+        "version": "4706738f"
+      },
+      "importPath": "@happyvertical/smrt-projects"
+    },
+    "@happyvertical/smrt-projects:RepositoryDiscussion": {
+      "name": "repositorydiscussion",
+      "className": "RepositoryDiscussion",
+      "qualifiedName": "@happyvertical/smrt-projects:RepositoryDiscussion",
+      "collection": "repositorydiscussions",
+      "filePath": "src/models/RepositoryDiscussion.ts",
+      "packageName": "@happyvertical/smrt-projects",
+      "fields": {
+        "repositoryId": {
+          "type": "foreignKey",
+          "_meta": {
+            "__statedOptions": [
+              "onUpdate",
+              "related"
+            ],
+            "onUpdate": "NO ACTION"
+          },
+          "required": false,
+          "related": "Repository"
+        },
+        "projectId": {
+          "type": "foreignKey",
+          "_meta": {
+            "__statedOptions": [
+              "description",
+              "onUpdate",
+              "related"
+            ],
+            "description": "The project this issue belongs to.",
+            "onUpdate": "NO ACTION"
+          },
+          "required": false,
+          "related": "Project",
+          "description": "The project this issue belongs to."
+        },
+        "number": {
+          "type": "integer",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": false,
+          "default": 0
+        },
+        "nodeId": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": false,
+          "default": ""
+        },
+        "title": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "description",
+              "default"
+            ],
+            "description": "A short summary of the issue."
+          },
+          "required": false,
+          "default": "",
+          "description": "A short summary of the issue."
+        },
+        "body": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "description",
+              "default"
+            ],
+            "description": "The full description."
+          },
+          "required": false,
+          "default": "",
+          "description": "The full description."
+        },
+        "state": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "description",
+              "default",
+              "enum"
+            ],
+            "description": "open or closed."
+          },
+          "required": false,
+          "default": "open",
+          "description": "open or closed.",
+          "enum": [
+            "open",
+            "closed"
+          ]
+        },
+        "author": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "description",
+              "default"
+            ],
+            "description": "Who raised the issue."
+          },
+          "required": false,
+          "default": "",
+          "description": "Who raised the issue."
+        },
+        "labels": {
+          "type": "json",
+          "_meta": {
+            "__statedOptions": [
+              "description",
+              "default"
+            ],
+            "description": "The labels attached to the issue."
+          },
+          "required": false,
+          "default": [],
+          "description": "The labels attached to the issue."
+        },
+        "assignees": {
+          "type": "json",
+          "_meta": {
+            "__statedOptions": [
+              "description",
+              "default"
+            ],
+            "description": "The people working on it."
+          },
+          "required": false,
+          "default": [],
+          "description": "The people working on it."
+        },
+        "commentsCount": {
+          "type": "integer",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": false,
+          "default": 0
+        },
+        "lastSyncedAt": {
+          "type": "datetime",
+          "_meta": {
+            "__statedOptions": []
+          },
+          "required": false
+        },
+        "originalBody": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": false,
+          "default": ""
+        },
+        "synthesisCount": {
+          "type": "integer",
+          "_meta": {
+            "__statedOptions": [
+              "default"
+            ]
+          },
+          "required": false,
+          "default": 0
+        }
+      },
+      "methods": {
+        "hasRepository": {
+          "name": "hasRepository",
+          "async": false,
+          "parameters": [],
+          "returnType": "boolean",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "getRepository": {
+          "name": "getRepository",
+          "async": true,
+          "parameters": [],
+          "returnType": "Promise<Repository>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "getClient": {
+          "name": "getClient",
+          "async": true,
+          "parameters": [],
+          "returnType": "Promise<IRepository>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "clearCache": {
+          "name": "clearCache",
+          "async": false,
+          "parameters": [],
+          "returnType": "void",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "sync": {
+          "name": "sync",
+          "async": true,
+          "parameters": [
+            {
+              "name": "options",
+              "type": "SyncOptions",
+              "optional": true
+            }
+          ],
+          "returnType": "Promise<this>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "getComments": {
+          "name": "getComments",
+          "async": true,
+          "parameters": [],
+          "returnType": "Promise<Comment[]>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "addComment": {
+          "name": "addComment",
+          "async": true,
+          "parameters": [
+            {
+              "name": "body",
+              "type": "string",
+              "optional": false
+            }
+          ],
+          "returnType": "Promise<Comment>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "incorporateFeedback": {
+          "name": "incorporateFeedback",
+          "async": true,
+          "parameters": [
+            {
+              "name": "options",
+              "type": "IncorporateFeedbackOptions",
+              "optional": true
+            }
+          ],
+          "returnType": "Promise<IncorporateFeedbackResult>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "rollback": {
+          "name": "rollback",
+          "async": true,
+          "parameters": [],
+          "returnType": "Promise<object>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "needsReview": {
+          "name": "needsReview",
+          "async": true,
+          "parameters": [],
+          "returnType": "Promise<boolean>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "isBugReport": {
+          "name": "isBugReport",
+          "async": true,
+          "parameters": [],
+          "returnType": "Promise<boolean>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "isFeatureRequest": {
+          "name": "isFeatureRequest",
+          "async": true,
+          "parameters": [],
+          "returnType": "Promise<boolean>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "suggestLabels": {
+          "name": "suggestLabels",
+          "async": true,
+          "parameters": [
+            {
+              "name": "vocabulary",
+              "type": "IssueLabelVocabulary",
+              "optional": true
+            }
+          ],
+          "returnType": "Promise<string[]>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "close": {
+          "name": "close",
+          "async": true,
+          "parameters": [],
+          "returnType": "Promise<void>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "addLabels": {
+          "name": "addLabels",
+          "async": true,
+          "parameters": [
+            {
+              "name": "labels",
+              "type": "string[]",
+              "optional": false
+            }
+          ],
+          "returnType": "Promise<void>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "removeLabel": {
+          "name": "removeLabel",
+          "async": true,
+          "parameters": [
+            {
+              "name": "label",
+              "type": "string",
+              "optional": false
+            }
+          ],
+          "returnType": "Promise<void>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "assign": {
+          "name": "assign",
+          "async": true,
+          "parameters": [
+            {
+              "name": "assignees",
+              "type": "string[]",
+              "optional": false
+            }
+          ],
+          "returnType": "Promise<void>",
+          "isStatic": false,
+          "isPublic": true
+        },
+        "getUrl": {
+          "name": "getUrl",
+          "async": false,
+          "parameters": [],
+          "returnType": "string",
+          "isStatic": false,
+          "isPublic": true
+        }
+      },
+      "decoratorConfig": {
+        "abstract": true,
+        "api": {
+          "include": [
+            "list",
+            "get",
+            "create",
+            "update"
+          ],
+          "exclude": [
+            "create",
+            "update",
+            "delete",
+            "hasRepository",
+            "getRepository",
+            "getClient",
+            "clearCache",
+            "sync",
+            "getComments",
+            "addComment",
+            "incorporateFeedback",
+            "rollback",
+            "needsReview",
+            "isBugReport",
+            "isFeatureRequest",
+            "suggestLabels",
+            "close",
+            "addLabels",
+            "removeLabel",
+            "assign",
+            "getUrl"
+          ]
+        },
+        "mcp": {
+          "include": [
+            "list",
+            "get",
+            "sync",
+            "incorporateFeedback"
+          ],
+          "exclude": [
+            "create",
+            "update",
+            "delete",
+            "hasRepository",
+            "getRepository",
+            "getClient",
+            "clearCache",
+            "sync",
+            "getComments",
+            "addComment",
+            "incorporateFeedback",
+            "rollback",
+            "needsReview",
+            "isBugReport",
+            "isFeatureRequest",
+            "suggestLabels",
+            "close",
+            "addLabels",
+            "removeLabel",
+            "assign",
+            "getUrl"
+          ]
+        },
+        "cli": {
+          "include": [
+            "list",
+            "get",
+            "sync",
+            "incorporateFeedback",
+            "rollback"
+          ],
+          "skipApiCheck": true,
+          "exclude": [
+            "create",
+            "update",
+            "delete",
+            "hasRepository",
+            "getRepository",
+            "getClient",
+            "clearCache",
+            "sync",
+            "getComments",
+            "addComment",
+            "incorporateFeedback",
+            "rollback",
+            "needsReview",
+            "isBugReport",
+            "isFeatureRequest",
+            "suggestLabels",
+            "close",
+            "addLabels",
+            "removeLabel",
+            "assign",
+            "getUrl"
+          ]
+        }
+      },
+      "extends": "SmrtObject",
+      "exportName": "RepositoryDiscussion",
+      "collectionExportName": "RepositoryDiscussionCollection",
+      "abstractDeclaredApi": {
+        "include": [
+          "list",
+          "get",
+          "create",
+          "update"
+        ]
+      },
+      "displayLabelField": "title",
+      "schema": {
+        "tableName": "repository_discussions",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"repository_discussions\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"repository_id\" UUID,\n  \"project_id\" UUID,\n  \"number\" INTEGER DEFAULT 0,\n  \"node_id\" TEXT DEFAULT '',\n  \"title\" TEXT DEFAULT '',\n  \"body\" TEXT DEFAULT '',\n  \"state\" TEXT DEFAULT 'open',\n  \"author\" TEXT DEFAULT '',\n  \"labels\" JSON DEFAULT '[]',\n  \"assignees\" JSON DEFAULT '[]',\n  \"comments_count\" INTEGER DEFAULT 0,\n  \"last_synced_at\" TIMESTAMP,\n  \"original_body\" TEXT DEFAULT '',\n  \"synthesis_count\" INTEGER DEFAULT 0\n);",
+        "columns": {
+          "id": {
+            "type": "UUID",
+            "primaryKey": true,
+            "referenceKind": "id",
+            "notNull": true
+          },
+          "slug": {
+            "type": "TEXT",
+            "notNull": true
+          },
+          "context": {
+            "type": "TEXT",
+            "notNull": true,
+            "default": ""
+          },
+          "created_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "updated_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "repository_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": false,
+            "unique": false,
+            "foreignKey": {
+              "table": "repositories",
+              "column": "id",
+              "onDelete": "NO ACTION",
+              "onUpdate": "NO ACTION"
+            }
+          },
+          "project_id": {
+            "type": "UUID",
+            "referenceKind": "foreignKey",
+            "notNull": false,
+            "unique": false,
+            "foreignKey": {
+              "table": "projects",
+              "column": "id",
+              "onDelete": "NO ACTION",
+              "onUpdate": "NO ACTION"
+            }
+          },
+          "number": {
+            "type": "INTEGER",
+            "notNull": false,
+            "unique": false,
+            "default": 0
+          },
+          "node_id": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
+          },
+          "title": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
+          },
+          "body": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
+          },
+          "state": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": "open"
+          },
+          "author": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
+          },
+          "labels": {
+            "type": "JSON",
+            "notNull": false,
+            "unique": false,
+            "default": []
+          },
+          "assignees": {
+            "type": "JSON",
+            "notNull": false,
+            "unique": false,
+            "default": []
+          },
+          "comments_count": {
+            "type": "INTEGER",
+            "notNull": false,
+            "unique": false,
+            "default": 0
+          },
+          "last_synced_at": {
+            "type": "TIMESTAMP",
+            "notNull": false,
+            "unique": false
+          },
+          "original_body": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false,
+            "default": ""
+          },
+          "synthesis_count": {
+            "type": "INTEGER",
+            "notNull": false,
+            "unique": false,
+            "default": 0
+          }
+        },
+        "indexes": [
+          {
+            "name": "repository_discussions_slug_context_idx",
+            "columns": [
+              "slug",
+              "context"
+            ],
+            "unique": true
+          },
+          {
+            "name": "repository_discussions_created_at_idx",
+            "columns": [
+              "created_at"
+            ]
+          },
+          {
+            "name": "repository_discussions_repository_id_idx",
+            "columns": [
+              "repository_id"
+            ]
+          },
+          {
+            "name": "repository_discussions_project_id_idx",
+            "columns": [
+              "project_id"
+            ]
+          }
+        ],
+        "version": "87d489b5"
+      },
+      "importPath": "@happyvertical/smrt-projects"
     }
   },
   "moduleType": "smrt",
@@ -12585,7 +14706,7 @@
       "models": [
         "@happyvertical/smrt-projects:Project",
         "@happyvertical/smrt-projects:ProjectBoard",
-        "@happyvertical/smrt-projects:Issue",
+        "@happyvertical/smrt-projects:WorkItem",
         "@happyvertical/smrt-projects:Label",
         "@happyvertical/smrt-projects:Comment"
       ],
@@ -12600,7 +14721,7 @@
         },
         {
           "label": "Issues",
-          "model": "@happyvertical/smrt-projects:Issue",
+          "model": "@happyvertical/smrt-projects:WorkItem",
           "labelKey": "projects.recipe.issues",
           "descriptionKey": "projects.recipe.problems_and_to_dos_to_track_until_they_are_done",
           "icon": "wrench",
@@ -12625,7 +14746,7 @@
         "descriptionKey": "projects.recipe.projects_their_issues_labels_and_comments"
       },
       "options": {
-        "@happyvertical/smrt-projects:Issue": {
+        "@happyvertical/smrt-projects:WorkItem": {
           "fields": {
             "nodeId": {
               "visibility": "hidden"

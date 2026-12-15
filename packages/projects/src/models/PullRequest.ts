@@ -1,17 +1,21 @@
 /**
  * PullRequest model - SMRT wrapper for pull request operations
  *
- * Extends Issue with PR-specific fields and methods.
+ * Stores forge pull requests separately from actionable work items.
  * Uses @happyvertical/repos SDK for actual API calls.
  */
 
 import { smrt } from '@happyvertical/smrt-core';
-import { TenantScoped } from '@happyvertical/smrt-tenancy';
+import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
 import { SYNC_THROTTLE_MS } from '../constants';
 import type { MergeMethod, SyncOptions } from '../types';
-import { Issue, type IssueOptions } from './Issue';
+import type { Issue } from './Issue';
+import {
+  RepositoryDiscussion,
+  type RepositoryDiscussionOptions,
+} from './RepositoryDiscussion';
 
-export interface PullRequestOptions extends IssueOptions {
+export interface PullRequestOptions extends RepositoryDiscussionOptions {
   headRef?: string;
   baseRef?: string;
   merged?: boolean;
@@ -25,6 +29,7 @@ export interface PullRequestOptions extends IssueOptions {
 
 @TenantScoped({ mode: 'optional' })
 @smrt({
+  tableName: 'pull_requests',
   api: { include: ['list', 'get', 'create', 'update'] },
   mcp: { include: ['list', 'get', 'sync', 'summarize', 'merge'] },
   // sync/summarize/merge/markReady are operator commands invoked in-process
@@ -34,7 +39,14 @@ export interface PullRequestOptions extends IssueOptions {
     skipApiCheck: true,
   },
 })
-export class PullRequest extends Issue {
+export class PullRequest extends RepositoryDiscussion {
+  @tenantId({ nullable: true })
+  tenantId: string | null = null;
+
+  protected override commentOwner() {
+    return { pullRequestId: this.id ?? undefined };
+  }
+
   /**
    * Source branch ref
    */
@@ -82,6 +94,7 @@ export class PullRequest extends Issue {
 
   constructor(options: PullRequestOptions = {}) {
     super(options);
+    if (options.tenantId !== undefined) this.tenantId = options.tenantId;
     if (options.headRef !== undefined) this.headRef = options.headRef;
     if (options.baseRef !== undefined) this.baseRef = options.baseRef;
     if (options.merged !== undefined) this.merged = options.merged;

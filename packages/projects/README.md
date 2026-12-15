@@ -133,6 +133,8 @@ one in a specific tenant.
 
 #### Existing databases
 
+For the issue and pull-request split, see the [work item migration](WORK_ITEMS_MIGRATION.md).
+
 Stop old tracker writers and run the host's normal `smrt db:migrate`. Then call
 `await migrateProjectBoards(db)` from `@happyvertical/smrt-projects` in the
 deployment's migration step before switching over application processes.

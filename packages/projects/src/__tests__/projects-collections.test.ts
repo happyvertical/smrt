@@ -18,7 +18,11 @@
 
 import { getRepository } from '@happyvertical/repos';
 import { getTestDatabase } from '@happyvertical/smrt-core';
-import { withSystemContext } from '@happyvertical/smrt-tenancy';
+import {
+  getTenantId,
+  withSystemContext,
+  withTenant,
+} from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IssueCollection } from '../collections/Issues';
@@ -79,11 +83,15 @@ async function seedRepository(
   const repositories = await RepositoryCollection.create({ db });
   await repositories.create({
     id,
-    tenantId,
+    tenantId: tenantId ?? getTenantId(),
     owner: 'fixture',
     name: id,
   });
 }
+
+const FIXTURE_TENANT = '74014ca3-18ec-4e3f-b063-e1279748c25f';
+const tenantIt = (title: string, run: () => Promise<void>) =>
+  it(title, () => withTenant({ tenantId: FIXTURE_TENANT }, run));
 
 describe('smrt-projects collections', () => {
   let db: DatabaseInterface;
@@ -108,9 +116,14 @@ describe('smrt-projects collections', () => {
   });
 
   describe('IssueCollection', () => {
+    const it = tenantIt;
     it('discover() creates new issues and updates existing ones from the provider', async () => {
       const repos = await RepositoryCollection.create({ db });
-      const repo = await repos.create({ owner: 'acme', name: 'widgets' });
+      const repo = await repos.create({
+        tenantId: FIXTURE_TENANT,
+        owner: 'acme',
+        name: 'widgets',
+      });
       await repo.save();
       vi.mocked(getRepository).mockResolvedValue(
         fakeRepoClient({
@@ -261,15 +274,16 @@ describe('smrt-projects collections', () => {
       await seedRepository(db, 'r-t1', 't1');
       await seedRepository(db, 'r-t2', 't2');
       const issues = await IssueCollection.create({ db });
-      await (
-        await issues.create({ repositoryId: 'r-t1', number: 1, tenantId: 't1' })
-      ).save();
-      await (
-        await issues.create({ repositoryId: 'r-t2', number: 2, tenantId: 't2' })
-      ).save();
-      expect((await issues.findByTenant('t1')).map((i) => i.number)).toEqual([
-        1,
-      ]);
+      await withTenant({ tenantId: 't1' }, () =>
+        issues.create({ repositoryId: 'r-t1', number: 1, tenantId: 't1' }),
+      );
+      await withTenant({ tenantId: 't2' }, () =>
+        issues.create({ repositoryId: 'r-t2', number: 2, tenantId: 't2' }),
+      );
+      const rows = await withTenant({ tenantId: 't1' }, () =>
+        issues.findByTenant('t1'),
+      );
+      expect(rows.map((issue) => issue.number)).toEqual([1]);
     });
 
     it('batchSync() syncs every issue belonging to the repository', async () => {
