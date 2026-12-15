@@ -34,17 +34,11 @@ deterministic SMRT ecosystem knowledge, and portable agent workflows.
 README parameter tables to the exported `TOOLS` definitions. Add or change a
 tool schema and its authored documentation in the same commit.
 
-## Architecture intent discovery
+## App and architecture orientation
 
-For a new app or UI rebuild, see [the SMRT app starter guide](https://github.com/happyvertical/smrt/blob/main/agents/start-app.md).
-
-`build-context` with `task: architecture` and the CLI
-`knowledge:architecture-context` share the intent lookup. A matching project
-bundle row takes precedence. Other matching rows use the full packaged Dev MCP
-index, with a source-checkout fallback during local framework development.
-Results include the index source and digest, release identity for packaged
-data, and each home package's project installation evidence. Runtime exposure
-is unchecked. See the [architecture discovery guide](https://github.com/happyvertical/smrt/blob/main/agents/architecture-discovery.md).
+See the [app starter](https://github.com/happyvertical/smrt/blob/main/agents/start-app.md)
+and [architecture discovery](https://github.com/happyvertical/smrt/blob/main/agents/architecture-discovery.md)
+guides for the CLI, Dev MCP and intent evidence.
 
 ## Intent-driven duplicate detection (#4690)
 
