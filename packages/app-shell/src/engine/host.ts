@@ -53,7 +53,6 @@ import {
   sideSchemaName,
   withSchemaAdmin,
 } from './db/index.ts';
-import { scopeDatabase } from './db/postgres.ts';
 import {
   acquireOwnership,
   awaitFenceHolders,
@@ -3373,6 +3372,7 @@ export class AppHost extends EventEmitter {
         await withSchemaAdmin(this.database, async (db) => {
           await restoreDump(db, file, side, this.ownerBase());
           if (!officialHistory) return;
+          const { scopeDatabase } = await import('./db/postgres.ts');
           const restored = scopeDatabase(
             db,
             side,
