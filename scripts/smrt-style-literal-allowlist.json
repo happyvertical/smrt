@@ -35,7 +35,6 @@
     "packages/app-shell/src/routes/+layout.svelte": 3,
     "packages/app-shell/src/routes/+page.svelte": 2,
     "packages/app-shell/src/routes/approvals/+page.svelte": 2,
-    "packages/app-shell/src/routes/changes/+page.svelte": 3,
     "packages/app-shell/src/routes/history/+page.svelte": 2,
     "packages/assets/src/svelte/AssetDetail.svelte": 3,
     "packages/assets/src/svelte/AssetGrid.svelte": 15,

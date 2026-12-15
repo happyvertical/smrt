@@ -222,12 +222,12 @@ function shortcuts(event: KeyboardEvent) {
   .smrt-context-help__panel {
     position: fixed;
     z-index: var(--smrt-z-index-popover, 1000);
-    inset-block-start: calc(var(--smrt-context-help-top, 0px) + var(--smrt-spacing-md));
+    inset-block-start: calc(var(--smrt-context-help-top, 0rem) + var(--smrt-spacing-md));
     inset-inline-end: var(--smrt-spacing-md);
     box-sizing: border-box;
     inline-size: min(25rem, calc(100vw - 2 * var(--smrt-spacing-md)));
     max-block-size: calc(
-      100dvh - var(--smrt-context-help-top, 0px) - var(--smrt-context-help-bottom, 0px) -
+      100dvh - var(--smrt-context-help-top, 0rem) - var(--smrt-context-help-bottom, 0rem) -
         2 * var(--smrt-spacing-md)
     );
     overflow: auto;

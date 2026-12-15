@@ -154,6 +154,8 @@ describe('one schema per app (tenancy)', () => {
     const serverUrl = 'postgres://broker.invalid/app_a/test';
     const db = scopeDatabase(raw, 'app_a', { serverUrl });
     expect(db.url).toBe(serverUrl);
+    if (!db.transaction)
+      throw new Error('Expected PostgreSQL transaction support');
     await db.transaction(async (tx) => {
       expect(tx.url).toBe(serverUrl);
       expect((await tx.query('SELECT current_schema() AS name')).rows).toEqual([

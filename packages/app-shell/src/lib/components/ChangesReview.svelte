@@ -249,7 +249,7 @@ async function apply() {
     </div>
   </header>
 
-  <p class="smrt-app-shell-changes__sr-only" role="status" aria-live="polite" data-smrt-part="label">{localizeStoredMessage(notice,shellT)}</p>
+  <p class="smrt-app-shell__sr-only" role="status" aria-live="polite" data-smrt-part="label">{localizeStoredMessage(notice,shellT)}</p>
   {#if error}<p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert">{localizeStoredMessage(error,shellT)}</p>{/if}
 
 {#snippet removedList()}
@@ -459,14 +459,6 @@ async function apply() {
     block-size: 0.9rem;
     margin-inline-end: 0.5rem;
   }
-  .smrt-app-shell-changes__sr-only {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
   @keyframes smrt-changes-page-spin {
     to {
       transform: rotate(360deg);
@@ -546,7 +538,7 @@ async function apply() {
     font-weight: var(--smrt-typography-weight-bold);
   }
   .smrt-changes__spin {
-    border: 2px solid currentColor;
+    border: 0.125rem solid currentColor;
     border-inline-end-color: transparent;
     border-radius: 50%;
     animation: smrt-changes-page-spin 0.8s linear infinite;

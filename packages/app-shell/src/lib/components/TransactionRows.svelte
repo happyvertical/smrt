@@ -187,7 +187,7 @@ function direction(column: Heading) {
               </span>
             {/if}
             {#if row.status && row.status === repeatedStatus}
-              <span class="smrt-app-shell-transaction-rows__sr-only">{row.status}</span>
+              <span class="smrt-app-shell__sr-only">{row.status}</span>
             {/if}
           </span>
           <span class="smrt-app-shell-transaction-rows__context">
@@ -295,14 +295,6 @@ function direction(column: Heading) {
 
   .smrt-app-shell-transaction-rows__compact-sort { display: none; }
   .smrt-app-shell-transaction-rows__context { display: contents; }
-  .smrt-app-shell-transaction-rows__sr-only {
-    position: absolute;
-    inline-size: 1px;
-    block-size: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
-  }
 
   @container smrt-app-shell-transaction-rows (max-width: 39rem) {
     .smrt-app-shell-transaction-rows__head,
