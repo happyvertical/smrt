@@ -94,6 +94,10 @@ const backLabel = $derived(data.parentOrigin?.label ?? modelLabel);
 const recordHref = $derived(
   `${baseHref}/${encodeURIComponent(data.record.id)}`,
 );
+function printHref(draft = false) {
+  const href = `${recordHref}/print${draft ? '?draft=invoice' : ''}`;
+  return listHref === baseHref ? href : withRecordReturn(href, listHref);
+}
 const productTitle = $derived(
   posting?.line.model === data.model
     ? data.referenceLinks?.[posting.line.product]?.label
@@ -173,11 +177,11 @@ async function postSavedSale() {
     {/snippet}
     {#snippet transactionActions()}
       {#if transaction && canPrint && transaction.kind === 'sale' && !description?.staff && transaction.postingState !== 'draft'}
-        <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href="{recordHref}/print?draft=invoice" data-sveltekit-reload>{t(M['app_shell.transaction_detail.prepare_invoice'])}</a>
+        <a class="smrt-app-shell__btn smrt-app-shell__btn-primary" href={printHref(true)} data-sveltekit-reload>{t(M['app_shell.transaction_detail.prepare_invoice'])}</a>
       {/if}
       {#if transaction && canPrint}
         {@const label = t(printLabels[transaction.kind])}
-        <a class="smrt-app-shell__btn smrt-app-shell__detail-print" href="{recordHref}/print" aria-label={label} title={label} data-sveltekit-reload>
+        <a class="smrt-app-shell__btn smrt-app-shell__detail-print" href={printHref()} aria-label={label} title={label} data-sveltekit-reload>
           <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2M6 14h12v7H6zM7 12h.01" />
           </svg>

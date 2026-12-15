@@ -292,10 +292,12 @@ describe('transaction document', () => {
     expect(totals).toEqual(['Sale total']);
     expect(container.querySelector('dd')?.textContent).toMatch(/CA\$72\.00/);
     const print = linkByLabel('Open printable sale summary');
-    expect(print?.getAttribute('href')).toBe('/m/Sale/sale2/print');
+    expect(print?.getAttribute('href')).toBe(
+      '/m/Sale/sale2/print?returnTo=%2Fm%2FSale%3FsearchField%3Dbuyer%26q%3DJuniper%26sort%3Ddate%26page%3D2',
+    );
     expect(print?.hasAttribute('data-sveltekit-reload')).toBe(true);
     expect(linkByText('Prepare invoice')?.getAttribute('href')).toBe(
-      '/m/Sale/sale2/print?draft=invoice',
+      '/m/Sale/sale2/print?draft=invoice&returnTo=%2Fm%2FSale%3FsearchField%3Dbuyer%26q%3DJuniper%26sort%3Ddate%26page%3D2',
     );
     expect(container.querySelector('a')?.getAttribute('href')).toBe(
       '/m/Sale?searchField=buyer&q=Juniper&sort=date&page=2',

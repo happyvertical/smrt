@@ -10,6 +10,8 @@ import {
 import { readInvoiceDraftOptions } from '#lib/server/invoice-preparation.js';
 import { readTransactionDocument } from '#lib/server/transactions.js';
 import { DEPENDS } from '#lib/ui/events.js';
+import { modelHref } from '#lib/ui/menu.js';
+import { recordReturnHref } from '#lib/ui/record-return.js';
 import { transactionPaper } from '#lib/ui/transaction-print.js';
 import type { PageServerLoad } from './$types';
 
@@ -52,8 +54,15 @@ export const load: PageServerLoad = async (event) => {
   const { i18n } = await parent();
   const language = url.searchParams.get('lang');
   const search = new URLSearchParams(language ? { lang: language } : {});
-  const recordPath = `/m/${encodeURIComponent(params.model)}/${encodeURIComponent(params.id)}`;
+  const list = modelHref(params.model);
+  const returnTo = recordReturnHref(
+    params.model,
+    url.searchParams.get('returnTo'),
+  );
+  if (returnTo !== list) search.set('returnTo', returnTo);
+  const recordPath = `${list}/${encodeURIComponent(params.id)}`;
   const backHref = recordPath + (search.size ? `?${search}` : '');
+  if (draft) search.set('draft', draft);
   search.set('paper', 'a4');
   const a4 = `${recordPath}/print?${search}`;
   search.set('paper', 'letter');

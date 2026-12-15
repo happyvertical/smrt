@@ -96,6 +96,37 @@ it('uses the authenticated staff identity for the read and returns no unsafe pro
   expect(JSON.stringify(result)).not.toContain('Juniper Farm');
 });
 
+it('preserves the checked list context through print and both paper links', async () => {
+  const origin =
+    '/m/Sales?searchField=buyer&q=Juniper+Farm&sort=date%3Adesc&page=2';
+  const encoded = encodeURIComponent(origin);
+  const result = await load(request(`?lang=es&returnTo=${encoded}`) as never);
+  expect(result).toMatchObject({
+    backHref: `/m/Sales/sale-1?lang=es&returnTo=${encoded}`,
+    paperHrefs: {
+      a4: `/m/Sales/sale-1/print?lang=es&returnTo=${encoded}&paper=a4`,
+      letter: `/m/Sales/sale-1/print?lang=es&returnTo=${encoded}&paper=letter`,
+    },
+  });
+});
+
+it.each([
+  'https://example.test',
+  '/m/Other?sort=date',
+  '/m/Sales/wrong',
+])('discards an unrelated print return %s', async (origin) => {
+  const result = await load(
+    request(`?returnTo=${encodeURIComponent(origin)}`) as never,
+  );
+  expect(result).toMatchObject({
+    backHref: '/m/Sales/sale-1',
+    paperHrefs: {
+      a4: '/m/Sales/sale-1/print?paper=a4',
+      letter: '/m/Sales/sale-1/print?paper=letter',
+    },
+  });
+});
+
 it('returns the same 404 for missing records and records outside the caller scope', async () => {
   service.read.mockResolvedValue(null);
   await expect(load(request() as never)).rejects.toMatchObject({
