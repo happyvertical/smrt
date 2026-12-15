@@ -1,9 +1,23 @@
 import { ObjectRegistry } from '@happyvertical/smrt-core';
 import type { DatabaseInterface } from '@happyvertical/smrt-core/migrations';
-import { getTenantId } from '@happyvertical/smrt-tenancy';
-import { deterministicId } from './billing/units.js';
+import {
+  getCurrentTenant,
+  getTenantId,
+  isSystemContext,
+  withTenant,
+} from '@happyvertical/smrt-tenancy';
+import { isTransactionHandle } from '@happyvertical/sql/query';
+import {
+  currencyMinorUnitExponent,
+  deterministicId,
+  normalizeCurrency,
+} from './billing/units.js';
+import { ContractCollection } from './collections/ContractCollection.js';
+import { ContractLineItemCollection } from './collections/ContractLineItemCollection.js';
+import { CustomerCollection } from './collections/CustomerCollection.js';
 import { FulfillmentCollection } from './collections/FulfillmentCollection.js';
 import { FulfillmentLineItemCollection } from './collections/FulfillmentLineItemCollection.js';
+import { VendorCollection } from './collections/VendorCollection.js';
 import { withLockedContract } from './contract-money.js';
 import {
   COMMERCE_ORDER_ACTION_WRITE,
@@ -46,6 +60,28 @@ export interface ReceivePurchaseOrderLineInput
   unit: string;
   locationId: string;
   quantity: number;
+}
+
+/** A requested quantity and explicit agreed price in minor currency units. */
+export interface CommerceDraftLineInput {
+  skuId: string;
+  quantity: number;
+  unitPrice: number;
+}
+
+interface CommerceDraftInput {
+  operationId: string;
+  effectiveAt: string;
+  currency: string;
+  lines: readonly CommerceDraftLineInput[];
+}
+
+export interface CommerceMarketDraftInput extends CommerceDraftInput {
+  customerId: string;
+}
+
+export interface CommercePurchaseDraftInput extends CommerceDraftInput {
+  vendorId: string;
 }
 
 /** Frozen Commerce line identity and quantity for recipe-owned effects. */
@@ -95,6 +131,31 @@ export interface ShipPostedOrderReceipt extends ActionReceiptBase {
   lines: CommerceStockLine[];
 }
 
+interface DraftReceiptBase extends ActionReceiptBase {
+  status: ContractStatus.DRAFT;
+  currency: string;
+  partyProfileId: string | null;
+  subtotal: number;
+  taxAmount: number;
+  totalAmount: number;
+  lines: (CommerceStockLine & {
+    productId: string;
+    sku: string;
+    description: string;
+    unitPrice: number;
+  })[];
+}
+
+export interface MarketDraftReceipt extends DraftReceiptBase {
+  kind: 'market-order-draft';
+  customerId: string;
+}
+
+export interface PurchaseDraftReceipt extends DraftReceiptBase {
+  kind: 'purchase-order-draft';
+  vendorId: string;
+}
+
 /** Immutable action evidence; exact replay returns the original receipt. */
 export interface CommerceOrderActionResult<Receipt> {
   receipt: Receipt;
@@ -102,12 +163,23 @@ export interface CommerceOrderActionResult<Receipt> {
 }
 
 type Receipt =
+  | MarketDraftReceipt
+  | PurchaseDraftReceipt
   | SalePostReceipt
   | PurchaseIssueReceipt
   | PurchaseLineReceipt
   | ShipPostedOrderReceipt;
 type ReceiptFor<Kind> = Extract<Receipt, { kind: Kind }>;
+type DraftRequest = {
+  currency: string;
+  lines: readonly CommerceDraftLineInput[];
+} & (
+  | { kind: 'market-order-draft'; customerId: string }
+  | { kind: 'purchase-order-draft'; vendorId: string }
+);
+
 type ActionRequest =
+  | DraftRequest
   | { kind: 'sale-post' }
   | { kind: 'fulfillment-ship'; fulfillmentId: string }
   | { kind: 'purchase-issue'; locationId: string | null }
@@ -115,6 +187,11 @@ type ActionRequest =
       kind: 'purchase-receive';
       line: CommerceStockLine & { locationId: string };
     };
+
+/** A draft request reused an identity already committed to different intent. */
+export class CommerceDraftOperationConflictError extends Error {
+  override name = 'CommerceDraftOperationConflictError';
+}
 
 const QUANTITY_SCALE = 1_000_000n;
 
@@ -240,8 +317,16 @@ async function runAction<Request extends ActionRequest>(
       { cache: false },
     );
     if (prior) {
-      if (prior.requestJson !== requestJson)
-        invalid('Operation ID is already used by a different order action');
+      if (prior.requestJson !== requestJson) {
+        const message =
+          'Operation ID is already used by a different order action';
+        if (
+          request.kind === 'market-order-draft' ||
+          request.kind === 'purchase-order-draft'
+        )
+          throw new CommerceDraftOperationConflictError(message);
+        invalid(message);
+      }
       return {
         receipt: retainedReceipt(prior, request.kind) as ReceiptFor<
           Request['kind']
@@ -272,6 +357,192 @@ async function runAction<Request extends ActionRequest>(
     await row.append(COMMERCE_ORDER_ACTION_WRITE);
     return { receipt, replayed: false };
   });
+}
+
+function draftLines(
+  input: readonly CommerceDraftLineInput[],
+): CommerceDraftLineInput[] {
+  if (!Array.isArray(input) || input.length < 1 || input.length > 100)
+    invalid('An order draft needs between 1 and 100 lines');
+  const seen = new Set<string>();
+  return input.map(({ skuId, quantity, unitPrice }) => {
+    identifier(skuId, 'Catalog SKU ID');
+    if (seen.has(skuId)) invalid('An order draft cannot repeat a SKU');
+    quantityUnits(quantity);
+    if (!Number.isSafeInteger(unitPrice) || unitPrice < 0)
+      invalid('Unit price must be a nonnegative integer in minor units');
+    seen.add(skuId);
+    return { skuId, quantity, unitPrice };
+  });
+}
+
+function draftCurrency(value: string): string {
+  try {
+    const currency = normalizeCurrency(value);
+    currencyMinorUnitExponent(currency);
+    if (currency === value) return currency;
+  } catch {
+    // The caller receives one stable error, without echoing the input.
+  }
+  return invalid('Order currency must be a supported uppercase ISO currency');
+}
+
+/** @internal Create a draft under the recipe's approved SKU-unit snapshot. */
+export async function createStockRecipeDraft(
+  root: DatabaseInterface,
+  principal: CommerceOrderPrincipal,
+  input: CommerceMarketDraftInput | CommercePurchaseDraftInput,
+  kind: DraftRequest['kind'],
+  approvedUnits: ReadonlyMap<string, string>,
+  compositionKey: string,
+): Promise<
+  CommerceOrderActionResult<MarketDraftReceipt | PurchaseDraftReceipt>
+> {
+  if (!isTransactionHandle(root))
+    invalid('Order draft requires a trusted transaction');
+  const tenantId = identifier(principal.tenantId, 'Tenant ID');
+  const actorId = identifier(principal.actorId, 'Actor ID');
+  const active = getCurrentTenant();
+  if (
+    isSystemContext() ||
+    (active &&
+      (active.tenantId !== tenantId ||
+        (active.userId && active.userId !== actorId)))
+  )
+    invalid('Order draft is outside the active tenant or actor');
+  const operationId = identifier(input.operationId, 'Operation ID');
+  const contractId = await deterministicId([
+    'commerce-order-draft-v1',
+    tenantId,
+    operationId,
+  ]);
+  const currency = draftCurrency(input.currency);
+  const lines = draftLines(input.lines);
+  const request: DraftRequest =
+    kind === 'market-order-draft'
+      ? {
+          kind,
+          currency,
+          lines,
+          customerId: identifier(
+            (input as CommerceMarketDraftInput).customerId,
+            'Customer ID',
+          ),
+        }
+      : {
+          kind,
+          currency,
+          lines,
+          vendorId: identifier(
+            (input as CommercePurchaseDraftInput).vendorId,
+            'Vendor ID',
+          ),
+        };
+
+  return withTenant({ tenantId, userId: actorId }, () =>
+    runAction(
+      root,
+      principal,
+      { operationId, effectiveAt: input.effectiveAt, contractId },
+      request,
+      async (db, _actions, base) => {
+        const status = ContractStatus.DRAFT;
+        const common = { db, id: contractId, tenantId, currency, status };
+        const party =
+          request.kind === 'market-order-draft'
+            ? await (await CustomerCollection.create({ db })).get(
+                { id: request.customerId, tenantId },
+                { cache: false },
+              )
+            : await (await VendorCollection.create({ db })).get(
+                { id: request.vendorId, tenantId },
+                { cache: false },
+              );
+        if (party?.tenantId !== tenantId || !party.isActive())
+          invalid('The selected counterparty is not available in this tenant');
+        const draft =
+          request.kind === 'market-order-draft'
+            ? new (ObjectRegistry.resolveEffectiveConstructor(Order))({
+                ...common,
+                customerId: request.customerId,
+              })
+            : new (ObjectRegistry.resolveEffectiveConstructor(PurchaseOrder))({
+                ...common,
+                vendorId: request.vendorId,
+              });
+        await draft.initialize();
+        draft.requireInsertOnSave({ preserveDerivedSlug: true });
+        await draft.save();
+
+        const { ProductCollection, SkuCollection } = await import(
+          '@happyvertical/smrt-products/collections'
+        );
+        const products = await ProductCollection.create({ db });
+        const skus = await SkuCollection.create({ db });
+        const storage = await ContractLineItemCollection.create({ db });
+        const snapshots: DraftReceiptBase['lines'] = [];
+        for (const inputLine of lines) {
+          const unit = approvedUnits.get(inputLine.skuId);
+          if (!unit) invalid('The selected SKU is not approved for this draft');
+          identifier(unit, 'Approved SKU unit');
+          const sku = await skus.get(
+            { id: inputLine.skuId, tenantId },
+            { cache: false },
+          );
+          if (sku?.tenantId !== tenantId || !sku.active)
+            invalid('The selected SKU is not available in this tenant');
+          const product = await products.get(
+            { id: sku.productId, tenantId },
+            { cache: false },
+          );
+          if (product?.tenantId !== tenantId || !product.id)
+            invalid('The selected SKU has no available product in this tenant');
+          const line = {
+            ...inputLine,
+            productId: product.id,
+            sku: sku.code,
+            description: product.name,
+            unit,
+          };
+          const saved = await storage.create({ ...line, tenantId, contractId });
+          snapshots.push({
+            ...line,
+            lineId: identifier(saved.id ?? '', 'Order line ID'),
+          });
+        }
+        const persisted = await (await ContractCollection.create({ db })).get(
+          { id: contractId, tenantId },
+          { cache: false },
+        );
+        if (!persisted || persisted.status !== status)
+          invalid('The order draft could not be saved');
+        const money = {
+          currency,
+          subtotal: persisted.subtotal,
+          taxAmount: persisted.taxAmount,
+          totalAmount: persisted.totalAmount,
+        };
+        const fields: DraftReceiptBase = {
+          ...base,
+          ...money,
+          status,
+          partyProfileId: party.profileId || null,
+          lines: snapshots,
+        };
+        return {
+          receipt:
+            request.kind === 'market-order-draft'
+              ? {
+                  ...fields,
+                  kind: request.kind,
+                  customerId: request.customerId,
+                }
+              : { ...fields, kind: request.kind, vendorId: request.vendorId },
+        };
+      },
+      compositionKey,
+    ),
+  );
 }
 
 /** Post a draft Order and freeze its totals and linked stock lines. */

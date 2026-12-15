@@ -3,9 +3,12 @@ import { OperationError } from '@happyvertical/smrt-core/operation-surface';
 import { isTransactionHandle } from '@happyvertical/sql/query';
 import { deterministicId } from './billing/units.js';
 import {
+  type CommerceMarketDraftInput,
   type CommerceOrderActionInput,
   type CommerceOrderPrincipal,
+  type CommercePurchaseDraftInput,
   type CommerceStockLine,
+  createStockRecipeDraft,
   issuePurchaseOrder,
   postSale,
   type ReceivePurchaseOrderLineInput,
@@ -50,7 +53,12 @@ export interface CommerceRecipeStockScope {
   ): Promise<unknown>;
 }
 
-type Policy = 'market-sale' | 'warehouse-sale' | 'purchase-receipt';
+type Policy =
+  | 'market-sale'
+  | 'warehouse-sale'
+  | 'purchase-receipt'
+  | 'market-draft'
+  | 'purchase-draft';
 
 function validateId(value: string): void {
   if (typeof value !== 'string' || !value || value.trim() !== value)
@@ -96,6 +104,42 @@ async function recipeContext(
     locationId: binding.locationId,
     skuUnits: new Map(skuUnits),
   };
+}
+
+/** Create a market order draft without posting any stock movement. */
+export async function createMarketDraftOrder(
+  scope: CommerceRecipeStockScope,
+  principal: CommerceOrderPrincipal,
+  binding: CommerceRecipeStockBinding,
+  input: CommerceMarketDraftInput,
+) {
+  const approved = await recipeContext(scope, binding, 'market-draft');
+  return createStockRecipeDraft(
+    scope.database,
+    principal,
+    input,
+    'market-order-draft',
+    approved.skuUnits,
+    approved.compositionKey,
+  );
+}
+
+/** Create a purchase order draft without issuing it or receiving stock. */
+export async function createStockedDraftPurchaseOrder(
+  scope: CommerceRecipeStockScope,
+  principal: CommerceOrderPrincipal,
+  binding: CommerceRecipeStockBinding,
+  input: CommercePurchaseDraftInput,
+) {
+  const approved = await recipeContext(scope, binding, 'purchase-draft');
+  return createStockRecipeDraft(
+    scope.database,
+    principal,
+    input,
+    'purchase-order-draft',
+    approved.skuUnits,
+    approved.compositionKey,
+  );
 }
 
 type ApprovedStock = Awaited<ReturnType<typeof recipeContext>>;

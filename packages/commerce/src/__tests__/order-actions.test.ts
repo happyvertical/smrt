@@ -4,6 +4,7 @@ import {
   ProductCollection,
   SkuCollection,
 } from '@happyvertical/smrt-products/collections';
+import { withTenant } from '@happyvertical/smrt-tenancy';
 import { afterEach, beforeEach, describe, expect } from 'vitest';
 import { ContractCollection } from '../collections/ContractCollection.js';
 import { ContractLineItemCollection } from '../collections/ContractLineItemCollection.js';
@@ -11,6 +12,7 @@ import { CustomerCollection } from '../collections/CustomerCollection.js';
 import { FulfillmentCollection } from '../collections/FulfillmentCollection.js';
 import { FulfillmentLineItemCollection } from '../collections/FulfillmentLineItemCollection.js';
 import { VendorCollection } from '../collections/VendorCollection.js';
+import { CommerceOrderActionCollection } from '../models/CommerceOrderAction.js';
 import { Order, PurchaseOrder } from '../models/Contract.js';
 import {
   issuePurchaseOrder,
@@ -29,6 +31,7 @@ import {
 import { commerceStockRecipeSurface } from '../order-stock-surface.js';
 import {
   ContractStatus,
+  CustomerStatus,
   FulfillmentStatus,
   FulfillmentType,
 } from '../types/index.js';
@@ -604,6 +607,241 @@ describe('Commerce order actions', () => {
     expect(replay.replayed).toBe(true);
     expect(entries).toHaveLength(1);
   });
+  async function draftSurface(
+    kind: 'sale' | 'purchase',
+    skuUnits: Record<string, string>,
+  ) {
+    const recipe =
+      kind === 'sale' ? 'commerce.market-stock' : 'commerce.purchase-stock';
+    const permission =
+      kind === 'sale'
+        ? 'commerce.stock.create-draft-order'
+        : 'commerce.stock.create-draft-purchase-order';
+    const definition = commerceStockRecipeSurface(
+      recipe,
+      async (_context, transaction) => {
+        expect(transaction).not.toBe(db);
+        return { id: 'approved-provider', locationId: 'native-dock', skuUnits };
+      },
+    );
+    const effects: string[] = [];
+    const surface = await definition.create(
+      {
+        database: async () => db,
+        secretMasterKey: async () => null,
+        transaction: <T>(
+          run: (scope: CommerceRecipeStockScope) => Promise<T>,
+        ) =>
+          stockTransaction(run, async (_scope, action) => {
+            effects.push(action);
+            throw new Error('Drafts cannot change stock');
+          }),
+      },
+      {
+        permit: ({ operation, context }) =>
+          context.tenantId === principal.tenantId &&
+          context.actor.id === principal.actorId &&
+          operation.permission === permission,
+      },
+    );
+    return {
+      surface,
+      effects,
+      context: {
+        tenantId: principal.tenantId,
+        actor: { type: 'user' as const, id: principal.actorId },
+      },
+    };
+  }
+
+  it.each([
+    'sale',
+    'purchase',
+  ] as const)('creates a %s draft, keeps its snapshot on replay, and holds lifecycle actions separately', async (kind) => {
+    const { order, line, receivedLine } = await orderWithLine(kind);
+    const operation =
+      kind === 'sale' ? 'createDraftOrder' : 'createDraftPurchaseOrder';
+    const lifecycle =
+      kind === 'sale' ? 'postMarketSale' : 'issueStockedPurchaseOrder';
+    const { surface, context, effects } = await draftSurface(kind, {
+      [line.skuId]: 'kg',
+    });
+    const party =
+      order instanceof Order
+        ? { customerId: order.customerId }
+        : { vendorId: order.vendorId };
+    const input = {
+      ...party,
+      currency: 'CAD',
+      effectiveAt,
+      operationId: 'create-native-draft',
+      lines: [{ skuId: receivedLine.skuId, quantity: 2.25, unitPrice: 160 }],
+    };
+    const created = await surface.invoke(operation, context, input);
+    const { receipt } = created as {
+      receipt: { id: string; contractId: string; lines: { lineId: string }[] };
+    };
+    expect(created).toMatchObject({
+      replayed: false,
+      receipt: {
+        ...party,
+        ...principal,
+        status: ContractStatus.DRAFT,
+        currency: 'CAD',
+        subtotal: 360,
+        lines: [
+          {
+            skuId: receivedLine.skuId,
+            sku: line.sku,
+            productId: line.productId,
+            description: 'Synthetic item',
+            quantity: 2.25,
+            unit: 'kg',
+            unitPrice: 160,
+          },
+        ],
+      },
+    });
+    expect(await status(receipt.contractId)).toBe(ContractStatus.DRAFT);
+    const lines = await (await ContractLineItemCollection.create({ db })).list({
+      where: { contractId: receipt.contractId },
+    });
+    expect(lines.map(({ id }) => id)).toEqual([receipt.lines[0].lineId]);
+
+    const products = await ProductCollection.create({ db });
+    const renamed = await products.get({ id: line.productId });
+    if (!renamed) throw new Error('Catalog fixture disappeared');
+    renamed.name = 'Renamed after the draft';
+    await renamed.save();
+    expect(await surface.invoke(operation, context, input)).toEqual({
+      ...created,
+      replayed: true,
+    });
+    await expect(
+      surface.invoke(operation, context, {
+        ...input,
+        lines: [{ ...input.lines[0], unitPrice: 161 }],
+      }),
+    ).rejects.toMatchObject({
+      code: 'conflict',
+      message: expect.stringContaining('Operation ID'),
+    });
+    await expect(
+      surface.invoke(lifecycle, context, {
+        effectiveAt,
+        operationId: 'held-lifecycle',
+        contractId: receipt.contractId,
+      }),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    expect(await status(receipt.contractId)).toBe(ContractStatus.DRAFT);
+    expect(
+      await (await CommerceOrderActionCollection.create({ db })).list({
+        where: { contractId: receipt.contractId },
+      }),
+    ).toHaveLength(1);
+    expect(effects).toEqual([]);
+  });
+
+  it('refuses a wrong actor, foreign or inactive counterparty, and unsupported draft fields and amounts', async () => {
+    const { order, line } = await orderWithLine('sale');
+    if (!(order instanceof Order)) throw new Error('Missing sale fixture');
+    const { surface, context, effects } = await draftSurface('sale', {
+      [line.skuId]: 'kg',
+    });
+    const input = {
+      customerId: order.customerId,
+      currency: 'CAD',
+      effectiveAt,
+      operationId: 'invalid-native-draft',
+      lines: [{ skuId: line.skuId, quantity: 1, unitPrice: 50 }],
+    };
+    await expect(
+      surface.invoke(
+        'createDraftOrder',
+        {
+          ...context,
+          actor: { ...context.actor, id: 'another-actor' },
+        },
+        input,
+      ),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    const foreign = await withTenant(
+      { tenantId: crypto.randomUUID() },
+      async () => (await CustomerCollection.create({ db })).create({}),
+    );
+    const inactive = await (await CustomerCollection.create({ db })).create({
+      status: CustomerStatus.INACTIVE,
+    });
+    for (const patch of [
+      { customerId: foreign.id },
+      { customerId: inactive.id },
+      { status: ContractStatus.ACCEPTED },
+      { currency: 'ZZZ' },
+      { currency: 'cad' },
+      { lines: [{ ...input.lines[0], quantity: 0 }] },
+      { lines: [{ ...input.lines[0], quantity: 1.1234567 }] },
+      { lines: [{ ...input.lines[0], unitPrice: 2.25 }] },
+      { lines: [{ ...input.lines[0], unitPrice: -1 }] },
+      { lines: [{ ...input.lines[0], unit: 'box' }] },
+      { lines: [input.lines[0], input.lines[0]] },
+    ]) {
+      await expect(
+        surface.invoke('createDraftOrder', context, { ...input, ...patch }),
+      ).rejects.toMatchObject({ code: 'invalid' });
+    }
+    expect(
+      await (await CommerceOrderActionCollection.create({ db })).list(),
+    ).toEqual([]);
+    expect(effects).toEqual([]);
+  });
+
+  it('rolls back the header, an earlier line, and attempt evidence when a later catalog lookup fails', async () => {
+    const { order, line } = await orderWithLine('sale');
+    if (!(order instanceof Order)) throw new Error('Missing sale fixture');
+    const missing = crypto.randomUUID();
+    const { surface, context, effects } = await draftSurface('sale', {
+      [line.skuId]: 'kg',
+      [missing]: 'kg',
+    });
+    const contracts = await ContractCollection.create({ db });
+    const lines = await ContractLineItemCollection.create({ db });
+    const before = [await contracts.count(), await lines.count()];
+    const input = {
+      customerId: order.customerId,
+      currency: 'CAD',
+      effectiveAt,
+      operationId: 'rollback-native-draft',
+      lines: [
+        { skuId: line.skuId, quantity: 1, unitPrice: 50 },
+        { skuId: missing, quantity: 1, unitPrice: 50 },
+      ],
+    };
+    await expect(
+      surface.invoke('createDraftOrder', context, input),
+    ).rejects.toMatchObject({ code: 'invalid' });
+    expect([await contracts.count(), await lines.count()]).toEqual(before);
+    expect(
+      await (await CommerceOrderActionCollection.create({ db })).list(),
+    ).toEqual([]);
+    // The failed attempt did not consume the operation ID.
+    const attempts = await Promise.all(
+      [1, 2].map(() =>
+        surface.invoke('createDraftOrder', context, {
+          ...input,
+          lines: [input.lines[0]],
+        }),
+      ),
+    );
+    expect(attempts.map(({ replayed }) => replayed).sort()).toEqual([
+      false,
+      true,
+    ]);
+    expect([await contracts.count(), await lines.count()]).toEqual(
+      before.map((count) => count + 1),
+    );
+    expect(effects).toEqual([]);
+  });
+
   it('exposes a market recipe operation using the host-approved binding and caller custody', async () => {
     const { contractId, line } = await orderWithLine('sale', 2);
     const binding = {

@@ -11,15 +11,20 @@ import {
 } from '@happyvertical/smrt-core/operation-surface';
 import { isTransactionHandle } from '@happyvertical/sql/query';
 import { MoneyValidationError } from './money.js';
-import type {
-  CommerceOrderActionInput,
-  ReceivePurchaseOrderLineInput,
-  ShipPostedOrderInput,
+import {
+  CommerceDraftOperationConflictError,
+  type CommerceMarketDraftInput,
+  type CommerceOrderActionInput,
+  type CommercePurchaseDraftInput,
+  type ReceivePurchaseOrderLineInput,
+  type ShipPostedOrderInput,
 } from './order-actions.js';
 import {
   acceptWarehouseSale,
   type CommerceRecipeStockBinding,
   type CommerceRecipeStockScope,
+  createMarketDraftOrder,
+  createStockedDraftPurchaseOrder,
   issueStockedPurchaseOrder,
   postMarketSale,
   receiveStockedPurchaseLine,
@@ -32,6 +37,8 @@ export type CommerceStockRecipeId =
   | 'commerce.purchase-stock';
 
 type OperationName =
+  | 'createDraftOrder'
+  | 'createDraftPurchaseOrder'
   | 'postMarketSale'
   | 'acceptWarehouseSale'
   | 'shipWarehouseFulfillment'
@@ -45,12 +52,33 @@ const order = {
   effectiveAt: { type: 'string', minLength: 1, maxLength: 64 },
 };
 
+const draft: Record<string, OperationSchema> = {
+  operationId: id,
+  effectiveAt: order.effectiveAt,
+  currency: { type: 'string', minLength: 3, maxLength: 3 },
+  lines: {
+    type: 'array',
+    maxItems: 100,
+    items: {
+      type: 'object',
+      properties: {
+        skuId: id,
+        quantity: { type: 'number' },
+        unitPrice: { type: 'number' },
+      },
+      required: ['skuId', 'quantity', 'unitPrice'],
+      additionalProperties: false,
+    },
+  },
+};
+
 function operation(
   group: string,
   name: OperationName,
   command: string,
   description: string,
   fields: Record<string, OperationSchema> = {},
+  baseFields: Record<string, OperationSchema> = order,
 ): HostOperationDefinition<OperationName> {
   return {
     name,
@@ -64,8 +92,8 @@ function operation(
     cli: { command: [group, command] },
     inputSchema: {
       type: 'object',
-      properties: { ...order, ...fields },
-      required: [...Object.keys(order), ...Object.keys(fields)],
+      properties: { ...baseFields, ...fields },
+      required: [...Object.keys(baseFields), ...Object.keys(fields)],
       additionalProperties: false,
     },
   };
@@ -76,6 +104,14 @@ const operationsByRecipe: Record<
   readonly HostOperationDefinition<OperationName>[]
 > = {
   'commerce.market-stock': [
+    operation(
+      'commerce-market-stock',
+      'createDraftOrder',
+      'create-draft-order',
+      'Create a market order draft with approved items.',
+      { customerId: id },
+      draft,
+    ),
     operation(
       'commerce-market-stock',
       'postMarketSale',
@@ -101,6 +137,14 @@ const operationsByRecipe: Record<
     ),
   ],
   'commerce.purchase-stock': [
+    operation(
+      'commerce-purchase-stock',
+      'createDraftPurchaseOrder',
+      'create-draft-purchase-order',
+      'Create a purchase order draft with approved items.',
+      { vendorId: id },
+      draft,
+    ),
     operation(
       'commerce-purchase-stock',
       'issueStockedPurchaseOrder',
@@ -182,6 +226,24 @@ export function commerceStockRecipeSurface(
                 };
                 const orderInput = input as unknown as CommerceOrderActionInput;
                 switch (name) {
+                  case 'createDraftOrder':
+                    return {
+                      ...(await createMarketDraftOrder(
+                        scope,
+                        principal,
+                        binding,
+                        input as unknown as CommerceMarketDraftInput,
+                      )),
+                    };
+                  case 'createDraftPurchaseOrder':
+                    return {
+                      ...(await createStockedDraftPurchaseOrder(
+                        scope,
+                        principal,
+                        binding,
+                        input as unknown as CommercePurchaseDraftInput,
+                      )),
+                    };
                   case 'postMarketSale':
                     return {
                       ...(await postMarketSale(
@@ -231,6 +293,8 @@ export function commerceStockRecipeSurface(
               },
             );
           } catch (error) {
+            if (error instanceof CommerceDraftOperationConflictError)
+              throw new OperationError('conflict', error.message);
             if (error instanceof MoneyValidationError)
               throw new OperationError('invalid', error.publicMessage);
             throw error;

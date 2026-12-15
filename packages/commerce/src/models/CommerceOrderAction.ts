@@ -13,12 +13,14 @@ export const COMMERCE_ORDER_ACTION_WRITE = Symbol(
 );
 
 type ActionKind =
+  | 'market-order-draft'
+  | 'purchase-order-draft'
   | 'sale-post'
   | 'purchase-issue'
   | 'purchase-receive'
   | 'fulfillment-ship';
 
-/** Append-only evidence of a posted sale, issued purchase order or explicit receipt. */
+/** Append-only evidence of a draft or order lifecycle operation. */
 @TenantScoped({ mode: 'required' })
 @smrt({
   api: false,

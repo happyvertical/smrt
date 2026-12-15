@@ -58,3 +58,27 @@ retained action without running a second effect. The scope identity includes
 the selected policy, saved provider binding, location, and SKU/unit mapping.
 The runtime must verify the recipe registration and reject a second active
 owner for the same event and effect, including legacy dispatch.
+
+## Native order drafts
+
+The market stock recipe exposes `createDraftOrder` under
+`commerce.stock.create-draft-order`. The purchase stock recipe exposes
+`createDraftPurchaseOrder` under `commerce.stock.create-draft-purchase-order`.
+Posting, issuing, and receiving each require their own permission. Native
+hosts can keep generic lifecycle CRUD disabled and grant draft creation
+separately.
+
+Supply an operation ID, UTC effective instant, uppercase supported currency,
+an active customer or vendor for the same tenant, and one to 100 lines.
+Each line takes a distinct approved SKU, positive quantity with at most six
+decimal places, and the explicitly agreed unit price in integer minor units.
+The command looks up current tenant-owned SKU and product records, snapshots
+their linkage and description with the approved unit, and uses the existing
+Commerce tax and total calculation. The command owns the item description,
+SKU code, unit, initial status, discount and tax fields.
+
+The SDK transaction commits a real DRAFT Order or PurchaseOrder, its lines,
+and the creation receipt together. Draft creation has no sibling stock
+operation. Retrying the same intent in the same approved binding and with the
+same actor returns the retained snapshot, even if a product name later changes.
+Changing an accepted request under the same operation ID returns a conflict.

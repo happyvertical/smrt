@@ -91,7 +91,13 @@ describe('commerce recipes (#3590)', () => {
         groups.add(operation.cli.command[0]);
       }
     }
-    expect(routes.size).toBe(5);
+    expect(routes.size).toBe(7);
+    expect([...routes]).toEqual(
+      expect.arrayContaining([
+        '/commerce-market-stock/create-draft-order',
+        '/commerce-purchase-stock/create-draft-purchase-order',
+      ]),
+    );
     expect(groups.size).toBe(3);
   });
 

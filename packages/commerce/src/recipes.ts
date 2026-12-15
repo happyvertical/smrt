@@ -793,6 +793,7 @@ export class MarketStockRecipe extends SmrtRecipe {
         interface: '@happyvertical/smrt-commerce:market-stock',
         version: 1,
         operations: {
+          createDraftOrder: 'createDraftOrder',
           postMarketSale: 'postMarketSale',
         },
       },
@@ -884,6 +885,7 @@ export class PurchaseStockRecipe extends SmrtRecipe {
         interface: '@happyvertical/smrt-commerce:purchase-stock',
         version: 1,
         operations: {
+          createDraftPurchaseOrder: 'createDraftPurchaseOrder',
           issueStockedPurchaseOrder: 'issueStockedPurchaseOrder',
           receiveStockedPurchaseLine: 'receiveStockedPurchaseLine',
         },
