@@ -22,8 +22,8 @@ const inlineVariables = $derived(getTheme(preset).fixedPalette || undefined);
         <span class="smrt-theme-thumbnail__nav-item" data-smrt-part="item"></span>
       </div>
       <div class="smrt-theme-thumbnail__card" data-smrt-part="panel">
-        <span class="smrt-theme-thumbnail__title" data-smrt-part="title">Aa</span>
-        <span class="smrt-theme-thumbnail__sample" data-smrt-part="body">Aa</span>
+        <span class="smrt-theme-thumbnail__title" data-smrt-part="title"></span>
+        <span class="smrt-theme-thumbnail__sample" data-smrt-part="body"></span>
         <div class="smrt-theme-thumbnail__controls">
           <span class="smrt-theme-thumbnail__field" data-smrt-part="field"></span>
           <span class="smrt-theme-thumbnail__action" data-smrt-part="action"></span>
@@ -70,6 +70,10 @@ const inlineVariables = $derived(getTheme(preset).fixedPalette || undefined);
     min-inline-size: 0;
     margin: 7%;
     padding-inline: 8%;
+  }
+  .smrt-theme-thumbnail__title::before,
+  .smrt-theme-thumbnail__sample::before {
+    content: 'Aa';
   }
   .smrt-theme-thumbnail__controls {
     display: grid;

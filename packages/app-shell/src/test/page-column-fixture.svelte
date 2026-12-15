@@ -6,7 +6,7 @@ import Layout from '../routes/+layout.svelte';
 let { data }: { data: ComponentProps<typeof Layout>['data'] } = $props();
 </script>
 
-<Layout {data}>
+<Layout {data} params={{}}>
   <div class="smrt-app-shell__page"></div>
   <ShellSettingsPage basePath="/settings" />
 </Layout>

@@ -228,7 +228,6 @@ const resolved = $derived(theme.state.resolvedScheme);
     cursor: pointer;
   }
   .smrt-app-shell-appearance__swatch-name {
-    text-align: center;
     overflow-wrap: anywhere;
   }
   .smrt-app-shell-appearance__palette-help {
@@ -289,6 +288,7 @@ const resolved = $derived(theme.state.resolvedScheme);
   }
   .smrt-app-shell-appearance__swatch-name {
     font-size: var(--smrt-typography-label-medium-size);
+    text-align: center;
   }
   .smrt-app-shell-appearance__swatch[data-selected='true'] .smrt-app-shell-appearance__dot {
     outline: 0.125rem solid var(--smrt-color-on-surface);

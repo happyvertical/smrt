@@ -1,5 +1,6 @@
 // The owner's look: owner only, validated, saved, and the saved choice wins
 // over the product's default theme on the next read.
+import type { McpAppPrincipal } from '@happyvertical/smrt-app-mcp';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ASSISTANT_CUSTOMIZE_PERMISSION } from '../lib/server/agent-cli/settings.ts';
 import { mountAppearanceRoutes } from '../lib/server/appearance.ts';
@@ -19,6 +20,12 @@ afterAll(async () => {
 
 const ORIGIN = 'http://localhost:5173';
 type Who = { id: string; tenantId: string } | null;
+const mcpHuman = ({ id, tenantId }: NonNullable<Who>) => ({
+  id,
+  tenantId,
+  kind: 'human',
+});
+
 async function call(
   who: Who,
   method: 'GET' | 'PUT',
@@ -115,7 +122,7 @@ describe('appearance', () => {
   });
 
   it('shares a partial, validated density update with MCP', async () => {
-    const owner = { ...h.owner, kind: 'human' };
+    const owner = mcpHuman(h.owner);
     const server = createShellMcpServer();
     const read = () =>
       server.callTool({
@@ -164,16 +171,16 @@ describe('appearance', () => {
   });
 
   it('denies appearance tools outside an authorized owner MCP call', async () => {
-    const owner = { ...h.owner, kind: 'human' };
+    const owner = mcpHuman(h.owner);
     const approvedBearer = {
       ...owner,
       identity: { issuer: 'local-token', subject: owner.id },
       scopes: [ASSISTANT_CUSTOMIZE_PERMISSION],
     };
     const server = createShellMcpServer();
-    const denied = [
+    const denied: [typeof server, McpAppPrincipal | null, 401 | 403][] = [
       [server, null, 401],
-      [server, { ...h.member, kind: 'human' }, 403],
+      [server, mcpHuman(h.member), 403],
       [
         server,
         { ...owner, tenantId: '00000000-0000-4000-8000-000000000125' },
@@ -183,7 +190,7 @@ describe('appearance', () => {
       [server, { ...approvedBearer, scopes: ['assistant.use'] }, 403],
       [createShellMcpServer(() => ASSISTANT_SCOPE), owner, 403],
       [createShellMcpServer(undefined, { tools: 'none' }), owner, 403],
-    ] as const;
+    ];
     const toolNames = ['app_getappearance', 'app_setappearance'];
     for (const [mcp, principal, status] of denied) {
       const exposed = (await mcp.listTools({ principal })).map(
