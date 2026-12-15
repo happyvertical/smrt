@@ -234,6 +234,16 @@ export class VendorsRecipe extends SmrtRecipe {
   };
   static models = [Vendor];
   static requires = ['profiles.identity'];
+  static relationships = {
+    offers: [
+      {
+        id: 'vendors',
+        interface: '@happyvertical/smrt-commerce:vendors',
+        version: 1,
+        operations: { addVendor: 'addVendor' },
+      },
+    ],
+  } as const;
   static nav = [
     {
       label: 'Vendors',
@@ -958,3 +968,22 @@ export const commerceStockRelationshipRegistrations = {
     })),
   ),
 };
+
+export const commerceVendorRelationshipRegistrations = {
+  offers: VendorsRecipe.relationships.offers.map(
+    ({ id: offerId, ...offer }) => ({
+      recipeId: VendorsRecipe.id,
+      offerId,
+      ...offer,
+    }),
+  ),
+};
+
+export const commerceVendorSetupOperation = {
+  recipeId: VendorsRecipe.id,
+  operation: VendorsRecipe.relationships.offers[0].operations.addVendor,
+} as const;
+
+export const commerceVendorSetupProtectedModels = [
+  '@happyvertical/smrt-commerce:Vendor',
+] as const;

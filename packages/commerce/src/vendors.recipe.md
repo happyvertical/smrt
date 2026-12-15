@@ -8,6 +8,14 @@ quickly and keep track of what you have bought.
 
 ### Add a vendor
 
+When your cookbook offers **Add vendor** during setup, enter the vendor's name,
+select Person or Organization, choose their billing currency, and review and
+confirm the request. If a profile already exists with that exact name and party
+type, confirm reuse separately. The vendor is then available to select on a
+purchase order.
+
+In a cookbook with the **New** vendor form, use these steps.
+
 1. Choose the **New** button above the list.
 2. Enter **{field:defaultContactEmail}** and **{field:defaultContactPhone}** for
    the person you normally deal with.

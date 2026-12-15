@@ -520,6 +520,9 @@ export {
   CustomersRecipe,
   commerceStockProtectedModelIds,
   commerceStockRelationshipRegistrations,
+  commerceVendorRelationshipRegistrations,
+  commerceVendorSetupOperation,
+  commerceVendorSetupProtectedModels,
   EstimatesRecipe,
   FulfillmentRecipe,
   InvoicingRecipe,
@@ -659,3 +662,4 @@ export {
   type UpgradeCommerceMoneyOptions,
   upgradeCommerceMoney,
 } from './upgrade/money-v2.js';
+export { commerceVendorRecipeSurface } from './vendor-setup.js';
