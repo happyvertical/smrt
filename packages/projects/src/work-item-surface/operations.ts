@@ -11,6 +11,7 @@ interface Schema extends OperationSchema {
 
 export interface WorkItemQueueEntry {
   id: string;
+  key: string | null;
   title: string;
   version: number;
   neededBy: string | null;
@@ -33,6 +34,7 @@ export interface WorkItemOperationInputs {
     dueBy?: string;
     limit?: number;
   };
+  get: { key: string };
   claim: { workItemId: string; expectedVersion: number; leaseMs?: number };
   heartbeat: {
     workItemId: string;
@@ -45,6 +47,7 @@ export interface WorkItemOperationInputs {
 
 export interface WorkItemOperationResults {
   list: { items: WorkItemQueueEntry[] };
+  get: { item: WorkItemQueueEntry };
   claim: { claim: WorkItemClaimReceipt };
   heartbeat: { claim: WorkItemClaimReceipt };
   release: { claim: WorkItemClaimReceipt };
@@ -110,6 +113,20 @@ export const WORK_ITEM_OPERATIONS = {
       limit: { ...integer, maximum: 200 },
     },
     [],
+  ),
+  get: operation(
+    'get',
+    'Find a work item by its key, such as WORK-12.',
+    'read',
+    {
+      key: {
+        type: 'string',
+        pattern: '^[A-Z][A-Z0-9]{1,15}-[1-9][0-9]{0,15}$',
+        minLength: 3,
+        maxLength: 33,
+      },
+    },
+    ['key'],
   ),
   claim: operation(
     'claim',

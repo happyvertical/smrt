@@ -34,6 +34,7 @@ export function createWorkItemRestClient(
   }
   return {
     list: (input) => call('list', input),
+    get: (input) => call('get', input),
     claim: (input) => call('claim', input),
     heartbeat: (input) => call('heartbeat', input),
     release: (input) => call('release', input),

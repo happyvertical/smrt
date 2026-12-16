@@ -35,6 +35,7 @@ CSRF checks in the host when the route accepts cookies.
 | Operation | HTTP route | CLI verb | MCP and WebMCP tool |
 | --- | --- | --- | --- |
 | List claimable work | `POST /work-items/list` | `list` | `work_items_list` |
+| Find by key | `POST /work-items/get` | `get` | `work_items_get` |
 | Claim | `POST /work-items/claim` | `claim` | `work_items_claim` |
 | Renew agent lease | `POST /work-items/heartbeat` | `heartbeat` | `work_items_heartbeat` |
 | Release | `POST /work-items/release` | `release` | `work_items_release` |
@@ -50,6 +51,28 @@ authenticated MCP client using `runWorkItemCommand` from
 `@happyvertical/smrt-projects/work-items/cli`. Arguments start after the
 `work-items` command, for example `claim --work-item-id <uuid> --expected-version 3`.
 The CLI and registry exports are safe to use without loading server models.
+
+## Human-readable keys
+
+Give a project a `workItemKeyPrefix` such as `WORK` (2 to 16 capitals or
+digits, starting with a letter, unique within the tenant) and every item created
+in it through `WorkItemCreateService` gets the next key, `WORK-1`, `WORK-2` and
+so on, whether or not the item has a repository. The number is issued in the
+creating transaction, so concurrent creates get distinct consecutive numbers,
+a rolled-back create leaves no gap that is reused, and an idempotent replay
+returns the original key. A project without a prefix issues no keys.
+
+A host can carry over an existing key by passing `key` to `create` and giving
+the service an `authorizeExplicitKey` callback. Without the callback an explicit
+key is refused. Keys are unique per tenant; a duplicate fails with
+`WorkItemKeyConflict`. Allocation continues after the highest number already
+issued for the project and skips numbers held by carried-over keys.
+
+`WorkItemClaimableService.getByKey` and the `get` operation resolve a key to the
+item the actor may read. Queue entries include `key`, which is `null` for an
+unkeyed item. Key columns are `key` and `key_number` on `work_items`, and
+`work_item_key_prefix` and `work_item_key_sequence` on `projects`; all are
+optional, so existing rows need no backfill.
 
 ## Optional Svelte components
 

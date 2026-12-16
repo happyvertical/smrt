@@ -70,13 +70,28 @@ export function createWorkItemSurface(options: WorkItemSurfaceOptions) {
     list: async (actor, input) => {
       const { items } = await options.claimable.list(actor, input);
       return {
-        items: items.map(({ id, title, version, neededBy }) => ({
+        items: items.map(({ id, key, title, version, neededBy }) => ({
           id,
+          key,
           title,
           version,
           neededBy,
           href: options.itemHref(id),
         })),
+      };
+    },
+    get: async (actor, { key }) => {
+      const item = await options.claimable.getByKey(actor, key);
+      if (!item) throw new OperationError('not_found', 'Work item not found.');
+      return {
+        item: {
+          id: item.id,
+          key: item.key,
+          title: item.title,
+          version: item.version,
+          neededBy: item.neededBy,
+          href: options.itemHref(item.id),
+        },
       };
     },
     claim: async (actor, input) => ({

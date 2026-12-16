@@ -180,7 +180,7 @@ it('mounts REST, MCP, CLI and browser registrations on one real claim lifecycle'
     .mockResolvedValueOnce(false)
     .mockResolvedValueOnce(true);
   const view = render(WorkItemTools, { client: browser, confirmWrite });
-  await vi.waitFor(() => expect(tools.size).toBe(4));
+  await vi.waitFor(() => expect(tools.size).toBe(5));
   const tool = tools.get(WORK_ITEM_OPERATIONS.release.tool);
   if (!tool) throw new Error('Expected registered release tool.');
   const fence = {
@@ -260,4 +260,33 @@ it('preserves generated Issue reads without exposing a generated mutation route'
   });
   caller = foreign;
   expect((await handler(new Request(item))).status).toBe(404);
+});
+
+it('finds an item by key over REST, MCP and the CLI, and rejects unknown or malformed keys', async () => {
+  const { alice, workItemId } = fixture;
+  await db.query('UPDATE work_items SET key = ?, key_number = 7', 'WORK-7');
+  const found = await client(alice).get({ key: 'WORK-7' });
+  expect(found.item).toMatchObject({
+    id: workItemId,
+    key: 'WORK-7',
+    href: itemHref(workItemId),
+  });
+  expect((await client(alice).list({})).items[0]).toMatchObject({
+    key: 'WORK-7',
+  });
+  const principal = {
+    id: alice.userId,
+    tenantId: alice.tenantId,
+    scopes: [WORK_ITEM_OPERATIONS.get.permission],
+  };
+  const server = mcp();
+  const viaCli = (await runWorkItemCommand(
+    ['get', '--key', 'WORK-7'],
+    (name, args) => server.callTool({ name, arguments: args, principal }),
+  )) as Awaited<ReturnType<typeof server.callTool>>;
+  expect(viaCli.structuredContent).toMatchObject({
+    item: { id: workItemId, key: 'WORK-7' },
+  });
+  await expect(client(alice).get({ key: 'WORK-8' })).rejects.toThrow();
+  await expect(client(alice).get({ key: 'work 7' })).rejects.toThrow();
 });

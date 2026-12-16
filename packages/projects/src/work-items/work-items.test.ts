@@ -14,8 +14,9 @@ import '../models/WorkItemEvent.js';
 import '../models/WorkItemOrigin.js';
 import '../models/WorkItemRequest.js';
 import '../workflows/models.js';
+import { ProjectCollection } from '../collections/Projects.js';
 import { createWorkItemAttentionSource } from './attention.js';
-import { WorkItemCreateService } from './create.js';
+import { WorkItemCreateService, WorkItemKeyConflict } from './create.js';
 import {
   type AuthoritativeWorkItem,
   WorkItemExternalSourceService,
@@ -42,6 +43,7 @@ const active = {
 } as const;
 const syncInput = { ref, requestKey: 'first' };
 const classes = [
+  'Project',
   'WorkItem',
   'WorkItemOrigin',
   'WorkItemEvent',
@@ -366,6 +368,207 @@ describe.each(
     await creation.create(caller, second);
     const { rows } = await db.query('SELECT id FROM work_item_events');
     expect(rows).toHaveLength(4);
+  });
+
+  describe('human-readable keys', () => {
+    const makeProject = (workItemKeyPrefix: string | null, tenant = tenantId) =>
+      withTenant({ tenantId: tenant }, async () => {
+        const projects = await ProjectCollection.create({ db });
+        return String(
+          (
+            await projects.create({
+              tenantId: tenant,
+              title: `Project ${String(workItemKeyPrefix)}`,
+              workItemKeyPrefix,
+            })
+          ).id,
+        );
+      });
+
+    it('allocates distinct consecutive keys to repositoryless items, even concurrently', async () => {
+      const projectId = await makeProject('WORK');
+      const results = await Promise.all(
+        [1, 2, 3, 4, 5].map((n) =>
+          creation.create(caller, {
+            requestKey: `k${String(n)}`,
+            title: `Item ${String(n)}`,
+            projectId,
+          }),
+        ),
+      );
+      expect(results.map((r) => r.key).sort()).toEqual([
+        'WORK-1',
+        'WORK-2',
+        'WORK-3',
+        'WORK-4',
+        'WORK-5',
+      ]);
+      const { rows } = await db.query(
+        'SELECT repository_id FROM work_items WHERE project_id = ?',
+        projectId,
+      );
+      expect(rows.every((row) => row.repository_id == null)).toBe(true);
+      const next = await creation.create(caller, {
+        requestKey: 'k6',
+        title: 'Next',
+        projectId,
+      });
+      expect(next.key).toBe('WORK-6');
+    });
+
+    it('replays the same key, and leaves items without a prefix or project unkeyed', async () => {
+      const projectId = await makeProject('WORK');
+      const input = { requestKey: 'replay', title: 'Once', projectId };
+      const first = await creation.create(caller, input);
+      expect(await creation.create(caller, input)).toEqual(first);
+      expect(first.key).toBe('WORK-1');
+      const plain = await makeProject(null);
+      expect(
+        (
+          await creation.create(caller, {
+            requestKey: 'plain',
+            title: 'No prefix',
+            projectId: plain,
+          })
+        ).key,
+      ).toBeNull();
+      expect(
+        (await creation.create(caller, { requestKey: 'loose', title: 'Loose' }))
+          .key,
+      ).toBeNull();
+    });
+
+    it('rolls the number back with a failed create and never reuses one', async () => {
+      const projectId = await makeProject('WORK');
+      await expect(
+        db.transaction?.(async (tx) => {
+          await new WorkItemCreateService({
+            db: tx,
+            authorize: () => true,
+          }).create(caller, { requestKey: 'rb', title: 'Rollback', projectId });
+          throw new Error('caller rollback');
+        }),
+      ).rejects.toThrow('caller rollback');
+      const kept = await creation.create(caller, {
+        requestKey: 'kept',
+        title: 'Kept',
+        projectId,
+      });
+      expect(kept.key).toBe('WORK-1');
+    });
+
+    it('accepts an explicit key only from a trusted caller and keeps it unique per tenant', async () => {
+      const projectId = await makeProject('WORK');
+      const request = { requestKey: 'carry', title: 'Carried', key: 'WORK-40' };
+      await expect(
+        creation.create(caller, { ...request, projectId }),
+      ).rejects.toBeInstanceOf(WorkItemAccessDenied);
+      const trusted = new WorkItemCreateService({
+        db,
+        authorize: () => true,
+        authorizeExplicitKey: () => true,
+      });
+      const carried = await trusted.create(caller, { ...request, projectId });
+      expect(carried.key).toBe('WORK-40');
+      expect(await trusted.create(caller, { ...request, projectId })).toEqual(
+        carried,
+      );
+      await expect(
+        trusted.create(caller, {
+          requestKey: 'dup',
+          title: 'Duplicate',
+          key: 'WORK-40',
+        }),
+      ).rejects.toBeInstanceOf(WorkItemKeyConflict);
+      await expect(
+        trusted.create(caller, {
+          requestKey: 'bad',
+          title: 'Bad',
+          key: 'work 1',
+        }),
+      ).rejects.toBeInstanceOf(TypeError);
+      // Allocation continues after the carried-over number.
+      expect(
+        (
+          await trusted.create(caller, {
+            requestKey: 'after',
+            title: 'After',
+            projectId,
+          })
+        ).key,
+      ).toBe('WORK-41');
+      // The same key is free in another tenant.
+      expect(
+        (
+          await trusted.create(
+            { ...caller, tenantId: otherTenant },
+            { requestKey: 'carry', title: 'Other tenant', key: 'WORK-40' },
+          )
+        ).key,
+      ).toBe('WORK-40');
+    });
+
+    it('skips a number already held by a carried-over key of another project', async () => {
+      const first = await makeProject('WORK');
+      const second = await makeProject('OPS');
+      const trusted = new WorkItemCreateService({
+        db,
+        authorize: () => true,
+        authorizeExplicitKey: () => true,
+      });
+      await trusted.create(caller, {
+        requestKey: 'x',
+        title: 'Foreign key',
+        projectId: second,
+        key: 'WORK-1',
+      });
+      expect(
+        (
+          await trusted.create(caller, {
+            requestKey: 'y',
+            title: 'Next',
+            projectId: first,
+          })
+        ).key,
+      ).toBe('WORK-2');
+    });
+
+    it('rejects a prefix that is malformed or used by another project in the tenant', async () => {
+      await makeProject('WORK');
+      await expect(makeProject('work')).rejects.toThrow(/prefix/);
+      await expect(makeProject('WORK')).rejects.toThrow(/already uses/);
+      expect(await makeProject('WORK', otherTenant)).toBeTruthy();
+    });
+
+    it('looks an item up by key only for a reader who may see it', async () => {
+      const projectId = await makeProject('WORK');
+      const { workItemId } = await creation.create(caller, {
+        requestKey: 'find',
+        title: 'Findable',
+        projectId,
+      });
+      let readable = true;
+      const queue = new WorkItemClaimableService({
+        db,
+        claims: { isClaimable: async () => true },
+        authorizeRead: () => readable,
+      });
+      const actor = { tenantId, userId: callerId };
+      expect(await queue.getByKey(actor, 'WORK-1')).toMatchObject({
+        id: workItemId,
+        key: 'WORK-1',
+        projectId,
+      });
+      expect(await queue.getByKey(actor, 'WORK-2')).toBeNull();
+      expect(
+        await queue.getByKey({ ...actor, tenantId: otherTenant }, 'WORK-1'),
+      ).toBeNull();
+      readable = false;
+      expect(await queue.getByKey(actor, 'WORK-1')).toBeNull();
+      await expect(queue.getByKey(actor, 'nope')).rejects.toBeInstanceOf(
+        TypeError,
+      );
+    });
   });
 
   it('filters visible claimable records in priority, due and id order and projects a v2-compatible local feed', async () => {

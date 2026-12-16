@@ -1,6 +1,8 @@
+import { usesPostgresDialect } from '@happyvertical/smrt-core';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { ProjectCollection } from '../collections/Projects.js';
 import { WorkItemCollection } from '../collections/WorkItems.js';
+import { WORK_ITEM_KEY } from '../models/WorkItem.js';
 import { WorkItemEventCollection } from '../models/WorkItemEvent.js';
 import {
   applyWorkItemRequest,
@@ -19,6 +21,20 @@ export interface CreateWorkItemInput {
   readonly priority?: number;
   /** Canonical UTC ISO timestamp, or null for no deadline. */
   readonly neededBy?: string | null;
+  /**
+   * An existing key to carry over, such as `WORK-12`. Requires the host's
+   * `authorizeExplicitKey`. Omit it to take the next number of the project's
+   * key prefix, if the project has one.
+   */
+  readonly key?: string;
+}
+
+/** The explicit or allocated key is already used by another item in the tenant. */
+export class WorkItemKeyConflict extends Error {
+  constructor() {
+    super('The work item key is already in use.');
+    this.name = 'WorkItemKeyConflict';
+  }
 }
 
 export interface WorkItemCreateOptions {
@@ -30,6 +46,61 @@ export interface WorkItemCreateOptions {
     workItemId: string | null;
     db: DatabaseInterface;
   }): boolean | Promise<boolean>;
+  /** Trust a caller to supply an existing key. Without it, explicit keys are refused. */
+  authorizeExplicitKey?(input: {
+    caller: WorkItemCaller;
+    key: string;
+    db: DatabaseInterface;
+  }): boolean | Promise<boolean>;
+}
+
+/**
+ * Issue the next key of a project inside the creating transaction. The project
+ * row is locked on PostgreSQL; embedded writers are already serialized. The
+ * larger of the stored counter and the highest issued number wins, so a stale
+ * counter write cannot reissue a number.
+ */
+async function allocateWorkItemKey(
+  tx: DatabaseInterface,
+  tenantId: string,
+  projectId: string,
+): Promise<{ key: string; keyNumber: number } | null> {
+  const lock = usesPostgresDialect(tx) ? ' FOR UPDATE' : '';
+  const { rows } = await tx.query(
+    `SELECT work_item_key_prefix, work_item_key_sequence FROM projects WHERE id = ? AND tenant_id = ?${lock}`,
+    projectId,
+    tenantId,
+  );
+  const prefix = rows[0]?.work_item_key_prefix;
+  if (typeof prefix !== 'string' || !prefix) return null;
+  const { rows: issued } = await tx.query(
+    'SELECT MAX(key_number) AS highest FROM work_items WHERE tenant_id = ? AND project_id = ?',
+    tenantId,
+    projectId,
+  );
+  let next =
+    Math.max(
+      Number(rows[0]?.work_item_key_sequence ?? 0),
+      Number(issued[0]?.highest ?? 0),
+    ) + 1;
+  // A carried-over key of another project can already hold this number.
+  for (;;) {
+    const { rows: taken } = await tx.query(
+      'SELECT id FROM work_items WHERE tenant_id = ? AND key = ?',
+      tenantId,
+      `${prefix}-${next}`,
+    );
+    if (taken.length === 0) break;
+    next++;
+  }
+  if (!Number.isSafeInteger(next)) throw new WorkItemKeyConflict();
+  await tx.query(
+    'UPDATE projects SET work_item_key_sequence = ? WHERE id = ? AND tenant_id = ?',
+    next,
+    projectId,
+    tenantId,
+  );
+  return { key: `${prefix}-${next}`, keyNumber: next };
 }
 
 export function validWorkItemDueDate(value: unknown): value is string {
@@ -49,7 +120,7 @@ export class WorkItemCreateService {
   async create(
     caller: WorkItemCaller,
     input: CreateWorkItemInput,
-  ): Promise<{ workItemId: string }> {
+  ): Promise<{ workItemId: string; key?: string | null }> {
     const {
       requestKey,
       title,
@@ -57,8 +128,11 @@ export class WorkItemCreateService {
       projectId = null,
       priority = 0,
       neededBy = null,
+      key,
     } = input;
     if (
+      (key !== undefined &&
+        (typeof key !== 'string' || !WORK_ITEM_KEY.test(key))) ||
       !boundedString(title, 1024) ||
       typeof body !== 'string' ||
       body.length > 32768 ||
@@ -95,9 +169,50 @@ export class WorkItemCreateService {
         caller,
         'create',
         requestKey,
-        { title, body, projectId, priority, neededBy },
+        {
+          title,
+          body,
+          projectId,
+          priority,
+          neededBy,
+          ...(key !== undefined && { key }),
+        },
         async (tx) => {
           await permit(tx, null, projectId);
+          let keyed: { key: string; keyNumber: number | null } | null = null;
+          if (key !== undefined) {
+            if (
+              (await this.options.authorizeExplicitKey?.({
+                caller,
+                key,
+                db: tx,
+              })) !== true
+            )
+              throw new WorkItemAccessDenied();
+            const { rows: taken } = await tx.query(
+              'SELECT id FROM work_items WHERE tenant_id = ? AND key = ?',
+              caller.tenantId,
+              key,
+            );
+            if (taken.length > 0) throw new WorkItemKeyConflict();
+            const { rows: owner } = projectId
+              ? await tx.query(
+                  'SELECT work_item_key_prefix FROM projects WHERE id = ? AND tenant_id = ?',
+                  projectId,
+                  caller.tenantId,
+                )
+              : { rows: [] };
+            const match = WORK_ITEM_KEY.exec(key);
+            keyed = {
+              key,
+              keyNumber:
+                match && owner[0]?.work_item_key_prefix === match[1]
+                  ? Number(match[2])
+                  : null,
+            };
+          } else if (projectId) {
+            keyed = await allocateWorkItemKey(tx, caller.tenantId, projectId);
+          }
           const items = await WorkItemCollection.create({ db: tx });
           const item = await items.create({
             tenantId: caller.tenantId,
@@ -106,6 +221,7 @@ export class WorkItemCreateService {
             ...(projectId && { projectId }),
             priority,
             neededBy: neededBy ? new Date(neededBy) : null,
+            ...(keyed && { key: keyed.key, keyNumber: keyed.keyNumber }),
           });
           if (!item.id) throw new Error('The new work item was not saved.');
           const events = await WorkItemEventCollection.create({ db: tx });
@@ -115,8 +231,9 @@ export class WorkItemCreateService {
             version: item.version,
             type: 'created',
             actorId: caller.callerId,
+            ...(keyed && { data: JSON.stringify({ key: keyed.key }) }),
           });
-          return { workItemId: item.id };
+          return { workItemId: item.id, key: keyed?.key ?? null };
         },
         async (tx, result) => {
           const items = await WorkItemCollection.create({ db: tx });
@@ -126,7 +243,7 @@ export class WorkItemCreateService {
           );
           if (!item) throw new WorkItemAccessDenied();
           await permit(tx, result.workItemId, item.projectId ?? null);
-          return result;
+          return { ...result, key: item.key ?? null };
         },
       ),
     );

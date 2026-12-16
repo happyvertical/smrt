@@ -93,7 +93,12 @@ export interface ProjectOptions extends SmrtObjectOptions, LegacyBoardOptions {
   tenantId?: string | null;
   parentId?: string | null;
   lifecycleState?: ProjectLifecycleState;
+  workItemKeyPrefix?: string | null;
+  workItemKeySequence?: number;
 }
+
+/** Human-readable work item key prefix, such as `WORK` in `WORK-12`. */
+export const WORK_ITEM_KEY_PREFIX = /^[A-Z][A-Z0-9]{1,15}$/;
 
 function normalizeExternalProjectRef(
   value: unknown,
@@ -179,6 +184,21 @@ export class Project extends SmrtHierarchical {
   })
   lifecycleState: ProjectLifecycleState = 'draft';
 
+  @field({
+    type: 'text',
+    nullable: true,
+    description:
+      'Prefix for the keys of new work items, such as WORK for WORK-12. Empty means no keys.',
+  })
+  workItemKeyPrefix: string | null = null;
+
+  @field({
+    type: 'integer',
+    description:
+      'Last number issued for a work item key. Managed when work items are created.',
+  })
+  workItemKeySequence = 0;
+
   #board: ProjectBoard | null = null;
   #pendingBoard: ProjectBoardOptions | null = null;
   #storedTenant: string | null | undefined;
@@ -198,6 +218,8 @@ export class Project extends SmrtHierarchical {
     this.tenantId = options.tenantId ?? null;
     this.parentId = options.parentId ?? null;
     this.lifecycleState = options.lifecycleState ?? 'draft';
+    this.workItemKeyPrefix = options.workItemKeyPrefix ?? null;
+    this.workItemKeySequence = options.workItemKeySequence ?? 0;
 
     const board = {
       providerProjectId: options.projectId ?? '',
@@ -372,6 +394,7 @@ export class Project extends SmrtHierarchical {
     this.externalProjectRef = normalizeExternalProjectRef(
       this.externalProjectRef,
     );
+    await this.validateWorkItemKeys();
     const registry = getProjectTypeWriteRegistry(this.tenantId);
     let rejection: ValidationError | undefined;
     if (registry) {
@@ -410,6 +433,37 @@ export class Project extends SmrtHierarchical {
         throw rejection;
     }
     await super.validateBeforeSave();
+  }
+
+  private async validateWorkItemKeys(): Promise<void> {
+    if (
+      !Number.isSafeInteger(this.workItemKeySequence) ||
+      this.workItemKeySequence < 0
+    ) {
+      throw new WriteInputError(
+        'The work item key sequence must be a nonnegative integer.',
+        'VALIDATION_WORK_ITEM_KEY_SEQUENCE',
+      );
+    }
+    if (this.workItemKeyPrefix === null) return;
+    if (!WORK_ITEM_KEY_PREFIX.test(this.workItemKeyPrefix)) {
+      throw new WriteInputError(
+        'The work item key prefix must be 2 to 16 capital letters or digits and start with a letter.',
+        'VALIDATION_WORK_ITEM_KEY_PREFIX',
+      );
+    }
+    const { rows } = await this.db.query(
+      'SELECT id FROM projects WHERE tenant_id = ? AND work_item_key_prefix = ? AND id <> ?',
+      this.tenantId,
+      this.workItemKeyPrefix,
+      this.id ?? '',
+    );
+    if (rows.length > 0) {
+      throw new WriteInputError(
+        'Another project in this tenant already uses that work item key prefix.',
+        'VALIDATION_WORK_ITEM_KEY_PREFIX_TAKEN',
+      );
+    }
   }
 
   protected override _hierarchyWhere(): Record<string, string | null> {
