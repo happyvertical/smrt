@@ -14,16 +14,37 @@ let { data, form }: PageProps = $props();
 const initial = untrack(() => form?.draft ?? data.draft);
 let units = $state<Record<string, string>>({ ...initial?.skuUnits });
 let locationId = $state(untrack(() => initial?.locationId || (data.locations.length === 1 && !data.locationPage.more && data.locationPage.page === 1 && !data.locationPage.search ? data.locations[0].id : '')));
-let selectedLocation = $state(untrack(() => form?.location ?? data.selectedLocation));
-const expectedRevision = untrack(() => form?.expectedRevision ?? data.revision);
-const expectedApprovalId = untrack(() => form?.expectedRevision !== undefined ? form.expectedApprovalId : data.approvalId);
+let selectedLocation = $state<{ id: string; label: string } | undefined>(untrack(() => form?.location ?? data.selectedLocation));
+let expectedRevision = $state(untrack(() => form?.expectedRevision ?? data.revision));
+let expectedApprovalId = $state(untrack(() => form?.expectedRevision !== undefined ? form.expectedApprovalId : data.approvalId));
+let staleReview = $state(untrack(() => form?.staleReview === true));
+const canRecover = untrack(() => form?.reconcile === true);
 let setupName = $state(untrack(() => form?.setupName ?? 'Main stock'));
-const unavailable = untrack(() => form?.unavailable ?? []);
+const unavailable = untrack(() => {
+  const ids = form && 'unavailable' in form ? form.unavailable : undefined;
+  return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [];
+});
 const setupOperationId = untrack(() => form?.setupOperationId ?? data.setupOperationId);
 let ready = $state(false);
 $effect(() => { ready = true; });
 const tooManyUnits = $derived(Object.keys(units).length > 1000);
-const stale = $derived(expectedRevision !== data.revision || expectedApprovalId !== data.approvalId);
+const stale = $derived(staleReview || expectedRevision !== data.revision || expectedApprovalId !== data.approvalId);
+const changedUnits = $derived(Object.entries(data.draft?.skuUnits ?? {})
+  .filter(([id, unit]) => Object.hasOwn(units, id) && units[id].trim() !== unit).length);
+const removedUnits = $derived(Object.keys(data.draft?.skuUnits ?? {})
+  .filter((id) => !Object.hasOwn(units, id)).length);
+
+function reconcileWithCurrent(useDraft: boolean) {
+  if (!data.draft) return;
+  if (!useDraft) {
+    units = { ...data.draft.skuUnits };
+    locationId = data.draft.locationId;
+    selectedLocation = data.selectedLocation;
+  }
+  expectedRevision = data.revision;
+  expectedApprovalId = data.approvalId;
+  staleReview = false;
+}
 
 function updateUnit(id: string, value: string) {
   const next = { ...units };
@@ -107,7 +128,14 @@ function selectLocation(event: Event) {
     {#if !data.draft}
       <p role="alert">{t(M['cookbook.native.incompatible_stock_settings'])}</p>
     {:else if stale}
-      <p role="alert">{t(M['cookbook.native.stale_stock_settings'])}</p>
+      {#if canRecover}
+        <p role="alert">{t(M['cookbook.native.reconcile_stock_settings'], { changed: changedUnits, removed: removedUnits })}</p>
+        <Button type="button" onclick={() => reconcileWithCurrent(true)}>{t(M['cookbook.native.keep_stock_draft'])}</Button>
+        <Button type="button" onclick={() => reconcileWithCurrent(false)}>{t(M['cookbook.native.use_current_stock_settings'])}</Button>
+      {:else}
+        <p role="alert">{t(M['cookbook.native.stale_stock_settings'])}</p>
+        <Button href="/operations/review" data-sveltekit-reload>{t(M['cookbook.native.use_current_stock_settings'])}</Button>
+      {/if}
     {:else}
       {#if ready}
         <NativeRecordPager scope="location" label={t(M['cookbook.native.default_location'])} state={data.locationPage} />

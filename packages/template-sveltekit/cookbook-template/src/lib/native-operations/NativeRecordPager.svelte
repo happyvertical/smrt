@@ -15,7 +15,7 @@ const { t } = useI18n();
   {#if state.searchable}
     <Form method="GET" stagedReview={false} onsubmit={(event) => {
       const search = String(new FormData(event.currentTarget).get('query') ?? '');
-      void goto(nativePageHref(page.url, scope, 1, search), { keepFocus: true, noScroll: true });
+      void goto(nativePageHref(page.url, scope, 1, search), { reset: false });
     }}>
       <Input name="query" aria-label={label} value={state.search} maxlength={100} />
       <Button type="submit">{t(M['cookbook.native.search'])}</Button>

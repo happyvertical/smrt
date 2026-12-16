@@ -56,7 +56,8 @@ const missingReference = $derived(data.view.fields.some((field) =>
         {#each data.view.fields as field (field.name)}
           <FormGroup label={field.label} required={field.required}>
             {#if field.kind === 'select'}
-              <Select name={field.name} required={field.required} bind:value={values[field.name]} onchange={(event) => {
+              <Select name={field.name} required={field.required} value={values[field.name] ?? ''} onchange={(event) => {
+                values[field.name] = event.currentTarget.value;
                 if (field.widget !== 'reference') return;
                 const id = event.currentTarget.value;
                 const hit = field.options?.find((option) => option.id === id);

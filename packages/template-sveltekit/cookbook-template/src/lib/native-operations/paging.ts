@@ -5,8 +5,8 @@ export function nativePage(url: URL, key = 'records') {
   return { page, search: (url.searchParams.get(`${key}.q`) ?? '').trim().slice(0, 100) };
 }
 
-export function nativePageHref(url: URL, key: string, page: number, search: string) {
-  const next = new URL(url);
+export function nativePageHref(url: Pick<URL, 'href'>, key: string, page: number, search: string) {
+  const next = new URL(url.href);
   if (page > 1) next.searchParams.set(`${key}.page`, String(page));
   else next.searchParams.delete(`${key}.page`);
   if (search) next.searchParams.set(`${key}.q`, search.trim().slice(0, 100));
