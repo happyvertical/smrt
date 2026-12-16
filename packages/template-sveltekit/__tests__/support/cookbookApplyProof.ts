@@ -209,6 +209,44 @@ if (process.env.SMRT_TEST_COOKBOOK === 'bakery') {
   assert.equal(saved.status, 200, await saved.clone().text());
   assert.deepEqual((await saved.json()).saved, ['layout']);
   assert.equal((await request('/api/cookbook/preferences', undefined, body)).status, 401);
+  if (process.env.SMRT_TEST_COMPOSITION === 'production') {
+    const tool = async (name, args) => {
+      const response = await request('/mcp', cookie, {
+        jsonrpc: '2.0', id: 1, method: 'tools/call',
+        params: {
+          name, arguments: args,
+          _meta: {
+            [PROTOCOL_VERSION_META_KEY]: '2026-07-28',
+            [CLIENT_INFO_META_KEY]: { name: 'graduation-proof', version: '1' },
+            [CLIENT_CAPABILITIES_META_KEY]: {},
+          },
+        },
+      }, { 'mcp-protocol-version': '2026-07-28', 'mcp-method': 'tools/call', 'mcp-name': name });
+      assert.equal(response.status, 200);
+      return (await response.json()).result;
+    };
+    const describe = async id => {
+      const result = await tool('recipes_describe', { id });
+      assert.equal(result.isError, undefined, JSON.stringify(result));
+      return JSON.parse(result.content[0].text).recipe;
+    };
+    const estimates = await describe('commerce.estimates');
+    assert.equal(estimates.enabled, false);
+    const refused = await tool('recipes_enable', { id: estimates.id, expectedRevision: estimates.revision });
+    assert.equal(refused.isError, true, 'uncompiled Estimates must be refused: ' + JSON.stringify(refused));
+    assert.match(refused.content[0].text, /hostedModels/);
+    assert.deepEqual(await describe(estimates.id), estimates, 'refusal leaves the composition and revision unchanged');
+    assert.equal((await request('/m/commerce/Estimate', cookie)).status, 404);
+    assert.equal((await request('/api/estimates', cookie)).status, 404);
+    assert.ok(!(await (await request(home.headers.get('location'), cookie)).text()).includes('/m/commerce/Estimate'));
+    const customers = await describe('commerce.customers');
+    const configured = await tool('recipes_configure', {
+      id: customers.id, expectedRevision: customers.revision,
+      items: [{ id: 'item:commerce:Customer', label: 'Compiled customers' }],
+    });
+    assert.equal(JSON.parse(configured.content[0].text).status, 'ok', JSON.stringify(configured));
+    assert.equal((await request('/api/customers', cookie)).status, 200);
+  }
   writeFileSync(join(root, '.smrt/owner-proof.json'), JSON.stringify({ cookie, section: home.headers.get('location') }));
 }
 output(JSON.stringify({ sections }) + '\\n');

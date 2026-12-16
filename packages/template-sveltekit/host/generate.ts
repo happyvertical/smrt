@@ -303,6 +303,7 @@ export async function prepareCookbookHost(
   );
   const app = {
     cookbook: checked.cookbook,
+    ...(source.expose === undefined ? {} : { hostedModels: expose }),
     catalog: {
       ...catalog,
       recipes: catalog.recipes.map((r) => ({

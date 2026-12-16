@@ -141,6 +141,7 @@ import {
 import type { RequestEvent, ServerLoad } from '@sveltejs/kit';
 import { error, redirect } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
+import { createCompositionAdmission } from './composition-admission.js';
 import { createCookbookOnboarding } from './onboarding.js';
 import {
   createPluginMode,
@@ -234,7 +235,12 @@ export interface CookbookHostOptions {
   activation?: () => ActivationCoordinator;
   root?: string;
   /** Inject a validated installed catalog/document in tests or generated hosts. */
-  app?: { cookbook: Cookbook; catalog: CookbookToolOptions['catalog'] };
+  app?: {
+    cookbook: Cookbook;
+    catalog: CookbookToolOptions['catalog'];
+    /** Compiled provider models for an explicit production composition. */
+    hostedModels?: readonly string[];
+  };
   title?: string;
   /** Opt-in first-run composition; owner sign-in remains runtime-owned. */
   onboarding?: boolean;
@@ -504,6 +510,10 @@ export function createCookbookHost(options: CookbookHostOptions) {
           ...(app.catalog.cookbooks ?? BUNDLED_COOKBOOK_TEMPLATES),
         ],
       };
+    const admitComposition = createCompositionAdmission(
+      app.catalog,
+      app.hostedModels,
+    );
     const state = await createCookbookHostState(db, app.catalog, app.cookbook);
     const authority = new OwnerApprovalAuthority(
       await createSqliteOwnerApprovalStore(db),
@@ -723,6 +733,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
           ).permissions
         : new Set();
     const service = createCookbookToolService({
+      ...(admitComposition ? { admitComposition } : {}),
       ...(options.activation ? { activation: options.activation() } : {}),
       ...{
         modelEditorFor: (c: { tenantId?: string | null }) =>
@@ -1106,6 +1117,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
     await taskRunner.start();
     return {
       ...app,
+      admitComposition,
       onboarding,
       state,
       authority,
@@ -1177,6 +1189,9 @@ export function createCookbookHost(options: CookbookHostOptions) {
             packageName: options.packageName!,
             cookbook: engine.cookbook(),
             catalog: host.catalog,
+            ...(host.admitComposition
+              ? { admitComposition: host.admitComposition }
+              : {}),
             authorize: (c) => isOwner(c.tenantId, c.actor),
             publish: async (snapshot) => {
               // Reuse the users upgrade rail; only newly catalogued slugs get owner grants.
