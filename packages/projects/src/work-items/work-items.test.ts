@@ -9,12 +9,13 @@ import {
   withTenant,
 } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../models/WorkItemEvent.js';
 import '../models/WorkItemOrigin.js';
 import '../models/WorkItemRequest.js';
 import '../workflows/models.js';
 import { ProjectCollection } from '../collections/Projects.js';
+import { WorkItemCollection } from '../collections/WorkItems.js';
 import { createWorkItemAttentionSource } from './attention.js';
 import { WorkItemCreateService, WorkItemKeyConflict } from './create.js';
 import {
@@ -506,6 +507,56 @@ describe.each(
           )
         ).key,
       ).toBe('WORK-40');
+    });
+
+    it('maps a key taken between the check and the insert to a conflict', async () => {
+      const trusted = new WorkItemCreateService({
+        db,
+        authorize: () => true,
+        authorizeExplicitKey: () => true,
+      });
+      const original = WorkItemCollection.prototype.create;
+      const spy = vi
+        .spyOn(WorkItemCollection.prototype, 'create')
+        .mockImplementationOnce(async function (
+          this: WorkItemCollection,
+          ...args
+        ) {
+          // The racing writer wins the unique index first.
+          await original.call(this, {
+            tenantId,
+            title: 'Racer',
+            key: 'RACE-1',
+            keyNumber: null,
+          });
+          return original.apply(this, args);
+        });
+      await expect(
+        trusted.create(caller, {
+          requestKey: 'race',
+          title: 'Loser',
+          key: 'RACE-1',
+        }),
+      ).rejects.toBeInstanceOf(WorkItemKeyConflict);
+      spy.mockRestore();
+    });
+
+    it('treats an empty prefix as no prefix', async () => {
+      const projectId = await makeProject('');
+      const { rows } = await db.query(
+        'SELECT work_item_key_prefix FROM projects WHERE id = ?',
+        projectId,
+      );
+      expect(rows[0]?.work_item_key_prefix).toBeNull();
+      expect(
+        (
+          await creation.create(caller, {
+            requestKey: 'e',
+            title: 'E',
+            projectId,
+          })
+        ).key,
+      ).toBeNull();
     });
 
     it('skips a number already held by a carried-over key of another project', async () => {

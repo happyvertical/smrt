@@ -445,6 +445,8 @@ export class Project extends SmrtHierarchical {
         'VALIDATION_WORK_ITEM_KEY_SEQUENCE',
       );
     }
+    // An empty prefix means no keys, the same as none.
+    if (this.workItemKeyPrefix === '') this.workItemKeyPrefix = null;
     if (this.workItemKeyPrefix === null) return;
     if (!WORK_ITEM_KEY_PREFIX.test(this.workItemKeyPrefix)) {
       throw new WriteInputError(

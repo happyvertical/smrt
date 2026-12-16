@@ -1,4 +1,7 @@
-import { usesPostgresDialect } from '@happyvertical/smrt-core';
+import {
+  isUniqueViolationError,
+  usesPostgresDialect,
+} from '@happyvertical/smrt-core';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { ProjectCollection } from '../collections/Projects.js';
 import { WorkItemCollection } from '../collections/WorkItems.js';
@@ -214,15 +217,22 @@ export class WorkItemCreateService {
             keyed = await allocateWorkItemKey(tx, caller.tenantId, projectId);
           }
           const items = await WorkItemCollection.create({ db: tx });
-          const item = await items.create({
-            tenantId: caller.tenantId,
-            title,
-            body,
-            ...(projectId && { projectId }),
-            priority,
-            neededBy: neededBy ? new Date(neededBy) : null,
-            ...(keyed && { key: keyed.key, keyNumber: keyed.keyNumber }),
-          });
+          const item = await items
+            .create({
+              tenantId: caller.tenantId,
+              title,
+              body,
+              ...(projectId && { projectId }),
+              priority,
+              neededBy: neededBy ? new Date(neededBy) : null,
+              ...(keyed && { key: keyed.key, keyNumber: keyed.keyNumber }),
+            })
+            .catch((error: unknown) => {
+              // A concurrent create can take an explicit key between the check and the insert.
+              throw keyed && isUniqueViolationError(error)
+                ? new WorkItemKeyConflict()
+                : error;
+            });
           if (!item.id) throw new Error('The new work item was not saved.');
           const events = await WorkItemEventCollection.create({ db: tx });
           await events.create({
