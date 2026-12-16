@@ -264,6 +264,7 @@ if (process.env.SMRT_TEST_COOKBOOK === 'bakery') {
     const moved = {
       ...layout,
       hidden: [...new Set([...(layout.hidden ?? []).filter(id => id !== 'section:more'), 'section:accounting'])],
+      sectionOrder: ['section:accounting', ...(layout.sectionOrder ?? []).filter(id => id !== 'section:accounting')],
       moved: { ...layout.moved, 'item:commerce:Estimate': 'section:accounting' },
     };
     const savedMove = await request('/api/cookbook/preferences', cookie, { layout: moved });
@@ -300,6 +301,22 @@ if (process.env.SMRT_TEST_COOKBOOK === 'bakery') {
     const links = [...(await signedInPage()).matchAll(/href="([/]m[/][^"?#]+)"/g)]
       .map(entry => entry[1].replace(/[/]$/, ''));
     assert.ok(links.includes(listPath), 'runtime-authored collection appears in the signed-in shell: ' + links.join(', '));
+    const ingredients = await request('/m/products/Product/ingredients', cookie);
+    const ingredientsMarkup = await ingredients.text();
+    const landing = await request('/', cookie);
+    assert.equal(landing.status, 303);
+    const landingPath = landing.headers.get('location');
+    const landingPage = await request(landingPath, cookie);
+    assert.deepEqual(
+      {
+        ingredientsStatus: ingredients.status,
+        ingredientsList: ingredientsMarkup.includes('data-smrt-component="RecipeScreens"'),
+        landingStatus: landingPage.status,
+        staleLanding: landingPath.includes('section-accounting') || /<h1[^>]*>Section not found<[/]h1>/.test(await landingPage.text()),
+      },
+      { ingredientsStatus: 200, ingredientsList: true, landingStatus: 200, staleLanding: false },
+      'supported Ingredients screen and surviving saved home section: ' + landingPath,
+    );
   }
   writeFileSync(join(root, '.smrt/owner-proof.json'), JSON.stringify({ cookie, section: home.headers.get('location') }));
 }

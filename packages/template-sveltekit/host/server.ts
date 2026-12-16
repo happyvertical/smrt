@@ -517,9 +517,16 @@ export function createCookbookHost(options: CookbookHostOptions) {
           ...(app.catalog.cookbooks ?? BUNDLED_COOKBOOK_TEMPLATES),
         ],
       };
+    const compiledCollections = () =>
+      compiledCookbookCollectionModels(
+        app.hostedModels,
+        options.compiledCollections,
+        (ref) => ObjectRegistry.getExposureModel(ref)?.collection,
+      );
     const admitComposition = createCompositionAdmission(
       app.catalog,
       app.hostedModels,
+      compiledCollections,
     );
     const state = await createCookbookHostState(db, app.catalog, app.cookbook);
     const authority = new OwnerApprovalAuthority(
@@ -1125,6 +1132,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
     return {
       ...app,
       admitComposition,
+      compiledCollections,
       onboarding,
       state,
       authority,
@@ -2526,11 +2534,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
         catalog: host.catalog,
         warnings: [],
       },
-      compiledCookbookCollectionModels(
-        host.hostedModels,
-        options.compiledCollections ?? [],
-        (ref) => ObjectRegistry.getExposureModel(ref)?.collection,
-      ),
+      host.compiledCollections(),
       tenantId ? (publishedDefinitions.get(tenantId) ?? []) : [],
     );
   }
@@ -3360,8 +3364,9 @@ export async function loadCookbookModelPage({
     );
   const customLabel = cookbookApp.cookbook.layout?.items?.[id]?.label;
 
+  const model = ObjectRegistry.getExposureModel(entry.model.id);
   if (
-    !isRuntimeModelEnabled(ObjectRegistry.getExposureModel(entry.model.id), {
+    !isRuntimeModelEnabled(model, {
       surface: 'screen',
       tenantId: session.tenantId,
     })
@@ -3396,6 +3401,7 @@ export async function loadCookbookModelPage({
         ObjectRegistry.getClass(entry.model.id)?.qualifiedName ??
         entry.model.id,
       className: entry.model.name,
+      collection: model?.collection ?? null,
     },
     permissions: session.permissions,
   };

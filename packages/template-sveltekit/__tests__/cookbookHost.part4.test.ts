@@ -1128,7 +1128,10 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     }
   });
 
-  it('refuses keyed production navigation for an uncompiled hidden feature', async () => {
+  it.each([
+    'uncompiled',
+    'hosted without list',
+  ])('refuses keyed production navigation for a %s hidden feature', async (mode) => {
     const hidden: Cookbook = {
       ...cookbook,
       features: [MEMO],
@@ -1179,7 +1182,9 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
         cookbook: hidden,
         catalog: keyedCatalog,
         hostedModels: keyedCatalog.models
-          .filter((model) => model.id !== MEMO)
+          .filter(
+            (model) => mode === 'hosted without list' || model.id !== MEMO,
+          )
           .map((model) => model.id),
       },
     });
@@ -1228,6 +1233,22 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
         enabled: false,
         revision: original.revision,
       },
+    );
+  });
+
+  it('preserves existing explicit host navigation when web definitions were not supplied', async () => {
+    const runtime = host.runtime;
+    await host.shutdown();
+    host.dispose();
+    host = createCookbookHost({
+      runtime,
+      app: { cookbook, catalog, hostedModels: [CUSTOMER, PROFILE] },
+    });
+    await host.init();
+    await mcp();
+    const app = await host.cookbookApp(tenantId);
+    expect(buildCookbookShell(app).entries.has('item:commerce:Customer')).toBe(
+      true,
     );
   });
 

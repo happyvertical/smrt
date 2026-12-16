@@ -10,11 +10,18 @@ import {
   type CookbookAppData,
 } from '@happyvertical/smrt-svelte/cookbook/server';
 import type { Cookbook } from '@happyvertical/smrt-types';
+import {
+  type CookbookCollectionDefinition,
+  findCookbookCollection,
+} from './collection-definitions.js';
+
+export type { CookbookCollectionDefinition } from './collection-definitions.js';
 
 /** One compiled-coverage check for tool drafts and the durable editor. */
 export function createCompositionAdmission(
   catalog: CookbookToolOptions['catalog'],
   hostedModels: readonly string[] | undefined,
+  compiledCollections?: () => ReadonlySet<string> | undefined,
 ) {
   if (hostedModels === undefined) return undefined;
   const hosted = new Set(hostedModels);
@@ -40,36 +47,29 @@ export function createCompositionAdmission(
     const existingApi = new Set(cookbookApiModelRefs(current, recipes));
     const previousRoutes = collectionRoutes(current);
     const nextRoutes = collectionRoutes(staged);
-    const introduced = new Set([
+    const compiled = compiledCollections?.() ?? hosted;
+    const missing = new Set([
       ...cookbookApiModelRefs(staged, recipes).filter(
-        (ref) => !existingApi.has(ref),
+        (ref) => !existingApi.has(ref) && !hosted.has(ref),
       ),
       ...[...nextRoutes]
-        .filter(([binding]) => !previousRoutes.has(binding))
+        .filter(
+          ([binding, ref]) =>
+            !previousRoutes.has(binding) && !compiled.has(ref),
+        )
         .map(([, ref]) => ref),
     ]);
-    const missing = [...introduced].filter((ref) => {
-      if (hosted.has(ref)) return false;
-      const models = after.models;
-      const boundary = ref.lastIndexOf(':');
-      // Authored runtime lists already have dynamic REST and WebMCP definitions.
-      return !(
-        models?.packageName === ref.slice(0, boundary) &&
-        Object.hasOwn(models.lists, ref.slice(boundary + 1))
-      );
-    });
-    if (missing.length > 0)
+    const models = after.models;
+    // Authored runtime lists already have dynamic REST and WebMCP definitions.
+    if (models)
+      for (const name of Object.keys(models.lists))
+        missing.delete(`${models.packageName}:${name}`);
+    if (missing.size > 0)
       throw new CookbookToolError(
         'unavailable',
-        `These models are not compiled into the starter: ${missing.sort().join(', ')}. Add them to hostedModels in smrt.application.json and rebuild before applying this recipe change.`,
+        `These models are not compiled into the starter: ${[...missing].sort().join(', ')}. Check hostedModels in smrt.application.json and the generated collection definitions before applying this recipe change.`,
       );
   };
-}
-
-export interface CookbookCollectionDefinition {
-  name?: string;
-  objectRef: string;
-  replacedQualifiedNames?: readonly string[];
 }
 
 function collectionModelRefs(
@@ -84,21 +84,14 @@ function collectionModelRefs(
 /** Use the stock model page's generated definitions and the app's authored scope. */
 export function compiledCookbookCollectionModels(
   hostedModels: readonly string[] | undefined,
-  definitions: readonly CookbookCollectionDefinition[],
+  definitions: readonly CookbookCollectionDefinition[] | undefined,
   collectionFor?: (ref: string) => string | undefined,
 ) {
-  if (hostedModels === undefined) return undefined;
-  const generated = new Set(collectionModelRefs(definitions));
-  const collections = new Set(
-    definitions.flatMap(({ name }) => (name ? [name] : [])),
-  );
+  if (hostedModels === undefined || definitions === undefined) return undefined;
   return new Set(
-    hostedModels.filter((ref) => {
-      if (generated.has(ref)) return true;
-      // An STI subtype can own the web definition shared with this hosted ref.
-      const collection = collectionFor?.(ref);
-      return collection !== undefined && collections.has(collection);
-    }),
+    hostedModels.filter((ref) =>
+      findCookbookCollection(definitions, ref, collectionFor?.(ref)),
+    ),
   );
 }
 
