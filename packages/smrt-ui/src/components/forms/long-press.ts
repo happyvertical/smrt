@@ -42,12 +42,16 @@ export interface LongPressOptions {
    * editor). Default: every press, about its event target.
    */
   filter?: (event: PointerEvent) => Element | null | boolean;
+  /** Return false to leave this press unclaimed, including its native click. */
+  canClaim?: (detail: LongPressDetail) => boolean;
   /** The pointer stayed down long enough. */
   onLongPress: (detail: LongPressDetail) => void;
   /** The pointer came up after a long press fired (a user gesture). */
   onRelease?: (detail: LongPressDetail) => void;
-  /** The pointer went down on a counted target (before the delay). */
-  onPressStart?: (detail: LongPressDetail) => void;
+  /** Handle an interrupted pointer separately; defaults to the release callback. */
+  onInterrupted?: (detail: LongPressDetail) => void;
+  /** The pointer went down. The callback can cancel this press before it fires. */
+  onPressStart?: (detail: LongPressDetail, cancel: () => boolean) => void;
   /** A pending press ended without firing (a tap, a drag, a scroll). */
   onCancel?: () => void;
   /** Suppress the context menu during a tracked press. Default false. */
@@ -104,9 +108,10 @@ export function createLongPress(
   }
 
   function cancelPending() {
-    if (!timer) return;
+    if (!timer) return false;
     reset();
     options.onCancel?.();
+    return true;
   }
 
   function resolveTarget(event: PointerEvent): Element | null {
@@ -145,13 +150,19 @@ export function createLongPress(
         clientX: event.clientX,
         clientY: event.clientY,
       };
-      options.onPressStart?.(detail);
       const pressed = detail;
       timer = setTimeout(() => {
+        if (options.canClaim?.(pressed) === false) {
+          cancelPending();
+          return;
+        }
         timer = null;
         fired = true;
         options.onLongPress(pressed);
       }, options.delay ?? LONG_PRESS_DEFAULT_DELAY_MS);
+      options.onPressStart?.(pressed, () =>
+        detail === pressed ? cancelPending() : false,
+      );
     },
     handlePointerMove(event) {
       if (!timer || event.pointerId !== pointerId) return;
@@ -187,7 +198,7 @@ export function createLongPress(
       if (fired && detail) {
         const released = detail;
         reset();
-        options.onRelease?.(released);
+        (options.onInterrupted ?? options.onRelease)?.(released);
         return;
       }
       reset();
@@ -197,7 +208,8 @@ export function createLongPress(
     },
     handleContextMenu(event) {
       if (!options.preventContextMenu) return;
-      if (timer || fired) event.preventDefault();
+      if (fired || (timer && detail && options.canClaim?.(detail) !== false))
+        event.preventDefault();
     },
     handleClick(event) {
       if (!swallowClick) return;

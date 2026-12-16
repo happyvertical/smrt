@@ -76,6 +76,23 @@ the signed-out and `/setup` pages say to quit and reopen the app instead of
 naming terminal commands. Tricia, the packaged desktop product, is
 [`smrt-desktop/examples/tricia`](../smrt-desktop/examples/tricia/README.md).
 
+## Dictate into a record
+
+In a supported browser on the standalone loopback App Shell, open a new record
+or edit an existing one. Expand **On-device dictation** and choose the plain-text
+fields where you want to use it. If the browser offers a language pack, use the
+explicit download button first. The browser processes speech on the device.
+
+Hold a selected field and release to insert the transcript at the cursor or
+replace the selection. You can also focus the microphone button and activate it
+once to start and again to finish. Escape or leaving the field during capture
+discards it. Review the text in the form and use the usual Save or Create button.
+
+Selections are stored in the browser for the signed-in owner, model and current
+schema version. Update the selection in the same disclosure. The setting is
+available on standalone loopback browser forms while native desktop dictation
+is qualified separately.
+
 ## Builder operations (MCP tools and `POST /api/apps/<operation>`)
 
 The same names and parameters on both surfaces. A wrong-shaped argument is a
