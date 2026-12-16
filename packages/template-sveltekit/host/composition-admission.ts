@@ -1,4 +1,5 @@
 import { cookbookApiModelRefs } from '@happyvertical/smrt-core/cookbook';
+import { adopt } from '@happyvertical/smrt-core/cookbook/engine';
 import {
   CookbookToolError,
   type CookbookToolOptions,
@@ -15,19 +16,28 @@ export function createCompositionAdmission(
   const recipes = new Map(catalog.recipes.map((recipe) => [recipe.id, recipe]));
 
   function navigationRefs(doc: Cookbook) {
-    return doc.recipes.flatMap(
-      (id) => recipes.get(id)?.nav.map(({ model }) => model) ?? [],
+    const exposed = new Set(
+      catalog.models.filter((model) => model.exposed).map((model) => model.id),
     );
+    return [
+      ...doc.recipes.flatMap(
+        (id) => recipes.get(id)?.nav.map(({ model }) => model) ?? [],
+      ),
+      ...doc.features.filter((ref) => exposed.has(ref)),
+    ];
   }
 
   return (before: Cookbook, after: Cookbook) => {
-    const existingApi = new Set(cookbookApiModelRefs(before, recipes));
-    const existingNavigation = new Set(navigationRefs(before));
+    // Host publication also adopts the document and expands its dependencies.
+    const current = adopt(catalog, before);
+    const staged = adopt(catalog, after);
+    const existingApi = new Set(cookbookApiModelRefs(current, recipes));
+    const existingNavigation = new Set(navigationRefs(current));
     const introduced = new Set([
-      ...cookbookApiModelRefs(after, recipes).filter(
+      ...cookbookApiModelRefs(staged, recipes).filter(
         (ref) => !existingApi.has(ref),
       ),
-      ...navigationRefs(after).filter((ref) => !existingNavigation.has(ref)),
+      ...navigationRefs(staged).filter((ref) => !existingNavigation.has(ref)),
     ]);
     const missing = [...introduced].filter((ref) => {
       if (hosted.has(ref)) return false;

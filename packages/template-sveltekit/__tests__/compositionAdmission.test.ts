@@ -6,7 +6,10 @@ const CUSTOMER = '@fixture/commerce:Customer';
 const ESTIMATE = '@fixture/commerce:Estimate';
 const NOTE = '@fixture/app:Note';
 const catalog = {
-  models: [],
+  models: [
+    { id: CUSTOMER, name: 'Customer', packageId: 'commerce', exposed: true },
+    { id: ESTIMATE, name: 'Estimate', packageId: 'commerce', exposed: true },
+  ],
   recipes: [
     {
       id: 'customers',
@@ -40,9 +43,20 @@ it('distinguishes missing compiled navigation, compiled recipes and runtime-auth
   expect(() => admit(empty, customers)).not.toThrow();
   expect(() => admit(customers, empty)).not.toThrow();
   expect(() => admit(customers, estimates)).toThrow(/Estimate.*hostedModels/);
-  expect(() => admit({ ...customers, features: [ESTIMATE] }, estimates)).toThrow(
-    /Estimate.*hostedModels/,
-  );
+  expect(() =>
+    admit({ ...customers, features: [ESTIMATE] }, estimates),
+  ).not.toThrow();
+
+  const apiOnlyCatalog = {
+    ...catalog,
+    models: catalog.models.map((model) =>
+      model.id === ESTIMATE ? { ...model, exposed: false } : model,
+    ),
+  };
+  const admitApiOnly = createCompositionAdmission(apiOnlyCatalog, [CUSTOMER])!;
+  expect(() =>
+    admitApiOnly({ ...customers, features: [ESTIMATE] }, estimates),
+  ).toThrow(/Estimate.*hostedModels/);
   const custom: Cookbook = {
     ...customers,
     features: [NOTE],
@@ -61,4 +75,22 @@ it('distinguishes missing compiled navigation, compiled recipes and runtime-auth
     },
   };
   expect(() => admit(customers, custom)).not.toThrow();
+});
+
+it('includes provider dependencies in raw imported recipes before admission', () => {
+  const admit = createCompositionAdmission(catalog, [ESTIMATE])!;
+  const onlyEstimates = { ...empty, recipes: ['estimates'] };
+  expect(() => admit(empty, onlyEstimates)).toThrow(/Customer.*hostedModels/);
+  const both = createCompositionAdmission(catalog, [CUSTOMER, ESTIMATE])!;
+  expect(() => both(empty, onlyEstimates)).not.toThrow();
+});
+
+it('includes standalone navigation when the document withdraws API exposure', () => {
+  const admit = createCompositionAdmission(catalog, [])!;
+  const feature: Cookbook = {
+    ...empty,
+    features: [ESTIMATE],
+    exposure: { [ESTIMATE]: ['api'] },
+  };
+  expect(() => admit(empty, feature)).toThrow(/Estimate.*hostedModels/);
 });

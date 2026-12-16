@@ -807,6 +807,7 @@ export function createCookbookToolService(options: CookbookToolOptions) {
           !undone.has(row.revision),
       );
       if (!previous) return fail('not_found', 'There is no change to undo.');
+      options.admitComposition?.(before.cookbook, previous.before);
       const edit = JSON.parse(previous.command) as {
         summary?: string;
         type: string;
