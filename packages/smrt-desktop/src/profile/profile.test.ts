@@ -72,7 +72,9 @@ afterEach(async () => {
   await rm(scratch, { force: true, recursive: true });
 });
 
-const choose = (override?: { appId?: string; newDirectoryName?: string }) =>
+const choose = (
+  override?: Partial<Parameters<typeof selectDesktopProfile>[0]>,
+) =>
   selectDesktopProfile({
     appId,
     legacyDataDirectory,
@@ -282,6 +284,33 @@ describe('desktop profile selection', () => {
           }),
         ),
       ).toBe('parent-not-directory');
+    });
+  });
+
+  describe.runIf(process.platform === 'win32')('Windows hosts', () => {
+    // A process started from an extended-length cwd reports `\\?\C:\...`.
+    const extended = () => `\\\\?\\${sourceRoot}`;
+
+    it('selects a new profile for an extended-length sourceRoot', async () => {
+      expect(await choose({ sourceRoot: extended() })).toEqual({
+        profile: 'new',
+        dataDirectory: newDataDirectory,
+      });
+    });
+
+    it('retains a populated legacy root for an extended-length sourceRoot', async () => {
+      await initialize(legacyDataDirectory, 'synthetic legacy row');
+      expect(await choose({ sourceRoot: extended() })).toEqual({
+        profile: 'legacy',
+        dataDirectory: legacyDataDirectory,
+      });
+    });
+
+    it('retains a legacy root the shell pre-populated before the sidecar starts', async () => {
+      await mkdir(legacyDataDirectory, { recursive: true });
+      await initialize(legacyDataDirectory);
+      await mkdir(join(legacyDataDirectory, 'assets'), { recursive: true });
+      expect(await choose()).toMatchObject({ profile: 'legacy' });
     });
   });
 });
