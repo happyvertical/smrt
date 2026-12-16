@@ -12,6 +12,7 @@ const { cellText, indexReferences, orderRows } = $derived(
   createLocalizedColumns(shellT, shellI18n.locale),
 );
 
+import { can } from '#lib/ui/access.js';
 import { createLocalizedColumns } from '#lib/ui/columns.js';
 import { createLocalizedFields } from '#lib/ui/fields.js';
 import { createLocalizedMenu } from '#lib/ui/menu.js';
@@ -108,6 +109,7 @@ function onTabKeys(event: KeyboardEvent) {
   {@const relInfo = rel ? description.models[rel.model] : undefined}
   {#if rel && relInfo}
     {@const loaded = data.get(key)}
+    {@const canCreate = can(description, rel.model, 'create')}
     {@const rows = orderRows(relInfo, loaded?.records ?? [])}
     {@const columns = relatedColumns(relInfo, rel.field)}
     {@const lower = relInfo.label.toLowerCase()}
@@ -145,16 +147,20 @@ function onTabKeys(event: KeyboardEvent) {
           {shellT(ShellM["app_shell.related_records.showing"])} {rows.length} {shellT(ShellM["app_shell.related_records.of"])} {loaded?.total ?? rows.length}{loaded?.truncated ? '+' : ''}{loaded?.truncated ? shellT(ShellM["app_shell.relatedrecords.only_the_newest_were_searched_98cd21"], { FILTER_SCAN_LIMIT: FILTER_SCAN_LIMIT, lower: lower }) : ''}
         </p>
       {/if}
-      <div class="smrt-related__actions">
-        <a class="smrt-app-shell__btn smrt-app-shell__btn-small" href={prefilledNewHref(rel.model, rel.field, record.id)} data-smrt-part="trigger">
-          {shellT(ShellM["app_shell.related_records.add"])} {one}
-        </a>
-        {#if rows.length > 0}
-          <a class="smrt-app-shell__link" href={filteredHref(rel.model, rel.field, record.id)} data-smrt-part="link">
-            {shellT(ShellM["app_shell.related_records.see_all"])} {lower} {shellT(ShellM["app_shell.related_records.for"])} {thisLabel}
-          </a>
-        {/if}
-      </div>
+      {#if canCreate || rows.length > 0}
+        <div class="smrt-related__actions">
+          {#if canCreate}
+            <a class="smrt-app-shell__btn smrt-app-shell__btn-small" href={prefilledNewHref(rel.model, rel.field, record.id)} data-smrt-part="trigger">
+              {shellT(ShellM["app_shell.related_records.add"])} {one}
+            </a>
+          {/if}
+          {#if rows.length > 0}
+            <a class="smrt-app-shell__link" href={filteredHref(rel.model, rel.field, record.id)} data-smrt-part="link">
+              {shellT(ShellM["app_shell.related_records.see_all"])} {lower} {shellT(ShellM["app_shell.related_records.for"])} {thisLabel}
+            </a>
+          {/if}
+        </div>
+      {/if}
     </div>
   {/if}
 {/snippet}
@@ -166,8 +172,11 @@ function onTabKeys(event: KeyboardEvent) {
       <ul class="smrt-related__empty" data-smrt-part="empty">
         {#each relations as rel (rel.key)}
           <li>
-            <span class="smrt-app-shell__muted">{shellT(ShellM["app_shell.related_records.empty"], { label: rel.tabLabel })}</span> ·
-            <a class="smrt-app-shell__link" href={prefilledNewHref(rel.model, rel.field, record.id)} data-smrt-part="trigger">{shellT(ShellM["app_shell.related_records.add"])} {singularLabel(rel.modelLabel).toLowerCase()}</a>
+            <span class="smrt-app-shell__muted">{shellT(ShellM["app_shell.related_records.empty"], { label: rel.tabLabel })}</span>
+            {#if can(description, rel.model, 'create')}
+              {' · '}
+              <a class="smrt-app-shell__link" href={prefilledNewHref(rel.model, rel.field, record.id)} data-smrt-part="trigger">{shellT(ShellM["app_shell.related_records.add"])} {singularLabel(rel.modelLabel).toLowerCase()}</a>
+            {/if}
           </li>
         {/each}
       </ul>

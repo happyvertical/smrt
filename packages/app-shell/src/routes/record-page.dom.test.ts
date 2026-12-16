@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import FieldInput from '../lib/components/FieldInput.svelte';
 import RecordList from '../lib/components/RecordList.svelte';
 import { fieldSpec } from '../lib/ui/fields.ts';
+import { TAB_ROWS } from '../lib/ui/related.ts';
 import type { Description, RecordRow } from '../lib/ui/types.ts';
 import { page as currentPage } from '../test/app-state.ts';
 import { description } from '../test/draft-fixtures.ts';
@@ -180,6 +181,68 @@ describe('record page', () => {
       lines.length ? 1 : 0,
     );
     expect(container.querySelector('[data-smrt-part="related"]')).toBeNull();
+  });
+
+  it.each([
+    false,
+    true,
+  ])('keeps the 501-line fallback links within staff create grant %s', async (create) => {
+    const d = shop();
+    d.models.OrderLine = {
+      ...d.models.Customer,
+      label: 'Order lines',
+      fields: {
+        name: { type: 'text' },
+        order: { type: 'reference', ref: 'Order' },
+      },
+    };
+    d.staff = true;
+    d.access = {
+      Order: { read: true, create: false, update: false },
+      OrderLine: { read: true, create, update: false },
+    };
+    const lines = Array.from({ length: 501 }, (_, index) => ({
+      id: `line${index}`,
+      name: `Item ${index}`,
+      order: 'o1',
+    }));
+    page({
+      description: d,
+      model: 'Order',
+      record: { id: 'o1' },
+      references: {},
+      related: [
+        {
+          key: 'OrderLine.order',
+          total: lines.length,
+          truncated: false,
+          records: lines.slice(0, TAB_ROWS),
+        },
+      ],
+      relatedReferences: {},
+      transaction: {
+        model: 'Order',
+        id: 'o1',
+        title: 'Order',
+        kind: 'order',
+        header: {},
+        lines: [],
+        totals: {},
+        issues: ['too-many-lines'],
+        printable: false,
+      },
+    });
+    await tick();
+    const fallback = container.querySelector('[data-smrt-part="related"]');
+    expect(fallback?.querySelectorAll('tbody tr')).toHaveLength(TAB_ROWS);
+    expect(fallback?.textContent).toContain('501');
+    expect(container.querySelectorAll('table')).toHaveLength(1);
+    expect(
+      container.querySelectorAll('a[href="/m/OrderLine/new?with=order%3Ao1"]'),
+    ).toHaveLength(create ? 1 : 0);
+    expect(
+      container.querySelectorAll('a[href="/m/OrderLine?where=order%3Ao1"]'),
+    ).toHaveLength(1);
   });
 
   it('links a readable reference in the read view and keeps the edit selector', async () => {
