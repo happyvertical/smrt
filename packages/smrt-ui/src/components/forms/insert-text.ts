@@ -11,18 +11,26 @@
 export function insertTextAtCursor(
   field: HTMLTextAreaElement | HTMLInputElement,
   text: string,
+  selection?: { start: number; end: number } | null,
 ): void {
   const words = text.trim();
   if (!words) return;
   const value = field.value;
   const focused =
     typeof document !== 'undefined' && document.activeElement === field;
-  let start = field.selectionStart ?? value.length;
-  let end = field.selectionEnd ?? value.length;
-  // An untouched field reports 0/0; dictation then belongs at the end.
-  if (!focused && start === 0 && end === 0 && value.length > 0) {
-    start = value.length;
-    end = value.length;
+  let start: number;
+  let end: number;
+  if (!focused && selection) {
+    start = Math.min(Math.max(0, selection.start), value.length);
+    end = Math.min(Math.max(start, selection.end), value.length);
+  } else {
+    start = field.selectionStart ?? value.length;
+    end = field.selectionEnd ?? value.length;
+    // An untouched field reports 0/0; dictation then belongs at the end.
+    if (!focused && start === 0 && end === 0 && value.length > 0) {
+      start = value.length;
+      end = value.length;
+    }
   }
   const before = value.slice(0, start);
   const after = value.slice(end);

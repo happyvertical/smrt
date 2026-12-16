@@ -25,6 +25,11 @@ export {
   type DictationRecording,
   pickDictationMimeType,
 } from './audio-capture.js';
+export {
+  type BrowserSpeechSourceOptions,
+  createBrowserSpeechSource,
+  isBrowserSpeechSupported,
+} from './browser-speech-source.js';
 // Camera and signature capture (smrt#3290).
 export { default as CameraCapture } from './CameraCapture.svelte';
 export { default as Checkbox } from './Checkbox.svelte';
@@ -131,6 +136,14 @@ export { default as FilePicker } from './FilePicker.svelte';
 export { default as Form } from './Form.svelte';
 export { default as FormActionBar } from './FormActionBar.svelte';
 export { default as Field, default as FormGroup } from './FormGroup.svelte';
+export {
+  createFieldDictation,
+  type DictationFieldOptions,
+  type DictationFieldProp,
+  type DictationLongPressBehavior,
+  type FieldDictationBinding,
+  type FieldDictationController,
+} from './field-dictation.svelte.js';
 export {
   type FormGroupContextValue,
   nextFieldId,
