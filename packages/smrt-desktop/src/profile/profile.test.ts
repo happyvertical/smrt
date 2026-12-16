@@ -220,4 +220,68 @@ describe('desktop profile selection', () => {
     });
     await expect(choose()).rejects.toThrow(refusal);
   });
+
+  describe('reason codes', () => {
+    const reason = async (promise: Promise<unknown>) => {
+      const error = await promise.then(
+        () => undefined,
+        (caught: unknown) => caught as Error & { code?: string },
+      );
+      expect(error?.message).toMatch(refusal);
+      // A code never carries a path or a host message.
+      expect(error?.message).not.toContain(scratch);
+      expect(error?.message).toMatch(/\([a-z0-9-]+\)$/i);
+      return error?.code;
+    };
+
+    it('names invalid options and names', async () => {
+      expect(await reason(choose({ appId: 'Bad App' }))).toBe(
+        'invalid-options',
+      );
+      expect(await reason(choose({ newDirectoryName: 'RUNTIME' }))).toBe(
+        'invalid-names',
+      );
+    });
+
+    it('names marker drift, damage and conflicting roots', async () => {
+      await mkdir(product);
+      await writeFile(join(product, '.runtime-profile-v1.json'), '{"v', {
+        mode: 0o600,
+      });
+      expect(await reason(choose())).toBe('marker-mismatch');
+      await rm(join(product, '.runtime-profile-v1.json'));
+      await initialize(newDataDirectory);
+      expect(await reason(choose())).toBe('selection-conflict');
+    });
+
+    it('names a legacy root that belongs to another product', async () => {
+      await initialize(legacyDataDirectory, 'other owner', 'different-product');
+      expect(await reason(choose())).toBe('custody-invalid-configuration');
+    });
+
+    it('names orphaned key material and a conflicting downgrade', async () => {
+      const vault = defaultLocalVaultKeyDirectory(legacyDataDirectory);
+      await mkdir(vault, { recursive: true });
+      await writeFile(join(vault, 'synthetic-vault-item'), '');
+      expect(await reason(choose())).toBe('orphaned-key-material');
+    });
+
+    it('keeps only a fixed-shape errno for unexpected failures', async () => {
+      filesystem.failPublish = true;
+      expect(await reason(choose())).toBe('unexpected-publish');
+    });
+
+    it('names a linked parent', async () => {
+      await symlink(sourceRoot, product, directoryLink);
+      expect(
+        await reason(
+          selectDesktopProfile({
+            appId,
+            legacyDataDirectory: join(product, 'runtime'),
+            sourceRoot,
+          }),
+        ),
+      ).toBe('parent-not-directory');
+    });
+  });
 });

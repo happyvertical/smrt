@@ -35,8 +35,47 @@ type Profile = DesktopProfileSelection['profile'];
 const UNAVAILABLE = 'The desktop data profile could not be safely selected.';
 const NO_FOLLOW = constants.O_NOFOLLOW ?? 0;
 
-function unavailable(): Error {
-  return new Error(UNAVAILABLE);
+/**
+ * Stable, path-free reason codes. A code names the failed check, never a path,
+ * key material or host error text, so it is safe in startup diagnostics.
+ */
+export type DesktopProfileReason =
+  | 'invalid-options'
+  | 'invalid-names'
+  | 'root-not-private'
+  | 'custody-not-recoverable'
+  | 'orphaned-key-material'
+  | 'parent-unreachable'
+  | 'parent-not-directory'
+  | 'parent-not-canonical'
+  | 'parent-not-private'
+  | 'marker-not-file'
+  | 'marker-changed'
+  | 'marker-unsafe'
+  | 'marker-mismatch'
+  | 'selection-conflict'
+  | 'unexpected';
+
+export class DesktopProfileSelectionError extends Error {
+  readonly code: string;
+  constructor(code: string) {
+    super(`${UNAVAILABLE} (${code})`);
+    this.name = 'DesktopProfileSelectionError';
+    this.code = code;
+  }
+}
+
+function unavailable(code: DesktopProfileReason): Error {
+  return new DesktopProfileSelectionError(code);
+}
+
+/** `unexpected[-stage][-ERRNO]`: only a fixed-shape errno name is kept. */
+function unexpectedCode(stage: string, error: unknown): string {
+  const errno =
+    error instanceof Error && 'code' in error && typeof error.code === 'string'
+      ? error.code
+      : '';
+  return `unexpected-${stage}${/^E[A-Z0-9]{1,15}$/.test(errno) ? `-${errno}` : ''}`;
 }
 
 function hasCode(error: unknown, code: string): boolean {
@@ -63,7 +102,7 @@ async function hasContents(directory: string): Promise<boolean> {
   const stat = await statIfPresent(directory);
   if (!stat) return false;
   if (!stat.isDirectory() || stat.isSymbolicLink() || !isPrivateToWrite(stat)) {
-    throw unavailable();
+    throw unavailable('root-not-private');
   }
   return (await readdir(directory)).length > 0;
 }
@@ -78,9 +117,21 @@ async function inspectRoot(
     dataDirectory,
   };
   if (await hasContents(dataDirectory)) {
-    const result = await inspectInstallationCustody(paths);
+    // A refusal (another owner, damaged custody) is a verdict, not an I/O fault.
+    const result = await inspectInstallationCustody(paths).catch(
+      (error: unknown) => {
+        // The runtime's own fixed error codes name the check and carry no path.
+        const code =
+          error instanceof Error && 'code' in error ? error.code : undefined;
+        throw new DesktopProfileSelectionError(
+          typeof code === 'string' && /^[a-z][a-z0-9_]{0,48}$/.test(code)
+            ? `custody-${code.replaceAll('_', '-')}`
+            : 'custody-not-recoverable',
+        );
+      },
+    );
     if (result.status !== 'in-custody' && result.status !== 'unrecorded')
-      throw unavailable();
+      throw unavailable('custody-not-recoverable');
     return 'existing';
   }
   // A lost or moved database with surviving vault or custody files is never
@@ -90,7 +141,8 @@ async function inspectRoot(
     defaultLocalSealedKeyDirectory(dataDirectory),
     resolveApplicationStateRoot(paths),
   ]) {
-    if (await hasContents(directory)) throw unavailable();
+    if (await hasContents(directory))
+      throw unavailable('orphaned-key-material');
   }
   return 'empty';
 }
@@ -105,7 +157,7 @@ async function ensureCanonicalDirectory(path: string): Promise<void> {
   const stat = await statIfPresent(path);
   if (!stat) {
     const parent = dirname(path);
-    if (parent === path) throw unavailable();
+    if (parent === path) throw unavailable('parent-unreachable');
     await ensureCanonicalDirectory(parent);
     try {
       await mkdir(path, { mode: 0o700 });
@@ -113,9 +165,10 @@ async function ensureCanonicalDirectory(path: string): Promise<void> {
       if (!hasCode(error, 'EEXIST')) throw error;
     }
   } else if (!stat.isDirectory() || stat.isSymbolicLink()) {
-    throw unavailable();
+    throw unavailable('parent-not-directory');
   }
-  if (!canonicalPathMatches(path, await realpath(path))) throw unavailable();
+  if (!canonicalPathMatches(path, await realpath(path)))
+    throw unavailable('parent-not-canonical');
 }
 
 async function readChoice(
@@ -124,26 +177,31 @@ async function readChoice(
 ): Promise<Profile | undefined> {
   const stat = await statIfPresent(marker);
   if (!stat) return undefined;
-  if (!stat.isFile() || stat.isSymbolicLink()) throw unavailable();
+  if (!stat.isFile() || stat.isSymbolicLink())
+    throw unavailable('marker-not-file');
   const file = await open(marker, constants.O_RDONLY | NO_FOLLOW);
   try {
     const opened = await file.stat();
     if (
       !opened.isFile() ||
       opened.ino !== stat.ino ||
-      opened.dev !== stat.dev ||
+      opened.dev !== stat.dev
+    ) {
+      throw unavailable('marker-changed');
+    }
+    if (
       opened.size > 512 ||
       (process.platform !== 'win32' &&
         (opened.uid !== process.getuid?.() || (opened.mode & 0o777) !== 0o600))
     ) {
-      throw unavailable();
+      throw unavailable('marker-unsafe');
     }
     const bytes = Buffer.alloc(513);
     const { bytesRead } = await file.read(bytes, 0, bytes.length, 0);
     const text = bytes.subarray(0, bytesRead).toString('utf8');
     if (text === expected.legacy) return 'legacy';
     if (text === expected.new) return 'new';
-    throw unavailable();
+    throw unavailable('marker-mismatch');
   } finally {
     await file.close();
   }
@@ -188,13 +246,14 @@ async function publishChoice(marker: string, contents: string): Promise<void> {
 export async function selectDesktopProfile(
   options: DesktopProfileOptions,
 ): Promise<DesktopProfileSelection> {
+  let stage = 'options';
   try {
     if (
       !/^[a-z0-9][a-z0-9.-]{0,62}$/.test(options.appId) ||
       !isAbsolute(options.legacyDataDirectory) ||
       !isAbsolute(options.sourceRoot)
     ) {
-      throw unavailable();
+      throw unavailable('invalid-options');
     }
     const legacyDirectory = resolve(options.legacyDataDirectory);
     const parent = dirname(legacyDirectory);
@@ -207,7 +266,7 @@ export async function selectDesktopProfile(
       newName.length > 64 ||
       asciiLower(legacyName) === asciiLower(newName)
     ) {
-      throw unavailable();
+      throw unavailable('invalid-names');
     }
     const newDirectory = join(parent, newName);
     const marker = join(parent, `.${legacyName}-profile-v1.json`);
@@ -220,21 +279,27 @@ export async function selectDesktopProfile(
         profile,
       })}\n`;
     const expected = { legacy: encode('legacy'), new: encode('new') };
+    stage = 'parent';
     await ensureCanonicalDirectory(parent);
-    if (!isPrivateToWrite(await lstat(parent))) throw unavailable();
+    if (!isPrivateToWrite(await lstat(parent)))
+      throw unavailable('parent-not-private');
     const readRoots = () =>
       Promise.all([
         inspectRoot(legacyDirectory, options),
         inspectRoot(newDirectory, options),
       ]);
 
+    stage = 'marker';
     let profile = await readChoice(marker, expected);
     if (!profile) {
+      stage = 'roots';
       const [legacy, next] = await readRoots();
+      stage = 'marker';
       // Recheck the choice after reading the roots. Another invocation may
       // already have published the choice and started the alternate runtime.
       profile = await readChoice(marker, expected);
       if (!profile && next === 'empty') {
+        stage = 'publish';
         await publishChoice(
           marker,
           expected[legacy === 'existing' ? 'legacy' : 'new'],
@@ -242,6 +307,7 @@ export async function selectDesktopProfile(
         profile = await readChoice(marker, expected);
       }
     }
+    stage = 'roots';
     const [legacy, next] = await readRoots();
     if (profile === 'legacy' && legacy === 'existing' && next === 'empty') {
       return { profile, dataDirectory: legacyDirectory };
@@ -249,10 +315,11 @@ export async function selectDesktopProfile(
     if (profile === 'new' && legacy === 'empty') {
       return { profile, dataDirectory: newDirectory };
     }
-    throw unavailable();
-  } catch {
+    throw unavailable('selection-conflict');
+  } catch (error) {
     // Startup diagnostics must never carry profile paths, key material, or
-    // host-specific filesystem errors.
-    throw unavailable();
+    // host-specific filesystem errors. Only a fixed reason code survives.
+    if (error instanceof DesktopProfileSelectionError) throw error;
+    throw new DesktopProfileSelectionError(unexpectedCode(stage, error));
   }
 }
