@@ -48,6 +48,22 @@
 // module loads below. See __smrt-register__.ts for issue #1132 context.
 import './__smrt-register__.js';
 
+export {
+  WorkItemAssignment,
+  WorkItemAssignmentCollection,
+  WorkItemClaim,
+  WorkItemClaimCollection,
+} from './claims/models.js';
+export {
+  assertWorkItemClaimAllowsMove,
+  type WorkItemAssignmentTarget,
+  type WorkItemClaimActor,
+  WorkItemClaimError,
+  type WorkItemClaimFence,
+  type WorkItemClaimOperation,
+  type WorkItemClaimsOptions,
+  WorkItemClaimsService,
+} from './claims/service.js';
 // Export collections
 export { CommentCollection } from './collections/Comments';
 export { DevelopmentRequestHistoryCollection } from './collections/DevelopmentRequestHistories';
@@ -66,6 +82,7 @@ export { ProjectCollection } from './collections/Projects';
 export { ProjectWaitingItemCollection } from './collections/ProjectWaitingItems.js';
 export { PullRequestCollection } from './collections/PullRequests';
 export { RepositoryCollection } from './collections/Repositories';
+export { WorkItemCollection } from './collections/WorkItems';
 export { ManagedProjectClient } from './managed-client';
 // Major-units → integer minor-units migration (#2401)
 export {
@@ -78,6 +95,12 @@ export {
   migrateProjectBoards,
   PROJECT_BOARDS_BACKFILL,
 } from './migrations/projectBoards.js';
+export {
+  type MigrateWorkItemsOptions,
+  migrateWorkItems,
+  WORK_ITEMS_BACKFILL,
+  type WorkItemsBackfillResult,
+} from './migrations/workItems';
 // Export models
 export { Comment, type CommentOptions } from './models/Comment';
 export {
@@ -146,7 +169,14 @@ export {
   type RepositoryRemoteCreateOperation,
   RepositoryRemoteCreateReconciliationError,
 } from './models/Repository';
+// The generated manifest imports this abstract superclass during registration.
+export { RepositoryDiscussion } from './models/RepositoryDiscussion';
 export * from './models/service-evidence.js';
+export { WorkItem, type WorkItemOptions } from './models/WorkItem';
+export * from './models/WorkItemEvent';
+export * from './models/WorkItemOrigin';
+export { WorkItemRequest } from './models/WorkItemRequest.js';
+export * from './models/WorkItemWatch';
 export type { ProjectBoardMoveIntent } from './project-board-types.js';
 export type {
   ProjectContextReference,
@@ -282,3 +312,21 @@ export {
 } from './types';
 // Export UI metadata
 export { PROJECTS_MODULE_META, PROJECTS_UI_SLOTS } from './ui';
+export {
+  createWorkItemSurface,
+  type WorkItemSurfaceOptions,
+} from './work-item-surface/surface.js';
+export * from './work-items/attention.js';
+export {
+  type CreateWorkItemInput,
+  type WorkItemCreateOptions,
+  WorkItemCreateService,
+} from './work-items/create.js';
+export * from './work-items/external.js';
+export * from './work-items/queue.js';
+export {
+  WorkItemAccessDenied,
+  type WorkItemCaller,
+  WorkItemRequestConflict,
+} from './work-items/requests.js';
+export * from './workflows/index.js';

@@ -216,7 +216,7 @@ export const PROJECTS_MODULE_META: SmrtModuleMeta = {
   uiSlots: PROJECTS_UI_SLOTS,
   models: [
     'Repository',
-    'Issue',
+    'WorkItem',
     'PullRequest',
     'Project',
     'Comment',
@@ -236,7 +236,7 @@ export const PROJECTS_MODULE_META: SmrtModuleMeta = {
   ],
   collections: [
     'RepositoryCollection',
-    'IssueCollection',
+    'WorkItemCollection',
     'PullRequestCollection',
     'ProjectCollection',
     'CommentCollection',

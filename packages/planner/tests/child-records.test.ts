@@ -94,11 +94,11 @@ describe('childLinks', () => {
   });
 
   it('never treats a model with its own menu entry as a child', () => {
-    // Issue points at Project but is a nav page of the tracker recipe.
+    // WorkItem points at Project and has its own tracker recipe menu entry.
     expect(names('@happyvertical/smrt-projects:Project')).not.toContain(
-      'Issue.projectId',
+      'WorkItem.projectId',
     );
-    expect(hasNavPage(recipes, '@happyvertical/smrt-projects:Issue')).toBe(
+    expect(hasNavPage(recipes, '@happyvertical/smrt-projects:WorkItem')).toBe(
       true,
     );
     expect(hasNavPage(recipes, `${C}ContractLineItem`)).toBe(false);

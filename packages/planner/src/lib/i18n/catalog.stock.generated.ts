@@ -1664,9 +1664,9 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/projects/dist/i18n/catalog.js',
     publicSha256:
-      '9ccc441d4eadedabf92cd7384a9d1c2655a53b663c08dc74e8c559b2bfbb5cb3',
+      '5f71a89b8b7017a3abb291001f921837adaf264853c5ebc6f5a8e495806ab8ef',
     payloadSha256:
-      'b86fc41de19c9c254c2a82047def1c3fb809ddbc4a076bdd905349765adcea5f',
+      '722abb374dbc1fb465a6b21e8a91cdbc66520db04721cd7903f00900fb880ebf',
     sourceFiles: {
       'packages/projects/src/i18n/catalog.es.ts':
         '4be6e34fc8753504b922eab20b0a29b187a016b327b4c9f135939a1eb37f0c49',
@@ -1675,13 +1675,13 @@ export const stockCatalogProvenance = [
       'packages/projects/src/i18n/catalog.ts':
         '343ff30ba5dd7532cd927e2286e63318130c853779d0fe1d05ca6ae08f16ac50',
       'packages/projects/src/i18n/enum-catalog.es.ts':
-        'fe0dd38f6f6d80f88af0a5e60cc4a8aa2764207f23717ae8b03121bc39f9babd',
+        '3c75a8424d371892a0b3a7a4cadfa0e4058b2a95029b51376e959b033f1799a1',
       'packages/projects/src/i18n/enum-messages.ts':
-        '540c018476deff476404bd3b16568feb927ed87de6ccd613d31a3275ca8931f1',
+        'd81166ec0b401ddfac4e8509339bee2d71c9a978f2a080fe08a4723e72504ae6',
       'packages/projects/src/i18n/field-catalog.es.ts':
-        'a2bccec74ec41b7ea55ea5f5e9e58c3b1a618e237c65f1a1dfe15c2017846be1',
+        '49114ca3c0e62b0250509932fd45756f24c66e767e19065b7131acc4fe7bf9e6',
       'packages/projects/src/i18n/field-messages.ts':
-        '8d0db7344a088d71cf26c6f3aa9b68e960459ce8ce0bbe2c7544da4769b4e759',
+        '56a8f3f006710dacb79d99f55b8702f5e9bcc2aa24beba20e894bc36b0aabd29',
       'packages/projects/src/i18n/inherited-field-catalog.es.ts':
         '2b7ae564183389e4629ef90f8ed94e3111002be3078c41d2e6f479aed79a8a03',
       'packages/projects/src/i18n/inherited-field-messages.ts':
@@ -1689,17 +1689,17 @@ export const stockCatalogProvenance = [
       'packages/projects/src/i18n/metadata.ts':
         '57200b836c0b5a8bd23644cbc80479761dedf1b756acf6e58e722432259ba164',
       'packages/projects/src/i18n/model-catalog.es.ts':
-        '859db95fa9a0fd853e18c15c33698d9329e2e2bc877210534909345fa2031162',
+        'f41195d36b0a517884b3973f6d8ca39c2083d2330b8eed9fe7f3ec924d52b742',
       'packages/projects/src/i18n/model-context-catalog.es.ts':
-        'e69d0b7fd3d2c5dea2a2b95b3c18ab31d9e3ba348bae784d3136fba3f846f91c',
+        'db251b8eccf515e4d661b3a709328426e63c649c4304d575adbc4fd66e67397a',
       'packages/projects/src/i18n/model-context-messages.ts':
-        '581c97056e7ef42251e68199c9676955d0001317a360e071ba31bfab8b41593e',
+        '5b6a327599c692b1fcc620469fdd1211347fdd7a85cb05abe15b713d610317cf',
       'packages/projects/src/i18n/model-messages.ts':
-        'bb50d95f3ba2e3bcf727c1f9f2f6795a0e1ee8d37d2d18f7ffb92e28b7a6dfdb',
+        '8815b4ac80d58ff8b8377cc19c60af18abaf6b285ec3b53d14f6f09d5c92b16a',
       'packages/projects/src/i18n/model-plural-catalog.es.ts':
-        'ceeff1aefa9505b73b8376b7abe5febaaa4eb738bf4a18958edffaab7791c2db',
+        'f7a06de852f5ecab9d56fead51a2ca1a98e2dd6e56922a988384336a4705ecff',
       'packages/projects/src/i18n/model-plural-messages.ts':
-        'eba43155a8014f331237132c316f9628dc26c6d234b4f64ca9950f6f5ae3196c',
+        'd108b99e083ce1870fb80c2f71c02e3781182a2d5a772eddf69bd3d5c1d1f80f',
       'packages/projects/src/i18n/package-catalog.es.ts':
         'a540ba88ff18c517d51578fe0367509939704fdd486677244d1d0478945380e7',
       'packages/projects/src/i18n/package-messages.ts':
@@ -1711,9 +1711,9 @@ export const stockCatalogProvenance = [
       'packages/projects/src/i18n/recipe-messages.ts':
         'f1c34fe15f91ff377693bc61417d076c1d2cd9c5147584fb440f49354931fab7',
       'packages/projects/src/i18n/screen-field-catalog.es.ts':
-        'fd19a570810969b781478341dbb62e5dc94f17e4d93e288b8b12848856d3d346',
+        '4afb768fbf41c63b46ed87c3cd74c4536a80968618f97375c8d5e26aead599f5',
       'packages/projects/src/i18n/screen-field-messages.ts':
-        '61eff239ad7a6221766cc1c7b923b96e9019d8fe9ba9a1ad4d40cc3e52dcd5e8',
+        'f072215e0f1d349d807570446094924b2108d42b7bf43c93562ccc8c363253f3',
       'packages/projects/src/svelte/i18n.ts':
         'd71e19e8ad2138c5b7250c435478af538a6a831228b18e86e0a89b421180e8d4',
       'packages/projects/src/svelte/questions/strings.ts':

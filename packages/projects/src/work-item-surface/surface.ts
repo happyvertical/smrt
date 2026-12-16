@@ -1,0 +1,138 @@
+import {
+  createOperationSurface,
+  type OperationContext,
+  OperationError,
+} from '@happyvertical/smrt-core/operation-surface';
+import {
+  type WorkItemClaimActor,
+  WorkItemClaimError,
+  type WorkItemClaimsService,
+} from '../claims/service.js';
+import type { WorkItemClaimableService } from '../work-items/queue.js';
+import {
+  validateWorkItemInput,
+  WORK_ITEM_OPERATIONS,
+  type WorkItemClaimReceipt,
+  type WorkItemOperation,
+  type WorkItemOperationInputs,
+  type WorkItemOperationName,
+  type WorkItemOperationResults,
+} from './operations.js';
+
+export interface WorkItemSurfaceOptions {
+  claims: WorkItemClaimsService;
+  claimable: WorkItemClaimableService;
+  /** Resolve the exact application route for a row the service already authorized. */
+  itemHref: (workItemId: string) => string;
+  /** Host capability check. The service also checks access to each item. */
+  permit: (
+    actor: WorkItemClaimActor,
+    operation: WorkItemOperation,
+  ) => boolean | Promise<boolean>;
+}
+
+function identity(actor: WorkItemClaimActor | null): OperationContext | null {
+  return (
+    actor && {
+      tenantId: actor.tenantId,
+      actor: { type: 'user', id: actor.userId },
+    }
+  );
+}
+
+function claimActor(context: OperationContext): WorkItemClaimActor {
+  return { tenantId: context.tenantId, userId: context.actor.id };
+}
+
+function receipt({
+  workItemId,
+  generation,
+  kind,
+  state,
+  version,
+  expiresAtMs,
+}: WorkItemClaimReceipt): WorkItemClaimReceipt {
+  return { workItemId, generation, kind, state, version, expiresAtMs };
+}
+
+type Run = {
+  [Name in WorkItemOperationName]: (
+    actor: WorkItemClaimActor,
+    input: WorkItemOperationInputs[Name],
+  ) => Promise<WorkItemOperationResults[Name]>;
+};
+
+type Principal = { tenantId?: string | null };
+
+/** Explicit host mount for the queue and claim lifecycle. Cookie hosts own origin/CSRF checks. */
+export function createWorkItemSurface(options: WorkItemSurfaceOptions) {
+  const actions: Run = {
+    list: async (actor, input) => {
+      const { items } = await options.claimable.list(actor, input);
+      return {
+        items: items.map(({ id, title, version, neededBy }) => ({
+          id,
+          title,
+          version,
+          neededBy,
+          href: options.itemHref(id),
+        })),
+      };
+    },
+    claim: async (actor, input) => ({
+      claim: receipt(await options.claims.acquire(actor, input)),
+    }),
+    heartbeat: async (actor, input) => ({
+      claim: receipt(await options.claims.heartbeat(actor, input)),
+    }),
+    release: async (actor, input) => ({
+      claim: receipt(await options.claims.release(actor, input)),
+    }),
+  };
+  const surface = createOperationSurface<WorkItemOperationName>({
+    operations: Object.values(WORK_ITEM_OPERATIONS),
+    permit: ({ operation, context }) =>
+      options.permit(claimActor(context), WORK_ITEM_OPERATIONS[operation.name]),
+    validate: (name, input) =>
+      validateWorkItemInput(WORK_ITEM_OPERATIONS[name], input),
+    async run(name, context, input) {
+      try {
+        return await actions[name](claimActor(context), input as never);
+      } catch (error) {
+        if (!(error instanceof WorkItemClaimError)) throw error;
+        const code =
+          error.code === 'invalid_input'
+            ? 'invalid'
+            : error.code === 'unavailable'
+              ? 'not_found'
+              : error.code;
+        throw new OperationError(code, error.message);
+      }
+    },
+  });
+
+  return {
+    rest(
+      request: Request,
+      mount: { path: string; actor: WorkItemClaimActor | null },
+    ) {
+      return surface.rest(request, {
+        path: mount.path,
+        context: identity(mount.actor),
+      });
+    },
+    mcpTools<P extends Principal>(
+      context: (principal: P) => WorkItemClaimActor | null,
+    ) {
+      return surface.mcpTools({
+        context(principal) {
+          const actor = context(principal as P);
+          return principal.tenantId === actor?.tenantId
+            ? identity(actor)
+            : null;
+        },
+      });
+    },
+    toolScopes: surface.toolScopes,
+  };
+}

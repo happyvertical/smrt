@@ -5,14 +5,13 @@
  */
 
 import { createLogger } from '@happyvertical/logger';
-import { SmrtCollection } from '@happyvertical/smrt-core';
-import { queryGlobal, queryWithGlobals } from '@happyvertical/smrt-tenancy';
-import { withIssueSaveGuard } from '../models/Issue';
+import { isAudited, SmrtCollection } from '@happyvertical/smrt-core';
+import { queryWithGlobals } from '@happyvertical/smrt-tenancy';
 import { PullRequest } from '../models/PullRequest';
 import {
-  assertLiveRepositoryClientTarget,
-  buildRepositoryClientCacheKey,
+  prepareTenantRepositoryClient,
   type Repository,
+  runWithPersistenceSaveGuard,
 } from '../models/Repository';
 import { callRepositoryProvider } from '../repository-client-scope';
 import type { SDKPullRequest, SearchFilters } from '../types';
@@ -41,50 +40,47 @@ export class PullRequestCollection extends SmrtCollection<PullRequest> {
       );
     }
 
-    const expectedRepoKey = buildRepositoryClientCacheKey(repository);
-    const repoClient = await repository.getClient();
-    assertLiveRepositoryClientTarget(repository, expectedRepoKey, repoClient);
-
-    // Note: searchIssues with type filter would get PRs in GitHub
-    // For now, we'll search for all and filter
-    const remoteItems = await callRepositoryProvider(
-      repository.providerType,
-      () => repoClient.searchIssues('is:pr', filters),
+    const { tenantId, providerType, client, assertTarget } =
+      await prepareTenantRepositoryClient(this.db, repository, repositoryId);
+    const remoteItems = await callRepositoryProvider(providerType, () =>
+      client.searchIssues('is:pr', filters),
     );
-    assertLiveRepositoryClientTarget(repository, expectedRepoKey, repoClient);
+    assertTarget();
 
     const pullRequests: PullRequest[] = [];
 
     for (const remote of remoteItems) {
+      assertTarget();
       // Get full PR data
       let prData: SDKPullRequest;
-      assertLiveRepositoryClientTarget(repository, expectedRepoKey, repoClient);
       try {
-        prData = await callRepositoryProvider(repository.providerType, () =>
-          repoClient.getPullRequest(remote.number),
+        prData = await callRepositoryProvider(providerType, () =>
+          client.getPullRequest(remote.number),
         );
       } catch (error) {
         // Log error and skip PR - could be rate limiting, auth, or access issues
         logger.warn(
-          `Failed to fetch PR #${remote.number} from ${repository.owner}/${repository.name}`,
+          `Failed to fetch PR #${remote.number} from the selected repository`,
           { error: error instanceof Error ? error.message : error },
         );
         continue;
       }
-      assertLiveRepositoryClientTarget(repository, expectedRepoKey, repoClient);
 
+      assertTarget();
       // Find existing PR by repository + number
       let pr = await this.findOne({
         where: {
+          tenantId,
           repositoryId,
           number: remote.number,
         },
       });
-      assertLiveRepositoryClientTarget(repository, expectedRepoKey, repoClient);
 
+      assertTarget();
       if (!pr) {
         // Create new PR
-        pr = await this.create({
+        pr = await this.createUnsaved({
+          tenantId,
           repositoryId,
           number: prData.number,
           nodeId: prData.id,
@@ -122,27 +118,31 @@ export class PullRequestCollection extends SmrtCollection<PullRequest> {
         pr.lastSyncedAt = new Date();
       }
 
-      const currentPr = pr;
-      await withIssueSaveGuard(
-        currentPr,
-        (rowData) => {
-          if (
-            (repository.id ?? undefined) !== repositoryId ||
-            currentPr.repositoryId !== repositoryId ||
-            rowData.repository_id !== repositoryId
-          ) {
-            throw new Error(
-              'Repository provider or identity changed while operation was in progress.',
-            );
-          }
-          assertLiveRepositoryClientTarget(
-            repository,
-            expectedRepoKey,
-            repoClient,
-          );
-        },
-        () => currentPr.save(),
-      );
+      const discussion = pr;
+      const save = () =>
+        runWithPersistenceSaveGuard(
+          discussion,
+          (data) => {
+            assertTarget();
+            if (
+              discussion.repositoryId !== repositoryId ||
+              data.repository_id !== repositoryId ||
+              discussion.number !== remote.number ||
+              data.number !== remote.number
+            ) {
+              throw new Error(
+                'Discussion target changed while discovery was in progress.',
+              );
+            }
+          },
+          () => discussion.save(),
+        );
+      if (!discussion.isPersisted && isAudited(discussion)) {
+        discussion.requireInsertOnSave();
+        await this.withAuditMutation(discussion, 'created', save);
+      } else {
+        await save();
+      }
       pullRequests.push(pr);
     }
 
@@ -300,16 +300,12 @@ export class PullRequestCollection extends SmrtCollection<PullRequest> {
   }
 
   /**
-   * Find all global pull requests (no tenant association).
-   *
-   * Routes through the shared tenant-global helper so it does not throw under
-   * an active tenant context (an explicit `tenant_id IS NULL` filter would be
-   * flagged as an isolation violation). (#1600)
+   * Legacy global lookup. Pull requests always belong to a tenant.
    *
    * @returns Array of global pull requests
    */
   async findGlobal(): Promise<PullRequest[]> {
-    return queryGlobal<PullRequest>(this);
+    return [];
   }
 
   /**

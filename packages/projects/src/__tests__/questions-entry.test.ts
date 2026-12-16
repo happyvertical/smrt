@@ -45,6 +45,11 @@ function node(code: string, cwd: string): string {
 const result = (output: string) =>
   JSON.parse(output.split('RESULT ').at(-1) as string);
 
+const CLAIMS_DEPENDENCIES = [
+  '@happyvertical/smrt-profiles',
+  '@happyvertical/smrt-users',
+];
+
 describe('questions-only entry', () => {
   const roots: string[] = [];
   const consumer = (packages: string[], link = { projects: true }) => {
@@ -91,7 +96,13 @@ describe('questions-only entry', () => {
 
   it('keeps the subset shape stable and emits the installed package version', () => {
     const shape = read('src/manifest/questions.manifest.json');
-    expect(shape).toEqual(questionsManifest(read('dist/manifest.json')));
+    const full = read('dist/manifest.json');
+    expect(full.smrtDependencies).toEqual(
+      expect.arrayContaining(CLAIMS_DEPENDENCIES),
+    );
+    for (const dependency of CLAIMS_DEPENDENCIES)
+      expect(shape.smrtDependencies).not.toContain(dependency);
+    expect(shape).toEqual(questionsManifest(full));
     expect(shape).not.toHaveProperty('packageVersion');
     expect(read('dist/questions.manifest.json')).toEqual({
       ...shape,
@@ -104,15 +115,21 @@ describe('questions-only entry', () => {
       `
       const { ObjectRegistry } = await import(${core});
       let questionsManifest;
+      const registeredPackages = new Set();
       const register = ObjectRegistry.registerPackageManifest;
       ObjectRegistry.registerPackageManifest = (manifest) => {
+        if (typeof manifest.packageName === 'string') registeredPackages.add(manifest.packageName);
         if (manifest.packageName === '@happyvertical/smrt-projects') {
           questionsManifest = manifest;
         }
         return register.call(ObjectRegistry, manifest);
       };
       await import('./dist/questions.js');
-      console.log('RESULT ' + JSON.stringify({ tables: ${tables}, questionsManifest }));
+      console.log('RESULT ' + JSON.stringify({
+        tables: ${tables},
+        questionsManifest,
+        registeredPackages: [...registeredPackages],
+      }));
     `,
       packageDir,
     );
@@ -121,6 +138,8 @@ describe('questions-only entry', () => {
     expect(registration.questionsManifest).toEqual(
       read('dist/questions.manifest.json'),
     );
+    for (const dependency of CLAIMS_DEPENDENCIES)
+      expect(registration.registeredPackages).not.toContain(dependency);
     expect(
       registration.tables.filter((name: string) => !name.startsWith('_smrt_')),
     ).toEqual(TABLES);
@@ -146,6 +165,89 @@ describe('questions-only entry', () => {
     expect(() =>
       discover(consumer(['@happyvertical/smrt-projects/nope'])),
     ).toThrow(/No manifest for/);
+  });
+
+  it('boots and migrates the aggregate without exposing its repository discussion superclass', () => {
+    const model = '@happyvertical/smrt-projects:RepositoryDiscussion';
+    for (const manifestFile of [
+      'src/manifest/manifest.json',
+      'dist/manifest.json',
+    ]) {
+      const { objects } = read(manifestFile);
+      expect(objects[model].decoratorConfig).toMatchObject({
+        abstract: true,
+        visibility: 'internal',
+        api: false,
+        cli: false,
+        mcp: false,
+      });
+      expect(objects[model]).not.toHaveProperty('schema');
+      for (const concrete of ['WorkItem', 'PullRequest']) {
+        expect(
+          objects[`@happyvertical/smrt-projects:${concrete}`].schema.columns,
+        ).toHaveProperty('repository_id');
+      }
+    }
+    const root = consumer(['@happyvertical/smrt-projects']);
+    const outcome = result(
+      node(
+        `
+      const { ObjectRegistry, APIGenerator, MCPGenerator } = await import(${core});
+      const { CLIGenerator } = await import(${JSON.stringify(join(repoRoot, 'packages/cli/src/cli-generator.ts'))});
+      const { autoDiscoverAndLoad } = await import(${discovery});
+      const { migrateSmrtSchemas } = await import(${JSON.stringify(join(repoRoot, 'packages/core/dist/migrations.js'))});
+      const { getDatabase } = await import('@happyvertical/sql');
+      const { enableTenancy, withTenant } = await import('@happyvertical/smrt-tenancy');
+      const { WorkItemCollection, PullRequestCollection, RepositoryDiscussion } = await import('./dist/index.js');
+      process.chdir(${JSON.stringify(root)});
+      await autoDiscoverAndLoad(${JSON.stringify(root)});
+      const db = await getDatabase({ type: 'sqlite', url: ':memory:' });
+      try {
+        await migrateSmrtSchemas({
+          db, engineHint: 'sqlite', packageName: '@test/projects-consumer',
+          tables: ['repository_discussions', 'work_items', 'pull_requests'],
+        });
+        enableTenancy();
+        const titles = await withTenant({ tenantId: '11111111-1111-4111-8111-111111111111' }, async () => {
+          const items = await WorkItemCollection.create({ db });
+          const prs = await PullRequestCollection.create({ db });
+          const issue = await items.create({ title: 'Work item', body: 'Work item body' });
+          const pr = await prs.create({ title: 'Pull request', body: 'Pull request body' });
+          return [(await items.get({ id: issue.id })).body, (await prs.get({ id: pr.id })).body];
+        });
+        const { rows } = await db.query(
+          "SELECT name FROM sqlite_master WHERE type = 'table' AND name IN ('repository_discussions', 'work_items', 'pull_requests') ORDER BY name",
+        );
+        const fetch = new APIGenerator({}, { db }).generateHandler();
+        const rest = await fetch(new Request('http://localhost/api/v1/repositorydiscussions'));
+        const mcp = (await new MCPGenerator().generateTools()).map((tool) => tool.name);
+        const cli = new CLIGenerator();
+        let commands = [];
+        cli.showHelp = async (all) => { commands = all.map((command) => command.name); };
+        await cli.executeCommand({ args: [], options: {} }, []);
+        console.log('RESULT ' + JSON.stringify({
+          constructor: ObjectRegistry.getClass(${JSON.stringify(model)}).constructor === RepositoryDiscussion,
+          tables: rows.map((row) => row.name), titles, rest: rest.status,
+          mcp: mcp.filter((name) => /repositorydiscussion|workitem_list|pullrequest_list/.test(name)),
+          cli: commands.filter((name) => /repositorydiscussion|workitem:list|pullrequest:list/i.test(name)),
+        }));
+      } finally {
+        await db.close?.();
+      }
+      `,
+        packageDir,
+      ),
+    );
+    expect(outcome).toMatchObject({
+      constructor: true,
+      tables: ['pull_requests', 'work_items'],
+      titles: ['Work item body', 'Pull request body'],
+      rest: 404,
+    });
+    expect(outcome.mcp.sort()).toEqual(['pullrequest_list', 'workitem_list']);
+    expect(
+      outcome.cli.map((name: string) => name.toLowerCase()).sort(),
+    ).toEqual(['pullrequest:list', 'workitem:list']);
   });
 
   it('adds only its tables and columns to a populated PostgreSQL (PGlite)', () => {

@@ -36,6 +36,10 @@ import {
   inheritCollectionExposure,
 } from '../registry/collection-exposure.js';
 import { isSmrtCollectionExtendsName } from '../registry/collection-resolution.js';
+import {
+  closeInheritanceOnlySurfaces,
+  declaresInheritanceOnly,
+} from '../registry/inheritance-only-model.js';
 import { VERBOSE_ENABLED } from '../registry/shared-state.js';
 import {
   findStaleWidenings,
@@ -531,6 +535,16 @@ export class ManifestGenerator {
     // Keep only import-derived parent qualifications the parent's package
     // confirms (#4145), before any pass walks `extendsQualified`.
     this.verifyImportedParents(manifest);
+    const modelsByName = new Map(
+      Object.values(manifest.objects).map((model) => [model.className, model]),
+    );
+    for (const model of Object.values(manifest.objects)) {
+      if (this.isInheritanceOnlyModel(model, modelsByName, manifest)) {
+        model.decoratorConfig = closeInheritanceOnlySurfaces(
+          model.decoratorConfig,
+        );
+      }
+    }
 
     // Report cache rows are safe to scope by tenant even when a report is
     // global: optional mode keeps tenant-less rows readable outside a tenant
@@ -1536,6 +1550,17 @@ export class ManifestGenerator {
     }
   }
 
+  private isInheritanceOnlyModel(
+    model: SmartObjectDefinition,
+    modelsByName: Map<string, SmartObjectDefinition>,
+    manifest: SmartObjectManifest,
+  ): boolean {
+    return (
+      declaresInheritanceOnly(model.decoratorConfig) &&
+      !this.isSTIClass(model, modelsByName, manifest)
+    );
+  }
+
   /**
    * Generate pre-computed schemas for all objects in the manifest.
    *
@@ -1569,7 +1594,11 @@ export class ManifestGenerator {
     for (const [name, obj] of Object.entries(manifest.objects)) {
       // Collections access their item model's table; an independent schema can
       // contradict that model's tenant/conflict identity during aggregation.
-      if (this.extendsCollection(obj, schemaClasses, aggregatedManifest)) {
+      // Inheritance-only classes carry fields and methods but own no table.
+      if (
+        this.extendsCollection(obj, schemaClasses, aggregatedManifest) ||
+        this.isInheritanceOnlyModel(obj, schemaClasses, aggregatedManifest)
+      ) {
         delete obj.schema;
         continue;
       }

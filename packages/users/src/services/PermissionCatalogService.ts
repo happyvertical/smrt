@@ -9,6 +9,7 @@ import {
   inheritedCollectionSurface,
   ObjectRegistry,
   resolveOperationPermissionAlias,
+  resolvePermissionCollection,
   type SmartObjectDefinition,
   type SmrtClassOptions,
 } from '@happyvertical/smrt-core';
@@ -344,25 +345,21 @@ function registeredStiBase(
 
 /**
  * The permission collection of a registered class, shared by the catalog and
- * the operation guards (#3125): an explicit `collection`, then the manifest
- * entry's (the scanner gives an STI subtype its base's), then — for an STI
- * subtype with no manifest entry, as in a consumer bundle decorated before its
- * manifest loads — its STI base's. `fallback` names a class with none of
- * these; it differs between the catalog and the guards for historical slugs
- * and is deliberately left unchanged here.
+ * the operation guards (#3125). Core resolves configured and manifest
+ * namespaces. For an STI subtype decorated before its manifest loads, use
+ * the STI base's. `fallback` retains the callers' historical last resorts.
  */
 function resolveCollectionName(
   registered: RegisteredCatalogClass,
   manifestEntry: SmartObjectDefinition | undefined,
   fallback: (registered: RegisteredCatalogClass) => string,
 ): string {
-  const objectConfig = manifestEntry?.decoratorConfig ?? registered.config;
-  const rawCollection = (objectConfig as { collection?: unknown } | undefined)
-    ?.collection;
-  if (typeof rawCollection === 'string' && rawCollection.length > 0) {
-    return rawCollection;
-  }
-  if (manifestEntry?.collection) return manifestEntry.collection;
+  const collection = resolvePermissionCollection({
+    collection: manifestEntry?.collection ?? '',
+    permissionCollection: manifestEntry?.permissionCollection,
+    decoratorConfig: manifestEntry?.decoratorConfig ?? registered.config,
+  });
+  if (collection) return collection;
   const stiBase = registeredStiBase(registered);
   return stiBase
     ? resolveCollectionName(stiBase, manifestEntryFor(stiBase), fallback)
@@ -1105,13 +1102,23 @@ export class PermissionCatalogService {
         isOperationEnabled(catalogCliConfig, 'get') ||
         isOperationEnabled(objectConfig.mcp, 'list') ||
         isOperationEnabled(objectConfig.mcp, 'get');
-      if (ownsCrud && readExposed) {
-        definitions.set(`${collection}.read`, {
-          ...definitions.get(`${collection}.read`),
+      const readSlug = `${collection}.read`;
+      // Keep the canonical resource name when a separate model reuses its
+      // read grant. Both models still authorize operations with that slug.
+      const reusesPermissionCollection =
+        objectConfig.permissionCollection !== undefined &&
+        collection !== (manifestEntry?.collection ?? registered.collection);
+      if (
+        ownsCrud &&
+        readExposed &&
+        (!reusesPermissionCollection || !definitions.has(readSlug))
+      ) {
+        definitions.set(readSlug, {
+          ...definitions.get(readSlug),
           className,
           collection,
           qualifiedName,
-          slug: `${collection}.read`,
+          slug: readSlug,
         });
       }
 

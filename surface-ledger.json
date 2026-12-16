@@ -3313,6 +3313,34 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-projects#./svelte/work-items",
+    "issue": 6277,
+    "nearest": [
+      "@happyvertical/smrt-projects#./svelte/questions",
+      "@happyvertical/smrt-projects#./svelte"
+    ],
+    "reason": "Hosts can load the touch queue and claim controls without loading project governance, delivery, or time-tracking screens and without registering server models."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-projects#./work-items/cli",
+    "issue": 6277,
+    "nearest": [
+      "@happyvertical/smrt-projects#./questions/cli"
+    ],
+    "reason": "A host CLI can forward the work item operation contract through its authenticated MCP client without importing models or browser components."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-projects#./work-items/operations",
+    "issue": 6277,
+    "nearest": [
+      "@happyvertical/smrt-projects#./questions/operations"
+    ],
+    "reason": "Queue hosts, WebMCP, and REST clients share a browser-safe operation catalog without registering server models. The questions catalog describes a different service."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-projects#./svelte",
     "grandfathered": true
   },
@@ -7167,13 +7195,18 @@
   },
   {
     "kind": "model",
-    "name": "@happyvertical/smrt-projects:Issue",
+    "name": "@happyvertical/smrt-projects:Label",
     "grandfathered": true
   },
   {
     "kind": "model",
-    "name": "@happyvertical/smrt-projects:Label",
-    "grandfathered": true
+    "name": "@happyvertical/smrt-projects:Lane",
+    "issue": 6275,
+    "nearest": [
+      "@happyvertical/smrt-projects:WorkItem",
+      "@happyvertical/smrt-projects:WorkItemEvent"
+    ],
+    "reason": "A lane has a stable identity in a reusable workflow, plus editable transitions and capacity that apply to many work items."
   },
   {
     "kind": "model",
@@ -7268,6 +7301,46 @@
     "kind": "model",
     "name": "@happyvertical/smrt-projects:Repository",
     "grandfathered": true
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-projects:WorkItemType",
+    "issue": 6275,
+    "nearest": [
+      "@happyvertical/smrt-projects:Project",
+      "@happyvertical/smrt-projects:WorkItem"
+    ],
+    "reason": "A tenant item type can be reused by both project-backed and standalone work, independently of workflow topology."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-projects:WorkItemWorkflowDefault",
+    "issue": 6275,
+    "nearest": [
+      "@happyvertical/smrt-projects:Project",
+      "@happyvertical/smrt-projects:WorkItem"
+    ],
+    "reason": "A persisted default binds a reusable workflow and item type to a tenant project type or to standalone work."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-projects:WorkItemWorkflowPlacement",
+    "issue": 6275,
+    "nearest": [
+      "@happyvertical/smrt-projects:WorkItem",
+      "@happyvertical/smrt-projects:WorkItemEvent"
+    ],
+    "reason": "This capability row holds the current lane, workflow, and type without making workflow placement the canonical work item identity."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-projects:Workflow",
+    "issue": 6275,
+    "nearest": [
+      "@happyvertical/smrt-projects:Project",
+      "@happyvertical/smrt-projects:WorkItem"
+    ],
+    "reason": "A tenant workflow is reusable by multiple project types and standalone work, with lane authority shared across all placements."
   },
   {
     "kind": "model",
@@ -8410,5 +8483,79 @@
       "@happyvertical/smrt-users:LegalMemberStatusHistory"
     ],
     "reason": "Raw storage access for ConsentRecord, closed to generated surfaces; writes go through ConsentRecordService. Other collections do not own this table."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-projects:RepositoryDiscussion",
+    "issue": 6276,
+    "nearest": [
+      "@happyvertical/smrt-projects:PullRequest"
+    ],
+    "reason": "An internal abstract registration shares discussion fields and provider behavior between WorkItem and PullRequest. It owns no table or generated transport."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-projects:WorkItem",
+    "issue": 6276,
+    "nearest": [
+      "@happyvertical/smrt-projects:PullRequest"
+    ],
+    "reason": "Consolidates native, repository-backed, and standalone actions under the same tenant-required UUID. Issue remains a compatibility alias."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-projects:WorkItemAssignment",
+    "issue": 6274,
+    "nearest": [
+      "@happyvertical/smrt-projects:WorkItem"
+    ],
+    "reason": "The assignment slot identifies an eligible tenant person or group and holds state independent of the item header."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-projects:WorkItemClaim",
+    "issue": 6274,
+    "nearest": [
+      "@happyvertical/smrt-projects:WorkItem",
+      "@happyvertical/smrt-projects:WorkItemEvent"
+    ],
+    "reason": "A unique claim slot serializes durable human ownership and expiring agent leases while preserving the canonical event stream."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-projects:WorkItemEvent",
+    "issue": 6276,
+    "nearest": [
+      "@happyvertical/smrt-projects:ProjectGovernanceEvent"
+    ],
+    "reason": "Work item history is keyed to a canonical work UUID and mutation version rather than the project governance lifecycle."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-projects:WorkItemOrigin",
+    "issue": 6276,
+    "nearest": [
+      "@happyvertical/smrt-projects:DevelopmentRequestWorkLink"
+    ],
+    "reason": "Source identity maps an external authority tuple to the canonical item and retains source tombstones independently of development intake."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-projects:WorkItemRequest",
+    "issue": 6278,
+    "nearest": [
+      "@happyvertical/smrt-projects:WorkItemOrigin",
+      "@happyvertical/smrt-projects:ProjectQuestionEffect"
+    ],
+    "reason": "Permanent caller and operation receipts enforce content equivalence independently of source provenance and workflow-dependent effect history."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-projects:WorkItemWatch",
+    "issue": 6276,
+    "nearest": [
+      "@happyvertical/smrt-projects:WorkItem"
+    ],
+    "reason": "Watchers are independent of assignment and require a tenant-and-work-item membership constraint."
   }
 ]

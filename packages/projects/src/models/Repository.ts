@@ -14,7 +14,12 @@ import {
   smrt,
   toSnakeCase,
 } from '@happyvertical/smrt-core';
-import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
+import {
+  requireTenantId,
+  TenantIsolationError,
+  TenantScoped,
+  tenantId,
+} from '@happyvertical/smrt-tenancy';
 import { SYNC_THROTTLE_MS } from '../constants';
 import {
   assertProviderTenantContext,
@@ -35,6 +40,7 @@ import type {
 } from '../types';
 import type { Issue } from './Issue';
 import type { PullRequest } from './PullRequest';
+import { loadTenantRepository } from './work-item-ownership';
 
 const SDK_REPOSITORY_CLIENT_PROVIDERS: ReadonlySet<RepositoryConfig['type']> =
   new Set(['github', 'gitlab', 'bitbucket', 'azure']);
@@ -172,6 +178,39 @@ export function assertLiveRepositoryClientTarget(
       'Repository provider or identity changed while operation was in progress.',
     );
   }
+}
+
+/** Binds a request's live repository to its persisted tenant-owned target. */
+export async function prepareTenantRepositoryClient(
+  db: Repository['db'],
+  repository: Repository,
+  repositoryId: string,
+) {
+  const tenantId = requireTenantId();
+  if (repository.tenantId !== tenantId) {
+    throw new TenantIsolationError('Repository belongs to another tenant.');
+  }
+  const key = buildRepositoryClientCacheKey(repository);
+  const stored = await loadTenantRepository(db, repositoryId);
+  const assertIdentity = () => {
+    if (
+      repository.id !== repositoryId ||
+      buildRepositoryClientCacheKey(repository) !== key ||
+      buildRepositoryClientCacheKey(stored) !== key
+    ) {
+      throw new Error(
+        'Repository provider or identity changed while operation was in progress.',
+      );
+    }
+  };
+  assertIdentity();
+  const client = await stored.getClient();
+  const assertTarget = () => {
+    assertIdentity();
+    assertLiveRepositoryClientTarget(stored, key, client);
+  };
+  assertTarget();
+  return { tenantId, providerType: stored.providerType, client, assertTarget };
 }
 
 export type RepositoryRemoteCreateOperation =
@@ -883,38 +922,23 @@ export class Repository extends SmrtObject {
       throw new Error('Repository must be saved before creating issues');
     }
 
-    const expectedKey = buildRepositoryClientCacheKey(this);
-    const client = await this.getClient();
-    if ((this.id ?? undefined) !== repositoryId) {
-      throw new Error(
-        'Repository provider or identity changed while operation was in progress.',
-      );
-    }
-    assertLiveRepositoryClientTarget(this, expectedKey, client);
+    const { tenantId, providerType, client, assertTarget } =
+      await prepareTenantRepositoryClient(this.db, this, repositoryId);
 
-    const { Issue, withIssueSaveGuard } = await import('./Issue');
-    if ((this.id ?? undefined) !== repositoryId) {
-      throw new Error(
-        'Repository provider or identity changed while operation was in progress.',
-      );
-    }
-    assertLiveRepositoryClientTarget(this, expectedKey, client);
+    const { Issue } = await import('./Issue');
+    assertTarget();
 
-    const created = await callRepositoryProvider(this.providerType, () =>
+    const created = await callRepositoryProvider(providerType, () =>
       client.createIssue(data),
     );
 
     try {
-      if ((this.id ?? undefined) !== repositoryId) {
-        throw new Error(
-          'Repository provider or identity changed while operation was in progress.',
-        );
-      }
-      assertLiveRepositoryClientTarget(this, expectedKey, client);
+      assertTarget();
 
       const issue = new (ObjectRegistry.resolveEffectiveConstructor(Issue))({
         ...this.childOptions(),
         repositoryId,
+        tenantId,
         number: created.number,
         nodeId: created.id,
         title: created.title,
@@ -930,26 +954,22 @@ export class Repository extends SmrtObject {
       // Directly-constructed models must be initialized before save() can access
       // the database connection (SmrtCollection.create() does this internally).
       await issue.initialize();
-      if ((this.id ?? undefined) !== repositoryId) {
-        throw new Error(
-          'Repository provider or identity changed while operation was in progress.',
-        );
-      }
-      assertLiveRepositoryClientTarget(this, expectedKey, client);
+      assertTarget();
 
-      await withIssueSaveGuard(
+      await runWithPersistenceSaveGuard(
         issue,
         (rowData) => {
+          assertTarget();
           if (
-            (this.id ?? undefined) !== repositoryId ||
             issue.repositoryId !== repositoryId ||
-            rowData.repository_id !== repositoryId
+            rowData.repository_id !== repositoryId ||
+            rowData.tenant_id !== tenantId ||
+            rowData.number !== created.number
           ) {
             throw new Error(
               'Repository provider or identity changed while operation was in progress.',
             );
           }
-          assertLiveRepositoryClientTarget(this, expectedKey, client);
         },
         () => issue.save(),
       );
@@ -979,39 +999,23 @@ export class Repository extends SmrtObject {
       throw new Error('Repository must be saved before creating pull requests');
     }
 
-    const expectedKey = buildRepositoryClientCacheKey(this);
-    const client = await this.getClient();
-    if ((this.id ?? undefined) !== repositoryId) {
-      throw new Error(
-        'Repository provider or identity changed while operation was in progress.',
-      );
-    }
-    assertLiveRepositoryClientTarget(this, expectedKey, client);
+    const { tenantId, providerType, client, assertTarget } =
+      await prepareTenantRepositoryClient(this.db, this, repositoryId);
 
-    const { withIssueSaveGuard } = await import('./Issue');
     const { PullRequest } = await import('./PullRequest');
-    if ((this.id ?? undefined) !== repositoryId) {
-      throw new Error(
-        'Repository provider or identity changed while operation was in progress.',
-      );
-    }
-    assertLiveRepositoryClientTarget(this, expectedKey, client);
+    assertTarget();
 
-    const created = await callRepositoryProvider(this.providerType, () =>
+    const created = await callRepositoryProvider(providerType, () =>
       client.createPullRequest(data),
     );
 
     try {
-      if ((this.id ?? undefined) !== repositoryId) {
-        throw new Error(
-          'Repository provider or identity changed while operation was in progress.',
-        );
-      }
-      assertLiveRepositoryClientTarget(this, expectedKey, client);
+      assertTarget();
 
       const pr = new (ObjectRegistry.resolveEffectiveConstructor(PullRequest))({
         ...this.childOptions(),
         repositoryId,
+        tenantId,
         number: created.number,
         nodeId: created.id,
         title: created.title,
@@ -1031,26 +1035,22 @@ export class Repository extends SmrtObject {
       // Directly-constructed models must be initialized before save() can access
       // the database connection (SmrtCollection.create() does this internally).
       await pr.initialize();
-      if ((this.id ?? undefined) !== repositoryId) {
-        throw new Error(
-          'Repository provider or identity changed while operation was in progress.',
-        );
-      }
-      assertLiveRepositoryClientTarget(this, expectedKey, client);
+      assertTarget();
 
-      await withIssueSaveGuard(
+      await runWithPersistenceSaveGuard(
         pr,
         (rowData) => {
+          assertTarget();
           if (
-            (this.id ?? undefined) !== repositoryId ||
             pr.repositoryId !== repositoryId ||
-            rowData.repository_id !== repositoryId
+            rowData.repository_id !== repositoryId ||
+            rowData.tenant_id !== tenantId ||
+            rowData.number !== created.number
           ) {
             throw new Error(
               'Repository provider or identity changed while operation was in progress.',
             );
           }
-          assertLiveRepositoryClientTarget(this, expectedKey, client);
         },
         () => pr.save(),
       );

@@ -80,8 +80,8 @@ the hook error and retains the committed row identity for a retry.
 |--------|------------|
 | `Repository` | Git repository with provider integration. Methods: `sync()`, `getIssues()`, `getPullRequests()`, `createIssue()`, `createPullRequest()`, `summarizeActivity()` |
 | `ProjectRepository` | Link between a `Project` and a `Repository` with a `role` (`primary`, `shared-library`, `infrastructure`); many-to-many |
-| `Issue` | Issue/ticket (STI base). Methods: `sync()`, `incorporateFeedback()`, `rollback()`, `suggestLabels()`, `close()`, `addLabels()`, `addComment()` |
-| `PullRequest` | Pull request (STI subclass of Issue). Methods: `sync()`, `summarize()`, `merge()`, `markReady()`, `convertToDraft()`, `requestReviewers()`, `findLinkedIssue()` |
+| `Issue` | Compatibility import for `WorkItem`. Methods: `sync()`, `incorporateFeedback()`, `rollback()`, `suggestLabels()`, `close()`, `addLabels()`, `addComment()` |
+| `PullRequest` | Forge pull request stored separately from work items. Methods: `sync()`, `summarize()`, `merge()`, `markReady()`, `convertToDraft()`, `requestReviewers()`, `findLinkedIssue()` |
 | `Project` | Canonical project identity, tenant, title, kind, parent and lifecycle. |
 | `ProjectBoard` | Tracker configuration, provider metadata and item operations for a project. |
 | `ProjectQuestion` | A requested fact whose lifecycle is `open`, `answered`, `deferred`, or `superseded`. |
@@ -152,6 +152,10 @@ one in a specific tenant.
 
 #### Existing databases
 
+For the issue and pull-request split, see the [work item migration](WORK_ITEMS_MIGRATION.md).
+For reusable lane definitions and placement commands, see [work item workflows](WORK_ITEM_WORKFLOWS.md).
+For external identity, native create retries, claimable views, and Attention, see [Work Item sources](WORK_ITEMS_SOURCES.md).
+
 Stop old tracker writers and run the host's normal `smrt db:migrate`. Then call
 `await migrateProjectBoards(db)` from `@happyvertical/smrt-projects` in the
 deployment's migration step before switching over application processes.
@@ -168,6 +172,12 @@ write to the board table. Roll back before resuming writes using the host's
 pre-upgrade database backup and previous app build. After new writes, preserve
 the board data and reconcile it explicitly before restoring an older version,
 whose schema represents only one board per project.
+
+### Work item queue and claims
+
+See [Work items and claim queues](WORK_ITEMS.md) to mount the REST and MCP
+operations, connect a CLI, use the optional Svelte screens and run the
+populated PostgreSQL rollout rehearsal.
 
 ### Project questions and decisions
 
@@ -344,9 +354,12 @@ bounds returned rows. A changed snapshot can inspect all matching history
 after unrelated database writes. Consumers should pace idle polling. A source-level indexed
 commit marker would be needed to bound that scan independently of project history.
 
-### STI Hierarchy
+### Generated work item and pull request routes
 
-`PullRequest` extends `Issue` via single-table inheritance. Both share the same table, discriminated by `_meta_type`. PullRequest adds `headRef`, `baseRef`, `merged`, `draft`, `additions`, `deletions`, `changedFiles`.
+`WorkItem` reads use the `/issues` collection route. Pull requests use
+`/pullrequests` with their existing UUIDs. Pull request creation and updates
+still use the `issues.create` and `issues.update` grants. See the
+[work item migration guide](./WORK_ITEMS_MIGRATION.md) for caller updates.
 
 ### Constants
 

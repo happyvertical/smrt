@@ -2227,7 +2227,7 @@
             ],
             "custom:work": [
               "item:projects:Project",
-              "item:projects:Issue",
+              "item:projects:WorkItem",
               "item:timesheets:ServiceTimeEntry",
               "item:expenses:Expense"
             ],
@@ -2251,7 +2251,7 @@
             "item:commerce:Estimate": "custom:accounts",
             "item:commerce:Agreement": "custom:accounts",
             "item:projects:Project": "custom:work",
-            "item:projects:Issue": "custom:work",
+            "item:projects:WorkItem": "custom:work",
             "item:timesheets:ServiceTimeEntry": "custom:work",
             "item:expenses:Expense": "custom:work",
             "item:events:Event": "custom:meetings",
@@ -2295,7 +2295,7 @@
               "label": "Projects",
               "description": "Each engagement, with what it covers and where it stands."
             },
-            "item:projects:Issue": {
+            "item:projects:WorkItem": {
               "label": "Tasks",
               "description": "The work inside each project, from to-do to done."
             },
