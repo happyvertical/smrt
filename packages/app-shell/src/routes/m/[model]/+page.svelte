@@ -114,12 +114,14 @@ const newHref = $derived(
         <a class="smrt-app-shell__link" href={recordSearchHref(pathname, searchParams, { where: null })} data-smrt-part="link">{shellT(ShellM["app_shell.page.show_all"])}</a>
       </p>
     {/if}
-    <details class="smrt-app-shell__card"><summary>{shellT(ShellM["app_shell.page.fields"])}</summary><dl>
-      {#each Object.entries(info.fields) as [name, field] (name)}
-        <dt>{fieldLabel(name, field)}{#if field.calculated}{' '}<small class="smrt-app-shell__muted">{shellT(ShellM["app_shell.page.calculated"])}</small>{/if}</dt>
-        <dd>{field.calculated ? formulaWords(field.calculated, info.fields) : field.type}</dd>
-      {/each}
-    </dl></details>
+    {#snippet fields()}
+      <dl>
+        {#each Object.entries(info.fields) as [name, field] (name)}
+          <dt>{fieldLabel(name, field)}{#if field.calculated}{' '}<small class="smrt-app-shell__muted">{shellT(ShellM["app_shell.page.calculated"])}</small>{/if}</dt>
+          <dd>{field.calculated ? formulaWords(field.calculated, info.fields) : field.type}</dd>
+        {/each}
+      </dl>
+    {/snippet}
     {#if searchForm && searchOptions.length}
       {#key JSON.stringify([data.model, searchForm.field, searchForm.query])}
         <RecordSearchForm
@@ -130,11 +132,17 @@ const newHref = $derived(
           sort={searchForm.sort}
           persistent={data.persistent}
           clearHref={recordSearchHref(pathname, data.persistent, {})}
+          {fields}
         />
       {/key}
       {#if !search && !data.searchError}
         <p class="smrt-app-shell__muted">{shellT(ShellM['app_shell.record_search.browse_limit'])}</p>
       {/if}
+    {:else}
+      <details class="smrt-app-shell__card">
+        <summary>{shellT(ShellM["app_shell.page.fields"])}</summary>
+        {@render fields()}
+      </details>
     {/if}
     {#if data.searchError}
       <Alert variant="error">

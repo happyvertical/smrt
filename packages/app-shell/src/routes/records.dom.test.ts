@@ -38,10 +38,11 @@ describe('record list search', () => {
       label: 'Orders',
       table: 'orders',
       className: 'Order',
-      ownFields: ['name', 'priority', 'customer', 'privateNotes'],
+      ownFields: ['name', 'priority', 'status', 'customer', 'privateNotes'],
       fields: {
         name: { type: 'text' },
         priority: { type: 'integer' },
+        status: { type: 'choice', choices: ['Open', 'Closed'] },
         customer: { type: 'reference', ref: 'Customer' },
         privateNotes: { type: 'text', hidden: true },
       },
@@ -63,8 +64,8 @@ describe('record list search', () => {
           references: { Customer: [{ id: 'customer1', name: 'Ada' }] },
           filter: { field: 'customer', id: 'customer1', ref: 'Customer' },
           pathname: '/m/Order',
-          persistent: { where: 'customer:customer1' },
-          searchForm: { field: 'name', query: 'saved %_', sort: '' },
+          persistent: { where: 'customer:customer1', embed: 'plugin' },
+          searchForm: { field: 'name', query: 'saved %_', sort: 'name:desc' },
           search: { page: 2, total: 55 },
         },
       } as never,
@@ -75,13 +76,14 @@ describe('record list search', () => {
     assert(form);
     expect(form.method).toBe('get');
     expect(new FormData(form).get('where')).toBe('customer:customer1');
+    expect(new FormData(form).get('sort')).toBe('name:desc');
     expect(new FormData(form).get('q')).toBe('saved %_');
     expect(new FormData(form).has('page')).toBe(false);
     expect(
       [...form.querySelectorAll('select[name="searchField"] option')].map(
         (option) => option.textContent,
       ),
-    ).toEqual(['Name', 'Priority']);
+    ).toEqual(['Name', 'Priority', 'Status']);
     expect(container.querySelector('header')?.textContent).toContain(
       '55 records',
     );
@@ -110,6 +112,7 @@ describe('record list search', () => {
     );
     expect(Object.fromEntries(url.searchParams)).toEqual({
       where: 'customer:customer1',
+      embed: 'plugin',
       q: 'saved %_',
       searchField: 'name',
       page: '3',
@@ -127,15 +130,14 @@ describe('record list search', () => {
     );
     expect(Object.fromEntries(url.searchParams)).toEqual({
       where: 'customer:customer1',
+      embed: 'plugin',
       q: 'saved %_',
       searchField: 'name',
       sort: 'priority:asc',
     });
-    const clear = [...container.querySelectorAll('a')].find(
-      (link) => link.textContent?.trim() === 'Clear search',
-    );
+    const clear = form.querySelector('a[aria-label="Clear search"]');
     expect(clear?.getAttribute('href')).toBe(
-      '/m/Order?where=customer%3Acustomer1',
+      '/m/Order?where=customer%3Acustomer1&embed=plugin',
     );
     const remove = vi.fn(
       async () =>
@@ -166,6 +168,58 @@ describe('record list search', () => {
         expect.objectContaining({ method: 'DELETE' }),
       ),
     );
+
+    const query = form.querySelector<HTMLInputElement>('input[type="search"]');
+    const submit = form.querySelector<HTMLButtonElement>(
+      'button[type="submit"]',
+    );
+    const fields = form.querySelector('details');
+    const scope = fields?.querySelector<HTMLSelectElement>(
+      'select[name="searchField"]',
+    );
+    assert(query && submit && fields && scope);
+    expect(query.getAttribute('aria-label')).toBe('Name');
+    expect(submit.getAttribute('aria-label')).toBe('Search all records');
+    expect(fields.open).toBe(false);
+    expect(fields.querySelector('dl')?.textContent).toContain('Priority');
+
+    query.value = '   ';
+    query.dispatchEvent(new Event('input', { bubbles: true }));
+    await tick();
+    expect(submit.disabled).toBe(true);
+    const blankSubmit = new Event('submit', { cancelable: true });
+    form.dispatchEvent(blankSubmit);
+    expect(blankSubmit.defaultPrevented).toBe(true);
+
+    fields.querySelector('summary')?.click();
+    await tick();
+    expect(fields.open).toBe(true);
+    scope.value = 'status';
+    scope.dispatchEvent(new Event('change', { bubbles: true }));
+    await tick();
+    const choice = form.querySelector<HTMLSelectElement>('select[name="q"]');
+    assert(choice);
+    expect(fields.open).toBe(true);
+    scope.dispatchEvent(
+      new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+    );
+    expect(fields.open).toBe(false);
+    expect(document.activeElement).toBe(choice);
+    expect(choice.getAttribute('aria-label')).toBe('Status');
+    expect(choice.value).toBe('');
+    expect(submit.disabled).toBe(true);
+
+    choice.value = 'Open';
+    choice.dispatchEvent(new Event('change', { bubbles: true }));
+    await tick();
+    expect(submit.disabled).toBe(false);
+    expect(Object.fromEntries(new FormData(form))).toEqual({
+      where: 'customer:customer1',
+      embed: 'plugin',
+      sort: 'name:desc',
+      q: 'Open',
+      searchField: 'status',
+    });
   });
 
   it('keeps the capped native table and local sorting when no search is active', async () => {
