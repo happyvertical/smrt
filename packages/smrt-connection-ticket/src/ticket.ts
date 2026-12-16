@@ -112,7 +112,9 @@ function isEndpoint(value: unknown): value is string {
   if (
     typeof value !== 'string' ||
     value.length > 2048 ||
-    !/^[\x21\x23-\x5b\x5d-\x7e]+$/.test(value)
+    !/^[\x21\x23-\x5b\x5d-\x7e]+$/.test(value) ||
+    // No fragment at all, not even an empty one (`https://host/#`).
+    value.includes('#')
   )
     return false;
   let url: URL;

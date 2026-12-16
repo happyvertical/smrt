@@ -24,6 +24,7 @@ export class PinMismatchError extends Error {
 }
 
 export interface PinnedConnectOptions {
+  /** A host name or IP address; an IPv6 literal may keep its brackets. */
   host: string;
   port: number;
   /** The ticket's `pin`. */
@@ -48,12 +49,16 @@ export interface PinnedConnectOptions {
 export function connectPinned(
   options: PinnedConnectOptions,
 ): Promise<TLSSocket> {
+  // `new URL(ep).hostname` keeps the brackets of an IPv6 literal.
+  const host = /^\[.*\]$/.test(options.host)
+    ? options.host.slice(1, -1)
+    : options.host;
   return new Promise((resolve, reject) => {
     const tlsOptions: ConnectionOptions = {
-      host: options.host,
+      host,
       port: options.port,
       rejectUnauthorized: false,
-      ...(isIP(options.host) ? {} : { servername: options.host }),
+      ...(isIP(host) ? {} : { servername: host }),
       ...(options.ALPNProtocols
         ? { ALPNProtocols: options.ALPNProtocols }
         : {}),

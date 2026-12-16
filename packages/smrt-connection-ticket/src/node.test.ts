@@ -36,6 +36,7 @@ const received: string[] = [];
 function listen(
   identity: { cert: string; key: string },
   port = 0,
+  host = '127.0.0.1',
 ): Promise<number> {
   return new Promise((resolve) => {
     const server = createServer(identity, (socket) => {
@@ -43,7 +44,7 @@ function listen(
       socket.write('hello');
     });
     servers.push(server);
-    server.listen(port, '127.0.0.1', () => {
+    server.listen(port, host, () => {
       const address = server.address();
       resolve(typeof address === 'object' && address ? address.port : 0);
     });
@@ -89,5 +90,17 @@ describe('connectPinned', () => {
     await new Promise((resolve) => setTimeout(resolve, 50));
     // Nothing was written to it.
     expect(received).toEqual([]);
+  });
+
+  it('accepts an IPv6 literal with its URL brackets', async () => {
+    const identity = await selfSigned();
+    const port = await listen(identity, 0, '::1').catch(() => 0);
+    if (!port) return; // no IPv6 loopback on this host
+    const socket = await connectPinned({
+      host: new URL(`https://[::1]:${port}/`).hostname,
+      port,
+      pin: await certificatePin(identity.cert),
+    });
+    socket.destroy();
   });
 });

@@ -21,6 +21,8 @@ BASE64URL(header) "." BASE64URL(payload) "." BASE64URL(signature)
 - base64url is unpadded (RFC 4648 §5). Padding, the standard alphabet,
   whitespace and non-zero trailing bits are refused.
 - A ticket is at most 8192 characters.
+- The decoded header and payload are UTF-8 without a byte-order mark; a
+  segment that starts with one fails the canonical comparison.
 
 ### Header
 
@@ -50,7 +52,7 @@ Exactly these members, in this order, with no whitespace:
 | `iss` | The issuer: the id a verifier is configured to trust. |
 | `sub` | Whom it was issued to: a person, device or service id. |
 | `aud` | The endpoint it is for. An endpoint accepts only its own id. |
-| `ep` | Where to connect: an absolute URL in its WHATWG serialized form (`new URL(ep).href === ep`), with no user name, password or fragment. Any scheme (`https`, `wss`, an application scheme). |
+| `ep` | Where to connect: an absolute URL in its WHATWG serialized form (`new URL(ep).href === ep`), with no user name, password or fragment (no `#` at all). Any scheme (`https`, `wss`, an application scheme). |
 | `pin` | SHA-256 of the endpoint key's DER SubjectPublicKeyInfo, base64url (32 bytes). |
 | `scope` | Space-separated scope tokens, distinct; may be empty. At most 64. |
 | `iat` | Issued at, integer seconds since the Unix epoch. |

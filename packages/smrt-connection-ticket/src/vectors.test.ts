@@ -328,6 +328,31 @@ async function buildVectors() {
       expect: { ok: false, error: 'malformed' },
     },
     {
+      name: 'byte-order mark before the header',
+      ticket: await signRaw(issuer.key, `\ufeff${header}`, payload),
+      verify,
+      expect: { ok: false, error: 'malformed' },
+    },
+    {
+      name: 'byte-order mark before the payload',
+      ticket: await signRaw(issuer.key, header, `\ufeff${payload}`),
+      verify,
+      expect: { ok: false, error: 'malformed' },
+    },
+    {
+      name: 'endpoint with an empty fragment',
+      ticket: await signRaw(
+        issuer.key,
+        header,
+        payload.replace(
+          'https://192.168.1.20:8443/',
+          'https://192.168.1.20:8443/#',
+        ),
+      ),
+      verify,
+      expect: { ok: false, error: 'malformed' },
+    },
+    {
       name: 'padded base64',
       ticket: await signRaw(issuer.key, header, payload, (bytes) =>
         Buffer.from(bytes)

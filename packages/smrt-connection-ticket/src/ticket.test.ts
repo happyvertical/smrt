@@ -66,6 +66,7 @@ describe('issuing', () => {
       { endpoint: 'not a url' },
       { endpoint: 'https://user:pw@host/' },
       { endpoint: 'https://host/#frag' },
+      { endpoint: 'https://host/#' },
       { endpoint: 'HTTPS://host' },
       { pin: 'short' },
       { scopes: ['a', 'a'] },

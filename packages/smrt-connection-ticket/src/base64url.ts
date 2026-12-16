@@ -44,7 +44,9 @@ export function decodeBase64url(text: string): Uint8Array | undefined {
 }
 
 const encoder = new TextEncoder();
-const decoder = new TextDecoder('utf-8', { fatal: true });
+// ignoreBOM keeps a leading byte-order mark, so a segment that starts with
+// one fails the canonical comparison instead of being silently stripped.
+const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
 export function utf8(text: string): Uint8Array {
   return encoder.encode(text);
