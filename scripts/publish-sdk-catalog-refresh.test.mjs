@@ -98,7 +98,10 @@ test('the schedule checks verified output before minting the scoped app token', 
   );
   assert.match(workflow, /^on:\n  schedule:\n    - cron: [^\n]+\n\n/m);
   assert.match(workflow, /^permissions:\n  contents: read\n\n/m);
-  assert.match(workflow, /github\.event\.repository\.default_branch == 'main'/);
+  assert.match(workflow, /github\.event_name == 'schedule'/);
+  assert.match(workflow, /github\.repository == 'happyvertical\/smrt'/);
+  assert.match(workflow, /github\.repository_id == '1077603934'/);
+  assert.doesNotMatch(workflow, /github\.event\.repository\./);
   assert.match(workflow, /github\.ref == 'refs\/heads\/main'/);
   assert.match(
     workflow,
@@ -140,30 +143,20 @@ test('only the canonical scheduled main event can reach publication', () => {
   const env = {
     GITHUB_EVENT_NAME: 'schedule',
     GITHUB_REPOSITORY: repository,
+    GITHUB_REPOSITORY_ID: '1077603934',
     GITHUB_REF: 'refs/heads/main',
     GITHUB_SHA: base,
   };
-  const repo = { full_name: repository, fork: false, default_branch: 'main' };
-  assert.equal(requireScheduledMain(env, { repository: repo }), base);
+  assert.equal(requireScheduledMain(env), base);
   for (const envOverride of [
     { GITHUB_EVENT_NAME: 'workflow_dispatch' },
     { GITHUB_EVENT_NAME: 'pull_request_target' },
-    { GITHUB_REPOSITORY: 'other/smrt' },
+    { GITHUB_REPOSITORY: 'fork/smrt' },
+    { GITHUB_REPOSITORY_ID: '9999999999' },
     { GITHUB_REF: 'refs/heads/chore/test' },
     { GITHUB_SHA: 'main' },
   ]) {
-    assert.throws(() =>
-      requireScheduledMain({ ...env, ...envOverride }, { repository: repo }),
-    );
-  }
-  for (const repoOverride of [
-    { full_name: 'other/smrt' },
-    { fork: true },
-    { default_branch: 'development' },
-  ]) {
-    assert.throws(() =>
-      requireScheduledMain(env, { repository: { ...repo, ...repoOverride } }),
-    );
+    assert.throws(() => requireScheduledMain({ ...env, ...envOverride }));
   }
 });
 

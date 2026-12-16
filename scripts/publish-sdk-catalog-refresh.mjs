@@ -9,6 +9,7 @@ import {
 } from './sdk-catalog-pin-advisory.mjs';
 
 const repository = 'happyvertical/smrt';
+const repositoryId = '1077603934';
 const branchPrefix = 'chore/sdk-catalog-refresh/';
 const appAuthor = 'have-release-bot[bot]';
 const objectId = /^[a-f0-9]{40}$/;
@@ -26,14 +27,12 @@ function requireObjectId(sha) {
   return sha;
 }
 
-export function requireScheduledMain(env, event) {
+export function requireScheduledMain(env) {
   if (
     env.GITHUB_EVENT_NAME !== 'schedule' ||
     env.GITHUB_REPOSITORY !== repository ||
-    env.GITHUB_REF !== 'refs/heads/main' ||
-    event.repository?.full_name !== repository ||
-    event.repository.fork !== false ||
-    event.repository.default_branch !== 'main'
+    env.GITHUB_REPOSITORY_ID !== repositoryId ||
+    env.GITHUB_REF !== 'refs/heads/main'
   ) {
     throw new Error(
       'Catalog publication requires the scheduled SMRT main workflow.',
@@ -331,10 +330,7 @@ export async function publishCatalogRefresh(api, plan) {
 
 if (import.meta.main) {
   try {
-    const event = JSON.parse(
-      readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8'),
-    );
-    const base = requireScheduledMain(process.env, event);
+    const base = requireScheduledMain(process.env);
     const plan = readPlan(base);
     const args = process.argv.slice(2);
     if (args.length === 1 && args[0] === '--check') {
