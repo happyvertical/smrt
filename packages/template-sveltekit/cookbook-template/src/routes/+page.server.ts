@@ -5,12 +5,8 @@ import type { PageServerLoad } from './$types';
 
 export const load: PageServerLoad = async ({ locals, parent }) => {
   if (!locals.user) redirect(303, '/setup');
-  const { cookbookApp, i18n } = await parent();
+  const { compositionConfigured, cookbookApp, i18n } = await parent();
   if (!cookbookApp) error(404, templateText(i18n, 'app.cookbook.missing'));
-  if (
-    !cookbookApp.cookbook.recipes.length &&
-    !cookbookApp.cookbook.features.length
-  )
-    return { fresh: true };
+  if (!compositionConfigured) return { fresh: true };
   redirect(303, homePath(cookbookApp));
 };

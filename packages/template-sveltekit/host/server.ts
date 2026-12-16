@@ -2545,6 +2545,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
       dynamicDefinitions: AppModelSnapshot['webDefinitions'];
       enabledModels: string[];
       cookbookApp: CookbookAppData;
+      compositionConfigured: boolean;
       onboarding: OnboardingState | null;
       assistantIntroduction:
         | { lists: string[]; actions: string[]; configured: boolean }
@@ -2557,6 +2558,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
     const tenantId = (event.locals as SmrtRuntimeLocals).tenantId;
     const engine = tenantId ? host.state.engineFor({ tenantId }) : undefined;
     const snapshot = engine?.snapshot();
+    const composition = engine?.cookbook() ?? host.cookbook;
     const visible = snapshot
       ? filterRuntimeCookbookSnapshot(snapshot, host.catalog, { tenantId })
       : undefined;
@@ -2586,7 +2588,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
       : false;
     const cookbookApp = projectCookbookApp(
       host,
-      engine?.cookbook() ?? host.cookbook,
+      composition,
       visible,
       tenantId,
     );
@@ -2651,6 +2653,10 @@ export function createCookbookHost(options: CookbookHostOptions) {
         { surface: 'screen', tenantId },
       ).map((m) => ObjectRegistry.getClass(m.id)?.qualifiedName ?? m.id),
       cookbookApp,
+      compositionConfigured:
+        host.hostedModels !== undefined ||
+        composition.recipes.length > 0 ||
+        composition.features.length > 0,
     };
   }
   const connectAi = mountConnectAiRoutes<RequestEvent>({
