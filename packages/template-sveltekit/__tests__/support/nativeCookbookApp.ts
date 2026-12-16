@@ -342,6 +342,7 @@ export async function application(root: string, data: Fixture) {
     },
     runtime: () => host.runtime,
     surface: () => host.recipeSurfaces,
+    host: () => host,
     owner,
   };
 }

@@ -297,6 +297,10 @@ describe(`stock-level reads (${pglite ? 'PGlite' : 'SQLite'})`, () => {
         {},
         { product: 'kale', extra: 1 },
         { product: '' },
+        { product: '   ' },
+        { skuId: '   ' },
+        { product: 'kale', location: '   ' },
+        { product: 'kale', locationId: '   ' },
         { product: 'kale', skuId: kale },
         { skuId: kale, state: 'lost' },
       ])

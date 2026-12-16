@@ -125,6 +125,7 @@ type Pick =
 
 function pick(query: string, all: StockLevelEntity[], capped: boolean): Pick {
   const wanted = normalizeStockLookup(query);
+  if (!wanted) return { kind: 'none' };
   const exactly = (project: (entity: StockLevelEntity) => string | undefined) =>
     all.filter((entity) => {
       const value = project(entity);
@@ -242,6 +243,14 @@ export async function resolveStockLevelQuery(
     throw new OperationError('invalid', 'Give either product or skuId.');
   if (query.location !== undefined && query.locationId !== undefined)
     throw new OperationError('invalid', 'Give either location or locationId.');
+  if (query.product !== undefined && !normalizeStockLookup(query.product))
+    throw new OperationError('invalid', 'product must not be blank.');
+  if (query.skuId !== undefined && !query.skuId.trim())
+    throw new OperationError('invalid', 'skuId must not be blank.');
+  if (query.location !== undefined && !normalizeStockLookup(query.location))
+    throw new OperationError('invalid', 'location must not be blank.');
+  if (query.locationId !== undefined && !query.locationId.trim())
+    throw new OperationError('invalid', 'locationId must not be blank.');
 
   const sku = await resolveEntity(
     'product',

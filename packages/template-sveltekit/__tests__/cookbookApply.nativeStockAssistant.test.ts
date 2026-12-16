@@ -377,6 +377,85 @@ it('answers authorized stock-level reads exactly as the Stock levels view shows 
       (await app.request(levelsPath, { product: 'kale' })).status,
     ).not.toBe(200);
     expect(await snapshot(app)).toBe(before);
+
+    // Plugin Mode MCP (app.plugin token) exposes and executes inventory_stock_levels.
+    const host = app.host();
+    const connect = await app.request(
+      '/api/plugin-mode',
+      { action: 'connect', client: 'codex' },
+      true,
+      host.pluginMode,
+    );
+    expect(connect.status, await connect.clone().text()).toBe(200);
+    const { readFile } = await import('node:fs/promises');
+    const pluginConfig = JSON.parse(
+      await readFile(
+        join(app.runtime().applicationStateRoot(), 'plugin-mode/codex.json'),
+        'utf8',
+      ),
+    ) as { token: string };
+    const beforeMcp = await snapshot(app);
+    const mcpRpc = async (body: {
+      method: string;
+      params?: { name?: string; [key: string]: unknown };
+      [key: string]: unknown;
+    }) => {
+      const mcpUrl = new URL('/mcp', 'http://127.0.0.1:4999');
+      const res = await host.mcp({
+        url: mcpUrl,
+        request: new Request(mcpUrl, {
+          method: 'POST',
+          headers: {
+            authorization: `Bearer ${pluginConfig.token}`,
+            'content-type': 'application/json',
+            accept: 'application/json, text/event-stream',
+            'mcp-protocol-version': '2026-07-28',
+            'mcp-method': body.method,
+            ...(body.params?.name ? { 'mcp-name': body.params.name } : {}),
+          },
+          body: JSON.stringify(body),
+        }),
+        params: {},
+        locals: {},
+        cookies: { get: () => undefined, getAll: () => [] },
+        getClientAddress: () => '127.0.0.1',
+        route: { id: null },
+      } as unknown as RequestEvent);
+      expect(res.status, await res.clone().text()).toBe(200);
+      const text = await res.text();
+      const line = text.split('\n').find((entry) => entry.startsWith('data: '));
+      return JSON.parse(line ? line.slice('data: '.length) : text);
+    };
+    const mcpMeta = {
+      'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+      'io.modelcontextprotocol/clientCapabilities': {},
+    };
+    const listedMcp = await mcpRpc({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/list',
+      params: { _meta: mcpMeta },
+    });
+    expect(
+      listedMcp.result.tools.map((t: { name: string }) => t.name),
+    ).toContain(toolName);
+    const calledMcp = await mcpRpc({
+      jsonrpc: '2.0',
+      id: 2,
+      method: 'tools/call',
+      params: {
+        name: toolName,
+        arguments: { product: 'kale' },
+        _meta: mcpMeta,
+      },
+    });
+    expect(calledMcp.result.isError).not.toBe(true);
+    expect(calledMcp.result.structuredContent).toMatchObject({
+      status: 'ok',
+      unit: 'kg',
+      totals: { available: 5 },
+    });
+    expect(await snapshot(app)).toBe(beforeMcp);
   } finally {
     await app?.close();
     disableTenancy();

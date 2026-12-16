@@ -3217,6 +3217,13 @@ export function createCookbookHost(options: CookbookHostOptions) {
               await PermissionResolver.create({ db: await runtime.database() })
             ).resolvePermissions(verified.id, verified.tenantId)
           ).permissions;
+          const levels = recipeSurfaces
+            ? await recipeSurfaces.stockLevels({
+                tenantId: verified.tenantId,
+                actor: { id: verified.id, type: 'user' },
+                permissions: [...held],
+              })
+            : null;
           const offered = new Set([
             ...(await manifest(verified.tenantId, verified.id, [...held])).map(
               (tool) => tool.slug,
@@ -3230,6 +3237,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
                 },
               } as AssistantRequestContext)
             ).map((tool) => tool.slug),
+            ...(levels?.requires ?? []),
           ]);
           return {
             ...verified,

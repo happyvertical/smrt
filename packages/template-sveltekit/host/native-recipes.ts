@@ -1026,7 +1026,11 @@ export function createNativeCookbookRecipes(options: {
     tenantId: string;
     actor: { id: string; type: 'user' | 'agent' | 'system' };
     permissions: readonly string[];
-  }): Promise<{ slug: string; tool: OperationHostTool } | null> {
+  }): Promise<{
+    slug: string;
+    requires: readonly string[];
+    tool: OperationHostTool;
+  } | null> {
     if (
       !stockLevels ||
       principal.actor.type === 'system' ||
@@ -1062,6 +1066,7 @@ export function createNativeCookbookRecipes(options: {
     const { definition } = stockLevels;
     return {
       slug: stockLevels.requires[0],
+      requires: stockLevels.requires,
       tool: {
         name: definition.tool,
         description: definition.description,
