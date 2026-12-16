@@ -5,12 +5,15 @@ line items; a payment can be spread across one or more invoices.
 
 ## Tasks
 
-### Send an invoice
+### Prepare an invoice and record when it was sent
 
 1. Create a new invoice.
 2. Pick the **{field:customerId}** and add the line items.
 3. Check the **{field:totalAmount}** and set the **{field:dueDate}**.
-4. Set **{field:status}** to sent once it goes out.
+4. Deliver the invoice to the customer through your chosen delivery channel.
+5. Once delivery succeeds, record the invoice as sent in your app.
+
+Recording an invoice as sent updates the invoice record only.
 
 ### Record a payment
 
