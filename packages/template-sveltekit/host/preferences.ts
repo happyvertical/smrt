@@ -39,6 +39,10 @@ import {
   resolveOverview,
   type WidgetRegistry,
 } from '@happyvertical/smrt-svelte/overview/server';
+import {
+  applyShellLayout,
+  shellNavGroupId,
+} from '@happyvertical/smrt-svelte/workspace/layout';
 import type { Cookbook } from '@happyvertical/smrt-types';
 
 /** The shell's preference surface id; the layout is stored once per person. */
@@ -227,9 +231,19 @@ export function createCookbookPreferences(options: {
       cookbook: app.cookbook,
       catalog: app.catalog,
     });
-    // The layout's own order may name custom sections, which are not suggestions.
-    const first =
-      app.cookbook.layout?.sectionOrder?.[0] ?? shell.sections[0]?.id;
+    const layout = applyShellLayout(
+      [],
+      shell.navGroups,
+      undefined,
+      shell.layout,
+    );
+    const routes = new Set([
+      ...shell.sections.map((section) => section.id),
+      ...(shell.layout?.customSections ?? []).map((section) => section.id),
+    ]);
+    const first = layout.groups
+      .map(shellNavGroupId)
+      .find((id) => routes.has(id));
     return first
       ? shell.sectionPath(first).replace(/(.)\/$/, '$1')
       : '/settings';

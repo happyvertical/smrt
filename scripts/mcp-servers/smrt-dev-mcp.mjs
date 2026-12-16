@@ -83,6 +83,11 @@ child.on('error', (error) => {
 });
 
 child.on('exit', (code, signal) => {
-  if (code !== null) process.exit(code);
+  if (code !== null) {
+    if (code !== 0) {
+      say(`${mode} entry exited with code ${code}. For a fresh worktree, run pnpm install and pnpm --filter @happyvertical/smrt-dev-mcp... build from ${repoRoot}.`);
+    }
+    process.exit(code);
+  }
   process.exit(signal === 'SIGINT' ? 130 : signal === 'SIGHUP' ? 129 : 143);
 });

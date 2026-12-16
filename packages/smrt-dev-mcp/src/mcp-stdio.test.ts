@@ -149,7 +149,16 @@ async function createMcpClient() {
   expect(existsSync(tsxBin)).toBe(true);
 
   const transport = new StdioClientTransport({
-    env: testHomeEnvironment(),
+    env: {
+      ...testHomeEnvironment(),
+      SMRT_SDK_CATALOG_PATH: join(
+        packageRoot,
+        'src',
+        'knowledge',
+        'fixtures',
+        'sdk-capability-catalog-v1.fixture.json',
+      ),
+    },
     command: tsxBin,
     args: [join(packageRoot, 'src', 'index.ts')],
     cwd: fixtureRoot,
@@ -197,6 +206,47 @@ describe('smrt-dev-mcp stdio server', () => {
   // workspace. Whole-monorepo discovery belongs in the knowledge integration
   // suites; repeating it for every protocol call made this process test depend
   // on runner memory, checkout artifacts, and repository size.
+  it('discovers the XLSX binding through the offline build-context tool', async () => {
+    const client = await createMcpClient();
+    const result = await client.callTool({
+      name: 'build-context',
+      arguments: { task: 'architecture', idea: 'Can we read xlsx?' },
+    });
+    const context = JSON.parse(textContent(result));
+    expect(context.capabilityDiscovery.matches[0]).toMatchObject({
+      capability: {
+        binding: {
+          importPath: '@happyvertical/spreadsheets',
+          symbol: 'getSpreadsheets',
+          member: 'read',
+        },
+      },
+      local: { status: 'missing' },
+      exposure: 'unknown',
+    });
+    expect(context.promptBundle.contextMarkdown).toContain(
+      '(await getSpreadsheets(...)).read(...)',
+    );
+    for (const [idea, verifiedAbsenceCount] of [
+      ['Can the SDK read legacy XLS?', 0],
+      ['Does @happyvertical/spreadsheets read legacy XLS?', 1],
+    ] as const) {
+      const legacy = await client.callTool({
+        name: 'build-context',
+        arguments: { task: 'architecture', idea },
+      });
+      const legacyContext = JSON.parse(textContent(legacy));
+      expect(legacyContext.capabilityDiscovery.matches).toEqual([]);
+      expect(legacyContext.capabilityDiscovery.verifiedAbsences).toHaveLength(
+        verifiedAbsenceCount,
+      );
+      expect(legacyContext.intentMatches).toEqual([]);
+      expect(legacyContext.promptBundle.contextMarkdown).not.toContain(
+        'runImport',
+      );
+    }
+  });
+
   it('lists and calls knowledge tools over MCP stdio', {
     timeout: 60_000,
   }, async () => {
@@ -226,6 +276,11 @@ describe('smrt-dev-mcp stdio server', () => {
     });
     const reflect = JSON.parse(textContent(reflectResult));
     expect(reflect.smrtPackageCount).toBeGreaterThan(0);
+    expect(reflect.sdkCatalog).toMatchObject({
+      status: 'available',
+      packageCount: 34,
+      coverage: { inventory: 'complete', intents: 'partial' },
+    });
     expect(reflect.freshness.ok).toBe(true);
     expect(reflectResult).toMatchObject({
       structuredContent: {

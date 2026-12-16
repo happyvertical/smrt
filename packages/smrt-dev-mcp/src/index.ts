@@ -505,6 +505,7 @@ export function createServer(): Server {
               packageCount: index.packages.length,
               smrtPackageCount: index.smrtPackages.length,
               sdkPackageCount: index.sdkPackages.length,
+              sdkCatalog: index.sdkCatalog,
               relationshipsV2: index.relationshipsV2,
               coverage: index.coverage,
               diagnostics: index.diagnostics,
@@ -532,6 +533,7 @@ export function createServer(): Server {
               packageCount: index.packages.length,
               smrtPackageCount: index.smrtPackages.length,
               sdkPackageCount: index.sdkPackages.length,
+              sdkCatalog: index.sdkCatalog,
               domainKnowledgePackageCount: index.packages.filter(
                 (pkg) => pkg.hasDomainKnowledge,
               ).length,

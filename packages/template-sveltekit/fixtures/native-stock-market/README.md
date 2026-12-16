@@ -6,8 +6,9 @@ recipes for a local SQLite host. The application package explicitly selects
 admits only that named profile and uses fixed package entry points plus the
 installed manifest versions. The cookbook contains no tenant operation approval.
 
-Apply the cookbook through `smrt cookbook apply` to a new application and select
-the profile before building. `pnpm build` produces the adapter-node
+Apply the cookbook to a new bundled SvelteKit app with
+`smrt cookbook apply smrt.cookbook.json <app-dir> --runtime-composition --no-install`.
+Set the native profile before installing and building. `pnpm build` produces the adapter-node
 `build/handler.js`, `build/server`, and `build/client` along with the dependency
 closure in the application's package manifest and lockfile. The host's compiled
 activation graph supplies startup schema declarations. Keep `smrt.cookbook.json`

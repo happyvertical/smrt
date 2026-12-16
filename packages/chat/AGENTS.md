@@ -1,5 +1,7 @@
 # @happyvertical/smrt-chat
 
+[Start here for SMRT app work](https://github.com/happyvertical/smrt/blob/main/agents/start-app.md) for starter, Cookbook, and shell orientation.
+
 Chat rooms, threads, and agent sessions with app-controlled tool whitelisting.
 
 ## Dev Server

@@ -147,6 +147,48 @@ describe('durable app model editor', () => {
       requestId: `request-${e.snapshot().revision + 1}`,
     });
   }
+  it('refuses imports and history restores before activation and journaling', async () => {
+    const publish = vi.fn();
+    const activate = vi.fn();
+    const e = await createAppModelEditor({
+      db,
+      application: 'fixture-compiled-app',
+      tenantId: TENANT,
+      packageName: APP,
+      cookbook: book(),
+      catalog,
+      authorize: (context) => context.actor === 'owner',
+      publish,
+      admitComposition: (before, after) => {
+        if (after.features.some((ref) => !before.features.includes(ref)))
+          throw new Error('Not compiled');
+      },
+    });
+    await edit(e, { type: 'import', cookbook: { ...book(), features: [] } });
+    const before = e.snapshot();
+    const journal = await e.history();
+    const calls = publish.mock.calls.length;
+    const context = { ...owner, expectedRevision: before.revision };
+    await expect(
+      e.apply(
+        { type: 'import', cookbook: book() },
+        { ...context, requestId: 'uncompiled-import' },
+        { activation: { activate } },
+      ),
+    ).rejects.toThrow('Not compiled');
+    await expect(
+      e.apply(
+        { type: 'undo' },
+        { ...context, requestId: 'uncompiled-undo' },
+        { activation: { activate } },
+      ),
+    ).rejects.toThrow('Not compiled');
+    expect(activate).not.toHaveBeenCalled();
+    expect(publish).toHaveBeenCalledTimes(calls);
+    expect(e.snapshot()).toEqual(before);
+    expect(await e.history()).toEqual(journal);
+  });
+
   const request = (method: string, path: string, value?: unknown) =>
     new Request(`http://fixture/api/${path}`, {
       method,

@@ -5,7 +5,7 @@
 
 import { resolve } from 'node:path';
 import type { CLICommand } from '../cli-generator.js';
-import { ApplyError } from './cookbook/apply.js';
+import { ApplyError, DEFAULT_TEMPLATE } from './cookbook/apply.js';
 import { asList } from './cookbook/shared.js';
 import { cookbookCommands } from './cookbook.js';
 import { PlannerError } from './kitchen/planner.js';
@@ -75,8 +75,7 @@ export const kitchenCommands: Record<string, CLICommand> = {
       },
       template: {
         type: 'string',
-        description:
-          'Project template: a local path, github:owner/repo[#ref], or a git URL (default github:happyvertical/smrt-start)',
+        description: `Project template: a local path, github:owner/repo[#ref], or a git URL (default ${DEFAULT_TEMPLATE})`,
       },
       'no-open': {
         type: 'boolean',
@@ -179,8 +178,7 @@ export const kitchenCommands: Record<string, CLICommand> = {
       },
       template: {
         type: 'string',
-        description:
-          'Default project template for apply_plan (default github:happyvertical/smrt-start)',
+        description: `Project template for apply_plan (default ${DEFAULT_TEMPLATE})`,
       },
       manifests: {
         type: 'string',

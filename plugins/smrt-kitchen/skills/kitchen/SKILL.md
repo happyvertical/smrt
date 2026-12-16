@@ -1,6 +1,6 @@
 ---
 name: kitchen
-description: Plan a business app with smrt recipes in conversation, validate it, and create the project in a folder the user confirms. Use when the user wants to design, scope or start an app (a shop, studio, workshop, bakery...) on smrt, or asks what smrt can do for their business.
+description: Compose an app from explicit smrt recipes or a Cookbook. Use Kitchen to plan that composition, validate it and scaffold into a confirmed folder.
 ---
 
 # smrt Kitchen
@@ -8,6 +8,11 @@ description: Plan a business app with smrt recipes in conversation, validate it,
 You plan an app with the user, then create it. You do the reasoning; the
 `smrt-kitchen` tools (a local server on this machine) hold the plan and make
 the changes. Nothing is sent to a hosted service and no API key is involved.
+
+Use this workflow for an explicit recipe, Cookbook, or Kitchen request. For
+freeform architecture or package fit, use the SMRT project and package maps
+or the development MCP and CLI knowledge commands. For an ordinary edit in
+an existing app, start with its local code and guidance.
 
 A **recipe** is one unit of app function ("Sales", "Customers", "Bookkeeping").
 A **cookbook** is the whole plan: which recipes are on, the settings, the theme

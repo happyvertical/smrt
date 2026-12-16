@@ -139,6 +139,8 @@ export interface CookbookToolOptions {
   ): Awaited<ReturnType<typeof createAppModelEditor>> | null | undefined;
   /** Opt-in lazy host: activate before committing any newly enabled cookbook models. */
   activation?: Pick<ActivationCoordinator, 'activate'>;
+  /** Host policy for a staged composition, checked before a preview or apply. */
+  admitComposition?(before: Cookbook, after: Cookbook): void;
   /** Owner preference; skipping review never waives revision or destructive approval checks. */
   previewBeforeApply?(context: CookbookToolContext): boolean | Promise<boolean>;
   /** @deprecated Record-removal preferences never waive structural holds; this callback is ignored. */
@@ -805,6 +807,7 @@ export function createCookbookToolService(options: CookbookToolOptions) {
           !undone.has(row.revision),
       );
       if (!previous) return fail('not_found', 'There is no change to undo.');
+      options.admitComposition?.(before.cookbook, previous.before);
       const edit = JSON.parse(previous.command) as {
         summary?: string;
         type: string;
@@ -1068,6 +1071,7 @@ export function createCookbookToolService(options: CookbookToolOptions) {
           input: { id: template.id, replace: true },
         });
         if (!result.ok) return fail(result.error.code, result.error.message);
+        options.admitComposition?.(before.cookbook, staged.cookbook());
         // A preview or pending decision is an intention, never a success claim.
         summary = `Use ${template.name}.`;
         const requiresPreview =
@@ -1218,6 +1222,8 @@ export function createCookbookToolService(options: CookbookToolOptions) {
         summary =
           result.receipt.summary || 'The cookbook already has these settings.';
       }
+      if (name !== 'cookbook.apply')
+        options.admitComposition?.(before.cookbook, staged.cookbook());
       summary ||= 'No changes needed; dependencies still in use are retained.';
       const approvalRequired =
         replacingApp ||

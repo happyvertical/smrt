@@ -1,0 +1,511 @@
+{
+  "schemaVersion": 1,
+  "release": {
+    "packageName": "@happyvertical/sdk-mcp",
+    "version": "0.124.2",
+    "revision": "804fa1b93f81a71922c1fd81a3d81bf9c660745a"
+  },
+  "coverage": {
+    "inventory": "complete",
+    "intents": "partial"
+  },
+  "packages": [
+    {
+      "name": "@happyvertical/accounting",
+      "version": "0.124.2",
+      "description": "Multi-provider accounting integration for AR/AP sync and audit with QuickBooks, Stripe, and more",
+      "exportPaths": [
+        "@happyvertical/accounting"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/accounting/AGENT.md"
+    },
+    {
+      "name": "@happyvertical/ai",
+      "version": "0.124.2",
+      "description": "Standardized AI interface supporting chat, embeddings, media, and TypeSafe/Jev and Laya typed decisions",
+      "exportPaths": [
+        "@happyvertical/ai",
+        "@happyvertical/ai/local",
+        "@happyvertical/ai/node",
+        "@happyvertical/ai/types"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/ai/AGENT.md"
+    },
+    {
+      "name": "@happyvertical/analytics",
+      "version": "0.124.2",
+      "description": "Unified analytics interface for Google Analytics 4, Plausible, and more",
+      "exportPaths": [
+        "@happyvertical/analytics"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/analytics/AGENT.md"
+    },
+    {
+      "name": "@happyvertical/auth",
+      "version": "0.124.2",
+      "description": "Unified authentication for Keycloak, Cognito, Nostr, and local ChatGPT sessions with OAuth2/OIDC and public key identity",
+      "exportPaths": [
+        "@happyvertical/auth",
+        "@happyvertical/auth/local",
+        "@happyvertical/auth/server"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/auth/AGENT.md"
+    },
+    {
+      "name": "@happyvertical/cache",
+      "version": "0.124.2",
+      "description": "Standardized caching interface supporting Memory, File, and Redis backends",
+      "exportPaths": [
+        "@happyvertical/cache"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/cache/AGENT.md"
+    },
+    {
+      "name": "@happyvertical/comfyui",
+      "version": "0.124.2",
+      "description": "ComfyUI API client for workflow orchestration and video generation",
+      "exportPaths": [
+        "@happyvertical/comfyui"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/comfyui/AGENT.md"
+    },
+    {
+      "name": "@happyvertical/directory",
+      "version": "0.124.2",
+      "description": "Unified directory services with adapter-based architecture (Kanidm, Stalwart, PostgreSQL, AWS)",
+      "exportPaths": [
+        "@happyvertical/directory"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/directory/AGENT.md"
+    },
+    {
+      "name": "@happyvertical/documents",
+      "version": "0.124.2",
+      "description": "Multi-part document processing with support for PDF, HTML, and Markdown",
+      "exportPaths": [
+        "@happyvertical/documents"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/documents/AGENT.md"
+    },
+    {
+      "name": "@happyvertical/email",
+      "version": "0.124.2",
+      "description": "Low-level email protocol operations with adapter-based architecture",
+      "exportPaths": [
+        "@happyvertical/email"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/email/AGENT.md"
+    },
+    {
+      "name": "@happyvertical/encryption",
+      "version": "0.124.2",
+      "description": "Unified encryption and cryptography operations with adapter-based architecture",
+      "exportPaths": [
+        "@happyvertical/encryption",
+        "@happyvertical/encryption/vault-snapshot"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/encryption/AGENT.md"
+    },
+    {
+      "name": "@happyvertical/files",
+      "version": "0.124.2",
+      "description": "File system utilities for local and remote file operations",
+      "exportPaths": [
+        "@happyvertical/files",
+        "@happyvertical/files/archive",
+        "@happyvertical/files/download"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/files/AGENT.md"
+    },
+    {
+      "name": "@happyvertical/geo",
+      "version": "0.124.2",
+      "description": "Standardized geographical information interface supporting Google Maps and OpenStreetMap",
+      "exportPaths": [
+        "@happyvertical/geo"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/geo/AGENT.md"
+    },
+    {
+      "name": "@happyvertical/github-actions",
+      "version": "0.124.2",
+      "description": "Reusable GitHub Actions utilities for issue triage, PR validation, and workflow automation",
+      "exportPaths": [
+        "@happyvertical/github-actions"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/github-actions/AGENT.md"
+    },
+    {
+      "name": "@happyvertical/graphql",
+      "version": "0.124.2",
+      "description": "GitHub GraphQL client for SDK packages",
+      "exportPaths": [
+        "@happyvertical/graphql"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/graphql/AGENT.md"
+    },
+    {
+      "name": "@happyvertical/icalendar",
+      "version": "0.124.2",
+      "description": "Bounded RFC 5545 iCalendar parsing facade",
+      "exportPaths": [
+        "@happyvertical/icalendar"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/icalendar/AGENT.md"
+    },
+    {
+      "name": "@happyvertical/images",
+      "version": "0.124.2",
+      "description": "Image processing utilities with adapter pattern for scaling from static to enterprise",
+      "exportPaths": [
+        "@happyvertical/images",
+        "@happyvertical/images/segmentation",
+        "@happyvertical/images/segmentation-assets"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/images/AGENT.md"
+    },
+    {
+      "name": "@happyvertical/jobs",
+      "version": "0.124.2",
+      "description": "Job queue abstraction with multiple backend adapters (SQLite, PostgreSQL, Bull, SQS)",
+      "exportPaths": [
+        "@happyvertical/jobs",
+        "@happyvertical/jobs/bull",
+        "@happyvertical/jobs/bullmq",
+        "@happyvertical/jobs/cloud-tasks",
+        "@happyvertical/jobs/postgres",
+        "@happyvertical/jobs/sqlite",
+        "@happyvertical/jobs/sqs"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/jobs/AGENT.md"
+    },
+    {
+      "name": "@happyvertical/json",
+      "version": "0.124.2",
+      "description": "High-performance JSON parsing and serialization with Rust SIMD acceleration and automatic fallback",
+      "exportPaths": [
+        "@happyvertical/json",
+        "@happyvertical/json/adapters"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/json/AGENT.md"
+    },
+    {
+      "name": "@happyvertical/logger",
+      "version": "0.124.2",
+      "description": "Structured logging for HAVE SDK with signal adapter",
+      "exportPaths": [
+        "@happyvertical/logger",
+        "@happyvertical/logger/sentry"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/logger/AGENT.md"
+    },
+    {
+      "name": "@happyvertical/messages",
+      "version": "0.124.2",
+      "description": "Unified multi-channel messaging with adapter-based architecture (Slack, Twitter, Email)",
+      "exportPaths": [
+        "@happyvertical/messages"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/messages/AGENT.md"
+    },
+    {
+      "name": "@happyvertical/payments",
+      "version": "0.124.2",
+      "description": "Payment backend abstraction with adapters for Base USDC, BTCPay Server, and Stripe",
+      "exportPaths": [
+        "@happyvertical/payments",
+        "@happyvertical/payments/base-usdc",
+        "@happyvertical/payments/btc",
+        "@happyvertical/payments/btcpay",
+        "@happyvertical/payments/stripe",
+        "@happyvertical/payments/testing"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/payments/AGENT.md"
+    },
+    {
+      "name": "@happyvertical/projects",
+      "version": "0.124.2",
+      "description": "Standardized project management interface for GitHub Projects, Jira, ZenHub, and Linear",
+      "exportPaths": [
+        "@happyvertical/projects"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/projects/AGENT.md"
+    },
+    {
+      "name": "@happyvertical/repos",
+      "version": "0.124.2",
+      "description": "Standardized repository interface for GitHub, GitLab, Bitbucket, and Azure DevOps",
+      "exportPaths": [
+        "@happyvertical/repos"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/repos/AGENT.md"
+    },
+    {
+      "name": "@happyvertical/sdk-mcp",
+      "version": "0.124.2",
+      "description": "MCP server for HAVE SDK - Routes queries to package experts using AGENT.md files",
+      "exportPaths": [
+        "@happyvertical/sdk-mcp",
+        "@happyvertical/sdk-mcp/capability-catalog",
+        "@happyvertical/sdk-mcp/capability-catalog.json",
+        "@happyvertical/sdk-mcp/review-reuse"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/sdk-mcp/AGENT.md"
+    },
+    {
+      "name": "@happyvertical/secrets",
+      "version": "0.124.2",
+      "description": "Envelope encryption for per-tenant secret management with pluggable backends",
+      "exportPaths": [
+        "@happyvertical/secrets"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/secrets/AGENT.md"
+    },
+    {
+      "name": "@happyvertical/signatures",
+      "version": "0.124.2",
+      "description": "Provider-neutral e-signature workflows with a BoldSign adapter",
+      "exportPaths": [
+        "@happyvertical/signatures",
+        "@happyvertical/signatures/boldsign"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/signatures/AGENT.md"
+    },
+    {
+      "name": "@happyvertical/social",
+      "version": "0.124.2",
+      "description": "Social platform adapters for publishing to YouTube, Threads, X, and Bluesky",
+      "exportPaths": [
+        "@happyvertical/social"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/social/AGENT.md"
+    },
+    {
+      "name": "@happyvertical/speech",
+      "version": "0.124.2",
+      "description": "Speech provider abstraction for STT and TTS backends",
+      "exportPaths": [
+        "@happyvertical/speech",
+        "@happyvertical/speech/browser",
+        "@happyvertical/speech/captions",
+        "@happyvertical/speech/conversation",
+        "@happyvertical/speech/conversation/server",
+        "@happyvertical/speech/local",
+        "@happyvertical/speech/pcm"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/speech/AGENT.md"
+    },
+    {
+      "name": "@happyvertical/spreadsheets",
+      "version": "0.124.2",
+      "description": "Bounded browser-safe XLSX and CSV adapters with structural workbook profiling",
+      "exportPaths": [
+        "@happyvertical/spreadsheets"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/spreadsheets/AGENT.md"
+    },
+    {
+      "name": "@happyvertical/sql",
+      "version": "0.124.2",
+      "description": "Database interface and portable expressions for SQLite, PostgreSQL, and DuckDB",
+      "exportPaths": [
+        "@happyvertical/sql",
+        "@happyvertical/sql/backup",
+        "@happyvertical/sql/pglite",
+        "@happyvertical/sql/query"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/sql/AGENT.md"
+    },
+    {
+      "name": "@happyvertical/translator",
+      "version": "0.124.2",
+      "description": "Standardized translation interface supporting Google Translate, DeepL, and LibreTranslate",
+      "exportPaths": [
+        "@happyvertical/translator"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/translator/AGENT.md"
+    },
+    {
+      "name": "@happyvertical/utils",
+      "version": "0.124.2",
+      "description": "Foundation utilities for ID generation, date parsing, URL handling, string conversion, error handling, and logging",
+      "exportPaths": [
+        "@happyvertical/utils",
+        "@happyvertical/utils/browser"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/utils/AGENT.md"
+    },
+    {
+      "name": "@happyvertical/video",
+      "version": "0.124.2",
+      "description": "Video processing utilities with adapter pattern for composition and transcoding",
+      "exportPaths": [
+        "@happyvertical/video"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/video/AGENT.md"
+    },
+    {
+      "name": "@happyvertical/weather",
+      "version": "0.124.2",
+      "description": "Weather data provider abstraction for HAppyVertical SDK",
+      "exportPaths": [
+        "@happyvertical/weather"
+      ],
+      "docsUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/weather/AGENT.md"
+    }
+  ],
+  "capabilities": [
+    {
+      "id": "email.send",
+      "title": "Send email with a configured provider",
+      "aliases": [
+        "send email",
+        "send an email",
+        "send invoice email",
+        "email an invoice",
+        "email delivery",
+        "smtp send"
+      ],
+      "effects": [
+        "external-write"
+      ],
+      "binding": {
+        "packageName": "@happyvertical/email",
+        "importPath": "@happyvertical/email",
+        "symbol": "getEmailClient",
+        "member": "send",
+        "memberAccess": "awaited-factory-result"
+      },
+      "example": {
+        "id": "jmap-email-send",
+        "url": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/email/test/jmap.test.ts"
+      }
+    },
+    {
+      "id": "storage.s3-read",
+      "title": "Read files from S3-compatible storage",
+      "aliases": [
+        "s3 storage",
+        "read s3",
+        "read from s3",
+        "s3 object storage",
+        "minio storage",
+        "aws s3 filesystem"
+      ],
+      "effects": [
+        "external-read"
+      ],
+      "binding": {
+        "packageName": "@happyvertical/files",
+        "importPath": "@happyvertical/files",
+        "symbol": "getFilesystem",
+        "member": "read",
+        "memberAccess": "awaited-factory-result"
+      },
+      "example": {
+        "id": "s3-filesystem-provider",
+        "url": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/files/src/providers/s3.spec.ts"
+      }
+    },
+    {
+      "id": "message.send-slack",
+      "title": "Send a Slack message",
+      "aliases": [
+        "send slack",
+        "send slack message",
+        "send a slack message",
+        "post to slack",
+        "slack messaging"
+      ],
+      "effects": [
+        "external-write"
+      ],
+      "binding": {
+        "packageName": "@happyvertical/messages",
+        "importPath": "@happyvertical/messages",
+        "symbol": "getMessageClient",
+        "member": "send",
+        "memberAccess": "awaited-factory-result"
+      },
+      "example": {
+        "id": "slack-message-adapter",
+        "url": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/messages/test/index.spec.ts"
+      }
+    },
+    {
+      "id": "payment.stripe-checkout",
+      "title": "Create a Stripe Checkout payment option",
+      "aliases": [
+        "stripe checkout",
+        "stripe hosted checkout",
+        "create checkout session",
+        "create a stripe checkout",
+        "collect payment with stripe"
+      ],
+      "effects": [
+        "external-write"
+      ],
+      "binding": {
+        "packageName": "@happyvertical/payments",
+        "importPath": "@happyvertical/payments/stripe",
+        "symbol": "StripeAdapter",
+        "member": "createPaymentOption",
+        "memberAccess": "class-instance"
+      },
+      "example": {
+        "id": "stripe-checkout-option",
+        "url": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/payments/src/stripe.test.ts"
+      }
+    },
+    {
+      "id": "spreadsheet.read-xlsx",
+      "title": "Read an XLSX workbook",
+      "aliases": [
+        "read xlsx",
+        "parse xlsx",
+        "open xlsx",
+        "read an xlsx",
+        "read excel workbook",
+        "read an excel workbook",
+        "can the sdk read xlsx"
+      ],
+      "effects": [
+        "read"
+      ],
+      "binding": {
+        "packageName": "@happyvertical/spreadsheets",
+        "importPath": "@happyvertical/spreadsheets",
+        "symbol": "getSpreadsheets",
+        "member": "read",
+        "memberAccess": "awaited-factory-result"
+      },
+      "example": {
+        "id": "xlsx-workbook-roundtrip",
+        "url": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/spreadsheets/src/spreadsheets.test.ts"
+      }
+    }
+  ],
+  "verifiedAbsences": [
+    {
+      "id": "message.send-sms",
+      "aliases": [
+        "does @happyvertical/messages send sms",
+        "@happyvertical/messages send sms"
+      ],
+      "reason": "The getMessageClient factory supports Slack, Twitter and Email.",
+      "packageName": "@happyvertical/messages",
+      "evidenceUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/messages/test/index.spec.ts"
+    },
+    {
+      "id": "spreadsheet.read-legacy-xls",
+      "aliases": [
+        "does @happyvertical/spreadsheets read legacy xls",
+        "@happyvertical/spreadsheets read legacy xls"
+      ],
+      "reason": "The getSpreadsheets factory supports XLSX and CSV.",
+      "packageName": "@happyvertical/spreadsheets",
+      "evidenceUrl": "https://github.com/happyvertical/sdk/blob/804fa1b93f81a71922c1fd81a3d81bf9c660745a/packages/spreadsheets/src/spreadsheets.test.ts"
+    }
+  ],
+  "digest": "sha256:b0b80fab365b3135225b2a09123c6a3a537fdb4bc618e43ad028e1fc386270ad"
+}

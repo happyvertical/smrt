@@ -13,6 +13,7 @@
  * This scans non-test `packages/*\/src/**\/*.ts` for these shapes and fails
  * listing every offender.
  */
+import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import ts from 'typescript';
@@ -49,8 +50,15 @@ function findOffenders(): string[] {
     }
   }
 
+  const gitArgs = ['ls-files', '-z', '-co', '--exclude-standard'];
+  const sourcePaths = execFileSync('git', gitArgs, {
+    cwd: PACKAGES_DIR,
+    encoding: 'utf8',
+  }).split('\0');
+  const sources = new Set(sourcePaths.map((file) => join(PACKAGES_DIR, file)));
   const offenders: string[] = [];
   for (const file of files) {
+    if (!sources.has(file)) continue;
     const text = readFileSync(file, 'utf8');
     if (!text.includes('save')) continue;
     const sf = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true);

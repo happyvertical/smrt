@@ -1,5 +1,7 @@
 # Cookbook command engine (#3753)
 
+The Cookbook engine serves the planner and hosts that explicitly choose runtime composition. Add production pages and navigation in application source and publish their models through the app's explicit hosting configuration.
+
 `@happyvertical/smrt-core/cookbook/engine` (`src/cookbook/engine/`) is the one
 place the rules for changing a [cookbook](cookbook.md) live. A planner UI, a
 local Kitchen MCP server, the CLI and a website all call it; each is an adapter.
