@@ -40,10 +40,14 @@ export async function readClaimPrincipal(
     actor.tenantId,
   );
   if (memberships.length !== 1) return null;
+  // A human's person profile may be global (no tenant) or belong to another
+  // workspace; the active membership above is what places them in this tenant.
+  // A service principal is created inside one tenant, so its profile must be too.
+  const isService = user.principal_kind === 'service';
   const { rows: profiles } = await db.query(
-    `SELECT id FROM profiles WHERE id = ? AND tenant_id = ?${suffix}`,
+    `SELECT id FROM profiles WHERE id = ?${isService ? ' AND tenant_id = ?' : ''}${suffix}`,
     user.profile_id,
-    actor.tenantId,
+    ...(isService ? [actor.tenantId] : []),
   );
   if (profiles.length !== 1) return null;
   return {

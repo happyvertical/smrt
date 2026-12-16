@@ -372,6 +372,122 @@ describe.each([
     });
   });
 
+  describe('global and cross-tenant person profiles', () => {
+    const profileTenant = (profileId: string, tenantId: string | null) =>
+      db.query(
+        'UPDATE profiles SET tenant_id = ? WHERE id = ?',
+        tenantId,
+        profileId,
+      );
+    const assignTo = async (profileId: string) =>
+      claims.assign(fixture.alice, {
+        workItemId: fixture.workItemId,
+        expectedVersion: (await workItem())?.version ?? 0,
+        target: { kind: 'person', profileId },
+      });
+
+    it('lets a member with a global profile claim, hold and be assigned work', async () => {
+      const { bob, workItemId } = fixture;
+      await profileTenant(bob.profileId, null);
+      await expect(claims.isClaimable(bob, workItemId)).resolves.toBe(true);
+      await expect(assignTo(bob.profileId)).resolves.toMatchObject({
+        profileId: bob.profileId,
+      });
+      const claim = await claims.acquire(bob, { workItemId });
+      expect(claim).toMatchObject({
+        holderUserId: bob.userId,
+        holderProfileId: bob.profileId,
+        kind: 'human',
+      });
+      await expect(claims.release(bob, claim)).resolves.toMatchObject({
+        state: 'released',
+      });
+    });
+
+    it('lets a member whose profile belongs to another workspace claim and be assigned work', async () => {
+      const { bob, workItemId, foreign } = fixture;
+      await profileTenant(bob.profileId, foreign.tenantId);
+      await expect(assignTo(bob.profileId)).resolves.toMatchObject({
+        profileId: bob.profileId,
+      });
+      await expect(claims.acquire(bob, { workItemId })).resolves.toMatchObject({
+        holderProfileId: bob.profileId,
+      });
+    });
+
+    it('refuses the same profile without an active membership in the item tenant', async () => {
+      const { foreign, workItemId } = fixture;
+      // `foreign` is a member of its own workspace only.
+      await profileTenant(foreign.profileId, null);
+      const actor = { tenantId: fixture.tenantId, userId: foreign.userId };
+      await expect(claims.isClaimable(actor, workItemId)).resolves.toBe(false);
+      await expect(claims.acquire(actor, { workItemId })).rejects.toMatchObject(
+        { code: 'forbidden' },
+      );
+      await expect(assignTo(foreign.profileId)).rejects.toMatchObject({
+        code: 'forbidden',
+      });
+      const { rows } = await db.query('SELECT id FROM work_item_claims');
+      expect(rows).toHaveLength(0);
+      // A membership in another workspace does not stand in for this one.
+      await db.query(
+        "UPDATE memberships SET status = 'suspended' WHERE user_id = ? AND tenant_id = ?",
+        fixture.bob.userId,
+        fixture.tenantId,
+      );
+      await profileTenant(fixture.bob.profileId, null);
+      await expect(
+        claims.acquire(fixture.bob, { workItemId }),
+      ).rejects.toMatchObject({ code: 'forbidden' });
+    });
+
+    it('still refuses retired and inactive users with a global profile', async () => {
+      const { bob, outsider, workItemId } = fixture;
+      for (const person of [bob, outsider])
+        await profileTenant(person.profileId, null);
+      await db.query(
+        "UPDATE users SET retired_at = '2020-01-01T00:00:00.000Z' WHERE id = ?",
+        bob.userId,
+      );
+      await db.query(
+        "UPDATE users SET status = 'suspended' WHERE id = ?",
+        outsider.userId,
+      );
+      for (const person of [bob, outsider]) {
+        await expect(claims.isClaimable(person, workItemId)).resolves.toBe(
+          false,
+        );
+        await expect(
+          claims.acquire(person, { workItemId }),
+        ).rejects.toMatchObject({ code: 'forbidden' });
+        await expect(assignTo(person.profileId)).rejects.toMatchObject({
+          code: 'forbidden',
+        });
+      }
+    });
+
+    it('keeps a service principal bound to a profile of its own tenant', async () => {
+      const { agent, foreign, workItemId } = fixture;
+      for (const tenant of [null, foreign.tenantId]) {
+        await profileTenant(agent.profileId, tenant);
+        await expect(
+          claims.acquire(agent, { workItemId, leaseMs: 60_000 }),
+        ).rejects.toMatchObject({ code: 'forbidden' });
+        await expect(claims.isClaimable(agent, workItemId)).resolves.toBe(
+          false,
+        );
+      }
+      await profileTenant(agent.profileId, fixture.tenantId);
+      await expect(
+        claims.acquire(agent, { workItemId, leaseMs: 60_000 }),
+      ).resolves.toMatchObject({ kind: 'agent' });
+      // An agent is never assignable as a person, whatever its profile.
+      await expect(assignTo(agent.profileId)).rejects.toMatchObject({
+        code: 'forbidden',
+      });
+    });
+  });
+
   describe('claim attribution', () => {
     const attribution = {
       runtime: 'Claude Code',

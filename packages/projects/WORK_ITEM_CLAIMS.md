@@ -4,8 +4,11 @@ Hosts call `WorkItemClaimsService` with the authenticated actor's tenant and
 user IDs. The host authorizer must return `true` for each verb, including
 assignment, recovery, and the advisory queue check. It receives the same
 executor that the service uses for a mutation. The package resolves the
-current active tenant, direct membership, user, and same-tenant profile.
-Group membership joins on the authenticated user's ID. Credential custody and
+current active tenant, direct membership, user, and the user's profile.
+A person's profile may be global (no tenant) or belong to another workspace,
+because the one active membership in the item tenant is what admits them; the
+same user without that membership is refused, as is a retired or inactive user.
+A service principal still needs a profile in the item tenant. Group membership joins on the authenticated user's ID. Credential custody and
 runtime scheduling live in the host.
 
 An assignment can target one active person profile, one same-tenant group, or
