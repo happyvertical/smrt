@@ -155,10 +155,16 @@ describe('smrt-projects collections', () => {
       expect(updated).toHaveLength(1);
       expect(updated[0].id).toBe(created[0].id);
       expect(updated[0].title).toBe('First (edited)');
+      expect(updated[0].version).toBe(created[0].version + 1);
+      expect(updated[0].db).toBe(db);
 
-      // Only one row persisted overall.
+      // The version and content advance together on the same stored row.
       const all = await issues.findByRepository(repo.id as string);
       expect(all).toHaveLength(1);
+      expect(all[0]).toMatchObject({
+        title: 'First (edited)',
+        version: updated[0].version,
+      });
     });
 
     it('discover() throws when the repository is unsaved', async () => {

@@ -1,4 +1,7 @@
-import { isTransactionHandle } from '@happyvertical/sql';
+import {
+  type DatabaseInterface,
+  isTransactionHandle,
+} from '@happyvertical/sql';
 /**
  * WorkItemCollection - Collection manager for Issue objects
  *
@@ -60,46 +63,25 @@ export class WorkItemCollection extends SmrtCollection<WorkItem> {
     for (const remote of remoteItems) {
       assertTarget();
       // Find existing issue by repository + number
-      let issue = await this.findOne({
-        where: {
-          tenantId,
-          repositoryId,
-          number: remote.number,
-        },
-      });
+      const existing = await this.get(
+        { tenantId, repositoryId, number: remote.number },
+        { cache: false },
+      );
 
       assertTarget();
-      if (!issue) {
-        // Create new issue
-        issue = await this.createUnsaved({
-          tenantId,
-          repositoryId,
-          number: remote.number,
-          nodeId: remote.id,
-          title: remote.title,
-          body: remote.body,
-          state: remote.state,
-          author: remote.author.login,
-          labels: remote.labels.map((l) => l.name),
-          assignees: remote.assignees.map((a) => a.login),
-          commentsCount: remote.commentsCount,
-          lastSyncedAt: new Date(),
-        });
-      } else {
-        // Update existing issue
-        issue.nodeId = remote.id;
-        issue.title = remote.title;
-        issue.body = remote.body;
-        issue.state = remote.state;
-        issue.author = remote.author.login;
-        issue.labels = remote.labels.map((l) => l.name);
-        issue.assignees = remote.assignees.map((a) => a.login);
-        issue.commentsCount = remote.commentsCount;
-        issue.lastSyncedAt = new Date();
-      }
+      const attributes = {
+        nodeId: remote.id,
+        title: remote.title,
+        body: remote.body,
+        state: remote.state,
+        author: remote.author.login,
+        labels: remote.labels.map((label) => label.name),
+        assignees: remote.assignees.map((assignee) => assignee.login),
+        commentsCount: remote.commentsCount,
+        lastSyncedAt: new Date(),
+      };
 
-      const discussion = issue;
-      const save = () =>
+      const save = (discussion: WorkItem) =>
         runWithPersistenceSaveGuard(
           discussion,
           (data) => {
@@ -117,13 +99,54 @@ export class WorkItemCollection extends SmrtCollection<WorkItem> {
           },
           () => discussion.save(),
         );
-      if (!discussion.isPersisted && isAudited(discussion)) {
-        discussion.requireInsertOnSave();
-        await this.withAuditMutation(discussion, 'created', save);
-      } else {
-        await save();
+
+      if (!existing) {
+        const created = await this.createUnsaved({
+          tenantId,
+          repositoryId,
+          number: remote.number,
+          ...attributes,
+        });
+        if (!created.isPersisted && isAudited(created)) {
+          created.requireInsertOnSave();
+          await this.withAuditMutation(created, 'created', () => save(created));
+        } else {
+          await save(created);
+        }
+        issues.push(created);
+        continue;
       }
-      issues.push(issue);
+
+      const id = existing.id;
+      if (!id) throw new Error('Discovered work item has no stored ID.');
+      const refresh = async (tx: DatabaseInterface): Promise<WorkItem> => {
+        const items = await WorkItemCollection.create({ db: tx });
+        const current = await items.getForMutation({
+          tenantId,
+          id,
+          expectedVersion: existing.version,
+        });
+        if (!current) {
+          throw new Error('Work item changed while discovery was in progress.');
+        }
+        Object.assign(current, attributes);
+        return save(current);
+      };
+
+      if (isTransactionHandle(this.db)) {
+        issues.push(await refresh(this.db));
+        continue;
+      }
+      if (!this.db.transaction) {
+        throw new TypeError('Work item discovery requires transactions.');
+      }
+      await this.db.transaction(refresh);
+      // Return an instance bound to the caller's executor after commit.
+      const refreshed = await this.get({ tenantId, id }, { cache: false });
+      if (!refreshed) {
+        throw new Error('Refreshed work item is no longer available.');
+      }
+      issues.push(refreshed);
     }
 
     return issues;
