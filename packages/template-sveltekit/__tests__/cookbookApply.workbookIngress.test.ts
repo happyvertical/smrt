@@ -975,6 +975,7 @@ it('paginates and approves a full native stock catalog without bypassing authori
     });
     await app.dataOf(approvalPath, approve);
     expect((await app.request(approvalPath, approve)).status).toBe(409);
+    await app.reopen();
     const accepted = await app.dataOf<{
       active: { settings: Record<string, { stock: typeof value }> };
     }>(approvalPath);
