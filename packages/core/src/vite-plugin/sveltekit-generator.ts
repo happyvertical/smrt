@@ -69,6 +69,7 @@ import {
   RouteFilePlan,
   removeGeneratedRouteFile,
 } from './generated-route-files.js';
+import { isPathWithin, slashPath } from './path-within.js';
 import {
   generateResourcesRoute,
   reservesResourcesRoute,
@@ -423,7 +424,7 @@ function getRouteTypeImportPath(
 ): string {
   if (objectDef.filePath) {
     const srcLibDir = join(projectRoot, 'src/lib');
-    if (objectDef.filePath.startsWith(`${srcLibDir}/`)) {
+    if (isPathWithin(srcLibDir, objectDef.filePath)) {
       const libRelative = relative(srcLibDir, objectDef.filePath)
         .replace(/\\/g, '/')
         .replace(/\.(ts|js|tsx|jsx)$/, '');
@@ -3312,8 +3313,8 @@ function isLocalObject(
 ): boolean {
   if (!objectDef.filePath) return false;
   return (
-    objectDef.filePath.startsWith(projectRoot) &&
-    !objectDef.filePath.includes('/node_modules/')
+    isPathWithin(projectRoot, objectDef.filePath) &&
+    !slashPath(objectDef.filePath).includes('/node_modules/')
   );
 }
 
