@@ -38,13 +38,15 @@ function listen(
   port = 0,
   host = '127.0.0.1',
 ): Promise<number> {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const server = createServer(identity, (socket) => {
       socket.on('data', (data) => received.push(data.toString()));
       socket.write('hello');
     });
-    servers.push(server);
+    // A failed bind (no IPv6 loopback, say) rejects instead of hanging.
+    server.once('error', reject);
     server.listen(port, host, () => {
+      servers.push(server);
       const address = server.address();
       resolve(typeof address === 'object' && address ? address.port : 0);
     });
