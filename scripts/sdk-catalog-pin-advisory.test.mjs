@@ -16,7 +16,10 @@ import {
   loadPinnedSdkCatalog,
   sdkCatalogDigest,
 } from '../packages/smrt-dev-mcp/src/knowledge/sdk-catalog.ts';
-import { refreshSdkCatalog } from './refresh-sdk-catalog.mjs';
+import {
+  refreshLatestSdkCatalog,
+  refreshSdkCatalog,
+} from './refresh-sdk-catalog.mjs';
 import { checkPin, formatSummary } from './sdk-catalog-pin-advisory.mjs';
 
 const producer = '@happyvertical/sdk-mcp';
@@ -154,7 +157,7 @@ test('checks a verified newer catalog against the 72-hour threshold', async () =
       good.metadata.dist.tarball,
     ]);
     assert.match(formatSummary(result), /SMRT Dev MCP maintainers/);
-    assert.match(formatSummary(result), /weekly dependency update/);
+    assert.match(formatSummary(result), /Refresh SDK Catalog/);
   }
 });
 
@@ -442,39 +445,110 @@ test('refresh preserves an updated request made while fetching', async (t) => {
   assert.deepEqual(readFileSync(leaf), equal.bytes);
 });
 
-test('Renovate targets only the catalog data lock and its requested version', () => {
+test('Renovate still inherits shared updates and no longer writes the catalog pin', () => {
   const config = JSON.parse(
     readFileSync(new URL('../renovate.json', import.meta.url)),
   );
-  const manager = config.customManagers.find(
-    ({ depNameTemplate }) => depNameTemplate === producer,
-  );
-  const [pattern] = manager.managerFilePatterns;
-  const pathMatcher = new RegExp(pattern.slice(1, -1));
-  assert.equal(
-    pathMatcher.test(
-      'packages/smrt-dev-mcp/src/knowledge/sdk-catalog-data/pin.json',
+  assert.deepEqual(config.extends, [
+    'local>happyvertical/renovate-config:smrt',
+  ]);
+  assert.ok(
+    !config.customManagers?.some(
+      ({ depNameTemplate }) => depNameTemplate === producer,
     ),
-    true,
   );
+});
+
+async function seedLockedData(t) {
+  const data = temporaryData(t, locked);
+  await refreshSdkCatalog({
+    directory: data.directory,
+    npmrc,
+    fetcher: mockRegistry({ release: equal }).fetcher,
+  });
+  return data;
+}
+
+test('scheduled generation adopts exact verified release bytes and reruns as a no-op', async (t) => {
+  const { directory, manifest, leaf } = await seedLockedData(t);
+  const { fetcher, requests } = mockRegistry();
+  const adopted = await refreshLatestSdkCatalog({ directory, npmrc, fetcher });
+  assert.equal(adopted.releaseVersion, candidate);
+  assert.equal(loadPinnedSdkCatalog(directory).status, 'available');
+  assert.deepEqual(readFileSync(leaf), good.bytes);
+  assert.deepEqual(requests, [
+    `${registry}@happyvertical%2fsdk-mcp`,
+    good.metadata.dist.tarball,
+    `${registry}@happyvertical%2fsdk-mcp/${candidate}`,
+    good.metadata.dist.tarball,
+  ]);
+
+  const pinBytes = readFileSync(manifest);
   assert.equal(
-    pathMatcher.test(
-      'packages/smrt-dev-mcp/src/knowledge/sdk-catalog-data/capability-catalog.json',
-    ),
-    false,
+    await refreshLatestSdkCatalog({ directory, npmrc, fetcher }),
+    undefined,
   );
-  assert.equal(
-    pathMatcher.test(
-      'packages/smrt-dev-mcp/src/knowledge/sdk-catalog-data/pinXjson',
-    ),
-    false,
-  );
-  const matches = [
-    ...JSON.stringify({
-      requestedVersion: candidate,
-      releaseVersion: locked,
-    }).matchAll(new RegExp(manager.matchStrings[0], 'g')),
+  assert.deepEqual(readFileSync(manifest), pinBytes);
+  assert.deepEqual(readFileSync(leaf), good.bytes);
+});
+
+test('scheduled generation leaves the verified pair intact on registry or compatibility failure', async (t) => {
+  const { directory, manifest, leaf } = await seedLockedData(t);
+  const pinBytes = readFileSync(manifest);
+  const { fetcher } = mockRegistry();
+  const exact = `${registry}@happyvertical%2fsdk-mcp/${candidate}`;
+  const invalid = [
+    [
+      mockRegistry({ body: 'bad digest' }).fetcher,
+      /archive could not be verified/,
+    ],
+    [
+      mockRegistry({
+        release: fixtureRelease(candidate, {
+          modify: (data) => {
+            data.schemaVersion = 2;
+          },
+        }),
+      }).fetcher,
+      /Unsupported SDK catalog schema/,
+    ],
+    [
+      (url, options) =>
+        url.href === exact
+          ? Response.json(equal.metadata)
+          : fetcher(url, options),
+      /matching exact SDK release metadata/,
+    ],
+    [
+      () => {
+        throw new Error('offline');
+      },
+      /metadata could not be read/,
+    ],
   ];
-  assert.equal(matches.length, 1);
-  assert.equal(matches[0].groups.currentValue, candidate);
+  for (const [fetcher, diagnostic] of invalid) {
+    await assert.rejects(
+      refreshLatestSdkCatalog({ directory, npmrc, fetcher }),
+      diagnostic,
+    );
+    assert.deepEqual(readFileSync(manifest), pinBytes);
+    assert.deepEqual(readFileSync(leaf), equal.bytes);
+  }
+});
+
+test('scheduled generation rejects a request-only edit before registry access', async (t) => {
+  const { directory, manifest, leaf } = await seedLockedData(t);
+  const request = {
+    ...JSON.parse(readFileSync(manifest)),
+    requestedVersion: candidate,
+  };
+  writeFileSync(manifest, JSON.stringify(request));
+  const { fetcher, requests } = mockRegistry();
+  await assert.rejects(
+    refreshLatestSdkCatalog({ directory, npmrc, fetcher }),
+    /requested SDK catalog version differs/,
+  );
+  assert.deepEqual(requests, []);
+  assert.deepEqual(JSON.parse(readFileSync(manifest)), request);
+  assert.deepEqual(readFileSync(leaf), equal.bytes);
 });

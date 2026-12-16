@@ -21,11 +21,11 @@ const maxEntry = 4 * 1024 * 1024;
 const stableVersion =
   /^(?:0|[1-9]\d{0,14})\.(?:0|[1-9]\d{0,14})\.(?:0|[1-9]\d{0,14})$/;
 
-function isStableVersion(value) {
+export function isStableVersion(value) {
   return typeof value === 'string' && stableVersion.test(value);
 }
 
-function compareVersions(left, right) {
+export function compareVersions(left, right) {
   const baseline = right.split('.').map(Number);
   return (
     left
@@ -189,9 +189,9 @@ const actions = {
   incompatible:
     'Check the SDK release export and consumer compatibility before updating the pin.',
   current: 'No pin update is indicated.',
-  pending: 'Follow the next Renovate weekly dependency update.',
+  pending: 'Follow the scheduled Refresh SDK Catalog pull request.',
   investigate:
-    'Check the Renovate weekly dependency update PR and Dependency Dashboard for a pending, missing or stalled SDK pin update.',
+    'Check the Refresh SDK Catalog workflow and its pull request for a pending, missing or stalled SDK pin update.',
 };
 
 async function inspectCandidate(document, candidate, now, fetcher) {
