@@ -25,6 +25,7 @@
       "@happyvertical/smrt-comments",
       "@happyvertical/smrt-cli",
       "@happyvertical/smrt-commerce",
+      "@happyvertical/smrt-connection-ticket",
       "@happyvertical/smrt-config",
       "@happyvertical/smrt-content",
       "@happyvertical/smrt-core",

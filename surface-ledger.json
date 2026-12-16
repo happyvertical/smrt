@@ -406,6 +406,17 @@
   },
   {
     "kind": "package",
+    "name": "@happyvertical/smrt-connection-ticket",
+    "issue": 5962,
+    "nearest": [
+      "@happyvertical/smrt-support-contract",
+      "@happyvertical/smrt-mobile-contract",
+      "@happyvertical/smrt-app-runtime"
+    ],
+    "reason": "A dependency-free ticket format with a verifier and test vectors, used by the desktop and cloud issuers, LAN and fleet endpoints and mobile clients alike. app-runtime is too heavy for an endpoint that is not a smrt app, and the two contract packages own other wire contracts."
+  },
+  {
+    "kind": "package",
     "name": "@happyvertical/smrt-support-contract",
     "issue": 5769,
     "nearest": [
@@ -3939,6 +3950,33 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-support#./svelte",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-connection-ticket#.",
+    "issue": 5962,
+    "nearest": [
+      "@happyvertical/smrt-connection-ticket"
+    ],
+    "reason": "Root export: issue, verify and read tickets, keys and pins, on Web Crypto only."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-connection-ticket#./node",
+    "issue": 5962,
+    "nearest": [
+      "@happyvertical/smrt-connection-ticket#."
+    ],
+    "reason": "Node TLS helpers (certificate pin, pinned connect) kept out of the root so browsers and workers can use the root without node:tls."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-connection-ticket#./test-vectors/v1.json",
+    "issue": 5962,
+    "nearest": [
+      "@happyvertical/smrt-connection-ticket#."
+    ],
+    "reason": "The format's test vectors, published so implementations in other languages can check against them."
   },
   {
     "kind": "entry-point",

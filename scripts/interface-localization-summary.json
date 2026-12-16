@@ -1,6 +1,6 @@
 {
   "schemaVersion": 1,
-  "packageCount": 91,
+  "packageCount": 92,
   "catalogCount": 64,
   "aggregateCount": 68,
   "english": 19994,
@@ -312,6 +312,11 @@
       "spanish": 15
     },
     "smrt-capacitor-session": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
+    "smrt-connection-ticket": {
       "kind": "framework",
       "english": 0,
       "spanish": 0

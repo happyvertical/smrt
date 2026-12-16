@@ -331,6 +331,12 @@
       "@happyvertical/smrt-config/deployment/hosting": [
         "./packages/config/src/deployment-hosting.ts"
       ],
+      "@happyvertical/smrt-connection-ticket": [
+        "./packages/smrt-connection-ticket/src/index.ts"
+      ],
+      "@happyvertical/smrt-connection-ticket/node": [
+        "./packages/smrt-connection-ticket/src/node.ts"
+      ],
       "@happyvertical/smrt-content": [
         "./packages/content/src/index.ts"
       ],
