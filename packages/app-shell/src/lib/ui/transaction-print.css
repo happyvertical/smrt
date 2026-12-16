@@ -1,0 +1,290 @@
+/* Named pages select physical media; page margin boxes are progressive enhancement. */
+@page transaction-a4 {
+  size: A4 portrait;
+  margin: 14mm;
+
+  @bottom-right {
+    content: counter(page) ' / ' counter(pages);
+    font: 9pt system-ui, sans-serif;
+  }
+}
+
+@page transaction-letter {
+  size: letter portrait;
+  margin: 0.55in;
+
+  @bottom-right {
+    content: counter(page) ' / ' counter(pages);
+    font: 9pt system-ui, sans-serif;
+  }
+}
+
+.smrt-transaction-print__preview {
+  --smrt-transaction-ink: #192524;
+  --smrt-transaction-muted: #455653;
+  --smrt-transaction-border: #a7b6b3;
+  --smrt-transaction-accent: #264d46;
+  --smrt-transaction-background: #e9efed;
+  --smrt-transaction-page-width: 210mm;
+
+  color-scheme: light;
+  color: var(--smrt-transaction-ink);
+  font: 1rem / 1.45 system-ui, sans-serif;
+}
+
+.smrt-transaction-print__preview[data-paper='letter'] {
+  --smrt-transaction-page-width: 8.5in;
+}
+
+.smrt-transaction-print__preview * {
+  box-sizing: border-box;
+}
+
+.smrt-transaction-print__preview :where(h1, p, dl, dd) {
+  margin: 0;
+}
+
+.smrt-transaction-print__preview :is(p, dd) {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.smrt-transaction-print__preview dt {
+  font-weight: 600;
+  color: var(--smrt-transaction-muted);
+}
+
+.smrt-transaction-print__heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.8em 1.5em;
+  border-block-end: 2px solid var(--smrt-transaction-accent);
+  padding-block-end: 1em;
+}
+
+.smrt-transaction-print__heading h1 {
+  margin-block-end: 0.15em;
+  font: 660 clamp(1.65rem, 4vw, 2.35rem) / 1.15 system-ui, sans-serif;
+}
+
+.smrt-transaction-print__heading p {
+  color: var(--smrt-transaction-muted);
+}
+
+.smrt-transaction-print__heading dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.2em 0.8em;
+  max-inline-size: 100%;
+}
+
+.smrt-transaction-print__reference {
+  font-weight: 650;
+}
+
+.smrt-transaction-print__parties,
+.smrt-transaction-print__terms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-block-start: 1.1em;
+  gap: 0.8em 1.5em;
+}
+
+.smrt-transaction-print__items {
+  margin-block-start: 1.5em;
+}
+
+.smrt-transaction-print__preview table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+.smrt-transaction-print__preview :is(th, td) {
+  padding: 0.48em 0.42em;
+  border-block-end: 1px solid var(--smrt-transaction-border);
+  background: transparent;
+  vertical-align: top;
+  text-align: start;
+}
+
+.smrt-transaction-print__preview tr > :first-child {
+  padding-inline-start: 0;
+  overflow-wrap: anywhere;
+}
+
+.smrt-transaction-print__preview tr > :last-child {
+  padding-inline-end: 0;
+}
+
+.smrt-transaction-print__preview thead th {
+  border-block-end: 1.5px solid var(--smrt-transaction-accent);
+  color: var(--smrt-transaction-accent);
+}
+
+.smrt-transaction-print__preview tbody th {
+  font-weight: 450;
+}
+
+.smrt-transaction-print__preview tr > :not(:first-child),
+.smrt-transaction-print__totals dd {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.smrt-transaction-print__preview td bdi:first-child,
+.smrt-transaction-print__totals dd bdi {
+  white-space: nowrap;
+}
+
+.smrt-transaction-print__unit {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--smrt-transaction-muted);
+}
+
+.smrt-transaction-print__totals {
+  min-inline-size: min(100%, 17em);
+  inline-size: max-content;
+  max-inline-size: 100%;
+  margin-block-start: 1em;
+  margin-inline-start: auto;
+}
+
+.smrt-transaction-print__totals > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.8em;
+  padding-block: 0.32em;
+}
+
+.smrt-transaction-print__total {
+  margin-block-start: 0.35em;
+  border-block-start: 2px solid var(--smrt-transaction-accent);
+  font-weight: 700;
+}
+
+@media screen {
+  .smrt-transaction-print__preview {
+    min-block-size: 100dvh;
+    padding: 0.8rem 0.8rem 1.5rem;
+    background: var(--smrt-transaction-background);
+  }
+
+  .smrt-transaction-print__tools,
+  .smrt-transaction-print__sheet,
+  .smrt-transaction-print__blocked {
+    max-inline-size: var(--smrt-transaction-page-width);
+    margin-inline: auto;
+  }
+
+  .smrt-transaction-print__tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    margin-block-end: 0.8rem;
+  }
+
+  .smrt-transaction-print__tools nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+    margin-inline-start: auto;
+  }
+
+  .smrt-transaction-print__tools nav span {
+    margin-inline-end: 0.2rem;
+  }
+
+  .smrt-transaction-print__tools :is(a, button) {
+    padding: 0.48em 0.7em;
+    border-radius: 0.25rem;
+    color: var(--smrt-transaction-accent);
+  }
+
+  .smrt-transaction-print__tools :is([aria-current='true'], [aria-pressed='true']) {
+    font-weight: 650;
+    background: #d5e4df;
+  }
+
+  .smrt-transaction-print__tools button {
+    border: 1px solid var(--smrt-transaction-accent);
+    background: var(--smrt-transaction-accent);
+    color: white;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .smrt-transaction-print__tools [role='alert'] {
+    flex-basis: 100%;
+  }
+
+  .smrt-transaction-print__sheet,
+  .smrt-transaction-print__blocked {
+    padding: clamp(1rem, 4.7vw, 14mm);
+    background: white;
+    box-shadow: 0 0.15rem 0.7rem #1a353022;
+  }
+
+  .smrt-transaction-print__items {
+    overflow: auto;
+  }
+}
+
+@media print {
+  html:has(.smrt-transaction-print__preview),
+  body:has(.smrt-transaction-print__preview) {
+    block-size: auto !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    background: white !important;
+  }
+
+  .smrt-transaction-print__preview {
+    font-size: 10pt;
+    color: black;
+  }
+
+  .smrt-transaction-print__preview[data-paper='a4'] {
+    page: transaction-a4;
+  }
+
+  .smrt-transaction-print__preview[data-paper='letter'] {
+    page: transaction-letter;
+  }
+
+  .smrt-transaction-print__heading h1 {
+    font-size: 23pt;
+  }
+
+  .smrt-transaction-print__tools,
+  .smrt-transaction-print__blocked,
+  .smrt-transaction-print__screen-only {
+    display: none !important;
+  }
+
+  .smrt-transaction-print__preview thead {
+    display: table-header-group;
+  }
+
+  .smrt-transaction-print__qty {
+    inline-size: 14%;
+  }
+
+  .smrt-transaction-print__price {
+    inline-size: 20%;
+  }
+
+  .smrt-transaction-print__preview tr,
+  .smrt-transaction-print__heading,
+  .smrt-transaction-print__parties > div,
+  .smrt-transaction-print__terms > div,
+  .smrt-transaction-print__totals {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

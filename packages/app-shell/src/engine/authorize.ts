@@ -16,6 +16,7 @@ import { recipeModelFor, routeFor, tableFor } from './definition.ts';
 import { PermissionDeniedError } from './errors.ts';
 import { modelOfTable, slugFor, toolTarget } from './permissions.ts';
 import { type EnginePrincipal, holds, OWNER_SLUG } from './principal.ts';
+import { relatedParentModel } from './transaction-document.ts';
 import type { WorkerOp } from './worker-protocol.ts';
 
 const SYSTEM_ONLY = new Set<WorkerOp>([
@@ -158,6 +159,12 @@ export function authorizeOp(
   if (op === 'guestCreate') deny('guestCreate is for guest callers only');
   if (SYSTEM_ONLY.has(op)) deny(`${op} is for the engine`);
   switch (op) {
+    case 'listRelatedExact': {
+      need(def, p, args[0], 'list');
+      const parent = relatedParentModel(def, args[0], args[1]);
+      if (parent) need(def, p, parent, 'get');
+      break;
+    }
     case 'list':
     case 'listByIds':
     case 'searchRecords':

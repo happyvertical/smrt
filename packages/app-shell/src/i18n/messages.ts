@@ -1431,4 +1431,63 @@ export const M = defineMessages({
   'app_shell.reports.by_bucket': ' by {bucket}',
   'app_shell.reports.where': ', where {conditions}',
   'app_shell.import.blank': 'blank',
+  'app_shell.transaction_print.preview': 'Print preview',
+  'app_shell.transaction_print.back': 'Back to record',
+  'app_shell.transaction_print.action': 'Print or save PDF',
+  'app_shell.transaction_print.paper': 'Paper size',
+  'app_shell.transaction_print.a4': 'A4',
+  'app_shell.transaction_print.letter': 'Letter',
+  'app_shell.transaction_print.unavailable': 'Transaction unavailable.',
+  'app_shell.transaction_print.blocked': 'This document is not ready to print',
+  'app_shell.transaction_print.browser_failure':
+    'This window could not open a print dialog. Use a supported browser signed in to the app.',
+  'app_shell.transaction_print.sale': 'Sale summary',
+  'app_shell.transaction_print.order': 'Order',
+  'app_shell.transaction_print.invoice': 'Invoice record',
+  'app_shell.transaction_print.purchase-order': 'Purchase order record',
+  'app_shell.transaction_print.sale_note': 'Sale record · Payment unverified',
+  'app_shell.transaction_print.order_note': 'Order record · Payment unverified',
+  'app_shell.transaction_print.reference': 'Reference',
+  'app_shell.transaction_print.date': 'Date',
+  'app_shell.transaction_print.from': 'From',
+  'app_shell.transaction_print.to': 'To',
+  'app_shell.transaction_print.buyer': 'Buyer',
+  'app_shell.transaction_print.supplier': 'Supplier',
+  'app_shell.transaction_print.status': 'Record status',
+  'app_shell.transaction_print.due': 'Due date',
+  'app_shell.transaction_print.terms': 'Terms',
+  'app_shell.transaction_print.missing': 'Not recorded',
+  'app_shell.transaction_print.description': 'Description',
+  'app_shell.transaction_print.lines': 'Transaction items',
+  'app_shell.transaction_print.quantity': 'Quantity',
+  'app_shell.transaction_print.unit_price': 'Unit price',
+  'app_shell.transaction_print.amount': 'Amount',
+  'app_shell.transaction_print.subtotal': 'Subtotal',
+  'app_shell.transaction_print.tax': 'Tax',
+  'app_shell.transaction_print.discount': 'Discount',
+  'app_shell.transaction_print.total': 'Total',
+  'app_shell.transaction_print.lines-unavailable':
+    'The complete set of items is unavailable to your account.',
+  'app_shell.transaction_print.too-many-lines':
+    'This transaction exceeds the print limit for items.',
+  'app_shell.transaction_print.no-lines': 'Add the items to the record.',
+  'app_shell.transaction_print.missing-line-details':
+    'Some items are missing descriptions or quantities.',
+  'app_shell.transaction_print.missing-amounts':
+    'Some items are missing valid amounts.',
+  'app_shell.transaction_print.currency-unavailable':
+    'The currency is missing or ambiguous.',
+  'app_shell.transaction_print.total-unavailable':
+    'The record has no verified total.',
+  'app_shell.transaction_print.totals-mismatch':
+    'The recorded total and item amounts do not reconcile.',
+  'app_shell.transaction_print.missing-header-details':
+    'The record needs the parties, date and reference.',
+  'app_shell.transaction_detail.record_fields': 'Record fields',
+  'app_shell.transaction_print.invoice_note': 'Issuance and payment unverified',
+  'app_shell.transaction_print.purchase_order_note': 'Issuance unverified',
+  'app_shell.transaction_detail.remove_view':
+    'Remove transaction view for {model}',
+  'app_shell.transaction_detail.configure':
+    'Configure transaction view for {model}',
 });

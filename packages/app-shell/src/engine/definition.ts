@@ -15,6 +15,12 @@ import { sqliteDialect } from './db/sqlite-dialect.ts';
 import type { ExtractModelCommand } from './extract-model.ts';
 import type { MergeRecordsCommand } from './merge-records.ts';
 import type { ReportDef } from './reports.ts';
+import {
+  type TransactionBinding,
+  transactionProblem,
+} from './transaction-document.ts';
+
+export type { TransactionBinding } from './transaction-document.ts';
 
 /**
  * Checks a report spec for `validate`. The app worker never validates a
@@ -91,6 +97,7 @@ export interface AppDefinition {
   recipes: string[];
   models: Record<string, ModelDef>;
   reports?: Record<string, ReportDef>;
+  transactions?: TransactionBinding[];
 }
 
 /** The name a brand-new app carries until its owner renames it. */
@@ -607,6 +614,8 @@ export function validate(def: unknown, stored?: AppDefinition): string[] {
       }
     }
   }
+  const invalidTransaction = transactionProblem(d);
+  if (invalidTransaction) errs.push(invalidTransaction);
   if (d.reports !== undefined) {
     if (!isObj(d.reports)) errs.push('reports must be an object');
     else
@@ -702,6 +711,7 @@ export function describeApp(def: AppDefinition, version: number) {
     recipes: def.recipes,
     models,
     reports: def.reports ?? {},
+    ...(def.transactions ? { transactions: def.transactions } : {}),
   };
 }
 

@@ -839,6 +839,7 @@ describe('approval gate invariants', () => {
       'routes/api/shell/reports/[name]/csv/+server.ts#GET',
       'routes/m/[model]/+page.server.ts#load',
       'routes/m/[model]/[id]/+page.server.ts#load',
+      'routes/m/[model]/[id]/print/+page.server.ts#load',
       'routes/m/[model]/new/+page.server.ts#load',
       'routes/reports/+page.server.ts#load',
       'routes/reports/[name]/+page.server.ts#load',

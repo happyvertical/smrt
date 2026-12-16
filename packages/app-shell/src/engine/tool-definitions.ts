@@ -68,6 +68,26 @@ export const ENGINE_TOOLS = [
     required: ['model', 'field', 'calculated'],
   },
   {
+    name: 'app_definetransaction',
+    description:
+      'Bind explicit generated header and line fields to a read-only transaction view and print preview. Requires owner approval.',
+    properties: {
+      definition: {
+        ...object,
+        description:
+          'Use kind (sale, order, invoice or purchase-order), model (header model), header (role-to-field map), and lines (model plus parentField, subject, quantity and unitPrice field names, with optional unit and amount). Header roles include counterparty, date, status, reference, total, subtotal, tax, discount, organization, organizationAddress, counterpartyAddress, dueDate and terms.',
+      },
+    },
+    required: ['definition'],
+  },
+  {
+    name: 'app_removetransaction',
+    description:
+      'Remove a transaction view and restore ordinary record pages for the header model without changing its records. Requires owner approval.',
+    properties: { model: string },
+    required: ['model'],
+  },
+  {
     name: 'app_definereport',
     description: 'Create or replace a saved declarative report.',
     properties: { name: string, definition: object },
@@ -109,6 +129,8 @@ export const ENGINE_COMMAND_TYPES: Record<string, Command['type']> = {
   app_extractmodel: 'extractModel',
   app_loadrecords: 'loadRecords',
   app_setcalculation: 'setCalculation',
+  app_definetransaction: 'defineTransaction',
+  app_removetransaction: 'removeTransaction',
   app_definereport: 'defineReport',
   app_renamereport: 'renameReport',
   app_removereport: 'removeReport',

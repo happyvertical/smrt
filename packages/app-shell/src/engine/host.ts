@@ -162,6 +162,7 @@ import {
 } from './reports.ts';
 import { resolveSnapshot } from './snapshots.ts';
 import type { VersionRecord, VersionStore } from './store.ts';
+import { renameTransactionField } from './transaction-document.ts';
 import { AppCallError, AppWorker, type WorkerLimits } from './worker-handle.ts';
 import type { BootInfo, WorkerOp } from './worker-protocol.ts';
 
@@ -1678,6 +1679,40 @@ export class AppHost extends EventEmitter {
         a.plan.risky = true;
         return a;
       }
+      case 'defineTransaction': {
+        const d = this.clone();
+        const binding = structuredClone(cmd.definition);
+        d.transactions ??= [];
+        const position = d.transactions.findIndex(
+          (current) => current.model === binding?.model,
+        );
+        if (position < 0) d.transactions.push(binding);
+        else d.transactions[position] = binding;
+        this.assertValid(d);
+        return change(
+          `define ${binding.kind} transaction for ${binding.model}`,
+          d,
+          {
+            preview: { definition: binding },
+          },
+        );
+      }
+      case 'removeTransaction': {
+        const binding = this.def.transactions?.find(
+          (transaction) => transaction.model === cmd.model,
+        );
+        if (!binding)
+          throw new EngineError(`no transaction view for ${cmd.model}`);
+        const d = this.clone();
+        d.transactions = d.transactions?.filter(
+          (transaction) => transaction.model !== cmd.model,
+        );
+        if (!d.transactions?.length) delete d.transactions;
+        this.assertValid(d);
+        return change(`remove transaction view for ${cmd.model}`, d, {
+          preview: { definition: binding },
+        });
+      }
       case 'defineReport': {
         if (!isValidFieldName(cmd.name))
           throw new EngineError('invalid report name');
@@ -1835,6 +1870,7 @@ export class AppHost extends EventEmitter {
         if (d.models[cmd.model].titleField === cmd.from)
           d.models[cmd.model].titleField = cmd.to;
         rewriteReports(d, cmd.model, cmd.from, cmd.to);
+        renameTransactionField(d, cmd.model, cmd.from, cmd.to);
         this.assertValid(d);
         return change(`rename ${cmd.model}.${cmd.from} -> ${cmd.to}`, d, {
           steps: [
@@ -4189,6 +4225,24 @@ export class AppHost extends EventEmitter {
       'searchRecords',
       model,
       input,
+    );
+  }
+
+  /** Read a bounded set of rows by a declared child-to-parent reference. */
+  listRelatedExact(
+    principal: EnginePrincipal,
+    model: string,
+    parentField: string,
+    parentId: string,
+    max: number,
+  ) {
+    return this.onApp<{ rows: Row[]; overflow: boolean }>(
+      principal,
+      'listRelatedExact',
+      model,
+      parentField,
+      parentId,
+      max,
     );
   }
 

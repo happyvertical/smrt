@@ -88,12 +88,14 @@ describe('approval gate', () => {
       'addMethod',
       'changeFieldType',
       'cleanUp',
+      'defineTransaction',
       'extractModel',
       'loadRecords',
       'mergeRecords',
       'removeField',
       'removeModel',
       'removeReport',
+      'removeTransaction',
       'setCalculation',
     ]);
     expect(isRiskyTool('chore_delete')).toBe(true);

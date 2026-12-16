@@ -8,6 +8,7 @@ import {
   loadError,
   principalOfCaller,
 } from '#lib/server/http.js';
+import { readTransactionDocument } from '#lib/server/transactions.js';
 import { DEPENDS } from '#lib/ui/events.js';
 import { recordLabel } from '#lib/ui/fields.js';
 import {
@@ -99,7 +100,18 @@ export const load: PageServerLoad = async (event) => {
   // One level only: the records that link to this one, never theirs. The
   // routes check the owner and name the copy; counts come from the same
   // filtered records route the table uses.
-  const relations = reverseRelations(description.models, params.model);
+  const transaction =
+    description.mode === 'live'
+      ? await readTransactionDocument(
+          await hostFor('live'),
+          who,
+          params.model,
+          params.id,
+        )
+      : null;
+  const relations = reverseRelations(description.models, params.model).filter(
+    (relation) => relation.key !== transaction?.lineRelationKey,
+  );
   const [referenceLinks, related] = await Promise.all([
     resolveReferenceLinks(who, info, record, description.models),
     Promise.all(
@@ -144,5 +156,6 @@ export const load: PageServerLoad = async (event) => {
     referenceLinks,
     related,
     relatedReferences,
+    transaction,
   };
 };

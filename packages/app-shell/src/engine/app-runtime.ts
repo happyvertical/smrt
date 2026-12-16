@@ -119,6 +119,7 @@ import {
 import { searchModelRecords } from './record-search.ts';
 import { compileReport, type ReportOptions, runAppReport } from './reports.ts';
 import { pruneMethodSnapshots, pruneMigrationSnapshots } from './snapshots.ts';
+import { relatedParentModel } from './transaction-document.ts';
 import { BOOT_OP, type MethodMode, type OpLane } from './worker-protocol.ts';
 
 type Row = Record<string, unknown>;
@@ -1507,6 +1508,41 @@ export class AppRuntime {
       model,
       input,
     );
+  }
+
+  async listRelatedExact(
+    model: string,
+    parentField: string,
+    parentId: string,
+    max: number,
+  ): Promise<{ rows: Row[]; overflow: boolean }> {
+    const parent = relatedParentModel(this.def, model, parentField);
+    if (!parent)
+      throw new AppError('Related records need a visible reference field.');
+    if (
+      typeof parentId !== 'string' ||
+      !parentId ||
+      parentId.length > 255 ||
+      !Number.isInteger(max) ||
+      max < 1 ||
+      max > 1000
+    )
+      throw new AppError('Invalid parent ID or related-record limit.');
+
+    // Distinguish an empty transaction from a missing or invisible parent.
+    await this.get(parent, parentId);
+    const rows = await (await this.collection(model))
+      .list({
+        where: { [parentField]: parentId },
+        orderBy: ['created_at ASC', 'id ASC'],
+        limit: max + 1,
+        cache: false,
+      })
+      .catch((e: unknown) => this.unsafeRead(model, e, this.db));
+    return {
+      rows: rows.slice(0, max).map((row) => this.plain(model, row)),
+      overflow: rows.length > max,
+    };
   }
 
   async list(model: string, limit = 200, db: Handle = this.db): Promise<Row[]> {

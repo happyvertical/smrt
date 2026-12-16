@@ -5235,6 +5235,247 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'You do not have permission to do that.',
     },
     {
+      key: 'app_shell.transaction_detail.configure',
+      locale: 'en',
+      template: 'Configure transaction view for {model}',
+    },
+    {
+      key: 'app_shell.transaction_detail.record_fields',
+      locale: 'en',
+      template: 'Record fields',
+    },
+    {
+      key: 'app_shell.transaction_detail.remove_view',
+      locale: 'en',
+      template: 'Remove transaction view for {model}',
+    },
+    {
+      key: 'app_shell.transaction_print.a4',
+      locale: 'en',
+      template: 'A4',
+    },
+    {
+      key: 'app_shell.transaction_print.action',
+      locale: 'en',
+      template: 'Print or save PDF',
+    },
+    {
+      key: 'app_shell.transaction_print.amount',
+      locale: 'en',
+      template: 'Amount',
+    },
+    {
+      key: 'app_shell.transaction_print.back',
+      locale: 'en',
+      template: 'Back to record',
+    },
+    {
+      key: 'app_shell.transaction_print.blocked',
+      locale: 'en',
+      template: 'This document is not ready to print',
+    },
+    {
+      key: 'app_shell.transaction_print.browser_failure',
+      locale: 'en',
+      template:
+        'This window could not open a print dialog. Use a supported browser signed in to the app.',
+    },
+    {
+      key: 'app_shell.transaction_print.buyer',
+      locale: 'en',
+      template: 'Buyer',
+    },
+    {
+      key: 'app_shell.transaction_print.currency-unavailable',
+      locale: 'en',
+      template: 'The currency is missing or ambiguous.',
+    },
+    {
+      key: 'app_shell.transaction_print.date',
+      locale: 'en',
+      template: 'Date',
+    },
+    {
+      key: 'app_shell.transaction_print.description',
+      locale: 'en',
+      template: 'Description',
+    },
+    {
+      key: 'app_shell.transaction_print.discount',
+      locale: 'en',
+      template: 'Discount',
+    },
+    {
+      key: 'app_shell.transaction_print.due',
+      locale: 'en',
+      template: 'Due date',
+    },
+    {
+      key: 'app_shell.transaction_print.from',
+      locale: 'en',
+      template: 'From',
+    },
+    {
+      key: 'app_shell.transaction_print.invoice',
+      locale: 'en',
+      template: 'Invoice record',
+    },
+    {
+      key: 'app_shell.transaction_print.invoice_note',
+      locale: 'en',
+      template: 'Issuance and payment unverified',
+    },
+    {
+      key: 'app_shell.transaction_print.letter',
+      locale: 'en',
+      template: 'Letter',
+    },
+    {
+      key: 'app_shell.transaction_print.lines',
+      locale: 'en',
+      template: 'Transaction items',
+    },
+    {
+      key: 'app_shell.transaction_print.lines-unavailable',
+      locale: 'en',
+      template: 'The complete set of items is unavailable to your account.',
+    },
+    {
+      key: 'app_shell.transaction_print.missing',
+      locale: 'en',
+      template: 'Not recorded',
+    },
+    {
+      key: 'app_shell.transaction_print.missing-amounts',
+      locale: 'en',
+      template: 'Some items are missing valid amounts.',
+    },
+    {
+      key: 'app_shell.transaction_print.missing-header-details',
+      locale: 'en',
+      template: 'The record needs the parties, date and reference.',
+    },
+    {
+      key: 'app_shell.transaction_print.missing-line-details',
+      locale: 'en',
+      template: 'Some items are missing descriptions or quantities.',
+    },
+    {
+      key: 'app_shell.transaction_print.no-lines',
+      locale: 'en',
+      template: 'Add the items to the record.',
+    },
+    {
+      key: 'app_shell.transaction_print.order',
+      locale: 'en',
+      template: 'Order',
+    },
+    {
+      key: 'app_shell.transaction_print.order_note',
+      locale: 'en',
+      template: 'Order record · Payment unverified',
+    },
+    {
+      key: 'app_shell.transaction_print.paper',
+      locale: 'en',
+      template: 'Paper size',
+    },
+    {
+      key: 'app_shell.transaction_print.preview',
+      locale: 'en',
+      template: 'Print preview',
+    },
+    {
+      key: 'app_shell.transaction_print.purchase-order',
+      locale: 'en',
+      template: 'Purchase order record',
+    },
+    {
+      key: 'app_shell.transaction_print.purchase_order_note',
+      locale: 'en',
+      template: 'Issuance unverified',
+    },
+    {
+      key: 'app_shell.transaction_print.quantity',
+      locale: 'en',
+      template: 'Quantity',
+    },
+    {
+      key: 'app_shell.transaction_print.reference',
+      locale: 'en',
+      template: 'Reference',
+    },
+    {
+      key: 'app_shell.transaction_print.sale',
+      locale: 'en',
+      template: 'Sale summary',
+    },
+    {
+      key: 'app_shell.transaction_print.sale_note',
+      locale: 'en',
+      template: 'Sale record · Payment unverified',
+    },
+    {
+      key: 'app_shell.transaction_print.status',
+      locale: 'en',
+      template: 'Record status',
+    },
+    {
+      key: 'app_shell.transaction_print.subtotal',
+      locale: 'en',
+      template: 'Subtotal',
+    },
+    {
+      key: 'app_shell.transaction_print.supplier',
+      locale: 'en',
+      template: 'Supplier',
+    },
+    {
+      key: 'app_shell.transaction_print.tax',
+      locale: 'en',
+      template: 'Tax',
+    },
+    {
+      key: 'app_shell.transaction_print.terms',
+      locale: 'en',
+      template: 'Terms',
+    },
+    {
+      key: 'app_shell.transaction_print.to',
+      locale: 'en',
+      template: 'To',
+    },
+    {
+      key: 'app_shell.transaction_print.too-many-lines',
+      locale: 'en',
+      template: 'This transaction exceeds the print limit for items.',
+    },
+    {
+      key: 'app_shell.transaction_print.total',
+      locale: 'en',
+      template: 'Total',
+    },
+    {
+      key: 'app_shell.transaction_print.total-unavailable',
+      locale: 'en',
+      template: 'The record has no verified total.',
+    },
+    {
+      key: 'app_shell.transaction_print.totals-mismatch',
+      locale: 'en',
+      template: 'The recorded total and item amounts do not reconcile.',
+    },
+    {
+      key: 'app_shell.transaction_print.unavailable',
+      locale: 'en',
+      template: 'Transaction unavailable.',
+    },
+    {
+      key: 'app_shell.transaction_print.unit_price',
+      locale: 'en',
+      template: 'Unit price',
+    },
+    {
       key: 'app_shell.values.no',
       locale: 'en',
       template: 'No',

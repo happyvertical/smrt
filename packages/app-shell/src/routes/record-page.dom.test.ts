@@ -5,7 +5,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import FieldInput from '../lib/components/FieldInput.svelte';
 import RecordList from '../lib/components/RecordList.svelte';
 import { fieldSpec } from '../lib/ui/fields.ts';
+import { TAB_ROWS } from '../lib/ui/related.ts';
 import type { Description, RecordRow } from '../lib/ui/types.ts';
+import { page as currentPage } from '../test/app-state.ts';
 import { description } from '../test/draft-fixtures.ts';
 import RecordPage from './m/[model]/[id]/+page.svelte';
 import NewPage from './m/[model]/new/+page.svelte';
@@ -25,6 +27,7 @@ afterEach(() => {
   if (component) unmount(component);
   container.remove();
   vi.unstubAllGlobals();
+  currentPage.url = new URL('http://localhost/');
 });
 
 function shop(): Description {
@@ -66,6 +69,182 @@ const byText = (text: string) =>
   buttons().find((b) => b.textContent?.trim() === text);
 
 describe('record page', () => {
+  it('links an approved transaction to print preview and keeps the record fields reachable', async () => {
+    currentPage.url = new URL('http://localhost/m/Order/o1?lang=en');
+    page({
+      model: 'Order',
+      record: { id: 'o1', customer: ada.id },
+      references: { Customer: [ada] },
+      related: [],
+      relatedReferences: {},
+      transaction: {
+        model: 'Order',
+        id: 'o1',
+        title: 'Order',
+        kind: 'order',
+        header: { reference: 'ORD-101', status: 'Open' },
+        lines: [],
+        totals: {},
+        issues: [],
+        printable: false,
+      },
+    });
+    await tick();
+    expect(container.querySelector('h1')?.textContent).toBe('ORD-101');
+    const preview = container.querySelector(
+      'a[href="/m/Order/o1/print?lang=en"]',
+    );
+    expect(preview?.textContent).toBe('Print preview');
+    expect(container.querySelector('details summary')?.textContent).toBe(
+      'Record fields',
+    );
+  });
+
+  it.each([
+    { role: 'owner', lines: [], canRead: true, canCreate: true },
+    {
+      role: 'staff with create',
+      lines: [{ id: 'line1', subject: 'Feed' }],
+      canRead: true,
+      canCreate: true,
+    },
+    {
+      role: 'read-only staff',
+      lines: [{ id: 'line1', subject: 'Feed' }],
+      canRead: true,
+      canCreate: false,
+    },
+    {
+      role: 'staff without line access',
+      lines: [],
+      canRead: false,
+      canCreate: false,
+    },
+    {
+      role: 'staff with a stale line grant',
+      lines: [],
+      canRead: false,
+      canCreate: false,
+      staleRelation: true,
+    },
+  ])('retains authorized line links for $role', async ({
+    role,
+    lines,
+    canRead,
+    canCreate,
+    staleRelation = false,
+  }) => {
+    const d = shop();
+    if (canRead || staleRelation) {
+      d.models.OrderLine = {
+        ...d.models.Customer,
+        label: 'Order lines',
+        fields: { order: { type: 'reference', ref: 'Order' } },
+      };
+    }
+    if (role !== 'owner') {
+      d.staff = true;
+      d.access = {
+        Order: { read: true, create: false, update: false },
+        OrderLine: { read: canRead, create: canCreate, update: false },
+      };
+    }
+    page({
+      description: d,
+      model: 'Order',
+      record: { id: 'o1' },
+      references: {},
+      related: [],
+      relatedReferences: {},
+      transaction: {
+        model: 'Order',
+        id: 'o1',
+        title: 'Order',
+        kind: 'order',
+        header: {},
+        lines,
+        totals: {},
+        issues: canRead ? [] : ['lines-unavailable'],
+        printable: false,
+        lineRelationKey:
+          canRead || staleRelation ? 'OrderLine.order' : undefined,
+      },
+    });
+    await tick();
+    expect(
+      container.querySelectorAll('a[href="/m/OrderLine/new?with=order%3Ao1"]'),
+    ).toHaveLength(canCreate ? 1 : 0);
+    expect(
+      container.querySelectorAll('a[href="/m/OrderLine?where=order%3Ao1"]'),
+    ).toHaveLength(canRead ? 1 : 0);
+    expect(container.querySelectorAll('table')).toHaveLength(
+      lines.length ? 1 : 0,
+    );
+    expect(container.querySelector('[data-smrt-part="related"]')).toBeNull();
+  });
+
+  it.each([
+    false,
+    true,
+  ])('keeps the 501-line fallback links within staff create grant %s', async (create) => {
+    const d = shop();
+    d.models.OrderLine = {
+      ...d.models.Customer,
+      label: 'Order lines',
+      fields: {
+        name: { type: 'text' },
+        order: { type: 'reference', ref: 'Order' },
+      },
+    };
+    d.staff = true;
+    d.access = {
+      Order: { read: true, create: false, update: false },
+      OrderLine: { read: true, create, update: false },
+    };
+    const lines = Array.from({ length: 501 }, (_, index) => ({
+      id: `line${index}`,
+      name: `Item ${index}`,
+      order: 'o1',
+    }));
+    page({
+      description: d,
+      model: 'Order',
+      record: { id: 'o1' },
+      references: {},
+      related: [
+        {
+          key: 'OrderLine.order',
+          total: lines.length,
+          truncated: false,
+          records: lines.slice(0, TAB_ROWS),
+        },
+      ],
+      relatedReferences: {},
+      transaction: {
+        model: 'Order',
+        id: 'o1',
+        title: 'Order',
+        kind: 'order',
+        header: {},
+        lines: [],
+        totals: {},
+        issues: ['too-many-lines'],
+        printable: false,
+      },
+    });
+    await tick();
+    const fallback = container.querySelector('[data-smrt-part="related"]');
+    expect(fallback?.querySelectorAll('tbody tr')).toHaveLength(TAB_ROWS);
+    expect(fallback?.textContent).toContain('501');
+    expect(container.querySelectorAll('table')).toHaveLength(1);
+    expect(
+      container.querySelectorAll('a[href="/m/OrderLine/new?with=order%3Ao1"]'),
+    ).toHaveLength(create ? 1 : 0);
+    expect(
+      container.querySelectorAll('a[href="/m/OrderLine?where=order%3Ao1"]'),
+    ).toHaveLength(1);
+  });
+
   it('links a readable reference in the read view and keeps the edit selector', async () => {
     page({
       model: 'Order',
@@ -120,6 +299,7 @@ describe('record page', () => {
     });
     await tick();
     expect(container.querySelector('h1')?.textContent).toBe('Ada Lovelace');
+    expect(container.querySelector('a[href$="/print"]')).toBeNull();
     expect(container.querySelector('.smrt-app-shell__sub')?.textContent).toBe(
       'Customer',
     );
