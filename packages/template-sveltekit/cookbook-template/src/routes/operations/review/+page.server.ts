@@ -56,7 +56,7 @@ function parseDraft(raw: FormDataEntryValue | null): StockDraft | null {
 
 type ReviewEvent = Parameters<NonNullable<Actions['review']>>[0];
 
-async function draftReferences(draft: StockDraft, locals: ReviewEvent['locals']) {
+async function scopedDraft(draft: StockDraft, locals: ReviewEvent['locals']) {
   const surface = host.recipeSurfaces;
   if (!surface) error(404);
   const skuIds = Object.keys(draft.skuUnits);
@@ -64,16 +64,35 @@ async function draftReferences(draft: StockDraft, locals: ReviewEvent['locals'])
     draft.locationId ? surface.modelRowsByIds(scopeModels.location, locals, [draft.locationId]) : [],
     surface.modelRowsByIds(scopeModels.product, locals, skuIds),
   ]);
-  return { skuIds, location: labels(locationRows)[0], products: labels(productRows) };
+  const location = labels(locationRows)[0];
+  const products = labels(productRows);
+  return {
+    draft: {
+      locationId: location?.id ?? '',
+      skuUnits: Object.fromEntries(products.map(({ id }) => [id, draft.skuUnits[id]])),
+    },
+    products,
+    location,
+    omittedProducts: skuIds.length - products.length,
+    omittedLocation: !!draft.locationId && !location,
+  };
 }
 
-function staleDraft(draft: StockDraft | null, location: ReturnType<typeof labels>[number] | undefined, validProducts: boolean, expectedRevision: number, expectedApprovalId: string | null) {
-  const scoped = draft && location && validProducts && JSON.stringify(draft).length <= 65_536;
+type ScopedDraft = Awaited<ReturnType<typeof scopedDraft>>;
+
+function recoverDraft(scoped: ScopedDraft | null, expectedRevision: number, expectedApprovalId: string | null) {
+  const keep = scoped && JSON.stringify(scoped.draft).length <= 65_536;
   return fail(409, {
     expectedRevision,
     expectedApprovalId,
     staleReview: true,
-    ...(scoped ? { draft, location, reconcile: true } : {}),
+    ...(keep ? {
+      draft: scoped.draft,
+      location: scoped.location,
+      omittedProducts: scoped.omittedProducts,
+      omittedLocation: scoped.omittedLocation,
+      reconcile: true,
+    } : {}),
   });
 }
 
@@ -92,14 +111,15 @@ export const load: PageServerLoad = async ({ fetch, locals, parent, url }) => {
   const locationPage = nativePage(url, 'location');
   const productPage = nativePage(url, 'products');
   const draft = savedDraft(current);
-  const [locationRead, productRead, selectedLocations] = await Promise.all([
+  const [locationRead, productRead, visibleDraft] = await Promise.all([
     surface.modelPage(scopeModels.location, locals, locationPage.page, locationPage.search),
     surface.modelPage(scopeModels.product, locals, productPage.page, productPage.search),
-    draft?.locationId ? surface.modelRowsByIds(scopeModels.location, locals, [draft.locationId]) : [],
+    draft ? scopedDraft(draft, locals) : null,
   ]);
   return {
     setupOperationId: randomUUID(), active: !!current.active, approvalId: current.savedApprovalId, revision: current.revision,
-    draft, selectedLocation: labels(selectedLocations)[0],
+    draft: visibleDraft?.draft ?? null, selectedLocation: visibleDraft?.location,
+    omittedProducts: visibleDraft?.omittedProducts ?? 0, omittedLocation: visibleDraft?.omittedLocation ?? false,
     locations: labels(locationRead.rows), products: labels(productRead.rows),
     locationPage: { ...locationPage, more: locationRead.more, searchable: locationRead.searchable },
     productPage: { ...productPage, more: productRead.more, searchable: productRead.searchable },
@@ -156,17 +176,14 @@ export const actions: Actions = {
     if (!savedDraft(current)) return fail(409, { message: 'The existing stock bindings have different settings and cannot be edited together.' });
     const draft = parseDraft(form.get('draft'));
     if (!draft) {
-      if (stale) return staleDraft(null, undefined, false, expectedRevision, expectedApprovalId);
+      if (stale) return recoverDraft(null, expectedRevision, expectedApprovalId);
       return fail(400, { message: 'The stock settings are invalid. Enter units for up to 1,000 products.' });
     }
-    const { skuIds, location, products } = await draftReferences(draft, locals);
-    if (stale) return staleDraft(draft, location, products.length === skuIds.length, expectedRevision, expectedApprovalId);
-    const retry = { draft, location, expectedRevision, expectedApprovalId };
-    if (!location || !skuIds.length) return fail(400, { ...retry, message: 'Choose a stock location and enter a unit for at least one product.' });
-    if (products.length !== skuIds.length) {
-      const found = new Set(products.map(({ id }) => id));
-      return fail(400, { ...retry, unavailable: skuIds.filter((id) => !found.has(id)), message: 'One or more selected products are no longer available. Clear unavailable selections before reviewing again.' });
-    }
+    const scoped = await scopedDraft(draft, locals);
+    if (stale || scoped.omittedProducts || scoped.omittedLocation) return recoverDraft(scoped, expectedRevision, expectedApprovalId);
+    const { location, products } = scoped;
+    const retry = { draft: scoped.draft, location, expectedRevision, expectedApprovalId };
+    if (!location || !products.length) return fail(400, { ...retry, message: 'Choose a stock location and enter a unit for at least one product.' });
     const choices = nativeStockSelections();
     const sharedSettings = { targets: choices.map(({ recipeId, bindingId }) => ({ recipeId, bindingId })), value: draft };
     const response = await fetch(endpoint, {
@@ -174,12 +191,15 @@ export const actions: Actions = {
       headers: { 'content-type': 'application/json', origin: url.origin },
       body: JSON.stringify({ action: 'preview', choices, sharedSettings, expectedRevision, expectedApprovalId }),
     });
-    if (response.status === 409) return staleDraft(draft, location, true, expectedRevision, expectedApprovalId);
-    if (!response.ok) return fail(response.status, {
-      ...retry,
-      message: response.status === 413 ? 'The stock settings exceed the approval size limit. Shorten the units and review again.'
-        : 'The installed recipes could not be reviewed with these settings.',
-    });
+    if (!response.ok) {
+      const fresh = await scopedDraft(draft, locals);
+      if (response.status === 409 || fresh.omittedProducts || fresh.omittedLocation) return recoverDraft(fresh, expectedRevision, expectedApprovalId);
+      return fail(response.status, {
+        ...retry,
+        message: response.status === 413 ? 'The stock settings exceed the approval size limit. Shorten the units and review again.'
+          : 'The installed recipes could not be reviewed with these settings.',
+      });
+    }
     const proposed = await response.json();
     return {
       review: {
@@ -210,17 +230,17 @@ export const actions: Actions = {
     catch { return fail(400, { message: 'Review the operations again before approving.' }); }
     if (!Number.isSafeInteger(revision) || typeof digest !== 'string') return fail(400, { message: 'Review the operations again before approving.' });
     const expectedApprovalId = String(form.get('expectedApprovalId') ?? '') || null;
+    const draft = stockDraft(sharedSettings?.value);
+    if (!draft) return fail(400, { message: 'Review the operations again before approving.' });
+    const visible = await scopedDraft(draft, locals);
+    if (visible.omittedProducts || visible.omittedLocation) return recoverDraft(visible, revision, expectedApprovalId);
     const response = await fetch(endpoint, { method: 'POST', headers: { 'content-type': 'application/json', origin: url.origin }, body: JSON.stringify({ action: 'approve', revision, digest, choices: nativeStockSelections(), sharedSettings, expectedRevision: revision, expectedApprovalId }) });
     if (!response.ok) {
-      const draft = stockDraft(sharedSettings?.value);
-      if (response.status === 409) {
-        const references = draft && await draftReferences(draft, locals);
-        return staleDraft(draft, references?.location, !!references && references.products.length === references.skuIds.length, revision, expectedApprovalId);
-      }
-      const rows = draft?.locationId ? await host.recipeSurfaces?.modelRowsByIds(scopeModels.location, locals, [draft.locationId]) : [];
+      const scoped = await scopedDraft(draft, locals);
+      if (response.status === 409 || scoped.omittedProducts || scoped.omittedLocation) return recoverDraft(scoped, revision, expectedApprovalId);
       return fail(response.status, {
-        draft,
-        location: labels(rows ?? [])[0],
+        draft: scoped.draft,
+        location: scoped.location,
         expectedRevision: revision,
         expectedApprovalId,
         message: 'Approval could not be saved. Review the current operations again.',

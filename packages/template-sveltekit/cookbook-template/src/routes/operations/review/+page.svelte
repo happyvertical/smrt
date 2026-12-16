@@ -13,17 +13,19 @@ let { data, form }: PageProps = $props();
 
 const initial = untrack(() => form?.draft ?? data.draft);
 let units = $state<Record<string, string>>({ ...initial?.skuUnits });
-let locationId = $state(untrack(() => initial?.locationId || (data.locations.length === 1 && !data.locationPage.more && data.locationPage.page === 1 && !data.locationPage.search ? data.locations[0].id : '')));
+let locationId = $state(untrack(() => {
+  if (form?.omittedLocation ?? data.omittedLocation) return '';
+  return initial?.locationId || (data.locations.length === 1 && !data.locationPage.more && data.locationPage.page === 1 && !data.locationPage.search ? data.locations[0].id : '');
+}));
 let selectedLocation = $state<{ id: string; label: string } | undefined>(untrack(() => form?.location ?? data.selectedLocation));
 let expectedRevision = $state(untrack(() => form?.expectedRevision ?? data.revision));
 let expectedApprovalId = $state(untrack(() => form?.expectedRevision !== undefined ? form.expectedApprovalId : data.approvalId));
 let staleReview = $state(untrack(() => form?.staleReview === true));
-const canRecover = untrack(() => form?.reconcile === true);
+const recovered = untrack(() => form?.reconcile === true);
+const canRecover = $derived(recovered || !staleReview);
 let setupName = $state(untrack(() => form?.setupName ?? 'Main stock'));
-const unavailable = untrack(() => {
-  const ids = form && 'unavailable' in form ? form.unavailable : undefined;
-  return Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [];
-});
+let omittedProducts = $state(untrack(() => form?.omittedProducts ?? data.omittedProducts));
+let omittedLocation = $state(untrack(() => form?.omittedLocation ?? data.omittedLocation));
 const setupOperationId = untrack(() => form?.setupOperationId ?? data.setupOperationId);
 let ready = $state(false);
 $effect(() => { ready = true; });
@@ -40,6 +42,8 @@ function reconcileWithCurrent(useDraft: boolean) {
     units = { ...data.draft.skuUnits };
     locationId = data.draft.locationId;
     selectedLocation = data.selectedLocation;
+    omittedProducts = data.omittedProducts;
+    omittedLocation = data.omittedLocation;
   }
   expectedRevision = data.revision;
   expectedApprovalId = data.approvalId;
@@ -125,11 +129,19 @@ function selectLocation(event: Event) {
     {#if !data.products.length && data.productPage.page === 1 && !data.productPage.search}
       <p>{t(M['cookbook.native.missing_products'])}</p>
     {/if}
+    {#if omittedProducts || omittedLocation}
+      <div role="status">
+        {#if omittedProducts}<p>{t(M['cookbook.native.omitted_product_units'], { count: omittedProducts })}</p>{/if}
+        {#if omittedLocation}<p>{t(M['cookbook.native.omitted_stock_location'])}</p>{/if}
+      </div>
+    {/if}
     {#if !data.draft}
       <p role="alert">{t(M['cookbook.native.incompatible_stock_settings'])}</p>
     {:else if stale}
       {#if canRecover}
-        <p role="alert">{t(M['cookbook.native.reconcile_stock_settings'], { changed: changedUnits, removed: removedUnits })}</p>
+        <p role="alert">{omittedProducts || omittedLocation
+          ? t(M['cookbook.native.reconcile_unavailable_stock_settings'], { changed: changedUnits, removed: removedUnits })
+          : t(M['cookbook.native.reconcile_stock_settings'], { changed: changedUnits, removed: removedUnits })}</p>
         <Button type="button" onclick={() => reconcileWithCurrent(true)}>{t(M['cookbook.native.keep_stock_draft'])}</Button>
         <Button type="button" onclick={() => reconcileWithCurrent(false)}>{t(M['cookbook.native.use_current_stock_settings'])}</Button>
       {:else}
@@ -163,11 +175,6 @@ function selectLocation(event: Event) {
           <FormGroup label={item.label}>
             <Input name={`unit:${item.id}`} value={Object.hasOwn(units, item.id) ? units[item.id] : ''} oninput={(event) => updateUnit(item.id, event.currentTarget.value)} placeholder={t(M['cookbook.native.unit_example'])} />
           </FormGroup>
-        {/each}
-        {#each unavailable as id (id)}
-          {#if Object.hasOwn(units, id)}
-            <Button type="button" onclick={() => updateUnit(id, '')}>{t(M['cookbook.native.remove_unavailable'], { id })}</Button>
-          {/if}
         {/each}
         {#if tooManyUnits}<p role="alert">{t(M['cookbook.native.too_many_units'])}</p>{/if}
         <noscript>{t(M['cookbook.native.stock_requires_javascript'])}</noscript>
