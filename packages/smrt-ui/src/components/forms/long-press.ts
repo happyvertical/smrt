@@ -48,8 +48,8 @@ export interface LongPressOptions {
   onRelease?: (detail: LongPressDetail) => void;
   /** Handle an interrupted pointer separately; defaults to the release callback. */
   onInterrupted?: (detail: LongPressDetail) => void;
-  /** The pointer went down on a counted target (before the delay). */
-  onPressStart?: (detail: LongPressDetail) => void;
+  /** The pointer went down. The callback can cancel this press before it fires. */
+  onPressStart?: (detail: LongPressDetail, cancel: () => boolean) => void;
   /** A pending press ended without firing (a tap, a drag, a scroll). */
   onCancel?: () => void;
   /** Suppress the context menu during a tracked press. Default false. */
@@ -106,9 +106,10 @@ export function createLongPress(
   }
 
   function cancelPending() {
-    if (!timer) return;
+    if (!timer) return false;
     reset();
     options.onCancel?.();
+    return true;
   }
 
   function resolveTarget(event: PointerEvent): Element | null {
@@ -147,13 +148,15 @@ export function createLongPress(
         clientX: event.clientX,
         clientY: event.clientY,
       };
-      options.onPressStart?.(detail);
       const pressed = detail;
       timer = setTimeout(() => {
         timer = null;
         fired = true;
         options.onLongPress(pressed);
       }, options.delay ?? LONG_PRESS_DEFAULT_DELAY_MS);
+      options.onPressStart?.(pressed, () =>
+        detail === pressed ? cancelPending() : false,
+      );
     },
     handlePointerMove(event) {
       if (!timer || event.pointerId !== pointerId) return;

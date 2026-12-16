@@ -181,10 +181,14 @@ export function createFieldDictation(
   let initialDomValue: string | undefined;
   let sessionSelection: SavedSelection | null = null;
   let inserting = false;
+  let cancelPendingHold: (() => boolean) | null = null;
+  let pendingDraftMatches: (() => boolean) | null = null;
 
   function cancelDraft(): boolean {
+    const canceledHold = cancelPendingHold?.() ?? false;
+    cancelPendingHold = null;
     if (!activeInstance?.active && activeInstance?.state !== 'stopping')
-      return false;
+      return canceledHold;
     longPressSessionBehavior = null;
     activeInstance.dispose();
     activeInstance = null;
@@ -446,11 +450,28 @@ export function createFieldDictation(
       moveTolerance:
         opts?.longPressMoveTolerance ?? LONG_PRESS_DEFAULT_MOVE_TOLERANCE_PX,
       disabled: holdDisabled,
-      onPressStart: () => {
+      onPressStart: (_press, cancel) => {
+        if (opts?.protectDraft) {
+          cancelPendingHold = cancel;
+          const element = binding.getElement();
+          const domValue = element?.value;
+          const boundValue = binding.getValue?.();
+          pendingDraftMatches = () =>
+            element === binding.getElement() &&
+            element?.value === domValue &&
+            binding.getValue?.() === boundValue;
+        }
         primeReadyBeep();
       },
+      onCancel: () => {
+        cancelPendingHold = null;
+        pendingDraftMatches = null;
+      },
       onLongPress: () => {
-        if (!activeInstance || binding.isDisabled()) return;
+        const canStart = !opts?.protectDraft || pendingDraftMatches?.();
+        cancelPendingHold = null;
+        pendingDraftMatches = null;
+        if (!canStart || !activeInstance || binding.isDisabled()) return;
         if (!activeInstance.active) {
           longPressSessionBehavior = behavior;
           void activeInstance.start();

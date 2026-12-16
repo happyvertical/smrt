@@ -123,14 +123,19 @@ const dictation = $derived<DictationFieldOptions>({
 });
 let stored = $state.raw<{ key: string; fields: Set<string> } | null>(null);
 let speech = $state.raw<{
-  language: string;
+  scope: string;
   status: BrowserLocalSpeechStatus;
 } | null>(null);
 let installing = $state(false);
 let installFailed = $state(false);
 
+const speechScope = $derived(
+  dictationKey && !reading && eligible.length
+    ? JSON.stringify([dictationKey, language])
+    : null,
+);
 const speechStatus = $derived(
-  speech?.language === language ? speech.status : 'unavailable',
+  speech?.scope === speechScope ? speech.status : 'unavailable',
 );
 
 $effect(() => {
@@ -139,22 +144,16 @@ $effect(() => {
 });
 
 $effect(() => {
+  const scope = speechScope;
   const lang = language;
-  if (
-    !dictationKey ||
-    reading ||
-    !eligible.length ||
-    !window.isSecureContext ||
-    window.top !== window
-  )
-    return;
+  if (!scope || !window.isSecureContext || window.top !== window) return;
   let current = true;
   let pending = 0;
-  async function refresh() {
+  const refresh = async () => {
     const check = ++pending;
     const status = await browserLocalSpeechStatus(lang);
-    if (current && check === pending) speech = { language: lang, status };
-  }
+    if (current && check === pending) speech = { scope, status };
+  };
   void refresh();
   window.addEventListener('focus', refresh);
   return () => {
@@ -177,16 +176,16 @@ function pickField(name: string, checked: boolean) {
 }
 
 async function installLanguage() {
-  if (!dictationKey || speechStatus !== 'downloadable' || installing || saving)
-    return;
+  const scope = speechScope;
+  if (!scope || speechStatus !== 'downloadable' || installing || saving) return;
   const lang = language;
   installing = true;
   installFailed = false;
   try {
     const success = await installBrowserLocalSpeech(lang);
     const status = await browserLocalSpeechStatus(lang);
-    if (language === lang && dictationKey) {
-      speech = { language: lang, status };
+    if (speechScope === scope) {
+      speech = { scope, status };
       installFailed = !success && status !== 'available';
     }
   } finally {

@@ -534,8 +534,10 @@ export class Dictation {
         interimResults: true,
       });
     } catch (error) {
-      if (session === this.#session)
+      if (session === this.#session) {
+        this.#retireAbortableSource();
         this.#failOrRecord(error, 'start', session);
+      }
       return;
     }
     if (session !== this.#session || this.recording) return;
@@ -561,15 +563,20 @@ export class Dictation {
     this.#clearStopTimer();
     this.#stopTimer = setTimeout(
       () => {
-        if (session === this.#session && this.state === 'stopping')
+        if (session === this.#session && this.state === 'stopping') {
+          this.#retireAbortableSource();
           this.#idle();
+        }
       },
       this.#source?.stopTimeoutMs ?? this.#options.stopTimeoutMs ?? 1500,
     );
     try {
       await this.#source?.stop();
     } catch {
-      if (session === this.#session) this.#idle();
+      if (session === this.#session) {
+        this.#retireAbortableSource();
+        this.#idle();
+      }
     }
   }
 
@@ -1031,10 +1038,21 @@ export class Dictation {
     }
   }
 
+  #retireAbortableSource(): void {
+    const source = this.#source;
+    if (!source?.abort) return;
+    // Fence the old instance before abort(), which can itself emit events.
+    this.#source = null;
+    this.#sourcePromise = null;
+    for (const off of this.#unsubscribe) off();
+    this.#unsubscribe = [];
+    void source.abort().catch(() => undefined);
+  }
+
   #subscribe(source: DictationSpeechSource): void {
     this.#unsubscribe.push(
       source.onResult((result) => {
-        if (this.#disposed || this.recording) return;
+        if (source !== this.#source || this.#disposed || this.recording) return;
         if (!(this.active || this.state === 'stopping')) return;
         this.#heard = true;
         if (result.isFinal) {
@@ -1048,14 +1066,20 @@ export class Dictation {
         }
       }),
       source.onError((error) => {
-        if (this.#disposed || this.recording) return;
+        if (source !== this.#source || this.#disposed || this.recording) return;
         if (this.state === 'idle' || this.state === 'error') return;
         // Cut off after the person asked it to stop: that is the stop.
         if (
           this.state === 'stopping' &&
           classifyDictationError(error) === 'interrupted'
-        )
+        ) {
+          if (source.abort) {
+            this.#retireAbortableSource();
+            this.#idle();
+          }
           return;
+        }
+        this.#retireAbortableSource();
         if (this.active) {
           this.#failOrRecord(error, 'error', this.#session);
           return;
@@ -1063,7 +1087,7 @@ export class Dictation {
         this.#failWith(error, 'error');
       }),
       source.onEnd(() => {
-        if (this.#disposed || this.recording) return;
+        if (source !== this.#source || this.#disposed || this.recording) return;
         if (this.state === 'error' || this.state === 'idle') return;
         if (this.state === 'stopping') {
           this.#idle();
@@ -1093,7 +1117,7 @@ export class Dictation {
     if (source.onStart) {
       this.#unsubscribe.push(
         source.onStart(() => {
-          if (this.recording) return;
+          if (source !== this.#source || this.recording) return;
           if (!this.#disposed && this.state === 'starting') {
             this.#listening();
             return;

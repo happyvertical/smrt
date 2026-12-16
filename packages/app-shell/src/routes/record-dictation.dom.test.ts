@@ -1,4 +1,5 @@
 import { mount, tick, unmount } from 'svelte';
+import { createClassComponent } from 'svelte/legacy';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { Description } from '#lib/ui/types.js';
 import { description } from '../test/draft-fixtures.ts';
@@ -12,6 +13,7 @@ vi.mock('$app/navigation', () => ({
 
 let available: string;
 let instances: LocalRecognition[];
+let deferNativeEnd: boolean;
 let fetchMock: ReturnType<typeof vi.fn>;
 let component: ReturnType<typeof mount> | undefined;
 let target: HTMLDivElement;
@@ -34,7 +36,9 @@ class LocalRecognition {
     instances.push(this);
     this.onstart?.();
   });
-  stop = vi.fn(() => this.onend?.());
+  stop = vi.fn(() => {
+    if (!deferNativeEnd) this.onend?.();
+  });
   abort = vi.fn(() => this.onend?.());
 
   hear(text: string) {
@@ -168,6 +172,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   available = 'available';
   instances = [];
+  deferNativeEnd = false;
   fetchMock = vi.fn(async () => Response.json({ id: 'row-1' }));
   vi.stubGlobal('fetch', fetchMock);
   vi.stubGlobal('SpeechRecognition', LocalRecognition);
@@ -298,6 +303,139 @@ it('keeps the edit draft on Escape, blur, pointer cancellation, denial and inter
   stale?.onend?.();
   expect(name.value).toBe('owner edit');
   expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it('invalidates a pending hold on Escape, blur or a draft edit before recognition', async () => {
+  vi.useFakeTimers();
+  await route();
+  await enableName();
+  const name = input('name');
+  const cancel = [
+    () =>
+      name.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+      ),
+    () => input('notes').focus(),
+    () => {
+      name.value = 'edit while holding';
+      name.dispatchEvent(new Event('input', { bubbles: true }));
+    },
+    () => {
+      name.value = 'programmatic edit while holding';
+    },
+  ];
+  for (const interrupt of cancel) {
+    name.focus();
+    pointer(name, 'pointerdown');
+    await vi.advanceTimersByTimeAsync(150);
+    interrupt();
+    await vi.advanceTimersByTimeAsync(400);
+    await settle();
+    expect(instances).toHaveLength(0);
+    pointer(window, 'pointerup');
+  }
+  await hold(name);
+  expect(instances).toHaveLength(1);
+});
+
+it.each([
+  'timeout',
+  'error',
+])('retires failed native capture after %s and ignores its late callbacks after restarting', async (failure) => {
+  vi.useFakeTimers();
+  await route();
+  await enableName();
+  const name = input('name');
+  name.focus();
+  deferNativeEnd = true;
+  await hold(name);
+  const stale = instances[0];
+  stale.hear('old words');
+  pointer(window, 'pointerup');
+  expect(stale.stop).toHaveBeenCalledOnce();
+  if (failure === 'timeout') await vi.advanceTimersByTimeAsync(1501);
+  else stale.onerror?.({ error: 'not-allowed' });
+  expect(stale.abort).toHaveBeenCalledOnce();
+
+  name.value = 'new draft';
+  name.dispatchEvent(new Event('input', { bubbles: true }));
+  await settle();
+  name.setSelectionRange(0, 9);
+  await hold(name);
+  const current = instances[1];
+  expect(current).toBeDefined();
+  stale.hear('stale callback');
+  stale.onend?.();
+  await settle();
+  expect(mic()?.dataset.dictationState).toBe('listening');
+  expect(name.value).toBe('new draft');
+
+  current.hear('fresh words');
+  deferNativeEnd = false;
+  pointer(window, 'pointerup');
+  await settle();
+  expect(name.value).toBe('fresh words');
+  expect(fetchMock).not.toHaveBeenCalled();
+});
+
+it('keeps the field and its active capture across an equal layout reload and cancels on scope loss', async () => {
+  vi.useFakeTimers();
+  const data = {
+    description: formDescription(),
+    model: 'Customer',
+    recordDictationScope: 'local-owner',
+    references: {},
+    referenceLinks: {},
+    related: [],
+    relatedReferences: {},
+    record: { id: 'row-1', name: 'hello there world' },
+  };
+  const page = createClassComponent({
+    component: EditRecord,
+    target,
+    props: { data } as never,
+  });
+  try {
+    button('Edit').click();
+    await settle();
+    await enableName();
+    const panel = disclosure();
+    const name = input('name');
+    name.focus();
+    name.setSelectionRange(6, 11);
+    await hold(name);
+    const capture = instances[0];
+    const checks = LocalRecognition.available.mock.calls.length;
+
+    page.$set({
+      data: {
+        ...data,
+        description: structuredClone(data.description),
+        record: { ...data.record },
+      },
+    } as never);
+    await settle();
+    expect(input('name')).toBe(name);
+    expect(disclosure()).toBe(panel);
+    expect(panel?.open).toBe(true);
+    expect(document.activeElement).toBe(name);
+    expect([name.selectionStart, name.selectionEnd]).toEqual([6, 11]);
+    expect(mic()?.dataset.dictationState).toBe('listening');
+    expect(capture.abort).not.toHaveBeenCalled();
+    expect(LocalRecognition.available).toHaveBeenCalledTimes(checks);
+
+    page.$set({ data: { ...data, recordDictationScope: null } } as never);
+    await settle();
+    expect(input('name')).not.toBe(name);
+    expect(mic()).toBeNull();
+    expect(disclosure()).toBeNull();
+    expect(capture.abort).toHaveBeenCalledOnce();
+    capture.hear('late');
+    capture.onend?.();
+    expect(input('name').value).toBe(data.record.name);
+  } finally {
+    page.$destroy();
+  }
 });
 
 it('drops late speech after a programmatic value update or a route change', async () => {

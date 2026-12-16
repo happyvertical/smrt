@@ -297,10 +297,8 @@ export function createBrowserSpeechSource(
         checking = false;
         commit = false;
         finalParts = [];
-        if (starting || listening) {
-          stopRequested = true;
-          recognition.abort();
-        }
+        stopRequested = true;
+        if (starting || listening) recognition.abort();
       },
       onResult(callback) {
         resultListeners.add(callback);
