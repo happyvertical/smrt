@@ -132,6 +132,37 @@ const plan = (env: Record<string, string>) => {
   }
 };
 
+describe('consumer app build selection', () => {
+  it('defaults to SMRT build and opts in to one fixed caller script before bundling', () => {
+    expect(text).toMatch(
+      /^ {6}use_package_build_script:\n {8}description: >-\n(?: {10}[^\n]+\n)+ {8}type: boolean\n {8}default: false$/m,
+    );
+    const build = job('build');
+    const standard = build.steps.find((step) => step.name === 'Build the app');
+    const script = build.steps.find(
+      (step) => step.name === "Build the app with the caller's package script",
+    );
+    expect(standard?.body).toContain(
+      `if: \${{ !inputs.use_package_build_script }}`,
+    );
+    expect(standard?.body).toContain(
+      'run: pnpm --dir "$APP_DIR" exec smrt app build',
+    );
+    expect(script?.body).toContain('if: inputs.use_package_build_script');
+    expect(script?.body).toContain(`APP_DIR: \${{ inputs.app_dir }}`);
+    const command = script?.body.split('        run: >-\n')[1]?.trim();
+    expect(command?.replace(/\s+/g, ' ')).toBe(
+      'pnpm --dir "$APP_DIR" --config.verify-deps-before-run=false --config.enable-pre-post-scripts=false run build',
+    );
+    expect(build.body.indexOf(script?.body ?? '')).toBeLessThan(
+      build.body.indexOf('- name: Bundle the runtime'),
+    );
+    for (const other of jobs.filter((candidate) => candidate !== build)) {
+      expect(other.body).not.toContain('use_package_build_script');
+    }
+  });
+});
+
 describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
   it('has the jobs plan, release-preflight, build, sign, the Windows legs and publish', () => {
     expect(jobs.map((j) => j.id)).toEqual([

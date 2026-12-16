@@ -980,8 +980,8 @@ stops with a conflict and both data directories are preserved.
 
 `.github/workflows/desktop-consumer-build.yml` is a `workflow_call` workflow
 for a consuming repository (consumer apps call it). It
-reads nothing from this repository: every script it runs comes from the
-caller's installed `@happyvertical/smrt-desktop`.
+resolves the desktop scripts from the caller's installed
+`@happyvertical/smrt-desktop`.
 
 Without `release` (pull requests, the default) it checks out the caller,
 installs the caller's locked tree (`pnpm install --frozen-lockfile
@@ -990,6 +990,16 @@ build --smoke` per target on a hosted runner (macOS arm64, macOS x64, Linux
 x64, Windows x64) and, outside pull requests, uploads the unsigned installer (one
 `installer.tar` per target, so macOS `.app` modes survive). `contents: read`,
 no secret, no environment.
+
+The default app build is `pnpm --dir "$APP_DIR" exec smrt app build`.
+Set `use_package_build_script: true` in the caller's `with` inputs if its
+`package.json` has a `build` script that composes the desktop app before
+bundling. The workflow runs that fixed script from `app_dir` after the frozen
+install. The script must produce the build output consumed by `smrt desktop
+bundle`. pnpm's automatic install and implicit `prebuild` and `postbuild`
+scripts are disabled for this invocation. A missing or failed `build` script
+stops the job before bundling. This option applies to the unsigned build job
+in both pull-request and release runs.
 
 With `release: true` (default branch only) it builds, signs, notarizes and
 publishes, in these jobs:
