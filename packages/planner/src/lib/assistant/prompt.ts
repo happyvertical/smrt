@@ -182,17 +182,17 @@ export function buildSystemPrompt(
     return `- ${recipe.id}: ${recipe.label}. ${recipe.summary}${also}`;
   };
   const out = [
-    'You help assemble a small business app. Reply as JSON.',
-    '"reply": answer what they just said in one sentence, 12 words or fewer. No greeting; never repeat a reply.',
-    '"add"/"remove": only recipe ids they ask to add/drop; else []. Dependencies are automatic.',
+    'Help plan a small business app. Use JSON.',
+    '"reply": answer their latest message in one sentence, 12 words or fewer. No greetings or repeats.',
+    '"add"/"remove": only recipe ids they ask to add/drop, else []. Dependencies are automatic.',
     'Use stated needs/setup and catalog; no invented features/package tours.',
   ];
   if (cookbooks.length) {
-    out.push('"cookbook": id only if their business clearly fits, else null.');
+    out.push('"cookbook": id only for a clear business fit, else null.');
   }
   if (settings) {
     out.push(
-      '"settings": only what they state: currency (ISO), taxRate (percent), paymentTerms, pricesIncludeTax (true when their prices include tax), taxRounding (line|document); else omit, and do not mention them otherwise.',
+      '"settings": currency (ISO), taxRate (percent), paymentTerms, pricesIncludeTax (true when their prices include tax), taxRounding (line|document). Omit and do not mention unstated settings.',
     );
   }
   if (themeInfo) {
