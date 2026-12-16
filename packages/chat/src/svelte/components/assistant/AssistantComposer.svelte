@@ -13,6 +13,7 @@ import {
   Dictation,
   DictationButton,
   type DictationSourceProvider,
+  type DictationSpeechSource,
   DictationStatus,
   type DictationTranscribe,
   type HandsFreeCaptureFactory,
@@ -183,13 +184,20 @@ function cancelAutoSend() {
 
 // One dictation per composer; the source is read when listening starts.
 const dictation = new Dictation({
-  source: () => {
-    if (!dictationSource)
-      throw new Error(
-        t(L['chat.assistantcomposer.speech_input_is_not_available']),
-      );
-    return dictationSource();
-  },
+  source: Object.assign(
+    () => {
+      if (!dictationSource)
+        throw new Error(
+          t(L['chat.assistantcomposer.speech_input_is_not_available']),
+        );
+      return dictationSource();
+    },
+    {
+      // Retiring an interrupted capture must reach the host's provider cache.
+      invalidate: (retired: DictationSpeechSource) =>
+        dictationSource?.invalidate?.(retired),
+    },
+  ),
   onText: (text) => {
     // A new sentence (re)arms the send-on-pause countdown.
     sendDictated = true;
