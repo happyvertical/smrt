@@ -1,5 +1,18 @@
 # @happyvertical/smrt-personas
 
+## 0.79.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.79.1
+  - @happyvertical/smrt-agents@0.79.1
+  - @happyvertical/smrt-messages@0.79.1
+  - @happyvertical/smrt-prompts@0.79.1
+  - @happyvertical/smrt-tenancy@0.79.1
+  - @happyvertical/smrt-users@0.79.1
+  - @happyvertical/smrt-ui@0.79.1
+
 ## 0.79.0
 
 ### Patch Changes
