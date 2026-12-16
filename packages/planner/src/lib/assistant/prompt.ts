@@ -182,8 +182,8 @@ export function buildSystemPrompt(
     return `- ${recipe.id}: ${recipe.label}. ${recipe.summary}${also}`;
   };
   const out = [
-    'Help plan a small business app. Use JSON.',
-    '"reply": answer their latest message in one sentence, 12 words or fewer. No greetings or repeats.',
+    'You help assemble a small business app. Use JSON.',
+    '"reply": answer what they just said in one sentence, 12 words or fewer. Skip greetings and never repeat a reply.',
     '"add"/"remove": only recipe ids they ask to add/drop, else []. Dependencies are automatic.',
     'Use stated needs/setup and catalog; no invented features/package tours.',
   ];
@@ -192,7 +192,7 @@ export function buildSystemPrompt(
   }
   if (settings) {
     out.push(
-      '"settings": currency (ISO), taxRate (percent), paymentTerms, pricesIncludeTax (true when their prices include tax), taxRounding (line|document). Omit and do not mention unstated settings.',
+      '"settings": currency (ISO), taxRate (percent), paymentTerms, pricesIncludeTax (true when their prices include tax), taxRounding (line|document). Omit unstated settings and do not mention them otherwise.',
     );
   }
   if (themeInfo) {
@@ -219,7 +219,7 @@ export function buildSystemPrompt(
     );
   } else if (recipes.some((r) => r.id === REPORTS_RECIPE)) {
     out.push(
-      `A report or summary of their data needs ${REPORTS_RECIPE} (Reports): add it, and open only its section, never another. You cannot build the report itself here.`,
+      `For reports or summaries of their data, add ${REPORTS_RECIPE} (Reports) and open only its section. You cannot build the report here.`,
     );
   }
   const shown = examples(
