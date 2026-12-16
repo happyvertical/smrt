@@ -86,6 +86,16 @@ const DECLARED_WIDENINGS: Record<
   'messages:Email': { api: ['create', 'update', 'delete'] },
   'messages:SlackMessage': { api: ['create'] },
   'messages:Tweet': { api: ['create'] },
+  'projects:PullRequest': {
+    api: ['list', 'get', 'create', 'update'],
+    mcp: ['list', 'get', 'sync'],
+    cli: ['list', 'get', 'sync'],
+  },
+  'projects:WorkItem': {
+    api: ['list', 'get'],
+    mcp: ['list', 'get', 'sync', 'incorporateFeedback'],
+    cli: ['list', 'get', 'sync', 'incorporateFeedback', 'rollback'],
+  },
 };
 
 interface ManifestObject {

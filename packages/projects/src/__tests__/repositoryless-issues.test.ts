@@ -4,6 +4,7 @@
  */
 
 import { getTestDatabase } from '@happyvertical/smrt-core';
+import { withTenant } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { CommentCollection } from '../collections/Comments';
@@ -11,6 +12,10 @@ import { IssueCollection } from '../collections/Issues';
 import { ProjectCollection } from '../collections/Projects';
 import { RepositoryCollection } from '../collections/Repositories';
 import { Label } from '../models/Label';
+
+const FIXTURE_TENANT = '74014ca3-18ec-4e3f-b063-e1279748c25f';
+const tenantIt = (title: string, run: () => Promise<void>) =>
+  it(title, () => withTenant({ tenantId: FIXTURE_TENANT }, run));
 
 describe('repository-less issues and labels', () => {
   let db: DatabaseInterface;
@@ -25,12 +30,15 @@ describe('repository-less issues and labels', () => {
 
   async function seedProject() {
     const projects = await ProjectCollection.create({ db });
-    const project = await projects.create({ title: 'Kitchen remodel' });
+    const project = await projects.create({
+      tenantId: FIXTURE_TENANT,
+      title: 'Kitchen remodel',
+    });
     await project.save();
     return project;
   }
 
-  it('saves an Issue that belongs only to a Project', async () => {
+  tenantIt('saves an Issue that belongs only to a Project', async () => {
     const project = await seedProject();
     const issues = await IssueCollection.create({ db });
     const issue = await issues.create({
@@ -46,42 +54,55 @@ describe('repository-less issues and labels', () => {
     expect((await issues.findByProject(project.id as string)).length).toBe(1);
   });
 
-  it('allows several repository-less issues sharing number 0', async () => {
-    const project = await seedProject();
-    const issues = await IssueCollection.create({ db });
-    for (const title of ['one', 'two', 'three']) {
+  tenantIt(
+    'allows several repository-less issues sharing number 0',
+    async () => {
+      const project = await seedProject();
+      const issues = await IssueCollection.create({ db });
+      for (const title of ['one', 'two', 'three']) {
+        await (
+          await issues.create({ projectId: project.id as string, title })
+        ).save();
+      }
+      expect((await issues.findByProject(project.id as string)).length).toBe(3);
+    },
+  );
+
+  tenantIt(
+    'keeps repository-backed issues working beside project-native ones',
+    async () => {
+      const project = await seedProject();
+      const repos = await RepositoryCollection.create({ db });
+      const repo = await repos.create({
+        tenantId: FIXTURE_TENANT,
+        owner: 'acme',
+        name: 'widgets',
+      });
+      await repo.save();
+      const issues = await IssueCollection.create({ db });
       await (
-        await issues.create({ projectId: project.id as string, title })
+        await issues.create({
+          repositoryId: repo.id as string,
+          projectId: project.id as string,
+          number: 7,
+          title: 'backed',
+        })
       ).save();
-    }
-    expect((await issues.findByProject(project.id as string)).length).toBe(3);
-  });
+      await (
+        await issues.create({
+          projectId: project.id as string,
+          title: 'native',
+        })
+      ).save();
 
-  it('keeps repository-backed issues working beside project-native ones', async () => {
-    const project = await seedProject();
-    const repos = await RepositoryCollection.create({ db });
-    const repo = await repos.create({ owner: 'acme', name: 'widgets' });
-    await repo.save();
-    const issues = await IssueCollection.create({ db });
-    await (
-      await issues.create({
-        repositoryId: repo.id as string,
-        projectId: project.id as string,
-        number: 7,
-        title: 'backed',
-      })
-    ).save();
-    await (
-      await issues.create({ projectId: project.id as string, title: 'native' })
-    ).save();
+      const found = await issues.findByNumber(repo.id as string, 7);
+      expect(found?.title).toBe('backed');
+      expect(found?.hasRepository()).toBe(true);
+      expect((await issues.findByProject(project.id as string)).length).toBe(2);
+    },
+  );
 
-    const found = await issues.findByNumber(repo.id as string, 7);
-    expect(found?.title).toBe('backed');
-    expect(found?.hasRepository()).toBe(true);
-    expect((await issues.findByProject(project.id as string)).length).toBe(2);
-  });
-
-  it('runs lifecycle methods locally without a provider', async () => {
+  tenantIt('runs lifecycle methods locally without a provider', async () => {
     const project = await seedProject();
     const issues = await IssueCollection.create({ db });
     const issue = await issues.create({
@@ -112,7 +133,7 @@ describe('repository-less issues and labels', () => {
     expect((await comments.list({})).length).toBe(1);
   });
 
-  it('saves a Label scoped only to a Project', async () => {
+  tenantIt('saves a Label scoped only to a Project', async () => {
     const project = await seedProject();
     const label = new Label({
       db,

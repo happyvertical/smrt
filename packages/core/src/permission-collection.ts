@@ -3,9 +3,8 @@
  * (`<collection>.<action>`).
  *
  * One source for every path that checks an operation permission: the
- * generated SvelteKit CRUD, action and sync-apply routes (from the scanned
- * manifest) and the runtime REST server (from the registry). Pure: it reads
- * only the definition it is given.
+ * generated SvelteKit CRUD, action and sync-apply routes, runtime REST, and
+ * the Users permission catalog.
  */
 
 import type { SmartObjectDefinition } from './scanner/types.js';
@@ -17,19 +16,25 @@ export type PermissionCollectionSource = Pick<
 > & { decoratorConfig?: unknown };
 
 /**
- * The collection segment of generated operation permission slugs. Mirrors the
- * smrt-users `PermissionCatalogService` derivation: an explicit
- * `@smrt({ collection })` wins, then the manifest collection. A hosted STI
- * subclass moved to its own route collection keeps the STI base's slugs through
- * `permissionCollection` (#3770).
+ * Resolve the permission prefix independently of the physical collection.
+ * The manifest override preserves hosted STI behavior (#3770). A static
+ * decorator override can also retain existing grants when a route moves.
  */
 export function resolvePermissionCollection(
   objectDef: PermissionCollectionSource,
 ): string {
   if (objectDef.permissionCollection) return objectDef.permissionCollection;
-  const configured = (
-    objectDef.decoratorConfig as { collection?: unknown } | undefined
-  )?.collection;
+  const config = objectDef.decoratorConfig as
+    | { collection?: unknown; permissionCollection?: unknown }
+    | undefined;
+  if (config?.permissionCollection !== undefined) {
+    const override = config.permissionCollection;
+    if (typeof override !== 'string' || !/^[a-z][a-z0-9_-]*$/.test(override)) {
+      throw new Error('permissionCollection must be a collection slug');
+    }
+    return override;
+  }
+  const configured = config?.collection;
   return typeof configured === 'string' && configured.length > 0
     ? configured
     : objectDef.collection;

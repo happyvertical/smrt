@@ -134,11 +134,12 @@
     "@happyvertical/smrt-profiles:ProfileRelationshipType",
     "@happyvertical/smrt-profiles:ProfileType",
     "@happyvertical/smrt-projects:Comment",
-    "@happyvertical/smrt-projects:Issue",
     "@happyvertical/smrt-projects:Label",
     "@happyvertical/smrt-projects:Project",
     "@happyvertical/smrt-projects:ProjectIntegration",
+    "@happyvertical/smrt-projects:PullRequest",
     "@happyvertical/smrt-projects:Repository",
+    "@happyvertical/smrt-projects:WorkItem",
     "@happyvertical/smrt-properties:Property",
     "@happyvertical/smrt-properties:Zone",
     "@happyvertical/smrt-reports:RuntimeReport",
@@ -8999,8 +9000,8 @@
     },
     {
       "objectRef": "@happyvertical/smrt-projects:Comment",
-      "field": "issueId",
-      "labelKey": "projects.fields.Comment.issueId.label",
+      "field": "pullRequestId",
+      "labelKey": "projects.fields.Comment.pullRequestId.label",
       "synthetic": false
     },
     {
@@ -9016,99 +9017,9 @@
       "synthetic": false
     },
     {
-      "objectRef": "@happyvertical/smrt-projects:Issue",
-      "field": "assignees",
-      "labelKey": "projects.fields.Issue.assignees.label",
-      "synthetic": false
-    },
-    {
-      "objectRef": "@happyvertical/smrt-projects:Issue",
-      "field": "author",
-      "labelKey": "projects.fields.Issue.author.label",
-      "synthetic": false
-    },
-    {
-      "objectRef": "@happyvertical/smrt-projects:Issue",
-      "field": "body",
-      "labelKey": "projects.fields.Issue.body.label",
-      "synthetic": false
-    },
-    {
-      "objectRef": "@happyvertical/smrt-projects:Issue",
-      "field": "commentsCount",
-      "labelKey": "projects.fields.Issue.commentsCount.label",
-      "synthetic": false
-    },
-    {
-      "objectRef": "@happyvertical/smrt-projects:Issue",
-      "field": "created_at",
-      "labelKey": "projects.fields.Issue.created_at.label",
-      "synthetic": false
-    },
-    {
-      "objectRef": "@happyvertical/smrt-projects:Issue",
-      "field": "labels",
-      "labelKey": "projects.fields.Issue.labels.label",
-      "synthetic": false
-    },
-    {
-      "objectRef": "@happyvertical/smrt-projects:Issue",
-      "field": "lastSyncedAt",
-      "labelKey": "projects.fields.Issue.lastSyncedAt.label",
-      "synthetic": false
-    },
-    {
-      "objectRef": "@happyvertical/smrt-projects:Issue",
-      "field": "nodeId",
-      "labelKey": "projects.fields.Issue.nodeId.label",
-      "synthetic": false
-    },
-    {
-      "objectRef": "@happyvertical/smrt-projects:Issue",
-      "field": "number",
-      "labelKey": "projects.fields.Issue.number.label",
-      "synthetic": false
-    },
-    {
-      "objectRef": "@happyvertical/smrt-projects:Issue",
-      "field": "originalBody",
-      "labelKey": "projects.fields.Issue.originalBody.label",
-      "synthetic": false
-    },
-    {
-      "objectRef": "@happyvertical/smrt-projects:Issue",
-      "field": "projectId",
-      "labelKey": "projects.fields.Issue.projectId.label",
-      "synthetic": false
-    },
-    {
-      "objectRef": "@happyvertical/smrt-projects:Issue",
-      "field": "repositoryId",
-      "labelKey": "projects.fields.Issue.repositoryId.label",
-      "synthetic": false
-    },
-    {
-      "objectRef": "@happyvertical/smrt-projects:Issue",
-      "field": "state",
-      "labelKey": "projects.fields.Issue.state.label",
-      "synthetic": false
-    },
-    {
-      "objectRef": "@happyvertical/smrt-projects:Issue",
-      "field": "synthesisCount",
-      "labelKey": "projects.fields.Issue.synthesisCount.label",
-      "synthetic": false
-    },
-    {
-      "objectRef": "@happyvertical/smrt-projects:Issue",
-      "field": "title",
-      "labelKey": "projects.fields.Issue.title.label",
-      "synthetic": false
-    },
-    {
-      "objectRef": "@happyvertical/smrt-projects:Issue",
-      "field": "updated_at",
-      "labelKey": "projects.fields.Issue.updated_at.label",
+      "objectRef": "@happyvertical/smrt-projects:Comment",
+      "field": "workItemId",
+      "labelKey": "projects.fields.Comment.workItemId.label",
       "synthetic": false
     },
     {
@@ -9232,6 +9143,156 @@
       "synthetic": false
     },
     {
+      "objectRef": "@happyvertical/smrt-projects:PullRequest",
+      "field": "additions",
+      "labelKey": "projects.fields.PullRequest.additions.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:PullRequest",
+      "field": "assignees",
+      "labelKey": "projects.fields.PullRequest.assignees.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:PullRequest",
+      "field": "author",
+      "labelKey": "projects.fields.PullRequest.author.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:PullRequest",
+      "field": "baseRef",
+      "labelKey": "projects.fields.PullRequest.baseRef.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:PullRequest",
+      "field": "body",
+      "labelKey": "projects.fields.PullRequest.body.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:PullRequest",
+      "field": "changedFiles",
+      "labelKey": "projects.fields.PullRequest.changedFiles.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:PullRequest",
+      "field": "commentsCount",
+      "labelKey": "projects.fields.PullRequest.commentsCount.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:PullRequest",
+      "field": "created_at",
+      "labelKey": "projects.fields.PullRequest.created_at.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:PullRequest",
+      "field": "deletions",
+      "labelKey": "projects.fields.PullRequest.deletions.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:PullRequest",
+      "field": "draft",
+      "labelKey": "projects.fields.PullRequest.draft.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:PullRequest",
+      "field": "headRef",
+      "labelKey": "projects.fields.PullRequest.headRef.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:PullRequest",
+      "field": "labels",
+      "labelKey": "projects.fields.PullRequest.labels.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:PullRequest",
+      "field": "lastSyncedAt",
+      "labelKey": "projects.fields.PullRequest.lastSyncedAt.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:PullRequest",
+      "field": "mergeable",
+      "labelKey": "projects.fields.PullRequest.mergeable.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:PullRequest",
+      "field": "merged",
+      "labelKey": "projects.fields.PullRequest.merged.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:PullRequest",
+      "field": "mergedAt",
+      "labelKey": "projects.fields.PullRequest.mergedAt.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:PullRequest",
+      "field": "nodeId",
+      "labelKey": "projects.fields.PullRequest.nodeId.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:PullRequest",
+      "field": "number",
+      "labelKey": "projects.fields.PullRequest.number.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:PullRequest",
+      "field": "originalBody",
+      "labelKey": "projects.fields.PullRequest.originalBody.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:PullRequest",
+      "field": "projectId",
+      "labelKey": "projects.fields.PullRequest.projectId.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:PullRequest",
+      "field": "repositoryId",
+      "labelKey": "projects.fields.PullRequest.repositoryId.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:PullRequest",
+      "field": "state",
+      "labelKey": "projects.fields.PullRequest.state.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:PullRequest",
+      "field": "synthesisCount",
+      "labelKey": "projects.fields.PullRequest.synthesisCount.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:PullRequest",
+      "field": "title",
+      "labelKey": "projects.fields.PullRequest.title.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:PullRequest",
+      "field": "updated_at",
+      "labelKey": "projects.fields.PullRequest.updated_at.label",
+      "synthetic": false
+    },
+    {
       "objectRef": "@happyvertical/smrt-projects:Repository",
       "field": "archived",
       "labelKey": "projects.fields.Repository.archived.label",
@@ -9349,6 +9410,120 @@
       "objectRef": "@happyvertical/smrt-projects:Repository",
       "field": "url",
       "labelKey": "projects.fields.Repository.url.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:WorkItem",
+      "field": "assignees",
+      "labelKey": "projects.fields.WorkItem.assignees.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:WorkItem",
+      "field": "author",
+      "labelKey": "projects.fields.WorkItem.author.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:WorkItem",
+      "field": "body",
+      "labelKey": "projects.fields.WorkItem.body.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:WorkItem",
+      "field": "commentsCount",
+      "labelKey": "projects.fields.WorkItem.commentsCount.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:WorkItem",
+      "field": "created_at",
+      "labelKey": "projects.fields.WorkItem.created_at.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:WorkItem",
+      "field": "labels",
+      "labelKey": "projects.fields.WorkItem.labels.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:WorkItem",
+      "field": "lastSyncedAt",
+      "labelKey": "projects.fields.WorkItem.lastSyncedAt.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:WorkItem",
+      "field": "neededBy",
+      "labelKey": "projects.fields.WorkItem.neededBy.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:WorkItem",
+      "field": "nodeId",
+      "labelKey": "projects.fields.WorkItem.nodeId.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:WorkItem",
+      "field": "number",
+      "labelKey": "projects.fields.WorkItem.number.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:WorkItem",
+      "field": "originalBody",
+      "labelKey": "projects.fields.WorkItem.originalBody.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:WorkItem",
+      "field": "priority",
+      "labelKey": "projects.fields.WorkItem.priority.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:WorkItem",
+      "field": "projectId",
+      "labelKey": "projects.fields.WorkItem.projectId.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:WorkItem",
+      "field": "repositoryId",
+      "labelKey": "projects.fields.WorkItem.repositoryId.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:WorkItem",
+      "field": "state",
+      "labelKey": "projects.fields.WorkItem.state.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:WorkItem",
+      "field": "synthesisCount",
+      "labelKey": "projects.fields.WorkItem.synthesisCount.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:WorkItem",
+      "field": "title",
+      "labelKey": "projects.fields.WorkItem.title.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:WorkItem",
+      "field": "updated_at",
+      "labelKey": "projects.fields.WorkItem.updated_at.label",
+      "synthetic": false
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:WorkItem",
+      "field": "version",
+      "labelKey": "projects.fields.WorkItem.version.label",
       "synthetic": false
     },
     {
@@ -16305,12 +16480,12 @@
     "@happyvertical/smrt-profiles:ProfileRelationshipType",
     "@happyvertical/smrt-profiles:ProfileType",
     "@happyvertical/smrt-projects:Comment",
-    "@happyvertical/smrt-projects:Issue",
     "@happyvertical/smrt-projects:Label",
     "@happyvertical/smrt-projects:Project",
     "@happyvertical/smrt-projects:ProjectIntegration",
     "@happyvertical/smrt-projects:PullRequest",
     "@happyvertical/smrt-projects:Repository",
+    "@happyvertical/smrt-projects:WorkItem",
     "@happyvertical/smrt-properties:Property",
     "@happyvertical/smrt-properties:Zone",
     "@happyvertical/smrt-reports:RuntimeReport",
@@ -16600,7 +16775,6 @@
     "@happyvertical/smrt-profiles:ProfileRelationshipType",
     "@happyvertical/smrt-profiles:ProfileType",
     "@happyvertical/smrt-projects:Comment",
-    "@happyvertical/smrt-projects:Issue",
     "@happyvertical/smrt-projects:Label",
     "@happyvertical/smrt-projects:Project",
     "@happyvertical/smrt-projects:ProjectBoard",
@@ -16608,6 +16782,9 @@
     "@happyvertical/smrt-projects:ProjectRepository",
     "@happyvertical/smrt-projects:PullRequest",
     "@happyvertical/smrt-projects:Repository",
+    "@happyvertical/smrt-projects:WorkItem",
+    "@happyvertical/smrt-projects:WorkItemAssignment",
+    "@happyvertical/smrt-projects:WorkItemWorkflowPlacement",
     "@happyvertical/smrt-properties:Property",
     "@happyvertical/smrt-properties:Zone",
     "@happyvertical/smrt-reports:RuntimeReport",
@@ -16983,6 +17160,18 @@
       "child": "@happyvertical/smrt-sites:ProjectDomain",
       "singular": "sites.models.ProjectDomain.contexts.projects.models.Project.label",
       "plural": "sites.models.ProjectDomain.contexts.projects.models.Project.plural_label"
+    },
+    {
+      "parent": "@happyvertical/smrt-projects:WorkItem",
+      "child": "@happyvertical/smrt-projects:WorkItemAssignment",
+      "singular": "projects.models.WorkItemAssignment.contexts.projects.models.WorkItem.label",
+      "plural": "projects.models.WorkItemAssignment.contexts.projects.models.WorkItem.plural_label"
+    },
+    {
+      "parent": "@happyvertical/smrt-projects:WorkItem",
+      "child": "@happyvertical/smrt-projects:WorkItemWorkflowPlacement",
+      "singular": "projects.models.WorkItemWorkflowPlacement.contexts.projects.models.WorkItem.label",
+      "plural": "projects.models.WorkItemWorkflowPlacement.contexts.projects.models.WorkItem.plural_label"
     },
     {
       "parent": "@happyvertical/smrt-sales:Referral",

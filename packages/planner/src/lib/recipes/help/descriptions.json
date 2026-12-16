@@ -274,14 +274,17 @@
     "owner": "Who owns or runs the project.",
     "url": "A link to the project elsewhere."
   },
-  "@happyvertical/smrt-projects:Issue": {
+  "@happyvertical/smrt-projects:WorkItem": {
     "projectId": "The project this issue belongs to.",
     "title": "A short summary of the issue.",
     "body": "The full description.",
     "state": "open or closed.",
     "author": "Who raised the issue.",
     "labels": "The labels attached to the issue.",
-    "assignees": "The people working on it."
+    "assignees": "The people working on it.",
+    "version": "Used to detect when someone else has changed this work item.",
+    "priority": "How important this work item is when sorting a queue.",
+    "neededBy": "When this work item is due, if it has a deadline."
   },
   "@happyvertical/smrt-projects:Label": {
     "projectId": "The project this label belongs to.",

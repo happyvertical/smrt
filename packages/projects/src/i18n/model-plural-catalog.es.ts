@@ -11,4 +11,9 @@ export const modelPluralSpanishMessages: Record<string, string> = {
   'projects.models.ProjectRepository.plural_label': 'Repositorios de proyectos',
   'projects.models.PullRequest.plural_label':
     'Solicitudes de incorporación de cambios',
+  'projects.models.WorkItem.plural_label': 'Elementos de trabajo',
+  'projects.models.WorkItemAssignment.plural_label':
+    'Asignaciones de elementos de trabajo',
+  'projects.models.WorkItemWorkflowPlacement.plural_label':
+    'Ubicaciones en el flujo de trabajo',
 };

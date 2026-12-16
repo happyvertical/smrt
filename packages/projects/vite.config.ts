@@ -12,6 +12,8 @@ export default createPackageConfig('projects', {
     'project-types',
     'questions/operations',
     'questions/cli',
+    'work-item-surface/operations',
+    'work-item-surface/cli',
   ],
   svelte: 'svelte',
 });

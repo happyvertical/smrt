@@ -1,22 +1,22 @@
 /**
  * PullRequest model - SMRT wrapper for pull request operations
  *
- * Extends Issue with PR-specific fields and methods.
+ * Stores forge pull requests separately from actionable work items.
  * Uses @happyvertical/repos SDK for actual API calls.
  */
 
 import { smrt } from '@happyvertical/smrt-core';
-import { TenantScoped } from '@happyvertical/smrt-tenancy';
+import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
 import { SYNC_THROTTLE_MS } from '../constants';
 import type { MergeMethod, SyncOptions } from '../types';
-import {
-  Issue,
-  type IssueOptions,
-  runWithLiveIssueRepositoryClient,
-} from './Issue';
+import type { Issue } from './Issue';
 import { resolveRepositoryWebUrl } from './Repository';
+import {
+  RepositoryDiscussion,
+  type RepositoryDiscussionOptions,
+} from './RepositoryDiscussion';
 
-export interface PullRequestOptions extends IssueOptions {
+export interface PullRequestOptions extends RepositoryDiscussionOptions {
   headRef?: string;
   baseRef?: string;
   merged?: boolean;
@@ -28,8 +28,10 @@ export interface PullRequestOptions extends IssueOptions {
   changedFiles?: number;
 }
 
-@TenantScoped({ mode: 'optional' })
+@TenantScoped({ mode: 'required' })
 @smrt({
+  tableName: 'pull_requests',
+  permissionCollection: 'issues',
   api: { include: ['list', 'get', 'create', 'update'] },
   mcp: { include: ['list', 'get', 'sync', 'summarize', 'merge'] },
   // sync/summarize/merge/markReady are operator commands invoked in-process
@@ -38,8 +40,20 @@ export interface PullRequestOptions extends IssueOptions {
     include: ['list', 'get', 'sync', 'summarize', 'merge', 'markReady'],
     skipApiCheck: true,
   },
+  widenParentExposure: {
+    api: ['list', 'get', 'create', 'update'],
+    mcp: ['list', 'get', 'sync'],
+    cli: ['list', 'get', 'sync'],
+  },
 })
-export class PullRequest extends Issue {
+export class PullRequest extends RepositoryDiscussion {
+  @tenantId()
+  tenantId = '';
+
+  protected override commentOwner() {
+    return { pullRequestId: this.id ?? undefined };
+  }
+
   /**
    * Source branch ref
    */
@@ -87,6 +101,7 @@ export class PullRequest extends Issue {
 
   constructor(options: PullRequestOptions = {}) {
     super(options);
+    if (options.tenantId != null) this.tenantId = options.tenantId;
     if (options.headRef !== undefined) this.headRef = options.headRef;
     if (options.baseRef !== undefined) this.baseRef = options.baseRef;
     if (options.merged !== undefined) this.merged = options.merged;
@@ -99,6 +114,16 @@ export class PullRequest extends Issue {
       this.changedFiles = options.changedFiles;
   }
 
+  protected override async validateBeforeSave(): Promise<void> {
+    this.tenantId = await this.requireDiscussionTenant();
+    await super.validateBeforeSave();
+  }
+
+  override async getClient() {
+    await this.requireDiscussionTenant();
+    return super.getClient();
+  }
+
   /**
    * Sync PR data from the provider
    *
@@ -106,6 +131,8 @@ export class PullRequest extends Issue {
    * @returns This PR with updated fields
    */
   async sync(options: SyncOptions = {}): Promise<this> {
+    if (await this.isStandaloneSync()) return this;
+
     // Check if we recently synced (within 5 minutes)
     if (
       !options.force &&
@@ -115,33 +142,31 @@ export class PullRequest extends Issue {
       return this;
     }
 
-    await runWithLiveIssueRepositoryClient(
-      this,
-      (client) => client.getPullRequest(this.number),
-      (prData) => {
-        // Update base issue fields
-        this.nodeId = prData.id;
-        this.title = prData.title;
-        this.body = prData.body;
-        this.state = prData.state;
-        this.author = prData.author.login;
-        this.labels = prData.labels.map((l) => l.name);
-        this.assignees = prData.assignees.map((a) => a.login);
-        this.commentsCount = prData.commentsCount;
+    return this.withProviderMutation(async (client, number, call) => {
+      const prData = await call(() => client.getPullRequest(number));
 
-        // Update PR-specific fields
-        this.headRef = prData.headRef;
-        this.baseRef = prData.baseRef;
-        this.merged = prData.merged;
-        this.mergedAt = prData.mergedAt || null;
-        this.mergeable = prData.mergeable;
-        this.draft = prData.draft;
+      // Update base issue fields
+      this.nodeId = prData.id;
+      this.title = prData.title;
+      this.body = prData.body;
+      this.state = prData.state;
+      this.author = prData.author.login;
+      this.labels = prData.labels.map((l) => l.name);
+      this.assignees = prData.assignees.map((a) => a.login);
+      this.commentsCount = prData.commentsCount;
 
-        this.lastSyncedAt = new Date();
-        return this.save();
-      },
-    );
-    return this;
+      // Update PR-specific fields
+      this.headRef = prData.headRef;
+      this.baseRef = prData.baseRef;
+      this.merged = prData.merged;
+      this.mergedAt = prData.mergedAt || null;
+      this.mergeable = prData.mergeable;
+      this.draft = prData.draft;
+
+      this.lastSyncedAt = new Date();
+      await this.save();
+      return this;
+    });
   }
 
   /**
@@ -186,17 +211,15 @@ export class PullRequest extends Issue {
       throw new Error('Pull request is not mergeable');
     }
 
-    await runWithLiveIssueRepositoryClient(
-      this,
-      (client) => client.mergePullRequest(this.number, method),
-      () => {
-        this.merged = true;
-        this.mergedAt = new Date();
-        this.state = 'closed';
-        this.lastSyncedAt = new Date();
-        return this.save();
-      },
-    );
+    await this.withProviderMutation(async (client, number, call) => {
+      await call(() => client.mergePullRequest(number, method));
+
+      this.merged = true;
+      this.mergedAt = new Date();
+      this.state = 'closed';
+      this.lastSyncedAt = new Date();
+      await this.save();
+    });
   }
 
   /**
@@ -207,15 +230,13 @@ export class PullRequest extends Issue {
       throw new Error('Pull request is not a draft');
     }
 
-    await runWithLiveIssueRepositoryClient(
-      this,
-      (client) => client.markPRReady(this.number),
-      () => {
-        this.draft = false;
-        this.lastSyncedAt = new Date();
-        return this.save();
-      },
-    );
+    await this.withProviderMutation(async (client, number, call) => {
+      await call(() => client.markPRReady(number));
+
+      this.draft = false;
+      this.lastSyncedAt = new Date();
+      await this.save();
+    });
   }
 
   /**
@@ -226,15 +247,13 @@ export class PullRequest extends Issue {
       throw new Error('Pull request is already a draft');
     }
 
-    await runWithLiveIssueRepositoryClient(
-      this,
-      (client) => client.convertPRToDraft(this.number),
-      () => {
-        this.draft = true;
-        this.lastSyncedAt = new Date();
-        return this.save();
-      },
-    );
+    await this.withProviderMutation(async (client, number, call) => {
+      await call(() => client.convertPRToDraft(number));
+
+      this.draft = true;
+      this.lastSyncedAt = new Date();
+      await this.save();
+    });
   }
 
   /**
@@ -243,9 +262,9 @@ export class PullRequest extends Issue {
    * @param reviewers - User logins to request review from
    */
   async requestReviewers(reviewers: string[]): Promise<void> {
-    await runWithLiveIssueRepositoryClient(this, (client) =>
-      client.requestReview(this.number, reviewers),
-    );
+    await this.withProviderMutation(async (client, number, call) => {
+      await call(() => client.requestReview(number, reviewers));
+    });
   }
 
   /**
@@ -254,8 +273,9 @@ export class PullRequest extends Issue {
    * @returns Related Issue or null
    */
   async findLinkedIssue(): Promise<Issue | null> {
-    const issue = await runWithLiveIssueRepositoryClient(this, (client) =>
-      client.findIssueForPR(this.number),
+    const repositoryId = this.repositoryId;
+    const issue = await this.withProviderRead((client, number) =>
+      client.findIssueForPR(number),
     );
 
     if (!issue) {
@@ -266,7 +286,7 @@ export class PullRequest extends Issue {
     const { IssueCollection } = await import('../collections/Issues');
     const collection = await IssueCollection.create(this.options);
     return await collection.findOne({
-      where: { repositoryId: this.repositoryId, number: issue.number },
+      where: { repositoryId, number: issue.number },
     });
   }
 

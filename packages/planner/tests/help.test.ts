@@ -304,9 +304,12 @@ describe('every recipe', () => {
             ),
         );
         expect(
-          glossary.filter((g) => g.model === m.name),
+          glossary
+            .filter((g) => g.model === m.name)
+            .map((entry) => entry.name)
+            .sort(),
           `${recipe.id} ${m.name}`,
-        ).toHaveLength(shown.length);
+        ).toEqual(shown.map((field) => field.name).sort());
       }
       // No developer vocabulary leaks into the prose.
       if (UPSTREAM_GAPS.developerVocabulary.has(recipe.id)) continue;

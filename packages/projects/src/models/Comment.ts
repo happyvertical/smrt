@@ -8,11 +8,19 @@ import { createLogger } from '@happyvertical/logger';
 import {
   field,
   foreignKey,
+  RuntimeError,
   SmrtObject,
   type SmrtObjectOptions,
+  type SmrtSaveOptions,
   smrt,
 } from '@happyvertical/smrt-core';
-import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
+import {
+  requireTenantId,
+  TenantIsolationError,
+  TenantScoped,
+  tenantId,
+} from '@happyvertical/smrt-tenancy';
+import { hasTenantOwner, validateWorkItemOwner } from './work-item-ownership';
 
 const logger = createLogger({ level: 'info' });
 
@@ -31,6 +39,8 @@ function isCommentSentiment(value: string): value is CommentSentiment {
 
 export interface CommentOptions extends SmrtObjectOptions {
   issueId?: string;
+  workItemId?: string;
+  pullRequestId?: string;
   commentId?: string;
   body?: string;
   author?: string;
@@ -40,25 +50,50 @@ export interface CommentOptions extends SmrtObjectOptions {
   tenantId?: string | null;
 }
 
-@TenantScoped({ mode: 'optional' })
+interface CommentSaveOwner {
+  alias?: string;
+  workItemId?: string;
+  pullRequestId?: string;
+}
+
+@TenantScoped({ mode: 'required' })
 @smrt({
+  tableName: 'work_item_comments',
   api: { include: ['list', 'get'] },
   mcp: { include: ['list', 'get'] },
   cli: { include: ['list', 'get'] },
 })
 export class Comment extends SmrtObject {
-  /**
-   * Tenant ID for multi-tenant isolation
-   */
-  @tenantId({ nullable: true })
-  tenantId: string | null = null;
+  @tenantId()
+  tenantId = '';
 
-  /**
-   * Issue this comment belongs to
-   */
-  @field({ description: 'The issue this comment is on.' })
-  @foreignKey('Issue')
-  issueId?: string;
+  @field({ description: 'The work item this comment is on.' })
+  @foreignKey('WorkItem', { onUpdate: 'NO ACTION' })
+  workItemId?: string;
+
+  @field({ description: 'The pull request this comment is on.' })
+  @foreignKey('PullRequest', { onUpdate: 'NO ACTION' })
+  pullRequestId?: string;
+
+  #legacyIssueId?: string;
+  #assignedIssueId?: string;
+  #inferredOwner?: 'workItemId' | 'pullRequestId';
+  #inferredCommentId?: string;
+  #saveOwner?: CommentSaveOwner;
+
+  /** Compatibility accessor for comments addressed to a legacy issue or PR. */
+  get issueId(): string | undefined {
+    return (
+      this.workItemId ??
+      this.pullRequestId ??
+      this.#assignedIssueId ??
+      this.#legacyIssueId
+    );
+  }
+
+  set issueId(id: string | undefined) {
+    this.#assignedIssueId = id;
+  }
 
   /**
    * Provider-specific comment ID
@@ -94,14 +129,201 @@ export class Comment extends SmrtObject {
 
   constructor(options: CommentOptions = {}) {
     super(options);
-    if (options.issueId !== undefined) this.issueId = options.issueId;
+    this.workItemId = options.workItemId;
+    this.#assignedIssueId = options.issueId;
+    if (options.pullRequestId !== undefined)
+      this.pullRequestId = options.pullRequestId;
     if (options.commentId !== undefined) this.commentId = options.commentId;
     if (options.body !== undefined) this.body = options.body;
     if (options.author !== undefined) this.author = options.author;
     if (options.createdAt !== undefined) this.createdAt = options.createdAt;
     if (options.updatedAt !== undefined) this.updatedAt = options.updatedAt;
     if (options.url !== undefined) this.url = options.url;
-    if (options.tenantId !== undefined) this.tenantId = options.tenantId;
+    if (options.tenantId != null) this.tenantId = options.tenantId;
+  }
+
+  override async loadRelated(
+    fieldName: Parameters<SmrtObject['loadRelated']>[0],
+    options?: Parameters<SmrtObject['loadRelated']>[1],
+  ) {
+    return super.loadRelated(
+      fieldName === 'issueId'
+        ? this.pullRequestId
+          ? 'pullRequestId'
+          : 'workItemId'
+        : fieldName,
+      options,
+    );
+  }
+
+  override async save(options: SmrtSaveOptions = {}): Promise<this> {
+    if (this.#saveOwner) {
+      throw new RuntimeError(
+        'Comment save is already in progress.',
+        'RUNTIME_REVISION_CONFLICT',
+      );
+    }
+    const { workItemId, pullRequestId } = this;
+    const inferredOwner = this.#inferredOwner;
+    const priorLegacyId = this.#legacyIssueId;
+    const assignedId = this.#assignedIssueId;
+    this.#saveOwner = { alias: assignedId, workItemId, pullRequestId };
+    try {
+      const saved = await super.save(options);
+      if (this.#inferredOwner) this.#inferredCommentId = this.id ?? undefined;
+      else this.#legacyIssueId = undefined;
+      if (this.#assignedIssueId === assignedId)
+        this.#assignedIssueId = undefined;
+      return saved;
+    } catch (error) {
+      this.workItemId = workItemId;
+      this.pullRequestId = pullRequestId;
+      this.#inferredOwner = inferredOwner;
+      this.#legacyIssueId = priorLegacyId;
+      throw error;
+    } finally {
+      this.#saveOwner = undefined;
+    }
+  }
+
+  private assertSaveOwner(): void {
+    const owner = this.#saveOwner;
+    if (
+      owner &&
+      (owner.alias !== this.#assignedIssueId ||
+        owner.workItemId !== this.workItemId ||
+        owner.pullRequestId !== this.pullRequestId)
+    ) {
+      throw new RuntimeError(
+        'Comment owner changed during save.',
+        'RUNTIME_REVISION_CONFLICT',
+      );
+    }
+  }
+
+  protected override transformJSON(
+    data: Record<string, unknown>,
+  ): Record<string, unknown> {
+    this.assertSaveOwner();
+    // Explicitly clear the prior FK when moving between owner types.
+    return {
+      ...super.transformJSON(data),
+      workItemId: this.workItemId ?? null,
+      pullRequestId: this.pullRequestId ?? null,
+    };
+  }
+
+  private async hasCurrentStoredOwner(tenant: string): Promise<boolean> {
+    if (!this.isPersisted || !this.id || !this.updated_at) return false;
+    if (this.#inferredCommentId !== this.id) {
+      throw new TypeError('The legacy comment identity cannot change.');
+    }
+    const stored = await this.db.get(this.tableName, {
+      id: this.id,
+      tenant_id: tenant,
+    });
+    if (
+      !stored?.updated_at ||
+      Boolean(stored.work_item_id) === Boolean(stored.pull_request_id)
+    ) {
+      return false;
+    }
+    if (
+      new Date(stored.updated_at as string | Date).getTime() !==
+      new Date(this.updated_at).getTime()
+    ) {
+      throw new RuntimeError(
+        'Comment revision conflict.',
+        'RUNTIME_REVISION_CONFLICT',
+      );
+    }
+    return true;
+  }
+
+  protected override async validateBeforeSave(): Promise<void> {
+    const owner = this.#saveOwner;
+    const assignedId = owner ? owner.alias : this.#assignedIssueId;
+    const legacyId = assignedId ?? this.#legacyIssueId;
+    if (legacyId !== undefined) {
+      const tenant = requireTenantId();
+      if (this.tenantId && this.tenantId !== tenant) {
+        throw new TenantIsolationError('Comment belongs to another tenant.');
+      }
+
+      // A current persisted comment accepts canonical owner edits on this
+      // instance. An inner save rolled back by its caller leaves no such row.
+      const inferredOwner = this.#inferredOwner;
+      const hasStoredOwner =
+        inferredOwner && (await this.hasCurrentStoredOwner(tenant));
+      this.assertSaveOwner();
+      if (
+        !hasStoredOwner &&
+        inferredOwner &&
+        this[inferredOwner] === this.#legacyIssueId
+      ) {
+        this[inferredOwner] = undefined;
+        if (owner) owner[inferredOwner] = undefined;
+        this.#inferredOwner = undefined;
+      }
+      const explicitId = this.workItemId ?? this.pullRequestId;
+      if (
+        (assignedId !== undefined || !hasStoredOwner) &&
+        explicitId &&
+        explicitId !== legacyId
+      ) {
+        throw new TypeError(
+          'Legacy issueId conflicts with the explicit comment owner.',
+        );
+      }
+      if (!hasStoredOwner) {
+        if (!explicitId) {
+          const workItem = await hasTenantOwner(
+            this.db,
+            'work_items',
+            legacyId,
+            tenant,
+          );
+          const pullRequest = await hasTenantOwner(
+            this.db,
+            'pull_requests',
+            legacyId,
+            tenant,
+          );
+          this.assertSaveOwner();
+          if (workItem && pullRequest) {
+            throw new TypeError(
+              'Legacy issueId is ambiguous. Specify the comment owner explicitly.',
+            );
+          }
+          if (!workItem && !pullRequest) {
+            throw new TenantIsolationError(
+              'Comment owner does not belong to this tenant.',
+            );
+          }
+          this.#inferredOwner = workItem ? 'workItemId' : 'pullRequestId';
+          this.#legacyIssueId = legacyId;
+          this[this.#inferredOwner] = legacyId;
+          if (owner) owner[this.#inferredOwner] = legacyId;
+        }
+      }
+    }
+    if (Boolean(this.workItemId) === Boolean(this.pullRequestId)) {
+      throw new TypeError(
+        'A comment must belong to exactly one work item or pull request.',
+      );
+    }
+    if (this.workItemId) {
+      await validateWorkItemOwner(this.db, this.workItemId, this.tenantId);
+    } else if (this.pullRequestId) {
+      await validateWorkItemOwner(
+        this.db,
+        this.pullRequestId,
+        this.tenantId,
+        'pull_requests',
+      );
+    }
+    await super.validateBeforeSave();
+    this.assertSaveOwner();
   }
 
   /**

@@ -24,7 +24,7 @@ let staleReview = $state(untrack(() => form?.staleReview === true));
 const recovered = untrack(() => form?.reconcile === true);
 const canRecover = $derived(recovered || !staleReview);
 let setupName = $state(untrack(() => form?.setupName ?? 'Main stock'));
-let omittedProducts = $state(untrack(() => form?.omittedProducts ?? data.omittedProducts));
+let omittedProducts = $state(untrack(() => form?.omittedProducts ?? 0));
 let omittedLocation = $state(untrack(() => form?.omittedLocation ?? data.omittedLocation));
 const setupOperationId = untrack(() => form?.setupOperationId ?? data.setupOperationId);
 let ready = $state(false);
@@ -35,7 +35,7 @@ const changedUnits = $derived(Object.entries(data.draft?.skuUnits ?? {})
   .filter(([id, unit]) => Object.hasOwn(units, id) && units[id].trim() !== unit).length);
 const removedUnits = $derived(data.omittedProducts + Object.keys(data.draft?.skuUnits ?? {})
   .filter((id) => !Object.hasOwn(units, id)).length);
-const unavailableProducts = $derived(omittedProducts || data.omittedProducts);
+const hasUnavailableProducts = $derived(omittedProducts > 0 || data.omittedProducts > 0);
 
 function reconcileWithCurrent(useDraft: boolean) {
   if (!data.draft) return;
@@ -43,7 +43,7 @@ function reconcileWithCurrent(useDraft: boolean) {
     units = { ...data.draft.skuUnits };
     locationId = data.draft.locationId;
     selectedLocation = data.selectedLocation;
-    omittedProducts = data.omittedProducts;
+    omittedProducts = 0;
     omittedLocation = data.omittedLocation;
   }
   expectedRevision = data.revision;
@@ -130,9 +130,10 @@ function selectLocation(event: Event) {
     {#if !data.products.length && data.productPage.page === 1 && !data.productPage.search}
       <p>{t(M['cookbook.native.missing_products'])}</p>
     {/if}
-    {#if unavailableProducts || omittedLocation}
+    {#if hasUnavailableProducts || omittedLocation}
       <div role="status">
-        {#if unavailableProducts}<p>{t(M['cookbook.native.omitted_product_units'], { count: unavailableProducts })}</p>{/if}
+        {#if omittedProducts}<p>{t(M['cookbook.native.omitted_product_units'], { count: omittedProducts })}</p>{/if}
+        {#if data.omittedProducts}<p>{t(M['cookbook.native.omitted_saved_product_units'], { count: data.omittedProducts })}</p>{/if}
         {#if omittedLocation}<p>{t(M['cookbook.native.omitted_stock_location'])}</p>{/if}
       </div>
     {/if}
@@ -140,7 +141,7 @@ function selectLocation(event: Event) {
       <p role="alert">{t(M['cookbook.native.incompatible_stock_settings'])}</p>
     {:else if stale}
       {#if canRecover}
-        <p role="alert">{unavailableProducts || omittedLocation
+        <p role="alert">{hasUnavailableProducts || omittedLocation
           ? t(M['cookbook.native.reconcile_unavailable_stock_settings'], { changed: changedUnits, removed: removedUnits })
           : t(M['cookbook.native.reconcile_stock_settings'], { changed: changedUnits, removed: removedUnits })}</p>
         <Button type="button" onclick={() => reconcileWithCurrent(true)}>{t(M['cookbook.native.keep_stock_draft'])}</Button>

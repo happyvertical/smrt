@@ -49,6 +49,38 @@ function fixture(
 afterEach(() => ObjectRegistry.clear());
 
 describe('minimal rows', () => {
+  it('continues probing persistence and defaults when a domain fixture supplies required inputs', async () => {
+    class NeedsDomainKey extends SmrtObject {
+      key = '';
+      notes = '';
+
+      protected override async validateBeforeSave() {
+        if (this.key !== 'domain-key')
+          throw new TypeError('A domain key is required.');
+        await super.validateBeforeSave();
+      }
+    }
+    const model = fixture(
+      'NeedsDomainKey',
+      {
+        key: { type: 'text', required: true },
+        notes: { type: 'text' },
+      },
+      NeedsDomainKey,
+    );
+    await assertMinimalRow(model, ({ probe }) =>
+      probe({ inputs: { key: 'domain-key' } }),
+    );
+    await expect(assertMinimalRow(model, async () => {})).rejects.toThrow(
+      /must call the persistence probe exactly once/,
+    );
+    await expect(
+      assertMinimalRow(model, ({ probe }) =>
+        probe({ inputs: { key: 'invalid' } }),
+      ),
+    ).rejects.toThrow(/domain key is required/);
+  });
+
   it('includes required fields only and honors enums and bounds in metadata', async () => {
     const model = fixture('Shape', {
       choice: { type: 'text', required: true, enum: ['first', 'second'] },
@@ -143,6 +175,13 @@ describe('minimal rows', () => {
       expect((savedParent as unknown as { tenantId: string }).tenantId).toBe(
         row.tenantId,
       );
+      expect(
+        await buildMinimalRow(child, {
+          tenantId: row.tenantId as string,
+          inputs: { parentId: savedParent?.id },
+        }),
+      ).toEqual(row);
+      expect(await parents.count()).toBe(1);
     } finally {
       await db.close?.();
     }
