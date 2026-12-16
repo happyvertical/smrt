@@ -35,6 +35,7 @@ describe('the package subpaths', () => {
       './builder',
       './launcher',
       './profile',
+      './lan',
       './package.json',
       './i18n/catalogs',
       './local-inference',
@@ -48,13 +49,16 @@ describe('the package subpaths', () => {
     });
   });
 
-  it('depends on app-runtime (never as a peer) without importing it at the root', () => {
+  it('depends on app-runtime and connection tickets (never as peers) without importing them at the root', () => {
     const manifest = JSON.parse(read('package.json'));
     expect(manifest.dependencies).toEqual({
       '@happyvertical/smrt-app-runtime': 'workspace:*',
+      '@happyvertical/smrt-connection-ticket': 'workspace:*',
     });
     expect(manifest.peerDependencies).toBeUndefined();
-    expect(read('src/index.ts')).not.toMatch(/launcher|app-runtime/);
+    expect(read('src/index.ts')).not.toMatch(
+      /launcher|app-runtime|connection-ticket|\/lan\b/,
+    );
   });
 
   it('builds the bundler as its own entry', () => {

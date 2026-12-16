@@ -11,6 +11,8 @@ export default createPackageConfig('smrt-desktop', {
     // Assistant-plugin launcher (`runLauncher`). Node only; needs app-runtime.
     { name: 'launcher', source: 'src/launcher/index.ts' },
     { name: 'profile', source: 'src/profile/index.ts' },
+    // LAN listener for paired clients (smrt#6326). Node only; opt-in.
+    { name: 'lan', source: 'src/lan/index.ts' },
     'i18n/catalogs',
     { name: 'local-inference', source: 'src/local-inference/index.ts' },
     { name: 'model-bank', source: 'src/model-bank/index.ts' },

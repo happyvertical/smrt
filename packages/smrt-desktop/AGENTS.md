@@ -88,6 +88,14 @@ repo forbids inter-smrt peers) used by the Node-only `./launcher` and `./profile
 entries. The profile selector must reuse read-only runtime custody inspection.
 Keep its marker format and the standalone launch smoke reader in sync.
 
+The LAN listener lives in `src/lan` behind the Node-only `./lan` entry. Its
+pin comes from `@happyvertical/smrt-connection-ticket` (a regular dependency),
+so it is the pin tickets carry. It runs the app's handler for allowlisted path
+prefixes and never forwards to the loopback server, whose owner routes trust
+loopback callers. Keep the path check exact (refuse what a URL parser would
+rewrite) and keep it dropping forwarding headers. The identity file is never
+replaced once it exists.
+
 From this directory, run `npm run build`, `npm run typecheck`, and
 `smrt test src`.
 

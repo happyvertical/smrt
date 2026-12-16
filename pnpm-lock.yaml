@@ -3928,6 +3928,9 @@ importers:
       '@happyvertical/smrt-app-runtime':
         specifier: workspace:*
         version: link:../app-runtime
+      '@happyvertical/smrt-connection-ticket':
+        specifier: workspace:*
+        version: link:../smrt-connection-ticket
     devDependencies:
       '@happyvertical/smrt-core':
         specifier: workspace:*
