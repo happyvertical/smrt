@@ -8,8 +8,9 @@ import {
   readdir,
   realpath,
   rm,
+  stat,
 } from 'node:fs/promises';
-import { basename, dirname, isAbsolute, join, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, resolve, win32 } from 'node:path';
 import {
   defaultLocalSealedKeyDirectory,
   defaultLocalVaultKeyDirectory,
@@ -147,10 +148,37 @@ async function inspectRoot(
   return 'empty';
 }
 
-function canonicalPathMatches(path: string, canonical: string): boolean {
-  return process.platform === 'win32'
-    ? asciiLower(path) === asciiLower(canonical)
-    : path === canonical;
+// An 8.3 short alias (`RUNNER~1`, `PROGRA~1.EXE`) names the same entry as its
+// long form. Hosted Windows runners hand out the short form in TEMP.
+const SHORT_NAME = /^[^~.]{1,6}~[0-9]+(?:\.[^.]{0,3})?$/;
+
+function differsOnlyByShortAliases(path: string, canonical: string): boolean {
+  const left = win32.normalize(path).split(win32.sep);
+  const right = win32.normalize(canonical).split(win32.sep);
+  return (
+    left.length === right.length &&
+    left.every(
+      (part, index) =>
+        asciiLower(part) === asciiLower(right[index] ?? '') ||
+        SHORT_NAME.test(part),
+    )
+  );
+}
+
+async function canonicalPathMatches(
+  path: string,
+  canonical: string,
+): Promise<boolean> {
+  if (process.platform !== 'win32') return path === canonical;
+  if (asciiLower(path) === asciiLower(canonical)) return true;
+  // A short alias is the same directory, not a different one. Prove it by file
+  // identity, so a junction or link can never pass as an alias.
+  if (!differsOnlyByShortAliases(path, canonical)) return false;
+  const [direct, resolved] = await Promise.all([
+    stat(path, { bigint: true }),
+    stat(canonical, { bigint: true }),
+  ]);
+  return direct.ino === resolved.ino && direct.dev === resolved.dev;
 }
 
 async function ensureCanonicalDirectory(path: string): Promise<void> {
@@ -167,7 +195,7 @@ async function ensureCanonicalDirectory(path: string): Promise<void> {
   } else if (!stat.isDirectory() || stat.isSymbolicLink()) {
     throw unavailable('parent-not-directory');
   }
-  if (!canonicalPathMatches(path, await realpath(path)))
+  if (!(await canonicalPathMatches(path, await realpath(path))))
     throw unavailable('parent-not-canonical');
 }
 

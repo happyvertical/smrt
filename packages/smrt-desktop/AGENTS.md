@@ -97,3 +97,8 @@ Local inference contract types in `src/local-inference` are browser-safe. The
 Node-only `./model-bank` entry owns curated pack state under `SMRT_DATA_DIR`
 in the installed sidecar. Keep SDK transfer injection and backend authority
 outside the root and bundler entries. See [local inference](README.md#opt-in-local-inference-and-model-bank).
+
+Profile selection errors keep the public message prefix and add a stable,
+path-free reason code (`error.code`, shown in parentheses). Never put a path,
+key material or a host error message in a code. The profile tests run on
+`windows-latest` through `.github/workflows/app-runtime-windows.yml`.
