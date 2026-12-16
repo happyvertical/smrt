@@ -1225,6 +1225,10 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
 
     // Past the former cap, page across unrelated opening receipts and retain
     // the real, later-sorted historical receipt as overlap evidence.
+    assert(
+      currentDb.transaction,
+      'The SQLite fixture must support transactions',
+    );
     await currentDb.transaction(async (tx) => {
       for (let index = 0; index < 102; index++) {
         const key = `paging-fixture-${index}`;
