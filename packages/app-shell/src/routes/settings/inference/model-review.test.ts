@@ -11,6 +11,7 @@ import { resolveAssistantOptions } from '#lib/server/assistant/config.js';
 import { mountAssistantRoutes } from '#lib/server/assistant/routes.js';
 import { ASSISTANT_SCOPE } from '#lib/server/assistant/scope.js';
 import { call, say, scripted } from '#lib/server/assistant/test-helpers.js';
+import { historyFor, viewMessages } from '#lib/server/assistant/threads.js';
 import { dispatchTool, listCatalog } from '#lib/server/catalog.js';
 import * as host from '#lib/server/host.js';
 import {
@@ -343,10 +344,55 @@ it('denies tools in cloud and when the local shell is outside the desktop wrappe
   });
 });
 
-it('offers and runs the tools from the real browser turn route without emitting tool arguments', async () => {
+it.each([
+  'gemini',
+  'anthropic',
+] as const)('preserves %s continuation data while redacting model review arguments', async (provider) => {
+  const metadata =
+    provider === 'gemini'
+      ? { thoughtSignature: 'provider-opaque-thought-signature' }
+      : {
+          thinkingBlocks: [
+            {
+              type: 'thinking' as const,
+              thinking: '',
+              signature: 'provider-opaque-block-signature',
+            },
+            {
+              type: 'redacted_thinking' as const,
+              data: 'provider-opaque-redacted-block',
+            },
+          ],
+        };
+  const inspect = call(INSPECT_MODEL_TOOL);
+  const invalid = call(PROPOSE_MODEL_TOOL, { model: NEXT, key: SECRET });
+  const valid = call(PROPOSE_MODEL_TOOL, { model: NEXT });
+  const modelReply = (toolCall: typeof inspect) => {
+    const raw = {
+      id: toolCall.id,
+      type: 'function' as const,
+      function: {
+        name: toolCall.name,
+        arguments: toolCall.arguments,
+        extra: SECRET,
+      },
+      ...metadata,
+      ...(metadata.thinkingBlocks
+        ? {
+            thinkingBlocks: metadata.thinkingBlocks.map((block) => ({
+              ...block,
+              extra: SECRET,
+            })),
+          }
+        : {}),
+      extra: SECRET,
+    };
+    return { ...say('', toolCall), raw: [raw] };
+  };
   const scriptedModel = scripted([
-    () => say('', call(PROPOSE_MODEL_TOOL, { model: NEXT, key: SECRET })),
-    () => say('', call(PROPOSE_MODEL_TOOL, { model: NEXT })),
+    () => modelReply(inspect),
+    () => modelReply(invalid),
+    () => modelReply(valid),
     () => say('Review the proposed model in Settings.'),
   ]);
   const routes = mountAssistantRoutes({
@@ -366,12 +412,42 @@ it('offers and runs the tools from the real browser turn route without emitting 
   expect(turn.status).toBe(200);
   const stream = await turn.text();
   expect(stream).toContain('"modelReviewId"');
+  expect(stream).toContain('"stop":"complete"');
   expect(stream).not.toContain(SECRET);
-  expect(JSON.stringify(scriptedModel.requests.at(-1)?.messages)).not.toContain(
-    SECRET,
-  );
+  expect(stream).not.toContain('provider-opaque');
   expect(
-    scriptedModel.requests[0].tools?.map((tool) => tool.function.name),
+    scriptedModel.requests[0].tools.map((tool) => tool.function.name),
   ).toContain(INSPECT_MODEL_TOOL);
+
+  const replay = [inspect, invalid, valid].map((toolCall) => ({
+    id: toolCall.id,
+    type: 'function',
+    function: { name: toolCall.name, arguments: '{}' },
+    ...metadata,
+  }));
+  const replayedCalls = (step: number) =>
+    scriptedModel.requests[step].messages.flatMap(
+      (message) => message.tool_calls ?? [],
+    );
+  expect(replayedCalls(1)).toEqual(replay.slice(0, 1));
+  expect(replayedCalls(2)).toEqual(replay.slice(0, 2));
+  expect(replayedCalls(3)).toEqual([
+    ...replay.slice(0, 2),
+    {
+      ...replay[2],
+      function: { name: valid.name, arguments: valid.arguments },
+    },
+  ]);
+
+  const threadId = /"threadId":"([^"]+)"/.exec(stream)?.[1];
+  if (!threadId) throw new Error('Expected the thread ID');
+  const persisted = await historyFor(threadId);
+  expect(persisted.flatMap((message) => message.tool_calls ?? [])).toEqual(
+    replay,
+  );
+  expect(JSON.stringify(persisted)).not.toContain(SECRET);
+  expect(JSON.stringify(await viewMessages(threadId))).not.toMatch(
+    /provider-opaque|sk-app-shell-review/,
+  );
   await expectModel(MODEL);
 });
