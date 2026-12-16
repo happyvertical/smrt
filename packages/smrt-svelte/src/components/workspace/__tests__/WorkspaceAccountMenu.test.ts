@@ -121,6 +121,42 @@ describe('WorkspaceAccountMenu', () => {
     );
   });
 
+  it('requests a document navigation only for opted-in account links', async () => {
+    const user = userEvent.setup();
+    render(WorkspaceAccountMenu, {
+      props: {
+        userName: 'Ada',
+        items: [
+          { id: 'history', label: 'History', href: '/history' },
+          {
+            id: 'desktop-support',
+            label: 'Report a problem',
+            href: '/_desktop/support',
+            reload: true,
+          },
+        ],
+        settingsHref: '/settings',
+      },
+    });
+    const trigger = screen.getByRole('button', { name: /Open account menu/ });
+    trigger.focus();
+    await user.keyboard('{ArrowDown}');
+    const history = screen.getByRole('menuitem', { name: 'History' });
+    const support = screen.getByRole('menuitem', { name: 'Report a problem' });
+    expect(history).toHaveFocus();
+    expect(history).not.toHaveAttribute('data-sveltekit-reload');
+    expect(
+      screen.getByRole('menuitem', { name: 'Settings' }),
+    ).not.toHaveAttribute('data-sveltekit-reload');
+    await user.keyboard('{ArrowDown}');
+    expect(support).toHaveFocus();
+    expect(support).toHaveAttribute('href', '/_desktop/support');
+    expect(support).toHaveAttribute('data-sveltekit-reload', 'true');
+    support.addEventListener('click', (event) => event.preventDefault());
+    await user.keyboard('{Enter}');
+    expect(trigger).toHaveAttribute('aria-expanded', 'false');
+  });
+
   it('moves focus into the menu, closes on Escape and refocuses the trigger', async () => {
     const user = userEvent.setup();
     render(WorkspaceAccountMenu, {

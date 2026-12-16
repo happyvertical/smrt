@@ -222,9 +222,11 @@ instead of falling back to another region (the footer slot wraps so the full
 account row takes its own line).
 
 Account menu items: `AppShell` `accountMenu: { slot?, items?, theme? }`. `items`
-are caller-owned `WorkspaceAccountMenuItem`s (`{ id, label, href?, onselect?,
-badge?, badgeLabel? }`) listed before Settings; a positive `badge` shows on the
-item and the summed count on the closed trigger (also in its accessible name).
+are caller-owned `WorkspaceAccountMenuItem`s (`{ id, label, href?, reload?,
+onselect?, badge?, badgeLabel? }`) listed before Settings. Set `reload: true`
+on a link to request a full document navigation in SvelteKit. A positive
+`badge` shows on the item and the summed count on the closed trigger (also
+in its accessible name).
 `theme: true` adds a "Theme: Light|Dark" item that toggles the shell's
 `ThemeProvider` scheme (`ShellAccountMenu`, which reads the theme context).
 Order: items, Theme, Settings, Sign out.
