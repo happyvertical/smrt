@@ -39,7 +39,7 @@ export default {
     svelte: '^5.57.1',
     'svelte-check': '^4.7.6',
     typescript: '6.0.3',
-    vite: '^8.3.3',
+    vite: '^8.3.7',
     tsx: '^4.0.0',
   },
 
