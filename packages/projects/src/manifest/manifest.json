@@ -3630,6 +3630,14 @@
             "nullsNotDistinct": true
           },
           {
+            "name": "projects_work_item_key_prefix_idx",
+            "columns": [
+              "tenant_id",
+              "work_item_key_prefix"
+            ],
+            "unique": true
+          },
+          {
             "name": "projects_tenant_id_created_at_idx",
             "columns": [
               "tenant_id",
@@ -7212,6 +7220,16 @@
         }
       },
       "decoratorConfig": {
+        "indexes": [
+          {
+            "name": "projects_work_item_key_prefix_idx",
+            "unique": true,
+            "columns": [
+              "tenantId",
+              "workItemKeyPrefix"
+            ]
+          }
+        ],
         "api": {
           "include": [
             "list",
@@ -7381,6 +7399,14 @@
             ],
             "unique": true,
             "nullsNotDistinct": true
+          },
+          {
+            "name": "projects_work_item_key_prefix_idx",
+            "columns": [
+              "tenant_id",
+              "work_item_key_prefix"
+            ],
+            "unique": true
           },
           {
             "name": "projects_tenant_id_created_at_idx",

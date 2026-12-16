@@ -541,6 +541,47 @@ describe.each(
       spy.mockRestore();
     });
 
+    it('saves a project whose key sequence column is null and keeps allocating', async () => {
+      const projectId = await makeProject('WORK');
+      await creation.create(caller, { requestKey: 'a', title: 'A', projectId });
+      await db.query(
+        'UPDATE projects SET work_item_key_sequence = NULL WHERE id = ?',
+        projectId,
+      );
+      await withTenant({ tenantId }, async () => {
+        const projects = await ProjectCollection.create({ db });
+        const project = await projects.get(
+          { tenantId, id: projectId },
+          { cache: false },
+        );
+        if (!project) throw new Error('missing project');
+        project.title = 'Renamed';
+        await project.save();
+      });
+      expect(
+        (
+          await creation.create(caller, {
+            requestKey: 'b',
+            title: 'B',
+            projectId,
+          })
+        ).key,
+      ).toBe('WORK-2');
+    });
+
+    it('enforces the prefix with a unique index as well as a check', async () => {
+      const first = await makeProject('WORK');
+      expect(first).toBeTruthy();
+      const second = await makeProject('OPS');
+      await expect(
+        db.query(
+          'UPDATE projects SET work_item_key_prefix = ? WHERE id = ?',
+          'WORK',
+          second,
+        ),
+      ).rejects.toThrow();
+    });
+
     it('treats an empty prefix as no prefix', async () => {
       const projectId = await makeProject('');
       const { rows } = await db.query(

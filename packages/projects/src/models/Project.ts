@@ -115,6 +115,13 @@ function normalizeExternalProjectRef(
 /** A project groups work and can connect to tracker boards. */
 @TenantScoped({ mode: 'optional' })
 @smrt({
+  indexes: [
+    {
+      name: 'projects_work_item_key_prefix_idx',
+      unique: true,
+      columns: ['tenantId', 'workItemKeyPrefix'],
+    },
+  ],
   api: { include: ['list', 'get', 'create', 'update'] },
   mcp: { include: ['list', 'get', 'sync', 'addItem', 'updateItemStatus'] },
   // Preserve the original operator command namespaces and grants.
@@ -436,6 +443,8 @@ export class Project extends SmrtHierarchical {
   }
 
   private async validateWorkItemKeys(): Promise<void> {
+    // Rows that predate the column read back as null.
+    if (this.workItemKeySequence == null) this.workItemKeySequence = 0;
     if (
       !Number.isSafeInteger(this.workItemKeySequence) ||
       this.workItemKeySequence < 0

@@ -89,9 +89,15 @@ const MULTILINE_ATTRIBUTION = new Set(['reason', 'handoff']);
 
 function readAttribution(input: unknown): WorkItemClaimAttribution {
   const attribution: WorkItemClaimAttribution = {};
+  if (input === undefined || input === null) return attribution;
+  if (typeof input !== 'object' || Array.isArray(input))
+    throw new WorkItemClaimError(
+      'invalid_input',
+      'Claim attribution must be an object.',
+    );
   for (const key of ATTRIBUTION_KEYS) {
-    const value = (input as Record<string, unknown> | null | undefined)?.[key];
-    // A claim row passed back as a fence carries nulls for fields it never set.
+    const value = (input as Record<string, unknown>)[key];
+    // Null reads as not supplied.
     if (value === undefined || value === null) continue;
     if (
       typeof value !== 'string' ||
@@ -141,6 +147,8 @@ export class WorkItemClaimError extends Error {
 interface ItemTarget {
   workItemId: string;
   expectedVersion?: number;
+  /** Only this explicit object is recorded; loose fields on the input never are. */
+  attribution?: WorkItemClaimAttribution;
 }
 
 interface ClaimMutation {
@@ -238,6 +246,18 @@ function claimSnapshot(claim: WorkItemClaim) {
   };
 }
 
+/** A global profile must still resolve to exactly the acting user. */
+async function profileBelongsOnlyTo(
+  db: DatabaseInterface,
+  principal: ClaimPrincipal,
+): Promise<boolean> {
+  const { rows } = await db.query(
+    'SELECT id FROM users WHERE profile_id = ?',
+    principal.profileId,
+  );
+  return rows.length === 1 && String(rows[0].id) === principal.userId;
+}
+
 async function isEligible(
   db: DatabaseInterface,
   actor: WorkItemClaimActor,
@@ -251,7 +271,11 @@ async function isEligible(
     { cache: false },
   );
   if (assignment?.profileId)
-    return !assignment.groupId && assignment.profileId === principal.profileId;
+    return (
+      !assignment.groupId &&
+      assignment.profileId === principal.profileId &&
+      (await profileBelongsOnlyTo(db, principal))
+    );
   if (assignment?.groupId)
     return belongsToTenantGroup(db, actor, assignment.groupId, lock);
   return true;
@@ -452,7 +476,9 @@ export class WorkItemClaimsService {
   /** Claim a lane item as a human, or lease it as a tenant service principal. */
   acquire(
     actor: WorkItemClaimActor,
-    input: ItemTarget & WorkItemClaimAttribution & { leaseMs?: number },
+    input: ItemTarget & { attribution?: WorkItemClaimAttribution } & {
+      leaseMs?: number;
+    },
   ): Promise<WorkItemClaim> {
     const requestedLeaseMs = input?.leaseMs;
     return this.mutate(actor, input, 'acquire', async (ctx) => {
@@ -514,7 +540,9 @@ export class WorkItemClaimsService {
   /** Renew a live agent lease and issue a new version for the same generation. */
   heartbeat(
     actor: WorkItemClaimActor,
-    input: WorkItemClaimFence & WorkItemClaimAttribution & { leaseMs: number },
+    input: WorkItemClaimFence & { attribution?: WorkItemClaimAttribution } & {
+      leaseMs: number;
+    },
   ): Promise<WorkItemClaim> {
     const requestedLeaseMs = input?.leaseMs;
     return this.changeClaim(
@@ -552,7 +580,7 @@ export class WorkItemClaimsService {
   /** Release the caller's current live claim. */
   release(
     actor: WorkItemClaimActor,
-    input: WorkItemClaimFence & WorkItemClaimAttribution,
+    input: WorkItemClaimFence & { attribution?: WorkItemClaimAttribution },
   ): Promise<WorkItemClaim> {
     return this.changeClaim(actor, input, 'release', (ctx, claim) =>
       this.finish(ctx, claim, 'released', 'claim_released'),
@@ -562,7 +590,7 @@ export class WorkItemClaimsService {
   /** Close a timed-out claim using separately authorized host recovery. */
   expire(
     actor: WorkItemClaimActor,
-    input: WorkItemClaimFence & WorkItemClaimAttribution,
+    input: WorkItemClaimFence & { attribution?: WorkItemClaimAttribution },
   ): Promise<WorkItemClaim> {
     return this.changeClaim(actor, input, 'expire', (ctx, claim) =>
       this.finish(ctx, claim, 'expired', 'claim_expired'),
@@ -572,7 +600,7 @@ export class WorkItemClaimsService {
   /** Host-authorized recovery of a live claim, including an orphaned human claim. */
   revoke(
     actor: WorkItemClaimActor,
-    input: WorkItemClaimFence & WorkItemClaimAttribution,
+    input: WorkItemClaimFence & { attribution?: WorkItemClaimAttribution },
   ): Promise<WorkItemClaim> {
     return this.changeClaim(actor, input, 'revoke', (ctx, claim) =>
       this.finish(ctx, claim, 'released', 'claim_revoked'),
@@ -581,7 +609,7 @@ export class WorkItemClaimsService {
 
   private async changeClaim(
     actor: WorkItemClaimActor,
-    input: WorkItemClaimFence & WorkItemClaimAttribution,
+    input: WorkItemClaimFence & { attribution?: WorkItemClaimAttribution },
     operation: 'heartbeat' | 'release' | 'expire' | 'revoke',
     change: (
       ctx: ClaimMutation,
@@ -662,7 +690,7 @@ export class WorkItemClaimsService {
     write: (ctx: ClaimMutation) => Promise<T>,
   ): Promise<T> {
     assertInput(actor, target);
-    const attribution = readAttribution(target);
+    const attribution = readAttribution(target.attribution);
     const scope = Object.freeze({
       tenantId: actor.tenantId.toLowerCase(),
       userId: actor.userId.toLowerCase(),

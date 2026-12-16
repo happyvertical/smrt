@@ -466,6 +466,27 @@ describe.each([
       }
     });
 
+    it('relies on one user per profile, so a profile cannot be linked to a second user', async () => {
+      const { bob, outsider, workItemId } = fixture;
+      await profileTenant(bob.profileId, null);
+      await assignTo(bob.profileId);
+      // The identity schema forbids sharing a profile, so a global profile can
+      // never make a second user eligible for bob's assignment.
+      await expect(
+        db.query(
+          'UPDATE users SET profile_id = ? WHERE id = ?',
+          bob.profileId,
+          outsider.userId,
+        ),
+      ).rejects.toThrow();
+      await expect(
+        claims.acquire(outsider, { workItemId }),
+      ).rejects.toMatchObject({ code: 'forbidden' });
+      await expect(claims.acquire(bob, { workItemId })).resolves.toMatchObject({
+        holderUserId: bob.userId,
+      });
+    });
+
     it('keeps a service principal bound to a profile of its own tenant', async () => {
       const { agent, foreign, workItemId } = fixture;
       for (const tenant of [null, foreign.tenantId]) {
@@ -512,7 +533,7 @@ describe.each([
       const first = await claims.acquire(agent, {
         workItemId,
         leaseMs: 60_000,
-        ...attribution,
+        attribution,
       });
       expect(first).toMatchObject(attribution);
       expect(await row()).toMatchObject(attribution);
@@ -526,7 +547,7 @@ describe.each([
       const renewed = await claims.heartbeat(agent, {
         ...fence(first),
         leaseMs: 90_000,
-        reason: 'Still working',
+        attribution: { reason: 'Still working' },
       });
       expect(await row()).toMatchObject({
         ...attribution,
@@ -538,7 +559,7 @@ describe.each([
 
       const released = await claims.release(agent, {
         ...fence(renewed),
-        handoff: 'handed to review',
+        attribution: { handoff: 'handed to review' },
       });
       expect(released).toMatchObject({
         state: 'released',
@@ -550,7 +571,10 @@ describe.each([
       });
 
       // A new claim starts from its own attribution only.
-      const next = await claims.acquire(alice, { workItemId, branch: 'main' });
+      const next = await claims.acquire(alice, {
+        workItemId,
+        attribution: { branch: 'main' },
+      });
       expect(next).toMatchObject({
         branch: 'main',
         runtime: null,
@@ -559,7 +583,7 @@ describe.each([
       });
       await claims.revoke(alice, {
         ...fence(next),
-        reason: 'Operator recovery',
+        attribution: { reason: 'Operator recovery' },
       });
       expect(await row()).toMatchObject({
         state: 'released',
@@ -577,7 +601,7 @@ describe.each([
       await timeout();
       await claims.expire(alice, {
         ...fence(stale),
-        reason: 'Lease timed out',
+        attribution: { reason: 'Lease timed out' },
       });
       expect((await latestData()).attribution).toEqual({
         reason: 'Lease timed out',
@@ -593,7 +617,7 @@ describe.each([
         claims.release(alice, {
           ...claim,
           version: claim.version + 1,
-          runtime: 'x',
+          attribution: { runtime: 'x' },
         }),
       ).rejects.toMatchObject({ code: 'conflict' });
       expect(await row()).toMatchObject({ state: 'active', runtime: null });
@@ -606,35 +630,58 @@ describe.each([
       ['object handoff', { handoff: { next: 'review' } }],
       ['empty branch', { branch: '   ' }],
       ['control characters in a branch', { branch: 'a\nb' }],
+      ['a non-object attribution', 'Claude Code'],
     ])('rejects %s on every operation with invalid_input', async (_name, bad) => {
       const { agent, alice, workItemId } = fixture;
       const input = bad as never;
       await expect(
-        claims.acquire(alice, { workItemId, ...input }),
+        claims.acquire(alice, { workItemId, attribution: input }),
       ).rejects.toMatchObject({ code: 'invalid_input' });
       const held = await claims.acquire(agent, { workItemId, leaseMs: 60_000 });
       await expect(
-        claims.heartbeat(agent, { ...held, leaseMs: 60_000, ...input }),
+        claims.heartbeat(agent, {
+          ...held,
+          leaseMs: 60_000,
+          attribution: input,
+        }),
       ).rejects.toMatchObject({ code: 'invalid_input' });
       await expect(
-        claims.release(agent, { ...held, ...input }),
+        claims.release(agent, { ...held, attribution: input }),
       ).rejects.toMatchObject({ code: 'invalid_input' });
       await expect(
-        claims.revoke(alice, { ...held, ...input }),
+        claims.revoke(alice, { ...held, attribution: input }),
       ).rejects.toMatchObject({ code: 'invalid_input' });
       await expect(
-        claims.expire(alice, { ...held, ...input }),
+        claims.expire(alice, { ...held, attribution: input }),
       ).rejects.toMatchObject({ code: 'invalid_input' });
       expect(await row()).toMatchObject({ state: 'active', runtime: null });
+    });
+
+    it('records attribution only from the explicit object, never from loose or row fields', async () => {
+      const { alice, workItemId } = fixture;
+      const held = await claims.acquire(alice, {
+        workItemId,
+        attribution: { runtime: 'Claude Code', branch: 'main' },
+      });
+      // A claim row spread as a fence carries non-null attribution fields.
+      await claims.release(alice, { ...held, reason: 'loose' } as never);
+      expect(await latestData()).not.toHaveProperty('attribution');
+      expect(await row()).toMatchObject({
+        state: 'released',
+        runtime: 'Claude Code',
+        reason: null,
+      });
     });
 
     it('accepts the longest allowed values and multi-line reasons', async () => {
       const { alice, workItemId } = fixture;
       const claim = await claims.acquire(alice, {
         workItemId,
-        runtime: 'r'.repeat(128),
-        handoff: 'h'.repeat(8192),
-        reason: 'line one\nline two',
+        attribution: {
+          runtime: 'r'.repeat(128),
+          handoff: 'h'.repeat(8192),
+          reason: 'line one\nline two',
+        },
       });
       expect(claim.reason).toBe('line one\nline two');
     });

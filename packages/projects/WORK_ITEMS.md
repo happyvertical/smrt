@@ -55,11 +55,11 @@ The CLI and registry exports are safe to use without loading server models.
 ## Human-readable keys
 
 Give a project a `workItemKeyPrefix` such as `WORK` (2 to 16 capitals or
-digits, starting with a letter, unique within the tenant) and every item created
+digits, starting with a letter, unique within the tenant by a unique index; an empty value means none) and every item created
 in it through `WorkItemCreateService` gets the next key, `WORK-1`, `WORK-2` and
 so on, whether or not the item has a repository. The number is issued in the
 creating transaction, so concurrent creates get distinct consecutive numbers,
-a rolled-back create leaves no gap that is reused, and an idempotent replay
+a rolled-back create gives its number to the next create, and an idempotent replay
 returns the original key. A project without a prefix issues no keys.
 
 A host can carry over an existing key by passing `key` to `create` and giving

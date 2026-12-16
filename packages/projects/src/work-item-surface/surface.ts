@@ -62,6 +62,31 @@ function receipt(
   };
 }
 
+const ATTRIBUTION_FIELDS = [
+  'runtime',
+  'session',
+  'branch',
+  'worktree',
+  'reason',
+  'handoff',
+] as const;
+
+/** Move the flat attribution fields of a surface input into the service's `attribution` object. */
+function withAttribution<T extends Record<string, unknown>>(input: T) {
+  const attribution: Record<string, unknown> = {};
+  const rest: Record<string, unknown> = { ...input };
+  for (const field of ATTRIBUTION_FIELDS) {
+    if (field in rest) attribution[field] = rest[field];
+    delete rest[field];
+  }
+  return { ...rest, attribution } as Omit<
+    T,
+    (typeof ATTRIBUTION_FIELDS)[number]
+  > & {
+    attribution: Record<string, string>;
+  };
+}
+
 type Run = {
   [Name in WorkItemOperationName]: (
     actor: WorkItemClaimActor,
@@ -102,13 +127,19 @@ export function createWorkItemSurface(options: WorkItemSurfaceOptions) {
       };
     },
     claim: async (actor, input) => ({
-      claim: receipt(await options.claims.acquire(actor, input)),
+      claim: receipt(
+        await options.claims.acquire(actor, withAttribution(input)),
+      ),
     }),
     heartbeat: async (actor, input) => ({
-      claim: receipt(await options.claims.heartbeat(actor, input)),
+      claim: receipt(
+        await options.claims.heartbeat(actor, withAttribution(input)),
+      ),
     }),
     release: async (actor, input) => ({
-      claim: receipt(await options.claims.release(actor, input)),
+      claim: receipt(
+        await options.claims.release(actor, withAttribution(input)),
+      ),
     }),
   };
   const surface = createOperationSurface<WorkItemOperationName>({

@@ -324,3 +324,28 @@ it('carries claim attribution through the surface and rejects oversized values',
     reason: 'Done',
   });
 });
+
+it('denies get without its own permission', async () => {
+  const { alice } = fixture;
+  const claims = new WorkItemClaimsService({ db, authorize: () => true });
+  const guarded = createWorkItemSurface({
+    claims,
+    claimable: new WorkItemClaimableService({
+      db,
+      claims,
+      authorizeRead: () => true,
+    }),
+    permit: (_actor, operation) =>
+      operation.permission !== WORK_ITEM_OPERATIONS.get.permission,
+    itemHref,
+  });
+  const response = await guarded.rest(
+    new Request('https://host.test/api/work-items/get', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ key: 'WORK-7' }),
+    }),
+    { path: '/work-items/get', actor: alice },
+  );
+  expect(response.status).toBe(403);
+});
