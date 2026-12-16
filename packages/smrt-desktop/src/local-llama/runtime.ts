@@ -1,6 +1,7 @@
 import type { ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type {
   LocalInferenceAvailability,
@@ -173,7 +174,7 @@ export class LlamaRuntime implements ManagedLlamaProvider {
       );
       if (!model) throw new Error('Invalid local inference shard paths.');
 
-      directory = await mkdtemp('/tmp/smrt-llama-');
+      directory = await mkdtemp(join(tmpdir(), 'smrt-llama-'));
       const socketPath = join(directory, 'server.sock');
       const apiKey = randomBytes(32).toString('hex');
       const keyFile = join(directory, 'key');
