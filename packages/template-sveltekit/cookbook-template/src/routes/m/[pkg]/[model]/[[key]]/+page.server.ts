@@ -1,6 +1,7 @@
 import { error } from '@sveltejs/kit';
 import { orderDetail } from './order-detail.js';
 import { loadCookbookModelPage } from '@happyvertical/smrt-template-sveltekit/host/server';
+import { nativePage } from '../../../../../lib/native-operations/paging.js';
 import { scopeModels } from '../../../../../lib/native-operations/profile-models.js';
 import type { PageServerLoad } from './$types';
 
@@ -39,12 +40,20 @@ export const load: PageServerLoad = async (event) => {
     const lines = await surface.modelChildren(scopeModels.line, 'contractId', record.id, event.locals);
     return { ...page, protectedView: null, orderDetail: orderDetail(record, lines, typeof profile?.name === 'string' ? profile.name : null, purchase), backHref, historyLink };
   }
-  const rows = await surface.modelRows(model, event.locals);
+  const paging = nativePage(event.url);
+  const { rows, more, searchable } = await surface.modelPage(model, event.locals, paging.page, paging.search);
   const columns = (projections[model] ?? []).filter(([field]) => rows.some((row) => Object.hasOwn(row, field)));
   const options = new Map<string, Map<string, string>>();
   for (const [field, model] of [['skuId', scopeModels.product], ['locationId', scopeModels.location], ['profileId', scopeModels.profile]]) {
     if (columns.some(([key]) => field === key)) {
-      options.set(field, new Map((await surface.references(model, event.locals)).map(({ id, label }) => [id, label])));
+      const ids = rows.flatMap((row) => typeof row[field] === 'string' && row[field] ? [row[field]] : []);
+      const labelField = surface.referenceLabelField(model);
+      if (!labelField) continue;
+      const labels = await surface.modelRowsByIds(model, event.locals, ids);
+      options.set(field, new Map(labels.flatMap((row) => {
+        const label = row[labelField];
+        return typeof label === 'string' ? [[row.id, label]] : [];
+      })));
     }
   }
   const canSetUpRecords = model === scopeModels.catalogProduct || model === scopeModels.product || model === scopeModels.vendor;
@@ -54,6 +63,7 @@ export const load: PageServerLoad = async (event) => {
   return {
     ...page,
     protectedView: {
+      paging: { ...paging, more, searchable },
       setupLink,
       historyLink,
       isOrder,

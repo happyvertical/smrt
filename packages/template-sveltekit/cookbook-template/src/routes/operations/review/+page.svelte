@@ -2,12 +2,42 @@
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { M } from '../../../lib/i18n/cookbook.js';
 import { Form, FormGroup, Input, Select } from '@happyvertical/smrt-ui/forms';
+import { untrack } from 'svelte';
+import NativeRecordPager from '../../../lib/native-operations/NativeRecordPager.svelte';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import type { PageProps } from './$types';
 
 const { t } = useI18n();
 
 let { data, form }: PageProps = $props();
+
+const initial = untrack(() => form?.draft ?? data.draft);
+let units = $state<Record<string, string>>({ ...initial?.skuUnits });
+let locationId = $state(untrack(() => initial?.locationId || (data.locations.length === 1 && !data.locationPage.more && data.locationPage.page === 1 && !data.locationPage.search ? data.locations[0].id : '')));
+let selectedLocation = $state(untrack(() => form?.location ?? data.selectedLocation));
+const expectedRevision = untrack(() => form?.expectedRevision ?? data.revision);
+const expectedApprovalId = untrack(() => form?.expectedRevision !== undefined ? form.expectedApprovalId : data.approvalId);
+let setupName = $state(untrack(() => form?.setupName ?? 'Main stock'));
+const unavailable = untrack(() => form?.unavailable ?? []);
+const setupOperationId = untrack(() => form?.setupOperationId ?? data.setupOperationId);
+let ready = $state(false);
+$effect(() => { ready = true; });
+const tooManyUnits = $derived(Object.keys(units).length > 1000);
+const stale = $derived(expectedRevision !== data.revision || expectedApprovalId !== data.approvalId);
+
+function updateUnit(id: string, value: string) {
+  const next = { ...units };
+  if (value.trim()) Object.defineProperty(next, id, { value, enumerable: true, configurable: true });
+  else delete next[id];
+  units = next;
+}
+
+function selectLocation(event: Event) {
+  const option = (event.currentTarget as HTMLSelectElement).selectedOptions[0];
+  if (option?.value) selectedLocation = { id: option.value, label: option.text };
+  else selectedLocation = undefined;
+}
+
 </script>
 
 <main class="review">
@@ -26,7 +56,7 @@ let { data, form }: PageProps = $props();
     <h2>{t(M['cookbook.native.review_summary'])}</h2>
     <p>{t(M['cookbook.native.stock_location'])}: {form.review.location}</p>
     <ul>
-      {#each form.review.units as unit (unit.label)}<li>{unit.label}: {unit.unit}</li>{/each}
+      {#each form.review.units as unit (unit.id)}<li>{unit.label}: {unit.unit}</li>{/each}
     </ul>
     <details>
       <summary>{t(M['cookbook.native.review_includes'])}</summary>
@@ -39,7 +69,8 @@ let { data, form }: PageProps = $props();
     <Form action="?/approve" method="POST" preventDefault={false} stagedReview={false}>
       <Input name="revision" type="hidden" value={form.review.revision} interaction={false} />
       <Input name="digest" type="hidden" value={form.review.digest} interaction={false} />
-      <Input name="settings" type="hidden" value={form.review.settings} interaction={false} />
+      <Input name="sharedSettings" type="hidden" value={form.review.sharedSettings} interaction={false} />
+      <Input name="expectedApprovalId" type="hidden" value={form.review.expectedApprovalId ?? ''} interaction={false} />
       <Button type="submit">{t(M['cookbook.native.approve'])}</Button>
     </Form>
   {:else}
@@ -52,13 +83,13 @@ let { data, form }: PageProps = $props();
         <Input name="input" type="hidden" value={form.locationReview.input} interaction={false} />
         <Button type="submit">{t(M['cookbook.native.create_location'])}</Button>
       </Form>
-    {:else if !data.locations.length}
+    {:else if !data.locations.length && data.locationPage.page === 1 && !data.locationPage.search}
       <h2>{t(M['cookbook.native.first_location'])}</h2>
       <p>{t(M['cookbook.native.name_location'])}</p>
       <Form action="?/reviewLocation" method="POST" preventDefault={false} stagedReview={false}>
-        <Input name="operationId" type="hidden" value={form?.setupOperationId ?? data.setupOperationId} interaction={false} />
+        <Input name="operationId" type="hidden" value={setupOperationId} interaction={false} />
         <FormGroup label={t(M['cookbook.native.location_name'])} required>
-          <Input name="name" value="Main stock" maxlength={80} required />
+          <Input name="name" bind:value={setupName} maxlength={80} required />
         </FormGroup>
         <Button type="submit">{t(M['cookbook.native.review_location'])}</Button>
       </Form>
@@ -70,14 +101,31 @@ let { data, form }: PageProps = $props();
         {#if data.customers}<Button href="/m/commerce/Customer">{t(M['cookbook.native.customers'])}</Button>{/if}
       </div>
     {/if}
-    {#if !data.products.length}
+    {#if !data.products.length && data.productPage.page === 1 && !data.productPage.search}
       <p>{t(M['cookbook.native.missing_products'])}</p>
     {/if}
-    {#if data.locations.length && data.products.length}
+    {#if !data.draft}
+      <p role="alert">{t(M['cookbook.native.incompatible_stock_settings'])}</p>
+    {:else if stale}
+      <p role="alert">{t(M['cookbook.native.stale_stock_settings'])}</p>
+    {:else}
+      {#if ready}
+        <NativeRecordPager scope="location" label={t(M['cookbook.native.default_location'])} state={data.locationPage} />
+        <NativeRecordPager scope="products" label={t(M['cookbook.native.product_units'])} state={data.productPage} />
+      {/if}
       <Form action="?/review" method="POST" preventDefault={false} stagedReview={false}>
+        <Input name="expectedRevision" type="hidden" value={expectedRevision} interaction={false} />
+        <Input name="expectedApprovalId" type="hidden" value={expectedApprovalId ?? ''} interaction={false} />
+        <Input name="draft" type="hidden" value={JSON.stringify({
+          locationId,
+          skuUnits: Object.fromEntries(Object.entries(units).map(([id, unit]) => [id, unit.trim()])),
+        })} interaction={false} />
         <FormGroup label={t(M['cookbook.native.default_location'])} required>
-          <Select name="location" value={data.locations.length === 1 ? data.locations[0].id : ''} required>
+          <Select name="location" bind:value={locationId} onchange={selectLocation} required>
             <option value="">{t(M['cookbook.native.choose_location'])}</option>
+            {#if locationId && !data.locations.some(({ id }) => id === locationId)}
+              <option value={locationId}>{selectedLocation?.label ?? locationId}</option>
+            {/if}
             {#each data.locations as location (location.id)}<option value={location.id}>{location.label}</option>{/each}
           </Select>
         </FormGroup>
@@ -85,10 +133,17 @@ let { data, form }: PageProps = $props();
         <p>{t(M['cookbook.native.unit_hint'])}</p>
         {#each data.products as item (item.id)}
           <FormGroup label={item.label}>
-            <Input name={`unit:${item.id}`} placeholder={t(M['cookbook.native.unit_example'])} />
+            <Input name={`unit:${item.id}`} value={Object.hasOwn(units, item.id) ? units[item.id] : ''} oninput={(event) => updateUnit(item.id, event.currentTarget.value)} placeholder={t(M['cookbook.native.unit_example'])} />
           </FormGroup>
         {/each}
-        <Button type="submit">{t(M['cookbook.native.review_button'])}</Button>
+        {#each unavailable as id (id)}
+          {#if Object.hasOwn(units, id)}
+            <Button type="button" onclick={() => updateUnit(id, '')}>{t(M['cookbook.native.remove_unavailable'], { id })}</Button>
+          {/if}
+        {/each}
+        {#if tooManyUnits}<p role="alert">{t(M['cookbook.native.too_many_units'])}</p>{/if}
+        <noscript>{t(M['cookbook.native.stock_requires_javascript'])}</noscript>
+        <Button type="submit" disabled={!ready || tooManyUnits}>{t(M['cookbook.native.review_button'])}</Button>
       </Form>
     {/if}
   {/if}

@@ -28,7 +28,10 @@ creates the product and its internal SKU through the Products API, and creates
 customer and vendor records using real profile identities. This profile supports
 one line for each owner draft form. Package draft operations also accept multiple
 lines. The owner selects the visible records by name. Stock history and order
-rows are readable through scoped views. Reports displays saved reports the owner
+rows are readable through scoped views. Use **More results** and the available
+name searches to find records beyond the first page. The stock review keeps
+units already approved and any edits while you move between product pages.
+Review the full set once before approving it. Reports displays saved reports the owner
 can access and runs them through the approved dispatcher. Saving a report has
 its own review and scope checks.
 

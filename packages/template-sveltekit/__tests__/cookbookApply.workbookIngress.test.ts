@@ -23,6 +23,10 @@ import type { SmartObjectManifest } from '@happyvertical/smrt-core/manifest';
 import { OperationError } from '@happyvertical/smrt-core/operation-surface';
 import { loadVerifiedSmrtGenerationSnapshot } from '@happyvertical/smrt-core/vite-plugin';
 import { StockRecipe } from '@happyvertical/smrt-inventory';
+import {
+  ProductCollection,
+  SkuCollection,
+} from '@happyvertical/smrt-products/collections';
 import { disableTenancy } from '@happyvertical/smrt-tenancy';
 import {
   PermissionCollection,
@@ -577,18 +581,248 @@ it('selects the same installed cookbook and applies one approved workbook openin
       { operationId: 'opening-location', name: 'Market dock' },
     );
 
-    const settings = Object.fromEntries(
-      ['commerce.market-stock', 'commerce.purchase-stock'].map((recipeId) => [
-        recipeId,
-        { stock: { locationId, skuUnits: { [skuId]: 'each' } } },
-      ]),
+    // Exercise the entire supported workbook catalog size against SQLite and the
+    // real mounted provider. Seed through package collections to avoid 1,998
+    // individual setup reviews in this test.
+    const entries = Array.from({ length: 999 }, (_, index) => ({
+      productId: randomUUID(),
+      skuId: randomUUID(),
+      name: `Catalog product ${String(index).padStart(3, '0')}`,
+      code: `CATALOG-${index}`,
+    }));
+    await app.runtime().runAsPrincipal(
+      {
+        id: app.owner.userId,
+        tenantId: app.owner.tenantId,
+        scopes: [],
+        kind: 'human',
+      },
+      async () => {
+        const db = await workbookApp.runtime().database();
+        await (await ProductCollection.create({ db })).createMany(
+          entries.map((entry) => ({
+            id: entry.productId,
+            slug: `catalog-product-${entry.productId}`,
+            tenantId: workbookApp.owner.tenantId,
+            name: entry.name,
+          })),
+        );
+        await (await SkuCollection.create({ db })).createMany(
+          entries.map((entry) => ({
+            id: entry.skuId,
+            slug: `catalog-sku-${entry.skuId}`,
+            tenantId: workbookApp.owner.tenantId,
+            productId: entry.productId,
+            name: entry.name,
+            code: entry.code,
+          })),
+        );
+      },
     );
-    const approvalPath = '/api/recipes/approval';
-    const preview = await app.dataOf<Review>(approvalPath, {
-      action: 'preview',
-      settings,
+    const skuModel = '@happyvertical/smrt-products:Sku';
+    const later = entries
+      .slice()
+      .sort((a, b) => a.skuId.localeCompare(b.skuId))
+      .at(-1);
+    assert(later);
+    const result = await app.request(
+      '/fixture/catalog',
+      undefined,
+      true,
+      async ({ locals }) => {
+        const surface = workbookApp.surface();
+        assert(surface);
+        const [first, second, match, exact, last, denied] = await Promise.all([
+          surface.modelPage(skuModel, locals, 1),
+          surface.modelPage(skuModel, locals, 2),
+          surface.modelPage(skuModel, locals, 1, later.name),
+          surface.modelRowsByIds(skuModel, locals, [
+            later.skuId,
+            'missing',
+            later.skuId,
+          ]),
+          surface.modelPage(skuModel, locals, 20),
+          surface.modelPage(skuModel, {}, 1, later.name),
+        ]);
+        return Response.json({ first, second, match, exact, last, denied });
+      },
+    );
+    const pages = await result.json();
+    expect(pages.first).toMatchObject({ more: true, searchable: true });
+    expect(pages.first.rows).toHaveLength(50);
+    expect(pages.second.rows).toHaveLength(50);
+    expect(
+      pages.first.rows.some((row: { id: string }) =>
+        pages.second.rows.some(({ id }: { id: string }) => id === row.id),
+      ),
+    ).toBe(false);
+    expect(
+      pages.first.rows.some(({ id }: { id: string }) => id === later.skuId),
+    ).toBe(false);
+    expect(pages.match.rows).toContainEqual(
+      expect.objectContaining({ id: later.skuId, name: later.name }),
+    );
+    expect(pages.exact).toEqual([expect.objectContaining({ id: later.skuId })]);
+    expect(pages.last).toMatchObject({
+      more: false,
+      rows: expect.arrayContaining([
+        expect.objectContaining({ id: later.skuId }),
+      ]),
     });
-    const approve = { ...preview, action: 'approve', settings };
+    expect(pages.denied).toEqual({ rows: [], more: false, searchable: false });
+    const db = await app.runtime().database();
+    const skuRead = await (
+      await PermissionCollection.create({ db })
+    ).findBySlug('skus.read');
+    assert(skuRead?.id);
+    const skuOverrides = await TenantPermissionOverrideCollection.create({
+      db,
+    });
+    await skuOverrides.denyPermission(app.owner.tenantId, skuRead.id);
+    const denied = await app.request(
+      '/fixture/catalog',
+      undefined,
+      true,
+      async ({ locals }) => {
+        const surface = workbookApp.surface();
+        assert(surface);
+        return Response.json({
+          page: await surface.modelPage(skuModel, locals, 1, later.name),
+          exact: await surface.modelRowsByIds(skuModel, locals, [later.skuId]),
+        });
+      },
+    );
+    expect(await denied.json()).toEqual({
+      page: { rows: [], more: false, searchable: false },
+      exact: [],
+    });
+    await skuOverrides.inheritPermission(app.owner.tenantId, skuRead.id);
+
+    const value = {
+      locationId,
+      skuUnits: Object.fromEntries(
+        [skuId, ...entries.map((entry) => entry.skuId)].map((id) => [
+          id,
+          'each',
+        ]),
+      ),
+    };
+    const targets = ['commerce.market-stock', 'commerce.purchase-stock'].map(
+      (recipeId) => ({ recipeId, bindingId: 'stock' }),
+    );
+    const legacy = {
+      action: 'preview',
+      settings: Object.fromEntries(
+        targets.map(({ recipeId }) => [recipeId, { stock: value }]),
+      ),
+    };
+    const sharedSettings = { targets, value };
+    const approvalPath = '/api/recipes/approval';
+    const current = await app.dataOf<{
+      revision: number;
+      savedApprovalId: string | null;
+    }>(approvalPath);
+    const draft = {
+      action: 'preview',
+      sharedSettings,
+      expectedRevision: current.revision,
+      expectedApprovalId: current.savedApprovalId,
+    };
+    expect(Buffer.byteLength(JSON.stringify(legacy))).toBeGreaterThan(65_536);
+    expect(Buffer.byteLength(JSON.stringify(draft))).toBeLessThan(65_536);
+    expect((await app.request(approvalPath, legacy)).status).toBe(413);
+    const single = { locationId, skuUnits: { [skuId]: 'each' } };
+    const smallShared = { targets, value: single };
+    const ordinary = await app.dataOf<Review>(approvalPath, {
+      action: 'preview',
+      settings: Object.fromEntries(
+        targets.map(({ recipeId }) => [recipeId, { stock: single }]),
+      ),
+    });
+    const equivalent = await app.dataOf<Review>(approvalPath, {
+      ...draft,
+      sharedSettings: smallShared,
+    });
+    expect(equivalent.digest).toBe(ordinary.digest);
+    expect(
+      (
+        await app.request(approvalPath, {
+          ...draft,
+          sharedSettings: smallShared,
+          settings: {},
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await app.request(approvalPath, {
+          ...draft,
+          sharedSettings: { ...smallShared, targets: [targets[0], targets[0]] },
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await app.request(approvalPath, {
+          ...draft,
+          sharedSettings: { ...smallShared, value: [] },
+        })
+      ).status,
+    ).toBe(400);
+    const unknownSku = {
+      ...single,
+      skuUnits: { ...single.skuUnits, [randomUUID()]: 'each' },
+    };
+    expect(
+      (
+        await app.request(approvalPath, {
+          ...draft,
+          sharedSettings: { targets, value: unknownSku },
+        })
+      ).status,
+    ).toBe(422);
+    const nonStringUnit = { ...single, skuUnits: { [skuId]: 1 } };
+    expect(
+      (
+        await app.request(approvalPath, {
+          ...draft,
+          sharedSettings: { targets, value: nonStringUnit },
+        })
+      ).status,
+    ).toBe(422);
+    const oversized = {
+      ...draft,
+      sharedSettings: {
+        targets,
+        value: {
+          locationId,
+          skuUnits: Object.fromEntries(
+            Object.keys(value.skuUnits).map((id) => [id, 'x'.repeat(40)]),
+          ),
+        },
+      },
+    };
+    expect(Buffer.byteLength(JSON.stringify(oversized))).toBeGreaterThan(
+      65_536,
+    );
+    expect((await app.request(approvalPath, oversized)).status).toBe(413);
+    expect((await app.request(approvalPath, draft, false)).status).toBe(403);
+
+    expect(
+      (
+        await app.request(approvalPath, {
+          ...draft,
+          expectedRevision: current.revision + 1,
+        })
+      ).status,
+    ).toBe(409);
+    const preview = await app.dataOf<Review>(approvalPath, draft);
+    const approve = {
+      ...draft,
+      revision: preview.revision,
+      digest: preview.digest,
+      action: 'approve',
+    };
     expect(
       (await app.request(approvalPath, { ...approve, digest: 'wrong' })).status,
     ).toBe(409);
@@ -600,6 +834,16 @@ it('selects the same installed cookbook and applies one approved workbook openin
       levels: [],
     });
     await app.dataOf(approvalPath, approve);
+    expect((await app.request(approvalPath, approve)).status).toBe(409);
+    const accepted = await app.dataOf<{
+      active: { settings: Record<string, { stock: typeof value }> };
+    }>(approvalPath);
+    expect(accepted.active.settings['commerce.market-stock'].stock).toEqual(
+      value,
+    );
+    expect(accepted.active.settings['commerce.purchase-stock'].stock).toEqual(
+      value,
+    );
 
     const receipt = {
       operationId: `opening:${sha256(opening.sourceId)}`,
@@ -657,6 +901,20 @@ it('selects the same installed cookbook and applies one approved workbook openin
       { movementId: posted.movementId, tenantId: app.owner.tenantId },
     ]);
     expect(rows.levels).toEqual([{ qty: opening.qty }]);
+    const laterReceipt = {
+      ...receipt,
+      operationId: 'receive-later-catalog-product',
+      skuId: later.skuId,
+      sourceId: 'catalog-page-20',
+      qty: 1,
+    };
+    const laterPosted = await app.dataOf<{ movementId: string }>(
+      receiptRoute,
+      laterReceipt,
+    );
+    expect(laterPosted.movementId).toBeTruthy();
+    expect(await app.dataOf(receiptRoute, laterReceipt)).toEqual(laterPosted);
+
     if (process.env.SMRT_WORKBOOK_INGRESS_EVIDENCE === '1') {
       console.info(
         JSON.stringify({
