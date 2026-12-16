@@ -6,6 +6,7 @@ const table = '_smrt_cookbook_workbook_imports';
 export interface WorkbookPlan {
   preview: NativeWorkbookPreview;
   contractFingerprint?: string;
+  counterpartyReview?: 2;
   filename: string;
   openingOn: string | null;
   salesTotals: { currency: string; amountMinor: number }[];

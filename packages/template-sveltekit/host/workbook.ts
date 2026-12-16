@@ -147,6 +147,31 @@ function safeText(
     : undefined;
 }
 
+function mappedCounterparty(
+  cell: Cell | undefined,
+  row: number,
+): string | undefined {
+  if (!cell) return undefined;
+  const { value, type, formula } = cell;
+  if (
+    !formula &&
+    (type === 'empty' ||
+      (type === 'text' &&
+        typeof value === 'string' &&
+        !value.trim() &&
+        !/\p{Cc}/u.test(value)))
+  )
+    return undefined;
+  const text =
+    type === 'text' || type === 'number' ? safeText(value) : undefined;
+  if (!text)
+    invalid(
+      `Enter a readable counterparty of at most 160 characters or leave the cell blank (row ${row}).`,
+      row,
+    );
+  return text;
+}
+
 function visibleText(value: Cell['value'] | undefined): string | undefined {
   if (value instanceof Date) return value.toISOString().slice(0, 10);
   return safeText(typeof value === 'string' ? value.slice(0, 160) : value);
@@ -848,13 +873,15 @@ export async function previewNativeWorkbook(
         const buyer =
           buyerColumn === undefined
             ? undefined
-            : safeText(read(buyerColumn)?.value);
+            : map.counterparty === undefined
+              ? mappedCounterparty(read(buyerColumn), row)
+              : safeText(read(buyerColumn)?.value);
         const observedBuyer = buyer === undefined ? undefined : buyerKey(buyer);
         if (observedBuyer !== undefined) buyersSeen.add(observedBuyer);
         const counterparty =
           map.counterparty === undefined
             ? buyer
-            : safeText(read(map.counterparty)?.value);
+            : mappedCounterparty(read(map.counterparty), row);
         const location =
           map.location === undefined
             ? undefined

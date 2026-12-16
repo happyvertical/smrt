@@ -841,7 +841,9 @@ a newly reserved operation needs fresh review.
 
 Map the SKU code and product name when importing historical sales for items
 already in the catalog. Apply reuses the active SKU in the current tenant and
-checks units against prior workbook evidence and any approved stock binding.
+checks units against prior workbook evidence for that SKU and any approved
+stock binding, including when the SKU code has changed.
 History-only imports retain the original catalog and opening movements.
-A grouped sale can have blank counterparty cells. Rows that supply a name must
-agree before Apply can record the sale.
+A grouped sale can have blank counterparty cells. Populated cells must contain
+a readable name, and the names must agree before Apply can record the sale.
+Refresh a pending review if it predates validation of blank counterparty cells.

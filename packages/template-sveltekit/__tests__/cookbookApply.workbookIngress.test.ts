@@ -1230,7 +1230,47 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
     const older = JSON.parse(String(pending.plan)) as {
       preview: typeof confirmed.preview;
       openingOn: string;
+      counterpartyReview?: number;
     };
+
+    // A legacy preview lost the distinction between invalid text and an empty cell.
+    expect(older.counterpartyReview).toBe(2);
+    const { counterpartyReview: _freshMarker, ...stalePlan } = older;
+    const staleDecision = {
+      ...decision,
+      digest: sha256(
+        JSON.stringify([
+          1,
+          stalePlan.preview.previewDigest,
+          stalePlan.openingOn,
+        ]),
+      ),
+    };
+    await db.query(
+      `UPDATE ${receiptTable} SET plan = ?, digest = ? WHERE tenant_id = ? AND id = ?`,
+      JSON.stringify(stalePlan),
+      staleDecision.digest,
+      active.owner.tenantId,
+      decision.proposalId,
+    );
+    expect(await ok('load', { proposalId: decision.proposalId })).toMatchObject(
+      {
+        canApply: false,
+        canReconfirm: false,
+        receipt: null,
+      },
+    );
+    for (const action of ['apply', 'reconfirm'] as const) {
+      const refused = await active.workbook(action, staleDecision);
+      expect(refused.status).toBe(409);
+      expect(await refused.json()).toMatchObject({
+        message: expect.stringContaining('verify blank counterparty cells'),
+      });
+    }
+    expect(await tally('products')).toBe(0);
+    expect(await tally('inventory_stock_movements')).toBe(0);
+    expect(await tally('historical_sales')).toBe(0);
+
     const { previewDigest: _original, ...legacyFacts } = older.preview;
     const identity = legacyFacts.sales[0].sourceLineIdentity;
     assert(identity);
@@ -1238,7 +1278,13 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
     const invalidDigest = sha256(JSON.stringify(legacyFacts));
     const invalidDecision = {
       ...decision,
-      digest: sha256(JSON.stringify([1, invalidDigest, older.openingOn])),
+      digest: sha256(
+        JSON.stringify([
+          older.counterpartyReview,
+          invalidDigest,
+          older.openingOn,
+        ]),
+      ),
     };
     await db.query(
       `UPDATE ${receiptTable} SET plan = ?, digest = ? WHERE tenant_id = ? AND id = ?`,
@@ -1275,7 +1321,11 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
     const conflictDecision = {
       ...decision,
       digest: sha256(
-        JSON.stringify([1, conflictDigest, oldConflict.openingOn]),
+        JSON.stringify([
+          oldConflict.counterpartyReview,
+          conflictDigest,
+          oldConflict.openingOn,
+        ]),
       ),
     };
     await db.query(
@@ -1481,7 +1531,10 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
     const originalPlan = JSON.parse(String(original.plan)) as {
       preview: typeof confirmed.preview;
       openingOn: string;
+      counterpartyReview?: number;
     };
+    const { counterpartyReview: _newMarker, ...originalLegacyPlan } =
+      originalPlan;
     const { previewDigest: _digest, ...oldFacts } = originalPlan.preview;
     const compatibleFacts = {
       ...oldFacts,
@@ -1491,16 +1544,26 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
     };
     const oldDigest = sha256(JSON.stringify(compatibleFacts));
     const oldPlan = {
-      ...originalPlan,
+      ...originalLegacyPlan,
       preview: { ...compatibleFacts, previewDigest: oldDigest },
     };
+    const oldReviewDigest = sha256(
+      JSON.stringify([1, oldDigest, oldPlan.openingOn]),
+    );
     await originalDb.query(
       `UPDATE ${receiptTable} SET plan = ?, digest = ? WHERE tenant_id = ? AND id = ?`,
       JSON.stringify(oldPlan),
-      sha256(JSON.stringify([1, oldDigest, oldPlan.openingOn])),
+      oldReviewDigest,
       active.owner.tenantId,
       confirmed.proposalId,
     );
+    expect(
+      (await ok('inspect', { bytes, filename: 'legacy-applied.xlsx' }))
+        .priorAppliedProposalId,
+    ).toBe(confirmed.proposalId);
+    expect(
+      (await ok('apply', { ...decision, digest: oldReviewDigest })).receipt,
+    ).toEqual(applied.receipt);
     const fromLegacy = await ok('preview', repeated);
     expect(
       (await ok('save', { ...repeated, digest: fromLegacy.digest })).receipt,
@@ -1691,13 +1754,18 @@ it('reuses an opening SKU in a separate historical workbook and checks catalog i
     app = active;
     await selectTemplate(active, templateId);
     const adapter = await getSpreadsheets({ type: 'xlsx' });
-    async function upload(rows: (string | number)[][]) {
+    async function upload(rows: (string | number | boolean)[][]) {
       const source = createSheet('Source');
       rows.forEach((values, row) => {
         values.forEach((value, index) => {
           source.cells.set(row + 1, index + 1, {
             value,
-            type: typeof value === 'number' ? 'number' : 'text',
+            type:
+              typeof value === 'number'
+                ? 'number'
+                : typeof value === 'boolean'
+                  ? 'boolean'
+                  : 'text',
           });
         });
       });
@@ -1799,6 +1867,22 @@ it('reuses an opening SKU in a separate historical workbook and checks catalog i
       message: expect.stringContaining('different counterparties'),
     });
 
+    for (const value of ['x'.repeat(161), true]) {
+      const invalid = await upload([
+        header,
+        line,
+        [...other.slice(0, -1), value],
+      ]);
+      const response = await active.workbook('preview', {
+        uploadId: invalid.uploadId,
+        mapping: { sales },
+      });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        message: expect.stringContaining('readable counterparty'),
+      });
+    }
+
     const wrongName = await upload([
       header,
       [line[0], 'Bowls', ...line.slice(2)],
@@ -1830,6 +1914,44 @@ it('reuses an opening SKU in a separate historical workbook and checks catalog i
 
     assert(first.receipt);
     const db = await active.runtime().database();
+    const firstProduct = first.receipt.products[0];
+    const renamedSku = 'MUG-200';
+    // This profile protects catalog edits. Model a code update made through Products elsewhere.
+    await db.query(
+      'UPDATE product_skus SET code = ? WHERE tenant_id = ? AND id = ?',
+      renamedSku,
+      active.owner.tenantId,
+      firstProduct.skuId,
+    );
+    const oldCode = await active.workbook(
+      'apply',
+      await save({ uploadId: history.uploadId, mapping: { sales } }),
+    );
+    expect(oldCode.status).toBe(409);
+    expect(await oldCode.json()).toMatchObject({
+      message: expect.stringContaining(
+        'no longer matches the catalog identity',
+      ),
+    });
+    const renamedHistory = await upload([
+      header,
+      [renamedSku, ...line.slice(1)],
+      [renamedSku, ...other.slice(1, -1), ''],
+    ]);
+    const renamedWrongUnit = await active.workbook(
+      'apply',
+      await save({
+        uploadId: renamedHistory.uploadId,
+        mapping: { sales: { ...sales, unit: { value: 'box' } } },
+      }),
+    );
+    expect(renamedWrongUnit.status).toBe(409);
+    expect(await renamedWrongUnit.json()).toMatchObject({
+      message: expect.stringContaining('earlier workbook evidence'),
+    });
+    expect(
+      (await ok('historyList', { from: '2026-12-01', to: '2026-12-02' })).sales,
+    ).toEqual([]);
     const { rows: locations } = await db.query(
       'SELECT id FROM inventory_locations WHERE tenant_id = ?',
       active.owner.tenantId,
@@ -1859,7 +1981,7 @@ it('reuses an opening SKU in a separate historical workbook and checks catalog i
     const wrongApprovedUnit = await active.workbook(
       'apply',
       await save({
-        uploadId: history.uploadId,
+        uploadId: renamedHistory.uploadId,
         mapping: { sales: { ...sales, unit: { value: 'box' } } },
       }),
     );
@@ -1869,11 +1991,13 @@ it('reuses an opening SKU in a separate historical workbook and checks catalog i
     });
 
     const decision = await save({
-      uploadId: history.uploadId,
+      uploadId: renamedHistory.uploadId,
       mapping: { sales },
     });
     const applied = await ok('apply', decision);
-    expect(applied.receipt?.products).toEqual(first.receipt?.products);
+    expect(applied.receipt?.products).toEqual([
+      { ...firstProduct, skuCode: renamedSku, key: `sku:${renamedSku}` },
+    ]);
     expect(applied.receipt?.openings).toEqual([]);
     expect(applied.receipt?.sales).toMatchObject([
       { currency: 'CAD', amountMinor: 711, rowCount: 2 },
