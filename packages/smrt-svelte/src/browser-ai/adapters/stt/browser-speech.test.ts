@@ -16,6 +16,10 @@ class FakeRecognition {
   static last: FakeRecognition | null = null;
   /** What the browser does after start(): Brave errors with `network`. */
   static afterStart: ((r: FakeRecognition) => void) | null = null;
+  /** The browser has accepted start() but `onstart` has not arrived yet. */
+  static deferStart = false;
+  /** The microphone is open (what a late start would leak). */
+  capturing = false;
   lang = '';
   continuous = false;
   interimResults = false;
@@ -27,12 +31,29 @@ class FakeRecognition {
   constructor() {
     FakeRecognition.last = this;
   }
+  pendingStart = false;
   start = vi.fn(() => {
+    if (FakeRecognition.deferStart) {
+      this.pendingStart = true;
+      return;
+    }
+    this.begin();
+  });
+  /** Finish a deferred start, as the browser does once the mic is ready. */
+  begin() {
+    this.pendingStart = false;
+    this.capturing = true;
     this.onstart?.();
     FakeRecognition.afterStart?.(this);
+  }
+  stop = vi.fn(() => {
+    this.capturing = false;
+    this.onend?.();
   });
-  stop = vi.fn(() => this.onend?.());
   abort = vi.fn(() => {
+    // A real abort cancels a start that has not begun.
+    this.pendingStart = false;
+    this.capturing = false;
     this.onerror?.({ error: 'aborted', message: '' });
     this.onend?.();
   });
@@ -52,6 +73,7 @@ afterEach(() => {
     .webkitSpeechRecognition;
   FakeRecognition.last = null;
   FakeRecognition.afterStart = null;
+  FakeRecognition.deferStart = false;
 });
 
 describe('BrowserSpeechSTTAdapter errors', () => {
@@ -82,6 +104,55 @@ describe('BrowserSpeechSTTAdapter errors', () => {
     await adapter.start();
     adapter.abort();
     expect(onError).not.toHaveBeenCalled();
+  });
+});
+
+describe('BrowserSpeechSTTAdapter teardown before onstart', () => {
+  it.each([
+    'abort',
+    'dispose',
+    'stop',
+  ] as const)('cancels the native attempt on %s so no late microphone capture starts', async (teardown) => {
+    install();
+    FakeRecognition.deferStart = true;
+    const adapter = new BrowserSpeechSTTAdapter();
+    const onError = vi.fn();
+    adapter.onError(onError);
+    await adapter.start({ continuous: true });
+    const native = FakeRecognition.last;
+    expect(native?.pendingStart).toBe(true);
+
+    if (teardown === 'abort') adapter.abort();
+    else if (teardown === 'dispose') await adapter.dispose();
+    else await adapter.stop();
+
+    expect(native?.abort).toHaveBeenCalledOnce();
+    expect(native?.pendingStart).toBe(false);
+    expect(native?.capturing).toBe(false);
+    expect(onError).not.toHaveBeenCalled();
+  });
+
+  it('aborts when the browser reports onstart after teardown', async () => {
+    install();
+    FakeRecognition.deferStart = true;
+    const adapter = new BrowserSpeechSTTAdapter();
+    await adapter.start();
+    const native = FakeRecognition.last;
+    // A browser that started anyway: abort is issued but the start lands late.
+    native?.abort.mockImplementationOnce(() => {});
+    adapter.abort();
+    native?.begin();
+    expect(native?.abort).toHaveBeenCalledTimes(2);
+    expect(adapter.isListening()).toBe(false);
+  });
+
+  it('ignores a second start while the first has not begun', async () => {
+    install();
+    FakeRecognition.deferStart = true;
+    const adapter = new BrowserSpeechSTTAdapter();
+    await adapter.start();
+    await adapter.start();
+    expect(FakeRecognition.last?.start).toHaveBeenCalledOnce();
   });
 });
 
