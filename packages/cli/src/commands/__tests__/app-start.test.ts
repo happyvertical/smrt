@@ -7,6 +7,7 @@ import { DEFAULT_TEMPLATE } from '../cookbook/apply.js';
 import { cookbookCommands } from '../cookbook.js';
 import { renderAgentsBlock } from '../docs-agents-block.js';
 import { generateMarkdown } from '../docs-claude.js';
+import { onboardCommands } from '../onboard.js';
 
 const root = fileURLToPath(new URL('../../../../../', import.meta.url));
 
@@ -43,6 +44,7 @@ describe('app starter orientation', () => {
   it('links the guide from help and generated downstream guidance', () => {
     const apply = cookbookCommands['cookbook apply'];
     expect(apply.description).toContain(APP_START_GUIDE_URL);
+    expect(onboardCommands.onboard.description).toContain(APP_START_GUIDE_URL);
     expect(apply.description).toContain('smrt-start');
     expect(apply.options?.template.description).toContain(DEFAULT_TEMPLATE);
     expect(

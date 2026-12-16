@@ -4,6 +4,8 @@ import { join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import packageJson from '../../../package.json' with { type: 'json' };
 import { requireCommandHandler } from '../../__tests__/command-handler.js';
+import { APP_START_GUIDE_URL } from '../app-start-guide.js';
+import { DEFAULT_TEMPLATE } from '../cookbook/apply.js';
 import { onboardCommands } from '../onboard.js';
 import { packageInstall } from '../onboard-catalog.js';
 
@@ -62,6 +64,7 @@ const releaseEntries = ['package', 'component', 'recipe', 'surface'].map(
     origin: 'release-catalog',
     source: 'packages/jobs/dist/smrt-knowledge.json',
     summary: 'Workers and schedules',
+    guide: category === 'package' ? 'packages/jobs/AGENTS.md' : undefined,
   }),
 );
 
@@ -119,6 +122,7 @@ describe('smrt onboarding and catalog commands', () => {
     await run('onboard');
     expect(log.mock.lastCall?.[0]).toContain('## Core concepts');
     expect(log.mock.lastCall?.[0]).toContain(join(root, 'AGENTS.md'));
+    expect(log.mock.lastCall?.[0]).toContain(`](${APP_START_GUIDE_URL})`);
     mocks.index.mockResolvedValue({
       packages: Array.from({ length: 12 }, (_, i) => ({
         ...installed,
@@ -130,8 +134,13 @@ describe('smrt onboarding and catalog commands', () => {
     expect(json()).toMatchObject({
       schemaVersion: 1,
       cliVersion: version,
+      appStartGuide: APP_START_GUIDE_URL,
       omittedPackageGuides: 4,
     });
+    expect(json().gettingStarted[0]).toContain(DEFAULT_TEMPLATE);
+    expect(json().gettingStarted.at(-1)).toContain(
+      'production-shaped reference',
+    );
     expect(json().packageGuides).toHaveLength(8);
     expect(String(log.mock.lastCall?.[0]).length).toBeLessThan(5000);
   });
@@ -178,6 +187,11 @@ describe('smrt onboarding and catalog commands', () => {
       rootDir: root,
       packages: [],
       diagnostics: [],
+    });
+    await run('onboard', [], { format: 'json' });
+    expect(json()).toMatchObject({
+      appStartGuide: APP_START_GUIDE_URL,
+      packageGuides: [{ name: installed.name, version: '2.0.0' }],
     });
     await run('catalog:browse', [], {
       format: 'json',
@@ -233,6 +247,39 @@ describe('smrt onboarding and catalog commands', () => {
     expect(json().diagnostics).toContain(
       'Shipped SMRT catalog version does not match this CLI.',
     );
+  });
+
+  it.each([
+    ['version', 123],
+    ['guide', []],
+    ['keywords', { unexpected: true }],
+    ['exposure', 'exposed'],
+  ])('reports invalid release %s data in onboarding and catalog output', async (key, value) => {
+    mocks.index.mockResolvedValue({
+      rootDir: root,
+      packages: [],
+      diagnostics: [],
+    });
+    writeFileSync(
+      join(root, 'dist/knowledge/catalog.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        cliVersion: version,
+        entries: [{ ...releaseEntries[0], [key]: value }],
+        diagnostics: [],
+      }),
+    );
+    const diagnostic = 'Shipped SMRT catalog contains invalid entries.';
+    await run('onboard', [], { format: 'json' });
+    expect(json()).toMatchObject({
+      packageGuides: [],
+      diagnostics: [diagnostic],
+    });
+    await run('onboard');
+    expect(log.mock.lastCall?.[0]).toContain(diagnostic);
+    await run('catalog:browse', [], { format: 'json', category: 'package' });
+    expect(json().smrtCatalog.coverage).toBe('unavailable');
+    expect(json().diagnostics).toContain(diagnostic);
   });
 
   it('searches local AGENTS headings, component descriptions, and recipe metadata', async () => {

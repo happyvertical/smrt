@@ -6,6 +6,8 @@ import {
 } from '@happyvertical/smrt-dev-mcp/knowledge';
 import packageJson from '../../package.json' with { type: 'json' };
 import type { CLICommand } from '../cli-generator.js';
+import { APP_START_GUIDE_URL } from './app-start-guide.js';
+import { DEFAULT_TEMPLATE } from './cookbook/apply.js';
 import {
   CATEGORIES,
   type CatalogEntry,
@@ -38,9 +40,9 @@ const concepts = [
   'Generated REST, CLI, MCP, and AI surfaces expose declared operations. Runtime permissions and tenant context govern access.',
 ];
 const gettingStarted = [
-  'Use the smrt-start repository for its starter workflow.',
-  'Run smrt cookbook apply <file> [dir] to scaffold from a cookbook with the CLI-bundled SvelteKit template.',
+  `Run smrt cookbook validate <file>, then smrt cookbook apply <file> [dir]. Apply defaults to the CLI-bundled SvelteKit template (${DEFAULT_TEMPLATE}).`,
   'Run smrt kitchen to compose a cookbook and scaffold a project.',
+  'See the separate smrt-start repository for a production-shaped reference and an explicit git-template option.',
 ];
 const nextSteps = [
   'smrt catalog:browse --category package',
@@ -99,9 +101,11 @@ async function onboard(_args: string[], options: Record<string, unknown>) {
         ]
       : [],
   );
-  const guides = index.packages.length
-    ? localGuides
-    : readReleaseCatalog(version).entries.flatMap((entry) =>
+  const release = index.packages.length
+    ? undefined
+    : readReleaseCatalog(version);
+  const guides = release
+    ? release.entries.flatMap((entry) =>
         entry.category === 'package' && entry.guide && entry.version
           ? [
               {
@@ -112,13 +116,15 @@ async function onboard(_args: string[], options: Record<string, unknown>) {
               },
             ]
           : [],
-      );
+      )
+    : localGuides;
   const result = {
     schemaVersion: SCHEMA_VERSION,
     cliVersion: version,
     overview,
     layout,
     concepts,
+    appStartGuide: APP_START_GUIDE_URL,
     gettingStarted,
     nextSteps,
     packageGuides: guides.slice(0, GUIDE_LIMIT).map((pkg) => ({
@@ -128,6 +134,10 @@ async function onboard(_args: string[], options: Record<string, unknown>) {
       path: shortText(pkg.path, 512),
     })),
     omittedPackageGuides: Math.max(0, guides.length - GUIDE_LIMIT),
+    diagnostics:
+      release?.diagnostics
+        .slice(0, MAX_DIAGNOSTICS)
+        .map((message) => shortText(message)) ?? [],
   };
   console.log(
     format === 'json'
@@ -137,7 +147,7 @@ async function onboard(_args: string[], options: Record<string, unknown>) {
           overview,
           `## Project layout\n${list(layout)}`,
           `## Core concepts\n${list(concepts)}`,
-          `## Starting a project\n${list(gettingStarted)}`,
+          `## Starting a project\n[Start here for smrt app work](${result.appStartGuide})\n\n${list(gettingStarted)}`,
           `## Next commands\n${list(nextSteps)}`,
           '## Package guidance',
           result.packageGuides.length
@@ -150,6 +160,9 @@ async function onboard(_args: string[], options: Record<string, unknown>) {
             : 'Run in a SMRT project to find available package guides.',
           result.omittedPackageGuides
             ? `${result.omittedPackageGuides} more guides are available through smrt catalog:browse.`
+            : '',
+          result.diagnostics.length
+            ? `## Diagnostics\n${list(result.diagnostics)}`
             : '',
         ]
           .filter(Boolean)
@@ -433,8 +446,7 @@ async function catalog(
 export const onboardCommands: Record<string, CLICommand> = {
   onboard: {
     name: 'onboard',
-    description:
-      'Orient a coding agent to SMRT and discover available package guidance',
+    description: `Orient a coding agent to SMRT and discover available package guidance. Start here for smrt app work: ${APP_START_GUIDE_URL}`,
     args: [],
     options: { format: formatOption },
     handler: onboard,

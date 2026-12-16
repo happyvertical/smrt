@@ -236,42 +236,81 @@ export interface ReleaseCatalog {
   diagnostics: string[];
 }
 
+const RELEASE_TEXT_FIELDS = [
+  'packageName',
+  'version',
+  'title',
+  'summary',
+  'guide',
+  'keywords',
+  'next',
+] as const satisfies readonly (keyof SearchEntry)[];
+
+function releaseEntry(value: unknown): SearchEntry | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return;
+  const row = value as Record<string, unknown>;
+  const { layer, origin, id, source, exposure } = row;
+  const category = CATEGORIES.find((item) => item === row.category);
+  if (
+    !category ||
+    layer !== 'smrt' ||
+    origin !== 'release-catalog' ||
+    typeof id !== 'string' ||
+    typeof source !== 'string' ||
+    (exposure !== undefined && exposure !== 'unknown')
+  ) {
+    return;
+  }
+  const fields: Pick<SearchEntry, (typeof RELEASE_TEXT_FIELDS)[number]> = {};
+  for (const key of RELEASE_TEXT_FIELDS) {
+    const field = row[key];
+    if (field === undefined) continue;
+    if (typeof field !== 'string') return;
+    fields[key] = field;
+  }
+  return { category, layer, origin, id, source, exposure, ...fields };
+}
+
+function unavailableRelease(diagnostic: string): ReleaseCatalog {
+  return { coverage: 'unavailable', entries: [], diagnostics: [diagnostic] };
+}
+
 export function readReleaseCatalog(version: string): ReleaseCatalog {
   const path = join(packageRoot(), 'dist', 'knowledge', 'catalog.json');
   try {
-    const input = JSON.parse(readFileSync(path, 'utf8'));
+    const value: unknown = JSON.parse(readFileSync(path, 'utf8'));
+    if (!value || typeof value !== 'object' || Array.isArray(value)) {
+      return unavailableRelease('Shipped SMRT catalog has invalid metadata.');
+    }
+    const input = value as Record<string, unknown>;
+    if (input.schemaVersion !== 1 || input.cliVersion !== version) {
+      return unavailableRelease(
+        'Shipped SMRT catalog version does not match this CLI.',
+      );
+    }
     if (
-      input?.schemaVersion === 1 &&
-      input.cliVersion === version &&
-      Array.isArray(input.entries) &&
-      input.entries.every(
-        (row: SearchEntry) =>
-          row &&
-          CATEGORIES.includes(row.category) &&
-          row.layer === 'smrt' &&
-          row.origin === 'release-catalog' &&
-          typeof row.id === 'string' &&
-          typeof row.source === 'string',
-      ) &&
-      Array.isArray(input.diagnostics) &&
-      input.diagnostics.every((message: unknown) => typeof message === 'string')
+      !Array.isArray(input.entries) ||
+      !Array.isArray(input.diagnostics) ||
+      !input.diagnostics.every((message) => typeof message === 'string')
     ) {
-      return {
-        coverage: input.diagnostics.length ? 'partial' : 'available',
-        entries: input.entries,
-        diagnostics: input.diagnostics,
-      };
+      return unavailableRelease('Shipped SMRT catalog has invalid metadata.');
+    }
+    const entries: SearchEntry[] = [];
+    for (const value of input.entries) {
+      const entry = releaseEntry(value);
+      if (!entry) {
+        return unavailableRelease(
+          'Shipped SMRT catalog contains invalid entries.',
+        );
+      }
+      entries.push(entry);
     }
     return {
-      coverage: 'unavailable',
-      entries: [],
-      diagnostics: ['Shipped SMRT catalog version does not match this CLI.'],
+      coverage: input.diagnostics.length ? 'partial' : 'available',
+      entries,
+      diagnostics: input.diagnostics,
     };
   } catch {
-    return {
-      coverage: 'unavailable',
-      entries: [],
-      diagnostics: ['Shipped SMRT catalog is missing or unreadable.'],
-    };
+    return unavailableRelease('Shipped SMRT catalog is missing or unreadable.');
   }
 }
