@@ -151,11 +151,29 @@ describe('smrt-projects collections', () => {
           ]),
         }),
       );
+      const initialVersion = created[0].version;
+      const get = issues.get.bind(issues);
+      vi.spyOn(issues, 'get').mockImplementationOnce(async (where, options) => {
+        const original = await get(where, options);
+        const id = original?.id;
+        if (!id || !db.transaction) {
+          throw new Error(
+            'Expected a stored work item and transaction support.',
+          );
+        }
+        await db.transaction(async (tx) => {
+          const items = await IssueCollection.create({ db: tx });
+          expect(
+            await items.getForMutation({ tenantId: FIXTURE_TENANT, id }),
+          ).toMatchObject({ version: initialVersion + 1 });
+        });
+        return original;
+      });
       const updated = await issues.discover({ repository: repo });
       expect(updated).toHaveLength(1);
       expect(updated[0].id).toBe(created[0].id);
       expect(updated[0].title).toBe('First (edited)');
-      expect(updated[0].version).toBe(created[0].version + 1);
+      expect(updated[0].version).toBe(initialVersion + 2);
       expect(updated[0].db).toBe(db);
 
       // The version and content advance together on the same stored row.

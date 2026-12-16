@@ -121,13 +121,11 @@ export class WorkItemCollection extends SmrtCollection<WorkItem> {
       if (!id) throw new Error('Discovered work item has no stored ID.');
       const refresh = async (tx: DatabaseInterface): Promise<WorkItem> => {
         const items = await WorkItemCollection.create({ db: tx });
-        const current = await items.getForMutation({
-          tenantId,
-          id,
-          expectedVersion: existing.version,
-        });
+        const current = await items.getForMutation({ tenantId, id });
         if (!current) {
-          throw new Error('Work item changed while discovery was in progress.');
+          throw new Error(
+            `Work item #${remote.number} changed while discovery was in progress.`,
+          );
         }
         Object.assign(current, attributes);
         return save(current);
