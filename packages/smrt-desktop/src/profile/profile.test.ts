@@ -48,6 +48,10 @@ let sourceRoot: string;
 let product: string;
 let legacyDataDirectory: string;
 let newDataDirectory: string;
+// Each runtime initialization runs the PowerShell ACL inspector on Windows,
+// which takes several seconds on a hosted runner.
+if (process.platform === 'win32') vi.setConfig({ testTimeout: 180_000 });
+
 const appId = 'profile-fixture';
 const newDirectoryName = 'cookbook-runtime';
 const refusal = /data profile could not be safely selected/;
@@ -72,7 +76,9 @@ afterEach(async () => {
   await rm(scratch, { force: true, recursive: true });
 });
 
-const choose = (override?: { appId?: string; newDirectoryName?: string }) =>
+const choose = (
+  override?: Partial<Parameters<typeof selectDesktopProfile>[0]>,
+) =>
   selectDesktopProfile({
     appId,
     legacyDataDirectory,
@@ -219,5 +225,141 @@ describe('desktop profile selection', () => {
       mode: 0o600,
     });
     await expect(choose()).rejects.toThrow(refusal);
+  });
+
+  describe('reason codes', () => {
+    const reason = async (promise: Promise<unknown>) => {
+      const error = await promise.then(
+        () => undefined,
+        (caught: unknown) => caught as Error & { code?: string },
+      );
+      expect(error?.message).toMatch(refusal);
+      // A code never carries a path or a host message.
+      expect(error?.message).not.toContain(scratch);
+      expect(error?.message).toMatch(/\([a-z0-9-]+\)$/i);
+      return error?.code;
+    };
+
+    it('names invalid options and names', async () => {
+      expect(await reason(choose({ appId: 'Bad App' }))).toBe(
+        'invalid-options',
+      );
+      expect(await reason(choose({ newDirectoryName: 'RUNTIME' }))).toBe(
+        'invalid-names',
+      );
+    });
+
+    it('names marker drift, damage and conflicting roots', async () => {
+      await mkdir(product);
+      await writeFile(join(product, '.runtime-profile-v1.json'), '{"v', {
+        mode: 0o600,
+      });
+      expect(await reason(choose())).toBe('marker-mismatch');
+      await rm(join(product, '.runtime-profile-v1.json'));
+      await initialize(newDataDirectory);
+      expect(await reason(choose())).toBe('selection-conflict');
+    });
+
+    it('names a legacy root that belongs to another product', async () => {
+      await initialize(legacyDataDirectory, 'other owner', 'different-product');
+      expect(await reason(choose())).toMatch(
+        /^custody-(invalid-configuration|not-recoverable)$/,
+      );
+    });
+
+    it('names orphaned key material and a conflicting downgrade', async () => {
+      const vault = defaultLocalVaultKeyDirectory(legacyDataDirectory);
+      await mkdir(vault, { recursive: true });
+      await writeFile(join(vault, 'synthetic-vault-item'), '');
+      expect(await reason(choose())).toBe('orphaned-key-material');
+    });
+
+    it('keeps only a fixed-shape errno for unexpected failures', async () => {
+      filesystem.failPublish = true;
+      expect(await reason(choose())).toBe('unexpected-publish');
+    });
+
+    it('names a linked parent', async () => {
+      await symlink(sourceRoot, product, directoryLink);
+      expect(
+        await reason(
+          selectDesktopProfile({
+            appId,
+            legacyDataDirectory: join(product, 'runtime'),
+            sourceRoot,
+          }),
+        ),
+      ).toBe('parent-not-directory');
+    });
+  });
+
+  describe.runIf(process.platform === 'win32')('Windows hosts', () => {
+    // A process started from an extended-length cwd reports `\\?\C:\...`.
+    const extended = () => `\\\\?\\${sourceRoot}`;
+
+    it('selects a new profile for an extended-length sourceRoot', async () => {
+      expect(await choose({ sourceRoot: extended() })).toEqual({
+        profile: 'new',
+        dataDirectory: newDataDirectory,
+      });
+    });
+
+    it('retains a populated legacy root for an extended-length sourceRoot', async () => {
+      await initialize(legacyDataDirectory, 'synthetic legacy row');
+      expect(await choose({ sourceRoot: extended() })).toEqual({
+        profile: 'legacy',
+        dataDirectory: legacyDataDirectory,
+      });
+    });
+
+    it('accepts the unresolved temp path of the host (8.3 short names)', async () => {
+      // Hosted runners report a short-name user directory here (RUNNER~1).
+      const raw = await mkdtemp(join(tmpdir(), 'smrt-desktop-short-'));
+      try {
+        await mkdir(join(raw, 'app'));
+        const legacy = join(raw, 'product', 'runtime');
+        expect(
+          await selectDesktopProfile({
+            appId,
+            legacyDataDirectory: legacy,
+            newDirectoryName,
+            sourceRoot: join(raw, 'app'),
+          }),
+        ).toEqual({
+          profile: 'new',
+          dataDirectory: join(raw, 'product', newDirectoryName),
+        });
+      } finally {
+        await rm(raw, { force: true, recursive: true });
+      }
+    });
+
+    it('refuses a junction named like a short alias', async () => {
+      // `ABC~1` is alias-shaped but is a junction to another directory at the
+      // same depth, which stat identity cannot distinguish from an alias. The
+      // parent below it exists, so only the ancestor walk can refuse it.
+      const raw = await mkdtemp(join(tmpdir(), 'smrt-desktop-junction-'));
+      try {
+        await mkdir(join(raw, 'elsewhere', 'product'), { recursive: true });
+        await symlink(join(raw, 'elsewhere'), join(raw, 'ABC~1'), 'junction');
+        await expect(
+          selectDesktopProfile({
+            appId,
+            legacyDataDirectory: join(raw, 'ABC~1', 'product', 'runtime'),
+            newDirectoryName,
+            sourceRoot: raw,
+          }),
+        ).rejects.toMatchObject({ code: 'parent-not-canonical' });
+      } finally {
+        await rm(raw, { force: true, recursive: true });
+      }
+    });
+
+    it('retains a legacy root the shell pre-populated before the sidecar starts', async () => {
+      await mkdir(legacyDataDirectory, { recursive: true });
+      await initialize(legacyDataDirectory);
+      await mkdir(join(legacyDataDirectory, 'assets'), { recursive: true });
+      expect(await choose()).toMatchObject({ profile: 'legacy' });
+    });
   });
 });

@@ -4,6 +4,13 @@
   "description": "Image asset management with AI-powered categorization, search, editing, and metadata extraction for SMRT framework",
   "type": "module",
   "smrtRawPrimitives": "strict",
+  "smrtDesktop": {
+    "lazyImports": [
+      "sharp",
+      "@happyvertical/images",
+      "@happyvertical/ai"
+    ]
+  },
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
   "files": [
