@@ -286,6 +286,7 @@ Status legend:
 | [`smrt-planner`](./packages/planner/README.md) | Preview | Mountable app planner: pick recipes from every package's manifest, lay out the app, and export a cookbook; ships the static planner app and its MCP widget. |
 | [`smrt-desktop`](./packages/smrt-desktop/README.md) | Preview | Versioned sidecar manifest, runtime bundler and assistant-plugin launcher for packaged desktop apps; the Tauri wrapper lives in `wrapper/`. |
 | [`smrt-manual`](./packages/smrt-manual/README.md) | Preview | Product-authored Help chapters and cited assistant manual search. |
+| [`smrt-connection-ticket`](./packages/smrt-connection-ticket/README.md) | Preview | Signed, short-lived connection tickets: where a client connects, the endpoint key it must find there, and what it may do. |
 | [`smrt-support-contract`](./packages/smrt-support-contract/README.md) | Preview | Public wire contract, request signing and fetch client for Work's product support intake API. |
 | [`smrt-product-kit`](./packages/smrt-product-kit/README.md) | Preview | Product kit delivered by configuration: the in-app support server half (proxy routes, guest session, signing), with subpaths for further features. |
 | [`smrt-mobile-contract`](./packages/smrt-mobile-contract/README.md) | Preview | Manifest-to-Kotlin/Swift contract generation. |
