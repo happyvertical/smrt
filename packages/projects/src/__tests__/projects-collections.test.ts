@@ -151,14 +151,95 @@ describe('smrt-projects collections', () => {
           ]),
         }),
       );
+      const initialVersion = created[0].version;
+      const cache = { ttl: 60_000 };
+      expect(
+        await issues.get(created[0].id as string, { cache }),
+      ).toMatchObject({
+        title: 'First',
+        version: initialVersion,
+      });
+      const get = issues.get.bind(issues);
+      vi.spyOn(issues, 'get').mockImplementationOnce(async (where, options) => {
+        const original = await get(where, options);
+        const id = original?.id;
+        if (!id || !db.transaction) {
+          throw new Error(
+            'Expected a stored work item and transaction support.',
+          );
+        }
+        await db.transaction(async (tx) => {
+          const items = await IssueCollection.create({ db: tx });
+          expect(
+            await items.getForMutation({ tenantId: FIXTURE_TENANT, id }),
+          ).toMatchObject({ version: initialVersion + 1 });
+        });
+        return original;
+      });
       const updated = await issues.discover({ repository: repo });
       expect(updated).toHaveLength(1);
       expect(updated[0].id).toBe(created[0].id);
       expect(updated[0].title).toBe('First (edited)');
+      expect(updated[0].version).toBe(initialVersion + 2);
+      expect(updated[0].db).toBe(db);
+      expect(
+        await issues.get(created[0].id as string, { cache }),
+      ).toMatchObject({
+        title: 'First (edited)',
+        version: updated[0].version,
+      });
 
-      // Only one row persisted overall.
+      // The version and content advance together on the same stored row.
       const all = await issues.findByRepository(repo.id as string);
       expect(all).toHaveLength(1);
+      expect(all[0]).toMatchObject({
+        title: 'First (edited)',
+        version: updated[0].version,
+      });
+    });
+
+    it('rolls back the discovery version when the caller catches a save failure', async () => {
+      const repos = await RepositoryCollection.create({ db });
+      const repository = await repos.create({
+        tenantId: FIXTURE_TENANT,
+        owner: 'acme',
+        name: 'rollback-fixture',
+      });
+      const issues = await IssueCollection.create({ db });
+      const searchIssues = vi
+        .fn()
+        .mockResolvedValueOnce([remoteIssue({ title: 'Original' })])
+        .mockResolvedValueOnce([remoteIssue({ title: 'Changed' })]);
+      vi.mocked(getRepository).mockResolvedValue(
+        fakeRepoClient({ searchIssues }),
+      );
+      const [original] = await issues.discover({ repository });
+      const id = original.id;
+      if (!id || !db.transaction) {
+        throw new Error('Expected a stored work item and transaction support.');
+      }
+
+      vi.spyOn(Issue.prototype, 'save').mockRejectedValueOnce(
+        new Error('Fixture save failed'),
+      );
+      await db.transaction(async (tx) => {
+        const scoped = await IssueCollection.create({ db: tx });
+        await expect(scoped.discover({ repository })).rejects.toThrow(
+          'Fixture save failed',
+        );
+        await scoped.create({
+          tenantId: FIXTURE_TENANT,
+          title: 'Unrelated write',
+        });
+      });
+
+      expect(await issues.get(id, { cache: false })).toMatchObject({
+        title: 'Original',
+        version: original.version,
+      });
+      expect(
+        await issues.findOne({ where: { title: 'Unrelated write' } }),
+      ).not.toBeNull();
     });
 
     it('discover() throws when the repository is unsaved', async () => {
