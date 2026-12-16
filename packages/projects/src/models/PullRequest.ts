@@ -30,6 +30,7 @@ export interface PullRequestOptions extends RepositoryDiscussionOptions {
 @TenantScoped({ mode: 'required' })
 @smrt({
   tableName: 'pull_requests',
+  permissionCollection: 'issues',
   api: { include: ['list', 'get', 'create', 'update'] },
   mcp: { include: ['list', 'get', 'sync', 'summarize', 'merge'] },
   // sync/summarize/merge/markReady are operator commands invoked in-process

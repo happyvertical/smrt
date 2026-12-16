@@ -10468,6 +10468,7 @@
       },
       "decoratorConfig": {
         "tableName": "pull_requests",
+        "permissionCollection": "issues",
         "api": {
           "include": [
             "list",

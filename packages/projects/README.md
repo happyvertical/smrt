@@ -61,8 +61,8 @@ await issue.rollback();
 |--------|------------|
 | `Repository` | Git repository with provider integration. Methods: `sync()`, `getIssues()`, `getPullRequests()`, `createIssue()`, `createPullRequest()`, `summarizeActivity()` |
 | `ProjectRepository` | Link between a `Project` and a `Repository` with a `role` (`primary`, `shared-library`, `infrastructure`); many-to-many |
-| `Issue` | Issue/ticket (STI base). Methods: `sync()`, `incorporateFeedback()`, `rollback()`, `suggestLabels()`, `close()`, `addLabels()`, `addComment()` |
-| `PullRequest` | Pull request (STI subclass of Issue). Methods: `sync()`, `summarize()`, `merge()`, `markReady()`, `convertToDraft()`, `requestReviewers()`, `findLinkedIssue()` |
+| `Issue` | Compatibility import for `WorkItem`. Methods: `sync()`, `incorporateFeedback()`, `rollback()`, `suggestLabels()`, `close()`, `addLabels()`, `addComment()` |
+| `PullRequest` | Forge pull request stored separately from work items. Methods: `sync()`, `summarize()`, `merge()`, `markReady()`, `convertToDraft()`, `requestReviewers()`, `findLinkedIssue()` |
 | `Project` | Canonical project identity, tenant, title, kind, parent and lifecycle. |
 | `ProjectBoard` | Tracker configuration, provider metadata and item operations for a project. |
 | `ProjectQuestion` | A requested fact whose lifecycle is `open`, `answered`, `deferred`, or `superseded`. |
@@ -335,9 +335,12 @@ bounds returned rows. A changed snapshot can inspect all matching history
 after unrelated database writes. Consumers should pace idle polling. A source-level indexed
 commit marker would be needed to bound that scan independently of project history.
 
-### STI Hierarchy
+### Generated work item and pull request routes
 
-`PullRequest` extends `Issue` via single-table inheritance. Both share the same table, discriminated by `_meta_type`. PullRequest adds `headRef`, `baseRef`, `merged`, `draft`, `additions`, `deletions`, `changedFiles`.
+`WorkItem` reads use the `/issues` collection route. Pull requests use
+`/pullrequests` with their existing UUIDs. Pull request creation and updates
+still use the `issues.create` and `issues.update` grants. See the
+[work item migration guide](./WORK_ITEMS_MIGRATION.md) for caller updates.
 
 ### Constants
 

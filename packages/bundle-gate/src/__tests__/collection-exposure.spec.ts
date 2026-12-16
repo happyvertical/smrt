@@ -201,11 +201,11 @@ const INVENTORY: Record<string, string[]> = {
   ],
   projects: [
     'CommentCollection',
-    'IssueCollection',
     'ProjectIntegrationCollection',
     'ProjectCollection',
     'PullRequestCollection',
     'RepositoryCollection',
+    'WorkItemCollection',
   ],
   properties: ['PropertyCollection', 'ZoneCollection'],
   reports: ['RuntimeReportCollection'],
