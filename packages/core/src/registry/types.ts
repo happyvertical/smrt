@@ -388,6 +388,14 @@ export interface SmartObjectConfig {
   collection?: string;
 
   /**
+   * Use an existing operation permission namespace after a route moves.
+   * This static option affects operation guards, generated routes and the
+   * permission catalog. It leaves collection routing, storage and SQL
+   * policy generation unchanged.
+   */
+  permissionCollection?: string;
+
+  /**
    * Storage type for the synthetic `id` primary key (defaults to 'uuid').
    *
    * Use 'text' only for models that intentionally generate non-UUID ids.

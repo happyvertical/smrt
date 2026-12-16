@@ -22,6 +22,7 @@ import {
   verifyRetiredFactsOnline,
   writeOwnersOverlay,
 } from './retired-table-facts.mjs';
+import { validateRetainedSources } from './retained-source-tables.mjs';
 import {
   getSystemTableShapes,
   SYSTEM_TABLE_NAMES,
@@ -127,7 +128,7 @@ export async function createDatabase(root) {
 export async function introspect(
   db,
   release,
-  { normalize = true, modelTables } = {},
+  { normalize = true, modelTables, includeTables } = {},
 ) {
   const tables = {};
   const list = (
@@ -136,6 +137,7 @@ export async function introspect(
     )
   ).rows;
   for (const { name } of list) {
+    if (includeTables && !includeTables.has(name)) continue;
     const columns = (
       await db.query(
         `SELECT a.attname AS name, format_type(a.atttypid,a.atttypmod) AS type,
@@ -646,12 +648,20 @@ export function validateLeftovers(entries) {
   return entries;
 }
 
+async function retainedRows(db, table) {
+  const { rows } = await db.query(
+    `SELECT to_jsonb(source)::text AS row FROM "public".${quote(table)} AS source ORDER BY 1`,
+  );
+  return rows.map(({ row }) => row);
+}
+
 export async function rehearse({
   snapshot,
   label = snapshot.release,
   root,
   build,
   leftovers = [],
+  retainedSources = [],
   seedPlan,
   createDb,
   inspect,
@@ -665,6 +675,13 @@ export async function rehearse({
   let seededTables = 0;
   let seedFailures = [];
   const retiredChecked = [];
+  const retainedChecked = [];
+  const archivedBefore = new Map();
+  const heldArchives = new Set(
+    retainedSources
+      .filter(({ table }) => snapshotModelTables(snapshot).has(table))
+      .map(({ table }) => table),
+  );
   let db;
   let planned;
   try {
@@ -702,6 +719,32 @@ export async function rehearse({
           failures.push(
             `Retired table ${entry.table} was not restored from the smrt ${snapshot.release} snapshot, so the rehearsal proves nothing about its retirement.`,
           );
+    }
+    if (heldArchives.size) {
+      const restored = await introspect(db, snapshot.release, {
+        normalize: false,
+        includeTables: heldArchives,
+      });
+      for (const table of heldArchives) {
+        const shape = restored.tables[table];
+        if (
+          !shape ||
+          stableJSON(shape) !== stableJSON(snapshot.tables[table])
+        ) {
+          failures.push(
+            `Retained source ${table}: restored schema differs from the smrt ${snapshot.release} snapshot.`,
+          );
+          continue;
+        }
+        const rows = await retainedRows(db, table);
+        if (!rows.length) {
+          failures.push(
+            `Retained source ${table}: no seeded rows; the rehearsal proves nothing about data retention.`,
+          );
+          continue;
+        }
+        archivedBefore.set(table, { shape, rows });
+      }
     }
     onProgress(`${label}: applying the upgrade`);
     const result = await build.migrateSmrtSchemas({
@@ -778,13 +821,41 @@ export async function rehearse({
       const live = await introspect(db, snapshot.release, { normalize: false });
       const schemas = build.ObjectRegistry.getAllSchemasAsDefinitions();
       const systemShapes = getSystemTableShapes('postgres');
+      for (const [name, before] of archivedBefore) {
+        if (
+          Object.hasOwn(schemas, name) ||
+          systemShapes.has(name) ||
+          bookkeepingTables.has(name)
+        ) {
+          failures.push(
+            `Retained source ${name}: the source has active or system storage.`,
+          );
+          continue;
+        }
+        const after = live.tables[name];
+        if (!after || stableJSON(after) !== stableJSON(before.shape)) {
+          failures.push(
+            `Retained source ${name}: the upgrade changed or removed its published schema.`,
+          );
+        } else if (
+          stableJSON(await retainedRows(db, name)) !== stableJSON(before.rows)
+        ) {
+          failures.push(
+            `Retained source ${name}: the upgrade changed or removed its seeded rows.`,
+          );
+        } else {
+          retainedChecked.push(name);
+        }
+      }
       const oldModels = new Set(
         snapshot.modelTables ??
           Object.keys(snapshot.tables).filter(
             (name) => !bookkeepingTables.has(name),
           ),
       );
+      const verifiedArchives = new Set(retainedChecked);
       for (const [tableName, table] of Object.entries(live.tables)) {
+        if (verifiedArchives.has(tableName)) continue;
         if (
           !schemas[tableName] &&
           !oldModels.has(tableName) &&
@@ -843,6 +914,7 @@ export async function rehearse({
     seedFailures,
     matchedLeftovers: [...matchedLeftovers],
     retiredChecked,
+    retainedChecked,
     ok: failures.length === 0,
   };
 }
@@ -1155,6 +1227,30 @@ export async function check({
     ]),
   );
   validateOwnersFiles(directory, snapshots);
+  // Table ownership contracts use every supported published snapshot.
+  const supportedVersions = versions
+    .filter((version) => build.compareReleases(version, oldest.release) >= 0)
+    .filter((version) => build.compareReleases(version, build.release) <= 0);
+  const supported = supportedVersions.map((version) => snapshots.get(version));
+  const owners = new Map(
+    supportedVersions.map((version) => [
+      version,
+      readOwnersOverlay(directory, version),
+    ]),
+  );
+  const archiveFile = path.join(directory, 'retained-source-tables.json');
+  const retainedSources = validateRetainedSources(
+    existsSync(archiveFile) ? readJSON(archiveFile) : [],
+    {
+      snapshots: supported,
+      owners,
+      registry: build.ObjectRegistry,
+      systemTables: new Set([
+        ...bookkeepingTables,
+        ...getSystemTableShapes('postgres').keys(),
+      ]),
+    },
+  );
   const results = [];
   for (const release of selected) {
     const snapshot = readJSON(
@@ -1167,6 +1263,7 @@ export async function check({
       root,
       build,
       leftovers,
+      retainedSources,
       seedPlan: readSeedPlan(directory, release),
       label: release,
       checkStaleLeftovers: false,
@@ -1174,20 +1271,11 @@ export async function check({
     });
     results.push(result);
     report(`${release}: seeded ${result.seededTables} table(s)`);
+    for (const name of result.retainedChecked)
+      report(`${release}: verified retained source ${name}`);
     for (const failure of result.failures)
       report(`FAIL ${release}: ${failure}`);
   }
-  // Declared retirements against every supported snapshot (#5005).
-  const supportedVersions = versions
-    .filter((version) => build.compareReleases(version, oldest.release) >= 0)
-    .filter((version) => build.compareReleases(version, build.release) <= 0);
-  const supported = supportedVersions.map((version) => snapshots.get(version));
-  const owners = new Map(
-    supportedVersions.map((version) => [
-      version,
-      readOwnersOverlay(directory, version),
-    ]),
-  );
   const retired = build.ObjectRegistry.getRetiredTables?.() ?? [];
   const retiredFailures = checkRetiredDeclarations({
     retired,
@@ -1216,14 +1304,25 @@ export async function check({
   );
   for (const entry of stale)
     report(`FAIL stale leftover: ${entry.table}.${entry.column}`);
+  const unrehearsedSources = retainedSources.filter(
+    ({ table }) =>
+      !selected.some((release) =>
+        snapshotModelTables(snapshots.get(release)).has(table),
+      ),
+  );
+  for (const { table } of unrehearsedSources)
+    report(
+      `FAIL retained source: ${table} is not exercised by either selected release.`,
+    );
   const ok =
     results.every((result) => result.ok) &&
     stale.length === 0 &&
+    unrehearsedSources.length === 0 &&
     retiredFailures.length === 0;
   report(
-    `Release upgrade gate: ${ok ? 'PASS' : 'FAIL'} (${results.length} starting release(s), ${results.reduce((n, result) => n + result.failures.length, stale.length + retiredFailures.length)} failure(s))`,
+    `Release upgrade gate: ${ok ? 'PASS' : 'FAIL'} (${results.length} starting release(s), ${results.reduce((n, result) => n + result.failures.length, stale.length + retiredFailures.length + unrehearsedSources.length)} failure(s))`,
   );
-  return { ok, results, stale, retiredFailures };
+  return { ok, results, stale, retiredFailures, unrehearsedSources };
 }
 
 /**

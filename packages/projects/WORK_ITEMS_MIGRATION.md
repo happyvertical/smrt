@@ -9,8 +9,17 @@ context. Use the work item service for workflow and claim mutations.
 `labels` retains the issue's existing label names and provider behavior.
 
 Pull requests have their own table. Their UUIDs and provider IDs remain
-available through `PullRequestCollection`. Comments on both records retain
-their UUIDs and provider identifiers. Use the comment's `workItemId` or
+available through `PullRequestCollection`. Update generated API calls and
+links for pull requests from `/issues` to `/pullrequests`, including the
+same UUID for a specific pull request. Use `POST /pullrequests` without a
+legacy subtype selector to create a pull request and
+`PUT /pullrequests/:id` to update one. The standalone REST handler also
+accepts `PATCH`. Existing `issues.create` and
+`issues.update` grants continue to govern these writes. The generated
+`/issues` route serves WorkItem reads.
+
+Comments on both records retain their UUIDs and provider identifiers. Use the
+comment's `workItemId` or
 `pullRequestId` for the owner. The `issueId` accessor and
 `loadRelated('issueId')` resolve the legacy owner.
 

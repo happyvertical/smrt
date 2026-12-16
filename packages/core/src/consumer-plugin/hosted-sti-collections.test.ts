@@ -116,6 +116,17 @@ it('aliases colliding host routes while preserving storage, permissions and prov
     objects: {
       '@fixture/a:Account': object('@fixture/a'),
       '@fixture/b:Account': object('@fixture/b'),
+      '@fixture/b:AccountCollection': {
+        ...object('@fixture/b'),
+        name: 'accountcollection',
+        className: 'AccountCollection',
+        qualifiedName: '@fixture/b:AccountCollection',
+        collection: 'accountfacades',
+        collectionOf: '@fixture/b:Account',
+        extends: 'SmrtCollection',
+        extendsTypeArg: 'Account',
+        decoratorConfig: { tableName: 'b_accounts', collection: 'facades' },
+      },
     },
   };
   const aliased = aliasHostedCollections(manifest);
@@ -124,6 +135,10 @@ it('aliases colliding host routes while preserving storage, permissions and prov
     collection: 'b-accounts',
     permissionCollection: 'accounts',
     decoratorConfig: { tableName: 'b_accounts', collection: 'b-accounts' },
+  });
+  expect(aliased.objects['@fixture/b:AccountCollection']).toMatchObject({
+    collection: 'b-accounts',
+    permissionCollection: 'accountfacades',
   });
   expect(
     aliasHostedCollections(manifest, {}, ['@fixture/b:Account']).objects[
@@ -167,6 +182,29 @@ it('aliases colliding host routes while preserving storage, permissions and prov
     aliasHostedCollections(manifest, { '@fixture/b:Account': 'messages' })
       .objects['@fixture/b:Account'].collection,
   ).toBe('messages');
+  const retained = {
+    objects: {
+      ...manifest.objects,
+      '@fixture/b:Account': {
+        ...object('@fixture/b'),
+        decoratorConfig: {
+          tableName: 'b_accounts',
+          permissionCollection: 'legacy_accounts',
+        },
+      },
+    },
+  };
+  const retainedRoutes = aliasHostedCollections(retained, {
+    '@fixture/b:Account': 'messages',
+  }).objects;
+  expect(retainedRoutes['@fixture/b:Account']).toMatchObject({
+    collection: 'messages',
+    permissionCollection: 'legacy_accounts',
+  });
+  expect(retainedRoutes['@fixture/b:AccountCollection']).toMatchObject({
+    collection: 'messages',
+    permissionCollection: 'legacy_accounts',
+  });
   expect(() =>
     aliasHostedCollections(manifest, { '@fixture/b:Account': '../escape' }),
   ).toThrow('Invalid hosted collection alias');

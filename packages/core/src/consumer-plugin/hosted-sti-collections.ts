@@ -20,6 +20,7 @@
  */
 import { defaultCollectionName } from '@happyvertical/smrt-scanner';
 import { modelReplacements } from '../manifest/model-replacements.js';
+import { resolvePermissionCollection } from '../permission-collection.js';
 import type {
   SmartObjectDefinition,
   SmartObjectManifest,
@@ -30,6 +31,27 @@ import {
   isStiChildModel,
   resolveCollectionItemObject,
 } from '../vite-plugin/web-collections.js';
+
+/**
+ * Preserve the moved definition's existing namespace. A collection facade
+ * can also follow its item's explicit static permission override.
+ */
+function movedPermissionCollection(
+  definition: SmartObjectDefinition,
+  item?: SmartObjectDefinition,
+): string {
+  const configured = definition.decoratorConfig?.permissionCollection;
+  return resolvePermissionCollection({
+    collection: definition.collection,
+    permissionCollection: definition.permissionCollection,
+    decoratorConfig: {
+      permissionCollection:
+        configured !== undefined
+          ? configured
+          : item?.decoratorConfig?.permissionCollection,
+    },
+  });
+}
 
 /**
  * The `api` config of the nearest concrete STI ancestor that declares one. An omitted
@@ -115,7 +137,7 @@ export function separateHostedStiCollections<M extends object>(
       // requiring them (#3770).
       ...(collection === def.collection
         ? {}
-        : { permissionCollection: def.collection }),
+        : { permissionCollection: movedPermissionCollection(def) }),
       ...(api === undefined
         ? {}
         : { decoratorConfig: { ...def.decoratorConfig, api } }),
@@ -134,7 +156,7 @@ export function separateHostedStiCollections<M extends object>(
       objects[key] = {
         ...def,
         collection,
-        permissionCollection: def.collection,
+        permissionCollection: movedPermissionCollection(def, item),
       } as SmartObjectDefinition;
     }
   }
@@ -205,7 +227,7 @@ export function aliasHostedCollections<M extends object>(
           ? {
               ...def,
               collection,
-              permissionCollection: def.permissionCollection ?? def.collection,
+              permissionCollection: movedPermissionCollection(def, item),
               decoratorConfig: { ...def.decoratorConfig, collection },
             }
           : def,
