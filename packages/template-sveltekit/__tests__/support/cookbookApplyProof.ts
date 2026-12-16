@@ -155,7 +155,7 @@ for (const entry of expected.entries) {
     assert.ok(!headings.some(label => /Profile|hash|json|authority|provenance|journal|backend|external/i.test(label)), JSON.stringify(headings));
   }
   assert.ok(!/Profile/.test(title), title);
-  assert.ok(!expected.rawNames.includes(title), title);
+  if (entry.recipeOwned) assert.ok(!expected.rawNames.includes(title), title);
 }
 
 // The cookbook overlay must retain the starter's strict locale contract.
@@ -204,6 +204,9 @@ if (process.env.SMRT_TEST_COOKBOOK === 'bakery') {
   const layout = expected.layout;
   layout.items ??= {};
   layout.items['item:commerce:Customer'] = { ...layout.items['item:commerce:Customer'], label: 'My bakery customers' };
+  if (process.env.SMRT_TEST_COMPOSITION === 'production') {
+    layout.hidden = [...new Set([...(layout.hidden ?? []), 'section:more'])];
+  }
   const body = { layout };
   const saved = await request('/api/cookbook/preferences', cookie, body);
   assert.equal(saved.status, 200, await saved.clone().text());
@@ -232,13 +235,20 @@ if (process.env.SMRT_TEST_COOKBOOK === 'bakery') {
     };
     const estimates = await describe('commerce.estimates');
     assert.equal(estimates.enabled, false);
-    const refused = await tool('recipes_enable', { id: estimates.id, expectedRevision: estimates.revision });
-    assert.equal(refused.isError, true, 'uncompiled Estimates must be refused: ' + JSON.stringify(refused));
-    assert.match(refused.content[0].text, /hostedModels/);
-    assert.deepEqual(await describe(estimates.id), estimates, 'refusal leaves the composition and revision unchanged');
-    assert.equal((await request('/m/commerce/Estimate', cookie)).status, 404);
+    const renderedEstimate = (markup) => /href="[/]m[/]commerce[/]Estimate(?:[/?"#])/.test(markup);
+    assert.ok(renderedEstimate(html), 'base layout shows the standalone Estimate');
+    const signedInPage = async () => (await request(home.headers.get('location'), cookie)).text();
+    assert.ok(!renderedEstimate(await signedInPage()), 'saved owner layout hides its standalone section');
+    const priorModelPage = (await request('/m/commerce/Estimate', cookie)).status;
     assert.equal((await request('/api/estimates', cookie)).status, 404);
-    assert.ok(!(await (await request(home.headers.get('location'), cookie)).text()).includes('/m/commerce/Estimate'));
+    const refused = await tool('recipes_enable', { id: estimates.id, expectedRevision: estimates.revision });
+    const postAttemptPage = await signedInPage();
+    assert.equal(refused.isError, true, 'uncompiled Estimates must be refused; saved layout revealed Estimate: ' + renderedEstimate(postAttemptPage));
+    assert.match(refused.content[0].text, /hostedModels/);
+    assert.deepEqual(await describe(estimates.id), estimates, 'refusal preserves the composition and revision');
+    assert.equal((await request('/m/commerce/Estimate', cookie)).status, priorModelPage);
+    assert.equal((await request('/api/estimates', cookie)).status, 404);
+    assert.ok(!renderedEstimate(postAttemptPage));
     const customers = await describe('commerce.customers');
     const configured = await tool('recipes_configure', {
       id: customers.id, expectedRevision: customers.revision,
@@ -499,6 +509,15 @@ async function proveAppliedHost(name: string, production: boolean) {
     const report = validateCookbookText(text, index);
     expect(report.errors).toEqual([]);
     if (!report.cookbook) throw new Error('Fixture validation failed');
+    const declared = report.cookbook;
+    const estimate = '@happyvertical/smrt-commerce:Estimate';
+    const composition = production
+      ? {
+          ...declared,
+          features: [...declared.features, estimate],
+          exposure: { ...declared.exposure, [estimate]: ['api' as const] },
+        }
+      : declared;
     const root = join(temp, `second-${name}`);
     // Real pnpm resolves external tooling; every SMRT package uses the checkout.
     // Apply performs install and build itself, including subclass generation.
@@ -509,7 +528,7 @@ async function proveAppliedHost(name: string, production: boolean) {
     process.env.SMRT_ROOT = repository;
     try {
       const result = applyCookbook({
-        cookbook: report.cookbook,
+        cookbook: composition,
         packages: report.packages,
         hostedModels: report.hostedModels,
         runtimeComposition: !production,
@@ -559,7 +578,7 @@ async function proveAppliedHost(name: string, production: boolean) {
       readFileSync(join(root, 'src/lib/objects/profiles/Profile.ts'), 'utf8'),
     ).toContain('class Profile extends ProfileBase');
     const fixture = '.smrt/test-recipe-source.json';
-    if (production) writeFileSync(join(root, fixture), text);
+    if (production) writeFileSync(join(root, fixture), JSON.stringify(composition));
     const app = await loadCookbookApp({ root, ...(production ? { file: fixture } : {}) });
     if (production) rmSync(join(root, fixture));
     const shell = buildCookbookShell(app);
@@ -568,6 +587,7 @@ async function proveAppliedHost(name: string, production: boolean) {
       ...app.catalog.recipes.flatMap((recipe) =>
         recipe.nav.map((entry) => entry.label),
       ),
+      ...entries.filter((entry) => !entry.recipeId).map((entry) => entry.label),
       ...Object.values(app.cookbook.layout?.items ?? {}).map(
         (item) => item.label,
       ),
@@ -578,6 +598,9 @@ async function proveAppliedHost(name: string, production: boolean) {
         (recipe) =>
           recipe.section?.label ?? recipe.group?.label ?? recipe.label,
       ),
+      ...shell.sections
+        .filter((section) => section.recipeIds.length === 0)
+        .map((section) => section.label),
       ...Object.values(app.cookbook.layout?.sections ?? {}).map(
         (section) => section.label,
       ),
@@ -602,7 +625,7 @@ async function proveAppliedHost(name: string, production: boolean) {
     for (const entry of entries) {
       expect(labels.has(entry.label), entry.label).toBe(true);
       expect(entry.label).not.toMatch(/Profile/);
-      expect(rawNames).not.toContain(entry.label);
+      if (entry.recipeId) expect(rawNames).not.toContain(entry.label);
     }
     expect(
       shell.sections.some((section) => section.id === 'section:people'),
@@ -613,6 +636,7 @@ async function proveAppliedHost(name: string, production: boolean) {
         entries: entries.map((entry) => ({
           path: entry.path,
           label: entry.label,
+          recipeOwned: !!entry.recipeId,
         })),
         rawNames,
         layout: app.cookbook.layout,

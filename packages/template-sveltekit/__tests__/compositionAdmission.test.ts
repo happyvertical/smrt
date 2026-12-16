@@ -43,9 +43,22 @@ it('distinguishes missing compiled navigation, compiled recipes and runtime-auth
   expect(() => admit(empty, customers)).not.toThrow();
   expect(() => admit(customers, empty)).not.toThrow();
   expect(() => admit(customers, estimates)).toThrow(/Estimate.*hostedModels/);
-  expect(() =>
-    admit({ ...customers, features: [ESTIMATE] }, estimates),
-  ).not.toThrow();
+  const existingFeature = { ...customers, features: [ESTIMATE] };
+  // The same item now belongs to a recipe section; a saved layout may hide
+  // only the standalone section, so this is a new placement.
+  expect(() => admit(existingFeature, estimates)).toThrow(/Estimate.*hostedModels/);
+  const both = createCompositionAdmission(catalog, [CUSTOMER, ESTIMATE])!;
+  expect(() => both(existingFeature, estimates)).not.toThrow();
+
+  const existingStandalone = { ...empty, features: [CUSTOMER, ESTIMATE] };
+  const reordered: Cookbook = {
+    ...existingStandalone,
+    layout: {
+      version: 1,
+      itemOrder: { 'section:more': ['item:commerce:Estimate', 'item:commerce:Customer'] },
+    },
+  };
+  expect(() => admit(existingStandalone, reordered)).not.toThrow();
 
   const apiOnlyCatalog = {
     ...catalog,

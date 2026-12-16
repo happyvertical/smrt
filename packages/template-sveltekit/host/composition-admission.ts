@@ -6,7 +6,10 @@ import {
   type CookbookToolOptions,
 } from '@happyvertical/smrt-core/cookbook/tools';
 import { buildCookbookShell } from '@happyvertical/smrt-svelte/cookbook/server';
-import { applyShellLayout } from '@happyvertical/smrt-svelte/workspace/layout';
+import {
+  applyShellLayout,
+  shellNavGroupId,
+} from '@happyvertical/smrt-svelte/workspace/layout';
 import type { Cookbook } from '@happyvertical/smrt-types';
 
 /** One compiled-coverage check for tool drafts and the durable editor. */
@@ -23,29 +26,48 @@ export function createCompositionAdmission(
       cookbook,
       catalog: cookbookModelCatalog(catalog, cookbook.models),
     });
-    const routes = new Map(
-      [...shell.entries].map(([id, entry]) => [id, entry.model.id]),
-    );
-    const nav = applyShellLayout([], shell.navGroups, undefined, shell.layout);
-    const visible = new Map<string, string>();
-    for (const item of [
-      ...nav.nav,
-      ...nav.groups.flatMap(({ items }) => items),
-    ]) {
-      if (!item.id) continue;
-      const ref = routes.get(item.id);
-      if (ref) visible.set(item.id, ref);
-    }
-    return { routes, visible };
-  }
+    const bindings = new Map<string, string>();
+    const capture = (
+      id: string,
+      kind: 'route' | 'suggested' | 'visible',
+      section: string | null,
+      href?: string,
+    ) => {
+      const entry = shell.entries.get(id);
+      if (!entry) return;
+      const key = JSON.stringify([
+        kind,
+        section,
+        id,
+        entry.recipeId,
+        entry.path,
+        href ?? entry.href,
+        entry.model.id,
+      ]);
+      bindings.set(key, entry.model.id);
+    };
+    // A hidden collection page remains addressable by its canonical link.
+    for (const id of shell.entries.keys()) capture(id, 'route', null);
 
-  function introducedNavigation(
-    before: ReadonlyMap<string, string>,
-    after: ReadonlyMap<string, string>,
-  ) {
-    return [...after]
-      .filter(([id, ref]) => before.get(id) !== ref)
-      .map(([, ref]) => ref);
+    const layouts = [
+      ['suggested', { nav: [], groups: shell.navGroups }],
+      [
+        'visible',
+        applyShellLayout([], shell.navGroups, undefined, shell.layout),
+      ],
+    ] as const;
+    for (const [kind, layout] of layouts) {
+      // Saved tenant and personal layouts can selectively hide each suggested
+      // section. Moving an item between them can disclose a formerly hidden link.
+      for (const item of layout.nav)
+        if (item.id) capture(item.id, kind, null, item.href);
+      for (const group of layout.groups) {
+        const section = shellNavGroupId(group);
+        for (const item of group.items)
+          if (item.id) capture(item.id, kind, section, item.href);
+      }
+    }
+    return bindings;
   }
 
   return (before: Cookbook, after: Cookbook) => {
@@ -59,13 +81,9 @@ export function createCompositionAdmission(
       ...cookbookApiModelRefs(staged, recipes).filter(
         (ref) => !existingApi.has(ref),
       ),
-      // Hidden items still have addressable routes, and an existing hidden
-      // item becoming visible must also satisfy the compiled surface.
-      ...introducedNavigation(previousNavigation.routes, nextNavigation.routes),
-      ...introducedNavigation(
-        previousNavigation.visible,
-        nextNavigation.visible,
-      ),
+      ...[...nextNavigation]
+        .filter(([binding]) => !previousNavigation.has(binding))
+        .map(([, ref]) => ref),
     ]);
     const missing = [...introduced].filter((ref) => {
       if (hosted.has(ref)) return false;
