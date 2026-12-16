@@ -56,6 +56,7 @@ export interface SavedWorkbookView {
   receipt: WorkbookReceipt | null;
   canApply: boolean;
   canReconfirm: boolean;
+  refreshReason: 'counterparty' | null;
 }
 
 interface Upload {
@@ -403,7 +404,7 @@ export function createWorkbookApply(
   async function mappingPlan(
     owner: WorkbookOwner,
     request: MappingRequest,
-  ): Promise<WorkbookPlan> {
+  ): Promise<{ plan: WorkbookPlan; replay?: StoredWorkbook }> {
     const upload = readUpload(owner, request.uploadId);
     if (!upload)
       throw new OperationError(
@@ -418,8 +419,24 @@ export function createWorkbookApply(
         'not_found',
         'Saved workbook review unavailable.',
       );
-    const sourceKey =
-      earlier?.plan.preview.sourceKey ?? upload.inspection.sourceDigest;
+    const sourceDigest = upload.inspection.sourceDigest;
+    const sourceKey = earlier?.plan.preview.sourceKey ?? sourceDigest;
+    const openingOn = calendarDay(request.openingOn);
+    const applied = await store(owner).appliedByContent(sourceDigest);
+    if (
+      applied?.plan.preview.sourceKey === sourceKey &&
+      applied.plan.preview.sourceDigest === sourceDigest &&
+      applied.plan.openingOn === openingOn
+    ) {
+      const mapping = await parseWorkbook(async (parser) =>
+        parser.normalizeNativeWorkbookMapping(request.mapping),
+      );
+      if (
+        digest(mapping) === digest(applied.plan.preview.mapping) &&
+        (await availableApplied(owner, applied))
+      )
+        return { plan: applied.plan, replay: applied };
+    }
     const preview = await parseWorkbook((parser) =>
       parser.previewNativeWorkbook(upload.bytes, request.mapping, sourceKey),
     );
@@ -431,7 +448,6 @@ export function createWorkbookApply(
         'invalid',
         'Review a workbook with at least one accepted data row.',
       );
-    const openingOn = calendarDay(request.openingOn);
     if (preview.opening.some((row) => !row.effectiveDate && !openingOn))
       throw new OperationError(
         'invalid',
@@ -459,16 +475,18 @@ export function createWorkbookApply(
       totals.set(row.currency, total);
     }
     return {
-      preview,
-      ...(hasUnspecifiedMappedCounterparties(preview)
-        ? { counterpartyReview: counterpartyReviewVersion }
-        : {}),
-      filename: upload.filename,
-      openingOn,
-      salesTotals: [...totals].map(([currency, amountMinor]) => ({
-        currency,
-        amountMinor,
-      })),
+      plan: {
+        preview,
+        ...(hasUnspecifiedMappedCounterparties(preview)
+          ? { counterpartyReview: counterpartyReviewVersion }
+          : {}),
+        filename: upload.filename,
+        openingOn,
+        salesTotals: [...totals].map(([currency, amountMinor]) => ({
+          currency,
+          amountMinor,
+        })),
+      },
     };
   }
 
@@ -494,13 +512,12 @@ export function createWorkbookApply(
     entry: StoredWorkbook,
     superseded = false,
   ): Promise<SavedWorkbookView> {
+    const pending = !entry.receipt && !superseded;
+    const refreshReason =
+      pending && requiresCounterpartyReview(entry.plan) ? 'counterparty' : null;
     let canApply = false;
     let canReconfirm = false;
-    if (
-      !entry.receipt &&
-      !superseded &&
-      !requiresCounterpartyReview(entry.plan)
-    ) {
+    if (pending && !refreshReason) {
       try {
         const scope = await owner.authority(
           owner.database,
@@ -522,6 +539,7 @@ export function createWorkbookApply(
       receipt: entry.receipt,
       canApply,
       canReconfirm,
+      refreshReason,
     };
   }
 
@@ -719,13 +737,14 @@ export function createWorkbookApply(
     async preview(request: MappingRequest) {
       requireSameOrigin(request.event);
       const owner = await access(request.event);
-      const plan = await mappingPlan(owner, request);
+      const { plan, replay } = await mappingPlan(owner, request);
       const upload = readUpload(owner, request.uploadId);
       if (upload)
         upload.draft = {
           mapping: plan.preview.mapping,
           openingOn: plan.openingOn,
         };
+      if (replay) return { ...plan, digest: replay.digest, canSave: true };
       let canSave = false;
       try {
         await owner.authority(owner.database, required(plan));
@@ -752,8 +771,9 @@ export function createWorkbookApply(
     async save(request: MappingRequest & { digest: string }) {
       requireSameOrigin(request.event);
       const owner = await access(request.event);
-      const plan = await mappingPlan(owner, request);
+      const { plan, replay } = await mappingPlan(owner, request);
       unchangedPlan(plan, request.digest);
+      if (replay) return savedView(owner, replay);
       const entry = await withEmbeddedWriteTransaction(
         owner.database,
         true,
@@ -794,19 +814,19 @@ export function createWorkbookApply(
       const applied = await repository.appliedByContent(
         entry.plan.preview.sourceDigest,
       );
-      if (
-        applied?.digest === entry.digest &&
-        applied.plan.preview.sourceKey === entry.plan.preview.sourceKey
-      ) {
-        // An exact superseded URL can open the canonical receipt. With an
-        // unavailable current scope the original remains auditable and inert.
-        return (await availableApplied(owner, applied))
-          ? savedView(owner, applied)
-          : savedView(owner, entry, true);
-      }
       try {
+        if (applied) {
+          unchangedPlan(entry.plan, entry.digest);
+          // Verify the stored review and the current authority before sharing the receipt.
+          if (
+            applied.plan.preview.sourceKey === entry.plan.preview.sourceKey &&
+            sameAppliedReview(entry.plan, applied) &&
+            (await availableApplied(owner, applied))
+          )
+            return savedView(owner, applied);
+          return savedView(owner, entry, true);
+        }
         await owner.authority(owner.database, required(entry.plan));
-        if (applied) return savedView(owner, entry, true);
         await checkDistinctEvidence(repository, entry.plan);
       } catch (error) {
         if (!isAuthorityUnavailable(error)) throw error;

@@ -170,8 +170,8 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
           <Button type="submit">{t(M['cookbook.workbook.approve'])}</Button>
         </form>
       {:else if reviewingSaved && data.refreshHref}
-        <p>{t(M['cookbook.workbook.review_changed'])}</p>
-        <Button href={data.refreshHref}>{t(M['cookbook.workbook.refresh'])}</Button>
+        <p>{t(M[data.saved?.refreshReason === 'counterparty' ? 'cookbook.workbook.refresh_counterparties' : 'cookbook.workbook.review_changed'])}</p>
+        <Button href={data.refreshHref}>{t(M[data.saved?.refreshReason === 'counterparty' ? 'cookbook.workbook.reupload_original' : 'cookbook.workbook.refresh'])}</Button>
       {:else if canSave}
         <form method="POST" action={post('save')}>
           {#each Object.entries(values) as [name, value] (name)}

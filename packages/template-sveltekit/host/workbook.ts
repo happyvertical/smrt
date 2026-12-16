@@ -361,7 +361,9 @@ function saleGrouping(
   );
 }
 
-function normalizedMapping(input: unknown): NativeWorkbookMapping {
+export function normalizeNativeWorkbookMapping(
+  input: unknown,
+): NativeWorkbookMapping {
   const mapping = fields(input, ['stock', 'sales'], 'workbook');
   const result: NativeWorkbookMapping = {};
   if (mapping.stock !== undefined) {
@@ -696,7 +698,7 @@ export async function previewNativeWorkbook(
 ): Promise<NativeWorkbookPreview> {
   if (typeof sourceKey !== 'string' || !/^[\w-]{1,128}$/.test(sourceKey))
     invalid('Choose a valid workbook source.');
-  const mapping = normalizedMapping(input);
+  const mapping = normalizeNativeWorkbookMapping(input);
   const { book, profile, sourceDigest } = await readWorkbook(bytes);
   const regions = (sheet: string) =>
     profile.sheets.find(({ name }) => name === sheet)?.regions ?? [];

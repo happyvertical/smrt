@@ -1236,6 +1236,7 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
     // A legacy preview lost the distinction between invalid text and an empty cell.
     expect(older.counterpartyReview).toBe(2);
     const { counterpartyReview: _freshMarker, ...stalePlan } = older;
+    const stalePlanJson = JSON.stringify(stalePlan);
     const staleDecision = {
       ...decision,
       digest: sha256(
@@ -1248,7 +1249,7 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
     };
     await db.query(
       `UPDATE ${receiptTable} SET plan = ?, digest = ? WHERE tenant_id = ? AND id = ?`,
-      JSON.stringify(stalePlan),
+      stalePlanJson,
       staleDecision.digest,
       active.owner.tenantId,
       decision.proposalId,
@@ -1258,6 +1259,7 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
         canApply: false,
         canReconfirm: false,
         receipt: null,
+        refreshReason: 'counterparty',
       },
     );
     for (const action of ['apply', 'reconfirm'] as const) {
@@ -1382,6 +1384,36 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
     );
     expect(Number(levels.rows[0].qty)).toBe(6);
     expect(await tally('historical_sale_source_rows')).toBe(2);
+
+    // A valid legacy review with the same source facts predates the fresh marker.
+    const [priorPending] = (
+      await db.query(
+        `SELECT plan FROM ${receiptTable} WHERE tenant_id = ? AND id = ?`,
+        active.owner.tenantId,
+        previous.proposalId,
+      )
+    ).rows;
+    await db.query(
+      `UPDATE ${receiptTable} SET plan = ?, digest = ? WHERE tenant_id = ? AND id = ?`,
+      stalePlanJson,
+      staleDecision.digest,
+      active.owner.tenantId,
+      previous.proposalId,
+    );
+    expect(await ok('load', { proposalId: previous.proposalId })).toMatchObject(
+      {
+        proposalId: confirmed.proposalId,
+        receipt: applied.receipt,
+        refreshReason: null,
+      },
+    );
+    await db.query(
+      `UPDATE ${receiptTable} SET plan = ?, digest = ? WHERE tenant_id = ? AND id = ?`,
+      priorPending.plan,
+      previous.digest,
+      active.owner.tenantId,
+      previous.proposalId,
+    );
 
     await active.reopen();
     expect(
@@ -1568,8 +1600,79 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
     expect(
       (await ok('save', { ...repeated, digest: fromLegacy.digest })).receipt,
     ).toEqual(applied.receipt);
+    // Earlier parsers omitted the overlong source cell, preserving the rest
+    // of the reviewed facts. Keep the prior lineage as with a refreshed file.
+    stock.cells.set('C2', { type: 'number', value: 4 });
+    sales.cells.set('H2', { type: 'text', value: 'x'.repeat(161) });
+    const legacySourceBytes = await adapter.write(
+      createWorkbook([stock, sales]),
+    );
+    const sourceDigest = sha256(legacySourceBytes);
+    const malformedFacts = { ...compatibleFacts, sourceDigest };
+    const malformedDigest = sha256(JSON.stringify(malformedFacts));
+    const malformedPlan = {
+      ...oldPlan,
+      preview: { ...malformedFacts, previewDigest: malformedDigest },
+    };
+    const malformedReviewDigest = sha256(
+      JSON.stringify([1, malformedDigest, malformedPlan.openingOn]),
+    );
     await originalDb.query(
-      `UPDATE ${receiptTable} SET plan = ?, digest = ? WHERE tenant_id = ? AND id = ?`,
+      `UPDATE ${receiptTable} SET source_digest = ?, plan = ?, digest = ? WHERE tenant_id = ? AND id = ?`,
+      sourceDigest,
+      JSON.stringify(malformedPlan),
+      malformedReviewDigest,
+      active.owner.tenantId,
+      confirmed.proposalId,
+    );
+    const legacyUpload = await ok('inspect', {
+      bytes: legacySourceBytes,
+      filename: 'legacy-overlong.xlsx',
+    });
+    expect(legacyUpload.priorAppliedProposalId).toBe(confirmed.proposalId);
+    const legacyInput = {
+      ...input,
+      uploadId: legacyUpload.uploadId,
+      existingProposalId: confirmed.proposalId,
+    };
+    const legacyPreview = await ok('preview', legacyInput);
+    expect(legacyPreview).toMatchObject({
+      digest: malformedReviewDigest,
+      canSave: true,
+    });
+    expect(
+      await ok('save', { ...legacyInput, digest: legacyPreview.digest }),
+    ).toMatchObject({
+      proposalId: confirmed.proposalId,
+      receipt: applied.receipt,
+    });
+    const { existingProposalId: _lineage, ...withoutLineage } = legacyInput;
+    expect((await active.workbook('preview', withoutLineage)).status).toBe(400);
+    expect(
+      (
+        await active.workbook('preview', {
+          ...legacyInput,
+          openingOn: '2026-12-03',
+        })
+      ).status,
+    ).toBe(400);
+    const { counterparty: _mappedBuyer, ...unmappedSales } = mapping.sales;
+    expect(
+      (
+        await active.workbook('preview', {
+          ...legacyInput,
+          mapping: { ...mapping, sales: unmappedSales },
+        })
+      ).status,
+    ).toBe(409);
+    expect((await active.workbook('preview', legacyInput, false)).status).toBe(
+      403,
+    );
+    expect(await tally('inventory_stock_movements')).toBe(2);
+    expect(await tally('historical_sales')).toBe(1);
+    await originalDb.query(
+      `UPDATE ${receiptTable} SET source_digest = ?, plan = ?, digest = ? WHERE tenant_id = ? AND id = ?`,
+      sha256(bytes),
       original.plan,
       original.digest,
       active.owner.tenantId,
