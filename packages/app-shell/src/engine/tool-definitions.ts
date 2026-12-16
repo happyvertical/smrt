@@ -81,6 +81,13 @@ export const ENGINE_TOOLS = [
     required: ['definition'],
   },
   {
+    name: 'app_removetransaction',
+    description:
+      'Remove a transaction view and restore ordinary record pages for the header model without changing its records. Requires owner approval.',
+    properties: { model: string },
+    required: ['model'],
+  },
+  {
     name: 'app_definereport',
     description: 'Create or replace a saved declarative report.',
     properties: { name: string, definition: object },
@@ -123,6 +130,7 @@ export const ENGINE_COMMAND_TYPES: Record<string, Command['type']> = {
   app_loadrecords: 'loadRecords',
   app_setcalculation: 'setCalculation',
   app_definetransaction: 'defineTransaction',
+  app_removetransaction: 'removeTransaction',
   app_definereport: 'defineReport',
   app_renamereport: 'renameReport',
   app_removereport: 'removeReport',

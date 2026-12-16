@@ -1,14 +1,20 @@
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { App } from '../../../../../lib/objects/App.ts';
 import { getHost } from '../../../../../lib/server/host.ts';
 import type { Principal } from '../../../../../lib/server/owner.ts';
 import { callTool, toolsFor } from '../../../../../lib/server/policy.ts';
 import {
   applyWaiting,
   openShell,
+  runAs,
   type ShellHarness,
 } from '../../../../../lib/server/test-support.ts';
 import { hostOwner } from '../../../../../test/engine-principal.ts';
 import { PUT as grant } from '../../../../api/shell/access/+server.ts';
+import { GET as describeApp } from '../../../../api/shell/describe/+server.ts';
+import { GET as list } from '../../../../api/shell/records/[model]/+server.ts';
+import { GET as get } from '../../../../api/shell/records/[model]/[id]/+server.ts';
+import { load as detail } from '../+page.server.ts';
 import { load } from './+page.server.ts';
 
 let harness: ShellHarness;
@@ -191,4 +197,74 @@ it('keeps a staff print closed until both grants exist and blocks missing totals
     document: null,
     issues: expect.arrayContaining(['total-unavailable']),
   });
+});
+
+it('queues owner-reviewed removal, then keeps the records with the ordinary view', async () => {
+  const { owner, member } = harness;
+  const host = await getHost();
+  const header = await host.get(hostOwner(host), 'Purchase', order);
+  const lines = await host.list(hostOwner(host), 'PurchaseLine');
+  const tool = 'app_removetransaction';
+  expect((await toolsFor(owner)).map(({ name }) => name)).toContain(tool);
+  expect((await toolsFor(member)).map(({ name }) => name)).not.toContain(tool);
+  await expect(callTool(member, tool, { model: 'Purchase' })).rejects.toThrow();
+  await expect(callTool(owner, tool, { model: 1 })).rejects.toThrow(
+    /invalid type/,
+  );
+  await expect(
+    callTool(owner, tool, { model: 'OrdinarySale' }),
+  ).rejects.toThrow(/no transaction view/i);
+  const hidePrice = () =>
+    runAs(owner, () => App.hideField('PurchaseLine', 'price'));
+  await expect(hidePrice()).rejects.toThrow(/visible money/);
+
+  await expect(
+    callTool(owner, tool, { model: 'Purchase' }),
+  ).resolves.toMatchObject({
+    structuredContent: {
+      status: 'change_waiting',
+      cardId: expect.any(String),
+      statements: [],
+      humanSummary: expect.stringMatching(/remove transaction view.*purchase/i),
+    },
+  });
+  expect((await getHost()).def.transactions).toHaveLength(1);
+  await expect(print(owner, 'Purchase', order)).resolves.toBeDefined();
+  await applyWaiting(owner);
+  const after = await getHost();
+  expect(after.def.transactions).toBeUndefined();
+  expect(await after.get(hostOwner(after), 'Purchase', order)).toEqual(header);
+  expect(await after.list(hostOwner(after), 'PurchaseLine')).toEqual(lines);
+  await expect(print(owner, 'Purchase', order)).rejects.toMatchObject({
+    status: 404,
+  });
+  const recordPage = await detail({
+    ...request(`/m/Purchase/${order}`, owner),
+    params: { model: 'Purchase', id: order },
+    depends: () => {},
+    parent: async () => ({
+      description: await (
+        await describeApp(request('/api/shell/describe', owner) as never)
+      ).json(),
+    }),
+    fetch: (path: string) => {
+      const event = request(path, owner);
+      const [, , , , model, id] = event.url.pathname.split('/');
+      return id
+        ? get({ ...event, params: { model, id } } as never)
+        : list({ ...event, params: { model } } as never);
+    },
+  } as never);
+  expect(recordPage).toMatchObject({
+    record: { id: order },
+    transaction: null,
+    related: [{ key: 'PurchaseLine.purchase', records: [{ item: 'Feed' }] }],
+  });
+  await expect(hidePrice()).resolves.toMatchObject({
+    status: 'change_waiting',
+  });
+  await applyWaiting(owner);
+  expect((await getHost()).def.models.PurchaseLine.fields.price.hidden).toBe(
+    true,
+  );
 });

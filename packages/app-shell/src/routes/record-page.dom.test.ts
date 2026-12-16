@@ -99,6 +99,89 @@ describe('record page', () => {
     );
   });
 
+  it.each([
+    { role: 'owner', lines: [], canRead: true, canCreate: true },
+    {
+      role: 'staff with create',
+      lines: [{ id: 'line1', subject: 'Feed' }],
+      canRead: true,
+      canCreate: true,
+    },
+    {
+      role: 'read-only staff',
+      lines: [{ id: 'line1', subject: 'Feed' }],
+      canRead: true,
+      canCreate: false,
+    },
+    {
+      role: 'staff without line access',
+      lines: [],
+      canRead: false,
+      canCreate: false,
+    },
+    {
+      role: 'staff with a stale line grant',
+      lines: [],
+      canRead: false,
+      canCreate: false,
+      staleRelation: true,
+    },
+  ])('retains authorized line links for $role', async ({
+    role,
+    lines,
+    canRead,
+    canCreate,
+    staleRelation = false,
+  }) => {
+    const d = shop();
+    if (canRead || staleRelation) {
+      d.models.OrderLine = {
+        ...d.models.Customer,
+        label: 'Order lines',
+        fields: { order: { type: 'reference', ref: 'Order' } },
+      };
+    }
+    if (role !== 'owner') {
+      d.staff = true;
+      d.access = {
+        Order: { read: true, create: false, update: false },
+        OrderLine: { read: canRead, create: canCreate, update: false },
+      };
+    }
+    page({
+      description: d,
+      model: 'Order',
+      record: { id: 'o1' },
+      references: {},
+      related: [],
+      relatedReferences: {},
+      transaction: {
+        model: 'Order',
+        id: 'o1',
+        title: 'Order',
+        kind: 'order',
+        header: {},
+        lines,
+        totals: {},
+        issues: canRead ? [] : ['lines-unavailable'],
+        printable: false,
+        lineRelationKey:
+          canRead || staleRelation ? 'OrderLine.order' : undefined,
+      },
+    });
+    await tick();
+    expect(
+      container.querySelectorAll('a[href="/m/OrderLine/new?with=order%3Ao1"]'),
+    ).toHaveLength(canCreate ? 1 : 0);
+    expect(
+      container.querySelectorAll('a[href="/m/OrderLine?where=order%3Ao1"]'),
+    ).toHaveLength(canRead ? 1 : 0);
+    expect(container.querySelectorAll('table')).toHaveLength(
+      lines.length ? 1 : 0,
+    );
+    expect(container.querySelector('[data-smrt-part="related"]')).toBeNull();
+  });
+
   it('links a readable reference in the read view and keeps the edit selector', async () => {
     page({
       model: 'Order',

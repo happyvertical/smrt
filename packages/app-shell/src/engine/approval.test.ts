@@ -95,6 +95,7 @@ describe('approval gate', () => {
       'removeField',
       'removeModel',
       'removeReport',
+      'removeTransaction',
       'setCalculation',
     ]);
     expect(isRiskyTool('chore_delete')).toBe(true);

@@ -1486,6 +1486,8 @@ export const M = defineMessages({
   'app_shell.transaction_detail.record_fields': 'Record fields',
   'app_shell.transaction_print.invoice_note': 'Issuance and payment unverified',
   'app_shell.transaction_print.purchase_order_note': 'Issuance unverified',
+  'app_shell.transaction_detail.remove_view':
+    'Remove transaction view for {model}',
   'app_shell.transaction_detail.configure':
     'Configure transaction view for {model}',
 });

@@ -1539,6 +1539,8 @@ export const spanishMessages = {
   'app_shell.transaction_detail.record_fields': 'Campos del registro',
   'app_shell.transaction_print.invoice_note': 'Emisión y pago sin verificar',
   'app_shell.transaction_print.purchase_order_note': 'Emisión sin verificar',
+  'app_shell.transaction_detail.remove_view':
+    'Quitar la vista de transacción de {model}',
   'app_shell.transaction_detail.configure':
     'Configurar la vista de transacciones para {model}',
 };

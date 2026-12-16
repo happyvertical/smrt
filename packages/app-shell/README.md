@@ -934,7 +934,14 @@ Open **Changes waiting**, review the binding card, and select **Apply**. Support
 reference back to the header, and all bound money fields must declare the same
 currency and decimal scale. Existing definitions without a binding open in
 the standard record view. Bound records retain their editable fields under
-**Record fields**.
+**Record fields**. The transaction view links to the filtered line list and
+offers a parent-prefilled Add action when the signed-in person can create lines.
+
+To restore the standard record view or change a field that the binding uses,
+ask the assistant to remove the transaction view for that header model, or call
+`app_removetransaction` with `{ "model": "Purchase" }` through the owner MCP
+endpoint. Review the card in **Changes waiting** and select **Apply**. Removing
+the view leaves the header and line records in place.
 
 **Print preview** reads the live header and exact matching lines using the
 caller's existing grants. Use the A4 or Letter control, then print or save a

@@ -14,6 +14,7 @@ export type Command =
   | ExtractModelCommand
   | LoadRecordsCommand
   | { type: 'defineTransaction'; definition: TransactionBinding }
+  | { type: 'removeTransaction'; model: string }
   | { type: 'defineReport'; name: string; definition: ReportDef }
   | { type: 'renameReport'; from: string; to: string }
   | { type: 'removeReport'; name: string }
@@ -93,6 +94,7 @@ export interface Template {
 export const RISKY_COMMANDS: ReadonlySet<CommandType> = new Set<CommandType>([
   'addMethod',
   'defineTransaction',
+  'removeTransaction',
   'removeField',
   'removeModel',
   'extractModel',
@@ -140,6 +142,7 @@ export function isRiskyCommand(cmd: Command): boolean {
  */
 export const STRUCTURAL_COMMANDS: Readonly<Record<CommandType, boolean>> = {
   defineTransaction: true,
+  removeTransaction: true,
   defineReport: true,
   renameReport: true,
   removeReport: true,

@@ -1,5 +1,6 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import type { Snippet } from 'svelte';
 import type { TransactionDocument } from '#lib/ui/transaction-document.js';
 import { formatTransactionMoney } from '#lib/ui/transaction-print.js';
 import { M } from '../../i18n/messages.js';
@@ -7,7 +8,9 @@ import { M } from '../../i18n/messages.js';
 let {
   document,
   printHref,
-}: { document: TransactionDocument; printHref: string } = $props();
+  lineActions,
+}: { document: TransactionDocument; printHref: string; lineActions?: Snippet } =
+  $props();
 
 const i18n = useI18n();
 const { t } = i18n;
@@ -107,6 +110,8 @@ function money(value?: TransactionDocument['totals']['total']) {
     </table>
   </div>
 {/if}
+
+{@render lineActions?.()}
 
 <dl class="smrt-transaction-detail__facts">
   {#each totals as role (role)}

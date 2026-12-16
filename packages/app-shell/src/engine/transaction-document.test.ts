@@ -91,7 +91,7 @@ afterAll(async () => {
   rmSync(dir, { recursive: true, force: true });
 });
 
-it('requires approval and rejects hidden, invalid or misdirected role bindings', async () => {
+it('requires approval to bind and unbind, and protects bound fields until unbound', async () => {
   expect(host.def.transactions).toBeUndefined();
   await expect(
     host.execute(hostOwner(host), command, { author: 'test' }),
@@ -128,6 +128,25 @@ it('requires approval and rejects hidden, invalid or misdirected role bindings',
     to: 'unitPrice',
   });
   expect(host.def.transactions?.[0].lines.unitPrice).toBe('unitPrice');
+
+  const remove: Command = { type: 'removeTransaction', model: 'Purchase' };
+  const owner = hostOwner(host);
+  const header = await host.get(owner, 'Purchase', purchase);
+  const lines = await host.list(owner, 'PurchaseLine');
+  await expect(host.plan(remove)).resolves.toMatchObject({ risky: true });
+  await expect(
+    host.execute(owner, remove, { author: 'test' }),
+  ).rejects.toBeInstanceOf(ApprovalRequiredError);
+  expect(host.def.transactions).toHaveLength(1);
+
+  await run(remove);
+  expect(host.def.transactions).toBeUndefined();
+  expect(await host.get(owner, 'Purchase', purchase)).toEqual(header);
+  expect(await host.list(owner, 'PurchaseLine')).toEqual(lines);
+  await expect(host.plan(remove)).rejects.toThrow(/no transaction view/i);
+
+  await run({ type: 'hideField', model: 'PurchaseLine', field: 'unitPrice' });
+  expect(host.def.models.PurchaseLine.fields.unitPrice.hidden).toBe(true);
 });
 
 it('requires the exact parent and both model permissions and reports overflow', async () => {

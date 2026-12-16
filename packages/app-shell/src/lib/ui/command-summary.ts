@@ -173,6 +173,10 @@ export function createLocalizedCommandSummary(
           model: before?.models[name]?.label ?? name,
         });
       }
+      case 'removeTransaction':
+        return shellTranslate('app_shell.transaction_detail.remove_view', {
+          model: modelName,
+        });
       case 'defineReport':
         return shellTranslate('app_shell.command_summary.report_6265f8', {
           value1: before?.reports?.[String(command.name)]
@@ -326,6 +330,8 @@ export function createLocalizedCommandSummary(
         name: m[2],
         model: m[2],
       });
+    m = summary.match(/^remove transaction view for (\w+)$/);
+    if (m) return format({ type: 'removeTransaction', model: m[1] });
     m = summary.match(/^(define|remove) report (\w+)$/);
     if (m)
       return format({

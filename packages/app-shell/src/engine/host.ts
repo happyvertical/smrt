@@ -1697,6 +1697,22 @@ export class AppHost extends EventEmitter {
           },
         );
       }
+      case 'removeTransaction': {
+        const binding = this.def.transactions?.find(
+          (transaction) => transaction.model === cmd.model,
+        );
+        if (!binding)
+          throw new EngineError(`no transaction view for ${cmd.model}`);
+        const d = this.clone();
+        d.transactions = d.transactions?.filter(
+          (transaction) => transaction.model !== cmd.model,
+        );
+        if (!d.transactions?.length) delete d.transactions;
+        this.assertValid(d);
+        return change(`remove transaction view for ${cmd.model}`, d, {
+          preview: { definition: binding },
+        });
+      }
       case 'defineReport': {
         if (!isValidFieldName(cmd.name))
           throw new EngineError('invalid report name');

@@ -58,6 +58,7 @@ const SAMPLES: Record<CommandType, Command> = {
       },
     },
   },
+  removeTransaction: { type: 'removeTransaction', model: 'Chore' },
   defineReport: {
     type: 'defineReport',
     name: 'counts',

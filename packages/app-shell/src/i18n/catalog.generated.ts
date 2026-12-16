@@ -5245,6 +5245,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Record fields',
     },
     {
+      key: 'app_shell.transaction_detail.remove_view',
+      locale: 'en',
+      template: 'Remove transaction view for {model}',
+    },
+    {
       key: 'app_shell.transaction_print.a4',
       locale: 'en',
       template: 'A4',
