@@ -55,8 +55,8 @@ describe('practical documentation', () => {
     );
   });
 
-  it('uses s-m-r-t in user-facing prose', () => {
-    expect(packageReadme).toContain('for\ns-m-r-t.');
-    expect(projectReadme).toContain('for s-m-r-t.');
+  it('uses smrt in user-facing prose', () => {
+    expect(packageReadme).toContain('for\nsmrt.');
+    expect(projectReadme).toContain('for smrt.');
   });
 });

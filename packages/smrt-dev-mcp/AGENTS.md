@@ -34,6 +34,12 @@ deterministic SMRT ecosystem knowledge, and portable agent workflows.
 README parameter tables to the exported `TOOLS` definitions. Add or change a
 tool schema and its authored documentation in the same commit.
 
+## App and architecture orientation
+
+See the [app starter](https://github.com/happyvertical/smrt/blob/main/agents/start-app.md)
+and [architecture discovery](https://github.com/happyvertical/smrt/blob/main/agents/architecture-discovery.md)
+guides for the CLI, Dev MCP and intent evidence.
+
 ## Intent-driven duplicate detection (#4690)
 
 `review-smrt-project` / `smrt-dev-mcp review` flag hand-rolled equivalents of
@@ -66,9 +72,8 @@ before reading each package, and runs at most eight scanner fallbacks at once.
 ### Consumer apps (#2275)
 
 An app that installs the published packages authors none of them, so workspace
-discovery alone sees nothing. Every installed `@happyvertical/smrt-*` package,
-plus the known SDK packages, is resolved from the project's and each workspace
-package's `node_modules/@happyvertical` scope directory and marked
+discovery alone sees nothing. Installed SMRT and SDK packages are resolved from the project's and each
+workspace package's `node_modules/@happyvertical` scope directory and marked
 `isInstalledDependency`. The filesystem enumeration and canonical doc reader are shared with CLI snapshots
 through `smrt-scanner/knowledge`; enrichment stays here. This is an enumeration, not a walk: pnpm materializes
 a store whose entries link back out to their siblings, so a descent reads the
@@ -112,6 +117,9 @@ built with `packageRelativePath`/`packageDocPaths` rather than interpolation —
 otherwise emitted docs read `/AGENTS.md` and changed-file matching compares
 against a leading `/` and selects nothing. The root owns any changed path no
 member package owns, mirroring the member-excluded scan.
+
+SDK discovery reports catalog, local exports, and live exposure separately.
+See [offline lookup](README.md#workspace-discovery-and-coverage).
 
 ### OKF component pages (#4686)
 

@@ -1,6 +1,6 @@
 # @happyvertical/smrt-approvals
 
-A small decision gate for s-m-r-t applications. A package defines an approval
+A small decision gate for smrt applications. A package defines an approval
 kind; a requester opens a request bound to one revision of one subject;
 eligible people decide; the consumer consumes the approval exactly once and
 then performs its own action. It is not a workflow engine: there are no

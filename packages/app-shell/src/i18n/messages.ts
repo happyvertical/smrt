@@ -488,16 +488,29 @@ export const M = defineMessages({
     'You can view records in {model}. Ask the owner if you need to add a record.',
   'app_shell.appearance.colour': 'Colour',
   'app_shell.appearance.colour_default': 'Default',
+  'app_shell.appearance.colour_default_help':
+    'Default uses the product colour.',
+  'app_shell.appearance.palette_blue': 'Blue',
+  'app_shell.appearance.palette_violet': 'Violet',
+  'app_shell.appearance.palette_teal': 'Teal',
+  'app_shell.appearance.palette_green': 'Green',
+  'app_shell.appearance.palette_orange': 'Orange',
+  'app_shell.appearance.palette_rose': 'Rose',
   'app_shell.appearance.colour_fixed':
     'The HappyVertical look keeps its own colours.',
   'app_shell.appearance.theme': 'Look',
   'app_shell.appearance.scheme': 'Light or dark',
+  'app_shell.appearance.theme_label': 'Theme',
+  'app_shell.appearance.mode_label': 'Mode',
   'app_shell.appearance.light': 'Light',
   'app_shell.appearance.dark': 'Dark',
   'app_shell.appearance.system': 'Match my computer',
   'app_shell.appearance.intro':
     'Pick a look. You can change it any time in Settings.',
   'app_shell.appearance.title': 'Appearance',
+  'app_shell.appearance.density': 'Density',
+  'app_shell.appearance.density_comfortable': 'Comfortable',
+  'app_shell.appearance.density_compact': 'Compact',
   'app_shell.page.choose_a_look': 'Choose a look',
   'app_shell.welcome.continue': 'Continue',
   'app_shell.welcome.steps': 'Welcome steps',
@@ -1917,4 +1930,11 @@ export const M = defineMessages({
   'app_shell.count.new_workbook_sale_other': '{count} new sales',
   'app_shell.count.workbook_sale_item_one': '{count} item',
   'app_shell.count.workbook_sale_item_other': '{count} items',
+  'app_shell.transaction_detail.record_fields': 'Record fields',
+  'app_shell.transaction_print.invoice_note': 'Issuance and payment unverified',
+  'app_shell.transaction_print.purchase_order_note': 'Issuance unverified',
+  'app_shell.transaction_detail.remove_view':
+    'Remove transaction view for {model}',
+  'app_shell.transaction_detail.configure':
+    'Configure transaction view for {model}',
 });

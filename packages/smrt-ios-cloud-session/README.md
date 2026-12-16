@@ -1,6 +1,6 @@
-# SMRT Cloud Browser for iOS
+# smrt Cloud Browser for iOS
 
-`SmrtCloudBrowser` is the SwiftPM product for an iOS 17+ app that displays a cloud site in a persistent WKWebView and signs in through the system browser. The root package manifest lets Xcode resolve [the SMRT Git repository](https://github.com/happyvertical/smrt) directly. Select the `SmrtCloudBrowser` product at a released revision containing this package. An immutable Git revision works for pre-release integration. The package has no KMP, npm, or external SwiftPM dependency.
+`SmrtCloudBrowser` is the SwiftPM product for an iOS 17+ app that displays a cloud site in a persistent WKWebView and signs in through the system browser. The root package manifest lets Xcode resolve [the smrt Git repository](https://github.com/happyvertical/smrt) directly. Select the `SmrtCloudBrowser` product at a released revision containing this package. An immutable Git revision works for pre-release integration. The package has no KMP, npm, or external SwiftPM dependency.
 
 ## Host integration
 
@@ -35,7 +35,7 @@ The first-party kickoff, authorization and callback endpoints are absolute HTTPS
 
 The native start opens the first-party route in a short-lived, script-disabled WKWebView using the same named data store. Only its configured request and an exact authorization destination carrying one state and the exact `redirect_uri` can cause a browser handoff. Home-page scripts, frames and popups have no native auth API. The browser opener runs after the package writes the state digest and deadline atomically. The package keeps the raw authorization and return URLs in memory and exposes no native JavaScript interface.
 
-Use the existing SMRT users OIDC helpers for the kickoff and callback. The kickoff should send the authorization redirect directly and set the canonical Secure, HttpOnly OIDC transaction cookie with a finite lifetime. Configure the native lifetime at or below the server lifetime. The callback must validate and consume the server cookie, state and PKCE transaction itself, and should return `Cache-Control: no-store` and redirect to a clean cloud URL after authentication. Keep callback query material out of server logs. The native return guard admits only the intended WebView navigation. The server remains responsible for verifying provider metadata, exchanging the code, and creating the authenticated session.
+Use the existing smrt users OIDC helpers for the kickoff and callback. The kickoff should send the authorization redirect directly and set the canonical Secure, HttpOnly OIDC transaction cookie with a finite lifetime. Configure the native lifetime at or below the server lifetime. The callback must validate and consume the server cookie, state and PKCE transaction itself, and should return `Cache-Control: no-store` and redirect to a clean cloud URL after authentication. Keep callback query material out of server logs. The native return guard admits only the intended WebView navigation. The server remains responsible for verifying provider metadata, exchanging the code, and creating the authenticated session.
 
 The original WKWebView handles the return with the recorded persistent store. Consumption is persisted before navigation. An interrupted kickoff or return requires a new explicit sign-in. A live browser transaction survives backgrounding and restart. Cancellation, expiration, storage errors and server rejection prevent an automatic retry. Applications should render a fresh sign-in action for these cases. Opening the browser or admitting a return does not establish an account session.
 
@@ -47,4 +47,4 @@ Run the native policy/storage tests on macOS from the repository root.
 swift test
 ```
 
-The independent [simulator fixture](Fixture/README.md) exercises a real WKWebView and a loopback HTTPS browser kickoff, then injects native activities for warm and cold returns. The existing SMRT OIDC suite covers the canonical server protocol and session logic.
+The independent [simulator fixture](Fixture/README.md) exercises a real WKWebView and a loopback HTTPS browser kickoff, then injects native activities for warm and cold returns. The existing smrt OIDC suite covers the canonical server protocol and session logic.

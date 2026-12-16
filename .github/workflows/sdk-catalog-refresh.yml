@@ -1,0 +1,57 @@
+name: Refresh SDK Catalog
+
+on:
+  schedule:
+    - cron: '13 13 * * *'
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: 'true'
+
+concurrency:
+  group: sdk-catalog-refresh
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    # GitHub runs schedules only on the default branch. The repository ID
+    # binds the job to the canonical repository even if the name is reused.
+    if: >-
+      github.event_name == 'schedule' &&
+      github.repository == 'happyvertical/smrt' &&
+      github.repository_id == '1077603934' &&
+      github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - name: Check out the scheduled main revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up Node.js without installing packages
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: '26.12.1'
+          package-manager-cache: false
+      - name: Generate and validate the two catalog files anonymously
+        id: generate
+        run: |
+          node scripts/refresh-sdk-catalog.mjs --latest
+          node scripts/publish-sdk-catalog-refresh.mjs --check
+      - name: Generate the existing repository-scoped App token
+        if: steps.generate.outputs.changed == 'true'
+        id: token
+        uses: tibdex/github-app-token@3beb63f4bd073e61482598c45c71c1019b59b73a # v2
+        with:
+          app_id: ${{ secrets.HAVE_RELEASE_APP_ID }}
+          private_key: ${{ secrets.HAVE_RELEASE_APP_PRIVATE_KEY }}
+          repositories: '["smrt"]'
+          permissions: '{"contents":"write","pull_requests":"write","metadata":"read"}'
+      - name: Open the ordinary catalog refresh pull request
+        if: steps.generate.outputs.changed == 'true'
+        run: node scripts/publish-sdk-catalog-refresh.mjs
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}

@@ -113,6 +113,7 @@ export type {
   DataSurfaceVisibleCommand,
   DataSurfaceVisibleControl,
 } from './data-surface.js';
+export type { ExternalProjectRef } from './external-project-ref.js';
 export type {
   Membership,
   Role,

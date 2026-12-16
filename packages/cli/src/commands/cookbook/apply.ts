@@ -15,9 +15,11 @@ import {
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseCookbookText } from '@happyvertical/smrt-core/cookbook';
 import type { Cookbook } from '@happyvertical/smrt-types';
 
 export const COOKBOOK_CONFIG_FILE = 'smrt.cookbook.json';
+export const APPLICATION_CONFIG_FILE = 'smrt.application.json';
 export const DEFAULT_TEMPLATE = 'bundled:sveltekit';
 
 const DEP_SECTIONS = [
@@ -76,6 +78,10 @@ export interface ApplyOptions {
   /** Target directory (new project) or project directory (`into`). */
   dir?: string;
   into?: boolean;
+  /** Keep the recipe file as the build-time source for a new bundled host. */
+  runtimeComposition?: boolean;
+  /** Installed/registry-backed allowlist from cookbook validation. */
+  hostedModels?: readonly string[];
   /** Local path, `github:owner/repo[#ref]`, or a git URL. */
   template?: string;
   dryRun?: boolean;
@@ -116,6 +122,8 @@ export interface ApplyPlan {
   /** Template repository metadata not copied into the new project (#4239). */
   skippedTemplateFiles: string[];
   config: 'create' | 'update' | 'unchanged';
+  configFile: string;
+  hostedModels?: readonly string[];
   /** Exact before/after document preview; app customizations take precedence. */
   cookbookDiff: { before: Cookbook | null; after: Cookbook };
 }
@@ -471,6 +479,51 @@ function copyTemplate(template: AcquiredTemplate, targetDir: string): void {
   }
 }
 
+/**
+ * Stage the source cutover without altering the prior revision or user data.
+ * The installed host must already have a successful baseline build.
+ */
+export function stageCookbookGraduation(root = process.cwd()): string {
+  const { json: pkg } = readPackageJson(root);
+  if (!(pkg.smrt as { cookbookHost?: boolean } | undefined)?.cookbookHost)
+    throw new ApplyError(
+      'Graduation expects a bundled SvelteKit cookbook host',
+    );
+  const source = join(root, COOKBOOK_CONFIG_FILE);
+  const parsed = parseCookbookText(readFileSync(source, 'utf8'));
+  if (!parsed.ok) throw new ApplyError(parsed.errors.join('; '));
+  const options = join(root, '.smrt/host-options.json');
+  if (!existsSync(options))
+    throw new ApplyError(
+      'Build the original host first to capture its exposure',
+    );
+  const { expose } = JSON.parse(readFileSync(options, 'utf8')) as {
+    expose?: unknown;
+  };
+  if (!Array.isArray(expose) || expose.some((ref) => typeof ref !== 'string'))
+    throw new ApplyError(
+      'Original host build did not record its hosted models',
+    );
+  const output = join(root, APPLICATION_CONFIG_FILE);
+  try {
+    writeFileSync(
+      output,
+      renderJson({
+        initialComposition: parsed.cookbook,
+        hostedModels: expose,
+      }),
+      { flag: 'wx' },
+    );
+  } catch (cause) {
+    if ((cause as NodeJS.ErrnoException).code === 'EEXIST')
+      throw new ApplyError(
+        `${APPLICATION_CONFIG_FILE} already exists; preserve or remove it before staging a new cutover`,
+      );
+    throw cause;
+  }
+  return output;
+}
+
 /** Plan and (unless dry-run) perform the apply. */
 export function applyCookbook(options: ApplyOptions): ApplyResult {
   const cwd = options.cwd ?? process.cwd();
@@ -506,6 +559,14 @@ export function applyCookbook(options: ApplyOptions): ApplyResult {
       mode = 'new';
     }
   }
+
+  if (
+    options.runtimeComposition &&
+    (mode !== 'new' || spec !== DEFAULT_TEMPLATE)
+  )
+    throw new ApplyError(
+      '--runtime-composition only applies to a new bundled SvelteKit app',
+    );
 
   let template: AcquiredTemplate | undefined;
   try {
@@ -571,7 +632,25 @@ export function applyCookbook(options: ApplyOptions): ApplyResult {
       else addDependencies[name] = range;
     }
 
-    const configFile = join(targetDir, COOKBOOK_CONFIG_FILE);
+    const application =
+      mode === 'new' &&
+      spec === DEFAULT_TEMPLATE &&
+      !options.runtimeComposition;
+    if (application && !options.hostedModels && options.cookbook.recipes.length)
+      throw new ApplyError(
+        'Validate recipes before applying the bundled application template',
+      );
+    if (
+      mode === 'update' &&
+      existsSync(join(targetDir, APPLICATION_CONFIG_FILE))
+    )
+      throw new ApplyError(
+        'This app owns its composition in smrt.application.json. Edit that source and the app routes directly.',
+      );
+    const configName = application
+      ? APPLICATION_CONFIG_FILE
+      : COOKBOOK_CONFIG_FILE;
+    const configFile = join(targetDir, configName);
     if (existsSync(configFile) && !lstatSync(configFile).isFile())
       throw new ApplyError('Application cookbook must be a regular file');
     const before: Cookbook | null =
@@ -593,7 +672,12 @@ export function applyCookbook(options: ApplyOptions): ApplyResult {
       ...(before?.models ? { models: before.models } : {}),
       policies: [...policies.values()],
     };
-    const configText = renderJson(after);
+    const hostedModels = application
+      ? (options.hostedModels ?? after.features ?? [])
+      : undefined;
+    const configText = renderJson(
+      application ? { initialComposition: after, hostedModels } : after,
+    );
     const config: ApplyPlan['config'] =
       mode === 'update' && existsSync(configFile)
         ? readFileSync(configFile, 'utf-8') === configText
@@ -629,6 +713,8 @@ export function applyCookbook(options: ApplyOptions): ApplyResult {
       removedLockfiles,
       skippedTemplateFiles,
       config,
+      configFile: configName,
+      ...(hostedModels ? { hostedModels } : {}),
       cookbookDiff: { before, after },
     };
 

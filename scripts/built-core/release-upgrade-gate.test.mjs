@@ -40,6 +40,7 @@ import {
   readOwnersOverlay,
   validateOwnersFiles,
 } from '../lib/retired-table-facts.mjs';
+import { validateRetainedSources } from '../lib/retained-source-tables.mjs';
 import { ManifestGenerator } from '../../packages/core/dist/scanner/manifest-generator.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -1098,6 +1099,236 @@ test('required FK uses the actual default in a seeded non-PK unique parent colum
     await db.close();
   }
 });
+
+const archiveTable = 'gate_legacy_sources';
+const archiveOwner = '@test/gate4933:GateLegacy';
+const archivePolicy = {
+  table: archiveTable,
+  packageName: '@test/gate4933',
+  publishedOwners: [archiveOwner],
+  targets: [{ model: '@test/gate4933:Gate4933', table: tableName }],
+  reason: 'Preserve the legacy source for the copy and rollback.',
+};
+
+function archiveSnapshot() {
+  const snapshot = oldSnapshot();
+  const legacy = oldSnapshot(col('text', true)).tables[tableName];
+  legacy.columns.parent_id = col('uuid', true);
+  legacy.constraints[0].name = 'gate_legacy_pkey';
+  legacy.constraints.push({
+    name: 'gate_legacy_parent_fk',
+    type: 'f',
+    definition: `FOREIGN KEY (parent_id) REFERENCES ${tableName}(id)`,
+    columns: ['parent_id'],
+    referencesTable: tableName,
+    referencesColumns: ['id'],
+  });
+  legacy.constraints.sort((left, right) => left.name.localeCompare(right.name));
+  legacy.indexes.push({
+    name: 'gate_legacy_value_idx',
+    definition: `CREATE INDEX gate_legacy_value_idx ON public.${archiveTable} USING btree (value)`,
+  });
+  snapshot.tables[archiveTable] = legacy;
+  snapshot.modelTables = [tableName, archiveTable];
+  return snapshot;
+}
+
+function validateArchive(entries, options = {}) {
+  return validateRetainedSources(entries, {
+    snapshots: [archiveSnapshot()],
+    owners: new Map([
+      [release, { owners: { [archiveTable]: [archiveOwner] } }],
+    ]),
+    registry: build.ObjectRegistry,
+    systemTables: new Set(),
+    ...options,
+  });
+}
+
+test('retained source policy checks published owners, source claims, and exact model targets', () => {
+  current();
+  assert.deepEqual(validateArchive([archivePolicy]), [archivePolicy]);
+  assert.throws(
+    () => validateArchive([archivePolicy, archivePolicy]),
+    /duplicate/,
+  );
+  assert.throws(
+    () => validateArchive([archivePolicy], { snapshots: [] }),
+    /stale/,
+  );
+  assert.throws(
+    () => validateArchive([archivePolicy], { owners: new Map() }),
+    /published owners do not match/,
+  );
+  assert.throws(
+    () =>
+      validateArchive([
+        {
+          ...archivePolicy,
+          publishedOwners: ['@test/gate4933:WrongOwner'],
+        },
+      ]),
+    /published owners do not match/,
+  );
+  assert.throws(
+    () =>
+      validateArchive([
+        {
+          ...archivePolicy,
+          publishedOwners: ['@test/another:WrongOwner'],
+        },
+      ]),
+    /invalid declaration/,
+  );
+  assert.throws(
+    () => validateArchive([{ ...archivePolicy, table: tableName }]),
+    /source is still active/,
+  );
+  assert.throws(
+    () =>
+      validateArchive([archivePolicy], {
+        systemTables: new Set([archiveTable]),
+      }),
+    /system-owned/,
+  );
+  const registry = Object.create(build.ObjectRegistry);
+  registry.getRetiredTables = () => [{ table: archiveTable }];
+  assert.throws(
+    () => validateArchive([archivePolicy], { registry }),
+    /declared retired/,
+  );
+  assert.throws(
+    () =>
+      validateArchive([
+        {
+          ...archivePolicy,
+          targets: [{ model: '@test/gate4933:Gate4933', table: 'wrong_table' }],
+        },
+      ]),
+    /does not own active table/,
+  );
+  assert.throws(
+    () =>
+      validateArchive([
+        {
+          ...archivePolicy,
+          targets: [{ model: '@test/gate4933:WrongModel', table: tableName }],
+        },
+      ]),
+    /does not own active table/,
+  );
+  const changed = archiveSnapshot();
+  changed.modelTables = [tableName];
+  assert.throws(
+    () => validateArchive([archivePolicy], { snapshots: [changed] }),
+    /does not record a published model table/,
+  );
+});
+
+test('retained source preserves a populated published table and its NOT NULL columns', async () => {
+  current();
+  const retainedSources = validateArchive([archivePolicy]);
+  const result = await run(archiveSnapshot(), {
+    retainedSources,
+    inspect: async (db) => {
+      const live = await introspect(db, release, { normalize: false });
+      assert.deepEqual(
+        live.tables[archiveTable],
+        archiveSnapshot().tables[archiveTable],
+      );
+      assert.equal(live.tables[archiveTable].columns.value.notNull, true);
+      assert.equal(
+        (await db.query(`SELECT * FROM ${archiveTable}`)).rows.length,
+        1,
+      );
+    },
+  });
+  assert.equal(result.ok, true, textOf(result));
+  assert.deepEqual(result.retainedChecked, [archiveTable]);
+  const before = await run(archiveSnapshot());
+  assert.equal(before.ok, false);
+  assert.match(textOf(before), /gate_legacy_sources.value: NOT NULL orphan/);
+  const active = archiveSnapshot();
+  active.tables[tableName].columns.old_required = col('text', true);
+  const after = await run(active, {
+    retainedSources,
+    leftovers: [
+      {
+        table: tableName,
+        column: 'old_required',
+        since: release,
+        reason: 'Test',
+      },
+    ],
+  });
+  assert.deepEqual(after.retainedChecked, [archiveTable]);
+  assert.equal(after.ok, false);
+  assert.match(textOf(after), /gate4933s.old_required: NOT NULL orphan/);
+  const activeSource = await run(active, {
+    retainedSources: [{ ...archivePolicy, table: tableName }],
+  });
+  assert.equal(activeSource.ok, false);
+  assert.match(textOf(activeSource), /gate4933s: the source has active or system storage/);
+  assert.match(textOf(activeSource), /gate4933s.old_required: NOT NULL orphan/);
+});
+
+test('retained source refuses a physical shape different from its snapshot', async () => {
+  current();
+  const snapshot = archiveSnapshot();
+  snapshot.tables[archiveTable].columns.value.type = 'varchar';
+  const result = await run(snapshot, { retainedSources: [archivePolicy] });
+  assert.equal(result.ok, false);
+  assert.match(textOf(result), /restored schema differs/);
+});
+
+for (const [name, sql, failure] of [
+  [
+    'updated row',
+    `UPDATE ${archiveTable} SET value='changed'`,
+    'changed or removed its seeded rows',
+  ],
+  [
+    'deleted row',
+    `DELETE FROM ${archiveTable}`,
+    'changed or removed its seeded rows',
+  ],
+  [
+    'removed table',
+    `DROP TABLE ${archiveTable}`,
+    'changed or removed its published schema',
+  ],
+  [
+    'removed index',
+    'DROP INDEX gate_legacy_value_idx',
+    'changed or removed its published schema',
+  ],
+  [
+    'removed foreign key',
+    `ALTER TABLE ${archiveTable} DROP CONSTRAINT gate_legacy_parent_fk`,
+    'changed or removed its published schema',
+  ],
+]) {
+  test(`retained source refuses a ${name}`, async () => {
+    current();
+    const result = await run(archiveSnapshot(), {
+      retainedSources: [archivePolicy],
+      build: {
+        ...build,
+        async migrateSmrtSchemas(options) {
+          const result = await build.migrateSmrtSchemas(options);
+          await options.db.query(sql);
+          return result;
+        },
+      },
+    });
+    assert.equal(result.ok, false);
+    assert.match(
+      textOf(result),
+      new RegExp(`Retained source ${archiveTable}:.*${failure}`),
+    );
+    assert.deepEqual(result.retainedChecked, []);
+  });
+}
 
 test('a leftover reason cannot waive an orphan that blocks new inserts', async () => {
   current({});

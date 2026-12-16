@@ -15,6 +15,12 @@
       "@happyvertical/smrt-mobile-contract/*": [
         "./packages/smrt-mobile-contract/src/*"
       ],
+      "@happyvertical/smrt-connection-ticket": [
+        "./packages/smrt-connection-ticket/src/index.ts"
+      ],
+      "@happyvertical/smrt-connection-ticket/*": [
+        "./packages/smrt-connection-ticket/src/*"
+      ],
       "@happyvertical/smrt-support-contract": [
         "./packages/smrt-support-contract/src/index.ts"
       ],

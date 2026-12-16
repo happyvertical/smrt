@@ -1,10 +1,10 @@
 # Tricia (desktop product)
 
-The desktop MVP product: the s-m-r-t app shell
+The desktop MVP product: the smrt app shell
 ([`packages/app-shell`](../../../app-shell/README.md), the in-shell assistant
 included) packaged with `smrt-desktop` the same way as the
 [generic example app](../generic-app/README.md). Tricia builds and runs a
-person's own s-m-r-t app from definitions, for one person: the owner.
+person's own smrt app from definitions, for one person: the owner.
 
 | | |
 | --- | --- |
@@ -144,7 +144,7 @@ the `ai` block of `smrt.config.ts`, `SMRT_AI_*` or the provider's own variable
 Without any key the dock shows its "not configured" state; the rest of the shell
 works.
 
-The optional product `theme` object accepts `preset`, `palette`, `scheme`, and
+The optional product `theme` object accepts `preset`, `palette`, `scheme`, `density`, and
 `windowMaterial` (default `none`). For example, a consumer can opt in with
 `"theme": { "preset": "glass", "windowMaterial": "auto" }`; this example keeps
 its existing opaque window. See the package and wrapper READMEs for limits.

@@ -8,6 +8,7 @@
 - Data shape rules (what smrt requires of a field, how to harden a smrt class in this app): the "Data shape rules" section of the framework reference.
 - Before adding infrastructure, utility or integration code, read the intent index.
 - If smrt has the home package but lacks the behaviour, or lacks it entirely, file an issue on happyvertical/smrt and mark any local shim temporary: framework first, no glue.
+- [Start here for SMRT app work](https://github.com/happyvertical/smrt/blob/main/agents/start-app.md) for new apps and UI rebuilds. For ordinary edits, follow the app’s local guidance.
 - Refresh this block and the references: `smrt docs:agents`.
 - Check for duplicated capability: `smrt-dev-mcp review --directory . --format summary`.
 

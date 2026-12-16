@@ -1,4 +1,4 @@
-# HAVE SMRT Template
+# HAVE smrt Template
 
 > **Historical document — the API below no longer exists.** This page describes a
 > template repository from before the `@have/*` → `@happyvertical/*` rename. At
@@ -22,7 +22,7 @@ A GitHub template for building AI-powered applications with the HAVE SDK ecosyst
 ## What's Included
 
 ### 🚀 Full Stack Foundation
-- **SMRT Objects**: Define your domain models with decorators
+- **smrt Objects**: Define your domain models with decorators
 - **Auto-generated APIs**: REST, GraphQL, and OpenAPI from objects
 - **MCP Tools**: AI-native tools for LLM integration
 - **CLI Interface**: Command-line tools for your application
@@ -55,7 +55,7 @@ A GitHub template for building AI-powered applications with the HAVE SDK ecosyst
 
 ## Usage Patterns
 
-### 1. Define SMRT Objects
+### 1. Define smrt Objects
 
 ```typescript
 import { SmrtObject, smrt, text, decimal, boolean } from '@have/smrt';
@@ -102,11 +102,11 @@ await generateFromTemplate('./src/objects', './src/components');
 ### SvelteKit Application
 - Modern Svelte 5 with runes
 - shadcn-svelte components
-- Auto-generated forms from SMRT objects
+- Auto-generated forms from smrt objects
 - TypeScript and Tailwind CSS
 
 ### Express API
-- REST endpoints from SMRT objects
+- REST endpoints from smrt objects
 - OpenAPI documentation
 - Authentication middleware
 - Health checks and monitoring

@@ -107,6 +107,7 @@ import {
   mcpAppsCommands,
   validateMcpAppsPackage,
 } from './mcp-apps-packaging.js';
+import { onboardCommands } from './onboard.js';
 import { resolvePostgresTimestampMigration } from './postgres-timestamp-migration.js';
 import {
   runRuntimeCheckSafely,
@@ -4144,6 +4145,7 @@ export default testManifest;
 
   ...devKnowledgeCommands,
   ...devRuntimeCommands,
+  ...onboardCommands,
 
   // Migration status and history commands (from separate modules)
   'db:status': dbStatusCommand,

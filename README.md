@@ -1,9 +1,16 @@
-# s-m-r-t framework
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="./brand/logo/smrt-lockup-dark.svg">
+  <img src="./brand/logo/smrt-lockup-light.svg" alt="smrt" width="242">
+</picture>
+
+# smrt
+
+**Agentic application framework**
 
 **Define business objects once. Use them through persistence, REST, CLI, MCP,
 agents, web clients, and native apps.**
 
-s-m-r-t is a TypeScript framework for building operational software and vertical
+smrt is a TypeScript framework for building operational software and vertical
 AI agents around the same typed domain model. Decorated classes become
 manifest-described objects with portable persistence, generated interfaces,
 tenant-aware relationships, AI operations, and reusable domain packages.
@@ -13,6 +20,9 @@ permissions, tools, background work, user interfaces, and automation aligned as
 the domain grows—not merely implementing one endpoint or agent prompt. The
 repository contains 61 top-level platform packages published primarily under
 `@happyvertical/smrt-*`, plus a private playground test-host workspace.
+
+[Start here for smrt app work](agents/start-app.md) for new apps, UI rebuilds,
+the CLI-bundled SvelteKit starter, and Cookbook composition.
 
 ## Define once, expose deliberately
 
@@ -276,6 +286,7 @@ Status legend:
 | [`smrt-planner`](./packages/planner/README.md) | Preview | Mountable app planner: pick recipes from every package's manifest, lay out the app, and export a cookbook; ships the static planner app and its MCP widget. |
 | [`smrt-desktop`](./packages/smrt-desktop/README.md) | Preview | Versioned sidecar manifest, runtime bundler and assistant-plugin launcher for packaged desktop apps; the Tauri wrapper lives in `wrapper/`. |
 | [`smrt-manual`](./packages/smrt-manual/README.md) | Preview | Product-authored Help chapters and cited assistant manual search. |
+| [`smrt-connection-ticket`](./packages/smrt-connection-ticket/README.md) | Preview | Signed, short-lived connection tickets: where a client connects, the endpoint key it must find there, and what it may do. |
 | [`smrt-support-contract`](./packages/smrt-support-contract/README.md) | Preview | Public wire contract, request signing and fetch client for Work's product support intake API. |
 | [`smrt-product-kit`](./packages/smrt-product-kit/README.md) | Preview | Product kit delivered by configuration: the in-app support server half (proxy routes, guest session, signing), with subpaths for further features. |
 | [`smrt-mobile-contract`](./packages/smrt-mobile-contract/README.md) | Preview | Manifest-to-Kotlin/Swift contract generation. |
@@ -289,7 +300,7 @@ Status legend:
 
 ## SDK dependencies
 
-s-m-r-t composes infrastructure from the
+smrt composes infrastructure from the
 [HappyVertical SDK](https://github.com/happyvertical/sdk), including database,
 AI, filesystem, logging, messaging, and provider-neutral service adapters. Use
 the framework packages for domain objects and generated application surfaces;
@@ -329,13 +340,14 @@ The first command links a sibling HappyVertical SDK checkout; the second restore
 - [UI surface conventions](./docs/ui-surfaces.md)
 - [AssistantDock (route-aware assistant surface)](./docs/assistant-dock.md)
 - [Documentation site](./docs/README.md)
+- [Brand: name, logo, colours and copy](./brand/README.md)
 
 The documentation build discovers package READMEs from workspace `package.json` files. `pnpm check:readmes` prevents missing package docs, stale catalog entries, broken local README links, obsolete branding, and unsupported quick-start drift.
 
 ## Related projects
 
-- [HappyVertical SDK](https://github.com/happyvertical/sdk) — infrastructure packages used by s-m-r-t.
-- [smrt-start](https://github.com/happyvertical/smrt-start) — the canonical production-shaped application template.
+- [HappyVertical SDK](https://github.com/happyvertical/sdk) — infrastructure packages used by smrt.
+- [smrt app starter guide](agents/start-app.md) — the CLI-bundled starter, smrt-start reference, and reusable app UI.
 
 ## License
 

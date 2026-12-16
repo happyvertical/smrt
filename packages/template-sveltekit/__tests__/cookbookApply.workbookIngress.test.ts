@@ -23,6 +23,10 @@ import type { SmartObjectManifest } from '@happyvertical/smrt-core/manifest';
 import { OperationError } from '@happyvertical/smrt-core/operation-surface';
 import { loadVerifiedSmrtGenerationSnapshot } from '@happyvertical/smrt-core/vite-plugin';
 import { StockRecipe } from '@happyvertical/smrt-inventory';
+import {
+  ProductCollection,
+  SkuCollection,
+} from '@happyvertical/smrt-products/collections';
 import { disableTenancy } from '@happyvertical/smrt-tenancy';
 import {
   PermissionCollection,
@@ -36,7 +40,7 @@ import {
 } from '@happyvertical/spreadsheets';
 import type { RequestEvent } from '@sveltejs/kit';
 import { build } from 'esbuild';
-import { expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import {
   readWorkspacePackages,
   workspaceClosure,
@@ -49,6 +53,10 @@ const origin = 'http://127.0.0.1:4999';
 const fixture = new URL('../fixtures/native-stock-market/', import.meta.url);
 const templateId = 'stock-market';
 const productRecipeId = 'products.simple';
+const stockApprovalTargets = [
+  'commerce.market-stock',
+  'commerce.purchase-stock',
+].map((recipeId) => ({ recipeId, bindingId: 'stock' }));
 const workbookHash =
   '7736f6719f7120523557e4364da45047ec2234d46d9d3e738ecb82a20ac0a80b';
 type Host = ReturnType<typeof createCookbookApplication>;
@@ -175,6 +183,20 @@ async function compileFixture(sourceRoot: string) {
 
 type Fixture = Awaited<ReturnType<typeof compileFixture>>;
 type FixtureResponse = Record<string, unknown>;
+
+let generatedRoot: string | undefined;
+let fixtureData: Fixture;
+
+beforeAll(async () => {
+  generatedRoot = await realpath(
+    await mkdtemp(join(tmpdir(), 'smrt-workbook-source-')),
+  );
+  fixtureData = await compileFixture(join(generatedRoot, 'source'));
+});
+
+afterAll(async () => {
+  if (generatedRoot) await rm(generatedRoot, { recursive: true, force: true });
+});
 
 async function application(root: string, data: Fixture) {
   const { sourceRoot, packageName, activationManifest, activationLoaders } =
@@ -501,13 +523,33 @@ async function setup<T>(
   });
 }
 
+async function stockRows(app: App) {
+  const database = await app.runtime().database();
+  return {
+    movements: (
+      await database.query(
+        'SELECT id, qty, source_id AS sourceId, source_type AS sourceType, tenant_id AS tenantId FROM inventory_stock_movements',
+      )
+    ).rows,
+    receipts: (
+      await database.query(
+        'SELECT movement_id AS movementId, tenant_id AS tenantId FROM inventory_stock_operation_receipts',
+      )
+    ).rows,
+    levels: (
+      await database.query(
+        "SELECT qty FROM inventory_stock_levels WHERE state = 'available'",
+      )
+    ).rows,
+  };
+}
+
 it('selects the same installed cookbook and applies one approved workbook opening receipt', async () => {
   const root = await realpath(
     await mkdtemp(join(tmpdir(), 'smrt-workbook-ingress-')),
   );
   let app: App | undefined;
   try {
-    const fixtureData = await compileFixture(join(root, 'source'));
     app = await application(join(root, 'picker'), fixtureData);
     await selectTemplate(app, 'fresh');
     const pickerHash = await selectTemplate(app, templateId);
@@ -527,32 +569,12 @@ it('selects the same installed cookbook and applies one approved workbook openin
     app = workbookApp;
     await selectTemplate(app, 'fresh');
     const receiptRoute = '/api/recipes/inventory/stock/receive';
-    const stockRows = async () => {
-      const database = await workbookApp.runtime().database();
-      return {
-        movements: (
-          await database.query(
-            'SELECT id, qty, source_id AS sourceId, source_type AS sourceType, tenant_id AS tenantId FROM inventory_stock_movements',
-          )
-        ).rows,
-        receipts: (
-          await database.query(
-            'SELECT movement_id AS movementId, tenant_id AS tenantId FROM inventory_stock_operation_receipts',
-          )
-        ).rows,
-        levels: (
-          await database.query(
-            "SELECT qty FROM inventory_stock_levels WHERE state = 'available'",
-          )
-        ).rows,
-      };
-    };
     const workbookSelectionHash = await selectTemplate(
       app,
       opening.templateId,
       async () => {
         expect((await workbookApp.request(receiptRoute, {})).status).toBe(404);
-        expect(await stockRows()).toEqual({
+        expect(await stockRows(workbookApp)).toEqual({
           movements: [],
           receipts: [],
           levels: [],
@@ -577,29 +599,27 @@ it('selects the same installed cookbook and applies one approved workbook openin
       { operationId: 'opening-location', name: 'Market dock' },
     );
 
-    const settings = Object.fromEntries(
-      ['commerce.market-stock', 'commerce.purchase-stock'].map((recipeId) => [
-        recipeId,
-        { stock: { locationId, skuUnits: { [skuId]: 'each' } } },
-      ]),
-    );
     const approvalPath = '/api/recipes/approval';
+    const value = { locationId, skuUnits: { [skuId]: 'each' } };
+    const settings = Object.fromEntries(
+      stockApprovalTargets.map(({ recipeId }) => [recipeId, { stock: value }]),
+    );
     const preview = await app.dataOf<Review>(approvalPath, {
       action: 'preview',
       settings,
     });
-    const approve = { ...preview, action: 'approve', settings };
-    expect(
-      (await app.request(approvalPath, { ...approve, digest: 'wrong' })).status,
-    ).toBe(409);
-    expect((await app.request(approvalPath, approve, false)).status).toBe(403);
     expect((await app.request(receiptRoute, {})).status).toBe(404);
-    expect(await stockRows()).toEqual({
+    expect(await stockRows(workbookApp)).toEqual({
       movements: [],
       receipts: [],
       levels: [],
     });
-    await app.dataOf(approvalPath, approve);
+    await app.dataOf(approvalPath, {
+      action: 'approve',
+      settings,
+      revision: preview.revision,
+      digest: preview.digest,
+    });
 
     const receipt = {
       operationId: `opening:${sha256(opening.sourceId)}`,
@@ -643,7 +663,7 @@ it('selects the same installed cookbook and applies one approved workbook openin
         })
       ).status,
     ).toBe(400);
-    const rows = await stockRows();
+    const rows = await stockRows(workbookApp);
     expect(rows.movements).toEqual([
       {
         id: posted.movementId,
@@ -680,14 +700,321 @@ it('selects the same installed cookbook and applies one approved workbook openin
   }
 }, 90000);
 
+it('paginates and approves a full native stock catalog without bypassing authority', async () => {
+  const root = await realpath(
+    await mkdtemp(join(tmpdir(), 'smrt-workbook-catalog-')),
+  );
+  let app: App | undefined;
+  try {
+    const catalogApp = await application(root, fixtureData);
+    app = catalogApp;
+    await selectTemplate(app, templateId);
+    const receiptRoute = '/api/recipes/inventory/stock/receive';
+    const { skuId } = await setup<{ skuId: string }>(
+      app,
+      productRecipeId,
+      'setupStockProduct',
+      { operationId: 'catalog-first-product', name: 'First catalog product' },
+    );
+    const { id: locationId } = await setup<{ id: string }>(
+      app,
+      StockRecipe.id,
+      'setupLocation',
+      { operationId: 'catalog-location', name: 'Catalog dock' },
+    );
+
+    // Exercise the entire supported workbook catalog size against SQLite and the
+    // real mounted provider. Seed through package collections to avoid 1,998
+    // individual setup reviews in this test.
+    const entries = Array.from({ length: 999 }, (_, index) => ({
+      productId: randomUUID(),
+      skuId: randomUUID(),
+      name: `Catalog product ${String(index).padStart(3, '0')}`,
+      code: `CATALOG-${index}`,
+    }));
+    await app.runtime().runAsPrincipal(
+      {
+        id: app.owner.userId,
+        tenantId: app.owner.tenantId,
+        scopes: [],
+        kind: 'human',
+      },
+      async () => {
+        const db = await catalogApp.runtime().database();
+        await (await ProductCollection.create({ db })).createMany(
+          entries.map((entry) => ({
+            id: entry.productId,
+            slug: `catalog-product-${entry.productId}`,
+            tenantId: catalogApp.owner.tenantId,
+            name: entry.name,
+          })),
+        );
+        await (await SkuCollection.create({ db })).createMany(
+          entries.map((entry) => ({
+            id: entry.skuId,
+            slug: `catalog-sku-${entry.skuId}`,
+            tenantId: catalogApp.owner.tenantId,
+            productId: entry.productId,
+            name: entry.name,
+            code: entry.code,
+          })),
+        );
+      },
+    );
+    const skuModel = '@happyvertical/smrt-products:Sku';
+    const later = entries
+      .slice()
+      .sort((a, b) => a.skuId.localeCompare(b.skuId))
+      .at(-1);
+    assert(later);
+    const result = await app.request(
+      '/fixture/catalog',
+      undefined,
+      true,
+      async ({ locals }) => {
+        const surface = catalogApp.surface();
+        assert(surface);
+        const [first, second, match, exact, last, denied] = await Promise.all([
+          surface.modelPage(skuModel, locals, 1),
+          surface.modelPage(skuModel, locals, 2),
+          surface.modelPage(skuModel, locals, 1, later.name),
+          surface.modelRowsByIds(skuModel, locals, [
+            later.skuId,
+            'missing',
+            later.skuId,
+          ]),
+          surface.modelPage(skuModel, locals, 20),
+          surface.modelPage(skuModel, {}, 1, later.name),
+        ]);
+        return Response.json({ first, second, match, exact, last, denied });
+      },
+    );
+    const pages = await result.json();
+    expect(pages.first).toMatchObject({ more: true, searchable: true });
+    expect(pages.first.rows).toHaveLength(50);
+    expect(pages.second.rows).toHaveLength(50);
+    expect(
+      pages.first.rows.some((row: { id: string }) =>
+        pages.second.rows.some(({ id }: { id: string }) => id === row.id),
+      ),
+    ).toBe(false);
+    expect(
+      pages.first.rows.some(({ id }: { id: string }) => id === later.skuId),
+    ).toBe(false);
+    expect(pages.match.rows).toContainEqual(
+      expect.objectContaining({ id: later.skuId, name: later.name }),
+    );
+    expect(pages.exact).toEqual([expect.objectContaining({ id: later.skuId })]);
+    expect(pages.last).toMatchObject({
+      more: false,
+      rows: expect.arrayContaining([
+        expect.objectContaining({ id: later.skuId }),
+      ]),
+    });
+    expect(pages.denied).toEqual({ rows: [], more: false, searchable: false });
+    const db = await app.runtime().database();
+    const skuRead = await (
+      await PermissionCollection.create({ db })
+    ).findBySlug('skus.read');
+    assert(skuRead?.id);
+    const skuOverrides = await TenantPermissionOverrideCollection.create({
+      db,
+    });
+    await skuOverrides.denyPermission(app.owner.tenantId, skuRead.id);
+    const denied = await app.request(
+      '/fixture/catalog',
+      undefined,
+      true,
+      async ({ locals }) => {
+        const surface = catalogApp.surface();
+        assert(surface);
+        return Response.json({
+          page: await surface.modelPage(skuModel, locals, 1, later.name),
+          exact: await surface.modelRowsByIds(skuModel, locals, [later.skuId]),
+        });
+      },
+    );
+    expect(await denied.json()).toEqual({
+      page: { rows: [], more: false, searchable: false },
+      exact: [],
+    });
+    await skuOverrides.inheritPermission(app.owner.tenantId, skuRead.id);
+
+    const value = {
+      locationId,
+      skuUnits: Object.fromEntries(
+        [skuId, ...entries.map((entry) => entry.skuId)].map((id) => [
+          id,
+          'each',
+        ]),
+      ),
+    };
+    const targets = stockApprovalTargets;
+    const legacy = {
+      action: 'preview',
+      settings: Object.fromEntries(
+        targets.map(({ recipeId }) => [recipeId, { stock: value }]),
+      ),
+    };
+    const sharedSettings = { targets, value };
+    const approvalPath = '/api/recipes/approval';
+    const current = await app.dataOf<{
+      revision: number;
+      savedApprovalId: string | null;
+    }>(approvalPath);
+    const draft = {
+      action: 'preview',
+      sharedSettings,
+      expectedRevision: current.revision,
+      expectedApprovalId: current.savedApprovalId,
+    };
+    expect(Buffer.byteLength(JSON.stringify(legacy))).toBeGreaterThan(65_536);
+    expect(Buffer.byteLength(JSON.stringify(draft))).toBeLessThan(65_536);
+    expect((await app.request(approvalPath, legacy)).status).toBe(413);
+    const single = { locationId, skuUnits: { [skuId]: 'each' } };
+    const smallShared = { targets, value: single };
+    const ordinary = await app.dataOf<Review>(approvalPath, {
+      action: 'preview',
+      settings: Object.fromEntries(
+        targets.map(({ recipeId }) => [recipeId, { stock: single }]),
+      ),
+    });
+    const equivalent = await app.dataOf<Review>(approvalPath, {
+      ...draft,
+      sharedSettings: smallShared,
+    });
+    expect(equivalent.digest).toBe(ordinary.digest);
+    expect(
+      (
+        await app.request(approvalPath, {
+          ...draft,
+          sharedSettings: smallShared,
+          settings: {},
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await app.request(approvalPath, {
+          ...draft,
+          sharedSettings: { ...smallShared, targets: [targets[0], targets[0]] },
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await app.request(approvalPath, {
+          ...draft,
+          sharedSettings: { ...smallShared, value: [] },
+        })
+      ).status,
+    ).toBe(400);
+    const unknownSku = {
+      ...single,
+      skuUnits: { ...single.skuUnits, [randomUUID()]: 'each' },
+    };
+    expect(
+      (
+        await app.request(approvalPath, {
+          ...draft,
+          sharedSettings: { targets, value: unknownSku },
+        })
+      ).status,
+    ).toBe(422);
+    const nonStringUnit = { ...single, skuUnits: { [skuId]: 1 } };
+    expect(
+      (
+        await app.request(approvalPath, {
+          ...draft,
+          sharedSettings: { targets, value: nonStringUnit },
+        })
+      ).status,
+    ).toBe(422);
+    const oversized = {
+      ...draft,
+      sharedSettings: {
+        targets,
+        value: {
+          locationId,
+          skuUnits: Object.fromEntries(
+            Object.keys(value.skuUnits).map((id) => [id, 'x'.repeat(40)]),
+          ),
+        },
+      },
+    };
+    expect(Buffer.byteLength(JSON.stringify(oversized))).toBeGreaterThan(
+      65_536,
+    );
+    expect((await app.request(approvalPath, oversized)).status).toBe(413);
+    expect((await app.request(approvalPath, draft, false)).status).toBe(403);
+
+    expect(
+      (
+        await app.request(approvalPath, {
+          ...draft,
+          expectedRevision: current.revision + 1,
+        })
+      ).status,
+    ).toBe(409);
+    const preview = await app.dataOf<Review>(approvalPath, draft);
+    const approve = {
+      ...draft,
+      revision: preview.revision,
+      digest: preview.digest,
+      action: 'approve',
+    };
+    expect(
+      (await app.request(approvalPath, { ...approve, digest: 'wrong' })).status,
+    ).toBe(409);
+    expect((await app.request(approvalPath, approve, false)).status).toBe(403);
+    expect((await app.request(receiptRoute, {})).status).toBe(404);
+    expect(await stockRows(catalogApp)).toEqual({
+      movements: [],
+      receipts: [],
+      levels: [],
+    });
+    await app.dataOf(approvalPath, approve);
+    expect((await app.request(approvalPath, approve)).status).toBe(409);
+    await app.reopen();
+    const accepted = await app.dataOf<{
+      active: { settings: Record<string, { stock: typeof value }> };
+    }>(approvalPath);
+    expect(accepted.active.settings['commerce.market-stock'].stock).toEqual(
+      value,
+    );
+    expect(accepted.active.settings['commerce.purchase-stock'].stock).toEqual(
+      value,
+    );
+
+    const laterReceipt = {
+      operationId: 'receive-later-catalog-product',
+      skuId: later.skuId,
+      locationId,
+      sourceId: 'catalog-page-20',
+      sourceType: 'WorkbookOpening',
+      qty: 1,
+      effectiveAt: '2026-12-14T15:00:00.000Z',
+    };
+    const laterPosted = await app.dataOf<{ movementId: string }>(
+      receiptRoute,
+      laterReceipt,
+    );
+    expect(laterPosted.movementId).toBeTruthy();
+    expect(await app.dataOf(receiptRoute, laterReceipt)).toEqual(laterPosted);
+  } finally {
+    await app?.close();
+    disableTenancy();
+    await rm(root, { recursive: true, force: true });
+  }
+}, 90000);
+
 it('applies a saved owner workbook atomically and reopens exact opening and historical receipts', async () => {
   const root = await realpath(
     await mkdtemp(join(tmpdir(), 'smrt-workbook-apply-')),
   );
   let app: App | undefined;
   try {
-    const users = await compileFixture(join(root, 'source'));
-    app = await application(join(root, 'owner'), users);
+    app = await application(join(root, 'owner'), fixtureData);
     const active = app;
     await selectTemplate(active, 'fresh');
     const stock = createSheet('Stock');
@@ -719,7 +1046,7 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
         'Unit price',
         'Customer',
       ],
-      ['2026-12-01', 'Receipt 7', '7-1', 'A', 'Mugs', 1, 2.05, 'Canteen'],
+      ['2026-12-01', 'Receipt 7', '7-1', 'A', 'Mugs', 1, 2.05, ''],
       ['2026-12-01', 'Receipt 7', '7-2', 'A', 'Mugs', 2, 3.01, 'Canteen'],
     ]);
     const bytes = await (await getSpreadsheets({ type: 'xlsx' })).write(
@@ -903,7 +1230,49 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
     const older = JSON.parse(String(pending.plan)) as {
       preview: typeof confirmed.preview;
       openingOn: string;
+      counterpartyReview?: number;
     };
+
+    // A legacy preview lost the distinction between invalid text and an empty cell.
+    expect(older.counterpartyReview).toBe(2);
+    const { counterpartyReview: _freshMarker, ...stalePlan } = older;
+    const stalePlanJson = JSON.stringify(stalePlan);
+    const staleDecision = {
+      ...decision,
+      digest: sha256(
+        JSON.stringify([
+          1,
+          stalePlan.preview.previewDigest,
+          stalePlan.openingOn,
+        ]),
+      ),
+    };
+    await db.query(
+      `UPDATE ${receiptTable} SET plan = ?, digest = ? WHERE tenant_id = ? AND id = ?`,
+      stalePlanJson,
+      staleDecision.digest,
+      active.owner.tenantId,
+      decision.proposalId,
+    );
+    expect(await ok('load', { proposalId: decision.proposalId })).toMatchObject(
+      {
+        canApply: false,
+        canReconfirm: false,
+        receipt: null,
+        refreshReason: 'counterparty',
+      },
+    );
+    for (const action of ['apply', 'reconfirm'] as const) {
+      const refused = await active.workbook(action, staleDecision);
+      expect(refused.status).toBe(409);
+      expect(await refused.json()).toMatchObject({
+        message: expect.stringContaining('verify blank counterparty cells'),
+      });
+    }
+    expect(await tally('products')).toBe(0);
+    expect(await tally('inventory_stock_movements')).toBe(0);
+    expect(await tally('historical_sales')).toBe(0);
+
     const { previewDigest: _original, ...legacyFacts } = older.preview;
     const identity = legacyFacts.sales[0].sourceLineIdentity;
     assert(identity);
@@ -911,7 +1280,13 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
     const invalidDigest = sha256(JSON.stringify(legacyFacts));
     const invalidDecision = {
       ...decision,
-      digest: sha256(JSON.stringify([1, invalidDigest, older.openingOn])),
+      digest: sha256(
+        JSON.stringify([
+          older.counterpartyReview,
+          invalidDigest,
+          older.openingOn,
+        ]),
+      ),
     };
     await db.query(
       `UPDATE ${receiptTable} SET plan = ?, digest = ? WHERE tenant_id = ? AND id = ?`,
@@ -930,6 +1305,47 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
         message: expect.stringContaining('repeats a historical line ID'),
       });
     }
+    expect(await tally('historical_sales')).toBe(0);
+    await db.query(
+      `UPDATE ${receiptTable} SET plan = ?, digest = ? WHERE tenant_id = ? AND id = ?`,
+      pending.plan,
+      decision.digest,
+      active.owner.tenantId,
+      decision.proposalId,
+    );
+
+    // A previously saved review can contain conflicting counterparties.
+    const oldConflict = JSON.parse(String(pending.plan)) as typeof older;
+    const { previewDigest: _priorDigest, ...conflictFacts } =
+      oldConflict.preview;
+    conflictFacts.sales[0].counterparty = 'Bakery';
+    const conflictDigest = sha256(JSON.stringify(conflictFacts));
+    const conflictDecision = {
+      ...decision,
+      digest: sha256(
+        JSON.stringify([
+          oldConflict.counterpartyReview,
+          conflictDigest,
+          oldConflict.openingOn,
+        ]),
+      ),
+    };
+    await db.query(
+      `UPDATE ${receiptTable} SET plan = ?, digest = ? WHERE tenant_id = ? AND id = ?`,
+      JSON.stringify({
+        ...oldConflict,
+        preview: { ...conflictFacts, previewDigest: conflictDigest },
+      }),
+      conflictDecision.digest,
+      active.owner.tenantId,
+      decision.proposalId,
+    );
+    const conflict = await active.workbook('apply', conflictDecision);
+    expect(conflict.status).toBe(400);
+    expect(await conflict.json()).toMatchObject({
+      message: expect.stringContaining('different counterparties'),
+    });
+    expect(await tally('products')).toBe(0);
     expect(await tally('historical_sales')).toBe(0);
     await db.query(
       `UPDATE ${receiptTable} SET plan = ?, digest = ? WHERE tenant_id = ? AND id = ?`,
@@ -968,6 +1384,36 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
     );
     expect(Number(levels.rows[0].qty)).toBe(6);
     expect(await tally('historical_sale_source_rows')).toBe(2);
+
+    // A valid legacy review with the same source facts predates the fresh marker.
+    const [priorPending] = (
+      await db.query(
+        `SELECT plan FROM ${receiptTable} WHERE tenant_id = ? AND id = ?`,
+        active.owner.tenantId,
+        previous.proposalId,
+      )
+    ).rows;
+    await db.query(
+      `UPDATE ${receiptTable} SET plan = ?, digest = ? WHERE tenant_id = ? AND id = ?`,
+      stalePlanJson,
+      staleDecision.digest,
+      active.owner.tenantId,
+      previous.proposalId,
+    );
+    expect(await ok('load', { proposalId: previous.proposalId })).toMatchObject(
+      {
+        proposalId: confirmed.proposalId,
+        receipt: applied.receipt,
+        refreshReason: null,
+      },
+    );
+    await db.query(
+      `UPDATE ${receiptTable} SET plan = ?, digest = ? WHERE tenant_id = ? AND id = ?`,
+      priorPending.plan,
+      previous.digest,
+      active.owner.tenantId,
+      previous.proposalId,
+    );
 
     await active.reopen();
     expect(
@@ -1117,7 +1563,10 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
     const originalPlan = JSON.parse(String(original.plan)) as {
       preview: typeof confirmed.preview;
       openingOn: string;
+      counterpartyReview?: number;
     };
+    const { counterpartyReview: _newMarker, ...originalLegacyPlan } =
+      originalPlan;
     const { previewDigest: _digest, ...oldFacts } = originalPlan.preview;
     const compatibleFacts = {
       ...oldFacts,
@@ -1127,22 +1576,103 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
     };
     const oldDigest = sha256(JSON.stringify(compatibleFacts));
     const oldPlan = {
-      ...originalPlan,
+      ...originalLegacyPlan,
       preview: { ...compatibleFacts, previewDigest: oldDigest },
     };
+    const oldReviewDigest = sha256(
+      JSON.stringify([1, oldDigest, oldPlan.openingOn]),
+    );
     await originalDb.query(
       `UPDATE ${receiptTable} SET plan = ?, digest = ? WHERE tenant_id = ? AND id = ?`,
       JSON.stringify(oldPlan),
-      sha256(JSON.stringify([1, oldDigest, oldPlan.openingOn])),
+      oldReviewDigest,
       active.owner.tenantId,
       confirmed.proposalId,
     );
+    expect(
+      (await ok('inspect', { bytes, filename: 'legacy-applied.xlsx' }))
+        .priorAppliedProposalId,
+    ).toBe(confirmed.proposalId);
+    expect(
+      (await ok('apply', { ...decision, digest: oldReviewDigest })).receipt,
+    ).toEqual(applied.receipt);
     const fromLegacy = await ok('preview', repeated);
     expect(
       (await ok('save', { ...repeated, digest: fromLegacy.digest })).receipt,
     ).toEqual(applied.receipt);
+    // Earlier parsers omitted the overlong source cell, preserving the rest
+    // of the reviewed facts. Keep the prior lineage as with a refreshed file.
+    stock.cells.set('C2', { type: 'number', value: 4 });
+    sales.cells.set('H2', { type: 'text', value: 'x'.repeat(161) });
+    const legacySourceBytes = await adapter.write(
+      createWorkbook([stock, sales]),
+    );
+    const sourceDigest = sha256(legacySourceBytes);
+    const malformedFacts = { ...compatibleFacts, sourceDigest };
+    const malformedDigest = sha256(JSON.stringify(malformedFacts));
+    const malformedPlan = {
+      ...oldPlan,
+      preview: { ...malformedFacts, previewDigest: malformedDigest },
+    };
+    const malformedReviewDigest = sha256(
+      JSON.stringify([1, malformedDigest, malformedPlan.openingOn]),
+    );
     await originalDb.query(
-      `UPDATE ${receiptTable} SET plan = ?, digest = ? WHERE tenant_id = ? AND id = ?`,
+      `UPDATE ${receiptTable} SET source_digest = ?, plan = ?, digest = ? WHERE tenant_id = ? AND id = ?`,
+      sourceDigest,
+      JSON.stringify(malformedPlan),
+      malformedReviewDigest,
+      active.owner.tenantId,
+      confirmed.proposalId,
+    );
+    const legacyUpload = await ok('inspect', {
+      bytes: legacySourceBytes,
+      filename: 'legacy-overlong.xlsx',
+    });
+    expect(legacyUpload.priorAppliedProposalId).toBe(confirmed.proposalId);
+    const legacyInput = {
+      ...input,
+      uploadId: legacyUpload.uploadId,
+      existingProposalId: confirmed.proposalId,
+    };
+    const legacyPreview = await ok('preview', legacyInput);
+    expect(legacyPreview).toMatchObject({
+      digest: malformedReviewDigest,
+      canSave: true,
+    });
+    expect(
+      await ok('save', { ...legacyInput, digest: legacyPreview.digest }),
+    ).toMatchObject({
+      proposalId: confirmed.proposalId,
+      receipt: applied.receipt,
+    });
+    const { existingProposalId: _lineage, ...withoutLineage } = legacyInput;
+    expect((await active.workbook('preview', withoutLineage)).status).toBe(400);
+    expect(
+      (
+        await active.workbook('preview', {
+          ...legacyInput,
+          openingOn: '2026-12-03',
+        })
+      ).status,
+    ).toBe(400);
+    const { counterparty: _mappedBuyer, ...unmappedSales } = mapping.sales;
+    expect(
+      (
+        await active.workbook('preview', {
+          ...legacyInput,
+          mapping: { ...mapping, sales: unmappedSales },
+        })
+      ).status,
+    ).toBe(409);
+    expect((await active.workbook('preview', legacyInput, false)).status).toBe(
+      403,
+    );
+    expect(await tally('inventory_stock_movements')).toBe(2);
+    expect(await tally('historical_sales')).toBe(1);
+    await originalDb.query(
+      `UPDATE ${receiptTable} SET source_digest = ?, plan = ?, digest = ? WHERE tenant_id = ? AND id = ?`,
+      sha256(bytes),
       original.plan,
       original.digest,
       active.owner.tenantId,
@@ -1225,6 +1755,10 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
 
     // Past the former cap, page across unrelated opening receipts and retain
     // the real, later-sorted historical receipt as overlap evidence.
+    assert(
+      currentDb.transaction,
+      'The SQLite fixture must support transactions',
+    );
     await currentDb.transaction(async (tx) => {
       for (let index = 0; index < 102; index++) {
         const key = `paging-fixture-${index}`;
@@ -1245,7 +1779,7 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
               sales: [],
             },
           }),
-          '{}',
+          JSON.stringify({ products: [] }),
           '2026-12-01',
         );
       }
@@ -1306,6 +1840,292 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
     ]);
     expect(await tally('inventory_stock_movements')).toBe(3);
     expect(await tally('historical_sales')).toBe(3);
+  } finally {
+    await app?.close();
+    disableTenancy();
+    await rm(root, { recursive: true, force: true });
+  }
+}, 90000);
+
+it('reuses an opening SKU in a separate historical workbook and checks catalog identity and units', async () => {
+  const root = await realpath(
+    await mkdtemp(join(tmpdir(), 'smrt-workbook-catalog-')),
+  );
+  let app: App | undefined;
+  try {
+    const active = await application(join(root, 'owner'), fixtureData);
+    app = active;
+    await selectTemplate(active, templateId);
+    const adapter = await getSpreadsheets({ type: 'xlsx' });
+    async function upload(rows: (string | number | boolean)[][]) {
+      const source = createSheet('Source');
+      rows.forEach((values, row) => {
+        values.forEach((value, index) => {
+          source.cells.set(row + 1, index + 1, {
+            value,
+            type:
+              typeof value === 'number'
+                ? 'number'
+                : typeof value === 'boolean'
+                  ? 'boolean'
+                  : 'text',
+          });
+        });
+      });
+      return ok('inspect', {
+        bytes: await adapter.write(createWorkbook([source])),
+        filename: 'workbook.xlsx',
+      });
+    }
+    type WorkbookApi = NonNullable<Host['workbookImport']>;
+    async function ok<Key extends keyof WorkbookApi>(
+      key: Key,
+      args: Omit<Parameters<WorkbookApi[Key]>[0], 'event'>,
+    ) {
+      const result = await active.workbook(key, args);
+      expect(result.ok, await result.clone().text()).toBe(true);
+      return result.json() as ReturnType<WorkbookApi[Key]>;
+    }
+    async function save(
+      args: Omit<Parameters<WorkbookApi['preview']>[0], 'event'>,
+    ) {
+      const { digest } = await ok('preview', args);
+      const { proposalId } = await ok('save', { ...args, digest });
+      return { proposalId, digest };
+    }
+
+    const opening = await upload([
+      ['Code', 'Name', 'Count'],
+      ['MUG-100', 'Mugs', 10],
+    ]);
+    const first = await ok(
+      'apply',
+      await save({
+        uploadId: opening.uploadId,
+        openingOn: '2026-12-02',
+        mapping: {
+          stock: {
+            sheet: 'Source',
+            headerRow: 1,
+            sku: 1,
+            product: 2,
+            quantity: 3,
+            unit: { value: 'each' },
+            location: { value: 'Shop' },
+          },
+        },
+      }),
+    );
+    const header = [
+      'Code',
+      'Name',
+      'Quantity',
+      'Date',
+      'Price',
+      'Receipt',
+      'Line ID',
+      'Buyer',
+    ];
+    const line = [
+      'MUG-100',
+      'Mugs',
+      2,
+      '2026-12-01',
+      2.05,
+      'Receipt 1',
+      'Line 1',
+      'Cafe',
+    ];
+    const other = [
+      'MUG-100',
+      'Mugs',
+      1,
+      '2026-12-01',
+      3.01,
+      'Receipt 1',
+      'Line 2',
+      'Deli',
+    ];
+    const sales = {
+      sheet: 'Source',
+      headerRow: 1,
+      sku: 1,
+      product: 2,
+      quantity: 3,
+      date: 4,
+      unitPrice: 5,
+      transaction: { column: 6 },
+      rowKey: 7,
+      counterparty: 8,
+      unit: { value: 'each' },
+      currency: { value: 'CAD' },
+    } as const;
+    const conflicting = await upload([header, line, other]);
+    const refused = await active.workbook('preview', {
+      uploadId: conflicting.uploadId,
+      mapping: { sales },
+    });
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({
+      message: expect.stringContaining('different counterparties'),
+    });
+
+    for (const value of ['x'.repeat(161), true]) {
+      const invalid = await upload([
+        header,
+        line,
+        [...other.slice(0, -1), value],
+      ]);
+      const response = await active.workbook('preview', {
+        uploadId: invalid.uploadId,
+        mapping: { sales },
+      });
+      expect(response.status).toBe(400);
+      expect(await response.json()).toMatchObject({
+        message: expect.stringContaining('readable counterparty'),
+      });
+    }
+
+    const wrongName = await upload([
+      header,
+      [line[0], 'Bowls', ...line.slice(2)],
+    ]);
+    const invalidName = await active.workbook(
+      'apply',
+      await save({
+        uploadId: wrongName.uploadId,
+        mapping: { sales },
+      }),
+    );
+    expect(invalidName.status).toBe(409);
+    expect(await invalidName.json()).toMatchObject({
+      message: expect.stringContaining('mapped product name'),
+    });
+
+    const history = await upload([header, line, [...other.slice(0, -1), '']]);
+    const wrongUnit = await active.workbook(
+      'apply',
+      await save({
+        uploadId: history.uploadId,
+        mapping: { sales: { ...sales, unit: { value: 'box' } } },
+      }),
+    );
+    expect(wrongUnit.status).toBe(409);
+    expect(await wrongUnit.json()).toMatchObject({
+      message: expect.stringContaining('earlier workbook evidence'),
+    });
+
+    assert(first.receipt);
+    const db = await active.runtime().database();
+    const firstProduct = first.receipt.products[0];
+    const renamedSku = 'MUG-200';
+    // This profile protects catalog edits. Model a code update made through Products elsewhere.
+    await db.query(
+      'UPDATE product_skus SET code = ? WHERE tenant_id = ? AND id = ?',
+      renamedSku,
+      active.owner.tenantId,
+      firstProduct.skuId,
+    );
+    const oldCode = await active.workbook(
+      'apply',
+      await save({ uploadId: history.uploadId, mapping: { sales } }),
+    );
+    expect(oldCode.status).toBe(409);
+    expect(await oldCode.json()).toMatchObject({
+      message: expect.stringContaining(
+        'no longer matches the catalog identity',
+      ),
+    });
+    const renamedHistory = await upload([
+      header,
+      [renamedSku, ...line.slice(1)],
+      [renamedSku, ...other.slice(1, -1), ''],
+    ]);
+    const renamedWrongUnit = await active.workbook(
+      'apply',
+      await save({
+        uploadId: renamedHistory.uploadId,
+        mapping: { sales: { ...sales, unit: { value: 'box' } } },
+      }),
+    );
+    expect(renamedWrongUnit.status).toBe(409);
+    expect(await renamedWrongUnit.json()).toMatchObject({
+      message: expect.stringContaining('earlier workbook evidence'),
+    });
+    expect(
+      (await ok('historyList', { from: '2026-12-01', to: '2026-12-02' })).sales,
+    ).toEqual([]);
+    const { rows: locations } = await db.query(
+      'SELECT id FROM inventory_locations WHERE tenant_id = ?',
+      active.owner.tenantId,
+    );
+    const binding = {
+      locationId: String(locations[0].id),
+      skuUnits: { [first.receipt.products[0].skuId]: 'each' },
+    };
+    const settings = Object.fromEntries(
+      stockApprovalTargets.map(({ recipeId }) => [
+        recipeId,
+        { stock: binding },
+      ]),
+    );
+    const approvalPath = '/api/recipes/approval';
+    const approval = await active.dataOf<Review>(approvalPath, {
+      action: 'preview',
+      settings,
+    });
+    await active.dataOf(approvalPath, {
+      action: 'approve',
+      settings,
+      revision: approval.revision,
+      digest: approval.digest,
+    });
+    const before = await active.saved();
+    const wrongApprovedUnit = await active.workbook(
+      'apply',
+      await save({
+        uploadId: renamedHistory.uploadId,
+        mapping: { sales: { ...sales, unit: { value: 'box' } } },
+      }),
+    );
+    expect(wrongApprovedUnit.status).toBe(409);
+    expect(await wrongApprovedUnit.json()).toMatchObject({
+      message: expect.stringContaining('approved stock unit'),
+    });
+
+    const decision = await save({
+      uploadId: renamedHistory.uploadId,
+      mapping: { sales },
+    });
+    const applied = await ok('apply', decision);
+    expect(applied.receipt?.products).toEqual([
+      { ...firstProduct, skuCode: renamedSku, key: `sku:${renamedSku}` },
+    ]);
+    expect(applied.receipt?.openings).toEqual([]);
+    expect(applied.receipt?.sales).toMatchObject([
+      { currency: 'CAD', amountMinor: 711, rowCount: 2 },
+    ]);
+    expect((await ok('apply', decision)).receipt).toEqual(applied.receipt);
+    assert(applied.receipt && first.receipt);
+    const sale = await ok('historyGet', { id: applied.receipt.sales[0].id });
+    expect(sale).toMatchObject({ counterparty: 'Cafe' });
+    expect(sale?.lines.map(({ skuId }) => skuId)).toEqual([
+      first.receipt.products[0].skuId,
+      first.receipt.products[0].skuId,
+    ]);
+    expect(await active.saved()).toEqual(before);
+    for (const table of [
+      'products',
+      'product_skus',
+      'inventory_stock_movements',
+      'historical_sales',
+    ]) {
+      const { rows } = await db.query(
+        `SELECT COUNT(*) AS total FROM ${table} WHERE tenant_id = ?`,
+        active.owner.tenantId,
+      );
+      expect(Number(rows[0].total), table).toBe(1);
+    }
   } finally {
     await app?.close();
     disableTenancy();

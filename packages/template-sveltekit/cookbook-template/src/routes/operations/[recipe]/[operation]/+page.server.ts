@@ -4,6 +4,7 @@ import { OperationError } from '@happyvertical/smrt-core/operation-surface';
 import { error, fail } from '@sveltejs/kit';
 import { approvedOperationForms, operationFormView, parseOperationForm } from '../../../../lib/native-operations/forms.js';
 import { nativeOperationForms } from '../../../../lib/server/native-recipes.js';
+import { nativePage, type NativePageState } from '../../../../lib/native-operations/paging.js';
 import { referenceLabels } from '../../../../lib/native-operations/profile-models.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -16,49 +17,80 @@ async function admitted({ locals, params }: Pick<Event, 'locals' | 'params'>) {
   const catalog = await surface.definitions(locals);
   const result = approvedOperationForms(catalog, nativeOperationForms).find(({ form }) => form.recipeId === params.recipe && form.operation === params.operation);
   if (!result) error(404);
-  const references = new Map<string, ReturnType<typeof surface.references>>();
-  function choices(model: string): ReturnType<NativeSurface['references']> {
-    const prior = references.get(model);
-    if (prior) return prior;
-    const found = (async () => {
-      const relation = referenceLabels[model];
-      if (!relation) return (surface as NativeSurface).references(model, locals);
-      const [rows, labels] = await Promise.all([
-        (surface as NativeSurface).modelRows(model, locals),
-        choices(relation.model),
-      ]);
-      const names = new Map(labels.map(({ id, label }) => [id, label]));
-      return rows.flatMap((row) => {
-        const name = names.get(String(row[relation.field] ?? ''));
-        const prefix = relation.prefixField ? row[relation.prefixField] : null;
-        const ownLabel = typeof prefix === 'string' ? prefix.trim() : '';
-        if (!name?.trim()) return relation.useOwnLabel && ownLabel ? [{ id: row.id, label: ownLabel }] : [];
-        return [{ id: row.id, label: ownLabel ? `${ownLabel} (${name})` : name }];
-      });
-    })();
-    references.set(model, found);
-    return found;
+  return { surface, result };
+}
+
+async function choices(
+  surface: NativeSurface,
+  locals: Event['locals'],
+  model: string,
+  read: { ids: readonly string[] } | ReturnType<typeof nativePage>,
+): Promise<{ options: { id: string; label: string }[]; more: boolean; searchable: boolean }> {
+  const relation = referenceLabels[model];
+  const result = 'ids' in read
+    ? { rows: await surface.modelRowsByIds(model, locals, read.ids), more: false, searchable: false }
+    : await surface.modelPage(model, locals, read.page, relation ? '' : read.search);
+  if (!relation) {
+    const label = surface.referenceLabelField(model);
+    return {
+      ...result,
+      options: label ? result.rows.flatMap((row) => {
+        const value = row[label];
+        return typeof value === 'string' && value.trim() ? [{ id: row.id, label: value }] : [];
+      }) : [],
+    };
   }
-  const view = await operationFormView(result, choices);
-  return { surface, result, view };
+  const ids = result.rows.flatMap((row) => {
+    const id = row[relation.field];
+    return typeof id === 'string' && id ? [id] : [];
+  });
+  const labels = await choices(surface, locals, relation.model, { ids });
+  const names = new Map(labels.options.map(({ id, label }) => [id, label]));
+  return {
+    more: result.more,
+    searchable: false,
+    options: result.rows.flatMap((row) => {
+      const name = names.get(String(row[relation.field] ?? ''));
+      const prefix = relation.prefixField ? row[relation.prefixField] : null;
+      const ownLabel = typeof prefix === 'string' ? prefix.trim() : '';
+      if (!name?.trim()) return relation.useOwnLabel && ownLabel ? [{ id: row.id, label: ownLabel }] : [];
+      return [{ id: row.id, label: ownLabel ? `${ownLabel} (${name})` : name }];
+    }),
+  };
 }
 
 export const load: PageServerLoad = async (event) => {
-  const { view } = await admitted(event);
-  return { view, operationId: randomUUID() };
+  const { surface, result } = await admitted(event);
+  const paging: Record<string, NativePageState> = {};
+  const view = await operationFormView(result, async (model, field) => {
+    const query = nativePage(event.url, field);
+    const { options, more, searchable } = await choices(surface, event.locals, model, query);
+    paging[field] = { ...query, more, searchable };
+    return options;
+  });
+  return { view, paging, operationId: randomUUID() };
 };
 
 export const actions: Actions = {
   default: async (event) => {
-    const { surface, result, view } = await admitted(event);
-    const parsed = parseOperationForm(result, view, await event.request.formData());
+    const { surface, result } = await admitted(event);
+    const formData = await event.request.formData();
+    const selected: Record<string, { id: string; label: string }> = {};
+    const view = await operationFormView(result, async (model, field) => {
+      const id = formData.get(field);
+      if (typeof id !== 'string' || !id.trim() || id.trim().length > 200) return [];
+      const { options } = await choices(surface, event.locals, model, { ids: [id.trim()] });
+      if (options[0]) selected[field] = options[0];
+      return options;
+    });
+    const parsed = parseOperationForm(result, view, formData);
     const operationId = String(parsed.input.operationId ?? randomUUID());
-    if (parsed.invalidField) return fail(400, { values: parsed.values, operationId, message: `Check ${parsed.invalidField}.` });
+    if (parsed.invalidField) return fail(400, { values: parsed.values, selected, operationId, message: `Check ${parsed.invalidField}.` });
     try {
       await surface.invoke(view.recipeId, view.operation, event.locals, parsed.input);
       return { success: view.success };
     } catch (failure) {
-      if (failure instanceof OperationError) return fail(failure.status, { values: parsed.values, operationId, message: failure.message });
+      if (failure instanceof OperationError) return fail(failure.status, { values: parsed.values, selected, operationId, message: failure.message });
       throw failure;
     }
   },

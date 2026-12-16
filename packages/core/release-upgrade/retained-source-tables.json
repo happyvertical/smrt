@@ -1,0 +1,33 @@
+[
+  {
+    "table": "issues",
+    "packageName": "@happyvertical/smrt-projects",
+    "publishedOwners": [
+      "@happyvertical/smrt-projects:Issue",
+      "@happyvertical/smrt-projects:PullRequest"
+    ],
+    "targets": [
+      {
+        "model": "@happyvertical/smrt-projects:WorkItem",
+        "table": "work_items"
+      },
+      {
+        "model": "@happyvertical/smrt-projects:PullRequest",
+        "table": "pull_requests"
+      }
+    ],
+    "reason": "The canonical work item backfill uses this operator-only archive. Preserve every source row and constraint, including rows with unresolved ownership."
+  },
+  {
+    "table": "comments",
+    "packageName": "@happyvertical/smrt-projects",
+    "publishedOwners": ["@happyvertical/smrt-projects:Comment"],
+    "targets": [
+      {
+        "model": "@happyvertical/smrt-projects:Comment",
+        "table": "work_item_comments"
+      }
+    ],
+    "reason": "The work item and pull request comment backfill uses this operator-only archive. Preserve source rows and their legacy issue links."
+  }
+]

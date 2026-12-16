@@ -10,6 +10,7 @@ import {
   DURABLE_ATTENTION_MAX_ITEMS,
   DURABLE_ATTENTION_RESOURCE_PATH,
   DURABLE_ATTENTION_SCOPE,
+  type DurableAttentionItem,
   durableAttentionActionHref,
   isDurableAttentionId,
   isDurableAttentionSourceId,
@@ -157,6 +158,7 @@ export async function createDurableAttentionProducer(
     clientName,
     lifetimeSeconds,
     resolveAuthorityVersion,
+    emitExtendedFeed = false,
   } = options;
   const actionPathPrefix =
     options.actionPathPrefix ?? DEFAULT_DURABLE_ATTENTION_ACTION_PREFIX;
@@ -179,6 +181,7 @@ export async function createDurableAttentionProducer(
     lifetimeSeconds < 1 ||
     lifetimeSeconds > MAX_GRANT_SECONDS ||
     typeof resolveAuthorityVersion !== 'function' ||
+    typeof emitExtendedFeed !== 'boolean' ||
     typeof options.authenticate !== 'function' ||
     typeof options.companyName !== 'function' ||
     !Object.hasOwn(options.scopePermissions ?? {}, scope) ||
@@ -451,7 +454,7 @@ export async function createDurableAttentionProducer(
         permissions: Object.freeze([...live.permissions]),
       });
       const companyName = await readHost(() => options.companyName(tenantId));
-      const items = [];
+      const items: DurableAttentionItem[] = [];
       for (const source of sources) {
         if (!accessAgrees(live, await liveAccess(token)))
           return unauthorizedFeed();
@@ -466,7 +469,17 @@ export async function createDurableAttentionProducer(
         for (const row of rows) {
           if (row?.tenantId !== tenantId || row.subject !== subject)
             throw new Error('Invalid Attention source authority.');
-          const { id, projectId, projectName, title } = row;
+          const {
+            id,
+            projectId,
+            projectName,
+            title,
+            externalProjectRef,
+            kind,
+            raisedAt,
+            dueAt,
+            urgency,
+          } = row;
           const href = durableAttentionActionHref(action, {
             companyId: tenantId,
             projectId,
@@ -476,10 +489,15 @@ export async function createDurableAttentionProducer(
           items.push({
             sourceId: source.id,
             id,
-            projectId,
-            projectName,
+            ...(projectId !== undefined && { projectId }),
+            ...(projectName !== undefined && { projectName }),
             title,
             href,
+            ...(externalProjectRef !== undefined && { externalProjectRef }),
+            ...(kind !== undefined && { kind }),
+            ...(raisedAt !== undefined && { raisedAt }),
+            ...(dueAt !== undefined && { dueAt }),
+            ...(urgency !== undefined && { urgency }),
           });
         }
       }
@@ -495,7 +513,18 @@ export async function createDurableAttentionProducer(
         },
         action,
       );
-      const body = JSON.stringify(result);
+      const wireFeed = emitExtendedFeed
+        ? result
+        : {
+            ...result,
+            items: result.items.flatMap(
+              ({ sourceId, id, projectId, projectName, title, href }) =>
+                projectId === undefined
+                  ? []
+                  : [{ sourceId, id, projectId, projectName, title, href }],
+            ),
+          };
+      const body = JSON.stringify(wireFeed);
       if (Buffer.byteLength(body) > DURABLE_ATTENTION_MAX_FEED_BYTES)
         throw new Error('Attention feed exceeds its byte limit.');
       if (!accessAgrees(live, await liveAccess(token)))

@@ -32,9 +32,24 @@ async function packageFixture(root, name = 'example') {
   return directory;
 }
 
-test('public README prose uses the s-m-r-t brand name', () => {
+test('public README prose uses the smrt brand name', () => {
   assert.equal(hasObsoleteBrandName('# SMRT framework'), true);
-  assert.equal(hasObsoleteBrandName('# s-m-r-t framework'), false);
+  assert.equal(hasObsoleteBrandName('# s-m-r-t framework'), true);
+  assert.equal(hasObsoleteBrandName('# smrt framework'), false);
+  assert.equal(hasObsoleteBrandName('See happyvertical/s-m-r-t.dev.'), false);
+  for (const [link, expected] of [
+    ['[smrt](https://example.com/README.md#s-m-r-t-framework)', false],
+    ['[smrt](<../old/SMRT guide.md>)', false],
+    ['[smrt](https://example.com/archive(v1)/SMRT.md)', false],
+    ['[smrt](./archive(v1)/SMRT.md) and SMRT', true],
+    ['[smrt]: ./README.md#s-m-r-t-framework', false],
+    ['<https://example.com/#SMRT>', false],
+    ['[SMRT](https://example.com)', true],
+    ['[smrt](https://example.com) and SMRT', true],
+    ['[smrt](https://example.com "SMRT guide")', true],
+  ]) {
+    assert.equal(hasObsoleteBrandName(link), expected, link);
+  }
   assert.equal(
     hasObsoleteBrandName('Use `SMRT_TABLE_NAME` and `SMRT_SECRET_MASTER_KEY`.'),
     false,

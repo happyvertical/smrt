@@ -1,4 +1,4 @@
-# SMRT Monorepo Package Standards
+# smrt Monorepo Package Standards
 
 See the [MCP Apps integration standard](architecture/mcp-apps-integration.md) for portable embedded UI, optional OpenAI extensions, ownership and staged release gates.
 
@@ -10,7 +10,7 @@ This document defines the standards every package in `packages/*` must follow. I
 
 The standard is prescriptive. Where a package needs to deviate, it must document why in its own `AGENTS.md`.
 
-The companion document `docs/PROJECT_REQUIREMENTS.md` defines requirements for SMRT *consumer* projects. This document defines requirements for *packages inside this monorepo*. The two overlap heavily, but the audiences are different.
+The companion document `docs/PROJECT_REQUIREMENTS.md` defines requirements for smrt *consumer* projects. This document defines requirements for *packages inside this monorepo*. The two overlap heavily, but the audiences are different.
 
 ## Table of contents
 
@@ -297,7 +297,7 @@ export default defineConfig({
 
 Files still run one at a time under `fileParallelism: false`, but `isolate`
 defaults to `true`, so each test file gets a fresh fork that reloads the whole
-SMRT manifest and base-class graph. Setting `isolate: false` reuses one fork and
+smrt manifest and base-class graph. Setting `isolate: false` reuses one fork and
 loads that graph once, which is worth it for the heaviest packages —
 `packages/video` uses it and drops from four worker forks to one.
 
@@ -601,7 +601,7 @@ Templates ship a `template/` directory that is copied wholesale by the scaffold 
 ### Rules
 
 - `template/package.json` always `private: true`
-- `template/package.json` and `template.config.js` SMRT versions match the monorepo's current major (do not pin to `^0.17.0` while monorepo is at `0.23.x`)
+- `template/package.json` and `template.config.js` smrt versions match the monorepo's current major (do not pin to `^0.17.0` while monorepo is at `0.23.x`)
 - All files referenced in `template/package.json` scripts must actually exist in `template/`
 - `template/README.md` ≥100 lines, explaining the scaffolding flow and runtime parameters
 - CI verifies that `pnpm install && pnpm build` succeeds in each scaffolded template (would have caught the `template-site-static-json` missing-`caelus.ts` bug)
@@ -614,7 +614,7 @@ Templates ship a `template/` directory that is copied wholesale by the scaffold 
 These never belong in `packages/*` and should be `.gitignore`'d at the repo root:
 
 Local Lefthook checks enforce the highest-signal subset of this list on staged
-files. The same hook suite also runs deterministic SMRT knowledge freshness
+files. The same hook suite also runs deterministic smrt knowledge freshness
 checks:
 
 - pre-commit: `pnpm knowledge:check --changed --strict --format markdown`
@@ -645,7 +645,7 @@ runtime-focused.
 - package build artifact: `dist/smrt-knowledge.json`
 - package export, when published: `"./smrt-knowledge.json": "./dist/smrt-knowledge.json"`
 
-Knowledge artifact generation is on by default in the SMRT Vite plugin. CLI and
+Knowledge artifact generation is on by default in the smrt Vite plugin. CLI and
 MCP consume these artifacts through deterministic dev tooling; HTTP exposure is
 off by default and must be enabled explicitly with `knowledge.api.enabled: true`.
 Generated HTTP routes are GET-only and must require dev mode or configured admin
@@ -720,7 +720,7 @@ Use these terms consistently. Do not call every generated file or ambient input
 
 | Term | Meaning |
 |---|---|
-| **Source model** | Authored TypeScript classes, decorators, and SMRT configuration. This is the source of truth. |
+| **Source model** | Authored TypeScript classes, decorators, and smrt configuration. This is the source of truth. |
 | **Runtime manifest** | The generated intermediate representation written to `.smrt/manifest.json` in development and `dist/manifest.json` in builds, then consumed by registry, schema, route, type, CLI, and MCP tooling. It describes objects; it is not a cross-invocation provenance envelope. |
 | **Domain knowledge artifact** | `smrt-knowledge.json`, the deterministic, sanitized agent/developer projection of manifests plus package knowledge. It is not loaded as the runtime manifest. |
 | **Merged knowledge graph** | `.smrt/smrt-knowledge-graph.json`, the deterministic root artifact merging every discoverable per-package domain knowledge artifact into one node/edge graph with typed cross-package edges (#2863). Derived from, and only as fresh as, the domain knowledge artifacts it merges. |
@@ -783,7 +783,7 @@ Use models as optional local reviewers, not as freshness gates:
 
 When an automation needs to consume checker output, use
 `pnpm knowledge:check --strict --format json`. Hooks and CI must stay
-token-free; prompt bundles are the boundary between deterministic SMRT tooling
+token-free; prompt bundles are the boundary between deterministic smrt tooling
 and optional model assistance. Bundled agent skills are procedural wrappers
 around that boundary; they must not require a specific model provider or harness.
 

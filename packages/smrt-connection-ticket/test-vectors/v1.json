@@ -1,0 +1,700 @@
+{
+  "format": "smrt-connection-ticket v1 (FORMAT.md)",
+  "warning": "TEST KEYS. Never use them for anything but these vectors.",
+  "keys": {
+    "issuer": {
+      "privateJwk": {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+        "d": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      },
+      "kid": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+    },
+    "other": {
+      "privateJwk": {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "gTl3Dqh9F19Wo1Rmw0x-zMuNipG07jeiXfYPW4_Js5Q",
+        "d": "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI"
+      },
+      "kid": "aVBtapLd11SUVKIMGJfPzOEDuN0sXcmzJQNVT-_sKEU"
+    }
+  },
+  "pin": {
+    "description": "SHA-256 of the DER SubjectPublicKeyInfo, base64url",
+    "spkiDerHex": "302a300506032b65700321008a88e3dd7409f195fd52db2d3cba5d72ca6709bf1d94121bf3748801b40f6f5c",
+    "pin": "_RENMB0vB33hQUuPmfRBsUA_qyB7IFL70sBl5O6OfcI"
+  },
+  "issue": {
+    "input": {
+      "issuer": "desktop:4f2c",
+      "subject": "person:7a91",
+      "audience": "endpoint:lan-1",
+      "endpoint": "https://192.168.1.20:8443/",
+      "pin": "_RENMB0vB33hQUuPmfRBsUA_qyB7IFL70sBl5O6OfcI",
+      "scopes": [
+        "pair",
+        "sync.read"
+      ],
+      "lifetimeSeconds": 300,
+      "now": 1800000000000,
+      "ticketId": "AAECAwQFBgcICQoLDA0ODw"
+    },
+    "key": "issuer",
+    "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoxLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOiJodHRwczovLzE5Mi4xNjguMS4yMDo4NDQzLyIsInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.hAzaDzvHwJCb-qjsnOBli_GF5azn12P2ozl_bXs9c5XBUBvlWyajSlmWnfZcEzfxxzmGwTy1lfnqkdN4VEV3Dg",
+    "header": "{\"alg\":\"EdDSA\",\"kid\":\"UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4\",\"typ\":\"smrt-connection-ticket+jwt\"}",
+    "payload": "{\"v\":1,\"iss\":\"desktop:4f2c\",\"sub\":\"person:7a91\",\"aud\":\"endpoint:lan-1\",\"ep\":\"https://192.168.1.20:8443/\",\"pin\":\"_RENMB0vB33hQUuPmfRBsUA_qyB7IFL70sBl5O6OfcI\",\"scope\":\"pair sync.read\",\"iat\":1800000000,\"exp\":1800000300,\"jti\":\"AAECAwQFBgcICQoLDA0ODw\"}"
+  },
+  "verify": [
+    {
+      "name": "valid",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoxLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOiJodHRwczovLzE5Mi4xNjguMS4yMDo4NDQzLyIsInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.hAzaDzvHwJCb-qjsnOBli_GF5azn12P2ozl_bXs9c5XBUBvlWyajSlmWnfZcEzfxxzmGwTy1lfnqkdN4VEV3Dg",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": true,
+        "claims": {
+          "v": 1,
+          "iss": "desktop:4f2c",
+          "sub": "person:7a91",
+          "aud": "endpoint:lan-1",
+          "ep": "https://192.168.1.20:8443/",
+          "pin": "_RENMB0vB33hQUuPmfRBsUA_qyB7IFL70sBl5O6OfcI",
+          "scope": [
+            "pair",
+            "sync.read"
+          ],
+          "iat": 1800000000,
+          "exp": 1800000300,
+          "jti": "AAECAwQFBgcICQoLDA0ODw"
+        }
+      }
+    },
+    {
+      "name": "valid during key rotation",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoxLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOiJodHRwczovLzE5Mi4xNjguMS4yMDo4NDQzLyIsInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.hAzaDzvHwJCb-qjsnOBli_GF5azn12P2ozl_bXs9c5XBUBvlWyajSlmWnfZcEzfxxzmGwTy1lfnqkdN4VEV3Dg",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "other",
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": true,
+        "claims": {
+          "v": 1,
+          "iss": "desktop:4f2c",
+          "sub": "person:7a91",
+          "aud": "endpoint:lan-1",
+          "ep": "https://192.168.1.20:8443/",
+          "pin": "_RENMB0vB33hQUuPmfRBsUA_qyB7IFL70sBl5O6OfcI",
+          "scope": [
+            "pair",
+            "sync.read"
+          ],
+          "iat": 1800000000,
+          "exp": 1800000300,
+          "jti": "AAECAwQFBgcICQoLDA0ODw"
+        }
+      }
+    },
+    {
+      "name": "valid within clock skew before iat",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoxLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOiJodHRwczovLzE5Mi4xNjguMS4yMDo4NDQzLyIsInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.hAzaDzvHwJCb-qjsnOBli_GF5azn12P2ozl_bXs9c5XBUBvlWyajSlmWnfZcEzfxxzmGwTy1lfnqkdN4VEV3Dg",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1799999940
+      },
+      "expect": {
+        "ok": true,
+        "claims": {
+          "v": 1,
+          "iss": "desktop:4f2c",
+          "sub": "person:7a91",
+          "aud": "endpoint:lan-1",
+          "ep": "https://192.168.1.20:8443/",
+          "pin": "_RENMB0vB33hQUuPmfRBsUA_qyB7IFL70sBl5O6OfcI",
+          "scope": [
+            "pair",
+            "sync.read"
+          ],
+          "iat": 1800000000,
+          "exp": 1800000300,
+          "jti": "AAECAwQFBgcICQoLDA0ODw"
+        }
+      }
+    },
+    {
+      "name": "not yet valid beyond clock skew",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoxLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOiJodHRwczovLzE5Mi4xNjguMS4yMDo4NDQzLyIsInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.hAzaDzvHwJCb-qjsnOBli_GF5azn12P2ozl_bXs9c5XBUBvlWyajSlmWnfZcEzfxxzmGwTy1lfnqkdN4VEV3Dg",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1799999939
+      },
+      "expect": {
+        "ok": false,
+        "error": "not_yet_valid"
+      }
+    },
+    {
+      "name": "still valid within clock skew after exp",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoxLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOiJodHRwczovLzE5Mi4xNjguMS4yMDo4NDQzLyIsInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.hAzaDzvHwJCb-qjsnOBli_GF5azn12P2ozl_bXs9c5XBUBvlWyajSlmWnfZcEzfxxzmGwTy1lfnqkdN4VEV3Dg",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000359
+      },
+      "expect": {
+        "ok": true,
+        "claims": {
+          "v": 1,
+          "iss": "desktop:4f2c",
+          "sub": "person:7a91",
+          "aud": "endpoint:lan-1",
+          "ep": "https://192.168.1.20:8443/",
+          "pin": "_RENMB0vB33hQUuPmfRBsUA_qyB7IFL70sBl5O6OfcI",
+          "scope": [
+            "pair",
+            "sync.read"
+          ],
+          "iat": 1800000000,
+          "exp": 1800000300,
+          "jti": "AAECAwQFBgcICQoLDA0ODw"
+        }
+      }
+    },
+    {
+      "name": "expired",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoxLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOiJodHRwczovLzE5Mi4xNjguMS4yMDo4NDQzLyIsInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.hAzaDzvHwJCb-qjsnOBli_GF5azn12P2ozl_bXs9c5XBUBvlWyajSlmWnfZcEzfxxzmGwTy1lfnqkdN4VEV3Dg",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000360
+      },
+      "expect": {
+        "ok": false,
+        "error": "expired"
+      }
+    },
+    {
+      "name": "expired with zero skew",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoxLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOiJodHRwczovLzE5Mi4xNjguMS4yMDo4NDQzLyIsInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.hAzaDzvHwJCb-qjsnOBli_GF5azn12P2ozl_bXs9c5XBUBvlWyajSlmWnfZcEzfxxzmGwTy1lfnqkdN4VEV3Dg",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000300,
+        "clockSkewSeconds": 0
+      },
+      "expect": {
+        "ok": false,
+        "error": "expired"
+      }
+    },
+    {
+      "name": "another endpoint",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoxLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOiJodHRwczovLzE5Mi4xNjguMS4yMDo4NDQzLyIsInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.hAzaDzvHwJCb-qjsnOBli_GF5azn12P2ozl_bXs9c5XBUBvlWyajSlmWnfZcEzfxxzmGwTy1lfnqkdN4VEV3Dg",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-2",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "wrong_audience"
+      }
+    },
+    {
+      "name": "another issuer",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoxLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOiJodHRwczovLzE5Mi4xNjguMS4yMDo4NDQzLyIsInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.hAzaDzvHwJCb-qjsnOBli_GF5azn12P2ozl_bXs9c5XBUBvlWyajSlmWnfZcEzfxxzmGwTy1lfnqkdN4VEV3Dg",
+      "verify": {
+        "issuer": "desktop:9999",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "wrong_issuer"
+      }
+    },
+    {
+      "name": "missing scope",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoxLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOiJodHRwczovLzE5Mi4xNjguMS4yMDo4NDQzLyIsInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.hAzaDzvHwJCb-qjsnOBli_GF5azn12P2ozl_bXs9c5XBUBvlWyajSlmWnfZcEzfxxzmGwTy1lfnqkdN4VEV3Dg",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair",
+          "sync.write"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "missing_scope"
+      }
+    },
+    {
+      "name": "lifetime longer than the verifier allows",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoxLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOiJodHRwczovLzE5Mi4xNjguMS4yMDo4NDQzLyIsInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.hAzaDzvHwJCb-qjsnOBli_GF5azn12P2ozl_bXs9c5XBUBvlWyajSlmWnfZcEzfxxzmGwTy1lfnqkdN4VEV3Dg",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010,
+        "maxLifetimeSeconds": 299
+      },
+      "expect": {
+        "ok": false,
+        "error": "lifetime_too_long"
+      }
+    },
+    {
+      "name": "key the verifier does not hold",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoxLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOiJodHRwczovLzE5Mi4xNjguMS4yMDo4NDQzLyIsInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.hAzaDzvHwJCb-qjsnOBli_GF5azn12P2ozl_bXs9c5XBUBvlWyajSlmWnfZcEzfxxzmGwTy1lfnqkdN4VEV3Dg",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "other"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "unknown_key"
+      }
+    },
+    {
+      "name": "altered signature",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoxLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOiJodHRwczovLzE5Mi4xNjguMS4yMDo4NDQzLyIsInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.AAzaDzvHwJCb-qjsnOBli_GF5azn12P2ozl_bXs9c5XBUBvlWyajSlmWnfZcEzfxxzmGwTy1lfnqkdN4VEV3Dg",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "bad_signature"
+      }
+    },
+    {
+      "name": "another key's signature under the issuer's key id",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoxLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOiJodHRwczovLzE5Mi4xNjguMS4yMDo4NDQzLyIsInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.bmxLEZl8EqwyG03MG--PqZ3O69bIED2xWIUnxRu-HZtFGX-cQ-nxmBo1HtDAm_KkwdSF4zaOTAeu6BEx3LL-Dw",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "bad_signature"
+      }
+    },
+    {
+      "name": "altered payload",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoxLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOiJodHRwczovLzE5Mi4xNjguMS4yMDo4NDQzLyIsInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy53cml0ZSIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAwMDAwMzAwLCJqdGkiOiJBQUVDQXdRRkJnY0lDUW9MREEwT0R3In0.hAzaDzvHwJCb-qjsnOBli_GF5azn12P2ozl_bXs9c5XBUBvlWyajSlmWnfZcEzfxxzmGwTy1lfnqkdN4VEV3Dg",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "bad_signature"
+      }
+    },
+    {
+      "name": "algorithm none",
+      "ticket": "eyJhbGciOiJub25lIiwia2lkIjoiVUREUmVPWmwxaXBYQWZwOXdZc20xM3NEQk1LNW9nLS1RV2RCanp1ZjZvNCIsInR5cCI6InNtcnQtY29ubmVjdGlvbi10aWNrZXQrand0In0.eyJ2IjoxLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOiJodHRwczovLzE5Mi4xNjguMS4yMDo4NDQzLyIsInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "unsupported_algorithm"
+      }
+    },
+    {
+      "name": "algorithm HS256",
+      "ticket": "eyJhbGciOiJIUzI1NiIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoxLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOiJodHRwczovLzE5Mi4xNjguMS4yMDo4NDQzLyIsInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.li8Qc22glFVpEWjvT-58l5jzMCg4xHwCG0nAP39PX6MsWO5HkyhzmI9qxYLhvfOdePrjaRjDtJH_1fPD5CZmCA",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "unsupported_algorithm"
+      }
+    },
+    {
+      "name": "another type",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJKV1QifQ.eyJ2IjoxLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOiJodHRwczovLzE5Mi4xNjguMS4yMDo4NDQzLyIsInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.TEZ5CesfWg64lXQz_ijixqduSaJZJ-mbL5rQ2CU6kVmhzzaZ0bPIJOr3eXtsz7b_AASw7ZVeUFVovjDBiqS5AQ",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "unsupported_type"
+      }
+    },
+    {
+      "name": "extra header member",
+      "ticket": "eyJjcml0IjpbIngiXSwiYWxnIjoiRWREU0EiLCJraWQiOiJVRERSZU9abDFpcFhBZnA5d1lzbTEzc0RCTUs1b2ctLVFXZEJqenVmNm80IiwidHlwIjoic21ydC1jb25uZWN0aW9uLXRpY2tldCtqd3QifQ.eyJ2IjoxLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOiJodHRwczovLzE5Mi4xNjguMS4yMDo4NDQzLyIsInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.JA1laKBzAqRVnseQwoATgT5D5ZmBf61y_E063MWWg3kPPeXXFgsnVaBoAxN6GyBKFxj34p5xdRYUBFbrR0S4Dg",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "header members out of order",
+      "ticket": "eyJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCIsImFsZyI6IkVkRFNBIiwia2lkIjoiVUREUmVPWmwxaXBYQWZwOXdZc20xM3NEQk1LNW9nLS1RV2RCanp1ZjZvNCJ9.eyJ2IjoxLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOiJodHRwczovLzE5Mi4xNjguMS4yMDo4NDQzLyIsInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.pXCHJ9Yy_K3ZpfQFjIo1nFxabVmxBZscGxxSFiueloSeG33WeRSLh54CjadEI1s2cjSzZAyAcPfE2cFOrVEfDQ",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "whitespace in the payload",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoxLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCAic3ViIjoicGVyc29uOjdhOTEiLCJhdWQiOiJlbmRwb2ludDpsYW4tMSIsImVwIjoiaHR0cHM6Ly8xOTIuMTY4LjEuMjA6ODQ0My8iLCJwaW4iOiJfUkVOTUIwdkIzM2hRVXVQbWZSQnNVQV9xeUI3SUZMNzBzQmw1TzZPZmNJIiwic2NvcGUiOiJwYWlyIHN5bmMucmVhZCIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAwMDAwMzAwLCJqdGkiOiJBQUVDQXdRRkJnY0lDUW9MREEwT0R3In0.0sRQnYMLf9pHF2NWdDvYrpX1vESwV8zQPY9LqHXqLtXvnndUNXn_bFWTjRXBbkQxbEA4Thl4X8TIUnLcb8Y0DA",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "duplicate claim",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoxLCJhdWQiOiJlbmRwb2ludDpsYW4tMiIsImlzcyI6ImRlc2t0b3A6NGYyYyIsInN1YiI6InBlcnNvbjo3YTkxIiwiYXVkIjoiZW5kcG9pbnQ6bGFuLTEiLCJlcCI6Imh0dHBzOi8vMTkyLjE2OC4xLjIwOjg0NDMvIiwicGluIjoiX1JFTk1CMHZCMzNoUVV1UG1mUkJzVUFfcXlCN0lGTDcwc0JsNU82T2ZjSSIsInNjb3BlIjoicGFpciBzeW5jLnJlYWQiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDMwMCwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyJ9.is5IMuJ6N8Q4ZI16nSmABU1wX_oAvblD_0GIDRt8f2otUu7Se5EqPJxstbUayWIJohH7_9HCOO5zdre88sWfCA",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "unknown claim",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoxLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOiJodHRwczovLzE5Mi4xNjguMS4yMDo4NDQzLyIsInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHciLCJhZG1pbiI6dHJ1ZX0.DCFVlnSpxyMM1EupA7ksdXlq5IpBK3Jm_qWEPK7c2Dj-XJuQ9ITyd7rBmAP3v7D6Q3SOTkhCYx3Qa2-8-qLzAw",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "version 2",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoyLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOiJodHRwczovLzE5Mi4xNjguMS4yMDo4NDQzLyIsInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.RbtiSpXlXoRPK_hdCdOkcsyX_85YYSHHV9_dr9SuKvdczQjtKeLS6ewZ-VGhPFLxJRkeCGEQ8nRw5fSPqjNKCA",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "fractional time",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoxLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOiJodHRwczovLzE5Mi4xNjguMS4yMDo4NDQzLyIsInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLjAsImV4cCI6MTgwMDAwMDMwMCwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyJ9.r9fwOzgzhh9r0MfXHV9JeyPsoVV455yXh5MCxF_7PwRmhJTDvxZ8mYq1fDR2zaep2yYMupj_-I7YUYDvz_arDg",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "endpoint not in serialized form",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoxLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOiJIVFRQUzovLzE5Mi4xNjguMS4yMDo4NDQzIiwicGluIjoiX1JFTk1CMHZCMzNoUVV1UG1mUkJzVUFfcXlCN0lGTDcwc0JsNU82T2ZjSSIsInNjb3BlIjoicGFpciBzeW5jLnJlYWQiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDMwMCwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyJ9.Rj-dlgC8vPVaaKtlSZFm_Q8smZ5ypStqie1BypkHrzz1CVdsHb6QHfDyheQbyYDYeEsuu2NASSQI-ANWWc2GCg",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "byte-order mark before the header",
+      "ticket": "77u_eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoxLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOiJodHRwczovLzE5Mi4xNjguMS4yMDo4NDQzLyIsInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.iXaQLoErpnExKWjxkQb5th04ifGHAsFECU7RI9meFHO38UBUjqAhpcDloCS14btmvhp-1mr0YXK52_JAwHo6CQ",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "byte-order mark before the payload",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.77u_eyJ2IjoxLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOiJodHRwczovLzE5Mi4xNjguMS4yMDo4NDQzLyIsInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.DVNMAFrSkXoP-HBxwTiUL1PHXwz0s5i_RAM2YKwvgMEStejY_89q2OzP8jXK_pWKk3FUvm2B1IgpAZwh6jQlBw",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "endpoint with an empty fragment",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoxLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOiJodHRwczovLzE5Mi4xNjguMS4yMDo4NDQzLyMiLCJwaW4iOiJfUkVOTUIwdkIzM2hRVXVQbWZSQnNVQV9xeUI3SUZMNzBzQmw1TzZPZmNJIiwic2NvcGUiOiJwYWlyIHN5bmMucmVhZCIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAwMDAwMzAwLCJqdGkiOiJBQUVDQXdRRkJnY0lDUW9MREEwT0R3In0.On45buppUpm64KH0nWvVt2uiFUaAMcvqpq5a_oUIMrU8PnPy0SdHZDZzbxrG40BfDrgU8wt4D-t0ZK_XFk2wAA",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "padded base64",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoxLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOiJodHRwczovLzE5Mi4xNjguMS4yMDo4NDQzLyIsInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ==.mVA45CzhQeeiBMxkm7IZ89Hm7Tu01y6yv0CvG4uKVmeAVSXkf4ugcUM6gvHllZ3nnPjtpsaCagcRt380kfZWBA",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "two parts",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoxLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOiJodHRwczovLzE5Mi4xNjguMS4yMDo4NDQzLyIsInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    }
+  ]
+}

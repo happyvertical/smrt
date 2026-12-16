@@ -1,13 +1,13 @@
 ---
 id: agent-tooling
-title: Developing a s-m-r-t app with an agent
+title: Developing a smrt app with an agent
 sidebar_label: Agent tooling
 sidebar_position: 4
 ---
 
-# Developing a s-m-r-t app with an agent
+# Developing a smrt app with an agent
 
-One walkthrough for the tooling a coding agent uses against a s-m-r-t
+One walkthrough for the tooling a coding agent uses against a smrt
 application: install the development MCP server, point it at the app, run the
 handful of calls that answer real questions, and read the provenance label on
 every answer. Everything here is deterministic and read-only; nothing writes
@@ -163,7 +163,7 @@ The same knowledge and checks are available without an MCP client:
 ORM, AI providers, files SDK, or SQL drivers. All 21 tools remain available in the
 catalog. Generation, knowledge/context, skills, and built-manifest introspection
 work immediately. Source-scan enrichment and runtime observation/DB diagnostics
-use the SMRT runtime installed in the selected project; install that project's
+use the smrt runtime installed in the selected project; install that project's
 normal dependencies first. Select the project with `directory` for introspection,
 `projectPath` for runtime tools, or the server working directory. HTTP hosts use
 `--project` and pin their root.

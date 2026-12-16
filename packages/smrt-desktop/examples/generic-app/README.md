@@ -1,6 +1,6 @@
-# Generic SMRT App (desktop example)
+# Generic smrt App (desktop example)
 
-The first app packaged with `smrt-desktop` (smrt#4835): a generic s-m-r-t app
+The first app packaged with `smrt-desktop` (smrt#4835): a generic smrt app
 built from this repository's own SvelteKit template
 (`packages/template-sveltekit`), with a placeholder product identity and the
 wrapper's placeholder icons. It exists to prove the desktop path inside this

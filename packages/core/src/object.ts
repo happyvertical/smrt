@@ -1364,6 +1364,11 @@ export class SmrtObject extends SmrtClass {
     this._id = id;
   }
 
+  /** True when a caller supplied the id, including through the public setter. */
+  protected get hasExplicitId(): boolean {
+    return this._explicitId;
+  }
+
   /**
    * Whether this object is backed by an existing database row.
    *
@@ -1433,14 +1438,20 @@ export class SmrtObject extends SmrtClass {
    * the transaction rejects, allowing the same instance to be corrected and
    * retried without a false revision conflict. Domain-field mutations remain
    * caller-owned so the caller can inspect or amend them before retrying.
+   * When native DuckDB refuses a nested transaction, an opt-in caller can
+   * join it. A failure then aborts the enclosing transaction.
    */
   public async withTransaction<T>(
     operation: (bound: this) => Promise<T>,
+    options: { joinCallerDuckDbTransaction?: boolean } = {},
   ): Promise<T> {
     const database = this.db;
     if (!database.transaction) {
       throw new Error('Object transaction requires transaction support');
     }
+    const joinDuckDb =
+      options.joinCallerDuckDbTransaction === true &&
+      this.isPositivelyNativeDuckDb();
     const persistence = {
       id: this._id,
       slug: this._slug,
@@ -1460,7 +1471,21 @@ export class SmrtObject extends SmrtClass {
       return await withEmbeddedWriteTransaction(
         database,
         isEmbeddedDatabase(database),
-        (transaction) => this.withDatabase(transaction, operation),
+        (transaction) =>
+          this.withDatabase(transaction, async (bound) => {
+            try {
+              return await operation(bound);
+            } catch (error) {
+              if (joinDuckDb && transaction === database) {
+                await abortJoinedDuckDbTransaction(
+                  transaction,
+                  'SMRT object operation failed in a joined caller transaction',
+                );
+              }
+              throw error;
+            }
+          }),
+        joinDuckDb,
       );
     } catch (error) {
       this._id = persistence.id;
@@ -1773,7 +1798,7 @@ export class SmrtObject extends SmrtClass {
     }
 
     // Get field definitions to pass to formatDataJs
-    const fields = await this.getFields();
+    const fields = await this.getPersistenceFields();
 
     if (globalThis.process?.env?.DEBUG_STI) {
       logger.debug('[loadDataFromDb] Field definitions', {
@@ -2139,6 +2164,11 @@ export class SmrtObject extends SmrtClass {
   // return type would reject. The body below stays internally typed.
   // biome-ignore lint/suspicious/noExplicitAny: subclasses OVERRIDE getFields() with domain shapes (e.g. `Project.getFields(): Promise<ProjectField[]>`); a precise base return type would reject those overrides. S4 #1579.
   async getFields(): Promise<any> {
+    return this.getPersistenceFields();
+  }
+
+  private async getPersistenceFields() {
+    // Hydration uses schema fields even when a domain model overrides getFields.
     // Qualified identity: a simple name can match another package's
     // same-named class (#3098).
     const cachedFields = await ObjectRegistry.getAllFields(

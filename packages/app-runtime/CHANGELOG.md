@@ -1,5 +1,43 @@
 # @happyvertical/smrt-app-runtime
 
+## 0.79.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.79.1
+  - @happyvertical/smrt-approvals@0.79.1
+  - @happyvertical/smrt-jobs@0.79.1
+  - @happyvertical/smrt-profiles@0.79.1
+  - @happyvertical/smrt-tenancy@0.79.1
+  - @happyvertical/smrt-users@0.79.1
+  - @happyvertical/smrt-config@0.79.1
+
+## 0.79.0
+
+### Patch Changes
+
+- @happyvertical/smrt-approvals@0.79.0
+  - @happyvertical/smrt-config@0.79.0
+  - @happyvertical/smrt-core@0.79.0
+  - @happyvertical/smrt-jobs@0.79.0
+  - @happyvertical/smrt-profiles@0.79.0
+  - @happyvertical/smrt-tenancy@0.79.0
+  - @happyvertical/smrt-users@0.79.0
+
+## 0.78.11
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.11
+  - @happyvertical/smrt-approvals@0.78.11
+  - @happyvertical/smrt-jobs@0.78.11
+  - @happyvertical/smrt-profiles@0.78.11
+  - @happyvertical/smrt-tenancy@0.78.11
+  - @happyvertical/smrt-users@0.78.11
+  - @happyvertical/smrt-config@0.78.11
+
 ## 0.78.10
 
 ### Patch Changes

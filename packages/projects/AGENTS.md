@@ -1,5 +1,7 @@
 # @happyvertical/smrt-projects
 
+[Start here for SMRT app work](https://github.com/happyvertical/smrt/blob/main/agents/start-app.md) for starter, Cookbook, and shell orientation.
+
 Provider-agnostic project management plus the managed-application delivery
 control plane. Repository and board providers remain canonical; managed apps
 only receive scoped Project Integration credentials and provider-neutral
@@ -102,21 +104,30 @@ dialog and is only for a runtime that already asks. `./questions/operations` and
 `./questions/cli` import nothing that registers a model. A screen action added
 without REST, MCP, CLI and WebMCP fails `project-questions-surface.test.ts`.
 
+## Project types (#6252)
+
+`Project.projectTypeKey` selects a host preset; `kind` classifies the project
+and governance `projectType` names its SMRT class. Configuration changes
+require a host-authorized tenant registry. Header edits preserve the stored
+selection, including an unknown selection. See [Project types and capabilities](PROJECT_TYPES.md)
+for the pure registry entry point, override storage, and operation permissions.
+
 ## Models
 
 | Model | Key Fields | Notes |
 |-------|-----------|-------|
 | **Repository** | `owner`, `name`, `providerType`, `tokenConfigKey`, `archived`, `lastPushedAt`, `openPullRequestCount`, `ciState`, `latestReleaseTag/Date/Url`, `lastObservedAt`, `missingSince` | `sync()`, `getIssues()`, `getPullRequests()`. Unique per (tenant, provider, owner, name); independent of any project |
 | **ProjectRepository** | `projectId` (FK), `repositoryId` (FK), `role` (primary\|shared-library\|infrastructure), `tenantId` | Many-to-many link, one row per (project, repository); table `project_repositories` |
-| **Issue** | `repositoryId` (optional FK), `projectId` (optional FK), `number`, `title`, `body`, `state`, `labels[]` | `incorporateFeedback()`, `rollback()`, `suggestLabels()` |
-| **PullRequest** | extends Issue + `headRef`, `baseRef`, `merged`, `draft` | STI on Issue table. `summarize()`, `merge()` |
-| **Project** | `projectId`, `title`, `kind` (client\|product\|internal, null until assigned), `statuses[]`, `statusFieldId` | GitHub Projects V2. `addItem()`, `moveItem()`, `analyzeHealth()` |
+| **WorkItem** | `repositoryId` (optional FK), `projectId` (optional FK), `number`, `title`, `body`, `state`, `labels[]` | `incorporateFeedback()`, `rollback()`, `suggestLabels()` |
+| **PullRequest** | `headRef`, `baseRef`, `merged`, `draft` | Separate forge record. `summarize()`, `merge()` |
+| **Project** | `title`, `kind`, `tenantId`, `parentId`, `lifecycleState` | Canonical UUID and same-tenant hierarchy. |
+| **ProjectBoard** | canonical `projectId` FK, opaque `providerProjectId`, `tenantId`, `isDefault`, provider sync metadata | Configured by trusted server code; Project commands keep their permissions and delegate to a sole or unique default board. |
 | **ProjectQuestion** | polymorphic project target, `prompt`, `answer`, owner, `status`, `revision` | Owner question lifecycle; mutate through `ProjectGovernanceService`. |
 | **ProjectDecision** | polymorphic project target, options, `outcome`, `rationale`, owner, `status`, `revision` | Project choice lifecycle; mutate through `ProjectGovernanceService`. |
 | **ProjectGovernanceEvent** | question/decision target, actor, action, status, revision | Immutable lifecycle history. |
 | **ProjectWaitingItem** | `questionId`, `urgency`, `brief`, `recommendation`, `spendAmountMinor` (minor units) | One per waiting question. |
 | **ProjectQuestionEffect** | `questionId`, `answerRevision`, `status`, `attempts`, claim | Durable state of an answer's host effect. |
-| **Comment** | `issueId` (FK), `body`, `authorLogin` | AI analysis support |
+| **Comment** | `workItemId` or `pullRequestId` (FK), `body`, `author` | Tenant-scoped discussion and AI analysis support |
 | **Label** | `repositoryId` (optional FK), `projectId` (optional FK), `name`, `color` | Scope: repository, project, or neither |
 
 ## Key Patterns
@@ -125,12 +136,19 @@ without REST, MCP, CLI and WebMCP fails `project-questions-surface.test.ts`.
 
 - **Project kind and repository links (#4906)**: `Project.kind` is `client | product | internal` (`PROJECT_KINDS`), nullable and unset for existing projects; `db:migrate` adds one nullable column and needs no backfill. `ProjectRepositoryCollection` (a `SmrtJunction`, left `projectId`, right `repositoryId`) offers `link(projectId, repositoryId, role?)` (idempotent; relinking changes the role, never duplicates), `unlink()`, `repositoriesOfProject(projectId, repositories, role?)`, `projectsOfRepository(repositoryId, projects, role?)`, and `unassignedRepositories(repositories)` (no link at all). The helpers take the target collection so reads stay in the caller's tenant/db scope. Links attach by id and leave the Repository unique key alone. Migration: `db:migrate` creates `project_repositories` with unique `(project_id, repository_id)`.
 
-- **Repository is optional (project-native issues)**: an Issue/Label may carry only a `projectId`. `issue.hasRepository()` gates every provider call: `sync()` is a no-op, `close/addLabels/removeLabel/assign/addComment/rollback/incorporateFeedback(apply)` change local state only, `getComments()` reads stored `Comment` rows, `getRepository()` throws, `getUrl()` returns `''`. No unique key spans `repositoryId`+`number` (lookups only), so NULL repositories need no partial index. Schema change adds `issues.project_id`/`labels.project_id` and relaxes `repository_id` to nullable on both; `db:migrate` generates it from the manifest.
+- **Work item storage (#6276)**: tenant-required UUID, optional project and
+  repository. An item with neither stands alone. `Issue` and its collection
+  are aliases. Repository-less actions run locally. Back up, apply the schema,
+  and run [the additive migration](WORK_ITEMS_MIGRATION.md) before restarting
+  writers. Origins map opaque authority-local IDs. Claim canonical mutations
+  with `WorkItemCollection.getForMutation()` inside the transaction that writes
+  the operation's effects.
+
+- **Project board upgrade (#6251)**: after `smrt db:migrate`, run `migrateProjectBoards(db)` before restarting writers. See the [migration and rollback instructions](README.md#existing-databases). Keep the tracker metadata in `ProjectBoard` and use the canonical UUID for domain/repository links.
 
 - **Token config reference**: stores env var name (`tokenConfigKey: 'GITHUB_TOKEN'`), not the token itself. Resolved at runtime from `process.env` or `getModuleConfig()`
 - **Living spec** (`incorporateFeedback()`): AI synthesizes issue comments into updated body. Supports preview mode and `rollback()`. Prompt `projects.issue.incorporateFeedback` declares tier `great` (persisted synthesis, #4755 rule in `../prompts/AGENTS.md`); `do()` binds it, while a configured same-named profile's provider path runs that profile instead
 - **Provider-agnostic**: GitHub primary, GitLab/Bitbucket/Azure planned. Uses `@happyvertical/repos` and `@happyvertical/projects` SDK packages
-- **PullRequest is STI on Issue**: shares table, discriminated by `_meta_type`
 
 ## Collection Methods
 

@@ -114,6 +114,7 @@ async function profile(
 it('links an exact visible reference outside the edit options and preserves reverse relations', async () => {
   const out = await profile(h.owner, 'Visit', visit);
   expect(out?.record.client).toBe(client);
+  expect(out?.transaction).toBeNull();
   expect(out?.references.Client).toHaveLength(500);
   expect(
     out?.references.Client.some((row: RecordRow) => row.id === client),

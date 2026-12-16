@@ -1,5 +1,52 @@
 # @happyvertical/smrt-svelte
 
+## 0.79.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.79.1
+  - @happyvertical/smrt-chat@0.79.1
+  - @happyvertical/smrt-fields@0.79.1
+  - @happyvertical/smrt-inference@0.79.1
+  - @happyvertical/smrt-languages@0.79.1
+  - @happyvertical/smrt-mcp-apps@0.79.1
+  - @happyvertical/smrt-product-kit@0.79.1
+  - @happyvertical/smrt-web@0.79.1
+  - @happyvertical/smrt-ui@0.79.1
+  - @happyvertical/smrt-types@0.79.1
+
+## 0.79.0
+
+### Patch Changes
+
+- @happyvertical/smrt-chat@0.79.0
+  - @happyvertical/smrt-core@0.79.0
+  - @happyvertical/smrt-fields@0.79.0
+  - @happyvertical/smrt-inference@0.79.0
+  - @happyvertical/smrt-languages@0.79.0
+  - @happyvertical/smrt-mcp-apps@0.79.0
+  - @happyvertical/smrt-product-kit@0.79.0
+  - @happyvertical/smrt-ui@0.79.0
+  - @happyvertical/smrt-web@0.79.0
+  - @happyvertical/smrt-types@0.79.0
+
+## 0.78.11
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.11
+  - @happyvertical/smrt-chat@0.78.11
+  - @happyvertical/smrt-fields@0.78.11
+  - @happyvertical/smrt-inference@0.78.11
+  - @happyvertical/smrt-languages@0.78.11
+  - @happyvertical/smrt-mcp-apps@0.78.11
+  - @happyvertical/smrt-product-kit@0.78.11
+  - @happyvertical/smrt-web@0.78.11
+  - @happyvertical/smrt-ui@0.78.11
+  - @happyvertical/smrt-types@0.78.11
+
 ## 0.78.10
 
 ### Patch Changes

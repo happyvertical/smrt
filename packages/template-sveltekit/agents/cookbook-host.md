@@ -1,5 +1,16 @@
 # Local cookbook host
 
+The CLI starter compiles the app's initial recipes and policies from `smrt.application.json` and takes its REST allowlist from `hostedModels`. The app owns its SvelteKit layout and routes. Use `smrt cookbook apply --runtime-composition` for the runtime-composed starter and its onboarding recipe picker. [Cookbook graduation](../../cli/agents/cookbook-apply.md#graduate-an-existing-bundled-host) covers existing hosts.
+
+Runtime recipe changes on a production starter can use compiled models and
+app-authored runtime lists. To enable a recipe that needs more provider models,
+add those refs to `hostedModels` and rebuild before applying the change. The
+same bound applies to template changes and undo. Generated collection pages
+are projected from the build's collection definitions and tenant-supported
+runtime definitions before saved layout preferences apply. Manually composed
+hosts can pass their generated definitions as `compiledCollections` to adopt
+the same projection. Hosts that omit them retain the existing screen selection.
+
 The real-HTTP CLI fixture in `__tests__/cookbookHost.part*.test.ts` (one suite in four files, see below) models a compatible
 app-tool host for both stream protocols: it accepts the secured flags, preflights
 successfully, and calls the app MCP endpoint. Claude has built-ins absent; native
@@ -824,3 +835,15 @@ setup operation is reserved for this route, including after full cookbook
 approval. Ordinary recipe REST, server, assistant, MCP and delegated operations
 use the tenant's durably approved bindings. An existing approval that included
 a newly reserved operation needs fresh review.
+
+
+### Workbook sales in the native stock profile
+
+Map the SKU code and product name when importing historical sales for items
+already in the catalog. Apply reuses the active SKU in the current tenant and
+checks units against prior workbook evidence for that SKU and any approved
+stock binding, including when the SKU code has changed.
+History-only imports retain the original catalog and opening movements.
+A grouped sale can have blank counterparty cells. Populated cells must contain
+a readable name, and the names must agree before Apply can record the sale.
+Refresh a pending review if it predates validation of blank counterparty cells.

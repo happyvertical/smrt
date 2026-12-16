@@ -9,7 +9,7 @@ sidebar_position: 8
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
-Hierarchical place management with geo integration and SMRT framework support.
+Hierarchical place management with geo integration and smrt framework support.
 
 ## Overview
 
@@ -22,7 +22,7 @@ Key capabilities:
 - **Organic Growth**: `lookupOrCreate()` method checks local database first, then geocodes and creates if needed
 - **Flexible Structure**: Optional geo fields support both real-world and abstract places
 - **Spatial Queries**: Search by proximity, calculate distances, find nearby places
-- **SMRT Framework**: Auto-generated REST APIs, CLI commands, and MCP tools
+- **smrt Framework**: Auto-generated REST APIs, CLI commands, and MCP tools
 
 ## Features
 
@@ -442,9 +442,9 @@ const locations = await geo.lookup('1600 Amphitheatre Parkway');
 console.log(locations[0].name);
 ```
 
-## SMRT Framework Integration
+## smrt Framework Integration
 
-Places and PlaceTypes are SMRT objects with auto-generated interfaces:
+Places and PlaceTypes are smrt objects with auto-generated interfaces:
 
 ```typescript
 // REST API endpoints (auto-generated)
@@ -474,4 +474,4 @@ For the full exported API, read the package sources: [`packages/places/README.md
 
 ## License
 
-This package is part of the SMRT framework and is licensed under the MIT License - see the [LICENSE](https://github.com/happyvertical/smrt/blob/main/LICENSE) file for details.
+This package is part of the smrt framework and is licensed under the MIT License - see the [LICENSE](https://github.com/happyvertical/smrt/blob/main/LICENSE) file for details.

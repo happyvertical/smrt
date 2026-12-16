@@ -1,4 +1,4 @@
-# Contributing to SMRT
+# Contributing to smrt
 
 Thanks for trying the framework. Feedback is the most useful contribution right
 now: if something on [smrt.happyvertical.com](https://smrt.happyvertical.com) confused you,

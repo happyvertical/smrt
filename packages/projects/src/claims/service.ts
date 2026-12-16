@@ -1,0 +1,680 @@
+import {
+  isDatabaseTransactionActive,
+  isEmbeddedDatabase,
+  usesPostgresDialect,
+  withEmbeddedWriteTransaction,
+} from '@happyvertical/smrt-core';
+import {
+  assertTenantReadAllowed,
+  withTenant,
+} from '@happyvertical/smrt-tenancy';
+import {
+  type DatabaseInterface,
+  isTransactionHandle,
+} from '@happyvertical/sql';
+import { WorkItemCollection } from '../collections/WorkItems.js';
+import type { WorkItem } from '../models/WorkItem.js';
+import { WorkItemEventCollection } from '../models/WorkItemEvent.js';
+import {
+  assertWorkItemWorkflowCurrent,
+  type LockedWorkItemWorkflow,
+  lockWorkItemWorkflow,
+  readWorkItemWorkflow,
+} from '../workflows/locking.js';
+import {
+  belongsToTenantGroup,
+  type ClaimPrincipal,
+  isAssignablePerson,
+  isTenantGroup,
+  readClaimPrincipal,
+} from './authority.js';
+import {
+  saveClaimRecord,
+  type WorkItemAssignment,
+  WorkItemAssignmentCollection,
+  type WorkItemClaim,
+  WorkItemClaimCollection,
+} from './models.js';
+
+export interface WorkItemClaimActor {
+  tenantId: string;
+  userId: string;
+}
+
+export type WorkItemAssignmentTarget =
+  | { kind: 'person'; profileId: string }
+  | { kind: 'group'; groupId: string }
+  | null;
+
+export type WorkItemClaimOperation =
+  | 'assign'
+  | 'acquire'
+  | 'heartbeat'
+  | 'release'
+  | 'expire'
+  | 'revoke';
+
+export interface WorkItemClaimsOptions {
+  db: DatabaseInterface;
+  /** Host permission check. Credential validation and custody stay in the host. */
+  authorize(input: {
+    actor: WorkItemClaimActor;
+    operation: WorkItemClaimOperation;
+    workItem: WorkItem;
+    db: DatabaseInterface;
+  }): boolean | Promise<boolean>;
+}
+
+export interface WorkItemClaimFence {
+  workItemId: string;
+  generation: number;
+  version: number;
+}
+
+export class WorkItemClaimError extends Error {
+  constructor(
+    readonly code: 'invalid_input' | 'forbidden' | 'conflict' | 'unavailable',
+    message: string,
+  ) {
+    super(message);
+    this.name = 'WorkItemClaimError';
+  }
+}
+
+interface ItemTarget {
+  workItemId: string;
+  expectedVersion?: number;
+}
+
+interface ClaimMutation {
+  readonly workItemId: string;
+  db: DatabaseInterface;
+  item: WorkItem;
+  actor: WorkItemClaimActor;
+  principal: ClaimPrincipal;
+  lane: LockedWorkItemWorkflow['lane'];
+  claims: WorkItemClaimCollection;
+  claim: WorkItemClaim | null;
+}
+
+const UUID = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
+const MAX_LEASE_MS = 24 * 60 * 60 * 1000;
+
+function validId(value: unknown): value is string {
+  return typeof value === 'string' && UUID.test(value);
+}
+
+function assertInput(actor: WorkItemClaimActor, target: ItemTarget): void {
+  if (
+    !validId(actor?.tenantId) ||
+    !validId(actor?.userId) ||
+    !validId(target?.workItemId) ||
+    (target.expectedVersion !== undefined &&
+      (!Number.isSafeInteger(target.expectedVersion) ||
+        target.expectedVersion < 0))
+  )
+    throw new WorkItemClaimError(
+      'invalid_input',
+      'Invalid claim identity or work item version.',
+    );
+}
+
+function leaseLength(ms: unknown): number {
+  if (
+    typeof ms !== 'number' ||
+    !Number.isSafeInteger(ms) ||
+    ms <= 0 ||
+    ms > MAX_LEASE_MS
+  )
+    throw new WorkItemClaimError(
+      'invalid_input',
+      'Lease duration must be 1 to 86400000 milliseconds.',
+    );
+  return ms;
+}
+
+function assertClaimDatabase(db: DatabaseInterface): void {
+  if (db.engine === 'duckdb')
+    throw new WorkItemClaimError(
+      'unavailable',
+      'Work item claims require the identity schema on SQLite or PostgreSQL.',
+    );
+}
+
+async function executorTimeMs(db: DatabaseInterface): Promise<number> {
+  // PostgreSQL CURRENT_TIMESTAMP is pinned at transaction start, possibly
+  // before waiting on a competing writer. SQLite's 'now' is statement time.
+  const sql = usesPostgresDialect(db)
+    ? 'SELECT FLOOR(EXTRACT(EPOCH FROM clock_timestamp()) * 1000)::bigint AS now_ms'
+    : "SELECT CAST(strftime('%s', 'now') AS INTEGER) * 1000 + CAST(substr(strftime('%f', 'now'), 4, 3) AS INTEGER) AS now_ms";
+  const { rows } = await db.query(sql);
+  const timestamp = Number(rows[0]?.now_ms ?? NaN);
+  if (!Number.isSafeInteger(timestamp))
+    throw new Error(
+      'Work item claims require an executor clock in milliseconds.',
+    );
+  return timestamp;
+}
+
+function expired(claim: WorkItemClaim, now: number): boolean {
+  return (
+    claim.kind === 'agent' &&
+    claim.expiresAtMs !== null &&
+    claim.expiresAtMs <= now
+  );
+}
+
+function active(claim: WorkItemClaim | null, now: number): boolean {
+  return !!claim && claim.state === 'active' && !expired(claim, now);
+}
+
+function claimSnapshot(claim: WorkItemClaim) {
+  return {
+    holderUserId: claim.holderUserId,
+    holderProfileId: claim.holderProfileId,
+    kind: claim.kind,
+    state: claim.state,
+    generation: claim.generation,
+    version: claim.version,
+    expiresAtMs: claim.expiresAtMs,
+  };
+}
+
+async function isEligible(
+  db: DatabaseInterface,
+  actor: WorkItemClaimActor,
+  principal: ClaimPrincipal,
+  workItemId: string,
+  lock: boolean,
+): Promise<boolean> {
+  const assignments = await WorkItemAssignmentCollection.create({ db });
+  const assignment = await assignments.get(
+    { workItemId, tenantId: actor.tenantId },
+    { cache: false },
+  );
+  if (assignment?.profileId)
+    return !assignment.groupId && assignment.profileId === principal.profileId;
+  if (assignment?.groupId)
+    return belongsToTenantGroup(db, actor, assignment.groupId, lock);
+  return true;
+}
+
+async function assertClaimHolder(
+  db: DatabaseInterface,
+  actor: WorkItemClaimActor,
+  principal: ClaimPrincipal,
+  claim: WorkItemClaim,
+): Promise<void> {
+  if (
+    claim.holderUserId !== principal.userId ||
+    claim.holderProfileId !== principal.profileId ||
+    claim.kind !== principal.kind ||
+    !(await isEligible(db, actor, principal, claim.workItemId, true))
+  )
+    throw new WorkItemClaimError(
+      'forbidden',
+      'Actor no longer holds this claim.',
+    );
+}
+
+/** Enforce the claim boundary of a workflow mutation after the workflow and item locks. */
+export async function assertWorkItemClaimAllowsMove(
+  tx: DatabaseInterface,
+  input: {
+    tenantId: string;
+    workItemId: string;
+    actorId: string;
+    claimGeneration?: number;
+    claimVersion?: number;
+  },
+): Promise<void> {
+  assertClaimDatabase(tx);
+  if (!isDatabaseTransactionActive(tx) && !isTransactionHandle(tx))
+    throw new Error(
+      'Claim fences require a transaction and canonical item lock.',
+    );
+  const { tenantId, workItemId, claimGeneration, claimVersion } = input;
+  const actor = { tenantId, userId: input.actorId };
+  assertInput(actor, { workItemId });
+  assertTenantReadAllowed(tenantId, 'Workflow claim fence');
+  const principal = await readClaimPrincipal(tx, actor, true);
+  if (!principal)
+    throw new WorkItemClaimError(
+      'forbidden',
+      'Actor may not move this work item.',
+    );
+  const claims = await WorkItemClaimCollection.create({ db: tx });
+  const claim = await claims.get({ tenantId, workItemId }, { cache: false });
+  if (
+    principal.kind === 'human' &&
+    claimGeneration === undefined &&
+    claimVersion === undefined &&
+    (claim?.state !== 'active' ||
+      (claim.kind === 'agent' && expired(claim, await executorTimeMs(tx))))
+  )
+    return;
+
+  if (
+    claim?.state !== 'active' ||
+    claim.generation !== claimGeneration ||
+    claim.version !== claimVersion
+  )
+    throw new WorkItemClaimError(
+      'conflict',
+      'Workflow move requires the current claim fence.',
+    );
+  await assertClaimHolder(tx, actor, principal, claim);
+  if (claim.kind === 'agent' && expired(claim, await executorTimeMs(tx)))
+    throw new WorkItemClaimError('conflict', 'Agent lease expired.');
+}
+
+/** Tenant-authorized assignment and claim operations on the canonical item lock. */
+export class WorkItemClaimsService {
+  constructor(private readonly options: WorkItemClaimsOptions) {
+    assertClaimDatabase(options.db);
+  }
+
+  /** Advisory queue predicate. Acquire rechecks all conditions under locks. */
+  async isClaimable(
+    actor: WorkItemClaimActor,
+    workItemId: string,
+  ): Promise<boolean> {
+    assertInput(actor, { workItemId });
+    workItemId = workItemId.toLowerCase();
+    actor = Object.freeze({
+      tenantId: actor.tenantId.toLowerCase(),
+      userId: actor.userId.toLowerCase(),
+    });
+    const { db, authorize } = this.options;
+    assertTenantReadAllowed(actor.tenantId, 'Work item claims');
+    return withTenant({ tenantId: actor.tenantId }, async () => {
+      const where = { tenantId: actor.tenantId, workItemId };
+      const placement = await readWorkItemWorkflow(
+        db,
+        actor.tenantId,
+        workItemId,
+      );
+      if (!placement?.lane?.claimable) return false;
+      const items = await WorkItemCollection.create({ db });
+      const item = await items.get(
+        { tenantId: actor.tenantId, id: workItemId },
+        { cache: false },
+      );
+      if (!item) return false;
+      const principal = await readClaimPrincipal(db, actor, false);
+      if (
+        !principal ||
+        (await authorize({
+          actor,
+          operation: 'acquire',
+          workItem: item,
+          db,
+        })) !== true
+      )
+        return false;
+      if (!(await isEligible(db, actor, principal, workItemId, false)))
+        return false;
+      const claims = await WorkItemClaimCollection.create({ db });
+      return !active(
+        await claims.get(where, { cache: false }),
+        await executorTimeMs(db),
+      );
+    });
+  }
+
+  /** Set or clear the assignment. A live holder must first release or be revoked. */
+  assign(
+    actor: WorkItemClaimActor,
+    input: ItemTarget & {
+      expectedVersion: number;
+      target: WorkItemAssignmentTarget;
+    },
+  ): Promise<WorkItemAssignment> {
+    const requestedTarget = input?.target;
+    const target = requestedTarget && { ...requestedTarget };
+    const expectedVersion = input?.expectedVersion;
+    return this.mutate(actor, input, 'assign', async (ctx) => {
+      const { db, actor, claim, workItemId } = ctx;
+      let profileId: string | null = null;
+      let groupId: string | null = null;
+      if (!Number.isSafeInteger(expectedVersion))
+        throw new WorkItemClaimError(
+          'invalid_input',
+          'Assignment requires the work item version.',
+        );
+      if (target !== null) {
+        if (target?.kind === 'person' && validId(target.profileId)) {
+          profileId = target.profileId.toLowerCase();
+          if (!(await isAssignablePerson(db, actor.tenantId, profileId)))
+            throw new WorkItemClaimError(
+              'forbidden',
+              'Assignment target is unavailable.',
+            );
+        } else if (target?.kind === 'group' && validId(target.groupId)) {
+          groupId = target.groupId.toLowerCase();
+          if (!(await isTenantGroup(db, actor.tenantId, groupId, true)))
+            throw new WorkItemClaimError(
+              'forbidden',
+              'Assignment target is unavailable.',
+            );
+        } else {
+          throw new WorkItemClaimError(
+            'invalid_input',
+            'Invalid assignment target.',
+          );
+        }
+      }
+      if (active(claim, await executorTimeMs(db)))
+        throw new WorkItemClaimError('conflict', 'Work item has a live claim.');
+
+      const assignments = await WorkItemAssignmentCollection.create({ db });
+      const where = { tenantId: actor.tenantId, workItemId };
+      const previous = await assignments.get(where, { cache: false });
+      const from = previous
+        ? { profileId: previous.profileId, groupId: previous.groupId }
+        : null;
+      const stale =
+        claim?.state === 'active'
+          ? await this.endClaim(ctx, claim, 'expired')
+          : null;
+      const assignment = previous ?? (await assignments.prepare(where));
+      Object.assign(assignment, where);
+      assignment.profileId = profileId;
+      assignment.groupId = groupId;
+      await saveClaimRecord(assignment);
+      await this.append(ctx, 'assignment_changed', {
+        from,
+        to: { profileId, groupId },
+        expiredClaim: stale ? claimSnapshot(stale) : null,
+      });
+      return assignment;
+    });
+  }
+
+  /** Claim a lane item as a human, or lease it as a tenant service principal. */
+  acquire(
+    actor: WorkItemClaimActor,
+    input: ItemTarget & { leaseMs?: number },
+  ): Promise<WorkItemClaim> {
+    const requestedLeaseMs = input?.leaseMs;
+    return this.mutate(actor, input, 'acquire', async (ctx) => {
+      const { db, item, principal, claim, workItemId } = ctx;
+      if (!ctx.lane?.claimable)
+        throw new WorkItemClaimError(
+          'unavailable',
+          'Work item is not in a claimable lane.',
+        );
+      if (!(await isEligible(db, ctx.actor, principal, workItemId, true)))
+        throw new WorkItemClaimError(
+          'forbidden',
+          'Actor is outside the current assignment.',
+        );
+      const leaseMs =
+        principal.kind === 'agent' ? leaseLength(requestedLeaseMs) : null;
+      if (principal.kind === 'human' && requestedLeaseMs !== undefined)
+        throw new WorkItemClaimError(
+          'invalid_input',
+          'Human claims do not take a lease.',
+        );
+      const now = await executorTimeMs(db);
+      if (active(claim, now))
+        throw new WorkItemClaimError('conflict', 'Work item has a live claim.');
+
+      const previous = claim ? claimSnapshot(claim) : null;
+      const next =
+        claim ??
+        (await ctx.claims.prepare({
+          tenantId: ctx.actor.tenantId,
+          workItemId,
+        }));
+      Object.assign(next, {
+        tenantId: ctx.actor.tenantId,
+        workItemId,
+        holderUserId: principal.userId,
+        holderProfileId: principal.profileId,
+        kind: principal.kind,
+        state: 'active',
+        generation: item.version,
+        version: item.version,
+        expiresAtMs: leaseMs === null ? null : now + leaseMs,
+      });
+      await saveClaimRecord(next);
+      await this.append(ctx, 'claim_acquired', {
+        claim: claimSnapshot(next),
+        expiredClaim:
+          previous?.state === 'active'
+            ? { ...previous, state: 'expired' }
+            : null,
+      });
+      return next;
+    });
+  }
+
+  /** Renew a live agent lease and issue a new version for the same generation. */
+  heartbeat(
+    actor: WorkItemClaimActor,
+    input: WorkItemClaimFence & { leaseMs: number },
+  ): Promise<WorkItemClaim> {
+    const requestedLeaseMs = input?.leaseMs;
+    return this.changeClaim(
+      actor,
+      input,
+      'heartbeat',
+      async (ctx, claim, now) => {
+        if (
+          !ctx.lane ||
+          ctx.lane.terminal ||
+          claim.kind !== 'agent' ||
+          claim.expiresAtMs === null
+        )
+          throw new WorkItemClaimError(
+            'unavailable',
+            'Current claim cannot be renewed.',
+          );
+        const previous = claimSnapshot(claim);
+        claim.expiresAtMs = Math.max(
+          claim.expiresAtMs,
+          now + leaseLength(requestedLeaseMs),
+        );
+        claim.version = ctx.item.version;
+        await saveClaimRecord(claim);
+        await this.append(ctx, 'claim_renewed', {
+          from: previous,
+          claim: claimSnapshot(claim),
+        });
+        return claim;
+      },
+    );
+  }
+
+  /** Release the caller's current live claim. */
+  release(
+    actor: WorkItemClaimActor,
+    input: WorkItemClaimFence,
+  ): Promise<WorkItemClaim> {
+    return this.changeClaim(actor, input, 'release', (ctx, claim) =>
+      this.finish(ctx, claim, 'released', 'claim_released'),
+    );
+  }
+
+  /** Close a timed-out claim using separately authorized host recovery. */
+  expire(
+    actor: WorkItemClaimActor,
+    input: WorkItemClaimFence,
+  ): Promise<WorkItemClaim> {
+    return this.changeClaim(actor, input, 'expire', (ctx, claim) =>
+      this.finish(ctx, claim, 'expired', 'claim_expired'),
+    );
+  }
+
+  /** Host-authorized recovery of a live claim, including an orphaned human claim. */
+  revoke(
+    actor: WorkItemClaimActor,
+    input: WorkItemClaimFence,
+  ): Promise<WorkItemClaim> {
+    return this.changeClaim(actor, input, 'revoke', (ctx, claim) =>
+      this.finish(ctx, claim, 'released', 'claim_revoked'),
+    );
+  }
+
+  private async changeClaim(
+    actor: WorkItemClaimActor,
+    input: WorkItemClaimFence,
+    operation: 'heartbeat' | 'release' | 'expire' | 'revoke',
+    change: (
+      ctx: ClaimMutation,
+      claim: WorkItemClaim,
+      now: number,
+    ) => Promise<WorkItemClaim>,
+  ): Promise<WorkItemClaim> {
+    const { generation, version } = input ?? {};
+    if (
+      !Number.isSafeInteger(generation) ||
+      generation < 1 ||
+      !Number.isSafeInteger(version) ||
+      version < generation
+    )
+      throw new WorkItemClaimError('invalid_input', 'Invalid claim fence.');
+    return this.mutate(actor, input, operation, async (ctx) => {
+      const { claim, principal } = ctx;
+      if (
+        claim?.state !== 'active' ||
+        claim.generation !== generation ||
+        claim.version !== version
+      )
+        throw new WorkItemClaimError(
+          'conflict',
+          'Work item claim has changed.',
+        );
+
+      if (operation === 'heartbeat' || operation === 'release')
+        await assertClaimHolder(ctx.db, ctx.actor, principal, claim);
+      // Group membership may have been locked only after the initial clock sample.
+      const now = await executorTimeMs(ctx.db);
+      const timedOut = expired(claim, now);
+      if ((operation === 'expire') !== timedOut)
+        throw new WorkItemClaimError(
+          'conflict',
+          timedOut ? 'Agent lease expired.' : 'Work item claim is live.',
+        );
+      return change(ctx, claim, now);
+    });
+  }
+
+  private async finish(
+    ctx: ClaimMutation,
+    claim: WorkItemClaim,
+    state: 'released' | 'expired',
+    event: 'claim_released' | 'claim_expired' | 'claim_revoked',
+  ) {
+    const from = claimSnapshot(claim);
+    await this.endClaim(ctx, claim, state);
+    await this.append(ctx, event, { from, claim: claimSnapshot(claim) });
+    return claim;
+  }
+
+  private async endClaim(
+    ctx: ClaimMutation,
+    claim: WorkItemClaim,
+    state: 'released' | 'expired',
+  ) {
+    claim.state = state;
+    claim.version = ctx.item.version;
+    await saveClaimRecord(claim);
+    return claim;
+  }
+
+  private async mutate<T>(
+    actor: WorkItemClaimActor,
+    target: ItemTarget,
+    operation: WorkItemClaimOperation,
+    write: (ctx: ClaimMutation) => Promise<T>,
+  ): Promise<T> {
+    assertInput(actor, target);
+    const scope = Object.freeze({
+      tenantId: actor.tenantId.toLowerCase(),
+      userId: actor.userId.toLowerCase(),
+    });
+    const workItemId = target.workItemId.toLowerCase();
+    const { expectedVersion } = target;
+    assertTenantReadAllowed(scope.tenantId, 'Work item claims');
+    const { db, authorize } = this.options;
+    return withTenant({ tenantId: scope.tenantId }, () =>
+      withEmbeddedWriteTransaction(db, isEmbeddedDatabase(db), async (tx) => {
+        const placement = await lockWorkItemWorkflow(
+          tx,
+          scope.tenantId,
+          workItemId,
+        );
+        const items = await WorkItemCollection.create({ db: tx });
+        const item = await items.getForMutation({
+          tenantId: scope.tenantId,
+          id: workItemId,
+          expectedVersion,
+        });
+        if (!item)
+          throw new WorkItemClaimError(
+            'conflict',
+            'Work item is unavailable or has changed.',
+          );
+        await assertWorkItemWorkflowCurrent(
+          tx,
+          scope.tenantId,
+          workItemId,
+          placement,
+        );
+        const principal = await readClaimPrincipal(tx, scope, true);
+        if (
+          !principal ||
+          (await authorize({
+            actor: scope,
+            operation,
+            workItem: item,
+            db: tx,
+          })) !== true
+        )
+          throw new WorkItemClaimError(
+            'forbidden',
+            'Actor may not modify work item claims.',
+          );
+        const claims = await WorkItemClaimCollection.create({ db: tx });
+        const claim = await claims.get(
+          { tenantId: scope.tenantId, workItemId },
+          { cache: false },
+        );
+        return write({
+          workItemId,
+          db: tx,
+          item,
+          actor: scope,
+          principal,
+          lane: placement?.lane ?? null,
+          claims,
+          claim,
+        });
+      }),
+    );
+  }
+
+  private async append(
+    ctx: ClaimMutation,
+    type:
+      | 'assignment_changed'
+      | 'claim_acquired'
+      | 'claim_renewed'
+      | 'claim_released'
+      | 'claim_expired'
+      | 'claim_revoked',
+    data: Record<string, unknown>,
+  ): Promise<void> {
+    const events = await WorkItemEventCollection.create({ db: ctx.db });
+    await events.create({
+      tenantId: ctx.actor.tenantId,
+      workItemId: ctx.workItemId,
+      version: ctx.item.version,
+      type,
+      actorId: ctx.principal.userId,
+      data: JSON.stringify(data),
+    });
+  }
+}

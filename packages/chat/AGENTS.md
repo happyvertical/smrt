@@ -1,5 +1,7 @@
 # @happyvertical/smrt-chat
 
+[Start here for SMRT app work](https://github.com/happyvertical/smrt/blob/main/agents/start-app.md) for starter, Cookbook, and shell orientation.
+
 Chat rooms, threads, and agent sessions with app-controlled tool whitelisting.
 
 ## Dev Server
@@ -174,6 +176,10 @@ for the user from the page registry, never the server's echo; destructive
 always waits. Details: [`docs/assistant-dock.md`](../../docs/assistant-dock.md).
 
 ## Assistant seams
+
+Node workers use the `./headless` entry for one principal-bound model/tool
+turn with explicit host tools and live operation RBAC. See
+[agents/headless-tool-turn.md](agents/headless-tool-turn.md).
 
 External turn drivers (`turnDriver`, `resolveTurnDriver`; chat keeps authorization,
 authoring, SSE and cancellation): [agents/turn-drivers.md](agents/turn-drivers.md).

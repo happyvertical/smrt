@@ -5,7 +5,7 @@ title: The M5 reference fixture gate
 # The M5 reference fixture gate
 
 M5 is the milestone that answers one question with evidence instead of
-assertion: **does a generated s-m-r-t application keep the same domain,
+assertion: **does a generated smrt application keep the same domain,
 the same generated surface, the same policy, and the same agent-addressable
 behaviour when it moves between runtime profiles — and does a real browser
 actually see that surface?**

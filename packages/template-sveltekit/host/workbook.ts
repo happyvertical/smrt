@@ -9,6 +9,12 @@ import {
   type Workbook,
 } from '@happyvertical/spreadsheets';
 
+import {
+  workbookBuyerKey as buyerKey,
+  conflictingCounterpartyMessage,
+  conflictingWorkbookCounterparties,
+} from './workbook-counterparty.js';
+
 export const NATIVE_WORKBOOK_MAX_BYTES = 8 * 1024 * 1024;
 const limits = {
   maxInputBytes: NATIVE_WORKBOOK_MAX_BYTES,
@@ -139,6 +145,31 @@ function safeText(
   return clean && clean.length <= max && !/\p{Cc}/u.test(clean)
     ? clean
     : undefined;
+}
+
+function mappedCounterparty(
+  cell: Cell | undefined,
+  row: number,
+): string | undefined {
+  if (!cell) return undefined;
+  const { value, type, formula } = cell;
+  if (
+    !formula &&
+    (type === 'empty' ||
+      (type === 'text' &&
+        typeof value === 'string' &&
+        !value.trim() &&
+        !/\p{Cc}/u.test(value)))
+  )
+    return undefined;
+  const text =
+    type === 'text' || type === 'number' ? safeText(value) : undefined;
+  if (!text)
+    invalid(
+      `Enter a readable counterparty of at most 160 characters or leave the cell blank (row ${row}).`,
+      row,
+    );
+  return text;
 }
 
 function visibleText(value: Cell['value'] | undefined): string | undefined {
@@ -291,10 +322,6 @@ function role(value: Data): WorkbookRoleMapping {
   };
 }
 
-function buyerKey(value: string): string {
-  return value.normalize('NFKC').trim().replace(/ +/g, ' ').toLowerCase();
-}
-
 function saleGrouping(
   input: unknown,
 ): NonNullable<NativeWorkbookMapping['sales']>['transaction'] {
@@ -334,7 +361,9 @@ function saleGrouping(
   );
 }
 
-function normalizedMapping(input: unknown): NativeWorkbookMapping {
+export function normalizeNativeWorkbookMapping(
+  input: unknown,
+): NativeWorkbookMapping {
   const mapping = fields(input, ['stock', 'sales'], 'workbook');
   const result: NativeWorkbookMapping = {};
   if (mapping.stock !== undefined) {
@@ -669,7 +698,7 @@ export async function previewNativeWorkbook(
 ): Promise<NativeWorkbookPreview> {
   if (typeof sourceKey !== 'string' || !/^[\w-]{1,128}$/.test(sourceKey))
     invalid('Choose a valid workbook source.');
-  const mapping = normalizedMapping(input);
+  const mapping = normalizeNativeWorkbookMapping(input);
   const { book, profile, sourceDigest } = await readWorkbook(bytes);
   const regions = (sheet: string) =>
     profile.sheets.find(({ name }) => name === sheet)?.regions ?? [];
@@ -681,7 +710,7 @@ export async function previewNativeWorkbook(
   const skuProducts = new Map<string, string>();
   const transactions = new Map<
     string,
-    { signature: string; lineCount: number }
+    { signature: string; lineCount: number; counterparty?: string }
   >();
   const buyersSeen = new Set<string>();
   const stockRows = new Set<number>();
@@ -846,13 +875,15 @@ export async function previewNativeWorkbook(
         const buyer =
           buyerColumn === undefined
             ? undefined
-            : safeText(read(buyerColumn)?.value);
+            : map.counterparty === undefined
+              ? mappedCounterparty(read(buyerColumn), row)
+              : safeText(read(buyerColumn)?.value);
         const observedBuyer = buyer === undefined ? undefined : buyerKey(buyer);
         if (observedBuyer !== undefined) buyersSeen.add(observedBuyer);
         const counterparty =
           map.counterparty === undefined
             ? buyer
-            : safeText(read(map.counterparty)?.value);
+            : mappedCounterparty(read(map.counterparty), row);
         const location =
           map.location === undefined
             ? undefined
@@ -900,13 +931,29 @@ export async function previewNativeWorkbook(
             'The same transaction ID uses more than one date or currency.',
             row,
           );
+        if (
+          conflictingWorkbookCounterparties(
+            map,
+            prior?.counterparty,
+            counterparty,
+          )
+        )
+          throw new NativeWorkbookError(
+            'ambiguous_row',
+            conflictingCounterpartyMessage,
+            row,
+          );
         const lineCount = (prior?.lineCount ?? 0) + 1;
         if (lineCount > maxLinesPerHistoricalSale)
           invalid(
             'A sale can contain at most 100 lines. Review how the rows are grouped.',
             row,
           );
-        transactions.set(transactionKey, { signature, lineCount });
+        transactions.set(transactionKey, {
+          signature,
+          lineCount,
+          counterparty: prior?.counterparty ?? counterparty,
+        });
         sales.push({
           ...line,
           sourceRowId,

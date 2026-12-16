@@ -1,5 +1,19 @@
 # @happyvertical/smrt-capacitor-session
 
+## 0.79.1
+
+No changes in this release.
+
+## 0.79.0
+
+### Minor Changes
+
+- a61c60a: Opt-in in-app APK updates (#5908): `plugins.SmrtSession.updates` lists the paths of `server.url`'s origin an update may come from, and `Capacitor.Plugins.SmrtSession.installUpdate({ url, sha256, build })` downloads the APK over https into app cache, checks its SHA-256, and opens the system package installer with a FileProvider URI (after the "Install unknown apps" screen when needed). The plugin manifest now carries `REQUEST_INSTALL_PACKAGES`, a `<queries>` entry and its own `SmrtSessionFileProvider`, which hosts merge. Adds `types/index.d.ts`. `REQUEST_INSTALL_PACKAGES` merges into every host manifest; hosts that do not use `updates` can remove it with `tools:node="remove"`. `installUpdate` also requires the page to be on `server.url`'s origin, does not follow redirects, ignores a `/` entry, and verifies after the checksum that the APK is this package, the requested newer versionCode, signed like the installed app; it allows one install at a time with a 10 minute deadline and rejects with fixed messages.
+
+## 0.78.11
+
+No changes in this release.
+
 ## 0.78.10
 
 No changes in this release.

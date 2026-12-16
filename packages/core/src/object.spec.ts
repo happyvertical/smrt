@@ -2,7 +2,7 @@
  * Tests for SmrtObject functionality
  */
 
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ObjectSpecTestCouncil,
   TestObject,
@@ -92,6 +92,26 @@ describe('SmrtObject', () => {
       expect(obj.description).toBe('Added description');
       expect(obj.count).toBe(5);
     });
+  });
+
+  it('hydrates schema-backed fields when a model defines domain getFields()', async () => {
+    const object = new ObjectSpecTestCouncil({ _skipLoad: true });
+    await object.initialize();
+    const domainFields = vi
+      .spyOn(object, 'getFields')
+      .mockResolvedValue([{ name: 'Tracker field' }]);
+
+    await object.loadDataFromDb({
+      id: 'stored-council',
+      slug: 'stored-council',
+      context: '',
+      name: 'Stored name',
+      description: 'Stored description',
+    });
+
+    expect(object.name).toBe('Stored name');
+    expect(object.description).toBe('Stored description');
+    expect(domainFields).not.toHaveBeenCalled();
   });
 
   describe('Readonly Property Handling (Issue #61)', () => {

@@ -3,7 +3,7 @@
   "version": "0.4.1",
   "private": true,
   "main": "docusaurus.config.ts",
-  "description": "SMRT Framework Documentation - TypeScript framework for building vertical AI agents",
+  "description": "smrt documentation: agentic application framework",
   "scripts": {
     "docusaurus": "docusaurus",
     "copy-readmes": "node scripts/copy-readmes.js",

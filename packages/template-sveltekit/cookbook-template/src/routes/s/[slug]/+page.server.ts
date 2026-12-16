@@ -1,10 +1,9 @@
-import { hasCookbook } from '@happyvertical/smrt-svelte/cookbook/server';
 import { error, redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
 
-/** A section of the cookbook's navigation; the page itself is client-rendered. */
-export const load: PageServerLoad = async ({ locals }) => {
-  if (!(await hasCookbook())) error(404, 'This app has no cookbook.');
+/** Direct section links use the same verified session as the navigation. */
+export const load: PageServerLoad = async ({ locals, parent }) => {
   if (!locals.user) redirect(303, '/setup');
+  if (!(await parent()).cookbookApp) error(404, 'This app has no sections.');
   return {};
 };

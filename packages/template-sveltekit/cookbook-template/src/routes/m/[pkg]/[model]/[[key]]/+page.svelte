@@ -1,4 +1,5 @@
 <script lang="ts">
+import NativeRecordPager from '../../../../../lib/native-operations/NativeRecordPager.svelte';
 import OrderDocument from './order-detail.svelte';
 import SalesActivityNav from '../../../../../lib/components/SalesActivityNav.svelte';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
@@ -22,6 +23,7 @@ let { data }: PageProps = $props();
     {#if data.protectedView.historyLink}<SalesActivityNav current="live" />{/if}
     <Button href="/operations">{t(M['cookbook.native.operations'])}</Button>
     {#if data.protectedView.setupLink}<Button href={data.protectedView.setupLink.href}>{data.protectedView.setupLink.title}</Button>{/if}
+    <NativeRecordPager label={t(M['cookbook.native.search_records'])} state={data.protectedView.paging} />
     {#if data.protectedView.rows.length && data.protectedView.columns.length}
       <div class="table-scroll">
         <table aria-label={data.entry.label}>

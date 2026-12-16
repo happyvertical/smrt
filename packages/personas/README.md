@@ -1,6 +1,6 @@
 # @happyvertical/smrt-personas
 
-Tenant-owned, context-scoped agent personas for s-m-r-t. A `TenantAgent` decides
+Tenant-owned, context-scoped agent personas for smrt. A `TenantAgent` decides
 whether an agent may run and caps its capabilities; a persona decides how that
 agent behaves for a tenant and context—its instructions, tools, acting identity,
 principal, memory scope, and priority.

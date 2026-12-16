@@ -1,18 +1,22 @@
 import { createCookbookApplication } from '@happyvertical/smrt-template-sveltekit/host/server';
-import { app } from 'virtual:smrt-cookbook-app';
+import { collectionDefinitions } from '@smrt/web';
+import { app, explicitComposition } from 'virtual:smrt-cookbook-app';
 import { name } from '../../../package.json';
 import { createNativeRecipes, nativeStorageModels } from './native-recipes.js';
 import { activationLoaders, activationManifest } from './smrt-register';
 import './settings-registry';
 
-const nativeRecipes = await createNativeRecipes(async (tenantId, recipeId, bindingId, tx) =>
-  host.recipeSurfaces?.bindingSettings(tenantId, recipeId, bindingId, tx),
-);
+const nativeRecipes = explicitComposition
+  ? undefined
+  : await createNativeRecipes(async (tenantId, recipeId, bindingId, tx) =>
+      host.recipeSurfaces?.bindingSettings(tenantId, recipeId, bindingId, tx),
+    );
 
 export const host: ReturnType<typeof createCookbookApplication> = createCookbookApplication({
   packageName: name,
   app,
-  onboarding: true,
+  onboarding: !explicitComposition,
+  ...(explicitComposition && { compiledCollections: Object.values(collectionDefinitions) }),
   lazyActivation: {
     manifest: activationManifest,
     loaders: activationLoaders,

@@ -71,7 +71,13 @@ export function markdownProse(markdown) {
 }
 
 export function hasObsoleteBrandName(markdown) {
-  return /\bSMRT\b/.test(markdownProse(markdown));
+  // Link targets may name old headings or files; only visible words count.
+  const visible = markdownProse(markdown)
+    .replace(/\]\(\s*(?:<[^>]*>|(?:\([^()\s]*\)|[^()\s])*)/g, '](')
+    .replace(/^(\s*\[[^\]]+\]:)\s*\S+/gm, '$1')
+    .replace(/https?:\/\/[^\s)>\]]+/g, '');
+  // `s-m-r-t.dev` is the domain and repository, not the product name.
+  return /\bSMRT\b|\bs-m-r-t\b(?!\.dev)/.test(visible);
 }
 
 export function hasApplicationManifestRegistration(sourceText, fileName = 'manifest-registration.ts') {
@@ -219,10 +225,11 @@ export async function checkReadmes(root = ROOT) {
     ...readmes,
     join(root, 'docs/README.md'),
     join(root, 'docs/content/index.md'),
+    join(root, 'CONTRIBUTING.md'),
   ].filter(existsSync);
   for (const readme of brandedMarkdown) {
     if (hasObsoleteBrandName(readFileSync(readme, 'utf8'))) {
-      fail(`${relative(root, readme)} uses obsolete SMRT prose; write s-m-r-t`);
+      fail(`${relative(root, readme)} uses obsolete SMRT or s-m-r-t prose; write smrt (brand/README.md)`);
     }
   }
   for (const readme of readmes) {
@@ -262,7 +269,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
   checkReadmes()
     .then((count) => {
       console.log(
-        `README validation passed: ${count} workspace packages, complete catalog, local links, s-m-r-t branding, and quick start.`,
+        `README validation passed: ${count} workspace packages, complete catalog, local links, smrt branding, and quick start.`,
       );
     })
     .catch((error) => {

@@ -1,5 +1,21 @@
 # @happyvertical/smrt-attention
 
+## 0.79.1
+
+### Patch Changes
+
+- @happyvertical/smrt-types@0.79.1
+
+## 0.79.0
+
+### Patch Changes
+
+- @happyvertical/smrt-types@0.79.0
+
+## 0.78.11
+
+No changes in this release.
+
 ## 0.78.10
 
 No changes in this release.

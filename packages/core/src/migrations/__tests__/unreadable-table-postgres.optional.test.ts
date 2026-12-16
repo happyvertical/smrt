@@ -21,6 +21,7 @@ import {
   expect,
   it,
 } from 'vitest';
+import { dropScratchDatabase } from '../../__tests__/fixtures/postgres-scratch-database.js';
 import { field } from '../../decorators/index.js';
 import { SmrtObject } from '../../object.js';
 import { ObjectRegistry } from '../../registry.js';
@@ -38,6 +39,7 @@ describe.skipIf(!pgUrl)(
     let admin: DatabaseInterface;
     let db: DatabaseInterface;
     let databaseName: string;
+    let databaseCreated = false;
     let restore: () => void;
 
     let table: string;
@@ -97,6 +99,7 @@ describe.skipIf(!pgUrl)(
       })) as DatabaseInterface;
       databaseName = `smrt_unreadable_${randomUUID().replace(/-/g, '').slice(0, 12)}`;
       await admin.query(`CREATE DATABASE ${databaseName}`);
+      databaseCreated = true;
       const url = new URL(pgUrl as string);
       url.pathname = `/${databaseName}`;
       db = (await getDatabase({
@@ -111,11 +114,12 @@ describe.skipIf(!pgUrl)(
     });
     afterEach(() => restore?.());
     afterAll(async () => {
-      await db?.close?.();
-      await admin?.query(
-        `DROP DATABASE IF EXISTS ${databaseName} WITH (FORCE)`,
-      );
-      await admin?.close?.();
+      try {
+        await db?.close?.();
+        if (databaseCreated) await dropScratchDatabase(admin, databaseName);
+      } finally {
+        await admin?.close?.();
+      }
     });
 
     it('a transaction handle without an inspector compares an ordinary existing table', async () => {

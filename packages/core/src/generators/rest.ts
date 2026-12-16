@@ -11,6 +11,7 @@ import { ConfigurationError } from '../errors';
 import type { SmrtObject } from '../object';
 import { ObjectRegistry } from '../registry';
 import { isFrameworkBaseClass } from '../registry/framework-base-classes.js';
+import { isInheritanceOnlyRegistration } from '../registry/inheritance-only-model.js';
 import type {
   ApiCustomRouteConfig,
   RegisteredClass,
@@ -364,11 +365,13 @@ function runtimeObjectDefinition(
   info: RegisteredClass,
 ): SmartObjectDefinition {
   const className = info.name || key;
+  const config = ObjectRegistry.getConfig(key);
+  const inheritanceOnly = isInheritanceOnlyRegistration(info);
   const displayLabelProjection = resolveDisplayLabelProjection(
-    ObjectRegistry.getConfig(key).display?.label,
+    config.display?.label,
   );
   return {
-    ...(ObjectRegistry.getConfig(key).writeThrough
+    ...(config.writeThrough
       ? { writeThroughFields: ObjectRegistry.getWriteThroughFields(key) }
       : {}),
     ...(displayLabelProjection
@@ -382,10 +385,14 @@ function runtimeObjectDefinition(
     methods: registeredMethodsToManifest(info.inheritedMethods || info.methods),
     // Replacement selection needs physical identity even when the provider's
     // decorator leaves its table name implicit.
-    decoratorConfig: {
-      ...info.config,
-      ...(info.schema?.tableName ? { tableName: info.schema.tableName } : {}),
-    },
+    decoratorConfig: inheritanceOnly
+      ? config
+      : {
+          ...info.config,
+          ...(info.schema?.tableName
+            ? { tableName: info.schema.tableName }
+            : {}),
+        },
     ...(info.qualifiedName ? { qualifiedName: info.qualifiedName } : {}),
     ...(info.packageName ? { packageName: info.packageName } : {}),
     ...(info.visibility ? { visibility: info.visibility } : {}),

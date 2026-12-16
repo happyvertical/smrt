@@ -2,7 +2,7 @@
 
 A tablet on bad Wi-Fi, a double tap, or a reload after a lost response should
 never record the same thing twice, and should never throw away what the
-person typed. SMRT splits this into two halves that are designed to be used
+person typed. smrt splits this into two halves that are designed to be used
 together:
 
 | Half | Where | What it owns |
@@ -265,7 +265,7 @@ attempt, or to log a correlatable identity without logging content. A `File`
 entry digests by name, type and size; shared test vectors in core and smrt-ui
 keep the two implementations byte-identical.
 
-## SMRT `Form`
+## smrt `Form`
 
 The helper works with any `<form method="POST" use:enhance>`, including
 smrt-ui's own `Form`. `Form` forwards Svelte attachments to its native

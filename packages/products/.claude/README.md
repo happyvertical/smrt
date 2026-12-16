@@ -1,6 +1,6 @@
-# SMRT Products Project - Claude Integration
+# smrt Products Project - Claude Integration
 
-This directory contains Claude Desktop configuration for the SMRT Products project.
+This directory contains Claude Desktop configuration for the smrt Products project.
 
 ## Setup
 
@@ -22,13 +22,13 @@ This directory contains Claude Desktop configuration for the SMRT Products proje
    ```
 
 3. **Agent Configuration**
-   - The `smrt-expert.md` file contains the agent definition for SMRT framework expertise
+   - The `smrt-expert.md` file contains the agent definition for smrt framework expertise
    - This agent understands microservice architecture and triple-purpose development patterns
 
 ## Features Available
 
 - **Product Management Objects**: Product, Category, Inventory, etc.
-- **SMRT Framework Tools**: Object generation, validation, API preview
+- **smrt Framework Tools**: Object generation, validation, API preview
 - **Triple-Purpose Development**: NPM package, Module Federation, Standalone app
 - **Auto-Generation**: REST APIs, MCP tools, TypeScript clients, UI components
 

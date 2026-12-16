@@ -321,7 +321,7 @@ export interface WorkspaceAccountMenuItem {
   label: string;
   /** Navigates (a link); without it the item is a button calling `onselect`. */
   href?: string;
-  /** Load this link as a document in SvelteKit. */
+  /** Uses a full document navigation for this link in SvelteKit. */
   reload?: boolean;
   /** Runs when the item is chosen (also for a link, before navigation). */
   onselect?: () => void;

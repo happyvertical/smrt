@@ -230,6 +230,7 @@ describe('runBundle layout', () => {
             preset: 'native',
             palette: 'teal',
             scheme: 'dark',
+            density: 'compact',
             windowMaterial: 'auto',
           },
           manual: 'help',
@@ -254,6 +255,7 @@ describe('runBundle layout', () => {
         SMRT_APP_SHELL_THEME: 'native',
         SMRT_APP_SHELL_THEME_PALETTE: 'teal',
         SMRT_APP_SHELL_THEME_SCHEME: 'dark',
+        SMRT_APP_SHELL_THEME_DENSITY: 'compact',
         SMRT_DESKTOP_WINDOW_MATERIAL: 'auto',
         SMRT_APP_SHELL_MANUAL_DIR: manualDir,
       });

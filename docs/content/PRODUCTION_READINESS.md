@@ -1,4 +1,4 @@
-# SMRT Production Readiness Rubric
+# smrt Production Readiness Rubric
 
 > Status: **Ratified 2026-06-05** (epic #1354: production hardening). The shared bar
 > every package is measured against as we move from "move fast and break things" to
@@ -49,7 +49,7 @@ one tier; the dimension table states what each tier must satisfy.
 
 - **T1 (7):** `cli` · `config` · `core` · `scanner` · `tenancy` · `types`† · `vitest`
 - **T2 (14):** `agents` · `approvals` · `assets` · `chat` · `commerce` · `content` · `expenses` · `jobs` · `ledgers`‡ · `messages` · `profiles` · `secrets`‡ · `smrt-svelte` · `users`
-- **T3 (32):** `ads` · `affiliates` · `analytics` · `app-cli` · `assets-ergot` · `assets-local` · `budgets` · `events` · `facts` · `features` · `human-resources` · `images` · `inventory` · `languages` · `manufacturing` · `places` · `preferences` · `products` · `projects` · `prompts` · `properties` · `roadmaps` · `sites` · `smrt-dev-mcp` · `smrt-mobile-contract` · `smrt-product-kit` · `smrt-support-contract` · `social` · `tags` · `timesheets` · `video` · `voice`
+- **T3 (33):** `ads` · `affiliates` · `analytics` · `app-cli` · `assets-ergot` · `assets-local` · `budgets` · `events` · `facts` · `features` · `human-resources` · `images` · `inventory` · `languages` · `manufacturing` · `places` · `preferences` · `products` · `projects` · `prompts` · `properties` · `roadmaps` · `sites` · `smrt-dev-mcp` · `smrt-mobile-contract` · `smrt-connection-ticket` · `smrt-product-kit` · `smrt-support-contract` · `social` · `tags` · `timesheets` · `video` · `voice`
 - **T4 (5):** `gnode` · `smrt-app-mcp` · `smrt-playground` · `template-site-static-json` · `template-sveltekit`
 - **Non-vitest (1):** `smrt-mobile`§
 
@@ -155,7 +155,7 @@ never run); every fixed bug has a regression test; clean `afterEach`/`afterAll`.
 > packages are uplifted (Wave 3). See [Coverage-floor policy](#coverage-floor-policy-hard-floor)
 > for how the gate handles packages still below their floor (interim ratchet floor).
 
-### 5. SMRT pattern compliance
+### 5. smrt pattern compliance
 **PASS when:** `@smrt()` usage is correct; same-package FKs use `@foreignKey`,
 cross-package use `@crossPackageRef`; `toJSON()` is never overridden (use
 `transformJSON()`); `0` vs `0.0` matches INTEGER vs DECIMAL intent; junctions set

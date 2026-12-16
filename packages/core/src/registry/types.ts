@@ -294,7 +294,11 @@ export interface ReportConfig {
  * @interface SmartObjectConfig
  */
 export interface SmartObjectConfig {
-  /** Prevent instances of this STI type while allowing concrete descendants. */
+  /**
+   * Prevent direct persistence while allowing concrete descendants. An internal
+   * abstract class outside an STI hierarchy contributes inherited members
+   * without owning a table or generated CRUD, CLI commands, or MCP tools.
+   */
   abstract?: boolean;
   /** Opt in to transactional collection CRUD audit recording. */
   audit?: boolean;
@@ -382,6 +386,14 @@ export interface SmartObjectConfig {
 
   /** Route directory and permission prefix; STI children may override their root. */
   collection?: string;
+
+  /**
+   * Use an existing operation permission namespace after a route moves.
+   * This static option affects operation guards, generated routes and the
+   * permission catalog. It leaves collection routing, storage and SQL
+   * policy generation unchanged.
+   */
+  permissionCollection?: string;
 
   /**
    * Storage type for the synthetic `id` primary key (defaults to 'uuid').

@@ -33,6 +33,7 @@ import {
   copyFileSync,
   cpSync,
   existsSync,
+  lstatSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
@@ -492,6 +493,46 @@ function readIfExists(path) {
   }
 }
 
+/** Read the sidecar's committed selection from this smoke run's owned tree. */
+export function smokeRuntimeDirectory(legacy, manifest) {
+  const legacyName = basename(legacy);
+  const marker = join(dirname(legacy), `.${legacyName}-profile-v1.json`);
+  const stat = lstatSync(marker, { throwIfNoEntry: false });
+  // Products that do not opt in retain the original manifest path.
+  if (!stat) return legacy;
+  const invalid = new Error('the desktop profile choice or its database is invalid');
+  if (!stat.isFile() || stat.size > 512) throw invalid;
+  const contents = readFileSync(marker, 'utf8');
+  let choice;
+  try {
+    choice = JSON.parse(contents);
+  } catch {
+    throw invalid;
+  }
+  if (!choice || typeof choice !== 'object') throw invalid;
+  const { version, appId, newName, profile } = choice;
+  if (
+    version !== 1 ||
+    typeof appId !== 'string' ||
+    appId !== manifest.env?.SMRT_APP_ID ||
+    choice.legacyName !== legacyName ||
+    typeof newName !== 'string' ||
+    !/^[A-Za-z0-9_-][A-Za-z0-9._-]{0,63}$/.test(newName) ||
+    newName.endsWith('.') ||
+    /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\.|$)/i.test(newName) ||
+    newName.toLowerCase() === legacyName.toLowerCase() ||
+    (profile !== 'legacy' && profile !== 'new') ||
+    contents !== `${JSON.stringify({ version, appId, legacyName, newName, profile })}\n`
+  ) {
+    throw invalid;
+  }
+  const active = profile === 'legacy' ? legacy : join(dirname(legacy), newName);
+  if (!lstatSync(join(active, 'application.sqlite'), { throwIfNoEntry: false })?.isFile()) {
+    throw invalid;
+  }
+  return active;
+}
+
 function directoryHasFiles(dir) {
   try {
     return readdirSync(dir, { recursive: true }).length > 0;
@@ -551,14 +592,15 @@ export async function smokeSidecar(options) {
         return (await seams.health(`${origin}${manifest.healthRoute}`, 500)) === 200;
       }, options.timeoutMs ?? 120000, 'packaged sidecar health', 20);
       const firstHttpMs = seams.now() - started;
+      const activeData = smokeRuntimeDirectory(data, manifest);
       await verifyModelBankSmoke(
-        manifest, data, run === 0 ? 'installed' : 'removed-after-restart',
+        manifest, activeData, run === 0 ? 'installed' : 'removed-after-restart',
         options.timeoutMs ?? 120000,
       );
       let tableCount;
       if (options.databaseFile) {
         const { DatabaseSync } = await import('node:sqlite');
-        const database = new DatabaseSync(join(data, options.databaseFile), { readOnly: true });
+        const database = new DatabaseSync(join(activeData, options.databaseFile), { readOnly: true });
         try {
           tableCount = Number(database.prepare("SELECT count(*) AS count FROM sqlite_schema WHERE type = 'table' AND name NOT LIKE 'sqlite\\_%' ESCAPE '\\'").get().count);
         } finally { database.close(); }
@@ -590,7 +632,7 @@ export async function smokeSidecar(options) {
       if (landing.status !== 200 || desktopPageEvidence(await landing.text()).desktopBranch) throw new Error('owner did not reach the app after launch');
       const interactionChecks = await options.verify?.({
         run: run + 1,
-        dataDirectory: data,
+        dataDirectory: activeData,
         request: (path, init = {}) => request(path, { ...init, headers: { ...headers, origin, ...init.headers } }),
       });
       const list = await request(options.listRoute, { headers });
@@ -741,7 +783,7 @@ async function main() {
       }
       console.log(`window opened on origin + ${expectedRoute}`);
 
-      const dataDir = join(dataRoot, manifest.dataDirectory);
+      const dataDir = smokeRuntimeDirectory(join(dataRoot, manifest.dataDirectory), manifest);
       if (!directoryHasFiles(dataDir)) {
         throw new Error('the data directory is empty: the app created nothing');
       }

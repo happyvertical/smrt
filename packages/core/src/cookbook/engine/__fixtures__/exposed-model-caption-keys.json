@@ -803,10 +803,6 @@
       "labelKey": "projects.models.Comment.label"
     },
     {
-      "objectRef": "@happyvertical/smrt-projects:Issue",
-      "labelKey": "projects.models.Issue.label"
-    },
-    {
       "objectRef": "@happyvertical/smrt-projects:Label",
       "labelKey": "projects.models.Label.label"
     },
@@ -825,6 +821,10 @@
     {
       "objectRef": "@happyvertical/smrt-projects:Repository",
       "labelKey": "projects.models.Repository.label"
+    },
+    {
+      "objectRef": "@happyvertical/smrt-projects:WorkItem",
+      "labelKey": "projects.models.WorkItem.label"
     },
     {
       "objectRef": "@happyvertical/smrt-properties:Property",

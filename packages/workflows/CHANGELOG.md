@@ -1,5 +1,31 @@
 # @happyvertical/smrt-workflows
 
+## 0.79.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.79.1
+  - @happyvertical/smrt-jobs@0.79.1
+  - @happyvertical/smrt-prompts@0.79.1
+
+## 0.79.0
+
+### Patch Changes
+
+- @happyvertical/smrt-core@0.79.0
+  - @happyvertical/smrt-jobs@0.79.0
+  - @happyvertical/smrt-prompts@0.79.0
+
+## 0.78.11
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.11
+  - @happyvertical/smrt-jobs@0.78.11
+  - @happyvertical/smrt-prompts@0.78.11
+
 ## 0.78.10
 
 ### Patch Changes

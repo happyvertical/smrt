@@ -4,7 +4,7 @@ title: Application CLI
 
 # Application CLI
 
-`@happyvertical/smrt-app-cli` is the command-line interface that s-m-r-t
+`@happyvertical/smrt-app-cli` is the command-line interface that smrt
 applications actually ship to their users. It is a small, distributable
 client: it authenticates against a deployed application over a device-code
 grant, discovers that application's commands at runtime over HTTP, and
@@ -12,7 +12,7 @@ invokes them as Bearer-authed REST calls. It has no dependency on a build
 step, a local database, or the application's source — it is a thin client
 that could run on a laptop that has never seen the app's repository.
 
-> **Two live "CLI"s.** SMRT's docs and source used to describe three; a
+> **Two live "CLI"s.** smrt's docs and source used to describe three; a
 > third — `CLIGenerator` (`@happyvertical/smrt-core/generators`), an
 > in-process, per-object admin CLI builder with zero consumers — was retired
 > (#2664). Keep the remaining two apart:
@@ -87,7 +87,7 @@ through the normal `${ENV_PREFIX}_TOKEN` / stored-config resolution.
 
 ## Choosing a transport: local `smrt` vs. `smrt-app-cli`
 
-SMRT has two live, correctly-used ways to run a command against a `@smrt()`
+smrt has two live, correctly-used ways to run a command against a `@smrt()`
 object from a terminal. They are not competing implementations of the same
 feature — they trade off differently and exist for different callers:
 

@@ -758,6 +758,15 @@ function layerPanelId(id: string): string {
 @layer smrt.reset, smrt.structure, smrt.theme;
 
 @layer smrt.structure {
+  .smrt-tenant-nav {
+    --smrt-tenant-nav-target-min: max(
+      var(--smrt-control-target-min),
+      var(--smrt-tenant-nav-responsive-min, 0rem)
+    );
+    --smrt-tenant-nav-item-size: max(
+      var(--smrt-nav-item-size), var(--smrt-tenant-nav-target-min)
+    );
+  }
   .smrt-tenant-nav,
   .smrt-tenant-nav__section,
   .smrt-tenant-nav__children,
@@ -797,9 +806,9 @@ function layerPanelId(id: string): string {
   .smrt-tenant-nav :global(.smrt-tenant-nav__layer-toggle) {
     flex: 0 0 auto;
     inline-size: 1.5rem;
-    min-inline-size: 1.5rem;
+    min-inline-size: max(1.5rem, var(--smrt-tenant-nav-responsive-min, 0rem));
     block-size: 1.5rem;
-    min-block-size: 1.5rem;
+    min-block-size: max(1.5rem, var(--smrt-tenant-nav-responsive-min, 0rem));
     padding: 0;
     justify-content: center;
   }
@@ -819,10 +828,10 @@ function layerPanelId(id: string): string {
     display: inline-grid;
     grid-template-columns: minmax(0, 1fr);
     place-items: center;
-    inline-size: max(2rem, var(--smrt-control-target-min));
-    min-inline-size: max(2rem, var(--smrt-control-target-min));
-    block-size: max(2rem, var(--smrt-control-target-min));
-    min-block-size: max(2rem, var(--smrt-control-target-min));
+    inline-size: max(2rem, var(--smrt-tenant-nav-target-min));
+    min-inline-size: max(2rem, var(--smrt-tenant-nav-target-min));
+    block-size: max(2rem, var(--smrt-tenant-nav-target-min));
+    min-block-size: max(2rem, var(--smrt-tenant-nav-target-min));
     padding: 0;
   }
   .smrt-tenant-nav a.smrt-tenant-nav__action--badge,
@@ -832,9 +841,9 @@ function layerPanelId(id: string): string {
     justify-content: center;
     gap: var(--smrt-spacing-0_5);
     inline-size: auto;
-    min-inline-size: max(1.75rem, var(--smrt-control-target-min));
-    block-size: max(1.625rem, var(--smrt-control-target-min));
-    min-block-size: max(1.625rem, var(--smrt-control-target-min));
+    min-inline-size: max(1.75rem, var(--smrt-tenant-nav-target-min));
+    block-size: max(1.625rem, var(--smrt-tenant-nav-target-min));
+    min-block-size: max(1.625rem, var(--smrt-tenant-nav-target-min));
     padding-inline: var(--smrt-spacing-1_5);
   }
   .smrt-tenant-nav__heading {
@@ -842,7 +851,7 @@ function layerPanelId(id: string): string {
     display: flex;
     align-items: center;
     gap: var(--smrt-spacing-2);
-    min-block-size: var(--smrt-control-target-min);
+    min-block-size: var(--smrt-tenant-nav-target-min);
     padding: var(--smrt-spacing-2) var(--smrt-spacing-3);
     cursor: pointer;
   }
@@ -876,15 +885,15 @@ function layerPanelId(id: string): string {
     grid-template-columns: minmax(0, 1fr);
     place-items: center;
     inline-size: 100%;
-    min-inline-size: max(2.25rem, var(--smrt-control-target-min));
-    min-block-size: max(2.5rem, var(--smrt-control-target-min));
-    block-size: max(2.5rem, var(--smrt-control-target-min));
+    min-inline-size: max(2.25rem, var(--smrt-tenant-nav-target-min));
+    min-block-size: max(2.5rem, var(--smrt-tenant-nav-target-min));
+    block-size: max(2.5rem, var(--smrt-tenant-nav-target-min));
     padding: var(--smrt-spacing-1);
   }
   .smrt-tenant-nav--collapsed a.smrt-tenant-nav__tool {
-    inline-size: max(2.5rem, var(--smrt-control-target-min));
-    min-block-size: max(2.5rem, var(--smrt-control-target-min));
-    block-size: max(2.5rem, var(--smrt-control-target-min));
+    inline-size: max(2.5rem, var(--smrt-tenant-nav-target-min));
+    min-block-size: max(2.5rem, var(--smrt-tenant-nav-target-min));
+    block-size: max(2.5rem, var(--smrt-tenant-nav-target-min));
   }
   .smrt-tenant-nav__tool-badge {
     position: absolute;
@@ -916,8 +925,8 @@ function layerPanelId(id: string): string {
     display: grid;
     place-items: center;
     list-style: none;
-    inline-size: max(2.25rem, var(--smrt-control-target-min));
-    block-size: max(2.25rem, var(--smrt-control-target-min));
+    inline-size: var(--smrt-tenant-nav-item-size);
+    block-size: var(--smrt-tenant-nav-item-size);
     padding: 0;
   }
   .smrt-tenant-nav--collapsed .smrt-tenant-nav__heading::-webkit-details-marker {
@@ -929,6 +938,11 @@ function layerPanelId(id: string): string {
       --smrt-control-target-min: var(--smrt-touch-target-min);
     }
   }
+  @media (pointer: coarse) {
+    .smrt-tenant-nav {
+      --smrt-tenant-nav-responsive-min: var(--smrt-compact-control-target-min);
+    }
+  }
   .smrt-tenant-nav[data-density='touch'] {
     --smrt-control-target-min: var(--smrt-touch-target-min);
   }
@@ -937,7 +951,7 @@ function layerPanelId(id: string): string {
   }
   .smrt-tenant-nav a {
     box-sizing: border-box;
-    min-block-size: var(--smrt-control-target-min);
+    min-block-size: var(--smrt-tenant-nav-item-size);
     display: grid;
     /* Icon, label, then one auto column per trailing mark (badge, dot). */
     grid-template-columns: auto minmax(0, 1fr);
@@ -946,7 +960,7 @@ function layerPanelId(id: string): string {
     align-items: center;
     gap: var(--smrt-spacing-2);
     min-inline-size: 0;
-    padding: var(--smrt-spacing-2) var(--smrt-spacing-3);
+    padding: calc(var(--smrt-spacing-2) * var(--smrt-control-padding-scale)) var(--smrt-spacing-3);
   }
   .smrt-tenant-nav--collapsed,
   .smrt-tenant-nav--collapsed .smrt-tenant-nav__section {
@@ -955,8 +969,8 @@ function layerPanelId(id: string): string {
   .smrt-tenant-nav--collapsed a {
     grid-template-columns: minmax(0, 1fr);
     place-items: center;
-    inline-size: max(2.25rem, var(--smrt-control-target-min));
-    block-size: max(2.25rem, var(--smrt-control-target-min));
+    inline-size: var(--smrt-tenant-nav-item-size);
+    block-size: var(--smrt-tenant-nav-item-size);
     padding: 0;
   }
   /* One state layer for every row: a currentColor veil driven by the

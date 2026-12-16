@@ -1,8 +1,8 @@
-# SMRT Template: Triple-Purpose Microservice Foundation
+# smrt Template: Triple-Purpose Microservice Foundation
 
 > **One codebase, three consumption patterns: Standalone app, federated modules, and NPM library.**
 
-This template demonstrates how to build sophisticated microservices with the SMRT framework that can be consumed in multiple ways without maintaining separate codebases.
+This template demonstrates how to build sophisticated microservices with the smrt framework that can be consumed in multiple ways without maintaining separate codebases.
 
 ## 🚀 Quick Start
 
@@ -52,7 +52,7 @@ import { productStore } from '@happyvertical/smrt-products/stores';
 
 ## ✨ What's Auto-Generated
 
-The SMRT framework automatically generates from your `@smrt()` decorated classes:
+The smrt framework automatically generates from your `@smrt()` decorated classes:
 
 - **🌐 REST APIs** - Full CRUD endpoints with OpenAPI docs
 - **🤖 MCP Tools** - AI model integration tools (Claude, GPT, etc.)  
@@ -105,7 +105,7 @@ npm run start:federation # Start federation server
 
 ### 1. AST Scanning
 
-The SMRT Vite plugin scans your TypeScript files at build time and extracts metadata from `@smrt()` decorated classes:
+The smrt Vite plugin scans your TypeScript files at build time and extracts metadata from `@smrt()` decorated classes:
 
 ```typescript
 // vite.config.ts
@@ -135,7 +135,7 @@ import type * from '@happyvertical/smrt-types';            // Auto-generated Typ
 
 ### 3. Live Updates
 
-As you modify your SMRT objects, the services update automatically:
+As you modify your smrt objects, the services update automatically:
 - Add a new field → REST API and client automatically support it
 - Add a new `@smrt()` class → New endpoints and tools are generated
 - Change decorator config → API behavior updates instantly
@@ -176,7 +176,7 @@ class MyObject extends SmrtObject {
 
 ### Field Types
 
-SMRT automatically infers field types and generates appropriate validation:
+smrt automatically infers field types and generates appropriate validation:
 
 ```typescript
 class Product extends SmrtObject {
@@ -252,7 +252,7 @@ export class ProductStoreClass {
 }
 ```
 
-## 🔧 SMRT Models
+## 🔧 smrt Models
 
 Define your domain objects with decorators:
 
@@ -350,7 +350,7 @@ npm publish
 
 ## 🤖 AI Integration (MCP)
 
-The SMRT framework automatically creates MCP (Model Context Protocol) tools:
+The smrt framework automatically creates MCP (Model Context Protocol) tools:
 
 ```bash
 # Start MCP server
@@ -396,7 +396,7 @@ MIT License - see [LICENSE](https://github.com/happyvertical/smrt/blob/main/LICE
 
 ---
 
-**Built with SMRT** - The framework that transforms decorated classes into full-stack applications with REST APIs, AI tools, and modern UIs.
+**Built with smrt** - The framework that transforms decorated classes into full-stack applications with REST APIs, AI tools, and modern UIs.
 
 **Powered by Svelte 5** - Modern reactive UI with runes-based state management.
 

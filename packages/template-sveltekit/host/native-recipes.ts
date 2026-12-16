@@ -17,7 +17,12 @@ import {
   type SmrtRuntimeLocals,
   type SmrtSvelteKitRuntime,
 } from '@happyvertical/smrt-app-runtime/sveltekit';
-import { ObjectRegistry, publicSerializerOf } from '@happyvertical/smrt-core';
+import {
+  assertQueryAccess,
+  ObjectRegistry,
+  publicSerializerOf,
+  QueryFieldError,
+} from '@happyvertical/smrt-core';
 import {
   coveredModels,
   createCookbookEngine,
@@ -105,6 +110,15 @@ type ModelRow = { id: string } & Record<
   string,
   string | number | boolean | null
 >;
+
+const nativePageSize = 50;
+const maxNativeSelectedIds = 1_000;
+const maxNativeSearchLength = 100;
+
+type RowRead =
+  | { filter: { field: string; value: string } }
+  | { ids: readonly string[] }
+  | { page: number; search: string };
 
 function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -735,6 +749,9 @@ export function createNativeCookbookRecipes(options: {
                 approval: saved.approval,
                 ...contracts,
               };
+              let catalogLookup:
+                | ReturnType<typeof workbookConfig.catalog>
+                | undefined;
               return {
                 fingerprint: fingerprint({ ...base, revision: saved.revision }),
                 previousFingerprint:
@@ -766,6 +783,11 @@ export function createNativeCookbookRecipes(options: {
                       ),
                   );
                 },
+                async resolveProduct(item) {
+                  assertTransaction();
+                  catalogLookup ??= workbookConfig.catalog(executor, tenantId);
+                  return (await catalogLookup)(item);
+                },
                 async recordHistory(input) {
                   assertTransaction();
                   if (!history)
@@ -788,12 +810,14 @@ export function createNativeCookbookRecipes(options: {
   async function readRows(
     qualifiedName: string,
     locals: object,
-    filter?: { field: string; value: string },
-  ): Promise<ModelRow[]> {
+    read: RowRead,
+  ): Promise<{ rows: ModelRow[]; more: boolean; searchable: boolean }> {
+    const filter = 'filter' in read ? read.filter : undefined;
+    const empty = { rows: [], more: false, searchable: false };
     const config = own(installed.references, qualifiedName);
     const principal = caller(locals);
     if (!config || !principal?.permissions.includes(config.permission))
-      return [];
+      return empty;
     if (
       filter &&
       filter.field !== 'id' &&
@@ -802,6 +826,20 @@ export function createNativeCookbookRecipes(options: {
       throw new OperationError('invalid', 'This record filter is unavailable.');
     if (filter && (!filter.value || filter.value.length > 200))
       throw new OperationError('invalid', 'A record identity is required.');
+    if (
+      'ids' in read &&
+      (read.ids.length > maxNativeSelectedIds ||
+        read.ids.some((id) => !id || id.length > 200))
+    )
+      throw new OperationError('invalid', 'Check the selected records.');
+    if (
+      'page' in read &&
+      (!Number.isSafeInteger(read.page) ||
+        read.page < 1 ||
+        read.page > 20_000 ||
+        read.search.length > maxNativeSearchLength)
+    )
+      throw new OperationError('invalid', 'Check the record page or search.');
     const { tenantId } = principal;
     const fields = [
       ...new Set([config.labelField, ...(config.readFields ?? [])]),
@@ -821,14 +859,14 @@ export function createNativeCookbookRecipes(options: {
             { surface: 'screen', tenantId },
           )
         )
-          return [];
+          return empty;
         const { state, catalog } = await options.ready();
         const saved = await state.nativeState(
           tenantId,
           await runtime.database(),
         );
         const model = ObjectRegistry.getExposureModel(qualifiedName);
-        if (!saved || !model?.qualifiedName) return [];
+        if (!saved || !model?.qualifiedName) return empty;
         const modelIds = new Set([
           qualifiedName,
           model.qualifiedName,
@@ -853,24 +891,56 @@ export function createNativeCookbookRecipes(options: {
                 ),
             ),
         );
-        const declared = await ObjectRegistry.getAllFields(model.qualifiedName);
+        const { qualifiedName: registeredName } = model;
+        const declared = await ObjectRegistry.getAllFields(registeredName);
         const collection = await runtime.getCollection(qualifiedName);
         if (filter && filter.field !== 'id' && !visible.includes(filter.field))
-          return [];
-        const rows = await collection.list(
-          filter
-            ? {
-                where: { [filter.field]: filter.value },
-                limit: filter.field === 'id' ? 1 : 1001,
-              }
-            : { limit: 50 },
-        );
+          return empty;
+        function admitsWhere(where: Record<string, unknown>) {
+          try {
+            assertQueryAccess(
+              registeredName,
+              { where },
+              { permissions: bound.scopes },
+            );
+            return true;
+          } catch (error) {
+            if (error instanceof QueryFieldError) return false;
+            throw error;
+          }
+        }
+        if (filter && !admitsWhere({ [filter.field]: filter.value }))
+          return empty;
+        const searchKey = `${config.labelField} like`;
+        const searchable =
+          visible.includes(config.labelField) &&
+          declared.get(config.labelField)?.type === 'text' &&
+          admitsWhere({ [searchKey]: '%' });
+        if ('page' in read && read.search && !searchable) return empty;
+        const rows =
+          'ids' in read
+            ? await collection.listByIds([...new Set(read.ids)])
+            : 'page' in read
+              ? await collection.list({
+                  limit: nativePageSize + 1,
+                  offset: (read.page - 1) * nativePageSize,
+                  orderBy: 'id ASC',
+                  ...(read.search
+                    ? { where: { [searchKey]: `%${read.search}%` } }
+                    : {}),
+                })
+              : await collection.list({
+                  where: { [read.filter.field]: read.filter.value },
+                  limit: read.filter.field === 'id' ? 1 : 1001,
+                });
         if (filter && rows.length > 1000)
           throw new OperationError(
             'unavailable',
             'This record has too many lines to display completely.',
           );
-        return rows.flatMap((row) => {
+        const more = 'page' in read && rows.length > nativePageSize;
+        const slice = more ? rows.slice(0, nativePageSize) : rows;
+        const projected = slice.flatMap((row) => {
           const entity = row as unknown as Record<string, unknown>;
           if (entity.tenantId !== tenantId || typeof row.id !== 'string')
             return [];
@@ -898,6 +968,7 @@ export function createNativeCookbookRecipes(options: {
           }
           return [{ ...projection, id: row.id }];
         });
+        return { rows: projected, more, searchable };
       },
     );
   }
@@ -942,19 +1013,45 @@ export function createNativeCookbookRecipes(options: {
     async references(qualifiedName: string, locals: object) {
       const projection = own(installed.references, qualifiedName);
       if (!projection) return [];
-      return (await readRows(qualifiedName, locals)).flatMap((row) => {
+      const { rows } = await readRows(qualifiedName, locals, {
+        page: 1,
+        search: '',
+      });
+      return rows.flatMap((row) => {
         const label = row[projection.labelField];
         return typeof label === 'string' ? [{ id: row.id, label }] : [];
       });
     },
-    modelRows: readRows,
-    async modelRecord(model: string, id: string, locals: object) {
-      return (
-        (await readRows(model, locals, { field: 'id', value: id }))[0] ?? null
-      );
+    async modelRows(model: string, locals: object) {
+      return (await readRows(model, locals, { page: 1, search: '' })).rows;
     },
-    modelChildren: (model: string, field: string, id: string, locals: object) =>
-      readRows(model, locals, { field, value: id }),
+    modelPage: (model: string, locals: object, page: number, search = '') =>
+      readRows(model, locals, { page, search }),
+    async modelRowsByIds(
+      model: string,
+      locals: object,
+      ids: readonly string[],
+    ) {
+      return (await readRows(model, locals, { ids })).rows;
+    },
+    referenceLabelField(model: string) {
+      return own(installed.references, model)?.labelField;
+    },
+    async modelRecord(model: string, id: string, locals: object) {
+      const { rows } = await readRows(model, locals, {
+        filter: { field: 'id', value: id },
+      });
+      return rows[0] ?? null;
+    },
+    async modelChildren(
+      model: string,
+      field: string,
+      id: string,
+      locals: object,
+    ) {
+      return (await readRows(model, locals, { filter: { field, value: id } }))
+        .rows;
+    },
     async setup(event: RequestEvent) {
       if (!setupMount) return json({ code: 'not_found' }, 404);
       if (event.request.method !== 'POST')
@@ -1141,6 +1238,7 @@ export function createNativeCookbookRecipes(options: {
           active: approval,
           needsReview: !!saved.approval && !approval,
           savedApprovalId: saved.approval?.id ?? null,
+          savedSettings: approval ? undefined : saved.approval?.settings,
         });
       }
       if (event.request.method !== 'POST')
@@ -1175,7 +1273,43 @@ export function createNativeCookbookRecipes(options: {
         }
         if (body.action !== 'preview' && body.action !== 'approve')
           return json({ code: 'invalid_request' }, 400);
-        const settings = body.settings ?? {};
+        if (
+          (body.expectedRevision !== undefined ||
+            body.expectedApprovalId !== undefined) &&
+          (body.expectedRevision !== revision ||
+            body.expectedApprovalId !== expectedId)
+        )
+          return json({ code: 'approval_changed' }, 409);
+        let settings = body.settings ?? {};
+        // The stock review uses one settings object for both selected bindings.
+        // Expand it before compilation so validation, fingerprint and replay stay identical.
+        if (body.sharedSettings !== undefined) {
+          const shared = body.sharedSettings;
+          if (
+            body.settings !== undefined ||
+            !record(shared) ||
+            !record(shared.value) ||
+            !Array.isArray(shared.targets) ||
+            shared.targets.length < 1 ||
+            shared.targets.length > 2 ||
+            !shared.targets.every(
+              (target) =>
+                record(target) &&
+                typeof target.recipeId === 'string' &&
+                typeof target.bindingId === 'string',
+            ) ||
+            new Set(shared.targets.map(({ recipeId }) => recipeId)).size !==
+              shared.targets.length
+          )
+            return json({ code: 'invalid_request' }, 400);
+          const value = shared.value;
+          settings = Object.fromEntries(
+            shared.targets.map(({ recipeId, bindingId }) => [
+              recipeId,
+              Object.fromEntries([[bindingId, value]]),
+            ]),
+          );
+        }
         if (
           !record(settings) ||
           !Object.values(settings).every(

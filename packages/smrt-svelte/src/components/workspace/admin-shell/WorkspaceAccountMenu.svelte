@@ -359,7 +359,7 @@ $effect(() => {
               role="menuitem"
               class="smrt-workspace-account-menu__item"
               href={entry.href}
-              data-sveltekit-reload={entry.reload ? '' : undefined}
+              data-sveltekit-reload={entry.reload ? 'true' : undefined}
               tabindex="-1"
               onclick={() => select(entry)} data-smrt-part="item"
             >{entry.label}{#if entry.badge}<span class="smrt-workspace-account-menu__badge smrt-workspace-account-menu__badge--item" data-smrt-part="item-badge" aria-label={entry.badgeLabel ?? t(M['ui.workspace_account_menu.pending'], { count: entry.badge })}>{badgeText(entry.badge)}</span>{/if}</a>

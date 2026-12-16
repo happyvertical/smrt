@@ -7,7 +7,7 @@
 > distributable application CLI) and the
 > [core architecture guide](./core-architecture.md).
 
-**Issue**: [#215 - SMRT CLI should discover objects from consumer plugin's aggregated manifest](https://github.com/happyvertical/smrt/issues/215)
+**Issue**: [#215 - smrt CLI should discover objects from consumer plugin's aggregated manifest](https://github.com/happyvertical/smrt/issues/215)
 
 **Status**: Historical (design record)
 **Branch**: `feat/issue-215-dynamic-class-loading`
@@ -18,7 +18,7 @@
 ## Problem Statement
 
 ### Current Behavior
-The SMRT CLI only discovers objects from the local project, ignoring objects from external packages consumed via `smrtConsumer` plugin.
+The smrt CLI only discovers objects from the local project, ignoring objects from external packages consumed via `smrtConsumer` plugin.
 
 **Example**:
 ```bash
@@ -1321,4 +1321,4 @@ const agent: Agent = {
 
 ---
 
-*This document serves as the architectural blueprint for implementing dynamic class loading in the SMRT CLI. It will be updated as implementation progresses.*
+*This document serves as the architectural blueprint for implementing dynamic class loading in the smrt CLI. It will be updated as implementation progresses.*

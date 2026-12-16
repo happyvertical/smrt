@@ -31,6 +31,8 @@ import { createAgentCliService } from '@happyvertical/smrt-inference/server';
 import { LanguagesSettingsRecipe } from '@happyvertical/smrt-languages';
 import { languageSettingsRecipeSurface } from '@happyvertical/smrt-languages/switching';
 import { ProfileTypeCollection } from '@happyvertical/smrt-profiles';
+import { buildCookbookShell } from '@happyvertical/smrt-svelte/cookbook/server';
+import { applyShellLayout } from '@happyvertical/smrt-svelte/workspace/layout';
 import {
   disableTenancy,
   enableTenancy,
@@ -38,6 +40,7 @@ import {
   tenantId as tenantField,
   withTenant,
 } from '@happyvertical/smrt-tenancy';
+import type { Cookbook } from '@happyvertical/smrt-types';
 import {
   MembershipCollection,
   MembershipStatus,
@@ -1134,6 +1137,130 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       ).toBe(true);
       expect(await profiles.count()).toBe(before + 1);
     }
+  });
+
+  it.each([
+    'uncompiled',
+    'hosted without list',
+  ])('refuses keyed production navigation for a %s hidden feature', async (mode) => {
+    const hidden: Cookbook = {
+      ...cookbook,
+      features: [MEMO],
+      exposure: { [MEMO]: ['api'] },
+      layout: { version: 1, hidden: ['item:host:HostMemo'] },
+    };
+    const keyedCatalog = {
+      ...catalog,
+      models: catalog.models.map((model) =>
+        model.id === MEMO ? { ...model, exposed: true } : model,
+      ),
+      recipes: catalog.recipes.map((recipe) =>
+        recipe.id === 'host.memos'
+          ? {
+              ...recipe,
+              nav: [
+                { model: MEMO, label: 'Inbox', key: 'inbox' },
+                { model: MEMO, label: 'Failures', key: 'failures' },
+              ],
+            }
+          : recipe,
+      ),
+    };
+    const state = await createCookbookHostState(db, keyedCatalog, cookbook);
+    await state.refresh(tenantId);
+    const original = state.engineFor({ tenantId })!.state();
+    await state.commit({
+      context: { surface: 'mcp', tenantId, userId: owner.id },
+      before: original,
+      after: { ...original, cookbook: hidden },
+      audit: {
+        context: { surface: 'mcp', tenantId, userId: owner.id },
+        tool: 'cookbook.apply',
+        outcome: 'changed',
+        summary: 'Seed the existing hidden feature',
+      },
+    });
+    const runtime = host.runtime;
+    await host.shutdown();
+    host.dispose();
+    host = createCookbookHost({
+      runtime,
+      packageName: '@fixture/host-app',
+      compiledCollections: keyedCatalog.models
+        .filter((model) => model.id !== MEMO)
+        .map((model) => ({ objectRef: model.id })),
+      app: {
+        cookbook: hidden,
+        catalog: keyedCatalog,
+        hostedModels: keyedCatalog.models
+          .filter(
+            (model) => mode === 'hosted without list' || model.id !== MEMO,
+          )
+          .map((model) => model.id),
+      },
+    });
+    await host.init();
+    await mcp();
+    const project = async () => {
+      const app = await host.cookbookApp(tenantId);
+      const shell = buildCookbookShell(app);
+      const visible = applyShellLayout(
+        [],
+        shell.navGroups,
+        undefined,
+        shell.layout,
+      );
+      return {
+        recipes: app.cookbook.recipes,
+        items: [...shell.entries.keys()],
+        hrefs: [
+          ...visible.nav,
+          ...visible.groups.flatMap((section) => section.items),
+        ].map((item) => item.href),
+      };
+    };
+    const before = await project();
+    expect(before.items).not.toContain('item:host:HostMemo');
+    expect(before.items).toContain('item:commerce:Customer');
+    expect(before.hrefs.some((href) => href.includes('/m/host/HostMemo'))).toBe(
+      false,
+    );
+    const refused = await mcp('tools/call', {
+      name: 'recipes_enable',
+      arguments: { id: 'host.memos', expectedRevision: original.revision },
+    });
+    const after = await project();
+    expect(refused.body.result?.isError, JSON.stringify(after)).toBe(true);
+    expect(refused.body.result.content[0].text).toMatch(
+      /HostMemo.*hostedModels/,
+    );
+    expect(after).toEqual(before);
+    const recipe = await mcp('tools/call', {
+      name: 'recipes_describe',
+      arguments: { id: 'host.memos' },
+    });
+    expect(JSON.parse(recipe.body.result.content[0].text).recipe).toMatchObject(
+      {
+        enabled: false,
+        revision: original.revision,
+      },
+    );
+  });
+
+  it('preserves existing explicit host navigation when web definitions were not supplied', async () => {
+    const runtime = host.runtime;
+    await host.shutdown();
+    host.dispose();
+    host = createCookbookHost({
+      runtime,
+      app: { cookbook, catalog, hostedModels: [CUSTOMER, PROFILE] },
+    });
+    await host.init();
+    await mcp();
+    const app = await host.cookbookApp(tenantId);
+    expect(buildCookbookShell(app).entries.has('item:commerce:Customer')).toBe(
+      true,
+    );
   });
 
   it('enables a recipe through the app tool and exposes its section, REST and MCP without rebuilding', async () => {

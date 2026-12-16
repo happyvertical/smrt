@@ -105,6 +105,12 @@ on:
           its own lockfile, not a member of a workspace.
         type: string
         default: '.'
+      use_package_build_script:
+        description: >-
+          Run the caller's package.json build script in the unsigned build job.
+          The default runs smrt app build directly.
+        type: boolean
+        default: false
       targets:
         description: >-
           Comma-separated Rust targets: aarch64-apple-darwin,
@@ -629,9 +635,20 @@ jobs:
           echo "smrt-desktop $locked (locked)"
 
       - name: Build the app
+        if: ${{ !inputs.use_package_build_script }}
         env:
           APP_DIR: ${{ inputs.app_dir }}
         run: pnpm --dir "$APP_DIR" exec smrt app build
+
+      - name: Build the app with the caller's package script
+        if: inputs.use_package_build_script
+        env:
+          APP_DIR: ${{ inputs.app_dir }}
+        # Use the frozen install and the one explicit script. No install on
+        # run, or implicit prebuild/postbuild scripts from package.json.
+        run: >-
+          pnpm --dir "$APP_DIR" --config.verify-deps-before-run=false
+          --config.enable-pre-post-scripts=false run build
 
       - name: Bundle the runtime
         env:

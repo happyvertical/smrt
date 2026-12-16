@@ -189,7 +189,7 @@ export const load: LayoutServerLoad = async (event) => {
   const accentCss = printing ? '' : productAccentCss();
   const accent = printing ? null : productAccentSwatch();
   // The look: the owner's saved choice over the product's default theme
-  // (`SMRT_APP_SHELL_THEME` and its palette/scheme defaults), rendered before paint.
+  // (`SMRT_APP_SHELL_THEME` and its related defaults), rendered before paint.
   const viewer = principalFromLocals(event.locals);
   const saved =
     viewer && !printing

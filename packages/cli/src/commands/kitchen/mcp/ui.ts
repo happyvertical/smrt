@@ -12,7 +12,7 @@ export const KITCHEN_UI_MIME = 'text/html;profile=mcp-app';
 
 export const KITCHEN_UI_RESOURCE = {
   uri: KITCHEN_UI_URI,
-  name: 'SMRT Kitchen desktop capability check',
+  name: 'smrt Kitchen desktop capability check',
   mimeType: KITCHEN_UI_MIME,
 };
 
@@ -41,7 +41,7 @@ export const KITCHEN_UI_CONTENT = {
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 ${KITCHEN_BRIDGE}
 <title>${escapeHtml(interfaceEnglishMessages['cli.probe.title'])}</title></head>
-<body><main><h1>SMRT Kitchen</h1>
+<body><main><h1>smrt Kitchen</h1>
 <p id="smrt-probe-rendered">${escapeHtml(interfaceEnglishMessages['cli.probe.rendered'])}</p>
 <p id="smrt-probe-continue">${escapeHtml(interfaceEnglishMessages['cli.probe.continue'])}</p>
 </main><script>

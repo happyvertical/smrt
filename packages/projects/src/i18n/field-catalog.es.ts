@@ -122,9 +122,30 @@ export const fieldSpanishMessages: readonly ApplicationMessage[] = [
     template: 'ID de la incidencia',
   },
   {
+    key: 'projects.fields.Comment.pullRequestId.description',
+    locale: 'es',
+    template:
+      'La solicitud de incorporación de cambios a la que pertenece este comentario.',
+  },
+  {
+    key: 'projects.fields.Comment.pullRequestId.label',
+    locale: 'es',
+    template: 'Solicitud de incorporación de cambios',
+  },
+  {
     key: 'projects.fields.Comment.url.label',
     locale: 'es',
     template: 'URL',
+  },
+  {
+    key: 'projects.fields.Comment.workItemId.description',
+    locale: 'es',
+    template: 'El elemento de trabajo al que pertenece este comentario.',
+  },
+  {
+    key: 'projects.fields.Comment.workItemId.label',
+    locale: 'es',
+    template: 'Elemento de trabajo',
   },
   {
     key: 'projects.fields.DevelopmentRequest.description.label',
@@ -402,6 +423,51 @@ export const fieldSpanishMessages: readonly ApplicationMessage[] = [
     template: 'ID del repositorio',
   },
   {
+    key: 'projects.fields.Lane.allowedTransitions.label',
+    locale: 'es',
+    template: 'Transiciones permitidas',
+  },
+  {
+    key: 'projects.fields.Lane.claimable.label',
+    locale: 'es',
+    template: 'Disponible para reclamar',
+  },
+  {
+    key: 'projects.fields.Lane.everUsed.label',
+    locale: 'es',
+    template: 'Usado anteriormente',
+  },
+  {
+    key: 'projects.fields.Lane.isDefault.label',
+    locale: 'es',
+    template: 'Carril predeterminado',
+  },
+  {
+    key: 'projects.fields.Lane.isOngoing.label',
+    locale: 'es',
+    template: 'Carril de trabajo en curso',
+  },
+  {
+    key: 'projects.fields.Lane.name.label',
+    locale: 'es',
+    template: 'Nombre del carril',
+  },
+  {
+    key: 'projects.fields.Lane.terminal.label',
+    locale: 'es',
+    template: 'Carril final',
+  },
+  {
+    key: 'projects.fields.Lane.wipLimit.label',
+    locale: 'es',
+    template: 'Límite de trabajo en curso',
+  },
+  {
+    key: 'projects.fields.Lane.workflowId.label',
+    locale: 'es',
+    template: 'Flujo de trabajo',
+  },
+  {
     key: 'projects.fields.PreviewApproval.decidedAt.label',
     locale: 'es',
     template: 'Fecha de decisión',
@@ -442,6 +508,16 @@ export const fieldSpanishMessages: readonly ApplicationMessage[] = [
     template: 'Estado',
   },
   {
+    key: 'projects.fields.Project.capabilityOverrides.description',
+    locale: 'es',
+    template: 'Funciones activadas o desactivadas para este proyecto.',
+  },
+  {
+    key: 'projects.fields.Project.capabilityOverrides.label',
+    locale: 'es',
+    template: 'Ajustes de funciones',
+  },
+  {
     key: 'projects.fields.Project.description.description',
     locale: 'es',
     template: 'De qué trata el proyecto.',
@@ -450,6 +526,17 @@ export const fieldSpanishMessages: readonly ApplicationMessage[] = [
     key: 'projects.fields.Project.description.label',
     locale: 'es',
     template: 'Descripción',
+  },
+  {
+    key: 'projects.fields.Project.externalProjectRef.description',
+    locale: 'es',
+    template:
+      'El proyecto correspondiente en otro producto, si está vinculado.',
+  },
+  {
+    key: 'projects.fields.Project.externalProjectRef.label',
+    locale: 'es',
+    template: 'Proyecto externo',
   },
   {
     key: 'projects.fields.Project.fields.label',
@@ -473,6 +560,17 @@ export const fieldSpanishMessages: readonly ApplicationMessage[] = [
     template: 'Última sincronización completada',
   },
   {
+    key: 'projects.fields.Project.lifecycleState.description',
+    locale: 'es',
+    template:
+      'Indica si el proyecto está en borrador, activo, en pausa o archivado.',
+  },
+  {
+    key: 'projects.fields.Project.lifecycleState.label',
+    locale: 'es',
+    template: 'Estado del proyecto',
+  },
+  {
     key: 'projects.fields.Project.owner.description',
     locale: 'es',
     template: 'Quién es responsable del proyecto o lo dirige.',
@@ -483,6 +581,17 @@ export const fieldSpanishMessages: readonly ApplicationMessage[] = [
     template: 'Responsable',
   },
   {
+    key: 'projects.fields.Project.parentId.description',
+    locale: 'es',
+    template:
+      'El proyecto más amplio al que pertenece este proyecto, si lo hay.',
+  },
+  {
+    key: 'projects.fields.Project.parentId.label',
+    locale: 'es',
+    template: 'Proyecto principal',
+  },
+  {
     key: 'projects.fields.Project.projectId.label',
     locale: 'es',
     template: 'ID del proyecto',
@@ -491,6 +600,17 @@ export const fieldSpanishMessages: readonly ApplicationMessage[] = [
     key: 'projects.fields.Project.projectNumber.label',
     locale: 'es',
     template: 'Número del proyecto',
+  },
+  {
+    key: 'projects.fields.Project.projectTypeKey.description',
+    locale: 'es',
+    template:
+      'El tipo de proyecto que determina sus funciones predeterminadas.',
+  },
+  {
+    key: 'projects.fields.Project.projectTypeKey.label',
+    locale: 'es',
+    template: 'Tipo de proyecto',
   },
   {
     key: 'projects.fields.Project.providerType.label',
@@ -716,6 +836,165 @@ export const fieldSpanishMessages: readonly ApplicationMessage[] = [
     key: 'projects.fields.ProjectGovernanceEvent.value.label',
     locale: 'es',
     template: 'Valor',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.description.description',
+    locale: 'es',
+    template: 'Para qué se utiliza el tablero.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.description.label',
+    locale: 'es',
+    template: 'Descripción',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.fields.description',
+    locale: 'es',
+    template:
+      'La información adicional que el servicio de seguimiento registra para los elementos de este tablero.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.fields.label',
+    locale: 'es',
+    template: 'Campos personalizados',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.isDefault.description',
+    locale: 'es',
+    template: 'Usa este tablero cuando no se elige uno específico.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.isDefault.label',
+    locale: 'es',
+    template: 'Tablero predeterminado',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.lastSyncedAt.description',
+    locale: 'es',
+    template:
+      'Cuándo se actualizó por última vez la información del tablero desde el servicio de seguimiento.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.lastSyncedAt.label',
+    locale: 'es',
+    template: 'Última sincronización',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.owner.description',
+    locale: 'es',
+    template:
+      'La persona u organización propietaria del tablero en el servicio de seguimiento.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.owner.label',
+    locale: 'es',
+    template: 'Propietario',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.projectId.description',
+    locale: 'es',
+    template: 'El proyecto al que pertenece este tablero.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.projectId.label',
+    locale: 'es',
+    template: 'Proyecto',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.projectNumber.description',
+    locale: 'es',
+    template:
+      'El número que el servicio de seguimiento muestra para este tablero.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.projectNumber.label',
+    locale: 'es',
+    template: 'Número del tablero',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.providerProjectId.description',
+    locale: 'es',
+    template:
+      'El identificador que el servicio de seguimiento asigna al tablero.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.providerProjectId.label',
+    locale: 'es',
+    template: 'Identificador del tablero',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.providerType.description',
+    locale: 'es',
+    template: 'El servicio que aloja el tablero.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.providerType.label',
+    locale: 'es',
+    template: 'Servicio de seguimiento',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.statusFieldId.description',
+    locale: 'es',
+    template:
+      'El campo del servicio de seguimiento que determina la etapa de un elemento.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.statusFieldId.label',
+    locale: 'es',
+    template: 'Identificador del campo de estado',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.statusOptions.description',
+    locale: 'es',
+    template:
+      'Relaciona cada etapa visible con su opción en el servicio de seguimiento.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.statusOptions.label',
+    locale: 'es',
+    template: 'Correspondencias de estados',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.statuses.description',
+    locale: 'es',
+    template: 'Las etapas disponibles para el trabajo de este tablero.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.statuses.label',
+    locale: 'es',
+    template: 'Estados',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.title.description',
+    locale: 'es',
+    template:
+      'El nombre que el servicio de seguimiento muestra para este tablero.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.title.label',
+    locale: 'es',
+    template: 'Título',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.tokenConfigKey.description',
+    locale: 'es',
+    template:
+      'El nombre del ajuste que proporciona la credencial para conectarse al tablero.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.tokenConfigKey.label',
+    locale: 'es',
+    template: 'Ajuste de conexión',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.url.description',
+    locale: 'es',
+    template: 'Un enlace para abrir el tablero en el servicio de seguimiento.',
+  },
+  {
+    key: 'projects.fields.ProjectBoard.url.label',
+    locale: 'es',
+    template: 'Enlace al tablero',
   },
   {
     key: 'projects.fields.ProjectIntegration.capabilities.label',
@@ -1226,5 +1505,332 @@ export const fieldSpanishMessages: readonly ApplicationMessage[] = [
     key: 'projects.fields.ProjectWaitingItem.urgency.label',
     locale: 'es',
     template: 'Urgencia',
+  },
+  {
+    key: 'projects.fields.WorkItem.assignees.description',
+    locale: 'es',
+    template: 'Las personas que trabajan en ello.',
+  },
+  {
+    key: 'projects.fields.WorkItem.assignees.label',
+    locale: 'es',
+    template: 'Personas asignadas',
+  },
+  {
+    key: 'projects.fields.WorkItem.author.description',
+    locale: 'es',
+    template: 'Quién notificó la incidencia.',
+  },
+  {
+    key: 'projects.fields.WorkItem.author.label',
+    locale: 'es',
+    template: 'Autor',
+  },
+  {
+    key: 'projects.fields.WorkItem.body.description',
+    locale: 'es',
+    template: 'La descripción completa.',
+  },
+  {
+    key: 'projects.fields.WorkItem.body.label',
+    locale: 'es',
+    template: 'Cuerpo',
+  },
+  {
+    key: 'projects.fields.WorkItem.commentsCount.label',
+    locale: 'es',
+    template: 'Número de comentarios',
+  },
+  {
+    key: 'projects.fields.WorkItem.labels.description',
+    locale: 'es',
+    template: 'Las etiquetas asociadas a la incidencia.',
+  },
+  {
+    key: 'projects.fields.WorkItem.labels.label',
+    locale: 'es',
+    template: 'Etiquetas',
+  },
+  {
+    key: 'projects.fields.WorkItem.lastSyncedAt.label',
+    locale: 'es',
+    template: 'Última sincronización completada',
+  },
+  {
+    key: 'projects.fields.WorkItem.neededBy.description',
+    locale: 'es',
+    template:
+      'Cuándo vence este elemento de trabajo, si tiene una fecha límite.',
+  },
+  {
+    key: 'projects.fields.WorkItem.neededBy.label',
+    locale: 'es',
+    template: 'Fecha límite',
+  },
+  {
+    key: 'projects.fields.WorkItem.nodeId.label',
+    locale: 'es',
+    template: 'ID del nodo',
+  },
+  {
+    key: 'projects.fields.WorkItem.number.label',
+    locale: 'es',
+    template: 'Número',
+  },
+  {
+    key: 'projects.fields.WorkItem.originalBody.label',
+    locale: 'es',
+    template: 'Cuerpo original',
+  },
+  {
+    key: 'projects.fields.WorkItem.priority.description',
+    locale: 'es',
+    template: 'La importancia de este elemento de trabajo al ordenar una cola.',
+  },
+  {
+    key: 'projects.fields.WorkItem.priority.label',
+    locale: 'es',
+    template: 'Prioridad',
+  },
+  {
+    key: 'projects.fields.WorkItem.projectId.description',
+    locale: 'es',
+    template: 'El proyecto al que pertenece esta incidencia.',
+  },
+  {
+    key: 'projects.fields.WorkItem.projectId.label',
+    locale: 'es',
+    template: 'ID del proyecto',
+  },
+  {
+    key: 'projects.fields.WorkItem.repositoryId.label',
+    locale: 'es',
+    template: 'ID del repositorio',
+  },
+  {
+    key: 'projects.fields.WorkItem.state.description',
+    locale: 'es',
+    template: 'open (abierto) o closed (cerrado).',
+  },
+  {
+    key: 'projects.fields.WorkItem.state.label',
+    locale: 'es',
+    template: 'Estado',
+  },
+  {
+    key: 'projects.fields.WorkItem.synthesisCount.label',
+    locale: 'es',
+    template: 'Número de síntesis',
+  },
+  {
+    key: 'projects.fields.WorkItem.title.description',
+    locale: 'es',
+    template: 'Un resumen breve de la incidencia.',
+  },
+  {
+    key: 'projects.fields.WorkItem.title.label',
+    locale: 'es',
+    template: 'Título',
+  },
+  {
+    key: 'projects.fields.WorkItem.version.description',
+    locale: 'es',
+    template:
+      'Sirve para detectar si otra persona ha modificado este elemento de trabajo.',
+  },
+  {
+    key: 'projects.fields.WorkItem.version.label',
+    locale: 'es',
+    template: 'Versión',
+  },
+  {
+    key: 'projects.fields.WorkItemAssignment.groupId.label',
+    locale: 'es',
+    template: 'Grupo asignado',
+  },
+  {
+    key: 'projects.fields.WorkItemAssignment.profileId.label',
+    locale: 'es',
+    template: 'Perfil asignado',
+  },
+  {
+    key: 'projects.fields.WorkItemAssignment.workItemId.label',
+    locale: 'es',
+    template: 'Elemento de trabajo',
+  },
+  {
+    key: 'projects.fields.WorkItemClaim.expiresAtMs.label',
+    locale: 'es',
+    template: 'Hora de vencimiento en milisegundos',
+  },
+  {
+    key: 'projects.fields.WorkItemClaim.generation.label',
+    locale: 'es',
+    template: 'Generación de la reclamación',
+  },
+  {
+    key: 'projects.fields.WorkItemClaim.holderProfileId.label',
+    locale: 'es',
+    template: 'Perfil del titular de la reclamación',
+  },
+  {
+    key: 'projects.fields.WorkItemClaim.holderUserId.label',
+    locale: 'es',
+    template: 'Usuario titular de la reclamación',
+  },
+  {
+    key: 'projects.fields.WorkItemClaim.kind.label',
+    locale: 'es',
+    template: 'Tipo de reclamación',
+  },
+  {
+    key: 'projects.fields.WorkItemClaim.state.label',
+    locale: 'es',
+    template: 'Estado de la reclamación',
+  },
+  {
+    key: 'projects.fields.WorkItemClaim.version.label',
+    locale: 'es',
+    template: 'Versión de la reclamación',
+  },
+  {
+    key: 'projects.fields.WorkItemClaim.workItemId.label',
+    locale: 'es',
+    template: 'Elemento de trabajo',
+  },
+  {
+    key: 'projects.fields.WorkItemEvent.actorId.label',
+    locale: 'es',
+    template: 'Identificador del actor',
+  },
+  {
+    key: 'projects.fields.WorkItemEvent.correlationId.label',
+    locale: 'es',
+    template: 'Identificador de correlación',
+  },
+  {
+    key: 'projects.fields.WorkItemEvent.data.label',
+    locale: 'es',
+    template: 'Datos del evento',
+  },
+  {
+    key: 'projects.fields.WorkItemEvent.type.label',
+    locale: 'es',
+    template: 'Tipo de evento',
+  },
+  {
+    key: 'projects.fields.WorkItemEvent.version.label',
+    locale: 'es',
+    template: 'Versión del elemento de trabajo',
+  },
+  {
+    key: 'projects.fields.WorkItemEvent.workItemId.label',
+    locale: 'es',
+    template: 'Elemento de trabajo',
+  },
+  {
+    key: 'projects.fields.WorkItemOrigin.connectionId.label',
+    locale: 'es',
+    template: 'Conexión de origen',
+  },
+  {
+    key: 'projects.fields.WorkItemOrigin.externalId.label',
+    locale: 'es',
+    template: 'Identificador externo',
+  },
+  {
+    key: 'projects.fields.WorkItemOrigin.href.label',
+    locale: 'es',
+    template: 'Enlace de origen',
+  },
+  {
+    key: 'projects.fields.WorkItemOrigin.sourceDigest.label',
+    locale: 'es',
+    template: 'Suma de comprobación del origen',
+  },
+  {
+    key: 'projects.fields.WorkItemOrigin.sourceRevision.label',
+    locale: 'es',
+    template: 'Revisión de origen',
+  },
+  {
+    key: 'projects.fields.WorkItemOrigin.sourceType.label',
+    locale: 'es',
+    template: 'Tipo de origen',
+  },
+  {
+    key: 'projects.fields.WorkItemOrigin.workItemId.label',
+    locale: 'es',
+    template: 'Elemento de trabajo',
+  },
+  {
+    key: 'projects.fields.WorkItemRequest.digest.label',
+    locale: 'es',
+    template: 'Suma de comprobación de la solicitud',
+  },
+  {
+    key: 'projects.fields.WorkItemRequest.requestScope.label',
+    locale: 'es',
+    template: 'Ámbito de la solicitud',
+  },
+  {
+    key: 'projects.fields.WorkItemRequest.result.label',
+    locale: 'es',
+    template: 'Resultado de la solicitud',
+  },
+  {
+    key: 'projects.fields.WorkItemType.name.label',
+    locale: 'es',
+    template: 'Nombre del tipo de elemento de trabajo',
+  },
+  {
+    key: 'projects.fields.WorkItemWatch.watcherId.label',
+    locale: 'es',
+    template: 'Identificador del seguidor',
+  },
+  {
+    key: 'projects.fields.WorkItemWatch.workItemId.label',
+    locale: 'es',
+    template: 'Elemento de trabajo',
+  },
+  {
+    key: 'projects.fields.WorkItemWorkflowDefault.scopeKey.label',
+    locale: 'es',
+    template: 'Ámbito del valor predeterminado',
+  },
+  {
+    key: 'projects.fields.WorkItemWorkflowDefault.workItemTypeId.label',
+    locale: 'es',
+    template: 'Tipo de elemento de trabajo',
+  },
+  {
+    key: 'projects.fields.WorkItemWorkflowDefault.workflowId.label',
+    locale: 'es',
+    template: 'Flujo de trabajo',
+  },
+  {
+    key: 'projects.fields.WorkItemWorkflowPlacement.laneId.label',
+    locale: 'es',
+    template: 'Carril del flujo de trabajo',
+  },
+  {
+    key: 'projects.fields.WorkItemWorkflowPlacement.workItemId.label',
+    locale: 'es',
+    template: 'Elemento de trabajo',
+  },
+  {
+    key: 'projects.fields.WorkItemWorkflowPlacement.workItemTypeId.label',
+    locale: 'es',
+    template: 'Tipo de elemento de trabajo',
+  },
+  {
+    key: 'projects.fields.WorkItemWorkflowPlacement.workflowId.label',
+    locale: 'es',
+    template: 'Flujo de trabajo',
+  },
+  {
+    key: 'projects.fields.Workflow.name.label',
+    locale: 'es',
+    template: 'Nombre del flujo de trabajo',
   },
 ];

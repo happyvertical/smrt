@@ -13,6 +13,7 @@ import { toSnakeCase } from '../utils.js';
 import { isCollectionRegistration } from './collection-resolution.js';
 import { isFrameworkBaseClass } from './framework-base-classes.js';
 import { getRegistryGeneration } from './generation.js';
+import { isInheritanceOnlyRegistration } from './inheritance-only-model.js';
 import { isMinifiedRuntimeClassName } from './minified-name.js';
 import type { RegisteredClass } from './types.js';
 
@@ -49,6 +50,7 @@ export function mappedTableName(
   registered: RegisteredClass,
   map = bindings(),
 ): string | undefined {
+  if (isInheritanceOnlyRegistration(registered)) return undefined;
   if (!Object.keys(map).length) return registered.schema?.tableName;
   const key = registered.qualifiedName;
   if (!key) return registered.schema?.tableName;
@@ -76,6 +78,7 @@ export function mappedSchema(
   registered: RegisteredClass,
 ): SchemaDefinition | undefined {
   assertRuntimeTableBindings();
+  if (isInheritanceOnlyRegistration(registered)) return undefined;
   const schema = registered.schema;
   if (!schema) return undefined;
   if (!Object.keys(bindings()).length) return schema;

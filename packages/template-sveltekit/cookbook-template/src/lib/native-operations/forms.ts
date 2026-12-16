@@ -77,7 +77,7 @@ export function operationSetupLink({ recipeId, operation, title }: NativeOperati
 
 export async function operationFormView(
   admitted: ApprovedOperationForm,
-  references: (model: string) => Promise<readonly NativeOperationChoice[]>,
+  references: (model: string, field: string) => Promise<readonly NativeOperationChoice[]>,
 ): Promise<NativeOperationFormView> {
   const { form, properties, required } = admitted;
   const fields: NativeOperationFormView['fields'] = await Promise.all(
@@ -85,7 +85,7 @@ export async function operationFormView(
       const schema = properties[name];
       const base = { ...field, maxLength: field.maxLength ?? schema.maxLength, name, required: required.includes(name) };
       if (field.widget === 'reference' && field.model) {
-        return { ...base, kind: 'select', options: await references(field.model) };
+        return { ...base, kind: 'select', options: await references(field.model, name) };
       }
       if (schema.enum) {
         return { ...base, kind: 'select', options: schema.enum.map((value) => ({ id: value, label: field.optionLabels?.[value] ?? value })) };

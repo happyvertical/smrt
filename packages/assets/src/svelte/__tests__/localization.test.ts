@@ -494,7 +494,7 @@ it('exports every reachable code-owned generated field label and declared help w
     assets: { labels: 47, descriptions: 26 },
     events: { labels: 60, descriptions: 21 },
     images: { labels: 25, descriptions: 16 },
-    projects: { labels: 361, descriptions: 26 },
+    projects: { labels: 465, descriptions: 58 },
     social: { labels: 103, descriptions: 22 },
     support: { labels: 330, descriptions: 15 },
     video: { labels: 323, descriptions: 125 },
@@ -564,6 +564,16 @@ it('exports every reachable code-owned generated field label and declared help w
   }
   const en = messages('en');
   const es = messages('es');
+  const parentHelp = 'projects.fields.Project.parentId.description';
+  const boardConnection = 'projects.fields.ProjectBoard.tokenConfigKey.label';
+  expect([en[parentHelp], es[parentHelp]]).toEqual([
+    'The larger project this project belongs to, if any.',
+    'El proyecto más amplio al que pertenece este proyecto, si lo hay.',
+  ]);
+  expect([en[boardConnection], es[boardConnection]]).toEqual([
+    'Connection setting',
+    'Ajuste de conexión',
+  ]);
   const requestTitle = 'projects.fields.DevelopmentRequest.title.label';
   const requestWithdrawn =
     'projects.fields.DevelopmentRequest.status.values.withdrawn.label';

@@ -1,10 +1,98 @@
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { expect, test } from '@playwright/test';
+import { expect, type Locator, test } from '@playwright/test';
 
 const PRESETS = ['material', 'glass', 'studio', 'smrt', 'happyvertical', 'native'];
 const DESKTOP = { width: 1280, height: 900 };
 const PHONE = { width: 375, height: 812 };
+const ready = '[data-testid="theme-gallery"][data-ready="true"]';
+const offsetHeight = (locator: Locator) =>
+  locator.evaluate((element) => (element as HTMLElement).offsetHeight);
+const fontSize = (locator: Locator) =>
+  locator.evaluate((element) =>
+    Number.parseFloat(getComputedStyle(element).fontSize),
+  );
+
+for (const preset of PRESETS) {
+  test(`theme gallery desktop density geometry ${preset}`, async ({ page }, testInfo) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+
+    async function measure(density: 'comfortable' | 'compact') {
+      await page.goto(`/theme-gallery?theme=${preset}&scheme=dark&density=${density}`);
+      await expect(page.locator(ready)).toBeVisible();
+      await expect(page.locator('[data-smrt-component="ThemeProvider"]')).toHaveAttribute(
+        'data-density',
+        density,
+      );
+      await page.evaluate(() => document.fonts.ready);
+
+      const button = page.getByRole('button', { name: 'Save', exact: true });
+      const input = page.locator('input[name="name"]');
+      const select = page.locator('select[name="role"]');
+      const row = page.getByRole('table', { name: 'Quarterly accounts' }).locator('tbody tr').first();
+      const card = page.locator(`${ready} [data-smrt-component="Card"]`);
+      const nav = page.locator('a[href="/theme-gallery"]:visible').first();
+
+      const [
+        buttonHeight,
+        inputHeight,
+        selectHeight,
+        rowHeight,
+        bodySize,
+        copySize,
+        cardHeight,
+        navHeight,
+        controlFonts,
+      ] = await Promise.all([
+        offsetHeight(button),
+        offsetHeight(input),
+        offsetHeight(select),
+        offsetHeight(row),
+        fontSize(page.locator('body')),
+        fontSize(page.getByText(/^Body copy shows/)),
+        offsetHeight(card),
+        offsetHeight(nav),
+        Promise.all([button, input, select].map(fontSize)),
+      ]);
+      return {
+        button: buttonHeight,
+        input: inputHeight,
+        select: selectHeight,
+        row: rowHeight,
+        body: bodySize,
+        copy: copySize,
+        card: cardHeight,
+        nav: navHeight,
+        controlFonts,
+      };
+    }
+
+    const comfortable = await measure('comfortable');
+    const compact = await measure('compact');
+    await testInfo.attach('density-geometry', {
+      body: JSON.stringify({ preset, comfortable, compact }),
+      contentType: 'application/json',
+    });
+
+    for (const [density, size] of Object.entries({ comfortable, compact })) {
+      expect(size.button, `${density} button height`).toBeGreaterThan(0);
+      expect(size.button, `${density} button and input alignment`).toBe(size.input);
+      expect(size.button, `${density} button and select alignment`).toBe(size.select);
+    }
+
+    expect(Math.abs(compact.button - 32), 'compact control height').toBeLessThanOrEqual(2);
+    expect(Math.abs(compact.row - 36), 'compact table row height').toBeLessThanOrEqual(2);
+    expect(compact.body, 'compact body font size').toBe(14);
+    expect(compact.copy, 'compact gallery copy font size').toBe(14);
+    expect(compact.controlFonts, 'compact control font sizes').toEqual([14, 14, 14]);
+    expect(compact.nav, 'compact navigation row height').toBeGreaterThanOrEqual(28);
+    expect(compact.nav, 'compact navigation row height').toBeLessThanOrEqual(30);
+    expect(compact.card, 'compact card height').toBeLessThan(comfortable.card);
+    expect(compact.button).toBeLessThan(comfortable.button);
+    expect(compact.row).toBeLessThan(comfortable.row);
+    expect(compact.body).toBeLessThan(comfortable.body);
+  });
+}
 
 /**
  * Baselines are Chromium-on-macOS (`*-darwin.png`, Playwright's default

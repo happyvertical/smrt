@@ -48,11 +48,28 @@
 // module loads below. See __smrt-register__.ts for issue #1132 context.
 import './__smrt-register__.js';
 
+export {
+  WorkItemAssignment,
+  WorkItemAssignmentCollection,
+  WorkItemClaim,
+  WorkItemClaimCollection,
+} from './claims/models.js';
+export {
+  assertWorkItemClaimAllowsMove,
+  type WorkItemAssignmentTarget,
+  type WorkItemClaimActor,
+  WorkItemClaimError,
+  type WorkItemClaimFence,
+  type WorkItemClaimOperation,
+  type WorkItemClaimsOptions,
+  WorkItemClaimsService,
+} from './claims/service.js';
 // Export collections
 export { CommentCollection } from './collections/Comments';
 export { DevelopmentRequestHistoryCollection } from './collections/DevelopmentRequestHistories';
 export { DevelopmentRequestCollection } from './collections/DevelopmentRequests';
 export { IssueCollection } from './collections/Issues';
+export { ProjectBoardCollection } from './collections/ProjectBoards.js';
 export { ProjectDecisionCollection } from './collections/ProjectDecisions';
 export { ProjectGovernanceEventCollection } from './collections/ProjectGovernanceEvents';
 export { ProjectIntegrationAuditCollection } from './collections/ProjectIntegrationAudits';
@@ -65,6 +82,7 @@ export { ProjectCollection } from './collections/Projects';
 export { ProjectWaitingItemCollection } from './collections/ProjectWaitingItems.js';
 export { PullRequestCollection } from './collections/PullRequests';
 export { RepositoryCollection } from './collections/Repositories';
+export { WorkItemCollection } from './collections/WorkItems';
 export { ManagedProjectClient } from './managed-client';
 // Major-units → integer minor-units migration (#2401)
 export {
@@ -73,6 +91,16 @@ export {
   PROJECTS_MONEY_MINOR_UNITS_BACKFILL,
   preflightProjectsMoneyMinorUnits,
 } from './migrations/moneyMinorUnits.js';
+export {
+  migrateProjectBoards,
+  PROJECT_BOARDS_BACKFILL,
+} from './migrations/projectBoards.js';
+export {
+  type MigrateWorkItemsOptions,
+  migrateWorkItems,
+  WORK_ITEMS_BACKFILL,
+  type WorkItemsBackfillResult,
+} from './migrations/workItems';
 // Export models
 export { Comment, type CommentOptions } from './models/Comment';
 export {
@@ -93,6 +121,10 @@ export {
 } from './models/Issue';
 export { Label, type LabelOptions } from './models/Label';
 export { Project, type ProjectOptions } from './models/Project';
+export {
+  ProjectBoard,
+  type ProjectBoardOptions,
+} from './models/ProjectBoard.js';
 export {
   ProjectDecision,
   type ProjectDecisionOptions,
@@ -131,8 +163,20 @@ export {
   type ProjectWaitingItemOptions,
 } from './models/ProjectWaitingItem.js';
 export { PullRequest, type PullRequestOptions } from './models/PullRequest';
-export { Repository, type RepositoryOptions } from './models/Repository';
+export {
+  Repository,
+  type RepositoryOptions,
+  type RepositoryRemoteCreateOperation,
+  RepositoryRemoteCreateReconciliationError,
+} from './models/Repository';
+// The generated manifest imports this abstract superclass during registration.
+export { RepositoryDiscussion } from './models/RepositoryDiscussion';
 export * from './models/service-evidence.js';
+export { WorkItem, type WorkItemOptions } from './models/WorkItem';
+export * from './models/WorkItemEvent';
+export * from './models/WorkItemOrigin';
+export { WorkItemRequest } from './models/WorkItemRequest.js';
+export * from './models/WorkItemWatch';
 export type { ProjectBoardMoveIntent } from './project-board-types.js';
 export type {
   ProjectContextReference,
@@ -155,6 +199,26 @@ export type {
   ProjectQuestionStatus,
 } from './project-governance-types.js';
 export { PROJECT_QUESTION_OTHER_OPTION_ID } from './project-governance-types.js';
+export { withProjectTypeRegistry } from './project-type-scope.js';
+export {
+  createDefaultProjectTypeRegistry,
+  createProjectTypeRegistry,
+  JOB_PROJECT_TYPE,
+  PROJECT_QUESTIONS_RECIPE_ID,
+  type ProjectCapability,
+  type ProjectCapabilityOperation,
+  type ProjectCapabilityOverrides,
+  type ProjectRecipeMount,
+  type ProjectTab,
+  type ProjectType,
+  type ProjectTypeAccess,
+  type ProjectTypeConfiguration,
+  type ProjectTypeDeclarations,
+  type ProjectTypePermit,
+  type ProjectTypeRegistry,
+  type ProjectTypeSelection,
+  type ResolvedProjectType,
+} from './project-types.js';
 export { issueIncorporateFeedbackPrompt } from './prompts';
 export {
   inferProjectQuestionMediaKind,
@@ -218,6 +282,7 @@ export type {
   ProjectIntegrationStatus,
   ProjectItem,
   ProjectKind,
+  ProjectLifecycleState,
   ProjectProviderType,
   ProjectRepositoryRole,
   ProjectStatus,
@@ -240,6 +305,28 @@ export type {
   UpdateIssueInput,
   User,
 } from './types';
-export { PROJECT_KINDS, PROJECT_REPOSITORY_ROLES } from './types';
+export {
+  PROJECT_KINDS,
+  PROJECT_LIFECYCLE_STATES,
+  PROJECT_REPOSITORY_ROLES,
+} from './types';
 // Export UI metadata
 export { PROJECTS_MODULE_META, PROJECTS_UI_SLOTS } from './ui';
+export {
+  createWorkItemSurface,
+  type WorkItemSurfaceOptions,
+} from './work-item-surface/surface.js';
+export * from './work-items/attention.js';
+export {
+  type CreateWorkItemInput,
+  type WorkItemCreateOptions,
+  WorkItemCreateService,
+} from './work-items/create.js';
+export * from './work-items/external.js';
+export * from './work-items/queue.js';
+export {
+  WorkItemAccessDenied,
+  type WorkItemCaller,
+  WorkItemRequestConflict,
+} from './work-items/requests.js';
+export * from './workflows/index.js';

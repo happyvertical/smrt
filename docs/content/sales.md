@@ -102,9 +102,9 @@ The execution flow is:
 1. Store the exact generated source document as a tenant-scoped Asset and
    create an idempotent `AgreementExecution`.
 2. Send through the injected provider. Credentials remain in the provider;
-   SMRT stores only an optional secret-store reference.
+   smrt stores only an optional secret-store reference.
 3. Pass the exact webhook body and signature header to `ingestWebhook()`.
-   The SDK adapter verifies authenticity/freshness before SMRT writes an
+   The SDK adapter verifies authenticity/freshness before smrt writes an
    append-only, replay-deduped `AgreementExecutionEvent`.
 4. On verified completion, retrieve both the signed document and audit trail,
    verify their SDK SHA-256 values, store them as Assets, and create one

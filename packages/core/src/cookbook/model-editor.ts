@@ -108,6 +108,8 @@ export interface AppModelEditorOptions {
   catalog: EngineCatalog;
   store?: AppModelHistoryStore;
   authorize(context: AppModelEditContext): boolean | Promise<boolean>;
+  /** Apply the host's composition policy to imports and history restores. */
+  admitComposition?(before: Cookbook, after: Cookbook): void;
   /** Publish the cookbook/manifest projection to the host's existing engine and transports. */
   publish?(snapshot: AppModelSnapshot): void | Promise<void>;
   /**
@@ -1634,6 +1636,7 @@ async function openAppModelEditor(
       )?.before;
     }
     if (!target) return;
+    options.admitComposition?.(doc, target);
     const models = target.models;
     const lists = new Set(
       Object.keys(models?.lists ?? {}).map(
@@ -1911,6 +1914,7 @@ async function openAppModelEditor(
           throw new Error('UNKNOWN_MODEL_EDIT');
       }
       next = checked(next);
+      options.admitComposition?.(before, next);
       // Project the candidate's navigation before anything is journalled: a
       // document it cannot render must not become a pending revision.
       try {

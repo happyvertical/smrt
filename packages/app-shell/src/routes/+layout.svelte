@@ -52,13 +52,16 @@ const initialAppearance = $derived(
         preset: data.appearance.preset,
         colorScheme: data.appearance.colorScheme,
         palettePick: data.appearance.palette,
+        density: data.appearance.densitySaved
+          ? data.appearance.density
+          : undefined,
       }
     : undefined,
 );
 // The element is assembled from pieces: a literal closing script tag inside a
 // component's script block would end it.
 const lookScript = $derived(
-  `<${'script'}>${themeScript({ preset: data.appearance.preset, defaultColorScheme: data.appearance.colorScheme, palette: data.appearance.defaultPalette, initialAppearance })}</${'script'}>`,
+  `<${'script'}>${themeScript({ preset: data.appearance.preset, defaultColorScheme: data.appearance.colorScheme, defaultDensity: data.appearance.density, palette: data.appearance.defaultPalette, initialAppearance })}</${'script'}>`,
 );
 const localeStore = setI18nContext(createI18nContext(untrack(() => data.i18n)));
 const shellT = localeStore.t;
@@ -321,6 +324,7 @@ onMount(() => {
   i18n={data.i18n}
   preset={data.appearance.preset}
   colorScheme={data.appearance.colorScheme}
+  density={data.appearance.density}
   palette={data.appearance.defaultPalette}
   {initialAppearance}
   loadThemeFontStylesheet={(name) => name === 'happyvertical-fonts.css'

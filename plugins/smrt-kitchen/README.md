@@ -1,12 +1,17 @@
 # smrt-kitchen: the local Kitchen plugin
 
-Plan a business app in conversation, then create the project on your machine.
+Choose Kitchen when you want to compose an app from smrt recipes or a
+Cookbook, validate the plan, and scaffold into a confirmed folder.
 Your own ChatGPT, Codex or Claude does the reasoning. This plugin adds a
 **local** tool server (`smrt kitchen mcp`, over stdio) that holds the plan and
 makes the changes, and a skill that tells the assistant how to run the
 interview. It needs no separate model, API key, hosted endpoint or browser key
 storage, and nothing leaves your machine except package-manifest lookups
 against the npm registry.
+
+Use [SMRT architecture discovery](../../agents/architecture-discovery.md) for
+freeform design and package-fit questions. For routine changes to an existing
+app, start with its local code and guidance.
 
 Tracked in happyvertical/smrt#3752 (epic #3747). The hosted, public-directory
 version is deferred in #3751.
@@ -18,7 +23,7 @@ plugins/smrt-kitchen/
   plugin.json              portable Agent Plugins manifest (+ extensions.com.openai.interface)
   mcp.json                 stdio server: npx -y @happyvertical/smrt-cli@>=0.55.11 <1 kitchen mcp
   skills/kitchen/SKILL.md  the workflow: interview, pick a cookbook, refine, validate, apply
-  assets/                  logo and composer icon (downscaled from smrt-logo.png)
+  assets/                  logo and composer icon (written by brand/generate.mjs)
   .claude-plugin/plugin.json   Claude Code overlay (points at mcp.json)
 .agents/plugins/marketplace.json     repo marketplace (ChatGPT desktop app, Codex)
 .claude-plugin/marketplace.json      Claude Code marketplace (also read by the ChatGPT desktop app)
@@ -78,8 +83,9 @@ the bridge is running, so use that port only for the trusted local Planner.
 
 ## Install
 
-Add `--template <local path>` to the server `args` in `mcp.json` if you want to
-create projects from a local template instead of `github:happyvertical/smrt-start`.
+The server uses the CLI-bundled SvelteKit template by default. Set
+`--template <local path or git URL>` in the server `args` in `mcp.json` to
+choose a different template. See the [SMRT app starter guide](../../agents/start-app.md).
 
 ### ChatGPT desktop app (Work mode / Codex)
 
@@ -108,16 +114,15 @@ Personal marketplace:
    ```
 
 3. Restart the ChatGPT desktop app, open the Plugins Directory, choose the
-   `Personal` source and install **SMRT Kitchen**.
+   `Personal` source and install **smrt Kitchen**.
 
 Or use this repository's marketplace: with the repository checked out and
 opened as the project, `.agents/plugins/marketplace.json` lists the plugin from
-`./plugins/smrt-kitchen`. Restart the app and pick the `SMRT` source.
+`./plugins/smrt-kitchen`. Restart the app and pick the `smrt` source.
 `.claude-plugin/marketplace.json` is also read by the app, so the plugin may
 appear under both sources; install it from either.
 
-Then start a new chat and try the default prompt "Use SMRT Kitchen to plan an app
-for my bakery."
+Then start a new chat and try the default prompt "Use smrt Kitchen to plan my bakery app from recipes."
 
 ### Codex CLI
 
@@ -172,7 +177,7 @@ plugin files against the Agent Plugins schemas.
 
 Manual (desktop app), the maintainer's checklist:
 
-1. Install as above, restart, and confirm **SMRT Kitchen** shows in the Plugins
+1. Install as above, restart, and confirm **smrt Kitchen** shows in the Plugins
    Directory with its icon and default prompts.
 2. In a new chat, run the default prompt. Confirm the assistant calls
    `list_cookbooks` / `start_plan` and that the host lists the `smrt-kitchen`
@@ -233,7 +238,7 @@ Vite preview continues to provide immediate HMR while editing source files.
 If the Planner HTML was missing when the server started, restart the host once
 after building it so the UI resource and reload tool are registered.
 
-1. Call `kitchen_ui_smoke`. A compatible desktop host should show “SMRT Kitchen”
+1. Call `kitchen_ui_smoke`. A compatible desktop host should show “smrt Kitchen”
    and “Local MCP App resource rendered.” This is only a render capability check.
 2. Call `start_plan`, then `render_plan` with the returned `planId`. The second
    tool renders the existing Planner from the self-contained local HTML.

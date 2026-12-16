@@ -1,8 +1,8 @@
-# s-m-r-t Workbench Host
+# smrt Workbench Host
 
 Private SvelteKit host bundled inside `@happyvertical/smrt-workbench`.
 
-Run the public launcher from the s-m-r-t workspace or a consumer project:
+Run the public launcher from the smrt workspace or a consumer project:
 
 ```bash
 smrt workbench dev

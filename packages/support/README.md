@@ -1,6 +1,6 @@
 # @happyvertical/smrt-support
 
-AI-first, channel-neutral Support Cases for s-m-r-t. Chat messages and email can
+AI-first, channel-neutral Support Cases for smrt. Chat messages and email can
 create or join one tenant-scoped case, while the package owns lifecycle,
 routing, service targets, escalation, human handoff, and auditable service time.
 

@@ -127,7 +127,7 @@ export function printApplyResult(
   for (const [name, range] of Object.entries(plan.keptDependencies)) {
     log(`  = ${name}@${range} (already declared)`);
   }
-  log(`  smrt.cookbook.json: ${plan.config}`);
+  log(`  ${plan.configFile}: ${plan.config}`);
   if (result.dryRun && plan.config !== 'unchanged')
     log(JSON.stringify({ cookbookDiff: plan.cookbookDiff }, null, 2));
   log('\nNext steps:');

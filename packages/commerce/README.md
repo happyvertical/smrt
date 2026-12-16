@@ -1,6 +1,6 @@
 # @happyvertical/smrt-commerce
 
-Commerce models for the s-m-r-t framework. Covers customers, vendors, contracts (10 STI types), invoices with ledger integration, payments, and fulfillment tracking.
+Commerce models for the smrt framework. Covers customers, vendors, contracts (10 STI types), invoices with ledger integration, payments, and fulfillment tracking.
 
 ## Installation
 
@@ -60,8 +60,8 @@ await withTenant({ tenantId }, async () => {
     unitPrice: 10000, // $100.00
   });
 
-  // Issuing freezes the money snapshot; then recognize revenue (creates a
-  // balanced journal in smrt-ledgers from the frozen facts).
+  // After confirming the invoice was sent to the customer, record the send.
+  // Issuing freezes the money snapshot used by the balanced revenue journal.
   const issued = await invoices.get({ id: invoice.id }, { cache: false });
   issued.markSent();
   await issued.save();
@@ -87,6 +87,19 @@ await withTenant({ tenantId }, async () => {
   });
 });
 ```
+
+## Invoice delivery
+
+For app-managed email, use `PersonaMessagingService.send()` from
+`@happyvertical/smrt-messages` with the tenant's configured customer email
+route. Wait for `result.delivery.success` before recording the send. The
+[outbound messaging guide](https://github.com/happyvertical/smrt/blob/main/docs/knowledge/intents/outbound-messages.md)
+covers routing and permissions.
+
+Once the invoice has been sent successfully, call `invoice.markSent()` and
+`await invoice.save()` to persist the send time. For a partially or fully paid
+invoice, this preserves its payment status. If sending fails, skip this status
+update.
 
 ## Commercial money calculator
 

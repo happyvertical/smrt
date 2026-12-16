@@ -1,5 +1,7 @@
 # @happyvertical/smrt-core
 
+[Start here for SMRT app work](https://github.com/happyvertical/smrt/blob/main/agents/start-app.md) for starter, Cookbook, and shell orientation.
+
 ORM, registry, schema/code generation, AI, and DispatchBus.
 Read the module for the subsystem being edited; root AGENTS covers shared model
 and repository rules.

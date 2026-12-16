@@ -1,9 +1,27 @@
-import { chmodSync } from 'node:fs';
+import { chmodSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
 import { defineConfig } from 'vite';
 import { declarations } from '../../scripts/declarations.js';
+import {
+  loadPinnedSdkCatalog,
+  PACKAGED_SDK_CATALOG,
+} from './src/knowledge/sdk-catalog.js';
 
 const packageDir = resolve(__dirname);
+
+function shipSdkCatalog() {
+  const input = loadPinnedSdkCatalog(
+    new URL(
+      'src/knowledge/sdk-catalog-data/',
+      pathToFileURL(resolve(packageDir, 'package.json')),
+    ),
+  );
+  if (input.status !== 'available') {
+    throw new Error(`The pinned SDK catalog is invalid: ${input.diagnostic}`);
+  }
+  writeFileSync(resolve(packageDir, 'dist', PACKAGED_SDK_CATALOG), input.bytes);
+}
 
 export default defineConfig({
   plugins: [
@@ -11,6 +29,7 @@ export default defineConfig({
       name: 'smrt-dev-mcp-executable-entrypoint',
       writeBundle() {
         chmodSync(resolve(packageDir, 'dist/index.js'), 0o755);
+        shipSdkCatalog();
       },
     },
     declarations({ packageDir: __dirname }),

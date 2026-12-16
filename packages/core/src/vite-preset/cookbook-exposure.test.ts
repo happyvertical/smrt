@@ -128,6 +128,20 @@ describe('cookbook-driven hosting of consumed package models (#3749)', () => {
 
   afterEach(() => rmSync(root, { recursive: true, force: true }));
 
+  it('distinguishes missing exposure from explicitly hosting no models', async () => {
+    const options = {
+      packages: [PKG],
+      projectRoot: root,
+      requireExposure: true,
+    };
+    await expect(smrt(options)).rejects.toThrow(
+      'No hosted model exposure configured',
+    );
+    await expect(smrt({ ...options, expose: [] })).resolves.toBeDefined();
+    writeCookbook();
+    await expect(smrt(options)).resolves.toBeDefined();
+  });
+
   describe('resolveCookbookHostedObjects', () => {
     it('is empty without a cookbook', () => {
       expect(resolveCookbookHostedObjects(root, [PKG])).toEqual([]);

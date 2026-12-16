@@ -136,6 +136,10 @@ export const OVERRIDE_HOOKS = new Set([
   '--smrt-admin-shell-tenant-gap',
   // Host sizing (#4416): unset keeps the viewport-tall shell.
   '--smrt-admin-shell-block-size',
+  // Phone chrome tracks AdminShell sets on its own element; embedded packages
+  // (contextual Help) read them to stay clear of the bars, unset means no chrome.
+  '--smrt-admin-shell-phone-top-size',
+  '--smrt-admin-shell-phone-bar-track',
   '--smrt-shell-title-font-family',
   '--smrt-control-hit-size',
   '--smrt-popover-panel-padding',

@@ -160,15 +160,18 @@ export function getElement(): HTMLSelectElement | null {
     box-sizing: border-box;
     display: block;
     width: 100%;
-    padding: calc(0.5rem * var(--smrt-control-padding-scale)) 2rem calc(0.5rem * var(--smrt-control-padding-scale)) 0.75rem;
+    padding: calc(var(--smrt-spacing-2) * var(--smrt-control-padding-scale)) 2rem calc(var(--smrt-spacing-2) * var(--smrt-control-padding-scale)) 0.75rem;
     cursor: pointer;
   }
   .smrt-select__root:disabled {
     cursor: not-allowed;
   }
-  @media (max-width: 48rem) {
+  @media (pointer: coarse) {
     .smrt-select__root {
-      min-height: 2.75rem;
+      --smrt-select-responsive-min: max(
+        var(--smrt-coarse-control-target-min),
+        var(--smrt-compact-control-target-min)
+      );
     }
   }
   .smrt-select__root[data-density='touch'] {
@@ -178,7 +181,11 @@ export function getElement(): HTMLSelectElement | null {
     --smrt-select-target-min: 0px;
   }
   .smrt-select__root {
-    min-height: max(var(--smrt-control-height), var(--smrt-select-target-min, var(--smrt-control-target-min)));
+    min-height: max(
+      var(--smrt-control-height),
+      var(--smrt-select-responsive-min, 0rem),
+      var(--smrt-select-target-min, var(--smrt-control-target-min))
+    );
   }
 }
 @layer smrt.theme {

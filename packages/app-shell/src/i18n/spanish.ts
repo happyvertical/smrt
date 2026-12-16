@@ -512,16 +512,29 @@ export const spanishMessages = {
     'Puedes consultar los registros de {model}. Si necesitas añadir un registro, pídeselo al propietario.',
   'app_shell.appearance.colour': 'Color',
   'app_shell.appearance.colour_default': 'Predeterminado',
+  'app_shell.appearance.colour_default_help':
+    'La opción predeterminada usa el color del producto.',
+  'app_shell.appearance.palette_blue': 'Azul',
+  'app_shell.appearance.palette_violet': 'Violeta',
+  'app_shell.appearance.palette_teal': 'Verde azulado',
+  'app_shell.appearance.palette_green': 'Verde',
+  'app_shell.appearance.palette_orange': 'Naranja',
+  'app_shell.appearance.palette_rose': 'Rosa',
   'app_shell.appearance.colour_fixed':
     'El aspecto HappyVertical mantiene sus propios colores.',
   'app_shell.appearance.theme': 'Aspecto',
   'app_shell.appearance.scheme': 'Claro u oscuro',
+  'app_shell.appearance.theme_label': 'Tema',
+  'app_shell.appearance.mode_label': 'Modo',
   'app_shell.appearance.light': 'Claro',
   'app_shell.appearance.dark': 'Oscuro',
   'app_shell.appearance.system': 'Igual que mi equipo',
   'app_shell.appearance.intro':
     'Elige un aspecto. Puedes cambiarlo cuando quieras en Ajustes.',
   'app_shell.appearance.title': 'Apariencia',
+  'app_shell.appearance.density': 'Densidad',
+  'app_shell.appearance.density_comfortable': 'Cómoda',
+  'app_shell.appearance.density_compact': 'Compacta',
   'app_shell.page.choose_a_look': 'Elige un aspecto',
   'app_shell.welcome.continue': 'Continuar',
   'app_shell.welcome.steps': 'Pasos de bienvenida',
@@ -1996,4 +2009,11 @@ export const spanishMessages = {
   'app_shell.count.new_workbook_sale_other': '{count} ventas nuevas',
   'app_shell.count.workbook_sale_item_one': '{count} artículo',
   'app_shell.count.workbook_sale_item_other': '{count} artículos',
+  'app_shell.transaction_detail.record_fields': 'Campos del registro',
+  'app_shell.transaction_print.invoice_note': 'Emisión y pago sin verificar',
+  'app_shell.transaction_print.purchase_order_note': 'Emisión sin verificar',
+  'app_shell.transaction_detail.remove_view':
+    'Quitar la vista de transacción de {model}',
+  'app_shell.transaction_detail.configure':
+    'Configurar la vista de transacciones para {model}',
 };

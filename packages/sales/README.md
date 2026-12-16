@@ -1,6 +1,6 @@
 # @happyvertical/smrt-sales
 
-Provider-neutral sales operations for s-m-r-t: agreement execution, CRM, referral
+Provider-neutral sales operations for smrt: agreement execution, CRM, referral
 intake and attribution, a neutral commissions core, and reusable Svelte
 surfaces. It is one installable package with subpaths that keep consumers scoped
 to the modules they use.
@@ -339,7 +339,7 @@ blocked on [SDK DuckDB connection visibility #1452](https://github.com/happyvert
 SQLite governance is also refused before opening because same-process recovery
 from BUSY invalidation has not been proven for this workflow. Previous SQLite
 behavioral tests are investigation evidence, not a supported runtime claim.
-Follow-up validation is tracked in [s-m-r-t #4269](https://github.com/happyvertical/smrt/issues/4269).
+Follow-up validation is tracked in [smrt #4269](https://github.com/happyvertical/smrt/issues/4269).
 
 ## Localization
 

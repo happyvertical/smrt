@@ -55,7 +55,7 @@ describe('generated project metadata', () => {
   });
 
   it('pins generated apps to the SQL cohort used by native operation transactions', () => {
-    expect(packageJson.dependencies['@happyvertical/sql']).toBe('0.123.0');
+    expect(packageJson.dependencies['@happyvertical/sql']).toBe('0.124.3');
   });
 
   it('publishes the gnode configuration needed by installed consumers', () => {

@@ -80,7 +80,7 @@ delegate its verified result to an authorized server action. Build it with
 
 Auth components display safe, registered `users.auth.*` messages when an
 adapter rejects; callback diagnostics are never rendered. Configure these
-messages through the s-m-r-t UI i18n context. Existing error and success feedback
+messages through the smrt UI i18n context. Existing error and success feedback
 updates when the locale changes, preserving form drafts without repeating the
 auth action. Default English messages are registered by the auth module.
 
@@ -190,7 +190,7 @@ await resolver.hasPermission(user.id, tenant.id, 'articles.create');
 
 ### Manifest-derived permission catalog
 
-s-m-r-t objects now contribute permissions automatically based on their public
+smrt objects now contribute permissions automatically based on their public
 surface area.
 
 ```typescript
@@ -310,7 +310,7 @@ Guest callers (#5196) are configured beside them under `permissions.guest`
 guests. See [agents/permissions.md](agents/permissions.md#guest-callers-5196).
 
 Custom permissions merge with manifest-derived permissions by slug. If the same
-slug is registered with conflicting metadata, s-m-r-t throws so the mismatch is
+slug is registered with conflicting metadata, smrt throws so the mismatch is
 visible early.
 
 ### Runtime permission registration
@@ -344,7 +344,7 @@ try {
 
 ### Postgres RLS enforcement
 
-For Postgres, s-m-r-t can generate and apply row-level security policies directly
+For Postgres, smrt can generate and apply row-level security policies directly
 from the permission catalog.
 
 ```typescript
@@ -588,7 +588,7 @@ bearer sessions report `permissionCeiling` (`null` when unscoped).
 
 ### OIDC login with Kanidm or Dex
 
-Kanidm and Dex both work through the generic s-m-r-t OIDC flow. Configure one or
+Kanidm and Dex both work through the generic smrt OIDC flow. Configure one or
 more providers under `packages.users.auth.oidc.providers`, then add login and
 callback route handlers.
 
@@ -686,8 +686,8 @@ JWKS-signed ID token, falling back to the OIDC UserInfo endpoint when the ID
 token omits required profile claims like `email`. Temporary transaction cookies
 are HMAC-signed with the provider `clientSecret` when present; public clients
 can pass `transactionCookieSecret` to the route helpers. On success it creates
-or reuses a s-m-r-t `Profile`, links an `OidcIdentity`, creates or reuses a `User`,
-records `lastLoginAt`, and sets the standard s-m-r-t session cookie.
+or reuses a smrt `Profile`, links an `OidcIdentity`, creates or reuses a `User`,
+records `lastLoginAt`, and sets the standard smrt session cookie.
 
 RFC 9207 authorization-response issuer validation uses exact string comparison
 against the discovered issuer before an authorization code or provider error is
@@ -755,7 +755,7 @@ global `Person` for a verified email; resolver reuse is rejected unless
 `null` still rejects login, a supplied Profile must be the already-linked
 Profile and cannot rebind it, and stable-link owner/canonical-Person checks
 still apply. The resolver receives a separate frozen claims snapshot; retry
-locks, identity lookups, and persistence retain s-m-r-t's immutable internal
+locks, identity lookups, and persistence retain smrt's immutable internal
 snapshot.
 
 An invitation or approval workflow that pre-provisions both the canonical
@@ -794,7 +794,7 @@ The authorizer runs after protocol validation and inside the provisioning
 transaction. It receives frozen normalized claims, the transaction-bound `db`,
 and a `UserCollection` bound to that same transaction. Return both selected
 objects only after application authorization; `undefined` uses the fail-closed
-default and `null` rejects. s-m-r-t reloads and verifies the selected IDs rather
+default and `null` rejects. smrt reloads and verifies the selected IDs rather
 than trusting the returned objects: `email_verified` must be exactly `true`,
 the Profile must be the unique canonical global `Person` for the claim email,
 exactly one User must own it, and that User must have the same normalized email.
@@ -805,7 +805,7 @@ writes must use only the supplied handles and be idempotent. Supplying both
 the same Profile.
 
 When userinfo supplies a missing email, its `email_verified` value travels with
-that email as one source-bound pair. s-m-r-t never borrows a verification flag
+that email as one source-bound pair. smrt never borrows a verification flag
 from the ID token for a userinfo address, or from userinfo for an ID-token
 address.
 
@@ -831,9 +831,9 @@ email claims on independent database handles. SQLite and DuckDB also acquire a
 database-URL transaction lock because one adapter cannot safely overlap
 unrelated root transactions; PostgreSQL deadlock and serialization failures use
 a bounded transaction retry. Owner-authorized binding uses the same contract:
-pass the DuckDB root handle and let s-m-r-t serialize the callback transaction.
+pass the DuckDB root handle and let smrt serialize the callback transaction.
 New OIDC Profiles use non-semantic unique slugs,
-so equal IdP display names cannot overwrite one another through s-m-r-t's
+so equal IdP display names cannot overwrite one another through smrt's
 natural-key upsert.
 Existing installations must run `smrt db:status`, `smrt db:migrate`, then
 `smrt db:status` before deploying this users version; legacy identities reserve
@@ -940,7 +940,7 @@ provisioning and binds identities itself:
   lock linking uses; another OIDC identity of the same Profile counts, and the
   app's callback answers for everything else (it must not count OIDC identities).
 
-With `postgresRls: true`, s-m-r-t opens a request-scoped Postgres transaction,
+With `postgresRls: true`, smrt opens a request-scoped Postgres transaction,
 loads the session, resolves permissions, and sets session variables used by the
 generated RLS helpers:
 
@@ -1984,7 +1984,7 @@ rejects foreign-tenant profiles. Members returned from enrollment and status cha
 are rebound to the caller's database so subsequent saves do not reuse a completed
 transaction's connection. Saves still require the appropriate tenant context.
 
-Apply the generated s-m-r-t manifest migration before using the register; its six
+Apply the generated smrt manifest migration before using the register; its six
 new tables require no auth-membership or subscription backfill. `userId` links
 to the local `User`; `profileId` uses the cross-package reference
 `@happyvertical/smrt-profiles:Profile`. Financial evidence is an opaque
@@ -2096,6 +2096,82 @@ Trusted provisioning can pass `reservedIdentity` to
 The service applies `maxTenants`, resolves the global owner role, and inserts
 the tenant and membership with the supplied IDs. A collision aborts
 provisioning. Keep these IDs under server control.
+
+## Consent records (#6006)
+
+`ConsentRecordService` records versioned legal acceptance (terms, privacy
+policy, guardian consent) and revocable per-feature choices (for example AI
+processing of children's work) in an append-only, tenant-scoped
+`ConsentRecord` table (`users_consent_records`). The model is closed to
+generated REST, CLI and MCP; rows are written only by trusted host code. Consumers get
+the table through the package manifest: run `smrt app build` and your normal
+`db:migrate`.
+
+```ts
+import {
+  ConsentRecordService,
+  retryConsentSequenceConflict,
+} from '@happyvertical/smrt-users';
+
+// Wrap the WHOLE transaction: on a sequence conflict it rolls back and reruns.
+await retryConsentSequenceConflict(() =>
+  db.transaction(async (tx) => {
+    const user = await createOrJoinAccount(tx);
+    const consent = ConsentRecordService.create({ db: tx, transaction: 'caller' });
+    await consent.recordDocuments(
+      ['terms', 'privacy', 'guardian-consent'].map((documentId) => ({
+        tenantId: user.tenantId,
+        userId: user.id,
+        documentId,
+        version: LEGAL_VERSIONS[documentId], // server-chosen, never from the browser
+        source: 'invitation',
+      })),
+    );
+    await consent.recordFeature({
+      tenantId: user.tenantId,
+      userId: user.id,
+      featureId: 'ai-marking',
+      version: LEGAL_VERSIONS.aiMarking,
+      value: 'granted', // or 'declined'
+      source: 'invitation',
+    });
+  }),
+);
+
+// Gate: has this user accepted the current version?
+const { accepted } = await consent.documentAcceptance({
+  tenantId, userId, documentId: 'terms', version: LEGAL_VERSIONS.terms,
+});
+// Feature: later changes append a row; history is kept.
+await consent.isFeatureGranted({ tenantId, featureId: 'ai-marking' });
+```
+
+- **Subjects.** A `document` record is one user's answer to one document;
+  the latest row per `(tenant, user, document)` is in force. A `feature` record
+  is the tenant's choice, made by `userId`; the latest row per
+  `(tenant, feature)` is in force. Document values are `accepted`, `declined`,
+  `revoked`; feature values are `granted`, `declined`, `revoked`. No row means
+  the subject was never answered; the host decides what that means.
+- **Server-chosen fields.** `version`, `source`, `tenantId` and `userId` come
+  from trusted host code, never a request. `recordedAt` is set by the service.
+  `textHash` is an optional hash of the exact text shown.
+- **Immutable.** Updating or deleting a saved row throws. Change a choice by
+  appending another row.
+- **Sequence.** Each `(tenantId, subjectKey)` has a monotonic `sequence`
+  from 1, enforced by a unique index. Two concurrent appends to one subject
+  make the second fail with a unique violation; the failed transaction has
+  rolled back, so rerun the whole transaction with
+  `retryConsentSequenceConflict(work, attempts = 3)`. `isConsentSequenceConflict`
+  is the matching predicate. Retrying only the append inside a failed
+  PostgreSQL transaction cannot work.
+- **Caller-owned transaction.** `create({ db, transaction: 'caller' })` binds
+  the host executor, as `TenantInvitationService` does. The service never opens,
+  commits or nests a transaction, so appends commit or roll back with the
+  account creation. Every call names its `tenantId`; a different active tenant
+  context fails with `CONSENT_TENANT_MISMATCH`, and reads never cross tenants.
+- **Reads.** `latestForDocument`, `documentAcceptance` (true only when the
+  latest row is `accepted` for exactly the asked version), `latestForFeature`,
+  `isFeatureGranted`, `documentHistory`, `featureHistory`.
 
 ## Dependencies
 

@@ -28,28 +28,24 @@
 
 # SMRT Framework
 
-## Fix it here; do not work around it, do not file it away
+Fix broken pins, hooks, gates, generated files and package rules on the current
+branch. Follow the [drive-by rules](agents/fix-it-here.md): use a separate commit
+within the ten-line limit, record it in the PR, and keep the documented gates
+and toolchain. Explain any exception that requires a tracker issue.
 
-Broken pin, hook, gate, stale generated file, or conflicting package rule: **fix
-it in the current branch** as its own `Drive-by fixes` commit. No workarounds
-(shims, `--no-verify`, disabled gates, substitute toolchains); a validation
-command that cannot run as documented is the bug. Drive-bys within the kernel's
-ten-line envelope are mandatory; beyond it, an issue must name why the work cannot
-ship here. Full rules: [agents/fix-it-here.md](agents/fix-it-here.md).
+Read the package's `AGENTS.md` and [framework map](CONTEXT-MAP.md).
 
-pnpm/TypeScript monorepo: `@smrt()` objects generate persistence, REST, CLI, MCP,
-and AI operations. Read the package's `AGENTS.md`; see [CONTEXT-MAP.md](CONTEXT-MAP.md).
+## Architecture orientation
+
+Use [architecture discovery](agents/architecture-discovery.md) for design and
+package fit, and the [app starter guide](agents/start-app.md) for app creation
+and UI rebuilds. Choose Kitchen for explicit recipe or Cookbook composition and
+scaffolding. Start routine app changes in the local guidance and code.
 
 ## Validation
 
-`pnpm install`, `pnpm build`; package checks first, then root: `pnpm test`,
-`pnpm typecheck`, `pnpm lint`, `pnpm format-check`,
-`pnpm knowledge:check --strict --format markdown` (no `knowledge:okf` in PRs, #5705),
-`pnpm audit:policy`,
-`pnpm check:new-surface`, `pnpm check:node-roots`, and CI's standards checks
-(`pnpm check:standards`, `check:no-smrt-peers`, `check:package-dag`,
-`check:agents-chain`). Details: [agents/validation.md](agents/validation.md).
-[TESTING_STANDARD.md](TESTING_STANDARD.md) defines package release gates.
+Run the package checks, then the [root validation gates](agents/validation.md).
+See [TESTING_STANDARD.md](TESTING_STANDARD.md) for package release gates.
 
 ## Cross-package invariants
 
@@ -74,9 +70,6 @@ and AI operations. Read the package's `AGENTS.md`; see [CONTEXT-MAP.md](CONTEXT-
   application schema. Use migrations and `smrt doctor --db` / `db:status --parity`.
   Existing int4 deployments need the maintenance-window `db:migrate-int8` flow;
   parity treats int4/int8 as equivalent (CLI guidance).
-- Release automation generates changesets; never author them. Dependency
-  overrides target the advisory range; ignored GHSAs also need an
-  `audit-policy.json` record (`pnpm audit:policy`).
 
 ## Documentation and skills
 

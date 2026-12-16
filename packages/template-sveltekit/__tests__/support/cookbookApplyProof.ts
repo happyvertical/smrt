@@ -13,6 +13,7 @@ import {
   mkdtempSync,
   readFileSync,
   realpathSync,
+  renameSync,
   rmSync,
   writeFileSync,
 } from 'node:fs';
@@ -20,7 +21,11 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect } from 'vitest';
-import { applyCookbook } from '../../../cli/src/commands/cookbook/apply.js';
+import {
+  APPLICATION_CONFIG_FILE,
+  applyCookbook,
+  stageCookbookGraduation,
+} from '../../../cli/src/commands/cookbook/apply.js';
 import { resolveRecipeIndex } from '../../../cli/src/commands/cookbook/recipe-index.js';
 import {
   parseForResolution,
@@ -37,8 +42,13 @@ const boot = `
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import { join } from 'node:path';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
+import {
+  CLIENT_CAPABILITIES_META_KEY,
+  CLIENT_INFO_META_KEY,
+  PROTOCOL_VERSION_META_KEY,
+} from '@modelcontextprotocol/server';
 import { resolveLocalRuntimePaths } from '@happyvertical/smrt-app-runtime';
 const output = process.stdout.write.bind(process.stdout);
 console.log = console.info = console.warn = () => {};
@@ -55,17 +65,17 @@ try {
     assert.ok(schema.prepare('SELECT name FROM sqlite_master WHERE type = ? AND name = ?').get('table', table), table + ' was provisioned at activation');
 } finally { schema.close(); }
 const origin = 'http://127.0.0.1:4999';
-const request = async (path, cookie, body) => {
+const request = async (path, cookie, body, headers = {}) => {
   const response = await server.respond(new Request(origin + path, {
     method: body ? 'POST' : 'GET',
-    headers: cookie ? { cookie, origin, 'content-type': 'application/json' } : body ? { origin, 'content-type': 'application/json' } : {},
+    headers: { ...(cookie ? { cookie, origin, 'content-type': 'application/json' } : body ? { origin, 'content-type': 'application/json' } : {}), ...headers },
     ...(body ? { body: JSON.stringify(body) } : {}),
   }), { getClientAddress: () => '127.0.0.1' });
   if (response.status === 308) {
     // Kit 3 canonical redirects can be relative to the requested URL.
     const target = new URL(response.headers.get('location'), origin + path);
     assert.equal(target.origin, origin, 'canonical redirect stays same-origin');
-    return request(target.pathname + target.search, cookie, body);
+    return request(target.pathname + target.search, cookie, body, headers);
   }
   return response;
 };
@@ -79,43 +89,45 @@ assert.equal(claimed.status, 302);
 const cookie = claimed.headers.getSetCookie().map(value => value.split(';')[0]).join('; ');
 assert.ok(cookie);
 // Exercise the scaffolded first-run mounts through Fresh and the selected template.
-let onboarding = await (await request('/api/onboarding', cookie)).json();
-const change = async (action, extra = {}) => {
-  const response = await request('/api/onboarding', cookie, { action, revision: onboarding.revision, ...extra });
-  assert.equal(response.status, 200, action + ': ' + await response.clone().text());
-  onboarding = await response.json();
-};
-const approve = async (requiresOwnerApproval = true) => {
-  await change('apply');
-  if (requiresOwnerApproval) {
-  assert.equal(onboarding.approval.status, 'pending');
-  const decision = await request('/api/assistant/approvals/' + onboarding.approvalId + '/decide', cookie, { approve: true });
-  assert.equal(decision.status, 200);
-  onboarding = await (await request('/api/onboarding', cookie)).json();
-  } else {
-    assert.equal(onboarding.approvalId, null, 'empty first run uses one confirmation');
-    assert.equal(onboarding.approval, null);
-  }
-  assert.equal(onboarding.step, 'done');
-  assert.equal(onboarding.completed, true);
-};
-assert.equal(onboarding.step, 'welcome');
-assert.equal((await request('/', cookie)).headers.get('location'), '/onboarding');
-assert.equal((await request('/onboarding', cookie)).status, 200);
-await change('welcome');
-assert.equal(onboarding.step, 'ai');
-await change('skip');
-assert.equal(onboarding.step, 'template');
-await change('preview', { id: 'fresh' });
-assert.deepEqual(onboarding.preview.after, []);
-await approve(false);
-assert.equal((await request('/', cookie)).status, 200, 'Fresh home');
-assert.equal((await request('/api/customers', cookie)).status, 404, 'Fresh closes installed routes');
-await change('restart');
-await change('preview', { id: process.env.SMRT_TEST_COOKBOOK });
-assert.ok(onboarding.preview.after.length);
-assert.ok(onboarding.preview.after.every(label => !/Profile/.test(label)));
-await approve();
+if (process.env.SMRT_TEST_COMPOSITION !== 'production') {
+  let onboarding = await (await request('/api/onboarding', cookie)).json();
+  const change = async (action, extra = {}) => {
+    const response = await request('/api/onboarding', cookie, { action, revision: onboarding.revision, ...extra });
+    assert.equal(response.status, 200, action + ': ' + await response.clone().text());
+    onboarding = await response.json();
+  };
+  const approve = async (requiresOwnerApproval = true) => {
+    await change('apply');
+    if (requiresOwnerApproval) {
+    assert.equal(onboarding.approval.status, 'pending');
+    const decision = await request('/api/assistant/approvals/' + onboarding.approvalId + '/decide', cookie, { approve: true });
+    assert.equal(decision.status, 200);
+    onboarding = await (await request('/api/onboarding', cookie)).json();
+    } else {
+      assert.equal(onboarding.approvalId, null, 'empty first run uses one confirmation');
+      assert.equal(onboarding.approval, null);
+    }
+    assert.equal(onboarding.step, 'done');
+    assert.equal(onboarding.completed, true);
+  };
+  assert.equal(onboarding.step, 'welcome');
+  assert.equal((await request('/', cookie)).headers.get('location'), '/onboarding');
+  assert.equal((await request('/onboarding', cookie)).status, 200);
+  await change('welcome');
+  assert.equal(onboarding.step, 'ai');
+  await change('skip');
+  assert.equal(onboarding.step, 'template');
+  await change('preview', { id: 'fresh' });
+  assert.deepEqual(onboarding.preview.after, []);
+  await approve(false);
+  assert.equal((await request('/', cookie)).status, 200, 'Fresh home');
+  assert.equal((await request('/api/customers', cookie)).status, 404, 'Fresh closes installed routes');
+  await change('restart');
+  await change('preview', { id: process.env.SMRT_TEST_COOKBOOK });
+  assert.ok(onboarding.preview.after.length);
+  assert.ok(onboarding.preview.after.every(label => !/Profile/.test(label)));
+  await approve();
+}
 const customer = await request('/api/customers', cookie, { name: 'Maya Second Host', email: 'maya@example.test', phone: '555-0101' });
 assert.equal(customer.status, 201, await customer.clone().text());
 assert.ok(JSON.stringify(await (await request('/api/customers', cookie)).json()).includes('Maya Second Host'));
@@ -131,6 +143,10 @@ assert.equal((await request('/api/leases', cookie)).status, 404);
 const expected = JSON.parse(readFileSync(join(root, '.smrt/navigation-proof.json'), 'utf8'));
 for (const entry of expected.entries) {
   const screen = await request(entry.path, cookie);
+  if (process.env.SMRT_TEST_COMPOSITION === 'production' && entry.path.includes('/commerce/Estimate')) {
+    assert.equal(screen.status, 404, 'no generated Estimate collection page');
+    continue;
+  }
   assert.equal(screen.status, 200, entry.path);
   const body = await screen.text();
   const title = body.match(/<title>([^<]*)<[/]title>/)?.[1];
@@ -143,7 +159,7 @@ for (const entry of expected.entries) {
     assert.ok(!headings.some(label => /Profile|hash|json|authority|provenance|journal|backend|external/i.test(label)), JSON.stringify(headings));
   }
   assert.ok(!/Profile/.test(title), title);
-  assert.ok(!expected.rawNames.includes(title), title);
+  if (entry.recipeOwned) assert.ok(!expected.rawNames.includes(title), title);
 }
 
 // The cookbook overlay must retain the starter's strict locale contract.
@@ -188,9 +204,276 @@ for (const link of modelLinks) {
 }
 const sections = [...new Set([...html.matchAll(/href="(\\/s\\/[^"?#]+)"/g)].map(match => match[1]))].sort();
 assert.ok(sections.length, 'cookbook sections must be rendered');
+if (process.env.SMRT_TEST_COOKBOOK === 'bakery') {
+  const layout = expected.layout;
+  layout.items ??= {};
+  layout.items['item:commerce:Customer'] = { ...layout.items['item:commerce:Customer'], label: 'My bakery customers' };
+  if (process.env.SMRT_TEST_COMPOSITION === 'production') {
+    layout.hidden = [...new Set([...(layout.hidden ?? []), 'section:more'])];
+  }
+  const body = { layout };
+  const saved = await request('/api/cookbook/preferences', cookie, body);
+  assert.equal(saved.status, 200, await saved.clone().text());
+  assert.deepEqual((await saved.json()).saved, ['layout']);
+  assert.equal((await request('/api/cookbook/preferences', undefined, body)).status, 401);
+  if (process.env.SMRT_TEST_COMPOSITION === 'production') {
+    const tool = async (name, args) => {
+      const response = await request('/mcp', cookie, {
+        jsonrpc: '2.0', id: 1, method: 'tools/call',
+        params: {
+          name, arguments: args,
+          _meta: {
+            [PROTOCOL_VERSION_META_KEY]: '2026-07-28',
+            [CLIENT_INFO_META_KEY]: { name: 'graduation-proof', version: '1' },
+            [CLIENT_CAPABILITIES_META_KEY]: {},
+          },
+        },
+      }, { 'mcp-protocol-version': '2026-07-28', 'mcp-method': 'tools/call', 'mcp-name': name });
+      assert.equal(response.status, 200);
+      return (await response.json()).result;
+    };
+    const describe = async id => {
+      const result = await tool('recipes_describe', { id });
+      assert.equal(result.isError, undefined, JSON.stringify(result));
+      return JSON.parse(result.content[0].text).recipe;
+    };
+    const estimates = await describe('commerce.estimates');
+    assert.equal(estimates.enabled, false);
+    const renderedEstimate = (markup) => /href="[/]m[/]commerce[/]Estimate(?:[/?"#])/.test(markup);
+    assert.ok(!renderedEstimate(html), 'base layout omits the unavailable standalone Estimate');
+    const signedInPage = async () => (await request(home.headers.get('location'), cookie)).text();
+    assert.ok(!renderedEstimate(await signedInPage()), 'saved owner layout hides its standalone section');
+    const priorModelPage = (await request('/m/commerce/Estimate', cookie)).status;
+    assert.equal((await request('/api/estimates', cookie)).status, 404);
+    const refused = await tool('recipes_enable', { id: estimates.id, expectedRevision: estimates.revision });
+    const postAttemptPage = await signedInPage();
+    assert.equal(refused.isError, true, 'uncompiled Estimates must be refused; saved layout revealed Estimate: ' + renderedEstimate(postAttemptPage));
+    assert.match(refused.content[0].text, /hostedModels/);
+    assert.deepEqual(await describe(estimates.id), estimates, 'refusal preserves the composition and revision');
+    assert.equal((await request('/m/commerce/Estimate', cookie)).status, priorModelPage);
+    assert.equal((await request('/api/estimates', cookie)).status, 404);
+    assert.ok(!renderedEstimate(postAttemptPage));
+    const customers = await describe('commerce.customers');
+    const configured = await tool('recipes_configure', {
+      id: customers.id, expectedRevision: customers.revision,
+      items: [{ id: 'item:commerce:Customer', label: 'Compiled customers' }],
+    });
+    assert.equal(JSON.parse(configured.content[0].text).status, 'ok', JSON.stringify(configured));
+    assert.equal((await request('/api/customers', cookie)).status, 200);
+    assert.equal((await request('/api/products', cookie)).status, 200);
+    const moved = {
+      ...layout,
+      hidden: [...new Set([...(layout.hidden ?? []).filter(id => id !== 'section:more'), 'section:accounting'])],
+      sectionOrder: ['section:accounting', ...(layout.sectionOrder ?? []).filter(id => id !== 'section:accounting')],
+      moved: { ...layout.moved, 'item:commerce:Estimate': 'section:accounting' },
+    };
+    const savedMove = await request('/api/cookbook/preferences', cookie, { layout: moved });
+    assert.equal(savedMove.status, 200, await savedMove.clone().text());
+    assert.deepEqual((await savedMove.json()).saved, ['layout']);
+    assert.ok(!renderedEstimate(await signedInPage()), 'saved move puts the standalone link into the hidden Accounting section');
+    const accounting = await describe('ledgers.bookkeeping');
+    assert.equal(accounting.enabled, true);
+    const disable = await tool('recipes_disable', { id: accounting.id, expectedRevision: accounting.revision });
+    const hold = JSON.parse(disable.content[0].text);
+    assert.equal(hold.status, 'approval_required', JSON.stringify(disable));
+    const decision = await request('/api/assistant/approvals/' + hold.approvalId + '/decide', cookie, { approve: true });
+    assert.equal(decision.status, 200, await decision.clone().text());
+    assert.equal((await decision.json()).approval.status, 'succeeded');
+    const removed = await describe(accounting.id);
+    assert.equal(removed.enabled, false);
+    assert.equal(removed.revision, accounting.revision + 1);
+    assert.equal((await request('/api/estimates', cookie)).status, 404);
+    assert.ok(!renderedEstimate(await signedInPage()), 'removed Accounting must not reveal an uncompiled Estimate link');
+    assert.equal((await request('/api/customers', cookie)).status, 200);
+    const added = await tool('app_add_list', {
+      label: 'Reception notes',
+      fields: [{ label: 'Title', kind: 'text' }],
+      nameField: 'Title',
+      expectedRevision: removed.revision,
+    });
+    const listResult = JSON.parse(added.content[0].text);
+    assert.equal(listResult.status, 'ok', JSON.stringify(added));
+    const list = listResult.lists.find(item => item.label === 'Reception notes');
+    assert.ok(list, 'runtime-authored application list');
+    const [listPackage, listModel] = list.id.split(':');
+    const listPath = '/m/' + listPackage.split('/').at(-1).replace(/^smrt-/, '') + '/' + listModel;
+    assert.equal((await request(listPath, cookie)).status, 200, listPath);
+    const links = [...(await signedInPage()).matchAll(/href="([/]m[/][^"?#]+)"/g)]
+      .map(entry => entry[1].replace(/[/]$/, ''));
+    assert.ok(links.includes(listPath), 'runtime-authored collection appears in the signed-in shell: ' + links.join(', '));
+    const ingredients = await request('/m/products/Product/ingredients', cookie);
+    const ingredientsMarkup = await ingredients.text();
+    const landing = await request('/', cookie);
+    assert.equal(landing.status, 303);
+    const landingPath = landing.headers.get('location');
+    const landingPage = await request(landingPath, cookie);
+    assert.deepEqual(
+      {
+        ingredientsStatus: ingredients.status,
+        ingredientsList: ingredientsMarkup.includes('data-smrt-component="RecipeScreens"'),
+        landingStatus: landingPage.status,
+        staleLanding: landingPath.includes('section-accounting') || /<h1[^>]*>Section not found<[/]h1>/.test(await landingPage.text()),
+      },
+      { ingredientsStatus: 200, ingredientsList: true, landingStatus: 200, staleLanding: false },
+      'supported Ingredients screen and surviving saved home section: ' + landingPath,
+    );
+  }
+  writeFileSync(join(root, '.smrt/owner-proof.json'), JSON.stringify({ cookie, section: home.headers.get('location') }));
+}
 output(JSON.stringify({ sections }) + '\\n');
 process.exit(0);
 `;
+
+const capture = boot.split("assert.equal((await request('/api/_runtime/health'))")[0] + `
+const { cookie, section } = JSON.parse(readFileSync(join(root, '.smrt/owner-proof.json'), 'utf8'));
+const actorPath = join(root, '.smrt/alternate-actors.json');
+if (!existsSync(actorPath)) {
+  const { getDatabase } = await import('@happyvertical/sql');
+  const { withSystemContext } = await import('@happyvertical/smrt-tenancy');
+  const {
+    DEFAULT_ROLE_SLUGS, MembershipCollection, MembershipStatus, RoleCollection,
+    SessionCollection, TenantCollection, TenantStatus, UserCollection, UserStatus,
+  } = await import('@happyvertical/smrt-users');
+  const db = await getDatabase({ type: 'sqlite', url: paths.database, cache: false });
+  try {
+    const [cookieName, ownerSession] = cookie.split(';')[0].split('=');
+    const actors = await withSystemContext(async () => {
+      const { rows: [owner] } = await db.query('SELECT tenant_id FROM sessions WHERE id = ?', [ownerSession]);
+      assert.ok(owner?.tenant_id, 'owner session has an active tenant');
+      const viewer = await (await RoleCollection.create({ db })).findSystemRoleBySlug(DEFAULT_ROLE_SLUGS.VIEWER);
+      assert.ok(viewer?.id, 'fixture provides a read-only role');
+      const user = await (await UserCollection.create({ db })).create({
+        email: 'bakery-viewer@example.test',
+        status: UserStatus.ACTIVE,
+      });
+      const alternate = await (await TenantCollection.create({ db })).create({
+        name: 'Other Bakery',
+        slug: 'alternate-bakery',
+        status: TenantStatus.ACTIVE,
+      });
+      const memberships = await MembershipCollection.create({ db });
+      const sessions = await SessionCollection.create({ db });
+      const cookies = [];
+      for (const tenantId of [owner.tenant_id, alternate.id]) {
+        await memberships.create({ tenantId, userId: user.id, roleId: viewer.id, status: MembershipStatus.ACTIVE });
+        const session = await sessions.createSession({ tenantId, userId: user.id, authMethod: 'password' });
+        cookies.push(cookieName + '=' + session.id);
+      }
+      return { sameTenant: cookies[0], alternateTenant: cookies[1] };
+    });
+    writeFileSync(actorPath, JSON.stringify(actors), { mode: 0o600 });
+  } finally {
+    await db.close();
+  }
+}
+const actors = JSON.parse(readFileSync(actorPath, 'utf8'));
+const snapshot = {
+  routes: manifest.routes.map((route) => route.id).sort(),
+  exposure: JSON.parse(readFileSync(join(root, '.smrt/host-options.json'), 'utf8')).expose,
+  results: [],
+};
+for (const [path, session, expected, headers] of [
+  [section, cookie, 200],
+  ['/m/commerce/Customer', cookie, 200],
+  ['/m/commerce/Customer', undefined, 303],
+  ['/api/customers', cookie, 200],
+  ['/api/customers', cookie, 200, { 'x-tenant-id': 'unverified-tenant' }],
+  ['/api/customers', undefined, 401, { 'x-tenant-id': 'unverified-tenant' }],
+  ['/api/leases', cookie, 404],
+]) {
+  const response = await request(path, session, undefined, headers);
+  assert.equal(response.status, expected, path);
+  const markup = await response.text();
+  if (path === '/m/commerce/Customer' && expected === 200)
+    assert.ok(markup.includes('My bakery customers'), 'the saved per-person label survives this revision');
+  if (path === '/api/customers' && expected === 200)
+    assert.ok(markup.includes('Maya Second Host'), 'the authenticated tenant still sees its record');
+  snapshot.results.push([path, response.status, response.headers.get('location')]);
+}
+const sameTenantRead = await request('/api/customers', actors.sameTenant);
+assert.equal(sameTenantRead.status, 200, 'viewer has read access in the resource tenant');
+assert.ok((await sameTenantRead.text()).includes('Maya Second Host'));
+const sameTenantWrite = await request('/api/customers', actors.sameTenant, { name: 'Forbidden customer' });
+assert.equal(sameTenantWrite.status, 403, 'the viewer cannot create a customer');
+const alternateTenantRead = await request('/api/customers', actors.alternateTenant);
+assert.ok([200, 404].includes(alternateTenantRead.status), 'the same viewer holds an alternate tenant session');
+assert.ok(!(await alternateTenantRead.text()).includes('Maya Second Host'), 'alternate tenant cannot read the owner tenant record');
+snapshot.results.push(
+  ['viewer read', sameTenantRead.status],
+  ['viewer write', sameTenantWrite.status],
+  ['alternate tenant read', alternateTenantRead.status],
+);
+const mcpRequest = {
+  jsonrpc: '2.0',
+  id: 1,
+  method: 'tools/list',
+  params: {
+    _meta: {
+      [PROTOCOL_VERSION_META_KEY]: '2026-07-28',
+      [CLIENT_INFO_META_KEY]: { name: 'graduation-proof', version: '1' },
+      [CLIENT_CAPABILITIES_META_KEY]: {},
+    },
+  },
+};
+const mcpHeaders = { 'mcp-protocol-version': '2026-07-28', 'mcp-method': 'tools/list' };
+const grantedMcp = await request('/mcp', cookie, mcpRequest, mcpHeaders);
+assert.equal(grantedMcp.status, 200);
+snapshot.tools = (await grantedMcp.json()).result.tools.map(({ name }) => name).sort();
+assert.ok(snapshot.tools.some(name => /customers?_list/.test(name)));
+const deniedMcp = await request('/mcp', undefined, mcpRequest, mcpHeaders);
+assert.equal(deniedMcp.status, 200, 'MCP can return an empty discovery result to anonymous callers');
+assert.deepEqual((await deniedMcp.json()).result.tools, []);
+snapshot.results.push(['/mcp', deniedMcp.status]);
+output(JSON.stringify(snapshot));
+process.exit(0);
+`;
+
+function proveGraduationRollback(root: string, env: NodeJS.ProcessEnv) {
+  const cookbook = join(root, 'smrt.cookbook.json');
+  const previous = join(root, '.smrt/original-cookbook.json');
+  const candidate = join(root, APPLICATION_CONFIG_FILE);
+  const script = join(root, '.smrt/capture-graduation.mjs');
+  writeFileSync(script, capture);
+  const snapshot = () => JSON.parse(execFileSync(process.execPath, [script], {
+    cwd: root,
+    env,
+    timeout: 120_000,
+    encoding: 'utf8',
+  }));
+  const build = () => execFileSync('pnpm', ['run', 'build'], {
+    cwd: root,
+    timeout: 120_000,
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+
+  const before = snapshot();
+  expect(stageCookbookGraduation(root)).toBe(candidate);
+  expect(() => stageCookbookGraduation(root)).toThrow('already exists');
+  const intended = readFileSync(candidate, 'utf8');
+  renameSync(cookbook, previous);
+  writeFileSync(candidate, JSON.stringify({
+    ...JSON.parse(intended),
+    hostedModels: ['@test/missing:Missing'],
+  }));
+  expect(build).toThrow(/lists uninstalled models/);
+
+  // Restore the previous app source while retaining the same tenant preference database.
+  rmSync(candidate);
+  renameSync(previous, cookbook);
+  build();
+  expect(snapshot()).toEqual(before);
+
+  expect(stageCookbookGraduation(root)).toBe(candidate);
+  expect(readFileSync(candidate, 'utf8')).toBe(intended);
+  renameSync(cookbook, previous);
+  build();
+  expect(snapshot()).toEqual(before);
+  expect(existsSync(cookbook)).toBe(false);
+
+  // The remaining fixture is the pre-existing runtime-composition reapply test.
+  rmSync(candidate);
+  renameSync(previous, cookbook);
+}
 
 /** Actual shipped adapter-node plus Chromium; only the browser WebMCP host is deterministic. */
 async function proveBakeryHydration(root: string, temp: string) {
@@ -259,7 +542,15 @@ async function proveBakeryHydration(root: string, temp: string) {
   }
 }
 
-export async function proveCookbookApply(name: string) {
+export function proveCookbookApply(name: string) {
+  return proveAppliedHost(name, false);
+}
+
+export function proveProductionStarter(name: string) {
+  return proveAppliedHost(name, true);
+}
+
+async function proveAppliedHost(name: string, production: boolean) {
   const temp = realpathSync(
     mkdtempSync(join(tmpdir(), 'smrt-cookbook-host-')),
   );
@@ -279,6 +570,15 @@ export async function proveCookbookApply(name: string) {
     const report = validateCookbookText(text, index);
     expect(report.errors).toEqual([]);
     if (!report.cookbook) throw new Error('Fixture validation failed');
+    const declared = report.cookbook;
+    const estimate = '@happyvertical/smrt-commerce:Estimate';
+    const composition = production
+      ? {
+          ...declared,
+          features: [...declared.features, estimate],
+          exposure: { ...declared.exposure, [estimate]: ['api' as const] },
+        }
+      : declared;
     const root = join(temp, `second-${name}`);
     // Real pnpm resolves external tooling; every SMRT package uses the checkout.
     // Apply performs install and build itself, including subclass generation.
@@ -289,8 +589,10 @@ export async function proveCookbookApply(name: string) {
     process.env.SMRT_ROOT = repository;
     try {
       const result = applyCookbook({
-        cookbook: report.cookbook,
+        cookbook: composition,
         packages: report.packages,
+        hostedModels: report.hostedModels,
+        runtimeComposition: !production,
         dir: root,
         cliVersion,
         installOutput: 'stderr',
@@ -322,20 +624,32 @@ export async function proveCookbookApply(name: string) {
       readFileSync(join(root, '.smrt/host-options.json'), 'utf8'),
     );
     expect(prepared.expose).toContain('@happyvertical/smrt-profiles:Profile');
-    expect(prepared.expose).toContain('@happyvertical/smrt-commerce:Lease');
+    if (production) {
+      expect(prepared.expose).toEqual(report.hostedModels);
+      expect(prepared.expose).not.toContain('@happyvertical/smrt-commerce:Lease');
+      expect(prepared.expose).not.toContain(estimate);
+      expect(existsSync(join(root, 'smrt.cookbook.json'))).toBe(false);
+      expect(readFileSync(join(root, 'src/lib/ApplicationShell.svelte'), 'utf8')).toContain('<AppShell');
+    } else {
+      expect(prepared.expose).toContain('@happyvertical/smrt-commerce:Lease');
+    }
     expect(prepared.generationSnapshot.path).toMatch(
       /^\.smrt\/host-snapshots\/[a-f0-9]{64}\.json$/,
     );
     expect(
       readFileSync(join(root, 'src/lib/objects/profiles/Profile.ts'), 'utf8'),
     ).toContain('class Profile extends ProfileBase');
-    const app = await loadCookbookApp({ root });
+    const fixture = '.smrt/test-recipe-source.json';
+    if (production) writeFileSync(join(root, fixture), JSON.stringify(composition));
+    const app = await loadCookbookApp({ root, ...(production ? { file: fixture } : {}) });
+    if (production) rmSync(join(root, fixture));
     const shell = buildCookbookShell(app);
     const entries = [...shell.entries.values()];
     const labels = new Set([
       ...app.catalog.recipes.flatMap((recipe) =>
         recipe.nav.map((entry) => entry.label),
       ),
+      ...entries.filter((entry) => !entry.recipeId).map((entry) => entry.label),
       ...Object.values(app.cookbook.layout?.items ?? {}).map(
         (item) => item.label,
       ),
@@ -346,6 +660,9 @@ export async function proveCookbookApply(name: string) {
         (recipe) =>
           recipe.section?.label ?? recipe.group?.label ?? recipe.label,
       ),
+      ...shell.sections
+        .filter((section) => section.recipeIds.length === 0)
+        .map((section) => section.label),
       ...Object.values(app.cookbook.layout?.sections ?? {}).map(
         (section) => section.label,
       ),
@@ -370,7 +687,7 @@ export async function proveCookbookApply(name: string) {
     for (const entry of entries) {
       expect(labels.has(entry.label), entry.label).toBe(true);
       expect(entry.label).not.toMatch(/Profile/);
-      expect(rawNames).not.toContain(entry.label);
+      if (entry.recipeId) expect(rawNames).not.toContain(entry.label);
     }
     expect(
       shell.sections.some((section) => section.id === 'section:people'),
@@ -381,36 +698,37 @@ export async function proveCookbookApply(name: string) {
         entries: entries.map((entry) => ({
           path: entry.path,
           label: entry.label,
+          recipeOwned: !!entry.recipeId,
         })),
         rawNames,
+        layout: app.cookbook.layout,
       }),
     );
     const bootFile = join(root, '.smrt/boot-proof.mjs');
     writeFileSync(bootFile, boot);
+    const env = {
+      ...process.env,
+      SMRT_RUNTIME_PROFILE: 'local',
+      SMRT_TEST_COOKBOOK: name,
+      SMRT_TEST_COMPOSITION: production ? 'production' : 'runtime',
+      SMRT_DATA_DIR: join(temp, 'private-data'),
+      SMRT_DESKTOP_OWNER_LINK_SECRET: 'fixture-launch-secret-never-published',
+      HOST: '127.0.0.1',
+      ORIGIN: 'http://127.0.0.1:4999',
+    };
     const output = execFileSync(process.execPath, [bootFile], {
       cwd: root,
       timeout: 120_000,
       encoding: 'utf8',
-      env: {
-        ...process.env,
-        ...Object.fromEntries([
-          ['SMRT_RUNTIME_PROFILE', 'local'],
-          ['SMRT_TEST_COOKBOOK', name],
-          ['SMRT_DATA_DIR', join(temp, 'private-data')],
-          [
-            'SMRT_DESKTOP_OWNER_LINK_SECRET',
-            'fixture-launch-secret-never-published',
-          ],
-          ['HOST', '127.0.0.1'],
-          ['ORIGIN', 'http://127.0.0.1:4999'],
-        ]),
-      },
+      env,
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     const result = JSON.parse(output.trim().split('\n').at(-1) ?? '');
     expect(result.sections.length).toBeGreaterThan(0);
     process.stdout.write(`${name} sections: ${result.sections.join(', ')}\n`);
-    if (name === 'bakery') {
+    if (name === 'bakery' && !production) {
+      proveGraduationRollback(root, env);
+      process.stdout.write('Bakery graduation and rollback preserved routes, preferences and REST/MCP access\n');
       await proveBakeryHydration(root, temp);
       const modelFile = join(root, 'src/lib/objects/profiles/Profile.ts');
       const edited = readFileSync(modelFile, 'utf8')

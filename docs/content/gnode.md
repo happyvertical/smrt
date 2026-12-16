@@ -1,6 +1,6 @@
 # @happyvertical/smrt-gnode
 
-SMRT federation library for building federated local knowledge bases (gnodes).
+smrt federation library for building federated local knowledge bases (gnodes).
 
 ## Overview
 
@@ -38,7 +38,7 @@ const gnodeInfo = await WebFingerProtocol.discover('example.com');
 - **P2P Discovery**: Automatic peer discovery via WebFinger and DNS
 - **Peer Exchange**: Share peer lists between gnodes
 - **Federation Protocols**: ActivityPub-inspired protocols for cross-gnode queries
-- **SMRT Integration**: Built on @happyvertical/smrt-core for seamless object federation
+- **smrt Integration**: Built on @happyvertical/smrt-core for seamless object federation
 
 ## Documentation
 
@@ -46,7 +46,7 @@ See the [smrt-gnode README](./packages/gnode.md) for the current package referen
 
 ## Related Packages
 
-- [@happyvertical/smrt-core](./packages/core.md) - Core SMRT framework
+- [@happyvertical/smrt-core](./packages/core.md) - Core smrt framework
 - [@happyvertical/sql](https://github.com/happyvertical/sdk/tree/main/packages/sql) - Database abstraction layer
 
 ## License

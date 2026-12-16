@@ -12,6 +12,7 @@ import { SkuCollection } from './lib/collections/SkuCollection.js';
 import {
   productStockRecipeSurface,
   productStockSetupOperation,
+  resolveStockProduct,
 } from './lib/product-stock-setup.js';
 
 const tenantId = '00000000-0000-4000-8000-000000000627';
@@ -163,6 +164,56 @@ describe(`Products native setup on ${databaseType}`, () => {
     expect(second.productId).not.toBe(saved.productId);
     expect((await rows()).products).toHaveLength(1);
     expect((await rows(otherTenant)).products).toHaveLength(1);
+  });
+
+  it('resolves only active SKU links in the authorized tenant transaction', async () => {
+    const surface = await create();
+    const operation = productStockSetupOperation.operation;
+    const explicit = { ...input, skuCode: 'BEANS-42' };
+    const local = await surface.invoke(operation, context, explicit);
+    const foreign = await surface.invoke(
+      operation,
+      { ...context, tenantId: otherTenant },
+      { ...explicit, name: 'Foreign beans' },
+    );
+    function lookup(tenant: string, name: string, actorTenant = tenant) {
+      return withTenant({ tenantId: actorTenant }, async () => {
+        if (!db.transaction) throw new Error('Missing test transaction');
+        return db.transaction((tx) =>
+          resolveStockProduct(tx, tenant, explicit.skuCode, name),
+        );
+      });
+    }
+    await expect(lookup(tenantId, 'Market beans')).resolves.toEqual({
+      productId: local.productId,
+      skuId: local.skuId,
+      skuCode: 'BEANS-42',
+    });
+    await expect(lookup(otherTenant, 'Foreign beans')).resolves.toMatchObject({
+      skuId: foreign.skuId,
+    });
+    await expect(
+      lookup(tenantId, 'Market beans', otherTenant),
+    ).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    await db.query(
+      'UPDATE product_skus SET product_id = ? WHERE id = ?',
+      foreign.productId,
+      local.skuId,
+    );
+    await expect(lookup(tenantId, 'Market beans')).rejects.toMatchObject({
+      code: 'conflict',
+    });
+    await db.query(
+      'UPDATE product_skus SET product_id = ?, active = ? WHERE id = ?',
+      local.productId,
+      false,
+      local.skuId,
+    );
+    await expect(lookup(tenantId, 'Market beans')).rejects.toMatchObject({
+      code: 'conflict',
+    });
   });
 
   it('rolls back the product and leaves the same operation retryable if SKU insertion fails', async () => {

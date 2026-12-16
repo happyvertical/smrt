@@ -18,6 +18,11 @@
 
 import { getRepository } from '@happyvertical/repos';
 import { getTestDatabase } from '@happyvertical/smrt-core';
+import {
+  getTenantId,
+  withSystemContext,
+  withTenant,
+} from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { IssueCollection } from '../collections/Issues';
@@ -26,6 +31,7 @@ import { PullRequestCollection } from '../collections/PullRequests';
 import { RepositoryCollection } from '../collections/Repositories';
 import { Issue } from '../models/Issue';
 import { Project } from '../models/Project';
+import { ProjectBoard } from '../models/ProjectBoard';
 import { PullRequest } from '../models/PullRequest';
 import { Repository } from '../models/Repository';
 
@@ -77,11 +83,15 @@ async function seedRepository(
   const repositories = await RepositoryCollection.create({ db });
   await repositories.create({
     id,
-    tenantId,
+    tenantId: tenantId ?? getTenantId(),
     owner: 'fixture',
     name: id,
   });
 }
+
+const FIXTURE_TENANT = '74014ca3-18ec-4e3f-b063-e1279748c25f';
+const tenantIt = (title: string, run: () => Promise<void>) =>
+  it(title, () => withTenant({ tenantId: FIXTURE_TENANT }, run));
 
 describe('smrt-projects collections', () => {
   let db: DatabaseInterface;
@@ -106,9 +116,14 @@ describe('smrt-projects collections', () => {
   });
 
   describe('IssueCollection', () => {
+    const it = tenantIt;
     it('discover() creates new issues and updates existing ones from the provider', async () => {
       const repos = await RepositoryCollection.create({ db });
-      const repo = await repos.create({ owner: 'acme', name: 'widgets' });
+      const repo = await repos.create({
+        tenantId: FIXTURE_TENANT,
+        owner: 'acme',
+        name: 'widgets',
+      });
       await repo.save();
       vi.mocked(getRepository).mockResolvedValue(
         fakeRepoClient({
@@ -136,14 +151,95 @@ describe('smrt-projects collections', () => {
           ]),
         }),
       );
+      const initialVersion = created[0].version;
+      const cache = { ttl: 60_000 };
+      expect(
+        await issues.get(created[0].id as string, { cache }),
+      ).toMatchObject({
+        title: 'First',
+        version: initialVersion,
+      });
+      const get = issues.get.bind(issues);
+      vi.spyOn(issues, 'get').mockImplementationOnce(async (where, options) => {
+        const original = await get(where, options);
+        const id = original?.id;
+        if (!id || !db.transaction) {
+          throw new Error(
+            'Expected a stored work item and transaction support.',
+          );
+        }
+        await db.transaction(async (tx) => {
+          const items = await IssueCollection.create({ db: tx });
+          expect(
+            await items.getForMutation({ tenantId: FIXTURE_TENANT, id }),
+          ).toMatchObject({ version: initialVersion + 1 });
+        });
+        return original;
+      });
       const updated = await issues.discover({ repository: repo });
       expect(updated).toHaveLength(1);
       expect(updated[0].id).toBe(created[0].id);
       expect(updated[0].title).toBe('First (edited)');
+      expect(updated[0].version).toBe(initialVersion + 2);
+      expect(updated[0].db).toBe(db);
+      expect(
+        await issues.get(created[0].id as string, { cache }),
+      ).toMatchObject({
+        title: 'First (edited)',
+        version: updated[0].version,
+      });
 
-      // Only one row persisted overall.
+      // The version and content advance together on the same stored row.
       const all = await issues.findByRepository(repo.id as string);
       expect(all).toHaveLength(1);
+      expect(all[0]).toMatchObject({
+        title: 'First (edited)',
+        version: updated[0].version,
+      });
+    });
+
+    it('rolls back the discovery version when the caller catches a save failure', async () => {
+      const repos = await RepositoryCollection.create({ db });
+      const repository = await repos.create({
+        tenantId: FIXTURE_TENANT,
+        owner: 'acme',
+        name: 'rollback-fixture',
+      });
+      const issues = await IssueCollection.create({ db });
+      const searchIssues = vi
+        .fn()
+        .mockResolvedValueOnce([remoteIssue({ title: 'Original' })])
+        .mockResolvedValueOnce([remoteIssue({ title: 'Changed' })]);
+      vi.mocked(getRepository).mockResolvedValue(
+        fakeRepoClient({ searchIssues }),
+      );
+      const [original] = await issues.discover({ repository });
+      const id = original.id;
+      if (!id || !db.transaction) {
+        throw new Error('Expected a stored work item and transaction support.');
+      }
+
+      vi.spyOn(Issue.prototype, 'save').mockRejectedValueOnce(
+        new Error('Fixture save failed'),
+      );
+      await db.transaction(async (tx) => {
+        const scoped = await IssueCollection.create({ db: tx });
+        await expect(scoped.discover({ repository })).rejects.toThrow(
+          'Fixture save failed',
+        );
+        await scoped.create({
+          tenantId: FIXTURE_TENANT,
+          title: 'Unrelated write',
+        });
+      });
+
+      expect(await issues.get(id, { cache: false })).toMatchObject({
+        title: 'Original',
+        version: original.version,
+      });
+      expect(
+        await issues.findOne({ where: { title: 'Unrelated write' } }),
+      ).not.toBeNull();
     });
 
     it('discover() throws when the repository is unsaved', async () => {
@@ -259,15 +355,16 @@ describe('smrt-projects collections', () => {
       await seedRepository(db, 'r-t1', 't1');
       await seedRepository(db, 'r-t2', 't2');
       const issues = await IssueCollection.create({ db });
-      await (
-        await issues.create({ repositoryId: 'r-t1', number: 1, tenantId: 't1' })
-      ).save();
-      await (
-        await issues.create({ repositoryId: 'r-t2', number: 2, tenantId: 't2' })
-      ).save();
-      expect((await issues.findByTenant('t1')).map((i) => i.number)).toEqual([
-        1,
-      ]);
+      await withTenant({ tenantId: 't1' }, () =>
+        issues.create({ repositoryId: 'r-t1', number: 1, tenantId: 't1' }),
+      );
+      await withTenant({ tenantId: 't2' }, () =>
+        issues.create({ repositoryId: 'r-t2', number: 2, tenantId: 't2' }),
+      );
+      const rows = await withTenant({ tenantId: 't1' }, () =>
+        issues.findByTenant('t1'),
+      );
+      expect(rows.map((issue) => issue.number)).toEqual([1]);
     });
 
     it('batchSync() syncs every issue belonging to the repository', async () => {
@@ -312,9 +409,14 @@ describe('smrt-projects collections', () => {
   });
 
   describe('PullRequestCollection', () => {
+    const it = tenantIt;
     it('discover() creates and updates PRs, skipping ones that fail to fetch', async () => {
       const repos = await RepositoryCollection.create({ db });
-      const repo = await repos.create({ owner: 'acme', name: 'widgets' });
+      const repo = await repos.create({
+        tenantId: FIXTURE_TENANT,
+        owner: 'acme',
+        name: 'widgets',
+      });
       await repo.save();
 
       vi.mocked(getRepository).mockResolvedValue(
@@ -432,13 +534,16 @@ describe('smrt-projects collections', () => {
       await seedRepository(db, 'r-t1', 't1');
       await seedRepository(db, 'r-t2', 't2');
       const prs = await PullRequestCollection.create({ db });
-      await (
-        await prs.create({ repositoryId: 'r-t1', number: 1, tenantId: 't1' })
-      ).save();
-      await (
-        await prs.create({ repositoryId: 'r-t2', number: 2, tenantId: 't2' })
-      ).save();
-      expect((await prs.findByTenant('t2')).map((p) => p.number)).toEqual([2]);
+      await withTenant({ tenantId: 't1' }, () =>
+        prs.create({ repositoryId: 'r-t1', number: 1, tenantId: 't1' }),
+      );
+      await withTenant({ tenantId: 't2' }, () =>
+        prs.create({ repositoryId: 'r-t2', number: 2, tenantId: 't2' }),
+      );
+      const rows = await withTenant({ tenantId: 't1' }, () =>
+        prs.findByTenant('t1'),
+      );
+      expect(rows.map((pr) => pr.number)).toEqual([1]);
     });
 
     it('batchSync() and findAIReadyToMerge() fan out over PRs', async () => {
@@ -515,10 +620,9 @@ describe('smrt-projects collections', () => {
         .mockImplementation(async function (this: Project) {
           return this;
         });
-      const created = await projects.getOrCreate('p2', {
-        title: 'New',
-        owner: 'acme',
-      });
+      const created = await withSystemContext(() =>
+        projects.getOrCreate('p2', { title: 'New', owner: 'acme' }),
+      );
       expect(created.projectId).toBe('p2');
       expect(created.title).toBe('New');
       expect(syncSpy).toHaveBeenCalledWith({ force: true });
@@ -557,12 +661,12 @@ describe('smrt-projects collections', () => {
       const projects = await ProjectCollection.create({ db });
       await (await projects.create({ projectId: 'p1', title: 'Stats' })).save();
 
-      vi.spyOn(Project.prototype, 'listItems').mockResolvedValue([
+      vi.spyOn(ProjectBoard.prototype, 'listItems').mockResolvedValue([
         { id: 'a', status: 'Todo', type: 'Issue' },
         { id: 'b', status: 'Done', type: 'PullRequest' },
         { id: 'c', status: 'Todo', type: 'Issue' },
       ] as any);
-      vi.spyOn(Project.prototype, 'getStatuses').mockResolvedValue([
+      vi.spyOn(ProjectBoard.prototype, 'getStatuses').mockResolvedValue([
         { name: 'Todo' },
         { name: 'Done' },
       ] as any);

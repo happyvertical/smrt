@@ -1,6 +1,6 @@
 # @happyvertical/smrt-vitest
 
-Vitest plugin for s-m-r-t projects -- **required** for all s-m-r-t tests. Auto-generates manifests, loads cross-package class metadata, and provides transaction-isolated test database utilities.
+Vitest plugin for smrt projects -- **required** for all smrt tests. Auto-generates manifests, loads cross-package class metadata, and provides transaction-isolated test database utilities.
 
 ## Installation
 
@@ -12,7 +12,7 @@ pnpm add -D @happyvertical/smrt-vitest
 
 ### Required Plugin Setup
 
-Every s-m-r-t project must include `smrtVitestPlugin()` in vitest.config.ts:
+Every smrt project must include `smrtVitestPlugin()` in vitest.config.ts:
 
 ```typescript
 import { defineConfig } from 'vitest/config';
@@ -41,7 +41,7 @@ Without this plugin, tests fail with `"No field metadata found"` or `"unregister
 ### Vite 8 (rolldown/oxc) Normalization
 
 Vite 8 replaced esbuild with rolldown/oxc, which changed three behaviors that
-break s-m-r-t projects. The plugin normalizes all three so consuming apps don't
+break smrt projects. The plugin normalizes all three so consuming apps don't
 need per-repo workarounds (evidence: anytown.ai#707, willgriffin.dev#220):
 
 1. **`esbuild.tsconfigRaw` is ignored** — legacy `@smrt()` decorators reach
@@ -51,7 +51,7 @@ need per-repo workarounds (evidence: anytown.ai#707, willgriffin.dev#220):
 2. **oxc elides type-position side-effect imports by default** — test files
    usually sit outside the tsconfig `include`, so a repo-wide
    `verbatimModuleSyntax` never reaches them and side-effect model imports
-   (s-m-r-t object registration) are silently dropped. The plugin injects
+   (smrt object registration) are silently dropped. The plugin injects
    `oxc.typescript = { onlyRemoveTypeImports: true }`.
 3. **Rolldown prefix-matches string alias `find`s** — a bare workspace alias
    like `@org/pkg` → `src/index.ts` mangles unaliased subpath imports
@@ -145,6 +145,17 @@ import { registerMinimalRowTests } from '@happyvertical/smrt-vitest/minimal-row'
 
 await registerMinimalRowTests();
 ```
+
+For ownership conditions that the model metadata cannot express, a package can
+export a `minimalRowFixtures` map from `src/test-support/minimal-row-fixtures.ts`.
+Use the tested model's qualified name as its key. The fixture receives the
+database and a `probe` callback. It may enter a tenant context, create required
+domain parents, and pass their identifiers to the callback. The probe uses
+supplied IDs without creating replacement parents. Each fixture must call the
+callback exactly once. Ordinary rows still run the create, get, list, and
+optional-default assertions. For a model that declares a command write
+contract, the probe checks that the direct create attempt returns the exact
+refusal. Keep successful command writes covered by the owning service tests.
 
 The shared test loads real models and collections from the active test manifest.
 ObjectRegistry supplies the model list. Each model gets its own SQLite database

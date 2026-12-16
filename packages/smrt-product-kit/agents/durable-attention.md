@@ -114,9 +114,18 @@ and filter for pending items addressed to that subject in that tenant.
 Return each row's own tenant and recipient IDs so the producer can check
 them. Return `[]` for an authorized subject with no pending items, `null`
 if the source denies access, or throw if the source is unavailable. Register
-stable source IDs. Each native `(companyId, projectId, itemId)` destination
-must be unique across the sources. The same item ID may appear in different
-projects.
+stable source IDs. Each native action destination must be unique across the
+sources. Prefix item IDs by source when native IDs can overlap, and use the
+same ID when resolving the action. The same item ID may appear in distinct
+projects or once in the company-level queue.
+
+Return both `projectId` and `projectName` for project-backed records and omit
+both for projectless records. Sources can also supply `externalProjectRef`
+and the optional `kind`, `raisedAt`, `dueAt`, and `urgency` fields documented
+in the [wire contract](../../attention/README.md#durable-attention-v2-feed).
+The external reference names a destination company and project. Apply source
+access and construct native links using the producer's own company, person,
+and records.
 
 ## Mount the routes
 
@@ -247,16 +256,32 @@ identity and the pending item list. The producer caps the complete response
 at 500 items and 1 MiB. A source denial returns 403. An unavailable source or
 invalid row fails the read.
 
+## Roll out the extended feed
+
+The producer defaults to the legacy v2 shape. It validates authorized rows,
+then omits projectless rows and strips optional metadata. First upgrade
+the pinned consumer to the parser that accepts both shapes. Mount and test
+the projectless action route with native authorization and pass
+`allowProjectless: true` to that route's action parser. Set
+`emitExtendedFeed: true` on the server-side producer to publish projectless
+items and optional metadata for that consumer. Discovery and the OAuth
+configuration stay the same. To roll back, disable extended emission before
+reverting the consumer. Keep already-issued projectless links subject to
+native authorization for as long as the host serves them.
+
 ## Open native items
 
 The feed builds canonical same-origin links at
-`/app/attention/open/<companyId>/<projectId>/<itemId>`. If you override
-`actionPathPrefix`, mount the native landing route under that prefix. On
-every open, the product verifies the signed-in person has current native
-access to the named company, the project belongs to that company, and the
-item belongs to the project and is accessible to the person. If the user has
-switched companies, resolve the explicit company from the link and apply the
-host's normal company-switch and authorization rules before opening the item.
+`/app/attention/open/<companyId>/<projectId>/<itemId>` for project-backed
+items and `/app/attention/open/<companyId>/<itemId>` for projectless items.
+If you override `actionPathPrefix`, mount the native landing routes under
+that prefix. On every open, the product verifies that the signed-in person
+has current native access to the named company and the specific item. For a
+project-backed link, verify that the project belongs to the company and
+that the item belongs to the project. For a projectless link, require the
+item to belong to that company and resolve it as a projectless record.
+If the user has switched companies, resolve the explicit company from the
+link and apply the host's normal company-switch and authorization rules.
 
 ## Check the connection before rollout
 

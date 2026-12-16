@@ -33,7 +33,11 @@ import type {
 import { defaultThemeConfig } from './types.js';
 
 interface Props {
-  /** Default control target density for descendants; individual controls may override. */
+  /**
+   * Default control target density for descendants; individual controls may
+   * override it. Painted providers set body text size in compact and
+   * comfortable density.
+   */
   density?: ThemeConfig['density'];
   /**
    * Contrast preference. `auto` (default) follows `prefers-contrast: more`;
@@ -135,7 +139,7 @@ let config = $state<ThemeConfig>(
       ? savedAppearance.palettePick
       : undefined,
     borderRadius,
-    density,
+    density: savedAppearance?.density ?? density,
     contrast,
     overrides,
     persist,
@@ -486,9 +490,10 @@ function loadPersistedConfig(): void {
         config.borderRadius = persisted.borderRadius;
       }
       if (
-        persisted.density === 'comfortable' ||
-        persisted.density === 'compact' ||
-        persisted.density === 'touch'
+        savedAppearance?.density === undefined &&
+        (persisted.density === 'comfortable' ||
+          persisted.density === 'compact' ||
+          persisted.density === 'touch')
       ) {
         config.density = persisted.density;
       }
@@ -816,6 +821,9 @@ $effect(() => {
     color: var(--smrt-color-on-background);
     background-color: var(--smrt-color-background);
     font-family: var(--smrt-font-family);
+  }
+  .smrt-theme-provider__root:is([data-density='compact'], [data-density='comfortable']):not(.smrt-theme-provider__no-paint) {
+    font-size: var(--smrt-typography-body-large-size);
   }
   .smrt-theme-provider__root.smrt-theme-provider__no-paint {
     color: inherit;

@@ -50,6 +50,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Default',
     },
     {
+      key: 'app_shell.appearance.colour_default_help',
+      locale: 'en',
+      template: 'Default uses the product colour.',
+    },
+    {
       key: 'app_shell.appearance.colour_fixed',
       locale: 'en',
       template: 'The HappyVertical look keeps its own colours.',
@@ -60,6 +65,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Dark',
     },
     {
+      key: 'app_shell.appearance.density',
+      locale: 'en',
+      template: 'Density',
+    },
+    {
+      key: 'app_shell.appearance.density_comfortable',
+      locale: 'en',
+      template: 'Comfortable',
+    },
+    {
+      key: 'app_shell.appearance.density_compact',
+      locale: 'en',
+      template: 'Compact',
+    },
+    {
       key: 'app_shell.appearance.intro',
       locale: 'en',
       template: 'Pick a look. You can change it any time in Settings.',
@@ -68,6 +88,41 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.appearance.light',
       locale: 'en',
       template: 'Light',
+    },
+    {
+      key: 'app_shell.appearance.mode_label',
+      locale: 'en',
+      template: 'Mode',
+    },
+    {
+      key: 'app_shell.appearance.palette_blue',
+      locale: 'en',
+      template: 'Blue',
+    },
+    {
+      key: 'app_shell.appearance.palette_green',
+      locale: 'en',
+      template: 'Green',
+    },
+    {
+      key: 'app_shell.appearance.palette_orange',
+      locale: 'en',
+      template: 'Orange',
+    },
+    {
+      key: 'app_shell.appearance.palette_rose',
+      locale: 'en',
+      template: 'Rose',
+    },
+    {
+      key: 'app_shell.appearance.palette_teal',
+      locale: 'en',
+      template: 'Teal',
+    },
+    {
+      key: 'app_shell.appearance.palette_violet',
+      locale: 'en',
+      template: 'Violet',
     },
     {
       key: 'app_shell.appearance.scheme',
@@ -83,6 +138,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.appearance.theme',
       locale: 'en',
       template: 'Look',
+    },
+    {
+      key: 'app_shell.appearance.theme_label',
+      locale: 'en',
+      template: 'Theme',
     },
     {
       key: 'app_shell.appearance.title',
@@ -6162,6 +6222,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Back to {model}',
     },
     {
+      key: 'app_shell.transaction_detail.configure',
+      locale: 'en',
+      template: 'Configure transaction view for {model}',
+    },
+    {
       key: 'app_shell.transaction_detail.discount',
       locale: 'en',
       template: 'Discount',
@@ -6265,6 +6330,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.transaction_detail.quantity',
       locale: 'en',
       template: 'Qty',
+    },
+    {
+      key: 'app_shell.transaction_detail.record_fields',
+      locale: 'en',
+      template: 'Record fields',
+    },
+    {
+      key: 'app_shell.transaction_detail.remove_view',
+      locale: 'en',
+      template: 'Remove transaction view for {model}',
     },
     {
       key: 'app_shell.transaction_detail.subtotal',
@@ -6437,6 +6512,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Draft invoice',
     },
     {
+      key: 'app_shell.transaction_print.invoice_note',
+      locale: 'en',
+      template: 'Issuance and payment unverified',
+    },
+    {
       key: 'app_shell.transaction_print.issued-invoice',
       locale: 'en',
       template: 'Invoice',
@@ -6515,6 +6595,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.transaction_print.purchase-order',
       locale: 'en',
       template: 'Draft purchase order',
+    },
+    {
+      key: 'app_shell.transaction_print.purchase_order_note',
+      locale: 'en',
+      template: 'Issuance unverified',
     },
     {
       key: 'app_shell.transaction_print.quantity',

@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-projects",
-  "version": "0.78.10",
+  "version": "0.79.1",
   "smrtJsdoc": "strict",
   "description": "Provider-agnostic project management models (Issues, PRs, Repositories, Projects) for SMRT framework",
   "type": "module",
@@ -10,6 +10,12 @@
   "files": [
     "dist",
     "SERVICE_TIME_MIGRATION.md",
+    "PROJECT_TYPES.md",
+    "WORK_ITEMS.md",
+    "WORK_ITEMS_MIGRATION.md",
+    "WORK_ITEM_WORKFLOWS.md",
+    "WORK_ITEM_CLAIMS.md",
+    "WORK_ITEMS_SOURCES.md",
     "CLAUDE.md",
     "AGENTS.md"
   ],
@@ -21,6 +27,10 @@
     "./ui": {
       "types": "./dist/ui.d.ts",
       "import": "./dist/ui.js"
+    },
+    "./project-types": {
+      "types": "./dist/project-types.d.ts",
+      "import": "./dist/project-types.js"
     },
     "./questions": {
       "types": "./dist/questions.d.ts",
@@ -51,6 +61,19 @@
       "svelte": "./dist/svelte/questions/index.js",
       "import": "./dist/svelte/questions/index.js"
     },
+    "./work-items/operations": {
+      "types": "./dist/work-item-surface/operations.d.ts",
+      "import": "./dist/work-item-surface/operations.js"
+    },
+    "./work-items/cli": {
+      "types": "./dist/work-item-surface/cli.d.ts",
+      "import": "./dist/work-item-surface/cli.js"
+    },
+    "./svelte/work-items": {
+      "types": "./dist/svelte/work-items/index.d.ts",
+      "svelte": "./dist/svelte/work-items/index.js",
+      "import": "./dist/svelte/work-items/index.js"
+    },
     "./i18n/catalog": {
       "types": "./dist/i18n/catalog.d.ts",
       "import": "./dist/i18n/catalog.js"
@@ -72,15 +95,17 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "verify:pack": "node ../../scripts/verify-package-types-exports.js .",
-    "test:postgres": "node ../../scripts/run-with-ci-postgres.mjs -- pnpm exec vitest run src/__tests__/project-governance.test.ts src/__tests__/project-specification.test.ts src/__tests__/participant-development-request-service.test.ts src/__tests__/committed-participant-submissions.test.ts"
+    "test:postgres": "node ../../scripts/run-with-ci-postgres.mjs -- pnpm exec vitest run src/__tests__/project-governance.test.ts src/__tests__/project-specification.test.ts src/__tests__/participant-development-request-service.test.ts src/__tests__/committed-participant-submissions.test.ts src/__tests__/work-item-native-postgres.test.ts"
   },
   "dependencies": {
     "@happyvertical/ai": "catalog:",
     "@happyvertical/logger": "catalog:",
     "@happyvertical/projects": "catalog:",
     "@happyvertical/repos": "catalog:",
+    "@happyvertical/smrt-attention": "workspace:*",
     "@happyvertical/smrt-config": "workspace:*",
     "@happyvertical/smrt-core": "workspace:*",
+    "@happyvertical/smrt-profiles": "workspace:*",
     "@happyvertical/smrt-prompts": "workspace:*",
     "@happyvertical/smrt-svelte": "workspace:*",
     "@happyvertical/smrt-subscriptions": "workspace:*",
@@ -88,6 +113,7 @@
     "@happyvertical/smrt-timesheets": "workspace:*",
     "@happyvertical/smrt-types": "workspace:*",
     "@happyvertical/smrt-ui": "workspace:*",
+    "@happyvertical/smrt-users": "workspace:*",
     "@happyvertical/sql": "catalog:",
     "@happyvertical/utils": "catalog:"
   },

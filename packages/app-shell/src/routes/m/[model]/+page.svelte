@@ -286,6 +286,11 @@ const newHref = $derived(
       {#if searchForm && searchOptions.length && !search && !data.searchError && Math.max(data.browse?.total ?? 0, data.rows.length) >= 500}
         <p class="smrt-app-shell__muted smrt-app-shell__record-search-note">{shellT(ShellM['app_shell.record_search.browse_limit'])}</p>
       {/if}
+    {:else}
+      <details class="smrt-app-shell__card">
+        <summary>{shellT(ShellM["app_shell.page.fields"])}</summary>
+        {@render fields()}
+      </details>
     {/if}
     {#if data.searchError}
       <Alert variant="error">

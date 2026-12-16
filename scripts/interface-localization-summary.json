@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "packageCount": 91,
+  "packageCount": 92,
   "catalogCount": 64,
   "aggregateCount": 68,
-  "english": 20201,
-  "spanish": 20201,
+  "english": 19994,
+  "spanish": 19994,
   "packages": {
     "ads": {
       "kind": "interface",
@@ -38,8 +38,8 @@
     },
     "app-shell": {
       "kind": "interface",
-      "english": 1550,
-      "spanish": 1550
+      "english": 1188,
+      "spanish": 1188
     },
     "approvals": {
       "kind": "interface",
@@ -253,8 +253,8 @@
     },
     "projects": {
       "kind": "interface",
-      "english": 741,
-      "spanish": 741
+      "english": 894,
+      "spanish": 894
     },
     "prompts": {
       "kind": "interface",
@@ -316,6 +316,11 @@
       "english": 0,
       "spanish": 0
     },
+    "smrt-connection-ticket": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
     "smrt-desktop": {
       "kind": "framework",
       "english": 0,
@@ -358,8 +363,8 @@
     },
     "smrt-svelte": {
       "kind": "interface",
-      "english": 1068,
-      "spanish": 1068
+      "english": 1070,
+      "spanish": 1070
     },
     "smrt-ui": {
       "kind": "interface",

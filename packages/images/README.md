@@ -1,6 +1,6 @@
 # @happyvertical/smrt-images
 
-Image asset management with AI-powered categorization, editing, and metadata extraction for the s-m-r-t framework. Extends `Asset` from smrt-assets via cross-package STI -- stored in the same `assets` table with a distinct `_meta_type`.
+Image asset management with AI-powered categorization, editing, and metadata extraction for the smrt framework. Extends `Asset` from smrt-assets via cross-package STI -- stored in the same `assets` table with a distinct `_meta_type`.
 
 ## Photographic character setup
 
@@ -9,7 +9,7 @@ The optional SDK browser segmenter runs its pinned CPU model on the device,
 selects hair and face-skin confidence masks, and exports a tightly cropped
 transparent PNG while preserving the original RGB bytes. After the user reviews
 the head and explicitly continues, the vision request receives only that crop
-and returns mouth corners and chin. The s-m-r-t package derives the Canadian
+and returns mouth corners and chin. The smrt package derives the Canadian
 horizontal split rig deterministically, while the animation package owns
 contour validation and motion. This is semantic segmentation, not fine-hair
 matting; future motion styles are separate.
@@ -64,7 +64,7 @@ result against the actual crop: valid geometry does not guarantee accurate
 mouth placement. The UI never exposes provider credentials or model selection.
 
 The helper release consumes the published SDK family through the workspace catalog.
-s-m-r-t keeps the SDK catalog and overrides aligned atomically; the
+smrt keeps the SDK catalog and overrides aligned atomically; the
 `bash scripts/check-sdk-versions.sh` release gate enforces that boundary.
 
 ## Installation
@@ -186,7 +186,7 @@ and contributor guidance.
 
 ### Local photographic head isolation
 
-`PhotoCutoutSetup` isolates hair and facial skin on the user's device through the optional SDK `@happyvertical/images/segmentation` entry point. Original RGB values are preserved in the transparent PNG; alpha derives from a semantic pixel mask rather than a model-authored polygon. The component accepts `segmentationAssets` for a same-origin prepared asset directory (default `/api/dev-image-segmentation`). Prepare pinned runtime/model assets with SDK images `prepare:segmentation`; the chat workbench has a dev-only allowlisted asset route. Hair/face policy and review/retry live in s-m-r-t, generic inference and PNG encoding in SDK. Photographs are not uploaded during isolation. Mouth analysis remains the separately requested next stage.
+`PhotoCutoutSetup` isolates hair and facial skin on the user's device through the optional SDK `@happyvertical/images/segmentation` entry point. Original RGB values are preserved in the transparent PNG; alpha derives from a semantic pixel mask rather than a model-authored polygon. The component accepts `segmentationAssets` for a same-origin prepared asset directory (default `/api/dev-image-segmentation`). Prepare pinned runtime/model assets with SDK images `prepare:segmentation`; the chat workbench has a dev-only allowlisted asset route. Hair/face policy and review/retry live in smrt, generic inference and PNG encoding in SDK. Photographs are not uploaded during isolation. Mouth analysis remains the separately requested next stage.
 
 The setup flow presents four explicit stages: choose a photo, isolate the head, set the mouth from local face landmarks, then save. Each stage exposes one next action; redo and saved-character loading remain secondary actions. On wide screens the isolated head and animated preview share a compact row, and they stack on narrow screens. Loading, cancellation, and failures preserve the recoverable prior stage.
 
@@ -194,7 +194,7 @@ Saving adds the reviewed character to the authorized saved gallery. It does not 
 
 ### Image processor dependencies
 
-s-m-r-t images uses its required Sharp backend for local operations. Jimp is an
+smrt images uses its required Sharp backend for local operations. Jimp is an
 optional peer of the underlying SDK rather than a dependency of this package;
 applications that explicitly select that SDK backend install the peer themselves.
 

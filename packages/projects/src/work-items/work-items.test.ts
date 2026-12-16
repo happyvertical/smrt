@@ -1,0 +1,501 @@
+import {
+  durableAttentionActionHref,
+  parseDurableAttentionFeed,
+} from '@happyvertical/smrt-attention';
+import { getTestDatabase } from '@happyvertical/smrt-core';
+import {
+  disableTenancy,
+  enableTenancy,
+  withTenant,
+} from '@happyvertical/smrt-tenancy';
+import type { DatabaseInterface } from '@happyvertical/sql';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import '../models/WorkItemEvent.js';
+import '../models/WorkItemOrigin.js';
+import '../models/WorkItemRequest.js';
+import '../workflows/models.js';
+import { createWorkItemAttentionSource } from './attention.js';
+import { WorkItemCreateService } from './create.js';
+import {
+  type AuthoritativeWorkItem,
+  WorkItemExternalSourceService,
+  WorkItemSourceConflict,
+} from './external.js';
+import { WorkItemClaimableService } from './queue.js';
+import { WorkItemAccessDenied, WorkItemRequestConflict } from './requests.js';
+
+const tenantId = '11111111-1111-4111-8111-111111111111';
+const otherTenant = '22222222-2222-4222-8222-222222222222';
+const callerId = '33333333-3333-4333-8333-333333333333';
+const caller = { tenantId, callerId };
+const ref = {
+  connectionId: 'installation-1',
+  sourceType: 'issue',
+  externalId: 'Opaque:/#037',
+};
+const active = {
+  owner: 'local',
+  status: 'active',
+  revision: 1,
+  title: 'Needs review',
+  href: 'https://issues.example/037',
+} as const;
+const syncInput = { ref, requestKey: 'first' };
+const classes = [
+  'WorkItem',
+  'WorkItemOrigin',
+  'WorkItemEvent',
+  'WorkItemRequest',
+  'Workflow',
+  'WorkItemType',
+  'Lane',
+  'WorkItemWorkflowPlacement',
+];
+
+const databases = ['sqlite', 'pglite'] as const;
+describe.each(
+  databases,
+)('Work Item external and caller identities (%s)', (type) => {
+  let db: DatabaseInterface;
+  let source: AuthoritativeWorkItem | null;
+  let canUseItem: boolean;
+  let external: WorkItemExternalSourceService;
+  let creation: WorkItemCreateService;
+
+  beforeEach(async () => {
+    db = await getTestDatabase({ type, url: ':memory:', classes });
+    enableTenancy();
+    source = active;
+    canUseItem = true;
+    external = new WorkItemExternalSourceService({
+      db,
+      resolveSource: async ({ caller, ref }) =>
+        caller.tenantId === tenantId &&
+        ref.connectionId.startsWith('installation-')
+          ? source
+          : null,
+      authorizeItem: () => canUseItem,
+    });
+    creation = new WorkItemCreateService({ db, authorize: () => canUseItem });
+  });
+
+  afterEach(async () => {
+    disableTenancy();
+    await db?.close?.();
+  });
+
+  it('converges identical and independent requests to one identity and protects revisions around a tombstone', async () => {
+    const outcomes = await Promise.all([
+      external.sync(caller, syncInput),
+      external.sync(caller, syncInput),
+      external.sync(caller, { ...syncInput, requestKey: 'separate' }),
+    ]);
+    const [first] = outcomes;
+    expect(
+      outcomes.every(
+        (outcome) => JSON.stringify(outcome) === JSON.stringify(first),
+      ),
+    ).toBe(true);
+    expect(first).toMatchObject({
+      owner: 'local',
+      status: 'active',
+      href: active.href,
+    });
+    expect(first).toHaveProperty('workItemId');
+    source = { ...active, title: 'Conflict at same revision' };
+    await expect(
+      external.sync(caller, { ...syncInput, requestKey: 'rev-conflict' }),
+    ).rejects.toBeInstanceOf(WorkItemSourceConflict);
+    source = { ...active, revision: 2, title: 'Renamed' };
+    expect(
+      await external.sync(caller, { ...syncInput, requestKey: 'update' }),
+    ).toEqual(first);
+    source = { owner: 'local', status: 'deleted', revision: 3 };
+    const deleted = await external.sync(caller, {
+      ...syncInput,
+      requestKey: 'delete',
+    });
+    expect(deleted).toEqual({
+      owner: 'local',
+      status: 'deleted',
+      workItemId: 'workItemId' in first ? first.workItemId : null,
+    });
+    source = active;
+    expect(await external.sync(caller, syncInput)).toEqual(deleted);
+    expect(
+      await external.sync(caller, { ...syncInput, requestKey: 'late' }),
+    ).toEqual(deleted);
+    source = { ...active, revision: 4, title: 'Restored' };
+    expect(
+      await external.sync(caller, { ...syncInput, requestKey: 'restore' }),
+    ).toEqual(first);
+    expect(await external.resolve(caller, ref)).toEqual(first);
+    const { rows } = await db.query('SELECT title, version FROM work_items');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.title).toBe('Restored');
+    expect(Number(rows[0]?.version)).toBe(3);
+  });
+
+  it('keeps a deletion first, scopes opaque ids by connection and rejects unauthorized or malformed authority', async () => {
+    source = { owner: 'local', status: 'deleted', revision: 2 };
+    const deleted = { owner: 'local', status: 'deleted', workItemId: null };
+    expect(await external.sync(caller, syncInput)).toEqual(deleted);
+    source = active;
+    expect(
+      await external.sync(caller, { ...syncInput, requestKey: 'old' }),
+    ).toEqual(deleted);
+    const secondRef = { ...ref, connectionId: 'installation-2' };
+    await expect(
+      external.sync(caller, {
+        ref: secondRef,
+        requestKey: syncInput.requestKey,
+      }),
+    ).rejects.toBeInstanceOf(WorkItemRequestConflict);
+    expect(
+      await external.sync(caller, { ref: secondRef, requestKey: 'second' }),
+    ).toMatchObject({ status: 'active' });
+    await expect(
+      external.sync(caller, {
+        ref: { ...ref, connectionId: 'untrusted' },
+        requestKey: 'deny',
+      }),
+    ).rejects.toBeInstanceOf(WorkItemAccessDenied);
+    expect(
+      await external.resolve({ ...caller, tenantId: otherTenant }, secondRef),
+    ).toBeNull();
+    await expect(
+      withTenant({ tenantId: otherTenant }, () =>
+        external.resolve(caller, secondRef),
+      ),
+    ).rejects.toThrow(/tenant/i);
+    canUseItem = false;
+    expect(await external.resolve(caller, secondRef)).toBeNull();
+    await expect(
+      external.sync(caller, { ref: secondRef, requestKey: 'second' }),
+    ).rejects.toBeInstanceOf(WorkItemAccessDenied);
+    canUseItem = true;
+    const hinted = { ...ref, href: active.href };
+    await expect(external.resolve(caller, hinted)).rejects.toBeInstanceOf(
+      TypeError,
+    );
+    source = { ...active, href: 'https://user:secret@issues.example/037' };
+    await expect(external.sync(caller, syncInput)).rejects.toBeInstanceOf(
+      TypeError,
+    );
+    source = { ...active, revision: -1 };
+    await expect(external.sync(caller, syncInput)).rejects.toBeInstanceOf(
+      TypeError,
+    );
+  });
+
+  it('returns the remote owner link and leaves no local item for Attention to duplicate', async () => {
+    source = { owner: 'remote', href: 'https://owner.example/work/12' };
+    expect(await external.resolve(caller, ref)).toEqual(source);
+    expect(await external.sync(caller, syncInput)).toEqual(source);
+    const { rows } = await db.query('SELECT id FROM work_items');
+    expect(rows).toEqual([]);
+  });
+
+  it('refuses fresh and replayed remote handoffs while a native Work Item remains bound', async () => {
+    const remote = {
+      owner: 'remote',
+      href: 'https://owner.example/work/12',
+    } as const;
+    const remoteInput = { ref, requestKey: 'remote-before-binding' };
+    source = remote;
+    expect(await external.sync(caller, remoteInput)).toEqual(remote);
+    source = active;
+    const local = await external.sync(caller, syncInput);
+    expect(local).toMatchObject({ owner: 'local', status: 'active' });
+    if (local.owner !== 'local' || local.status !== 'active')
+      throw new Error('Expected local binding');
+
+    source = remote;
+    const fresh = { ref, requestKey: 'handoff-attempt' };
+    for (const input of [fresh, remoteInput, syncInput]) {
+      await expect(external.sync(caller, input)).rejects.toBeInstanceOf(
+        WorkItemSourceConflict,
+      );
+    }
+    await expect(external.resolve(caller, ref)).rejects.toBeInstanceOf(
+      WorkItemSourceConflict,
+    );
+    canUseItem = false;
+    expect(await external.resolve(caller, ref)).toBeNull();
+    await expect(external.sync(caller, fresh)).rejects.toBeInstanceOf(
+      WorkItemAccessDenied,
+    );
+    canUseItem = true;
+    expect(
+      (await db.query('SELECT id FROM work_item_requests')).rows,
+    ).toHaveLength(2);
+    expect(
+      (await db.query('SELECT id FROM work_item_events')).rows,
+    ).toHaveLength(1);
+    expect(
+      (await db.query('SELECT deleted_at FROM work_item_origins')).rows,
+    ).toEqual([{ deleted_at: null }]);
+
+    const queue = new WorkItemClaimableService({
+      db,
+      claims: { isClaimable: async () => true },
+      authorizeRead: () => true,
+    });
+    const attention = createWorkItemAttentionSource({
+      queue,
+      authorize: () => true,
+      resolveProject: () => null,
+    });
+    expect(await queue.list({ tenantId, userId: callerId })).toMatchObject({
+      items: [{ id: local.workItemId, version: 0 }],
+    });
+    expect(
+      await attention.list({ tenantId, subject: callerId, permissions: [] }),
+    ).toMatchObject([{ id: `work-item-${local.workItemId}` }]);
+
+    source = { owner: 'local', status: 'deleted', revision: 2 };
+    await expect(external.sync(caller, fresh)).resolves.toMatchObject({
+      owner: 'local',
+      status: 'deleted',
+      workItemId: local.workItemId,
+    });
+    source = remote;
+    await expect(
+      external.sync(caller, { ref, requestKey: 'handoff-after-tombstone' }),
+    ).rejects.toBeInstanceOf(WorkItemSourceConflict);
+    await expect(external.resolve(caller, ref)).rejects.toBeInstanceOf(
+      WorkItemSourceConflict,
+    );
+    expect(
+      (await db.query('SELECT id FROM work_item_requests')).rows,
+    ).toHaveLength(3);
+  });
+
+  it('checks remote handoffs against an uncommitted native binding on the caller executor', async () => {
+    const remote = {
+      owner: 'remote',
+      href: 'https://owner.example/work/12',
+    } as const;
+    const handoff = { ref, requestKey: 'transaction-handoff' };
+    await expect(
+      db.transaction?.(async (tx) => {
+        const service = new WorkItemExternalSourceService({
+          db: tx,
+          resolveSource: async () => source,
+          authorizeItem: () => true,
+        });
+        await service.sync(caller, syncInput);
+        source = remote;
+        await service.sync(caller, handoff);
+      }),
+    ).rejects.toBeInstanceOf(WorkItemSourceConflict);
+    expect((await db.query('SELECT id FROM work_items')).rows).toHaveLength(0);
+    expect(
+      (await db.query('SELECT id FROM work_item_origins')).rows,
+    ).toHaveLength(0);
+    expect(
+      (await db.query('SELECT id FROM work_item_events')).rows,
+    ).toHaveLength(0);
+    expect(
+      (await db.query('SELECT id FROM work_item_requests')).rows,
+    ).toHaveLength(0);
+    expect(await external.sync(caller, handoff)).toEqual(remote);
+  });
+
+  it('rolls back source receipts, origin and item together on the caller executor', async () => {
+    const makeBound = (tx: DatabaseInterface) =>
+      new WorkItemExternalSourceService({
+        db: tx,
+        resolveSource: async () => source,
+        authorizeItem: () => true,
+      });
+    await expect(
+      db.transaction?.(async (tx) => {
+        expect(await makeBound(tx).sync(caller, syncInput)).toMatchObject({
+          status: 'active',
+        });
+        throw new Error('rollback external write');
+      }),
+    ).rejects.toThrow('rollback external write');
+    expect((await db.query('SELECT id FROM work_items')).rows).toHaveLength(0);
+    expect(
+      (await db.query('SELECT id FROM work_item_origins')).rows,
+    ).toHaveLength(0);
+    expect(
+      (await db.query('SELECT id FROM work_item_requests')).rows,
+    ).toHaveLength(0);
+    expect(await external.sync(caller, syncInput)).toMatchObject({
+      status: 'active',
+    });
+  });
+
+  it('deduplicates native retries per caller, rejects payload changes and joins caller rollback', async () => {
+    const request = { requestKey: 'tablet-1', title: 'Native item' };
+    const [one, replay] = await Promise.all([
+      creation.create(caller, request),
+      creation.create(caller, { ...request, priority: 0, projectId: null }),
+    ]);
+    expect(replay).toEqual(one);
+    await expect(
+      creation.create(caller, { ...request, body: 'new' }),
+    ).rejects.toBeInstanceOf(WorkItemRequestConflict);
+    const distinct = await creation.create(
+      { ...caller, callerId: 'tablet-2' },
+      request,
+    );
+    expect(distinct).not.toEqual(one);
+    expect(
+      await creation.create({ ...caller, tenantId: otherTenant }, request),
+    ).not.toEqual(one);
+    canUseItem = false;
+    await expect(creation.create(caller, request)).rejects.toBeInstanceOf(
+      WorkItemAccessDenied,
+    );
+    canUseItem = true;
+    const second = { ...request, requestKey: 'rollback' };
+    await expect(
+      db.transaction?.(async (tx) => {
+        const bound = new WorkItemCreateService({
+          db: tx,
+          authorize: () => true,
+        });
+        await bound.create(caller, second);
+        throw new Error('caller rollback');
+      }),
+    ).rejects.toThrow('caller rollback');
+    await creation.create(caller, second);
+    const { rows } = await db.query('SELECT id FROM work_item_events');
+    expect(rows).toHaveLength(4);
+  });
+
+  it('filters visible claimable records in priority, due and id order and projects a v2-compatible local feed', async () => {
+    const due = '2027-01-09T17:00:00.000Z';
+    const later = '2027-01-10T17:00:00.000Z';
+    const make = async (title: string, priority: number, neededBy?: string) =>
+      (
+        await creation.create(caller, {
+          requestKey: title,
+          title,
+          priority,
+          neededBy,
+        })
+      ).workItemId;
+    const hidden = await make('Hidden', 100, due);
+    const ineligible = await make('Ineligible', 50, due);
+    const earliest = [
+      await make('First', 10, due),
+      await make('Tie', 10, due),
+    ].sort();
+    const after = await make('Later', 10, later);
+    const blank = await make('No due date', 10);
+    const low = await make('Low priority', 1, due);
+    const queue = new WorkItemClaimableService({
+      db,
+      claims: {
+        isClaimable: async (actor, id) =>
+          actor.userId === callerId && id !== ineligible,
+      },
+      authorizeRead: (_actor, item) => item.id !== hidden,
+    });
+    const actor = { tenantId, userId: callerId };
+    const { items } = await queue.list(actor, {
+      projectId: null,
+      minimumPriority: 10,
+    });
+    expect(items.map((item) => item.id)).toEqual([...earliest, after, blank]);
+    expect(
+      (await queue.list(actor, { minimumPriority: 10, dueBy: due })).items.map(
+        (item) => item.id,
+      ),
+    ).toEqual(earliest);
+    expect(
+      (await queue.list({ ...actor, tenantId: otherTenant })).items,
+    ).toEqual([]);
+    await expect(
+      queue.list(actor, { dueBy: 'tomorrow' }),
+    ).rejects.toBeInstanceOf(TypeError);
+    const attention = createWorkItemAttentionSource({
+      queue,
+      authorize: (scope) => scope.permissions.includes('attention.read'),
+      resolveProject: () => null,
+    });
+    expect(
+      await attention.list({ tenantId, subject: callerId, permissions: [] }),
+    ).toBeNull();
+    const rows = await attention.list({
+      tenantId,
+      subject: callerId,
+      permissions: ['attention.read'],
+    });
+    expect(rows?.map((row) => row.id)).toEqual(
+      [...earliest, after, blank, low].map((id) => `work-item-${id}`),
+    );
+    const config = { origin: 'https://service.example' };
+    const feed = parseDurableAttentionFeed(
+      {
+        authority: { subject: callerId, grantId: callerId, expiresAt: later },
+        company: { id: tenantId, name: 'Test company' },
+        items: rows?.map(({ tenantId, subject: _subject, ...row }) => ({
+          ...row,
+          sourceId: attention.id,
+          href: durableAttentionActionHref(config, {
+            companyId: tenantId,
+            id: row.id,
+          }),
+        })),
+      },
+      config,
+    );
+    expect(feed.items[0]).toMatchObject({
+      id: `work-item-${earliest[0]}`,
+      dueAt: due,
+    });
+  });
+});
+
+describe('Work Item Attention project scope', () => {
+  it('forwards only matching native project coordinates and validates the external project ref', async () => {
+    const projectId = '44444444-4444-4444-8444-444444444444';
+    const workItemId = '55555555-5555-4555-8555-555555555555';
+    const foreignProject = '66666666-6666-4666-8666-666666666666';
+    const externalProjectRef = {
+      product: 'work',
+      tenantId: otherTenant,
+      projectId: foreignProject,
+    };
+    const scope = {
+      tenantId,
+      subject: callerId,
+      permissions: ['attention.read'],
+    };
+    const row = {
+      id: workItemId,
+      projectId,
+      title: 'Pending work',
+      priority: 0,
+      version: 0,
+      neededBy: null,
+    };
+    const build = (projectTenantId: string) =>
+      createWorkItemAttentionSource({
+        queue: { list: async () => ({ items: [row] }) },
+        authorize: () => true,
+        resolveProject: () => ({
+          tenantId: projectTenantId,
+          id: projectId,
+          name: 'Native project',
+          externalProjectRef,
+        }),
+      });
+    expect(await build(otherTenant).list(scope)).toEqual([]);
+    expect(await build(tenantId).list(scope)).toMatchObject([
+      {
+        id: `work-item-${workItemId}`,
+        tenantId,
+        projectId,
+        projectName: 'Native project',
+        externalProjectRef,
+      },
+    ]);
+  });
+});

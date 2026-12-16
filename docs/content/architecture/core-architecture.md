@@ -1,10 +1,10 @@
-# SMRT Framework Architecture
+# smrt Framework Architecture
 
 ## Core Design Philosophy
 
-The SMRT framework follows a **registry-driven architecture** where:
+The smrt framework follows a **registry-driven architecture** where:
 
-1. **Single Source of Truth**: The `ObjectRegistry` is the central metadata store for all SMRT objects
+1. **Single Source of Truth**: The `ObjectRegistry` is the central metadata store for all smrt objects
 2. **Zero Configuration**: Consuming applications get full functionality (CLI, API, MCP) without configuration
 3. **Auto-Discovery**: The framework discovers objects at runtime via the registry
 4. **Generator Consistency**: All code generators (CLI, API, MCP, Swagger) use identical ObjectRegistry patterns
@@ -999,7 +999,7 @@ export class RedisAdapter implements PersistenceAdapter {
 
 ## Summary
 
-The SMRT framework's architecture centers on the **ObjectRegistry** as the single source of truth:
+The smrt framework's architecture centers on the **ObjectRegistry** as the single source of truth:
 
 - **Zero Configuration**: Consuming apps get full functionality without setup
 - **Auto-Discovery**: Runtime discovery of objects via registry

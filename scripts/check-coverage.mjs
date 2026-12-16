@@ -96,6 +96,7 @@ export const TIERS = {
   'smrt-mobile-contract': 'T3',
   'smrt-product-kit': 'T3',
   'smrt-support-contract': 'T3',
+  'smrt-connection-ticket': 'T3',
   social: 'T3',
   tags: 'T3',
   timesheets: 'T3',

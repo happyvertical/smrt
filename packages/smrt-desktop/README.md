@@ -1,6 +1,6 @@
 # @happyvertical/smrt-desktop
 
-The versioned sidecar manifest and the runtime bundler for s-m-r-t desktop
+The versioned sidecar manifest and the runtime bundler for smrt desktop
 apps. The bundler (`smrt desktop bundle`) writes the sidecar manifest; the Tauri
 wrapper (`wrapper/`) reads it before launching the packaged executable. The
 root and bundler use only Node built-ins; the optional `./launcher` entry needs
@@ -21,7 +21,7 @@ GitHub Releases of `happyvertical/tricia`.
 ## Generic example app
 
 [`examples/generic-app`](examples/generic-app/README.md) is the first app
-packaged with this package: a generic s-m-r-t app built from the repository's own
+packaged with this package: a generic smrt app built from the repository's own
 SvelteKit template with a placeholder identity (`Generic SMRT App`,
 `invalid.example.generic-smrt-app`), used to prove the desktop path end to end
 (first-run schema, the owner link, unsigned launch on each OS).
@@ -82,7 +82,7 @@ const sidecar = parseSidecarManifest(
 - `ownerClaimRoute` (optional) is the path on the supervisor-selected origin
   the wrapper opens its window on (origin plus this path, never an absolute
   URL). It follows exactly the `healthRoute` grammar and loopback rules. A
-  s-m-r-t app declares app-runtime's `/api/_runtime/owner-link`
+  smrt app declares app-runtime's `/api/_runtime/owner-link`
   (`createOwnerLinkHandler`), only for a request that carries the per-launch
   `?launch=<secret>` the wrapper adds (403 otherwise). With `autoClaim` (the
   generic app and the shell opt in) it creates the local owner on the first
@@ -229,7 +229,7 @@ root and the token store). `issueToken` is a test seam, not for production use.
 ## Runtime bundler
 
 `smrt desktop bundle` (the Node-only `@happyvertical/smrt-desktop/bundler`
-entry, `runBundle(plan, seams)`) turns a built s-m-r-t app into the runtime half of
+entry, `runBundle(plan, seams)`) turns a built smrt app into the runtime half of
 a desktop bundle: a pinned Node binary for the Tauri `externalBin`, the
 adapter-node build, a pruned production `node_modules`, the MCP bridge, the
 two contract manifests above and a provenance report. It does not run the app
@@ -425,12 +425,13 @@ and the attention count; `accentDark` is an optional dark-mode variant (it needs
 `SMRT_APP_SHELL_ACCENT_DARK` for the sidecar; the shell keeps its neutral
 backgrounds, surfaces, text and borders and ignores a colour that cannot meet
 text contrast in its mode. `theme` configures the product defaults, for example
-`"theme": { "preset": "native", "palette": "blue", "scheme": "system", "windowMaterial": "auto" }`.
+`"theme": { "preset": "native", "palette": "blue", "scheme": "system", "density": "comfortable", "windowMaterial": "auto" }`.
 Presets: `smrt`, `material`, `studio`, `glass`, `happyvertical`, `native`;
 palettes: `blue`, `violet`, `teal`, `green`, `orange`, `rose`; schemes:
 `system`, `light`, `dark`. Owner appearance preferences take precedence.
 The bundler writes `SMRT_APP_SHELL_THEME`, `SMRT_APP_SHELL_THEME_PALETTE`,
-`SMRT_APP_SHELL_THEME_SCHEME`, and `SMRT_DESKTOP_WINDOW_MATERIAL` into the
+`SMRT_APP_SHELL_THEME_SCHEME`, `SMRT_APP_SHELL_THEME_DENSITY`, and
+`SMRT_DESKTOP_WINDOW_MATERIAL` into the
 sidecar manifest. The legacy `"theme": "glass"` shorthand still parses.
 `windowMaterial` defaults to `none`; options are `none`, `auto`, `vibrancy`,
 `mica`, `acrylic`. The native wrapper receives the same preference in its
@@ -572,7 +573,7 @@ runtime imports. The catalog:
 | `ai-providers` = `ai-anthropic` + `ai-openai` + `ai-google` | `@anthropic-ai/sdk`, `openai`, `@google/genai` |
 | `ocr`, `pdf` | `@happyvertical/ocr`, `tesseract.js*`, `onnxruntime-*`; `@happyvertical/pdf`, `pdfjs-dist` |
 
-`@oxc-project/runtime` is deliberately **not** in the toolchain: compiled s-m-r-t
+`@oxc-project/runtime` is deliberately **not** in the toolchain: compiled smrt
 models import its decorator helpers at run time. A product may add features
 under `features.custom`.
 
@@ -948,12 +949,39 @@ sync after the final version is settled, puts both files in the versioned
 workspace archive and stages them in the release commit, so the published
 tarball and main stay in step.
 
+### Selecting a runtime for a desktop profile
+
+A product that ships two runtime handlers behind one sidecar HTTP entry can import the Node-only
+`selectDesktopProfile` from `@happyvertical/smrt-desktop/profile`. Call it
+before importing either host. Pass the application identity resolved by
+`resolveApplicationId({ sourceRoot, explicitId: process.env.SMRT_APP_ID })`,
+the supervisor's original `SMRT_DATA_DIR` as `legacyDataDirectory`, and the
+absolute `sourceRoot` used by the application runtime. The desktop bundler
+supplies the configured product ID in `SMRT_APP_ID`. For an on-disk runtime
+layout change, keep the existing manifest data path and supply a distinct
+`newDirectoryName` for its sibling. The default sibling appends `-next`.
+
+Set `SMRT_DATA_DIR` to the returned `dataDirectory` before loading the host
+chosen by `profile` (`legacy` or `new`). Maintain the same loopback health
+and owner claim routes in both hosts. Tools that open local storage or read
+runtime state must use the selected data directory and the same application
+identity. Products with a single runtime continue to use the manifest path.
+
+The selector recognizes existing app-runtime custody without opening SQLite.
+It picks the new runtime only when there is no legacy data, vault or custody
+evidence. It atomically records the choice beside both data directories on a
+filesystem that supports hard links. Interrupted publication can be retried.
+Conflicting, inconsistent or unreadable storage stops startup. An older
+executable continues to use only the original legacy path. If it creates a
+legacy profile on a machine already using the new runtime, a later upgrade
+stops with a conflict and both data directories are preserved.
+
 ### Reusable workflow
 
 `.github/workflows/desktop-consumer-build.yml` is a `workflow_call` workflow
 for a consuming repository (consumer apps call it). It
-reads nothing from this repository: every script it runs comes from the
-caller's installed `@happyvertical/smrt-desktop`.
+resolves the desktop scripts from the caller's installed
+`@happyvertical/smrt-desktop`.
 
 Without `release` (pull requests, the default) it checks out the caller,
 installs the caller's locked tree (`pnpm install --frozen-lockfile
@@ -962,6 +990,16 @@ build --smoke` per target on a hosted runner (macOS arm64, macOS x64, Linux
 x64, Windows x64) and, outside pull requests, uploads the unsigned installer (one
 `installer.tar` per target, so macOS `.app` modes survive). `contents: read`,
 no secret, no environment.
+
+The default app build is `pnpm --dir "$APP_DIR" exec smrt app build`.
+Set `use_package_build_script: true` in the caller's `with` inputs if its
+`package.json` has a `build` script that composes the desktop app before
+bundling. The workflow runs that fixed script from `app_dir` after the frozen
+install. The script must produce the build output consumed by `smrt desktop
+bundle`. pnpm's automatic install and implicit `prebuild` and `postbuild`
+scripts are disabled for this invocation. A missing or failed `build` script
+stops the job before bundling. This option applies to the unsigned build job
+in both pull-request and release runs.
 
 With `release: true` (default branch only) it builds, signs, notarizes and
 publishes, in these jobs:

@@ -9,11 +9,11 @@ sidebar_position: 5
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](https://opensource.org/licenses/MIT)
 
-Asset management system with versioning, metadata, and AI-powered operations for SMRT framework.
+Asset management system with versioning, metadata, and AI-powered operations for smrt framework.
 
 ## Overview
 
-The `@happyvertical/smrt-assets` package provides a comprehensive asset management system built on the SMRT framework. It enables storage, versioning, and organization of digital assets with rich metadata, tagging integration, and automatic REST API, CLI, and MCP tool generation.
+The `@happyvertical/smrt-assets` package provides a comprehensive asset management system built on the smrt framework. It enables storage, versioning, and organization of digital assets with rich metadata, tagging integration, and automatic REST API, CLI, and MCP tool generation.
 
 **Key capabilities:**
 - **Asset Storage**: Track digital assets with URI-based references to files
@@ -21,7 +21,7 @@ The `@happyvertical/smrt-assets` package provides a comprehensive asset manageme
 - **Metadata Management**: Flexible metadata with controlled vocabulary and validation
 - **Tagging Integration**: Full integration with `@happyvertical/smrt-tags` for hierarchical organization
 - **Type & Status**: Extensible asset type and lifecycle status classification
-- **AI-Powered Operations**: Leverage SMRT's AI methods for intelligent asset operations
+- **AI-Powered Operations**: Leverage smrt's AI methods for intelligent asset operations
 - **Auto-Generated Interfaces**: REST APIs, CLI commands, and MCP tools created automatically
 
 ## Features
@@ -490,4 +490,4 @@ For the full exported API, read the package sources: [`packages/assets/README.md
 
 ## License
 
-This package is part of the SMRT Framework and is licensed under the MIT License - see the [LICENSE](https://github.com/happyvertical/smrt/blob/main/LICENSE) file for details.
+This package is part of the smrt Framework and is licensed under the MIT License - see the [LICENSE](https://github.com/happyvertical/smrt/blob/main/LICENSE) file for details.

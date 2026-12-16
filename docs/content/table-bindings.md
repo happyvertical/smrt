@@ -26,7 +26,7 @@ activates its binding and ownership checks before storage access. Malformed
 bindings fail even when their model is not yet registered.
 
 Load the same `smrt.config` in every process before its first database access.
-The SMRT CLI does this automatically. Programmatic hosts may use `loadConfig()`
+The smrt CLI does this automatically. Programmatic hosts may use `loadConfig()`
 or `setConfig({ smrt: { tableNames: ... } })` from `@happyvertical/smrt-config`.
 Registration may happen before configuration, but bindings must not change
 after objects or collections start using a database: instances cache their
@@ -49,7 +49,7 @@ their published storage identity is part of change-feed disclosure protection.
 A binding is **not a data migration**. Introducing a previously unused dependency
 model creates its separate table through normal `smrt db:migrate`. Changing a
 binding for an already deployed model requires an operator-authored data
-migration and a coordinated restart. SMRT never guesses which existing rows
+migration and a coordinated restart. smrt never guesses which existing rows
 belong to the dependency, renames an application table, copies data, or drops
 the old table in response to this setting. Preview with `smrt db:diff` before
 applying it.

@@ -33,6 +33,7 @@ interface Review {
     file: string;
     intentPage: string;
     componentPages: string[];
+    recommendation: string;
     evidence: { filePath: string; line: number }[];
   }[];
   duplicateDetection: { indexPath: string | null; notes: string[] };
@@ -102,8 +103,12 @@ describe('parseIntentIndex', () => {
     for (const row of rows) {
       expect(row.intentPage).toMatch(/^\/intents\/[a-z-]+\.md$/);
       expect(row.homePackages.length).toBeGreaterThan(0);
-      expect(row.signals.length).toBeGreaterThan(0);
     }
+    expect(
+      rows
+        .filter((row) => row.signals.length === 0)
+        .map((row) => row.intentPage),
+    ).toEqual(['/intents/app-start.md']);
   });
 
   it('returns no rows when there is no table', () => {
@@ -397,4 +402,30 @@ describe('table-driven behaviour', () => {
     ]);
     expect(found.evidence.map((item) => item.line)).toEqual([2, 3]);
   });
+});
+
+it('flags tabular dependencies and reports the catalog-backed XLSX alternative', async () => {
+  const catalogPath = resolve(
+    here,
+    '../knowledge/fixtures/sdk-capability-catalog-v1.fixture.json',
+  );
+  vi.stubEnv('SMRT_SDK_CATALOG_PATH', catalogPath);
+  try {
+    const directory = await tempProject({
+      'package.json': SMRT_PACKAGE_JSON,
+      'src/importer.ts': 'import { read } from "xlsx";',
+    });
+    const result = await review({ directory, intentIndexPath: monorepoIndex });
+    const finding = result.findings.find(
+      ({ code }) => code === 'hand-rolled-tabular-import-export',
+    );
+    expect(finding).toMatchObject({
+      componentPages: ['/components/smrt-svelte.md'],
+      recommendation: expect.stringContaining(
+        'from @happyvertical/spreadsheets (local: missing)',
+      ),
+    });
+  } finally {
+    vi.unstubAllEnvs();
+  }
 });

@@ -1,6 +1,6 @@
 # @happyvertical/smrt-playground
 
-Shared playground discovery, runtime helpers, and host components for s-m-r-t UI packages.
+Shared playground discovery, runtime helpers, and host components for smrt UI packages.
 
 ## Purpose
 
@@ -10,7 +10,7 @@ This package is about previews, not app routing.
 
 ## Surface Model
 
-s-m-r-t UI packages can expose three different surfaces:
+smrt UI packages can expose three different surfaces:
 
 - `./svelte` for reusable components
 - `./playground` for preview metadata

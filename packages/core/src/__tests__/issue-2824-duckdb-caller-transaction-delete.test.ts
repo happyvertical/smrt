@@ -202,6 +202,56 @@ describe('caller-owned native DuckDB transaction delete (#2824)', () => {
     };
   }
 
+  it('joins an explicitly opted-in native caller transaction without changing the default', async () => {
+    const doc = await docs.create({ title: 'before' });
+    await callerTransaction(async (tx) => {
+      await doc.withDatabase(tx, async (bound) => {
+        const operation = vi.fn(async (row: typeof bound) => {
+          expect(row.db).toBe(tx);
+          row.title = 'joined';
+          await row.save();
+        });
+        await expect(bound.withTransaction(operation)).rejects.toThrow(
+          /nested/i,
+        );
+        expect(operation).not.toHaveBeenCalled();
+        await bound.withTransaction(operation, {
+          joinCallerDuckDbTransaction: true,
+        });
+        expect(operation).toHaveBeenCalledTimes(1);
+      });
+    });
+    expect(await docs.get({ id: doc.id as string })).toMatchObject({
+      title: 'joined',
+    });
+  });
+
+  it('aborts the joined native transaction even if its caller catches the operation error', async () => {
+    const doc = await docs.create({ title: 'before' });
+    const revision = doc.updated_at;
+    await callerTransaction(async (tx) => {
+      await doc.withDatabase(tx, async (bound) => {
+        await expect(
+          bound.withTransaction(
+            async (row) => {
+              row.title = 'must roll back';
+              await row.save();
+              throw new Error('operation failed');
+            },
+            { joinCallerDuckDbTransaction: true },
+          ),
+        ).rejects.toThrow('operation failed');
+        expect(bound.updated_at).toEqual(revision);
+        await expect(tx.query('SELECT 1')).rejects.toThrow(
+          /transaction is aborted/i,
+        );
+      });
+    });
+    expect(await docs.get({ id: doc.id as string })).toMatchObject({
+      title: 'before',
+    });
+  });
+
   it('deletes the object, its cascade and its owned memory when the caller commits', async () => {
     const doc = await docWithTagsAndMemory('commit');
     const other = await docWithTagsAndMemory('survivor');

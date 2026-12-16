@@ -1,6 +1,6 @@
 # @happyvertical/smrt-workbench
 
-Standard s-m-r-t package workbench.
+Standard smrt package workbench.
 
 `pnpm workbench` launches the aggregate workspace host from this repository.
 Use `pnpm workbench --package @happyvertical/smrt-content` to focus it on one
@@ -14,7 +14,7 @@ Yarn Plug'n'Play's virtual filesystem.
 
 - workspace root: aggregate view of all workspace packages
 - package directory: aggregate host focused to that package
-- consumer project: installed s-m-r-t package metadata plus local project knowledge
+- consumer project: installed smrt package metadata plus local project knowledge
 
 V1 is read-only for command execution. Scripts and validation commands are shown
 as copyable commands; the browser UI does not run package tasks.

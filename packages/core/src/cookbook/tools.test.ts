@@ -858,6 +858,31 @@ describe(`installed recipe server tools (${databaseType}, in process)`, () => {
     ).rejects.toMatchObject({ code: 'forbidden' });
     expect(revision()).toBe(0);
   });
+  it('refuses uncovered template and recipe additions before preview or activation', async () => {
+    const activate = vi.fn();
+    const refuseBilling = (_before: Cookbook, after: Cookbook) => {
+      if (after.recipes.includes('billing')) throw new Error('Not compiled');
+    };
+    service = createCookbookToolService({
+      ...options,
+      admitComposition: refuseBilling,
+      activation: { activate },
+    });
+    await expect(call('cookbook.apply', { id: 'small-shop' })).rejects.toThrow(
+      'Not compiled',
+    );
+    await expect(
+      call('recipes.enable', { id: 'billing', expectedRevision: 0 }),
+    ).rejects.toThrow('Not compiled');
+    expect(activate).not.toHaveBeenCalled();
+    expect(revision()).toBe(0);
+    expect(
+      await call('recipes.enable', {
+        id: 'customers',
+        expectedRevision: 0,
+      }),
+    ).toMatchObject({ status: 'ok', revision: 1 });
+  });
   it('previews templates without effects; binds apply to actor/revision and requires approval on non-empty apps', async () => {
     expect(await call('cookbook.listTemplates')).toMatchObject({
       templates: [

@@ -235,7 +235,7 @@ export const load: PageServerLoad = async (event) => {
       expired: !!uploadId && !upload,
       saved: saved ? {
         proposalId: saved.proposalId, digest: saved.digest, canApply: saved.canApply,
-        canReconfirm: saved.canReconfirm,
+        canReconfirm: saved.canReconfirm, refreshReason: saved.refreshReason,
         applied: !!saved.receipt, review: previewView(saved.preview), openingOn: saved.openingOn,
       } : null,
       listing,

@@ -1,5 +1,46 @@
 # @happyvertical/smrt-video
 
+## 0.79.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.79.1
+  - @happyvertical/smrt-assets@0.79.1
+  - @happyvertical/smrt-content@0.79.1
+  - @happyvertical/smrt-profiles@0.79.1
+  - @happyvertical/smrt-tenancy@0.79.1
+  - @happyvertical/smrt-voice@0.79.1
+  - @happyvertical/smrt-config@0.79.1
+  - @happyvertical/smrt-ui@0.79.1
+
+## 0.79.0
+
+### Patch Changes
+
+- @happyvertical/smrt-assets@0.79.0
+  - @happyvertical/smrt-config@0.79.0
+  - @happyvertical/smrt-content@0.79.0
+  - @happyvertical/smrt-core@0.79.0
+  - @happyvertical/smrt-profiles@0.79.0
+  - @happyvertical/smrt-ui@0.79.0
+  - @happyvertical/smrt-tenancy@0.79.0
+  - @happyvertical/smrt-voice@0.79.0
+
+## 0.78.11
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.78.11
+  - @happyvertical/smrt-assets@0.78.11
+  - @happyvertical/smrt-content@0.78.11
+  - @happyvertical/smrt-profiles@0.78.11
+  - @happyvertical/smrt-tenancy@0.78.11
+  - @happyvertical/smrt-voice@0.78.11
+  - @happyvertical/smrt-config@0.78.11
+  - @happyvertical/smrt-ui@0.78.11
+
 ## 0.78.10
 
 ### Patch Changes

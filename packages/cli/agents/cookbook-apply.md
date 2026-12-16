@@ -52,8 +52,9 @@ object that is not in its package's manifest, or a policy field the object lacks
   refuses to scan an unscoped project, so a template with its own models needs one (#4061).
 - **Existing project**: `--into [dir]`, or re-running on a directory that already holds `smrt.cookbook.json`.
 - **Writes**: missing packages (from the recipes, features and policies) into `dependencies`,
-  sorted; `smrt.cookbook.json` (the validated, normalized cookbook); for a new project, the smrt pin
-  below. The bundled host also prepares customization subclasses and its verified lazy snapshot during its automatic build. No sample data.
+  sorted. A new bundled project writes `smrt.application.json` with the initial
+  composition and explicit `hostedModels`. Runtime-composed hosts and custom
+  templates use `smrt.cookbook.json`. A new project also receives the pin below. The bundled host also prepares customization subclasses and its verified lazy snapshot during its automatic build. No sample data.
 - **Versions**: the cookbook carries none (epic #3747). smrt releases in lockstep, so a **new project**
   runs this CLI's release, not the template's (#4055; the default template pinned the 0.55 line that
   GHSA-gq3p-p48q-9q54 covers): every `@happyvertical/smrt-*` registry range in the template's
@@ -69,8 +70,8 @@ object that is not in its package's manifest, or a policy field the object lacks
   An **existing project** (`--into`, re-apply) is never repinned: a new dependency takes the range the
   project already uses for `@happyvertical/smrt-core`, else the CLI's version (exact for a release).
   Already-declared packages are never changed there. Removing a recipe does not remove its package.
-- **Idempotent**: re-applying leaves an identical project untouched; an edited cookbook updates the
-  selection and adds packages, preserving existing app models, policies and source edits.
+- **Reapply** updates runtime-composed or custom-template projects. It preserves
+  existing app models, policies and source edits. Edit a graduated app in source.
 - `--dry-run` prints the plan (no writes; a remote template is still fetched to a temp dir).
   `--no-install` skips `<pm> install` (pnpm, or npm/yarn by lockfile). `--json` prints the plan.
 - **Agent docs** (#4878): after a non-dry-run apply (new or `--into`) the handler runs the
@@ -80,10 +81,57 @@ object that is not in its package's manifest, or a policy field the object lacks
 - Next steps printed: install if skipped, then the project's `app:setup` and `app:doctor` scripts
   (else `npx smrt app setup` / `npx smrt doctor`).
 
-## Intake contract (smrt-start#4, app shell #3749)
+## Production starter
 
-`smrt.cookbook.json` at the project root is the cookbook, verbatim v1. An app reads it at
-startup/setup to select recipes, apply policies and layout/theme. The bundled host is wired by apply and built automatically after install; explicit custom templates remain responsible for consuming it.
+`smrt cookbook apply <file|url> [dir]` defaults to the CLI-bundled SvelteKit
+template (`bundled:sveltekit`). Use Cookbook to plan and seed the project. Add
+navigation and pages in `src/routes/+layout.svelte` and `src/routes`, and edit
+the explicit `hostedModels` list in `smrt.application.json` to change the
+consumed package APIs you host. An empty list explicitly closes those APIs.
+Each provider's API declaration and the verified request's permissions and
+tenant still apply. Existing section and recipe screen URLs are present in
+the starter, with stable IDs for saved layout and overview preferences.
+
+`smrt.application.json` is application source. Its `initialComposition` seeds
+recipe screens, preferences and policies. Vite compiles that seed into the
+server build. Runtime state and per-person layout and overview edits still
+use the existing SQLite stores. Build output says which file supplied the REST
+allowlist and fails early when both sources are missing. For intentional
+runtime recipe composition with onboarding and the installed recipe API
+superset, pass `--runtime-composition` to apply a new bundled app. Custom
+templates retain their `smrt.cookbook.json` intake.
+
+## Graduate an existing bundled host
+
+1. Upgrade the framework packages together and port the current bundled
+   app's `virtual:smrt-cookbook-app` wiring into the host. The relevant
+   starter files are under `cookbook-template/src/lib/server`
+   (`smrt.ts`, `cookbook.ts`, and `application-composition.ts`) and
+   `cookbook-template/src/routes` (layout, section loader and preferences
+   route). Keep custom pages, permission checks and preference identifiers.
+   Use the same local app ID and data directory. Complete any pending recipe
+   onboarding before changing the composition source.
+2. Build and serve the original app from a staging checkout. Record direct
+   section/model URLs and home redirects, saved layout/overview preferences,
+   the generated REST allowlist from `.smrt/host-options.json`, and the REST
+   and MCP operations visible to representative principals. Exercise allowed
+   requests, signed-out requests and access for a different tenant. Commit
+   the original app source and capture a consistent backup of its runtime
+   data while writers are stopped. Keep the backup outside the checkout.
+3. Run `pnpm exec smrt cookbook graduate` to stage `smrt.application.json`
+   from the original cookbook and the last successful build's hosted model list.
+   This copies the existing REST superset to keep the cutover comparable. It
+   creates the file exclusively and leaves preference data and the previous
+   cookbook in place. Move `smrt.cookbook.json` out of the staging checkout
+   and build and serve the candidate against a copy of the same data. Repeat
+   the baseline checks. Tighten the allowlist separately after verifying parity.
+4. Rehearse a failed candidate before adopting the cut. Point a staged
+   `hostedModels` entry at a model absent from the installed manifests and
+   confirm the build fails. Stop the candidate, restore the original source
+   revision with its cookbook and rebuild with the original lockfile. Check
+   the routes, preferences and access against the preserved data. Restore the
+   matching data backup if a separate release step changed the database.
+   The composition cut itself does not migrate or delete preference rows.
 
 ## Complete local cookbook host (D2)
 
@@ -97,7 +145,7 @@ The bundled host mounts `createCookbookApplication`, local owner setup and
 launch-secret sign-in, Connect AI, settings, assistant, MCP, cookbook preferences,
 sections and model screens. `cookbookHostVite` prepares the verified snapshot,
 generates same-name customization subclasses with exclusive-create writes,
-exposes the installed recipe superset and enables lazy activation. Provider API
+enables lazy activation and uses the explicit production allowlist or the opted-in runtime recipe superset. Provider API
 restrictions still cap generated routes. Apply installs and builds this host;
 `--no-install` explicitly defers those operations. No provider account is needed.
 

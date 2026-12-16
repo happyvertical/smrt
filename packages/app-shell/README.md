@@ -736,21 +736,28 @@ manual's keyword mode. See [product surfaces](agents/product-surfaces.md).
 
 A product sets its default preset with `SMRT_APP_SHELL_THEME` (`smrt`,
 `material`, `studio`, `glass`, `native` or `happyvertical`). It can also set
-`SMRT_APP_SHELL_THEME_PALETTE` and `SMRT_APP_SHELL_THEME_SCHEME`. Desktop
+`SMRT_APP_SHELL_THEME_PALETTE`, `SMRT_APP_SHELL_THEME_SCHEME` and
+`SMRT_APP_SHELL_THEME_DENSITY` (`comfortable` or `compact`). Desktop
 bundles derive these variables from `theme` in `smrt-desktop.json`. Unset
-values default to the s-m-r-t preset, the preset's colours and the computer's
-colour scheme. The layout resolves the owner's saved choice on the server
+values default to the smrt preset, the preset's colours and the computer's
+colour scheme, with Comfortable density. The layout resolves the owner's saved choice on the server
 and applies it in an inline script before first paint.
 
-The first welcome step ("Choose a look") and Settings > Appearance let the
-owner choose a preset, a palette and Light / Dark / Match my computer. Default
+The first welcome step ("Choose a look") and Settings > Appearance show the
+same four groups in order. Theme chooses a preset, Colour chooses a palette,
+Density offers Comfortable or Compact, and Mode offers Light, Dark, or Match
+my computer. Default
 clears the palette pick and restores the product or preset colours, including
 Native’s system accent when there is no product tint. The choice applies to the whole page and is saved per owner through
-`GET`/`PUT /api/shell/appearance`. On the next open, including a desktop
+`GET`/`PUT /api/shell/appearance` or the matching MCP tools
+`app_getappearance` and `app_setappearance`. Both update surfaces accept a
+partial object with `theme`, `colorScheme`, `palette` and `density` fields.
+A bearer token needs `assistant.customize` and current ownership to use either
+tool. On the next open, including a desktop
 relaunch on a different port, the owner preference takes priority over the
 product default and the browser cache, even if browser storage is unavailable.
-Appearance saves are sent one at a time so a rapid return to Default survives
-reopening the app.
+The browser cache can supply density for older preferences with no saved density.
+Appearance saves are sent one at a time so the latest change survives reopening.
 
 ### Ask Help on desktop
 
@@ -1067,3 +1074,54 @@ and serialized hydration data, and post-hydration cells are checked independentl
 Arabic requests currently fall back to EN; this is not a native RTL-locale test.
 Set `SMRT_NATIVE_SSR_EVIDENCE_DIR` to a private directory to retain table-only
 screenshots, credential-free SSR/hydration excerpts, and source/asset hashes.
+
+### Read-only transaction views
+
+Ask the App Shell assistant to configure a transaction view and provide the
+exact header and line fields. An authenticated owner can also submit those
+fields to `app_definetransaction` through the shell's `/mcp` endpoint. For
+example, a purchase order binding can name these fields:
+
+```json
+{
+  "definition": {
+    "kind": "purchase-order",
+    "model": "Purchase",
+    "header": {
+      "reference": "orderNumber",
+      "date": "orderedOn",
+      "organization": "buyerName",
+      "counterparty": "supplierName",
+      "total": "agreedTotal"
+    },
+    "lines": {
+      "model": "PurchaseLine",
+      "parentField": "purchase",
+      "subject": "description",
+      "quantity": "quantity",
+      "unitPrice": "unitPrice"
+    }
+  }
+}
+```
+
+Open **Changes waiting**, review the binding card, and select **Apply**. Supported kinds are `sale`,
+`order`, `invoice`, and `purchase-order`. The line model must have a visible
+reference back to the header, and all bound money fields must declare the same
+currency and decimal scale. Existing definitions without a binding open in
+the standard record view. Bound records retain their editable fields under
+**Record fields**. The transaction view links to the filtered line list and
+offers a parent-prefilled Add action when the signed-in person can create lines.
+
+To restore the standard record view or change a field that the binding uses,
+ask the assistant to remove the transaction view for that header model, or call
+`app_removetransaction` with `{ "model": "Purchase" }` through the owner MCP
+endpoint. Review the card in **Changes waiting** and select **Apply**. Removing
+the view leaves the header and line records in place.
+
+**Print preview** reads the live header and exact matching lines using the
+caller's existing grants. Use the A4 or Letter control, then print or save a
+PDF through the browser. Preview reports incomplete documents, preserves
+stored totals, and shows absent adjustments as unrecorded. A missing line
+amount can be shown when quantity times price is exactly representable in
+stored minor units. Viewing or printing leaves the records untouched.

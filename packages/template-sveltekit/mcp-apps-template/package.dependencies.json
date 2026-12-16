@@ -1,4 +1,4 @@
 {
-  "@happyvertical/smrt-app-mcp": "^0.78.10",
-  "@happyvertical/smrt-mcp-openai": "^0.78.10"
+  "@happyvertical/smrt-app-mcp": "^0.79.1",
+  "@happyvertical/smrt-mcp-openai": "^0.79.1"
 }

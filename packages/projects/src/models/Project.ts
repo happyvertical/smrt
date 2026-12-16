@@ -1,57 +1,118 @@
-/**
- * Project model - SMRT wrapper for project board operations
- *
- * Provides persistent project tracking with provider-agnostic operations.
- * Uses @happyvertical/projects SDK for actual API calls.
- */
-
-import { getProject } from '@happyvertical/projects';
-import { getModuleConfig } from '@happyvertical/smrt-config';
+import { parseExternalProjectRef } from '@happyvertical/smrt-attention';
 import {
   field,
-  SmrtObject,
+  foreignKey,
+  isDatabaseTransactionActive,
+  SmrtHierarchical,
   type SmrtObjectOptions,
+  type SmrtSaveOptions,
   smrt,
+  usesPostgresDialect,
+  ValidationError,
+  WriteInputError,
 } from '@happyvertical/smrt-core';
-import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
-import { SYNC_THROTTLE_MS } from '../constants';
+import {
+  getCurrentTenant,
+  TenantScoped,
+  tenantId,
+} from '@happyvertical/smrt-tenancy';
+import type { ExternalProjectRef } from '@happyvertical/smrt-types';
+import { hasTrackerEvidence } from '../project-board-evidence.js';
+import { assertProjectTenant } from '../project-scope.js';
+import { getProjectTypeWriteRegistry } from '../project-type-scope.js';
 import type {
-  IProject,
-  ItemFilters,
-  ProjectField,
-  ProjectItem,
-  ProjectKind,
-  ProjectProviderType,
-  ProjectStatus,
-  SDKProject,
-  SyncOptions,
-} from '../types';
-import type { Issue } from './Issue';
-import type { PullRequest } from './PullRequest';
+  ProjectCapabilityOverrides,
+  ProjectTypeSelection,
+} from '../project-types.js';
+import {
+  type IProject,
+  type ItemFilters,
+  PROJECT_LIFECYCLE_STATES,
+  type ProjectField,
+  type ProjectItem,
+  type ProjectKind,
+  type ProjectLifecycleState,
+  type ProjectStatus,
+  type SyncOptions,
+} from '../types.js';
+import type { Issue } from './Issue.js';
+import type { ProjectBoard, ProjectBoardOptions } from './ProjectBoard.js';
+import type { PullRequest } from './PullRequest.js';
 
-export interface ProjectOptions extends SmrtObjectOptions {
-  projectId?: string;
-  projectNumber?: number;
+export { isSdkProjectClientProvider } from './ProjectBoard.js';
+
+const resolvedBoardsForSync = new WeakMap<Project, ProjectBoard>();
+
+/** @internal Pass an already-resolved board into Project.sync() without a second lookup. */
+export async function syncProjectWithResolvedBoard(
+  project: Project,
+  board: ProjectBoard,
+  options: SyncOptions = {},
+): Promise<Project> {
+  resolvedBoardsForSync.set(project, board);
+  try {
+    return await project.sync(options);
+  } finally {
+    resolvedBoardsForSync.delete(project);
+  }
+}
+
+type LegacyBoardOptions = Pick<
+  ProjectBoardOptions,
+  | 'projectId'
+  | 'projectNumber'
+  | 'providerType'
+  | 'tokenConfigKey'
+  | 'statuses'
+  | 'fields'
+  | 'statusFieldId'
+  | 'statusOptions'
+  | 'lastSyncedAt'
+>;
+
+class ProjectTypeWriteAuthorityError extends ValidationError {
+  readonly status = 403;
+
+  constructor() {
+    super(
+      'Changing the project type or its overrides requires configuration permission.',
+      'VALIDATION_PROJECT_TYPE_AUTHORITY_REQUIRED',
+    );
+  }
+}
+
+export interface ProjectOptions extends SmrtObjectOptions, LegacyBoardOptions {
   title?: string;
   description?: string;
   owner?: string;
   url?: string;
-  providerType?: ProjectProviderType;
-  tokenConfigKey?: string;
-  statuses?: ProjectStatus[];
-  fields?: ProjectField[];
-  statusFieldId?: string;
-  statusOptions?: Record<string, string>;
   kind?: ProjectKind | null;
+  projectTypeKey?: string | null;
+  capabilityOverrides?: string | null;
+  externalProjectRef?: ExternalProjectRef | null;
   tenantId?: string | null;
+  parentId?: string | null;
+  lifecycleState?: ProjectLifecycleState;
 }
 
+function normalizeExternalProjectRef(
+  value: unknown,
+): ExternalProjectRef | null {
+  if (value === null) return null;
+  try {
+    return parseExternalProjectRef(value);
+  } catch (error) {
+    if (!(error instanceof TypeError)) throw error;
+    throw new WriteInputError(error.message, 'VALIDATION_EXTERNAL_PROJECT_REF');
+  }
+}
+
+/** A project groups work and can connect to tracker boards. */
 @TenantScoped({ mode: 'optional' })
 @smrt({
   api: { include: ['list', 'get', 'create', 'update'] },
   mcp: { include: ['list', 'get', 'sync', 'addItem', 'updateItemStatus'] },
-  // sync/addItem/updateItemStatus/listItems are operator commands invoked
-  // in-process via the CLI; they intentionally aren't exposed over HTTP today.
+  // Preserve the original operator command namespaces and grants.
   cli: {
     include: [
       'list',
@@ -64,386 +125,477 @@ export interface ProjectOptions extends SmrtObjectOptions {
     skipApiCheck: true,
   },
 })
-export class Project extends SmrtObject {
-  /**
-   * Tenant ID for multi-tenant isolation
-   */
+export class Project extends SmrtHierarchical {
   @tenantId({ nullable: true })
   tenantId: string | null = null;
 
-  /**
-   * Provider-specific project ID (e.g., GitHub GraphQL node ID)
-   */
-  projectId: string = '';
+  @foreignKey('Project', {
+    nullable: true,
+    constraint: { engines: ['postgres', 'sqlite'] },
+    description: 'The larger project this project belongs to, if any.',
+  })
+  override parentId: string | null = null;
 
-  /**
-   * Human-readable project number
-   */
-  projectNumber: number = 0;
-
-  /**
-   * Project title
-   */
   @field({ description: "The project's name." })
   title: string = '';
 
-  /**
-   * Project description
-   */
   @field({ description: 'What the project is about.' })
   description: string = '';
 
-  /**
-   * Project owner (organization or user)
-   */
   @field({ description: 'Who owns or runs the project.' })
   owner: string = '';
 
-  /**
-   * Project URL
-   */
   @field({ description: 'A link to the project elsewhere.' })
   url: string = '';
 
-  /**
-   * What the project is for (client, product, internal). Unset until assigned;
-   * internal projects belong to the owning organization (#4906).
-   */
   @field({
     type: 'text',
     description: 'Whether this is client, product, or internal work.',
   })
   kind: ProjectKind | null = null;
 
-  /**
-   * Project provider type
-   */
-  providerType: ProjectProviderType = 'github';
+  @field({
+    type: 'text',
+    description: 'The project type that sets its default features.',
+  })
+  projectTypeKey: string | null = null;
 
-  /**
-   * Environment variable name or config key for token resolution
-   */
-  tokenConfigKey: string = 'GITHUB_TOKEN';
+  @field({
+    type: 'text',
+    description: 'Features turned on or off for this project.',
+  })
+  capabilityOverrides: string | null = null;
 
-  /**
-   * Available statuses (columns) in the project
-   */
-  statuses: ProjectStatus[] = [];
+  @field({
+    type: 'json',
+    nullable: true,
+    description: 'The matching project in another product, if linked.',
+  })
+  externalProjectRef: ExternalProjectRef | null = null;
 
-  /**
-   * Custom fields defined in the project
-   */
-  fields: ProjectField[] = [];
+  @field({
+    description:
+      'Whether the project is a draft, operating, paused, or archived.',
+  })
+  lifecycleState: ProjectLifecycleState = 'draft';
 
-  /**
-   * Status field ID for GitHub Projects V2
-   */
-  statusFieldId: string = '';
-
-  /**
-   * Maps status name to option ID (for GitHub Projects V2)
-   */
-  statusOptions: Record<string, string> = {};
-
-  /**
-   * Last sync timestamp
-   */
-  lastSyncedAt: Date | null = null;
-
-  /**
-   * Transient: Cached project client (not persisted)
-   */
-  private _client?: IProject;
+  #board: ProjectBoard | null = null;
+  #pendingBoard: ProjectBoardOptions | null = null;
+  #storedTenant: string | null | undefined;
 
   constructor(options: ProjectOptions = {}) {
     super(options);
-    if (options.projectId !== undefined) this.projectId = options.projectId;
-    if (options.projectNumber !== undefined)
-      this.projectNumber = options.projectNumber;
-    if (options.title !== undefined) this.title = options.title;
-    if (options.description !== undefined)
-      this.description = options.description;
-    if (options.owner !== undefined) this.owner = options.owner;
-    if (options.url !== undefined) this.url = options.url;
-    if (options.providerType !== undefined)
-      this.providerType = options.providerType;
-    if (options.tokenConfigKey !== undefined)
-      this.tokenConfigKey = options.tokenConfigKey;
-    if (options.statuses !== undefined) this.statuses = options.statuses;
-    if (options.fields !== undefined) this.fields = options.fields;
-    if (options.statusFieldId !== undefined)
-      this.statusFieldId = options.statusFieldId;
-    if (options.statusOptions !== undefined)
-      this.statusOptions = options.statusOptions;
-    if (options.kind !== undefined) this.kind = options.kind;
-    if (options.tenantId !== undefined) this.tenantId = options.tenantId;
+    this.title = options.title ?? '';
+    this.description = options.description ?? '';
+    this.owner = options.owner ?? '';
+    this.url = options.url ?? '';
+    this.kind = options.kind ?? null;
+    this.projectTypeKey = options.projectTypeKey ?? null;
+    this.capabilityOverrides = options.capabilityOverrides ?? null;
+    this.externalProjectRef = normalizeExternalProjectRef(
+      options.externalProjectRef ?? null,
+    );
+    this.tenantId = options.tenantId ?? null;
+    this.parentId = options.parentId ?? null;
+    this.lifecycleState = options.lifecycleState ?? 'draft';
+
+    const board = {
+      providerProjectId: options.projectId ?? '',
+      projectNumber: options.projectNumber,
+      title: this.title,
+      description: this.description,
+      owner: this.owner,
+      url: this.url,
+      providerType: options.providerType,
+      tokenConfigKey:
+        options.tokenConfigKey ??
+        (options.providerType === 'forgejo' ? 'FORGEJO_TOKEN' : undefined),
+      statuses: options.statuses,
+      fields: options.fields,
+      statusFieldId: options.statusFieldId,
+      statusOptions: options.statusOptions,
+      lastSyncedAt: options.lastSyncedAt,
+      isDefault: true,
+    };
+    if (hasTrackerEvidence(board)) this.#pendingBoard = board;
   }
 
-  /**
-   * Get the project client, resolving token from config
-   *
-   * @returns Project client for API operations
-   * @throws Error if token cannot be resolved
-   */
-  async getClient(): Promise<IProject> {
-    if (this._client) {
-      return this._client;
-    }
-
-    // Resolve token from environment or config
-    const token =
-      process.env[this.tokenConfigKey] ||
-      (getModuleConfig<Record<string, string>>('smrt-projects', {})[
-        this.tokenConfigKey
-      ] as string);
-
-    if (!token) {
-      throw new Error(
-        `Token not found for key '${this.tokenConfigKey}'. ` +
-          `Set the ${this.tokenConfigKey} environment variable or configure it in smrt.config.`,
-      );
-    }
-
-    this._client = await getProject({
-      type: this.providerType,
-      projectId: this.projectId,
-      token,
-      statusFieldId: this.statusFieldId || undefined,
-      statusOptions:
-        Object.keys(this.statusOptions).length > 0
-          ? this.statusOptions
-          : undefined,
-    });
-
-    return this._client;
+  /** @deprecated Opaque provider ID of the resolved board. Use getBoard(). */
+  get projectId(): string {
+    return (
+      this.#board?.providerProjectId ??
+      this.#pendingBoard?.providerProjectId ??
+      ''
+    );
   }
 
-  /**
-   * Clear the cached client
-   */
-  clearClient(): void {
-    this._client = undefined;
+  /** @deprecated Use getBoard(). */
+  get projectNumber(): number {
+    return this.#board?.projectNumber ?? this.#pendingBoard?.projectNumber ?? 0;
   }
 
-  /**
-   * Sync project metadata from the provider
-   *
-   * @param options - Sync options
-   * @returns This project with updated fields
-   */
-  async sync(options: SyncOptions = {}): Promise<this> {
-    // Check if we recently synced (within 5 minutes)
-    if (
-      !options.force &&
-      this.lastSyncedAt &&
-      Date.now() - this.lastSyncedAt.getTime() < SYNC_THROTTLE_MS
-    ) {
-      return this;
+  /** @deprecated Use getBoard(). */
+  get providerType() {
+    return (
+      this.#board?.providerType ?? this.#pendingBoard?.providerType ?? 'github'
+    );
+  }
+
+  /** @deprecated Use getBoard(). */
+  get tokenConfigKey(): string {
+    return (
+      this.#board?.tokenConfigKey ??
+      this.#pendingBoard?.tokenConfigKey ??
+      (this.providerType === 'forgejo' ? 'FORGEJO_TOKEN' : 'GITHUB_TOKEN')
+    );
+  }
+
+  /** @deprecated Use getStatuses() or getBoard(). */
+  get statuses(): ProjectStatus[] {
+    return this.#board?.statuses ?? this.#pendingBoard?.statuses ?? [];
+  }
+
+  /** @deprecated Use getFields() or getBoard(). */
+  get fields(): ProjectField[] {
+    return this.#board?.fields ?? this.#pendingBoard?.fields ?? [];
+  }
+
+  /** @deprecated Use getBoard(). */
+  get statusFieldId(): string {
+    return (
+      this.#board?.statusFieldId ?? this.#pendingBoard?.statusFieldId ?? ''
+    );
+  }
+
+  /** @deprecated Use getBoard(). */
+  get statusOptions(): Record<string, string> {
+    return (
+      this.#board?.statusOptions ?? this.#pendingBoard?.statusOptions ?? {}
+    );
+  }
+
+  /** @deprecated Use getBoard(). */
+  get lastSyncedAt(): Date | null {
+    return (
+      this.#board?.lastSyncedAt ?? this.#pendingBoard?.lastSyncedAt ?? null
+    );
+  }
+
+  override async initialize(): Promise<this> {
+    await super.initialize();
+    if (this.isPersisted && this.#storedTenant === undefined) {
+      this.#storedTenant = this.tenantId;
+      this.#pendingBoard = null;
     }
-
-    const client = await this.getClient();
-    const projectData: SDKProject = await client.getProject();
-
-    // Update fields from remote
-    this.title = projectData.title;
-    this.description = projectData.description || '';
-    this.owner = projectData.owner;
-    this.url = projectData.url;
-    this.statuses = projectData.statuses;
-    this.fields = projectData.fields;
-    this.lastSyncedAt = new Date();
-
-    await this.save();
     return this;
   }
 
-  /**
-   * Add an issue or PR to this project
-   *
-   * @param item - Issue or PullRequest to add
-   * @returns Created ProjectItem
-   */
-  async addItem(item: Issue | PullRequest): Promise<ProjectItem> {
-    if (!item.nodeId) {
-      throw new Error('Item must have a nodeId (sync the item first)');
+  override async loadDataFromDb(data: Record<string, unknown>): Promise<void> {
+    await super.loadDataFromDb(data);
+    this.externalProjectRef =
+      this.externalProjectRef == null
+        ? null
+        : parseExternalProjectRef(this.externalProjectRef);
+    this.#storedTenant = this.tenantId;
+    this.#pendingBoard = null;
+  }
+
+  override async save(options: SmrtSaveOptions = {}): Promise<this> {
+    const tenant = this.tenantId ?? getCurrentTenant()?.tenantId ?? null;
+    assertProjectTenant(tenant);
+    if (this.#storedTenant !== undefined && this.#storedTenant !== tenant) {
+      throw new Error('A project cannot change tenant.');
+    }
+    if (!PROJECT_LIFECYCLE_STATES.includes(this.lifecycleState)) {
+      throw new Error('Invalid project lifecycle state.');
     }
 
-    const client = await this.getClient();
-    return await client.addItem(item.nodeId);
+    this.tenantId = tenant;
+    const pending = this.#pendingBoard;
+    if (!this.parentId && !pending) {
+      await super.save(options);
+    } else {
+      const persist = async () => {
+        await this.validateParent();
+        await super.save(options);
+        if (pending && this.id) {
+          const { ProjectBoardCollection } = await import(
+            '../collections/ProjectBoards.js'
+          );
+          const boards = await ProjectBoardCollection.create({
+            ...this.options,
+            db: this.db,
+          });
+          this.#board = await boards.create({
+            ...pending,
+            projectId: this.id,
+            tenantId: tenant,
+          });
+        }
+      };
+      if (isDatabaseTransactionActive(this.db)) await persist();
+      else await this.withTransaction(persist);
+    }
+    this.#pendingBoard = null;
+    this.#storedTenant = tenant;
+    return this;
   }
 
-  /**
-   * Remove an item from this project
-   *
-   * @param itemId - Project item ID to remove
-   */
+  /** Return the selection for registry resolution, preserving malformed reads. */
+  getProjectTypeSelection(): ProjectTypeSelection {
+    const raw = this.capabilityOverrides;
+    let capabilityOverrides: unknown = raw;
+    if (typeof raw === 'string') {
+      try {
+        capabilityOverrides = JSON.parse(raw);
+      } catch {
+        // Leave invalid data distinguishable from an absent override.
+      }
+    } else if (raw !== null) {
+      // Direct JavaScript writes must use the serialized field format.
+      capabilityOverrides = false;
+    }
+    return { projectTypeKey: this.projectTypeKey, capabilityOverrides };
+  }
+
+  /** Set override data for validation against the host catalog on save. */
+  setCapabilityOverrides(value: ProjectCapabilityOverrides | null): void {
+    this.capabilityOverrides = value === null ? null : JSON.stringify(value);
+  }
+
+  protected override async validateBeforeSave(): Promise<void> {
+    if (!this.isPersisted) {
+      // Parent validation uses the new project ID. Strict insertion keeps
+      // that ID through persistence and allows a fresh derived slug.
+      this.requireInsertOnSave({ preserveDerivedSlug: true });
+    }
+    this.externalProjectRef = normalizeExternalProjectRef(
+      this.externalProjectRef,
+    );
+    const registry = getProjectTypeWriteRegistry(this.tenantId);
+    let rejection: ValidationError | undefined;
+    if (registry) {
+      try {
+        registry.validateSelection(this.getProjectTypeSelection());
+      } catch (error) {
+        if (!(error instanceof TypeError)) throw error;
+        rejection = new WriteInputError(
+          error.message,
+          'VALIDATION_PROJECT_TYPE',
+        );
+      }
+    } else if (
+      this.isPersisted ||
+      this.projectTypeKey !== null ||
+      this.capabilityOverrides !== null
+    ) {
+      rejection = new ProjectTypeWriteAuthorityError();
+    }
+
+    if (rejection) {
+      // Unbound writers and older hosts may edit a header with unchanged
+      // raw configuration. The revision guard still protects the write.
+      const previous =
+        this.isPersisted && this.id
+          ? await this.getCanonicalPersistedRow({
+              id: this.id,
+              tenant_id: this.tenantId,
+            })
+          : null;
+      if (
+        !previous ||
+        previous.project_type_key !== this.projectTypeKey ||
+        previous.capability_overrides !== this.capabilityOverrides
+      )
+        throw rejection;
+    }
+    await super.validateBeforeSave();
+  }
+
+  protected override _hierarchyWhere(): Record<string, string | null> {
+    assertProjectTenant(this.tenantId);
+    return { tenantId: this.tenantId };
+  }
+
+  private async validateParent(): Promise<void> {
+    if (!this.parentId) return;
+    if (usesPostgresDialect(this.db)) {
+      // Two writers trying to attach the two roots to each other must not
+      // both validate against the state before either move.
+      const isolation = await this.db.query('SHOW transaction_isolation');
+      if (isolation.rows[0]?.transaction_isolation === 'repeatable read') {
+        throw new Error(
+          'Project hierarchy writes require read committed or serializable isolation.',
+        );
+      }
+      await this.db.query(
+        "SELECT pg_advisory_xact_lock(hashtext('smrt-projects:hierarchy'), hashtext(?))",
+        this.tenantId ?? '',
+      );
+    }
+    const visited = new Set<string>();
+    if (this.id) visited.add(this.id);
+    let ancestor: string | null = this.parentId;
+    while (ancestor) {
+      if (visited.has(ancestor))
+        throw new Error('Project hierarchy would contain a cycle.');
+      visited.add(ancestor);
+      const { rows } = await this.db.query(
+        'SELECT CAST(parent_id AS VARCHAR) AS parent_id, CAST(tenant_id AS VARCHAR) AS tenant_id FROM projects WHERE id = ?',
+        ancestor,
+      );
+      const parent = rows[0];
+      if (!parent || (parent.tenant_id ?? null) !== this.tenantId) {
+        throw new Error(
+          'Parent must be an existing project in the same tenant.',
+        );
+      }
+      ancestor = typeof parent.parent_id === 'string' ? parent.parent_id : null;
+    }
+  }
+
+  override async moveTo(parent: this | string | null): Promise<void> {
+    const previous = this.parentId;
+    if (parent && typeof parent !== 'string' && !parent.id) {
+      throw new Error('Parent must be a saved project.');
+    }
+    this.parentId = typeof parent === 'string' ? parent : (parent?.id ?? null);
+    try {
+      await this.save();
+    } catch (error) {
+      this.parentId = previous;
+      throw error;
+    }
+  }
+
+  /** Resolve the sole board or the unique default. Returns null for a boardless project. */
+  async getBoard(): Promise<ProjectBoard | null> {
+    assertProjectTenant(this.tenantId);
+    if (!this.id) return null;
+    const { ProjectBoardCollection } = await import(
+      '../collections/ProjectBoards.js'
+    );
+    const boards = await ProjectBoardCollection.create({
+      ...this.options,
+      db: this.db,
+    });
+    const selected = await boards.resolve(this.id, this.tenantId);
+    if (
+      selected &&
+      this.#board &&
+      selected.id === this.#board.id &&
+      selected.db === this.#board.db &&
+      selected.updated_at?.toISOString() ===
+        this.#board.updated_at?.toISOString()
+    )
+      return this.#board;
+    this.#board = selected;
+    return selected;
+  }
+
+  private async requireBoard(): Promise<ProjectBoard> {
+    const board = await this.getBoard();
+    if (!board) throw new Error('Project has no tracker board.');
+    return board;
+  }
+
+  /** Get the resolved board's provider client. */
+  async getClient(): Promise<IProject> {
+    return (await this.requireBoard()).getClient();
+  }
+
+  /** Clear the cached provider client. */
+  clearClient(): void {
+    this.#board?.clearClient();
+  }
+
+  /** Refresh the resolved board and initialize empty canonical header fields. */
+  async sync(options: SyncOptions = {}): Promise<this> {
+    const preResolved = resolvedBoardsForSync.get(this);
+    if (preResolved) resolvedBoardsForSync.delete(this);
+    const board = preResolved ?? (await this.requireBoard());
+    await board.sync(options);
+    const title = this.title || board.title;
+    const description = this.description || board.description;
+    const owner = this.owner || board.owner;
+    const url = this.url || board.url;
+    if (
+      title !== this.title ||
+      description !== this.description ||
+      owner !== this.owner ||
+      url !== this.url
+    ) {
+      Object.assign(this, { title, description, owner, url });
+      await this.save();
+    }
+    return this;
+  }
+
+  /** Add an issue or pull request to the resolved board. */
+  async addItem(item: Issue | PullRequest): Promise<ProjectItem> {
+    return (await this.requireBoard()).addItem(item);
+  }
+
+  /** Remove a provider item from the resolved board. */
   async removeItem(itemId: string): Promise<void> {
-    const client = await this.getClient();
-    await client.removeItem(itemId);
+    await (await this.requireBoard()).removeItem(itemId);
   }
 
-  /**
-   * Get a specific item from the project
-   *
-   * @param itemId - Project item ID
-   * @returns ProjectItem or null
-   */
+  /** Read one provider item from the resolved board. */
   async getItem(itemId: string): Promise<ProjectItem | null> {
-    const client = await this.getClient();
-    return await client.getItem(itemId);
+    return (await this.requireBoard()).getItem(itemId);
   }
 
-  /**
-   * List items in this project
-   *
-   * @param filters - Optional filters
-   * @returns Array of ProjectItems
-   */
+  /** List the items on the resolved board. */
   async listItems(filters?: ItemFilters): Promise<ProjectItem[]> {
-    const client = await this.getClient();
-    return await client.listItems(filters);
+    return (await this.requireBoard()).listItems(filters);
   }
 
-  /**
-   * Update an item's status (column)
-   *
-   * @param itemId - Project item ID
-   * @param status - New status name
-   */
+  /** Move a provider item into a status on the resolved board. */
   async updateItemStatus(itemId: string, status: string): Promise<void> {
-    const client = await this.getClient();
-    await client.updateItemStatus(itemId, status);
+    await (await this.requireBoard()).updateItemStatus(itemId, status);
   }
 
-  /**
-   * Update an item's custom field
-   *
-   * @param itemId - Project item ID
-   * @param fieldId - Field ID
-   * @param value - New value
-   */
+  /** Update a provider field on the resolved board. */
   async updateItemField(
     itemId: string,
     fieldId: string,
     value: unknown,
   ): Promise<void> {
-    const client = await this.getClient();
-    await client.updateItemField(itemId, fieldId, value);
+    await (await this.requireBoard()).updateItemField(itemId, fieldId, value);
   }
 
-  /**
-   * Get available statuses
-   *
-   * @returns Array of status definitions
-   */
+  /** Read provider statuses from the resolved board. */
   async getStatuses(): Promise<ProjectStatus[]> {
-    if (this.statuses.length > 0) {
-      return this.statuses;
-    }
-
-    const client = await this.getClient();
-    this.statuses = await client.listStatuses();
-    await this.save();
-    return this.statuses;
+    return (await this.requireBoard()).getStatuses();
   }
 
-  /**
-   * Get available fields
-   *
-   * @returns Array of field definitions
-   */
+  /** Read provider fields from the resolved board. */
   async getFields(): Promise<ProjectField[]> {
-    if (this.fields.length > 0) {
-      return this.fields;
-    }
-
-    const client = await this.getClient();
-    this.fields = await client.listFields();
-    await this.save();
-    return this.fields;
+    return (await this.requireBoard()).getFields();
   }
 
-  /**
-   * Get items in a specific status/column
-   *
-   * @param status - Status name
-   * @returns Array of ProjectItems in that status
-   */
+  /** Read provider items in one status on the resolved board. */
   async getItemsByStatus(status: string): Promise<ProjectItem[]> {
-    return await this.listItems({ status });
+    return (await this.requireBoard()).getItemsByStatus(status);
   }
 
-  /**
-   * Move an item to a new status
-   *
-   * @param item - Issue or PullRequest
-   * @param status - Target status name
-   */
+  /** Move an issue or pull request on the resolved board. */
   async moveItem(item: Issue | PullRequest, status: string): Promise<void> {
-    // First, find the item in the project
-    const items = await this.listItems();
-    const projectItem = items.find((i) => i.contentId === item.nodeId);
-
-    if (!projectItem) {
-      throw new Error('Item not found in project');
-    }
-
-    await this.updateItemStatus(projectItem.id, status);
+    await (await this.requireBoard()).moveItem(item, status);
   }
 
-  /**
-   * AI-powered: Analyze project health and suggest improvements
-   *
-   * @returns Analysis of project status
-   */
+  /** Analyze the resolved board's health. */
   async analyzeHealth(): Promise<string> {
-    const items = await this.listItems();
-    const statuses = await this.getStatuses();
-
-    // Count items by status
-    const statusCounts: Record<string, number> = {};
-    for (const status of statuses) {
-      statusCounts[status.name] = items.filter(
-        (i) => i.status === status.name,
-      ).length;
-    }
-
-    return await this.do(
-      `Analyze the health of this project board and suggest improvements.
-
-      Project: ${this.title}
-      Description: ${this.description}
-
-      Item distribution by status:
-      ${Object.entries(statusCounts)
-        .map(([status, count]) => `- ${status}: ${count} items`)
-        .join('\n')}
-
-      Total items: ${items.length}
-
-      Provide:
-      1. Overall health assessment
-      2. Potential bottlenecks
-      3. Suggestions for improvement`,
-      // Title/description/status counts hand-rolled above; skip do()'s
-      // object-data injection so the board context is not duplicated.
-      { includeData: false },
-    );
+    return (await this.requireBoard()).analyzeHealth();
   }
 
-  /**
-   * Get project by title
-   *
-   * @param title - Project title
-   * @param options - Additional options
-   * @returns Project or null
-   */
+  /** Get a canonical project by title. */
   static async getByTitle(
     title: string,
     options: SmrtObjectOptions = {},
   ): Promise<Project | null> {
-    const { ProjectCollection } = await import('../collections/Projects');
-    const collection = await ProjectCollection.create(options);
-    return await collection.findByTitle(title);
+    const { ProjectCollection } = await import('../collections/Projects.js');
+    return (await ProjectCollection.create(options)).findByTitle(title);
   }
 }

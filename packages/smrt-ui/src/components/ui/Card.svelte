@@ -54,35 +54,22 @@ const {
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
-  .smrt-card__padding-none .smrt-card__content {
-    padding: var(--smrt-spacing-0);
+  .smrt-card__root {
+    --smrt-card-padding: var(--smrt-spacing-6);
   }
-  .smrt-card__padding-sm .smrt-card__content {
-    padding: var(--smrt-spacing-4);
-  }
-  .smrt-card__padding-md .smrt-card__content {
-    padding: var(--smrt-spacing-6);
-  }
-  .smrt-card__padding-lg .smrt-card__content {
-    padding: var(--smrt-spacing-8);
-  }
-  .smrt-card__header {
-    padding: var(--smrt-spacing-6);
-  }
-  .smrt-card__padding-sm .smrt-card__header {
-    padding: var(--smrt-spacing-4);
-  }
-  .smrt-card__padding-lg .smrt-card__header {
-    padding: var(--smrt-spacing-8);
-  }
+  .smrt-card__content,
+  .smrt-card__header,
   .smrt-card__footer {
-    padding: var(--smrt-spacing-6);
+    padding: calc(var(--smrt-card-padding) * var(--smrt-card-padding-scale));
   }
-  .smrt-card__padding-sm .smrt-card__footer {
-    padding: var(--smrt-spacing-4);
+  .smrt-card__padding-none > .smrt-card__content {
+    --smrt-card-padding: var(--smrt-spacing-0);
   }
-  .smrt-card__padding-lg .smrt-card__footer {
-    padding: var(--smrt-spacing-8);
+  .smrt-card__padding-sm {
+    --smrt-card-padding: var(--smrt-spacing-4);
+  }
+  .smrt-card__padding-lg {
+    --smrt-card-padding: var(--smrt-spacing-8);
   }
 }
 @layer smrt.theme {

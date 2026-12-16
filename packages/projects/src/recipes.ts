@@ -9,14 +9,15 @@
 
 import { SmrtRecipe } from '@happyvertical/smrt-core';
 import { Comment } from './models/Comment.js';
-import { Issue } from './models/Issue.js';
 import { Label } from './models/Label.js';
 import { Project } from './models/Project.js';
+import { ProjectBoard } from './models/ProjectBoard.js';
 import { ProjectDecision } from './models/ProjectDecision.js';
 import { ProjectGovernanceEvent } from './models/ProjectGovernanceEvent.js';
 import { ProjectQuestion } from './models/ProjectQuestion.js';
 import { ProjectQuestionEffect } from './models/ProjectQuestionEffect.js';
 import { ProjectWaitingItem } from './models/ProjectWaitingItem.js';
+import { WorkItem } from './models/WorkItem.js';
 
 /** Projects: Track projects and the issues, labels and comments inside them. */
 export class ProjectTrackerRecipe extends SmrtRecipe {
@@ -37,7 +38,7 @@ export class ProjectTrackerRecipe extends SmrtRecipe {
     description: 'Projects, their issues, labels and comments.',
     descriptionKey: 'projects.recipe.projects_their_issues_labels_and_comments',
   };
-  static models = [Project, Issue, Label, Comment];
+  static models = [Project, ProjectBoard, WorkItem, Label, Comment];
   static nav = [
     {
       // Not "Projects": that is the section the recipe suggests.
@@ -52,7 +53,7 @@ export class ProjectTrackerRecipe extends SmrtRecipe {
     {
       label: 'Issues',
       labelKey: 'projects.recipe.issues',
-      model: Issue,
+      model: WorkItem,
       icon: 'wrench',
       description: 'Problems and to-dos to track until they are done.',
       descriptionKey:
@@ -69,20 +70,7 @@ export class ProjectTrackerRecipe extends SmrtRecipe {
     },
   ];
   static options = {
-    Project: {
-      fields: {
-        projectId: { visibility: 'hidden' },
-        projectNumber: { visibility: 'hidden' },
-        providerType: { visibility: 'hidden' },
-        tokenConfigKey: { visibility: 'hidden' },
-        statuses: { visibility: 'hidden' },
-        fields: { visibility: 'hidden' },
-        statusFieldId: { visibility: 'hidden' },
-        statusOptions: { visibility: 'hidden' },
-        lastSyncedAt: { visibility: 'hidden' },
-      },
-    },
-    Issue: {
+    WorkItem: {
       fields: {
         nodeId: { visibility: 'hidden' },
         originalBody: { visibility: 'hidden' },

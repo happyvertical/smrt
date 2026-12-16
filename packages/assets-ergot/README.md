@@ -1,7 +1,7 @@
 # @happyvertical/smrt-assets-ergot
 
 Ergot-backed processing, search, synchronization, and workflow capabilities for
-the s-m-r-t asset runtime. Applications continue to use
+the smrt asset runtime. Applications continue to use
 [`@happyvertical/smrt-assets`](../assets/README.md) as their asset API and opt
 into Ergot only at composition time.
 
@@ -17,7 +17,7 @@ pnpm add @happyvertical/smrt-assets @happyvertical/smrt-assets-ergot
 ```
 
 The adapter is structurally typed around a small consumer client. It does not
-force every s-m-r-t application to install an Ergot SDK.
+force every smrt application to install an Ergot SDK.
 
 ## Quick start
 
@@ -45,7 +45,7 @@ const synced = await runtime.syncExternalAsset(asset);
 console.log(synced.externalAssetId);
 ```
 
-Synchronization uses stable source references and external IDs. A s-m-r-t asset
+Synchronization uses stable source references and external IDs. A smrt asset
 ID and an Ergot asset ID are separate identities and must never be treated as
 interchangeable.
 
@@ -68,7 +68,7 @@ operations.
 - `sourceRef` is the canonical idempotent synchronization key.
 - `externalId` is used when the consumer already owns a stable upstream key.
 - Generated candidates remain candidates until approved and materialized into
-  the s-m-r-t asset runtime.
+  the smrt asset runtime.
 - Variant metadata may reference Ergot delivery URLs without copying bytes.
 - Workflow outputs preserve lineage to both the source asset and Ergot job.
 
@@ -76,7 +76,7 @@ operations.
 
 | Export | Purpose |
 | --- | --- |
-| `createErgotAssetProcessor()` | Create the s-m-r-t capability provider |
+| `createErgotAssetProcessor()` | Create the smrt capability provider |
 | `ErgotConsumerAssetClient` | Minimal client contract a host implements |
 | `ErgotAssetSummary` | Provider-neutral view of an Ergot asset |
 | `ErgotAssetProcessorOptions` | Client and source-system configuration |

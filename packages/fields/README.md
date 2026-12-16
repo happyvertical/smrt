@@ -164,6 +164,6 @@ components only render a policy that was resolved on the server.
 
 The field-policy walkthrough in the now-archived `smrt-saas-starter`
 ([pinned pull request](https://github.com/happyvertical/smrt-saas-starter/pull/51),
-s-m-r-t `0.40.61`) showed the owner/admin controls and the member-facing
+smrt `0.40.61`) showed the owner/admin controls and the member-facing
 personal form flow in a working application. [smrt-start](https://github.com/happyvertical/smrt-start)
 is the current template.

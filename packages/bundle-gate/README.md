@@ -2,7 +2,7 @@
 
 > **Status:** private CI package; it is not published or installed by consumers.
 
-Consumer-bundle reachability and size regression gate for s-m-r-t packages. It
+Consumer-bundle reachability and size regression gate for smrt packages. It
 recreates a downstream SvelteKit SSR build over published-style `dist` exports
 and detects provider SDKs that become reachable from provider-neutral imports.
 

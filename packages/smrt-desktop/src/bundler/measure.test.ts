@@ -134,6 +134,31 @@ describe('statistics', () => {
 });
 
 describe('measureBundle', () => {
+  it('passes test-owned profile state paths and still preserves the sidecar data path', async () => {
+    const h = harness({ bootMs: 1 });
+    const makeDataDir = h.seams.makeDataDir.bind(h.seams);
+    h.seams.makeDataDir = async () => ({
+      ...(await makeDataDir()),
+      environment: {
+        HOME: '/tmp/isolation',
+        LOCALAPPDATA: '/tmp/isolation/local',
+      },
+    });
+    await measureBundle({ ...request, runs: 1 }, h.seams);
+    expect(h.spawns.map(({ env }) => env.SMRT_DATA_DIR)).toEqual([
+      '/tmp/data-0',
+      '/tmp/data-1',
+      '/tmp/data-1',
+    ]);
+    expect(
+      h.spawns.every(
+        ({ env }) =>
+          env.HOME === '/tmp/isolation' &&
+          env.LOCALAPPDATA === '/tmp/isolation/local',
+      ),
+    ).toBe(true);
+  });
+
   it('times spawn to the first 2xx for both series', async () => {
     const h = harness({ bootMs: 100 });
     const result = await measureBundle(request, h.seams);

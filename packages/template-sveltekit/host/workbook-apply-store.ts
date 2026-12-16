@@ -6,6 +6,7 @@ const table = '_smrt_cookbook_workbook_imports';
 export interface WorkbookPlan {
   preview: NativeWorkbookPreview;
   contractFingerprint?: string;
+  counterpartyReview?: 2;
   filename: string;
   openingOn: string | null;
   salesTotals: { currency: string; amountMinor: number }[];
@@ -121,12 +122,12 @@ export function workbookApplyStore(
       );
       return rows[0] ? read(rows[0]) : null;
     },
-    async *appliedEvidence() {
+    async *appliedEvidence(includeReceipt = false) {
       const pageSize = 16;
       let after = '';
       while (true) {
         const { rows } = await db.query(
-          `SELECT id, owner_id, plan FROM ${table}
+          `SELECT id, owner_id, plan${includeReceipt ? ', receipt' : ''} FROM ${table}
            WHERE tenant_id = ? AND id > ? AND receipt IS NOT NULL
            ORDER BY id LIMIT ?`,
           tenantId,
@@ -137,6 +138,9 @@ export function workbookApplyStore(
           yield {
             owned: row.owner_id === actorId,
             preview: (JSON.parse(String(row.plan)) as WorkbookPlan).preview,
+            receipt: includeReceipt
+              ? (JSON.parse(String(row.receipt)) as WorkbookReceipt)
+              : null,
           };
         if (rows.length < pageSize) return;
         after = String(rows[rows.length - 1].id);

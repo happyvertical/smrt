@@ -1,5 +1,48 @@
 # @happyvertical/smrt-core
 
+## 0.79.1
+
+### Patch Changes
+
+- ### Features
+  
+  - bring approved transaction views and compact search to existing apps (#6322) (app-shell)
+  - ship package-backed workbook setup (#6316) (template)
+  - open verified SDK catalog refresh pull requests (#6319) (ci)
+  - connect app onboarding and SDK discovery (#6298)
+  - ship canonical work items and fenced claims (#6308) (projects)
+  
+  ### Other Changes
+  
+  - docs: clarify invoice delivery and sent status (#6320) (commerce)
+- @happyvertical/smrt-config@0.79.1
+  - @happyvertical/smrt-scanner@0.79.1
+  - @happyvertical/smrt-types@0.79.1
+
+## 0.79.0
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.79.0
+  - @happyvertical/smrt-scanner@0.79.0
+  - @happyvertical/smrt-types@0.79.0
+
+## 0.78.11
+
+### Patch Changes
+
+- ### Features
+  
+  - compact desktop density, glass ground and gallery density control (#6249) (themes)
+  - add the smrt Design Pack (#6179) (docs)
+  
+  ### Bug Fixes
+  
+  - retain explicitly bound clients through tracking (#6228) (ai)
+- @happyvertical/smrt-config@0.78.11
+  - @happyvertical/smrt-scanner@0.78.11
+  - @happyvertical/smrt-types@0.78.11
+
 ## 0.78.10
 
 ### Patch Changes
