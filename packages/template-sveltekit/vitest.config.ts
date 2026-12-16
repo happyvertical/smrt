@@ -17,6 +17,10 @@ export default defineConfig({
       '@happyvertical/smrt-template-sveltekit/i18n/catalogs': resolve(__dirname, 'src/i18n/catalogs.ts'),
       '@happyvertical/smrt-template-sveltekit/host/server': resolve(__dirname, 'host/server.ts'),
       '@happyvertical/smrt-template-sveltekit/host/settings': resolve(__dirname, 'host/settings.ts'),
+      '@happyvertical/smrt-svelte/connect-ai/server': resolve(
+        __dirname,
+        '../smrt-svelte/src/components/connect-ai/server.ts',
+      ),
       // Template sources import via SvelteKit's `#lib` alias; resolve it to
       // the template's lib directory so tests can import route modules.
       '#lib': resolve(__dirname, 'template/src/lib'),

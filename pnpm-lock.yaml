@@ -4691,6 +4691,9 @@ importers:
       '@happyvertical/smrt-desktop':
         specifier: workspace:*
         version: link:../smrt-desktop
+      '@happyvertical/spreadsheets':
+        specifier: ^0.123.0
+        version: 0.123.0(supports-color@10.2.2)
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
@@ -4740,6 +4743,9 @@ importers:
       '@happyvertical/smrt-preferences':
         specifier: workspace:*
         version: link:../preferences
+      '@happyvertical/smrt-products':
+        specifier: workspace:*
+        version: link:../products
       '@happyvertical/smrt-profiles':
         specifier: workspace:*
         version: link:../profiles

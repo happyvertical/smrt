@@ -1,0 +1,822 @@
+import { createHash, randomUUID } from 'node:crypto';
+import { withEmbeddedWriteTransaction } from '@happyvertical/smrt-core';
+import { OperationError } from '@happyvertical/smrt-core/operation-surface';
+import { withTenant } from '@happyvertical/smrt-tenancy';
+import type { DatabaseInterface } from '@happyvertical/sql';
+import type { RequestEvent } from '@sveltejs/kit';
+import type {
+  NativeWorkbookMapping,
+  NativeWorkbookPreview,
+} from './workbook.js';
+import {
+  type StoredWorkbook,
+  type WorkbookPlan,
+  type WorkbookReceipt,
+  workbookApplyStore,
+} from './workbook-apply-store.js';
+import type {
+  WorkbookHistoricalSale,
+  WorkbookHistoryFilters,
+  WorkbookHistoryPeriod,
+  WorkbookOwner,
+  WorkbookOwnerAccess,
+  WorkbookWriteScope,
+} from './workbook-apply-types.js';
+import { conflictingWorkbookEvidence } from './workbook-import-overlap.js';
+
+const reviewVersion = 1;
+const uploadLimit = 4;
+const uploadLifetimeMs = 20 * 60 * 1000;
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const digest = (value: unknown) =>
+  createHash('sha256').update(JSON.stringify(value)).digest('hex');
+
+type WorkbookParser = typeof import('./workbook.js');
+type Inspection = Awaited<ReturnType<WorkbookParser['inspectNativeWorkbook']>>;
+type ScopedRequest = { event: RequestEvent };
+type MappingRequest = ScopedRequest & {
+  uploadId: string;
+  mapping: unknown;
+  openingOn?: string | null;
+  existingProposalId?: string;
+};
+
+export interface SavedWorkbookView {
+  proposalId: string;
+  digest: string;
+  filename: string;
+  preview: NativeWorkbookPreview;
+  openingOn: string | null;
+  salesTotals: WorkbookPlan['salesTotals'];
+  receipt: WorkbookReceipt | null;
+  canApply: boolean;
+  canReconfirm: boolean;
+}
+
+interface Upload {
+  uploadId: string;
+  filename: string;
+  bytes: Uint8Array;
+  inspection: Inspection;
+  tenantId: string;
+  actorId: string;
+  expires: number;
+  draft?: { mapping: NativeWorkbookMapping; openingOn: string | null };
+}
+
+async function parseWorkbook<T>(use: (parser: WorkbookParser) => Promise<T>) {
+  const parser = await import('./workbook.js');
+  try {
+    return await use(parser);
+  } catch (error) {
+    if (error instanceof parser.NativeWorkbookError)
+      throw new OperationError('invalid', error.message);
+    throw error;
+  }
+}
+
+function requireSameOrigin(event: RequestEvent) {
+  if (
+    event.request.method !== 'POST' ||
+    event.request.headers.get('origin') !== event.url.origin
+  )
+    throw new OperationError('forbidden', 'Submit this workbook from the app.');
+}
+
+function calendarDay(date: string | null | undefined): string | null {
+  if (!date) return null;
+  const midnight = new Date(`${date}T00:00:00.000Z`);
+  if (
+    !/^\d{4}-\d{2}-\d{2}$/.test(date) ||
+    !Number.isFinite(midnight.getTime()) ||
+    midnight.toISOString().slice(0, 10) !== date
+  )
+    throw new OperationError('invalid', 'Enter a valid opening stock date.');
+  return date;
+}
+
+function reviewDigest(plan: WorkbookPlan): string {
+  return digest([reviewVersion, plan.preview.previewDigest, plan.openingOn]);
+}
+
+function unchangedPlan(plan: WorkbookPlan, expected: string): void {
+  const { previewDigest, ...facts } = plan.preview;
+  if (
+    plan.preview.version !== 1 ||
+    digest(facts) !== previewDigest ||
+    reviewDigest(plan) !== expected
+  )
+    throw new OperationError('conflict', 'Review this workbook again.');
+}
+
+const required = (plan: WorkbookPlan) => ({
+  opening: plan.preview.opening.length > 0,
+  history: plan.preview.sales.length > 0,
+});
+
+function isAuthorityUnavailable(error: unknown) {
+  return (
+    error instanceof OperationError &&
+    ['conflict', 'forbidden', 'not_found'].includes(error.code)
+  );
+}
+
+function fromOperation(result: Record<string, unknown>, key: string) {
+  const value = result[key];
+  if (typeof value !== 'string' || !value)
+    throw new OperationError(
+      'unavailable',
+      'A package returned an incomplete workbook receipt.',
+    );
+  return value;
+}
+
+function transactionGroups(plan: WorkbookPlan) {
+  const groups = new Map<string, WorkbookHistoricalSale>();
+  const hasSourceTotal = !!plan.preview.mapping.sales?.lineTotal;
+  for (const row of plan.preview.sales) {
+    let group = groups.get(row.transactionKey);
+    if (!group) {
+      group = {
+        sourceId: plan.preview.sourceKey,
+        groupKey: row.transactionKey,
+        soldOn: row.date,
+        currency: row.currency,
+        ...(row.counterparty ? { counterparty: row.counterparty } : {}),
+        ...(row.sourceReference ? { reference: row.sourceReference } : {}),
+        lines: [],
+      };
+      groups.set(row.transactionKey, group);
+    }
+    group.lines.push({
+      rowKey: row.sourceRowId,
+      description: row.product,
+      quantity: String(row.quantity),
+      unit: row.unit,
+      amountMinor: row.amountMinor,
+      amountBasis: hasSourceTotal ? 'source' : 'quantity-times-unit-price',
+      unitPriceMinor: row.unitPriceMinor,
+    });
+  }
+  return groups;
+}
+
+async function applyPlan(
+  plan: WorkbookPlan,
+  scope: WorkbookWriteScope,
+): Promise<WorkbookReceipt> {
+  const { preview } = plan;
+  const products = new Map<string, WorkbookReceipt['products'][number]>();
+  const locations = new Map<string, string>();
+  const openings: WorkbookReceipt['openings'] = [];
+  const sales: WorkbookReceipt['sales'] = [];
+  for (const row of [...preview.opening, ...preview.sales]) {
+    if (products.has(row.productKey)) continue;
+    const product = await scope.invoke('product', {
+      operationId: digest([
+        'workbook-product-v1',
+        preview.sourceKey,
+        row.productKey,
+      ]),
+      name: row.product,
+      ...(row.sku ? { skuCode: row.sku } : {}),
+    });
+    products.set(row.productKey, {
+      key: row.productKey,
+      productId: fromOperation(product, 'productId'),
+      skuId: fromOperation(product, 'skuId'),
+      skuCode: fromOperation(product, 'skuCode'),
+    });
+  }
+  for (const row of preview.opening) {
+    let locationId = locations.get(row.location);
+    if (!locationId) {
+      const location = await scope.invoke('location', {
+        operationId: digest([
+          'workbook-location-v1',
+          preview.sourceKey,
+          row.location,
+        ]),
+        name: row.location,
+        mode: 'named',
+      });
+      locationId = fromOperation(location, 'id');
+      locations.set(row.location, locationId);
+    }
+    if (row.quantity === 0) continue;
+    const product = products.get(row.productKey);
+    if (!product) throw new Error('Workbook product could not be resolved.');
+    const result = await scope.invoke('opening', {
+      operationId: row.sourceRowId,
+      skuId: product.skuId,
+      locationId,
+      qty: row.quantity,
+      effectiveAt: `${row.effectiveDate ?? plan.openingOn}T00:00:00.000Z`,
+      reasonCode: 'opening-balance',
+      sourceType: 'WorkbookOpening',
+      sourceId: row.sourceRowId,
+      note: 'Workbook opening balance',
+    });
+    openings.push({
+      sourceRowId: row.sourceRowId,
+      movementId: fromOperation(result, 'movementId'),
+      effectiveAt: fromOperation(result, 'effectiveAt'),
+    });
+  }
+  const salesByRow = new Map(
+    preview.sales.map((evidence) => [evidence.sourceRowId, evidence]),
+  );
+  for (const group of transactionGroups(plan).values()) {
+    const lines = group.lines.map((line) => {
+      const evidence = salesByRow.get(line.rowKey);
+      const product = evidence && products.get(evidence.productKey);
+      if (!product)
+        throw new Error('Workbook historical SKU could not be resolved.');
+      return { ...line, skuId: product.skuId };
+    });
+    const result = await scope.recordHistory({ ...group, lines });
+    const { id, groupKey, currency, amountMinor, rowCount } = result;
+    sales.push({ id, groupKey, currency, amountMinor, rowCount });
+  }
+  return {
+    appliedAt: new Date().toISOString(),
+    products: [...products.values()],
+    openings,
+    sales,
+  };
+}
+
+export function createWorkbookApply(
+  access: WorkbookOwnerAccess,
+  setupCompleted: (
+    owner: WorkbookOwner,
+    tx: DatabaseInterface,
+  ) => Promise<boolean>,
+) {
+  const uploads = new Map<string, Upload>();
+  const store = (owner: WorkbookOwner, db = owner.database) =>
+    workbookApplyStore(db, owner.tenantId, owner.actorId);
+
+  async function publicUpload(owner: WorkbookOwner, upload: Upload) {
+    const { uploadId, filename, inspection, draft } = upload;
+    const applied = await store(owner).appliedByContent(
+      inspection.sourceDigest,
+    );
+    const priorAppliedProposalId =
+      applied && (await availableApplied(owner, applied))
+        ? applied.proposalId
+        : undefined;
+    return { uploadId, filename, inspection, draft, priorAppliedProposalId };
+  }
+
+  async function availableApplied(owner: WorkbookOwner, entry: StoredWorkbook) {
+    try {
+      unchangedPlan(entry.plan, entry.digest);
+      await owner.authority(owner.database, required(entry.plan));
+      return true;
+    } catch (error) {
+      if (!isAuthorityUnavailable(error)) throw error;
+      return false;
+    }
+  }
+
+  function readUpload(owner: WorkbookOwner, id: string) {
+    const upload = uploads.get(id);
+    if (!upload) return null;
+    if (upload.expires <= Date.now()) {
+      uploads.delete(id);
+      return null;
+    }
+    return upload.tenantId === owner.tenantId &&
+      upload.actorId === owner.actorId
+      ? upload
+      : null;
+  }
+
+  async function mappingPlan(
+    owner: WorkbookOwner,
+    request: MappingRequest,
+  ): Promise<WorkbookPlan> {
+    const upload = readUpload(owner, request.uploadId);
+    if (!upload)
+      throw new OperationError(
+        'not_found',
+        'Upload the workbook again to review its mapping.',
+      );
+    const earlier = request.existingProposalId
+      ? await store(owner).get(request.existingProposalId)
+      : null;
+    if (request.existingProposalId && !earlier)
+      throw new OperationError(
+        'not_found',
+        'Saved workbook review unavailable.',
+      );
+    const sourceKey =
+      earlier?.plan.preview.sourceKey ?? upload.inspection.sourceDigest;
+    const preview = await parseWorkbook((parser) =>
+      parser.previewNativeWorkbook(upload.bytes, request.mapping, sourceKey),
+    );
+    if (
+      preview.sourceDigest !== upload.inspection.sourceDigest ||
+      (!preview.opening.length && !preview.sales.length)
+    )
+      throw new OperationError(
+        'invalid',
+        'Review a workbook with at least one accepted data row.',
+      );
+    const openingOn = calendarDay(request.openingOn);
+    if (preview.opening.some((row) => !row.effectiveDate && !openingOn))
+      throw new OperationError(
+        'invalid',
+        'Confirm an opening stock effective date.',
+      );
+    const names = new Set(preview.opening.map(({ location }) => location));
+    if (
+      [...names].some((name) => name.length > 80) ||
+      [...preview.opening, ...preview.sales].some(
+        ({ product, sku }) => product.length > 120 || (sku?.length ?? 0) > 80,
+      )
+    )
+      throw new OperationError(
+        'invalid',
+        'Use a shorter product, SKU, or stock location name.',
+      );
+    const totals = new Map<string, number>();
+    for (const row of preview.sales) {
+      const total = (totals.get(row.currency) ?? 0) + row.amountMinor;
+      if (!Number.isSafeInteger(total))
+        throw new OperationError(
+          'invalid',
+          'Workbook sales total is outside the supported range.',
+        );
+      totals.set(row.currency, total);
+    }
+    return {
+      preview,
+      filename: upload.filename,
+      openingOn,
+      salesTotals: [...totals].map(([currency, amountMinor]) => ({
+        currency,
+        amountMinor,
+      })),
+    };
+  }
+
+  async function requireCompletedSetup(
+    owner: WorkbookOwner,
+    tx: DatabaseInterface,
+  ) {
+    if (!(await setupCompleted(owner, tx)))
+      throw new OperationError(
+        'conflict',
+        'Finish app setup before applying the saved workbook.',
+      );
+  }
+
+  function compatibleReview(entry: StoredWorkbook, scope: WorkbookWriteScope) {
+    return entry.plan.contractFingerprint
+      ? entry.plan.contractFingerprint === scope.contractFingerprint
+      : entry.authority === scope.previousFingerprint;
+  }
+
+  async function savedView(
+    owner: WorkbookOwner,
+    entry: StoredWorkbook,
+    superseded = false,
+  ): Promise<SavedWorkbookView> {
+    let canApply = false;
+    let canReconfirm = false;
+    if (!entry.receipt && !superseded) {
+      try {
+        const scope = await owner.authority(
+          owner.database,
+          required(entry.plan),
+        );
+        canApply = entry.authority === scope.fingerprint;
+        canReconfirm = !canApply && compatibleReview(entry, scope);
+      } catch (error) {
+        if (!isAuthorityUnavailable(error)) throw error;
+      }
+    }
+    return {
+      proposalId: entry.proposalId,
+      digest: entry.digest,
+      preview: entry.plan.preview,
+      filename: entry.plan.filename,
+      openingOn: entry.plan.openingOn,
+      salesTotals: entry.plan.salesTotals,
+      receipt: entry.receipt,
+      canApply,
+      canReconfirm,
+    };
+  }
+
+  function sameAppliedReview(plan: WorkbookPlan, applied: StoredWorkbook) {
+    if (reviewDigest(plan) === applied.digest) return true;
+    const { previewDigest: _currentDigest, ...facts } = plan.preview;
+    const retained = applied.plan.preview;
+    if (
+      facts.sourceKey !== retained.sourceKey ||
+      facts.sourceDigest !== retained.sourceDigest ||
+      retained.sales.some(({ sourceLineIdentity }) => !!sourceLineIdentity) ||
+      !facts.sales.some(({ sourceLineIdentity }) => !!sourceLineIdentity)
+    )
+      return false;
+    // Old receipts predate the derived, source-independent line hashes.
+    // Recover only their exact digest from the same bytes and saved mapping.
+    const previousFacts = {
+      ...facts,
+      sales: facts.sales.map(
+        ({ sourceLineIdentity: _lineIdentity, ...row }) => row,
+      ),
+    };
+    return (
+      digest(previousFacts) === retained.previewDigest &&
+      digest([reviewVersion, retained.previewDigest, plan.openingOn]) ===
+        applied.digest
+    );
+  }
+
+  const crossOwnerConflict = () =>
+    new OperationError(
+      'conflict',
+      'This workbook cannot be imported automatically. Reconcile the source before trying again.',
+    );
+
+  async function checkDistinctEvidence(
+    repository: ReturnType<typeof store>,
+    plan: WorkbookPlan,
+  ) {
+    const lineIdentities = new Set<string>();
+    for (const { sourceLineIdentity } of plan.preview.sales) {
+      if (!sourceLineIdentity) continue;
+      if (lineIdentities.has(sourceLineIdentity))
+        throw new OperationError(
+          'conflict',
+          'This workbook review repeats a historical line ID. Upload and preview it again with unique line IDs.',
+        );
+      lineIdentities.add(sourceLineIdentity);
+    }
+    for await (const applied of repository.appliedEvidence()) {
+      const overlap = conflictingWorkbookEvidence(
+        plan.preview,
+        applied.preview,
+      );
+      if (overlap) {
+        if (!applied.owned) throw crossOwnerConflict();
+        const role =
+          overlap === 'opening' ? 'opening stock' : 'historical sales';
+        throw new OperationError(
+          'conflict',
+          `This workbook may repeat applied ${role}. Open the prior import receipt and reconcile the source before importing.`,
+        );
+      }
+    }
+  }
+
+  async function savedExact(
+    owner: WorkbookOwner,
+    entry: StoredWorkbook,
+    matches: Awaited<ReturnType<ReturnType<typeof store>['appliedFor']>>,
+  ) {
+    const [match] = matches;
+    if (!match) return null;
+    if (matches.some(({ owned }) => !owned)) throw crossOwnerConflict();
+    if (matches.length !== 1 || !sameAppliedReview(entry.plan, match))
+      throw new OperationError(
+        'conflict',
+        'This workbook source was already applied with a different review. Open its saved receipt to reconcile the change before importing.',
+      );
+    return savedView(owner, match);
+  }
+
+  return {
+    async inspect({
+      event,
+      bytes,
+      filename,
+    }: ScopedRequest & { bytes: Uint8Array; filename: string }) {
+      requireSameOrigin(event);
+      const owner = await access(event);
+      const clean = filename.trim();
+      if (!clean || clean.length > 160 || /[\p{Cc}/\\]/u.test(clean))
+        throw new OperationError(
+          'invalid',
+          'Choose a workbook with a valid file name.',
+        );
+      const { inspection, copy } = await parseWorkbook(async (parser) => {
+        if (
+          !bytes.byteLength ||
+          bytes.byteLength > parser.NATIVE_WORKBOOK_MAX_BYTES
+        )
+          throw new OperationError(
+            'invalid',
+            'Choose an XLSX file up to 8 MB.',
+          );
+        const copy = new Uint8Array(bytes);
+        return { copy, inspection: await parser.inspectNativeWorkbook(copy) };
+      });
+      while (uploads.size >= uploadLimit) {
+        const oldest = uploads.keys().next();
+        if (oldest.done) break;
+        uploads.delete(oldest.value);
+      }
+      const upload = {
+        uploadId: randomUUID(),
+        filename: clean,
+        bytes: copy,
+        inspection,
+        tenantId: owner.tenantId,
+        actorId: owner.actorId,
+        expires: Date.now() + uploadLifetimeMs,
+      };
+      uploads.set(upload.uploadId, upload);
+      return publicUpload(owner, upload);
+    },
+    async loadUpload({
+      event,
+      uploadId,
+    }: ScopedRequest & { uploadId: string }) {
+      const owner = await access(event);
+      const upload = readUpload(owner, uploadId);
+      return upload ? publicUpload(owner, upload) : null;
+    },
+    async buyers({
+      event,
+      uploadId,
+      ...selection
+    }: ScopedRequest & {
+      uploadId: string;
+      sheet: string;
+      headerRow: number;
+      lastRow?: number;
+      column: number;
+    }) {
+      const owner = await access(event);
+      const upload = readUpload(owner, uploadId);
+      if (!upload)
+        throw new OperationError(
+          'not_found',
+          'Upload the workbook again to inspect its buyers.',
+        );
+      return parseWorkbook((parser) =>
+        parser.listNativeWorkbookBuyers(upload.bytes, selection),
+      );
+    },
+    async preview(request: MappingRequest) {
+      requireSameOrigin(request.event);
+      const owner = await access(request.event);
+      const plan = await mappingPlan(owner, request);
+      const upload = readUpload(owner, request.uploadId);
+      if (upload)
+        upload.draft = {
+          mapping: plan.preview.mapping,
+          openingOn: plan.openingOn,
+        };
+      let canSave = false;
+      try {
+        await owner.authority(owner.database, required(plan));
+        canSave = true;
+      } catch (error) {
+        if (!isAuthorityUnavailable(error)) throw error;
+      }
+      if (canSave) {
+        const repository = store(owner);
+        const applied = await repository.appliedFor(plan);
+        if (applied.some(({ owned }) => !owned)) throw crossOwnerConflict();
+        if (applied.length) {
+          if (applied.length !== 1 || !sameAppliedReview(plan, applied[0]))
+            throw new OperationError(
+              'conflict',
+              'This workbook source was already applied. Open its saved receipt to reconcile changes.',
+            );
+        } else {
+          await checkDistinctEvidence(repository, plan);
+        }
+      }
+      return { ...plan, digest: reviewDigest(plan), canSave };
+    },
+    async save(request: MappingRequest & { digest: string }) {
+      requireSameOrigin(request.event);
+      const owner = await access(request.event);
+      const plan = await mappingPlan(owner, request);
+      unchangedPlan(plan, request.digest);
+      const entry = await withEmbeddedWriteTransaction(
+        owner.database,
+        true,
+        async (tx) => {
+          const authority = await owner.authority(tx, required(plan));
+          const repository = store(owner, tx);
+          const checked: StoredWorkbook = {
+            proposalId: randomUUID(),
+            digest: request.digest,
+            authority: authority.fingerprint,
+            plan: {
+              ...plan,
+              contractFingerprint: authority.contractFingerprint,
+            },
+            receipt: null,
+          };
+          const existing = await savedExact(
+            owner,
+            checked,
+            await repository.appliedFor(plan),
+          );
+          if (existing) return existing;
+          await checkDistinctEvidence(repository, plan);
+          await repository.save(checked);
+          return checked;
+        },
+      );
+      return 'plan' in entry ? savedView(owner, entry) : entry;
+    },
+    async load({ event, proposalId }: ScopedRequest & { proposalId: string }) {
+      const owner = await access(event);
+      const repository = store(owner);
+      const entry = uuid.test(proposalId)
+        ? await repository.get(proposalId)
+        : null;
+      if (!entry) return null;
+      if (entry.receipt) return savedView(owner, entry);
+      const applied = await repository.appliedByContent(
+        entry.plan.preview.sourceDigest,
+      );
+      if (
+        applied?.digest === entry.digest &&
+        applied.plan.preview.sourceKey === entry.plan.preview.sourceKey
+      ) {
+        // An exact superseded URL can open the canonical receipt. With an
+        // unavailable current scope the original remains auditable and inert.
+        return (await availableApplied(owner, applied))
+          ? savedView(owner, applied)
+          : savedView(owner, entry, true);
+      }
+      try {
+        await owner.authority(owner.database, required(entry.plan));
+        if (applied) return savedView(owner, entry, true);
+        await checkDistinctEvidence(repository, entry.plan);
+      } catch (error) {
+        if (!isAuthorityUnavailable(error)) throw error;
+        return savedView(owner, entry, true);
+      }
+      return savedView(owner, entry);
+    },
+    async reconfirm({
+      event,
+      proposalId,
+      digest: expected,
+    }: ScopedRequest & { proposalId: string; digest: string }) {
+      requireSameOrigin(event);
+      const owner = await access(event);
+      const revised = await withEmbeddedWriteTransaction(
+        owner.database,
+        true,
+        async (tx) => {
+          await requireCompletedSetup(owner, tx);
+          const repository = store(owner, tx);
+          const entry = uuid.test(proposalId)
+            ? await repository.get(proposalId)
+            : null;
+          if (!entry)
+            throw new OperationError(
+              'not_found',
+              'Saved workbook review unavailable.',
+            );
+          if (entry.digest !== expected)
+            throw new OperationError('conflict', 'Review this workbook again.');
+          unchangedPlan(entry.plan, expected);
+          const authority = await owner.authority(tx, required(entry.plan));
+          if (
+            entry.authority !== authority.fingerprint &&
+            !compatibleReview(entry, authority)
+          )
+            throw new OperationError(
+              'conflict',
+              'The installed workbook operations changed. Review a new upload.',
+            );
+          const applied = await repository.appliedFor(entry.plan);
+          if (applied.some(({ owned }) => !owned)) throw crossOwnerConflict();
+          const [receipt] = applied;
+          if (receipt) {
+            if (
+              applied.length === 1 &&
+              receipt.owned &&
+              receipt.digest === entry.digest &&
+              receipt.authority === authority.fingerprint
+            )
+              return receipt;
+            throw new OperationError(
+              'conflict',
+              'Open the saved receipt for this applied workbook.',
+            );
+          }
+          await checkDistinctEvidence(repository, entry.plan);
+          if (entry.authority === authority.fingerprint) return entry;
+          const pending = await repository.pending(
+            entry.digest,
+            authority.fingerprint,
+          );
+          if (pending) return pending;
+          const replacement: StoredWorkbook = {
+            ...entry,
+            proposalId: randomUUID(),
+            authority: authority.fingerprint,
+            plan: {
+              ...entry.plan,
+              contractFingerprint: authority.contractFingerprint,
+            },
+          };
+          await repository.save(replacement);
+          return replacement;
+        },
+      );
+      return savedView(owner, revised);
+    },
+    async list({ event }: ScopedRequest) {
+      const owner = await access(event);
+      return (await store(owner).list()).map(
+        ({ proposalId, plan, receipt }) => ({
+          proposalId,
+          filename: plan.filename,
+          receipt: !!receipt,
+        }),
+      );
+    },
+    async historyList({
+      event,
+      ...filters
+    }: ScopedRequest & WorkbookHistoryFilters) {
+      const owner = await access(event);
+      const history = await owner.history();
+      return withTenant(
+        { tenantId: owner.tenantId, userId: owner.actorId },
+        () => history.list(filters),
+      );
+    },
+    async historyGet({ event, id }: ScopedRequest & { id: string }) {
+      const owner = await access(event);
+      const history = await owner.history();
+      return withTenant(
+        { tenantId: owner.tenantId, userId: owner.actorId },
+        () => history.get(id),
+      );
+    },
+    async historyReport({
+      event,
+      ...period
+    }: ScopedRequest & WorkbookHistoryPeriod) {
+      const owner = await access(event);
+      const history = await owner.history();
+      return withTenant(
+        { tenantId: owner.tenantId, userId: owner.actorId },
+        () => history.report(period),
+      );
+    },
+    async apply({
+      event,
+      proposalId,
+      digest: expected,
+    }: ScopedRequest & { proposalId: string; digest: string }) {
+      requireSameOrigin(event);
+      const owner = await access(event);
+      return withTenant(
+        { tenantId: owner.tenantId, userId: owner.actorId },
+        () =>
+          withEmbeddedWriteTransaction(owner.database, true, async (tx) => {
+            await requireCompletedSetup(owner, tx);
+            const repository = store(owner, tx);
+            const entry = uuid.test(proposalId)
+              ? await repository.get(proposalId)
+              : null;
+            if (!entry)
+              throw new OperationError(
+                'not_found',
+                'Saved workbook review unavailable.',
+              );
+            if (entry.digest !== expected)
+              throw new OperationError(
+                'conflict',
+                'Review this workbook again.',
+              );
+            unchangedPlan(entry.plan, expected);
+            const scope = await owner.authority(tx, required(entry.plan));
+            if (scope.fingerprint !== entry.authority)
+              throw new OperationError(
+                'conflict',
+                'The cookbook or operation approval changed. Review the workbook again.',
+              );
+            const replay = await savedExact(
+              owner,
+              entry,
+              await repository.appliedFor(entry.plan),
+            );
+            if (replay) return replay;
+            await checkDistinctEvidence(repository, entry.plan);
+            const receipt = await applyPlan(entry.plan, scope);
+            await repository.complete(entry.proposalId, receipt);
+            return savedView(owner, { ...entry, receipt });
+          }),
+      );
+    },
+  };
+}

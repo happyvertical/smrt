@@ -3158,6 +3158,16 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-products#./stock-setup",
+    "issue": 6272,
+    "nearest": [
+      "@happyvertical/smrt-products#.",
+      "@happyvertical/smrt-products#./collections"
+    ],
+    "reason": "Give headless hosts the Products-owned stock setup operation and its native recipe metadata. The root loads Svelte consumer modules and the collections entry serves model access."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-products#./stores",
     "grandfathered": true
   },
@@ -4239,6 +4249,16 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-template-sveltekit#./host/sveltekit-client",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-template-sveltekit#./host/workbook",
+    "issue": 6272,
+    "nearest": [
+      "@happyvertical/smrt-template-sveltekit#./host/server",
+      "@happyvertical/smrt-spreadsheets#./import"
+    ],
+    "reason": "The cookbook owner route needs bounded XLSX analysis and a content-bound preview of native recipe inputs. The general spreadsheet import entry executes model import plans, while the cookbook server entry mounts runtime and assistant services."
   },
   {
     "kind": "entry-point",
@@ -5498,6 +5518,16 @@
   },
   {
     "kind": "model",
+    "name": "@happyvertical/smrt-commerce:CommerceOrderAction",
+    "issue": 6272,
+    "nearest": [
+      "@happyvertical/smrt-commerce:Contract",
+      "@happyvertical/smrt-inventory:StockOperationReceipt"
+    ],
+    "reason": "Store one immutable Commerce outcome per tenant and operation ID in the same transaction as the order."
+  },
+  {
+    "kind": "model",
     "name": "@happyvertical/smrt-commerce:Contract",
     "grandfathered": true
   },
@@ -5540,6 +5570,23 @@
     "kind": "model",
     "name": "@happyvertical/smrt-commerce:HistoricalCustomerFundsAllocation",
     "grandfathered": true
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-commerce:HistoricalSale",
+    "issue": 6272,
+    "nearest": [
+      "@happyvertical/smrt-commerce:Invoice",
+      "@happyvertical/smrt-commerce:CommerceOrderAction"
+    ],
+    "reason": "Stores reviewed sale evidence from a historical source with original dates and amounts. An invoice would assert a financial document and an order action would assert an operational state transition."
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-commerce:HistoricalSaleSourceRow",
+    "issue": 6272,
+    "nearest": ["@happyvertical/smrt-commerce:HistoricalSalesLine"],
+    "reason": "Claims each historical source row once and retains its exact facts under the reviewed sale. Existing historical sales lines require an issued invoice."
   },
   {
     "kind": "model",
@@ -6670,6 +6717,16 @@
     "kind": "model",
     "name": "@happyvertical/smrt-inventory:StockMovement",
     "grandfathered": true
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-inventory:StockOperationReceipt",
+    "issue": 6272,
+    "nearest": [
+      "@happyvertical/smrt-inventory:StockMovement",
+      "@happyvertical/smrt-fields:FieldUsageReportReceipt"
+    ],
+    "reason": "Persist a tenant-scoped replay key and semantic fingerprint in the Inventory movement transaction."
   },
   {
     "kind": "model",

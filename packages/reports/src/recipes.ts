@@ -58,6 +58,16 @@ export class MaterializedReportsRecipe extends SmrtRecipe {
 /** Tenant-shared reports proposed by the assistant and approved by a person. */
 export class RuntimeReportsRecipe extends SmrtRecipe {
   static id = 'reports.runtime';
+  static relationships = {
+    offers: [
+      {
+        id: 'runtime',
+        interface: '@happyvertical/smrt-reports:runtime',
+        version: 1,
+        operations: { run: 'run' },
+      },
+    ],
+  };
   static label = 'Reports';
   static labelKey = 'reports.recipes.reports.runtime.label';
   static synonyms = [

@@ -1,0 +1,953 @@
+import { createHash } from 'node:crypto';
+import { ISO_4217_MINOR_UNITS } from '@happyvertical/smrt-ui/currency';
+import {
+  type Cell,
+  getSpreadsheets,
+  profileWorkbook,
+  type RegionProfile,
+  SpreadsheetError,
+  type Workbook,
+} from '@happyvertical/spreadsheets';
+
+export const NATIVE_WORKBOOK_MAX_BYTES = 8 * 1024 * 1024;
+const limits = {
+  maxInputBytes: NATIVE_WORKBOOK_MAX_BYTES,
+  maxTotalBytes: 24 * 1024 * 1024,
+  maxSheets: 16,
+  maxCells: 50_000,
+  maxRows: 5_000,
+  maxColumns: 128,
+};
+const maxRowsPerRole = 1_000;
+const maxLinesPerHistoricalSale = 100;
+const digest = (value: string | Uint8Array) =>
+  createHash('sha256').update(value).digest('hex');
+
+export type WorkbookMappedValue = { column: number } | { value: string };
+
+interface WorkbookRoleMapping {
+  sheet: string;
+  headerRow: number;
+  /** Set to include exactly the intended data rows when the region is ambiguous. */
+  lastRow?: number;
+  product?: number;
+  productKey?: number;
+  sku?: number;
+  quantity: number;
+  unit: WorkbookMappedValue;
+  /** A record ID column with IDs that stay unique across exports of the same source. */
+  rowKey?: number;
+}
+
+export interface NativeWorkbookMapping {
+  stock?: WorkbookRoleMapping & {
+    product: number;
+    location: WorkbookMappedValue;
+    effectiveDate?: WorkbookMappedValue;
+  };
+  sales?: WorkbookRoleMapping & {
+    date: number;
+    unitPrice: number;
+    lineTotal?: number;
+    currency: WorkbookMappedValue;
+    transaction:
+      | { column: number }
+      | { mode: 'row' }
+      | { mode: 'buyer-date'; column: number; buyers: string[] };
+    counterparty?: number;
+    location?: number;
+  };
+}
+
+interface WorkbookProductRow {
+  row: number;
+  sourceRowId: string;
+  productKey: string;
+  product: string;
+  sku?: string;
+  quantity: number;
+  unit: string;
+}
+
+export interface WorkbookOpeningRow extends WorkbookProductRow {
+  location: string;
+  effectiveDate?: string;
+}
+
+export interface WorkbookHistoricalSaleRow extends WorkbookProductRow {
+  /** Cross-export comparison, available only for an explicitly mapped source line ID. */
+  sourceLineIdentity?: string;
+  date: string;
+  transactionKey: string;
+  sourceReference?: string;
+  counterparty?: string;
+  location?: string;
+  unitPriceMinor: number;
+  amountMinor: number;
+  currency: string;
+}
+
+export interface NativeWorkbookPreview {
+  version: 1;
+  cookbookId: 'stock-market';
+  sourceKey: string;
+  sourceDigest: string;
+  previewDigest: string;
+  mapping: NativeWorkbookMapping;
+  opening: WorkbookOpeningRow[];
+  /** Observed sales evidence. No status, tax, payment or stock effect is inferred. */
+  sales: WorkbookHistoricalSaleRow[];
+  summary: {
+    openingRows: number;
+    products: number;
+    saleLines: number;
+    saleTransactions: number;
+    salesTotalsMinor: Record<string, number>;
+  };
+}
+
+export class NativeWorkbookError extends Error {
+  constructor(
+    readonly code:
+      | 'limit'
+      | 'invalid_workbook'
+      | 'invalid_mapping'
+      | 'ambiguous_row',
+    message: string,
+    readonly row?: number,
+  ) {
+    super(message);
+    this.name = 'NativeWorkbookError';
+  }
+}
+
+function invalid(message: string, row?: number): never {
+  throw new NativeWorkbookError('invalid_mapping', message, row);
+}
+
+function safeText(
+  value: Cell['value'] | undefined,
+  max = 160,
+): string | undefined {
+  const string =
+    typeof value === 'number' && Number.isFinite(value)
+      ? String(value)
+      : typeof value === 'string'
+        ? value
+        : '';
+  const clean = string.trim();
+  return clean && clean.length <= max && !/\p{Cc}/u.test(clean)
+    ? clean
+    : undefined;
+}
+
+function visibleText(value: Cell['value'] | undefined): string | undefined {
+  if (value instanceof Date) return value.toISOString().slice(0, 10);
+  return safeText(typeof value === 'string' ? value.slice(0, 160) : value);
+}
+
+async function readWorkbook(input: Uint8Array) {
+  if (!input.byteLength || input.byteLength > NATIVE_WORKBOOK_MAX_BYTES)
+    throw new NativeWorkbookError('limit', 'Choose an XLSX file up to 8 MB.');
+  // Own the byte snapshot before awaiting the adapter.
+  const bytes = new Uint8Array(input);
+  try {
+    const book = await (await getSpreadsheets({ type: 'xlsx' })).read(
+      bytes,
+      limits,
+    );
+    const profile = profileWorkbook(book, {
+      ...limits,
+      maxProfileWork: 500_000,
+      maxColumnPairs: 2_000,
+      maxDependencyChecks: 10_000,
+      sampleSize: 3,
+    });
+    return { book, profile, sourceDigest: digest(bytes) };
+  } catch (error) {
+    if (!(error instanceof SpreadsheetError)) throw error;
+    if (error.code === 'LIMIT_EXCEEDED')
+      throw new NativeWorkbookError(
+        'limit',
+        'This workbook is too large or complex to review.',
+      );
+    throw new NativeWorkbookError(
+      'invalid_workbook',
+      'Choose a readable Excel workbook saved as .xlsx.',
+    );
+  }
+}
+
+export async function inspectNativeWorkbook(bytes: Uint8Array) {
+  const { book, profile, sourceDigest } = await readWorkbook(bytes);
+  const visible = new Set(
+    book.sheets
+      .filter(({ state }) => state === 'visible')
+      .map(({ name }) => name),
+  );
+  return {
+    cookbookId: 'stock-market' as const,
+    sourceDigest,
+    sheets: profile.sheets
+      .filter(({ name }) => visible.has(name))
+      .map(({ name, regions }) => ({
+        name,
+        regions: regions.map((region) => ({
+          id: region.id,
+          range: region.range,
+          headerRows: [...region.headerRowCandidates],
+          columns: region.columns.map(
+            ({ column, header, samples, typeCounts }) => ({
+              column,
+              header: visibleText(header),
+              samples: samples.flatMap((sample) => visibleText(sample) ?? []),
+              typeCounts,
+            }),
+          ),
+        })),
+      })),
+  };
+}
+
+type Data = Record<string, unknown>;
+
+function fields(value: unknown, allowed: string[], label: string): Data {
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    Array.isArray(value) ||
+    ![Object.prototype, null].includes(Object.getPrototypeOf(value)) ||
+    Object.keys(value).some((key) => !allowed.includes(key))
+  ) {
+    invalid(`Review the ${label} mapping.`);
+  }
+  return value as Data;
+}
+
+function positiveInteger(
+  value: unknown,
+  maximum: number,
+  label: string,
+): number {
+  if (
+    typeof value !== 'number' ||
+    !Number.isInteger(value) ||
+    value < 1 ||
+    value > maximum
+  )
+    invalid(`Choose a valid ${label}.`);
+  return value;
+}
+
+function column(value: unknown, label: string) {
+  return positiveInteger(value, limits.maxColumns, `${label} column`);
+}
+
+function textChoice(value: unknown, title: string): WorkbookMappedValue {
+  const choice = fields(value, ['column', 'value'], title);
+  if (Object.keys(choice).length !== 1)
+    invalid(`Choose a column or enter one ${title}.`);
+  if (Object.hasOwn(choice, 'column'))
+    return { column: column(choice.column, title) };
+  const text =
+    typeof choice.value === 'string' ? safeText(choice.value) : undefined;
+  if (text === undefined) invalid(`Enter a ${title}.`);
+  return { value: text };
+}
+
+const roleKeys = [
+  'sheet',
+  'headerRow',
+  'lastRow',
+  'product',
+  'productKey',
+  'sku',
+  'quantity',
+  'unit',
+  'rowKey',
+];
+
+function role(value: Data): WorkbookRoleMapping {
+  const sheet = typeof value.sheet === 'string' ? value.sheet : '';
+  if (!safeText(sheet, 128)) invalid('Choose a worksheet.');
+  const optional = (key: 'productKey' | 'sku' | 'rowKey') =>
+    value[key] === undefined ? {} : { [key]: column(value[key], key) };
+  return {
+    sheet,
+    headerRow: positiveInteger(value.headerRow, limits.maxRows, 'header row'),
+    ...(value.lastRow === undefined
+      ? {}
+      : {
+          lastRow: positiveInteger(value.lastRow, limits.maxRows, 'last row'),
+        }),
+    ...(value.product === undefined
+      ? {}
+      : { product: column(value.product, 'product') }),
+    ...optional('productKey'),
+    ...optional('sku'),
+    quantity: column(value.quantity, 'quantity'),
+    unit: textChoice(value.unit, 'unit'),
+    ...optional('rowKey'),
+  };
+}
+
+function buyerKey(value: string): string {
+  return value.normalize('NFKC').trim().replace(/ +/g, ' ').toLowerCase();
+}
+
+function saleGrouping(
+  input: unknown,
+): NonNullable<NativeWorkbookMapping['sales']>['transaction'] {
+  const value = fields(input, ['column', 'mode', 'buyers'], 'sale grouping');
+  if (value.mode === 'buyer-date') {
+    if (
+      !Array.isArray(value.buyers) ||
+      value.buyers.length < 1 ||
+      value.buyers.length > 100
+    )
+      invalid('Select the named buyers whose lines should be grouped by date.');
+    const buyers = [
+      ...new Set(
+        Array.from(value.buyers, (label: unknown) => {
+          const text = typeof label === 'string' ? safeText(label) : undefined;
+          if (!text)
+            invalid(
+              'Select the named buyers whose lines should be grouped by date.',
+            );
+          return buyerKey(text);
+        }),
+      ),
+    ].sort();
+    return {
+      mode: 'buyer-date',
+      column: column(value.column, 'buyer'),
+      buyers,
+    };
+  }
+  if (Object.keys(value).length === 1) {
+    if (value.mode === 'row') return { mode: 'row' };
+    if (Object.hasOwn(value, 'column'))
+      return { column: column(value.column, 'transaction ID') };
+  }
+  return invalid(
+    'Choose a transaction ID column, select named buyers to group by date, or confirm one sale per row.',
+  );
+}
+
+function normalizedMapping(input: unknown): NativeWorkbookMapping {
+  const mapping = fields(input, ['stock', 'sales'], 'workbook');
+  const result: NativeWorkbookMapping = {};
+  if (mapping.stock !== undefined) {
+    const stock = fields(
+      mapping.stock,
+      [...roleKeys, 'location', 'effectiveDate'],
+      'opening stock',
+    );
+    result.stock = {
+      ...role(stock),
+      product: column(stock.product, 'product'),
+      location: textChoice(stock.location, 'location'),
+      ...(stock.effectiveDate === undefined
+        ? {}
+        : { effectiveDate: textChoice(stock.effectiveDate, 'opening date') }),
+    };
+  }
+  if (mapping.sales !== undefined) {
+    const sales = fields(
+      mapping.sales,
+      [
+        ...roleKeys,
+        'date',
+        'unitPrice',
+        'lineTotal',
+        'currency',
+        'transaction',
+        'counterparty',
+        'location',
+      ],
+      'sales',
+    );
+    result.sales = {
+      ...role(sales),
+      date: column(sales.date, 'sale date'),
+      unitPrice: column(sales.unitPrice, 'unit price'),
+      ...(sales.lineTotal === undefined
+        ? {}
+        : { lineTotal: column(sales.lineTotal, 'line total') }),
+      currency: textChoice(sales.currency, 'currency'),
+      transaction: saleGrouping(sales.transaction),
+      ...(sales.counterparty === undefined
+        ? {}
+        : { counterparty: column(sales.counterparty, 'counterparty') }),
+      ...(sales.location === undefined
+        ? {}
+        : { location: column(sales.location, 'sale location') }),
+    };
+  }
+  if (!result.stock && !result.sales)
+    invalid('Select opening stock or historical sales to review.');
+  return result;
+}
+
+type ReadRole = (
+  row: number,
+  read: (column: number) => Cell | undefined,
+) => void;
+
+function mappedRows(
+  book: Workbook,
+  regions: RegionProfile[],
+  mapping: Pick<WorkbookRoleMapping, 'sheet' | 'headerRow' | 'lastRow'>,
+  columns: readonly (number | undefined)[],
+  callback: ReadRole,
+) {
+  const sheet = book.sheets.find(
+    ({ name, state }) => name === mapping.sheet && state === 'visible',
+  );
+  if (!sheet) invalid('The selected worksheet is unavailable.');
+  const picked = [
+    ...new Set(columns.filter((value): value is number => value !== undefined)),
+  ];
+  const candidates = regions.filter(
+    ({ range, headerRowCandidates }) =>
+      headerRowCandidates.includes(mapping.headerRow) &&
+      picked.every((id) => id >= range.start.col && id <= range.end.col),
+  );
+  if (candidates.length !== 1)
+    invalid('Choose one table header containing all the mapped columns.');
+  const region = candidates[0];
+  if (
+    picked.some(
+      (id) => !safeText(sheet.cells.get(mapping.headerRow, id)?.value),
+    )
+  )
+    invalid('Every mapped column must have a readable header.');
+  const end = mapping.lastRow ?? region.range.end.row;
+  if (end <= mapping.headerRow || end > region.range.end.row)
+    invalid('Choose a last data row within the selected table.');
+  let count = 0;
+  for (const [row, cells] of sheet.cells.rows()) {
+    if (
+      row <= mapping.headerRow ||
+      row > end ||
+      region.totalsRows.includes(row)
+    )
+      continue;
+    if (
+      !picked.some((id) => {
+        const entry = cells.get(id);
+        return (
+          entry &&
+          ((entry.value !== null && entry.value !== '') || entry.formula)
+        );
+      })
+    )
+      continue;
+    if (++count > maxRowsPerRole)
+      throw new NativeWorkbookError(
+        'limit',
+        'Select at most 1,000 data rows per worksheet role.',
+      );
+    callback(row, (id) => cells.get(id));
+  }
+  if (!count) invalid('The selected table does not contain data rows.');
+}
+
+/** List only labels in the owner's selected buyer column and exact sales table. */
+export async function listNativeWorkbookBuyers(
+  bytes: Uint8Array,
+  input: { sheet: string; headerRow: number; lastRow?: number; column: number },
+): Promise<string[]> {
+  const stated = fields(
+    input,
+    ['sheet', 'headerRow', 'lastRow', 'column'],
+    'buyer',
+  );
+  const sheet = typeof stated.sheet === 'string' ? stated.sheet : '';
+  if (!safeText(sheet, 128)) invalid('Choose a worksheet.');
+  const mapping = {
+    sheet,
+    headerRow: positiveInteger(stated.headerRow, limits.maxRows, 'header row'),
+    ...(stated.lastRow === undefined
+      ? {}
+      : {
+          lastRow: positiveInteger(stated.lastRow, limits.maxRows, 'last row'),
+        }),
+  };
+  const buyer = column(stated.column, 'buyer');
+  const { book, profile } = await readWorkbook(bytes);
+  const labels = new Map<string, string>();
+  const region =
+    profile.sheets.find(({ name }) => name === sheet)?.regions ?? [];
+  mappedRows(book, region, mapping, [buyer], (_row, read) => {
+    const observed = safeText(read(buyer)?.value);
+    if (!observed) return;
+    const key = buyerKey(observed);
+    if (!labels.has(key)) labels.set(key, observed);
+    if (labels.size > 100)
+      throw new NativeWorkbookError(
+        'limit',
+        'Narrow the selected sales table to at most 100 distinct buyer labels.',
+      );
+  });
+  return [...labels.values()].sort();
+}
+
+type ReadCell = Parameters<ReadRole>[1];
+const fromColumn = (choice: WorkbookMappedValue) =>
+  'column' in choice ? [choice.column] : [];
+
+function roleColumns(mapping: WorkbookRoleMapping) {
+  return [
+    mapping.product,
+    mapping.quantity,
+    mapping.productKey,
+    mapping.sku,
+    mapping.rowKey,
+    ...fromColumn(mapping.unit),
+  ];
+}
+
+function requiredText(
+  read: ReadCell,
+  field: WorkbookMappedValue,
+  label: string,
+  row: number,
+): string {
+  if ('value' in field) return field.value;
+  const text = safeText(read(field.column)?.value);
+  if (!text) invalid(`Enter a readable ${label}.`, row);
+  return text;
+}
+
+function quantity(
+  cell: Cell | undefined,
+  row: number,
+  allowZero: boolean,
+): number {
+  const value = cell?.value;
+  if (
+    typeof value !== 'number' ||
+    !Number.isFinite(value) ||
+    value > Number.MAX_SAFE_INTEGER ||
+    value < 0 ||
+    (!allowZero && value === 0)
+  )
+    invalid(
+      allowZero
+        ? 'Choose a nonnegative numeric opening quantity.'
+        : 'Choose a positive numeric sale quantity.',
+      row,
+    );
+  return value;
+}
+function workbookDate(value: Cell['value'] | undefined, row: number): string {
+  const source =
+    value instanceof Date && Number.isFinite(value.valueOf())
+      ? value.toISOString()
+      : typeof value === 'string'
+        ? value.trim()
+        : '';
+  const iso =
+    /^(\d{4}-\d{2}-\d{2})(?:T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?(?:Z|[+-]\d{2}:\d{2}))?$/.exec(
+      source,
+    );
+  const date = iso?.[1];
+  if (
+    !date ||
+    !Number.isFinite(Date.parse(source)) ||
+    !Number.isFinite(Date.parse(date)) ||
+    new Date(date).toISOString().slice(0, 10) !== date
+  )
+    invalid('Choose a valid Excel date or an ISO date.', row);
+  return date;
+}
+
+function minorAmount(
+  value: Cell['value'] | undefined,
+  digits: number,
+  row: number,
+): number {
+  if (typeof value === 'number' && Number.isFinite(value) && value >= 0) {
+    // XLSX formula caches use binary floats. Admit only representation noise
+    // around a whole minor unit and preserve authored extra decimal places.
+    const scaled = value * 10 ** digits;
+    const whole = Math.round(scaled);
+    const tolerance = Math.min(1e-6, 4 * Number.EPSILON * Math.max(1, scaled));
+    if (Number.isSafeInteger(whole) && Math.abs(scaled - whole) <= tolerance)
+      return whole;
+  }
+  const text = safeText(value, 30) ?? '';
+  const parts = /^(\d+)(?:\.(\d+))?$/.exec(text);
+  if (!parts)
+    invalid(
+      'Choose a nonnegative numeric amount without currency symbols.',
+      row,
+    );
+  const fraction = (parts[2] ?? '').replace(/0+$/, '');
+  if (fraction.length > digits)
+    invalid(
+      'The amount has more decimal places than the selected currency supports.',
+      row,
+    );
+  const amount = Number(parts[1] + fraction.padEnd(digits, '0'));
+  if (!Number.isSafeInteger(amount)) invalid('The amount is too large.', row);
+  return amount;
+}
+
+// Workbook apply passes String(quantity) to Commerce's historical sale command.
+function historicalQuantityText(qty: number, row: number): string {
+  const text = String(qty);
+  if (!/^(?:0|[1-9]\d{0,17})(?:\.\d{1,12})?$/u.test(text))
+    invalid(
+      'Use a sale quantity with up to 12 decimal places and no exponent.',
+      row,
+    );
+  return text;
+}
+
+function extendedMinorPrice(price: number, qty: string, row: number): number {
+  const [whole, fraction = ''] = qty.split('.');
+  const divisor = 10n ** BigInt(fraction.length);
+  const product = BigInt(price) * BigInt(whole + fraction);
+  if (
+    product % divisor !== 0n ||
+    product / divisor > BigInt(Number.MAX_SAFE_INTEGER)
+  )
+    invalid(
+      'Choose a line total column to confirm the price of this quantity.',
+      row,
+    );
+  return Number(product / divisor);
+}
+
+function identify(
+  read: ReadCell,
+  mapping: WorkbookRoleMapping,
+  row: number,
+  allowZero: boolean,
+  knownProducts?: ReadonlyMap<string, string>,
+): Omit<WorkbookProductRow, 'sourceRowId'> {
+  const skuCell = mapping.sku === undefined ? undefined : read(mapping.sku);
+  const sku = safeText(skuCell?.value);
+  if (skuCell?.value && !sku) invalid('Choose a readable SKU.', row);
+  const external =
+    mapping.productKey === undefined
+      ? undefined
+      : requiredText(read, { column: mapping.productKey }, 'product ID', row);
+  const codeKey = external
+    ? `external:${external}`
+    : sku
+      ? `sku:${sku}`
+      : undefined;
+  const product =
+    mapping.product !== undefined
+      ? requiredText(read, { column: mapping.product }, 'product name', row)
+      : codeKey === undefined
+        ? undefined
+        : knownProducts?.get(codeKey);
+  if (!product)
+    invalid(
+      'Map a product name or choose the same product ID or SKU used in opening stock.',
+      row,
+    );
+  return {
+    row,
+    product,
+    productKey: codeKey ?? `name:${product}`,
+    ...(sku ? { sku } : {}),
+    unit: requiredText(read, mapping.unit, 'unit', row),
+    quantity: quantity(read(mapping.quantity), row, allowZero),
+  };
+}
+
+/** A content-bound, side-effect-free proposal. Persist this with its tenant and source lineage before review. */
+export async function previewNativeWorkbook(
+  bytes: Uint8Array,
+  input: unknown,
+  sourceKey: string,
+): Promise<NativeWorkbookPreview> {
+  if (typeof sourceKey !== 'string' || !/^[\w-]{1,128}$/.test(sourceKey))
+    invalid('Choose a valid workbook source.');
+  const mapping = normalizedMapping(input);
+  const { book, profile, sourceDigest } = await readWorkbook(bytes);
+  const regions = (sheet: string) =>
+    profile.sheets.find(({ name }) => name === sheet)?.regions ?? [];
+  const opening: WorkbookOpeningRow[] = [];
+  const sales: WorkbookHistoricalSaleRow[] = [];
+  const rows = new Set<string>();
+  const salesLineIdentities = new Set<string>();
+  const products = new Map<string, string>();
+  const skuProducts = new Map<string, string>();
+  const transactions = new Map<
+    string,
+    { signature: string; lineCount: number }
+  >();
+  const buyersSeen = new Set<string>();
+  const stockRows = new Set<number>();
+  const salesTotals = new Map<string, number>();
+  function rowIdentity(
+    role: 'stock' | 'sale',
+    map: WorkbookRoleMapping,
+    read: ReadCell,
+    line: Omit<WorkbookProductRow, 'sourceRowId'>,
+    key: string[],
+  ) {
+    const { productKey, product, sku, unit, row } = line;
+    const identity = JSON.stringify([product, sku ?? null, unit]);
+    if (
+      (products.has(productKey) && products.get(productKey) !== identity) ||
+      (sku && skuProducts.has(sku) && skuProducts.get(sku) !== productKey)
+    )
+      throw new NativeWorkbookError(
+        'ambiguous_row',
+        'The mapped product, SKU or unit conflicts with another row. Choose a distinct product ID or reconcile the values.',
+        row,
+      );
+    products.set(productKey, identity);
+    if (sku) skuProducts.set(sku, productKey);
+    const explicitKey =
+      map.rowKey === undefined
+        ? undefined
+        : requiredText(read, { column: map.rowKey }, 'source row ID', row);
+    const natural =
+      explicitKey === undefined
+        ? ['values', ...key]
+        : ['external', explicitKey];
+    const sourceRowId = digest(JSON.stringify([sourceKey, role, ...natural]));
+    if (rows.has(sourceRowId))
+      throw new NativeWorkbookError(
+        'ambiguous_row',
+        'Two rows have the same source identity. Choose a column with a unique source row ID.',
+        row,
+      );
+    rows.add(sourceRowId);
+    const sourceLineIdentity =
+      role === 'sale' && explicitKey !== undefined
+        ? digest(
+            JSON.stringify([
+              'historical-workbook-line-v1',
+              explicitKey.normalize('NFKC').trim().toLowerCase(),
+            ]),
+          )
+        : undefined;
+    if (sourceLineIdentity !== undefined) {
+      if (salesLineIdentities.has(sourceLineIdentity))
+        throw new NativeWorkbookError(
+          'ambiguous_row',
+          'Two sales rows have the same source line ID. Choose a column with IDs that stay unique across exports.',
+          row,
+        );
+      salesLineIdentities.add(sourceLineIdentity);
+    }
+    return { sourceRowId, sourceLineIdentity };
+  }
+  if (mapping.stock) {
+    const stock = mapping.stock;
+    mappedRows(
+      book,
+      regions(stock.sheet),
+      stock,
+      [
+        ...roleColumns(stock),
+        ...fromColumn(stock.location),
+        ...(stock.effectiveDate ? fromColumn(stock.effectiveDate) : []),
+      ],
+      (row, read) => {
+        const line = identify(read, stock, row, true);
+        const location = requiredText(
+          read,
+          stock.location,
+          'stock location',
+          row,
+        );
+        const { sourceRowId } = rowIdentity('stock', stock, read, line, [
+          line.productKey,
+          location,
+        ]);
+        const choice = stock.effectiveDate;
+        const effectiveDate = choice
+          ? workbookDate(
+              'value' in choice ? choice.value : read(choice.column)?.value,
+              row,
+            )
+          : undefined;
+        stockRows.add(row);
+        opening.push({
+          ...line,
+          sourceRowId,
+          location,
+          ...(effectiveDate ? { effectiveDate } : {}),
+        });
+      },
+    );
+  }
+  if (mapping.sales) {
+    const map = mapping.sales;
+    const knownProducts = new Map(
+      opening.map(({ productKey, product }) => [productKey, product]),
+    );
+    mappedRows(
+      book,
+      regions(map.sheet),
+      map,
+      [
+        ...roleColumns(map),
+        map.date,
+        map.unitPrice,
+        ...(map.lineTotal === undefined ? [] : [map.lineTotal]),
+        ...fromColumn(map.currency),
+        ...('column' in map.transaction ? [map.transaction.column] : []),
+        ...(map.counterparty === undefined ? [] : [map.counterparty]),
+        ...(map.location === undefined ? [] : [map.location]),
+      ],
+      (row, read) => {
+        const line = identify(read, map, row, false, knownProducts);
+        if (
+          mapping.stock?.sheet === map.sheet &&
+          mapping.stock.product === map.product &&
+          mapping.stock.quantity === map.quantity &&
+          stockRows.has(row)
+        )
+          invalid(
+            'Opening stock and sales cannot use the same source rows.',
+            row,
+          );
+        const date = workbookDate(read(map.date)?.value, row);
+        const currency = requiredText(
+          read,
+          map.currency,
+          'currency',
+          row,
+        ).toUpperCase();
+        const digits = ISO_4217_MINOR_UNITS.get(currency);
+        if (digits == null)
+          invalid('Choose a supported three-letter currency code.', row);
+        const quantityText = historicalQuantityText(line.quantity, row);
+        const unitPriceMinor = minorAmount(
+          read(map.unitPrice)?.value,
+          digits,
+          row,
+        );
+        const amountMinor =
+          map.lineTotal === undefined
+            ? extendedMinorPrice(unitPriceMinor, quantityText, row)
+            : minorAmount(read(map.lineTotal)?.value, digits, row);
+        const total = (salesTotals.get(currency) ?? 0) + amountMinor;
+        if (!Number.isSafeInteger(total))
+          invalid('The total for this currency is too large.', row);
+        salesTotals.set(currency, total);
+        const grouping = map.transaction;
+        const groupMode = 'mode' in grouping ? grouping.mode : 'key';
+        const buyerColumn =
+          'mode' in grouping && grouping.mode === 'buyer-date'
+            ? grouping.column
+            : undefined;
+        const buyer =
+          buyerColumn === undefined
+            ? undefined
+            : safeText(read(buyerColumn)?.value);
+        const observedBuyer = buyer === undefined ? undefined : buyerKey(buyer);
+        if (observedBuyer !== undefined) buyersSeen.add(observedBuyer);
+        const counterparty =
+          map.counterparty === undefined
+            ? buyer
+            : safeText(read(map.counterparty)?.value);
+        const location =
+          map.location === undefined
+            ? undefined
+            : safeText(read(map.location)?.value);
+        const reference =
+          'mode' in grouping
+            ? undefined
+            : requiredText(
+                read,
+                { column: grouping.column },
+                'transaction ID',
+                row,
+              );
+        const { sourceRowId, sourceLineIdentity } = rowIdentity(
+          'sale',
+          map,
+          read,
+          line,
+          groupMode === 'key'
+            ? ['transaction-line', reference ?? '', line.productKey]
+            : ['worksheet-row', map.sheet, String(row)],
+        );
+        const transactionKey =
+          reference !== undefined
+            ? digest(JSON.stringify([sourceKey, 'transaction', reference]))
+            : 'mode' in grouping &&
+                grouping.mode === 'buyer-date' &&
+                observedBuyer !== undefined &&
+                grouping.buyers.includes(observedBuyer)
+              ? digest(
+                  JSON.stringify([
+                    sourceKey,
+                    'buyer-date',
+                    observedBuyer,
+                    date,
+                    currency,
+                  ]),
+                )
+              : sourceRowId;
+        const signature = JSON.stringify([date, currency]);
+        const prior = transactions.get(transactionKey);
+        if (prior && prior.signature !== signature)
+          throw new NativeWorkbookError(
+            'ambiguous_row',
+            'The same transaction ID uses more than one date or currency.',
+            row,
+          );
+        const lineCount = (prior?.lineCount ?? 0) + 1;
+        if (lineCount > maxLinesPerHistoricalSale)
+          invalid(
+            'A sale can contain at most 100 lines. Review how the rows are grouped.',
+            row,
+          );
+        transactions.set(transactionKey, { signature, lineCount });
+        sales.push({
+          ...line,
+          sourceRowId,
+          ...(sourceLineIdentity === undefined ? {} : { sourceLineIdentity }),
+          date,
+          transactionKey,
+          ...(reference === undefined ? {} : { sourceReference: reference }),
+          ...(counterparty === undefined ? {} : { counterparty }),
+          ...(location === undefined ? {} : { location }),
+          unitPriceMinor,
+          amountMinor,
+          currency,
+        });
+      },
+    );
+  }
+  const grouping = mapping.sales?.transaction;
+  if (
+    grouping &&
+    'mode' in grouping &&
+    grouping.mode === 'buyer-date' &&
+    grouping.buyers.some((buyer) => !buyersSeen.has(buyer))
+  )
+    invalid('Group only named buyers present in the selected sales rows.');
+  const result = {
+    version: 1 as const,
+    cookbookId: 'stock-market' as const,
+    sourceKey,
+    sourceDigest,
+    mapping,
+    opening,
+    sales,
+    summary: {
+      openingRows: opening.length,
+      products: products.size,
+      saleLines: sales.length,
+      saleTransactions: transactions.size,
+      salesTotalsMinor: Object.fromEntries(
+        [...salesTotals].sort(([a], [b]) => a.localeCompare(b)),
+      ),
+    },
+  };
+  return { ...result, previewDigest: digest(JSON.stringify(result)) };
+}

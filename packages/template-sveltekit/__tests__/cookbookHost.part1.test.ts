@@ -20,6 +20,7 @@ import {
   getAiRun,
   ObjectRegistry,
   readAiRunCheckpoint,
+  resolveInferenceTarget,
   smrt,
 } from '@happyvertical/smrt-core';
 import {
@@ -53,7 +54,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testHomeEnvironment } from '../../vitest/src/test-home.js';
 import { createCookbookHost } from '../host/server.js';
 import { createInferenceSettingsPage } from '../host/settings.js';
-import { createCookbookHostState } from '../host/state.js';
+import {
+  createCookbookHostState,
+  readCookbookEngineBinding,
+} from '../host/state.js';
 import { checkpointFault } from './support/cookbookHostFault.js';
 import {
   CUSTOMER,
@@ -665,6 +669,110 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     expect(clientOptions).toHaveBeenCalledWith(
       expect.objectContaining({ model: 'strong' }),
     );
+  });
+
+  it('resolves saved local Ollama settings for the real cookbook readiness route', async () => {
+    const runtime = host.runtime;
+    await host.shutdown();
+    host.dispose();
+    host = createCookbookHost({ runtime, cli, app: { cookbook, catalog } });
+    await host.init();
+    const route = '/api/connect-ai';
+    const status = async () =>
+      (await request(event(route), host.connectAi.GET)).json();
+    const { actions } = createInferenceSettingsPage(host.inferenceSettings);
+    const save = async (change: Record<string, string>) =>
+      request(event('/settings/inference'), async (e) => {
+        const form = new FormData();
+        form.set('payload', JSON.stringify(change));
+        const req = new Request(e.url, { method: 'POST', body: form });
+        const result = await actions.saveDefaults({ ...e, request: req });
+        expect(result).toMatchObject({ ok: true });
+        return new Response();
+      });
+
+    await expect(status()).resolves.toMatchObject({ apiReady: false });
+    const local = {
+      mode: 'local',
+      provider: 'ollama',
+      baseUrl: 'http://127.0.0.1:11434',
+      model: 'qwen3:4b',
+    };
+    await save(local);
+    const shown = await status();
+    expect(shown).toMatchObject({ apiReady: true, apiLocalProvider: 'ollama' });
+    expect(shown.apiLocalRevision).toMatch(/^[a-f0-9]{64}$/);
+    const selectApi = async (localRevision?: string) =>
+      request(
+        event(route, 'POST', {
+          action: 'select',
+          engine: 'api',
+          localRevision,
+        }),
+        host.connectAi.POST,
+      );
+    expect((await selectApi()).status).toBe(409);
+    await save({ ...local, model: 'qwen3:8b' });
+    expect((await selectApi(shown.apiLocalRevision)).status).toBe(409);
+    await expect(status()).resolves.toMatchObject({ engine: null });
+    const current = await status();
+    expect(current.apiLocalRevision).not.toEqual(shown.apiLocalRevision);
+    const resolve = () =>
+      withTenant({ tenantId, userId: owner.id }, () =>
+        resolveInferenceTarget({
+          className: 'AssistantRoute',
+          tenantId,
+          tier: 'great',
+          base: {
+            provider: 'openai',
+            model: 'cloud-model',
+            apiKey: 'fixture-key',
+          },
+        }),
+      );
+
+    // Interleave the other tab's save at the engine row's actual write.
+    const originalQuery = db.query.bind(db);
+    const write = vi.spyOn(db, 'query').mockImplementation(async (...args) => {
+      if (args[0].includes('$.localRevision')) {
+        write.mockRestore();
+        await save({ mode: 'byo', provider: 'openai', model: 'cloud-model' });
+      }
+      return originalQuery(...args);
+    });
+    expect((await selectApi(current.apiLocalRevision)).status).toBe(409);
+    expect(await readCookbookEngineBinding(db, tenantId, owner.id)).toEqual({
+      engine: 'api',
+      localRevision: current.apiLocalRevision,
+    });
+    await expect(resolve()).rejects.toMatchObject({ reason: 'unconfigured' });
+
+    await save(local);
+    const repaired = await status();
+    expect(repaired).toMatchObject({
+      engine: null,
+      configured: false,
+      apiLocalProvider: 'ollama',
+    });
+    expect((await selectApi(repaired.apiLocalRevision)).status).toBe(200);
+    await expect(status()).resolves.toMatchObject({
+      apiReady: true,
+      engine: 'api',
+      configured: true,
+    });
+    expect((await resolve()).options).toMatchObject({
+      provider: 'ollama',
+      model: 'qwen3:4b',
+    });
+
+    await save({ ...local, baseUrl: 'http://localhost.evil.test:11434' });
+    await expect(status()).resolves.not.toHaveProperty('apiLocalProvider');
+    await expect(status()).resolves.toMatchObject({
+      apiReady: false,
+      engine: null,
+      configured: false,
+    });
+    await expect(resolve()).rejects.toMatchObject({ reason: 'unconfigured' });
   });
 
   it('loads the owner assistant settings, rejects stale saves and resets to all on', async () => {

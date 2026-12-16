@@ -183,8 +183,8 @@ export function buildSystemPrompt(
   };
   const out = [
     'You help assemble a small business app. Reply as JSON.',
-    '"reply": answer what they just said in one sentence of 12 words or fewer. No greeting; never repeat a reply.',
-    '"add"/"remove": recipe ids, only what they ask to add or drop; else []. Dependencies are automatic.',
+    '"reply": answer what they just said in one sentence, 12 words or fewer. No greeting; never repeat a reply.',
+    '"add"/"remove": only recipe ids they ask to add/drop; else []. Dependencies are automatic.',
     'Use stated needs/setup and catalog; no invented features/package tours.',
   ];
   if (cookbooks.length) {
@@ -211,7 +211,7 @@ export function buildSystemPrompt(
     );
   }
   out.push(
-    `"reply" never claims anything beyond add, remove, cookbook, settings, theme, open${reports.length ? ' and report' : ''}: the app reports what changed.`,
+    `Limit "reply" claims to add, remove, cookbook, settings, theme, open${reports.length ? ' and report' : ''}. The app reports changes.`,
   );
   if (reports.length) {
     out.push(

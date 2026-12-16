@@ -41,6 +41,16 @@ export class SimpleProductsRecipe extends SmrtRecipe {
       'products.recipes.products_ingredients_and_the_stock_you_hold',
   };
   static models = [Product];
+  static relationships = {
+    offers: [
+      {
+        id: 'catalog-setup',
+        interface: '@happyvertical/smrt-products:catalog-setup',
+        version: 1,
+        operations: { setupStockProduct: 'setupStockProduct' },
+      },
+    ],
+  } as const;
   static nav = [
     {
       label: 'Products',

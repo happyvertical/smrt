@@ -74,13 +74,21 @@ export {
   type OwnerSetupPageOptions,
 } from './owner-setup.js';
 export {
+  type ApprovedRecipeSurface,
   createRecipeSurfaceMount,
   type RecipeSurfaceLocals,
   type RecipeSurfaceMount,
   type RecipeSurfaceMountOptions,
   type RecipeSurfacePrincipal,
+  type RecipeSurfaceProvider,
   type RecipeSurfaceRequestEvent,
 } from './recipe-surfaces.js';
+export {
+  type RecipeSurfaceComposition,
+  type RecipeSurfaceCompositionFor,
+  type RecipeSurfaceDelegation,
+  recipeTransactionDelegations,
+} from './recipe-transactions.js';
 export { createSignOutHandler } from './sign-out.js';
 export {
   createSubdomainTenantSelector,

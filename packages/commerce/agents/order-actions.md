@@ -1,0 +1,105 @@
+# Commerce order actions
+
+`postSale`, `issuePurchaseOrder`, and `receivePurchaseOrderLine` are exported
+by `@happyvertical/smrt-commerce`. Hosts supply the trusted tenant and actor
+separately from arguments and apply their own grants before invoking a command.
+Each operation takes the database executor, the principal and its arguments.
+
+Posting accepts a saved draft Order and freezes its priced lines. Issuing moves
+a saved draft PurchaseOrder to Sent and records the approved receiving location
+when supplied. A project may issue a standalone PO with no receiving location.
+The explicit receipt workflow needs a location in the issue record. Issue never
+records received stock.
+
+To link a draft line to stock, set its Products `skuId` and ordered `unit`.
+The package checks the SKU’s tenant and any existing line product or SKU code
+when posting or issuing, then freezes the linkage. Unlinked lines participate in
+Commerce totals. Receipt input must specify an issued linked line, its SKU,
+unit, location and the actual positive quantity. Quantities use up to six
+fractional digits. The receipt keeps its original remaining quantity even when
+replayed later. Partial and full receipts keep the current contract status.
+
+Each command records a tenant-scoped operation ID, actor, effective time, and
+immutable evidence. Effective time uses an ISO 8601 UTC instant with optional
+three-digit milliseconds and must describe a valid date. A receipt may be
+recorded after its effective time if the effective time is on or after issue.
+A changed input with the same tenant operation ID fails. Legacy Sent or Accepted
+POs need a separate evidence migration before this receipt command can recognize
+their issue. Continuing to use the original contract workflow requires no
+reconstruction of earlier shipments as receipts.
+
+The host must apply the Commerce manifest migration before enabling the
+commands. It adds the optional line SKU and unit and the action evidence table
+with a tenant/contract lookup index. Initialize tenant Commerce money settings
+via `ensureCommerceTenant`. The commands participate in the tenant money
+transaction. For a coordinated recipe, run Commerce and the bound sibling
+operation under one admitted transaction and pass its executor to Commerce.
+On an effect failure, abort the enclosing transaction to roll back the order
+status and action evidence together with the effect. The recipe uses the
+receipt ID as its durable source and the frozen linked lines as its inputs.
+
+## Stock recipe policies
+
+The market, warehouse, and purchase stock recipes use the approved
+`@happyvertical/smrt-inventory:stock` interface version 1 through a named
+`stock` binding. The market recipe issues available stock when posting a sale.
+The warehouse recipe reserves available stock at acceptance and consumes those
+exact reservations for a saved shipment covering all the posted lines. The
+purchase recipe invokes receive only after an explicit receipt against the
+issued PO. Each effect key derives from the Commerce action ID and source line.
+Warehouse shipment evidence links to the sale action whose reservations it used.
+
+Load `commerceStockRecipeSurface` with the trusted saved provider and location
+identity and the unit approved for every linked Products SKU. The package
+takes actor and tenant from the permitted operation context. The host provides
+its transaction and scoped sibling invoker, and rolls back if any sibling
+operation fails. Exact retries in the original approved scope return the
+retained action without running a second effect. The scope identity pins the
+selected policy, saved provider binding and location. Commerce also checks each
+affected frozen line against the current approved SKU and unit. Adding another
+SKU to the approval preserves work on already approved lines. Changing a used
+unit or choosing another location requires resolving the existing order before
+continuing under the new approval.
+
+Earlier v1 receipts hashed the whole SKU/unit map. Their original approval
+can still replay them and continue orders that use them. The earlier map
+cannot be recovered from its digest, so a changed map cannot authorize a
+continuation against v1 evidence. The runtime must verify the recipe
+registration and reject a second active owner for the same event and effect,
+including legacy dispatch.
+
+## Native order drafts
+
+The market stock recipe exposes `createDraftOrder` under
+`commerce.stock.create-draft-order`. The purchase stock recipe exposes
+`createDraftPurchaseOrder` under `commerce.stock.create-draft-purchase-order`.
+Posting, issuing, and receiving each require their own permission. Native
+hosts can keep generic lifecycle CRUD disabled and grant draft creation
+separately.
+
+Supply an operation ID, UTC effective instant, uppercase supported currency,
+an active customer or vendor for the same tenant, and one to 100 lines.
+An optional business reference is trimmed and retained with the draft and
+its action receipt. Use up to 80 characters.
+Each line takes a distinct approved SKU, positive quantity with at most six
+decimal places, and the explicitly agreed unit price in integer minor units.
+The command looks up current tenant-owned SKU and product records, snapshots
+their linkage and description with the approved unit, and uses the existing
+Commerce tax and total calculation. The command owns the item description,
+SKU code, unit, initial status, discount and tax fields.
+
+The SDK transaction commits a real DRAFT Order or PurchaseOrder, its lines,
+and the creation receipt together. Draft creation has no sibling stock
+operation. Retrying the same intent in the same approved binding and with the
+same actor returns the retained snapshot, even if a product name later changes.
+Changing an accepted request under the same operation ID returns a conflict.
+
+Commerce owns the native stock binding settings reader. Use
+`normalizeCommerceStockBindingSettings` to read the saved location and SKU
+units with their existing binding identity. Review the choices with
+`validateCommerceStockBindingSettings` using the installed stock provider's
+location validator. `commerceStockRecipeSurface` requires that validator so the command can
+recheck the selected location and catalog in its transaction.
+A valid choice names an active tenant SKU and its current tenant Product.
+SKU units come from the approved settings. Product availability can change
+independently, including when a receipt replenishes an empty product.

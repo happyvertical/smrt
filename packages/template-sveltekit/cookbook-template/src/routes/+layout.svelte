@@ -10,7 +10,6 @@ import type { Cookbook } from '@happyvertical/smrt-types';
 import { invalidateAll } from '$app/navigation';
 import { page } from '$app/state';
 import LanguageLayout from '#lib/i18n/LanguageLayout.svelte';
-import LanguageSwitcher from '#lib/i18n/LanguageSwitcher.svelte';
 import type { LayoutProps } from './$types';
 
 let { data, children }: LayoutProps = $props();
@@ -43,7 +42,17 @@ async function saveEdits(next: Cookbook) {
     settingsHref="/settings"
     user={data.session.user}
     onSignOut={signOut}
-    accountMenu={{ theme: true }}
+    accountMenu={{
+      theme: true,
+      items: data.desktopSupportMenu && data.session.authenticated && !data.embed
+        ? [{
+          id: 'desktop-support',
+          href: '/_desktop/support',
+          label: shellT(ShellM['cookbook.desktop.report_problem']),
+          reload: true,
+        }]
+        : undefined,
+    }}
     edgeToggles={{ left: true }}
     config={{ left: { initial: 'expanded' } }}
     assistant={data.session.authenticated ? assistant : undefined}
@@ -54,7 +63,6 @@ async function saveEdits(next: Cookbook) {
     oncookbookchange={data.session.authenticated ? saveEdits : undefined}
     chrome={!page.route.id?.startsWith('/setup') && !page.route.id?.startsWith('/onboarding')}
   >
-    <LanguageSwitcher snapshot={data.i18n} enabledLocales={data.languageConfiguration.enabledLocales} />
     {@render children()}
   </CookbookApp>
 {/if}

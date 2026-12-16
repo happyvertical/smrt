@@ -9,12 +9,14 @@ export const load: LayoutServerLoad = async (event) => {
   if (
     data.onboarding &&
     !data.onboarding.completed &&
-    !['/onboarding', '/settings/inference'].includes(event.url.pathname)
+    !['/onboarding', '/settings/inference', '/workbook'].includes(event.url.pathname)
   )
     redirect(303, '/onboarding');
   return {
     ...data,
     ...await loadLanguageState(event),
+    desktopSupportMenu: process.env.SMRT_DESKTOP_SUPPORT_MENU === '1',
+    productName: process.env.SMRT_APP_SHELL_NAME?.trim() || null,
     embed: event.url.searchParams.get('embed') === '1',
     /** The project's cookbook and recipe catalog; `null` without a cookbook. */
     cookbookApp: data.session.authenticated

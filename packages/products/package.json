@@ -55,6 +55,11 @@
       "types": "./dist/lib/collections.d.ts",
       "default": "./dist/lib/collections.js"
     },
+    "./stock-setup": {
+      "types": "./dist/lib/stock-setup.d.ts",
+      "import": "./dist/lib/stock-setup.js",
+      "default": "./dist/lib/stock-setup.js"
+    },
     "./manifest": "./dist/lib/manifest.json",
     "./manifest.json": "./dist/lib/manifest.json",
     "./i18n/catalog": {
@@ -130,7 +135,7 @@
     "test:postgres": "node ../../scripts/run-with-ci-postgres.mjs -- pnpm exec vitest run src/price-field.postgres.test.ts",
     "test:watch": "vitest",
     "test:code-split": "node scripts/check-web-engine-code-split.mjs",
-    "verify:pack": "node ../../scripts/verify-package-types-exports.js .",
+    "verify:pack": "node ../../scripts/verify-package-types-exports.js . && node --test scripts/stock-setup.test.mjs",
     "clean": "rm -rf dist src/lib/types/smrt-generated",
     "prepare": "node scripts/prepare.mjs"
   },

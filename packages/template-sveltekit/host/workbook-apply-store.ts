@@ -1,0 +1,196 @@
+import type { DatabaseInterface } from '@happyvertical/sql';
+import type { NativeWorkbookPreview } from './workbook.js';
+
+const table = '_smrt_cookbook_workbook_imports';
+
+export interface WorkbookPlan {
+  preview: NativeWorkbookPreview;
+  contractFingerprint?: string;
+  filename: string;
+  openingOn: string | null;
+  salesTotals: { currency: string; amountMinor: number }[];
+}
+
+export interface WorkbookReceipt {
+  appliedAt: string;
+  products: {
+    key: string;
+    productId: string;
+    skuId: string;
+    skuCode: string;
+  }[];
+  openings: { sourceRowId: string; movementId: string; effectiveAt: string }[];
+  sales: {
+    id: string;
+    groupKey: string;
+    currency: string;
+    amountMinor: number;
+    rowCount: number;
+  }[];
+}
+
+export interface StoredWorkbook {
+  proposalId: string;
+  digest: string;
+  authority: string;
+  plan: WorkbookPlan;
+  receipt: WorkbookReceipt | null;
+}
+
+function read(row: Record<string, unknown>): StoredWorkbook {
+  return {
+    proposalId: String(row.id),
+    digest: String(row.digest),
+    authority: String(row.authority),
+    plan: JSON.parse(String(row.plan)),
+    receipt: row.receipt === null ? null : JSON.parse(String(row.receipt)),
+  };
+}
+
+/** Host-only review and receipt storage. Business tables are managed by their packages. */
+export async function initializeWorkbookApplyStore(db: DatabaseInterface) {
+  await db.query(`
+    CREATE TABLE IF NOT EXISTS ${table} (
+      tenant_id TEXT NOT NULL,
+      owner_id TEXT NOT NULL,
+      id TEXT NOT NULL,
+      source_key TEXT NOT NULL,
+      source_digest TEXT NOT NULL,
+      digest TEXT NOT NULL,
+      authority TEXT NOT NULL,
+      plan TEXT NOT NULL,
+      receipt TEXT,
+      created_at TEXT NOT NULL,
+      PRIMARY KEY (tenant_id, id)
+    )
+  `);
+  await db.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS ${table}_applied_lineage
+    ON ${table} (tenant_id, source_key) WHERE receipt IS NOT NULL
+  `);
+  await db.query(`
+    CREATE UNIQUE INDEX IF NOT EXISTS ${table}_applied_content
+    ON ${table} (tenant_id, source_digest) WHERE receipt IS NOT NULL
+  `);
+}
+
+export function workbookApplyStore(
+  db: DatabaseInterface,
+  tenantId: string,
+  actorId: string,
+) {
+  const columns = 'id, digest, authority, plan, receipt';
+  return {
+    async get(id: string) {
+      const { rows } = await db.query(
+        `SELECT ${columns} FROM ${table} WHERE tenant_id = ? AND owner_id = ? AND id = ?`,
+        tenantId,
+        actorId,
+        id,
+      );
+      return rows[0] ? read(rows[0]) : null;
+    },
+    async list() {
+      const { rows } = await db.query(
+        `SELECT ${columns} FROM ${table} AS review
+         WHERE tenant_id = ? AND owner_id = ?
+           AND (receipt IS NOT NULL OR NOT EXISTS (
+             SELECT 1 FROM ${table} AS applied
+             WHERE applied.tenant_id = review.tenant_id
+               AND applied.owner_id = review.owner_id
+               AND applied.source_digest = review.source_digest
+               AND applied.source_key = review.source_key
+               AND applied.digest = review.digest
+               AND applied.receipt IS NOT NULL
+           ))
+         ORDER BY created_at DESC, id DESC LIMIT 20`,
+        tenantId,
+        actorId,
+      );
+      return rows.map(read);
+    },
+    async pending(digest: string, authority: string) {
+      const { rows } = await db.query(
+        `SELECT ${columns} FROM ${table} WHERE tenant_id = ? AND owner_id = ?
+         AND digest = ? AND authority = ? AND receipt IS NULL
+         ORDER BY created_at DESC LIMIT 1`,
+        tenantId,
+        actorId,
+        digest,
+        authority,
+      );
+      return rows[0] ? read(rows[0]) : null;
+    },
+    async *appliedEvidence() {
+      const pageSize = 16;
+      let after = '';
+      while (true) {
+        const { rows } = await db.query(
+          `SELECT id, owner_id, plan FROM ${table}
+           WHERE tenant_id = ? AND id > ? AND receipt IS NOT NULL
+           ORDER BY id LIMIT ?`,
+          tenantId,
+          after,
+          pageSize,
+        );
+        for (const row of rows)
+          yield {
+            owned: row.owner_id === actorId,
+            preview: (JSON.parse(String(row.plan)) as WorkbookPlan).preview,
+          };
+        if (rows.length < pageSize) return;
+        after = String(rows[rows.length - 1].id);
+      }
+    },
+    async appliedByContent(sourceDigest: string) {
+      const { rows } = await db.query(
+        `SELECT ${columns} FROM ${table} WHERE tenant_id = ? AND owner_id = ?
+         AND source_digest = ? AND receipt IS NOT NULL`,
+        tenantId,
+        actorId,
+        sourceDigest,
+      );
+      return rows[0] ? read(rows[0]) : null;
+    },
+    async appliedFor(plan: WorkbookPlan) {
+      const { rows } = await db.query(
+        `SELECT ${columns}, owner_id FROM ${table} WHERE tenant_id = ? AND receipt IS NOT NULL AND (source_key = ? OR source_digest = ?) LIMIT 2`,
+        tenantId,
+        plan.preview.sourceKey,
+        plan.preview.sourceDigest,
+      );
+      return rows.map((row) => ({
+        ...read(row),
+        owned: row.owner_id === actorId,
+      }));
+    },
+    async save(workbook: StoredWorkbook) {
+      const { proposalId, plan, digest, authority } = workbook;
+      await db.query(
+        `INSERT INTO ${table}
+         (tenant_id, owner_id, id, source_key, source_digest, digest, authority, plan, created_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        tenantId,
+        actorId,
+        proposalId,
+        plan.preview.sourceKey,
+        plan.preview.sourceDigest,
+        digest,
+        authority,
+        JSON.stringify(plan),
+        new Date().toISOString(),
+      );
+    },
+    async complete(proposalId: string, receipt: WorkbookReceipt) {
+      const { rows } = await db.query(
+        `UPDATE ${table} SET receipt = ? WHERE tenant_id = ? AND owner_id = ? AND id = ? AND receipt IS NULL RETURNING id`,
+        JSON.stringify(receipt),
+        tenantId,
+        actorId,
+        proposalId,
+      );
+      if (rows.length !== 1)
+        throw new Error('Workbook review is no longer writable.');
+    },
+  };
+}

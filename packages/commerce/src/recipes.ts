@@ -8,6 +8,7 @@
  */
 
 import { SmrtRecipe } from '@happyvertical/smrt-core';
+import { CommerceOrderAction } from './models/CommerceOrderAction.js';
 import {
   Agreement,
   Contract,
@@ -22,6 +23,10 @@ import { ContractLineItem } from './models/ContractLineItem.js';
 import { Customer } from './models/Customer.js';
 import { Fulfillment } from './models/Fulfillment.js';
 import { FulfillmentLineItem } from './models/FulfillmentLineItem.js';
+import {
+  HistoricalSale,
+  HistoricalSaleSourceRow,
+} from './models/HistoricalSale.js';
 import { Invoice } from './models/Invoice.js';
 import { InvoiceLineItem } from './models/InvoiceLineItem.js';
 import { Payment } from './models/Payment.js';
@@ -77,6 +82,14 @@ export class CustomersRecipe extends SmrtRecipe {
 /** Purchases: Order from your vendors and track what you have bought. */
 export class PurchasesRecipe extends SmrtRecipe {
   static id = 'commerce.purchases';
+  static relationships = {
+    emits: [
+      {
+        event: '@happyvertical/smrt-commerce:purchase-line-received',
+        phase: 'transaction',
+      },
+    ],
+  } as const;
   static help = './purchases.recipe.md';
   static label = 'Purchases';
   static labelKey = 'commerce.recipes.purchases';
@@ -141,6 +154,14 @@ export class PurchasesRecipe extends SmrtRecipe {
 /** Sales: Take customer orders and track them. */
 export class SalesRecipe extends SmrtRecipe {
   static id = 'commerce.sales';
+  static relationships = {
+    emits: [
+      {
+        event: '@happyvertical/smrt-commerce:sale-posted',
+        phase: 'transaction',
+      },
+    ],
+  } as const;
   static help = './sales.recipe.md';
   static label = 'Sales';
   static labelKey = 'commerce.recipes.sales';
@@ -196,6 +217,16 @@ export class SalesRecipe extends SmrtRecipe {
   } as const;
 }
 
+/** Historical receipts appear alongside operational orders in Sales. */
+export class HistoricalSalesRecipe extends SmrtRecipe {
+  static id = 'commerce.historical-sales';
+  static label = 'Historical sales';
+  static summary = 'Keep reviewed sales from a previous source.';
+  static help = './historical-sales.recipe.md';
+  static requires = ['commerce.sales'];
+  static models = [HistoricalSale, HistoricalSaleSourceRow];
+}
+
 /** Vendors: Keep a list of the suppliers you buy from. */
 export class VendorsRecipe extends SmrtRecipe {
   static id = 'commerce.vendors';
@@ -217,6 +248,16 @@ export class VendorsRecipe extends SmrtRecipe {
   };
   static models = [Vendor];
   static requires = ['profiles.identity'];
+  static relationships = {
+    offers: [
+      {
+        id: 'vendors',
+        interface: '@happyvertical/smrt-commerce:vendors',
+        version: 1,
+        operations: { addVendor: 'addVendor' },
+      },
+    ],
+  } as const;
   static nav = [
     {
       label: 'Vendors',
@@ -477,6 +518,14 @@ export class InvoicingRecipe extends SmrtRecipe {
 /** Shipping: Pack, ship and deliver orders, with tracking. */
 export class FulfillmentRecipe extends SmrtRecipe {
   static id = 'commerce.fulfillment';
+  static relationships = {
+    emits: [
+      {
+        event: '@happyvertical/smrt-commerce:fulfillment-shipped',
+        phase: 'transaction',
+      },
+    ],
+  } as const;
   static help = './fulfillment.recipe.md';
   static label = 'Shipping';
   static labelKey = 'commerce.recipes.shipping';
@@ -753,3 +802,205 @@ export class LicensesRecipe extends SmrtRecipe {
     },
   } as const;
 }
+
+/** Sell available stock directly when posting a market sale. */
+export class MarketStockRecipe extends SmrtRecipe {
+  static id = 'commerce.market-stock';
+  static help = './market-stock.recipe.md';
+  static label = 'Market sales with stock';
+  static summary = 'Deduct available stock when you post a sale.';
+  static models = [CommerceOrderAction];
+  static requires = ['commerce.sales'];
+  static relationships = {
+    offers: [
+      {
+        id: 'market-stock',
+        interface: '@happyvertical/smrt-commerce:market-stock',
+        version: 1,
+        operations: {
+          createDraftOrder: 'createDraftOrder',
+          postMarketSale: 'postMarketSale',
+        },
+      },
+    ],
+    bindings: [
+      {
+        id: 'stock',
+        interface: '@happyvertical/smrt-inventory:stock',
+        versions: [1],
+        required: true,
+        operations: ['issue'],
+      },
+    ],
+    triggers: [
+      {
+        event: '@happyvertical/smrt-commerce:sale-posted',
+        effect: '@happyvertical/smrt-commerce:order-stock',
+        phase: 'transaction',
+        binding: 'stock',
+        operation: 'issue',
+        implementation: 'postMarketSale',
+      },
+    ],
+  } as const;
+}
+
+/** Reserve stock on acceptance and consume it when the warehouse ships. */
+export class WarehouseStockRecipe extends SmrtRecipe {
+  static id = 'commerce.warehouse-stock';
+  static help = './warehouse-stock.recipe.md';
+  static label = 'Warehouse sales with stock';
+  static summary =
+    'Reserve stock for a sale and deduct it when the order ships.';
+  static models = [CommerceOrderAction];
+  static requires = ['commerce.sales', 'commerce.fulfillment'];
+  static relationships = {
+    offers: [
+      {
+        id: 'warehouse-stock',
+        interface: '@happyvertical/smrt-commerce:warehouse-stock',
+        version: 1,
+        operations: {
+          acceptWarehouseSale: 'acceptWarehouseSale',
+          shipWarehouseFulfillment: 'shipWarehouseFulfillment',
+        },
+      },
+    ],
+    bindings: [
+      {
+        id: 'stock',
+        interface: '@happyvertical/smrt-inventory:stock',
+        versions: [1],
+        required: true,
+        operations: ['reserve', 'fulfill'],
+      },
+    ],
+    triggers: [
+      {
+        event: '@happyvertical/smrt-commerce:sale-posted',
+        effect: '@happyvertical/smrt-commerce:order-stock',
+        phase: 'transaction',
+        binding: 'stock',
+        operation: 'reserve',
+        implementation: 'acceptWarehouseSale',
+      },
+      {
+        event: '@happyvertical/smrt-commerce:fulfillment-shipped',
+        effect: '@happyvertical/smrt-commerce:shipment-stock',
+        phase: 'transaction',
+        binding: 'stock',
+        operation: 'fulfill',
+        implementation: 'shipWarehouseFulfillment',
+      },
+    ],
+  } as const;
+}
+
+/** Add stock for the quantity actually received on a purchase order. */
+export class PurchaseStockRecipe extends SmrtRecipe {
+  static id = 'commerce.purchase-stock';
+  static help = './purchase-stock.recipe.md';
+  static label = 'Purchase receipts with stock';
+  static summary =
+    'Add available stock when you record delivery against a purchase order.';
+  static models = [CommerceOrderAction];
+  static requires = ['commerce.purchases'];
+  static relationships = {
+    offers: [
+      {
+        id: 'purchase-stock',
+        interface: '@happyvertical/smrt-commerce:purchase-stock',
+        version: 1,
+        operations: {
+          createDraftPurchaseOrder: 'createDraftPurchaseOrder',
+          issueStockedPurchaseOrder: 'issueStockedPurchaseOrder',
+          receiveStockedPurchaseLine: 'receiveStockedPurchaseLine',
+        },
+      },
+    ],
+    bindings: [
+      {
+        id: 'stock',
+        interface: '@happyvertical/smrt-inventory:stock',
+        versions: [1],
+        required: true,
+        operations: ['receive'],
+      },
+    ],
+    triggers: [
+      {
+        event: '@happyvertical/smrt-commerce:purchase-line-received',
+        effect: '@happyvertical/smrt-commerce:receipt-stock',
+        phase: 'transaction',
+        binding: 'stock',
+        operation: 'receive',
+        implementation: 'receiveStockedPurchaseLine',
+      },
+    ],
+  } as const;
+}
+
+/** Lifecycle storage exposed for reads while the native stock policies are active. */
+export const commerceStockProtectedModelIds = [
+  '@happyvertical/smrt-commerce:Order',
+  '@happyvertical/smrt-commerce:PurchaseOrder',
+  '@happyvertical/smrt-commerce:ContractLineItem',
+  '@happyvertical/smrt-commerce:Contract',
+  '@happyvertical/smrt-commerce:SalesContract',
+  '@happyvertical/smrt-commerce:PurchaseContract',
+  '@happyvertical/smrt-commerce:Fulfillment',
+  '@happyvertical/smrt-commerce:FulfillmentLineItem',
+  '@happyvertical/smrt-commerce:CommerceOrderAction',
+] as const;
+
+/** Authored relationship registrations for the package's mounted recipe operations. */
+export const commerceStockRelationshipRegistrations = {
+  offers: [
+    MarketStockRecipe,
+    WarehouseStockRecipe,
+    PurchaseStockRecipe,
+  ].flatMap((recipe) =>
+    recipe.relationships.offers.map(({ id: offerId, ...offer }) => ({
+      recipeId: recipe.id,
+      offerId,
+      interface: offer.interface,
+      version: offer.version,
+      operations: offer.operations,
+    })),
+  ),
+  events: [SalesRecipe, FulfillmentRecipe, PurchasesRecipe].flatMap((recipe) =>
+    recipe.relationships.emits.map((event) => ({
+      recipeId: recipe.id,
+      ...event,
+    })),
+  ),
+  triggers: [
+    MarketStockRecipe,
+    WarehouseStockRecipe,
+    PurchaseStockRecipe,
+  ].flatMap((recipe) =>
+    recipe.relationships.triggers.map((trigger) => ({
+      recipeId: recipe.id,
+      ...trigger,
+    })),
+  ),
+};
+
+export const commerceVendorRelationshipRegistrations = {
+  offers: VendorsRecipe.relationships.offers.map(
+    ({ id: offerId, ...offer }) => ({
+      recipeId: VendorsRecipe.id,
+      offerId,
+      ...offer,
+    }),
+  ),
+};
+
+export const commerceVendorSetupOperation = {
+  recipeId: VendorsRecipe.id,
+  operation: VendorsRecipe.relationships.offers[0].operations.addVendor,
+} as const;
+
+export const commerceVendorSetupProtectedModels = [
+  '@happyvertical/smrt-commerce:Vendor',
+] as const;

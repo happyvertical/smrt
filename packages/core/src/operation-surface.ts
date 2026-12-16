@@ -184,6 +184,14 @@ export interface OperationSurfaceOptions<Name extends string> {
     operation: HostOperationDefinition<Name>;
     context: OperationContext;
   }) => boolean | Promise<boolean>;
+  /** Host-owned execution scope over the admitted operation, without input. */
+  runScoped?: (
+    call: {
+      operation: HostOperationDefinition<Name>;
+      context: OperationContext;
+    },
+    run: () => Promise<Record<string, unknown>>,
+  ) => Promise<Record<string, unknown>>;
   /** Wraps each permitted, valid call (audit). Secrets arrive redacted. */
   around?: (
     call: {
@@ -317,8 +325,22 @@ export function createOperationSurface<Name extends string>(
         options.validate?.(operation.name, input);
       if (reason) throw new OperationError('invalid', reason);
       // Copied, so a hook cannot change what runs.
-      const run = () =>
+      const execute = () =>
         options.run(operation.name, identity(context), { ...input });
+      let started = false;
+      const run = () => {
+        if (!options.runScoped) return execute();
+        if (started)
+          throw new OperationError(
+            'conflict',
+            'The operation already started.',
+          );
+        started = true;
+        return options.runScoped(
+          { operation: { ...operation }, context: identity(context) },
+          execute,
+        );
+      };
       return await (options.around
         ? options.around(
             {
@@ -399,6 +421,18 @@ export function createOperationSurface<Name extends string>(
   };
 }
 
+/** Server-side participants for one package-owned operation. */
+export interface RecipeSurfaceTransaction {
+  /** The call's verified transaction database. Do not retain it. */
+  readonly database: unknown;
+  /** Invoke the operation granted on a declared sibling binding. */
+  invoke(
+    bindingId: string,
+    operation: string,
+    input?: unknown,
+  ): Promise<Record<string, unknown>>;
+}
+
 /** What a host mount gives a package's recipe surface. */
 export interface RecipeSurfaceHost {
   /**
@@ -406,6 +440,12 @@ export interface RecipeSurfaceHost {
    * Typed `unknown` because this module imports nothing.
    */
   database: () => Promise<unknown>;
+  /** Effective permissions bound by the host to the authenticated principal. */
+  permissions?: () => readonly string[];
+  /** Run the package's business writes and approved sibling operations atomically. */
+  transaction?: <T>(
+    run: (scope: RecipeSurfaceTransaction) => Promise<T>,
+  ) => Promise<T>;
   /** The runtime's own secrets master key, or null to use the environment. */
   secretMasterKey: () => Promise<string | null>;
 }
@@ -429,7 +469,10 @@ export interface RecipeSurfaceDefinition {
   }[];
   create(
     host: RecipeSurfaceHost,
-    options: Pick<OperationSurfaceOptions<string>, 'permit' | 'around'>,
+    options: Pick<
+      OperationSurfaceOptions<string>,
+      'permit' | 'around' | 'runScoped'
+    >,
   ): Promise<OperationSurface<string>>;
   /** Server start, for packages that register something process-wide. */
   init?: (host: RecipeSurfaceHost) => Promise<void>;

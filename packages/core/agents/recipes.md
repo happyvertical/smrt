@@ -420,3 +420,52 @@ through one `invoke`. The host supplies identity and `permit`; without a
 write-only: redacted for audit and confirmation, read from env or stdin by the
 CLI. `validate` runs before the audit hook. Used by `languages.settings` and
 `inference.settings`.
+
+## Executable recipe relationships
+
+Declare literal `static relationships` on a package recipe. The scanner retains
+it in the manifest and knowledge catalog, with `relationshipPackage` derived
+from the source file's package. Existing data-only recipes omit these fields.
+Use `requires` and `requiresAny` for recipe prerequisites.
+
+- An offer has a recipe-local `id`, a package-qualified `interface` such as
+  `@example/documents:journal`, a positive integer `version`, and an
+  `operations` map from interface names to the mounted operation surface's
+  actual names. Version the signatures and semantics together. Compatible
+  patches can update the npm artifact under the same interface version.
+- A binding has a recipe-local `id`, a qualified `interface`, a list of
+  accepted `versions`, an explicit `required` flag, and the interface
+  `operations` it uses.
+- An `emits` entry names a source `event` qualified by the declaring package
+  and the `phase` it supports. A source recipe may emit events without
+  offering or binding operations. Each active event has one declaring recipe
+  and one installed registration for that exact phase.
+- A trigger names a declared, registered `event` and a package-qualified
+  `effect`, its
+  `phase` (`transaction` or `after-commit`), the target `binding` and
+  `operation`, and a recipe-local `implementation` registration id. The
+  declaring package owns the implementation. The phase is a requirement for
+  the eventual executor, must match the source's declared phase, and has no
+  effect on package dispatch by itself.
+
+Before activation, call `resolveRecipeRelationships` from
+`@happyvertical/smrt-core/cookbook/engine` with the active cookbook, its
+manifest-backed catalog, mounted package registrations and a trusted host
+scope. The host verifies settings, storage, tenant and operation grants through
+the scope check. Return the resolver's compatible provider choices to the owner
+when selection is ambiguous and recompile with the approved choices. Publish
+executable capabilities only after a successful plan
+and owner approval. The plan exposes verified offers for direct mounting when
+no other recipe consumes them. The host grants each direct operation separately.
+Save the plan's provider choices with the approved host
+definition, including explicit standalone choices for optional slots. Supply
+those choices to revalidate on reopen. Keep the current npm version in runtime
+receipts and enforce the already approved grants for each invocation.
+
+The resolver verifies qualified model provenance, exact installed recipe
+metadata, compatible operation registrations, explicit choices where providers
+are ambiguous, and single ownership of each event and effect within the scope.
+Include enabled legacy effects in that check. Use the mounted operation
+surface for invocation and live authorization. Attaching handlers, opening
+transactions and persisting idempotent effect receipts are responsibilities of
+the runtime and package implementations.

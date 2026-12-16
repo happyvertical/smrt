@@ -104,6 +104,7 @@ export {
   type MaterializedReportHost,
   type MaterializedReportHostContext,
 } from './materialized-host.js';
+export { runtimeReportsRecipeSurface } from './recipe-surface.js';
 export { MaterializedReportsRecipe, RuntimeReportsRecipe } from './recipes.js';
 export {
   refreshReport,

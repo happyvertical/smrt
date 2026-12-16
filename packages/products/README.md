@@ -37,6 +37,20 @@ await product.addAsset(hero, 'hero');
 await products.addAsset(product.id!, hero, 'gallery', 1);
 ```
 
+### Mount native stock product setup
+
+```typescript
+import { productStockRecipeSurface } from '@happyvertical/smrt-products/stock-setup';
+
+const stockSetup = productStockRecipeSurface();
+```
+
+Server hosts can load the `products.simple` setup surface directly in Node.
+Mount it with the host's tenant and actor checks and explicitly grant
+`products.simple.setup-stock-product` to the authorized owner. A confirmed
+submission creates one Product and linked SKU. Leave the SKU code blank to
+generate one.
+
 ### Three consumption modes
 
 1. **NPM library** -- import classes, components, and stores directly

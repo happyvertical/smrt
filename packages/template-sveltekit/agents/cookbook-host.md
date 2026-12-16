@@ -96,7 +96,18 @@ Settings can mount the existing AssistantApprovalCard without a thread id.
 
 `host.inferenceSettings` is the existing inference settings controller. The app
 mounts its own thin page load/actions using the signed-in session; it never adds
-another key store. `host.cookbookApp(tenantId)` projects navigation through the
+another key store. An explicit Local Ollama provider and model in the owner's
+inference defaults resolve through the shared keyless-local callback. The local
+cookbook host accepts the standard loopback Ollama endpoint and its default
+port only. Unsupported explicit local targets are unavailable. Connect AI
+may select the ready API engine, and any previously selected engine keeps
+precedence until the owner changes it. The native cookbook assistant requires a
+fresh owner selection when the local provider or model changes. This path needs
+Ollama 0.40.22 or later and an SDK client with strict Ollama context support.
+Each request names the model with Ollama's local-only qualifier and caps its
+context at 32,768 tokens or the lower limit known from the model or host. Output
+is limited to a quarter of that window at most. Ollama rejects overlong requests
+without dropping messages or tool output. `host.cookbookApp(tenantId)` projects navigation through the
 same gate. Only pass the trusted session tenant. Direct model URLs must resolve
 an entry from that projection before rendering.
 
@@ -752,3 +763,64 @@ recipe manifests. The lazy onboarding fixture links only this declared runtime
 closure, using the desktop build script's existing `readWorkspacePackages` /
 `workspaceClosure` functions. It must not link every workspace package: doing
 so makes unrelated, unbuilt activation imports a prerequisite for M5.
+
+## Installed native recipe operations
+
+Pass `nativeRecipes` to either host constructor to opt into installed operation
+surfaces. Supply the package's literal `RecipeSurfaceProvider` registrations,
+`installed` manifest-backed relationship registrations and the host's normal
+cookbook catalog. The registry contains the actual package-created operation
+surfaces. A request can propose grants and binding settings for those
+registrations. It cannot install a package or provide a handler or module path.
+
+Mount the host's `recipeSurfaces.approval` on an owner-only same-origin route.
+A preview request contains `{ action: 'preview', choices?, settings? }` and
+returns the installed offers, exact proposed grants and transaction
+delegations, the current revision and a review digest. Confirm with
+`{ action: 'approve', revision, digest, choices?, settings? }`, repeating the
+reviewed selections. Use a direct owner session. Revoke the current approval
+with `{ action: 'revoke', id }`. Approval state and audit are committed together
+on the tenant's existing cookbook row. Relevantly changed recipes need a new
+approval. Unrelated cookbook edits and compatible package patches retain grants
+when the same authority can still be verified.
+
+Binding settings are keyed by recipe ID, then slot ID. Package hosts supply a
+pure `authorizeBinding` for option and capability checks and may supply
+`validateBindingSettings` for checks against authorized records on the given
+database executor. Read approved settings for package actions from
+`recipeSurfaces.bindingSettings(tenantId, recipeId, bindingId, transaction)`.
+Use the package's already scoped operation context to get the tenant.
+
+Mount `recipeSurfaces.rest` in an API catch-all; the path after the prefix
+uses the package's declared REST address. Server-rendered forms can use
+`definitions(locals)` and `invoke(recipeId, operation, locals, input)`.
+Native tools on the assistant and MCP use the same dispatcher. Session and
+credential permissions cap the stored approval.
+
+Supply qualified `readOnlyModels` to keep protected models and their
+replacement aliases out of generated transports. Native operation forms may
+use the tenant-scoped `references(model, locals)` and `modelRows(model, locals)`
+reads. The compiled host must declare the reference's model, read permission
+and projected fields in `references`. The browser supplies no fields or
+query. Projections respect package field read permissions and hidden fields
+in active recipes and the current cookbook. Declared datetime fields use UTC
+ISO 8601 strings with millisecond precision. Invalid datetime values are omitted. Hosts in this profile refuse
+terminal-based assistant execution. A separate CLI
+process must initialize the same exposure guard to use generated commands.
+
+Use `nativeRecipes.setupOperations` for a small set of package-owned writes an
+owner must complete before reviewing the full recipe bindings. Each entry
+chooses the recipe ID and operation from the installed, active recipe. The
+setup operation cannot depend on a required binding or delegate a sibling
+effect. Expose `recipeSurfaces.setup` on a dedicated same-origin POST route.
+A request with `{ action: 'preview', recipeId, operation, input }` returns the
+exact reviewed arguments and operation with a signed digest and a current
+cookbook revision. Repeat those arguments with `action: 'approve'`, the digest
+and the revision. The selected operation also requires its existing package
+permission in the direct human owner session and in the live tenant role.
+The host checks the review and runs the package write and its audit in one
+SQLite transaction. Setup approval applies only to that call. A nominated
+setup operation is reserved for this route, including after full cookbook
+approval. Ordinary recipe REST, server, assistant, MCP and delegated operations
+use the tenant's durably approved bindings. An existing approval that included
+a newly reserved operation needs fresh review.

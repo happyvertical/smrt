@@ -1,0 +1,364 @@
+import { host } from '#lib/server/smrt.js';
+import { OperationError } from '@happyvertical/smrt-core/operation-surface';
+import {
+  type NativeWorkbookMapping,
+  type NativeWorkbookPreview,
+  type WorkbookMappedValue,
+  NATIVE_WORKBOOK_MAX_BYTES,
+} from '@happyvertical/smrt-template-sveltekit/host/workbook';
+import { error, fail, redirect } from '@sveltejs/kit';
+import type { Actions, PageServerLoad } from './$types';
+
+type ActionEvent = Parameters<Actions[string]>[0];
+type Service = NonNullable<typeof host.workbookImport>;
+type Uploaded = NonNullable<Awaited<ReturnType<Service['loadUpload']>>>;
+
+function service() {
+  if (!host.workbookImport) error(404);
+  return host.workbookImport;
+}
+
+function query(entries: { upload?: string; proposal?: string; refresh?: boolean }) {
+  const params = new URLSearchParams();
+  if (entries.upload) params.set('upload', entries.upload);
+  if (entries.proposal) params.set('proposal', entries.proposal);
+  if (entries.refresh) params.set('refresh', '1');
+  return '/workbook' + (params.size ? '?' + params : '');
+}
+
+function requiredId(value: string | null) {
+  if (!value || !/^[\w-]{1,128}$/.test(value)) error(400);
+  return value;
+}
+
+function onboardingLink(upload: string | undefined, proposal: string | undefined, completed: boolean) {
+  const params = new URLSearchParams();
+  if (upload) params.set('workbook', upload);
+  if (proposal) params.set('workbookProposal', proposal);
+  if (completed) params.set('restart', '1');
+  return '/onboarding' + (params.size ? '?' + params : '');
+}
+
+function onboardingFinished(state: unknown) {
+  return !!state && typeof state === 'object' &&
+    'completed' in state && state.completed === true &&
+    'rerunning' in state && state.rerunning === false &&
+    'step' in state && state.step === 'done';
+}
+
+function failure(cause: unknown, values?: Record<string, string>) {
+  if (cause instanceof OperationError) {
+    return fail(cause.status, { message: cause.message, values, showSavedImports: cause.code === 'conflict' });
+  }
+  throw cause;
+}
+
+function regionsFor(inspection: Uploaded['inspection']) {
+  return inspection.sheets.flatMap((sheet) => sheet.regions.flatMap((region) =>
+    region.headerRows.map((headerRow) => ({
+      key: JSON.stringify([sheet.name, headerRow]),
+      sheet: sheet.name,
+      headerRow,
+      columns: region.columns,
+    })),
+  ));
+}
+
+class MappingError extends Error {}
+
+function readMapping(upload: Uploaded, values: Record<string, string>): NativeWorkbookMapping {
+  const regions = regionsFor(upload.inspection);
+  function roleRegion(role: 'opening' | 'sales') {
+    const key = values[role + '.region'];
+    if (!key) return undefined;
+    const region = regions.find((entry) => entry.key === key);
+    if (!region) throw new MappingError();
+    return region;
+  }
+  function roleFields(role: 'opening' | 'sales', region: NonNullable<ReturnType<typeof roleRegion>>) {
+    function column(key: string, required: true): number;
+    function column(key: string, required?: false): number | undefined;
+    function column(key: string, required = false) {
+      const selection = values[role + '.' + key];
+      if (!selection && !required) return undefined;
+      const column = Number(selection);
+      if (!region.columns.some((candidate) => candidate.column === column)) throw new MappingError();
+      return column;
+    }
+    function mapped(key: string): WorkbookMappedValue {
+      if (values[role + '.' + key] !== 'value') return { column: column(key, true) };
+      const value = values[role + '.' + key + '.value']?.trim();
+      if (!value || value.length > 100) throw new MappingError();
+      return { value };
+    }
+    const end = values[role + '.lastRow'];
+    const lastRow = end ? Number(end) : undefined;
+    if (lastRow !== undefined && (!Number.isSafeInteger(lastRow) || lastRow <= region.headerRow)) throw new MappingError();
+    const product = column('product');
+    const productKey = column('productKey');
+    const sku = column('sku');
+    const rowKey = column('rowKey');
+    return {
+      common: {
+        sheet: region.sheet,
+        headerRow: region.headerRow,
+        ...(lastRow !== undefined && { lastRow }),
+        quantity: column('quantity', true),
+        unit: mapped('unit'),
+        ...(productKey !== undefined && { productKey }),
+        ...(sku !== undefined && { sku }),
+        ...(rowKey !== undefined && { rowKey }),
+      },
+      product,
+      mapped,
+      column,
+    };
+  }
+
+  const mapping: NativeWorkbookMapping = {};
+  const opening = roleRegion('opening');
+  if (opening) {
+    const fields = roleFields('opening', opening);
+    mapping.stock = { ...fields.common, product: fields.column('product', true), location: fields.mapped('location') };
+  }
+  const sales = roleRegion('sales');
+  if (sales) {
+    const fields = roleFields('sales', sales);
+    mapping.sales = {
+      ...fields.common,
+      ...(fields.product !== undefined && { product: fields.product }),
+      date: fields.column('date', true),
+      unitPrice: fields.column('unitPrice', true),
+      ...(fields.column('lineTotal') !== undefined && { lineTotal: fields.column('lineTotal') }),
+      currency: fields.mapped('currency'),
+      ...(fields.column('counterparty') !== undefined && { counterparty: fields.column('counterparty') }),
+      ...(fields.column('location') !== undefined && { location: fields.column('location') }),
+      transaction: values['sales.transaction'] === 'buyer_date'
+        ? { mode: 'buyer-date', column: fields.column('buyerColumn', true), buyers: buyerSelections(values) }
+        : values['sales.transaction'] === 'value'
+          ? { mode: 'row' }
+          : { column: fields.column('transaction', true) },
+    };
+  }
+  return mapping;
+}
+
+function buyerSelections(values: Record<string, string>): string[] {
+  try {
+    const buyers: unknown = JSON.parse(values['sales.buyers'] ?? '[]');
+    if (Array.isArray(buyers) && buyers.every((name) => typeof name === 'string')) return buyers;
+  } catch { /* The mapping is invalid. */ }
+  throw new MappingError();
+}
+
+function valuesFor(mapping: NativeWorkbookMapping) {
+  const result: Record<string, string> = {};
+  for (const [role, selection] of [['opening', mapping.stock], ['sales', mapping.sales]] as const) {
+    if (!selection) continue;
+    result[role + '.region'] = JSON.stringify([selection.sheet, selection.headerRow]);
+    for (const [key, value] of Object.entries(selection)) {
+      if (key === 'headerRow') continue;
+      if (typeof value === 'number') result[role + '.' + key] = String(value);
+      else if (typeof value === 'object' && value) {
+        if ('mode' in value && value.mode === 'buyer-date' && 'column' in value && 'buyers' in value) {
+          result['sales.transaction'] = 'buyer_date';
+          result['sales.buyerColumn'] = String(value.column);
+          result['sales.buyers'] = JSON.stringify(value.buyers);
+        } else if ('column' in value) result[role + '.' + key] = String(value.column);
+        else {
+          result[role + '.' + key] = 'value';
+          if ('value' in value) result[role + '.' + key + '.value'] = String(value.value);
+        }
+      }
+    }
+  }
+  return result;
+}
+
+function previewView(preview: NativeWorkbookPreview) {
+  const opening = new Map<string, { location: string; unit: string; quantity: number }>();
+  for (const row of preview.opening) {
+    const key = JSON.stringify([row.location, row.unit]);
+    const tally = opening.get(key) ?? { location: row.location, unit: row.unit, quantity: 0 };
+    tally.quantity += row.quantity;
+    opening.set(key, tally);
+  }
+  const sales = new Map<string, { currency: string; transactions: Set<string>; amountMinor: number }>();
+  const dates = new Set<string>();
+  for (const row of preview.sales) {
+    const tally = sales.get(row.currency) ?? { currency: row.currency, transactions: new Set<string>(), amountMinor: 0 };
+    tally.amountMinor += row.amountMinor;
+    tally.transactions.add(row.transactionKey);
+    sales.set(row.currency, tally);
+    dates.add(row.date);
+  }
+  const orderedDates = [...dates].sort();
+  return {
+    cookbookId: preview.cookbookId,
+    summary: preview.summary,
+    zeroOpeningRows: preview.opening.filter(({ quantity }) => quantity === 0).length,
+    opening: [...opening.values()],
+    sales: [...sales.values()].map(({ transactions, ...sale }) => ({ ...sale, saleCount: transactions.size })),
+    dates: [orderedDates[0], orderedDates.at(-1)] as const,
+    groupBy: preview.mapping.sales?.transaction,
+    stockSample: preview.opening.slice(0, 8).map(({ row, product, quantity, unit, location }) => ({ row, product, quantity, unit, location })),
+    salesSample: preview.sales.slice(0, 8).map(({ row, product, quantity, unit, date, amountMinor, currency }) => ({ row, product, quantity, unit, date, amountMinor, currency })),
+  };
+}
+
+export const load: PageServerLoad = async (event) => {
+  if (!event.locals.user) redirect(303, '/setup');
+  const workbook = service();
+  const uploadId = event.url.searchParams.get('upload');
+  const proposalId = event.url.searchParams.get('proposal');
+  const listing = !uploadId && !proposalId;
+  const refreshing = event.url.searchParams.get('refresh') === '1';
+  const navigation = await event.parent();
+  const setupComplete = onboardingFinished(navigation.onboarding);
+  const canOpenRecords = navigation.onboarding?.completed === true;
+  try {
+    const [upload, saved, previous] = await Promise.all([
+      uploadId ? workbook.loadUpload({ event, uploadId: requiredId(uploadId) }) : null,
+      proposalId ? workbook.load({ event, proposalId: requiredId(proposalId) }) : null,
+      listing ? workbook.list({ event }) : [],
+    ]);
+    if (proposalId && !saved) error(404);
+    return {
+      upload: upload ? {
+        uploadId: upload.uploadId,
+        filename: upload.filename,
+        priorHref: upload.priorAppliedProposalId && upload.priorAppliedProposalId !== proposalId
+          ? query({ proposal: upload.priorAppliedProposalId })
+          : null,
+        regions: regionsFor(upload.inspection),
+      } : null,
+      expired: !!uploadId && !upload,
+      saved: saved ? {
+        proposalId: saved.proposalId, digest: saved.digest, canApply: saved.canApply,
+        canReconfirm: saved.canReconfirm,
+        applied: !!saved.receipt, review: previewView(saved.preview), openingOn: saved.openingOn,
+      } : null,
+      listing,
+      previous: previous.map((entry) => ({
+        href: query({ proposal: entry.proposalId }),
+        label: entry.filename,
+        applied: !!entry.receipt,
+      })),
+      values: upload?.draft
+        ? { ...valuesFor(upload.draft.mapping), ...(upload.draft.openingOn && { openingOn: upload.draft.openingOn }) }
+        : saved ? { ...valuesFor(saved.preview.mapping), ...(saved.openingOn && { openingOn: saved.openingOn }) } : {},
+      refreshing,
+      setupComplete,
+      canOpenRecords,
+      detailHref: proposalId ? query({ proposal: proposalId }) : null,
+      refreshHref: proposalId ? query({ proposal: proposalId, refresh: true }) : null,
+      backHref: canOpenRecords ? '/operations' : '/onboarding',
+      onboardingHref: onboardingLink(upload?.uploadId, saved?.proposalId, setupComplete),
+      catalog: Object.fromEntries((navigation.onboarding?.templates ?? []).map(({ id, name }) => [id, name])),
+    };
+  } catch (cause) {
+    if (cause instanceof OperationError) error(cause.status, cause.message);
+    throw cause;
+  }
+};
+
+export const actions: Actions = {
+  inspect: async (event) => {
+    const workbook = service();
+    const data = await event.request.formData();
+    const file = data.get('workbook');
+    if (!(file instanceof File) || !file.size || !file.name.toLowerCase().endsWith('.xlsx')) return fail(400, { invalidFile: true });
+    if (file.size > NATIVE_WORKBOOK_MAX_BYTES) return fail(413, { tooLarge: true });
+    const proposalId = event.url.searchParams.get('proposal');
+    let upload: Uploaded;
+    try {
+      upload = await workbook.inspect({ event, filename: file.name, bytes: new Uint8Array(await file.arrayBuffer()) });
+    } catch (cause) {
+      return failure(cause);
+    }
+    redirect(303, query({ upload: upload.uploadId, proposal: proposalId ?? undefined, refresh: !!proposalId }));
+  },
+  preview: async (event) => review(event, false),
+  save: async (event) => review(event, true),
+  buyers: async (event) => {
+    const workbook = service();
+    const uploadId = requiredId(event.url.searchParams.get('upload'));
+    const values = formValues(await event.request.formData());
+    try {
+      const upload = await workbook.loadUpload({ event, uploadId });
+      if (!upload) return fail(404, { expired: true });
+      const region = regionsFor(upload.inspection).find(({ key }) => key === values['sales.region']);
+      const column = Number(values['sales.buyerColumn']);
+      const lastRow = values['sales.lastRow'] ? Number(values['sales.lastRow']) : undefined;
+      if (!region?.columns.some((item) => item.column === column)) return fail(400, { reviewFailed: true, values });
+      const buyerChoices = await workbook.buyers({ event, uploadId, sheet: region.sheet, headerRow: region.headerRow, lastRow, column });
+      return { values, buyerChoices };
+    } catch (cause) {
+      return failure(cause, values);
+    }
+  },
+  apply: async (event) => {
+    const workbook = service();
+    const proposalId = requiredId(event.url.searchParams.get('proposal'));
+    const value = (await event.request.formData()).get('digest');
+    if (typeof value !== 'string' || !value) return fail(400, { applyFailed: true });
+    let target = { proposalId, digest: value };
+    try {
+      const saved = await workbook.load({ event, proposalId });
+      if (!saved) error(404);
+      if (saved.digest !== value) return fail(409, { reviewFailed: true });
+      if (saved.receipt) redirect(303, query({ proposal: saved.proposalId }));
+      const onboarding = await event.fetch('/api/onboarding');
+      if (!onboarding.ok) return fail(onboarding.status, { applyFailed: true });
+      if (!onboardingFinished(await onboarding.json())) return fail(409, { mustFinishSetup: true });
+      const approved = saved.canReconfirm ? await workbook.reconfirm({ event, ...target }) : saved;
+      target = { proposalId: approved.proposalId, digest: approved.digest };
+      if (!approved.receipt) {
+        const applied = await workbook.apply({ event, ...target });
+        target.proposalId = applied.proposalId;
+      }
+    } catch (cause) {
+      return failure(cause);
+    }
+    redirect(303, query({ proposal: target.proposalId }));
+  },
+};
+
+function formValues(fields: FormData) {
+  const values: Record<string, string> = {};
+  for (const [key, value] of fields) {
+    if (key === 'sales.buyer' || key === 'sales.buyerList') continue;
+    if (typeof value === 'string' && /^(?:opening|sales)\./.test(key)) values[key] = value;
+  }
+  const buyers = fields.getAll('sales.buyer').filter((name): name is string => typeof name === 'string');
+  if (fields.has('sales.buyerList')) values['sales.buyers'] = JSON.stringify(buyers);
+  const openingOn = fields.get('openingOn');
+  if (typeof openingOn === 'string') values.openingOn = openingOn;
+  return values;
+}
+
+async function review(event: ActionEvent, save: boolean) {
+  const workbook = service();
+  const uploadId = requiredId(event.url.searchParams.get('upload'));
+  const existingProposalId = event.url.searchParams.get('proposal') ?? undefined;
+  const fields = await event.request.formData();
+  const values = formValues(fields);
+  let proposalId: string;
+  try {
+    const upload = await workbook.loadUpload({ event, uploadId });
+    if (!upload) return fail(404, { expired: true });
+    const mapping = readMapping(upload, values);
+    if (!mapping.stock && !mapping.sales) return fail(400, { missingRole: true, values });
+    if (!save) {
+      const reviewed = await workbook.preview({ event, uploadId, mapping, existingProposalId, openingOn: values.openingOn || undefined });
+      return { values, review: previewView(reviewed.preview), digest: reviewed.digest, canSave: reviewed.canSave };
+    }
+    const digest = fields.get('digest');
+    if (typeof digest !== 'string' || !digest) return fail(400, { reviewFailed: true, values });
+    proposalId = (await workbook.save({ event, uploadId, mapping, digest, existingProposalId, openingOn: values.openingOn || undefined })).proposalId;
+  } catch (cause) {
+    if (cause instanceof MappingError) return fail(400, { reviewFailed: true, values });
+    return failure(cause, values);
+  }
+  redirect(303, query({ proposal: proposalId }));
+}

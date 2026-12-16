@@ -1,8 +1,8 @@
 /**
  * StockService — the only sanctioned way to mutate stock.
  *
- * Every mutation goes through one of six methods (`receive`, `reserve`,
- * `release`, `fulfill`, `transfer`, `adjust`). Each one:
+ * Stock mutations include receiving, reserving, releasing, fulfilling,
+ * transferring and adjusting stock. Each mutation:
  *
  * 1. Updates the materialized {@link StockLevel} row(s) for the affected
  *    `(skuId, locationId, state)` tuples via the collection's upsert path.
@@ -37,20 +37,26 @@
  * directly to mutate balances — doing so silently desyncs the audit
  * ledger and breaks cycle counts.
  *
- * Concurrency: each method is a read-modify-write on the underlying
- * StockLevel row. Awaited (serial) callers always see a consistent
- * balance. Unawaited `Promise.all([reserve, reserve, ...])` against the
- * same `(skuId, locationId)` can still over-allocate — the per-tx
- * locking guarantees atomicity of each individual call, not isolation
- * across concurrent transactions. Callers that need hard atomicity
- * across concurrent reservations should serialise upstream (e.g. via
- * the job runner from `@happyvertical/smrt-jobs`).
+ * Replayable `postReceipt` and `postCorrection` require a transaction and
+ * record a tenant-scoped operation receipt. Concurrent writers can encounter
+ * a balance revision conflict or uniqueness violation. Retry the whole
+ * enclosing transaction so it reads fresh stock and receipt state.
  *
  * @packageDocumentation
  */
 
 import { createLogger } from '@happyvertical/logger';
-import { type DatabaseConfig, resolveDatabase } from '@happyvertical/smrt-core';
+import {
+  type DatabaseConfig,
+  resolveDatabase,
+  SmrtCollection,
+} from '@happyvertical/smrt-core';
+import { SkuCollection } from '@happyvertical/smrt-products/collections';
+import {
+  getCurrentTenant,
+  isSystemContext,
+  isTenancyEnabled,
+} from '@happyvertical/smrt-tenancy';
 import {
   InventoryLocationCollection,
   LotCollection,
@@ -60,6 +66,12 @@ import {
 } from '../collections/index.js';
 import type { Lot } from '../models/Lot.js';
 import type { StockLevel } from '../models/StockLevel.js';
+import type { StockMovement } from '../models/StockMovement.js';
+import {
+  STOCK_OPERATION_RECEIPT_WRITE,
+  StockOperationReceipt,
+} from '../models/StockOperationReceipt.js';
+import { sha256Hex } from '../sha256.js';
 import type { StockMovementReason, StockState } from '../types.js';
 import { LotMismatchError, LotNotFoundError } from './lot-errors.js';
 
@@ -119,6 +131,90 @@ export interface StockMutationOptions {
   reasonCode?: StockMovementReason;
 }
 
+interface StockPostingInput extends StockMutationOptions {
+  operationId: string;
+  skuId: string;
+  locationId: string;
+  /** Business-effective instant. Omit to use the server recording instant. */
+  effectiveAt?: Date | string;
+}
+
+export interface StockReceiptInput extends StockPostingInput {
+  qty: number;
+}
+
+export interface StockCorrectionInput extends StockPostingInput {
+  delta: number;
+  state?: StockState;
+  reasonCode: StockMovementReason;
+}
+
+export interface StockIssueInput extends StockPostingInput {
+  qty: number;
+}
+
+export interface StockReservationInput extends StockIssueInput {
+  sourceType: string;
+  sourceId: string;
+}
+
+export interface StockFulfillmentInput extends StockReservationInput {
+  reservationOperationId: string;
+}
+
+type PostingKind = 'receipt' | 'correction' | 'issue' | 'reserve' | 'fulfill';
+
+export interface StockPostingResult {
+  movementId: string;
+  effectiveAt: string;
+  recordedAt: string;
+}
+
+export class StockOperationConflictError extends Error {
+  override name = 'StockOperationConflictError';
+
+  constructor() {
+    super('Stock operation ID was already used for a different request');
+  }
+}
+
+export class StockReservationConflictError extends Error {
+  override name = 'StockReservationConflictError';
+
+  constructor() {
+    super(
+      'Stock reservation is unavailable, does not match, or has already been fulfilled',
+    );
+  }
+}
+
+export class StockPostingValidationError extends Error {
+  override name = 'StockPostingValidationError';
+}
+
+export class StockPostingTargetError extends Error {
+  override name = 'StockPostingTargetError';
+}
+
+export class StockTransactionRequiredError extends Error {
+  override name = 'StockTransactionRequiredError';
+}
+
+class StockOperationReceiptCollection extends SmrtCollection<StockOperationReceipt> {
+  static readonly _itemClass = StockOperationReceipt;
+
+  async append(options: {
+    id: string;
+    tenantId: string;
+    operationId: string;
+    fingerprint: string;
+    movementId: string;
+  }) {
+    const receipt = await this.createUnsaved(options);
+    await receipt.append(STOCK_OPERATION_RECEIPT_WRITE);
+  }
+}
+
 /**
  * Options accepted by the {@link StockService} factory.
  */
@@ -160,6 +256,8 @@ interface WriteMovementOptions {
   sourceId?: string;
   actorProfileId?: string | null;
   note?: string;
+  occurredAt?: Date;
+  recordedAt?: Date;
 }
 
 /**
@@ -187,6 +285,8 @@ interface WriteMovementOptions {
  * ```
  */
 export class StockService {
+  private failedPosting?: { error: unknown };
+
   private constructor(
     /**
      * The database config this service was bound to (URL string, config
@@ -266,10 +366,13 @@ export class StockService {
    *
    * When the underlying adapter does not expose `transaction()`, falls
    * through to a serial run on the regular collections with a one-time
-   * warning. All four built-in adapters in `@happyvertical/sql >= 0.74.0`
-   * support it; only test stubs would hit this branch.
+   * warning. Pass `requireTransaction: true` when every callback write
+   * must be atomic, including writes made outside the stock service.
    */
-  async withTransaction<T>(work: (tx: StockService) => Promise<T>): Promise<T> {
+  async withTransaction<T>(
+    work: (tx: StockService) => Promise<T>,
+    options: { requireTransaction?: boolean } = {},
+  ): Promise<T> {
     if (this.inTransaction) return work(this);
 
     const underlying = (this.levels as unknown as { db?: unknown }).db as
@@ -277,6 +380,10 @@ export class StockService {
       | undefined;
 
     if (typeof underlying?.transaction !== 'function') {
+      if (options.requireTransaction)
+        throw new StockTransactionRequiredError(
+          'Stock operation requires a database transaction',
+        );
       warnNonTransactional();
       return work(this);
     }
@@ -314,7 +421,9 @@ export class StockService {
         lots,
         /* inTransaction */ true,
       );
-      return work(tx);
+      const result = await work(tx);
+      if (tx.failedPosting) throw tx.failedPosting.error;
+      return result;
     });
   }
 
@@ -351,29 +460,290 @@ export class StockService {
     options: StockMutationOptions = {},
   ): Promise<void> {
     assertPositiveQty(qty, 'receive');
-    await this.runAtomically(async (tx) => {
-      const lotId = await requireLot(tx, skuId, options.lotId);
-      await adjustLevel(tx.levels, {
-        skuId,
-        locationId,
-        state: 'available',
-        delta: qty,
-      });
-      await adjustLotLevel(tx, lotId, skuId, locationId, 'available', qty);
-      await writeMovement(tx.movements, {
-        skuId,
-        lotId,
-        locationId,
-        fromState: null,
-        toState: 'available',
-        qty,
+    await this.runAtomically((tx) =>
+      writeStockDelta(tx, skuId, locationId, 'available', qty, {
+        ...options,
         reasonCode: options.reasonCode ?? 'receipt',
-        sourceType: options.sourceType,
-        sourceId: options.sourceId,
-        actorProfileId: options.actorProfileId,
-        note: options.note,
-      });
-    });
+      }),
+    );
+  }
+
+  /** Receive stock once per operation ID in the trusted ambient tenant. */
+  async postReceipt(input: StockReceiptInput): Promise<StockPostingResult> {
+    assertPostingQty(input.qty);
+    return this.post(
+      'receipt',
+      input,
+      'available',
+      input.qty,
+      input.reasonCode ?? 'receipt',
+    );
+  }
+
+  /** Apply a signed correction once per operation ID in the trusted ambient tenant. */
+  async postCorrection(
+    input: StockCorrectionInput,
+  ): Promise<StockPostingResult> {
+    if (!Number.isFinite(input.delta) || input.delta === 0) {
+      throw new StockPostingValidationError(
+        'Correction delta must be a non-zero finite number',
+      );
+    }
+    return this.post(
+      'correction',
+      input,
+      input.state ?? 'available',
+      input.delta,
+      input.reasonCode,
+    );
+  }
+
+  /** Issue stock directly from available units without creating a reservation. */
+  async postIssue(input: StockIssueInput): Promise<StockPostingResult> {
+    assertPostingQty(input.qty);
+    return this.post(
+      'issue',
+      input,
+      'available',
+      -input.qty,
+      input.reasonCode ?? 'issue',
+    );
+  }
+
+  /** Move available units into an allocation owned by the given source. */
+  async postReservation(
+    input: StockReservationInput,
+  ): Promise<StockPostingResult> {
+    assertPostingQty(input.qty);
+    assertReservationSource(input);
+    return this.post(
+      'reserve',
+      input,
+      'available',
+      -input.qty,
+      input.reasonCode ?? 'reservation',
+    );
+  }
+
+  /** Fulfill the full quantity of an exact reservation, once. */
+  async postFulfillment(
+    input: StockFulfillmentInput,
+  ): Promise<StockPostingResult> {
+    assertPostingQty(input.qty);
+    assertReservationSource(input);
+    if (
+      typeof input.reservationOperationId !== 'string' ||
+      !input.reservationOperationId.trim()
+    ) {
+      throw new StockPostingValidationError(
+        'A reservation operation ID is required',
+      );
+    }
+    return this.post(
+      'fulfill',
+      input,
+      'allocated',
+      -input.qty,
+      input.reasonCode ?? 'fulfillment',
+      input.reservationOperationId,
+    );
+  }
+
+  private async post(
+    kind: PostingKind,
+    input: StockPostingInput,
+    state: StockState,
+    delta: number,
+    reasonCode: StockMovementReason,
+    reservationOperationId?: string,
+  ): Promise<StockPostingResult> {
+    const tenant = getCurrentTenant()?.tenantId;
+    if (!tenant || !isTenancyEnabled() || isSystemContext()) {
+      throw new StockPostingValidationError(
+        'Stock posting requires an active tenant scope',
+      );
+    }
+    for (const value of [
+      input.operationId,
+      input.skuId,
+      input.locationId,
+      reasonCode,
+    ]) {
+      if (typeof value !== 'string' || !value.trim()) {
+        throw new StockPostingValidationError(
+          'Stock posting requires an operation ID, SKU, location, and reason',
+        );
+      }
+    }
+    if (
+      !['available', 'allocated', 'wip', 'qc_hold', 'damaged'].includes(state)
+    ) {
+      throw new StockPostingValidationError('Invalid stock state');
+    }
+    if (
+      input.effectiveAt !== undefined &&
+      typeof input.effectiveAt !== 'string' &&
+      !(input.effectiveAt instanceof Date)
+    ) {
+      throw new StockPostingValidationError('Invalid stock effective date');
+    }
+    const effectiveAt =
+      input.effectiveAt === undefined ? null : new Date(input.effectiveAt);
+    if (effectiveAt && !Number.isFinite(effectiveAt.getTime())) {
+      throw new StockPostingValidationError('Invalid stock effective date');
+    }
+    const { operationId, skuId, locationId } = input;
+    const attribution = {
+      reasonCode,
+      sourceType: input.sourceType ?? '',
+      sourceId: input.sourceId ?? '',
+      actorProfileId: input.actorProfileId ?? null,
+      note: input.note ?? '',
+      lotId: input.lotId || null,
+    };
+    for (const value of Object.values(attribution)) {
+      if (value !== null && typeof value !== 'string') {
+        throw new StockPostingValidationError(
+          'Invalid stock posting attribution',
+        );
+      }
+    }
+    const [fingerprint, receiptId] = await Promise.all([
+      stockDigest([
+        kind,
+        skuId,
+        locationId,
+        state,
+        delta,
+        reasonCode,
+        attribution.sourceType,
+        attribution.sourceId,
+        attribution.actorProfileId,
+        attribution.note,
+        attribution.lotId,
+        effectiveAt?.toISOString() ?? null,
+        ...(reservationOperationId === undefined
+          ? []
+          : [reservationOperationId]),
+      ]),
+      stockReceiptId(tenant, operationId),
+    ]);
+    return this.withTransaction(
+      async (tx) => {
+        if (tx.failedPosting) throw tx.failedPosting.error;
+        const receipts = await StockOperationReceiptCollection.create({
+          db: tx.db,
+        });
+        const prior = await receipts.get(receiptId);
+        if (prior) {
+          if (
+            prior.tenantId !== tenant ||
+            prior.operationId !== operationId ||
+            prior.fingerprint !== fingerprint
+          ) {
+            throw new StockOperationConflictError();
+          }
+          const movement = await tx.movements.get(prior.movementId);
+          if (!movement || movement.tenantId !== tenant) {
+            throw new Error('Stock operation receipt has no matching movement');
+          }
+          return postingResult(movement);
+        }
+
+        const skus = await SkuCollection.create({ db: tx.db });
+        const [sku] = await skus.list({
+          where: { id: skuId, tenantId: tenant },
+          limit: 1,
+        });
+        const [location] = await tx.locations.list({
+          where: { id: locationId, tenantId: tenant },
+          limit: 1,
+        });
+        if (!sku || !location)
+          throw new StockPostingTargetError(
+            'Stock posting SKU or location is unavailable in this tenant',
+          );
+
+        let fulfillmentKey: string | undefined;
+        if (reservationOperationId !== undefined) {
+          const reservation = await receipts.get(
+            await stockReceiptId(tenant, reservationOperationId),
+          );
+          const movement =
+            reservation &&
+            reservation.tenantId === tenant &&
+            reservation.operationId === reservationOperationId
+              ? await tx.movements.get(reservation.movementId)
+              : null;
+          if (
+            !movement ||
+            movement.tenantId !== tenant ||
+            movement.fromState !== 'available' ||
+            movement.toState !== 'allocated' ||
+            movement.skuId !== skuId ||
+            movement.locationId !== locationId ||
+            movement.lotId !== attribution.lotId ||
+            Number(movement.qty) !== -delta ||
+            movement.sourceType !== attribution.sourceType ||
+            movement.sourceId !== attribution.sourceId
+          )
+            throw new StockReservationConflictError();
+          fulfillmentKey = await stockReceiptId(
+            tenant,
+            reservationOperationId,
+            'fulfillment',
+          );
+          if (await receipts.get(fulfillmentKey))
+            throw new StockReservationConflictError();
+        }
+
+        try {
+          const recordedAt = new Date();
+          const dates = { occurredAt: effectiveAt ?? recordedAt, recordedAt };
+          const movements = tx.txCollections();
+          const movement =
+            kind === 'reserve'
+              ? await transitionState(movements, {
+                  ...attribution,
+                  ...dates,
+                  skuId,
+                  locationId,
+                  fromState: 'available',
+                  toState: 'allocated',
+                  qty: -delta,
+                })
+              : await writeStockDelta(
+                  movements,
+                  skuId,
+                  locationId,
+                  state,
+                  delta,
+                  attribution,
+                  dates,
+                );
+          const result = postingResult(movement);
+          const receipt = {
+            tenantId: tenant,
+            operationId,
+            fingerprint,
+            movementId: result.movementId,
+          };
+          await receipts.append({ ...receipt, id: receiptId });
+          if (fulfillmentKey) {
+            // A separate unique key claims the reservation even if concurrent
+            // fulfillers present different operation IDs.
+            await receipts.append({ ...receipt, id: fulfillmentKey });
+          }
+          return result;
+        } catch (error) {
+          // On adapters such as SQLite a caught statement failure can leave the
+          // transaction committable. Prevent committing any partial posting.
+          tx.failedPosting = { error };
+          throw error;
+        }
+      },
+      { requireTransaction: true },
+    );
   }
 
   /**
@@ -615,40 +985,20 @@ export class StockService {
     delta: number,
     options: StockMutationOptions & { state?: StockState } = {},
   ): Promise<void> {
-    if (!Number.isFinite(delta) || delta === 0) {
-      throw new Error(
-        `adjust: delta must be a non-zero finite number (got ${delta})`,
-      );
-    }
-    const state = options.state ?? 'available';
-    await this.runAtomically(async (tx) => {
-      const lotId = await requireLot(tx, skuId, options.lotId);
-      if (delta < 0) {
-        await assertAvailable(tx.levels, skuId, locationId, state, -delta);
-        await assertLotAvailable(tx, lotId, skuId, locationId, state, -delta);
-      }
-      await adjustLevel(tx.levels, {
+    assertNonZeroDelta(delta, 'adjust');
+    await this.runAtomically((tx) =>
+      writeStockDelta(
+        tx,
         skuId,
         locationId,
-        state,
+        options.state ?? 'available',
         delta,
-        enforceNonNegative: false,
-      });
-      await adjustLotLevel(tx, lotId, skuId, locationId, state, delta);
-      await writeMovement(tx.movements, {
-        skuId,
-        lotId,
-        locationId,
-        fromState: delta < 0 ? state : null,
-        toState: delta > 0 ? state : null,
-        qty: Math.abs(delta),
-        reasonCode: options.reasonCode ?? 'adjustment',
-        sourceType: options.sourceType,
-        sourceId: options.sourceId,
-        actorProfileId: options.actorProfileId,
-        note: options.note,
-      });
-    });
+        {
+          ...options,
+          reasonCode: options.reasonCode ?? 'adjustment',
+        },
+      ),
+    );
   }
 }
 
@@ -661,6 +1011,63 @@ export class StockService {
 // the transaction. Public methods now wrap everything in
 // `runAtomically` and call these helpers with the tx-scoped pair.
 // ─────────────────────────────────────────────────────────────────────────
+
+async function writeStockDelta(
+  tx: TxCollections,
+  skuId: string,
+  locationId: string,
+  state: StockState,
+  delta: number,
+  options: StockMutationOptions & { reasonCode: StockMovementReason },
+  dates?: { occurredAt: Date; recordedAt: Date },
+): Promise<StockMovement> {
+  const lotId = await requireLot(tx, skuId, options.lotId);
+  if (delta < 0) {
+    await assertAvailable(tx.levels, skuId, locationId, state, -delta);
+    await assertLotAvailable(tx, lotId, skuId, locationId, state, -delta);
+  }
+  await adjustLevel(tx.levels, { skuId, locationId, state, delta });
+  await adjustLotLevel(tx, lotId, skuId, locationId, state, delta);
+  return writeMovement(tx.movements, {
+    ...options,
+    occurredAt: dates?.occurredAt,
+    recordedAt: dates?.recordedAt,
+    skuId,
+    lotId,
+    locationId,
+    fromState: delta < 0 ? state : null,
+    toState: delta > 0 ? state : null,
+    qty: Math.abs(delta),
+  });
+}
+
+function stockDigest(values: readonly unknown[]): Promise<string> {
+  return sha256Hex(JSON.stringify(values));
+}
+
+async function stockReceiptId(
+  tenant: string,
+  operationId: string,
+  purpose?: 'fulfillment',
+): Promise<string> {
+  const hash = await stockDigest([
+    'inventory-stock-operation',
+    tenant,
+    operationId,
+    ...(purpose ? [purpose] : []),
+  ]);
+  return `${hash.slice(0, 8)}-${hash.slice(8, 12)}-8${hash.slice(13, 16)}-8${hash.slice(17, 20)}-${hash.slice(20, 32)}`;
+}
+
+function postingResult(movement: StockMovement): StockPostingResult {
+  if (!movement.id || !movement.created_at)
+    throw new Error('Stock movement is missing recording metadata');
+  return {
+    movementId: movement.id,
+    effectiveAt: new Date(movement.occurredAt).toISOString(),
+    recordedAt: new Date(movement.created_at).toISOString(),
+  };
+}
 
 /**
  * Read the current level row, sanity-check the result, and throw
@@ -790,8 +1197,10 @@ async function transitionState(
     sourceId?: string;
     actorProfileId?: string | null;
     note?: string;
+    occurredAt?: Date;
+    recordedAt?: Date;
   },
-): Promise<void> {
+): Promise<StockMovement> {
   const lotId = await requireLot(tx, args.skuId, args.lotId);
   await assertAvailable(
     tx.levels,
@@ -813,7 +1222,6 @@ async function transitionState(
     locationId: args.locationId,
     state: args.fromState,
     delta: -args.qty,
-    enforceNonNegative: false,
   });
   await adjustLevel(tx.levels, {
     skuId: args.skuId,
@@ -837,7 +1245,7 @@ async function transitionState(
     args.toState,
     args.qty,
   );
-  await writeMovement(tx.movements, {
+  return writeMovement(tx.movements, {
     skuId: args.skuId,
     lotId,
     locationId: args.locationId,
@@ -849,6 +1257,8 @@ async function transitionState(
     sourceId: args.sourceId,
     actorProfileId: args.actorProfileId,
     note: args.note,
+    occurredAt: args.occurredAt,
+    recordedAt: args.recordedAt,
   });
 }
 
@@ -911,12 +1321,12 @@ async function adjustLevel(
 async function writeMovement(
   movements: StockMovementCollection,
   options: WriteMovementOptions,
-): Promise<void> {
+): Promise<StockMovement> {
   // SmrtCollection.create() persists the row before returning. A
   // follow-up save() would emit a redundant upsert round-trip on every
   // single stock mutation (one or two per service call) — and the
   // movement table is append-only, so there's nothing to re-save.
-  await movements.create({
+  return movements.create({
     skuId: options.skuId,
     lotId: options.lotId ?? null,
     locationId: options.locationId,
@@ -928,7 +1338,9 @@ async function writeMovement(
     sourceId: options.sourceId ?? '',
     actorProfileId: options.actorProfileId ?? null,
     note: options.note ?? '',
-    occurredAt: new Date(),
+    occurredAt: options.occurredAt ?? new Date(),
+    created_at: options.recordedAt,
+    _insertOnly: true,
   });
 }
 
@@ -940,6 +1352,34 @@ async function writeMovement(
 function assertPositiveQty(qty: number, op: string): void {
   if (!Number.isFinite(qty) || qty <= 0) {
     throw new Error(`${op}: qty must be a positive finite number (got ${qty})`);
+  }
+}
+
+function assertPostingQty(qty: number): void {
+  if (!Number.isFinite(qty) || qty <= 0) {
+    throw new StockPostingValidationError(
+      'Stock quantity must be a positive finite number',
+    );
+  }
+}
+
+function assertReservationSource(input: StockReservationInput): void {
+  if (
+    [input.sourceType, input.sourceId].some(
+      (value) => typeof value !== 'string' || !value.trim(),
+    )
+  ) {
+    throw new StockPostingValidationError(
+      'Reservation source type and ID are required',
+    );
+  }
+}
+
+function assertNonZeroDelta(delta: number, op: string): void {
+  if (!Number.isFinite(delta) || delta === 0) {
+    throw new Error(
+      `${op}: delta must be a non-zero finite number (got ${delta})`,
+    );
   }
 }
 

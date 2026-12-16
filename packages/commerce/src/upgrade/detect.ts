@@ -29,7 +29,10 @@
  */
 
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { isPostgresDatabase } from '@happyvertical/smrt-core';
+import {
+  isPostgresDatabase,
+  usesPostgresDialect,
+} from '@happyvertical/smrt-core';
 import type { DatabaseInterface } from '@happyvertical/smrt-core/migrations';
 import { rootMoneyDatabase } from '../document-money-internal.js';
 
@@ -96,7 +99,7 @@ export async function findOldMoneySchema(
   db: DatabaseInterface,
 ): Promise<string[]> {
   const found: string[] = [];
-  if (isPostgresDatabase(db)) {
+  if (usesPostgresDialect(db)) {
     const result = await db.query(
       `SELECT table_name AS "table", column_name AS "column"
          FROM information_schema.columns

@@ -19,6 +19,7 @@ import { Toggle } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { invalidateAll } from '$app/navigation';
+import LanguageSwitcher from '#lib/i18n/LanguageSwitcher.svelte';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();
@@ -36,9 +37,12 @@ const transport = createAssistantHttpTransport({ endpoint: '/api/assistant' });
 
 <!-- Appearance, account, and layout; preferences persist through the shell storageKey. -->
 <ShellSettingsPage onSignOut={signOut}>
+  <LanguageSwitcher snapshot={data.i18n} enabledLocales={data.languageConfiguration.enabledLocales} />
+  {#if data.hasNativeRecipes}<Button href="/operations">{t(M['cookbook.native.operations'])}</Button>{/if}
+  {#if data.canImportWorkbook}<Button href="/workbook">{t(M['cookbook.workbook.title'])}</Button>{/if}
   <OwnerApprovalsSettings approvals={data.approvals} {transport} ondecided={invalidateAll} onsettled={invalidateAll} />
   <Button href="/onboarding?restart=1">{t(M['cookbook.settings.template'])}</Button>
-  <ConnectAi {client} variant="settings" apiKeyHref="/settings/inference" />
+  <div id="connect-ai"><ConnectAi {client} variant="settings" apiKeyHref="/settings/inference" /></div>
   <Toggle label={shellT(ShellM["template_sveltekit.page.prebuilt_components"])} checked={data.prebuilt.enabled} disabled={busy} onchange={async enabled => {
     busy = true;
     saveFailed = false;

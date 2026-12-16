@@ -569,6 +569,8 @@ export interface ContractLineItemOptions extends SmrtObjectOptions {
   amount?: number;
   productId?: string;
   sku?: string;
+  skuId?: string;
+  unit?: string;
   startDate?: Date | null;
   endDate?: Date | null;
   billingPeriod?: string;

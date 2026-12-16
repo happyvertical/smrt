@@ -212,6 +212,15 @@ export class ContractLineItem extends SmrtObject {
    */
   sku: string = '';
 
+  /** Catalog identity for a line whose quantity can be composed with stock. */
+  @field({ description: 'The catalog SKU for this line, if it tracks stock.' })
+  @crossPackageRef('@happyvertical/smrt-products:Sku')
+  skuId: string = '';
+
+  /** Unit of the ordered quantity for a linked catalog SKU. */
+  @field({ description: 'The unit used to count or measure the linked SKU.' })
+  unit: string = '';
+
   /**
    * Start date (for lease/subscription items)
    */
@@ -262,6 +271,8 @@ export class ContractLineItem extends SmrtObject {
     if (options.amount !== undefined) this.amount = options.amount;
     if (options.productId !== undefined) this.productId = options.productId;
     if (options.sku !== undefined) this.sku = options.sku;
+    if (options.skuId !== undefined) this.skuId = options.skuId;
+    if (options.unit !== undefined) this.unit = options.unit;
     if (options.startDate !== undefined) this.startDate = options.startDate;
     if (options.endDate !== undefined) this.endDate = options.endDate;
     if (options.billingPeriod !== undefined)
