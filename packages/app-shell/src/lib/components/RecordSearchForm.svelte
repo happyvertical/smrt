@@ -144,7 +144,6 @@ function measureInputWidth(node: HTMLElement) {
 
 @layer smrt.structure {
   .smrt-app-shell__record-search {
-    position: relative;
     display: flex;
     flex: 1 1 100%;
     flex-wrap: wrap;
@@ -198,13 +197,6 @@ function measureInputWidth(node: HTMLElement) {
   .smrt-app-shell__record-search :global(.smrt-app-shell__record-search__submit:disabled) {
     opacity: 1;
     color: var(--smrt-color-on-surface-variant);
-  }
-}
-
-@layer smrt.theme {
-  .smrt-record-search__group:not(.smrt-record-search__group--choice) .smrt-record-search__submit {
-    border-color: transparent;
-    background: transparent;
   }
 }
 </style>

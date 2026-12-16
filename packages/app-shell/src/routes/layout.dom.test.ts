@@ -1,9 +1,18 @@
 // The shell's layout, mounted: left sidebar | chat | content, the footer
 // controls and user menu, plugin mode and phone width. Runs under
 // vitest.dom.config.ts (jsdom).
+import { readFileSync } from 'node:fs';
 import { buildI18nSnapshot } from '@happyvertical/smrt-svelte/i18n/server';
 import { createRawSnippet, mount, tick, unmount } from 'svelte';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { applicationCatalog } from '../i18n/application.js';
 import {
   ASSISTANT_KICKOFF_KEY,

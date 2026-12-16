@@ -134,7 +134,6 @@ function onTabKeys(event: KeyboardEvent) {
   {@const relInfo = rel ? description.models[rel.model] : undefined}
   {#if rel && relInfo}
     {@const loaded = data.get(key)}
-    {@const canCreate = can(description, rel.model, 'create')}
     {@const rows = orderRows(relInfo, loaded?.records ?? [])}
     {@const columns = relatedColumnsFor(description, model, rel)}
     {@const documentReference = relatedDocumentReference(description, rel)}
