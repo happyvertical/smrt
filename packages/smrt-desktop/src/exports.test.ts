@@ -34,6 +34,7 @@ describe('the package subpaths', () => {
       './bundler',
       './builder',
       './launcher',
+      './profile',
       './package.json',
       './i18n/catalogs',
       './local-inference',
@@ -47,7 +48,7 @@ describe('the package subpaths', () => {
     });
   });
 
-  it('depends on app-runtime (never as a peer) but only the launcher imports it', () => {
+  it('depends on app-runtime (never as a peer) without importing it at the root', () => {
     const manifest = JSON.parse(read('package.json'));
     expect(manifest.dependencies).toEqual({
       '@happyvertical/smrt-app-runtime': 'workspace:*',

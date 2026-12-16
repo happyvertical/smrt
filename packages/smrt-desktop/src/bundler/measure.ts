@@ -59,6 +59,7 @@ export interface SpawnRequest {
 
 export interface DataDirectory {
   readonly path: string;
+  readonly environment?: Readonly<Record<string, string>>;
   dispose(): Promise<void>;
 }
 
@@ -185,7 +186,7 @@ export async function stopMeasuredProcess(
 async function timeOneStart(
   request: MeasureRequest,
   seams: MeasureSeams,
-  dataDirectory: string,
+  dataDirectory: DataDirectory,
 ): Promise<number> {
   const timeoutMs = request.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   const pollMs = request.pollMs ?? DEFAULT_POLL_MS;
@@ -194,8 +195,8 @@ async function timeOneStart(
   const port = await seams.freePort();
   const env = buildSidecarEnv(
     request.sidecar,
-    { port, dataDirectory },
-    request.baseEnv,
+    { port, dataDirectory: dataDirectory.path },
+    { ...request.baseEnv, ...dataDirectory.environment },
   );
   const url = `http://127.0.0.1:${port}${request.sidecar.healthRoute}`;
 
@@ -265,7 +266,7 @@ export async function measureBundle(
   for (let i = 0; i < runs; i += 1) {
     const dir = await seams.makeDataDir();
     try {
-      firstRun.push(await timeOneStart(request, seams, dir.path));
+      firstRun.push(await timeOneStart(request, seams, dir));
     } finally {
       await dir.dispose().catch(() => undefined);
     }
@@ -274,9 +275,9 @@ export async function measureBundle(
   const warm: number[] = [];
   const shared = await seams.makeDataDir();
   try {
-    await timeOneStart(request, seams, shared.path); // priming run, not timed
+    await timeOneStart(request, seams, shared); // priming run, not timed
     for (let i = 0; i < runs; i += 1) {
-      warm.push(await timeOneStart(request, seams, shared.path));
+      warm.push(await timeOneStart(request, seams, shared));
     }
   } finally {
     await shared.dispose().catch(() => undefined);

@@ -20,6 +20,7 @@ import {
   processesUnder,
   redact,
   smokeFailureMessages,
+  smokeRuntimeDirectory,
   stagePlan,
   stopSmokeWrapper,
   tokenFromSetupLocation,
@@ -709,5 +710,27 @@ test('a signed-out / may redirect to exactly /setup and nothing else (smrt#5764)
     undefined,
   ]) {
     assert.equal(isSetupRedirect(response), false, JSON.stringify(response));
+  }
+});
+
+test('launch smoke follows only a complete profile choice with a runtime database', () => {
+  const root = mkdtempSync(join(tmpdir(), 'smrt-profile-smoke-'));
+  try {
+    const legacy = join(root, 'runtime');
+    const alternate = join(root, 'cookbook-runtime');
+    const marker = join(root, '.runtime-profile-v1.json');
+    const manifest = { env: { SMRT_APP_ID: 'product' } };
+    const choice = { version: 1, appId: 'product', legacyName: 'runtime', newName: 'cookbook-runtime', profile: 'new' };
+    assert.equal(smokeRuntimeDirectory(legacy, manifest), legacy);
+    writeFileSync(marker, `${JSON.stringify(choice)}\n`);
+    mkdirSync(alternate);
+    assert.throws(() => smokeRuntimeDirectory(legacy, manifest), /profile choice or its database/);
+    writeFileSync(join(alternate, 'application.sqlite'), '');
+    assert.equal(smokeRuntimeDirectory(legacy, manifest), alternate);
+    assert.throws(() => smokeRuntimeDirectory(legacy, { env: { SMRT_APP_ID: 'different' } }), /profile choice/);
+    writeFileSync(marker, `${JSON.stringify({ ...choice, newName: '../outside' })}\n`);
+    assert.throws(() => smokeRuntimeDirectory(legacy, manifest), /profile choice/);
+  } finally {
+    rmSync(root, { recursive: true, force: true });
   }
 });

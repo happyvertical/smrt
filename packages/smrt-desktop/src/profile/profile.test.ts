@@ -1,0 +1,223 @@
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  realpath,
+  rm,
+  symlink,
+  writeFile,
+} from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  defaultLocalVaultKeyDirectory,
+  initializeLocalApplicationRuntime,
+} from '@happyvertical/smrt-app-runtime';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { selectDesktopProfile } from './index.js';
+
+const filesystem = vi.hoisted(() => ({
+  failPublish: false,
+  unreadableDirectory: undefined as string | undefined,
+}));
+vi.mock('node:fs/promises', async (importOriginal) => {
+  const fs = await importOriginal<typeof import('node:fs/promises')>();
+  return {
+    ...fs,
+    readdir: (...args: Parameters<typeof fs.readdir>) => {
+      if (String(args[0]) === filesystem.unreadableDirectory) {
+        return Promise.reject(new Error('permission denied'));
+      }
+      return Reflect.apply(fs.readdir, fs, args);
+    },
+    link: (...args: Parameters<typeof fs.link>) => {
+      if (
+        filesystem.failPublish &&
+        String(args[1]).endsWith('-profile-v1.json')
+      ) {
+        return Promise.reject(new Error('interrupted before publication'));
+      }
+      return fs.link(...args);
+    },
+  };
+});
+
+let scratch: string;
+let sourceRoot: string;
+let product: string;
+let legacyDataDirectory: string;
+let newDataDirectory: string;
+const appId = 'profile-fixture';
+const newDirectoryName = 'cookbook-runtime';
+const refusal = /data profile could not be safely selected/;
+const directoryLink = process.platform === 'win32' ? 'junction' : 'dir';
+
+beforeEach(async () => {
+  vi.stubEnv('SMRT_DESKTOP_KEYCHAIN', '0');
+  scratch = await mkdtemp(
+    join(await realpath(tmpdir()), 'smrt-desktop-profile-'),
+  );
+  sourceRoot = join(scratch, 'app');
+  product = join(scratch, 'product');
+  legacyDataDirectory = join(product, 'runtime');
+  newDataDirectory = join(product, newDirectoryName);
+  await mkdir(sourceRoot);
+});
+
+afterEach(async () => {
+  filesystem.failPublish = false;
+  filesystem.unreadableDirectory = undefined;
+  vi.unstubAllEnvs();
+  await rm(scratch, { force: true, recursive: true });
+});
+
+const choose = (override?: { appId?: string; newDirectoryName?: string }) =>
+  selectDesktopProfile({
+    appId,
+    legacyDataDirectory,
+    newDirectoryName,
+    sourceRoot,
+    ...override,
+  });
+
+async function initialize(
+  directory: string,
+  fixtureRow?: string,
+  fixtureAppId = appId,
+) {
+  const { runtime } = await initializeLocalApplicationRuntime({
+    appId: fixtureAppId,
+    sourceRoot,
+    dataDirectory: directory,
+    // Runtime custody evidence and a synthetic host-specific row, if needed.
+    async prepareDatabase(db) {
+      if (!fixtureRow) return;
+      await db.query('CREATE TABLE fixture (value TEXT NOT NULL)');
+      await db.query('INSERT INTO fixture (value) VALUES (?)', fixtureRow);
+    },
+  });
+  await runtime.db.close?.();
+}
+
+describe('desktop profile selection', () => {
+  it('converges on one complete choice under concurrent first launch and resumes before host startup', async () => {
+    const settings = Array.from({ length: 8 }, () => choose());
+    const expected = { profile: 'new', dataDirectory: newDataDirectory };
+    expect(await Promise.all(settings)).toEqual(settings.map(() => expected));
+    expect(await readdir(product)).toEqual(['.runtime-profile-v1.json']);
+    expect(await choose()).toEqual(expected);
+    await initialize(newDataDirectory);
+    expect(await choose()).toEqual(expected);
+  });
+
+  it.each([
+    undefined,
+    'synthetic legacy row',
+  ])('retains a real initialized legacy database, including an unclaimed profile (%s)', async (fixtureRow) => {
+    await initialize(legacyDataDirectory, fixtureRow);
+    const database = join(legacyDataDirectory, 'application.sqlite');
+    const bytes = await readFile(database);
+    const expected = { profile: 'legacy', dataDirectory: legacyDataDirectory };
+    expect(await choose()).toEqual(expected);
+    expect(await choose()).toEqual(expected);
+    expect(await readFile(database)).toEqual(bytes);
+    expect(await readdir(product)).not.toContain(newDirectoryName);
+  });
+
+  it('allows replay after a publication interruption without creating either host root', async () => {
+    filesystem.failPublish = true;
+    await expect(choose()).rejects.toThrow(refusal);
+    expect(await readdir(product)).toEqual([]);
+    filesystem.failPublish = false;
+    await expect(choose()).resolves.toMatchObject({ profile: 'new' });
+  });
+
+  it('preserves new data if a downgraded executable opens its fixed legacy path', async () => {
+    expect(await choose()).toEqual({
+      profile: 'new',
+      dataDirectory: newDataDirectory,
+    });
+    await initialize(newDataDirectory, 'synthetic cookbook row');
+    const database = join(newDataDirectory, 'application.sqlite');
+    const bytes = await readFile(database);
+    // The old sidecar always opens the manifest path, regardless of the choice.
+    await initialize(legacyDataDirectory, 'simulated downgrade wrote here');
+    expect(await readFile(database)).toEqual(bytes);
+    await expect(choose()).rejects.toThrow(refusal);
+  });
+
+  it('rejects marker identity drift and directory names that alias or escape', async () => {
+    await choose();
+    await expect(choose({ appId: 'another-app' })).rejects.toThrow(refusal);
+    await expect(choose({ newDirectoryName: 'RUNTIME' })).rejects.toThrow(
+      refusal,
+    );
+    await expect(choose({ newDirectoryName: '../other' })).rejects.toThrow(
+      refusal,
+    );
+  });
+
+  it('rejects a valid legacy database that belongs to another product', async () => {
+    await initialize(legacyDataDirectory, 'other owner', 'different-product');
+    await expect(choose()).rejects.toThrow(refusal);
+    expect(await readdir(product)).not.toContain('.runtime-profile-v1.json');
+  });
+
+  it('does not treat unreadable legacy storage as empty', async () => {
+    await mkdir(legacyDataDirectory, { recursive: true });
+    filesystem.unreadableDirectory = legacyDataDirectory;
+    await expect(choose()).rejects.toThrow(refusal);
+    expect(await readdir(product)).toEqual(['runtime']);
+  });
+
+  it('rejects a damaged legacy root and does not write a choice', async () => {
+    await mkdir(legacyDataDirectory, { recursive: true });
+    await writeFile(
+      join(legacyDataDirectory, 'application.sqlite-wal'),
+      'orphaned artifact',
+    );
+    await expect(choose()).rejects.toThrow(refusal);
+    expect(await readdir(product)).toEqual(['runtime']);
+  });
+
+  it('does not infer a fresh profile from a missing database when vault files survive', async () => {
+    const vault = defaultLocalVaultKeyDirectory(legacyDataDirectory);
+    await mkdir(vault, { recursive: true });
+    await writeFile(join(vault, 'synthetic-vault-item'), '');
+    await expect(choose()).rejects.toThrow(refusal);
+    expect(await readdir(product)).toEqual(['.smrt-keys-runtime']);
+  });
+
+  it('does not trust an initialized alternate root without a choice', async () => {
+    await initialize(newDataDirectory);
+    await expect(choose()).rejects.toThrow(refusal);
+    expect(await readdir(product)).not.toContain('.runtime-profile-v1.json');
+  });
+
+  it('refuses a linked storage directory', async () => {
+    await mkdir(product);
+    await symlink(sourceRoot, legacyDataDirectory, directoryLink);
+    await expect(choose()).rejects.toThrow(refusal);
+  });
+
+  it('does not create a profile through a linked ancestor', async () => {
+    await symlink(sourceRoot, product, directoryLink);
+    await expect(
+      selectDesktopProfile({
+        appId,
+        legacyDataDirectory: join(product, 'nested', 'runtime'),
+        sourceRoot,
+      }),
+    ).rejects.toThrow(refusal);
+    expect(await readdir(sourceRoot)).toEqual([]);
+  });
+
+  it('rejects an incomplete choice instead of silently selecting a host', async () => {
+    await mkdir(product);
+    await writeFile(join(product, '.runtime-profile-v1.json'), '{"version":', {
+      mode: 0o600,
+    });
+    await expect(choose()).rejects.toThrow(refusal);
+  });
+});
