@@ -1,3 +1,4 @@
+import { ObjectRegistry } from '@happyvertical/smrt-core';
 import type { DatabaseInterface } from '@happyvertical/smrt-core/migrations';
 import {
   type OperationContext,
@@ -273,7 +274,9 @@ export async function recordHistoricalSale(
       );
     await validateLinks(tx, tenantId, facts);
 
-    const sale = new HistoricalSale({ db: tx, id, slug: id, _skipLoad: true });
+    const sale = new (ObjectRegistry.resolveEffectiveConstructor(
+      HistoricalSale,
+    ))({ db: tx, id, slug: id, _skipLoad: true });
     await sale.initialize();
     Object.assign(sale, header, {
       tenantId,
@@ -290,7 +293,9 @@ export async function recordHistoricalSale(
         sourceId,
         line.rowKey,
       ]);
-      const row = new HistoricalSaleSourceRow({
+      const row = new (ObjectRegistry.resolveEffectiveConstructor(
+        HistoricalSaleSourceRow,
+      ))({
         db: tx,
         id: rowId,
         slug: rowId,
