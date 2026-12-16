@@ -65,7 +65,7 @@ function money(value?: TransactionDocument['totals']['total']) {
 </header>
 
 {#if facts.some(({ value }) => value)}
-  <dl class="transaction-detail__facts">
+  <dl class="smrt-transaction-detail__facts">
     {#each facts as { label, value } (label)}
       {#if value}
         <div>
@@ -108,7 +108,7 @@ function money(value?: TransactionDocument['totals']['total']) {
   </div>
 {/if}
 
-<dl class="transaction-detail__facts">
+<dl class="smrt-transaction-detail__facts">
   {#each totals as role (role)}
     {#if role === 'total' || document.totals[role]}
       <div>
@@ -128,16 +128,23 @@ function money(value?: TransactionDocument['totals']['total']) {
 {/if}
 
 <style>
-  .transaction-detail__facts {
+@layer smrt.reset, smrt.structure, smrt.theme;
+
+@layer smrt.structure {
+  .smrt-transaction-detail__facts {
     display: flex;
     flex-wrap: wrap;
     gap: var(--smrt-spacing-4);
   }
-  .transaction-detail__facts dt {
-    font-weight: 600;
-  }
-  .transaction-detail__facts dd {
+  .smrt-transaction-detail__facts dd {
     margin: 0;
     overflow-wrap: anywhere;
   }
+}
+
+@layer smrt.theme {
+  .smrt-transaction-detail__facts dt {
+    font-weight: 600;
+  }
+}
 </style>

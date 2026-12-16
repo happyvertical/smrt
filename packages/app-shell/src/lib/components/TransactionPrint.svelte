@@ -71,8 +71,8 @@ async function print(event: MouseEvent) {
   {#if text !== undefined}<bdi>{text}</bdi>{:else}{t(M['app_shell.transaction_print.missing'])}{/if}
 {/snippet}
 
-<main class="transaction-print" data-paper={paper}>
-  <header class="transaction-print__tools">
+<main class="smrt-transaction-print__preview" data-paper={paper}>
+  <header class="smrt-transaction-print__tools">
     <a href={backHref}>{t(M['app_shell.transaction_print.back'])}</a>
     {#if document?.printable}
       <nav aria-label={t(M['app_shell.transaction_print.paper'])}>
@@ -92,15 +92,15 @@ async function print(event: MouseEvent) {
   {#if document?.printable}
     {@const { header, lines, totals } = document}
     {@const purchasing = kind === 'purchase-order'}
-    <article class="transaction-print__sheet" aria-label={heading}>
-      <header class="transaction-print__heading">
+    <article class="smrt-transaction-print__sheet" aria-label={heading}>
+      <header class="smrt-transaction-print__heading">
         <div>
           <h1>{heading}</h1>
           {#if note}<p>{t(note)}</p>{/if}
         </div>
         <dl>
           <dt>{t(M['app_shell.transaction_print.reference'])}</dt>
-          <dd class="transaction-print__reference">{@render value(header.reference)}</dd>
+          <dd class="smrt-transaction-print__reference">{@render value(header.reference)}</dd>
           <dt>{t(M['app_shell.transaction_print.date'])}</dt>
           <dd>{@render value(displayDate(header.date))}</dd>
           {#if header.status}
@@ -110,7 +110,7 @@ async function print(event: MouseEvent) {
         </dl>
       </header>
 
-      <dl class="transaction-print__parties">
+      <dl class="smrt-transaction-print__parties">
         <div>
           <dt>{t(M[purchasing ? 'app_shell.transaction_print.buyer' : 'app_shell.transaction_print.from'])}</dt>
           <dd>{@render value(header.organization)}</dd>
@@ -123,7 +123,7 @@ async function print(event: MouseEvent) {
         </div>
       </dl>
       {#if kind === 'invoice' || header.dueDate || header.terms}
-        <dl class="transaction-print__terms">
+        <dl class="smrt-transaction-print__terms">
           {#if kind === 'invoice' || header.dueDate}
             <div>
               <dt>{t(M['app_shell.transaction_print.due'])}</dt>
@@ -137,13 +137,13 @@ async function print(event: MouseEvent) {
         </dl>
       {/if}
 
-      <div class="transaction-print__items">
+      <div class="smrt-transaction-print__items">
         <table aria-label={t(M['app_shell.transaction_print.lines'])}>
           <colgroup>
             <col />
-            <col class="transaction-print__qty" />
-            <col class="transaction-print__price" />
-            <col class="transaction-print__price" />
+            <col class="smrt-transaction-print__qty" />
+            <col class="smrt-transaction-print__price" />
+            <col class="smrt-transaction-print__price" />
           </colgroup>
           <thead>
             <tr>
@@ -159,7 +159,7 @@ async function print(event: MouseEvent) {
                 <th scope="row">{@render value(line.subject)}</th>
                 <td>
                   {@render value(line.quantity === undefined ? undefined : quantity.format(line.quantity))}
-                  {#if line.unit}<bdi class="transaction-print__unit">{line.unit}</bdi>{/if}
+                  {#if line.unit}<bdi class="smrt-transaction-print__unit">{line.unit}</bdi>{/if}
                 </td>
                 <td>{@render value(money(line.unitPrice))}</td>
                 <td>{@render value(money(line.amount))}</td>
@@ -169,7 +169,7 @@ async function print(event: MouseEvent) {
         </table>
       </div>
 
-      <dl class="transaction-print__totals">
+      <dl class="smrt-transaction-print__totals">
         {#if totals.subtotal}
           <div>
             <dt>{t(M['app_shell.transaction_print.subtotal'])}</dt>
@@ -186,14 +186,14 @@ async function print(event: MouseEvent) {
             <dd>{@render value(money(totals.discount))}</dd>
           </div>
         {/if}
-        <div class="transaction-print__total">
+        <div class="smrt-transaction-print__total">
           <dt>{t(M['app_shell.transaction_print.total'])}</dt>
           <dd>{@render value(money(totals.total))}</dd>
         </div>
       </dl>
     </article>
   {:else}
-    <section class="transaction-print__blocked">
+    <section class="smrt-transaction-print__blocked">
       <h1>{t(M['app_shell.transaction_print.blocked'])}</h1>
       {#if issues.length}
         <ul>
