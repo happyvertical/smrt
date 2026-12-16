@@ -12,7 +12,7 @@ import {
   RecipeScreens,
 } from '@happyvertical/smrt-svelte/screens';
 import type { loadCookbookModelPage } from '@happyvertical/smrt-template-sveltekit/host/server';
-import { findCookbookCollection } from './collection-definitions.js';
+import { findCookbookCollection } from '../dist/host/collection-definitions.js';
 
 interface Props {
   data: Awaited<ReturnType<typeof loadCookbookModelPage>> & {
