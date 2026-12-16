@@ -5,7 +5,9 @@ The CLI starter compiles the app's initial recipes and policies from `smrt.appli
 Runtime recipe changes on a production starter can use compiled models and
 app-authored runtime lists. To enable a recipe that needs more provider models,
 add those refs to `hostedModels` and rebuild before applying the change. The
-same bound applies to template changes and undo.
+same bound applies to template changes and undo. Generated collection pages
+are projected from the build's collection definitions and tenant-supported
+runtime definitions before saved layout preferences apply.
 
 The real-HTTP CLI fixture in `__tests__/cookbookHost.part*.test.ts` (one suite in four files, see below) models a compatible
 app-tool host for both stream protocols: it accepts the secured flags, preflights

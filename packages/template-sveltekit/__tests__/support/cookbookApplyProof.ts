@@ -143,6 +143,10 @@ assert.equal((await request('/api/leases', cookie)).status, 404);
 const expected = JSON.parse(readFileSync(join(root, '.smrt/navigation-proof.json'), 'utf8'));
 for (const entry of expected.entries) {
   const screen = await request(entry.path, cookie);
+  if (process.env.SMRT_TEST_COMPOSITION === 'production' && entry.path.includes('/commerce/Estimate')) {
+    assert.equal(screen.status, 404, 'no generated Estimate collection page');
+    continue;
+  }
   assert.equal(screen.status, 200, entry.path);
   const body = await screen.text();
   const title = body.match(/<title>([^<]*)<[/]title>/)?.[1];
@@ -236,7 +240,7 @@ if (process.env.SMRT_TEST_COOKBOOK === 'bakery') {
     const estimates = await describe('commerce.estimates');
     assert.equal(estimates.enabled, false);
     const renderedEstimate = (markup) => /href="[/]m[/]commerce[/]Estimate(?:[/?"#])/.test(markup);
-    assert.ok(renderedEstimate(html), 'base layout shows the standalone Estimate');
+    assert.ok(!renderedEstimate(html), 'base layout omits the unavailable standalone Estimate');
     const signedInPage = async () => (await request(home.headers.get('location'), cookie)).text();
     assert.ok(!renderedEstimate(await signedInPage()), 'saved owner layout hides its standalone section');
     const priorModelPage = (await request('/m/commerce/Estimate', cookie)).status;
@@ -256,6 +260,46 @@ if (process.env.SMRT_TEST_COOKBOOK === 'bakery') {
     });
     assert.equal(JSON.parse(configured.content[0].text).status, 'ok', JSON.stringify(configured));
     assert.equal((await request('/api/customers', cookie)).status, 200);
+    assert.equal((await request('/api/products', cookie)).status, 200);
+    const moved = {
+      ...layout,
+      hidden: [...new Set([...(layout.hidden ?? []).filter(id => id !== 'section:more'), 'section:accounting'])],
+      moved: { ...layout.moved, 'item:commerce:Estimate': 'section:accounting' },
+    };
+    const savedMove = await request('/api/cookbook/preferences', cookie, { layout: moved });
+    assert.equal(savedMove.status, 200, await savedMove.clone().text());
+    assert.deepEqual((await savedMove.json()).saved, ['layout']);
+    assert.ok(!renderedEstimate(await signedInPage()), 'saved move puts the standalone link into the hidden Accounting section');
+    const accounting = await describe('ledgers.bookkeeping');
+    assert.equal(accounting.enabled, true);
+    const disable = await tool('recipes_disable', { id: accounting.id, expectedRevision: accounting.revision });
+    const hold = JSON.parse(disable.content[0].text);
+    assert.equal(hold.status, 'approval_required', JSON.stringify(disable));
+    const decision = await request('/api/assistant/approvals/' + hold.approvalId + '/decide', cookie, { approve: true });
+    assert.equal(decision.status, 200, await decision.clone().text());
+    assert.equal((await decision.json()).approval.status, 'succeeded');
+    const removed = await describe(accounting.id);
+    assert.equal(removed.enabled, false);
+    assert.equal(removed.revision, accounting.revision + 1);
+    assert.equal((await request('/api/estimates', cookie)).status, 404);
+    assert.ok(!renderedEstimate(await signedInPage()), 'removed Accounting must not reveal an uncompiled Estimate link');
+    assert.equal((await request('/api/customers', cookie)).status, 200);
+    const added = await tool('app_add_list', {
+      label: 'Reception notes',
+      fields: [{ label: 'Title', kind: 'text' }],
+      nameField: 'Title',
+      expectedRevision: removed.revision,
+    });
+    const listResult = JSON.parse(added.content[0].text);
+    assert.equal(listResult.status, 'ok', JSON.stringify(added));
+    const list = listResult.lists.find(item => item.label === 'Reception notes');
+    assert.ok(list, 'runtime-authored application list');
+    const [listPackage, listModel] = list.id.split(':');
+    const listPath = '/m/' + listPackage.split('/').at(-1).replace(/^smrt-/, '') + '/' + listModel;
+    assert.equal((await request(listPath, cookie)).status, 200, listPath);
+    const links = [...(await signedInPage()).matchAll(/href="([/]m[/][^"?#]+)"/g)]
+      .map(entry => entry[1].replace(/[/]$/, ''));
+    assert.ok(links.includes(listPath), 'runtime-authored collection appears in the signed-in shell: ' + links.join(', '));
   }
   writeFileSync(join(root, '.smrt/owner-proof.json'), JSON.stringify({ cookie, section: home.headers.get('location') }));
 }
@@ -566,6 +610,7 @@ async function proveAppliedHost(name: string, production: boolean) {
     if (production) {
       expect(prepared.expose).toEqual(report.hostedModels);
       expect(prepared.expose).not.toContain('@happyvertical/smrt-commerce:Lease');
+      expect(prepared.expose).not.toContain(estimate);
       expect(existsSync(join(root, 'smrt.cookbook.json'))).toBe(false);
       expect(readFileSync(join(root, 'src/lib/ApplicationShell.svelte'), 'utf8')).toContain('<AppShell');
     } else {

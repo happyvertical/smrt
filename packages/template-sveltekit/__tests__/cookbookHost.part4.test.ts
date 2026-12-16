@@ -1172,6 +1172,9 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     host = createCookbookHost({
       runtime,
       packageName: '@fixture/host-app',
+      compiledCollections: keyedCatalog.models
+        .filter((model) => model.id !== MEMO)
+        .map((model) => ({ objectRef: model.id })),
       app: {
         cookbook: hidden,
         catalog: keyedCatalog,
@@ -1201,7 +1204,8 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       };
     };
     const before = await project();
-    expect(before.items).toContain('item:host:HostMemo');
+    expect(before.items).not.toContain('item:host:HostMemo');
+    expect(before.items).toContain('item:commerce:Customer');
     expect(before.hrefs.some((href) => href.includes('/m/host/HostMemo'))).toBe(
       false,
     );

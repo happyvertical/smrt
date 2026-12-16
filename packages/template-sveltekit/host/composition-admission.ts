@@ -5,11 +5,10 @@ import {
   CookbookToolError,
   type CookbookToolOptions,
 } from '@happyvertical/smrt-core/cookbook/tools';
-import { buildCookbookShell } from '@happyvertical/smrt-svelte/cookbook/server';
 import {
-  applyShellLayout,
-  shellNavGroupId,
-} from '@happyvertical/smrt-svelte/workspace/layout';
+  buildCookbookShell,
+  type CookbookAppData,
+} from '@happyvertical/smrt-svelte/cookbook/server';
 import type { Cookbook } from '@happyvertical/smrt-types';
 
 /** One compiled-coverage check for tool drafts and the durable editor. */
@@ -21,53 +20,17 @@ export function createCompositionAdmission(
   const hosted = new Set(hostedModels);
   const recipes = new Map(catalog.recipes.map((recipe) => [recipe.id, recipe]));
 
-  function collectionNavigation(cookbook: Cookbook) {
+  function collectionRoutes(cookbook: Cookbook) {
     const shell = buildCookbookShell({
       cookbook,
       catalog: cookbookModelCatalog(catalog, cookbook.models),
     });
-    const bindings = new Map<string, string>();
-    const capture = (
-      id: string,
-      kind: 'route' | 'suggested' | 'visible',
-      section: string | null,
-      href?: string,
-    ) => {
-      const entry = shell.entries.get(id);
-      if (!entry) return;
-      const key = JSON.stringify([
-        kind,
-        section,
-        id,
-        entry.recipeId,
-        entry.path,
-        href ?? entry.href,
-        entry.model.id,
-      ]);
-      bindings.set(key, entry.model.id);
-    };
-    // A hidden collection page remains addressable by its canonical link.
-    for (const id of shell.entries.keys()) capture(id, 'route', null);
-
-    const layouts = [
-      ['suggested', { nav: [], groups: shell.navGroups }],
-      [
-        'visible',
-        applyShellLayout([], shell.navGroups, undefined, shell.layout),
-      ],
-    ] as const;
-    for (const [kind, layout] of layouts) {
-      // Saved tenant and personal layouts can selectively hide each suggested
-      // section. Moving an item between them can disclose a formerly hidden link.
-      for (const item of layout.nav)
-        if (item.id) capture(item.id, kind, null, item.href);
-      for (const group of layout.groups) {
-        const section = shellNavGroupId(group);
-        for (const item of group.items)
-          if (item.id) capture(item.id, kind, section, item.href);
-      }
-    }
-    return bindings;
+    return new Map(
+      [...shell.entries.values()].map(({ id, recipeId, model }) => [
+        JSON.stringify([id, recipeId, model.id]),
+        model.id,
+      ]),
+    );
   }
 
   return (before: Cookbook, after: Cookbook) => {
@@ -75,14 +38,14 @@ export function createCompositionAdmission(
     const current = adopt(catalog, before);
     const staged = adopt(catalog, after);
     const existingApi = new Set(cookbookApiModelRefs(current, recipes));
-    const previousNavigation = collectionNavigation(current);
-    const nextNavigation = collectionNavigation(staged);
+    const previousRoutes = collectionRoutes(current);
+    const nextRoutes = collectionRoutes(staged);
     const introduced = new Set([
       ...cookbookApiModelRefs(staged, recipes).filter(
         (ref) => !existingApi.has(ref),
       ),
-      ...[...nextNavigation]
-        .filter(([binding]) => !previousNavigation.has(binding))
+      ...[...nextRoutes]
+        .filter(([binding]) => !previousRoutes.has(binding))
         .map(([, ref]) => ref),
     ]);
     const missing = [...introduced].filter((ref) => {
@@ -100,5 +63,65 @@ export function createCompositionAdmission(
         'unavailable',
         `These models are not compiled into the starter: ${missing.sort().join(', ')}. Add them to hostedModels in smrt.application.json and rebuild before applying this recipe change.`,
       );
+  };
+}
+
+export interface CookbookCollectionDefinition {
+  name?: string;
+  objectRef: string;
+  replacedQualifiedNames?: readonly string[];
+}
+
+function collectionModelRefs(
+  definitions: readonly CookbookCollectionDefinition[],
+) {
+  return definitions.flatMap(({ objectRef, replacedQualifiedNames }) => [
+    objectRef,
+    ...(replacedQualifiedNames ?? []),
+  ]);
+}
+
+/** Use the stock model page's generated definitions and the app's authored scope. */
+export function compiledCookbookCollectionModels(
+  hostedModels: readonly string[] | undefined,
+  definitions: readonly CookbookCollectionDefinition[],
+  collectionFor?: (ref: string) => string | undefined,
+) {
+  if (hostedModels === undefined) return undefined;
+  const generated = new Set(collectionModelRefs(definitions));
+  const collections = new Set(
+    definitions.flatMap(({ name }) => (name ? [name] : [])),
+  );
+  return new Set(
+    hostedModels.filter((ref) => {
+      if (generated.has(ref)) return true;
+      // An STI subtype can own the web definition shared with this hosted ref.
+      const collection = collectionFor?.(ref);
+      return collection !== undefined && collections.has(collection);
+    }),
+  );
+}
+
+/** Project generated collection screens before a tenant or person lays them out. */
+export function projectCookbookCollections(
+  app: CookbookAppData,
+  compiled: ReadonlySet<string> | undefined,
+  dynamic: readonly CookbookCollectionDefinition[],
+): CookbookAppData {
+  if (compiled === undefined) return app;
+  const supported = new Set([...compiled, ...collectionModelRefs(dynamic)]);
+  return {
+    ...app,
+    cookbook: {
+      ...app.cookbook,
+      features: app.cookbook.features.filter((ref) => supported.has(ref)),
+    },
+    catalog: {
+      ...app.catalog,
+      recipes: app.catalog.recipes.map((recipe) => ({
+        ...recipe,
+        nav: recipe.nav.filter(({ model }) => supported.has(model)),
+      })),
+    },
   };
 }

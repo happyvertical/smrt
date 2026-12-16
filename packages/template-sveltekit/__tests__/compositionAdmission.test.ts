@@ -1,6 +1,10 @@
 import type { Cookbook } from '@happyvertical/smrt-types';
 import { expect, it } from 'vitest';
-import { createCompositionAdmission } from '../host/composition-admission.js';
+import {
+  compiledCookbookCollectionModels,
+  createCompositionAdmission,
+  projectCookbookCollections,
+} from '../host/composition-admission.js';
 
 const CUSTOMER = '@fixture/commerce:Customer';
 const ESTIMATE = '@fixture/commerce:Estimate';
@@ -108,7 +112,7 @@ it('includes standalone navigation when the document withdraws API exposure', ()
   expect(() => admit(empty, feature)).toThrow(/Estimate.*hostedModels/);
 });
 
-it('checks a previously hidden collection route when it becomes visible', () => {
+it('keeps layout-only edits separate from available collection screens', () => {
   const admit = createCompositionAdmission(catalog, [])!;
   const feature: Cookbook = {
     ...empty,
@@ -119,6 +123,38 @@ it('checks a previously hidden collection route when it becomes visible', () => 
     ...feature,
     layout: { version: 1, hidden: ['item:commerce:Estimate'] },
   };
-  expect(() => admit(hidden, feature)).toThrow(/Estimate.*hostedModels/);
+  expect(() => admit(hidden, feature)).not.toThrow();
+  const app = { cookbook: feature, catalog, warnings: [] };
+  expect(projectCookbookCollections(app, new Set(), []).cookbook.features).toEqual([]);
+  expect(projectCookbookCollections(app, undefined, [])).toBe(app);
   expect(() => admit(feature, hidden)).not.toThrow();
+});
+
+it('uses generated collection definitions and tenant runtime collections only', () => {
+  const product = '@fixture/catalog:Product';
+  const material = '@fixture/catalog:Material';
+  const compiled = compiledCookbookCollectionModels(
+    [CUSTOMER, ESTIMATE, product],
+    [
+      { name: 'customers', objectRef: '@fixture/app:Customer', replacedQualifiedNames: [CUSTOMER] },
+      { name: 'products', objectRef: material },
+      { name: 'internal', objectRef: '@fixture/internal:Hidden' },
+    ],
+    (ref) => ref === product ? 'products' : undefined,
+  );
+  expect([...(compiled ?? [])]).toEqual([CUSTOMER, product]);
+  const projected = projectCookbookCollections(
+    {
+      cookbook: { ...empty, features: [ESTIMATE, NOTE], recipes: ['customers', 'estimates'] },
+      catalog,
+      warnings: [],
+    },
+    compiled,
+    [{ objectRef: NOTE }],
+  );
+  expect(projected.cookbook.features).toEqual([NOTE]);
+  expect(projected.catalog.recipes.map(({ nav }) => nav.map(({ model }) => model))).toEqual([
+    [CUSTOMER],
+    [],
+  ]);
 });

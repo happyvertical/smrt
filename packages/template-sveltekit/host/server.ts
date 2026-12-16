@@ -141,7 +141,12 @@ import {
 import type { RequestEvent, ServerLoad } from '@sveltejs/kit';
 import { error, redirect } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
-import { createCompositionAdmission } from './composition-admission.js';
+import {
+  type CookbookCollectionDefinition,
+  compiledCookbookCollectionModels,
+  createCompositionAdmission,
+  projectCookbookCollections,
+} from './composition-admission.js';
 import { createCookbookOnboarding } from './onboarding.js';
 import {
   createPluginMode,
@@ -241,6 +246,8 @@ export interface CookbookHostOptions {
     /** Compiled provider models for an explicit production composition. */
     hostedModels?: readonly string[];
   };
+  /** The generated collection definitions used by the stock model page. */
+  compiledCollections?: readonly CookbookCollectionDefinition[];
   title?: string;
   /** Opt-in first-run composition; owner sign-in remains runtime-owned. */
   onboarding?: boolean;
@@ -2503,6 +2510,31 @@ export function createCookbookHost(options: CookbookHostOptions) {
       return { id: p.userId, tenantId: p.tenantId };
     },
   });
+  function projectCookbookApp(
+    host: Awaited<ReturnType<typeof initialize>>,
+    document: Cookbook,
+    visible: ReturnType<typeof filterRuntimeCookbookSnapshot> | undefined,
+    tenantId: string | null | undefined,
+  ): CookbookAppData {
+    return projectCookbookCollections(
+      {
+        cookbook: {
+          ...document,
+          recipes: visible?.recipes.map((recipe) => recipe.id) ?? [],
+          features: visible?.features ?? [],
+        },
+        catalog: host.catalog,
+        warnings: [],
+      },
+      compiledCookbookCollectionModels(
+        host.hostedModels,
+        options.compiledCollections ?? [],
+        (ref) => ObjectRegistry.getExposureModel(ref)?.collection,
+      ),
+      tenantId ? (publishedDefinitions.get(tenantId) ?? []) : [],
+    );
+  }
+
   async function load(event: Parameters<typeof session>[0]): Promise<
     Awaited<ReturnType<typeof session>> & {
       assistantToolCatalog: NonNullable<PluginModeState['tools']>;
@@ -2548,17 +2580,14 @@ export function createCookbookHost(options: CookbookHostOptions) {
     const connected = connectStatus?.ok
       ? (await connectStatus.json()).configured === true
       : false;
+    const cookbookApp = projectCookbookApp(
+      host,
+      engine?.cookbook() ?? host.cookbook,
+      visible,
+      tenantId,
+    );
     const introductionShell =
-      engine && visible
-        ? buildCookbookShell({
-            cookbook: {
-              ...engine.cookbook(),
-              recipes: visible.recipes.map((recipe) => recipe.id),
-              features: visible.features,
-            },
-            catalog: host.catalog,
-          })
-        : null;
+      engine && visible ? buildCookbookShell(cookbookApp) : null;
     const navigation = introductionShell
       ? applyShellLayout(
           [],
@@ -2617,15 +2646,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
         (m) => ObjectRegistry.getExposureModel(m.id),
         { surface: 'screen', tenantId },
       ).map((m) => ObjectRegistry.getClass(m.id)?.qualifiedName ?? m.id),
-      cookbookApp: {
-        cookbook: {
-          ...(engine?.cookbook() ?? host.cookbook),
-          recipes: visible?.recipes.map((r) => r.id) ?? [],
-          features: visible?.features ?? [],
-        },
-        catalog: host.catalog,
-        warnings: [],
-      } satisfies CookbookAppData,
+      cookbookApp,
     };
   }
   const connectAi = mountConnectAiRoutes<RequestEvent>({
@@ -2762,15 +2783,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
         host.catalog,
         { tenantId },
       );
-      return {
-        cookbook: {
-          ...engine.cookbook(),
-          recipes: visible.recipes.map((r) => r.id),
-          features: visible.features,
-        },
-        catalog: host.catalog,
-        warnings: [],
-      };
+      return projectCookbookApp(host, engine.cookbook(), visible, tenantId);
     },
     async prebuilt(event: RequestEvent) {
       const p = resolveAssistantPrincipalFromLocals(event.locals);
