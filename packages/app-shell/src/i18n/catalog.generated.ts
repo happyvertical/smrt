@@ -2892,6 +2892,84 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'You can view records in {model}. Ask the owner if you need to add a record.',
     },
     {
+      key: 'app_shell.model_review.app_tier',
+      locale: 'en',
+      template: 'Application tier setting',
+    },
+    {
+      key: 'app_shell.model_review.cancel',
+      locale: 'en',
+      template: 'Cancel',
+    },
+    {
+      key: 'app_shell.model_review.cancelled',
+      locale: 'en',
+      template: 'Model change cancelled.',
+    },
+    {
+      key: 'app_shell.model_review.confirm',
+      locale: 'en',
+      template: 'Confirm model change',
+    },
+    {
+      key: 'app_shell.model_review.confirmed',
+      locale: 'en',
+      template:
+        'Model change saved. The next assistant turn will use the new model.',
+    },
+    {
+      key: 'app_shell.model_review.current',
+      locale: 'en',
+      template: 'Current model',
+    },
+    {
+      key: 'app_shell.model_review.deployment',
+      locale: 'en',
+      template: 'Deployment configuration',
+    },
+    {
+      key: 'app_shell.model_review.failed',
+      locale: 'en',
+      template: 'The change could not be saved. Try again.',
+    },
+    {
+      key: 'app_shell.model_review.local',
+      locale: 'en',
+      template: 'Local connection',
+    },
+    {
+      key: 'app_shell.model_review.proposed',
+      locale: 'en',
+      template: 'Proposed model',
+    },
+    {
+      key: 'app_shell.model_review.review',
+      locale: 'en',
+      template: 'Review model change',
+    },
+    {
+      key: 'app_shell.model_review.saved_api',
+      locale: 'en',
+      template: 'Saved API connection',
+    },
+    {
+      key: 'app_shell.model_review.stale',
+      locale: 'en',
+      template:
+        'Inference settings changed. Ask the assistant for a new proposal.',
+    },
+    {
+      key: 'app_shell.model_review.tenant_tier',
+      locale: 'en',
+      template: 'Workspace tier setting',
+    },
+    {
+      key: 'app_shell.model_review.unavailable',
+      locale: 'en',
+      template:
+        'This model proposal is unavailable. Ask the assistant for a new proposal.',
+    },
+    {
       key: 'app_shell.native.policy.not_member',
       locale: 'en',
       template: 'you are not a member of this app',

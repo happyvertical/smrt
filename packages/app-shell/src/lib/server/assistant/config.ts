@@ -178,7 +178,7 @@ export async function resolveTrackedAssistantOptions(
   };
 }
 
-async function resolveApiTarget(
+export async function resolveApiTarget(
   principal: Principal,
   config: AssistantConfigOptions,
   usage?: { db: DatabaseInterface; className: string },

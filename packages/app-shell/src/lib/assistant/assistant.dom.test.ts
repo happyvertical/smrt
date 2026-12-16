@@ -912,3 +912,21 @@ describe('the opening message (Start blank and chat)', () => {
     expect(turnBodies()).toEqual([]);
   });
 });
+
+it('shows a settings review link from a trusted model tool result', async () => {
+  const name = 'app_propose_assistant_model';
+  const id = '901b793d-b11d-473e-a698-579fc3613c0d';
+  stubTurn([
+    { type: 'tool_call', id: 'review', name, args: '{}' },
+    { type: 'tool_result', id: 'review', name, ok: true, modelReviewId: id },
+    { type: 'done', stop: 'complete' },
+  ]);
+  await open();
+  await say('Switch to a vetted model');
+  await vi.waitFor(() => {
+    const link = container.querySelector(
+      `a[href="/settings/inference?modelReview=${id}"]`,
+    );
+    expect(link?.textContent).toBe('Review model change');
+  });
+});

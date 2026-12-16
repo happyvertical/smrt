@@ -30,6 +30,8 @@ export interface CallScope {
   structure: Target;
   /** Who is calling (the card's source); unset reads as `api`. */
   source?: 'assistant' | 'api';
+  /** Set only by the in-process, cookie-authenticated API assistant turn. */
+  desktopModelTools?: true;
   /**
    * Set only for a comment turn (#5206): the ONE waiting change the turn is
    * about. It adds the `change_revise` tool for that card and withholds the

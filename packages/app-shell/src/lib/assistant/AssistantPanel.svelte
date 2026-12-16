@@ -496,6 +496,8 @@ onDestroy(() => controller?.abort());
             {/if}
           </div>
         {:else if item.href}<a href={item.href}>{shellT(ShellM["app_shell.assistant_panel.open_report"])}</a>{/if}
+      {:else if item.kind === 'model-review'}
+        <a class="smrt-app-shell__btn" href={item.href}>{shellT(ShellM['app_shell.model_review.review'])}</a>
       {:else if item.kind === 'changes'}
         {#if item.id === lastBlock && block}
           <div class="smrt-assistant-panel__block" role="group" aria-label={block.label} data-testid="changes-block">
