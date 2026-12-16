@@ -38,6 +38,7 @@ import type {
   RecipeExposureNarrowing,
   RecipeFieldOptions,
   RecipeProvider,
+  RecipeRelationships,
   RecipeRuntime,
   RecipeSurface,
 } from '@happyvertical/smrt-types';
@@ -131,6 +132,8 @@ export abstract class SmrtRecipe {
    * recipe with none on adds the first of the list.
    */
   static requiresAny: readonly (readonly string[])[] = [];
+  /** Literal executable composition intent, verified before activation. */
+  static relationships?: RecipeRelationships;
   /**
    * Card the recipe is a sub-switch of in a host such as an app shell. Recipes
    * with the same `group.id` share it; the first declaration supplies the

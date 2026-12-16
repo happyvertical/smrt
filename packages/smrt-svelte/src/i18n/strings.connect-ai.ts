@@ -54,6 +54,8 @@ export const M = defineMessages({
   'ui.connect_ai.in_use': 'In use',
   'ui.connect_ai.retry': 'Check again',
   'ui.connect_ai.api': 'API key',
+  'ui.connect_ai.ollama_saved': 'Ollama is configured on this computer.',
+  'ui.connect_ai.use_ollama': 'Use Ollama',
   'ui.connect_ai.api_saved': 'An API key is configured.',
   'ui.connect_ai.api_missing': 'Save a key in AI settings.',
   'ui.connect_ai.save_key': 'Save an API key',

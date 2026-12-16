@@ -320,3 +320,78 @@ description as its fallback.
 ### Localization regression checks
 
 Run `pnpm --filter @happyvertical/smrt-inventory exec vitest run --config vitest.localization.config.ts` for the mounted en/es/en regression controls. Quantity displays retain the complete finite JavaScript Number precision with locale grouping; the underlying quantities and threshold predicates remain unchanged.
+
+
+## Posting dated receipts and corrections
+
+Use `StockService.postReceipt` and `postCorrection` for replayable stock commands.
+Both require an active tenant scope and use the package IDs of an existing SKU
+and inventory location in that tenant. A host may keep those IDs in its own
+mapping and display the product name or its established SKU code. The host
+supplies trusted actor attribution and authorizes the command before posting.
+
+```ts
+const result = await stock.withTransaction(async (tx) => {
+  return tx.postReceipt({
+    operationId,
+    skuId,
+    locationId,
+    qty: 10,
+    effectiveAt: '2025-09-17T00:00:00.000Z',
+    reasonCode: 'harvest',
+    sourceType: 'HarvestLog',
+    sourceId: harvestId,
+    actorProfileId,
+  });
+}, { requireTransaction: true });
+```
+
+A correction takes a nonzero signed `delta`, a required `reasonCode`, and an
+optional `state` that defaults to `available`. Insufficient stock rejects the
+correction. `effectiveAt` is the instant stored in `StockMovement.occurredAt`.
+The movement's `created_at` records the server time. When the effective instant
+is omitted, both timestamps take the same value.
+
+Use a stable `operationId` for all attempts at the same business command. An
+identical retry returns the same movement ID and timestamps, and changing the
+request under that ID raises `StockOperationConflictError`. If concurrent
+transactions contend, an adapter may reject one attempt. Retry its whole
+transaction with the same ID. A matching replay will read the committed result.
+In a composed transaction, bind each sibling collection to `tx.db`. Give those
+sibling writes their own retry protection when needed. A failed posting during
+the write phase causes the enclosing transaction to roll back even if the
+callback catches the error.
+
+Before enabling these commands, apply the normal smrt package migration to
+install `inventory_stock_operation_receipts` and verify schema parity. The
+movement and receipt are written in the same transaction as the stock level.
+Existing movements retain their original `occurredAt` and `created_at` values.
+
+
+## Composing the stock recipe
+
+The `inventory.stock` recipe offers `@happyvertical/smrt-inventory:stock` v1.
+It maps `receive`, `correct`, `issue`, `reserve`, and `fulfill` to the shipped
+`postReceipt`, `postCorrection`, `postIssue`, `postReservation`, and
+`postFulfillment` operations. `inventoryStockRecipeSurface({ resolveActorProfileId })`
+mounts them with individual `inventory.stock.*` permissions. The host resolves
+a trusted Profile ID for the authenticated principal and active tenant. The
+command schemas take canonical package IDs and accept business source
+attribution, effective time, reason, and note.
+
+`postIssue` deducts available stock immediately. `postReservation` holds
+available stock for an explicit source type and ID. `postFulfillment` takes
+that source, the reservation operation ID, and the full reserved quantity.
+It checks tenant, SKU, location, lot, source, and quantity against the original
+reservation and consumes it once. It rejects a partial fulfillment or another
+operation ID attempting to fulfill the same reservation. Exact retries return
+the committed movement. Use dedicated locations for legacy pooled allocations
+if both workflows are installed. A mounted correction can target available,
+work-in-progress, quality hold, and damaged stock.
+
+When composing with another recipe, pass `requireTransaction: true` and return
+the SDK transaction handle from the host's `database()`. The Inventory
+operation joins that connection through a savepoint. Let a failing participant
+abort the outer business transaction. Standalone mounts can use the root
+database and each command starts its own transaction. The existing operation
+receipt migration covers these operations.

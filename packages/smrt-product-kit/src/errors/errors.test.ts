@@ -309,7 +309,8 @@ describe('golden payload (real SDK, fake transport)', () => {
     });
     Sentry.addBreadcrumb({ message: 'click #pay', category: 'ui.click' });
     Sentry.setUser({ id: 'u-2', email: 'other@example.invalid' });
-    createHandleClientError(reporter)({
+    const capturedAt = Date.now() / 1000;
+    const { errorId } = createHandleClientError(reporter)({
       error: new Error('card 4242 declined'),
       status: 500,
       message: '',
@@ -321,7 +322,14 @@ describe('golden payload (real SDK, fake transport)', () => {
     for (const key of ['request', 'user', 'breadcrumbs', 'contexts', 'extra']) {
       expect(payload).not.toHaveProperty(key);
     }
-    const serialised = JSON.stringify(payload);
+    expect(payload).toHaveProperty('exception.values.0.value', '[redacted]');
+    // SDK-generated values can coincidentally contain the synthetic card digits.
+    const { event_id: eventId, timestamp, ...content } = payload;
+    expect(errorId).toMatch(/^[a-f0-9]{32}$/);
+    expect(eventId).toBe(errorId);
+    expect(timestamp).toBeGreaterThanOrEqual(capturedAt - 1);
+    expect(timestamp).toBeLessThanOrEqual(Date.now() / 1000 + 1);
+    const serialised = JSON.stringify(content);
     for (const leak of ['other@example', 'click #pay', '4242']) {
       expect(serialised).not.toContain(leak);
     }

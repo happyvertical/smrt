@@ -952,6 +952,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Nothing connected yet.',
     },
     {
+      key: 'ui.connect_ai.ollama_saved',
+      locale: 'en',
+      template: 'Ollama is configured on this computer.',
+    },
+    {
       key: 'ui.connect_ai.open_sign_in',
       locale: 'en',
       template: 'Open the ChatGPT sign-in page',
@@ -1098,6 +1103,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.use_key',
       locale: 'en',
       template: 'Use my API key',
+    },
+    {
+      key: 'ui.connect_ai.use_ollama',
+      locale: 'en',
+      template: 'Use Ollama',
     },
     {
       key: 'ui.connect_ai.waiting',

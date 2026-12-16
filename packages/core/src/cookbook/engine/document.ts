@@ -17,6 +17,7 @@ import {
   DEFAULT_THEME_PRESETS,
 } from './defaults.js';
 import { buildNav, findModel } from './nav.js';
+import { recipeRelationshipsIssue } from './relationship-validation.js';
 import type {
   Diagnostic,
   EngineCatalog,
@@ -631,6 +632,41 @@ export function diagnose(
         `recipes[${i}]`,
         `Unknown recipe "${id}".`,
       );
+  }
+  const relationshipIds = new Set<string>();
+  for (const recipe of catalog.recipes) {
+    if (!doc.recipes.includes(recipe.id) || recipe.relationships === undefined)
+      continue;
+    const path = `recipes.${recipe.id}.relationships`;
+    const issue = recipeRelationshipsIssue(
+      recipe.relationships,
+      recipe.relationshipPackage,
+    );
+    if (issue || !recipe.relationshipPackage) {
+      add(
+        'error',
+        'invalid_recipe_relationships',
+        path,
+        issue ?? 'A relationship recipe needs declaring package provenance.',
+      );
+    }
+    if (
+      relationshipIds.has(recipe.id) ||
+      catalog.recipes.some(
+        (other) =>
+          other !== recipe &&
+          other.id === recipe.id &&
+          other.relationships === undefined,
+      )
+    ) {
+      add(
+        'error',
+        'duplicate_recipe_relationships',
+        path,
+        'More than one catalog recipe uses this executable recipe id.',
+      );
+    }
+    relationshipIds.add(recipe.id);
   }
   const closure = new Set(withRequirements(doc.recipes, byId));
   for (const id of closure) {

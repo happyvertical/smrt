@@ -1,14 +1,35 @@
 import { createCookbookApplication } from '@happyvertical/smrt-template-sveltekit/host/server';
 import { collectionDefinitions } from '@smrt/web';
 import { app, explicitComposition } from 'virtual:smrt-cookbook-app';
-import { activationLoaders, activationManifest } from './smrt-register';
 import { name } from '../../../package.json';
+import { createNativeRecipes, nativeStorageModels } from './native-recipes.js';
+import { activationLoaders, activationManifest } from './smrt-register';
 import './settings-registry';
 
-export const host = createCookbookApplication({
+const nativeRecipes = explicitComposition
+  ? undefined
+  : await createNativeRecipes(async (tenantId, recipeId, bindingId, tx) =>
+      host.recipeSurfaces?.bindingSettings(tenantId, recipeId, bindingId, tx),
+    );
+
+export const host: ReturnType<typeof createCookbookApplication> = createCookbookApplication({
   packageName: name,
+  app,
   onboarding: !explicitComposition,
-  ...(explicitComposition ? { app, compiledCollections: Object.values(collectionDefinitions) } : {}),
-  lazyActivation: { manifest: activationManifest, loaders: activationLoaders, scope: name },
+  ...(explicitComposition && { compiledCollections: Object.values(collectionDefinitions) }),
+  lazyActivation: {
+    manifest: activationManifest,
+    loaders: activationLoaders,
+    scope: name,
+    ...(nativeRecipes && {
+      alwaysOn: [
+        ...Object.keys(activationManifest.models).filter((id) =>
+          /^@happyvertical\/smrt-(users|profiles|tenancy|chat|approvals|preferences|inference|secrets|jobs|languages):/.test(id),
+        ),
+        ...nativeStorageModels,
+      ],
+    }),
+  },
+  nativeRecipes,
 });
 export const runtime = host.runtime;

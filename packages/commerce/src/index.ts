@@ -237,6 +237,20 @@ export {
 } from './historical-customer-funds.js';
 export type * from './historical-customer-funds-types.js';
 export {
+  commerceHistoricalSalesPermissions,
+  getHistoricalSale,
+  type HistoricalSaleAmountBasis,
+  type HistoricalSaleInput,
+  type HistoricalSaleLine,
+  type HistoricalSaleReceipt,
+  type HistoricalSaleSummary,
+  type HistoricalSalesScope,
+  historicalSaleAmountFromUnitPrice,
+  listHistoricalSales,
+  recordHistoricalSale,
+  reportHistoricalSales,
+} from './historical-sales-log.js';
+export {
   getHistoricalSalesMoney,
   readHistoricalSalesLines,
   recordHistoricalSalesMoney,
@@ -339,6 +353,7 @@ export {
   type AccountingPaymentSyncStatus,
   type AccountingReadbackStatus,
 } from './models/AccountingSyncRecords.js';
+export { CommerceOrderAction } from './models/CommerceOrderAction.js';
 export {
   HistoricalCustomerFunds,
   type HistoricalCustomerFundsOptions,
@@ -347,6 +362,10 @@ export {
   HistoricalCustomerFundsAllocation,
   type HistoricalCustomerFundsAllocationOptions,
 } from './models/HistoricalCustomerFundsAllocation.js';
+export {
+  HistoricalSale,
+  HistoricalSaleSourceRow,
+} from './models/HistoricalSale.js';
 // Exact original issued-sales money and immutable source line identities.
 export {
   HistoricalSalesLine,
@@ -439,6 +458,15 @@ export {
   type TaxRoundingScope,
 } from './money.js';
 export * from './observed-purchase-price.js';
+export * from './order-actions.js';
+export {
+  type CommerceStockLocationValidator,
+  normalizeCommerceStockBindingSettings,
+  validateCommerceStockBindingSettings,
+} from './order-stock-binding.js';
+export { commerceStockForms } from './order-stock-forms.js';
+export * from './order-stock-recipes.js';
+export * from './order-stock-surface.js';
 export {
   loadOrdinaryCreditAccountingSnapshot,
   type OrdinaryCreditReviewScope,
@@ -508,8 +536,14 @@ export {
 export {
   AgreementsRecipe,
   CustomersRecipe,
+  commerceStockProtectedModelIds,
+  commerceStockRelationshipRegistrations,
+  commerceVendorRelationshipRegistrations,
+  commerceVendorSetupOperation,
+  commerceVendorSetupProtectedModels,
   EstimatesRecipe,
   FulfillmentRecipe,
+  HistoricalSalesRecipe,
   InvoicingRecipe,
   LeasesRecipe,
   LicensesRecipe,
@@ -647,3 +681,5 @@ export {
   type UpgradeCommerceMoneyOptions,
   upgradeCommerceMoney,
 } from './upgrade/money-v2.js';
+export { commerceVendorRecipeSurface } from './vendor-setup.js';
+export { commerceVendorSetupForms } from './vendor-setup-forms.js';

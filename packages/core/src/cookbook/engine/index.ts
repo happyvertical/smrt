@@ -19,5 +19,6 @@ export {
   localizeRecipeDefinition,
 } from './localize.js';
 export { buildNav, navItemId } from './nav.js';
+export * from './relationships.js';
 export * from './schemas.js';
 export * from './types.js';

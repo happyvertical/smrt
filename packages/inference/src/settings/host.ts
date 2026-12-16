@@ -33,6 +33,7 @@ import {
   type InferenceSecretStore,
   registerUserInferenceResolver,
   type UserInferenceResolver,
+  type UserInferenceResolverOptions,
 } from '../resolver.js';
 import type { InferenceOverrideAuthorizer } from './override-service.js';
 import { createInferenceOverrideResolver } from './resolver.js';
@@ -48,6 +49,8 @@ export interface InferenceSettingsHostOptions {
    * (null off the local profile).
    */
   masterKeyProvider?: SecretMasterKeyProvider;
+  /** An opt-in preference scoped to the host's verified local owner. */
+  readLocalSelection?: UserInferenceResolverOptions['readLocalSelection'];
   /** Database options of the `InferenceOverride` collection. */
   overrides: () => SmrtClassOptions;
   /**
@@ -131,6 +134,7 @@ export function createInferenceSettingsHost(
     resolver ??= createUserInferenceResolver({
       secrets: lazySecrets,
       fallback: createInferenceOverrideResolver({ db: options.overrides }),
+      readLocalSelection: options.readLocalSelection,
     });
     return resolver;
   };

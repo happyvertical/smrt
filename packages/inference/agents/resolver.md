@@ -40,6 +40,14 @@ order), `fallback`, the app `inference` block, then the configured client
   `request.userId === null` (core `resolveInferenceTarget({ userId: null })`)
   skips the user layer for clients shared beyond one user (agents); a string
   `userId` is ignored.
+- **Local owner preference.** A host can supply `readLocalSelection` to
+  `createInferenceSettingsHost()` or `createUserInferenceResolver()`. The
+  callback runs for the verified ambient user in the active tenant. It can
+  select a keyless single-model target on an approved loopback endpoint or
+  turn inference off before the resolver reads the vault. An incomplete
+  local selection reports `unconfigured`. Returning `undefined` uses the
+  stored binding order above. A request naming a different user or asking
+  for the tenant layer skips the callback.
 - **Cache.** Decrypted layers per `(tenantId, userId)` for `ttlMs` (30 s);
   failed loads are evicted. `write(level, config)` / `remove(level)` store
   for the current principal and invalidate; `invalidate()` takes all, one

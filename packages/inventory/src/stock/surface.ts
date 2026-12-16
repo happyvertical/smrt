@@ -1,0 +1,199 @@
+import type { DatabaseConfig } from '@happyvertical/smrt-core';
+import {
+  createOperationSurface,
+  type OperationContext,
+  OperationError,
+  type OperationSurfaceOptions,
+  type RecipeSurfaceDefinition,
+} from '@happyvertical/smrt-core/operation-surface';
+import {
+  getCurrentTenant,
+  isSystemContext,
+  withTenant,
+} from '@happyvertical/smrt-tenancy';
+import { isTransactionHandle } from '@happyvertical/sql/query';
+import { LotMismatchError, LotNotFoundError } from '../services/lot-errors.js';
+import {
+  createStockService,
+  InsufficientStockError,
+  type StockCorrectionInput,
+  type StockFulfillmentInput,
+  type StockIssueInput,
+  StockOperationConflictError,
+  StockPostingTargetError,
+  StockPostingValidationError,
+  type StockReceiptInput,
+  StockReservationConflictError,
+  type StockReservationInput,
+  StockTransactionRequiredError,
+} from '../services/StockService.js';
+import { setupStockLocation } from './location-setup.js';
+import {
+  INVENTORY_STOCK_OPERATIONS,
+  type InventoryStockOperationName,
+} from './operations.js';
+
+export interface InventoryStockRecipeOptions {
+  /** Resolve the trusted principal's Profile ID. No ID in the payload is used. */
+  resolveActorProfileId: (
+    context: OperationContext,
+    db: DatabaseConfig,
+  ) => string | null | Promise<string | null>;
+  /** Require a host-owned transaction handle for a composed participant. */
+  requireTransaction?: boolean;
+}
+
+export interface InventoryStockSurfaceOptions
+  extends InventoryStockRecipeOptions,
+    Pick<
+      OperationSurfaceOptions<InventoryStockOperationName>,
+      'permit' | 'around' | 'runScoped'
+    > {
+  database: () => DatabaseConfig | Promise<DatabaseConfig>;
+}
+
+export function createInventoryStockSurface(
+  options: InventoryStockSurfaceOptions,
+) {
+  return createOperationSurface<InventoryStockOperationName>({
+    operations: INVENTORY_STOCK_OPERATIONS,
+    permit: options.permit,
+    around: options.around,
+    runScoped: options.runScoped,
+    async run(name, context, input) {
+      const active = getCurrentTenant();
+      if (
+        isSystemContext() ||
+        (active && active.tenantId !== context.tenantId)
+      ) {
+        throw new OperationError(
+          'forbidden',
+          'Stock operation is outside the active tenant.',
+        );
+      }
+      if (name === 'setupLocation') {
+        if (
+          context.actor.type !== 'user' ||
+          (active?.userId && active.userId !== context.actor.id)
+        )
+          throw new OperationError(
+            'forbidden',
+            'Location setup needs a permitted owner.',
+          );
+        return withTenant(
+          { tenantId: context.tenantId, userId: context.actor.id },
+          async () => ({
+            ...(await setupStockLocation(
+              await options.database(),
+              context,
+              input,
+            )),
+          }),
+        );
+      }
+      return withTenant({ tenantId: context.tenantId }, async () => {
+        const db = await options.database();
+        if (options.requireTransaction && !isTransactionHandle(db)) {
+          throw new OperationError(
+            'unavailable',
+            'The host did not supply an active stock transaction.',
+          );
+        }
+        const actorProfileId = await options.resolveActorProfileId(context, db);
+        if (!actorProfileId?.trim()) {
+          throw new OperationError(
+            'forbidden',
+            'The stock operation requires an attributed profile.',
+          );
+        }
+        const stock = await createStockService({ db });
+        const posting = { ...input, actorProfileId };
+        try {
+          switch (name) {
+            case 'postReceipt':
+              return {
+                ...(await stock.postReceipt(
+                  posting as unknown as StockReceiptInput,
+                )),
+              };
+            case 'postCorrection':
+              return {
+                ...(await stock.postCorrection(
+                  posting as unknown as StockCorrectionInput,
+                )),
+              };
+            case 'postIssue':
+              return {
+                ...(await stock.postIssue(
+                  posting as unknown as StockIssueInput,
+                )),
+              };
+            case 'postReservation':
+              return {
+                ...(await stock.postReservation(
+                  posting as unknown as StockReservationInput,
+                )),
+              };
+            case 'postFulfillment':
+              return {
+                ...(await stock.postFulfillment(
+                  posting as unknown as StockFulfillmentInput,
+                )),
+              };
+          }
+        } catch (error) {
+          if (error instanceof StockPostingValidationError)
+            throw new OperationError('invalid', error.message);
+          if (
+            error instanceof StockPostingTargetError ||
+            error instanceof LotNotFoundError ||
+            error instanceof LotMismatchError
+          ) {
+            throw new OperationError(
+              'not_found',
+              'Stock item, location, or lot is unavailable in this tenant.',
+            );
+          }
+          if (error instanceof InsufficientStockError)
+            throw new OperationError(
+              'conflict',
+              'Insufficient stock for this operation.',
+            );
+          if (
+            error instanceof StockOperationConflictError ||
+            error instanceof StockReservationConflictError
+          ) {
+            throw new OperationError('conflict', error.message);
+          }
+          if (error instanceof StockTransactionRequiredError)
+            throw new OperationError('unavailable', error.message);
+          throw error;
+        }
+      });
+    },
+  });
+}
+
+export function inventoryStockRecipeSurface(
+  options: InventoryStockRecipeOptions,
+): RecipeSurfaceDefinition {
+  return {
+    recipeId: 'inventory.stock',
+    operations: INVENTORY_STOCK_OPERATIONS,
+    permissions: INVENTORY_STOCK_OPERATIONS.map(
+      ({ permission, description }) => ({
+        slug: permission,
+        name: description,
+        description,
+        category: 'inventory',
+      }),
+    ),
+    async create(host, hooks) {
+      return createInventoryStockSurface({
+        ...options,
+        ...hooks,
+        database: async () => (await host.database()) as DatabaseConfig,
+      });
+    },
+  };
+}

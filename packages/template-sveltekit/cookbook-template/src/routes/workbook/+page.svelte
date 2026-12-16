@@ -1,0 +1,225 @@
+<script lang="ts">
+import { page } from '$app/state';
+import { CurrencyDisplay } from '@happyvertical/smrt-ui/display';
+import { FormGroup, Input } from '@happyvertical/smrt-ui/forms';
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { Button } from '@happyvertical/smrt-ui/ui';
+import { M } from '../../lib/i18n/cookbook.js';
+import WorkbookFields from './workbook-fields.svelte';
+import type { PageProps } from './$types';
+
+let { data, form }: PageProps = $props();
+const i18n = useI18n();
+const { t } = i18n;
+const values = $derived(form?.values ?? data.values);
+const review = $derived(form?.review ?? (!data.upload && !data.refreshing ? data.saved?.review : undefined));
+const openingOn = $derived(form?.values?.openingOn ?? data.saved?.openingOn);
+const reviewingSaved = $derived(!data.upload && !data.refreshing && !!data.saved);
+const canSave = $derived(!!form?.review && !!form.canSave && !!form.digest);
+const fileName = $derived(data.upload?.filename);
+const number = $derived(new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 6 }));
+const common = $derived([
+  { key: 'quantity', label: t(M['cookbook.workbook.quantity']), required: true },
+  { key: 'unit', label: t(M['cookbook.workbook.unit']), question: t(M['cookbook.workbook.unit_question']), required: true, alternative: t(M['cookbook.workbook.fixed_value']) },
+  { key: 'productKey', label: t(M['cookbook.workbook.productKey']) },
+  { key: 'sku', label: t(M['cookbook.workbook.sku']) },
+]);
+const openingFields = $derived([
+  { key: 'product', label: t(M['cookbook.workbook.product']), required: true },
+  ...common,
+  { key: 'rowKey', label: t(M['cookbook.workbook.rowKey']) },
+  { key: 'location', label: t(M['cookbook.workbook.location']), question: t(M['cookbook.workbook.location_question']), required: true, alternative: t(M['cookbook.workbook.fixed_value']) },
+]);
+const salesFields = $derived([
+  { key: 'product', label: t(M['cookbook.workbook.product']), question: t(M['cookbook.workbook.sale_product_hint']) },
+  ...common,
+  { key: 'rowKey', label: t(M['cookbook.workbook.sale_row_key']), question: t(M['cookbook.workbook.sale_row_key_hint']) },
+  { key: 'date', label: t(M['cookbook.workbook.date']), required: true },
+  { key: 'unitPrice', label: t(M['cookbook.workbook.unitPrice']), required: true },
+  { key: 'lineTotal', label: t(M['cookbook.workbook.lineTotal']) },
+  { key: 'currency', label: t(M['cookbook.workbook.currency']), question: t(M['cookbook.workbook.currency_question']), required: true, alternative: t(M['cookbook.workbook.fixed_value']) },
+  { key: 'transaction', label: t(M['cookbook.workbook.transaction']), question: t(M['cookbook.workbook.transaction_hint']), required: true, alternative: t(M['cookbook.workbook.one_row_one_sale']) },
+  { key: 'counterparty', label: t(M['cookbook.workbook.counterparty']) },
+  { key: 'location', label: t(M['cookbook.workbook.sale_location']) },
+]);
+const regions = $derived((data.upload?.regions ?? []).map((region) => ({
+  key: region.key,
+  label: t(M['cookbook.workbook.region'], { sheet: region.sheet, row: region.headerRow }),
+  columns: region.columns.map(({ column, header }) => ({
+    value: String(column),
+    label: [t(M['cookbook.workbook.column'], { column }), header].filter(Boolean).join(' · '),
+  })),
+})));
+
+function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
+  const query = new URLSearchParams(page.url.search);
+  for (const key of query.keys()) if (key.startsWith('/')) query.delete(key);
+  return '/workbook?' + (query.size ? query + '&' : '') + '/' + name;
+}
+</script>
+
+<svelte:head><title>{t(M['cookbook.workbook.title'])}</title></svelte:head>
+
+<main class="workbook">
+  <div class="actions">
+    <Button href={data.backHref} variant="ghost">{t(M[data.backHref === '/onboarding' ? 'cookbook.workbook.back_setup' : 'cookbook.workbook.back_operations'])}</Button>
+    {#if data.upload || data.saved}<Button href="/workbook" variant="ghost">{t(M['cookbook.workbook.upload_another'])}</Button>{/if}
+  </div>
+  <h1>{t(M['cookbook.workbook.title'])}</h1>
+
+  {#if form?.message}
+    <p role="alert">{form.message}</p>
+    {#if form.showSavedImports}<a href="/workbook#saved-imports">{t(M['cookbook.workbook.previous'])}</a>{/if}
+  {:else if form?.invalidFile}
+    <p role="alert">{t(M['cookbook.workbook.upload_invalid'])}</p>
+  {:else if form?.tooLarge}
+    <p role="alert">{t(M['cookbook.workbook.file_limit'])}</p>
+  {:else if form?.missingRole}
+    <p role="alert">{t(M['cookbook.workbook.select_roles'])}</p>
+  {:else if form?.reviewFailed}
+    <p role="alert">{t(M['cookbook.workbook.review_failed'])}</p>
+  {:else if form?.applyFailed}
+    <p role="alert">{t(M['cookbook.workbook.apply_failed'])}</p>
+  {:else if form?.mustFinishSetup}
+    <p role="alert">{t(M['cookbook.workbook.finish_saved_setup'])}</p>
+  {:else if data.expired || form?.expired}
+    <p role="alert">{t(M['cookbook.workbook.expired'])}</p>
+  {/if}
+
+  {#if fileName}<p>{t(M['cookbook.workbook.sample_file'], { name: fileName })}</p>{/if}
+  {#if data.upload?.priorHref}
+    <section class="review">
+      <p>{t(M['cookbook.workbook.prior_import'])}</p>
+      <Button href={data.upload.priorHref} variant="secondary">{t(M['cookbook.workbook.open_saved_import'])}</Button>
+    </section>
+  {/if}
+  {#if !data.upload && !reviewingSaved}
+    <p>{t(M['cookbook.workbook.upload_description'])}</p>
+    <form method="POST" enctype="multipart/form-data" action={post('inspect')} class="upload">
+      <FormGroup label={t(M['cookbook.workbook.file'])} required>
+        <Input name="workbook" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required interaction={false} />
+      </FormGroup>
+      <Button type="submit">{t(M['cookbook.workbook.inspect'])}</Button>
+    </form>
+  {/if}
+
+  {#if review}
+    <section class="review">
+      <h2>{t(M['cookbook.workbook.review'])}</h2>
+      {#if data.catalog[review.cookbookId]}<p>{t(M['cookbook.workbook.catalog_name'], { name: data.catalog[review.cookbookId] })}</p>{/if}
+      {#if review.summary.openingRows}
+        <h3>{t(M['cookbook.workbook.opening_rows'], { count: review.summary.openingRows })}</h3>
+        {#if review.zeroOpeningRows}<p>{t(M['cookbook.workbook.zero_opening'], { count: review.zeroOpeningRows })}</p>{/if}
+        {#if openingOn}<p>{t(M['cookbook.workbook.opening_date'])} · {openingOn}</p>{/if}
+        <ul>
+          {#each review.opening as row (JSON.stringify([row.location, row.unit]))}
+            <li>{t(M['cookbook.workbook.stock_total'], { location: row.location, quantity: number.format(row.quantity), unit: row.unit })}</li>
+          {/each}
+        </ul>
+        <details>
+          <summary>{t(M['cookbook.workbook.sample_stock'])}</summary>
+          <ul>
+            {#each review.stockSample as row (row.row)}
+              <li>{row.product} · {t(M['cookbook.workbook.stock_total'], { location: row.location, quantity: number.format(row.quantity), unit: row.unit })}</li>
+            {/each}
+          </ul>
+        </details>
+      {/if}
+      {#if review.summary.saleLines}
+        <h3>{t(M['cookbook.workbook.sale_rows'], { count: review.summary.saleLines })}</h3>
+        <p>{t(M['cookbook.workbook.sales_effect'])}</p>
+        {#if review.dates[0] && review.dates[1]}<p>{review.dates[0]} – {review.dates[1]}</p>{/if}
+        {#if review.groupBy && 'mode' in review.groupBy && review.groupBy.mode === 'buyer-date'}
+          <p>{t(M['cookbook.workbook.grouped_buyers'], { buyers: review.groupBy.buyers.join(', ') })}</p>
+        {:else}
+          <p>{t(M[review.groupBy && 'mode' in review.groupBy ? 'cookbook.workbook.rows_as_sales' : 'cookbook.workbook.group_by_column'])}</p>
+        {/if}
+        <ul>
+          {#each review.sales as sale (sale.currency)}
+            <li>{sale.currency} · <CurrencyDisplay amount={sale.amountMinor} currency={sale.currency} unit="cents" /> · {t(M['cookbook.workbook.sale_count'], { count: sale.saleCount })}</li>
+          {/each}
+        </ul>
+        <details>
+          <summary>{t(M['cookbook.workbook.sample_sales'])}</summary>
+          <ul>
+            {#each review.salesSample as row (row.row)}
+              <li>{row.date} · {row.product} · {number.format(row.quantity)} {row.unit} · {row.currency} <CurrencyDisplay amount={row.amountMinor} currency={row.currency} unit="cents" /></li>
+            {/each}
+          </ul>
+        </details>
+      {/if}
+      {#if reviewingSaved && data.saved?.applied}
+        <p role="status">{t(M['cookbook.workbook.applied'])}</p>
+        {#if data.canOpenRecords}
+          <div class="actions">
+            {#if review.summary.openingRows}<Button href="/m/inventory/StockMovement">{t(M['cookbook.workbook.view_stock'])}</Button>{/if}
+            {#if review.summary.saleLines}<Button href="/historical-sales">{t(M['cookbook.workbook.view_sales'])}</Button>{/if}
+            {#if data.refreshHref}<Button href={data.refreshHref} variant="secondary">{t(M['cookbook.workbook.refresh'])}</Button>{/if}
+          </div>
+        {:else}
+          <p>{t(M['cookbook.workbook.finish_applied_setup'])}</p>
+          <Button href={data.onboardingHref}>{t(M['cookbook.workbook.continue_setup'])}</Button>
+        {/if}
+      {:else if reviewingSaved && !data.setupComplete}
+        <p>{t(M['cookbook.workbook.finish_saved_setup'])}</p>
+        <Button href={data.onboardingHref}>{t(M['cookbook.workbook.continue_setup'])}</Button>
+      {:else if reviewingSaved && (data.saved?.canApply || data.saved?.canReconfirm)}
+        <p>{t(M[data.saved.canApply ? 'cookbook.workbook.confirm_help' : 'cookbook.workbook.reconfirm_help'])}</p>
+        <form method="POST" action={post('apply')}>
+          <input type="hidden" name="digest" value={data.saved.digest} />
+          <Button type="submit">{t(M['cookbook.workbook.approve'])}</Button>
+        </form>
+      {:else if reviewingSaved && data.refreshHref}
+        <p>{t(M[data.saved?.refreshReason === 'counterparty' ? 'cookbook.workbook.refresh_counterparties' : 'cookbook.workbook.review_changed'])}</p>
+        <Button href={data.refreshHref}>{t(M[data.saved?.refreshReason === 'counterparty' ? 'cookbook.workbook.reupload_original' : 'cookbook.workbook.refresh'])}</Button>
+      {:else if canSave}
+        <form method="POST" action={post('save')}>
+          {#each Object.entries(values) as [name, value] (name)}
+            <input type="hidden" {name} {value} />
+          {/each}
+          <input type="hidden" name="digest" value={form?.digest} />
+          <Button type="submit">{t(M['cookbook.workbook.save_review'])}</Button>
+        </form>
+      {:else}
+        <p>{t(M['cookbook.workbook.apply_prerequisite'])}</p>
+        <Button href={data.onboardingHref}>{t(M[data.setupComplete ? 'cookbook.workbook.open_cookbook' : 'cookbook.workbook.continue_setup'])}</Button>
+      {/if}
+    </section>
+  {/if}
+
+  {#if data.upload}
+    {#if regions.length}
+      <p>{t(M['cookbook.workbook.mapping_hint'])}</p>
+      <form method="POST" action={post('preview')} class="mapping">
+        <WorkbookFields role="opening" label={t(M['cookbook.workbook.opening'])} {regions} fields={openingFields} {values} />
+        <WorkbookFields role="sales" label={t(M['cookbook.workbook.sales'])} {regions} fields={salesFields} {values} buyers={form?.buyerChoices} loadBuyersHref={post('buyers')} />
+        <Button type="submit">{t(M['cookbook.workbook.preview'])}</Button>
+      </form>
+    {:else}
+      <p>{t(M['cookbook.workbook.region_empty'])}</p>
+    {/if}
+  {/if}
+  {#if data.refreshing && data.detailHref}<Button href={data.detailHref} variant="ghost">{t(M['cookbook.workbook.reopen'])}</Button>{/if}
+  {#if data.listing}
+    <section id="saved-imports" aria-labelledby="saved-imports-heading">
+      <h2 id="saved-imports-heading">{t(M['cookbook.workbook.previous'])}</h2>
+      {#if data.previous.length}
+        <ul>
+          {#each data.previous as item (item.href)}
+            <li><a href={item.href}>{item.label}</a> · {t(M[item.applied ? 'cookbook.workbook.applied' : 'cookbook.workbook.saved'])}</li>
+          {/each}
+        </ul>
+      {:else}
+        <p>{t(M['cookbook.workbook.previous_empty'])}</p>
+      {/if}
+    </section>
+  {/if}
+</main>
+
+<style>
+  .workbook { display: grid; gap: var(--smrt-spacing-4); margin: var(--smrt-spacing-4); max-inline-size: 58rem; }
+  .workbook h1, .workbook h2, .workbook h3, .workbook p { margin: 0; }
+  .actions { display: flex; flex-wrap: wrap; gap: var(--smrt-spacing-3); }
+  .mapping, .review, .upload { display: grid; gap: var(--smrt-spacing-3); justify-items: start; }
+  .mapping { justify-items: stretch; }
+</style>

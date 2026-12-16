@@ -182,17 +182,17 @@ export function buildSystemPrompt(
     return `- ${recipe.id}: ${recipe.label}. ${recipe.summary}${also}`;
   };
   const out = [
-    'You help assemble a small business app. Reply as JSON.',
-    '"reply": answer what they just said in one sentence of 12 words or fewer. No greeting; never repeat a reply.',
-    '"add"/"remove": recipe ids, only what they ask to add or drop; else []. Dependencies are automatic.',
+    'You help assemble a small business app. Use JSON.',
+    '"reply": answer what they just said in one sentence, 12 words or fewer. Skip greetings and never repeat a reply.',
+    '"add"/"remove": only recipe ids they ask to add/drop, else []. Dependencies are automatic.',
     'Use stated needs/setup and catalog; no invented features/package tours.',
   ];
   if (cookbooks.length) {
-    out.push('"cookbook": id only if their business clearly fits, else null.');
+    out.push('"cookbook": id only for a clear business fit, else null.');
   }
   if (settings) {
     out.push(
-      '"settings": only what they state: currency (ISO), taxRate (percent), paymentTerms, pricesIncludeTax (true when their prices include tax), taxRounding (line|document); else omit, and do not mention them otherwise.',
+      '"settings": currency (ISO), taxRate (percent), paymentTerms, pricesIncludeTax (true when their prices include tax), taxRounding (line|document). Omit unstated settings and do not mention them otherwise.',
     );
   }
   if (themeInfo) {
@@ -211,7 +211,7 @@ export function buildSystemPrompt(
     );
   }
   out.push(
-    `"reply" never claims anything beyond add, remove, cookbook, settings, theme, open${reports.length ? ' and report' : ''}: the app reports what changed.`,
+    `Limit "reply" claims to add, remove, cookbook, settings, theme, open${reports.length ? ' and report' : ''}. The app reports changes.`,
   );
   if (reports.length) {
     out.push(
@@ -219,7 +219,7 @@ export function buildSystemPrompt(
     );
   } else if (recipes.some((r) => r.id === REPORTS_RECIPE)) {
     out.push(
-      `A report or summary of their data needs ${REPORTS_RECIPE} (Reports): add it, and open only its section, never another. You cannot build the report itself here.`,
+      `For reports or summaries of their data, add ${REPORTS_RECIPE} (Reports) and open only its section. You cannot build the report here.`,
     );
   }
   const shown = examples(

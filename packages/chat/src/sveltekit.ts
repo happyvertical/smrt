@@ -11,6 +11,10 @@ import {
   parseAssistantThreadContextScope,
   sanitizeAssistantThreadContextScope,
 } from './interface-messages.js';
+import {
+  boundLocalOllamaChat,
+  localOllamaContext,
+} from './local-ollama-context.js';
 import type {
   AssistantModelSelection,
   AssistantRunTypeOptions,
@@ -865,17 +869,26 @@ async function prepareConfiguredAssistantAI(
       }),
   );
   if (!resolved.options) throw notConfigured;
+  const localContext = localOllamaContext(resolved.resolution.target);
   // Imported per turn, as the dev routes do: mounting (and SvelteKit's
   // build-time route analysis) never loads a provider SDK.
   const { getAI } = await import('@happyvertical/ai');
-  const selectedModel = context.selection?.model;
+  const selectedModel = localContext?.model ?? context.selection?.model;
   const options = {
     ...resolved.options,
+    ...(localContext
+      ? {
+          contextLength: localContext.contextLength,
+          strictContext: localContext.strictContext,
+          rejectRedirects: localContext.rejectRedirects,
+        }
+      : {}),
     ...(selectedModel
       ? { model: selectedModel, defaultModel: selectedModel }
       : {}),
   };
   if (
+    !localContext &&
     !resolved.bound &&
     (!selectedModel ||
       inferenceTargetKind(resolved.resolution.target) !== 'single')
@@ -893,10 +906,29 @@ async function prepareConfiguredAssistantAI(
       ? { provider, ...(typeof model === 'string' ? { model } : {}) }
       : undefined;
   let record = resolved.options.onUsage as AiUsageRecorder;
-  const ai = await getAI({
+  const sdkClient = await getAI({
     ...options,
-    onUsage: (event: unknown) => record(event),
+    onUsage: (event: unknown) => {
+      if (
+        localContext &&
+        event &&
+        typeof event === 'object' &&
+        'model' in event &&
+        event.model === localContext.wireModel
+      ) {
+        return record({ ...event, model: localContext.model });
+      }
+      return record(event);
+    },
   } as Parameters<typeof getAI>[0]);
+  const ai = localContext
+    ? await boundLocalOllamaChat(
+        sdkClient,
+        localContext,
+        resolved.options.contextLength,
+        resolved.options.maxTokens,
+      )
+    : sdkClient;
   routeConfiguredUsage.set(ai, (db) => {
     // SDK events join the active call on the turn's database. The settled
     // run then dispatches usage once, including to configured handlers.
@@ -1477,6 +1509,8 @@ export function mountAssistantRoutes(
         if (error instanceof AIProviderNotConfiguredError) safeLog(error);
         throw unavailable;
       }
+      if (error instanceof AssistantTurnUserError)
+        throw new AssistantRouteError(503, error.code, error.message);
       safeLog(error);
       throw new AssistantRouteError(
         503,

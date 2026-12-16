@@ -373,10 +373,33 @@ export function createNodeMeasureSeams(): MeasureSeams {
       // The runtime refuses a data path with a symlinked component, and
       // `/tmp` and `/var` are symlinks on macOS: use the real directory.
       const base = await fsp.realpath(tmpdir());
-      const path = await fsp.mkdtemp(join(base, 'smrt-desktop-measure-'));
+      const root = await fsp.mkdtemp(join(base, 'smrt-desktop-measure-'));
+      const path = join(root, 'data');
+      const appData = join(root, 'AppData', 'Roaming');
+      const localAppData = join(root, 'AppData', 'Local');
+      try {
+        await fsp.mkdir(path, { mode: 0o700 });
+        if (process.platform === 'win32') {
+          await fsp.mkdir(appData, { recursive: true, mode: 0o700 });
+          await fsp.mkdir(localAppData, { recursive: true, mode: 0o700 });
+        }
+      } catch (error) {
+        await fsp.rm(root, { recursive: true, force: true });
+        throw error;
+      }
       return {
         path,
-        dispose: () => fsp.rm(path, { recursive: true, force: true }),
+        environment: {
+          HOME: root,
+          USERPROFILE: root,
+          APPDATA: appData,
+          LOCALAPPDATA: localAppData,
+          XDG_DATA_HOME: join(root, '.local', 'share'),
+          XDG_STATE_HOME: join(root, '.local', 'state'),
+          XDG_CONFIG_HOME: join(root, '.config'),
+          XDG_CACHE_HOME: join(root, '.cache'),
+        },
+        dispose: () => fsp.rm(root, { recursive: true, force: true }),
       };
     },
     diskUsage,

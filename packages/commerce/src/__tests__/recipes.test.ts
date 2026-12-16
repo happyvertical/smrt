@@ -8,8 +8,13 @@ import { ContractLineItem } from '../models/ContractLineItem.js';
 import { Customer } from '../models/Customer.js';
 import { Vendor } from '../models/Vendor.js';
 import {
+  type CommerceStockRecipeId,
+  commerceStockRecipeSurface,
+} from '../order-stock-surface.js';
+import {
   AgreementsRecipe,
   CustomersRecipe,
+  commerceStockRelationshipRegistrations,
   EstimatesRecipe,
   FulfillmentRecipe,
   InvoicingRecipe,
@@ -53,6 +58,50 @@ describe('commerce recipes (#3590)', () => {
       'commerce.licenses',
     ]);
     expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('registers every stock recipe operation and gives each recipe its own REST and CLI groups', () => {
+    const offers = commerceStockRelationshipRegistrations.offers;
+    expect(offers.map((offer) => offer.offerId)).toEqual([
+      'market-stock',
+      'warehouse-stock',
+      'purchase-stock',
+    ]);
+    const routes = new Set<string>();
+    const groups = new Set<string>();
+    for (const offer of offers) {
+      const surface = commerceStockRecipeSurface(
+        offer.recipeId as CommerceStockRecipeId,
+        async () => {
+          throw new Error('Cataloging routes does not load binding settings');
+        },
+        () => {
+          throw new Error('Cataloging routes does not validate a location');
+        },
+      );
+      expect(surface.operations.map((operation) => operation.name)).toEqual(
+        Object.values(offer.operations),
+      );
+      const group = `commerce-${offer.offerId}`;
+      expect(offer.interface).toBe(
+        `@happyvertical/smrt-commerce:${offer.offerId}`,
+      );
+      expect(offer.version).toBe(1);
+      for (const operation of surface.operations) {
+        expect(operation.http.path).toMatch(new RegExp(`^/${group}/`));
+        expect(operation.cli.command[0]).toBe(group);
+        routes.add(operation.http.path);
+        groups.add(operation.cli.command[0]);
+      }
+    }
+    expect(routes.size).toBe(7);
+    expect([...routes]).toEqual(
+      expect.arrayContaining([
+        '/commerce-market-stock/create-draft-order',
+        '/commerce-purchase-stock/create-draft-purchase-order',
+      ]),
+    );
+    expect(groups.size).toBe(3);
   });
 
   it('carries host metadata: section, group and alternatives', () => {

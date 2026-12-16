@@ -53,8 +53,9 @@ const mounts: ReturnType<typeof mount>[] = [];
 async function render(part: string, className?: string) {
   const target = document.createElement('div');
   document.body.append(target);
-  const store = createI18nContext(snapshot('en'));
-  mounts.push(mount(Harness, { target, props: { part, store, className } }));
+  const snapshots = { en: snapshot('en'), es: snapshot('es') };
+  const store = createI18nContext(snapshots.en);
+  mounts.push(mount(Harness, { target, props: { part, store, snapshots, className } }));
   await tick();
   return { target, store };
 }

@@ -58,8 +58,15 @@ export function createConnectAiClient(options: {
     connect: async (tool, signal) => {
       await call({ action: 'connect', tool }, signal);
     },
-    choose: async (engine, signal) => {
-      await call({ action: 'select', engine }, signal);
+    choose: async (engine, signal, localRevision) => {
+      await call(
+        {
+          action: 'select',
+          engine,
+          ...(localRevision === undefined ? {} : { localRevision }),
+        },
+        signal,
+      );
     },
     startChatGPT: (signal) => call({ action: 'chatgpt-start' }, signal),
     cancelChatGPT: async (signal) => {

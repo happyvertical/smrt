@@ -183,3 +183,87 @@ describe('createRecipeSurfaceMount', () => {
     );
   });
 });
+
+describe('native provider transport admission', () => {
+  const native = (name: string, entry: HostOperationDefinition) => {
+    const surface: RecipeSurfaceDefinition = {
+      recipeId: `demo.${name}`,
+      operations: [entry],
+      permissions: [],
+      create: async (_host, hooks) =>
+        createOperationSurface({
+          operations: [entry],
+          ...hooks,
+          run: async () => ({ name }),
+        }),
+    };
+    return {
+      surface,
+      packageName: `@demo/${name}`,
+      packageVersion: '1.0.0',
+      offerId: name,
+      contractId: `@demo/${name}:operations`,
+      contractVersion: 1,
+      operations: [entry.name],
+    };
+  };
+  const get = native('get', operations[0]);
+  const set = native('set', operations[1]);
+  const approvals = [get, set].map(({ surface, ...provider }) => ({
+    ...provider,
+    recipeId: surface.recipeId,
+  }));
+
+  it('routes full REST paths and CLI commands in either installed order', async () => {
+    for (const providers of [
+      [get, set],
+      [set, get],
+    ]) {
+      const mount = createRecipeSurfaceMount(runtime, {
+        providers,
+        approvalFor: () => approvals,
+      });
+      const callerLocals = {
+        ...locals,
+        permissions: ['demo.read', 'demo.write'],
+      };
+      expect(
+        await (
+          await mount.rest(request('demo-settings', { locals: callerLocals }))
+        ).json(),
+      ).toEqual({ name: 'get' });
+      expect(
+        await (
+          await mount.rest(
+            request('demo-settings/set', {
+              method: 'POST',
+              locals: callerLocals,
+            }),
+          )
+        ).json(),
+      ).toEqual({ name: 'set' });
+      const caller = { ...principal, permissions: callerLocals.permissions };
+      await expect(
+        mount.cli(['demo-settings', 'get'], caller),
+      ).resolves.toEqual({ name: 'get' });
+      await expect(
+        mount.cli(['demo-settings', 'set'], caller),
+      ).resolves.toEqual({ name: 'set' });
+    }
+  });
+
+  it('rejects genuinely duplicate REST, CLI, or MCP addresses', () => {
+    for (const duplicate of [
+      { ...operations[1], http: operations[0].http },
+      { ...operations[1], cli: operations[0].cli },
+      { ...operations[1], tool: operations[0].tool },
+    ]) {
+      expect(() =>
+        createRecipeSurfaceMount(runtime, {
+          providers: [get, native('duplicate', duplicate)],
+          approvalFor: () => approvals,
+        }),
+      ).toThrow('Duplicate recipe operation transport');
+    }
+  });
+});

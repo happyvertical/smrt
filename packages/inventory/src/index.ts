@@ -85,8 +85,14 @@ export {
   type StockLevelOptions,
   StockMovement,
   type StockMovementOptions,
+  StockOperationReceipt,
 } from './models/index.js';
-export { StockRecipe } from './recipes.js';
+export {
+  inventoryStockActivationModelIds,
+  inventoryStockProtectedModelIds,
+  inventoryStockSetupOperation,
+  StockRecipe,
+} from './recipes.js';
 // ─────────────────────────────────────────────────────────────────────────────
 // Services and dispatch-bus hook helpers (opt-in)
 // ─────────────────────────────────────────────────────────────────────────────
@@ -112,12 +118,35 @@ export {
   type LotServiceOptions,
   type ReceiveLotInput,
   type RecordUsageInput,
+  type StockCorrectionInput,
+  type StockFulfillmentInput,
+  type StockIssueInput,
   type StockMutationOptions,
+  StockOperationConflictError,
+  type StockPostingResult,
+  StockPostingTargetError,
+  StockPostingValidationError,
+  type StockReceiptInput,
+  StockReservationConflictError,
+  type StockReservationInput,
   StockService,
   type StockServiceOptions,
+  StockTransactionRequiredError,
   type TraceNode,
   type TraceOptions,
 } from './services/index.js';
+export { isActiveInventoryStockLocation } from './stock/binding-target.js';
+export { inventoryStockForms } from './stock/forms.js';
+export {
+  INVENTORY_STOCK_OPERATIONS,
+  type InventoryStockOperationName,
+} from './stock/operations.js';
+export {
+  createInventoryStockSurface,
+  type InventoryStockRecipeOptions,
+  type InventoryStockSurfaceOptions,
+  inventoryStockRecipeSurface,
+} from './stock/surface.js';
 // ─────────────────────────────────────────────────────────────────────────────
 // Shared types and enums
 // ─────────────────────────────────────────────────────────────────────────────

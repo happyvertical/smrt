@@ -28,6 +28,10 @@ export interface ConnectAiState {
     account?: { label: string };
   };
   apiReady: boolean;
+  /** A ready, owner-configured keyless local API engine. */
+  apiLocalProvider?: 'ollama';
+  /** Opaque revision of the local target shown for this explicit choice. */
+  apiLocalRevision?: string;
   /**
    * A hosted deployment: the server has no CLI to find and no browser to sign
    * in with, so only the owner's own API key is offered (no ChatGPT row, no
@@ -60,7 +64,11 @@ export interface ConnectAiClient {
   }>;
   /** Compact hosts may project their own fixed, key-free transport errors. */
   errorMessage?(error: unknown): string;
-  choose(engine: InferenceEngineId, signal?: AbortSignal): Promise<void>;
+  choose(
+    engine: InferenceEngineId,
+    signal?: AbortSignal,
+    localRevision?: string,
+  ): Promise<void>;
   startChatGPT(signal?: AbortSignal): Promise<{ authorizationUrl?: string }>;
   cancelChatGPT?(signal?: AbortSignal): Promise<void>;
   signOutChatGPT(signal?: AbortSignal): Promise<void>;

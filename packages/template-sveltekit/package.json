@@ -23,6 +23,11 @@
       "import": "./dist/host/generate.js",
       "default": "./dist/host/generate.js"
     },
+    "./host/workbook": {
+      "types": "./dist/host/workbook.d.ts",
+      "import": "./dist/host/workbook.js",
+      "default": "./dist/host/workbook.js"
+    },
     "./host/preferences": {
       "types": "./dist/host/preferences.d.ts",
       "import": "./dist/host/preferences.js",
@@ -142,6 +147,7 @@
     "@happyvertical/smrt-mcp-openai": "workspace:*",
     "@happyvertical/smrt-playbooks": "workspace:*",
     "@happyvertical/smrt-preferences": "workspace:*",
+    "@happyvertical/smrt-products": "workspace:*",
     "@happyvertical/smrt-profiles": "workspace:*",
     "@happyvertical/smrt-prompts": "workspace:*",
     "@happyvertical/smrt-scanner": "workspace:*",
@@ -181,6 +187,7 @@
     "@happyvertical/smrt-app-cli": "workspace:*",
     "@happyvertical/smrt-chat": "workspace:*",
     "@happyvertical/smrt-desktop": "workspace:*",
+    "@happyvertical/spreadsheets": "catalog:",
     "ajv": "^8.20.0"
   }
 }

@@ -12,6 +12,7 @@ import {
   resolveInferenceTarget,
   setInferenceResolver,
 } from '@happyvertical/smrt-core';
+import { withTenant } from '@happyvertical/smrt-tenancy';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { registerInference } from '../index.js';
 import {
@@ -20,10 +21,12 @@ import {
   InferenceProviderConfigError,
   type InferenceSecretStore,
   inferenceProviderConfigSecretName,
+  type LocalInferenceSelection,
   parseInferenceProviderConfig,
   redactInferenceProviderConfig,
   registerUserInferenceResolver,
 } from '../resolver.js';
+import { createInferenceSettingsHost } from '../settings/host.js';
 
 const TENANT = '11111111-1111-4111-8111-111111111111';
 const USER = '33333333-3333-4333-8333-333333333333';
@@ -240,5 +243,212 @@ describe('stored inference mode', () => {
     expect(
       (await resolveInference({ tier: 'good' }, { resolver })).unavailable,
     ).toBeUndefined();
+  });
+});
+
+describe('local host inference preference', () => {
+  const owner = { tenantId: TENANT, userId: USER };
+  const target = {
+    provider: 'ollama',
+    model: 'qwen3:4b',
+    baseUrl: 'http://127.0.0.1:11434',
+    apiKey: 'smrt-local',
+  };
+  const selection = { mode: 'local', target } satisfies LocalInferenceSelection;
+
+  function setupLocal(
+    preferred: LocalInferenceSelection | undefined,
+    principal: InferencePrincipal | null = owner,
+  ) {
+    const secrets = fakeSecrets();
+    const vaultError = new Error('vault denied');
+    secrets.retrieve.mockRejectedValue(vaultError);
+    const readLocalSelection = vi.fn(async () => preferred);
+    const fallback = { resolve: vi.fn() };
+    const resolver = createUserInferenceResolver({
+      secrets,
+      principal: () => principal ?? undefined,
+      readLocalSelection,
+      fallback,
+      allowCrossTenant: true,
+    });
+    return { secrets, vaultError, resolver, readLocalSelection, fallback };
+  }
+
+  it('binds the exact requested tier and provides untiered readiness with no vault access', async () => {
+    const { secrets, resolver, readLocalSelection, fallback } =
+      setupLocal(selection);
+    const config = { defaultTier: 'best' } as const;
+    for (const tier of ['cheap', 'good', 'great', 'best', 'auto'] as const) {
+      expect(
+        await resolveInference({ tier, ...owner }, { resolver, config }),
+      ).toEqual({
+        tierResolved: tier === 'auto' ? 'best' : tier,
+        target: { ...target, source: 'local' },
+        via: 'resolver',
+        mode: 'local',
+      });
+    }
+    expect(await getInferenceStatus({ resolver, configured: null })).toEqual({
+      available: true,
+      mode: 'local',
+    });
+    expect(readLocalSelection).toHaveBeenCalledWith(owner);
+    expect(secrets.retrieve).not.toHaveBeenCalled();
+    expect(fallback.resolve).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { preferred: { mode: 'off' }, reason: 'off' },
+    { preferred: { mode: 'local' }, reason: 'unconfigured' },
+    { preferred: { mode: 'local', target: {} }, reason: 'unconfigured' },
+  ] satisfies {
+    preferred: LocalInferenceSelection;
+    reason: string;
+  }[])('fails closed with $reason for $preferred', async ({
+    preferred,
+    reason,
+  }) => {
+    const { secrets, resolver, fallback } = setupLocal(preferred);
+    expect(
+      await resolveInference({ tier: 'good' }, { resolver }),
+    ).toMatchObject({ target: {}, unavailable: reason });
+    expect(
+      await getInferenceStatus({
+        resolver,
+        configured: { provider: 'openai' },
+      }),
+    ).toEqual({ available: false, mode: 'off', reason });
+    expect(secrets.retrieve).not.toHaveBeenCalled();
+    expect(fallback.resolve).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { baseUrl: 'https://example.test/v1' },
+    { baseUrl: 'http://127.0.0.1.example.test/v1' },
+    { baseUrl: 'http://user:pass@127.0.0.1:11434' },
+    { baseUrl: 'http://127.0.0.1:11434?v=1' },
+    { baseUrl: 'http://127.0.0.1:11434#fragment' },
+    { baseUrl: 'localhost:11434' },
+    { apiKey: 'unexpected-credential' },
+  ])('refuses an unsafe local target %o', async (unsafe) => {
+    const { secrets, resolver, fallback } = setupLocal({
+      mode: 'local',
+      target: { ...target, ...unsafe },
+    });
+    expect(
+      await resolveInference({ tier: 'good' }, { resolver }),
+    ).toMatchObject({ target: {}, unavailable: 'unconfigured' });
+    expect(await resolveInferenceMode({}, { resolver })).toEqual({
+      mode: 'off',
+      unavailable: 'unconfigured',
+    });
+    expect(secrets.retrieve).not.toHaveBeenCalled();
+    expect(fallback.resolve).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { actor: owner, request: { userId: null } },
+    { actor: owner, request: { userId: 'another-user' } },
+    { actor: owner, request: { tenantId: 'another-tenant' } },
+    { actor: { tenantId: TENANT }, request: { userId: USER } },
+    { actor: null, request: { ...owner } },
+  ])('skips the hook for actor $actor, request $request', async ({
+    actor,
+    request,
+  }) => {
+    const { resolver, readLocalSelection, vaultError } = setupLocal(
+      selection,
+      actor,
+    );
+    await expect(
+      resolveInference({ tier: 'good', ...request }, { resolver }),
+    ).rejects.toBe(vaultError);
+    await expect(resolveInferenceMode(request, { resolver })).rejects.toBe(
+      vaultError,
+    );
+    expect(readLocalSelection).not.toHaveBeenCalled();
+  });
+
+  it('keeps stored credentials available and uses them when the host has no local selection', async () => {
+    const secrets = fakeSecrets();
+    secrets.seed(USER_NAME, { ...byoBinding, mode: 'byo' });
+    let preferred: LocalInferenceSelection | undefined = selection;
+    const resolver = createUserInferenceResolver({
+      secrets,
+      principal: () => owner,
+      readLocalSelection: async () => preferred,
+    });
+    expect(
+      await resolveInference({ tier: 'good' }, { resolver }),
+    ).toMatchObject({ mode: 'local', target });
+    expect(await resolver.resolveBindings({ redact: false })).toMatchObject({
+      mode: { mode: 'byo', layer: 'user' },
+      user: byoBinding,
+    });
+    expect((await resolver.resolveBindings()).user).not.toHaveProperty(
+      'apiKey',
+    );
+
+    preferred = undefined;
+    expect(
+      await resolveInference({ tier: 'good' }, { resolver }),
+    ).toMatchObject({ mode: 'byo', target: byoBinding });
+    expect(await resolveInferenceMode({}, { resolver })).toEqual({
+      mode: 'byo',
+    });
+
+    secrets.seed(USER_NAME, { ...localBinding, mode: 'local' });
+    resolver.invalidate();
+    expect(
+      await resolveInference({ tier: 'good' }, { resolver }),
+    ).toMatchObject({ mode: 'local', target: localBinding });
+  });
+
+  it('preserves vault errors when the host has no local selection', async () => {
+    const { resolver, readLocalSelection, vaultError } = setupLocal(undefined);
+    await expect(resolveInference({ tier: 'good' }, { resolver })).rejects.toBe(
+      vaultError,
+    );
+    await expect(resolveInferenceMode({}, { resolver })).rejects.toBe(
+      vaultError,
+    );
+    expect(readLocalSelection).toHaveBeenCalledWith(owner);
+  });
+
+  it('passes the preference through the installed settings host and keeps explicit ChatGPT routing', async () => {
+    const database = vi.fn(async () => {
+      throw new Error('vault denied');
+    });
+    const readLocalSelection = vi.fn(async (principal: InferencePrincipal) =>
+      principal.userId === USER ? selection : undefined,
+    );
+    createInferenceSettingsHost({
+      database,
+      overrides: () => ({}),
+      readLocalSelection,
+      chatgptPlan: {
+        connection: {
+          status: async () => ({ signedIn: true, signingIn: false }),
+          defaultModel: async () => 'gpt-x',
+        },
+        appliesTo: (request) => request.className === 'ChatGPT',
+      },
+    }).install();
+
+    await withTenant(owner, async () => {
+      const resolved = await resolveInferenceTarget({ tier: 'great' });
+      expect(resolved.resolution).toMatchObject({ mode: 'local', target });
+      expect(resolved.options).toMatchObject({
+        provider: 'ollama',
+        model: target.model,
+        baseUrl: target.baseUrl,
+      });
+      expect(
+        await resolveInference({ tier: 'good', className: 'ChatGPT' }),
+      ).toMatchObject({ target: { provider: 'chatgpt-plan', model: 'gpt-x' } });
+    });
+    expect(readLocalSelection).toHaveBeenCalledExactlyOnceWith(owner);
+    expect(database).not.toHaveBeenCalled();
   });
 });

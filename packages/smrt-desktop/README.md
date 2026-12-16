@@ -949,12 +949,39 @@ sync after the final version is settled, puts both files in the versioned
 workspace archive and stages them in the release commit, so the published
 tarball and main stay in step.
 
+### Selecting a runtime for a desktop profile
+
+A product that ships two runtime handlers behind one sidecar HTTP entry can import the Node-only
+`selectDesktopProfile` from `@happyvertical/smrt-desktop/profile`. Call it
+before importing either host. Pass the application identity resolved by
+`resolveApplicationId({ sourceRoot, explicitId: process.env.SMRT_APP_ID })`,
+the supervisor's original `SMRT_DATA_DIR` as `legacyDataDirectory`, and the
+absolute `sourceRoot` used by the application runtime. The desktop bundler
+supplies the configured product ID in `SMRT_APP_ID`. For an on-disk runtime
+layout change, keep the existing manifest data path and supply a distinct
+`newDirectoryName` for its sibling. The default sibling appends `-next`.
+
+Set `SMRT_DATA_DIR` to the returned `dataDirectory` before loading the host
+chosen by `profile` (`legacy` or `new`). Maintain the same loopback health
+and owner claim routes in both hosts. Tools that open local storage or read
+runtime state must use the selected data directory and the same application
+identity. Products with a single runtime continue to use the manifest path.
+
+The selector recognizes existing app-runtime custody without opening SQLite.
+It picks the new runtime only when there is no legacy data, vault or custody
+evidence. It atomically records the choice beside both data directories on a
+filesystem that supports hard links. Interrupted publication can be retried.
+Conflicting, inconsistent or unreadable storage stops startup. An older
+executable continues to use only the original legacy path. If it creates a
+legacy profile on a machine already using the new runtime, a later upgrade
+stops with a conflict and both data directories are preserved.
+
 ### Reusable workflow
 
 `.github/workflows/desktop-consumer-build.yml` is a `workflow_call` workflow
 for a consuming repository (consumer apps call it). It
-reads nothing from this repository: every script it runs comes from the
-caller's installed `@happyvertical/smrt-desktop`.
+resolves the desktop scripts from the caller's installed
+`@happyvertical/smrt-desktop`.
 
 Without `release` (pull requests, the default) it checks out the caller,
 installs the caller's locked tree (`pnpm install --frozen-lockfile
@@ -963,6 +990,16 @@ build --smoke` per target on a hosted runner (macOS arm64, macOS x64, Linux
 x64, Windows x64) and, outside pull requests, uploads the unsigned installer (one
 `installer.tar` per target, so macOS `.app` modes survive). `contents: read`,
 no secret, no environment.
+
+The default app build is `pnpm --dir "$APP_DIR" exec smrt app build`.
+Set `use_package_build_script: true` in the caller's `with` inputs if its
+`package.json` has a `build` script that composes the desktop app before
+bundling. The workflow runs that fixed script from `app_dir` after the frozen
+install. The script must produce the build output consumed by `smrt desktop
+bundle`. pnpm's automatic install and implicit `prebuild` and `postbuild`
+scripts are disabled for this invocation. A missing or failed `build` script
+stops the job before bundling. This option applies to the unsigned build job
+in both pull-request and release runs.
 
 With `release: true` (default branch only) it builds, signs, notarizes and
 publishes, in these jobs:

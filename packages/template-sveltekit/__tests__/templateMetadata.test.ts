@@ -54,6 +54,10 @@ describe('generated project metadata', () => {
     expect(templateConfig.devDependencies).toEqual(packageJson.devDependencies);
   });
 
+  it('pins generated apps to the SQL cohort used by native operation transactions', () => {
+    expect(packageJson.dependencies['@happyvertical/sql']).toBe('0.124.3');
+  });
+
   it('publishes the gnode configuration needed by installed consumers', () => {
     expect(publishedPackageJson.files).toContain('template.config.js');
     expect(publishedPackageJson.files).toContain('mcp-apps-template');

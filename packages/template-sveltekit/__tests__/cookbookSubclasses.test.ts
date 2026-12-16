@@ -96,6 +96,27 @@ describe('cookbook app customization points', () => {
     );
   });
 
+  it('refuses the native profile in an explicit application composition', async () => {
+    const initialComposition = JSON.parse(
+      await readFile(join(root, 'smrt.cookbook.json'), 'utf8'),
+    );
+    await writeFile(
+      join(root, 'package.json'),
+      JSON.stringify({
+        name: '@fixture/app',
+        smrtNativeProfile: 'stock-market',
+      }),
+    );
+    await writeFile(
+      join(root, 'smrt.application.json'),
+      JSON.stringify({ initialComposition, hostedModels: [] }),
+    );
+
+    await expect(prepareCookbookHost({ root })).rejects.toThrow(
+      'smrtNativeProfile requires runtime composition',
+    );
+  });
+
   it('generates the same-name subclass and preserves app edits on subsequent runs', async () => {
     const first = await generateCookbookSubclasses({ root });
     expect(first.written).toEqual(['src/lib/objects/profiles/Profile.ts']);

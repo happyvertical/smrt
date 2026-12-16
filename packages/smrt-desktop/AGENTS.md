@@ -84,7 +84,9 @@ lists the codes: keep it in step with the table.
 
 Keep the root and bundler free of runtime dependencies (Node built-ins only);
 `@happyvertical/smrt-app-runtime` is a regular dependency (never a peer: the
-repo forbids inter-smrt peers) used only by `./launcher`.
+repo forbids inter-smrt peers) used by the Node-only `./launcher` and `./profile`
+entries. The profile selector must reuse read-only runtime custody inspection.
+Keep its marker format and the standalone launch smoke reader in sync.
 
 From this directory, run `npm run build`, `npm run typecheck`, and
 `smrt test src`.

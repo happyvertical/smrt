@@ -89,6 +89,53 @@ function event(body?: unknown, headers: Record<string, string> = {}) {
 }
 
 describe('Connect AI route over inference APIs', () => {
+  it('rejects a stale local selection when the current API choice is cloud-backed', async () => {
+    const { routes, binding, setApi } = setup();
+    const revision = '1'.repeat(64);
+    binding.selectLocal = vi.fn(async () => true);
+    const request = {
+      action: 'select',
+      engine: 'api',
+      localRevision: revision,
+    };
+    vi.mocked(binding.apiStatus).mockResolvedValueOnce({
+      configured: true,
+      localProvider: 'ollama',
+      localRevision: revision,
+    });
+    expect(await (await routes.GET(event())).json()).toMatchObject({
+      apiLocalProvider: 'ollama',
+      apiLocalRevision: revision,
+    });
+
+    setApi(true);
+    expect((await routes.POST(event(request))).status).toBe(409);
+    expect(binding.select).not.toHaveBeenCalled();
+    expect(
+      (await routes.POST(event({ action: 'select', engine: 'api' }))).status,
+    ).toBe(200);
+    expect(binding.select).toHaveBeenCalledExactlyOnceWith('api');
+  });
+
+  it.each([
+    undefined,
+    '1'.repeat(64),
+  ])('rejects an incomplete ready local binding (%s)', async (localRevision) => {
+    const { routes, binding } = setup();
+    vi.mocked(binding.apiStatus).mockResolvedValue({
+      configured: true,
+      localProvider: 'ollama',
+      localRevision,
+    });
+    const shown = await (await routes.GET(event())).json();
+    expect(shown).toMatchObject({ apiReady: false, configured: false });
+    expect(shown).not.toHaveProperty('apiLocalProvider');
+    expect(
+      (await routes.POST(event({ action: 'select', engine: 'api' }))).status,
+    ).toBe(409);
+    expect(binding.select).not.toHaveBeenCalled();
+  });
+
   it('connects AI before any cookbook models are enabled', async () => {
     const gate = vi.fn(() => false);
     setRuntimeExposureGate({ isEnabled: gate });
