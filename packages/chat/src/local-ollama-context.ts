@@ -11,6 +11,10 @@ const LOCAL_ENDPOINTS = new Set([
 
 type LocalChatOptions = ChatOptions & { contextLength?: number };
 
+function jsonRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
 function validContext(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 4;
 }
@@ -96,8 +100,9 @@ export async function boundLocalOllamaChat(
       redirect: 'error',
       signal,
     });
-    const reportedVersion: unknown = version.ok
-      ? (await version.json())?.version
+    const versionBody: unknown = version.ok ? await version.json() : undefined;
+    const reportedVersion = jsonRecord(versionBody)
+      ? versionBody.version
       : undefined;
     const release =
       typeof reportedVersion === 'string'
@@ -119,16 +124,20 @@ export async function boundLocalOllamaChat(
       signal,
     });
     if (response.ok) {
-      const reported = await response.json();
-      const metadata = reported?.model_info;
-      const architecture = metadata?.['general.architecture'];
+      const reported: unknown = await response.json();
       if (
-        typeof architecture === 'string' &&
-        !reported.remote_host &&
-        !reported.remote_model
+        jsonRecord(reported) &&
+        jsonRecord(reported.model_info) &&
+        (reported.remote_host === undefined || reported.remote_host === '') &&
+        (reported.remote_model === undefined || reported.remote_model === '') &&
+        (reported.parameters === undefined ||
+          typeof reported.parameters === 'string')
       ) {
-        modelContext = metadata[`${architecture}.context_length`];
-        modelDefault = modelfileContext(reported.parameters);
+        const architecture = reported.model_info['general.architecture'];
+        if (typeof architecture === 'string') {
+          modelContext = reported.model_info[`${architecture}.context_length`];
+          modelDefault = modelfileContext(reported.parameters);
+        }
       }
     }
   } catch {
