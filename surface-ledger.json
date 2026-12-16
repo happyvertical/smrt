@@ -1740,6 +1740,16 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-desktop#./profile",
+    "issue": 6272,
+    "nearest": [
+      "@happyvertical/smrt-desktop#./launcher",
+      "@happyvertical/smrt-desktop#./bundler"
+    ],
+    "reason": "Resolve the desktop runtime and storage profile before loading either host. The launcher and bundler handle later stages of startup and packaging."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-dev-mcp#.",
     "grandfathered": true
   },
