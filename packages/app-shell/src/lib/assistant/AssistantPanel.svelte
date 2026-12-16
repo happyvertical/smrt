@@ -311,7 +311,7 @@ async function submit(again?: string) {
         scrollDown();
       },
     );
-    if (isCurrent() && !mine.signal.aborted) voiceReply?.finish();
+    if (controller === mine && !mine.signal.aborted) voiceReply?.finish();
   } catch (error) {
     if (error instanceof UnavailableError)
       send({

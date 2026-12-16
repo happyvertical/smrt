@@ -182,7 +182,7 @@ const dictationUnavailableMessages = {
 $effect(() => {
   const owner = data.session.user?.id;
   const locale = localeStore.locale;
-  if (!owner || !plan.voice || printing || focused || isFramed(window)) return;
+  if (!owner || !plan.voice || focused || isFramed(window)) return;
   let storage: Storage | undefined;
   try {
     storage = window.localStorage;
