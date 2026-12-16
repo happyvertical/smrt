@@ -185,6 +185,50 @@ describe('smrt-projects collections', () => {
       });
     });
 
+    it('rolls back the discovery version when the caller catches a save failure', async () => {
+      const repos = await RepositoryCollection.create({ db });
+      const repository = await repos.create({
+        tenantId: FIXTURE_TENANT,
+        owner: 'acme',
+        name: 'rollback-fixture',
+      });
+      const issues = await IssueCollection.create({ db });
+      const searchIssues = vi
+        .fn()
+        .mockResolvedValueOnce([remoteIssue({ title: 'Original' })])
+        .mockResolvedValueOnce([remoteIssue({ title: 'Changed' })]);
+      vi.mocked(getRepository).mockResolvedValue(
+        fakeRepoClient({ searchIssues }),
+      );
+      const [original] = await issues.discover({ repository });
+      const id = original.id;
+      if (!id || !db.transaction) {
+        throw new Error('Expected a stored work item and transaction support.');
+      }
+
+      vi.spyOn(Issue.prototype, 'save').mockRejectedValueOnce(
+        new Error('Fixture save failed'),
+      );
+      await db.transaction(async (tx) => {
+        const scoped = await IssueCollection.create({ db: tx });
+        await expect(scoped.discover({ repository })).rejects.toThrow(
+          'Fixture save failed',
+        );
+        await scoped.create({
+          tenantId: FIXTURE_TENANT,
+          title: 'Unrelated write',
+        });
+      });
+
+      expect(await issues.get(id, { cache: false })).toMatchObject({
+        title: 'Original',
+        version: original.version,
+      });
+      expect(
+        await issues.findOne({ where: { title: 'Unrelated write' } }),
+      ).not.toBeNull();
+    });
+
     it('discover() throws when the repository is unsaved', async () => {
       const issues = await IssueCollection.create({ db });
       const repo = new Repository({ db, owner: 'a', name: 'b' });

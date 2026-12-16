@@ -1,7 +1,4 @@
-import {
-  type DatabaseInterface,
-  isTransactionHandle,
-} from '@happyvertical/sql';
+import { isTransactionHandle } from '@happyvertical/sql';
 /**
  * WorkItemCollection - Collection manager for Issue objects
  *
@@ -119,31 +116,23 @@ export class WorkItemCollection extends SmrtCollection<WorkItem> {
 
       const id = existing.id;
       if (!id) throw new Error('Discovered work item has no stored ID.');
-      const refresh = async (tx: DatabaseInterface): Promise<WorkItem> => {
-        const items = await WorkItemCollection.create({ db: tx });
-        const current = await items.getForMutation({ tenantId, id });
-        if (!current) {
-          throw new Error(
-            `Work item #${remote.number} changed while discovery was in progress.`,
-          );
-        }
-        Object.assign(current, attributes);
-        return save(current);
-      };
-
-      if (isTransactionHandle(this.db)) {
-        issues.push(await refresh(this.db));
-        continue;
-      }
-      if (!this.db.transaction) {
-        throw new TypeError('Work item discovery requires transactions.');
-      }
-      await this.db.transaction(refresh);
-      // Return an instance bound to the caller's executor after commit.
-      const refreshed = await this.get({ tenantId, id }, { cache: false });
-      if (!refreshed) {
-        throw new Error('Refreshed work item is no longer available.');
-      }
+      const refreshed = await existing.withTransaction(
+        async (bound) => {
+          const items = await WorkItemCollection.create({ db: bound.db });
+          const current = await items.getForMutation({ tenantId, id });
+          if (!current) {
+            throw new Error(
+              `Work item #${remote.number} changed while discovery was in progress.`,
+            );
+          }
+          Object.assign(current, attributes);
+          await save(current);
+          // Load this write's snapshot before the transaction releases the row.
+          await bound.loadFromId();
+          return bound;
+        },
+        { joinCallerDuckDbTransaction: true },
+      );
       issues.push(refreshed);
     }
 
