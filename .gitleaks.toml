@@ -38,6 +38,11 @@ paths = [
   # `openapi` key trips the generic-api-key keyword heuristic; it is a hash of an
   # OpenAPI document, not a credential. One file only.
   '''^packages/core/src/__tests__/fixtures/generated-fields-origin-main\.json$''',
+  # Connection ticket test vectors (#5962): sample tickets (JWS, which the jwt
+  # rule matches) and Ed25519 private JWKs generated from fixed, published TEST
+  # seeds in vectors.test.ts, which rebuilds the file byte for byte. They exist
+  # so other implementations can check against them. One file only.
+  '''^packages/smrt-connection-ticket/test-vectors/v1\.json$''',
   # This config documents example patterns; don't scan it.
   '''(^|/)\.gitleaks\.toml$''',
 ]
