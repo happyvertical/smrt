@@ -517,6 +517,9 @@
       "@happyvertical/smrt-desktop/model-bank": [
         "./packages/smrt-desktop/src/model-bank/index.ts"
       ],
+      "@happyvertical/smrt-desktop/profile": [
+        "./packages/smrt-desktop/src/profile/index.ts"
+      ],
       "@happyvertical/smrt-dev-mcp": [
         "./packages/smrt-dev-mcp/src/index.ts"
       ],
@@ -1470,6 +1473,9 @@
       ],
       "@happyvertical/smrt-template-sveltekit/host/sveltekit-client": [
         "./packages/template-sveltekit/host/sveltekit-client.ts"
+      ],
+      "@happyvertical/smrt-template-sveltekit/host/workbook": [
+        "./packages/template-sveltekit/host/workbook.ts"
       ],
       "@happyvertical/smrt-template-sveltekit/i18n/catalog": [
         "./packages/template-sveltekit/src/i18n/catalog.ts"
