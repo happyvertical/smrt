@@ -17,7 +17,12 @@
  *   package from there, static or not, is reported as a dynamic finding and
  *   needs an entry in `acknowledgedDynamicImports` (recorded verbatim in the
  *   report) so the product owner confirms the lazy path is not on the desktop
- *   path.
+ *   path. A first-party (`@happyvertical/*`) package can declare its own
+ *   intentional on-demand loads in `package.json` as
+ *   `"smrtDesktop": { "lazyImports": ["sharp"] }`; those are accepted without
+ *   a product entry (still listed in the report as acknowledged). A
+ *   third-party package's declaration is ignored, and a load-time import is
+ *   never accepted.
  *
  * Specifiers resolve the way Node does, over the kept tree only: relative
  * paths with extension and `index` probing, bare names through the dependency
@@ -290,6 +295,9 @@ interface Parsed {
   readonly assetSubtrees: readonly string[];
 }
 
+/** An install directory under the first-party scope (`.../@happyvertical/x`). */
+const FIRST_PARTY_OWNER = /(?:^|\/)@happyvertical\/[^/]+$/;
+
 /** Extensions probed for a relative specifier whose target is not a script. */
 const ASSET_EXTENSIONS: readonly string[] = [
   '.json',
@@ -411,6 +419,34 @@ export async function scanReachable(
 
   const packageDirOf = (id: string): string =>
     flavor.join(options.modulesRoot, ...id.split('/').slice(1));
+
+  /**
+   * True when the package that owns the importing file is first party (its
+   * install directory is under the `@happyvertical` scope AND its manifest
+   * name agrees) and lists the removed package, or the exact specifier, in
+   * `smrtDesktop.lazyImports`. Anything else, including a third-party
+   * package carrying the same field, still needs a product acknowledgement.
+   */
+  const declaredLazyImport = async (
+    owner: string,
+    finding: ImportFinding,
+  ): Promise<boolean> => {
+    if (owner === APP_ROOT || !FIRST_PARTY_OWNER.test(owner)) return false;
+    const manifest = await manifestOf(packageDirOf(owner));
+    if (manifest === undefined) return false;
+    const name = manifest.name;
+    if (typeof name !== 'string' || !name.startsWith('@happyvertical/')) {
+      return false;
+    }
+    const block = manifest.smrtDesktop;
+    const declared = isRecord(block) ? block.lazyImports : undefined;
+    return (
+      Array.isArray(declared) &&
+      declared.some(
+        (entry) => entry === finding.specifier || entry === finding.package,
+      )
+    );
+  };
 
   /** Resolve a bare specifier from `owner` to a kept file, or `undefined`. */
   const resolveBare = async (
@@ -647,7 +683,9 @@ export async function scanReachable(
         line: edge.ref.line,
       };
       if (finding.kind === 'static') staticFindings.push(finding);
-      else if (
+      else if (await declaredLazyImport(parsed.info.owner, finding)) {
+        acknowledgedFindings.push(finding);
+      } else if (
         isAcknowledged(
           {
             owner: parsed.info.owner,

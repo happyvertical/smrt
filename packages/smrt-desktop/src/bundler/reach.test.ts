@@ -200,6 +200,75 @@ describe('lazy reachability', () => {
     expect(() => assertNoRemovedImports(acknowledged)).not.toThrow();
   });
 
+  it('accepts a lazy import a first-party package declares, and still refuses the rest', async () => {
+    const lazy = "export const load = () => import('gone');\n";
+    const deps = { dependencies: { gone: '1' } };
+    pkg(
+      '@happyvertical/a',
+      { 'index.js': lazy },
+      {
+        ...deps,
+        smrtDesktop: { lazyImports: ['gone'] },
+      },
+    );
+    pkg('gone', { 'index.js': '' });
+    const accepted = await scan(
+      ['@happyvertical/a'],
+      ['gone'],
+      {},
+      "import '@happyvertical/a';\n",
+    );
+    expect(accepted.dynamic).toEqual([]);
+    expect(accepted.acknowledged.map((f) => f.package)).toEqual(['gone']);
+    expect(() => assertNoRemovedImports(accepted)).not.toThrow();
+  });
+
+  it('refuses a lazy import that a first-party package did not declare', async () => {
+    pkg(
+      '@happyvertical/a',
+      { 'index.js': "export const load = () => import('gone');\n" },
+      { dependencies: { gone: '1' }, smrtDesktop: { lazyImports: ['other'] } },
+    );
+    pkg('gone', { 'index.js': '' });
+    const report = await scan(
+      ['@happyvertical/a'],
+      ['gone'],
+      {},
+      "import '@happyvertical/a';\n",
+    );
+    expect(report.dynamic.map((f) => f.package)).toEqual(['gone']);
+    expect(() => assertNoRemovedImports(report)).toThrow(BundleTreeError);
+  });
+
+  it('ignores the declaration in a third-party package', async () => {
+    pkg(
+      'a',
+      { 'index.js': "export const load = () => import('gone');\n" },
+      { dependencies: { gone: '1' }, smrtDesktop: { lazyImports: ['gone'] } },
+    );
+    pkg('gone', { 'index.js': '' });
+    const report = await scan(['a'], ['gone']);
+    expect(report.dynamic.map((f) => f.package)).toEqual(['gone']);
+    expect(() => assertNoRemovedImports(report)).toThrow(BundleTreeError);
+  });
+
+  it('never accepts a declared package imported at load time', async () => {
+    pkg(
+      '@happyvertical/a',
+      { 'index.js': "import 'gone';\n" },
+      { dependencies: { gone: '1' }, smrtDesktop: { lazyImports: ['gone'] } },
+    );
+    pkg('gone', { 'index.js': '' });
+    const report = await scan(
+      ['@happyvertical/a'],
+      ['gone'],
+      {},
+      "import '@happyvertical/a';\n",
+    );
+    expect(report.static.map((f) => f.package)).toEqual(['gone']);
+    expect(() => assertNoRemovedImports(report)).toThrow(BundleTreeError);
+  });
+
   it('demotes a static import found only in a lazily loaded file', async () => {
     pkg(
       'a',
