@@ -61,11 +61,11 @@ function closeFields(event: KeyboardEvent) {
     <input type="hidden" name="sort" value={sort} />
   {/if}
 
-  <div class="record-search__entry">
-    <div class="record-search__group" class:record-search__group--choice={selectedField?.def.type === 'choice'}>
+  <div class="smrt-record-search__entry">
+    <div class="smrt-record-search__group" class:smrt-record-search__group--choice={selectedField?.def.type === 'choice'}>
       {#key selected}
         {#if selectedField?.def.type === 'choice'}
-          <select class="smrt-app-shell__input record-search__query" aria-label={queryLabel} name="q" required bind:value bind:this={queryControl}>
+          <select class="smrt-app-shell__input smrt-record-search__query" aria-label={queryLabel} name="q" required bind:value bind:this={queryControl}>
             <option value="">{t(M['app_shell.record_search.choose'])}</option>
             {#each selectedField.def.choices ?? [] as choice (choice)}
               <option value={choice}>{choice}</option>
@@ -73,7 +73,7 @@ function closeFields(event: KeyboardEvent) {
           </select>
         {:else}
           <input
-            class="smrt-app-shell__input record-search__query"
+            class="smrt-app-shell__input smrt-record-search__query"
             aria-label={queryLabel}
             placeholder={queryLabel}
             title={queryLabel}
@@ -88,7 +88,7 @@ function closeFields(event: KeyboardEvent) {
         {/if}
       {/key}
       <button
-        class="smrt-app-shell__btn record-search__icon record-search__submit"
+        class="smrt-app-shell__btn smrt-record-search__icon smrt-record-search__submit"
         type="submit"
         disabled={!value.trim()}
         aria-label={t(M['app_shell.record_search.submit'])}
@@ -99,7 +99,7 @@ function closeFields(event: KeyboardEvent) {
     </div>
     {#if query}
       <a
-        class="smrt-app-shell__btn record-search__icon"
+        class="smrt-app-shell__btn smrt-record-search__icon"
         href={clearHref}
         aria-label={t(M['app_shell.record_search.clear'])}
         title={t(M['app_shell.record_search.clear'])}
@@ -114,7 +114,7 @@ function closeFields(event: KeyboardEvent) {
       {t(M['app_shell.page.fields'])}
       <Icon name="chevron-down" size={16} />
     </summary>
-    <div class="smrt-app-shell__card record-search__fields">
+    <div class="smrt-app-shell__card smrt-record-search__fields">
       {#if options.length > 1}
         <label>
           {t(M['app_shell.record_search.field'])}
@@ -154,39 +154,39 @@ function closeFields(event: KeyboardEvent) {
     margin-block: var(--smrt-spacing-md);
   }
 
-  .record-search__entry,
-  .record-search__group {
+  .smrt-record-search__entry,
+  .smrt-record-search__group {
     display: flex;
     align-items: center;
     gap: var(--smrt-spacing-xs);
     min-inline-size: 0;
   }
 
-  .record-search__entry {
+  .smrt-record-search__entry {
     flex: 1 1 10rem;
   }
 
-  .record-search__group {
+  .smrt-record-search__group {
     position: relative;
     flex: 1;
   }
 
-  .record-search__query {
+  .smrt-record-search__query {
     min-inline-size: 0;
   }
 
-  .record-search__group:not(.record-search__group--choice) .record-search__query {
+  .smrt-record-search__group:not(.smrt-record-search__group--choice) .smrt-record-search__query {
     /* Keep the input and icon in separate hit areas as the toolbar narrows. */
     padding-inline-end: max(2.75rem, var(--smrt-control-height), var(--smrt-control-target-min));
     text-overflow: ellipsis;
   }
 
-  .record-search__group:not(.record-search__group--choice) .record-search__submit {
+  .smrt-record-search__group:not(.smrt-record-search__group--choice) .smrt-record-search__submit {
     position: absolute;
     inset-inline-end: 0;
   }
 
-  .record-search__icon {
+  .smrt-record-search__icon {
     min-inline-size: max(2.75rem, var(--smrt-control-height), var(--smrt-control-target-min));
     padding-inline: var(--smrt-spacing-xs);
   }
@@ -195,7 +195,7 @@ function closeFields(event: KeyboardEvent) {
     display: none;
   }
 
-  .record-search__fields {
+  .smrt-record-search__fields {
     position: absolute;
     z-index: 1;
     inset-inline-end: 0;
@@ -207,14 +207,14 @@ function closeFields(event: KeyboardEvent) {
     margin-block-start: var(--smrt-spacing-xs);
   }
 
-  .record-search__fields label {
+  .smrt-record-search__fields label {
     display: grid;
     gap: var(--smrt-spacing-xs);
   }
 }
 
 @layer smrt.theme {
-  .record-search__group:not(.record-search__group--choice) .record-search__submit {
+  .smrt-record-search__group:not(.smrt-record-search__group--choice) .smrt-record-search__submit {
     border-color: transparent;
     background: transparent;
   }
