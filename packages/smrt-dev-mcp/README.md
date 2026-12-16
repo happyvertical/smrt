@@ -173,10 +173,9 @@ version, and `agentDocSha256`, the hash of its shipped `AGENTS.md`. That hash is
 what a downstream project diffs against a recorded baseline to find documentation
 drift. Reach it with `--scope installed`.
 
-The Dev MCP build verifies the pinned SDK release's
-`@happyvertical/sdk-mcp/capability-catalog.json` and bundles that data file.
-Installed Dev MCP can read it offline without loading the SDK MCP server.
-Source checkouts read the build dependency's export. An operator can set
+The Dev MCP build verifies and bundles the checked-in `capability-catalog.json`
+exported by the pinned SDK release. Source checkouts read the same verified
+data offline, and installed Dev MCP reads the bundled copy. An operator can set
 `SMRT_SDK_CATALOG_PATH` to trusted fixture or release JSON at startup.
 `reflect-knowledge` reports catalog coverage, revision and digest alongside
 the locally discovered package counts. A missing or rejected catalog still

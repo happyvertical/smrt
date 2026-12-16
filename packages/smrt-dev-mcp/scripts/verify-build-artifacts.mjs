@@ -164,8 +164,11 @@ async function verifyPackedPlugin() {
       if (knowledge.isError) throw new Error('Cold static knowledge failed');
       const packagedCatalogPath = join(unpackedPackageRoot, 'dist', 'sdk-capability-catalog.json');
       const packagedCatalog = readFileSync(packagedCatalogPath, 'utf8');
-      if (packagedCatalog !== readFileSync(join(packageRoot, 'dist', 'sdk-capability-catalog.json'), 'utf8')) {
-        throw new Error('Packed SDK catalog does not match the catalog produced by the build');
+      if (
+        packagedCatalog !== readFileSync(join(packageRoot, 'dist', 'sdk-capability-catalog.json'), 'utf8') ||
+        packagedCatalog !== readFileSync(join(packageRoot, 'src/knowledge/sdk-catalog-data/capability-catalog.json'), 'utf8')
+      ) {
+        throw new Error('Packed SDK catalog does not match the verified release data copied by the build');
       }
       const { digest, release } = JSON.parse(packagedCatalog);
       const sdk = knowledge.structuredContent?.data?.sdkCatalog;

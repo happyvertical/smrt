@@ -1,6 +1,22 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
   "extends": ["local>happyvertical/renovate-config:smrt"],
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Request the next SDK capability catalog release",
+      "managerFilePatterns": [
+        "/^packages\\/smrt-dev-mcp\\/src\\/knowledge\\/sdk-catalog-data\\/pin\\.json$/"
+      ],
+      "matchStrings": [
+        "\"requestedVersion\"\\s*:\\s*\"(?<currentValue>[0-9]+\\.[0-9]+\\.[0-9]+)\""
+      ],
+      "depNameTemplate": "@happyvertical/sdk-mcp",
+      "datasourceTemplate": "npm",
+      "versioningTemplate": "npm",
+      "registryUrlTemplate": "https://npm.happyvertical.com/"
+    }
+  ],
   "packageRules": [
     {
       "description": "Don't let Renovate bump the monorepo's own @happyvertical/smrt-* packages where the starter templates pin them as real npmjs deps for downstream projects. Those pins are synced to the monorepo release at publish time (scripts/sync-template-versions.mjs); chasing them against npmjs only produces self-referential, perpetually-stale PRs (#1698/#1699/#1700).",

@@ -33,18 +33,29 @@ is diagnostic, not an enforcement prerequisite. See
 [standards](docs/content/standards.md) for artifact vocabulary, including
 **generation snapshot** for the proposed immutable provenance bundle.
 
-## SDK catalog pin advisory
+## SDK catalog data pin and advisory
 
-The daily **SDK Catalog Pin Advisory** workflow compares the stable
-`@happyvertical/sdk-mcp` release tagged `latest` in the configured scope
-registry with the exact Dev MCP pin in the pnpm lockfile. It checks up to four
-stable releases ahead of the pin, starting at the latest tag, and verifies the
-selected release archive and checks the exported JSON with the Dev MCP catalog loader.
-The job summary records the release, lockfile version, and age from the
-registry publication timestamp. Registry and compatibility diagnostics also
-appear in the summary when the comparison is inconclusive.
+Dev MCP ships a release data pair in
+`packages/smrt-dev-mcp/src/knowledge/sdk-catalog-data/`. The pin records the
+SDK release provenance and hashes for the exact `capability-catalog.json`
+bytes. Builds and runtime discovery read the pair locally.
+
+The Renovate **weekly dependency update** changes `requestedVersion` in
+`pin.json`. From the repository root, run
+`node scripts/refresh-sdk-catalog.mjs` to complete the update. This explicit
+refresh reads the exact release from the configured SDK registry, verifies the
+versioned archive and its exported catalog, and regenerates both files.
+Commit the two files together. A request that differs from the recorded
+release or an incomplete refresh fails validation. Run the command again to
+complete an interrupted refresh.
+
+The daily **SDK Catalog Pin Advisory** compares the verified data pin with up
+to four newer stable releases in the configured registry, starting at the
+latest tag. The summary reports the release candidate, the locked version,
+and age from the registry publication timestamp. It records missing data and
+compatibility evidence when the comparison is inconclusive.
 
 SMRT Dev MCP maintainers investigate a verified compatible update once it
-reaches 72 hours. Check the Renovate **weekly dependency update** PR and
-Dependency Dashboard for the SDK pin. The workflow runs independently from
-PR and release checks.
+reaches 72 hours. Check the Renovate PR and Dependency Dashboard for the SDK
+catalog request and its refresh. The workflow runs independently from PR and
+release checks.

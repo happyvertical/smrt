@@ -1,9 +1,28 @@
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 
-export const SDK_CATALOG_EXPORT =
-  '@happyvertical/sdk-mcp/capability-catalog.json';
+export const SDK_CATALOG_PRODUCER = '@happyvertical/sdk-mcp';
+export const SDK_CATALOG_EXPORT = `${SDK_CATALOG_PRODUCER}/capability-catalog.json`;
 export const PACKAGED_SDK_CATALOG = 'sdk-capability-catalog.json';
+const PINNED_CATALOG_DIRECTORY = './sdk-catalog-data/';
+const STABLE_VERSION =
+  /^(?:0|[1-9]\d{0,14})\.(?:0|[1-9]\d{0,14})\.(?:0|[1-9]\d{0,14})$/;
+const ARCHIVE_REGISTRIES = [
+  'https://npm.happyvertical.com/',
+  'https://registry.npmjs.org/',
+];
+
+export interface SdkCatalogPin {
+  schemaVersion: 1;
+  requestedVersion: string;
+  packageName: typeof SDK_CATALOG_PRODUCER;
+  releaseVersion: string;
+  revision: string;
+  archiveUrl: string;
+  archiveIntegrity: string;
+  contentSha256: string;
+  catalogDigest: string;
+}
 
 export interface SdkBinding {
   packageName: string;
@@ -48,9 +67,12 @@ export interface SdkCatalog {
 }
 
 type CatalogError = 'missing' | 'unsupported-schema' | 'corrupt';
-export type SdkCatalogInput =
-  | { status: 'available'; catalog: SdkCatalog }
-  | { status: CatalogError; diagnostic: string };
+type CatalogFailure = { status: CatalogError; diagnostic: string };
+type CatalogAvailable = { status: 'available'; catalog: SdkCatalog };
+export type SdkCatalogInput = CatalogAvailable | CatalogFailure;
+type PinnedSdkCatalogInput =
+  | (CatalogAvailable & { bytes: Buffer; pin: SdkCatalogPin })
+  | CatalogFailure;
 
 function record(value: unknown): Record<string, unknown> {
   return value && typeof value === 'object' && !Array.isArray(value)
@@ -181,34 +203,11 @@ function isSdkCatalog(value: unknown): value is SdkCatalog {
   });
 }
 
-/** Use the bundled pin in a release and the build dependency in a source checkout. */
-export function loadSdkCatalog(
-  path = process.env.SMRT_SDK_CATALOG_PATH,
-): SdkCatalogInput {
-  let source: string | URL;
-  try {
-    source =
-      path ??
-      (import.meta.url.endsWith('.ts')
-        ? new URL(import.meta.resolve(SDK_CATALOG_EXPORT))
-        : new URL(PACKAGED_SDK_CATALOG, import.meta.url));
-  } catch {
-    return {
-      status: 'missing',
-      diagnostic: 'The SDK catalog export is unavailable.',
-    };
-  }
-
+export function parseSdkCatalog(bytes: Buffer): SdkCatalogInput {
   let value: unknown;
   try {
-    value = JSON.parse(readFileSync(source, 'utf8'));
-  } catch (error) {
-    if (record(error).code === 'ENOENT') {
-      return {
-        status: 'missing',
-        diagnostic: 'The SDK catalog file is unavailable.',
-      };
-    }
+    value = JSON.parse(bytes.toString('utf8'));
+  } catch {
     return {
       status: 'corrupt',
       diagnostic: 'The SDK catalog file is unreadable or invalid JSON.',
@@ -235,6 +234,104 @@ export function loadSdkCatalog(
     };
   }
   return { status: 'available', catalog: value };
+}
+
+function isCatalogPin(value: unknown): value is SdkCatalogPin {
+  const pin = record(value);
+  if (
+    pin.schemaVersion !== 1 ||
+    pin.packageName !== SDK_CATALOG_PRODUCER ||
+    typeof pin.requestedVersion !== 'string' ||
+    !STABLE_VERSION.test(pin.requestedVersion) ||
+    typeof pin.releaseVersion !== 'string' ||
+    !STABLE_VERSION.test(pin.releaseVersion) ||
+    typeof pin.revision !== 'string' ||
+    !/^[a-f0-9]{40}$/.test(pin.revision) ||
+    typeof pin.archiveIntegrity !== 'string' ||
+    !/^sha512-[A-Za-z0-9+/]{86}==$/.test(pin.archiveIntegrity) ||
+    typeof pin.contentSha256 !== 'string' ||
+    !/^[a-f0-9]{64}$/.test(pin.contentSha256) ||
+    typeof pin.catalogDigest !== 'string' ||
+    !/^sha256:[a-f0-9]{64}$/.test(pin.catalogDigest)
+  ) {
+    return false;
+  }
+  const archive = `${SDK_CATALOG_PRODUCER}/-/sdk-mcp-${pin.releaseVersion}.tgz`;
+  return ARCHIVE_REGISTRIES.some(
+    (registry) => pin.archiveUrl === new URL(archive, registry).href,
+  );
+}
+
+export function loadPinnedSdkCatalog(
+  directory = new URL(PINNED_CATALOG_DIRECTORY, import.meta.url),
+): PinnedSdkCatalogInput {
+  let pin: unknown;
+  let bytes: Buffer;
+  try {
+    pin = JSON.parse(readFileSync(new URL('pin.json', directory), 'utf8'));
+    bytes = readFileSync(new URL('capability-catalog.json', directory));
+  } catch (error) {
+    return {
+      status: record(error).code === 'ENOENT' ? 'missing' : 'corrupt',
+      diagnostic: 'The SDK catalog release input is missing or unreadable.',
+    };
+  }
+  if (!isCatalogPin(pin)) {
+    return { status: 'corrupt', diagnostic: 'The SDK catalog pin is invalid.' };
+  }
+  if (pin.requestedVersion !== pin.releaseVersion) {
+    return {
+      status: 'corrupt',
+      diagnostic:
+        'The requested SDK catalog version differs from the pinned artifact. Run node scripts/refresh-sdk-catalog.mjs.',
+    };
+  }
+  const input = parseSdkCatalog(bytes);
+  if (input.status !== 'available') return input;
+  const { catalog } = input;
+  if (
+    createHash('sha256').update(bytes).digest('hex') !== pin.contentSha256 ||
+    catalog.digest !== pin.catalogDigest ||
+    catalog.release.packageName !== pin.packageName ||
+    catalog.release.version !== pin.releaseVersion ||
+    catalog.release.revision !== pin.revision
+  ) {
+    return {
+      status: 'corrupt',
+      diagnostic:
+        'The SDK catalog content or producer provenance differs from its pin.',
+    };
+  }
+  return { ...input, pin, bytes };
+}
+
+/** Use the bundled catalog in a release and the verified data pin in a checkout. */
+export function loadSdkCatalog(
+  path = process.env.SMRT_SDK_CATALOG_PATH,
+): SdkCatalogInput {
+  if (path === undefined && import.meta.url.endsWith('.ts')) {
+    const input = loadPinnedSdkCatalog();
+    return input.status === 'available'
+      ? { status: 'available', catalog: input.catalog }
+      : input;
+  }
+
+  try {
+    return parseSdkCatalog(
+      readFileSync(path ?? new URL(PACKAGED_SDK_CATALOG, import.meta.url)),
+    );
+  } catch (error) {
+    if (record(error).code === 'ENOENT') {
+      return {
+        status: 'missing',
+        diagnostic: 'The SDK catalog file is unavailable.',
+      };
+    }
+    return {
+      status: 'corrupt',
+      diagnostic: 'The SDK catalog file is unreadable.',
+    };
+  }
 }
 
 export function summarizeSdkCatalog() {

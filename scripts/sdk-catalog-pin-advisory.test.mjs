@@ -11,49 +11,26 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { sdkCatalogDigest } from '../packages/smrt-dev-mcp/src/knowledge/sdk-catalog.ts';
+import { pathToFileURL } from 'node:url';
 import {
-  checkPin,
-  formatSummary,
-  readLockedPin,
-} from './sdk-catalog-pin-advisory.mjs';
+  loadPinnedSdkCatalog,
+  sdkCatalogDigest,
+} from '../packages/smrt-dev-mcp/src/knowledge/sdk-catalog.ts';
+import { refreshSdkCatalog } from './refresh-sdk-catalog.mjs';
+import { checkPin, formatSummary } from './sdk-catalog-pin-advisory.mjs';
 
 const producer = '@happyvertical/sdk-mcp';
 const locked = '1.2.9';
 const candidate = '1.2.10';
-const registry = 'https://fixture.example/npm/';
+const registry = 'https://npm.happyvertical.com/';
 const npmrc = `@happyvertical:registry=${registry}`;
 const published = '2026-12-01T00:00:00.000Z';
 const now = Date.parse(published);
 const hour = 60 * 60 * 1000;
-const pin = { declared: locked, version: locked, exact: true };
-
-const manifest = { devDependencies: { [producer]: 'catalog:' } };
-const workspace = `catalog:
-  '${producer}': ${locked}
-`;
-const lockfile = `lockfileVersion: '9.0'
-
-catalogs:
-  default:
-    '${producer}':
-      specifier: ${locked}
-      version: ${locked}
-
-importers:
-  packages/other:
-    devDependencies:
-      '${producer}':
-        specifier: ${candidate}
-        version: ${candidate}
-
-  packages/smrt-dev-mcp:
-    devDependencies:
-      '${producer}':
-        specifier: 'catalog:'
-        version: ${locked}(zod@4.1.0)
-  packages/other-later: {}
-`;
+const pin = {
+  status: 'available',
+  pin: { requestedVersion: locked, releaseVersion: locked },
+};
 
 function fixtureRelease(
   version,
@@ -92,6 +69,7 @@ function fixtureRelease(
     const archive = execFileSync('tar', ['-czf', '-', '-C', temp, 'package']);
     return {
       archive,
+      bytes: readFileSync(join(temp, 'package/dist/catalog.json')),
       metadata: {
         name: producer,
         version,
@@ -137,55 +115,19 @@ function mockRegistry({
     requests.push(url.href);
     assert.equal(options.redirect, 'error');
     assert.equal(options.credentials, 'omit');
-    return url.href === `${registry}@happyvertical%2fsdk-mcp`
-      ? Response.json(document)
-      : new Response(archives.get(url.href), {
-          status: archives.has(url.href) ? 200 : 404,
-        });
+    const metadataUrl = `${registry}@happyvertical%2fsdk-mcp`;
+    if (url.href === metadataUrl) return Response.json(document);
+    if (url.href.startsWith(`${metadataUrl}/`)) {
+      return Response.json(
+        document.versions[url.href.slice(metadataUrl.length + 1)] ?? {},
+      );
+    }
+    return new Response(archives.get(url.href), {
+      status: archives.has(url.href) ? 200 : 404,
+    });
   };
   return { fetcher, requests };
 }
-
-test('selects the exact workspace catalog pin and Dev MCP importer resolution', () => {
-  assert.deepEqual(readLockedPin(manifest, workspace, lockfile), pin);
-  const directManifest = { dependencies: { [producer]: locked } };
-  const directLock = lockfile.replace(
-    `  packages/smrt-dev-mcp:
-    devDependencies:
-      '${producer}':
-        specifier: 'catalog:'`,
-    `  packages/smrt-dev-mcp:
-    dependencies:
-      '${producer}':
-        specifier: ${locked}`,
-  );
-  assert.deepEqual(readLockedPin(directManifest, '', directLock), pin);
-  const overrideLock = lockfile
-    .replace(
-      /catalogs:[\s\S]*?(?=importers:)/,
-      `overrides:\n  '${producer}': ${locked}\n\n`,
-    )
-    .replace("specifier: 'catalog:'", `specifier: ${locked}`);
-  assert.deepEqual(readLockedPin(manifest, workspace, overrideLock), pin);
-
-  assert.equal(
-    readLockedPin(manifest, workspace.replace(locked, candidate), lockfile)
-      .exact,
-    undefined,
-  );
-  assert.equal(
-    readLockedPin(
-      manifest,
-      workspace,
-      lockfile.replace(
-        `version: ${locked}(zod@4.1.0)`,
-        `version: ${candidate}`,
-      ),
-    ).exact,
-    undefined,
-  );
-  assert.equal(readLockedPin({}, workspace, lockfile).version, undefined);
-});
 
 test('checks a verified newer catalog against the 72-hour threshold', async () => {
   for (const [age, status] of [
@@ -202,7 +144,7 @@ test('checks a verified newer catalog against the 72-hour threshold', async () =
     });
     assert.deepEqual(result, {
       locked,
-      declared: locked,
+      requested: locked,
       candidate,
       age,
       status,
@@ -224,7 +166,10 @@ test('verified equal pin stays current even when the release exceeds 72 hours', 
 
 test('a missing or stale checked-in pin avoids fetching registry data', async () => {
   const { fetcher, requests } = mockRegistry();
-  for (const uncertain of [{}, { declared: candidate, version: locked }]) {
+  for (const uncertain of [
+    { status: 'missing', diagnostic: 'missing' },
+    { status: 'corrupt', diagnostic: 'requested version differs' },
+  ]) {
     const result = await checkPin({ pin: uncertain, npmrc, now, fetcher });
     assert.equal(result.status, 'pin-unverified');
   }
@@ -364,4 +309,172 @@ test('reports an incomplete comparison after four newer releases', async () => {
   assert.equal(result.status, 'registry-unverified');
   assert.match(result.detail, /only checked the 4 newest candidates/);
   assert.equal(requests.length, 5);
+});
+
+function temporaryData(t, requestedVersion) {
+  const path = mkdtempSync(join(tmpdir(), 'smrt-sdk-refresh-fixture-'));
+  t.after(() => rmSync(path, { recursive: true, force: true }));
+  const directory = pathToFileURL(`${path}/`);
+  const manifest = new URL('pin.json', directory);
+  const leaf = new URL('capability-catalog.json', directory);
+  writeFileSync(
+    manifest,
+    JSON.stringify({
+      schemaVersion: 1,
+      packageName: producer,
+      requestedVersion,
+    }),
+  );
+  writeFileSync(leaf, equal.bytes);
+  return { directory, manifest, leaf };
+}
+
+test('refresh fetches the exact requested release and saves a deterministic verified pair', async (t) => {
+  const { directory, manifest, leaf } = temporaryData(t, candidate);
+  const { fetcher, requests } = mockRegistry();
+  const result = await refreshSdkCatalog({ directory, npmrc, fetcher });
+  assert.deepEqual(requests, [
+    `${registry}@happyvertical%2fsdk-mcp/${candidate}`,
+    good.metadata.dist.tarball,
+  ]);
+  assert.deepEqual(readFileSync(leaf), good.bytes);
+  const pinBytes = readFileSync(manifest);
+  assert.deepEqual(JSON.parse(pinBytes), result);
+  const loaded = loadPinnedSdkCatalog(directory);
+  assert.equal(loaded.status, 'available');
+  assert.deepEqual(loaded.pin, result);
+  assert.equal(loaded.catalog.release.version, candidate);
+  await refreshSdkCatalog({ directory, npmrc, fetcher });
+  assert.deepEqual(readFileSync(manifest), pinBytes);
+  assert.deepEqual(readFileSync(leaf), good.bytes);
+  writeFileSync(
+    manifest,
+    JSON.stringify({ ...result, requestedVersion: '1.2.11' }),
+  );
+  const mismatch = loadPinnedSdkCatalog(directory);
+  assert.equal(mismatch.status, 'corrupt');
+  assert.match(mismatch.diagnostic, /requested SDK catalog version differs/);
+});
+
+test('refresh leaves both files unchanged when requested or archive evidence is invalid', async (t) => {
+  const scenarios = [
+    {
+      version: '^1.2.10',
+      registry: npmrc,
+      mock: mockRegistry(),
+      error: /exact stable/,
+    },
+    {
+      version: candidate,
+      registry: '@happyvertical:registry=https://outside.example/',
+      mock: mockRegistry(),
+      error: /scope registry/,
+    },
+    {
+      version: candidate,
+      registry: npmrc,
+      mock: mockRegistry({ body: 'wrong data' }),
+      error: /integrity mismatch/,
+    },
+    {
+      version: candidate,
+      registry: npmrc,
+      mock: mockRegistry({
+        release: fixtureRelease(candidate, {
+          modify: (catalog) => {
+            catalog.release.revision = 'unverified';
+          },
+        }),
+      }),
+      error: /full producer release revision/,
+    },
+    {
+      version: candidate,
+      registry: npmrc,
+      mock: mockRegistry({
+        edit: (document) => {
+          document.versions[candidate].version = locked;
+        },
+      }),
+      error: /matching exact/,
+    },
+    {
+      version: candidate,
+      registry: npmrc,
+      mock: mockRegistry({
+        edit: (document) => {
+          document.versions[candidate].dist.tarball =
+            'https://outside.example/archive.tgz';
+        },
+      }),
+      error: /archive URL/,
+    },
+  ];
+  for (const { version, registry, mock, error } of scenarios) {
+    const { directory, manifest, leaf } = temporaryData(t, version);
+    const originalPin = readFileSync(manifest);
+    await assert.rejects(
+      refreshSdkCatalog({ directory, npmrc: registry, fetcher: mock.fetcher }),
+      error,
+    );
+    assert.deepEqual(readFileSync(manifest), originalPin);
+    assert.deepEqual(readFileSync(leaf), equal.bytes);
+  }
+});
+
+test('refresh preserves an updated request made while fetching', async (t) => {
+  const { directory, manifest, leaf } = temporaryData(t, candidate);
+  const { fetcher } = mockRegistry();
+  const newPin = JSON.stringify({
+    schemaVersion: 1,
+    packageName: producer,
+    requestedVersion: '1.2.11',
+  });
+  const moveRequest = async (url, options) => {
+    writeFileSync(manifest, newPin);
+    return fetcher(url, options);
+  };
+  await assert.rejects(
+    refreshSdkCatalog({ directory, npmrc, fetcher: moveRequest }),
+    /changed during refresh/,
+  );
+  assert.equal(readFileSync(manifest, 'utf8'), newPin);
+  assert.deepEqual(readFileSync(leaf), equal.bytes);
+});
+
+test('Renovate targets only the catalog data lock and its requested version', () => {
+  const config = JSON.parse(
+    readFileSync(new URL('../renovate.json', import.meta.url)),
+  );
+  const manager = config.customManagers.find(
+    ({ depNameTemplate }) => depNameTemplate === producer,
+  );
+  const [pattern] = manager.managerFilePatterns;
+  const pathMatcher = new RegExp(pattern.slice(1, -1));
+  assert.equal(
+    pathMatcher.test(
+      'packages/smrt-dev-mcp/src/knowledge/sdk-catalog-data/pin.json',
+    ),
+    true,
+  );
+  assert.equal(
+    pathMatcher.test(
+      'packages/smrt-dev-mcp/src/knowledge/sdk-catalog-data/capability-catalog.json',
+    ),
+    false,
+  );
+  assert.equal(
+    pathMatcher.test(
+      'packages/smrt-dev-mcp/src/knowledge/sdk-catalog-data/pinXjson',
+    ),
+    false,
+  );
+  const matches = [
+    ...JSON.stringify({
+      requestedVersion: candidate,
+      releaseVersion: locked,
+    }).matchAll(new RegExp(manager.matchStrings[0], 'g')),
+  ];
+  assert.equal(matches.length, 1);
+  assert.equal(matches[0].groups.currentValue, candidate);
 });
