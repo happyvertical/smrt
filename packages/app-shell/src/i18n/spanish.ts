@@ -351,6 +351,15 @@ export const spanishMessages = {
   'app_shell.record_form.waiting_for_your_approval': 'Esperando tu aprobación:',
   'app_shell.record_form.saved': 'Guardado.',
   'app_shell.record_form.cancel': 'Cancelar',
+  'app_shell.record_dictation.settings': 'Dictado en el dispositivo',
+  'app_shell.record_dictation.choose_fields':
+    'Elige los campos que quieres mantener pulsados para dictar.',
+  'app_shell.record_dictation.download':
+    'Descargar el paquete de voz para el dispositivo ({language})',
+  'app_shell.record_dictation.downloading':
+    'Descargando el paquete de voz para el dispositivo…',
+  'app_shell.record_dictation.download_failed':
+    'No se pudo descargar el paquete de voz. Puedes intentarlo de nuevo o escribir.',
   'app_shell.record_form.create': 'Crear',
   'app_shell.record_form.save_changes': 'Guardar cambios',
   'app_shell.record_form.saving': 'Guardando…',

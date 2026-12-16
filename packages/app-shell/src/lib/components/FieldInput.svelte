@@ -1,4 +1,8 @@
 <script lang="ts">
+import {
+  type DictationFieldOptions,
+  Input,
+} from '@happyvertical/smrt-ui/forms';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import { M as ShellM } from '../../i18n/messages.js';
 import { localizeStoredMessage } from '../../i18n/stored.js';
@@ -24,6 +28,7 @@ interface Props {
   /** The referenced model, to label its records. */
   refModel?: ModelInfo;
   disabled?: boolean;
+  dictation?: DictationFieldOptions;
 }
 
 let {
@@ -34,6 +39,7 @@ let {
   options = [],
   refModel,
   disabled = false,
+  dictation,
 }: Props = $props();
 
 const ordered = $derived(sortByLabel(refModel, options));
@@ -129,6 +135,17 @@ function hintFor(s: FieldSpec): string {
         aria-required={spec.required}
         aria-describedby={describedBy} data-smrt-part="input"
       ></textarea>
+    {:else if dictation && !disabled && spec.kind === 'text'}
+      <Input
+        {id}
+        type="text"
+        {dictation}
+        interaction={false}
+        bind:value={() => String(value ?? ''), (next) => (value = String(next ?? ''))}
+        aria-invalid={error ? 'true' : undefined}
+        aria-required={spec.required}
+        aria-describedby={describedBy}
+      />
     {:else}
       <input
         {id}

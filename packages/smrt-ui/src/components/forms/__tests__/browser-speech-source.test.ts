@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DictationError } from '../audio-capture.js';
 import {
+  browserLocalSpeechStatus,
   createBrowserSpeechSource,
   isBrowserSpeechSupported,
 } from '../browser-speech-source.js';
@@ -48,6 +49,46 @@ describe('browser-speech-source', () => {
     (window as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition =
       class {};
     expect(isBrowserSpeechSupported()).toBe(true);
+  });
+
+  it('rejects a browser that advertises an available pack without a local flag', async () => {
+    const start = vi.fn();
+    class RecognitionWithoutLocalMode {
+      static available = vi.fn(async () => 'available');
+      start = start;
+    }
+    (window as { SpeechRecognition?: unknown }).SpeechRecognition =
+      RecognitionWithoutLocalMode;
+    expect(await browserLocalSpeechStatus('en-US')).toBe('unavailable');
+    const source = await createBrowserSpeechSource({ localOnly: true })();
+    await expect(source.start()).rejects.toBeInstanceOf(DictationError);
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it('cannot open the mic when release or cancellation wins the availability check', async () => {
+    const start = vi.fn();
+    let ready!: (status: string) => void;
+    class RecognitionWithLocalMode {
+      static available = () =>
+        new Promise<string>((resolve) => (ready = resolve));
+      processLocally = false;
+      start = start;
+    }
+    (window as { SpeechRecognition?: unknown }).SpeechRecognition =
+      RecognitionWithLocalMode;
+    const source = await createBrowserSpeechSource({ localOnly: true })();
+
+    const releasing = source.start();
+    await source.stop();
+    ready('available');
+    await releasing;
+    expect(start).not.toHaveBeenCalled();
+
+    const aborting = source.start();
+    await source.abort?.();
+    ready('available');
+    await aborting;
+    expect(start).not.toHaveBeenCalled();
   });
 
   it('wires start, stop, results, errors, and end events on SpeechRecognition', async () => {

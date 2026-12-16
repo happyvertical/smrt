@@ -4552,6 +4552,32 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: '{value1} updated',
     },
     {
+      key: 'app_shell.record_dictation.choose_fields',
+      locale: 'en',
+      template: 'Choose the fields where you want to hold to speak.',
+    },
+    {
+      key: 'app_shell.record_dictation.download',
+      locale: 'en',
+      template: 'Download on-device speech pack ({language})',
+    },
+    {
+      key: 'app_shell.record_dictation.download_failed',
+      locale: 'en',
+      template:
+        'The speech pack could not be downloaded. You can try again or type.',
+    },
+    {
+      key: 'app_shell.record_dictation.downloading',
+      locale: 'en',
+      template: 'Downloading the on-device speech pack…',
+    },
+    {
+      key: 'app_shell.record_dictation.settings',
+      locale: 'en',
+      template: 'On-device dictation',
+    },
+    {
       key: 'app_shell.record_form.actions',
       locale: 'en',
       template: 'Actions',

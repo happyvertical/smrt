@@ -5,6 +5,7 @@ import {
   asSettingsOwner,
   assistantSettings,
 } from '#lib/server/agent-cli/service.js';
+import { isDesktopWrapper } from '#lib/server/desktop.js';
 import { shellProfile } from '#lib/server/host.js';
 import { callerOf } from '#lib/server/http.js';
 import { readLimitNotices } from '#lib/server/limit-notices.js';
@@ -133,6 +134,15 @@ const loadShell = async (event: Parameters<LayoutServerLoad>[0]) => {
     liveDescription,
     changes,
     attention,
+    recordDictationScope:
+      caller?.kind === 'owner' &&
+      session.user?.id &&
+      !embedded &&
+      !isDesktopWrapper() &&
+      ['localhost', '127.0.0.1', '[::1]'].includes(event.url.hostname) &&
+      (await shellProfile()) === 'local'
+        ? JSON.stringify([session.user.id, session.activeTenantId])
+        : null,
     // Help exists only when the product ships a manual.
     hasHelp: description !== null && productManual() !== null,
     embedded,

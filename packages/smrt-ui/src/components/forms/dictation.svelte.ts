@@ -137,6 +137,8 @@ export interface DictationStartOptions {
 export interface DictationSpeechSource {
   start(options?: DictationStartOptions): Promise<void>;
   stop(): Promise<void>;
+  /** End capture and discard any unfinished speech. */
+  abort?(): Promise<void>;
   onResult(callback: (result: DictationSpeechResult) => void): () => void;
   onError(callback: (error: Error) => void): () => void;
   onEnd(callback: () => void): () => void;
@@ -176,6 +178,8 @@ export type DictationSourceProvider = () =>
 export interface DictationOptions {
   /** The speech source; without one dictation reports `unsupported`. */
   source?: DictationSourceProvider | null;
+  /** Called synchronously for a new start, before any permission or source lookup. */
+  onStartRequest?: () => void;
   /** A finished phrase to put into the field. */
   onText: (text: string) => void;
   /** The phrase in progress (also on `interim`). */
@@ -486,6 +490,7 @@ export class Dictation {
     this.recording = false;
     this.state = 'starting';
     const session = ++this.#session;
+    this.#options.onStartRequest?.();
     const provider = this.#options.source;
     if (this.#canRecord() && (this.#speechBroken || !provider)) {
       await this.#startRecording(session);
@@ -619,8 +624,15 @@ export class Dictation {
     this.#disposed = true;
     this.#session++;
     this.#clearStopTimer();
-    if (this.active && !this.recording && !this.handsFree)
-      void this.#source?.stop().catch(() => undefined);
+    if (
+      (this.active || this.state === 'stopping') &&
+      !this.recording &&
+      !this.handsFree
+    ) {
+      const source = this.#source;
+      if (source)
+        void (source.abort?.() ?? source.stop()).catch(() => undefined);
+    }
     this.#dropCapture(true);
     this.#dropHandsFree();
     this.#transcribeAbort?.abort();
@@ -1008,7 +1020,7 @@ export class Dictation {
     this.#sourcePromise ??= Promise.resolve().then(provider);
     try {
       const source = await this.#sourcePromise;
-      if (!this.#source) {
+      if (!this.#disposed && !this.#source) {
         this.#source = source;
         this.#subscribe(source);
       }

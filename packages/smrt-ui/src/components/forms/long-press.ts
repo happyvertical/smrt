@@ -46,6 +46,8 @@ export interface LongPressOptions {
   onLongPress: (detail: LongPressDetail) => void;
   /** The pointer came up after a long press fired (a user gesture). */
   onRelease?: (detail: LongPressDetail) => void;
+  /** Handle an interrupted pointer separately; defaults to the release callback. */
+  onInterrupted?: (detail: LongPressDetail) => void;
   /** The pointer went down on a counted target (before the delay). */
   onPressStart?: (detail: LongPressDetail) => void;
   /** A pending press ended without firing (a tap, a drag, a scroll). */
@@ -187,7 +189,7 @@ export function createLongPress(
       if (fired && detail) {
         const released = detail;
         reset();
-        options.onRelease?.(released);
+        (options.onInterrupted ?? options.onRelease)?.(released);
         return;
       }
       reset();

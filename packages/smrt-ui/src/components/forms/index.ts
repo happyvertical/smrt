@@ -26,8 +26,11 @@ export {
   pickDictationMimeType,
 } from './audio-capture.js';
 export {
+  type BrowserLocalSpeechStatus,
   type BrowserSpeechSourceOptions,
+  browserLocalSpeechStatus,
   createBrowserSpeechSource,
+  installBrowserLocalSpeech,
   isBrowserSpeechSupported,
 } from './browser-speech-source.js';
 // Camera and signature capture (smrt#3290).

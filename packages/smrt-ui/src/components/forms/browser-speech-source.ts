@@ -43,6 +43,7 @@ interface BrowserSpeechRecognitionErrorEvent {
 
 interface BrowserSpeechRecognitionInstance {
   lang: string;
+  processLocally?: boolean;
   continuous: boolean;
   interimResults: boolean;
   onstart: (() => void) | null;
@@ -54,7 +55,22 @@ interface BrowserSpeechRecognitionInstance {
   abort(): void;
 }
 
-type BrowserSpeechRecognitionCtor = new () => BrowserSpeechRecognitionInstance;
+interface BrowserSpeechRecognitionCtor {
+  new (): BrowserSpeechRecognitionInstance;
+  available?(options: LocalSpeechOptions): Promise<string>;
+  install?(options: LocalSpeechOptions): Promise<boolean>;
+}
+
+interface LocalSpeechOptions {
+  langs: string[];
+  processLocally: true;
+}
+
+export type BrowserLocalSpeechStatus =
+  | 'available'
+  | 'downloadable'
+  | 'downloading'
+  | 'unavailable';
 
 interface BrowserSpeechWindow {
   SpeechRecognition?: BrowserSpeechRecognitionCtor;
@@ -65,12 +81,75 @@ interface BrowserSpeechWindow {
 export interface BrowserSpeechSourceOptions {
   /** Default BCP-47 language when `start()` does not pass one. Default `'en-US'`. */
   defaultLanguage?: string;
+  /** Require on-device processing. A language pack must already be available. */
+  localOnly?: boolean;
 }
 
 function getSpeechRecognitionCtor(): BrowserSpeechRecognitionCtor | null {
   if (typeof window === 'undefined') return null;
   const win = window as unknown as BrowserSpeechWindow;
   return win.SpeechRecognition ?? win.webkitSpeechRecognition ?? null;
+}
+
+function localOptions(language: string): LocalSpeechOptions {
+  return { langs: [language], processLocally: true };
+}
+
+async function localStatus(
+  Ctor: BrowserSpeechRecognitionCtor | null,
+  language: string,
+): Promise<BrowserLocalSpeechStatus> {
+  try {
+    switch (await Ctor?.available?.(localOptions(language))) {
+      case 'available':
+        return 'available';
+      case 'downloading':
+        return 'downloading';
+      case 'downloadable':
+        // Do not advertise an install action if the browser has no installer.
+        return Ctor?.install ? 'downloadable' : 'unavailable';
+    }
+  } catch {
+    // Browser policy can deny availability queries.
+  }
+  return 'unavailable';
+}
+
+/** Check on-device availability without requesting a mic or downloading a pack. */
+export async function browserLocalSpeechStatus(
+  language: string,
+): Promise<BrowserLocalSpeechStatus> {
+  const Ctor = getSpeechRecognitionCtor();
+  if (!Ctor?.available) return 'unavailable';
+  try {
+    const recognition = new Ctor();
+    if (!enableLocalProcessing(recognition)) return 'unavailable';
+  } catch {
+    return 'unavailable';
+  }
+  return localStatus(Ctor, language);
+}
+
+/** Install a downloadable language pack after an explicit user action. */
+export async function installBrowserLocalSpeech(
+  language: string,
+): Promise<boolean> {
+  const Ctor = getSpeechRecognitionCtor();
+  if ((await browserLocalSpeechStatus(language)) !== 'downloadable')
+    return false;
+  try {
+    return (await Ctor?.install?.(localOptions(language))) === true;
+  } catch {
+    return false;
+  }
+}
+
+function enableLocalProcessing(
+  recognition: BrowserSpeechRecognitionInstance,
+): boolean {
+  if (!('processLocally' in recognition)) return false;
+  recognition.processLocally = true;
+  return recognition.processLocally === true;
 }
 
 /**
@@ -104,6 +183,10 @@ export function createBrowserSpeechSource(
     let listening = false;
     let starting = false;
     let stopRequested = false;
+    let checking = false;
+    let generation = 0;
+    let commit = false;
+    let finalParts: string[] = [];
 
     const resultListeners = new Set<(result: DictationSpeechResult) => void>();
     const errorListeners = new Set<(error: Error) => void>();
@@ -126,6 +209,13 @@ export function createBrowserSpeechSource(
       starting = false;
       stopRequested = false;
       listening = false;
+      const finalText = finalParts.join(' ').trim();
+      finalParts = [];
+      if (commit && finalText) {
+        for (const cb of resultListeners)
+          cb({ text: finalText, isFinal: true });
+      }
+      commit = false;
       for (const cb of endListeners) cb();
     };
 
@@ -138,12 +228,15 @@ export function createBrowserSpeechSource(
           text: transcript,
           isFinal: Boolean(result.isFinal),
         };
-        for (const cb of resultListeners) cb(payload);
+        if (options.localOnly && payload.isFinal) finalParts.push(transcript);
+        else for (const cb of resultListeners) cb(payload);
       }
     };
 
     recognition.onerror = (event) => {
       starting = false;
+      commit = false;
+      finalParts = [];
       const code = event.error || 'unknown';
       const error = Object.assign(
         new Error(event.message || `Speech recognition error: ${code}`),
@@ -154,10 +247,27 @@ export function createBrowserSpeechSource(
 
     return {
       async start(startOptions?: DictationStartOptions): Promise<void> {
-        if (listening || starting) return;
+        if (listening || starting || checking) return;
+        const language = startOptions?.language || defaultLanguage;
+        if (options.localOnly) {
+          const run = ++generation;
+          checking = true;
+          const status = await localStatus(Ctor, language);
+          if (run !== generation) return;
+          checking = false;
+          if (status !== 'available' || !enableLocalProcessing(recognition)) {
+            throw new DictationError(
+              'unsupported',
+              'On-device speech is unavailable',
+              'unsupported',
+            );
+          }
+        }
         stopRequested = false;
+        commit = false;
+        finalParts = [];
         starting = true;
-        recognition.lang = startOptions?.language || defaultLanguage;
+        recognition.lang = language;
         recognition.continuous = startOptions?.continuous ?? true;
         recognition.interimResults = startOptions?.interimResults ?? true;
         try {
@@ -168,12 +278,27 @@ export function createBrowserSpeechSource(
         }
       },
       async stop(): Promise<void> {
-        if (listening) {
+        if (checking) {
+          generation++;
+          checking = false;
+          for (const cb of endListeners) cb();
+        } else if (listening) {
           stopRequested = false;
+          commit = Boolean(options.localOnly);
           recognition.stop();
         } else if (starting) {
           stopRequested = true;
           starting = false;
+          recognition.abort();
+        }
+      },
+      async abort(): Promise<void> {
+        generation++;
+        checking = false;
+        commit = false;
+        finalParts = [];
+        if (starting || listening) {
+          stopRequested = true;
           recognition.abort();
         }
       },

@@ -1,5 +1,14 @@
 <script lang="ts">
+import {
+  type BrowserLocalSpeechStatus,
+  browserLocalSpeechStatus,
+  Checkbox,
+  createBrowserSpeechSource,
+  type DictationFieldOptions,
+  installBrowserLocalSpeech,
+} from '@happyvertical/smrt-ui/forms';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { Button } from '@happyvertical/smrt-ui/ui';
 import { M as ShellM } from '../../i18n/messages.js';
 import { localizeStoredMessage } from '../../i18n/stored.js';
 
@@ -30,6 +39,11 @@ import { DEPENDS } from '#lib/ui/events.js';
 import { createLocalizedFields, type FormValues } from '#lib/ui/fields.js';
 import { createLocalizedFormula } from '#lib/ui/formula.js';
 import { createLocalizedMenu } from '#lib/ui/menu.js';
+import {
+  allowsRecordDictation,
+  readRecordDictationFields,
+  writeRecordDictationFields,
+} from '#lib/ui/record-dictation.js';
 import type { Description, PendingApproval, RecordRow } from '#lib/ui/types.js';
 import { goto, invalidate } from '$app/navigation';
 import ConfirmDialog from './ConfirmDialog.svelte';
@@ -50,6 +64,8 @@ interface Props {
   prefill?: Record<string, string>;
   /** Where to go after a new record is saved; default its table. */
   returnTo?: string | null;
+  /** Server-authorized local owner and tenant scope. */
+  dictationOwner?: string | null;
 }
 
 let {
@@ -60,6 +76,7 @@ let {
   referenceLinks = {},
   prefill = {},
   returnTo = null,
+  dictationOwner = null,
 }: Props = $props();
 
 const info = $derived(description.models[model]);
@@ -75,6 +92,107 @@ let changing = $state(false);
 const reading = $derived(editing && !changing);
 const shown = (def: (typeof info.fields)[string], value: unknown) =>
   cellText(def, value, description.models, lookup) || '—';
+
+const dictationKey = $derived(
+  dictationOwner &&
+    !description.staff &&
+    description.mode === 'live' &&
+    can(description, model, editing ? 'update' : 'create')
+    ? `smrt-app-shell:record-dictation:${JSON.stringify([dictationOwner, model, info.className, description.version])}`
+    : null,
+);
+const eligible = $derived(
+  dictationKey
+    ? specs.filter((spec) =>
+        allowsRecordDictation(info, spec.name, info.fields[spec.name]),
+      )
+    : [],
+);
+const eligibleNames = $derived(new Set(eligible.map((spec) => spec.name)));
+const language = $derived.by(() => {
+  const locale = new Intl.Locale(shellI18n.locale).maximize();
+  return `${locale.language}-${locale.region}`;
+});
+const dictation = $derived<DictationFieldOptions>({
+  source: createBrowserSpeechSource({ localOnly: true }),
+  language,
+  protectDraft: true,
+  requestMicrophone: false,
+  transcribe: null,
+  log: () => {},
+});
+let stored = $state.raw<{ key: string; fields: Set<string> } | null>(null);
+let speech = $state.raw<{
+  language: string;
+  status: BrowserLocalSpeechStatus;
+} | null>(null);
+let installing = $state(false);
+let installFailed = $state(false);
+
+const speechStatus = $derived(
+  speech?.language === language ? speech.status : 'unavailable',
+);
+
+$effect(() => {
+  const key = dictationKey;
+  stored = key ? { key, fields: readRecordDictationFields(key) } : null;
+});
+
+$effect(() => {
+  const lang = language;
+  if (
+    !dictationKey ||
+    reading ||
+    !eligible.length ||
+    !window.isSecureContext ||
+    window.top !== window
+  )
+    return;
+  let current = true;
+  let pending = 0;
+  async function refresh() {
+    const check = ++pending;
+    const status = await browserLocalSpeechStatus(lang);
+    if (current && check === pending) speech = { language: lang, status };
+  }
+  void refresh();
+  window.addEventListener('focus', refresh);
+  return () => {
+    current = false;
+    speech = null;
+    window.removeEventListener('focus', refresh);
+  };
+});
+
+function pickField(name: string, checked: boolean) {
+  if (!stored || stored.key !== dictationKey || !eligibleNames.has(name))
+    return;
+  const fields = new Set(
+    [...stored.fields].filter((field) => eligibleNames.has(field)),
+  );
+  if (checked) fields.add(name);
+  else fields.delete(name);
+  stored = { key: stored.key, fields };
+  writeRecordDictationFields(stored.key, fields);
+}
+
+async function installLanguage() {
+  if (!dictationKey || speechStatus !== 'downloadable' || installing || saving)
+    return;
+  const lang = language;
+  installing = true;
+  installFailed = false;
+  try {
+    const success = await installBrowserLocalSpeech(lang);
+    const status = await browserLocalSpeechStatus(lang);
+    if (language === lang && dictationKey) {
+      speech = { language: lang, status };
+      installFailed = !success && status !== 'available';
+    }
+  } finally {
+    installing = false;
+  }
+}
 
 let values: FormValues = $state({});
 let errors: Record<string, string> = $state({});
@@ -232,6 +350,30 @@ function askDelete() {
     <p class="smrt-app-shell__muted" aria-live="polite" role="status">{saved ? shellT(ShellM["app_shell.record_form.saved"]) : ''}</p>
   </section>
 {:else}
+  {#if eligible.length && speechStatus !== 'unavailable'}
+    <details class="smrt-record-form__dictation">
+      <summary>{shellT(ShellM['app_shell.record_dictation.settings'])}</summary>
+      {#if speechStatus === 'available'}
+        <p>{shellT(ShellM['app_shell.record_dictation.choose_fields'])}</p>
+        {#each eligible as spec (spec.name)}
+          <Checkbox
+            label={spec.label}
+            checked={stored?.key === dictationKey && stored?.fields.has(spec.name)}
+            disabled={saving}
+            interaction={false}
+            onchange={(event) => pickField(spec.name, event.currentTarget.checked)}
+          />
+        {/each}
+      {:else if installing || speechStatus === 'downloading'}
+        <p role="status">{shellT(ShellM['app_shell.record_dictation.downloading'])}</p>
+      {:else}
+        <Button type="button" disabled={saving} onclick={installLanguage}>
+          {shellT(ShellM['app_shell.record_dictation.download'], { language })}
+        </Button>
+        {#if installFailed}<p role="status">{shellT(ShellM['app_shell.record_dictation.download_failed'])}</p>{/if}
+      {/if}
+    </details>
+  {/if}
 <form
   oninput={() => (touched = true)}
   onchange={() => (touched = true)}
@@ -248,15 +390,21 @@ function askDelete() {
         <p class="smrt-app-shell__muted">{formulaWords(field.calculated, info.fields)}{#if !record} {shellT(ShellM["app_shell.record_form.available_after_saving"])}{/if}</p>
       </div>
     {:else}
-    <FieldInput
-      id="{uid}-{spec.name}"
-      {spec}
-      bind:value={values[spec.name]}
-      error={errors[spec.name]}
-      options={spec.ref ? (references[spec.ref] ?? []) : []}
-      refModel={spec.ref ? description.models[spec.ref] : undefined}
-      disabled={saving}
-    />
+    {#key JSON.stringify([dictationKey, model, record?.id])}
+      <FieldInput
+        id="{uid}-{spec.name}"
+        {spec}
+        bind:value={values[spec.name]}
+        error={errors[spec.name]}
+        options={spec.ref ? (references[spec.ref] ?? []) : []}
+        refModel={spec.ref ? description.models[spec.ref] : undefined}
+        disabled={saving}
+        dictation={speechStatus === 'available' && eligibleNames.has(spec.name)
+          && stored?.key === dictationKey && stored?.fields.has(spec.name)
+          ? dictation
+          : undefined}
+      />
+    {/key}
     {/if}
   {/each}
   {#if specs.length === 0}
@@ -330,6 +478,12 @@ function askDelete() {
     grid-template-columns: repeat(auto-fill, minmax(min(100%, 14rem), 1fr));
     gap: var(--smrt-spacing-md, 0.75rem) var(--smrt-spacing-lg, 1rem);
     margin: 0 0 var(--smrt-spacing-lg, 1rem);
+  }
+  .smrt-record-form__dictation {
+    margin-block-end: var(--smrt-spacing-md);
+  }
+  .smrt-record-form__dictation summary {
+    cursor: pointer;
   }
   .smrt-record-form__item dd {
     margin: 0;

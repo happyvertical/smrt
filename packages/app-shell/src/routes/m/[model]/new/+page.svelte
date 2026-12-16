@@ -31,6 +31,7 @@ const caption = $derived(
       <RecordForm
         model={data.model}
         {description}
+      dictationOwner={data.recordDictationScope}
         references={data.references}
         prefill={data.prefill}
         returnTo={data.returnTo}
