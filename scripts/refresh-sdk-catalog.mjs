@@ -7,9 +7,13 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { fetchPinnedSdkCatalog } from './sdk-catalog-pin-advisory.mjs';
+import { loadPinnedSdkCatalog } from '../packages/smrt-dev-mcp/src/knowledge/sdk-catalog.ts';
+import {
+  checkPin,
+  fetchPinnedSdkCatalog,
+} from './sdk-catalog-pin-advisory.mjs';
 
-const catalogDirectory = new URL(
+export const catalogDirectory = new URL(
   '../packages/smrt-dev-mcp/src/knowledge/sdk-catalog-data/',
   import.meta.url,
 );
@@ -18,6 +22,7 @@ export async function refreshSdkCatalog({
   directory = catalogDirectory,
   npmrc,
   fetcher = fetch,
+  version,
 }) {
   const pinPath = new URL('pin.json', directory);
   const leafPath = new URL('capability-catalog.json', directory);
@@ -30,7 +35,7 @@ export async function refreshSdkCatalog({
     throw new Error('The catalog pin has an unsupported schema or producer.');
   }
   const { bytes, pin } = await fetchPinnedSdkCatalog({
-    version: request.requestedVersion,
+    version: version ?? request.requestedVersion,
     npmrc,
     fetcher,
   });
@@ -56,12 +61,45 @@ export async function refreshSdkCatalog({
   }
 }
 
+export async function refreshLatestSdkCatalog({
+  directory = catalogDirectory,
+  npmrc,
+  fetcher = fetch,
+}) {
+  const comparison = await checkPin({
+    pin: loadPinnedSdkCatalog(directory),
+    npmrc,
+    fetcher,
+  });
+  if (comparison.status === 'current') return undefined;
+  if (!['pending', 'investigate'].includes(comparison.status)) {
+    throw new Error(
+      `Release comparison failed (${comparison.status}). ${comparison.detail}`,
+    );
+  }
+  return refreshSdkCatalog({
+    directory,
+    npmrc,
+    fetcher,
+    version: comparison.candidate,
+  });
+}
+
 if (import.meta.main) {
   try {
+    const args = process.argv.slice(2);
+    const latest = args.length === 1 && args[0] === '--latest';
+    if (args.length && !latest) {
+      throw new Error('Usage: node scripts/refresh-sdk-catalog.mjs [--latest]');
+    }
     const npmrc = readFileSync(new URL('../.npmrc', import.meta.url), 'utf8');
-    const pin = await refreshSdkCatalog({ npmrc });
+    const pin = latest
+      ? await refreshLatestSdkCatalog({ npmrc })
+      : await refreshSdkCatalog({ npmrc });
     process.stdout.write(
-      `Refreshed the SDK capability catalog to ${pin.releaseVersion}.\n`,
+      pin
+        ? `Refreshed the SDK capability catalog to ${pin.releaseVersion}.\n`
+        : 'The SDK capability catalog is current.\n',
     );
   } catch (error) {
     process.stderr.write(`SDK catalog refresh failed. ${error.message}\n`);

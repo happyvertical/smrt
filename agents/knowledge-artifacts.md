@@ -40,22 +40,35 @@ Dev MCP ships a release data pair in
 SDK release provenance and hashes for the exact `capability-catalog.json`
 bytes. Builds and runtime discovery read the pair locally.
 
-The Renovate **weekly dependency update** changes `requestedVersion` in
-`pin.json`. From the repository root, run
-`node scripts/refresh-sdk-catalog.mjs` to complete the update. This explicit
-refresh reads the exact release from the configured SDK registry, verifies the
-versioned archive and its exported catalog, and regenerates both files.
-Commit the two files together. A request that differs from the recorded
-release or an incomplete refresh fails validation. Run the command again to
-complete an interrupted refresh.
+The scheduled **Refresh SDK Catalog** workflow verifies a compatible stable
+SDK release from the configured registry, checks the exact versioned archive
+anonymously, and validates the local pair before requesting an App token.
+It opens a ready PR against main from
+`chore/sdk-catalog-refresh/<version>` with only the two data files. A current
+catalog produces no PR. Registry or verification errors fail the run and leave
+main's pin intact. The PR goes through Required CI, review, and the merge queue.
 
-The daily **SDK Catalog Pin Advisory** compares the verified data pin with up
-to four newer stable releases in the configured registry, starting at the
-latest tag. The summary reports the release candidate, the locked version,
-and age from the registry publication timestamp. It records missing data and
+The workflow leaves an existing catalog PR in place, even if a newer version
+is available. It can retry PR creation from a previously created branch after
+confirming the commit and both blobs. It preserves conflicting refs and treats
+a closed PR as a hold for that release. Check the workflow summary and the
+existing PR or branch when a run stalls. A maintainer can inspect a conflicting
+branch and refresh on a separate normal branch.
+
+To refresh manually, set `requestedVersion` in `pin.json` to the exact
+stable SDK version and run `node scripts/refresh-sdk-catalog.mjs` from the
+repository root. Verify and commit both files together. A request-only or
+interrupted refresh fails validation. Run the command again to finish it.
+For rollback, restore both files from the same known-good main revision and
+open a normal PR. The existing closed or merged PR for that release keeps the
+scheduled writer from immediately reopening it.
+
+The independent daily **SDK Catalog Pin Advisory** compares the verified data
+pin with up to four newer stable releases in the configured registry, starting
+at the latest tag. The summary reports the candidate, the locked version, and
+age from the registry publication timestamp. It records missing data and
 compatibility evidence when the comparison is inconclusive.
 
 SMRT Dev MCP maintainers investigate a verified compatible update once it
-reaches 72 hours. Check the Renovate PR and Dependency Dashboard for the SDK
-catalog request and its refresh. The workflow runs independently from PR and
-release checks.
+reaches 72 hours. Check the Refresh SDK Catalog workflow and its PR for the
+release. The advisory runs independently from PR and release checks.
