@@ -336,15 +336,16 @@ describe('desktop profile selection', () => {
 
     it('refuses a junction named like a short alias', async () => {
       // `ABC~1` is alias-shaped but is a junction to another directory at the
-      // same depth, which stat identity cannot distinguish from an alias.
+      // same depth, which stat identity cannot distinguish from an alias. The
+      // parent below it exists, so only the ancestor walk can refuse it.
       const raw = await mkdtemp(join(tmpdir(), 'smrt-desktop-junction-'));
       try {
-        await mkdir(join(raw, 'elsewhere'));
+        await mkdir(join(raw, 'elsewhere', 'product'), { recursive: true });
         await symlink(join(raw, 'elsewhere'), join(raw, 'ABC~1'), 'junction');
         await expect(
           selectDesktopProfile({
             appId,
-            legacyDataDirectory: join(raw, 'ABC~1', 'runtime'),
+            legacyDataDirectory: join(raw, 'ABC~1', 'product', 'runtime'),
             newDirectoryName,
             sourceRoot: raw,
           }),
