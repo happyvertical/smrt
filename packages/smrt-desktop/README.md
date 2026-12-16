@@ -976,6 +976,59 @@ executable continues to use only the original legacy path. If it creates a
 legacy profile on a machine already using the new runtime, a later upgrade
 stops with a conflict and both data directories are preserved.
 
+### Serving paired clients on the local network
+
+The wrapper starts the sidecar on loopback only. An app that lets phones or
+tablets reach it on the local network starts a second, TLS listener with the
+Node-only `@happyvertical/smrt-desktop/lan`, from its own sidecar entry
+(`sidecar.args`, for example `["app/server.js"]`):
+
+```js
+// server.js, beside build/
+import { join } from 'node:path';
+import './build/index.js'; // the loopback server, unchanged
+import { handler } from './build/handler.js';
+import {
+  lanEndpoints,
+  loadLanIdentity,
+  startLanServer,
+} from '@happyvertical/smrt-desktop/lan';
+
+const identity = await loadLanIdentity({
+  directory: join(process.env.SMRT_DATA_DIR, 'lan'),
+});
+const lan = await startLanServer({ identity, handler, port: 47110 });
+// Each endpoint plus identity.pin is what a connection ticket names.
+console.log(lanEndpoints(lan.port), identity.pin);
+```
+
+- **Identity.** `loadLanIdentity` creates an ECDSA P-256 key and a
+  self-signed certificate once, in one owner-only file, and reloads it after
+  that. Its `pin` is the connection ticket `pin`
+  (`@happyvertical/smrt-connection-ticket`). Clients trust the desktop by
+  that pin, not by a name or a certificate authority, so the certificate
+  names no address and never expires. A damaged file, or one others can read,
+  stops startup instead of being replaced, because a new key would break every
+  pairing.
+- **Same handler, real peer.** The listener runs the app's request handler in
+  the sidecar process. It never forwards to the loopback server, where owner
+  setup, the owner link and local MCP credentials trust loopback callers.
+  `getClientAddress()` is the client's LAN address. The listener drops
+  `Forwarded`, `X-Forwarded-*` and `X-Real-IP`, and any header the app names
+  in `ADDRESS_HEADER`, `HOST_HEADER` or `PROTOCOL_HEADER`.
+- **Allowlist.** Only the `paths` prefixes are served (default
+  `['/api/mobile/']`). Any other path, and any target a URL parser would
+  rewrite (dot segments, backslashes, `//`), gets a 404 before the handler
+  runs. Who may use the served routes is the app's guard, such as the mobile
+  session guard from `@happyvertical/smrt-users`.
+- **Limits.** TLS 1.2 or later, 15-second header and 60-second request
+  timeouts, 16 KiB of headers, and 64 connections unless `maxConnections` says
+  otherwise.
+
+Nothing listens on the network unless the entry calls `startLanServer`, so
+start it only once the owner has turned access on. `event.url` keeps the
+loopback `ORIGIN` the wrapper sets.
+
 ### Reusable workflow
 
 `.github/workflows/desktop-consumer-build.yml` is a `workflow_call` workflow
