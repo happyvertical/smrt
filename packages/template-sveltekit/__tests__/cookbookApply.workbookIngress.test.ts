@@ -1046,7 +1046,7 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
         'Unit price',
         'Customer',
       ],
-      ['2026-12-01', 'Receipt 7', '7-1', 'A', 'Mugs', 1, 2.05, 'Canteen'],
+      ['2026-12-01', 'Receipt 7', '7-1', 'A', 'Mugs', 1, 2.05, ''],
       ['2026-12-01', 'Receipt 7', '7-2', 'A', 'Mugs', 2, 3.01, 'Canteen'],
     ]);
     const bytes = await (await getSpreadsheets({ type: 'xlsx' })).write(
@@ -1257,6 +1257,43 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
         message: expect.stringContaining('repeats a historical line ID'),
       });
     }
+    expect(await tally('historical_sales')).toBe(0);
+    await db.query(
+      `UPDATE ${receiptTable} SET plan = ?, digest = ? WHERE tenant_id = ? AND id = ?`,
+      pending.plan,
+      decision.digest,
+      active.owner.tenantId,
+      decision.proposalId,
+    );
+
+    // A previously saved review can contain conflicting counterparties.
+    const oldConflict = JSON.parse(String(pending.plan)) as typeof older;
+    const { previewDigest: _priorDigest, ...conflictFacts } =
+      oldConflict.preview;
+    conflictFacts.sales[0].counterparty = 'Bakery';
+    const conflictDigest = sha256(JSON.stringify(conflictFacts));
+    const conflictDecision = {
+      ...decision,
+      digest: sha256(
+        JSON.stringify([1, conflictDigest, oldConflict.openingOn]),
+      ),
+    };
+    await db.query(
+      `UPDATE ${receiptTable} SET plan = ?, digest = ? WHERE tenant_id = ? AND id = ?`,
+      JSON.stringify({
+        ...oldConflict,
+        preview: { ...conflictFacts, previewDigest: conflictDigest },
+      }),
+      conflictDecision.digest,
+      active.owner.tenantId,
+      decision.proposalId,
+    );
+    const conflict = await active.workbook('apply', conflictDecision);
+    expect(conflict.status).toBe(400);
+    expect(await conflict.json()).toMatchObject({
+      message: expect.stringContaining('different counterparties'),
+    });
+    expect(await tally('products')).toBe(0);
     expect(await tally('historical_sales')).toBe(0);
     await db.query(
       `UPDATE ${receiptTable} SET plan = ?, digest = ? WHERE tenant_id = ? AND id = ?`,
@@ -1576,7 +1613,7 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
               sales: [],
             },
           }),
-          '{}',
+          JSON.stringify({ products: [] }),
           '2026-12-01',
         );
       }
@@ -1637,6 +1674,231 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
     ]);
     expect(await tally('inventory_stock_movements')).toBe(3);
     expect(await tally('historical_sales')).toBe(3);
+  } finally {
+    await app?.close();
+    disableTenancy();
+    await rm(root, { recursive: true, force: true });
+  }
+}, 90000);
+
+it('reuses an opening SKU in a separate historical workbook and checks catalog identity and units', async () => {
+  const root = await realpath(
+    await mkdtemp(join(tmpdir(), 'smrt-workbook-catalog-')),
+  );
+  let app: App | undefined;
+  try {
+    const active = await application(join(root, 'owner'), fixtureData);
+    app = active;
+    await selectTemplate(active, templateId);
+    const adapter = await getSpreadsheets({ type: 'xlsx' });
+    async function upload(rows: (string | number)[][]) {
+      const source = createSheet('Source');
+      rows.forEach((values, row) => {
+        values.forEach((value, index) => {
+          source.cells.set(row + 1, index + 1, {
+            value,
+            type: typeof value === 'number' ? 'number' : 'text',
+          });
+        });
+      });
+      return ok('inspect', {
+        bytes: await adapter.write(createWorkbook([source])),
+        filename: 'workbook.xlsx',
+      });
+    }
+    type WorkbookApi = NonNullable<Host['workbookImport']>;
+    async function ok<Key extends keyof WorkbookApi>(
+      key: Key,
+      args: Omit<Parameters<WorkbookApi[Key]>[0], 'event'>,
+    ) {
+      const result = await active.workbook(key, args);
+      expect(result.ok, await result.clone().text()).toBe(true);
+      return result.json() as ReturnType<WorkbookApi[Key]>;
+    }
+    async function save(
+      args: Omit<Parameters<WorkbookApi['preview']>[0], 'event'>,
+    ) {
+      const { digest } = await ok('preview', args);
+      const { proposalId } = await ok('save', { ...args, digest });
+      return { proposalId, digest };
+    }
+
+    const opening = await upload([
+      ['Code', 'Name', 'Count'],
+      ['MUG-100', 'Mugs', 10],
+    ]);
+    const first = await ok(
+      'apply',
+      await save({
+        uploadId: opening.uploadId,
+        openingOn: '2026-12-02',
+        mapping: {
+          stock: {
+            sheet: 'Source',
+            headerRow: 1,
+            sku: 1,
+            product: 2,
+            quantity: 3,
+            unit: { value: 'each' },
+            location: { value: 'Shop' },
+          },
+        },
+      }),
+    );
+    const header = [
+      'Code',
+      'Name',
+      'Quantity',
+      'Date',
+      'Price',
+      'Receipt',
+      'Line ID',
+      'Buyer',
+    ];
+    const line = [
+      'MUG-100',
+      'Mugs',
+      2,
+      '2026-12-01',
+      2.05,
+      'Receipt 1',
+      'Line 1',
+      'Cafe',
+    ];
+    const other = [
+      'MUG-100',
+      'Mugs',
+      1,
+      '2026-12-01',
+      3.01,
+      'Receipt 1',
+      'Line 2',
+      'Deli',
+    ];
+    const sales = {
+      sheet: 'Source',
+      headerRow: 1,
+      sku: 1,
+      product: 2,
+      quantity: 3,
+      date: 4,
+      unitPrice: 5,
+      transaction: { column: 6 },
+      rowKey: 7,
+      counterparty: 8,
+      unit: { value: 'each' },
+      currency: { value: 'CAD' },
+    } as const;
+    const conflicting = await upload([header, line, other]);
+    const refused = await active.workbook('preview', {
+      uploadId: conflicting.uploadId,
+      mapping: { sales },
+    });
+    expect(refused.status).toBe(400);
+    expect(await refused.json()).toMatchObject({
+      message: expect.stringContaining('different counterparties'),
+    });
+
+    const wrongName = await upload([
+      header,
+      [line[0], 'Bowls', ...line.slice(2)],
+    ]);
+    const invalidName = await active.workbook(
+      'apply',
+      await save({
+        uploadId: wrongName.uploadId,
+        mapping: { sales },
+      }),
+    );
+    expect(invalidName.status).toBe(409);
+    expect(await invalidName.json()).toMatchObject({
+      message: expect.stringContaining('mapped product name'),
+    });
+
+    const history = await upload([header, line, [...other.slice(0, -1), '']]);
+    const wrongUnit = await active.workbook(
+      'apply',
+      await save({
+        uploadId: history.uploadId,
+        mapping: { sales: { ...sales, unit: { value: 'box' } } },
+      }),
+    );
+    expect(wrongUnit.status).toBe(409);
+    expect(await wrongUnit.json()).toMatchObject({
+      message: expect.stringContaining('earlier workbook evidence'),
+    });
+
+    assert(first.receipt);
+    const db = await active.runtime().database();
+    const { rows: locations } = await db.query(
+      'SELECT id FROM inventory_locations WHERE tenant_id = ?',
+      active.owner.tenantId,
+    );
+    const binding = {
+      locationId: String(locations[0].id),
+      skuUnits: { [first.receipt.products[0].skuId]: 'each' },
+    };
+    const settings = Object.fromEntries(
+      stockApprovalTargets.map(({ recipeId }) => [
+        recipeId,
+        { stock: binding },
+      ]),
+    );
+    const approvalPath = '/api/recipes/approval';
+    const approval = await active.dataOf<Review>(approvalPath, {
+      action: 'preview',
+      settings,
+    });
+    await active.dataOf(approvalPath, {
+      action: 'approve',
+      settings,
+      revision: approval.revision,
+      digest: approval.digest,
+    });
+    const before = await active.saved();
+    const wrongApprovedUnit = await active.workbook(
+      'apply',
+      await save({
+        uploadId: history.uploadId,
+        mapping: { sales: { ...sales, unit: { value: 'box' } } },
+      }),
+    );
+    expect(wrongApprovedUnit.status).toBe(409);
+    expect(await wrongApprovedUnit.json()).toMatchObject({
+      message: expect.stringContaining('approved stock unit'),
+    });
+
+    const decision = await save({
+      uploadId: history.uploadId,
+      mapping: { sales },
+    });
+    const applied = await ok('apply', decision);
+    expect(applied.receipt?.products).toEqual(first.receipt?.products);
+    expect(applied.receipt?.openings).toEqual([]);
+    expect(applied.receipt?.sales).toMatchObject([
+      { currency: 'CAD', amountMinor: 711, rowCount: 2 },
+    ]);
+    expect((await ok('apply', decision)).receipt).toEqual(applied.receipt);
+    assert(applied.receipt && first.receipt);
+    const sale = await ok('historyGet', { id: applied.receipt.sales[0].id });
+    expect(sale).toMatchObject({ counterparty: 'Cafe' });
+    expect(sale?.lines.map(({ skuId }) => skuId)).toEqual([
+      first.receipt.products[0].skuId,
+      first.receipt.products[0].skuId,
+    ]);
+    expect(await active.saved()).toEqual(before);
+    for (const table of [
+      'products',
+      'product_skus',
+      'inventory_stock_movements',
+      'historical_sales',
+    ]) {
+      const { rows } = await db.query(
+        `SELECT COUNT(*) AS total FROM ${table} WHERE tenant_id = ?`,
+        active.owner.tenantId,
+      );
+      expect(Number(rows[0].total), table).toBe(1);
+    }
   } finally {
     await app?.close();
     disableTenancy();

@@ -22,6 +22,10 @@ import type {
   WorkbookOwnerAccess,
   WorkbookWriteScope,
 } from './workbook-apply-types.js';
+import {
+  conflictingCounterpartyMessage,
+  conflictingWorkbookCounterparties,
+} from './workbook-counterparty.js';
 import { conflictingWorkbookEvidence } from './workbook-import-overlap.js';
 
 const reviewVersion = 1;
@@ -142,12 +146,24 @@ function transactionGroups(plan: WorkbookPlan) {
         groupKey: row.transactionKey,
         soldOn: row.date,
         currency: row.currency,
-        ...(row.counterparty ? { counterparty: row.counterparty } : {}),
         ...(row.sourceReference ? { reference: row.sourceReference } : {}),
         lines: [],
       };
       groups.set(row.transactionKey, group);
     }
+    if (
+      conflictingWorkbookCounterparties(
+        plan.preview.mapping.sales,
+        group.counterparty,
+        row.counterparty,
+      )
+    )
+      throw new OperationError(
+        'invalid',
+        `${conflictingCounterpartyMessage} (Row ${row.row}.)`,
+      );
+    if (!group.counterparty && row.counterparty)
+      group.counterparty = row.counterparty;
     group.lines.push({
       rowKey: row.sourceRowId,
       description: row.product,
@@ -161,17 +177,44 @@ function transactionGroups(plan: WorkbookPlan) {
   return groups;
 }
 
+type PriorWorkbookSku = { productId: string; skuId: string; unit: string };
+
 async function applyPlan(
   plan: WorkbookPlan,
   scope: WorkbookWriteScope,
+  priorSkus: ReadonlyMap<string, readonly PriorWorkbookSku[]>,
 ): Promise<WorkbookReceipt> {
   const { preview } = plan;
+  const groups = transactionGroups(plan);
   const products = new Map<string, WorkbookReceipt['products'][number]>();
   const locations = new Map<string, string>();
   const openings: WorkbookReceipt['openings'] = [];
   const sales: WorkbookReceipt['sales'] = [];
   for (const row of [...preview.opening, ...preview.sales]) {
     if (products.has(row.productKey)) continue;
+    const existing = row.sku
+      ? await scope.resolveProduct({ ...row, sku: row.sku })
+      : null;
+    const prior = row.sku ? priorSkus.get(row.sku) : undefined;
+    if (
+      prior?.some(
+        ({ productId, skuId }) =>
+          productId !== existing?.productId || skuId !== existing?.skuId,
+      )
+    )
+      throw new OperationError(
+        'conflict',
+        `SKU ${row.sku} no longer matches the catalog identity from an earlier workbook. Reconcile the catalog before applying.`,
+      );
+    if (prior?.some(({ unit }) => unit !== row.unit))
+      throw new OperationError(
+        'conflict',
+        `The mapped unit for SKU ${row.sku} differs from earlier workbook evidence. Reconcile the units before applying.`,
+      );
+    if (existing) {
+      products.set(row.productKey, { key: row.productKey, ...existing });
+      continue;
+    }
     const product = await scope.invoke('product', {
       operationId: digest([
         'workbook-product-v1',
@@ -181,12 +224,26 @@ async function applyPlan(
       name: row.product,
       ...(row.sku ? { skuCode: row.sku } : {}),
     });
-    products.set(row.productKey, {
+    const receipt = {
       key: row.productKey,
       productId: fromOperation(product, 'productId'),
       skuId: fromOperation(product, 'skuId'),
       skuCode: fromOperation(product, 'skuCode'),
+    };
+    // A setup operation may return an old receipt. Bind only to a live catalog identity.
+    const resolved = await scope.resolveProduct({
+      ...row,
+      sku: receipt.skuCode,
     });
+    if (
+      resolved?.productId !== receipt.productId ||
+      resolved.skuId !== receipt.skuId
+    )
+      throw new OperationError(
+        'conflict',
+        `SKU ${receipt.skuCode} could not be linked to its current catalog item. Reconcile the catalog before applying.`,
+      );
+    products.set(row.productKey, receipt);
   }
   for (const row of preview.opening) {
     let locationId = locations.get(row.location);
@@ -226,7 +283,7 @@ async function applyPlan(
   const salesByRow = new Map(
     preview.sales.map((evidence) => [evidence.sourceRowId, evidence]),
   );
-  for (const group of transactionGroups(plan).values()) {
+  for (const group of groups.values()) {
     const lines = group.lines.map((line) => {
       const evidence = salesByRow.get(line.rowKey);
       const product = evidence && products.get(evidence.productKey);
@@ -446,7 +503,16 @@ export function createWorkbookApply(
   async function checkDistinctEvidence(
     repository: ReturnType<typeof store>,
     plan: WorkbookPlan,
+    collectSkus = false,
   ) {
+    const skuCodes = new Set(
+      collectSkus
+        ? [...plan.preview.opening, ...plan.preview.sales].flatMap(({ sku }) =>
+            sku ? [sku] : [],
+          )
+        : [],
+    );
+    const priorSkus = new Map<string, PriorWorkbookSku[]>();
     const lineIdentities = new Set<string>();
     for (const { sourceLineIdentity } of plan.preview.sales) {
       if (!sourceLineIdentity) continue;
@@ -457,7 +523,7 @@ export function createWorkbookApply(
         );
       lineIdentities.add(sourceLineIdentity);
     }
-    for await (const applied of repository.appliedEvidence()) {
+    for await (const applied of repository.appliedEvidence(skuCodes.size > 0)) {
       const overlap = conflictingWorkbookEvidence(
         plan.preview,
         applied.preview,
@@ -471,7 +537,24 @@ export function createWorkbookApply(
           `This workbook may repeat applied ${role}. Open the prior import receipt and reconcile the source before importing.`,
         );
       }
+      if (applied.receipt) {
+        const units = new Map(
+          [...applied.preview.opening, ...applied.preview.sales].map(
+            ({ productKey, unit }) => [productKey, unit],
+          ),
+        );
+        for (const { key, productId, skuId, skuCode } of applied.receipt
+          .products) {
+          if (!skuCodes.has(skuCode)) continue;
+          const unit = units.get(key);
+          if (!unit) continue;
+          const matches = priorSkus.get(skuCode) ?? [];
+          matches.push({ productId, skuId, unit });
+          priorSkus.set(skuCode, matches);
+        }
+      }
     }
+    return priorSkus;
   }
 
   async function savedExact(
@@ -811,8 +894,12 @@ export function createWorkbookApply(
               await repository.appliedFor(entry.plan),
             );
             if (replay) return replay;
-            await checkDistinctEvidence(repository, entry.plan);
-            const receipt = await applyPlan(entry.plan, scope);
+            const priorSkus = await checkDistinctEvidence(
+              repository,
+              entry.plan,
+              true,
+            );
+            const receipt = await applyPlan(entry.plan, scope, priorSkus);
             await repository.complete(entry.proposalId, receipt);
             return savedView(owner, { ...entry, receipt });
           }),

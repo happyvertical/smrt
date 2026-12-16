@@ -104,6 +104,54 @@ async function makeIdentity(
   };
 }
 
+/**
+ * Resolve a current catalog identity inside an already authorized tenant write.
+ * The caller owns permission checks and must use the returned IDs in this transaction.
+ */
+export async function resolveStockProduct(
+  transaction: DatabaseInterface,
+  tenantId: string,
+  skuCode: string,
+  name: string,
+): Promise<Omit<SetupResult, 'name'> | null> {
+  const { isTransactionHandle } = await import('@happyvertical/sql/query');
+  if (
+    !isTransactionHandle(transaction) ||
+    isSystemContext() ||
+    getCurrentTenant()?.tenantId !== tenantId
+  )
+    throw new OperationError(
+      'forbidden',
+      'Catalog resolution needs an authorized tenant transaction.',
+    );
+
+  const skus = await SkuCollection.create({ db: transaction });
+  const [sku] = await skus.list({
+    where: { code: skuCode, tenantId },
+    limit: 1,
+  });
+  if (!sku) return null;
+  const products = await ProductCollection.create({ db: transaction });
+  const product = sku.productId
+    ? await products.get({ id: sku.productId, tenantId }, { cache: false })
+    : null;
+  if (
+    !sku.id ||
+    sku.code !== skuCode ||
+    sku.tenantId !== tenantId ||
+    !sku.active ||
+    !product?.id ||
+    product.id !== sku.productId ||
+    product.tenantId !== tenantId ||
+    product.name !== name
+  )
+    throw new OperationError(
+      'conflict',
+      `SKU ${skuCode} does not match an active catalog item with the mapped product name. Reconcile the workbook and catalog before applying.`,
+    );
+  return { productId: product.id, skuId: sku.id, skuCode };
+}
+
 async function writeStockProduct(
   transaction: DatabaseInterface,
   tenantId: string,

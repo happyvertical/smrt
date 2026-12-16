@@ -749,6 +749,9 @@ export function createNativeCookbookRecipes(options: {
                 approval: saved.approval,
                 ...contracts,
               };
+              let catalogLookup:
+                | ReturnType<typeof workbookConfig.catalog>
+                | undefined;
               return {
                 fingerprint: fingerprint({ ...base, revision: saved.revision }),
                 previousFingerprint:
@@ -779,6 +782,11 @@ export function createNativeCookbookRecipes(options: {
                         input,
                       ),
                   );
+                },
+                async resolveProduct(item) {
+                  assertTransaction();
+                  catalogLookup ??= workbookConfig.catalog(executor, tenantId);
+                  return (await catalogLookup)(item);
                 },
                 async recordHistory(input) {
                   assertTransaction();

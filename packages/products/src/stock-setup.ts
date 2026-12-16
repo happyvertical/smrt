@@ -7,4 +7,5 @@ export {
   productStockProtectedModelIds,
   productStockRecipeSurface,
   productStockSetupOperation,
+  resolveStockProduct,
 } from './lib/product-stock-setup.js';

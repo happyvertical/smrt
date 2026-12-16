@@ -835,3 +835,13 @@ setup operation is reserved for this route, including after full cookbook
 approval. Ordinary recipe REST, server, assistant, MCP and delegated operations
 use the tenant's durably approved bindings. An existing approval that included
 a newly reserved operation needs fresh review.
+
+
+### Workbook sales in the native stock profile
+
+Map the SKU code and product name when importing historical sales for items
+already in the catalog. Apply reuses the active SKU in the current tenant and
+checks units against prior workbook evidence and any approved stock binding.
+History-only imports retain the original catalog and opening movements.
+A grouped sale can have blank counterparty cells. Rows that supply a name must
+agree before Apply can record the sale.

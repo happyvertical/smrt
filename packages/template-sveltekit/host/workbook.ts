@@ -9,6 +9,12 @@ import {
   type Workbook,
 } from '@happyvertical/spreadsheets';
 
+import {
+  workbookBuyerKey as buyerKey,
+  conflictingCounterpartyMessage,
+  conflictingWorkbookCounterparties,
+} from './workbook-counterparty.js';
+
 export const NATIVE_WORKBOOK_MAX_BYTES = 8 * 1024 * 1024;
 const limits = {
   maxInputBytes: NATIVE_WORKBOOK_MAX_BYTES,
@@ -289,10 +295,6 @@ function role(value: Data): WorkbookRoleMapping {
     unit: textChoice(value.unit, 'unit'),
     ...optional('rowKey'),
   };
-}
-
-function buyerKey(value: string): string {
-  return value.normalize('NFKC').trim().replace(/ +/g, ' ').toLowerCase();
 }
 
 function saleGrouping(
@@ -681,7 +683,7 @@ export async function previewNativeWorkbook(
   const skuProducts = new Map<string, string>();
   const transactions = new Map<
     string,
-    { signature: string; lineCount: number }
+    { signature: string; lineCount: number; counterparty?: string }
   >();
   const buyersSeen = new Set<string>();
   const stockRows = new Set<number>();
@@ -900,13 +902,29 @@ export async function previewNativeWorkbook(
             'The same transaction ID uses more than one date or currency.',
             row,
           );
+        if (
+          conflictingWorkbookCounterparties(
+            map,
+            prior?.counterparty,
+            counterparty,
+          )
+        )
+          throw new NativeWorkbookError(
+            'ambiguous_row',
+            conflictingCounterpartyMessage,
+            row,
+          );
         const lineCount = (prior?.lineCount ?? 0) + 1;
         if (lineCount > maxLinesPerHistoricalSale)
           invalid(
             'A sale can contain at most 100 lines. Review how the rows are grouped.',
             row,
           );
-        transactions.set(transactionKey, { signature, lineCount });
+        transactions.set(transactionKey, {
+          signature,
+          lineCount,
+          counterparty: prior?.counterparty ?? counterparty,
+        });
         sales.push({
           ...line,
           sourceRowId,

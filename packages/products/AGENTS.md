@@ -59,6 +59,9 @@ and a changed submission with the same operation ID conflicts.
 The owning package exports its setup operation, form and native activation
 and read-only model metadata. Use the returned SKU ID when approving the
 stock binding. The owner chooses each unit in that separate approval.
+Workbook Apply uses `resolveStockProduct` in its authorized tenant transaction
+to reuse an active SKU and its linked product when the mapped code and product
+name match. The setup operation remains create-only.
 
 ## Triple-Consumption Pattern
 

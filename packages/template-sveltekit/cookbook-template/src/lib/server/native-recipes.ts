@@ -66,6 +66,9 @@ interface CompiledProfile {
     productStockActivationModelIds: readonly string[];
     productStockProtectedModelIds: readonly string[];
     productStockRecipeSurface(): RecipeSurfaceDefinition;
+    resolveStockProduct(
+      database: DatabaseInterface, tenantId: string, skuCode: string, name: string,
+    ): Promise<{ productId: string; skuId: string; skuCode: string } | null>;
   };
   reports: { runtimeReportsRecipeSurface(): RecipeSurfaceDefinition };
 }
@@ -217,6 +220,26 @@ export async function createNativeRecipes(
         product: products.productStockSetupOperation,
         location: inventory.inventoryStockSetupOperation,
         opening: { recipeId: inventoryDefinition.recipeId, operation: openingOperation },
+      },
+      async catalog(database, tenantId) {
+        const approved: StockBinding[] = [];
+        for (const { recipeId, bindingId } of stockSelections) {
+          const settings = await readBinding(tenantId, recipeId, bindingId, database).catch((error: unknown) => {
+            if (error instanceof OperationError && error.code === 'unavailable') return undefined;
+            throw error;
+          });
+          const binding = commerce.normalizeCommerceStockBindingSettings(settings);
+          if (binding) approved.push(binding);
+        }
+        return async ({ sku, product, unit }) => {
+          const item = await products.resolveStockProduct(database, tenantId, sku, product);
+          if (item && approved.some((binding) => {
+            const approvedUnit = binding.skuUnits[item.skuId];
+            return approvedUnit && approvedUnit !== unit;
+          }))
+            throw new OperationError('conflict', `The mapped unit for SKU ${sku} differs from the approved stock unit. Reconcile the units before applying.`);
+          return item;
+        };
       },
       history,
     } : undefined,

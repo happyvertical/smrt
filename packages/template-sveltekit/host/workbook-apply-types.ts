@@ -76,9 +76,22 @@ export type WorkbookHistoryReport = WorkbookHistoryPeriod & {
 
 type HistoryReadScope = { tenantId: string; permissions: readonly string[] };
 
+type WorkbookCatalogIdentity = {
+  productId: string;
+  skuId: string;
+  skuCode: string;
+};
+type WorkbookCatalogItem = { sku: string; product: string; unit: string };
+
 export interface NativeWorkbookOperations {
   cookbookRecipeId: string;
   operations: Readonly<Record<WorkbookOperation, OperationTarget>>;
+  catalog: (
+    database: DatabaseInterface,
+    tenantId: string,
+  ) => Promise<
+    (item: WorkbookCatalogItem) => Promise<WorkbookCatalogIdentity | null>
+  >;
   history?: {
     recipeId: string;
     permission: OperationPermission;
@@ -128,6 +141,9 @@ export interface WorkbookWriteScope {
     operation: WorkbookOperation,
     input: Record<string, unknown>,
   ) => Promise<Record<string, unknown>>;
+  resolveProduct: (
+    item: WorkbookCatalogItem,
+  ) => Promise<WorkbookCatalogIdentity | null>;
   recordHistory: (input: WorkbookHistoricalSale) => Promise<{
     id: string;
     groupKey: string;
