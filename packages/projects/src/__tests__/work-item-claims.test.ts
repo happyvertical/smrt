@@ -1,5 +1,9 @@
 import { randomUUID } from 'node:crypto';
-import { getTestDatabase, ObjectRegistry } from '@happyvertical/smrt-core';
+import {
+  getChangesSince,
+  getTestDatabase,
+  ObjectRegistry,
+} from '@happyvertical/smrt-core';
 import {
   disableTenancy,
   enableTenancy,
@@ -365,6 +369,183 @@ describe.each([
     });
     await expect(claims.expire(alice, successor)).rejects.toMatchObject({
       code: 'conflict',
+    });
+  });
+
+  describe('claim attribution', () => {
+    const attribution = {
+      runtime: 'Claude Code',
+      session: 'work-qa-2026-12-16',
+      branch: 'feat/work-phase-b-gaps',
+      worktree: '/Users/will/Work/_trees/smrt/work-phase-b-gaps',
+      reason: 'Picked up from the ready lane',
+      handoff: JSON.stringify({ next: 'review', summary: 'done' }),
+    };
+    const row = async () =>
+      withTenant({ tenantId: fixture.tenantId }, async () =>
+        (await WorkItemClaimCollection.create({ db })).get(
+          { tenantId: fixture.tenantId, workItemId: fixture.workItemId },
+          { cache: false },
+        ),
+      );
+    const latestData = async () =>
+      JSON.parse((await history()).at(-1)?.data ?? '{}');
+
+    it('round-trips through the claim row and the event of every transition', async () => {
+      const { agent, alice, workItemId } = fixture;
+      const first = await claims.acquire(agent, {
+        workItemId,
+        leaseMs: 60_000,
+        ...attribution,
+      });
+      expect(first).toMatchObject(attribution);
+      expect(await row()).toMatchObject(attribution);
+      expect((await latestData()).attribution).toEqual(attribution);
+
+      const fence = (claim: typeof first) => ({
+        workItemId: claim.workItemId,
+        generation: claim.generation,
+        version: claim.version,
+      });
+      const renewed = await claims.heartbeat(agent, {
+        ...fence(first),
+        leaseMs: 90_000,
+        reason: 'Still working',
+      });
+      expect(await row()).toMatchObject({
+        ...attribution,
+        reason: 'Still working',
+      });
+      expect((await latestData()).attribution).toEqual({
+        reason: 'Still working',
+      });
+
+      const released = await claims.release(agent, {
+        ...fence(renewed),
+        handoff: 'handed to review',
+      });
+      expect(released).toMatchObject({
+        state: 'released',
+        runtime: attribution.runtime,
+        handoff: 'handed to review',
+      });
+      expect(await latestData()).toMatchObject({
+        attribution: { handoff: 'handed to review' },
+      });
+
+      // A new claim starts from its own attribution only.
+      const next = await claims.acquire(alice, { workItemId, branch: 'main' });
+      expect(next).toMatchObject({
+        branch: 'main',
+        runtime: null,
+        session: null,
+        handoff: null,
+      });
+      await claims.revoke(alice, {
+        ...fence(next),
+        reason: 'Operator recovery',
+      });
+      expect(await row()).toMatchObject({
+        state: 'released',
+        branch: 'main',
+        reason: 'Operator recovery',
+      });
+      expect((await latestData()).attribution).toEqual({
+        reason: 'Operator recovery',
+      });
+
+      const stale = await claims.acquire(agent, {
+        workItemId,
+        leaseMs: 60_000,
+      });
+      await timeout();
+      await claims.expire(alice, {
+        ...fence(stale),
+        reason: 'Lease timed out',
+      });
+      expect((await latestData()).attribution).toEqual({
+        reason: 'Lease timed out',
+      });
+    });
+
+    it('leaves events without attribution unchanged and keeps the fence behaviour', async () => {
+      const { alice, workItemId } = fixture;
+      const claim = await claims.acquire(alice, { workItemId });
+      expect(await latestData()).not.toHaveProperty('attribution');
+      expect(claim).toMatchObject({ runtime: null, handoff: null });
+      await expect(
+        claims.release(alice, {
+          ...claim,
+          version: claim.version + 1,
+          runtime: 'x',
+        }),
+      ).rejects.toMatchObject({ code: 'conflict' });
+      expect(await row()).toMatchObject({ state: 'active', runtime: null });
+    });
+
+    it.each([
+      ['oversized runtime', { runtime: 'x'.repeat(129) }],
+      ['oversized handoff', { handoff: 'x'.repeat(8193) }],
+      ['non-string session', { session: 42 }],
+      ['object handoff', { handoff: { next: 'review' } }],
+      ['empty branch', { branch: '   ' }],
+      ['control characters in a branch', { branch: 'a\nb' }],
+    ])('rejects %s on every operation with invalid_input', async (_name, bad) => {
+      const { agent, alice, workItemId } = fixture;
+      const input = bad as never;
+      await expect(
+        claims.acquire(alice, { workItemId, ...input }),
+      ).rejects.toMatchObject({ code: 'invalid_input' });
+      const held = await claims.acquire(agent, { workItemId, leaseMs: 60_000 });
+      await expect(
+        claims.heartbeat(agent, { ...held, leaseMs: 60_000, ...input }),
+      ).rejects.toMatchObject({ code: 'invalid_input' });
+      await expect(
+        claims.release(agent, { ...held, ...input }),
+      ).rejects.toMatchObject({ code: 'invalid_input' });
+      await expect(
+        claims.revoke(alice, { ...held, ...input }),
+      ).rejects.toMatchObject({ code: 'invalid_input' });
+      await expect(
+        claims.expire(alice, { ...held, ...input }),
+      ).rejects.toMatchObject({ code: 'invalid_input' });
+      expect(await row()).toMatchObject({ state: 'active', runtime: null });
+    });
+
+    it('accepts the longest allowed values and multi-line reasons', async () => {
+      const { alice, workItemId } = fixture;
+      const claim = await claims.acquire(alice, {
+        workItemId,
+        runtime: 'r'.repeat(128),
+        handoff: 'h'.repeat(8192),
+        reason: 'line one\nline two',
+      });
+      expect(claim.reason).toBe('line one\nline two');
+    });
+
+    it('appends work item events to the tenant-ordered change feed', async () => {
+      const { alice, workItemId, tenantId } = fixture;
+      const before = (await getChangesSince(db, { since: 0 })).cursor;
+      await claims.acquire(alice, { workItemId });
+      const page = await getChangesSince(db, {
+        since: before,
+        tables: ['work_item_events'],
+        tenantId,
+      });
+      expect(page.changes).toHaveLength(1);
+      expect(page.changes[0]).toMatchObject({
+        table: 'work_item_events',
+        operation: 'create',
+        tenantId,
+      });
+      const [event] = (await history()).slice(-1);
+      expect(page.changes[0].rowId).toBe(event.id);
+      const other = await getChangesSince(db, {
+        since: before,
+        tables: ['work_item_events'],
+        tenantId: fixture.foreign.tenantId,
+      });
+      expect(other.changes).toEqual([]);
     });
   });
 

@@ -1571,6 +1571,78 @@
             "required": false
           },
           "required": false
+        },
+        "runtime": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "nullable",
+              "required"
+            ],
+            "nullable": true,
+            "required": false
+          },
+          "required": false
+        },
+        "session": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "nullable",
+              "required"
+            ],
+            "nullable": true,
+            "required": false
+          },
+          "required": false
+        },
+        "branch": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "nullable",
+              "required"
+            ],
+            "nullable": true,
+            "required": false
+          },
+          "required": false
+        },
+        "worktree": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "nullable",
+              "required"
+            ],
+            "nullable": true,
+            "required": false
+          },
+          "required": false
+        },
+        "reason": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "nullable",
+              "required"
+            ],
+            "nullable": true,
+            "required": false
+          },
+          "required": false
+        },
+        "handoff": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "nullable",
+              "required"
+            ],
+            "nullable": true,
+            "required": false
+          },
+          "required": false
         }
       },
       "methods": {
@@ -1643,8 +1715,14 @@
       ],
       "schema": {
         "tableName": "work_item_claims",
-        "ddl": "CREATE TABLE IF NOT EXISTS \"work_item_claims\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"work_item_id\" UUID NOT NULL,\n  \"holder_user_id\" UUID NOT NULL,\n  \"holder_profile_id\" UUID NOT NULL,\n  \"kind\" TEXT DEFAULT 'human',\n  \"state\" TEXT DEFAULT 'active',\n  \"generation\" INTEGER NOT NULL DEFAULT 1,\n  \"version\" INTEGER NOT NULL DEFAULT 1,\n  \"expires_at_ms\" INTEGER\n);",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"work_item_claims\" (\n  \"_sync_origin_device_id\" TEXT,\n  \"_sync_revision\" INTEGER,\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"work_item_id\" UUID NOT NULL,\n  \"holder_user_id\" UUID NOT NULL,\n  \"holder_profile_id\" UUID NOT NULL,\n  \"kind\" TEXT DEFAULT 'human',\n  \"state\" TEXT DEFAULT 'active',\n  \"generation\" INTEGER NOT NULL DEFAULT 1,\n  \"version\" INTEGER NOT NULL DEFAULT 1,\n  \"expires_at_ms\" INTEGER,\n  \"runtime\" TEXT,\n  \"session\" TEXT,\n  \"branch\" TEXT,\n  \"worktree\" TEXT,\n  \"reason\" TEXT,\n  \"handoff\" TEXT\n);",
         "columns": {
+          "_sync_origin_device_id": {
+            "type": "TEXT"
+          },
+          "_sync_revision": {
+            "type": "INTEGER"
+          },
           "id": {
             "type": "UUID",
             "primaryKey": true,
@@ -1728,6 +1806,36 @@
             "type": "INTEGER",
             "notNull": false,
             "unique": false
+          },
+          "runtime": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "session": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "branch": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "worktree": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "reason": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "handoff": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
           }
         },
         "indexes": [
@@ -1772,7 +1880,7 @@
             ]
           }
         ],
-        "version": "4d67bb2d"
+        "version": "6ac688b7"
       },
       "importPath": "@happyvertical/smrt-projects"
     },
@@ -1818,8 +1926,14 @@
       ],
       "schema": {
         "tableName": "work_item_claims",
-        "ddl": "CREATE TABLE IF NOT EXISTS \"work_item_claims\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"work_item_id\" UUID NOT NULL,\n  \"holder_user_id\" UUID NOT NULL,\n  \"holder_profile_id\" UUID NOT NULL,\n  \"kind\" TEXT DEFAULT 'human',\n  \"state\" TEXT DEFAULT 'active',\n  \"generation\" INTEGER NOT NULL DEFAULT 1,\n  \"version\" INTEGER NOT NULL DEFAULT 1,\n  \"expires_at_ms\" INTEGER\n);",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"work_item_claims\" (\n  \"_sync_origin_device_id\" TEXT,\n  \"_sync_revision\" INTEGER,\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"work_item_id\" UUID NOT NULL,\n  \"holder_user_id\" UUID NOT NULL,\n  \"holder_profile_id\" UUID NOT NULL,\n  \"kind\" TEXT DEFAULT 'human',\n  \"state\" TEXT DEFAULT 'active',\n  \"generation\" INTEGER NOT NULL DEFAULT 1,\n  \"version\" INTEGER NOT NULL DEFAULT 1,\n  \"expires_at_ms\" INTEGER,\n  \"runtime\" TEXT,\n  \"session\" TEXT,\n  \"branch\" TEXT,\n  \"worktree\" TEXT,\n  \"reason\" TEXT,\n  \"handoff\" TEXT\n);",
         "columns": {
+          "_sync_origin_device_id": {
+            "type": "TEXT"
+          },
+          "_sync_revision": {
+            "type": "INTEGER"
+          },
           "id": {
             "type": "UUID",
             "primaryKey": true,
@@ -1903,6 +2017,36 @@
             "type": "INTEGER",
             "notNull": false,
             "unique": false
+          },
+          "runtime": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "session": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "branch": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "worktree": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "reason": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "handoff": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
           }
         },
         "indexes": [
@@ -1947,7 +2091,7 @@
             ]
           }
         ],
-        "version": "4d67bb2d"
+        "version": "6ac688b7"
       },
       "importPath": "@happyvertical/smrt-projects"
     },

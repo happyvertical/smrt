@@ -56,8 +56,11 @@ export {
 } from './claims/models.js';
 export {
   assertWorkItemClaimAllowsMove,
+  claimAttribution,
+  WORK_ITEM_CLAIM_ATTRIBUTION_LIMITS,
   type WorkItemAssignmentTarget,
   type WorkItemClaimActor,
+  type WorkItemClaimAttribution,
   WorkItemClaimError,
   type WorkItemClaimFence,
   type WorkItemClaimOperation,

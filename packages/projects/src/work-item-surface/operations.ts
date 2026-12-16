@@ -2,6 +2,7 @@ import {
   type OperationSchema,
   validateOperationInput,
 } from '@happyvertical/smrt-core/operation-surface';
+import { WORK_ITEM_CLAIM_ATTRIBUTION_LIMITS } from '../claims/limits.js';
 
 interface Schema extends OperationSchema {
   pattern?: string;
@@ -18,6 +19,16 @@ export interface WorkItemQueueEntry {
   href: string;
 }
 
+/** Who ran a claim transition, where and why. Every field is optional. */
+export type WorkItemClaimAttributionFields = {
+  runtime?: string;
+  session?: string;
+  branch?: string;
+  worktree?: string;
+  reason?: string;
+  handoff?: string;
+};
+
 export interface WorkItemClaimReceipt {
   workItemId: string;
   kind: 'human' | 'agent';
@@ -25,6 +36,7 @@ export interface WorkItemClaimReceipt {
   generation: number;
   version: number;
   expiresAtMs: number | null;
+  attribution?: WorkItemClaimAttributionFields;
 }
 
 export interface WorkItemOperationInputs {
@@ -35,14 +47,22 @@ export interface WorkItemOperationInputs {
     limit?: number;
   };
   get: { key: string };
-  claim: { workItemId: string; expectedVersion: number; leaseMs?: number };
+  claim: {
+    workItemId: string;
+    expectedVersion: number;
+    leaseMs?: number;
+  } & WorkItemClaimAttributionFields;
   heartbeat: {
     workItemId: string;
     generation: number;
     version: number;
     leaseMs: number;
-  };
-  release: { workItemId: string; generation: number; version: number };
+  } & WorkItemClaimAttributionFields;
+  release: {
+    workItemId: string;
+    generation: number;
+    version: number;
+  } & WorkItemClaimAttributionFields;
 }
 
 export interface WorkItemOperationResults {
@@ -72,6 +92,14 @@ const integer: Schema = {
   maximum: Number.MAX_SAFE_INTEGER,
 };
 const leaseMs = { ...integer, maximum: 86_400_000 };
+const attribution = Object.fromEntries(
+  Object.entries(WORK_ITEM_CLAIM_ATTRIBUTION_LIMITS).map(
+    ([name, maxLength]) => [
+      name,
+      { type: 'string', minLength: 1, maxLength } as Schema,
+    ],
+  ),
+);
 const fence = { workItemId: uuid, generation: integer, version: integer };
 
 function operation<Name extends WorkItemOperationName>(
@@ -136,6 +164,7 @@ export const WORK_ITEM_OPERATIONS = {
       workItemId: uuid,
       expectedVersion: { ...integer, minimum: 0 },
       leaseMs,
+      ...attribution,
     },
     ['workItemId', 'expectedVersion'],
   ),
@@ -146,6 +175,7 @@ export const WORK_ITEM_OPERATIONS = {
     {
       ...fence,
       leaseMs,
+      ...attribution,
     },
     [...Object.keys(fence), 'leaseMs'],
   ),
@@ -153,7 +183,7 @@ export const WORK_ITEM_OPERATIONS = {
     'release',
     'Release a work item claim.',
     'write',
-    fence,
+    { ...fence, ...attribution },
     Object.keys(fence),
   ),
 };

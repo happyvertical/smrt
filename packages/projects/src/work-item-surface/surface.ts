@@ -4,6 +4,7 @@ import {
   OperationError,
 } from '@happyvertical/smrt-core/operation-surface';
 import {
+  claimAttribution,
   type WorkItemClaimActor,
   WorkItemClaimError,
   type WorkItemClaimsService,
@@ -44,15 +45,21 @@ function claimActor(context: OperationContext): WorkItemClaimActor {
   return { tenantId: context.tenantId, userId: context.actor.id };
 }
 
-function receipt({
-  workItemId,
-  generation,
-  kind,
-  state,
-  version,
-  expiresAtMs,
-}: WorkItemClaimReceipt): WorkItemClaimReceipt {
-  return { workItemId, generation, kind, state, version, expiresAtMs };
+function receipt(
+  claim: Omit<WorkItemClaimReceipt, 'attribution'> &
+    Parameters<typeof claimAttribution>[0],
+): WorkItemClaimReceipt {
+  const { workItemId, generation, kind, state, version, expiresAtMs } = claim;
+  const attribution = claimAttribution(claim);
+  return {
+    workItemId,
+    generation,
+    kind,
+    state,
+    version,
+    expiresAtMs,
+    ...(Object.keys(attribution).length > 0 && { attribution }),
+  };
 }
 
 type Run = {

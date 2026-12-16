@@ -290,3 +290,37 @@ it('finds an item by key over REST, MCP and the CLI, and rejects unknown or malf
   await expect(client(alice).get({ key: 'WORK-8' })).rejects.toThrow();
   await expect(client(alice).get({ key: 'work 7' })).rejects.toThrow();
 });
+
+it('carries claim attribution through the surface and rejects oversized values', async () => {
+  const { alice, workItemId } = fixture;
+  const browser = client(alice);
+  const { items } = await browser.list({});
+  const base = { workItemId, expectedVersion: items[0].version };
+  await expect(
+    browser.claim({ ...base, runtime: 'x'.repeat(129) }),
+  ).rejects.toThrow();
+  await expect(
+    browser.claim({ ...base, session: 7 as unknown as string }),
+  ).rejects.toThrow();
+  const { claim } = await browser.claim({
+    ...base,
+    runtime: 'Claude Code',
+    branch: 'feat/work-phase-b-gaps',
+    handoff: '{"next":"review"}',
+  });
+  expect(claim.attribution).toEqual({
+    runtime: 'Claude Code',
+    branch: 'feat/work-phase-b-gaps',
+    handoff: '{"next":"review"}',
+  });
+  const released = await browser.release({
+    workItemId,
+    generation: claim.generation,
+    version: claim.version,
+    reason: 'Done',
+  });
+  expect(released.claim.attribution).toMatchObject({
+    runtime: 'Claude Code',
+    reason: 'Done',
+  });
+});

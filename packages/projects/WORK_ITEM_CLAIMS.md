@@ -29,6 +29,35 @@ claim, including a durable claim left by an inactive holder. A live claim
 blocks reassignment until release or revocation. The event type distinguishes
 holder release, administrative revocation, and lease expiry.
 
+## Attribution
+
+`acquire`, `heartbeat`, `release`, `expire` and `revoke` take optional
+attribution: `runtime`, `session`, `branch`, `worktree`, `reason` and `handoff`.
+Each is a non-empty string of at most 128, 256, 256, 1024, 1024 and 8192
+characters. Identifiers may not contain control characters; `reason` and
+`handoff` may span lines. `handoff` is conventionally JSON text. A value that is
+not a string, is empty or is too long fails with `invalid_input` before anything
+is written, and `null` counts as not supplied so a claim row can be passed back
+as a fence.
+
+The values are saved on the claim row and added to the `attribution` key of the
+transition's `WorkItemEvent` data (omitted when none was supplied). A new
+acquisition starts from its own values and clears the previous holder's. Later
+transitions replace only the fields they supply, so the runtime and branch of
+the acquisition survive a release that adds a `reason` and `handoff`. The claim,
+heartbeat and release operations on the REST, MCP and CLI surface take the same
+fields and return the row's values as `attribution` on the receipt. Fence rules
+are unchanged.
+
+## Reading events in tenant order
+
+Every `WorkItemEvent` is saved through the framework, so it lands in the
+`_smrt_changes` feed with a per-database `seq`, its tenant and row id. A consumer
+polls `getChangesSince(db, { since: cursor, tables: ['work_item_events'],
+tenantId })` and reads the rows it names; the cursor never skips or repeats a
+committed change. The generated `_changes` route serves the same read and
+honours `authorizeChangeFeed` and `isChangeFeedEntryVisible`.
+
 The claim service supports SQLite, PostgreSQL, and PGlite. SQLite uses its
 statement-time clock. PostgreSQL and PGlite use
 `clock_timestamp()`, sampled after the relevant locks and rounded down to
