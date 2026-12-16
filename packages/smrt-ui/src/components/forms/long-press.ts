@@ -42,6 +42,8 @@ export interface LongPressOptions {
    * editor). Default: every press, about its event target.
    */
   filter?: (event: PointerEvent) => Element | null | boolean;
+  /** Return false to leave this press unclaimed, including its native click. */
+  canClaim?: (detail: LongPressDetail) => boolean;
   /** The pointer stayed down long enough. */
   onLongPress: (detail: LongPressDetail) => void;
   /** The pointer came up after a long press fired (a user gesture). */
@@ -150,6 +152,10 @@ export function createLongPress(
       };
       const pressed = detail;
       timer = setTimeout(() => {
+        if (options.canClaim?.(pressed) === false) {
+          cancelPending();
+          return;
+        }
         timer = null;
         fired = true;
         options.onLongPress(pressed);
@@ -202,7 +208,8 @@ export function createLongPress(
     },
     handleContextMenu(event) {
       if (!options.preventContextMenu) return;
-      if (timer || fired) event.preventDefault();
+      if (fired || (timer && detail && options.canClaim?.(detail) !== false))
+        event.preventDefault();
     },
     handleClick(event) {
       if (!swallowClick) return;

@@ -467,11 +467,16 @@ export function createFieldDictation(
         cancelPendingHold = null;
         pendingDraftMatches = null;
       },
+      canClaim: opts?.protectDraft
+        ? () =>
+            Boolean(pendingDraftMatches?.()) &&
+            Boolean(activeInstance) &&
+            !binding.isDisabled()
+        : undefined,
       onLongPress: () => {
-        const canStart = !opts?.protectDraft || pendingDraftMatches?.();
         cancelPendingHold = null;
         pendingDraftMatches = null;
-        if (!canStart || !activeInstance || binding.isDisabled()) return;
+        if (!activeInstance || binding.isDisabled()) return;
         if (!activeInstance.active) {
           longPressSessionBehavior = behavior;
           void activeInstance.start();

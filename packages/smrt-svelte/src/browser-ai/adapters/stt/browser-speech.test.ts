@@ -108,6 +108,33 @@ describe('Dictation over the browser adapter', () => {
     );
   });
 
+  it('replaces the memoized browser adapter after a synchronous abort', async () => {
+    install();
+    const provide = createSttDictationSource();
+    const dictation = new Dictation({
+      source: provide,
+      onText: () => {},
+      beep: false,
+      log: () => {},
+      requestMicrophone: false,
+    });
+    await dictation.start();
+    const first = await provide();
+    const dispose = vi.spyOn(first, 'dispose');
+    const original = FakeRecognition.last;
+    expect(() => original?.fail('no-speech')).not.toThrow();
+    expect(dictation.state).toBe('error');
+    expect(dispose).toHaveBeenCalledOnce();
+
+    await dictation.start();
+    expect(dictation.state).toBe('listening');
+    expect(await provide()).not.toBe(first);
+    expect(FakeRecognition.last).not.toBe(original);
+    original?.onend?.();
+    expect(dictation.state).toBe('listening');
+    await dictation.stop();
+  });
+
   it('an end straight after starting with no error is a failure too', async () => {
     install();
     FakeRecognition.afterStart = (r) => queueMicrotask(() => r.onend?.());

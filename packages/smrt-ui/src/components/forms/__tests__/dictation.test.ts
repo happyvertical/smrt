@@ -94,6 +94,80 @@ describe('Dictation', () => {
     expect(dictation.state).toBe('idle');
   });
 
+  it.each([
+    'void',
+    'throw',
+    'reject',
+  ] as const)('recovers from native error when abort returns %s', async (mode) => {
+    const abort = vi.fn(() => {
+      if (mode === 'throw') throw new Error('abort failed');
+      if (mode === 'reject') return Promise.reject(new Error('abort failed'));
+    });
+    const failed = Object.assign(fakeSource(), { abort });
+    const fresh = fakeSource();
+    const provider = vi.fn().mockReturnValueOnce(failed).mockReturnValue(fresh);
+    const onText = vi.fn();
+    const dictation = new Dictation({
+      source: provider,
+      onText,
+      beep: false,
+      log: () => {},
+      requestMicrophone: false,
+    });
+
+    await dictation.start();
+    expect(() => failed.emitError(new Error('no-speech'))).not.toThrow();
+    expect(abort).toHaveBeenCalledOnce();
+    expect(dictation.state).toBe('error');
+    await dictation.start();
+    expect(dictation.state).toBe('listening');
+    fresh.emitResult('new dictation', true);
+    expect(onText).toHaveBeenCalledExactlyOnceWith('new dictation');
+    await dictation.stop();
+  });
+
+  it('refuses the same retired event source while abort is pending and recovers with a fresh adapter', async () => {
+    let finishAbort!: () => void;
+    const stale = Object.assign(fakeSource(), {
+      abort: vi.fn(
+        () => new Promise<void>((resolve) => (finishAbort = resolve)),
+      ),
+    });
+    const fresh = fakeSource();
+    const provider = vi
+      .fn()
+      .mockReturnValueOnce(stale)
+      .mockReturnValueOnce(stale)
+      .mockReturnValue(fresh);
+    const onText = vi.fn();
+    const dictation = new Dictation({
+      source: provider,
+      onText,
+      beep: false,
+      log: () => {},
+      requestMicrophone: false,
+    });
+
+    await dictation.start();
+    stale.emitError(new Error('no-speech'));
+    await dictation.start();
+    expect(stale.start).toHaveBeenCalledOnce();
+    expect(dictation.state).toBe('error');
+    stale.emitResult('old capture', true);
+    stale.emitEnd();
+    expect(onText).not.toHaveBeenCalled();
+
+    await dictation.start();
+    expect(dictation.state).toBe('listening');
+    stale.emitResult('late capture', true);
+    stale.emitEnd();
+    finishAbort();
+    expect(dictation.state).toBe('listening');
+    fresh.emitResult('fresh capture', true);
+    expect(onText).toHaveBeenCalledExactlyOnceWith('fresh capture');
+    await dictation.stop();
+  });
+
   it('waits for the source to say it is listening before beeping', async () => {
     const source = fakeSource({ emitStart: true });
     const beep = vi.fn(async () => true);

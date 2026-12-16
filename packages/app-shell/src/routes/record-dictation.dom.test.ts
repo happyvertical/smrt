@@ -338,6 +338,36 @@ it('invalidates a pending hold on Escape, blur or a draft edit before recognitio
   expect(instances).toHaveLength(1);
 });
 
+it('preserves the native click and context menu when a changed draft rejects a touch hold', async () => {
+  vi.useFakeTimers();
+  await route();
+  await enableName();
+  const name = input('name');
+  name.focus();
+  const click = vi.fn();
+  name.addEventListener('click', click);
+  pointer(name, 'pointerdown', 0, 'touch');
+  name.value = 'programmatic';
+  name.setSelectionRange(1, 5);
+  const menu = new MouseEvent('contextmenu', {
+    bubbles: true,
+    cancelable: true,
+  });
+  name.dispatchEvent(menu);
+  await vi.advanceTimersByTimeAsync(510);
+  pointer(window, 'pointerup', 0, 'touch');
+  const releaseClick = new MouseEvent('click', {
+    bubbles: true,
+    cancelable: true,
+  });
+  name.dispatchEvent(releaseClick);
+  expect(instances).toHaveLength(0);
+  expect(menu.defaultPrevented).toBe(false);
+  expect(releaseClick.defaultPrevented).toBe(false);
+  expect(click).toHaveBeenCalledOnce();
+  expect([name.selectionStart, name.selectionEnd]).toEqual([1, 5]);
+});
+
 it.each([
   'timeout',
   'error',
