@@ -295,6 +295,48 @@ describe('Input and Textarea dictation support', () => {
       expect(mock.stop).toHaveBeenCalledTimes(1);
     });
 
+    it.each([
+      false,
+      true,
+    ])('leaves a hold during stopping to the field (click and selection) with protectDraft=%s', async (protectDraft) => {
+      vi.useFakeTimers();
+      const mock = createMockSource();
+      // The source never confirms the stop, so the session stays `stopping`.
+      mock.stop.mockImplementation(async () => {});
+      render(Input, {
+        props: {
+          'aria-label': 'Title',
+          dictation: {
+            source: mock.provider,
+            beep: false,
+            requestMicrophone: false,
+            longPressDelay: 400,
+            protectDraft,
+          },
+        },
+      });
+      const input = screen.getByRole('textbox', { name: 'Title' });
+      const clicked = vi.fn();
+      input.addEventListener('click', clicked);
+
+      input.dispatchEvent(pointerEvent('pointerdown'));
+      await vi.advanceTimersByTimeAsync(400);
+      expect(mock.start).toHaveBeenCalledTimes(1);
+      window.dispatchEvent(pointerEvent('pointerup'));
+      await vi.advanceTimersByTimeAsync(0);
+      expect(mock.stop).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(500);
+
+      // Second hold while the first session is still stopping.
+      input.dispatchEvent(pointerEvent('pointerdown'));
+      await vi.advanceTimersByTimeAsync(400);
+      window.dispatchEvent(pointerEvent('pointerup'));
+      input.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+
+      expect(mock.start).toHaveBeenCalledTimes(1);
+      expect(clicked).toHaveBeenCalledTimes(1);
+    });
+
     it('cancels hold-to-speak when dragging beyond 10px move tolerance', async () => {
       vi.useFakeTimers();
       const mock = createMockSource();

@@ -474,6 +474,21 @@ export class Dictation {
     return this.state === 'starting' || this.state === 'listening';
   }
 
+  /**
+   * Whether `start()` would begin a session now. False while starting,
+   * listening, stopping, writing down, or disposed. Gestures claim a press
+   * only when this is true, so a hold during `stopping` stays a plain
+   * click or text selection.
+   */
+  get canStart(): boolean {
+    return (
+      !this.#disposed &&
+      !this.active &&
+      this.state !== 'stopping' &&
+      this.state !== 'transcribing'
+    );
+  }
+
   /** Replace options (for example a new `onText`). */
   setOptions(options: Partial<DictationOptions>): void {
     this.#options = { ...this.#options, ...options };
@@ -481,13 +496,7 @@ export class Dictation {
 
   /** Start listening. A no-op while already starting, listening, or writing down. */
   async start(): Promise<void> {
-    if (
-      this.#disposed ||
-      this.active ||
-      this.state === 'stopping' ||
-      this.state === 'transcribing'
-    )
-      return;
+    if (!this.canStart) return;
     this.errorKind = null;
     this.errorCode = null;
     this.interim = '';

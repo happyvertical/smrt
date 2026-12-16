@@ -467,20 +467,18 @@ export function createFieldDictation(
         cancelPendingHold = null;
         pendingDraftMatches = null;
       },
-      canClaim: opts?.protectDraft
-        ? () =>
-            Boolean(pendingDraftMatches?.()) &&
-            Boolean(activeInstance) &&
-            !binding.isDisabled()
-        : undefined,
+      // Claim the press (and swallow its click) only when a hold can really
+      // start dictation: not while a session is stopping or writing down.
+      canClaim: () =>
+        (!opts?.protectDraft || Boolean(pendingDraftMatches?.())) &&
+        Boolean(activeInstance?.canStart) &&
+        !binding.isDisabled(),
       onLongPress: () => {
         cancelPendingHold = null;
         pendingDraftMatches = null;
-        if (!activeInstance || binding.isDisabled()) return;
-        if (!activeInstance.active) {
-          longPressSessionBehavior = behavior;
-          void activeInstance.start();
-        }
+        if (!activeInstance?.canStart || binding.isDisabled()) return;
+        longPressSessionBehavior = behavior;
+        void activeInstance.start();
       },
       preventContextMenu: opts?.protectDraft,
       onInterrupted: opts?.protectDraft
