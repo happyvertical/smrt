@@ -6,6 +6,7 @@ import FieldInput from '../lib/components/FieldInput.svelte';
 import RecordList from '../lib/components/RecordList.svelte';
 import { fieldSpec } from '../lib/ui/fields.ts';
 import type { Description, RecordRow } from '../lib/ui/types.ts';
+import { page as currentPage } from '../test/app-state.ts';
 import { description } from '../test/draft-fixtures.ts';
 import RecordPage from './m/[model]/[id]/+page.svelte';
 import NewPage from './m/[model]/new/+page.svelte';
@@ -25,6 +26,7 @@ afterEach(() => {
   if (component) unmount(component);
   container.remove();
   vi.unstubAllGlobals();
+  currentPage.url = new URL('http://localhost/');
 });
 
 function shop(): Description {
@@ -66,6 +68,37 @@ const byText = (text: string) =>
   buttons().find((b) => b.textContent?.trim() === text);
 
 describe('record page', () => {
+  it('links an approved transaction to print preview and keeps the record fields reachable', async () => {
+    currentPage.url = new URL('http://localhost/m/Order/o1?lang=en');
+    page({
+      model: 'Order',
+      record: { id: 'o1', customer: ada.id },
+      references: { Customer: [ada] },
+      related: [],
+      relatedReferences: {},
+      transaction: {
+        model: 'Order',
+        id: 'o1',
+        title: 'Order',
+        kind: 'order',
+        header: { reference: 'ORD-101', status: 'Open' },
+        lines: [],
+        totals: {},
+        issues: [],
+        printable: false,
+      },
+    });
+    await tick();
+    expect(container.querySelector('h1')?.textContent).toBe('ORD-101');
+    const preview = container.querySelector(
+      'a[href="/m/Order/o1/print?lang=en"]',
+    );
+    expect(preview?.textContent).toBe('Print preview');
+    expect(container.querySelector('details summary')?.textContent).toBe(
+      'Record fields',
+    );
+  });
+
   it('links a readable reference in the read view and keeps the edit selector', async () => {
     page({
       model: 'Order',
@@ -120,6 +153,7 @@ describe('record page', () => {
     });
     await tick();
     expect(container.querySelector('h1')?.textContent).toBe('Ada Lovelace');
+    expect(container.querySelector('a[href$="/print"]')).toBeNull();
     expect(container.querySelector('.smrt-app-shell__sub')?.textContent).toBe(
       'Customer',
     );

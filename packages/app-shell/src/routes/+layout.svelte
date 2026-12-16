@@ -29,6 +29,7 @@ import {
 import { LiveUpdates } from '#lib/ui/live.svelte.js';
 import { createLocalizedMenu } from '#lib/ui/menu.js';
 import { createLocalizedSignOut } from '#lib/ui/sign-out.js';
+import { transactionPrintRoute } from '#lib/ui/transaction-print.js';
 import type { LayoutProps } from './$types';
 
 let { data, children }: LayoutProps = $props();
@@ -129,6 +130,7 @@ const nav: ShellNavItem[] = $derived(
       }))
     : [],
 );
+const printing = $derived(page.route.id === transactionPrintRoute);
 const accountItems = $derived(
   isOwner
     ? userMenuItems(data.description?.pendingApprovals ?? 0, {
@@ -186,7 +188,7 @@ $effect(() => {
 
 // Live updates only make sense for the signed-in owner.
 $effect(() => {
-  if (isOwner || isStaff) live.start();
+  if (!printing && (isOwner || isStaff)) live.start();
   else live.stop();
 });
 // Toasts sit in the bottom corner of the page's own content region, so the
@@ -224,6 +226,9 @@ onMount(() => {
   {@html lookScript}
 </svelte:head>
 
+{#if printing}
+  {@render children()}
+{:else}
 <a class="smrt-app-shell-layout__skip" href="#smrt-admin-shell-main">{shellT(ShellM["app_shell.layout.skip_to_main"])}</a>
 <AppShell
   i18n={data.i18n}
@@ -281,6 +286,7 @@ onMount(() => {
   {/if}
 </AppShell>
 <ToastViewport anchor={toastAnchor} />
+{/if}
 
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;

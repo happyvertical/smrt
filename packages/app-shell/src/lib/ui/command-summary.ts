@@ -164,6 +164,15 @@ export function createLocalizedCommandSummary(
           'app_shell.command_summary.make_linked_records_from_in_e6c210',
           { fieldName: fieldName, modelName: modelName },
         );
+      case 'defineTransaction': {
+        const transaction = command.definition as
+          | { model?: string }
+          | undefined;
+        const name = transaction?.model ?? '';
+        return shellTranslate('app_shell.transaction_detail.configure', {
+          model: before?.models[name]?.label ?? name,
+        });
+      }
       case 'defineReport':
         return shellTranslate('app_shell.command_summary.report_6265f8', {
           value1: before?.reports?.[String(command.name)]

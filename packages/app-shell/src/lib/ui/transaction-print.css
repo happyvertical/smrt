@@ -1,0 +1,290 @@
+/* Named pages select physical media; page margin boxes are progressive enhancement. */
+@page transaction-a4 {
+  size: A4 portrait;
+  margin: 14mm;
+
+  @bottom-right {
+    content: counter(page) ' / ' counter(pages);
+    font: 9pt system-ui, sans-serif;
+  }
+}
+
+@page transaction-letter {
+  size: letter portrait;
+  margin: 0.55in;
+
+  @bottom-right {
+    content: counter(page) ' / ' counter(pages);
+    font: 9pt system-ui, sans-serif;
+  }
+}
+
+.transaction-print {
+  --transaction-ink: #192524;
+  --transaction-muted: #455653;
+  --transaction-border: #a7b6b3;
+  --transaction-accent: #264d46;
+  --transaction-background: #e9efed;
+  --transaction-page-width: 210mm;
+
+  color-scheme: light;
+  color: var(--transaction-ink);
+  font: 1rem / 1.45 system-ui, sans-serif;
+}
+
+.transaction-print[data-paper='letter'] {
+  --transaction-page-width: 8.5in;
+}
+
+.transaction-print * {
+  box-sizing: border-box;
+}
+
+.transaction-print :where(h1, p, dl, dd) {
+  margin: 0;
+}
+
+.transaction-print :is(p, dd) {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.transaction-print dt {
+  font-weight: 600;
+  color: var(--transaction-muted);
+}
+
+.transaction-print__heading {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.8em 1.5em;
+  border-block-end: 2px solid var(--transaction-accent);
+  padding-block-end: 1em;
+}
+
+.transaction-print__heading h1 {
+  margin-block-end: 0.15em;
+  font: 660 clamp(1.65rem, 4vw, 2.35rem) / 1.15 system-ui, sans-serif;
+}
+
+.transaction-print__heading p {
+  color: var(--transaction-muted);
+}
+
+.transaction-print__heading dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 0.2em 0.8em;
+  max-inline-size: 100%;
+}
+
+.transaction-print__reference {
+  font-weight: 650;
+}
+
+.transaction-print__parties,
+.transaction-print__terms {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  margin-block-start: 1.1em;
+  gap: 0.8em 1.5em;
+}
+
+.transaction-print__items {
+  margin-block-start: 1.5em;
+}
+
+.transaction-print table {
+  inline-size: 100%;
+  border-collapse: collapse;
+}
+
+.transaction-print :is(th, td) {
+  padding: 0.48em 0.42em;
+  border-block-end: 1px solid var(--transaction-border);
+  background: transparent;
+  vertical-align: top;
+  text-align: start;
+}
+
+.transaction-print tr > :first-child {
+  padding-inline-start: 0;
+  overflow-wrap: anywhere;
+}
+
+.transaction-print tr > :last-child {
+  padding-inline-end: 0;
+}
+
+.transaction-print thead th {
+  border-block-end: 1.5px solid var(--transaction-accent);
+  color: var(--transaction-accent);
+}
+
+.transaction-print tbody th {
+  font-weight: 450;
+}
+
+.transaction-print tr > :not(:first-child),
+.transaction-print__totals dd {
+  text-align: end;
+  font-variant-numeric: tabular-nums;
+}
+
+.transaction-print td bdi:first-child,
+.transaction-print__totals dd bdi {
+  white-space: nowrap;
+}
+
+.transaction-print__unit {
+  display: block;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--transaction-muted);
+}
+
+.transaction-print__totals {
+  min-inline-size: min(100%, 17em);
+  inline-size: max-content;
+  max-inline-size: 100%;
+  margin-block-start: 1em;
+  margin-inline-start: auto;
+}
+
+.transaction-print__totals > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 0.8em;
+  padding-block: 0.32em;
+}
+
+.transaction-print__total {
+  margin-block-start: 0.35em;
+  border-block-start: 2px solid var(--transaction-accent);
+  font-weight: 700;
+}
+
+@media screen {
+  .transaction-print {
+    min-block-size: 100dvh;
+    padding: 0.8rem 0.8rem 1.5rem;
+    background: var(--transaction-background);
+  }
+
+  .transaction-print__tools,
+  .transaction-print__sheet,
+  .transaction-print__blocked {
+    max-inline-size: var(--transaction-page-width);
+    margin-inline: auto;
+  }
+
+  .transaction-print__tools {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem 1rem;
+    margin-block-end: 0.8rem;
+  }
+
+  .transaction-print__tools nav {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+    margin-inline-start: auto;
+  }
+
+  .transaction-print__tools nav span {
+    margin-inline-end: 0.2rem;
+  }
+
+  .transaction-print__tools :is(a, button) {
+    padding: 0.48em 0.7em;
+    border-radius: 0.25rem;
+    color: var(--transaction-accent);
+  }
+
+  .transaction-print__tools :is([aria-current='true'], [aria-pressed='true']) {
+    font-weight: 650;
+    background: #d5e4df;
+  }
+
+  .transaction-print__tools button {
+    border: 1px solid var(--transaction-accent);
+    background: var(--transaction-accent);
+    color: white;
+    font: inherit;
+    cursor: pointer;
+  }
+
+  .transaction-print__tools [role='alert'] {
+    flex-basis: 100%;
+  }
+
+  .transaction-print__sheet,
+  .transaction-print__blocked {
+    padding: clamp(1rem, 4.7vw, 14mm);
+    background: white;
+    box-shadow: 0 0.15rem 0.7rem #1a353022;
+  }
+
+  .transaction-print__items {
+    overflow: auto;
+  }
+}
+
+@media print {
+  html:has(.transaction-print),
+  body:has(.transaction-print) {
+    block-size: auto !important;
+    overflow: visible !important;
+    margin: 0 !important;
+    background: white !important;
+  }
+
+  .transaction-print {
+    font-size: 10pt;
+    color: black;
+  }
+
+  .transaction-print[data-paper='a4'] {
+    page: transaction-a4;
+  }
+
+  .transaction-print[data-paper='letter'] {
+    page: transaction-letter;
+  }
+
+  .transaction-print__heading h1 {
+    font-size: 23pt;
+  }
+
+  .transaction-print__tools,
+  .transaction-print__blocked,
+  .transaction-print__screen-only {
+    display: none !important;
+  }
+
+  .transaction-print thead {
+    display: table-header-group;
+  }
+
+  .transaction-print__qty {
+    inline-size: 14%;
+  }
+
+  .transaction-print__price {
+    inline-size: 20%;
+  }
+
+  .transaction-print tr,
+  .transaction-print__heading,
+  .transaction-print__parties > div,
+  .transaction-print__terms > div,
+  .transaction-print__totals {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

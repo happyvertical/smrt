@@ -88,6 +88,7 @@ describe('approval gate', () => {
       'addMethod',
       'changeFieldType',
       'cleanUp',
+      'defineTransaction',
       'extractModel',
       'loadRecords',
       'mergeRecords',

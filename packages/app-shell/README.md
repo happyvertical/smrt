@@ -898,3 +898,47 @@ and serialized hydration data, and post-hydration cells are checked independentl
 Arabic requests currently fall back to EN; this is not a native RTL-locale test.
 Set `SMRT_NATIVE_SSR_EVIDENCE_DIR` to a private directory to retain table-only
 screenshots, credential-free SSR/hydration excerpts, and source/asset hashes.
+
+### Read-only transaction views
+
+Ask the App Shell assistant to configure a transaction view and provide the
+exact header and line fields. An authenticated owner can also submit those
+fields to `app_definetransaction` through the shell's `/mcp` endpoint. For
+example, a purchase order binding can name these fields:
+
+```json
+{
+  "definition": {
+    "kind": "purchase-order",
+    "model": "Purchase",
+    "header": {
+      "reference": "orderNumber",
+      "date": "orderedOn",
+      "organization": "buyerName",
+      "counterparty": "supplierName",
+      "total": "agreedTotal"
+    },
+    "lines": {
+      "model": "PurchaseLine",
+      "parentField": "purchase",
+      "subject": "description",
+      "quantity": "quantity",
+      "unitPrice": "unitPrice"
+    }
+  }
+}
+```
+
+Open **Changes waiting**, review the binding card, and select **Apply**. Supported kinds are `sale`,
+`order`, `invoice`, and `purchase-order`. The line model must have a visible
+reference back to the header, and all bound money fields must declare the same
+currency and decimal scale. Existing definitions without a binding open in
+the standard record view. Bound records retain their editable fields under
+**Record fields**.
+
+**Print preview** reads the live header and exact matching lines using the
+caller's existing grants. Use the A4 or Letter control, then print or save a
+PDF through the browser. Preview reports incomplete documents, preserves
+stored totals, and shows absent adjustments as unrecorded. A missing line
+amount can be shown when quantity times price is exactly representable in
+stored minor units. Viewing or printing leaves the records untouched.

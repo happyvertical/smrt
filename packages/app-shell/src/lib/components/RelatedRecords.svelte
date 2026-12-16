@@ -36,12 +36,24 @@ interface Props {
   related: RelatedData[];
   /** Records of the models the related tables' link cells point at. */
   references?: Record<string, RecordRow[]>;
+  omitRelation?: string;
 }
 
-let { model, description, record, related, references = {} }: Props = $props();
+let {
+  model,
+  description,
+  record,
+  related,
+  references = {},
+  omitRelation,
+}: Props = $props();
 
 const info = $derived(description.models[model]);
-const relations = $derived(reverseRelations(description.models, model));
+const relations = $derived(
+  reverseRelations(description.models, model).filter(
+    (relation) => relation.key !== omitRelation,
+  ),
+);
 const data = $derived(new Map(related.map((r) => [r.key, r])));
 const lookup = $derived(indexReferences(references));
 const count = (key: string) => data.get(key)?.total ?? 0;

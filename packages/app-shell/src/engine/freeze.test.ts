@@ -43,6 +43,21 @@ const SAMPLES: Record<CommandType, Command> = {
     rows: [],
     mode: 'insert',
   },
+  defineTransaction: {
+    type: 'defineTransaction',
+    definition: {
+      kind: 'order',
+      model: 'Chore',
+      header: {},
+      lines: {
+        model: 'Line',
+        parentField: 'job',
+        subject: 'title',
+        quantity: 'quantity',
+        unitPrice: 'price',
+      },
+    },
+  },
   defineReport: {
     type: 'defineReport',
     name: 'counts',
