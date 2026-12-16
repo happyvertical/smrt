@@ -295,8 +295,13 @@ interface Parsed {
   readonly assetSubtrees: readonly string[];
 }
 
-/** An install directory under the first-party scope (`.../@happyvertical/x`). */
-const FIRST_PARTY_OWNER = /(?:^|\/)@happyvertical\/[^/]+$/;
+/**
+ * A top-level install under the first-party scope: `node_modules/@happyvertical/x`
+ * or its pnpm store form, whose store entry must carry the same name. A package
+ * nested inside another package's `node_modules` never matches.
+ */
+const FIRST_PARTY_OWNER =
+  /^node_modules\/(?:\.pnpm\/(@happyvertical\+[^/@]+)@[^/]+\/node_modules\/)?(@happyvertical\/[^/]+)$/;
 
 /** Extensions probed for a relative specifier whose target is not a script. */
 const ASSET_EXTENSIONS: readonly string[] = [
@@ -431,11 +436,16 @@ export async function scanReachable(
     owner: string,
     finding: ImportFinding,
   ): Promise<boolean> => {
-    if (owner === APP_ROOT || !FIRST_PARTY_OWNER.test(owner)) return false;
+    const located = FIRST_PARTY_OWNER.exec(owner);
+    if (located === null) return false;
+    const [, storeEntry, dirName] = located;
+    if (storeEntry !== undefined && storeEntry !== dirName?.replace('/', '+')) {
+      return false;
+    }
     const manifest = await manifestOf(packageDirOf(owner));
     if (manifest === undefined) return false;
     const name = manifest.name;
-    if (typeof name !== 'string' || !name.startsWith('@happyvertical/')) {
+    if (name !== dirName) {
       return false;
     }
     const block = manifest.smrtDesktop;

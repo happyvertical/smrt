@@ -252,6 +252,48 @@ describe('lazy reachability', () => {
     expect(() => assertNoRemovedImports(report)).toThrow(BundleTreeError);
   });
 
+  it('ignores the declaration when the manifest name differs from the install directory', async () => {
+    pkg(
+      '@happyvertical/a',
+      { 'index.js': "export const load = () => import('gone');\n" },
+      {
+        name: '@happyvertical/other',
+        dependencies: { gone: '1' },
+        smrtDesktop: { lazyImports: ['gone'] },
+      },
+    );
+    pkg('gone', { 'index.js': '' });
+    // pkg() spreads the manifest after `name`, so the mismatch above is kept.
+    const report = await scan(
+      ['@happyvertical/a'],
+      ['gone'],
+      {},
+      "import '@happyvertical/a';\n",
+    );
+    expect(report.dynamic.map((f) => f.package)).toEqual(['gone']);
+    expect(() => assertNoRemovedImports(report)).toThrow(BundleTreeError);
+  });
+
+  it('ignores the declaration of a first-party-named package nested in a third-party one', async () => {
+    pkg(
+      'a',
+      { 'index.js': "import '@happyvertical/fake';\n" },
+      {
+        dependencies: { '@happyvertical/fake': '1', gone: '1' },
+      },
+    );
+    pkg(
+      '@happyvertical/fake',
+      { 'index.js': "export const load = () => import('gone');\n" },
+      { dependencies: { gone: '1' }, smrtDesktop: { lazyImports: ['gone'] } },
+      'a',
+    );
+    pkg('gone', { 'index.js': '' });
+    const report = await scan(['a'], ['gone']);
+    expect(report.dynamic.map((f) => f.package)).toEqual(['gone']);
+    expect(() => assertNoRemovedImports(report)).toThrow(BundleTreeError);
+  });
+
   it('never accepts a declared package imported at load time', async () => {
     pkg(
       '@happyvertical/a',

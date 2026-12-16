@@ -8,7 +8,6 @@ import {
   readdir,
   realpath,
   rm,
-  stat,
 } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join, resolve, win32 } from 'node:path';
 import {
@@ -171,14 +170,24 @@ async function canonicalPathMatches(
 ): Promise<boolean> {
   if (process.platform !== 'win32') return path === canonical;
   if (asciiLower(path) === asciiLower(canonical)) return true;
-  // A short alias is the same directory, not a different one. Prove it by file
-  // identity, so a junction or link can never pass as an alias.
+  // A short alias is the same directory, not a different one. `stat` follows
+  // links on both sides, so file identity cannot tell an alias from a junction
+  // that merely carries an alias-shaped name: refuse any link on the path.
   if (!differsOnlyByShortAliases(path, canonical)) return false;
-  const [direct, resolved] = await Promise.all([
-    stat(path, { bigint: true }),
-    stat(canonical, { bigint: true }),
-  ]);
-  return direct.ino === resolved.ino && direct.dev === resolved.dev;
+  return !(await hasLinkedComponent(path));
+}
+
+/** True when any component of `path` is itself a symlink or junction. */
+async function hasLinkedComponent(path: string): Promise<boolean> {
+  const normal = win32.normalize(path);
+  const { root } = win32.parse(normal);
+  let current = root;
+  for (const part of normal.slice(root.length).split(win32.sep)) {
+    if (part === '') continue;
+    current = win32.join(current, part);
+    if ((await lstat(current)).isSymbolicLink()) return true;
+  }
+  return false;
 }
 
 async function ensureCanonicalDirectory(path: string): Promise<void> {
