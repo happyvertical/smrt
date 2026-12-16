@@ -633,7 +633,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'app_shell.assistant_panel.ask_me_to_build_or_change_something',
       locale: 'en',
-      template: 'Ask me to build or change something',
+      template: 'Ask the assistant',
     },
     {
       key: 'app_shell.assistant_panel.assistant',
@@ -2692,6 +2692,49 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Assistant',
     },
     {
+      key: 'app_shell.layout.dictate_message',
+      locale: 'en',
+      template: 'Dictate message',
+    },
+    {
+      key: 'app_shell.layout.dictation_unavailable_browser',
+      locale: 'en',
+      template:
+        'Dictation unavailable: this browser does not support on-device dictation',
+    },
+    {
+      key: 'app_shell.layout.dictation_unavailable_capture',
+      locale: 'en',
+      template: 'Dictation unavailable: no microphone could be opened',
+    },
+    {
+      key: 'app_shell.layout.dictation_unavailable_pack',
+      locale: 'en',
+      template: 'Dictation unavailable: an on-device language pack is required',
+    },
+    {
+      key: 'app_shell.layout.dictation_unavailable_page',
+      locale: 'en',
+      template: 'Dictation unavailable: this page blocks on-device recognition',
+    },
+    {
+      key: 'app_shell.layout.local_dictation_unavailable',
+      locale: 'en',
+      template:
+        'Dictation unavailable: on-device recognition is unavailable for this language',
+    },
+    {
+      key: 'app_shell.layout.local_playback_unavailable',
+      locale: 'en',
+      template:
+        'Speak replies unavailable: no on-device voice for this language',
+    },
+    {
+      key: 'app_shell.layout.microphone_access_denied',
+      locale: 'en',
+      template: 'Dictation unavailable: microphone access denied',
+    },
+    {
       key: 'app_shell.layout.my_app',
       locale: 'en',
       template: 'My app',
@@ -2712,20 +2755,15 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Skip to main content',
     },
     {
+      key: 'app_shell.layout.speak_replies',
+      locale: 'en',
+      template: 'Speak replies',
+    },
+    {
       key: 'app_shell.layout.these_changes_were_different_when_you_last_looked_review_them_then_apply',
       locale: 'en',
       template:
         'These changes were different when you last looked. Review them, then Apply.',
-    },
-    {
-      key: 'app_shell.layout.voice_mode',
-      locale: 'en',
-      template: 'Voice mode',
-    },
-    {
-      key: 'app_shell.layout.voice_mode_is_not_available_yet',
-      locale: 'en',
-      template: 'Voice mode is not available yet',
     },
     {
       key: 'app_shell.limit.guest_rate_detail',

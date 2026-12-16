@@ -80,7 +80,7 @@ export interface AppShellCommandPalette {
 
 /**
  * `AppShell` `voiceToggle`: the built-in `item:voice`, an icon button for a
- * voice mode (speech in and out) in the footer of the left sidebar, above the
+ * voice input, with optional independent playback, in the left sidebar above the
  * panel toggle. The shell only draws the control; the host owns what voice
  * does and passes its state.
  */
@@ -99,4 +99,6 @@ export interface AppShellVoiceToggle {
   onpress?: () => void;
   /** Default slot (default `leftSidebar.footer`). */
   slot?: ShellSlot;
+  /** Independent playback switch, rendered alongside dictation. */
+  playback?: Omit<AppShellVoiceToggle, 'slot' | 'playback'>;
 }
