@@ -126,6 +126,8 @@ export const M = defineMessages({
   "cookbook.workbook.retry": "Review again",
   "cookbook.workbook.previous": "Saved workbook imports",
   "cookbook.workbook.previous_empty": "No saved workbook imports yet.",
+  "cookbook.workbook.older": "Older saved imports",
+  "cookbook.workbook.open_receipt": "Open the earlier import receipt",
   "cookbook.workbook.upload_another": "Import a different workbook",
   "cookbook.workbook.back_operations": "Back to operations",
   "cookbook.workbook.applied": "Workbook import applied.",
