@@ -445,6 +445,16 @@ describe('mountAssistantRoutes defaults (#3414)', () => {
   // ---- ai from smrt.config -------------------------------------------------
 
   describe('ai default', () => {
+    async function failedEvents(response: Response, message: RegExp) {
+      const seen: AssistantTurnEvent<AssistantMessageWire>[] = [];
+      await expect(
+        readAssistantTurnStream<AssistantMessageWire>(response, (event) => {
+          seen.push(event);
+        }),
+      ).rejects.toThrow(message);
+      return seen;
+    }
+
     function stubOllamaMetadata(modelContext = 262_144, parameters?: string) {
       const fetch = vi.fn().mockImplementation(async (url: string) =>
         Response.json(
@@ -567,7 +577,10 @@ describe('mountAssistantRoutes defaults (#3414)', () => {
       getAI.mockResolvedValue({ supportsStrictContext: true, chat });
       const routes = mount({ ai: configuredAssistantAI, maxTokens: 1234 });
       const thread = await createThread(routes, ownerA);
-      const seen = await events(await send(routes, thread, ownerA, 'overflow'));
+      const seen = await failedEvents(
+        await send(routes, thread, ownerA, 'overflow'),
+        /exceeds Ollama’s local context budget/,
+      );
       expect(seen).toContainEqual(
         expect.objectContaining({
           type: 'error',
@@ -594,7 +607,10 @@ describe('mountAssistantRoutes defaults (#3414)', () => {
       getAI.mockResolvedValue({ supportsStrictContext: true, chat });
       const routes = mount({ ai: configuredAssistantAI, maxTokens: 20 });
       const thread = await createThread(routes, ownerA);
-      const seen = await events(await send(routes, thread, ownerA, 'length'));
+      const seen = await failedEvents(
+        await send(routes, thread, ownerA, 'length'),
+        /reached its local output budget/,
+      );
       expect(seen).toContainEqual(
         expect.objectContaining({
           type: 'error',
