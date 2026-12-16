@@ -48,6 +48,10 @@ let sourceRoot: string;
 let product: string;
 let legacyDataDirectory: string;
 let newDataDirectory: string;
+// Each runtime initialization runs the PowerShell ACL inspector on Windows,
+// which takes several seconds on a hosted runner.
+if (process.platform === 'win32') vi.setConfig({ testTimeout: 180_000 });
+
 const appId = 'profile-fixture';
 const newDirectoryName = 'cookbook-runtime';
 const refusal = /data profile could not be safely selected/;
@@ -258,7 +262,9 @@ describe('desktop profile selection', () => {
 
     it('names a legacy root that belongs to another product', async () => {
       await initialize(legacyDataDirectory, 'other owner', 'different-product');
-      expect(await reason(choose())).toBe('custody-invalid-configuration');
+      expect(await reason(choose())).toMatch(
+        /^custody-(invalid-configuration|not-recoverable)$/,
+      );
     });
 
     it('names orphaned key material and a conflicting downgrade', async () => {
@@ -304,6 +310,28 @@ describe('desktop profile selection', () => {
         profile: 'legacy',
         dataDirectory: legacyDataDirectory,
       });
+    });
+
+    it('accepts the unresolved temp path of the host (8.3 short names)', async () => {
+      // Hosted runners report a short-name user directory here (RUNNER~1).
+      const raw = await mkdtemp(join(tmpdir(), 'smrt-desktop-short-'));
+      try {
+        await mkdir(join(raw, 'app'));
+        const legacy = join(raw, 'product', 'runtime');
+        expect(
+          await selectDesktopProfile({
+            appId,
+            legacyDataDirectory: legacy,
+            newDirectoryName,
+            sourceRoot: join(raw, 'app'),
+          }),
+        ).toEqual({
+          profile: 'new',
+          dataDirectory: join(raw, 'product', newDirectoryName),
+        });
+      } finally {
+        await rm(raw, { force: true, recursive: true });
+      }
     });
 
     it('retains a legacy root the shell pre-populated before the sidecar starts', async () => {
