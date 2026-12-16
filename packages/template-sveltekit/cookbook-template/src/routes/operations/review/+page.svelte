@@ -33,8 +33,9 @@ const tooManyUnits = $derived(Object.keys(units).length > 1000);
 const stale = $derived(staleReview || expectedRevision !== data.revision || expectedApprovalId !== data.approvalId);
 const changedUnits = $derived(Object.entries(data.draft?.skuUnits ?? {})
   .filter(([id, unit]) => Object.hasOwn(units, id) && units[id].trim() !== unit).length);
-const removedUnits = $derived(Object.keys(data.draft?.skuUnits ?? {})
+const removedUnits = $derived(data.omittedProducts + Object.keys(data.draft?.skuUnits ?? {})
   .filter((id) => !Object.hasOwn(units, id)).length);
+const unavailableProducts = $derived(omittedProducts || data.omittedProducts);
 
 function reconcileWithCurrent(useDraft: boolean) {
   if (!data.draft) return;
@@ -129,9 +130,9 @@ function selectLocation(event: Event) {
     {#if !data.products.length && data.productPage.page === 1 && !data.productPage.search}
       <p>{t(M['cookbook.native.missing_products'])}</p>
     {/if}
-    {#if omittedProducts || omittedLocation}
+    {#if unavailableProducts || omittedLocation}
       <div role="status">
-        {#if omittedProducts}<p>{t(M['cookbook.native.omitted_product_units'], { count: omittedProducts })}</p>{/if}
+        {#if unavailableProducts}<p>{t(M['cookbook.native.omitted_product_units'], { count: unavailableProducts })}</p>{/if}
         {#if omittedLocation}<p>{t(M['cookbook.native.omitted_stock_location'])}</p>{/if}
       </div>
     {/if}
@@ -139,7 +140,7 @@ function selectLocation(event: Event) {
       <p role="alert">{t(M['cookbook.native.incompatible_stock_settings'])}</p>
     {:else if stale}
       {#if canRecover}
-        <p role="alert">{omittedProducts || omittedLocation
+        <p role="alert">{unavailableProducts || omittedLocation
           ? t(M['cookbook.native.reconcile_unavailable_stock_settings'], { changed: changedUnits, removed: removedUnits })
           : t(M['cookbook.native.reconcile_stock_settings'], { changed: changedUnits, removed: removedUnits })}</p>
         <Button type="button" onclick={() => reconcileWithCurrent(true)}>{t(M['cookbook.native.keep_stock_draft'])}</Button>
