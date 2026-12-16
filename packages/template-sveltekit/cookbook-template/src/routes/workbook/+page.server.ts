@@ -48,7 +48,7 @@ function onboardingFinished(state: unknown) {
 
 function failure(cause: unknown, values?: Record<string, string>) {
   if (cause instanceof OperationError) {
-    return fail(cause.status, { message: cause.message, values });
+    return fail(cause.status, { message: cause.message, values, showSavedImports: cause.code === 'conflict' });
   }
   throw cause;
 }
@@ -211,6 +211,7 @@ export const load: PageServerLoad = async (event) => {
   const workbook = service();
   const uploadId = event.url.searchParams.get('upload');
   const proposalId = event.url.searchParams.get('proposal');
+  const listing = !uploadId && !proposalId;
   const refreshing = event.url.searchParams.get('refresh') === '1';
   const navigation = await event.parent();
   const setupComplete = onboardingFinished(navigation.onboarding);
@@ -219,7 +220,7 @@ export const load: PageServerLoad = async (event) => {
     const [upload, saved, previous] = await Promise.all([
       uploadId ? workbook.loadUpload({ event, uploadId: requiredId(uploadId) }) : null,
       proposalId ? workbook.load({ event, proposalId: requiredId(proposalId) }) : null,
-      !uploadId && !proposalId ? workbook.list({ event }) : [],
+      listing ? workbook.list({ event }) : [],
     ]);
     if (proposalId && !saved) error(404);
     return {
@@ -237,6 +238,7 @@ export const load: PageServerLoad = async (event) => {
         canReconfirm: saved.canReconfirm,
         applied: !!saved.receipt, review: previewView(saved.preview), openingOn: saved.openingOn,
       } : null,
+      listing,
       previous: previous.map((entry) => ({
         href: query({ proposal: entry.proposalId }),
         label: entry.filename,

@@ -116,7 +116,8 @@ const { t } = useI18n();
   @media print {
     /* Match the live order document: shell branches must leave print flow. */
     :global(body:has(.history-document) *:not(.history-document):not(.history-document *):not(:has(.history-document))) { display: none !important; }
-    :global(body:has(.history-document)),
+    :global(html:has(.history-document)) { background: white !important; box-shadow: none !important; }
+  :global(body:has(.history-document)),
     :global(body:has(.history-document) *:has(.history-document)) {
       display: block !important; position: static !important;
       inline-size: auto !important; max-inline-size: none !important;
@@ -124,6 +125,7 @@ const { t } = useI18n();
       margin: 0 !important; padding: 0 !important;
       overflow: visible !important; transform: none !important;
       contain: none !important;
+    background: white !important; box-shadow: none !important;
     }
     nav, form { display: none !important; }
     .history-document { display: block; position: static; margin: 0; max-inline-size: none; color: black; background: white; }

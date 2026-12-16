@@ -51,6 +51,7 @@ import { join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const PREPARED_ASSISTANT_BINDING = 'packages/app-shell/src/lib/server/assistant/config.ts';
+const BOUNDED_OLLAMA_PROVIDER = 'packages/chat/src/local-ollama-context.ts';
 
 /**
  * Files (or, with a trailing `/`, directories) with documented exceptions.
@@ -66,6 +67,8 @@ export const ALLOWED = {
     "The tracked path itself: SmrtClass builds the provider clients (getAiClient, the decision client) that every tracked call goes through.",
   'packages/chat/src/sveltekit.ts':
     "The assistant route's default client when the host passes none; each turn wraps it in the tracked client (turn-tracking.ts), so its calls are the turn run's calls.",
+  [BOUNDED_OLLAMA_PROVIDER]:
+    'The private Ollama shim forwards one chat call after enforcing local model and context limits. The cookbook route invokes it through its tracked client, with the resolved prompt and turn budget. Readiness only checks metadata.',
   'packages/chat/src/tool-loop.ts':
     "The tool loop calls the client its caller passes; assistant turns pass the tracked client bound to the turn's run.",
   'packages/chat/src/chat-stream.ts':
@@ -537,6 +540,7 @@ export function findViolations(source) {
       found.push({
         line: lineOf(code, match.index),
         kind: 'untracked-call',
+        call,
         detail: `${call} on a client that did not come from the tracked path`,
       });
       continue;
@@ -621,7 +625,11 @@ export function evaluate(violations, allowed = ALLOWED) {
       if (
         entry &&
         (entry !== PREPARED_ASSISTANT_BINDING ||
-          (item.kind === 'raw-client' && item.preparation))
+          (item.kind === 'raw-client' && item.preparation)) &&
+        (entry !== BOUNDED_OLLAMA_PROVIDER ||
+          (item.kind === 'untracked-call' &&
+            item.call === 'ai.chat(' &&
+            !used.has(entry)))
       ) {
         used.add(entry);
         continue;

@@ -69,6 +69,7 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
 
   {#if form?.message}
     <p role="alert">{form.message}</p>
+    {#if form.showSavedImports}<a href="/workbook#saved-imports">{t(M['cookbook.workbook.previous'])}</a>{/if}
   {:else if form?.invalidFile}
     <p role="alert">{t(M['cookbook.workbook.upload_invalid'])}</p>
   {:else if form?.tooLarge}
@@ -199,14 +200,18 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
     {/if}
   {/if}
   {#if data.refreshing && data.detailHref}<Button href={data.detailHref} variant="ghost">{t(M['cookbook.workbook.reopen'])}</Button>{/if}
-  {#if data.previous.length}
-    <section>
-      <h2>{t(M['cookbook.workbook.previous'])}</h2>
-      <ul>
-        {#each data.previous as item (item.href)}
-          <li><a href={item.href}>{item.label}</a> · {t(M[item.applied ? 'cookbook.workbook.applied' : 'cookbook.workbook.saved'])}</li>
-        {/each}
-      </ul>
+  {#if data.listing}
+    <section id="saved-imports" aria-labelledby="saved-imports-heading">
+      <h2 id="saved-imports-heading">{t(M['cookbook.workbook.previous'])}</h2>
+      {#if data.previous.length}
+        <ul>
+          {#each data.previous as item (item.href)}
+            <li><a href={item.href}>{item.label}</a> · {t(M[item.applied ? 'cookbook.workbook.applied' : 'cookbook.workbook.saved'])}</li>
+          {/each}
+        </ul>
+      {:else}
+        <p>{t(M['cookbook.workbook.previous_empty'])}</p>
+      {/if}
     </section>
   {/if}
 </main>

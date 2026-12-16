@@ -69,6 +69,22 @@ await ai.chat(messages, { promptKey: 'test.chat' });
   }
 });
 
+test('admits one private Ollama chat delegation and rejects any extra dispatch or provider setup', () => {
+  const file = 'packages/chat/src/local-ollama-context.ts';
+  const allowed = { [file]: ALLOWED[file] };
+  const delegate = 'return await ai.chat(messages, boundedOptions);';
+  const evaluateOllama = (source) => evaluate([[file, findViolations(source)]], allowed);
+  assert.deepEqual(evaluateOllama(delegate), []);
+  for (const extra of [
+    delegate,
+    'await ai.complete(prompt, options);',
+    "const sdk = await getAI({ type: 'ollama' });",
+    "import ollama from 'ollama';",
+  ]) {
+    assert.equal(evaluateOllama(`${delegate}\n${extra}`).length, 1, extra);
+  }
+});
+
 test('rejects direct dispatch on a factory result in the prepared-binding module', () => {
   const file = 'packages/app-shell/src/lib/server/assistant/config.ts';
   for (const call of [

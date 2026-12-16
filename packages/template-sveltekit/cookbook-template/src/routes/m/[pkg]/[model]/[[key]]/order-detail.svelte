@@ -44,6 +44,7 @@ dl { display: grid; grid-template-columns: auto 1fr; gap: var(--smrt-spacing-2) 
   /* Remove shell siblings from print flow, then release every document ancestor
      from screen grids, fixed heights, transforms and scrolling containers. */
   :global(body:has(.order-document) *:not(.order-document):not(.order-document *):not(:has(.order-document))) { display: none !important; }
+  :global(html:has(.order-document)) { background: white !important; box-shadow: none !important; }
   :global(body:has(.order-document)),
   :global(body:has(.order-document) *:has(.order-document)) {
     display: block !important; position: static !important;
@@ -52,6 +53,7 @@ dl { display: grid; grid-template-columns: auto 1fr; gap: var(--smrt-spacing-2) 
     margin: 0 !important; padding: 0 !important;
     overflow: visible !important; transform: none !important;
     contain: none !important;
+    background: white !important; box-shadow: none !important;
   }
   .document-actions { display: none !important; }
   .order-document { display: block; position: static; margin: 0; max-inline-size: none; color: black; background: white; }

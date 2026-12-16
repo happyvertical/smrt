@@ -39,6 +39,7 @@ const transport = createAssistantHttpTransport({ endpoint: '/api/assistant' });
 <ShellSettingsPage onSignOut={signOut}>
   <LanguageSwitcher snapshot={data.i18n} enabledLocales={data.languageConfiguration.enabledLocales} />
   {#if data.hasNativeRecipes}<Button href="/operations">{t(M['cookbook.native.operations'])}</Button>{/if}
+  {#if data.canImportWorkbook}<Button href="/workbook">{t(M['cookbook.workbook.title'])}</Button>{/if}
   <OwnerApprovalsSettings approvals={data.approvals} {transport} ondecided={invalidateAll} onsettled={invalidateAll} />
   <Button href="/onboarding?restart=1">{t(M['cookbook.settings.template'])}</Button>
   <div id="connect-ai"><ConnectAi {client} variant="settings" apiKeyHref="/settings/inference" /></div>
