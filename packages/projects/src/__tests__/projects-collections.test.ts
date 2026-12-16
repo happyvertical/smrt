@@ -152,6 +152,13 @@ describe('smrt-projects collections', () => {
         }),
       );
       const initialVersion = created[0].version;
+      const cache = { ttl: 60_000 };
+      expect(
+        await issues.get(created[0].id as string, { cache }),
+      ).toMatchObject({
+        title: 'First',
+        version: initialVersion,
+      });
       const get = issues.get.bind(issues);
       vi.spyOn(issues, 'get').mockImplementationOnce(async (where, options) => {
         const original = await get(where, options);
@@ -175,6 +182,12 @@ describe('smrt-projects collections', () => {
       expect(updated[0].title).toBe('First (edited)');
       expect(updated[0].version).toBe(initialVersion + 2);
       expect(updated[0].db).toBe(db);
+      expect(
+        await issues.get(created[0].id as string, { cache }),
+      ).toMatchObject({
+        title: 'First (edited)',
+        version: updated[0].version,
+      });
 
       // The version and content advance together on the same stored row.
       const all = await issues.findByRepository(repo.id as string);

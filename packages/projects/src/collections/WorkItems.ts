@@ -5,7 +5,12 @@ import { isTransactionHandle } from '@happyvertical/sql';
  * Provides querying and discovery operations for Issue entities.
  */
 
-import { isAudited, SmrtCollection } from '@happyvertical/smrt-core';
+import {
+  invalidateCollectionCache,
+  isAudited,
+  resolveDbCacheKey,
+  SmrtCollection,
+} from '@happyvertical/smrt-core';
 import {
   requireTenantId,
   TenantIsolationError,
@@ -133,6 +138,8 @@ export class WorkItemCollection extends SmrtCollection<WorkItem> {
         },
         { joinCallerDuckDbTransaction: true },
       );
+      // The transaction handle and its caller can have distinct cache keys.
+      invalidateCollectionCache(resolveDbCacheKey(this.db), this.tableName);
       issues.push(refreshed);
     }
 
