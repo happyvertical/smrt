@@ -244,6 +244,16 @@ call, the running tool and any wait.
   app's generated tools); each call is checked against
   a fresh list and then goes through `callTool` (the same policy as `/mcp`).
   Non-owners get no tools and no assistant. Calls run one at a time, in order.
+- **Desktop model review.** In the local desktop wrapper's API assistant,
+  ask which model is active or ask to switch to a model already configured in
+  another tier for the same provider. The assistant reports the current tier,
+  provider, model and source without connection details. For a simple stored
+  tier binding, **Review model change** opens Settings with the current and
+  proposed values. Confirm saves that tier through Inference settings.
+  Cancel leaves it as it is. Reviews are bound to the owner and expire after
+  ten minutes, after a competing settings save, or when the desktop restarts.
+  Saved API and local connections take precedence over tier settings. The
+  assistant shows their source and links to the existing Inference settings.
 - **Risky calls.** A risky call returns a `PendingApproval`; the turn emits
   `approval_required` and is held (`holdForUser`) until the owner decides it
   (the dock's card POSTs `/api/shell/approvals/<id>`, so it goes through

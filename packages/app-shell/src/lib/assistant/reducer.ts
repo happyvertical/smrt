@@ -21,6 +21,7 @@ import type {
   TurnEvent,
   TurnStop,
 } from './events.ts';
+import { modelReviewHref, PROPOSE_MODEL_TOOL } from './model-review.ts';
 import {
   createLocalizedToolSummary,
   reportLink,
@@ -47,6 +48,7 @@ export type Item =
       summary: string;
       report?: ReturnType<typeof reportPresentation>;
       reportHref?: string;
+      modelReviewHref?: string;
       reportFailure?: ReportFailureReason;
       cliReportFailure?: true;
     }
@@ -149,7 +151,11 @@ export interface ReportView {
   /** The owner's request this report answers: it names the columns they want. */
   asked?: string;
 }
-export type TurnView = Exclude<Item, { kind: 'tool' }> | StepsView | ReportView;
+export type TurnView =
+  | Exclude<Item, { kind: 'tool' }>
+  | StepsView
+  | ReportView
+  | { kind: 'model-review'; id: string; href: string };
 export type StepDefinition = SummaryDefinition;
 
 import {
@@ -308,6 +314,9 @@ export function createLocalizedReducer(
               ...(reportLink(m.tool.reportHref)
                 ? { reportHref: reportLink(m.tool.reportHref) }
                 : {}),
+              ...(m.tool.ok && m.tool.name === PROPOSE_MODEL_TOOL
+                ? { modelReviewHref: modelReviewHref(m.tool.modelReviewId) }
+                : {}),
               ...(m.tool.copy ? { copy: m.tool.copy } : {}),
             });
         }
@@ -460,6 +469,9 @@ export function createLocalizedReducer(
                       href: reportLink(e.report.href),
                     },
                   }
+                : {}),
+              ...(e.ok && e.name === PROPOSE_MODEL_TOOL
+                ? { modelReviewHref: modelReviewHref(e.modelReviewId) }
                 : {}),
               ...(e.copy ? { copy: e.copy } : {}),
             }),
@@ -863,6 +875,17 @@ export function createLocalizedReducer(
         steps,
         ...rest.slice(first, at),
         ...reports,
+        ...tools.flatMap((tool) =>
+          tool.modelReviewHref
+            ? [
+                {
+                  kind: 'model-review' as const,
+                  id: `${tool.id}:model-review`,
+                  href: tool.modelReviewHref,
+                },
+              ]
+            : [],
+        ),
         ...rest.slice(at),
       );
     }

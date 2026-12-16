@@ -45,6 +45,7 @@ import { type AssistantConfigOptions, unavailableBody } from './config.ts';
 import { assistantEngine, cliTool, statusFor } from './engine.ts';
 import type { holdForUser } from './hold.ts';
 import { type AssistantModelFactory, createAiModelFactory } from './model.ts';
+import { hasBrowserModelSession } from './model-review.ts';
 import { withRevision } from './scope.ts';
 import {
   createSetupThread,
@@ -87,6 +88,9 @@ export function productionAgent(): AgentEngineDeps {
 
 type EventLike = Parameters<typeof ownerOf>[0] & {
   params: Record<string, string | undefined>;
+  locals: Parameters<typeof ownerOf>[0]['locals'] & {
+    sessionId?: string | null;
+  };
 };
 
 export interface AssistantRoutes {
@@ -308,6 +312,8 @@ export function mountAssistantRoutes(
                       thread,
                       text: message,
                       model: model as NonNullable<typeof model>,
+                      desktopModelTools:
+                        engine === 'api' && hasBrowserModelSession(event),
                       signal: event.request.signal,
                       emit,
                       limits: options.limits,

@@ -19,6 +19,7 @@ import {
   toProviderToolSchema,
 } from '@happyvertical/smrt-core';
 import type { TurnEvent, TurnStop } from '../../assistant/events.ts';
+import { isModelReviewTool } from '../../assistant/model-review.ts';
 import {
   reportPresentation,
   toolSummary,
@@ -177,6 +178,31 @@ function oneLine(text: string, max = 160): string {
   return flat.length > max ? `${flat.slice(0, max - 1)}…` : flat;
 }
 
+/** Keep provider continuation data private to replay and strip extra fields. */
+function modelReviewCall(
+  call: ModelToolCall,
+  raw: AIToolCall | undefined,
+): AIToolCall {
+  const thinkingBlocks = raw?.thinkingBlocks?.map((block) =>
+    block.type === 'thinking'
+      ? {
+          type: 'thinking' as const,
+          thinking: block.thinking,
+          signature: block.signature,
+        }
+      : { type: 'redacted_thinking' as const, data: block.data },
+  );
+  return {
+    id: call.id,
+    type: 'function',
+    function: { name: call.name, arguments: '{}' },
+    ...(raw?.thoughtSignature
+      ? { thoughtSignature: raw.thoughtSignature }
+      : {}),
+    ...(thinkingBlocks?.length ? { thinkingBlocks } : {}),
+  };
+}
+
 export interface RunTurnOptions {
   principal: Principal;
   thread: AssistantThread;
@@ -185,6 +211,7 @@ export interface RunTurnOptions {
   signal: AbortSignal;
   emit(event: TurnEvent): void;
   limits?: Partial<TurnLimits>;
+  desktopModelTools?: boolean;
   /** Tests substitute the hold; production waits on the approval bus. */
   hold?: typeof holdForUser;
 }
@@ -197,6 +224,8 @@ interface CallOutcome {
   approvalId?: string;
   report?: ReturnType<typeof reportPresentation>;
   reportFailure?: CatalogResponse['reportFailure'];
+  modelReviewId?: string;
+  reviewReplayArgs?: string;
   /** Which copy the call acted on, when a draft is open. */
   copy?: Target;
   /** Stop the turn after this call (an approval left undecided / aborted). */
@@ -233,6 +262,12 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
   const { principal, thread, emit, signal } = options;
   const limits = { ...DEFAULT_LIMITS, ...options.limits };
   const hold = options.hold ?? holdForUser;
+  async function turnMode() {
+    const mode = await assistantMode(principal);
+    return options.desktopModelTools
+      ? { ...mode, scope: { ...mode.scope, desktopModelTools: true as const } }
+      : mode;
+  }
   let activeMs = 0;
   let tokens = 0;
 
@@ -323,7 +358,7 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
       type: 'tool_call',
       id: call.id,
       name: call.name,
-      args: cut(call.arguments, 400),
+      args: isModelReviewTool(call.name) ? '{}' : cut(call.arguments, 400),
     });
     await run?.step({
       type: 'tool_call',
@@ -342,7 +377,7 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
     }
     // Which copies this call acts on, resolved NOW (a draft started earlier in
     // this turn already counts) and passed down explicitly.
-    const mode = await assistantMode(principal);
+    const mode = await turnMode();
     // Offer gate: only what was offered, re-checked against a fresh listing
     // (the catalog changes with the app) and the deny list.
     if (
@@ -393,6 +428,13 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
         ),
         report: reportPresentation(call.name, response, ok),
         reportFailure: response.reportFailure,
+        modelReviewId: response.modelReviewId,
+        // A proposal ID can only be issued after the tool validates the model
+        // against the current settings. Preserve that input for this provider
+        // turn while the stored record and UI keep the redacted arguments.
+        ...(response.modelReviewId && typeof args.model === 'string'
+          ? { reviewReplayArgs: JSON.stringify({ model: args.model }) }
+          : {}),
         content: `${where}${text}`,
         ...(copy ? { copy } : {}),
       };
@@ -534,7 +576,7 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
       return finish('timeout');
     }
 
-    const mode = await assistantMode(principal);
+    const mode = await turnMode();
     const tools = await assistantTools(principal, mode.scope);
     const offered = new Map(tools.map((t) => [t.name, t]));
 
@@ -621,14 +663,17 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
     if (!streamed && reply.text) emit({ type: 'text', delta: reply.text });
 
     const kept = reply.toolCalls.slice(0, limits.maxToolCallsPerStep);
-    const keptCalls: AIToolCall[] = kept.map(
-      (c) =>
-        reply.raw?.find((r) => r.id === c.id) ?? {
-          id: c.id,
+    const keptCalls = kept.map((call): AIToolCall => {
+      const raw = reply.raw?.find((entry) => entry.id === call.id);
+      if (isModelReviewTool(call.name)) return modelReviewCall(call, raw);
+      return (
+        raw ?? {
+          id: call.id,
           type: 'function',
-          function: { name: c.name, arguments: c.arguments },
-        },
-    );
+          function: { name: call.name, arguments: call.arguments },
+        }
+      );
+    });
     await appendMessage(thread, {
       role: 'assistant',
       content: reply.text,
@@ -642,7 +687,7 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
     if (kept.length === 0) return finish('complete');
 
     let stop: TurnStop | undefined;
-    for (const call of kept) {
+    for (const [index, call] of kept.entries()) {
       let outcome: CallOutcome;
       if (stop) {
         outcome = refuse('Not run: the turn ended first.');
@@ -653,6 +698,8 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
         outcome = await execute(call, offered);
         stop = outcome.stop;
       }
+      if (outcome.reviewReplayArgs)
+        keptCalls[index].function.arguments = outcome.reviewReplayArgs;
       await run?.step({
         type: 'tool_result',
         slug: call.name,
@@ -670,6 +717,9 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
           ? { reportFailure: outcome.reportFailure }
           : {}),
         ...(outcome.report ? { report: outcome.report } : {}),
+        ...(outcome.modelReviewId
+          ? { modelReviewId: outcome.modelReviewId }
+          : {}),
       });
       const meta = {
         id: call.id,
@@ -681,6 +731,9 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
           ? { reportFailure: outcome.reportFailure }
           : {}),
         ...(outcome.report?.href ? { reportHref: outcome.report.href } : {}),
+        ...(outcome.modelReviewId
+          ? { modelReviewId: outcome.modelReviewId }
+          : {}),
         ...(outcome.approvalId ? { approvalId: outcome.approvalId } : {}),
       };
       await appendMessage(thread, {
