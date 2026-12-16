@@ -847,3 +847,17 @@ History-only imports retain the original catalog and opening movements.
 A grouped sale can have blank counterparty cells. Populated cells must contain
 a readable name, and the names must agree before Apply can record the sale.
 Refresh a pending review if it predates validation of blank counterparty cells.
+
+## Native stock-level lookup (#6293)
+
+`NativeCookbookRecipeOptions.stockLevels` mounts Inventory's read-only
+`inventory_stock_levels` lookup as an assistant tool, a local MCP tool and
+`GET /api/recipes/inventory/stock/levels`. It is not a provider operation, so the
+approved authority fingerprint is unchanged. The host reads through the same
+permission-checked `readRows` projection as the Stock levels view, so quantities
+match it; the Unit column and the lookup's unit come from the owner-approved
+stock bindings (`units`, conflict shown as no unit). `recipeSurfaces.stockLevels`
+returns null unless the principal holds all required permissions and Inventory's
+stock recipe is approved and active for the tenant. An installed Inventory
+without the exports leaves `stockLevels` undefined. The cookbook-template wiring
+is `cookbook-template/src/lib/server/native-recipes.ts`.

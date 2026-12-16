@@ -138,6 +138,17 @@ export {
 export { isActiveInventoryStockLocation } from './stock/binding-target.js';
 export { inventoryStockForms } from './stock/forms.js';
 export {
+  INVENTORY_STOCK_LEVELS_READ,
+  normalizeStockLookup,
+  resolveStockLevelQuery,
+  STOCK_LEVEL_READ_PERMISSIONS,
+  type StockLevelEntity,
+  type StockLevelRow,
+  type StockLevelsReader,
+  type StockLevelsResult,
+  type StockLevelUnit,
+} from './stock/levels-read.js';
+export {
   INVENTORY_STOCK_OPERATIONS,
   type InventoryStockOperationName,
 } from './stock/operations.js';

@@ -12,7 +12,7 @@ const projections: Readonly<Record<string, readonly [string, string][]>> = {
   [scopeModels.order]: [['reference', 'Sale'], ['status', 'Status'], ['totalAmount', 'Total']],
   [scopeModels.purchaseOrder]: [['reference', 'Purchase order'], ['status', 'Status'], ['totalAmount', 'Total']],
   [scopeModels.line]: [['description', 'Order line'], ['quantity', 'Quantity'], ['unit', 'Unit']],
-  [scopeModels.level]: [['skuId', 'Product'], ['locationId', 'Location'], ['state', 'State'], ['qty', 'Quantity']],
+  [scopeModels.level]: [['skuId', 'Product'], ['locationId', 'Location'], ['state', 'State'], ['qty', 'Quantity'], ['unit', 'Unit']],
   [scopeModels.movement]: [['skuId', 'Product'], ['locationId', 'Location'], ['qty', 'Change'], ['reasonCode', 'Reason'], ['fromState', 'From'], ['toState', 'To'], ['occurredAt', 'Effective date'], ['note', 'Reference or note']],
 };
 
@@ -41,7 +41,13 @@ export const load: PageServerLoad = async (event) => {
     return { ...page, protectedView: null, orderDetail: orderDetail(record, lines, typeof profile?.name === 'string' ? profile.name : null, purchase), backHref, historyLink };
   }
   const paging = nativePage(event.url);
-  const { rows, more, searchable } = await surface.modelPage(model, event.locals, paging.page, paging.search);
+  const paged = await surface.modelPage(model, event.locals, paging.page, paging.search);
+  const { more, searchable } = paged;
+  // The unit is the owner-approved stock unit; Inventory itself stores none.
+  const units = model === scopeModels.level
+    ? await surface.stockUnits(event.locals, paged.rows.flatMap((row) => typeof row.skuId === 'string' ? [row.skuId] : []))
+    : null;
+  const rows: typeof paged.rows = units ? paged.rows.map((row): (typeof paged.rows)[number] => ({ ...row, ...(units.has(String(row.skuId)) ? { unit: units.get(String(row.skuId))! } : {}) })) : paged.rows;
   const columns = (projections[model] ?? []).filter(([field]) => rows.some((row) => Object.hasOwn(row, field)));
   const options = new Map<string, Map<string, string>>();
   for (const [field, model] of [['skuId', scopeModels.product], ['locationId', scopeModels.location], ['profileId', scopeModels.profile]]) {
