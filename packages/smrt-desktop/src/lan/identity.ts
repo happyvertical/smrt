@@ -182,6 +182,16 @@ export async function loadLanIdentity(
   if (!directory.isDirectory()) {
     throw new LanIdentityError('its directory is not a directory');
   }
+  // Someone else who can write here could remove the file and so make the
+  // next start mint a new key, silently breaking every pairing.
+  if (
+    process.platform !== 'win32' &&
+    (directory.uid !== process.getuid?.() || (directory.mode & 0o022) !== 0)
+  ) {
+    throw new LanIdentityError(
+      'its directory must be owned by this user and writable by no one else',
+    );
+  }
   const path = join(options.directory, LAN_IDENTITY_FILENAME);
 
   const existing = await readIdentityFile(path);

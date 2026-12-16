@@ -120,6 +120,19 @@ describe('loadLanIdentity', () => {
     },
   );
 
+  it.runIf(posix)('refuses a directory others can write to', async () => {
+    const dir = await directory();
+    const created = await loadLanIdentity({ directory: dir });
+    for (const mode of [0o770, 0o757]) {
+      await chmod(dir, mode);
+      await expect(loadLanIdentity({ directory: dir })).rejects.toThrow(
+        /writable by no one else/,
+      );
+    }
+    await chmod(dir, 0o755);
+    expect((await loadLanIdentity({ directory: dir })).pin).toBe(created.pin);
+  });
+
   it('needs an absolute directory', async () => {
     await expect(
       loadLanIdentity({ directory: 'relative/lan' }),

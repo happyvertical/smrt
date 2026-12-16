@@ -53,8 +53,8 @@ export const DEFAULT_LAN_PATHS: readonly string[] = Object.freeze([
  * Headers that name a different client, host or scheme than the connection.
  * Behind this listener there is no proxy, so any such header comes from the
  * client itself. adapter-node reads the ones named by `ADDRESS_HEADER`,
- * `HOST_HEADER` and `PROTOCOL_HEADER` when an app sets them; those are
- * removed too, so a client cannot claim to be 127.0.0.1.
+ * `HOST_HEADER` and `PROTOCOL_HEADER`, with any `envPrefix`, when an app sets
+ * them; those are removed too, so a client cannot claim to be 127.0.0.1.
  */
 function forwardingHeaders(): Set<string> {
   const names = new Set([
@@ -65,9 +65,11 @@ function forwardingHeaders(): Set<string> {
     'x-forwarded-port',
     'x-real-ip',
   ]);
-  for (const variable of ['ADDRESS_HEADER', 'HOST_HEADER', 'PROTOCOL_HEADER']) {
-    const value = process.env[variable]?.trim().toLowerCase();
-    if (value) names.add(value);
+  // Any prefix: adapter-node's `envPrefix` renames them (`MY_ADDRESS_HEADER`).
+  for (const [variable, value] of Object.entries(process.env)) {
+    if (!/(?:ADDRESS|HOST|PROTOCOL)_HEADER$/.test(variable)) continue;
+    const name = value?.trim().toLowerCase();
+    if (name) names.add(name);
   }
   return names;
 }

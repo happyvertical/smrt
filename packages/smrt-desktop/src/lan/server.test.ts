@@ -153,19 +153,23 @@ describe('startLanServer', () => {
     expect(seen).toHaveLength(0);
   });
 
-  it('drops headers that would name another client, including the app-configured one', async () => {
+  it('drops headers that would name another client, including app-configured ones with any prefix', async () => {
     vi.stubEnv('ADDRESS_HEADER', 'True-Client-IP');
+    vi.stubEnv('MY_HOST_HEADER', 'X-Original-Host');
+    vi.stubEnv('APP_PROTOCOL_HEADER', 'X-Scheme');
     const seen: Seen[] = [];
     const server = await start(recordingHandler(seen));
     await send(
       server.port,
       '/api/mobile/session',
-      'X-Forwarded-For: 127.0.0.1\r\nForwarded: for=127.0.0.1\r\nX-Real-IP: 127.0.0.1\r\nTrue-Client-IP: 127.0.0.1\r\nX-Kept: yes\r\n',
+      'X-Forwarded-For: 127.0.0.1\r\nForwarded: for=127.0.0.1\r\nX-Real-IP: 127.0.0.1\r\nTrue-Client-IP: 127.0.0.1\r\nX-Original-Host: 127.0.0.1\r\nX-Scheme: https\r\nX-Kept: yes\r\n',
     );
     expect(seen[0].headers['x-forwarded-for']).toBeUndefined();
     expect(seen[0].headers.forwarded).toBeUndefined();
     expect(seen[0].headers['x-real-ip']).toBeUndefined();
     expect(seen[0].headers['true-client-ip']).toBeUndefined();
+    expect(seen[0].headers['x-original-host']).toBeUndefined();
+    expect(seen[0].headers['x-scheme']).toBeUndefined();
     expect(seen[0].headers['x-kept']).toBe('yes');
   });
 

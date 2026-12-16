@@ -1007,15 +1007,16 @@ console.log(lanEndpoints(lan.port), identity.pin);
   that. Its `pin` is the connection ticket `pin`
   (`@happyvertical/smrt-connection-ticket`). Clients trust the desktop by
   that pin, not by a name or a certificate authority, so the certificate
-  names no address and never expires. A damaged file, or one others can read,
-  stops startup instead of being replaced, because a new key would break every
-  pairing.
+  names no address and never expires. A damaged file, a file others can read,
+  or a directory others can write stops startup instead of the key being
+  replaced, because a new key would break every pairing.
 - **Same handler, real peer.** The listener runs the app's request handler in
   the sidecar process. It never forwards to the loopback server, where owner
   setup, the owner link and local MCP credentials trust loopback callers.
   `getClientAddress()` is the client's LAN address. The listener drops
   `Forwarded`, `X-Forwarded-*` and `X-Real-IP`, and any header the app names
-  in `ADDRESS_HEADER`, `HOST_HEADER` or `PROTOCOL_HEADER`.
+  in `ADDRESS_HEADER`, `HOST_HEADER` or `PROTOCOL_HEADER` (with any
+  `envPrefix`).
 - **Allowlist.** Only the `paths` prefixes are served (default
   `['/api/mobile/']`). Any other path, and any target a URL parser would
   rewrite (dot segments, backslashes, `//`), gets a 404 before the handler
