@@ -94,3 +94,18 @@ it('includes standalone navigation when the document withdraws API exposure', ()
   };
   expect(() => admit(empty, feature)).toThrow(/Estimate.*hostedModels/);
 });
+
+it('checks a previously hidden collection route when it becomes visible', () => {
+  const admit = createCompositionAdmission(catalog, [])!;
+  const feature: Cookbook = {
+    ...empty,
+    features: [ESTIMATE],
+    exposure: { [ESTIMATE]: ['api'] },
+  };
+  const hidden: Cookbook = {
+    ...feature,
+    layout: { version: 1, hidden: ['item:commerce:Estimate'] },
+  };
+  expect(() => admit(hidden, feature)).toThrow(/Estimate.*hostedModels/);
+  expect(() => admit(feature, hidden)).not.toThrow();
+});
