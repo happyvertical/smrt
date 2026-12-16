@@ -622,11 +622,16 @@ describe('mountAssistantRoutes defaults (#3414)', () => {
     });
 
     it.each([
-      1,
-      3,
-      null,
-      '256',
-    ])('rejects explicit unusable context %s before generation', async (contextLength) => {
+      ['contextLength', 1],
+      ['contextLength', 3],
+      ['contextLength', null],
+      ['contextLength', '256'],
+      ['maxTokens', 0],
+      ['maxTokens', -1],
+      ['maxTokens', 0.5],
+      ['maxTokens', null],
+      ['maxTokens', '48'],
+    ] as const)('rejects explicit unusable %s %s before generation', async (option, value) => {
       const metadata = stubOllamaMetadata();
       const chat = vi.fn();
       const sdk = {
@@ -645,7 +650,12 @@ describe('mountAssistantRoutes defaults (#3414)', () => {
       if (!policy) throw new Error('Fixture policy was not created');
       const code = 'local_ollama_context_invalid';
       await expect(
-        boundLocalOllamaChat(sdk, policy, contextLength, undefined),
+        boundLocalOllamaChat(
+          sdk,
+          policy,
+          option === 'contextLength' ? value : undefined,
+          option === 'maxTokens' ? value : undefined,
+        ),
       ).rejects.toMatchObject({ code });
       expect(metadata).not.toHaveBeenCalled();
       const bounded = await boundLocalOllamaChat(
@@ -654,7 +664,7 @@ describe('mountAssistantRoutes defaults (#3414)', () => {
         undefined,
         undefined,
       );
-      const callOptions = { contextLength } as ChatOptions;
+      const callOptions = { [option]: value } as ChatOptions;
       await expect(
         bounded.chat(
           [{ role: 'user', content: 'Synthetic question' }],

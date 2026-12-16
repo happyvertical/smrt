@@ -29,9 +29,14 @@ function explicitContext(value: unknown): number {
 }
 
 function outputLimit(value: unknown): number {
-  return typeof value === 'number' && Number.isSafeInteger(value) && value > 0
-    ? value
-    : Infinity;
+  if (value === undefined) return Infinity;
+  if (typeof value === 'number' && Number.isSafeInteger(value) && value > 0) {
+    return value;
+  }
+  throw new AssistantTurnUserError(
+    'The configured local Ollama output limit is unusable. Check the model’s output settings.',
+    'local_ollama_context_invalid',
+  );
 }
 
 function modelfileContext(parameters: unknown): number | undefined {
@@ -84,6 +89,7 @@ export async function boundLocalOllamaChat(
   configuredOutput: unknown,
 ): Promise<AIInterface> {
   const configuredLimit = explicitContext(configuredContext);
+  const configuredOutputLimit = outputLimit(configuredOutput);
   if (!('supportsStrictContext' in ai) || ai.supportsStrictContext !== true) {
     throw new AssistantTurnUserError(
       'The installed Ollama client cannot run the assistant within its context budget.',
@@ -191,7 +197,7 @@ export async function boundLocalOllamaChat(
       continueOnLength: false,
       maxTokens: Math.min(
         outputLimit(options?.maxTokens),
-        outputLimit(configuredOutput),
+        configuredOutputLimit,
         maxOutput,
       ),
     };
