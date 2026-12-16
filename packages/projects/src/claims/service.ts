@@ -87,6 +87,7 @@ interface ItemTarget {
 }
 
 interface ClaimMutation {
+  readonly workItemId: string;
   db: DatabaseInterface;
   item: WorkItem;
   actor: WorkItemClaimActor;
@@ -329,12 +330,14 @@ export class WorkItemClaimsService {
       target: WorkItemAssignmentTarget;
     },
   ): Promise<WorkItemAssignment> {
+    const requestedTarget = input?.target;
+    const target = requestedTarget && { ...requestedTarget };
+    const expectedVersion = input?.expectedVersion;
     return this.mutate(actor, input, 'assign', async (ctx) => {
-      const { db, actor, claim } = ctx;
-      const { target, workItemId } = input;
+      const { db, actor, claim, workItemId } = ctx;
       let profileId: string | null = null;
       let groupId: string | null = null;
-      if (!Number.isSafeInteger(input.expectedVersion))
+      if (!Number.isSafeInteger(expectedVersion))
         throw new WorkItemClaimError(
           'invalid_input',
           'Assignment requires the work item version.',
@@ -393,21 +396,22 @@ export class WorkItemClaimsService {
     actor: WorkItemClaimActor,
     input: ItemTarget & { leaseMs?: number },
   ): Promise<WorkItemClaim> {
+    const requestedLeaseMs = input?.leaseMs;
     return this.mutate(actor, input, 'acquire', async (ctx) => {
-      const { db, item, principal, claim } = ctx;
+      const { db, item, principal, claim, workItemId } = ctx;
       if (!ctx.lane?.claimable)
         throw new WorkItemClaimError(
           'unavailable',
           'Work item is not in a claimable lane.',
         );
-      if (!(await isEligible(db, ctx.actor, principal, input.workItemId, true)))
+      if (!(await isEligible(db, ctx.actor, principal, workItemId, true)))
         throw new WorkItemClaimError(
           'forbidden',
           'Actor is outside the current assignment.',
         );
       const leaseMs =
-        principal.kind === 'agent' ? leaseLength(input.leaseMs) : null;
-      if (principal.kind === 'human' && input.leaseMs !== undefined)
+        principal.kind === 'agent' ? leaseLength(requestedLeaseMs) : null;
+      if (principal.kind === 'human' && requestedLeaseMs !== undefined)
         throw new WorkItemClaimError(
           'invalid_input',
           'Human claims do not take a lease.',
@@ -421,11 +425,11 @@ export class WorkItemClaimsService {
         claim ??
         (await ctx.claims.prepare({
           tenantId: ctx.actor.tenantId,
-          workItemId: input.workItemId,
+          workItemId,
         }));
       Object.assign(next, {
         tenantId: ctx.actor.tenantId,
-        workItemId: input.workItemId,
+        workItemId,
         holderUserId: principal.userId,
         holderProfileId: principal.profileId,
         kind: principal.kind,
@@ -451,6 +455,7 @@ export class WorkItemClaimsService {
     actor: WorkItemClaimActor,
     input: WorkItemClaimFence & { leaseMs: number },
   ): Promise<WorkItemClaim> {
+    const requestedLeaseMs = input?.leaseMs;
     return this.changeClaim(
       actor,
       input,
@@ -469,7 +474,7 @@ export class WorkItemClaimsService {
         const previous = claimSnapshot(claim);
         claim.expiresAtMs = Math.max(
           claim.expiresAtMs,
-          now + leaseLength(input.leaseMs),
+          now + leaseLength(requestedLeaseMs),
         );
         claim.version = ctx.item.version;
         await saveClaimRecord(claim);
@@ -522,19 +527,20 @@ export class WorkItemClaimsService {
       now: number,
     ) => Promise<WorkItemClaim>,
   ): Promise<WorkItemClaim> {
+    const { generation, version } = input ?? {};
     if (
-      !Number.isSafeInteger(input?.generation) ||
-      input.generation < 1 ||
-      !Number.isSafeInteger(input?.version) ||
-      input.version < input.generation
+      !Number.isSafeInteger(generation) ||
+      generation < 1 ||
+      !Number.isSafeInteger(version) ||
+      version < generation
     )
       throw new WorkItemClaimError('invalid_input', 'Invalid claim fence.');
     return this.mutate(actor, input, operation, async (ctx) => {
       const { claim, principal } = ctx;
       if (
         claim?.state !== 'active' ||
-        claim.generation !== input.generation ||
-        claim.version !== input.version
+        claim.generation !== generation ||
+        claim.version !== version
       )
         throw new WorkItemClaimError(
           'conflict',
@@ -590,6 +596,7 @@ export class WorkItemClaimsService {
       userId: actor.userId.toLowerCase(),
     });
     const workItemId = target.workItemId.toLowerCase();
+    const { expectedVersion } = target;
     assertTenantReadAllowed(scope.tenantId, 'Work item claims');
     const { db, authorize } = this.options;
     return withTenant({ tenantId: scope.tenantId }, () =>
@@ -603,7 +610,7 @@ export class WorkItemClaimsService {
         const item = await items.getForMutation({
           tenantId: scope.tenantId,
           id: workItemId,
-          expectedVersion: target.expectedVersion,
+          expectedVersion,
         });
         if (!item)
           throw new WorkItemClaimError(
@@ -636,6 +643,7 @@ export class WorkItemClaimsService {
           { cache: false },
         );
         return write({
+          workItemId,
           db: tx,
           item,
           actor: scope,
@@ -659,11 +667,10 @@ export class WorkItemClaimsService {
       | 'claim_revoked',
     data: Record<string, unknown>,
   ): Promise<void> {
-    if (!ctx.item.id) throw new Error('Expected a persisted work item.');
     const events = await WorkItemEventCollection.create({ db: ctx.db });
     await events.create({
       tenantId: ctx.actor.tenantId,
-      workItemId: ctx.item.id,
+      workItemId: ctx.workItemId,
       version: ctx.item.version,
       type,
       actorId: ctx.principal.userId,

@@ -166,6 +166,85 @@ describe.each([
     ]);
   });
 
+  it('uses the canonical item UUID for group eligibility and persistence', async () => {
+    const { alice, outsider, workItemId } = fixture;
+    await groupAssignment();
+    const uppercaseId = workItemId.toUpperCase();
+    await expect(
+      claims.acquire(outsider, { workItemId: uppercaseId }),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(
+      claims.acquire(alice, { workItemId: uppercaseId }),
+    ).resolves.toMatchObject({ workItemId });
+  });
+
+  it('uses the original assignment and lease values across asynchronous callbacks', async () => {
+    const { alice, bob, agent, tenantId, workItemId } = fixture;
+    const unrelated = await withTenant({ tenantId }, async () => {
+      const items = await WorkItemCollection.create({ db });
+      return items.create({ tenantId, title: 'Unrelated item' });
+    });
+    const assignment = {
+      workItemId,
+      expectedVersion: (await workItem())?.version ?? 0,
+      target: { kind: 'person' as const, profileId: alice.profileId },
+    };
+    authorize.mockImplementationOnce(async () => {
+      assignment.target.profileId = bob.profileId;
+      return true;
+    });
+    await expect(claims.assign(alice, assignment)).resolves.toMatchObject({
+      workItemId,
+      profileId: alice.profileId,
+    });
+    await groupAssignment();
+
+    const acquisition = { workItemId, leaseMs: 60_000 };
+    authorize.mockImplementationOnce(async () => {
+      acquisition.leaseMs = 120_000;
+      return true;
+    });
+    const acquisitionStarted = Date.now();
+    const lease = await claims.acquire(agent, acquisition);
+    expect(lease.workItemId).toBe(workItemId);
+    expect(lease.expiresAtMs).toBeGreaterThanOrEqual(
+      acquisitionStarted + 60_000,
+    );
+    expect(lease.expiresAtMs).toBeLessThanOrEqual(Date.now() + 60_000);
+
+    const renewal = {
+      workItemId,
+      generation: lease.generation,
+      version: lease.version,
+      leaseMs: 90_000,
+    };
+    authorize.mockImplementationOnce(async () => {
+      renewal.generation += 1;
+      renewal.version += 1;
+      renewal.leaseMs = 120_000;
+      return true;
+    });
+    const renewalStarted = Date.now();
+    const renewed = await claims.heartbeat(agent, renewal);
+    expect(renewed.generation).toBe(lease.generation);
+    expect(renewed.expiresAtMs).toBeGreaterThanOrEqual(renewalStarted + 90_000);
+    expect(renewed.expiresAtMs).toBeLessThanOrEqual(Date.now() + 90_000);
+    expect((await history()).map((event) => event.workItemId)).toEqual([
+      workItemId,
+      workItemId,
+      workItemId,
+      workItemId,
+    ]);
+    await withTenant({ tenantId }, async () => {
+      const items = await WorkItemCollection.create({ db });
+      expect(
+        await items.get(String(unrelated.id), { cache: false }),
+      ).toMatchObject({
+        version: unrelated.version,
+      });
+    });
+  });
+
   it('has one winning claimant and records the authenticated user identity', async () => {
     const { alice, bob, outsider, foreign, workItemId } = fixture;
     await groupAssignment();
