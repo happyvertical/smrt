@@ -1048,6 +1048,15 @@ export const M = defineMessages({
   'app_shell.record_form.cancel': 'Cancel',
   'app_shell.record_form.could_not_delete': 'Could not delete.',
   'app_shell.record_form.could_not_save': 'Could not save.',
+  'app_shell.record_dictation.settings': 'On-device dictation',
+  'app_shell.record_dictation.choose_fields':
+    'Choose the fields where you want to hold to speak.',
+  'app_shell.record_dictation.download':
+    'Download on-device speech pack ({language})',
+  'app_shell.record_dictation.downloading':
+    'Downloading the on-device speech pack…',
+  'app_shell.record_dictation.download_failed':
+    'The speech pack could not be downloaded. You can try again or type.',
   'app_shell.record_form.create': 'Create',
   'app_shell.record_form.delete': 'Delete',
   'app_shell.record_form.edit': 'Edit',

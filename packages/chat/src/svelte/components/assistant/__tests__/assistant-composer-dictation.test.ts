@@ -96,6 +96,70 @@ describe('AssistantComposer dictation', () => {
     expect(speech.source.stop).toHaveBeenCalled();
   });
 
+  it('retires an interrupted source through the host provider and retries on a fresh one after no-speech', async () => {
+    const makeSource = () => {
+      const errors = new Set<(error: Error) => void>();
+      const results = new Set<(r: DictationSpeechResult) => void>();
+      const source: DictationSpeechSource = {
+        start: vi.fn(async () => {}),
+        stop: vi.fn(async () => {}),
+        abort: vi.fn(async () => {}),
+        onResult: (cb) => {
+          results.add(cb);
+          return () => results.delete(cb);
+        },
+        onError: (cb) => {
+          errors.add(cb);
+          return () => errors.delete(cb);
+        },
+        onEnd: () => () => {},
+      };
+      return {
+        source,
+        fail: (message: string) => {
+          for (const cb of errors) cb(new Error(message));
+        },
+        say: (text: string) => {
+          for (const cb of results) cb({ text, isFinal: true });
+        },
+      };
+    };
+    const first = makeSource();
+    const second = makeSource();
+    let cached = first.source;
+    const invalidate = vi.fn((retired: DictationSpeechSource) => {
+      if (retired === cached) cached = second.source;
+    });
+    render(AssistantComposer, {
+      props: {
+        onsend: vi.fn(),
+        onupload: vi.fn(),
+        dictation: Object.assign(() => cached, { invalidate }),
+      },
+    });
+    const field = screen.getByLabelText('Message') as HTMLTextAreaElement;
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Speak instead of typing' }),
+    );
+    await vi.waitFor(() => expect(first.source.start).toHaveBeenCalledTimes(1));
+    first.fail('no-speech');
+    await vi.waitFor(() =>
+      expect(invalidate).toHaveBeenCalledWith(first.source),
+    );
+    expect(first.source.abort).toHaveBeenCalledOnce();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Speak instead of typing' }),
+    );
+    await vi.waitFor(() =>
+      expect(second.source.start).toHaveBeenCalledTimes(1),
+    );
+    first.say('stale words');
+    second.say('fresh words');
+    expect(field).toHaveValue('fresh words');
+  });
+
   it('pressing and holding the message box starts listening; Escape stops', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     const speech = mockSpeech();
