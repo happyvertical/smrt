@@ -367,6 +367,16 @@ call, the running tool and any wait.
   paths also check older assistant messages. Record confirmations come
   from tool results and remain available if the model cannot finish the
   turn. Turns without app tools are marked in the conversation.
+- **Desktop model review.** In the local desktop wrapper's API assistant,
+  ask which model is active or ask to switch to a model already configured in
+  another tier for the same provider. The assistant reports the current tier,
+  provider, model and source without connection details. For a simple stored
+  tier binding, **Review model change** opens Settings with the current and
+  proposed values. Confirm saves that tier through Inference settings.
+  Cancel leaves it as it is. Reviews are bound to the owner and expire after
+  ten minutes, after a competing settings save, or when the desktop restarts.
+  Saved API and local connections take precedence over tier settings. The
+  assistant shows their source and links to the existing Inference settings.
 - **Risky calls.** A risky call returns a `PendingApproval`; the turn emits
   `approval_required` and is held (`holdForUser`) until the owner decides it
   (the dock's card POSTs `/api/shell/approvals/<id>`, so it goes through

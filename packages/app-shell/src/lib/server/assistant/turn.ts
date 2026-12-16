@@ -24,6 +24,7 @@ import {
   type SearchRecord,
 } from '../../../engine/record-search-contract.ts';
 import type { TurnEvent, TurnStop } from '../../assistant/events.ts';
+import { isModelReviewTool } from '../../assistant/model-review.ts';
 import {
   reportPresentation,
   toolSummary,
@@ -255,6 +256,7 @@ export interface RunTurnOptions {
   signal: AbortSignal;
   emit(event: TurnEvent): void;
   limits?: Partial<TurnLimits>;
+  desktopModelTools?: boolean;
   /** Tests substitute the hold; production waits on the approval bus. */
   hold?: typeof holdForUser;
 }
@@ -271,6 +273,8 @@ interface CallOutcome {
   recordTarget?: 'known' | 'unresolved';
   exactRecordSelection?: true;
   targetedRecordSearch?: true;
+  modelReviewId?: string;
+  reviewReplayArgs?: string;
   /** Which copy the call acted on, when a draft is open. */
   copy?: Target;
   /** The generated record result or owner approval verified the write. */
@@ -411,6 +415,12 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
   const { principal, thread, emit, signal } = options;
   const limits = { ...DEFAULT_LIMITS, ...options.limits };
   const hold = options.hold ?? holdForUser;
+  async function turnMode() {
+    const mode = await assistantMode(principal);
+    return options.desktopModelTools
+      ? { ...mode, scope: { ...mode.scope, desktopModelTools: true as const } }
+      : mode;
+  }
   let activeMs = 0;
   let tokens = 0;
 
@@ -544,7 +554,7 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
     }
     // Which copies this call acts on, resolved NOW (a draft started earlier in
     // this turn already counts) and passed down explicitly.
-    const mode = await assistantMode(principal);
+    const mode = await turnMode();
     const scope = { ...mode.scope, contextualHelp: true as const };
     // Offer gate: only what was offered, re-checked against a fresh listing
     // (the catalog changes with the app) and the deny list.
@@ -690,6 +700,13 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
               )),
         report,
         reportFailure: response.reportFailure,
+        modelReviewId: response.modelReviewId,
+        // A proposal ID can only be issued after the tool validates the model
+        // against the current settings. Preserve that input for this provider
+        // turn while the stored record and UI keep the redacted arguments.
+        ...(response.modelReviewId && typeof args.model === 'string'
+          ? { reviewReplayArgs: JSON.stringify({ model: args.model }) }
+          : {}),
         content: `${where}${reportSummary && report ? cut(JSON.stringify(report.result), limits.toolResultChars) : text}`,
         ...(copy ? { copy } : {}),
       };
@@ -832,7 +849,7 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
       return finish('timeout');
     }
 
-    const mode = await assistantMode(principal);
+    const mode = await turnMode();
     const scope = { ...mode.scope, contextualHelp: true as const };
     const tools = await assistantTools(principal, scope);
     const offered = new Map(tools.map((t) => [t.name, t]));
@@ -944,7 +961,10 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
       return answerToolCall({
         id: c.id,
         type: 'function',
-        function: { name: c.name, arguments: c.arguments },
+        function: {
+          name: c.name,
+          arguments: isModelReviewTool(c.name) ? '{}' : c.arguments,
+        },
         thoughtSignature: raw?.thoughtSignature,
       });
     });
@@ -1083,6 +1103,8 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
         outcome = await execute(dispatch, offered, write, getModel);
         stop = outcome.stop;
       }
+      if (outcome.reviewReplayArgs)
+        keptCalls[index].function.arguments = outcome.reviewReplayArgs;
       if (write) receipts.push(writeReceipt(write, outcome));
       if (tool?.recordSearchModel || getModel)
         recordTarget = outcome.recordTarget ?? 'unresolved';
@@ -1110,6 +1132,9 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
           ? { reportFailure: outcome.reportFailure }
           : {}),
         ...(outcome.report ? { report: outcome.report } : {}),
+        ...(outcome.modelReviewId
+          ? { modelReviewId: outcome.modelReviewId }
+          : {}),
       };
       const meta = {
         id: call.id,
@@ -1121,6 +1146,9 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
           ? { reportFailure: outcome.reportFailure }
           : {}),
         ...(outcome.report?.href ? { reportHref: outcome.report.href } : {}),
+        ...(outcome.modelReviewId
+          ? { modelReviewId: outcome.modelReviewId }
+          : {}),
         ...(outcome.approvalId ? { approvalId: outcome.approvalId } : {}),
       };
       await appendMessage(thread, {

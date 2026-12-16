@@ -11,12 +11,13 @@ const { postSetting } = $derived(
 
 import { InferenceSettingsPanel } from '@happyvertical/smrt-inference/svelte';
 import { ShellSettingsPage } from '@happyvertical/smrt-svelte/app';
+import ModelReview from '#lib/assistant/ModelReview.svelte';
 import { createLocalizedSettingsClient } from '#lib/ui/settings-client.js';
 import { goto } from '$app/navigation';
 import { page } from '$app/state';
 import type { PageProps } from './$types';
 
-let { data }: PageProps = $props();
+let { data, form }: PageProps = $props();
 
 // Opened from the welcome steps: offer the way back.
 const fromWelcome = $derived(page.url.searchParams.get('from') === 'welcome');
@@ -62,6 +63,9 @@ async function discover(): Promise<void> {
 </svelte:head>
 
 <ShellSettingsPage basePath="/settings" title={shellT(ShellM["app_shell.page.inference"])}>
+  {#if page.url.searchParams.has('modelReview') || form?.modelReviewOutcome}
+    <ModelReview review={data.modelReview} outcome={form?.modelReviewOutcome} />
+  {/if}
   {#if fromWelcome}
     <p><a class="smrt-app-shell__link" href="/welcome">{shellT(ShellM["app_shell.page.back_to_the_welcome_steps"])}</a></p>
   {/if}

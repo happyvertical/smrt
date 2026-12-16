@@ -417,6 +417,26 @@ export const spanishMessages = {
   'app_shell.workbook_sales.source_evidence_help':
     'Consulta las filas de las hojas y las comprobaciones que verificaron las ventas importadas.',
   'app_shell.record_list.reset_fields': 'Restablecer campos',
+  'app_shell.model_review.review': 'Revisar el cambio de modelo',
+  'app_shell.model_review.current': 'Modelo actual',
+  'app_shell.model_review.proposed': 'Modelo propuesto',
+  'app_shell.model_review.confirm': 'Confirmar el cambio de modelo',
+  'app_shell.model_review.cancel': 'Cancelar',
+  'app_shell.model_review.confirmed':
+    'Se guardó el cambio de modelo. El asistente usará el modelo nuevo en el siguiente turno.',
+  'app_shell.model_review.cancelled': 'Se canceló el cambio de modelo.',
+  'app_shell.model_review.failed':
+    'No se pudo guardar el cambio. Inténtalo de nuevo.',
+  'app_shell.model_review.stale':
+    'Cambió la configuración de inferencia. Pide al asistente una propuesta nueva.',
+  'app_shell.model_review.unavailable':
+    'Esta propuesta de modelo no está disponible. Pide al asistente una propuesta nueva.',
+  'app_shell.model_review.saved_api': 'Conexión API guardada',
+  'app_shell.model_review.local': 'Conexión local',
+  'app_shell.model_review.deployment': 'Configuración del entorno',
+  'app_shell.model_review.app_tier': 'Configuración del nivel de la aplicación',
+  'app_shell.model_review.tenant_tier':
+    'Configuración del nivel del espacio de trabajo',
   'app_shell.record_search.field': 'Campo de búsqueda',
   'app_shell.record_search.query': 'Valor de búsqueda',
   'app_shell.record_search.choose': 'Elige un valor',

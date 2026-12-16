@@ -28,6 +28,10 @@ import { slugFor } from '../../engine/permissions.ts';
 import { type EnginePrincipal, holds } from '../../engine/principal.ts';
 import { defaultRecordSearchField } from '../../engine/record-search-contract.ts';
 import { SALE_POSTING_TOOLS } from '../../engine/tool-definitions.ts';
+import {
+  INSPECT_MODEL_TOOL,
+  PROPOSE_MODEL_TOOL,
+} from '../assistant/model-review.ts';
 import { HELP_NAME, HELP_VIEWS, parseHelpContext } from '../help.ts';
 import { App } from '../objects/App.ts';
 import { Approval } from '../objects/Approval.ts';
@@ -41,6 +45,10 @@ import {
   writeAppearance,
 } from './appearance.ts';
 import { collectIssuedApprovals, type PendingApproval } from './approvals.ts';
+import {
+  canOfferModelTools,
+  runModelReviewTool,
+} from './assistant/model-review.ts';
 import { runAppTool } from './builder.ts';
 import { reviseChangeCard } from './changes.ts';
 import { currentHelpChapter } from './context-help.ts';
@@ -98,6 +106,7 @@ export interface CatalogResponse {
    * turn on this, not on what the result text looks like.
    */
   pending?: PendingApproval;
+  modelReviewId?: string;
 }
 
 let shellServer: McpAppServer | null = null;
@@ -450,7 +459,44 @@ export async function listCatalog(
   scope: CallScope = LIVE_SCOPE,
 ): Promise<CatalogTool[]> {
   const shell = await listShellTools(principal, scope.contextualHelp === true);
-  const taken = new Set(shell.map((t) => t.name));
+  const modelTools: CatalogTool[] = [
+    {
+      name: INSPECT_MODEL_TOOL,
+      description:
+        'Read the active API assistant tier, provider, model, provenance and available model choices. No credentials or endpoints are returned.',
+      inputSchema: {
+        type: 'object',
+        properties: {},
+        additionalProperties: false,
+      },
+      side: 'shell',
+      risky: false,
+    },
+    {
+      name: PROPOSE_MODEL_TOOL,
+      description:
+        'Propose a model from the active provider’s inspected choices when the owner asks to change models. Opens Settings review. Only the owner can confirm.',
+      inputSchema: {
+        type: 'object',
+        properties: { model: { type: 'string' } },
+        required: ['model'],
+        additionalProperties: false,
+      },
+      side: 'shell',
+      risky: false,
+    },
+  ];
+  const taken = new Set([...shell, ...modelTools].map((t) => t.name));
+  if (
+    principal.id &&
+    principal.tenantId &&
+    !scope.reviseCardId &&
+    (await canOfferModelTools(
+      { id: principal.id, tenantId: principal.tenantId },
+      scope,
+    ))
+  )
+    shell.push(...modelTools);
   const app = (
     await listAppTools(
       scope.records,
@@ -547,6 +593,22 @@ async function dispatchInner(
     // The builder methods read the copy from the scope entered here.
     return runAs({ id: principal.id, tenantId: principal.tenantId ?? '' }, () =>
       withScope(scope, async () => {
+        if (
+          tool.name === INSPECT_MODEL_TOOL ||
+          tool.name === PROPOSE_MODEL_TOOL
+        ) {
+          const output = await runModelReviewTool(
+            { id: principal.id, tenantId: principal.tenantId ?? '' },
+            scope,
+            tool.name,
+            args,
+          );
+          return {
+            content: asText(output.value),
+            structuredContent: output.value,
+            ...(output.reviewId ? { modelReviewId: output.reviewId } : {}),
+          };
+        }
         if (isAppearanceTool(tool.name)) {
           if (scope.source === 'assistant' || !allowsAppearanceMcp(principal))
             throw new PolicyError(403, 'appearance tool unavailable');

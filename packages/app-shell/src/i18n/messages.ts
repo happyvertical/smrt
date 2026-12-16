@@ -393,6 +393,24 @@ export const M = defineMessages({
   'app_shell.workbook_sales.source_evidence_help':
     'See the worksheet rows and checks used to prove the imported sales.',
   'app_shell.record_list.reset_fields': 'Reset fields',
+  'app_shell.model_review.review': 'Review model change',
+  'app_shell.model_review.current': 'Current model',
+  'app_shell.model_review.proposed': 'Proposed model',
+  'app_shell.model_review.confirm': 'Confirm model change',
+  'app_shell.model_review.cancel': 'Cancel',
+  'app_shell.model_review.confirmed':
+    'Model change saved. The next assistant turn will use the new model.',
+  'app_shell.model_review.cancelled': 'Model change cancelled.',
+  'app_shell.model_review.failed': 'The change could not be saved. Try again.',
+  'app_shell.model_review.stale':
+    'Inference settings changed. Ask the assistant for a new proposal.',
+  'app_shell.model_review.unavailable':
+    'This model proposal is unavailable. Ask the assistant for a new proposal.',
+  'app_shell.model_review.saved_api': 'Saved API connection',
+  'app_shell.model_review.local': 'Local connection',
+  'app_shell.model_review.deployment': 'Deployment configuration',
+  'app_shell.model_review.app_tier': 'Application tier setting',
+  'app_shell.model_review.tenant_tier': 'Workspace tier setting',
   'app_shell.record_search.field': 'Search field',
   'app_shell.record_search.query': 'Search value',
   'app_shell.record_search.choose': 'Choose a value',
