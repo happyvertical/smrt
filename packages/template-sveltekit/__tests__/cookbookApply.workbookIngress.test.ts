@@ -40,7 +40,7 @@ import {
 } from '@happyvertical/spreadsheets';
 import type { RequestEvent } from '@sveltejs/kit';
 import { build } from 'esbuild';
-import { expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import {
   readWorkspacePackages,
   workspaceClosure,
@@ -53,6 +53,10 @@ const origin = 'http://127.0.0.1:4999';
 const fixture = new URL('../fixtures/native-stock-market/', import.meta.url);
 const templateId = 'stock-market';
 const productRecipeId = 'products.simple';
+const stockApprovalTargets = [
+  'commerce.market-stock',
+  'commerce.purchase-stock',
+].map((recipeId) => ({ recipeId, bindingId: 'stock' }));
 const workbookHash =
   '7736f6719f7120523557e4364da45047ec2234d46d9d3e738ecb82a20ac0a80b';
 type Host = ReturnType<typeof createCookbookApplication>;
@@ -179,6 +183,20 @@ async function compileFixture(sourceRoot: string) {
 
 type Fixture = Awaited<ReturnType<typeof compileFixture>>;
 type FixtureResponse = Record<string, unknown>;
+
+let generatedRoot: string | undefined;
+let fixtureData: Fixture;
+
+beforeAll(async () => {
+  generatedRoot = await realpath(
+    await mkdtemp(join(tmpdir(), 'smrt-workbook-source-')),
+  );
+  fixtureData = await compileFixture(join(generatedRoot, 'source'));
+});
+
+afterAll(async () => {
+  if (generatedRoot) await rm(generatedRoot, { recursive: true, force: true });
+});
 
 async function application(root: string, data: Fixture) {
   const { sourceRoot, packageName, activationManifest, activationLoaders } =
@@ -505,13 +523,33 @@ async function setup<T>(
   });
 }
 
+async function stockRows(app: App) {
+  const database = await app.runtime().database();
+  return {
+    movements: (
+      await database.query(
+        'SELECT id, qty, source_id AS sourceId, source_type AS sourceType, tenant_id AS tenantId FROM inventory_stock_movements',
+      )
+    ).rows,
+    receipts: (
+      await database.query(
+        'SELECT movement_id AS movementId, tenant_id AS tenantId FROM inventory_stock_operation_receipts',
+      )
+    ).rows,
+    levels: (
+      await database.query(
+        "SELECT qty FROM inventory_stock_levels WHERE state = 'available'",
+      )
+    ).rows,
+  };
+}
+
 it('selects the same installed cookbook and applies one approved workbook opening receipt', async () => {
   const root = await realpath(
     await mkdtemp(join(tmpdir(), 'smrt-workbook-ingress-')),
   );
   let app: App | undefined;
   try {
-    const fixtureData = await compileFixture(join(root, 'source'));
     app = await application(join(root, 'picker'), fixtureData);
     await selectTemplate(app, 'fresh');
     const pickerHash = await selectTemplate(app, templateId);
@@ -531,32 +569,12 @@ it('selects the same installed cookbook and applies one approved workbook openin
     app = workbookApp;
     await selectTemplate(app, 'fresh');
     const receiptRoute = '/api/recipes/inventory/stock/receive';
-    const stockRows = async () => {
-      const database = await workbookApp.runtime().database();
-      return {
-        movements: (
-          await database.query(
-            'SELECT id, qty, source_id AS sourceId, source_type AS sourceType, tenant_id AS tenantId FROM inventory_stock_movements',
-          )
-        ).rows,
-        receipts: (
-          await database.query(
-            'SELECT movement_id AS movementId, tenant_id AS tenantId FROM inventory_stock_operation_receipts',
-          )
-        ).rows,
-        levels: (
-          await database.query(
-            "SELECT qty FROM inventory_stock_levels WHERE state = 'available'",
-          )
-        ).rows,
-      };
-    };
     const workbookSelectionHash = await selectTemplate(
       app,
       opening.templateId,
       async () => {
         expect((await workbookApp.request(receiptRoute, {})).status).toBe(404);
-        expect(await stockRows()).toEqual({
+        expect(await stockRows(workbookApp)).toEqual({
           movements: [],
           receipts: [],
           levels: [],
@@ -581,6 +599,130 @@ it('selects the same installed cookbook and applies one approved workbook openin
       { operationId: 'opening-location', name: 'Market dock' },
     );
 
+    const approvalPath = '/api/recipes/approval';
+    const value = { locationId, skuUnits: { [skuId]: 'each' } };
+    const settings = Object.fromEntries(
+      stockApprovalTargets.map(({ recipeId }) => [recipeId, { stock: value }]),
+    );
+    const preview = await app.dataOf<Review>(approvalPath, {
+      action: 'preview',
+      settings,
+    });
+    expect((await app.request(receiptRoute, {})).status).toBe(404);
+    expect(await stockRows(workbookApp)).toEqual({
+      movements: [],
+      receipts: [],
+      levels: [],
+    });
+    await app.dataOf(approvalPath, {
+      action: 'approve',
+      settings,
+      revision: preview.revision,
+      digest: preview.digest,
+    });
+
+    const receipt = {
+      operationId: `opening:${sha256(opening.sourceId)}`,
+      skuId,
+      locationId,
+      qty: opening.qty,
+      sourceId: opening.sourceId,
+      sourceType: 'WorkbookOpening',
+      effectiveAt: '2026-12-14T15:00:00.000Z',
+    };
+    const posted = await app.dataOf<{
+      movementId: string;
+      effectiveAt: string;
+    }>(receiptRoute, receipt);
+    expect(posted.movementId).toBeTruthy();
+    expect(posted.effectiveAt).toBe(receipt.effectiveAt);
+    await app.reopen();
+    expect(await app.dataOf(receiptRoute, receipt)).toEqual(posted);
+    expect(
+      (await app.request(receiptRoute, { ...receipt, qty: opening.qty + 1 }))
+        .status,
+    ).toBe(409);
+    await expect(
+      app.surface()?.invoke(
+        StockRecipe.id,
+        'postReceipt',
+        {
+          user: { id: app.owner.userId },
+          tenantId: foreignTenantId,
+          principalKind: 'human',
+          permissions: ['inventory.stock.receive'],
+        },
+        receipt,
+      ),
+    ).rejects.toMatchObject({ code: 'not_found' });
+    expect(
+      (
+        await app.request(receiptRoute, {
+          ...receipt,
+          tenantId: foreignTenantId,
+        })
+      ).status,
+    ).toBe(400);
+    const rows = await stockRows(workbookApp);
+    expect(rows.movements).toEqual([
+      {
+        id: posted.movementId,
+        qty: opening.qty,
+        sourceId: opening.sourceId,
+        sourceType: 'WorkbookOpening',
+        tenantId: app.owner.tenantId,
+      },
+    ]);
+    expect(rows.receipts).toEqual([
+      { movementId: posted.movementId, tenantId: app.owner.tenantId },
+    ]);
+    expect(rows.levels).toEqual([{ qty: opening.qty }]);
+    if (process.env.SMRT_WORKBOOK_INGRESS_EVIDENCE === '1') {
+      console.info(
+        JSON.stringify({
+          pickerHash,
+          assistantHash,
+          workbookSelectionHash,
+          sourceId: opening.sourceId,
+          operationId: receipt.operationId,
+          qty: opening.qty,
+          unit: 'each',
+          posted,
+          receipts: rows.receipts.length,
+          movements: rows.movements.length,
+        }),
+      );
+    }
+  } finally {
+    await app?.close();
+    disableTenancy();
+    await rm(root, { recursive: true, force: true });
+  }
+}, 90000);
+
+it('paginates and approves a full native stock catalog without bypassing authority', async () => {
+  const root = await realpath(
+    await mkdtemp(join(tmpdir(), 'smrt-workbook-catalog-')),
+  );
+  let app: App | undefined;
+  try {
+    const catalogApp = await application(root, fixtureData);
+    app = catalogApp;
+    await selectTemplate(app, templateId);
+    const receiptRoute = '/api/recipes/inventory/stock/receive';
+    const { skuId } = await setup<{ skuId: string }>(
+      app,
+      productRecipeId,
+      'setupStockProduct',
+      { operationId: 'catalog-first-product', name: 'First catalog product' },
+    );
+    const { id: locationId } = await setup<{ id: string }>(
+      app,
+      StockRecipe.id,
+      'setupLocation',
+      { operationId: 'catalog-location', name: 'Catalog dock' },
+    );
+
     // Exercise the entire supported workbook catalog size against SQLite and the
     // real mounted provider. Seed through package collections to avoid 1,998
     // individual setup reviews in this test.
@@ -598,12 +740,12 @@ it('selects the same installed cookbook and applies one approved workbook openin
         kind: 'human',
       },
       async () => {
-        const db = await workbookApp.runtime().database();
+        const db = await catalogApp.runtime().database();
         await (await ProductCollection.create({ db })).createMany(
           entries.map((entry) => ({
             id: entry.productId,
             slug: `catalog-product-${entry.productId}`,
-            tenantId: workbookApp.owner.tenantId,
+            tenantId: catalogApp.owner.tenantId,
             name: entry.name,
           })),
         );
@@ -611,7 +753,7 @@ it('selects the same installed cookbook and applies one approved workbook openin
           entries.map((entry) => ({
             id: entry.skuId,
             slug: `catalog-sku-${entry.skuId}`,
-            tenantId: workbookApp.owner.tenantId,
+            tenantId: catalogApp.owner.tenantId,
             productId: entry.productId,
             name: entry.name,
             code: entry.code,
@@ -630,7 +772,7 @@ it('selects the same installed cookbook and applies one approved workbook openin
       undefined,
       true,
       async ({ locals }) => {
-        const surface = workbookApp.surface();
+        const surface = catalogApp.surface();
         assert(surface);
         const [first, second, match, exact, last, denied] = await Promise.all([
           surface.modelPage(skuModel, locals, 1),
@@ -684,7 +826,7 @@ it('selects the same installed cookbook and applies one approved workbook openin
       undefined,
       true,
       async ({ locals }) => {
-        const surface = workbookApp.surface();
+        const surface = catalogApp.surface();
         assert(surface);
         return Response.json({
           page: await surface.modelPage(skuModel, locals, 1, later.name),
@@ -707,9 +849,7 @@ it('selects the same installed cookbook and applies one approved workbook openin
         ]),
       ),
     };
-    const targets = ['commerce.market-stock', 'commerce.purchase-stock'].map(
-      (recipeId) => ({ recipeId, bindingId: 'stock' }),
-    );
+    const targets = stockApprovalTargets;
     const legacy = {
       action: 'preview',
       settings: Object.fromEntries(
@@ -828,7 +968,7 @@ it('selects the same installed cookbook and applies one approved workbook openin
     ).toBe(409);
     expect((await app.request(approvalPath, approve, false)).status).toBe(403);
     expect((await app.request(receiptRoute, {})).status).toBe(404);
-    expect(await stockRows()).toEqual({
+    expect(await stockRows(catalogApp)).toEqual({
       movements: [],
       receipts: [],
       levels: [],
@@ -845,68 +985,14 @@ it('selects the same installed cookbook and applies one approved workbook openin
       value,
     );
 
-    const receipt = {
-      operationId: `opening:${sha256(opening.sourceId)}`,
-      skuId,
-      locationId,
-      qty: opening.qty,
-      sourceId: opening.sourceId,
-      sourceType: 'WorkbookOpening',
-      effectiveAt: '2026-12-14T15:00:00.000Z',
-    };
-    const posted = await app.dataOf<{
-      movementId: string;
-      effectiveAt: string;
-    }>(receiptRoute, receipt);
-    expect(posted.movementId).toBeTruthy();
-    expect(posted.effectiveAt).toBe(receipt.effectiveAt);
-    await app.reopen();
-    expect(await app.dataOf(receiptRoute, receipt)).toEqual(posted);
-    expect(
-      (await app.request(receiptRoute, { ...receipt, qty: opening.qty + 1 }))
-        .status,
-    ).toBe(409);
-    await expect(
-      app.surface()?.invoke(
-        StockRecipe.id,
-        'postReceipt',
-        {
-          user: { id: app.owner.userId },
-          tenantId: foreignTenantId,
-          principalKind: 'human',
-          permissions: ['inventory.stock.receive'],
-        },
-        receipt,
-      ),
-    ).rejects.toMatchObject({ code: 'not_found' });
-    expect(
-      (
-        await app.request(receiptRoute, {
-          ...receipt,
-          tenantId: foreignTenantId,
-        })
-      ).status,
-    ).toBe(400);
-    const rows = await stockRows();
-    expect(rows.movements).toEqual([
-      {
-        id: posted.movementId,
-        qty: opening.qty,
-        sourceId: opening.sourceId,
-        sourceType: 'WorkbookOpening',
-        tenantId: app.owner.tenantId,
-      },
-    ]);
-    expect(rows.receipts).toEqual([
-      { movementId: posted.movementId, tenantId: app.owner.tenantId },
-    ]);
-    expect(rows.levels).toEqual([{ qty: opening.qty }]);
     const laterReceipt = {
-      ...receipt,
       operationId: 'receive-later-catalog-product',
       skuId: later.skuId,
+      locationId,
       sourceId: 'catalog-page-20',
+      sourceType: 'WorkbookOpening',
       qty: 1,
+      effectiveAt: '2026-12-14T15:00:00.000Z',
     };
     const laterPosted = await app.dataOf<{ movementId: string }>(
       receiptRoute,
@@ -914,23 +1000,6 @@ it('selects the same installed cookbook and applies one approved workbook openin
     );
     expect(laterPosted.movementId).toBeTruthy();
     expect(await app.dataOf(receiptRoute, laterReceipt)).toEqual(laterPosted);
-
-    if (process.env.SMRT_WORKBOOK_INGRESS_EVIDENCE === '1') {
-      console.info(
-        JSON.stringify({
-          pickerHash,
-          assistantHash,
-          workbookSelectionHash,
-          sourceId: opening.sourceId,
-          operationId: receipt.operationId,
-          qty: opening.qty,
-          unit: 'each',
-          posted,
-          receipts: rows.receipts.length,
-          movements: rows.movements.length,
-        }),
-      );
-    }
   } finally {
     await app?.close();
     disableTenancy();
@@ -944,8 +1013,7 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
   );
   let app: App | undefined;
   try {
-    const users = await compileFixture(join(root, 'source'));
-    app = await application(join(root, 'owner'), users);
+    app = await application(join(root, 'owner'), fixtureData);
     const active = app;
     await selectTemplate(active, 'fresh');
     const stock = createSheet('Stock');
