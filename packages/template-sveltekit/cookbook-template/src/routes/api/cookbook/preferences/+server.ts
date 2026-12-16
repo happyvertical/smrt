@@ -1,7 +1,6 @@
 import { PreferenceAccessError } from '@happyvertical/smrt-preferences';
 import { error, json } from '@sveltejs/kit';
 
-import { hasCookbook } from '@happyvertical/smrt-svelte/cookbook/server';
 import { saveCookbookEdits } from '#lib/server/cookbook.js';
 import type { RequestHandler } from './$types';
 
@@ -14,7 +13,6 @@ import type { RequestHandler } from './$types';
  */
 export const POST: RequestHandler = async ({ request, locals, url }) => {
   if (!locals.user) error(401, 'Sign in to save your layout.');
-  if (!(await hasCookbook())) error(404, 'This project has no cookbook.');
   const scope = url.searchParams.get('scope') === 'tenant' ? 'tenant' : 'user';
   let body: unknown;
   try {

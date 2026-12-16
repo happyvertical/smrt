@@ -14,6 +14,7 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import type { DatabaseInterface } from '@happyvertical/sql';
+import { appCookbook } from './application-composition.js';
 
 const COMMERCE_PACKAGE = '@happyvertical/smrt-commerce';
 
@@ -48,16 +49,6 @@ async function installedCommerce(
     return null;
   const specifier: string = COMMERCE_PACKAGE;
   return (await import(/* @vite-ignore */ specifier)) as CommerceTenantModule;
-}
-
-async function appCookbook(
-  root: string,
-): Promise<{ policies: readonly unknown[] } | undefined> {
-  const { hasCookbook, loadCookbookApp } = await import(
-    '@happyvertical/smrt-svelte/cookbook/server'
-  );
-  if (!(await hasCookbook(root))) return undefined;
-  return (await loadCookbookApp({ root })).cookbook;
 }
 
 /**

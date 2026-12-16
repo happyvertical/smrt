@@ -73,13 +73,22 @@
 - `vite.config.ts` is `[sveltekit(), smrt()]`. The preset consumes exactly the
   packages in `smrt.config.ts` `consumer.packages` (profiles, tenancy, users, reports),
   scans `src/lib/objects`, and generates Vite virtual definitions, SvelteKit
-  routes, runtime registration, and knowledge artifacts. With a
-  `smrt.cookbook.json` it also hosts the cookbook's package models over REST
-  (core `build-knowledge.md`, "Package models over REST", #3749).
+  routes, runtime registration, and knowledge artifacts. The base template
+  explicitly hosts `@happyvertical/smrt-reports:RuntimeReport` over REST.
+  The Cookbook overlay uses the app's `hostedModels` or the opted-in recipe
+  superset (core `build-knowledge.md`, "Package models over REST", #3749).
 - `pnpm db:migrate` builds first to refresh generated artifacts, then the
   migration wrapper holds the shared operation/writer exclusion for the full
   manifest-driven migration command. Do not restore deprecated `smrt db:setup`
   documentation or split the safety check from the migration process.
+
+## Cookbook graduation
+
+`smrt cookbook apply` uses the CLI-bundled SvelteKit starter. Use a cookbook
+to seed the app, then make production changes in the layout and route files.
+The app's `smrt.application.json` declares its initial composition and
+explicit `hostedModels`. [The graduation guide](../cli/agents/cookbook-apply.md#graduate-an-existing-bundled-host)
+covers the opt-in transition and rollback for an existing runtime-composed app.
 
 ## Application patterns
 

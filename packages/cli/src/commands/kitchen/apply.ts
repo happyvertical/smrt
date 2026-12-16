@@ -88,6 +88,7 @@ export function createCookbookApplier(
       const result = applyCookbook({
         cookbook: report.cookbook,
         packages: report.packages,
+        hostedModels: report.hostedModels,
         dir: options.dir,
         template: options.template,
         install: options.install,

@@ -1,5 +1,7 @@
 # Installed recipe server tools
 
+Cookbook tools support planning and optional runtime composition. Production features belong to application source, including the layout, routes and explicit hosted model list.
+
 `@happyvertical/smrt-core/cookbook/tools` owns the seven recipe server tools.
 The same service optionally supplies [app customization tools](app-tools.md). Their
 schemas and execution are defined once by `createCookbookToolService`:

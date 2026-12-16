@@ -261,6 +261,34 @@ const rest = (req: Request) =>
   );
 
 describe('app customization tools', () => {
+  it('refuses an uncompiled undo target without opening an approval', async () => {
+    await editor.apply(
+      { type: 'import', cookbook: { ...initial(), recipes: [] } },
+      {
+        actor: USER,
+        tenantId: TENANT,
+        expectedRevision: 0,
+        requestId: 'remove-uncompiled-customer',
+      },
+    );
+    const snapshot = editor.snapshot();
+    const history = await editor.history();
+    const requestApproval = vi.spyOn(authority, 'request');
+    service = createCookbookToolService({
+      ...options,
+      admitComposition: (_before, after) => {
+        if (after.recipes.includes('customers'))
+          throw new Error('Not compiled');
+      },
+    });
+    await expect(
+      call('app.undo', { expectedRevision: snapshot.revision }),
+    ).rejects.toThrow('Not compiled');
+    expect(requestApproval).not.toHaveBeenCalled();
+    expect(editor.snapshot()).toEqual(snapshot);
+    expect(await editor.history()).toEqual(history);
+  });
+
   it('keeps prerequisite models active without inventing assistant list names', async () => {
     const prerequisite = '@fixture/c6-upstream:Profile';
     const source = {

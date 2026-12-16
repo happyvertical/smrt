@@ -141,6 +141,12 @@ import {
 import type { RequestEvent, ServerLoad } from '@sveltejs/kit';
 import { error, redirect } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
+import {
+  type CookbookCollectionDefinition,
+  compiledCookbookCollectionModels,
+  createCompositionAdmission,
+  projectCookbookCollections,
+} from './composition-admission.js';
 import { createCookbookOnboarding } from './onboarding.js';
 import {
   createPluginMode,
@@ -234,7 +240,14 @@ export interface CookbookHostOptions {
   activation?: () => ActivationCoordinator;
   root?: string;
   /** Inject a validated installed catalog/document in tests or generated hosts. */
-  app?: { cookbook: Cookbook; catalog: CookbookToolOptions['catalog'] };
+  app?: {
+    cookbook: Cookbook;
+    catalog: CookbookToolOptions['catalog'];
+    /** Compiled provider models for an explicit production composition. */
+    hostedModels?: readonly string[];
+  };
+  /** The generated collection definitions used by the stock model page. */
+  compiledCollections?: readonly CookbookCollectionDefinition[];
   title?: string;
   /** Opt-in first-run composition; owner sign-in remains runtime-owned. */
   onboarding?: boolean;
@@ -504,6 +517,17 @@ export function createCookbookHost(options: CookbookHostOptions) {
           ...(app.catalog.cookbooks ?? BUNDLED_COOKBOOK_TEMPLATES),
         ],
       };
+    const compiledCollections = () =>
+      compiledCookbookCollectionModels(
+        app.hostedModels,
+        options.compiledCollections,
+        (ref) => ObjectRegistry.getExposureModel(ref)?.collection,
+      );
+    const admitComposition = createCompositionAdmission(
+      app.catalog,
+      app.hostedModels,
+      compiledCollections,
+    );
     const state = await createCookbookHostState(db, app.catalog, app.cookbook);
     const authority = new OwnerApprovalAuthority(
       await createSqliteOwnerApprovalStore(db),
@@ -723,6 +747,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
           ).permissions
         : new Set();
     const service = createCookbookToolService({
+      ...(admitComposition ? { admitComposition } : {}),
       ...(options.activation ? { activation: options.activation() } : {}),
       ...{
         modelEditorFor: (c: { tenantId?: string | null }) =>
@@ -1106,6 +1131,8 @@ export function createCookbookHost(options: CookbookHostOptions) {
     await taskRunner.start();
     return {
       ...app,
+      admitComposition,
+      compiledCollections,
       onboarding,
       state,
       authority,
@@ -1177,6 +1204,9 @@ export function createCookbookHost(options: CookbookHostOptions) {
             packageName: options.packageName!,
             cookbook: engine.cookbook(),
             catalog: host.catalog,
+            ...(host.admitComposition
+              ? { admitComposition: host.admitComposition }
+              : {}),
             authorize: (c) => isOwner(c.tenantId, c.actor),
             publish: async (snapshot) => {
               // Reuse the users upgrade rail; only newly catalogued slugs get owner grants.
@@ -2488,12 +2518,34 @@ export function createCookbookHost(options: CookbookHostOptions) {
       return { id: p.userId, tenantId: p.tenantId };
     },
   });
+  function projectCookbookApp(
+    host: Awaited<ReturnType<typeof initialize>>,
+    document: Cookbook,
+    visible: ReturnType<typeof filterRuntimeCookbookSnapshot> | undefined,
+    tenantId: string | null | undefined,
+  ): CookbookAppData {
+    return projectCookbookCollections(
+      {
+        cookbook: {
+          ...document,
+          recipes: visible?.recipes.map((recipe) => recipe.id) ?? [],
+          features: visible?.features ?? [],
+        },
+        catalog: host.catalog,
+        warnings: [],
+      },
+      host.compiledCollections(),
+      tenantId ? (publishedDefinitions.get(tenantId) ?? []) : [],
+    );
+  }
+
   async function load(event: Parameters<typeof session>[0]): Promise<
     Awaited<ReturnType<typeof session>> & {
       assistantToolCatalog: NonNullable<PluginModeState['tools']>;
       dynamicDefinitions: AppModelSnapshot['webDefinitions'];
       enabledModels: string[];
       cookbookApp: CookbookAppData;
+      compositionConfigured: boolean;
       onboarding: OnboardingState | null;
       assistantIntroduction:
         | { lists: string[]; actions: string[]; configured: boolean }
@@ -2506,6 +2558,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
     const tenantId = (event.locals as SmrtRuntimeLocals).tenantId;
     const engine = tenantId ? host.state.engineFor({ tenantId }) : undefined;
     const snapshot = engine?.snapshot();
+    const composition = engine?.cookbook() ?? host.cookbook;
     const visible = snapshot
       ? filterRuntimeCookbookSnapshot(snapshot, host.catalog, { tenantId })
       : undefined;
@@ -2533,17 +2586,14 @@ export function createCookbookHost(options: CookbookHostOptions) {
     const connected = connectStatus?.ok
       ? (await connectStatus.json()).configured === true
       : false;
+    const cookbookApp = projectCookbookApp(
+      host,
+      composition,
+      visible,
+      tenantId,
+    );
     const introductionShell =
-      engine && visible
-        ? buildCookbookShell({
-            cookbook: {
-              ...engine.cookbook(),
-              recipes: visible.recipes.map((recipe) => recipe.id),
-              features: visible.features,
-            },
-            catalog: host.catalog,
-          })
-        : null;
+      engine && visible ? buildCookbookShell(cookbookApp) : null;
     const navigation = introductionShell
       ? applyShellLayout(
           [],
@@ -2602,15 +2652,11 @@ export function createCookbookHost(options: CookbookHostOptions) {
         (m) => ObjectRegistry.getExposureModel(m.id),
         { surface: 'screen', tenantId },
       ).map((m) => ObjectRegistry.getClass(m.id)?.qualifiedName ?? m.id),
-      cookbookApp: {
-        cookbook: {
-          ...(engine?.cookbook() ?? host.cookbook),
-          recipes: visible?.recipes.map((r) => r.id) ?? [],
-          features: visible?.features ?? [],
-        },
-        catalog: host.catalog,
-        warnings: [],
-      } satisfies CookbookAppData,
+      cookbookApp,
+      compositionConfigured:
+        host.hostedModels !== undefined ||
+        composition.recipes.length > 0 ||
+        composition.features.length > 0,
     };
   }
   const connectAi = mountConnectAiRoutes<RequestEvent>({
@@ -2747,15 +2793,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
         host.catalog,
         { tenantId },
       );
-      return {
-        cookbook: {
-          ...engine.cookbook(),
-          recipes: visible.recipes.map((r) => r.id),
-          features: visible.features,
-        },
-        catalog: host.catalog,
-        warnings: [],
-      };
+      return projectCookbookApp(host, engine.cookbook(), visible, tenantId);
     },
     async prebuilt(event: RequestEvent) {
       const p = resolveAssistantPrincipalFromLocals(event.locals);
@@ -3332,8 +3370,9 @@ export async function loadCookbookModelPage({
     );
   const customLabel = cookbookApp.cookbook.layout?.items?.[id]?.label;
 
+  const model = ObjectRegistry.getExposureModel(entry.model.id);
   if (
-    !isRuntimeModelEnabled(ObjectRegistry.getExposureModel(entry.model.id), {
+    !isRuntimeModelEnabled(model, {
       surface: 'screen',
       tenantId: session.tenantId,
     })
@@ -3368,6 +3407,7 @@ export async function loadCookbookModelPage({
         ObjectRegistry.getClass(entry.model.id)?.qualifiedName ??
         entry.model.id,
       className: entry.model.name,
+      collection: model?.collection ?? null,
     },
     permissions: session.permissions,
   };

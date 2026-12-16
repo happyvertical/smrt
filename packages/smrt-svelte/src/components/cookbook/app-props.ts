@@ -2,7 +2,7 @@
 import type { AssistantTransport } from '@happyvertical/smrt-chat/svelte';
 import type { Cookbook } from '@happyvertical/smrt-types';
 import type { DataSurfaceRegistry } from '@happyvertical/smrt-ui/data-surface';
-import type { Component, ComponentProps } from 'svelte';
+import type { Component, ComponentProps, Snippet } from 'svelte';
 import type AppShell from '../app/AppShell.svelte';
 import type { RecipeExportResolver } from '../overview/recipe-widgets.js';
 import type { ScreenPolicy } from '../screens/types.js';
@@ -89,5 +89,10 @@ export interface CookbookAppProps
   resolveExport?: RecipeExportResolver;
   /** Called with the cookbook after a layout or overview edit. */
   oncookbookchange?: (cookbook: Cookbook) => void;
-  children: import('svelte').Snippet;
+  /** Let the application own shell markup while retaining recipe page context and preferences. */
+  shellComponent?: (
+    internals: never,
+    props: ComponentProps<typeof AppShell>,
+  ) => object;
+  children: Snippet;
 }

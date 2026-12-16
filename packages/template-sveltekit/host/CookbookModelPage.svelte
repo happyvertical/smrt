@@ -12,6 +12,7 @@ import {
   RecipeScreens,
 } from '@happyvertical/smrt-svelte/screens';
 import type { loadCookbookModelPage } from '@happyvertical/smrt-template-sveltekit/host/server';
+import { findCookbookCollection } from '../dist/host/collection-definitions.js';
 
 interface Props {
   data: Awaited<ReturnType<typeof loadCookbookModelPage>> & {
@@ -28,7 +29,7 @@ let { data, collectionDefinitions }: Props = $props();
 // `/api/<collection>` routes. `@smrt/web` covers the cookbook's package models,
 // which the `smrt()` preset hosts; a model the API does not expose has no
 // definition and gets the notice below.
-const definitions = $derived.by(() => {
+const mergedDefinitions = $derived.by(() => {
   const merged: Record<string, ScreenCollectionDefinition> = Object.fromEntries(
     Object.entries(collectionDefinitions) as Array<
       [string, ScreenCollectionDefinition]
@@ -36,12 +37,15 @@ const definitions = $derived.by(() => {
   );
   for (const definition of data.dynamicDefinitions)
     merged[definition.name] = definition;
-  return Object.fromEntries(
-    Object.entries(merged).filter(([, definition]) =>
+  return merged;
+});
+const definitions = $derived(
+  Object.fromEntries(
+    Object.entries(mergedDefinitions).filter(([, definition]) =>
       data.enabledModels.includes(definition.objectRef),
     ),
-  );
-});
+  ),
+);
 const entryLabel = $derived(
   data.entry.labelKey
     ? shellT(data.entry.labelKey) === data.entry.labelKey
@@ -49,7 +53,20 @@ const entryLabel = $derived(
       : shellT(data.entry.labelKey)
     : data.entry.label,
 );
-const records = $derived(entryRecords(definitions, data.entry));
+const records = $derived.by(() => {
+  if (!data.enabledModels.includes(data.entry.model)) return null;
+  const selected = findCookbookCollection(
+    Object.values(mergedDefinitions),
+    data.entry.model,
+    data.entry.collection,
+  );
+  return selected
+    ? entryRecords(
+        { selected: { ...selected, objectRef: data.entry.model } },
+        data.entry,
+      )
+    : null;
+});
 const references = $derived(
   createRecipeScreenReferences(definitions, {
     hrefFor: (definition, id) =>

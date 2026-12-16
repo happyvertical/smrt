@@ -8,7 +8,13 @@ import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { createPackageManagerRunner } from '../app/runtime.js';
 import type { CLICommand } from '../cli-generator.js';
-import { ApplyError, applyCookbook } from './cookbook/apply.js';
+import { APP_START_GUIDE_URL } from './app-start-guide.js';
+import {
+  ApplyError,
+  applyCookbook,
+  DEFAULT_TEMPLATE,
+  stageCookbookGraduation,
+} from './cookbook/apply.js';
 import {
   asList,
   cliVersion,
@@ -27,6 +33,7 @@ interface CookbookCliOptions {
   into?: boolean;
   'dry-run'?: boolean;
   'no-install'?: boolean;
+  'runtime-composition'?: boolean;
 }
 
 async function loadAndValidate(
@@ -147,6 +154,24 @@ export const cookbookCommands: Record<string, CLICommand> = {
       await prepareCookbookHost({ root });
     },
   },
+  'cookbook graduate': {
+    name: 'cookbook graduate',
+    description:
+      'Stage app-owned composition from an existing bundled host build',
+    args: [],
+    options: {},
+    handler: async () => {
+      try {
+        const file = stageCookbookGraduation();
+        console.log(
+          `Staged ${file}. Follow the Cookbook graduation guide to verify your cutover.`,
+        );
+      } catch (error) {
+        console.error(error instanceof Error ? error.message : String(error));
+        process.exitCode = 1;
+      }
+    },
+  },
   'cookbook validate': {
     name: 'cookbook validate',
     description:
@@ -172,15 +197,13 @@ export const cookbookCommands: Record<string, CLICommand> = {
   },
   'cookbook apply': {
     name: 'cookbook apply',
-    description:
-      'Create a complete cookbook host, or safely update one with --into',
+    description: `Scaffold from the CLI-bundled SvelteKit template or update a runtime-composed host with --into. Starter guide (including smrt-start): ${APP_START_GUIDE_URL}`,
     args: ['file', 'dir'],
     options: {
       ...sharedOptions,
       template: {
         type: 'string',
-        description:
-          'Project template: a local path, github:owner/repo[#ref], or a git URL (default bundled:sveltekit)',
+        description: `Project template: a local path, github:owner/repo[#ref], or a git URL (default ${DEFAULT_TEMPLATE})`,
       },
       into: {
         type: 'boolean',
@@ -193,6 +216,12 @@ export const cookbookCommands: Record<string, CLICommand> = {
         description: 'Print the planned changes without writing anything',
         default: false,
       },
+      'runtime-composition': {
+        type: 'boolean',
+        description:
+          'Keep smrt.cookbook.json as the composition source for a new bundled host',
+        default: false,
+      },
       'no-install': {
         type: 'boolean',
         description: 'Skip the package install',
@@ -203,7 +232,7 @@ export const cookbookCommands: Record<string, CLICommand> = {
       const [source, dir] = args;
       if (!source) {
         console.error(
-          'Usage: smrt cookbook apply <file|url> [dir] [--into] [--template <t>] [--dry-run] [--no-install]',
+          'Usage: smrt cookbook apply <file|url> [dir] [--into] [--template <t>] [--dry-run] [--no-install] [--runtime-composition]',
         );
         process.exit(2);
       }
@@ -219,6 +248,8 @@ export const cookbookCommands: Record<string, CLICommand> = {
         }
         const result = applyCookbook({
           cookbook: report.cookbook,
+          hostedModels: report.hostedModels,
+          runtimeComposition: options['runtime-composition'],
           packages: report.packages,
           dir,
           into: options.into,

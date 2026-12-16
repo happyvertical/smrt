@@ -9,11 +9,51 @@ import {
   catalogFromManifests,
   readInstalledManifests,
 } from '@happyvertical/smrt-svelte/cookbook/server';
+import type { Cookbook } from '@happyvertical/smrt-types';
 import type { Plugin } from 'vite';
+
+const cookbookFile = 'smrt.cookbook.json';
+const applicationFile = 'smrt.application.json';
+
+interface CompositionSource {
+  document: unknown;
+  expose?: string[];
+}
+
+async function readComposition(root: string): Promise<CompositionSource> {
+  const application = join(root, applicationFile);
+  if (existsSync(application)) {
+    const config: unknown = JSON.parse(await readFile(application, 'utf8'));
+    const { initialComposition, hostedModels } =
+      config && typeof config === 'object' && !Array.isArray(config)
+        ? (config as { initialComposition?: unknown; hostedModels?: unknown })
+        : {};
+    if (
+      !Array.isArray(hostedModels) ||
+      hostedModels.some(
+        (ref) => typeof ref !== 'string' || !/^@[^/]+\/[^:]+:[^:]+$/.test(ref),
+      )
+    )
+      throw new Error(
+        `[smrt] ${applicationFile} must declare hostedModels as an array of provider-qualified refs. Use [] for no hosted models.`,
+      );
+    return {
+      document: initialComposition,
+      expose: [...new Set<string>(hostedModels)].sort(),
+    };
+  }
+  if (!existsSync(join(root, cookbookFile)))
+    throw new Error(
+      `[smrt] No hosted model exposure configured. Declare hostedModels in ${applicationFile} or restore ${cookbookFile} for runtime composition.`,
+    );
+  return {
+    document: JSON.parse(await readFile(join(root, cookbookFile), 'utf8')),
+  };
+}
 
 /** Generate empty same-name subclasses once; never overwrite the person's extensions. */
 export async function generateCookbookSubclasses(
-  options: { root?: string; objectsDir?: string } = {},
+  options: { root?: string; objectsDir?: string; composition?: Cookbook } = {},
 ) {
   const root = await realpath(resolve(options.root ?? process.cwd()));
   const pkg = JSON.parse(await readFile(join(root, 'package.json'), 'utf8'));
@@ -26,7 +66,7 @@ export async function generateCookbookSubclasses(
   const manifests = await readInstalledManifests(root);
   const catalog = catalogFromManifests(manifests);
   const checked = validateCookbook(
-    JSON.parse(await readFile(join(root, 'smrt.cookbook.json'), 'utf8')),
+    options.composition ?? (await readComposition(root)).document,
     { recipes: catalog.recipes.map((r) => r.id) },
   );
   if (!checked.ok) throw new Error(checked.errors.join('; '));
@@ -108,24 +148,42 @@ export async function prepareCookbookHost(
 ) {
   const root = await realpath(resolve(options.root ?? process.cwd()));
   const objectsDir = options.objectsDir ?? 'src/lib/objects';
-  const subclasses = await generateCookbookSubclasses({ root, objectsDir });
+  const source = await readComposition(root);
   const manifests = (await readInstalledManifests(root)).filter(
     (manifest) => manifest.packageName !== '@happyvertical/smrt-core',
   );
   const providers = manifests.map((manifest) => manifest.packageName).sort();
   const catalog = catalogFromManifests(manifests, true);
-  const cookbook = JSON.parse(
-    await readFile(join(root, 'smrt.cookbook.json'), 'utf8'),
-  );
-  const expose = [
-    ...new Set<string>([
-      ...catalog.recipes.flatMap((recipe) => [
-        ...recipe.models,
-        ...recipe.nav.map((entry) => entry.model),
+  const checked = validateCookbook(source.document, {
+    recipes: catalog.recipes.map((r) => r.id),
+  });
+  if (!checked.ok) {
+    const input = source.expose ? applicationFile : cookbookFile;
+    throw new Error(`[smrt] ${input}: ${checked.errors.join('; ')}`);
+  }
+  const { cookbook } = checked;
+  const expose =
+    source.expose ??
+    [
+      ...new Set([
+        ...catalog.recipes.flatMap((recipe) => [
+          ...recipe.models,
+          ...recipe.nav.map((entry) => entry.model),
+        ]),
+        ...(cookbook.features ?? []),
       ]),
-      ...(cookbook.features ?? []),
-    ]),
-  ].sort();
+    ].sort();
+  const declared = new Set(catalog.models.map((model) => model.id));
+  const missing = expose.filter((ref) => !declared.has(ref));
+  if (source.expose && missing.length > 0)
+    throw new Error(
+      `[smrt] ${applicationFile} lists uninstalled models: ${missing.join(', ')}`,
+    );
+  const subclasses = await generateCookbookSubclasses({
+    root,
+    objectsDir,
+    composition: cookbook,
+  });
   const require = createRequire(join(root, 'package.json'));
   const { build } = await import(pathToFileURL(require.resolve('vite')).href);
   const {
@@ -243,12 +301,9 @@ export async function prepareCookbookHost(
       2,
     )}\n`,
   );
-  const checked = validateCookbook(cookbook, {
-    recipes: catalog.recipes.map((r) => r.id),
-  });
-  if (!checked.ok) throw new Error(checked.errors.join('; '));
   const app = {
     cookbook: checked.cookbook,
+    ...(source.expose === undefined ? {} : { hostedModels: expose }),
     catalog: {
       ...catalog,
       recipes: catalog.recipes.map((r) => ({
@@ -262,7 +317,7 @@ export async function prepareCookbookHost(
   await mkdir(typesDir, { recursive: true });
   await writeFile(
     join(typesDir, 'cookbook-host.d.ts'),
-    `// Generated by cookbookHostVite; do not edit.\ndeclare module 'virtual:smrt-cookbook-app' {\n  export const app: NonNullable<import('@happyvertical/smrt-template-sveltekit/host/server').CookbookHostOptions['app']>;\n  export const initialApp: import('@happyvertical/smrt-svelte/cookbook/server').CookbookAppData;\n}\n`,
+    `// Generated by cookbookHostVite; do not edit.\ndeclare module 'virtual:smrt-cookbook-app' {\n  export const explicitComposition: boolean;\n  export const app: NonNullable<import('@happyvertical/smrt-template-sveltekit/host/server').CookbookHostOptions['app']>;\n  export const initialApp: import('@happyvertical/smrt-svelte/cookbook/server').CookbookAppData;\n}\n`,
   );
 
   return {
@@ -272,6 +327,7 @@ export async function prepareCookbookHost(
     generationSnapshot,
     app,
     warnings: checked.warnings,
+    explicitComposition: source.expose !== undefined,
   };
 }
 
@@ -305,6 +361,11 @@ export async function cookbookHostVite(
         },
       };
     },
+    configResolved(config) {
+      config.logger.info(
+        `[smrt] Starter exposure: ${prepared.explicitComposition ? applicationFile : cookbookFile} (${prepared.expose.length} selected)`,
+      );
+    },
     resolveId(id) {
       return id === 'virtual:smrt-cookbook-app'
         ? '\0virtual:smrt-cookbook-app'
@@ -313,6 +374,7 @@ export async function cookbookHostVite(
     load(id) {
       return id === '\0virtual:smrt-cookbook-app'
         ? `import { narrowCatalog } from '@happyvertical/smrt-svelte/cookbook/server';
+export const explicitComposition = ${prepared.explicitComposition};
 export const app = JSON.parse(${JSON.stringify(JSON.stringify(prepared.app))}, (_key, value) => value && typeof value === "object" ? Object.freeze(value) : value);
 const selected = narrowCatalog(app.catalog, { recipes: app.cookbook.recipes, features: app.cookbook.features ?? [] });
 export const initialApp = Object.freeze({ cookbook: app.cookbook, catalog: Object.freeze({ recipes: Object.freeze(selected.recipes), models: Object.freeze(selected.models) }), warnings: Object.freeze(${JSON.stringify(prepared.warnings)}) });

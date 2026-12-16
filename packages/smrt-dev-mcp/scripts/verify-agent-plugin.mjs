@@ -2,6 +2,7 @@ import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from '
 import { relative, resolve, sep } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020.js';
+import { AGENT_SKILL_NAMES } from '../src/tool-catalog.ts';
 
 export const PLUGIN_SCHEMA_ID =
   'https://agent-plugins.org/schemas/1.0.0/plugin.schema.json';
@@ -108,8 +109,10 @@ function validateSkills(packageRoot) {
   const skillFiles = readdirSync(skillsRoot, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => resolve(skillsRoot, entry.name, 'SKILL.md'));
-  if (skillFiles.length !== 1 || !skillFiles.every(existsSync)) {
-    throw new Error('Expected exactly one canonical skills/<name>/SKILL.md source');
+  if (skillFiles.length === 0 || skillFiles.length !== AGENT_SKILL_NAMES.length ||
+      !AGENT_SKILL_NAMES.every((name) => skillFiles.includes(resolve(skillsRoot, name, 'SKILL.md'))) ||
+      !skillFiles.every(existsSync)) {
+    throw new Error('Packed plugin skills do not match the declared SKILL.md sources');
   }
   for (const skillFile of skillFiles) {
     if (!lstatSync(skillFile).isFile()) {

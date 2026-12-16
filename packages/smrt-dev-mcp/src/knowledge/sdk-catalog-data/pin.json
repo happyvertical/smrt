@@ -1,0 +1,11 @@
+{
+  "schemaVersion": 1,
+  "requestedVersion": "0.124.2",
+  "packageName": "@happyvertical/sdk-mcp",
+  "releaseVersion": "0.124.2",
+  "revision": "804fa1b93f81a71922c1fd81a3d81bf9c660745a",
+  "archiveUrl": "https://npm.happyvertical.com/@happyvertical/sdk-mcp/-/sdk-mcp-0.124.2.tgz",
+  "archiveIntegrity": "sha512-03dRdAXJNMLVTn3SA67oHUDRxc8oK/3P/VOSG1AUUtjkzwXWJ3gRDhtMhFffIAs5CRY+3MfRVgaKao95VghTvA==",
+  "contentSha256": "3a8aa32542d11f624c5ac2dfc00ebc8ccec1f0018834f18ce4ed3b95e728d2ac",
+  "catalogDigest": "sha256:b0b80fab365b3135225b2a09123c6a3a537fdb4bc618e43ad028e1fc386270ad"
+}

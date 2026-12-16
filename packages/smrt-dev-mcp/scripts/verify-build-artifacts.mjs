@@ -6,6 +6,7 @@ import {
   rmSync,
   statSync,
   symlinkSync,
+  unlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -14,6 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { execFileSync } from 'node:child_process';
 import { Client } from '@modelcontextprotocol/client';
 import { StdioClientTransport } from '@modelcontextprotocol/client/stdio';
+import { TOOLS } from '../src/tool-catalog.ts';
 import { validateAgentPlugin } from './verify-agent-plugin.mjs';
 
 const packageRoot = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -105,7 +107,7 @@ async function verifyPackedPlugin() {
       encoding: 'utf8',
     });
     const installed = JSON.parse(readFileSync(join(consumerRoot, 'package-lock.json'), 'utf8')).packages;
-    for (const forbidden of ['@happyvertical/smrt-core', '@happyvertical/sql', '@happyvertical/files', '@happyvertical/ai']) {
+    for (const forbidden of ['@happyvertical/smrt-core', '@happyvertical/sdk-mcp', '@happyvertical/sql', '@happyvertical/files', '@happyvertical/ai']) {
       if (Object.keys(installed).some((path) => path.endsWith(`node_modules/${forbidden}`))) {
         throw new Error(`Cold MCP install unexpectedly includes ${forbidden}`);
       }
@@ -117,6 +119,7 @@ async function verifyPackedPlugin() {
       'skills/smrt-code-review/SKILL.md',
       'schemas/agent-plugins-1.0.0/plugin.schema.json',
       'schemas/agent-plugins-1.0.0/mcp.schema.json',
+      'dist/sdk-capability-catalog.json',
     ]) {
       if (!existsSync(join(unpackedPackageRoot, path))) {
         throw new Error(`Packed plugin is missing ${path}`);
@@ -151,13 +154,47 @@ async function verifyPackedPlugin() {
     try {
       await packedClient.connect(packedTransport);
       const tools = await packedClient.listTools();
-      if (tools.tools.length !== 21 || !tools.tools.some((tool) => tool.name === 'runtime-schema-diff')) {
-        throw new Error('Packed plugin did not preserve the complete 21-tool catalog');
+      const toolNames = new Set(tools.tools.map((tool) => tool.name));
+      if (tools.tools.length !== TOOLS.length || !TOOLS.every((tool) => toolNames.has(tool.name))) {
+        throw new Error('Packed plugin tools do not match the declared tool catalog');
       }
       const generated = await packedClient.callTool({ name: 'generate-smrt-class', arguments: { className: 'ColdEntry', properties: [] } });
       if (generated.isError) throw new Error('Cold static generation failed');
       const knowledge = await packedClient.callTool({ name: 'reflect-knowledge', arguments: { rootDir: consumerRoot } });
       if (knowledge.isError) throw new Error('Cold static knowledge failed');
+      const packagedCatalogPath = join(unpackedPackageRoot, 'dist', 'sdk-capability-catalog.json');
+      const packagedCatalog = readFileSync(packagedCatalogPath, 'utf8');
+      if (
+        packagedCatalog !== readFileSync(join(packageRoot, 'dist', 'sdk-capability-catalog.json'), 'utf8') ||
+        packagedCatalog !== readFileSync(join(packageRoot, 'src/knowledge/sdk-catalog-data/capability-catalog.json'), 'utf8')
+      ) {
+        throw new Error('Packed SDK catalog does not match the verified release data copied by the build');
+      }
+      const { digest, release } = JSON.parse(packagedCatalog);
+      const sdk = knowledge.structuredContent?.data?.sdkCatalog;
+      if (
+        sdk?.status !== 'available' ||
+        sdk.digest !== digest ||
+        sdk.release.packageName !== release.packageName ||
+        sdk.release.version !== release.version ||
+        sdk.release.revision !== release.revision
+      ) {
+        throw new Error('Cold MCP did not verify the packaged SDK catalog and its release provenance');
+      }
+      // A project package must not fill a missing release artifact.
+      const projectSdk = join(consumerRoot, 'node_modules', '@happyvertical', 'sdk-mcp');
+      mkdirSync(projectSdk);
+      writeFileSync(join(projectSdk, 'package.json'), JSON.stringify({
+        name: release.packageName,
+        version: release.version,
+        exports: { './capability-catalog.json': './catalog.json' },
+      }));
+      writeFileSync(join(projectSdk, 'catalog.json'), packagedCatalog);
+      unlinkSync(packagedCatalogPath);
+      const missingCatalog = await packedClient.callTool({ name: 'reflect-knowledge', arguments: { rootDir: consumerRoot } });
+      if (missingCatalog.structuredContent?.data?.sdkCatalog?.status !== 'missing') {
+        throw new Error('Cold MCP did not report missing bundled data with a project SDK catalog installed');
+      }
       const missing = await packedClient.callTool({ name: 'runtime-registry', arguments: {} });
       if (missing.structuredContent?.diagnostics?.[0]?.code !== 'runtime_dependency_unavailable') {
         throw new Error('Cold runtime setup must return an actionable missing-runtime diagnostic');

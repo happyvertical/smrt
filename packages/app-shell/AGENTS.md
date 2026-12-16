@@ -1,5 +1,7 @@
 # @happyvertical/smrt-app-shell
 
+[Start here for SMRT app work](https://github.com/happyvertical/smrt/blob/main/agents/start-app.md) for starter, Cookbook, and shell orientation.
+
 An ordinary smrt app (SvelteKit + adapter-node, app-runtime **local** profile,
 or **cloud** for many owners: [cloud profile](agents/cloud-profile.md))
 that builds and runs a person's own smrt app from a versioned JSON definition,

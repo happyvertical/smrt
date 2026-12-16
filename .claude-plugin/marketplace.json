@@ -9,7 +9,7 @@
     {
       "name": "smrt-kitchen",
       "source": "./plugins/smrt-kitchen",
-      "description": "Plan a business app with smrt recipes in conversation, check it, and create the project on your machine.",
+      "description": "Compose and validate a Cookbook from smrt recipes, then scaffold it into a confirmed folder.",
       "category": "productivity"
     }
   ]

@@ -69,6 +69,33 @@ afterEach(async () => {
   await rm(root, { recursive: true, force: true });
 });
 describe('cookbook app customization points', () => {
+  it('requires an explicit model list when an application composition file is present', async () => {
+    const application = join(root, 'smrt.application.json');
+    const initialComposition = JSON.parse(
+      await readFile(join(root, 'smrt.cookbook.json'), 'utf8'),
+    );
+    await writeFile(application, JSON.stringify({ initialComposition }));
+    await expect(prepareCookbookHost({ root })).rejects.toThrow(
+      'must declare hostedModels',
+    );
+
+    await writeFile(
+      application,
+      JSON.stringify({ initialComposition, hostedModels: ['Profile'] }),
+    );
+    await expect(prepareCookbookHost({ root })).rejects.toThrow(
+      'provider-qualified refs',
+    );
+
+    await writeFile(
+      application,
+      JSON.stringify({ initialComposition: null, hostedModels: [] }),
+    );
+    await expect(prepareCookbookHost({ root })).rejects.toThrow(
+      'smrt.application.json',
+    );
+  });
+
   it('generates the same-name subclass and preserves app edits on subsequent runs', async () => {
     const first = await generateCookbookSubclasses({ root });
     expect(first.written).toEqual(['src/lib/objects/profiles/Profile.ts']);

@@ -7,6 +7,9 @@
  * options. `smrtConsumer` and `smrtPlugin` stay public and unchanged.
  */
 
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { createLogger } from '@happyvertical/logger';
 import { smrtConsumer } from '../consumer-plugin/index.js';
 import {
   type HostToolNameDeclaration,
@@ -19,7 +22,10 @@ import type {
   SmrtUserConfig,
   SmrtVitePlugin,
 } from '../vite-plugin/plugin-contract.js';
-import { resolveCookbookHostedObjects } from './cookbook-exposure.js';
+import {
+  COOKBOOK_FILE,
+  resolveCookbookHostedObjects,
+} from './cookbook-exposure.js';
 
 export interface SmrtPresetOptions {
   /** Opt-in deferred model registration for a SQLite activation host. Supply the AOT expose superset. */
@@ -39,6 +45,8 @@ export interface SmrtPresetOptions {
    * `api`); without a cookbook nothing is hosted. `[]` hosts nothing.
    */
   expose?: readonly string[];
+  /** Fail when neither an explicit allowlist (including []) nor a cookbook is supplied. */
+  requireExposure?: boolean;
   /**
    * Project root. Omit to follow the root Vite/SvelteKit resolve (the launch
    * cwd); `smrt.config.ts` is searched from this value or `process.cwd()`.
@@ -241,13 +249,27 @@ export async function smrt(
   // smrtConsumer must precede smrtPlugin, as in the template's hand-written form.
   // With no declared packages there is nothing to consume, and an empty list
   // would otherwise trigger dependency discovery.
+  const projectRoot = options.projectRoot ?? process.cwd();
+  const explicit = options.expose !== undefined;
+  const fromCookbook =
+    !explicit && existsSync(join(projectRoot, COOKBOOK_FILE));
+  if (options.requireExposure && !explicit && !fromCookbook) {
+    throw new Error(
+      `[smrt] No hosted model exposure configured. Set smrt({ expose: [...] }) (or [] for no hosted models), or restore ${COOKBOOK_FILE} to use cookbook composition.`,
+    );
+  }
+  const hosted = explicit
+    ? validatePackages(options.expose, 'smrt({ expose })')
+    : fromCookbook
+      ? resolveCookbookHostedObjects(projectRoot, packages)
+      : [];
+  if (explicit || fromCookbook) {
+    const source = explicit ? 'smrt({ expose })' : COOKBOOK_FILE;
+    createLogger({ level: 'info' }).info(
+      `[smrt] Hosted model allowlist: ${source} (${hosted.length} selected)`,
+    );
+  }
   if (packages.length > 0) {
-    const hosted = options.expose
-      ? validatePackages(options.expose, 'smrt({ expose })')
-      : resolveCookbookHostedObjects(
-          options.projectRoot ?? process.cwd(),
-          packages,
-        );
     plugins.push(
       smrtConsumer({
         ...(options.lazyActivation ? { lazyActivation: true } : {}),

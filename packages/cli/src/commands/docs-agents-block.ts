@@ -36,6 +36,7 @@ import {
   writeSync,
 } from 'node:fs';
 import { basename, dirname, join, resolve } from 'node:path';
+import { APP_START_GUIDE_URL } from './app-start-guide.js';
 import { assertNotSymlink, containedPath } from './docs-knowledge-bundle.js';
 
 export const AGENTS_BLOCK_BEGIN = '<!-- smrt:agents:begin -->';
@@ -76,6 +77,7 @@ export function renderAgentsBlock(inputs: AgentsBlockInputs): string {
     `- Data shape rules (what smrt requires of a field, how to harden a smrt class in this app): the "Data shape rules" section of the framework reference.`,
     `- Before adding infrastructure, utility or integration code, read the ${inputs.intentIndexPath ? 'intent index' : 'framework reference'}.`,
     '- If smrt has the home package but lacks the behaviour, or lacks it entirely, file an issue on happyvertical/smrt and mark any local shim temporary: framework first, no glue.',
+    `- [Start here for SMRT app work](${APP_START_GUIDE_URL}) for new apps and UI rebuilds. For ordinary edits, follow the app’s local guidance.`,
     '- Refresh this block and the references: `smrt docs:agents`.',
     '- Check for duplicated capability: `smrt-dev-mcp review --directory . --format summary`.',
     '',
