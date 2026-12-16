@@ -1096,8 +1096,17 @@
       "@happyvertical/smrt-projects/svelte/questions": [
         "./packages/projects/src/svelte/questions/index.ts"
       ],
+      "@happyvertical/smrt-projects/svelte/work-items": [
+        "./packages/projects/src/svelte/work-items/index.ts"
+      ],
       "@happyvertical/smrt-projects/ui": [
         "./packages/projects/src/ui.ts"
+      ],
+      "@happyvertical/smrt-projects/work-items/cli": [
+        "./packages/projects/src/work-item-surface/cli.ts"
+      ],
+      "@happyvertical/smrt-projects/work-items/operations": [
+        "./packages/projects/src/work-item-surface/operations.ts"
       ],
       "@happyvertical/smrt-prompts": [
         "./packages/prompts/src/index.ts"
