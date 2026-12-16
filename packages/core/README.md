@@ -919,10 +919,13 @@ interrupted test run; the authored consumer integration tests remain included.
 ## External agent measurements
 
 `ExternalAgentUsageRecorder` persists validated provider counters on the existing
-AI usage store, with trusted tenant/project/task/session ownership bindings,
-immutable replay-safe sequences and nullable unknown counters.
+AI usage store, with trusted tenant/workspace/session ownership bindings
+(optionally scoped to a `projectId` and `taskId`, where `taskId` requires
+`projectId`), immutable replay-safe sequences and nullable unknown counters.
 `summarizeExternalAgentUsage` returns per-session projections separately from
-hosted AI billing. See the [contract and validation design](../../docs/implementation/external-agent-usage-test-design.md).
+hosted AI billing; pass a `projectId` for project-scoped reads or `projectId: null`
+explicitly for projectless tenant/workspace usage so the two scopes never mix by
+omission. See the [contract and validation design](../../docs/implementation/external-agent-usage-test-design.md).
 
 The initial contract supports one task, provider, model, and counter semantic per
 real native harness session. Rebinding an existing session fails closed. A new

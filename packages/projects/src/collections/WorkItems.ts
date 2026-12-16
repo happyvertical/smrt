@@ -5,18 +5,22 @@ import { isTransactionHandle } from '@happyvertical/sql';
  * Provides querying and discovery operations for Issue entities.
  */
 
-import { SmrtCollection } from '@happyvertical/smrt-core';
+import { isAudited, SmrtCollection } from '@happyvertical/smrt-core';
 import {
   requireTenantId,
   TenantIsolationError,
 } from '@happyvertical/smrt-tenancy';
-import type { Repository } from '../models/Repository';
+import {
+  prepareTenantRepositoryClient,
+  type Repository,
+  runWithPersistenceSaveGuard,
+} from '../models/Repository';
 import { WorkItem } from '../models/WorkItem';
 import {
   WorkItemOriginCollection,
   type WorkItemOriginKey,
 } from '../models/WorkItemOrigin';
-import { loadTenantRepository } from '../models/work-item-ownership';
+import { callRepositoryProvider } from '../repository-client-scope';
 import type { SearchFilters } from '../types';
 
 export class WorkItemCollection extends SmrtCollection<WorkItem> {
@@ -44,34 +48,30 @@ export class WorkItemCollection extends SmrtCollection<WorkItem> {
       throw new Error('Repository must be saved before discovering issues');
     }
 
-    const tenantId = requireTenantId();
-    if (repository.tenantId !== tenantId) {
-      throw new TenantIsolationError('Repository belongs to another tenant.');
-    }
-
-    const storedRepository = await loadTenantRepository(this.db, repositoryId);
-    const repoClient = await storedRepository.getClient();
-
-    // Fetch issues from provider
-    const remoteIssues = await repoClient.searchIssues(
-      storedRepository.providerType === 'github' ? 'is:issue' : '',
-      filters,
+    const { tenantId, providerType, client, assertTarget } =
+      await prepareTenantRepositoryClient(this.db, repository, repositoryId);
+    const remoteItems = await callRepositoryProvider(providerType, () =>
+      client.searchIssues(providerType === 'github' ? 'is:issue' : '', filters),
     );
+    assertTarget();
 
     const issues: WorkItem[] = [];
 
-    for (const remote of remoteIssues) {
+    for (const remote of remoteItems) {
+      assertTarget();
       // Find existing issue by repository + number
       let issue = await this.findOne({
         where: {
+          tenantId,
           repositoryId,
           number: remote.number,
         },
       });
 
+      assertTarget();
       if (!issue) {
         // Create new issue
-        issue = await this.create({
+        issue = await this.createUnsaved({
           tenantId,
           repositoryId,
           number: remote.number,
@@ -98,7 +98,31 @@ export class WorkItemCollection extends SmrtCollection<WorkItem> {
         issue.lastSyncedAt = new Date();
       }
 
-      await issue.save();
+      const discussion = issue;
+      const save = () =>
+        runWithPersistenceSaveGuard(
+          discussion,
+          (data) => {
+            assertTarget();
+            if (
+              discussion.repositoryId !== repositoryId ||
+              data.repository_id !== repositoryId ||
+              discussion.number !== remote.number ||
+              data.number !== remote.number
+            ) {
+              throw new Error(
+                'Discussion target changed while discovery was in progress.',
+              );
+            }
+          },
+          () => discussion.save(),
+        );
+      if (!discussion.isPersisted && isAudited(discussion)) {
+        discussion.requireInsertOnSave();
+        await this.withAuditMutation(discussion, 'created', save);
+      } else {
+        await save();
+      }
       issues.push(issue);
     }
 

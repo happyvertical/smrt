@@ -32,7 +32,12 @@ import { getPaletteOptions } from './palette-registry.js';
 import type { PaletteId } from './palettes.js';
 import { defaultPaletteId } from './palettes.js';
 import { getTheme, getThemeOptions } from './registry.js';
-import type { ColorScheme, ThemeAppearance, ThemePreset } from './types.js';
+import type {
+  ColorScheme,
+  ThemeAppearance,
+  ThemeDensity,
+  ThemePreset,
+} from './types.js';
 import { defaultThemeConfig } from './types.js';
 
 export interface ThemeScriptOptions {
@@ -46,6 +51,8 @@ export interface ThemeScriptOptions {
   storageKey?: string;
   /** Fallback scheme when storage holds no value. Default: 'system'. */
   defaultColorScheme?: ColorScheme;
+  /** Fallback density when storage holds no value. */
+  defaultDensity?: ThemeDensity;
   /**
    * The app's default palette (ThemeProvider's `palette` prop), stamped as
    * `data-palette` when nothing is stored. A stored user pick wins and also
@@ -68,7 +75,7 @@ function inlineJSON(value: unknown): string {
  * 'system' via matchMedia, then stamps `data-theme`, `data-color-scheme`,
  * the `dark` class, and `color-scheme` style on <html>, plus `data-contrast`
  * (`standard|more|forced`, from the persisted preference and
- * `prefers-contrast`/`forced-colors`), `data-density` (persisted only) and the
+ * `prefers-contrast`/`forced-colors`), `data-density` and the
  * palette contract: `data-palette` (a stored pick, else the app default when it
  * is not `blue`) and `data-palette-picked` (a stored, known pick; an unknown
  * stored id is not a pick). Variable values are
@@ -95,6 +102,7 @@ export function themeScript(options: ThemeScriptOptions = {}): string {
   )
     ? requestedFallback
     : defaultThemeConfig.colorScheme;
+  const fallbackDensity = saved?.density ?? options.defaultDensity ?? '';
 
   // Brand themes with fixed colours take no palette (happyvertical).
   const fixedPresets = presetNames.filter((id) => getTheme(id).fixedPalette);
@@ -114,12 +122,16 @@ export function themeScript(options: ThemeScriptOptions = {}): string {
   const readAppearance = saved
     ? ''
     : "var s=d.colorScheme;if(s==='light'||s==='dark'||s==='system')scheme=s;if(typeof d.preset==='string'&&presets.indexOf(d.preset)!==-1)preset=d.preset;if(typeof d.palette==='string'&&pals.indexOf(d.palette)!==-1){pal=d.palette;pick=1}";
+  const readDensity =
+    saved?.density === undefined
+      ? "if(d.density==='comfortable'||d.density==='compact'||d.density==='touch')den=d.density;"
+      : '';
 
   // Keep this dependency-free and ES5-ish: it runs inline in every browser
   // before any framework code. Must stay in sync with
   // ThemeProvider.svelte's loadPersistedConfig()/resolvedScheme.
   const read = persist
-    ? `try{var d=JSON.parse(localStorage.getItem(${inlineJSON(storageKey)}));if(d&&typeof d==='object'){${readAppearance}if(d.density==='comfortable'||d.density==='compact'||d.density==='touch')den=d.density;if(d.contrast==='standard'||d.contrast==='more')con=d.contrast;}}catch(_){}`
+    ? `try{var d=JSON.parse(localStorage.getItem(${inlineJSON(storageKey)}));if(d&&typeof d==='object'){${readAppearance}${readDensity}if(d.contrast==='standard'||d.contrast==='more')con=d.contrast;}}catch(_){}`
     : '';
-  return `(function(){try{var presets=${inlineJSON(presetNames)},pals=${inlineJSON(paletteIds)},fixed=${inlineJSON(fixedPresets)},os=${inlineJSON(systemAccentPresets)},pal=${inlineJSON(savedPick || appPalette)},pick=${savedPick ? 1 : 0},scheme=${inlineJSON(fallback)},preset=${inlineJSON(preset)},den,con,m=function(q){return window.matchMedia(q).matches};${read}if(scheme==='system')scheme=m('(prefers-color-scheme: dark)')?'dark':'light';var forced=m('(forced-colors: active)'),el=document.documentElement;el.setAttribute('data-theme',preset);el.setAttribute('data-color-scheme',scheme);el.setAttribute('data-contrast',forced?'forced':con==='more'||(con!=='standard'&&m('(prefers-contrast: more)'))?'more':'standard');el.toggleAttribute('data-forced-colors',forced);if(den)el.setAttribute('data-density',den);else el.removeAttribute('data-density');if((pick||(pal&&(pal!==${inlineJSON(defaultPaletteId)}||os.indexOf(preset)!==-1)))&&fixed.indexOf(preset)===-1){el.setAttribute('data-palette',pal);el.toggleAttribute('data-palette-picked',!!pick)}else{el.removeAttribute('data-palette');el.removeAttribute('data-palette-picked')}el.classList.toggle('dark',scheme==='dark');el.style.colorScheme=scheme;}catch(_){}})();`;
+  return `(function(){try{var presets=${inlineJSON(presetNames)},pals=${inlineJSON(paletteIds)},fixed=${inlineJSON(fixedPresets)},os=${inlineJSON(systemAccentPresets)},pal=${inlineJSON(savedPick || appPalette)},pick=${savedPick ? 1 : 0},scheme=${inlineJSON(fallback)},preset=${inlineJSON(preset)},den=${inlineJSON(fallbackDensity)},con,m=function(q){return window.matchMedia(q).matches};${read}if(scheme==='system')scheme=m('(prefers-color-scheme: dark)')?'dark':'light';var forced=m('(forced-colors: active)'),el=document.documentElement;el.setAttribute('data-theme',preset);el.setAttribute('data-color-scheme',scheme);el.setAttribute('data-contrast',forced?'forced':con==='more'||(con!=='standard'&&m('(prefers-contrast: more)'))?'more':'standard');el.toggleAttribute('data-forced-colors',forced);if(den)el.setAttribute('data-density',den);else el.removeAttribute('data-density');if((pick||(pal&&(pal!==${inlineJSON(defaultPaletteId)}||os.indexOf(preset)!==-1)))&&fixed.indexOf(preset)===-1){el.setAttribute('data-palette',pal);el.toggleAttribute('data-palette-picked',!!pick)}else{el.removeAttribute('data-palette');el.removeAttribute('data-palette-picked')}el.classList.toggle('dark',scheme==='dark');el.style.colorScheme=scheme;}catch(_){}})();`;
 }

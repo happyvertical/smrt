@@ -1,8 +1,17 @@
 // The shell's layout, mounted: left sidebar | chat | content, the footer
 // controls and user menu, plugin mode and phone width. Runs under
 // vitest.dom.config.ts (jsdom).
+import { readFileSync } from 'node:fs';
 import { createRawSnippet, mount, tick, unmount } from 'svelte';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterEach,
+  assert,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import {
   ASSISTANT_KICKOFF_KEY,
   ASSISTANT_OPEN_EVENT,
@@ -17,6 +26,7 @@ import {
   draftInfo,
 } from '../test/draft-fixtures.ts';
 import { layoutState } from '../test/layout-state.svelte.ts';
+import PageColumnFixture from '../test/page-column-fixture.svelte';
 import { report } from '../test/report-fixtures.ts';
 import Layout from './+layout.svelte';
 
@@ -165,6 +175,34 @@ const follows = (a: Element | null, b: Element | null) =>
   );
 
 describe('desktop layout', () => {
+  it('applies the same page-column rule to Settings and the shell pages', async () => {
+    component = mount(PageColumnFixture, {
+      target: container,
+      props: { data: data() } as never,
+    });
+    await tick();
+    const peer = q('.smrt-app-shell__page');
+    const settings = q('[data-smrt-component="ShellSettingsPage"]');
+
+    // jsdom parses layered CSS but does not calculate page geometry.
+    const stylesheet = document.createElement('style');
+    stylesheet.textContent = readFileSync('src/lib/ui/ui.css', 'utf8');
+    document.head.appendChild(stylesheet);
+    try {
+      const rules = [...(stylesheet.sheet?.cssRules ?? [])].flatMap((rule) =>
+        'cssRules' in rule ? [...(rule as CSSGroupingRule).cssRules] : [],
+      );
+      const column = rules
+        .filter((rule): rule is CSSStyleRule => 'selectorText' in rule)
+        .find((rule) => rule.style.getPropertyValue('max-width') === '64rem');
+      assert(column, 'The 64rem page column must be present');
+      expect(peer?.matches(column.selectorText)).toBe(true);
+      expect(settings?.matches(column.selectorText)).toBe(true);
+    } finally {
+      stylesheet.remove();
+    }
+  });
+
   it('shows the left sidebar, then the content, then the chat at the right', async () => {
     await render();
     const left = q('#smrt-admin-shell-left-panel');

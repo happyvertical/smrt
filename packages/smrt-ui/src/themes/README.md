@@ -572,6 +572,16 @@ Verification: Chromium e2e with `page.emulateMedia({ forcedColors: 'active' })` 
 
 ## Theme Switching
 
+`ThemeThumbnail` renders a decorative miniature of a preset from the theme
+tokens. Pass the candidate `preset` and the current resolved `colorScheme`
+(`light` or `dark`). Import `themes/styles/all.css`, or the candidate preset
+stylesheets and `palettes.css`. Load the candidate font stylesheets when
+previewing presets with bundled fonts. The thumbnail inherits the
+current palette through its local provider and keeps the preset's own colours
+when the preset has a fixed palette. Its 8:5 frame includes the ground, sidebar,
+selected navigation row, heading and body samples, card, field and primary
+action. Pair it with a separate labelled choice control.
+
 Use the context to switch themes programmatically:
 
 ```svelte
@@ -1212,11 +1222,12 @@ to 75% of the selected size. Shell header, rail and sidebar defaults are
 2.75rem, 3.25rem and 14rem respectively.
 
 Default Button, Input and Select share the same size and line-height tokens in
-every density. Coarse pointers get a 44px minimum for Button, Input and Select
-in comfortable and compact density, and for shell navigation items in compact
-density. The touch density keeps the 48px target, and Input and Select keep their
-mobile font-size floor. Virtualized tables size rows and scroll spacers from the
-caller's `virtualization.rowHeight`.
+every density. SegmentedControl options also inherit the default control height.
+Coarse pointers get a 44px minimum for Button, Input, Select and SegmentedControl
+options in comfortable and compact density, and for shell navigation items in
+compact density. The touch density keeps the 48px target, and Input and Select
+keep their mobile font-size floor. Virtualized tables size rows and scroll
+spacers from the caller's `virtualization.rowHeight`.
 
 Static delivery selects the generated rule when `data-theme` and
 `data-density="compact"` are on the same element. Set `density` on the

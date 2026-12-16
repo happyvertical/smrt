@@ -7,6 +7,7 @@ import {
   type McpAppPrincipal,
   type McpAppServer,
 } from '@happyvertical/smrt-app-mcp';
+import { allowsAppearanceMcp, isAppearanceTool } from './appearance.ts';
 import { dispatchTool, shellMcpServer } from './catalog.ts';
 import { shellProfile } from './host.ts';
 import { HttpError } from './http.ts';
@@ -83,14 +84,18 @@ export function createShellMcpServer(
             ...LOCAL_HELP_TOOLS,
           ]
         : tools;
-      return advertised.map(
-        ({ name, description, inputSchema, annotations }) => ({
+      return advertised
+        .filter(
+          (tool) =>
+            !isAppearanceTool(tool.name) ||
+            (principal && allowsAppearanceMcp(principal)),
+        )
+        .map(({ name, description, inputSchema, annotations }) => ({
           name,
           description,
           inputSchema,
           ...(annotations ? { annotations } : {}),
-        }),
-      ) as never;
+        })) as never;
     },
     async callTool({ name, arguments: args, principal, signal }) {
       if (options.tools === 'none')
@@ -120,6 +125,12 @@ export function createShellMcpServer(
       let tool: Awaited<ReturnType<typeof authorizeCall>>;
       let scope: CallScope = LIVE_SCOPE;
       try {
+        if (
+          principal &&
+          isAppearanceTool(name) &&
+          !allowsAppearanceMcp(principal)
+        )
+          throw new PolicyError(403, 'appearance tool unavailable');
         scope = who ? await resolveScope(who) : LIVE_SCOPE;
         tool = await authorizeCall(who, name, scope);
       } catch (e) {

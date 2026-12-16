@@ -1,5 +1,9 @@
 # @happyvertical/smrt-mcp-apps
 
+## 0.79.0
+
+No changes in this release.
+
 ## 0.78.11
 
 No changes in this release.

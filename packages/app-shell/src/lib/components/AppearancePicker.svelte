@@ -1,6 +1,6 @@
 <!--
-  Choose a look: the built-in theme presets as preview tiles (each one
-  drawn with its own theme tokens), then Light / Dark / Match my computer.
+  Choose a theme, colour, density, and light or dark mode. Each theme tile
+  draws its preview with that theme's tokens.
   Picking applies at once to the whole page; the layout saves it for the owner
   (see AppearanceSync). The welcome step and Settings > Appearance share it.
 -->
@@ -13,13 +13,17 @@ import {
   getThemeContext,
   getThemeOptions,
   resolvePalette,
+  type ShippedPaletteId,
+  ThemeThumbnail,
 } from '@happyvertical/smrt-ui/themes';
+import '@happyvertical/smrt-ui/themes/styles/fonts.css';
+import '@happyvertical/smrt-ui/themes/styles/happyvertical-fonts.css';
 import type { AccentSwatch } from '#lib/ui/accent.js';
-import type { ColorScheme } from '#lib/ui/theme.js';
+import { type ColorScheme, isAppearanceDensity } from '#lib/ui/theme.js';
 import { M as ShellM } from '../../i18n/messages.js';
 
 interface Props {
-  /** Called when the owner picks a preset or a colour scheme. */
+  /** Called when the owner changes their appearance. */
   onpick?: () => void;
   /**
    * The product's accent, when set. It supplies the Default swatch colour.
@@ -27,9 +31,17 @@ interface Props {
   accent?: AccentSwatch | null;
 }
 const { onpick, accent = null }: Props = $props();
-const { t } = useI18n();
+const uid = $props.id();
+const themeLabelId = `${uid}-theme`;
+const colourLabelId = `${uid}-colour`;
+const densityLabelId = `${uid}-density`;
+const modeLabelId = `${uid}-mode`;
+const paletteDefaultHelpId = `${uid}-palette-default-help`;
+const { t, hasMessage } = useI18n();
 const theme = getThemeContext();
 const presets = getThemeOptions();
+const densityLabel = $derived(t(ShellM['app_shell.appearance.density']));
+const modeLabel = $derived(t(ShellM['app_shell.appearance.mode_label']));
 const schemeOptions = $derived([
   {
     value: 'light',
@@ -47,7 +59,33 @@ const schemeOptions = $derived([
     icon: 'monitor',
   },
 ]);
+const densityOptions = $derived([
+  {
+    value: 'comfortable',
+    label: t(ShellM['app_shell.appearance.density_comfortable']),
+  },
+  {
+    value: 'compact',
+    label: t(ShellM['app_shell.appearance.density_compact']),
+  },
+]);
 const palettes = getPaletteOptions();
+const paletteLabelKeys = {
+  blue: ShellM['app_shell.appearance.palette_blue'],
+  violet: ShellM['app_shell.appearance.palette_violet'],
+  teal: ShellM['app_shell.appearance.palette_teal'],
+  green: ShellM['app_shell.appearance.palette_green'],
+  orange: ShellM['app_shell.appearance.palette_orange'],
+  rose: ShellM['app_shell.appearance.palette_rose'],
+} satisfies Record<ShippedPaletteId, string>;
+function paletteLabel(option: (typeof palettes)[number]): string {
+  if (Object.hasOwn(paletteLabelKeys, option.value)) {
+    return t(paletteLabelKeys[option.value as ShippedPaletteId]);
+  }
+  return option.labelKey && hasMessage(option.labelKey)
+    ? t(option.labelKey)
+    : option.label;
+}
 const paletteFixed = $derived(theme.state.theme.fixedPalette ?? false);
 const paletteSelected = $derived(
   theme.state.palettePicked ? theme.state.palette : null,
@@ -72,54 +110,33 @@ const resolved = $derived(theme.state.resolvedScheme);
 </script>
 
 <div class="smrt-app-shell-appearance__root" data-smrt-component="AppearancePicker">
-  <div class="smrt-app-shell-appearance__scheme-row">
-    <SegmentedControl
-      iconOnly
-      label={t(ShellM['app_shell.appearance.scheme'])}
-      value={colorScheme}
-      options={schemeOptions}
-      onvaluechange={(next) => {
-        theme.setColorScheme(next as ColorScheme);
-        onpick?.();
-      }}
-    />
-  </div>
-
-  <fieldset class="smrt-app-shell-appearance__group">
-    <legend class="smrt-app-shell__sr-only">{t(ShellM['app_shell.appearance.theme'])}</legend>
+  <fieldset class="smrt-app-shell-appearance__group" aria-labelledby={themeLabelId}>
+    <legend id={themeLabelId} class="smrt-app-shell-appearance__legend">{t(ShellM['app_shell.appearance.theme_label'])}</legend>
     <div class="smrt-app-shell-appearance__tiles">
       {#each presets as { value: name, label } (name)}
-        <label class="smrt-app-shell-appearance__tile" data-selected={preset === name}>
-          <input
-            class="smrt-app-shell__sr-only"
-            type="radio"
-            name="theme-preset"
-            value={name}
-            checked={preset === name}
-            onchange={() => {
-              theme.setPreset(name);
-              onpick?.();
-            }}
-          />
-          <!-- A small mock of the app drawn with this preset's own tokens. -->
-          <span class="smrt-app-shell-appearance__mock" data-theme={name} data-color-scheme={resolved} aria-hidden="true">
-            <span class="smrt-app-shell-appearance__bar"></span>
-            <span class="smrt-app-shell-appearance__body">
-              <span class="smrt-app-shell-appearance__card">
-                <span class="smrt-app-shell-appearance__line"></span>
-                <span class="smrt-app-shell-appearance__line smrt-app-shell-appearance__line-short"></span>
-              </span>
-              <span class="smrt-app-shell-appearance__button"></span>
-            </span>
-          </span>
-          <span class="smrt-app-shell-appearance__name">{label}</span>
-        </label>
+        <div class="smrt-app-shell-appearance__tile" data-selected={preset === name}>
+          <ThemeThumbnail preset={name} colorScheme={resolved} />
+          <label class="smrt-app-shell-appearance__name">
+            <input
+              class="smrt-app-shell__sr-only"
+              type="radio"
+              name="theme-preset"
+              value={name}
+              checked={preset === name}
+              onchange={() => {
+                theme.setPreset(name);
+                onpick?.();
+              }}
+            />
+            {label}
+          </label>
+        </div>
       {/each}
     </div>
   </fieldset>
 
-  <fieldset class="smrt-app-shell-appearance__group" disabled={paletteFixed}>
-    <legend class="smrt-app-shell-appearance__legend">{t(ShellM['app_shell.appearance.colour'])}</legend>
+  <fieldset class="smrt-app-shell-appearance__group" disabled={paletteFixed} aria-labelledby={colourLabelId}>
+    <legend id={colourLabelId} class="smrt-app-shell-appearance__legend">{t(ShellM['app_shell.appearance.colour'])}</legend>
     <div class="smrt-app-shell-appearance__swatches">
       {#if !paletteFixed}
         <label class="smrt-app-shell-appearance__swatch" data-selected={!paletteFixed && onDefault} style:--smrt-app-shell-swatch={defaultColour}>
@@ -129,13 +146,14 @@ const resolved = $derived(theme.state.resolvedScheme);
             name="theme-palette"
             value=""
             checked={!paletteFixed && onDefault}
+            aria-describedby={paletteDefaultHelpId}
             onchange={() => {
               theme.clearPalette();
               onpick?.();
             }}
           />
-          <span class="smrt-app-shell-appearance__dot" data-theme={preset} data-color-scheme={resolved} aria-hidden="true"></span>
-          <span class="smrt-app-shell__sr-only">{t(ShellM['app_shell.appearance.colour_default'])}</span>
+          <span class="smrt-app-shell-appearance__dot" data-default data-theme={preset} data-color-scheme={resolved} aria-hidden="true"></span>
+          <span class="smrt-app-shell-appearance__swatch-name">{t(ShellM['app_shell.appearance.colour_default'])}</span>
         </label>
       {/if}
       {#each palettes as option (option.value)}
@@ -152,14 +170,46 @@ const resolved = $derived(theme.state.resolvedScheme);
             }}
           />
           <span class="smrt-app-shell-appearance__dot" aria-hidden="true"></span>
-          <span class="smrt-app-shell__sr-only">{option.label}</span>
+          <span class="smrt-app-shell-appearance__swatch-name">{paletteLabel(option)}</span>
         </label>
       {/each}
     </div>
     {#if paletteFixed}
-      <p class="smrt-app-shell__muted">{t(ShellM['app_shell.appearance.colour_fixed'])}</p>
+      <p class="smrt-app-shell__muted smrt-app-shell-appearance__palette-help">{t(ShellM['app_shell.appearance.colour_fixed'])}</p>
+    {:else}
+      <p id={paletteDefaultHelpId} class="smrt-app-shell__muted smrt-app-shell-appearance__palette-help">{t(ShellM['app_shell.appearance.colour_default_help'])}</p>
     {/if}
   </fieldset>
+  <div class="smrt-app-shell-appearance__segments">
+    <span id={densityLabelId} class="smrt-app-shell-appearance__legend">{densityLabel}</span>
+    <SegmentedControl
+      label={densityLabel}
+      labelledBy={densityLabelId}
+      value={theme.state.config.density ?? 'comfortable'}
+      options={densityOptions}
+      onvaluechange={(next) => {
+        if (!isAppearanceDensity(next)) return;
+        theme.updateConfig({ density: next });
+        onpick?.();
+      }}
+    />
+  </div>
+
+  <div class="smrt-app-shell-appearance__segments">
+    <span id={modeLabelId} class="smrt-app-shell-appearance__legend">{modeLabel}</span>
+    <SegmentedControl
+      iconOnly
+      tooltipPlacement="below"
+      label={modeLabel}
+      labelledBy={modeLabelId}
+      value={colorScheme}
+      options={schemeOptions}
+      onvaluechange={(next) => {
+        theme.setColorScheme(next as ColorScheme);
+        onpick?.();
+      }}
+    />
+  </div>
 </div>
 
 <style>
@@ -175,18 +225,31 @@ const resolved = $derived(theme.state.resolvedScheme);
     padding: 0;
     min-inline-size: 0;
   }
+  .smrt-app-shell-appearance__segments {
+    display: grid;
+    justify-items: start;
+    min-inline-size: 0;
+  }
   .smrt-app-shell-appearance__swatches {
     display: flex;
     flex-wrap: wrap;
     gap: var(--smrt-spacing-3);
   }
   .smrt-app-shell-appearance__swatch {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    inline-size: 2.75rem;
-    block-size: 2.75rem;
+    display: grid;
+    justify-items: center;
+    align-content: start;
+    gap: var(--smrt-spacing-2);
+    padding: var(--smrt-spacing-2);
+    min-inline-size: 2.75rem;
+    max-inline-size: 100%;
     cursor: pointer;
+  }
+  .smrt-app-shell-appearance__swatch-name {
+    overflow-wrap: anywhere;
+  }
+  .smrt-app-shell-appearance__palette-help {
+    margin-block: var(--smrt-spacing-2) 0;
   }
   .smrt-app-shell-appearance__dot {
     inline-size: 1.75rem;
@@ -194,42 +257,22 @@ const resolved = $derived(theme.state.resolvedScheme);
   }
   .smrt-app-shell-appearance__tiles {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(9rem, 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 11.125rem), 1fr));
     gap: var(--smrt-spacing-3);
   }
   .smrt-app-shell-appearance__tile {
+    position: relative;
     display: grid;
     gap: var(--smrt-spacing-2);
     padding: var(--smrt-spacing-2);
+  }
+  .smrt-app-shell-appearance__name {
     cursor: pointer;
   }
-  .smrt-app-shell-appearance__mock {
-    display: grid;
-    grid-template-rows: 0.75rem 1fr;
-    aspect-ratio: 4 / 3;
-    overflow: hidden;
-  }
-  .smrt-app-shell-appearance__body {
-    display: grid;
-    align-content: space-between;
-    gap: var(--smrt-spacing-2);
-    padding: var(--smrt-spacing-2);
-  }
-  .smrt-app-shell-appearance__card {
-    display: grid;
-    gap: var(--smrt-spacing-1);
-    padding: var(--smrt-spacing-2);
-  }
-  .smrt-app-shell-appearance__line {
-    block-size: 0.25rem;
-  }
-  .smrt-app-shell-appearance__line-short {
-    inline-size: 60%;
-  }
-  .smrt-app-shell-appearance__button {
-    justify-self: start;
-    inline-size: 2.5rem;
-    block-size: 0.875rem;
+  .smrt-app-shell-appearance__name::before {
+    content: '';
+    position: absolute;
+    inset: 0;
   }
   .smrt-app-shell-appearance__legend {
     padding: 0;
@@ -250,18 +293,33 @@ const resolved = $derived(theme.state.resolvedScheme);
     border-radius: var(--smrt-radius-full);
     background: var(--smrt-app-shell-swatch, var(--smrt-color-primary));
   }
+  .smrt-app-shell-appearance__dot[data-default] {
+    background-image: linear-gradient(
+      135deg,
+      var(--smrt-app-shell-swatch, var(--smrt-color-primary)) 50%,
+      var(--smrt-color-surface-container-highest) 50%
+    );
+  }
   .smrt-app-shell-appearance__swatch {
-    border: 0.125rem solid transparent;
-    border-radius: var(--smrt-radius-full);
+    color: var(--smrt-color-on-surface);
+    border-radius: var(--smrt-radius-medium);
   }
-  .smrt-app-shell-appearance__swatch[data-selected='true'] {
-    border-color: var(--smrt-color-on-surface);
+  .smrt-app-shell-appearance__swatch-name {
+    font-size: var(--smrt-typography-label-medium-size);
+    text-align: center;
   }
-  .smrt-app-shell-appearance__swatch:has(:focus-visible) {
-    outline: medium solid var(--smrt-color-primary);
+  .smrt-app-shell-appearance__swatch[data-selected='true'] .smrt-app-shell-appearance__dot {
+    outline: 0.125rem solid var(--smrt-color-on-surface);
     outline-offset: 0.125rem;
   }
+  .smrt-app-shell-appearance__swatch:has(:focus-visible) {
+    outline: var(--smrt-focus-ring-width) solid var(--smrt-focus-ring-color);
+    outline-offset: var(--smrt-focus-ring-offset);
+  }
   fieldset:disabled .smrt-app-shell-appearance__swatch {
+    color: var(--smrt-color-on-surface-variant);
+  }
+  fieldset:disabled .smrt-app-shell-appearance__dot {
     opacity: 0.38;
   }
   .smrt-app-shell-appearance__tile {
@@ -278,27 +336,6 @@ const resolved = $derived(theme.state.resolvedScheme);
   .smrt-app-shell-appearance__tile:has(:focus-visible) {
     outline: var(--smrt-focus-ring-width) solid var(--smrt-focus-ring-color);
     outline-offset: var(--smrt-focus-ring-offset);
-  }
-  .smrt-app-shell-appearance__mock {
-    border: thin solid var(--smrt-color-outline-variant);
-    border-radius: var(--smrt-radius-sm);
-    background: var(--smrt-color-background);
-  }
-  .smrt-app-shell-appearance__bar {
-    background: var(--smrt-color-surface-container-high);
-  }
-  .smrt-app-shell-appearance__card {
-    border-radius: var(--smrt-radius-sm);
-    background: var(--smrt-color-surface);
-  }
-  .smrt-app-shell-appearance__line {
-    border-radius: var(--smrt-radius-full);
-    background: var(--smrt-color-on-surface-variant);
-    opacity: 0.6;
-  }
-  .smrt-app-shell-appearance__button {
-    border-radius: var(--smrt-radius-sm);
-    background: var(--smrt-color-primary);
   }
   .smrt-app-shell-appearance__name {
     text-align: center;

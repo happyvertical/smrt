@@ -31,7 +31,10 @@ import { isTransactionHandle } from '@happyvertical/sql';
 import { loadEnvConfig } from '@happyvertical/utils';
 import { SYNC_THROTTLE_MS } from '../constants';
 import { issueIncorporateFeedbackPrompt } from '../prompts';
-import { hasRepositoryClientScope } from '../repository-client-scope';
+import {
+  callRepositoryProvider,
+  hasRepositoryClientScope,
+} from '../repository-client-scope';
 import type {
   IncorporateFeedbackOptions,
   IncorporateFeedbackResult,
@@ -40,7 +43,14 @@ import type {
   SyncOptions,
 } from '../types';
 import type { Comment } from './Comment';
-import type { Repository } from './Repository';
+import {
+  assertLiveRepositoryClientTarget,
+  buildRepositoryClientCacheKey,
+  type Repository,
+  RepositoryRemoteCreateReconciliationError,
+  resolveRepositoryWebUrl,
+  runActivePersistenceSaveGuards,
+} from './Repository';
 import { hasTenantOwner, loadTenantRepository } from './work-item-ownership';
 
 /**
@@ -150,6 +160,8 @@ export interface RepositoryDiscussionOptions extends SmrtObjectOptions {
   synthesisCount?: number;
   tenantId?: string | null;
 }
+
+type DiscussionProviderCall = <T>(operation: () => Promise<T>) => Promise<T>;
 
 interface DiscussionMutationTarget {
   id: string;
@@ -303,6 +315,7 @@ export abstract class RepositoryDiscussion extends SmrtObject {
 
   #storedRepository?: boolean;
   #mutationTarget?: DiscussionMutationTarget;
+  #providerTargetGuard?: () => void;
 
   override async initialize(): Promise<this> {
     await super.initialize();
@@ -350,6 +363,15 @@ export abstract class RepositoryDiscussion extends SmrtObject {
   ): Record<string, unknown> {
     this.assertMutationTarget();
     return super.transformJSON(data);
+  }
+
+  protected override normalizePersistenceData(
+    data: Readonly<Record<string, unknown>>,
+  ): Record<string, unknown> | undefined {
+    this.assertMutationTarget();
+    this.#providerTargetGuard?.();
+    runActivePersistenceSaveGuards(this, data);
+    return super.normalizePersistenceData(data);
   }
 
   private async readStoredRepository(
@@ -437,7 +459,9 @@ export abstract class RepositoryDiscussion extends SmrtObject {
     return tenant;
   }
 
-  private async requireMutationTarget(): Promise<DiscussionMutationTarget> {
+  private async requireMutationTarget(
+    checkRevision = true,
+  ): Promise<DiscussionMutationTarget> {
     const tenantId = requireTenantId();
     if (!this.isPersisted || !this.id || !this.updated_at) {
       throw new TypeError('Save the discussion before running a mutation.');
@@ -470,6 +494,7 @@ export abstract class RepositoryDiscussion extends SmrtObject {
         'RUNTIME_REVISION_CONFLICT',
       );
     }
+    if (!checkRevision) return target;
     const revision = new Date(target.revision).getTime();
     if (
       !stored.updated_at ||
@@ -493,23 +518,31 @@ export abstract class RepositoryDiscussion extends SmrtObject {
   }
 
   protected async withProviderMutation<T>(
-    operation: (client: IRepository, number: number) => Promise<T>,
+    operation: (
+      client: IRepository,
+      number: number,
+      call: DiscussionProviderCall,
+    ) => Promise<T>,
   ): Promise<T> {
-    return this.withDiscussionMutation((client, number) => {
+    return this.withDiscussionMutation((client, number, call) => {
       if (!client)
         throw new Error(
           'Issue is not backed by a repository (no repositoryId)',
         );
-      return operation(client, number);
+      return operation(client, number, call);
     });
   }
 
   private async withDiscussionMutation<T>(
-    operation: (client: IRepository | undefined, number: number) => Promise<T>,
+    operation: (
+      client: IRepository | undefined,
+      number: number,
+      call: DiscussionProviderCall,
+    ) => Promise<T>,
   ): Promise<T> {
     if (!this.isPersisted && !this.repositoryId) {
       this.requireInsertOnSave({ preserveDerivedSlug: true });
-      return operation(undefined, this.number);
+      return operation(undefined, this.number, (call) => call());
     }
 
     let restore: (() => void) | undefined;
@@ -521,19 +554,37 @@ export abstract class RepositoryDiscussion extends SmrtObject {
           try {
             bound.assertMutationTarget();
             let client: IRepository | undefined;
+            let providerCall: DiscussionProviderCall = (call) => call();
             if (target.repositoryId) {
               restore = await bound.claimProviderMutation(target.revision);
               const repository = await loadTenantRepository(
                 bound.db,
                 target.repositoryId,
               );
-              client = await repository.getClient();
+              const expectedKey = buildRepositoryClientCacheKey(repository);
+              const providerClient = await repository.getClient();
+              client = providerClient;
+              const assertProviderTarget = () => {
+                bound.assertMutationTarget();
+                assertLiveRepositoryClientTarget(
+                  repository,
+                  expectedKey,
+                  providerClient,
+                );
+              };
+              bound.#providerTargetGuard = assertProviderTarget;
+              providerCall = async (call) => {
+                assertProviderTarget();
+                return callRepositoryProvider(repository.providerType, call);
+              };
             }
             bound.assertMutationTarget();
-            const result = await operation(client, target.number);
+            const result = await operation(client, target.number, providerCall);
             bound.assertMutationTarget();
+            bound.#providerTargetGuard?.();
             return result;
           } finally {
+            bound.#providerTargetGuard = undefined;
             bound.#mutationTarget = undefined;
           }
         },
@@ -551,47 +602,66 @@ export abstract class RepositoryDiscussion extends SmrtObject {
    * @throws if the issue is not repository-backed (check {@link hasRepository})
    */
   async getRepository(): Promise<Repository> {
-    if (this._repository) {
-      return this._repository;
-    }
-
-    if (!this.repositoryId) {
+    const repositoryId = this.repositoryId;
+    if (!repositoryId) {
+      this.clearCache();
       throw new Error('Issue is not backed by a repository (no repositoryId)');
     }
-
+    if (this._repository?.id === repositoryId) return this._repository;
+    this.clearCache();
     const { RepositoryCollection } = await import(
       '../collections/Repositories'
     );
     const collection = await RepositoryCollection.create(this.options);
-    const repo = await collection.get({ id: this.repositoryId });
-    if (this.tenantId && repo?.tenantId !== this.tenantId) {
+    const repository = await collection.get({ id: repositoryId });
+    if (this.tenantId && repository?.tenantId !== this.tenantId) {
       throw new Error('The repository does not belong to this tenant');
     }
-
-    if (!repo) {
-      throw new Error(`Repository ${this.repositoryId} not found`);
-    }
-
-    this._repository = repo;
-    return repo;
+    if (!repository) throw new Error(`Repository ${repositoryId} not found`);
+    if (this.repositoryId !== repositoryId) return this.getRepository();
+    this._repository = repository;
+    return repository;
   }
 
   /**
    * Get the repository client for API operations
    */
   async getClient(): Promise<IRepository> {
-    // Scoped credentials are request-only. Never reuse an ambient cached
-    // client in a scoped request, and never retain the scoped client after it.
-    if (!hasRepositoryClientScope() && this._client) {
-      return this._client;
+    const repositoryId = this.repositoryId;
+    const repository = await this.getRepository();
+    const client = await repository.getClient();
+    if (this.repositoryId !== repositoryId || repository.id !== repositoryId) {
+      this._client = undefined;
+      return this.getClient();
     }
-
-    const repo = await this.getRepository();
-    const client = await repo.getClient();
-    if (!hasRepositoryClientScope()) {
-      this._client = client;
-    }
+    if (!hasRepositoryClientScope()) this._client = client;
     return client;
+  }
+
+  protected async withProviderRead<T>(
+    operation: (client: IRepository, number: number) => Promise<T>,
+    target?: DiscussionMutationTarget,
+  ): Promise<T> {
+    const discussion = target ?? (await this.requireMutationTarget(false));
+    if (!discussion.repositoryId) {
+      throw new Error('Issue is not backed by a repository (no repositoryId)');
+    }
+    const repository = await loadTenantRepository(
+      this.db,
+      discussion.repositoryId,
+    );
+    const key = buildRepositoryClientCacheKey(repository);
+    const client = await repository.getClient();
+    const assertTarget = () => {
+      this.assertMutationTarget(discussion);
+      assertLiveRepositoryClientTarget(repository, key, client);
+    };
+    assertTarget();
+    const result = await callRepositoryProvider(repository.providerType, () =>
+      operation(client, discussion.number),
+    );
+    assertTarget();
+    return result;
   }
 
   /**
@@ -620,9 +690,9 @@ export abstract class RepositoryDiscussion extends SmrtObject {
       return this;
     }
 
-    return this.withDiscussionMutation(async (client, number) => {
+    return this.withDiscussionMutation(async (client, number, call) => {
       if (!client) return this;
-      const issueData = await client.getIssue(number);
+      const issueData = await call(() => client.getIssue(number));
 
       // Update fields from remote
       this.nodeId = issueData.id;
@@ -653,14 +723,16 @@ export abstract class RepositoryDiscussion extends SmrtObject {
       return await collection.list({ where: this.commentOwner() });
     }
 
-    return this.getProviderComments(await this.getClient(), this.number);
+    return this.getProviderComments();
   }
 
   private async getProviderComments(
-    client: IRepository,
-    number: number,
+    target?: DiscussionMutationTarget,
   ): Promise<Comment[]> {
-    const comments: SDKComment[] = await client.listComments(number);
+    const comments: SDKComment[] = await this.withProviderRead(
+      (client, number) => client.listComments(number),
+      target,
+    );
 
     const { Comment: CommentClass } = await import('./Comment');
     return comments.map(
@@ -696,7 +768,7 @@ export abstract class RepositoryDiscussion extends SmrtObject {
       throw new TypeError('Save the comment owner before adding a comment.');
     }
     const owner = this.commentOwner();
-    return this.withDiscussionMutation(async (client, number) => {
+    return this.withDiscussionMutation(async (client, number, call) => {
       if (!client) {
         const now = new Date();
         return this.persistComment({
@@ -707,17 +779,26 @@ export abstract class RepositoryDiscussion extends SmrtObject {
           updatedAt: now,
         });
       }
-      const created = await client.addComment(number, body);
-      return this.persistComment({
-        ...owner,
-        tenantId,
-        commentId: created.id,
-        body: created.body,
-        author: created.author.login,
-        createdAt: created.createdAt,
-        updatedAt: created.updatedAt,
-        url: created.url,
-      });
+      const created = await call(() => client.addComment(number, body));
+      try {
+        return await this.persistComment({
+          ...owner,
+          tenantId,
+          commentId: created.id,
+          body: created.body,
+          author: created.author.login,
+          createdAt: created.createdAt,
+          updatedAt: created.updatedAt,
+          url: created.url,
+        });
+      } catch (cause) {
+        throw new RepositoryRemoteCreateReconciliationError({
+          operation: 'addComment',
+          remoteId: created.id,
+          remoteResult: created,
+          cause,
+        });
+      }
     });
   }
 
@@ -760,16 +841,9 @@ export abstract class RepositoryDiscussion extends SmrtObject {
       options.apply && (this.id || this.repositoryId)
         ? await this.requireMutationTarget()
         : undefined;
-    const repository = target?.repositoryId
-      ? await loadTenantRepository(this.db, target.repositoryId)
-      : undefined;
-    const comments =
-      target && repository
-        ? await this.getProviderComments(
-            await repository.getClient(),
-            target.number,
-          )
-        : await this.getComments();
+    const comments = target?.repositoryId
+      ? await this.getProviderComments(target)
+      : await this.getComments();
 
     // Filter comments by date if specified
     let relevantComments = comments;
@@ -839,8 +913,9 @@ export abstract class RepositoryDiscussion extends SmrtObject {
 
     // Apply changes if requested
     if (options.apply) {
-      await this.withDiscussionMutation(async (client, number) => {
-        if (client) await client.updateIssue(number, { body: synthesized });
+      await this.withDiscussionMutation(async (client, number, call) => {
+        if (client)
+          await call(() => client.updateIssue(number, { body: synthesized }));
         if (this.synthesisCount === 0) this.originalBody = this.body;
         this.body = synthesized;
         this.synthesisCount++;
@@ -996,8 +1071,11 @@ export abstract class RepositoryDiscussion extends SmrtObject {
       };
     }
 
-    await this.withDiscussionMutation(async (client, number) => {
-      if (client) await client.updateIssue(number, { body: this.originalBody });
+    await this.withDiscussionMutation(async (client, number, call) => {
+      if (client)
+        await call(() =>
+          client.updateIssue(number, { body: this.originalBody }),
+        );
       this.body = this.originalBody;
       this.originalBody = '';
       this.synthesisCount = 0;
@@ -1134,8 +1212,8 @@ export abstract class RepositoryDiscussion extends SmrtObject {
    * Close this issue
    */
   async close(): Promise<void> {
-    await this.withDiscussionMutation(async (client, number) => {
-      await client?.closeIssue(number);
+    await this.withDiscussionMutation(async (client, number, call) => {
+      if (client) await call(() => client.closeIssue(number));
       this.state = 'closed';
       this.lastSyncedAt = new Date();
       await this.save();
@@ -1148,8 +1226,8 @@ export abstract class RepositoryDiscussion extends SmrtObject {
    * @param labels - Label names to add
    */
   async addLabels(labels: string[]): Promise<void> {
-    await this.withDiscussionMutation(async (client, number) => {
-      await client?.addLabels(number, labels);
+    await this.withDiscussionMutation(async (client, number, call) => {
+      if (client) await call(() => client.addLabels(number, labels));
       this.labels = [...new Set([...this.labels, ...labels])];
       await this.save();
     });
@@ -1161,8 +1239,8 @@ export abstract class RepositoryDiscussion extends SmrtObject {
    * @param label - Label name to remove
    */
   async removeLabel(label: string): Promise<void> {
-    await this.withDiscussionMutation(async (client, number) => {
-      await client?.removeLabel(number, label);
+    await this.withDiscussionMutation(async (client, number, call) => {
+      if (client) await call(() => client.removeLabel(number, label));
       this.labels = this.labels.filter((l) => l !== label);
       await this.save();
     });
@@ -1174,8 +1252,8 @@ export abstract class RepositoryDiscussion extends SmrtObject {
    * @param assignees - User logins to assign
    */
   async assign(assignees: string[]): Promise<void> {
-    await this.withDiscussionMutation(async (client, number) => {
-      await client?.assignIssue(number, assignees);
+    await this.withDiscussionMutation(async (client, number, call) => {
+      if (client) await call(() => client.assignIssue(number, assignees));
       this.assignees = [...new Set([...this.assignees, ...assignees])];
       await this.save();
     });
@@ -1186,8 +1264,9 @@ export abstract class RepositoryDiscussion extends SmrtObject {
    */
   getUrl(): string {
     const repo = this._repository;
-    if (repo) {
-      return `https://github.com/${repo.owner}/${repo.name}/issues/${this.number}`;
+    if (repo && this.repositoryId && repo.id === this.repositoryId) {
+      const webUrl = resolveRepositoryWebUrl(repo);
+      return webUrl ? `${webUrl}/issues/${this.number}` : '';
     }
     return '';
   }

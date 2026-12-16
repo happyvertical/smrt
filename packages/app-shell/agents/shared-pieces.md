@@ -119,6 +119,11 @@ model preference and composer refresh. DOM expectations retain real ready status
 and assert the shared order instead of the superseded settings-only disclosure.
 Codex containment is owned by inference (`agents/engines.md`), never a shell shim.
 
+The app shell's `src/lib/ui/ui.css` gives its page wrappers and direct
+`ShellSettingsPage` routes a centered 64rem column with the theme's
+`--smrt-spacing-lg` gutter. The column shrinks within the main region as the
+viewport narrows or side panels open.
+
 `pnpm test` first runs `svelte-kit sync`: the DOM suite needs the generated
 `$app/tsconfig` tooling package and route types even when Turbo restores only
 built output. A cold

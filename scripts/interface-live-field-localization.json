@@ -763,7 +763,7 @@
       "field": "assignees",
       "type": "json",
       "sourcePath": "packages/projects/src/models/PullRequest.ts",
-      "sourceSha256": "e44643a5b18ea1026aee542d2900705689d668c7579ff447b98692c0a2001016",
+      "sourceSha256": "68379d78835533f2ec66f0ba5f4fd7c5c8980272b1fbc60c98462b8b160d8092",
       "labelKey": "projects.fields.PullRequest.assignees.label",
       "description": "The people working on it.",
       "helpKey": "projects.fields.PullRequest.assignees.description"
@@ -774,7 +774,7 @@
       "field": "author",
       "type": "text",
       "sourcePath": "packages/projects/src/models/PullRequest.ts",
-      "sourceSha256": "e44643a5b18ea1026aee542d2900705689d668c7579ff447b98692c0a2001016",
+      "sourceSha256": "68379d78835533f2ec66f0ba5f4fd7c5c8980272b1fbc60c98462b8b160d8092",
       "labelKey": "projects.fields.PullRequest.author.label",
       "description": "Who raised the issue.",
       "helpKey": "projects.fields.PullRequest.author.description"
@@ -785,7 +785,7 @@
       "field": "body",
       "type": "text",
       "sourcePath": "packages/projects/src/models/PullRequest.ts",
-      "sourceSha256": "e44643a5b18ea1026aee542d2900705689d668c7579ff447b98692c0a2001016",
+      "sourceSha256": "68379d78835533f2ec66f0ba5f4fd7c5c8980272b1fbc60c98462b8b160d8092",
       "labelKey": "projects.fields.PullRequest.body.label",
       "description": "The full description.",
       "helpKey": "projects.fields.PullRequest.body.description"
@@ -796,7 +796,7 @@
       "field": "commentsCount",
       "type": "integer",
       "sourcePath": "packages/projects/src/models/PullRequest.ts",
-      "sourceSha256": "e44643a5b18ea1026aee542d2900705689d668c7579ff447b98692c0a2001016",
+      "sourceSha256": "68379d78835533f2ec66f0ba5f4fd7c5c8980272b1fbc60c98462b8b160d8092",
       "labelKey": "projects.fields.PullRequest.commentsCount.label",
       "description": null,
       "helpKey": null
@@ -807,7 +807,7 @@
       "field": "labels",
       "type": "json",
       "sourcePath": "packages/projects/src/models/PullRequest.ts",
-      "sourceSha256": "e44643a5b18ea1026aee542d2900705689d668c7579ff447b98692c0a2001016",
+      "sourceSha256": "68379d78835533f2ec66f0ba5f4fd7c5c8980272b1fbc60c98462b8b160d8092",
       "labelKey": "projects.fields.PullRequest.labels.label",
       "description": "The labels attached to the issue.",
       "helpKey": "projects.fields.PullRequest.labels.description"
@@ -818,7 +818,7 @@
       "field": "lastSyncedAt",
       "type": "datetime",
       "sourcePath": "packages/projects/src/models/PullRequest.ts",
-      "sourceSha256": "e44643a5b18ea1026aee542d2900705689d668c7579ff447b98692c0a2001016",
+      "sourceSha256": "68379d78835533f2ec66f0ba5f4fd7c5c8980272b1fbc60c98462b8b160d8092",
       "labelKey": "projects.fields.PullRequest.lastSyncedAt.label",
       "description": null,
       "helpKey": null
@@ -829,7 +829,7 @@
       "field": "nodeId",
       "type": "text",
       "sourcePath": "packages/projects/src/models/PullRequest.ts",
-      "sourceSha256": "e44643a5b18ea1026aee542d2900705689d668c7579ff447b98692c0a2001016",
+      "sourceSha256": "68379d78835533f2ec66f0ba5f4fd7c5c8980272b1fbc60c98462b8b160d8092",
       "labelKey": "projects.fields.PullRequest.nodeId.label",
       "description": null,
       "helpKey": null
@@ -840,7 +840,7 @@
       "field": "number",
       "type": "integer",
       "sourcePath": "packages/projects/src/models/PullRequest.ts",
-      "sourceSha256": "e44643a5b18ea1026aee542d2900705689d668c7579ff447b98692c0a2001016",
+      "sourceSha256": "68379d78835533f2ec66f0ba5f4fd7c5c8980272b1fbc60c98462b8b160d8092",
       "labelKey": "projects.fields.PullRequest.number.label",
       "description": null,
       "helpKey": null
@@ -851,7 +851,7 @@
       "field": "originalBody",
       "type": "text",
       "sourcePath": "packages/projects/src/models/PullRequest.ts",
-      "sourceSha256": "e44643a5b18ea1026aee542d2900705689d668c7579ff447b98692c0a2001016",
+      "sourceSha256": "68379d78835533f2ec66f0ba5f4fd7c5c8980272b1fbc60c98462b8b160d8092",
       "labelKey": "projects.fields.PullRequest.originalBody.label",
       "description": null,
       "helpKey": null
@@ -862,7 +862,7 @@
       "field": "projectId",
       "type": "foreignKey",
       "sourcePath": "packages/projects/src/models/PullRequest.ts",
-      "sourceSha256": "e44643a5b18ea1026aee542d2900705689d668c7579ff447b98692c0a2001016",
+      "sourceSha256": "68379d78835533f2ec66f0ba5f4fd7c5c8980272b1fbc60c98462b8b160d8092",
       "labelKey": "projects.fields.PullRequest.projectId.label",
       "description": "The project this issue belongs to.",
       "helpKey": "projects.fields.PullRequest.projectId.description"
@@ -873,7 +873,7 @@
       "field": "repositoryId",
       "type": "foreignKey",
       "sourcePath": "packages/projects/src/models/PullRequest.ts",
-      "sourceSha256": "e44643a5b18ea1026aee542d2900705689d668c7579ff447b98692c0a2001016",
+      "sourceSha256": "68379d78835533f2ec66f0ba5f4fd7c5c8980272b1fbc60c98462b8b160d8092",
       "labelKey": "projects.fields.PullRequest.repositoryId.label",
       "description": null,
       "helpKey": null
@@ -884,7 +884,7 @@
       "field": "state",
       "type": "text",
       "sourcePath": "packages/projects/src/models/PullRequest.ts",
-      "sourceSha256": "e44643a5b18ea1026aee542d2900705689d668c7579ff447b98692c0a2001016",
+      "sourceSha256": "68379d78835533f2ec66f0ba5f4fd7c5c8980272b1fbc60c98462b8b160d8092",
       "labelKey": "projects.fields.PullRequest.state.label",
       "description": "open or closed.",
       "helpKey": "projects.fields.PullRequest.state.description"
@@ -895,7 +895,7 @@
       "field": "synthesisCount",
       "type": "integer",
       "sourcePath": "packages/projects/src/models/PullRequest.ts",
-      "sourceSha256": "e44643a5b18ea1026aee542d2900705689d668c7579ff447b98692c0a2001016",
+      "sourceSha256": "68379d78835533f2ec66f0ba5f4fd7c5c8980272b1fbc60c98462b8b160d8092",
       "labelKey": "projects.fields.PullRequest.synthesisCount.label",
       "description": null,
       "helpKey": null
@@ -906,7 +906,7 @@
       "field": "title",
       "type": "text",
       "sourcePath": "packages/projects/src/models/PullRequest.ts",
-      "sourceSha256": "e44643a5b18ea1026aee542d2900705689d668c7579ff447b98692c0a2001016",
+      "sourceSha256": "68379d78835533f2ec66f0ba5f4fd7c5c8980272b1fbc60c98462b8b160d8092",
       "labelKey": "projects.fields.PullRequest.title.label",
       "description": "A short summary of the issue.",
       "helpKey": "projects.fields.PullRequest.title.description"

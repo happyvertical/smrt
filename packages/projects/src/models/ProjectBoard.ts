@@ -10,14 +10,17 @@ import {
 } from '@happyvertical/smrt-core';
 import {
   getCurrentTenant,
+  isSystemContext,
   TenantScoped,
   tenantId,
 } from '@happyvertical/smrt-tenancy';
 import { SYNC_THROTTLE_MS } from '../constants';
 import { assertProjectTenant } from '../project-scope.js';
+import { assertProviderTenantContext } from '../repository-client-scope';
 import type {
   IProject,
   ItemFilters,
+  ProjectConfig,
   ProjectField,
   ProjectItem,
   ProjectProviderType,
@@ -27,6 +30,283 @@ import type {
 } from '../types';
 import type { Issue } from './Issue';
 import type { PullRequest } from './PullRequest';
+import {
+  buildRepositoryClientCacheKey,
+  type Repository,
+  runActivePersistenceSaveGuards,
+  runSerializedProviderSync,
+  runWithPersistenceSaveGuard,
+} from './Repository';
+
+const SDK_PROJECT_CLIENT_PROVIDERS: ReadonlySet<ProjectConfig['type']> =
+  new Set(['github', 'jira', 'linear', 'zenhub']);
+
+const cachedBoardClientKeys = new WeakMap<ProjectBoard, string>();
+
+export function isSdkProjectClientProvider(
+  provider: ProjectProviderType,
+): provider is ProjectConfig['type'] {
+  return SDK_PROJECT_CLIENT_PROVIDERS.has(provider as ProjectConfig['type']);
+}
+
+function buildBoardClientCacheKey(board: ProjectBoard): string {
+  return JSON.stringify([
+    board.providerType,
+    board.tenantId,
+    board.projectId,
+    board.providerProjectId,
+    board.tokenConfigKey,
+    board.statusFieldId,
+    board.statusOptions,
+  ]);
+}
+
+function assertLiveBoardClientTarget(
+  board: ProjectBoard,
+  expectedKey: string,
+  expectedClient?: IProject,
+): void {
+  assertProviderTenantContext(board.tenantId);
+  if (!isSdkProjectClientProvider(board.providerType)) {
+    board.clearClient();
+    throw new Error(
+      `Project board client operations are not supported for provider '${board.providerType}'.`,
+    );
+  }
+
+  if (
+    buildBoardClientCacheKey(board) !== expectedKey ||
+    (expectedClient !== undefined &&
+      cachedBoardClientKeys.get(board) !== expectedKey)
+  ) {
+    board.clearClient();
+    throw new Error(
+      'Project provider or identity changed while operation was in progress.',
+    );
+  }
+}
+
+async function runWithLiveBoardClient<T, R = T>(
+  board: ProjectBoard,
+  operation: (client: IProject) => Promise<T>,
+  onSuccess?: (result: T) => R | Promise<R>,
+): Promise<R> {
+  const priorId = board.id;
+  const priorSlug = board.slug;
+  const expectedExistingId = board.id || undefined;
+  const expectedProviderType = board.providerType;
+  const expectedProjectId = board.projectId;
+  const expectedProviderProjectId = board.providerProjectId;
+  const expectedTokenConfigKey = board.tokenConfigKey;
+  const expectedTenantId = board.tenantId ?? null;
+  const expectedKey = buildBoardClientCacheKey(board);
+  const client = await board.getClient();
+  if ((board.id || undefined) !== expectedExistingId) {
+    throw new Error(
+      'Project provider or identity changed while operation was in progress.',
+    );
+  }
+  assertLiveBoardClientTarget(board, expectedKey, client);
+  const result = await operation(client);
+  if ((board.id || undefined) !== expectedExistingId) {
+    throw new Error(
+      'Project provider or identity changed while operation was in progress.',
+    );
+  }
+  assertLiveBoardClientTarget(board, expectedKey, client);
+  if (onSuccess) {
+    try {
+      return await runWithPersistenceSaveGuard(
+        board,
+        (rowData) => {
+          if (expectedExistingId !== undefined) {
+            if (
+              board.id !== expectedExistingId ||
+              rowData.id !== expectedExistingId
+            ) {
+              throw new Error(
+                'Project provider or identity changed while operation was in progress.',
+              );
+            }
+          } else if (
+            typeof board.id !== 'string' ||
+            board.id.length === 0 ||
+            rowData.id !== board.id
+          ) {
+            throw new Error(
+              'Project provider or identity changed while operation was in progress.',
+            );
+          }
+          assertLiveBoardClientTarget(board, expectedKey, client);
+          if (
+            rowData.provider_type !== expectedProviderType ||
+            rowData.project_id !== expectedProjectId ||
+            rowData.provider_project_id !== expectedProviderProjectId ||
+            rowData.token_config_key !== expectedTokenConfigKey ||
+            (rowData.tenant_id ?? null) !== expectedTenantId
+          ) {
+            throw new Error(
+              'Project provider or identity changed while operation was in progress.',
+            );
+          }
+        },
+        async () => onSuccess(result),
+      );
+    } catch (error) {
+      if (expectedExistingId === undefined && !board.isPersisted) {
+        board.id = priorId;
+        board.slug = priorSlug;
+      }
+      throw error;
+    }
+  }
+  return result as unknown as R;
+}
+
+interface CheckedBoardItemSnapshot {
+  nodeId: string;
+  itemTenantId: string | null;
+  hasRepository: boolean;
+  repositoryId: string;
+  repository: Repository | null;
+  repositoryKey: string | null;
+}
+
+function assertBoardItemTenantAccess(
+  board: ProjectBoard,
+  item: Issue | PullRequest,
+  repository: Repository | null,
+): void {
+  if (isSystemContext()) {
+    return;
+  }
+
+  const boardTenantId = board.tenantId ?? null;
+  const itemTenantId = item.tenantId ?? null;
+  const repositoryTenantId = repository?.tenantId ?? null;
+
+  assertProviderTenantContext(boardTenantId);
+  assertProviderTenantContext(itemTenantId);
+  if (repository) {
+    assertProviderTenantContext(repositoryTenantId);
+  }
+
+  if (
+    (boardTenantId === null &&
+      (itemTenantId !== null || repositoryTenantId !== null)) ||
+    (boardTenantId !== null &&
+      ((itemTenantId !== null && itemTenantId !== boardTenantId) ||
+        (repositoryTenantId !== null && repositoryTenantId !== boardTenantId)))
+  ) {
+    throw new Error(
+      'Project item or repository does not match the project tenant.',
+    );
+  }
+
+  if (
+    itemTenantId !== null &&
+    repositoryTenantId !== null &&
+    itemTenantId !== repositoryTenantId
+  ) {
+    throw new Error('Project item does not match its repository tenant.');
+  }
+}
+
+async function captureCompatibleBoardItem(
+  board: ProjectBoard,
+  item: Issue | PullRequest,
+  options: { requireNodeId?: boolean } = {},
+): Promise<CheckedBoardItemSnapshot> {
+  const nodeId = item.nodeId || '';
+  if (options.requireNodeId && !nodeId) {
+    throw new Error('Item must have a nodeId (sync the item first)');
+  }
+
+  const itemTenantId = item.tenantId ?? null;
+  assertBoardItemTenantAccess(board, item, null);
+
+  const hasRepo =
+    typeof item.hasRepository === 'function' && item.hasRepository();
+  if (!hasRepo) {
+    return {
+      nodeId,
+      itemTenantId,
+      hasRepository: false,
+      repositoryId: item.repositoryId || '',
+      repository: null,
+      repositoryKey: null,
+    };
+  }
+
+  const expectedRepositoryId = item.repositoryId;
+  const repository = await item.getRepository();
+  if (
+    !item.repositoryId ||
+    item.repositoryId !== expectedRepositoryId ||
+    repository.id !== item.repositoryId ||
+    (item.nodeId || '') !== nodeId ||
+    (item.tenantId ?? null) !== itemTenantId
+  ) {
+    throw new Error(
+      'Project item repository or identity changed while board operation was in progress.',
+    );
+  }
+  assertBoardItemTenantAccess(board, item, repository);
+  if ((repository.providerType as string) !== (board.providerType as string)) {
+    throw new Error(
+      `Project board provider '${board.providerType}' does not support items from '${repository.providerType}' repositories.`,
+    );
+  }
+
+  return {
+    nodeId,
+    itemTenantId,
+    hasRepository: true,
+    repositoryId: expectedRepositoryId,
+    repository,
+    repositoryKey: buildRepositoryClientCacheKey(repository),
+  };
+}
+
+function assertUnchangedBoardItem(
+  board: ProjectBoard,
+  item: Issue | PullRequest,
+  snapshot: CheckedBoardItemSnapshot,
+): void {
+  const currentHasRepo =
+    typeof item.hasRepository === 'function' && item.hasRepository();
+  if (
+    (item.nodeId || '') !== snapshot.nodeId ||
+    (item.tenantId ?? null) !== snapshot.itemTenantId ||
+    currentHasRepo !== snapshot.hasRepository ||
+    (item.repositoryId || '') !== snapshot.repositoryId
+  ) {
+    throw new Error(
+      'Project item repository or identity changed while board operation was in progress.',
+    );
+  }
+
+  assertBoardItemTenantAccess(board, item, snapshot.repository);
+
+  if (snapshot.repository) {
+    if (
+      (snapshot.repository.providerType as string) !==
+      (board.providerType as string)
+    ) {
+      throw new Error(
+        `Project board provider '${board.providerType}' does not support items from '${snapshot.repository.providerType}' repositories.`,
+      );
+    }
+    if (
+      buildRepositoryClientCacheKey(snapshot.repository) !==
+      snapshot.repositoryKey
+    ) {
+      throw new Error(
+        'Project item repository or identity changed while board operation was in progress.',
+      );
+    }
+  }
+}
 
 export interface ProjectBoardOptions extends SmrtObjectOptions {
   projectId?: string;
@@ -138,6 +418,11 @@ export class ProjectBoard extends SmrtObject {
    */
   private _client?: IProject;
   #binding?: { projectId: string; tenantId: string | null };
+  #activeSaveOwners: Array<{
+    projectId: string;
+    tenantId: string | null;
+    installed?: { projectId: string; tenantId: string | null };
+  }> = [];
 
   constructor(options: ProjectBoardOptions = {}) {
     super(options);
@@ -153,6 +438,8 @@ export class ProjectBoard extends SmrtObject {
       this.providerType = options.providerType;
     if (options.tokenConfigKey !== undefined)
       this.tokenConfigKey = options.tokenConfigKey;
+    else if (this.providerType === 'forgejo')
+      this.tokenConfigKey = 'FORGEJO_TOKEN';
     if (options.statuses !== undefined) this.statuses = options.statuses;
     if (options.fields !== undefined) this.fields = options.fields;
     if (options.statusFieldId !== undefined)
@@ -195,24 +482,64 @@ export class ProjectBoard extends SmrtObject {
 
   /** Persist board metadata only under the owning project's tenant. */
   override async save(options: SmrtSaveOptions = {}): Promise<this> {
+    const expectedProjectId = this.projectId;
     const tenant = this.tenantId ?? getCurrentTenant()?.tenantId ?? null;
     this.assertBoardTenant(tenant);
     const { rows } = await this.db.query(
       'SELECT CAST(tenant_id AS VARCHAR) AS tenant_id FROM projects WHERE id = ?',
-      this.projectId,
+      expectedProjectId,
     );
     if (!rows.length || (rows[0].tenant_id ?? null) !== tenant) {
       throw new Error(
         'Project board requires an owning project in the same tenant.',
       );
     }
+    if (this.projectId !== expectedProjectId) {
+      throw new Error('A project board cannot change project or tenant.');
+    }
     this.tenantId = tenant;
     if (!this.isPersisted) {
       // An existing board keeps its owner even when a new board uses its key.
       this.requireInsertOnSave({ preserveDerivedSlug: true });
     }
-    await super.save(options);
-    this.captureBinding();
+    const attempt: {
+      projectId: string;
+      tenantId: string | null;
+      installed?: { projectId: string; tenantId: string | null };
+    } = {
+      projectId: expectedProjectId,
+      tenantId: tenant,
+    };
+    this.#activeSaveOwners.push(attempt);
+    try {
+      await super.save(options);
+    } catch (error) {
+      if (
+        !this.isPersisted &&
+        attempt.installed &&
+        this.#binding === attempt.installed
+      ) {
+        this.#binding = undefined;
+      }
+      if (
+        error instanceof Error &&
+        error.cause instanceof Error &&
+        error.cause.message ===
+          'A project board cannot change project or tenant.'
+      ) {
+        throw error.cause;
+      }
+      throw error;
+    } finally {
+      const idx = this.#activeSaveOwners.lastIndexOf(attempt);
+      if (idx !== -1) this.#activeSaveOwners.splice(idx, 1);
+    }
+    if (this.isPersisted && !this.#binding) {
+      this.#binding = {
+        projectId: expectedProjectId,
+        tenantId: tenant,
+      };
+    }
     return this;
   }
 
@@ -224,12 +551,22 @@ export class ProjectBoard extends SmrtObject {
    */
   async getClient(): Promise<IProject> {
     this.assertBoardTenant();
+    assertProviderTenantContext(this.tenantId);
+    if (!isSdkProjectClientProvider(this.providerType)) {
+      this.clearClient();
+      throw new Error(
+        `Project board client operations are not supported for provider '${this.providerType}'.`,
+      );
+    }
     if (!this.providerProjectId.trim()) {
       throw new Error('Project board has no provider project ID.');
     }
-    if (this._client) {
+
+    const cacheKey = buildBoardClientCacheKey(this);
+    if (this._client && cachedBoardClientKeys.get(this) === cacheKey) {
       return this._client;
     }
+    this.clearClient();
 
     // Resolve token from environment or config
     const token =
@@ -245,7 +582,7 @@ export class ProjectBoard extends SmrtObject {
       );
     }
 
-    this._client = await getProject({
+    const client = await getProject({
       type: this.providerType,
       projectId: this.providerProjectId,
       token,
@@ -256,7 +593,11 @@ export class ProjectBoard extends SmrtObject {
           : undefined,
     });
 
-    return this._client;
+    assertLiveBoardClientTarget(this, cacheKey);
+    this._client = client;
+    cachedBoardClientKeys.set(this, cacheKey);
+
+    return client;
   }
 
   /**
@@ -264,6 +605,41 @@ export class ProjectBoard extends SmrtObject {
    */
   clearClient(): void {
     this._client = undefined;
+    cachedBoardClientKeys.delete(this);
+  }
+
+  protected override normalizePersistenceData(
+    data: Readonly<Record<string, unknown>>,
+  ): Record<string, unknown> | undefined {
+    const rowProjectId = data.project_id;
+    const rowTenantId = (data.tenant_id ?? null) as string | null;
+    if (
+      this.#binding &&
+      (rowProjectId !== this.#binding.projectId ||
+        rowTenantId !== this.#binding.tenantId)
+    ) {
+      throw new Error('A project board cannot change project or tenant.');
+    }
+    const activeAttempt =
+      this.#activeSaveOwners[this.#activeSaveOwners.length - 1];
+    if (activeAttempt) {
+      if (
+        rowProjectId !== activeAttempt.projectId ||
+        rowTenantId !== activeAttempt.tenantId
+      ) {
+        throw new Error('A project board cannot change project or tenant.');
+      }
+      if (!this.#binding) {
+        const installed = {
+          projectId: activeAttempt.projectId,
+          tenantId: activeAttempt.tenantId,
+        };
+        this.#binding = installed;
+        activeAttempt.installed = installed;
+      }
+    }
+    runActivePersistenceSaveGuards(this, data);
+    return super.normalizePersistenceData(data);
   }
 
   /**
@@ -274,6 +650,23 @@ export class ProjectBoard extends SmrtObject {
    */
   async sync(options: SyncOptions = {}): Promise<this> {
     this.assertBoardTenant();
+    const expectedKey = buildBoardClientCacheKey(this);
+    return runSerializedProviderSync(this, () => {
+      if (buildBoardClientCacheKey(this) !== expectedKey) {
+        throw new Error(
+          'Project provider or identity changed while operation was in progress.',
+        );
+      }
+      return this.syncProviderMetadata(options);
+    });
+  }
+
+  private async syncProviderMetadata(options: SyncOptions): Promise<this> {
+    if (!isSdkProjectClientProvider(this.providerType)) {
+      throw new Error(
+        `Project board client operations are not supported for provider '${this.providerType}'.`,
+      );
+    }
     // Check if we recently synced (within 5 minutes)
     if (
       !options.force &&
@@ -283,19 +676,51 @@ export class ProjectBoard extends SmrtObject {
       return this;
     }
 
-    const client = await this.getClient();
-    const projectData: SDKProject = await client.getProject();
-
-    // Update fields from remote
-    this.title = projectData.title;
-    this.description = projectData.description || '';
-    this.owner = projectData.owner;
-    this.url = projectData.url;
-    this.statuses = projectData.statuses;
-    this.fields = projectData.fields;
-    this.lastSyncedAt = new Date();
-
-    await this.save();
+    await runWithLiveBoardClient(
+      this,
+      (client) => client.getProject(),
+      async (projectData: SDKProject) => {
+        const priorRevision = this.updated_at;
+        const priorSnapshot = {
+          title: this.title,
+          description: this.description,
+          owner: this.owner,
+          url: this.url,
+          statuses: this.statuses,
+          fields: this.fields,
+          lastSyncedAt: this.lastSyncedAt,
+        };
+        const nextDescription = projectData.description || '';
+        const nextSyncedAt = new Date();
+        this.title = projectData.title;
+        this.description = nextDescription;
+        this.owner = projectData.owner;
+        this.url = projectData.url;
+        this.statuses = projectData.statuses;
+        this.fields = projectData.fields;
+        this.lastSyncedAt = nextSyncedAt;
+        try {
+          await this.save();
+        } catch (error) {
+          if (this.isPersisted && this.updated_at !== priorRevision)
+            throw error;
+          if (this.title === projectData.title)
+            this.title = priorSnapshot.title;
+          if (this.description === nextDescription)
+            this.description = priorSnapshot.description;
+          if (this.owner === projectData.owner)
+            this.owner = priorSnapshot.owner;
+          if (this.url === projectData.url) this.url = priorSnapshot.url;
+          if (this.statuses === projectData.statuses)
+            this.statuses = priorSnapshot.statuses;
+          if (this.fields === projectData.fields)
+            this.fields = priorSnapshot.fields;
+          if (this.lastSyncedAt === nextSyncedAt)
+            this.lastSyncedAt = priorSnapshot.lastSyncedAt;
+          throw error;
+        }
+      },
+    );
     return this;
   }
 
@@ -306,12 +731,14 @@ export class ProjectBoard extends SmrtObject {
    * @returns Created ProjectItem
    */
   async addItem(item: Issue | PullRequest): Promise<ProjectItem> {
-    if (!item.nodeId) {
-      throw new Error('Item must have a nodeId (sync the item first)');
-    }
-
-    const client = await this.getClient();
-    return await client.addItem(item.nodeId);
+    const checkedItem = await captureCompatibleBoardItem(this, item, {
+      requireNodeId: true,
+    });
+    assertUnchangedBoardItem(this, item, checkedItem);
+    return await runWithLiveBoardClient(this, (client) => {
+      assertUnchangedBoardItem(this, item, checkedItem);
+      return client.addItem(checkedItem.nodeId);
+    });
   }
 
   /**
@@ -320,8 +747,7 @@ export class ProjectBoard extends SmrtObject {
    * @param itemId - Project item ID to remove
    */
   async removeItem(itemId: string): Promise<void> {
-    const client = await this.getClient();
-    await client.removeItem(itemId);
+    await runWithLiveBoardClient(this, (client) => client.removeItem(itemId));
   }
 
   /**
@@ -331,8 +757,9 @@ export class ProjectBoard extends SmrtObject {
    * @returns ProjectItem or null
    */
   async getItem(itemId: string): Promise<ProjectItem | null> {
-    const client = await this.getClient();
-    return await client.getItem(itemId);
+    return await runWithLiveBoardClient(this, (client) =>
+      client.getItem(itemId),
+    );
   }
 
   /**
@@ -342,8 +769,9 @@ export class ProjectBoard extends SmrtObject {
    * @returns Array of ProjectItems
    */
   async listItems(filters?: ItemFilters): Promise<ProjectItem[]> {
-    const client = await this.getClient();
-    return await client.listItems(filters);
+    return await runWithLiveBoardClient(this, (client) =>
+      client.listItems(filters),
+    );
   }
 
   /**
@@ -353,8 +781,9 @@ export class ProjectBoard extends SmrtObject {
    * @param status - New status name
    */
   async updateItemStatus(itemId: string, status: string): Promise<void> {
-    const client = await this.getClient();
-    await client.updateItemStatus(itemId, status);
+    await runWithLiveBoardClient(this, (client) =>
+      client.updateItemStatus(itemId, status),
+    );
   }
 
   /**
@@ -369,8 +798,9 @@ export class ProjectBoard extends SmrtObject {
     fieldId: string,
     value: unknown,
   ): Promise<void> {
-    const client = await this.getClient();
-    await client.updateItemField(itemId, fieldId, value);
+    await runWithLiveBoardClient(this, (client) =>
+      client.updateItemField(itemId, fieldId, value),
+    );
   }
 
   /**
@@ -384,9 +814,14 @@ export class ProjectBoard extends SmrtObject {
       return this.statuses;
     }
 
-    const client = await this.getClient();
-    this.statuses = await client.listStatuses();
-    await this.save();
+    await runWithLiveBoardClient(
+      this,
+      (client) => client.listStatuses(),
+      (statuses) => {
+        this.statuses = statuses;
+        return this.save();
+      },
+    );
     return this.statuses;
   }
 
@@ -401,9 +836,14 @@ export class ProjectBoard extends SmrtObject {
       return this.fields;
     }
 
-    const client = await this.getClient();
-    this.fields = await client.listFields();
-    await this.save();
+    await runWithLiveBoardClient(
+      this,
+      (client) => client.listFields(),
+      (fields) => {
+        this.fields = fields;
+        return this.save();
+      },
+    );
     return this.fields;
   }
 
@@ -424,15 +864,42 @@ export class ProjectBoard extends SmrtObject {
    * @param status - Target status name
    */
   async moveItem(item: Issue | PullRequest, status: string): Promise<void> {
-    // First, find the item in the project
-    const items = await this.listItems();
-    const projectItem = items.find((i) => i.contentId === item.nodeId);
+    const expectedBoardId = this.id || undefined;
+    const expectedBoardKey = buildBoardClientCacheKey(this);
+    const checkedItem = await captureCompatibleBoardItem(this, item);
+    if ((this.id || undefined) !== expectedBoardId) {
+      throw new Error(
+        'Project provider or identity changed while operation was in progress.',
+      );
+    }
+    assertLiveBoardClientTarget(this, expectedBoardKey);
+    assertUnchangedBoardItem(this, item, checkedItem);
+
+    const client = await this.getClient();
+    if ((this.id || undefined) !== expectedBoardId) {
+      throw new Error(
+        'Project provider or identity changed while operation was in progress.',
+      );
+    }
+    assertLiveBoardClientTarget(this, expectedBoardKey, client);
+    assertUnchangedBoardItem(this, item, checkedItem);
+
+    const items = await client.listItems();
+    if ((this.id || undefined) !== expectedBoardId) {
+      throw new Error(
+        'Project provider or identity changed while operation was in progress.',
+      );
+    }
+    assertLiveBoardClientTarget(this, expectedBoardKey, client);
+    assertUnchangedBoardItem(this, item, checkedItem);
+
+    const projectItem = items.find((i) => i.contentId === checkedItem.nodeId);
 
     if (!projectItem) {
       throw new Error('Item not found in project');
     }
 
-    await this.updateItemStatus(projectItem.id, status);
+    await client.updateItemStatus(projectItem.id, status);
   }
 
   /**

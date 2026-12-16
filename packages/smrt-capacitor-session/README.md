@@ -65,6 +65,55 @@ The browser has its own cookie jar: list only paths that work signed out (or whe
 again in the browser is acceptable). The setting is read from the installed shell, so builds
 already on devices need one update before it applies to them.
 
+## In-app APK updates (opt-in)
+
+A direct-APK app cannot use `external` for its own update: the browser downloads the file and
+whichever app the phone associates with it opens it (a drone app, on one Samsung), not the
+package installer (#5908). List the update paths instead:
+
+```js
+// capacitor.config.js
+plugins: { SmrtSession: { updates: ['/download/android'] } }
+```
+
+```ts
+const { status } = await Capacitor.Plugins.SmrtSession.installUpdate({
+  url: 'https://app.example/download/android/app-7.apk',
+  sha256: manifest.sha256, // 64 hex digits
+  build: 7,
+});
+// 'installing': the system installer is open on the verified APK.
+// 'needs-permission': "Install unknown apps" for the app opened; call again once allowed.
+```
+
+Types are in `types/index.d.ts`. The URL must be https, on `server.url`'s origin, with a path
+under a listed prefix (same rules as `links`: no user info, no `.`/`..`, no encoded slashes);
+otherwise the call rejects, and without `updates` nothing is allowed. The file is downloaded
+into the app's cache (`smrt-updates/`, capped at 300 MB), its SHA-256 must equal `sha256`, and the
+installer is started with an explicit `ACTION_VIEW` on a `content://` URI of the plugin's own
+`SmrtSessionFileProvider`, the APK MIME type, a read grant, pinned to a system package handler.
+An `external` entry for the same path stays useful as the link fallback.
+
+The plugin manifest adds `REQUEST_INSTALL_PACKAGES`, a `<queries>` entry for the installer and
+the FileProvider (authority `${applicationId}.smrt.session.fileprovider`); hosts merge them. The
+permission merges into every host manifest, including hosts that never set `updates`; those can
+strip it with `<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" tools:node="remove" />`.
+Apps already on devices need one reinstall of a build that includes this before it applies.
+
+Safeguards beyond the checksum:
+
+- `installUpdate` rejects unless the WebView's current top-level page is on `server.url`'s origin
+  (it does not see frames); the URL/path allow-list is the load-bearing control.
+- A `/` entry in `updates` is ignored; list real prefixes. Redirects are not followed (any 3xx
+  fails), the download is capped at 300 MB (also by `Content-Length`) and 10 minutes, and only
+  one install runs at a time.
+- After the checksum, the archive must be this app's package, versionCode equal to `build` and
+  newer than the installed version, signed by the same certificates as the installed app. The
+  signer comparison is strict, so a key-rotation release is refused and needs a manual reinstall.
+- The intent is pinned to the system package installer (Google or AOSP, else the system default);
+  with none, the call rejects instead of sending an
+  implicit intent. Rejections carry fixed messages; detail goes to logcat.
+
 ## Emailed sign-in links (opt-in)
 
 A one-time sign-in link sent by email (for example `/sign-in/email/complete#proof=…`) has to

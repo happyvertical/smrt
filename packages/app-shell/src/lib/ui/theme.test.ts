@@ -27,6 +27,7 @@ describe('resolveAppearance', () => {
     ).toEqual({
       preset: 'material',
       colorScheme: 'system',
+      density: 'comfortable',
       palette: null,
       saved: false,
     });
@@ -40,6 +41,7 @@ describe('resolveAppearance', () => {
     ).toEqual({
       preset: 'glass',
       colorScheme: 'dark',
+      density: 'comfortable',
       palette: null,
       saved: true,
     });
@@ -53,6 +55,7 @@ describe('resolveAppearance', () => {
     expect(resolveAppearance(null, env)).toEqual({
       preset: 'native',
       colorScheme: 'dark',
+      density: 'comfortable',
       palette: null,
       defaultPalette: 'blue',
       saved: false,
@@ -61,6 +64,7 @@ describe('resolveAppearance', () => {
       resolveAppearance({ colorScheme: 'system', palette: 'rose' }, env),
     ).toMatchObject({
       colorScheme: 'system',
+      density: 'comfortable',
       palette: 'rose',
       defaultPalette: 'blue',
       saved: true,
@@ -76,12 +80,32 @@ describe('resolveAppearance', () => {
       saved: false,
     });
   });
+  it('preserves legacy appearance and falls back to the product density until the owner picks one', () => {
+    const env = { SMRT_APP_SHELL_THEME_DENSITY: 'compact' };
+    const legacy = { theme: 'native', palette: 'rose' };
+    expect(resolveAppearance(legacy, env)).toMatchObject({
+      preset: 'native',
+      palette: 'rose',
+      density: 'compact',
+      saved: true,
+    });
+    expect(resolveAppearance(legacy, env).densitySaved).toBeUndefined();
+    expect(
+      resolveAppearance({ ...legacy, density: 'touch' }, env).densitySaved,
+    ).toBeUndefined();
+    expect(resolveAppearance({ density: 'comfortable' }, env)).toMatchObject({
+      density: 'comfortable',
+      densitySaved: true,
+      saved: true,
+    });
+  });
   it('ignores values that are not names', () => {
     expect(
       resolveAppearance({ theme: '"><script>', colorScheme: 'sepia' }, {}),
     ).toEqual({
       preset: 'smrt',
       colorScheme: 'system',
+      density: 'comfortable',
       palette: null,
       saved: false,
     });

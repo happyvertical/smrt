@@ -10,6 +10,7 @@ import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
 import { SYNC_THROTTLE_MS } from '../constants';
 import type { MergeMethod, SyncOptions } from '../types';
 import type { Issue } from './Issue';
+import { resolveRepositoryWebUrl } from './Repository';
 import {
   RepositoryDiscussion,
   type RepositoryDiscussionOptions,
@@ -141,8 +142,8 @@ export class PullRequest extends RepositoryDiscussion {
       return this;
     }
 
-    return this.withProviderMutation(async (client, number) => {
-      const prData = await client.getPullRequest(number);
+    return this.withProviderMutation(async (client, number, call) => {
+      const prData = await call(() => client.getPullRequest(number));
 
       // Update base issue fields
       this.nodeId = prData.id;
@@ -210,8 +211,8 @@ export class PullRequest extends RepositoryDiscussion {
       throw new Error('Pull request is not mergeable');
     }
 
-    await this.withProviderMutation(async (client, number) => {
-      await client.mergePullRequest(number, method);
+    await this.withProviderMutation(async (client, number, call) => {
+      await call(() => client.mergePullRequest(number, method));
 
       this.merged = true;
       this.mergedAt = new Date();
@@ -229,8 +230,8 @@ export class PullRequest extends RepositoryDiscussion {
       throw new Error('Pull request is not a draft');
     }
 
-    await this.withProviderMutation(async (client, number) => {
-      await client.markPRReady(number);
+    await this.withProviderMutation(async (client, number, call) => {
+      await call(() => client.markPRReady(number));
 
       this.draft = false;
       this.lastSyncedAt = new Date();
@@ -246,8 +247,8 @@ export class PullRequest extends RepositoryDiscussion {
       throw new Error('Pull request is already a draft');
     }
 
-    await this.withProviderMutation(async (client, number) => {
-      await client.convertPRToDraft(number);
+    await this.withProviderMutation(async (client, number, call) => {
+      await call(() => client.convertPRToDraft(number));
 
       this.draft = true;
       this.lastSyncedAt = new Date();
@@ -261,8 +262,8 @@ export class PullRequest extends RepositoryDiscussion {
    * @param reviewers - User logins to request review from
    */
   async requestReviewers(reviewers: string[]): Promise<void> {
-    await this.withProviderMutation(async (client, number) => {
-      await client.requestReview(number, reviewers);
+    await this.withProviderMutation(async (client, number, call) => {
+      await call(() => client.requestReview(number, reviewers));
     });
   }
 
@@ -272,8 +273,10 @@ export class PullRequest extends RepositoryDiscussion {
    * @returns Related Issue or null
    */
   async findLinkedIssue(): Promise<Issue | null> {
-    const client = await this.getClient();
-    const issue = await client.findIssueForPR(this.number);
+    const repositoryId = this.repositoryId;
+    const issue = await this.withProviderRead((client, number) =>
+      client.findIssueForPR(number),
+    );
 
     if (!issue) {
       return null;
@@ -283,7 +286,7 @@ export class PullRequest extends RepositoryDiscussion {
     const { IssueCollection } = await import('../collections/Issues');
     const collection = await IssueCollection.create(this.options);
     return await collection.findOne({
-      where: { repositoryId: this.repositoryId, number: issue.number },
+      where: { repositoryId, number: issue.number },
     });
   }
 
@@ -342,8 +345,11 @@ export class PullRequest extends RepositoryDiscussion {
    */
   override getUrl(): string {
     const repo = this._repository;
-    if (repo) {
-      return `https://github.com/${repo.owner}/${repo.name}/pull/${this.number}`;
+    if (repo && this.repositoryId && repo.id === this.repositoryId) {
+      const webUrl = resolveRepositoryWebUrl(repo);
+      if (!webUrl) return '';
+      const segment = repo.providerType === 'forgejo' ? 'pulls' : 'pull';
+      return `${webUrl}/${segment}/${this.number}`;
     }
     return '';
   }

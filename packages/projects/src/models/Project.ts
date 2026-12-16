@@ -39,6 +39,24 @@ import type { Issue } from './Issue.js';
 import type { ProjectBoard, ProjectBoardOptions } from './ProjectBoard.js';
 import type { PullRequest } from './PullRequest.js';
 
+export { isSdkProjectClientProvider } from './ProjectBoard.js';
+
+const resolvedBoardsForSync = new WeakMap<Project, ProjectBoard>();
+
+/** @internal Pass an already-resolved board into Project.sync() without a second lookup. */
+export async function syncProjectWithResolvedBoard(
+  project: Project,
+  board: ProjectBoard,
+  options: SyncOptions = {},
+): Promise<Project> {
+  resolvedBoardsForSync.set(project, board);
+  try {
+    return await project.sync(options);
+  } finally {
+    resolvedBoardsForSync.delete(project);
+  }
+}
+
 type LegacyBoardOptions = Pick<
   ProjectBoardOptions,
   | 'projectId'
@@ -189,7 +207,9 @@ export class Project extends SmrtHierarchical {
       owner: this.owner,
       url: this.url,
       providerType: options.providerType,
-      tokenConfigKey: options.tokenConfigKey,
+      tokenConfigKey:
+        options.tokenConfigKey ??
+        (options.providerType === 'forgejo' ? 'FORGEJO_TOKEN' : undefined),
       statuses: options.statuses,
       fields: options.fields,
       statusFieldId: options.statusFieldId,
@@ -226,7 +246,7 @@ export class Project extends SmrtHierarchical {
     return (
       this.#board?.tokenConfigKey ??
       this.#pendingBoard?.tokenConfigKey ??
-      'GITHUB_TOKEN'
+      (this.providerType === 'forgejo' ? 'FORGEJO_TOKEN' : 'GITHUB_TOKEN')
     );
   }
 
@@ -491,7 +511,9 @@ export class Project extends SmrtHierarchical {
 
   /** Refresh the resolved board and initialize empty canonical header fields. */
   async sync(options: SyncOptions = {}): Promise<this> {
-    const board = await this.requireBoard();
+    const preResolved = resolvedBoardsForSync.get(this);
+    if (preResolved) resolvedBoardsForSync.delete(this);
+    const board = preResolved ?? (await this.requireBoard());
     await board.sync(options);
     const title = this.title || board.title;
     const description = this.description || board.description;

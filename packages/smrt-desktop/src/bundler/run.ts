@@ -253,6 +253,9 @@ function sidecarEnv(
           ...(shell.theme.scheme === undefined
             ? {}
             : { SMRT_APP_SHELL_THEME_SCHEME: shell.theme.scheme }),
+          ...(shell.theme.density === undefined
+            ? {}
+            : { SMRT_APP_SHELL_THEME_DENSITY: shell.theme.density }),
           SMRT_DESKTOP_WINDOW_MATERIAL: shell.theme.windowMaterial,
         }),
     // The product's Help chapters, relative to the sidecar's working directory

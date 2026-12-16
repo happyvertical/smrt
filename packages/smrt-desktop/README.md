@@ -425,12 +425,13 @@ and the attention count; `accentDark` is an optional dark-mode variant (it needs
 `SMRT_APP_SHELL_ACCENT_DARK` for the sidecar; the shell keeps its neutral
 backgrounds, surfaces, text and borders and ignores a colour that cannot meet
 text contrast in its mode. `theme` configures the product defaults, for example
-`"theme": { "preset": "native", "palette": "blue", "scheme": "system", "windowMaterial": "auto" }`.
+`"theme": { "preset": "native", "palette": "blue", "scheme": "system", "density": "comfortable", "windowMaterial": "auto" }`.
 Presets: `smrt`, `material`, `studio`, `glass`, `happyvertical`, `native`;
 palettes: `blue`, `violet`, `teal`, `green`, `orange`, `rose`; schemes:
 `system`, `light`, `dark`. Owner appearance preferences take precedence.
 The bundler writes `SMRT_APP_SHELL_THEME`, `SMRT_APP_SHELL_THEME_PALETTE`,
-`SMRT_APP_SHELL_THEME_SCHEME`, and `SMRT_DESKTOP_WINDOW_MATERIAL` into the
+`SMRT_APP_SHELL_THEME_SCHEME`, `SMRT_APP_SHELL_THEME_DENSITY`, and
+`SMRT_DESKTOP_WINDOW_MATERIAL` into the
 sidecar manifest. The legacy `"theme": "glass"` shorthand still parses.
 `windowMaterial` defaults to `none`; options are `none`, `auto`, `vibrancy`,
 `mica`, `acrylic`. The native wrapper receives the same preference in its

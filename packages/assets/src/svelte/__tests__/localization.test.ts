@@ -494,7 +494,7 @@ it('exports every reachable code-owned generated field label and declared help w
     assets: { labels: 47, descriptions: 26 },
     events: { labels: 60, descriptions: 21 },
     images: { labels: 25, descriptions: 16 },
-    projects: { labels: 462, descriptions: 58 },
+    projects: { labels: 465, descriptions: 58 },
     social: { labels: 103, descriptions: 22 },
     support: { labels: 330, descriptions: 15 },
     video: { labels: 323, descriptions: 125 },

@@ -139,7 +139,7 @@ let config = $state<ThemeConfig>(
       ? savedAppearance.palettePick
       : undefined,
     borderRadius,
-    density,
+    density: savedAppearance?.density ?? density,
     contrast,
     overrides,
     persist,
@@ -490,9 +490,10 @@ function loadPersistedConfig(): void {
         config.borderRadius = persisted.borderRadius;
       }
       if (
-        persisted.density === 'comfortable' ||
-        persisted.density === 'compact' ||
-        persisted.density === 'touch'
+        savedAppearance?.density === undefined &&
+        (persisted.density === 'comfortable' ||
+          persisted.density === 'compact' ||
+          persisted.density === 'touch')
       ) {
         config.density = persisted.density;
       }

@@ -61,6 +61,30 @@ it('ignores a stale cached palette when the server saved Default', () => {
 });
 
 describe('shell prepaint theme setup', () => {
+  it('lets a server-saved density override a stale browser density', () => {
+    localStorage.setItem('smrt-theme', JSON.stringify({ density: 'compact' }));
+    run(
+      themeScript({
+        defaultDensity: 'compact',
+        initialAppearance: {
+          preset: 'native',
+          colorScheme: 'light',
+          palettePick: null,
+          density: 'comfortable',
+        },
+      }),
+    );
+    expect(document.documentElement.getAttribute('data-density')).toBe(
+      'comfortable',
+    );
+  });
+
+  it('applies the product density when browser storage has no preference', () => {
+    run(themeScript({ defaultDensity: 'compact' }));
+    expect(document.documentElement.getAttribute('data-density')).toBe(
+      'compact',
+    );
+  });
   it('applies a stored preset, scheme and palette before any provider mounts', () => {
     localStorage.setItem(
       'smrt-theme',

@@ -1,5 +1,14 @@
 # @happyvertical/smrt-webhooks
 
+## 0.79.0
+
+### Patch Changes
+
+- @happyvertical/smrt-core@0.79.0
+  - @happyvertical/smrt-jobs@0.79.0
+  - @happyvertical/smrt-ui@0.79.0
+  - @happyvertical/smrt-tenancy@0.79.0
+
 ## 0.78.11
 
 ### Patch Changes

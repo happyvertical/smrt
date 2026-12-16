@@ -163,7 +163,12 @@ export {
   type ProjectWaitingItemOptions,
 } from './models/ProjectWaitingItem.js';
 export { PullRequest, type PullRequestOptions } from './models/PullRequest';
-export { Repository, type RepositoryOptions } from './models/Repository';
+export {
+  Repository,
+  type RepositoryOptions,
+  type RepositoryRemoteCreateOperation,
+  RepositoryRemoteCreateReconciliationError,
+} from './models/Repository';
 // The generated manifest imports this abstract superclass during registration.
 export { RepositoryDiscussion } from './models/RepositoryDiscussion';
 export * from './models/service-evidence.js';
