@@ -8582,6 +8582,26 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-mobile-contract#./manifest",
+    "issue": 6324,
+    "nearest": [
+      "@happyvertical/smrt-ads#./manifest",
+      "@happyvertical/smrt-ads#./manifest.json"
+    ],
+    "reason": "Consumers resolve the package's generated dist/manifest.json through the exports map instead of reading node_modules paths; the same ./manifest and ./manifest.json pair other packages publish, with no existing mobile-contract entry to extend (#6324)."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-mobile-contract#./manifest.json",
+    "issue": 6324,
+    "nearest": [
+      "@happyvertical/smrt-ads#./manifest",
+      "@happyvertical/smrt-ads#./manifest.json"
+    ],
+    "reason": "Consumers resolve the package's generated dist/manifest.json through the exports map instead of reading node_modules paths; the same ./manifest and ./manifest.json pair other packages publish, with no existing mobile-contract entry to extend (#6324)."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-svelte#./assistant-tools",
     "issue": 6048,
     "nearest": [

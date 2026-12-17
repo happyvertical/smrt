@@ -3044,6 +3044,9 @@ importers:
       '@happyvertical/smrt-messages':
         specifier: workspace:*
         version: link:../messages
+      '@happyvertical/smrt-mobile-contract':
+        specifier: workspace:*
+        version: link:../smrt-mobile-contract
       '@happyvertical/smrt-personas':
         specifier: workspace:*
         version: link:../personas
