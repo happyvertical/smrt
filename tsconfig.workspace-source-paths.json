@@ -154,6 +154,9 @@
       "@happyvertical/smrt-app-shell/shutdown": [
         "./packages/app-shell/src/lib/server/shutdown.ts"
       ],
+      "@happyvertical/smrt-app-shell/worker-bundle-recipe": [
+        "./packages/app-shell/src/engine/worker-bundle-recipe.ts"
+      ],
       "@happyvertical/smrt-approvals": [
         "./packages/approvals/src/index.ts"
       ],
@@ -376,6 +379,9 @@
       "@happyvertical/smrt-core/api-actions": [
         "./packages/core/src/api-actions.ts"
       ],
+      "@happyvertical/smrt-core/app-engine": [
+        "./packages/core/src/app-engine.ts"
+      ],
       "@happyvertical/smrt-core/app-models": [
         "./packages/core/src/app-models.ts"
       ],
@@ -408,6 +414,9 @@
       ],
       "@happyvertical/smrt-core/generators/rest": [
         "./packages/core/src/generators/rest.ts"
+      ],
+      "@happyvertical/smrt-core/generators/route-limits": [
+        "./packages/core/src/generators/route-limits.ts"
       ],
       "@happyvertical/smrt-core/generators/swagger": [
         "./packages/core/src/generators/swagger.ts"
