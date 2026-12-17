@@ -170,7 +170,9 @@ package-local and deterministic:
   `vitest.integration.config.ts` includes only the suffix, behind a
   `test:integration` script (core: `test:integration:boot`, because
   `test:integration` there is the cross-package registry suite) that CI runs as
-  its own job or shard unit. In-process tests that are merely slow stay unit
+  its own job or shard unit. A package's `pnpm test` therefore no longer runs
+  them (app-shell's aggregate still does); run `pnpm test:integration` locally
+  when touching what they cover. In-process tests that are merely slow stay unit
   tests and get sped up in place (fake timers, shared setup).
 - **Browser e2e tests**: Playwright suites under `e2e/**/*.spec.ts` or `*.e2e.ts`
 - **Example tests**: `*.examples.test.ts`
