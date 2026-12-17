@@ -9,6 +9,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import {
   classifyDatabaseError,
+  declareRuntimeManagedDatabase,
   defineGuestCreate,
   GlobalInterceptors,
   guestRowDefaults,
@@ -22,9 +23,8 @@ import {
   ValidationError,
   withCallerOwnedDatabaseTransaction,
   withEmbeddedWriteTransaction,
-} from '@happyvertical/smrt-core';
+} from '@happyvertical/smrt-core/app-engine';
 import { configureRouteLimits } from '@happyvertical/smrt-core/generators/route-limits';
-import { declareRuntimeManagedDatabase } from '@happyvertical/smrt-core/migrations';
 import type { RuntimeReportSpec } from '@happyvertical/smrt-reports';
 import { AppCaps, AppLimitError, type AppLimits } from './app-limits.ts';
 import {

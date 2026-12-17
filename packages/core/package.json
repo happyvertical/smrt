@@ -76,6 +76,11 @@
       "import": "./dist/generators/mcp.js",
       "default": "./dist/generators/mcp.js"
     },
+    "./app-engine": {
+      "types": "./dist/app-engine.d.ts",
+      "import": "./dist/app-engine.js",
+      "default": "./dist/app-engine.js"
+    },
     "./generators/route-limits": {
       "types": "./dist/generators/route-limits.d.ts",
       "import": "./dist/generators/route-limits.js",

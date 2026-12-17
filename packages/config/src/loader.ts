@@ -1,5 +1,4 @@
 import type { Loader } from 'cosmiconfig';
-import { cosmiconfig } from 'cosmiconfig';
 import type { createJiti } from 'jiti';
 import {
   getCachedConfig,
@@ -124,6 +123,9 @@ export async function loadConfig(
   // Initialize or reuse cosmiconfig explorer
   let explorer = getExplorer();
   if (!explorer || !cache) {
+    // Loaded on first search: a process that never reads a config file (an
+    // app-shell worker) never loads cosmiconfig (#6350).
+    const { cosmiconfig } = await import('cosmiconfig');
     explorer = cosmiconfig(MODULE_NAME, {
       searchPlaces: [
         `${MODULE_NAME}.config.js`,

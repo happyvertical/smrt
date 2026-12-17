@@ -8715,5 +8715,15 @@
       "@happyvertical/smrt-core#./http"
     ],
     "reason": "The app worker configures the process-wide route limits at construction. Importing configureRouteLimits from the ./generators barrel loads the REST and MCP generators eagerly, defeating their lazy load; this subpath exposes the one limiter hook without them. Re-exports the existing module only."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-core#./app-engine",
+    "issue": 6350,
+    "nearest": [
+      "@happyvertical/smrt-core#.",
+      "@happyvertical/smrt-core#./runtime"
+    ],
+    "reason": "The app-shell app worker needs 16 runtime names (registry, SmrtObject, runtime-model, embedded write queue, guest create, db-error classifier, managed-database declaration). The package root loads every subsystem including manifest generation, the REST/MCP generators and migration planners, which an app worker never uses (about 130 files, 9 MiB heap per worker). ./runtime is the unrelated process-runtime utilities. This leaf re-exports the same bindings from their defining modules and adds no logic."
   }
 ]
