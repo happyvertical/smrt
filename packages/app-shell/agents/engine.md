@@ -1284,7 +1284,15 @@ ratios, not Linux targets; at 1 worker the host's own share is included), at
   `@happyvertical/smrt-app-shell/worker-bundle-recipe`, shared by `tools/bundle-worker.mjs`
   and a host that bundles from its own locked tree. `charset: 'ascii'` measured no gain
   (bundle still has non-ASCII comments from dependencies; boot and heap unchanged), so it is
-  not used. Compressed bundle dir: about 5.2 MiB gzip, 3.4 MiB xz (22.9 MiB raw).
+  not used. Compressed bundle dir: about 2.1 MiB gzip (10.3 MiB raw) after the lazy optional
+  peers below went external (#6349). Those peers (`bull`, `bullmq`,
+  `@google-cloud/tasks`, `@mlc-ai/web-llm`, `msgpackr-extract`) are CommonJS or
+  emscripten code that reads `__dirname` (undefined in ESM) and loads sibling files; the
+  jobs stores and WebLLM `import()` them lazily in a try/catch, so they resolve from the
+  host install exactly like the source worker's and an absent peer gives the stores' own
+  "X is required" error. They are not app-shell dependencies. `worker-bundle.test.ts`
+  fails on any new bare `__dirname`/`__filename` in the bundle (allowed by content: jiti's
+  wrapper parameters and a regex list).
   Unbundled stays the default.
   default. The 22 MiB output sits outside `dist/` so it is not in the published
   tarball (a local registry refused it with 413); a host builds it from the

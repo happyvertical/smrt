@@ -30,6 +30,19 @@ export const WORKER_BUNDLE_EXTERNALS: readonly string[] = [
   // PGlite (the engine suite's PostgreSQL pass) loads its WebAssembly files
   // next to itself, like QuickJS above.
   '@electric-sql/pglite',
+  // Optional peers the jobs and AI packages load with a lazy `import()` inside
+  // a try/catch (BullJobStore, BullMQJobStore, CloudTasksJobStore, WebLLM).
+  // They are CommonJS or emscripten code that reads `__dirname` (ESM has none)
+  // and finds sibling files (`bull/lib/commands`, `master.js`, the gRPC protos,
+  // WebLLM's wasm) next to itself, so a bundled copy would throw when first
+  // used. External, they resolve from the host's install like the source
+  // worker's do, and an absent peer fails with the stores' own "X is required"
+  // message. `msgpackr-extract` (bullmq's addon) is looked up by `__dirname`.
+  'bull',
+  'bullmq',
+  '@google-cloud/tasks',
+  '@mlc-ai/web-llm',
+  'msgpackr-extract',
   'pg-native',
   'better-sqlite3',
   'bufferutil',
