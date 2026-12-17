@@ -1291,6 +1291,11 @@ ratios, not Linux targets; at 1 worker the host's own share is included), at
   worker loads 13 engine modules of 143 KiB in all, of which those four are
   about 50 KiB of source; publish, import and portable export are not in the
   worker's graph. The remaining weight is core's 290 modules (3.9 MB).
+- **Bench (#6349).** `node tools/bench-worker-boot.mjs` (built package, plain
+  `node`) reports boot median/p90, per-worker heap, RSS added at 1/5/10
+  workers and RSS after close, for `--modes source,bundle`. `--young-mb N`,
+  `--old-mb N` override worker limits, `--node <path>` runs it under another
+  node binary (pointer compression), `--json` for machine output.
 
 ## Calculated fields (#4916)
 
