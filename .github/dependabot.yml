@@ -1,0 +1,49 @@
+# Group Dependabot security updates to prevent per-advisory CI churn (#6341).
+# Routine version updates stay with Renovate (renovate.json) via
+# `open-pull-requests-limit: 0`.
+version: 2
+updates:
+  - package-ecosystem: "npm"
+    directories:
+      - "/"
+      - "/docs"
+      - "/packages/*"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      npm-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  - package-ecosystem: "cargo"
+    directory: "/packages/smrt-desktop/wrapper"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      cargo-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
+
+  - package-ecosystem: "gradle"
+    directories:
+      - "/packages/smrt-android"
+      - "/packages/smrt-capacitor-session/android"
+      - "/packages/smrt-mobile"
+    schedule:
+      interval: "weekly"
+    open-pull-requests-limit: 0
+    commit-message:
+      prefix: "chore(deps)"
+    groups:
+      gradle-security:
+        applies-to: security-updates
+        patterns:
+          - "*"
