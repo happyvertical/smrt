@@ -630,6 +630,45 @@ export interface RecoveredChange {
 const UNKNOWN_CHANGE =
   'this host lost its claim on the app while a change was running, so whether the change took effect is unknown; reopen the app and check before repeating it.';
 
+/**
+ * Worker operations that never change the app's data. Any other operation (a
+ * write, a method run, a tool or REST call, anything unlisted) counts as a
+ * possible change to what a publish preview rehearses on (#6345).
+ */
+const READ_ONLY_OPS: ReadonlySet<WorkerOp> = new Set<WorkerOp>([
+  'columnInfo',
+  'previewMerge',
+  'previewExtract',
+  'previewLoad',
+  'previewConversion',
+  'previewUndo',
+  'compileReport',
+  'list',
+  'listByIds',
+  'listRelatedExact',
+  'searchRecords',
+  'readStoredRows',
+  'get',
+  'getSalePostingState',
+  'checkTransactionParentForCreate',
+  'checkTransactionLineParents',
+  'checkRecordDelete',
+  'describeInvoiceDraft',
+  'previewOfficialDocumentNumber',
+  'documentRecordState',
+  'documentListCounterparties',
+  'lockedDocumentRecords',
+  'hasOfficialHistory',
+  'officialHistoryState',
+  'countValues',
+  'countRows',
+  'countArchives',
+  'countOverwrites',
+  'copyTo',
+  'snapshot',
+  'pruneSnapshots',
+]);
+
 /** Did the server itself answer (a SQLSTATE that is not a connection failure)? */
 function serverAnswered(e: unknown): boolean {
   const code = String((e as { code?: unknown } | undefined)?.code ?? '');
@@ -1026,7 +1065,17 @@ export class AppHost extends EventEmitter {
   /** Connections parked by `retireApp` for the next worker; see there. */
   private spare: (() => void) | null = null;
 
+  /**
+   * Counts everything that can change what a preview of a publish sees in
+   * this app's data: a new worker (any swap) and every call that is not known
+   * to be read-only. A preview is only reused while it has not moved.
+   */
+  private dataGeneration = 0;
+  /** The last preview of a publish and what it was made from (#6345). */
+  private previewMemo: { key: string; result: PublishPreview } | null = null;
+
   private spawn(def: AppDefinition, version: number, migration?: Migration) {
+    this.dataGeneration++;
     const worker = new AppWorker(this.workerUrl, {
       tenantId: this.tenantId,
       dataDir: this.dataDir,
@@ -3455,6 +3504,8 @@ export class AppHost extends EventEmitter {
     op: WorkerOp,
     ...args: unknown[]
   ): Promise<T> {
+    const writes = !READ_ONLY_OPS.has(op);
+    if (writes) this.dataGeneration++;
     try {
       return await this.app.callLeased<T>(lease, op, principal, ...args);
     } catch (e) {
@@ -3491,6 +3542,9 @@ export class AppHost extends EventEmitter {
         throw new EngineError(e.message, 'refused', details);
       }
       throw e;
+    } finally {
+      // And again once it is over, so a preview made while it ran is stale.
+      if (writes) this.dataGeneration++;
     }
   }
 
@@ -4048,6 +4102,14 @@ export class AppHost extends EventEmitter {
       const { chain, digest } = await this.publishInputs(draft);
       await this.drainInflight();
       const numbers = await this.nextNumbers(chain);
+      // The same chain over the same data and version numbers gives the same
+      // preview: a check that repeats (every edit re-checks the batch) reuses
+      // it instead of replaying every version again. Local files only: on a
+      // server another process can change the data unseen. Publishing never
+      // reuses it, it rehearses again and compares digests.
+      const key = `${this.dataGeneration}:${numbers.join(',')}:${digest}`;
+      if (!this.onServer && this.previewMemo?.key === key)
+        return { hit: structuredClone(this.previewMemo.result) };
       const dir = makeRehearsalDir(this.dataDir);
       let place: CopyPlace = { dir };
       try {
@@ -4060,6 +4122,8 @@ export class AppHost extends EventEmitter {
         throw e;
       }
       return {
+        hit: null,
+        key,
         chain,
         digest,
         numbers,
@@ -4069,11 +4133,12 @@ export class AppHost extends EventEmitter {
         at: this.version,
       };
     });
+    if (ctx.hit) return ctx.hit;
     try {
       const r = await this.replay(ctx.place, ctx.chain, ctx.numbers);
       const final =
         ctx.chain.versions[ctx.chain.versions.length - 1].definition;
-      return {
+      const preview: PublishPreview = {
         digest: this.replayDigest(ctx.digest, r.dataSteps),
         risky: true,
         fromVersion: ctx.at,
@@ -4125,6 +4190,9 @@ export class AppHost extends EventEmitter {
         archives: r.archives,
         methods: listMethods(ctx.from, final),
       };
+      if (!this.onServer)
+        this.previewMemo = { key: ctx.key, result: structuredClone(preview) };
+      return preview;
     } finally {
       removeRehearsal(this.dataDir, ctx.dir);
       if (ctx.place.database)

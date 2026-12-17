@@ -293,3 +293,64 @@ describe('replay skips versions that cannot change the data', () => {
     }
   });
 });
+
+describe('a repeated preview of the same chain is reused only while nothing moved', () => {
+  it('reuses it for the same chain and data, and rehearses again after a write or another change', async () => {
+    const w = await world();
+    try {
+      const owner = () => hostOwner(w.draft);
+      await w.draft.execute(
+        owner(),
+        {
+          type: 'loadRecords',
+          model: 'Chore',
+          mode: 'insert',
+          rows: [{ title: 'Loaded' }],
+        },
+        AUTHOR,
+      );
+      const first = await w.live.previewPublish(w.draft);
+      const before = started.count;
+      const again = await w.live.previewPublish(w.draft);
+      expect(started.count).toBe(before);
+      expect(again).toEqual(first);
+      // A caller changing what it got must not change what the next one gets.
+      again.versions[0].summary = 'tampered';
+      expect((await w.live.previewPublish(w.draft)).versions[0].summary).toBe(
+        first.versions[0].summary,
+      );
+      // Reading live data does not move it.
+      await w.live.list(hostOwner(w.live), 'Chore');
+      await w.live.previewPublish(w.draft);
+      expect(started.count).toBe(before);
+      // Writing to live does: the rehearsal is of the data as it is now.
+      await w.live.create(hostOwner(w.live), 'Chore', { title: 'Late' });
+      await w.live.previewPublish(w.draft);
+      expect(started.count).toBeGreaterThan(before);
+      // A longer chain is a different preview.
+      const mid = started.count;
+      await w.draft.execute(
+        owner(),
+        { type: 'hideField', model: 'Chore', field: 'notes' },
+        AUTHOR,
+      );
+      const longer = await w.live.previewPublish(w.draft);
+      expect(started.count).toBeGreaterThan(mid);
+      expect(longer.versions).toHaveLength(first.versions.length + 1);
+      expect(longer.digest).not.toBe(first.digest);
+      // Publishing always rehearses again and still checks the digest.
+      const reuse = started.count;
+      const published = await w.live.publishDraft(hostOwner(w.live), w.draft, {
+        ...OK,
+        expect: longer.digest,
+        draftName: 'Memo',
+      });
+      expect(started.count).toBeGreaterThan(reuse);
+      expect(published.versions).toHaveLength(2);
+      expect(w.live.version).toBe(published.version);
+    } finally {
+      await w.draft.close().catch(() => {});
+      await w.live.close();
+    }
+  });
+});
