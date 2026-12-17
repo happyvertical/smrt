@@ -15,7 +15,7 @@ trusted integration contract, never an untrusted request-level boolean.
 | Atomicity | malformed source or later write failure | full successful import; malformed parse or injected second-lesson failure leaves prior state intact | real rollback; SQLite/PostgreSQL | host HTML failure; integration | education test / test:postgres |
 | Contention/retry | concurrent import and rolled-back retry | one identity; retry once then bounded exhaustion/nonretry error | embedded queue / PG advisory lock, real transactions; SQLite/PostgreSQL | fetch occurs once; integration | education test / test:postgres |
 | Private catalog | imported family course projected | owner's separately authorized read; sibling/ancestor and ordinary reads denied | real CatalogService/TenantCollection; SQLite/PostgreSQL | existing tenant read capability; integration | education test / test:postgres |
-| Public package/browser boundary | Consumers import package root | Built exports resolve; Node-only imports rejected by bundle gate | N/A no persistence; Node/browser bundle | Packed exports and isolated consumer compile/import | education verify:pack; bundle-gate browser-boundary.spec.ts |
+| Public package/browser boundary | Consumers import package root | Built exports resolve; Node-only imports rejected by bundle gate | N/A no persistence; Node/browser bundle | Packed exports and isolated consumer compile/import | education verify:pack; bundle-gate browser-boundary.integration.test.ts |
 | Closed generated surface | CourseSource metadata | API/CLI/MCP disabled | N/A no generated operation; Node | registry contract; unit | education test |
 
 `education` means `pnpm --filter @happyvertical/smrt-education`.

@@ -162,6 +162,18 @@ package-local and deterministic:
 
 - **Unit and component tests**: `*.test.ts`
 - **Integration tests**: `*.spec.ts`
+- **Process-level integration tests**: `*.integration.test.ts`. Use this suffix
+  for a test that boots a real worker, server or dev server, runs a real
+  `pnpm install` or build, or replays a whole pipeline, and so takes seconds
+  rather than milliseconds (#6348). The package's default `vitest.config.ts`
+  excludes the suffix, so `test`/`test:unit` stays unit-only; a
+  `vitest.integration.config.ts` includes only the suffix, behind a
+  `test:integration` script (core: `test:integration:boot`, because
+  `test:integration` there is the cross-package registry suite) that CI runs as
+  its own job or shard unit. A package's `pnpm test` therefore no longer runs
+  them (app-shell's aggregate still does); run `pnpm test:integration` locally
+  when touching what they cover. In-process tests that are merely slow stay unit
+  tests and get sped up in place (fake timers, shared setup).
 - **Browser e2e tests**: Playwright suites under `e2e/**/*.spec.ts` or `*.e2e.ts`
 - **Example tests**: `*.examples.test.ts`
 - **Optional or expensive tests**: `*.optional.test.ts`

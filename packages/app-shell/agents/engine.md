@@ -233,7 +233,7 @@ may import nothing outside `engine/`), `src/runner/wire.ts` verifies them, and
   method text to `Function`.
 - Tests: `remote-method-executor.test.ts` (fake runner with the real wire
   verification: statuses, echoes, drip, endless stream, fuzz, breaker, drain),
-  `remote-method-host.test.ts` (hosts: nothing written or snapshotted, fairness),
+  `remote-method-host.integration.test.ts` (hosts: nothing written or snapshotted, fairness),
   `remote-method-runner.test.ts` (the real supervisor and child in development
   mode), and in the PostgreSQL lane `broker-pool.postgres.test.ts` (ten stalled
   tenants hold at most the slots; an eleventh does records normally).
@@ -1175,7 +1175,7 @@ is that trusted main-thread code alone writes who is asking into the database.
 - **Tests.** In-process: `pool.test.ts` (caps, queue, timeout, fairness, release),
   `broker-pool.test.ts` (the broker on a scripted server: 503, cancel before
   rollback, stalled rollback, owner lane), `runtime-login.test.ts` (rules, PGlite
-  catalog), `roles.test.ts` (split grants), `app-limits.test.ts` (caps lock),
+  catalog), `roles.test.ts` (split grants), `app-limits.integration.test.ts` (caps lock),
   `lib/server/app-database.test.ts`, `connection-budget.test.ts`. Real server
   (`*.postgres.test.ts`, registered in `vitest.postgres.config.ts`, so
   `pnpm test:postgres` and CI's "Registered PostgreSQL Suites" lane run them):

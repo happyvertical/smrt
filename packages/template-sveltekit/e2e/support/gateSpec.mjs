@@ -48,12 +48,12 @@ export const TEMPLATE_SHARD_FILES = Object.freeze({
   'template-1': [
     '__tests__/cookbookHost.part1.test.ts',
     '__tests__/cookbookHost.part2.test.ts',
-    '__tests__/cookbookApply.bakery.test.ts',
+    '__tests__/cookbookApply.bakery.integration.test.ts',
   ],
   'template-2': [
     '__tests__/cookbookHost.part3.test.ts',
     '__tests__/cookbookHost.part4.test.ts',
-    '__tests__/cookbookApply.mechanic.test.ts',
+    '__tests__/cookbookApply.mechanic.integration.test.ts',
   ],
 });
 
@@ -84,10 +84,10 @@ export const SPLIT_FILE_MINIMUMS = Object.freeze({
   '__tests__/cookbookHost.part2.test.ts': 11,
   '__tests__/cookbookHost.part3.test.ts': 14,
   '__tests__/cookbookHost.part4.test.ts': 19,
-  '__tests__/cookbookApply.bakery.test.ts': 1,
-  '__tests__/cookbookApply.mechanic.test.ts': 1,
-  '__tests__/cookbookApply.welder.test.ts': 1,
-  '__tests__/cookbookApply.yoga-studio.test.ts': 1,
+  '__tests__/cookbookApply.bakery.integration.test.ts': 1,
+  '__tests__/cookbookApply.mechanic.integration.test.ts': 1,
+  '__tests__/cookbookApply.welder.integration.test.ts': 1,
+  '__tests__/cookbookApply.yoga-studio.integration.test.ts': 1,
 });
 
 /**
@@ -296,30 +296,40 @@ export function templateShardFiles(partId, allFiles) {
   throw new Error(`m5-gate: ${partId} is not a template shard.`);
 }
 
-/** Match the existing configs: DOM's include is default's explicit exclude. */
+/**
+ * Match the existing configs: DOM's include is default's explicit exclude, and
+ * `*.integration.test.ts` files (#6348) run under their own config, which the
+ * default config excludes.
+ */
 export function templateVitestRuns(partId, allFiles) {
   const mine = templateShardFiles(partId, allFiles);
   const isDom = (file) => /^__tests__\/i18n\/[^/]+\.dom\.test\.ts$/.test(file);
-  const nodeFiles = mine.filter((file) => !isDom(file));
+  const isIntegration = (file) => file.endsWith('.integration.test.ts');
+  const nodeFiles = mine.filter((file) => !isDom(file) && !isIntegration(file));
+  const integrationFiles = mine.filter(
+    (file) => !isDom(file) && isIntegration(file),
+  );
   const domFiles = mine.filter(isDom);
+  const nodeRun = (config, files) => ({
+    config,
+    files,
+    args: [
+      '--config', config, '--file-parallelism', '--maxWorkers=2',
+      ...(partId !== 'template-3'
+        ? files
+        : [
+            `--exclude=**/*${POSTGRES_FILES}`,
+            ...allFiles
+              .filter((file) => !file.endsWith(POSTGRES_FILES))
+              .filter((file) => !files.includes(file))
+              .map((file) => `--exclude=**/${file}`),
+          ]),
+    ],
+  });
   const runs = [];
-  if (nodeFiles.length > 0) {
-    runs.push({
-      config: 'vitest.config.ts',
-      files: nodeFiles,
-      args: [
-        '--config', 'vitest.config.ts', '--file-parallelism', '--maxWorkers=2',
-        ...(partId !== 'template-3'
-          ? nodeFiles
-          : [
-              `--exclude=**/*${POSTGRES_FILES}`,
-              ...allFiles
-                .filter((file) => !file.endsWith(POSTGRES_FILES))
-                .filter((file) => !nodeFiles.includes(file))
-                .map((file) => `--exclude=**/${file}`),
-            ]),
-      ],
-    });
+  if (nodeFiles.length > 0) runs.push(nodeRun('vitest.config.ts', nodeFiles));
+  if (integrationFiles.length > 0) {
+    runs.push(nodeRun('vitest.integration.config.ts', integrationFiles));
   }
   if (domFiles.length > 0) {
     runs.push({

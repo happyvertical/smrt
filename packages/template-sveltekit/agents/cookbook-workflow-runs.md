@@ -100,5 +100,5 @@ native approval holds (preview on/off, destructive, denied, several holds of
 one proposal), approval while stopped then Resume, budget stop and resume,
 schema repair without effects, and crash recovery with a second real runner
 whose claim fencing refuses the dead worker's late save.
-`__tests__/onboardingWriteThrough.test.ts` (mechanic, `workflow`) runs a
+`__tests__/onboardingWriteThrough.integration.test.ts` (mechanic, `workflow`) runs a
 three-step workflow run with the native approval POST over the real runtime.

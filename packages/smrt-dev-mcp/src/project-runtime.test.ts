@@ -510,9 +510,24 @@ describe('selected project runtime boundary (#2961)', () => {
       join(root, 'model.ts'),
       "import { smrt, SmrtObject } from '@happyvertical/smrt-core'; @smrt() export class Entry extends SmrtObject { title = ''; }",
     );
-    await expect(introspectProject({ directory: root })).rejects.toThrow(
-      'enrichment timed out',
-    );
+    // The 30 s bound is a parent-side timer around a really hung child.
+    // Fake only that timer and run it out, so the test does not wait 30 s
+    // (#6348); the hung child process is still real and is killed.
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      let settled = false;
+      const outcome = introspectProject({ directory: root }).finally(() => {
+        settled = true;
+      });
+      const rejected = expect(outcome).rejects.toThrow('enrichment timed out');
+      for (let tick = 0; !settled && tick < 5_000; tick += 1) {
+        await new Promise((resolveTick) => setImmediate(resolveTick));
+        vi.advanceTimersByTime(30_000);
+      }
+      await rejected;
+    } finally {
+      vi.useRealTimers();
+    }
   }, 35_000);
 
   it('pins before asynchronous import and refuses a second project', async () => {

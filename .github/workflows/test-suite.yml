@@ -395,6 +395,46 @@ jobs:
             node scripts/affected-test-shard.mjs '${{ matrix.shard }}' |
             xargs -r pnpm turbo run --concurrency=2
 
+  # The `*.integration.test.ts` files the core unit shards exclude (#6348): packed
+  # consumer SSR, real Vite dev server, workspace builds. One job, no coverage blob.
+  affected-core-integration:
+    name: Core Integration (affected)
+    needs: affected-test-scope
+    if: inputs.mode == 'affected' && needs.affected-test-scope.outputs.core == 'true'
+    runs-on: ubuntu-latest
+    # Real pack-and-install, dev-server and `pnpm` boots (#6348): measured at
+    # about 90 s together, so this is bounded work. Per-test timeouts live in
+    # vitest.integration.config.ts; the job ceiling is a stuck-run backstop.
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+
+      - name: Setup environment
+        uses: ./.github/actions/setup-environment
+        with:
+          node-version: '26.12.1'
+          install-deps: 'true'
+          setup-playwright: 'false'
+          registry-url: 'https://npm.pkg.github.com'
+          auth-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build core and integration fixture dependencies
+        run: >-
+          pnpm turbo run build --filter='@happyvertical/smrt-core...'
+          --filter='@happyvertical/smrt-web...' --filter='@happyvertical/smrt-products...'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Run core boot integration tests
+        working-directory: packages/core
+        run: pnpm run test:integration:boot
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NODE_ENV: test
+
   # Use Turbo's own task plan to decide whether the core Vitest shards are
   # needed. A path filter would miss global inputs (lockfile, root config,
   # workspace configuration) that make Turbo select core even without a direct
@@ -1189,6 +1229,45 @@ jobs:
             packages/core/coverage/
             packages/core/test-results/
           retention-days: 7
+
+  # Full-mode twin of `affected-core-integration` (#6348).
+  test-core-integration:
+    name: Core Integration
+    needs: build
+    if: inputs.mode == 'full'
+    runs-on: ubuntu-latest
+    # Real pack-and-install, dev-server and `pnpm` boots (#6348): measured at
+    # about 90 s together, so this is bounded work. Per-test timeouts live in
+    # vitest.integration.config.ts; the job ceiling is a stuck-run backstop.
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          ref: ${{ env.CHECKOUT_REF }}
+
+      - name: Setup environment
+        uses: ./.github/actions/setup-environment
+        with:
+          node-version: '26.12.1'
+          install-deps: 'true'
+          setup-playwright: 'false'
+          registry-url: 'https://npm.pkg.github.com'
+          auth-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build core and integration fixture dependencies
+        run: >-
+          pnpm turbo run build --filter='@happyvertical/smrt-core...'
+          --filter='@happyvertical/smrt-web...' --filter='@happyvertical/smrt-products...'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Run core boot integration tests
+        working-directory: packages/core
+        run: pnpm run test:integration:boot
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          NODE_ENV: test
 
   test-integration:
     name: Test Integration

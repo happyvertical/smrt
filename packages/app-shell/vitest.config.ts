@@ -5,6 +5,8 @@ import {
   smrtVitestSetupPath,
 } from '../../vitest.workspace.js';
 
+export const INTEGRATION_TESTS = 'src/**/*.integration.test.ts';
+
 export default defineConfig({
   plugins: [smrtVitestPlugin({ setupFile: smrtVitestSetupPath })],
   resolve: {
@@ -19,6 +21,10 @@ export default defineConfig({
     exclude: [
       '**/node_modules/**',
       'src/**/*.dom.test.ts',
+      // Real worker and server boots: vitest.integration.config.ts
+      // (`pnpm test:integration`), its own CI unit (#6348). The PGlite pass
+      // keeps them (vitest.pglite.config.ts).
+      INTEGRATION_TESTS,
       // The engine on a database server: PGlite and, in CI, a real server,
       // from `pnpm test:postgres` (vitest.postgres.config.ts), once.
       'src/engine/postgres-server.test.ts',

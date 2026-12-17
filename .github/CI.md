@@ -405,6 +405,17 @@ assigning by name had put 39.7 minutes of tests in one shard and 10.6 in the
 next. Its duration tables only steer balance: a stale or missing entry makes
 shards uneven and never drops a package.
 
+Integration suites (#6348): a test that boots a real worker or server, installs
+and builds, or replays a pipeline is named `*.integration.test.ts`. The
+package's `vitest.config.ts` excludes the suffix and
+`vitest.integration.config.ts` includes only it. Where CI runs them: `smrt-cli`,
+`smrt-bundle-gate` and `smrt-app-shell` list `test:integration` in
+`SPLIT_TEST_UNITS`, so it is its own shard unit and runs whenever the package's
+`test` is selected; `smrt-core` runs `test:integration:boot` in
+`affected-core-integration` / `test-core-integration` (no coverage blob, so its
+lines no longer count toward the core coverage gate); `smrt-template-sveltekit`
+runs them as their own config run inside the M5 gate parts.
+
 A package in `SPLIT_TEST_UNITS` (today `smrt-app-shell`) is scheduled as
 separate unit tasks instead of one `test` task (#5647). Its `test` script
 chained four Vitest configs for 1049 to 1462 s, longer than any shard's
