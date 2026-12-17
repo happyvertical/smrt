@@ -21,6 +21,9 @@ export default defineConfig({
     globalSetup: ['../vitest/src/test-home.global-setup.ts'],
     globals: true,
     environment: 'node',
+    // Real child-process boots run under `vitest.integration.config.ts`
+    // (`pnpm test:integration`) in their own CI unit (#6348).
+    exclude: ['**/node_modules/**', '**/dist/**', '**/*.integration.test.ts'],
     pool: 'forks',
     // CI runners are slower. The cli tests do dynamic imports and
     // `require.resolve` of workspace packages (e.g. npm-loader.spec's
