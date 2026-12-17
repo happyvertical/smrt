@@ -1247,13 +1247,15 @@ ratios, not Linux targets; at 1 worker the host's own share is included), at
 
 - **Young generation cap (#5212).** `AppWorker` passes `resourceLimits` from
   `HostOptions.workerLimits` (`{ youngMb, oldMb }`; shell:
-  `ShellContext.workerLimits`), default `DEFAULT_WORKER_LIMITS` = 16 MiB young,
+  `ShellContext.workerLimits`), default `DEFAULT_WORKER_LIMITS` = 4 MiB young (#6350),
   512 MiB old; `youngMb: null` restores V8's own (about 48 MiB committed).
-  Cost (150 sequential creates, then 30 lists of 400 rows, best of 3 runs,
-  median of 7 processes): 16 MiB writes +14%, reads +1%; 8 MiB writes about 2x;
-  4 MiB writes about 2x, reads +20% (and 85 vs 153 MiB at 1 worker). Hence 16
-  for the desktop; a hosted profile that values memory over write latency may
-  pass 4-8. A bundled worker's heap is smaller, so the cap barely moves it.
+  Cost of 4 vs 16 MiB (400 creates then 40 lists of 400 rows, median of 3):
+  writes unchanged within noise, reads +16% (about 0.5 ms per list); the
+  import-workflow suite (default vitest config) takes the same time; RSS per
+  added worker (source mode, 1 / 5 / 10 workers) 45 / 43 / 40 -> 34 / 32 / 30
+  MiB. 2 MiB saves 2 MiB more but reads +21% and writes were less steady, so 4.
+  A host that values latency over memory may pass 8-16. A bundled worker's heap
+  is smaller, so the cap moves it less.
 - **Split worker bundle (#5213).** `tools/bundle-worker.mjs` (esbuild, part of
   `pnpm build`, after `tsc`) writes `worker-bundle/app-worker.js` + chunks (package root, gitignored).
   Opt-in: a host passes `workerUrl` (`bundledWorkerUrl()` finds it) or sets

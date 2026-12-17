@@ -223,7 +223,7 @@ export interface HostOptions {
   /** The worker entry. Defaults to `./app-worker.ts` or `.js` next to this module. */
   workerUrl?: URL | string;
   /**
-   * V8 memory limits of each app worker thread. Default: a 16 MiB young
+   * V8 memory limits of each app worker thread. Default: a 4 MiB young
    * generation and a 512 MiB old generation (see `DEFAULT_WORKER_LIMITS`).
    */
   workerLimits?: WorkerLimits;

@@ -180,11 +180,11 @@ export interface ConnectionBudget {
 }
 
 /**
- * The default: the desktop keeps a roomy nursery so large lists and bulk
- * writes do not scavenge often. Hosted profiles may pass a smaller one.
+ * The default: a 4 MiB nursery (#6350). Measured against 16 MiB: about 11 MiB
+ * less RSS per worker, same import suite time, list reads about 16% slower.
  */
 export const DEFAULT_WORKER_LIMITS = {
-  youngMb: 16,
+  youngMb: 4,
   oldMb: WORKER_HEAP_MB,
 } as const satisfies WorkerLimits;
 

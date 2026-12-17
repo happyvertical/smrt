@@ -22,7 +22,7 @@ describe('worker memory limits (#5212)', () => {
       maxOldGenerationSizeMb: 512,
       maxYoungGenerationSizeMb: DEFAULT_WORKER_LIMITS.youngMb,
     });
-    expect(DEFAULT_WORKER_LIMITS.youngMb).toBe(16);
+    expect(DEFAULT_WORKER_LIMITS.youngMb).toBe(4);
   });
 
   it('is host-configurable, and null leaves V8 its own sizing', () => {
