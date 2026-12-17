@@ -37,6 +37,10 @@ export const TEST_SECONDS = {
   '@happyvertical/smrt-agents': 77,
   '@happyvertical/smrt-analytics': 52,
   '@happyvertical/smrt-app-runtime': 504,
+  // #6349: the engine suite (unit + integration config) and import-workflow
+  // under the bundled worker; 244 s + 343 s measured locally (two vitest
+  // runs), one unit under the 1000 s integration unit, so not split.
+  '@happyvertical/smrt-app-shell#test:bundled-worker': 590,
   '@happyvertical/smrt-app-shell#test:configs': 540,
   // #6348 moved 19 worker/server-boot files (754 of 1306 s of the default
   // config's file time, measured locally) into `test:integration`; the three
@@ -133,6 +137,7 @@ export const SPLIT_TEST_UNITS = {
     'test:unit:2of2',
     'test:configs',
     'test:integration',
+    'test:bundled-worker',
   ],
   // #6348: `test` is the unit suite only. `test:integration` runs the
   // `*.integration.test.ts` files (vitest.integration.config.ts) that boot real

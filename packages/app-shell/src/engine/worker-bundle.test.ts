@@ -29,6 +29,17 @@ afterAll(() => {
   for (const d of dirs) rmSync(d, { recursive: true, force: true });
 });
 
+// `pnpm test:bundled-worker` (CI) sets SMRT_REQUIRE_WORKER_BUNDLE=1: a missing
+// bundle there is a failure, never a skip (#6349).
+it.runIf(process.env.SMRT_REQUIRE_WORKER_BUNDLE === '1')(
+  'the worker bundle is built (SMRT_REQUIRE_WORKER_BUNDLE=1)',
+  () => {
+    expect(bundle, 'run the package build: worker-bundle/ is missing').not.toBe(
+      null,
+    );
+  },
+);
+
 describe.skipIf(!bundle)('bundled worker (#5213)', () => {
   it('is found from a host build that inlines the engine, via the package URL', () => {
     // An adapter-node server inlines the engine into build/server/chunks/...,
