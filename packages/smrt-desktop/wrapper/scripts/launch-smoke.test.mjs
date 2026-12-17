@@ -10,6 +10,7 @@ import {
   appLocalDataDir,
   appLogDir,
   assertDesktopPage,
+  assertWorkerMode,
   CARGO_LOCK,
   containsLaunchSecretShape,
   desktopPageEvidence,
@@ -733,4 +734,27 @@ test('launch smoke follows only a complete profile choice with a runtime databas
   } finally {
     rmSync(root, { recursive: true, force: true });
   }
+});
+
+test('fails the smoke when a worker-bundle product falls back to the source worker (smrt#6349)', () => {
+  const auto = { env: { SMRT_APP_SHELL_WORKER: 'auto' } };
+  const body = (workerMode) => JSON.stringify({ ok: true, workerMode });
+  assert.equal(
+    assertWorkerMode(auto, body({ mode: 'bundle', reason: 'verified' })),
+    'worker mode=bundle reason=verified',
+  );
+  assert.throws(
+    () => assertWorkerMode(auto, body({ mode: 'source', reason: 'digest-mismatch' })),
+    /mode=source reason=digest-mismatch/,
+  );
+  assert.throws(() => assertWorkerMode(auto, body(undefined)), /mode=missing/);
+  assert.throws(() => assertWorkerMode(auto, 'not json'), /mode=missing/);
+  // Only fixed words are echoed, never what the body carried.
+  assert.throws(
+    () => assertWorkerMode(auto, body({ mode: '/Users/x/secret', reason: 'x'.repeat(80) })),
+    /mode=missing reason=missing/,
+  );
+  // A bundle that did not opt in is not checked.
+  assert.equal(assertWorkerMode({ env: {} }, body({ mode: 'source' })), undefined);
+  assert.equal(assertWorkerMode({}, ''), undefined);
 });
