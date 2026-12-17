@@ -14,11 +14,15 @@ import { AppHost, MemoryVersionStore } from './index.ts';
 import { bootNeutralChange } from './publish.ts';
 
 // Count the worker threads the engine starts.
-const started = vi.hoisted(() => ({ count: 0 }));
+const started = vi.hoisted(() => ({ count: 0, failNext: false }));
 vi.mock('node:worker_threads', async (original) => {
   const real = await original<typeof import('node:worker_threads')>();
   class CountingWorker extends real.Worker {
     constructor(...args: ConstructorParameters<typeof real.Worker>) {
+      if (started.failNext) {
+        started.failNext = false;
+        throw new Error('no thread');
+      }
       super(...args);
       started.count++;
     }
@@ -402,6 +406,39 @@ describe('a draft starts one worker for a run of changes that cannot change the 
       // Records are intact and the removed column's values were archived.
       expect(await draft.list(hostOwner(draft), 'Chore')).toHaveLength(3 - 1);
     } finally {
+      await close(w);
+    }
+  });
+
+  it('keeps refusing calls until the worker it waits for has started, and restarts a draft for real', async () => {
+    const w = await world();
+    try {
+      const draft = w.draft;
+      await draft.execute(
+        hostOwner(draft),
+        { type: 'hideField', model: 'Chore', field: 'notes' },
+        AUTHOR,
+      );
+      started.failNext = true;
+      await expect(draft.list(hostOwner(draft), 'Chore')).rejects.toThrow();
+      // The failed start left the draft behind its definition, not serving on
+      // the older one: the next call tries again and is answered by the new.
+      expect(workerOf(draft).def).not.toEqual(draft.def);
+      await draft.list(hostOwner(draft), 'Chore');
+      expect(workerOf(draft).def).toEqual(draft.def);
+      // A restart is a start, even when nothing changed.
+      await draft.execute(
+        hostOwner(draft),
+        { type: 'hideField', model: 'Other', field: 'label' },
+        AUTHOR,
+      );
+      const before = started.count;
+      await draft.restartApp();
+      expect(started.count - before).toBe(1);
+      expect(draft.appAlive).toBe(true);
+      expect(workerOf(draft).def).toEqual(draft.def);
+    } finally {
+      started.failNext = false;
       await close(w);
     }
   });

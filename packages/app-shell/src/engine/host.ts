@@ -1080,13 +1080,15 @@ export class AppHost extends EventEmitter {
    */
   private pendingSwap: { def: AppDefinition; version: number } | null = null;
   private syncing: Promise<void> | null = null;
+  /** True while a draft's worker is older than its saved definition. */
+  private get behind() {
+    return !!this.pendingSwap && this.app.version !== this.pendingSwap.version;
+  }
   /** The last preview of a publish and what it was made from (#6345). */
   private previewMemo: { key: string; result: PublishPreview } | null = null;
 
   private spawn(def: AppDefinition, version: number, migration?: Migration) {
     this.dataGeneration++;
-    // A start on the version a deferred change waits for is that start.
-    if (this.pendingSwap?.version === version) this.pendingSwap = null;
     const worker = new AppWorker(this.workerUrl, {
       tenantId: this.tenantId,
       dataDir: this.dataDir,
@@ -1152,13 +1154,14 @@ export class AppHost extends EventEmitter {
    * change queue (or inside it); several callers share one start.
    */
   private syncPending(): Promise<void> {
-    if (!this.pendingSwap) return Promise.resolve();
+    if (!this.behind) return Promise.resolve();
     this.syncing ??= (async () => {
       try {
         const p = this.pendingSwap;
-        if (!p) return;
+        if (!p || !this.behind) return;
+        // Cleared only once the worker is up: a failed start leaves the draft
+        // behind, so no call is answered by the older definition meanwhile.
         await this.swap(p.def, p.version, undefined, undefined, false);
-        this.pendingSwap = null;
       } finally {
         this.syncing = null;
       }
@@ -1203,8 +1206,6 @@ export class AppHost extends EventEmitter {
         swapMs: Math.round(performance.now() - t0),
       };
     }
-    // Starting for real: whatever was waiting is overtaken by `def`.
-    this.pendingSwap = null;
     const migrating = !!migration?.steps.length;
     if (migrating) await this.retireApp();
     let next: AppWorker | undefined;
@@ -1265,6 +1266,8 @@ export class AppHost extends EventEmitter {
     }
     const old = this.app;
     this.app = next;
+    // Up on `def`: whatever was waiting is overtaken.
+    this.pendingSwap = null;
     if (!migrating) void old.retire();
     this.lastSwapMs = Math.round(performance.now() - t0);
     return { ...booted, swapMs: this.lastSwapMs };
@@ -3558,7 +3561,7 @@ export class AppHost extends EventEmitter {
   ): Promise<T> {
     // Never reached with a draft behind its definition (`onApp` and `callApp`
     // bring it up first); a worker of another definition must not answer.
-    if (this.pendingSwap)
+    if (this.behind)
       throw new EngineError(
         'the app is not up to date with its changes',
         'refused',
@@ -3671,7 +3674,7 @@ export class AppHost extends EventEmitter {
         const q = this.queue;
         await q;
         if (q !== this.queue) continue;
-        if (this.pendingSwap) {
+        if (this.behind) {
           // A draft's worker is behind its definition: bring it up first, in
           // the queue, then look again.
           await this.run(() => this.syncPending());
@@ -5244,7 +5247,13 @@ export class AppHost extends EventEmitter {
   /** Restart the app runtime on the same definition (e.g. after a crash). */
   restartApp() {
     return this.run(async () => {
-      const s = await this.swap(this.def, this.version);
+      const s = await this.swap(
+        this.def,
+        this.version,
+        undefined,
+        undefined,
+        false,
+      );
       this.emit('changed', { version: this.version, summary: 'app restarted' });
       return { appRestartMs: s.swapMs };
     });
