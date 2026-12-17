@@ -55,7 +55,7 @@ Run the proof from `packages/template-sveltekit` after building its workspace
 dependencies.
 
 ```sh
-pnpm exec vitest run __tests__/cookbookApply.workbookIngress.test.ts
+pnpm exec vitest run __tests__/cookbookApply.workbookIngress.integration.test.ts
 ```
 
 The test uses disposable SQLite data and exercises a single explicit opening

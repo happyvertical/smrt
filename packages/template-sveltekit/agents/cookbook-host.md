@@ -432,7 +432,7 @@ source aliases remain the sole Vitest host-resolution mechanism.
 
 ## Onboarding write-through regression
 
-`__tests__/onboardingWriteThrough.test.ts` starts with an empty cookbook and a
+`__tests__/onboardingWriteThrough.integration.test.ts` starts with an empty cookbook and a
 fresh local state root, claims an owner, completes onboarding/template approval,
 and uses deferred activation with same-name app contact replacements. Each
 bundled template exercises generated REST and the assistant create dispatcher
@@ -662,7 +662,7 @@ activation cases fail with ContractLineItem -> Product unresolved. All original
 REST/assistant write and linked-contact assertions remain. No production registry
 or exposure behavior changes.
 
-`onboardingWriteThrough.test.ts` retains the generated contact route coverage for
+`onboardingWriteThrough.integration.test.ts` retains the generated contact route coverage for
 every bundled template. Mechanic additionally adds a field through the existing
 host MCP HTTP workflow and through a three-step workflow run with the native owner
 approval POST. There is currently no structural field-editor UI in this product;

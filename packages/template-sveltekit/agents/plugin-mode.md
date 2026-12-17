@@ -104,7 +104,7 @@ runLauncher, local token store and existing host persistence; no existing owner
 settings composition generated these connections. Product `PluginModeSettings.svelte`
 uses ShellSettingsPage's extension slot, shared Card/Button/Toggle/i18n and the
 ConnectAi composition pattern; no existing component managed app MCP clients.
-Product `/api/plugin-mode/+server.ts` is only a mount. `cookbookPluginMode.test.ts` reuses
+Product `/api/plugin-mode/+server.ts` is only a mount. `cookbookPluginMode.integration.test.ts` reuses
 runtime owner/session/SQLite, existing host fixture patterns, and SDK Client/
 StdioClientTransport; its two noun models are test-only fixtures, not app models.
 
