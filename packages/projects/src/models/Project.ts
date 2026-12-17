@@ -17,6 +17,7 @@ import {
   tenantId,
 } from '@happyvertical/smrt-tenancy';
 import type { ExternalProjectRef } from '@happyvertical/smrt-types';
+import { isTransactionHandle } from '@happyvertical/sql';
 import { hasTrackerEvidence } from '../project-board-evidence.js';
 import { assertProjectTenant } from '../project-scope.js';
 import { getProjectTypeWriteRegistry } from '../project-type-scope.js';
@@ -35,6 +36,7 @@ import {
   type ProjectStatus,
   type SyncOptions,
 } from '../types.js';
+import { lockWorkItemKeySettings } from '../work-items/key-settings-lock.js';
 import type { Issue } from './Issue.js';
 import type { ProjectBoard, ProjectBoardOptions } from './ProjectBoard.js';
 import type { PullRequest } from './PullRequest.js';
@@ -330,6 +332,15 @@ export class Project extends SmrtHierarchical {
   }
 
   override async save(options: SmrtSaveOptions = {}): Promise<this> {
+    // The prefix check and the write must share one transaction with the lock.
+    if (
+      this.workItemKeyPrefix &&
+      this.db.transaction &&
+      !isDatabaseTransactionActive(this.db) &&
+      !isTransactionHandle(this.db)
+    ) {
+      return this.withTransaction(() => this.save(options));
+    }
     const tenant = this.tenantId ?? getCurrentTenant()?.tenantId ?? null;
     assertProjectTenant(tenant);
     if (this.#storedTenant !== undefined && this.#storedTenant !== tenant) {
@@ -463,6 +474,8 @@ export class Project extends SmrtHierarchical {
         'VALIDATION_WORK_ITEM_KEY_PREFIX',
       );
     }
+    // Serialize with WorkItemKeySettingsService.setPrefix and other project saves.
+    await lockWorkItemKeySettings(this.db, String(this.tenantId));
     const { rows } = await this.db.query(
       'SELECT id FROM projects WHERE tenant_id = ? AND work_item_key_prefix = ? AND id <> ?',
       this.tenantId,

@@ -70,7 +70,12 @@ guarantees as a project sequence. With no workspace prefix, project-less items
 have no key, as before. The settings row is `work_item_key_settings`, one per
 tenant (`prefix`, `sequence`). The workspace prefix and the project prefixes of a
 tenant must all differ: setting either one to a value the other uses is refused,
-and the unique `(tenant_id, key)` index backstops any race. An explicit key
+and the unique `(tenant_id, key)` index backstops any race. Setting a project or workspace prefix is serialized on the tenant's settings
+row, so two concurrent saves cannot both take the same prefix. A host must
+migrate the new `work_item_key_settings` table (the release upgrade gate creates
+it for existing tenants) before saving a project with a prefix, because that
+save reads the table; releases are generated from commits, so this note is the
+upgrade record. An explicit key
 passed by a trusted caller wins and does not consume the sequence; allocation
 continues after the highest number already issued.
 

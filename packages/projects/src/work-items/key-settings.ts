@@ -7,6 +7,7 @@ import type { DatabaseInterface } from '@happyvertical/sql';
 import { isTransactionHandle } from '@happyvertical/sql';
 import { WORK_ITEM_KEY_PREFIX } from '../models/Project.js';
 import { WorkItemKeySettings } from '../models/WorkItemKeySettings.js';
+import { lockWorkItemKeySettings } from './key-settings-lock.js';
 import {
   inWorkItemTenant,
   WorkItemAccessDenied,
@@ -67,6 +68,7 @@ export class WorkItemKeySettingsService {
     const db = this.options.db;
     const apply = async (tx: DatabaseInterface) => {
       await this.permit(caller, 'write', tx);
+      await lockWorkItemKeySettings(tx, caller.tenantId);
       if (prefix !== null) {
         const { rows } = await tx.query(
           'SELECT id FROM projects WHERE tenant_id = ? AND work_item_key_prefix = ?',
@@ -83,12 +85,9 @@ export class WorkItemKeySettingsService {
         { tenantId: caller.tenantId },
         { cache: false },
       );
-      if (row) {
-        row.prefix = prefix;
-        await row.save();
-      } else {
-        await settings.create({ tenantId: caller.tenantId, prefix });
-      }
+      if (!row) throw new Error('The work item key settings row is missing.');
+      row.prefix = prefix;
+      await row.save();
     };
     return inWorkItemTenant(caller, () =>
       isTransactionHandle(db)

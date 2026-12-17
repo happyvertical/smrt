@@ -646,6 +646,66 @@ describe.each(
         ).rejects.toBeInstanceOf(WorkItemKeyConflict);
       });
 
+      it('lets exactly one of a concurrent workspace and project save claim a prefix', async () => {
+        const [workspace, project] = await Promise.allSettled([
+          settings.setPrefix(caller, 'RACE'),
+          makeProject('RACE'),
+        ]);
+        expect(
+          [workspace, project].filter((r) => r.status === 'fulfilled'),
+        ).toHaveLength(1);
+        const { rows } = await db.query(
+          'SELECT id FROM work_item_key_settings WHERE tenant_id = ?',
+          tenantId,
+        );
+        expect(rows).toHaveLength(1);
+      });
+
+      it('survives two concurrent first uses of the settings row', async () => {
+        await Promise.all([
+          settings.setPrefix(caller, 'WORK'),
+          settings.setPrefix(caller, 'WORK'),
+          makeProject('OPS'),
+        ]);
+        const { rows } = await db.query(
+          'SELECT id FROM work_item_key_settings WHERE tenant_id = ?',
+          tenantId,
+        );
+        expect(rows).toHaveLength(1);
+        expect(await settings.getPrefix(caller)).toBe('WORK');
+      });
+
+      it('keeps one tenant prefix and sequence apart from another', async () => {
+        const other = { ...caller, tenantId: otherTenant };
+        await settings.setPrefix(caller, 'WORK');
+        await settings.setPrefix(other, 'WORK');
+        expect((await loose('a')).key).toBe('WORK-1');
+        expect((await loose('b')).key).toBe('WORK-2');
+        expect(
+          (await creation.create(other, { requestKey: 'a', title: 'a' })).key,
+        ).toBe('WORK-1');
+        await settings.setPrefix(other, null);
+        expect(await settings.getPrefix(caller)).toBe('WORK');
+        expect(await settings.getPrefix(other)).toBeNull();
+      });
+
+      it('skips numbers taken by carried-over keys and keeps the counter across a prefix change', async () => {
+        await settings.setPrefix(caller, 'WORK');
+        const projectId = await makeProject('OPS');
+        // A project item carries over WORK-1; the workspace sequence must skip it.
+        await trusted().create(caller, {
+          requestKey: 'taken',
+          title: 'Taken',
+          projectId,
+          key: 'WORK-1',
+        });
+        expect((await loose('a')).key).toBe('WORK-2');
+        await settings.setPrefix(caller, 'DOCS');
+        expect((await loose('b')).key).toBe('DOCS-3');
+        await settings.setPrefix(caller, 'WORK');
+        expect((await loose('c')).key).toBe('WORK-4');
+      });
+
       it('requires permission to read or change the prefix', async () => {
         allowSettings = false;
         await expect(settings.setPrefix(caller, 'WORK')).rejects.toBeInstanceOf(
