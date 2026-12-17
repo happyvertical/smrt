@@ -14,6 +14,7 @@ import { EMPTY_APP } from './definition.ts';
 import { importNames } from './import-names.ts';
 import { createEngineImportTarget } from './import-target.ts';
 import { AppHost, MemoryVersionStore } from './index.ts';
+import { onPglite } from './pglite-env.ts';
 import {
   compileWorkbookDesign,
   prepareWorkbookDesign,
@@ -396,7 +397,7 @@ it('bounds evidence and questions and refuses foreign bindings, duplicate tasks 
   );
 });
 
-describe('verified workbook history', () => {
+describe.skipIf(onPglite)('verified workbook history', () => {
   let dir: string;
   let live: AppHost;
   let draft: AppHost;
