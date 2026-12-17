@@ -108,7 +108,7 @@ const schemaAndRows = (dir: string) => {
   ).map((r) => String(r.name));
   return Object.fromEntries(
     tables
-      .filter((t) => t === '_app_meta' || t.startsWith('u_'))
+      .filter((t) => t.startsWith('u_'))
       .map((t) => [
         t,
         {
@@ -133,11 +133,43 @@ const schemaAndRows = (dir: string) => {
   );
 };
 
+/** Each world's business has its own random identity; everything else must match. */
+const sameShape = (def: AppDefinition): unknown => ({
+  ...def,
+  businessSettings: def.businessSettings && {
+    ...def.businessSettings,
+    businessId: 'x',
+    revision: 0,
+  },
+});
+const storedDefinition = (dir: string) =>
+  JSON.parse(
+    String(
+      query(dir, "select value from _app_meta where key = 'definition'")[0]
+        .value,
+    ),
+  ) as AppDefinition;
+
 let n = 0;
 type Cmd = Parameters<AppHost['execute']>[1];
 const COMMANDS: Cmd[] = [
   { type: 'hideField', model: 'Chore', field: 'notes' },
   { type: 'hideField', model: 'Other', field: 'label' },
+  {
+    type: 'setBusinessSettings',
+    expectedRevision: 0,
+    patch: { organizationName: 'Tidy Co' },
+  },
+  {
+    type: 'setAppExperience',
+    experience: {
+      title: 'Chores',
+      navigation: [{ model: 'Chore', visible: true }],
+      tasks: [
+        { id: 'chores', label: 'Chores', model: 'Chore', kind: 'browse' },
+      ],
+    },
+  },
   {
     type: 'addField',
     model: 'Chore',
@@ -196,6 +228,11 @@ async function world() {
   return { dir, live, draft };
 }
 
+const close = async (w: Awaited<ReturnType<typeof world>>) => {
+  await w.draft.close().catch(() => {});
+  await w.live.close();
+};
+
 describe('replay skips versions that cannot change the data', () => {
   it('boots only the versions that matter and publishes what booting every version gives', async () => {
     const a = await world();
@@ -208,15 +245,16 @@ describe('replay skips versions that cannot change the data', () => {
       }
       const before = started.count;
       const preview = await a.live.previewPublish(a.draft);
-      // 7 versions; the 3 hides in between are skipped (addField, removeField,
-      // addField and the last version boot).
+      // 9 versions. The two hides, the settings and the Home experience at the
+      // start and the hide of the field added just before are skipped; the
+      // addFields, the removeField and the last version boot.
       expect(started.count - before).toBe(4);
       expect(preview.versions).toHaveLength(COMMANDS.length);
       expect(preview.versions.map((v) => v.version)).toEqual(
         COMMANDS.map((_, i) => preview.fromVersion + 1 + i),
       );
       // The version that drops a column still reports its statements.
-      expect(preview.versions[4].statements.join('\n')).toMatch(/DROP COLUMN/);
+      expect(preview.versions[6].statements.join('\n')).toMatch(/DROP COLUMN/);
       expect(preview.versions[0].statements).toEqual([]);
       const published = await a.live.publishDraft(hostOwner(a.live), a.draft, {
         ...OK,
@@ -228,7 +266,10 @@ describe('replay skips versions that cannot change the data', () => {
       expect(schemaAndRows(join(a.dir, 'user-app'))).toEqual(
         schemaAndRows(join(b.dir, 'user-app-draft')),
       );
-      expect(a.live.def).toEqual(b.draft.def);
+      expect(sameShape(a.live.def)).toEqual(sameShape(b.draft.def));
+      expect(sameShape(storedDefinition(join(a.dir, 'user-app')))).toEqual(
+        sameShape(b.draft.def),
+      );
       // The hidden fields stayed hidden and their values stayed in place.
       expect(a.live.def.models.Chore.fields.notes.hidden).toBe(true);
       expect(a.live.def.models.Chore.fields.points).toBeUndefined();
@@ -245,51 +286,140 @@ describe('replay skips versions that cannot change the data', () => {
     }
   });
 
-  it('does not skip a version that un-hides a field, or one whose successor previews data', async () => {
-    const w = await world();
+  it('keeps the version a data step is previewed on, and publishes what booting every version gives', async () => {
+    const a = await world();
+    const b = await world();
     try {
-      await w.draft.execute(
-        hostOwner(w.draft),
+      const commands: Cmd[] = [
         { type: 'hideField', model: 'Chore', field: 'notes' },
-        AUTHOR,
-      );
-      await w.draft.execute(
-        hostOwner(w.draft),
-        { type: 'hideField', model: 'Other', field: 'label' },
-        AUTHOR,
-      );
-      await w.draft.execute(
-        hostOwner(w.draft),
+        { type: 'hideField', model: 'Chore', field: 'points' },
         {
           type: 'loadRecords',
           model: 'Chore',
           mode: 'insert',
           rows: [{ title: 'Loaded' }],
         },
-        AUTHOR,
-      );
+      ];
+      for (const cmd of commands) {
+        await a.draft.execute(hostOwner(a.draft), cmd, AUTHOR);
+        await b.draft.execute(hostOwner(b.draft), cmd, AUTHOR);
+      }
       const before = started.count;
-      const preview = await w.live.previewPublish(w.draft);
-      // hide notes: skipped (hide label's neighbour is not a data step); hide
-      // label boots because the next version previews on its worker; the load
-      // boots (it is last) and its preview reads the carried worker.
+      const preview = await a.live.previewPublish(a.draft);
+      // Hiding notes is skipped; hiding points boots because the load after it
+      // is previewed on that worker (which must already know both fields are
+      // hidden); the load boots as the last version.
       expect(started.count - before).toBe(2);
       expect(preview.versions[2].dataSteps).toEqual([
         expect.objectContaining({ op: 'loadRecords', model: 'Chore' }),
       ]);
-      const published = await w.live.publishDraft(hostOwner(w.live), w.draft, {
+      const published = await a.live.publishDraft(hostOwner(a.live), a.draft, {
         ...OK,
         expect: preview.digest,
         draftName: 'Load',
       });
       expect(published.versions).toHaveLength(3);
+      expect(schemaAndRows(join(a.dir, 'user-app'))).toEqual(
+        schemaAndRows(join(b.dir, 'user-app-draft')),
+      );
+      expect(storedDefinition(join(a.dir, 'user-app'))).toEqual(b.draft.def);
       expect(
-        query(join(w.dir, 'user-app'), 'select count(*) as n from u_chores')[0]
+        query(join(a.dir, 'user-app'), 'select count(*) as n from u_chores')[0]
           .n,
       ).toBe(3);
     } finally {
-      await w.draft.close().catch(() => {});
-      await w.live.close();
+      for (const w of [a, b]) {
+        await w.draft.close().catch(() => {});
+        await w.live.close();
+      }
+    }
+  });
+});
+
+/** The worker a host is serving with (private; read to prove what it booted). */
+const workerOf = (host: AppHost) =>
+  (host as unknown as { app: { def: AppDefinition; version: number } }).app;
+
+describe('a draft starts one worker for a run of changes that cannot change the data', () => {
+  it('starts none while they are saved, and one with the latest definition when the app is next used', async () => {
+    const w = await world();
+    try {
+      const draft = w.draft;
+      const first = workerOf(draft);
+      const before = started.count;
+      for (const field of ['notes', 'points'])
+        await draft.execute(
+          hostOwner(draft),
+          { type: 'hideField', model: 'Chore', field },
+          AUTHOR,
+        );
+      await draft.execute(
+        hostOwner(draft),
+        { type: 'hideField', model: 'Other', field: 'label' },
+        AUTHOR,
+      );
+      expect(started.count).toBe(before);
+      expect(draft.def.models.Chore.fields.notes.hidden).toBe(true);
+      // Saved: the version, the definition and the history all moved on.
+      expect((await draft.versions()).length).toBe(4);
+      expect(workerOf(draft)).toBe(first);
+      // Next use: one worker, serving exactly the host's definition.
+      await draft.list(hostOwner(draft), 'Chore');
+      expect(started.count).toBe(before + 1);
+      expect(workerOf(draft)).not.toBe(first);
+      expect(workerOf(draft).version).toBe(draft.version);
+      expect(workerOf(draft).def).toEqual(draft.def);
+      // Used again: nothing more starts.
+      await draft.list(hostOwner(draft), 'Other');
+      expect(started.count).toBe(before + 1);
+    } finally {
+      await close(w);
+    }
+  });
+
+  it('starts a worker for the first change that can change the data, over the latest definition', async () => {
+    const w = await world();
+    try {
+      const draft = w.draft;
+      await draft.execute(
+        hostOwner(draft),
+        { type: 'hideField', model: 'Chore', field: 'notes' },
+        AUTHOR,
+      );
+      const before = started.count;
+      await draft.execute(
+        hostOwner(draft),
+        { type: 'removeField', model: 'Chore', field: 'points' },
+        AUTHOR,
+      );
+      // One for the removal's own check of the data (it reads the app, so the
+      // hide is brought up first) and one for the change itself.
+      expect(started.count - before).toBe(2);
+      expect(workerOf(draft).version).toBe(draft.version);
+      expect(workerOf(draft).def).toEqual(draft.def);
+      expect(workerOf(draft).def.models.Chore.fields.notes.hidden).toBe(true);
+      expect(workerOf(draft).def.models.Chore.fields.points).toBeUndefined();
+      // Records are intact and the removed column's values were archived.
+      expect(await draft.list(hostOwner(draft), 'Chore')).toHaveLength(3 - 1);
+    } finally {
+      await close(w);
+    }
+  });
+
+  it('does not defer on a live host', async () => {
+    const w = await world();
+    try {
+      w.live.setFrozen(false);
+      const before = started.count;
+      await w.live.execute(
+        hostOwner(w.live),
+        { type: 'hideField', model: 'Chore', field: 'notes' },
+        AUTHOR,
+      );
+      expect(started.count - before).toBe(1);
+      expect(workerOf(w.live).def).toEqual(w.live.def);
+    } finally {
+      await close(w);
     }
   });
 });

@@ -1071,11 +1071,22 @@ export class AppHost extends EventEmitter {
    * to be read-only. A preview is only reused while it has not moved.
    */
   private dataGeneration = 0;
+  /**
+   * A draft's change that cannot change the data (`bootNeutralChange`) is
+   * saved at once but does not start a worker: the running one still has the
+   * older definition. The next call into the app, or any change that boots,
+   * starts one worker for the latest of them, so a run of hides costs one boot
+   * instead of one each (#6345). Draft hosts on local files only.
+   */
+  private pendingSwap: { def: AppDefinition; version: number } | null = null;
+  private syncing: Promise<void> | null = null;
   /** The last preview of a publish and what it was made from (#6345). */
   private previewMemo: { key: string; result: PublishPreview } | null = null;
 
   private spawn(def: AppDefinition, version: number, migration?: Migration) {
     this.dataGeneration++;
+    // A start on the version a deferred change waits for is that start.
+    if (this.pendingSwap?.version === version) this.pendingSwap = null;
     const worker = new AppWorker(this.workerUrl, {
       tenantId: this.tenantId,
       dataDir: this.dataDir,
@@ -1137,6 +1148,25 @@ export class AppHost extends EventEmitter {
   }
 
   /**
+   * Start the worker a draft's deferred changes are waiting for. Runs in the
+   * change queue (or inside it); several callers share one start.
+   */
+  private syncPending(): Promise<void> {
+    if (!this.pendingSwap) return Promise.resolve();
+    this.syncing ??= (async () => {
+      try {
+        const p = this.pendingSwap;
+        if (!p) return;
+        await this.swap(p.def, p.version, undefined, undefined, false);
+        this.pendingSwap = null;
+      } finally {
+        this.syncing = null;
+      }
+    })();
+    return this.syncing;
+  }
+
+  /**
    * Start an app runtime on `def`; swap it in only if it comes up. With a
    * migration the old runtime is stopped first, so nothing writes while tables
    * change; if the new one fails, the migration rolled back and the old
@@ -1152,8 +1182,29 @@ export class AppHost extends EventEmitter {
      * lost claim or an unknown outcome never respawns the old worker.
      */
     flight?: { change?: string; reverse?: boolean },
+    defer = true,
   ) {
     const t0 = performance.now();
+    if (
+      defer &&
+      this.draft &&
+      !this.onServer &&
+      !migration &&
+      !flight &&
+      !this.claimLost &&
+      !this.closed &&
+      bootNeutralChange(this.app.def, def)
+    ) {
+      this.pendingSwap = { def, version };
+      return {
+        statements: [],
+        snapshot: null,
+        bootMs: 0,
+        swapMs: Math.round(performance.now() - t0),
+      };
+    }
+    // Starting for real: whatever was waiting is overtaken by `def`.
+    this.pendingSwap = null;
     const migrating = !!migration?.steps.length;
     if (migrating) await this.retireApp();
     let next: AppWorker | undefined;
@@ -3493,7 +3544,8 @@ export class AppHost extends EventEmitter {
    * principal of this host's tenant. Never reachable for a caller's request;
    * those go through `onApp` with the caller's principal.
    */
-  private callApp<T>(op: WorkerOp, ...args: unknown[]): Promise<T> {
+  private async callApp<T>(op: WorkerOp, ...args: unknown[]): Promise<T> {
+    await this.syncPending();
     return this.callAs<T>(null, this.#system, op, ...args);
   }
 
@@ -3504,6 +3556,13 @@ export class AppHost extends EventEmitter {
     op: WorkerOp,
     ...args: unknown[]
   ): Promise<T> {
+    // Never reached with a draft behind its definition (`onApp` and `callApp`
+    // bring it up first); a worker of another definition must not answer.
+    if (this.pendingSwap)
+      throw new EngineError(
+        'the app is not up to date with its changes',
+        'refused',
+      );
     const writes = !READ_ONLY_OPS.has(op);
     if (writes) this.dataGeneration++;
     try {
@@ -3612,6 +3671,12 @@ export class AppHost extends EventEmitter {
         const q = this.queue;
         await q;
         if (q !== this.queue) continue;
+        if (this.pendingSwap) {
+          // A draft's worker is behind its definition: bring it up first, in
+          // the queue, then look again.
+          await this.run(() => this.syncPending());
+          continue;
+        }
         const target =
           this.methods.kind === 'in-process' && !this.methodCode
             ? null
@@ -3943,6 +4008,7 @@ export class AppHost extends EventEmitter {
         const last = i === chain.versions.length - 1;
         const skip =
           !last &&
+          !place.database &&
           !steps.length &&
           !(chain.versions[i + 1].migration?.steps ?? []).some(isData) &&
           bootNeutralChange(before, rec.definition);
