@@ -126,7 +126,13 @@ export const SPLIT_TEST_UNITS = {
     'test:unit:1of2',
     'test:unit:2of2',
     'test:configs',
+    'test:integration',
   ],
+  // #6348: `test` is the unit suite only. `test:integration` runs the
+  // `*.integration.test.ts` files (vitest.integration.config.ts) that boot real
+  // processes, so it is its own unit, selected with the package.
+  '@happyvertical/smrt-bundle-gate': ['test', 'test:integration'],
+  '@happyvertical/smrt-cli': ['test', 'test:integration'],
 };
 
 /**
