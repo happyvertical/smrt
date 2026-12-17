@@ -12,7 +12,13 @@ import {
 } from './app-limits-env.ts';
 import { type CloudHarness, openCloudShell } from './cloud-test-support.ts';
 import { startDraftWith } from './drafts.ts';
-import { getDraftSlot, getHost, hostMetrics, sweepIdleHosts } from './host.ts';
+import {
+  getDraftSlot,
+  getHost,
+  hostMetrics,
+  sweepIdleHosts,
+  withProfileYoungDefault,
+} from './host.ts';
 import { runAs } from './owner.ts';
 import { applyWaiting, openShell, type ShellHarness } from './test-support.ts';
 
@@ -171,6 +177,16 @@ describe('appLimitsFromEnv', () => {
 });
 
 describe('workerLimitsFromEnv', () => {
+  it('reads SMRT_APP_SHELL_WORKER_YOUNG_MB, whole MiB 1 to 64, refusing the rest', () => {
+    expect(
+      workerLimitsFromEnv({ SMRT_APP_SHELL_WORKER_YOUNG_MB: '8' }),
+    ).toEqual({ youngMb: 8 });
+    for (const bad of ['0', '65', '1.5', '-1', 'x'])
+      expect(() =>
+        workerLimitsFromEnv({ SMRT_APP_SHELL_WORKER_YOUNG_MB: bad }),
+      ).toThrow(/SMRT_APP_SHELL_WORKER_YOUNG_MB/);
+  });
+
   it('reads the statement timeout, is undefined when unset, refuses a bad one', () => {
     expect(workerLimitsFromEnv({})).toBeUndefined();
     expect(
@@ -216,5 +232,18 @@ describe('cloudLimitsFromEnv', () => {
     expect(l.appLimits()).toEqual({ maxRows: 7 });
     expect(l.workerLimits).toEqual({ statementTimeoutMs: 900 });
     expect(() => cloudLimitsFromEnv(() => 'cloud', env).appLimits()).toThrow();
+  });
+});
+
+describe('worker young generation by profile (#6350)', () => {
+  it('cloud defaults to 4 MiB, the desktop leaves the engine default, an explicit value wins', () => {
+    expect(withProfileYoungDefault('cloud', undefined)).toEqual({ youngMb: 4 });
+    expect(withProfileYoungDefault('local', undefined)).toBeUndefined();
+    expect(withProfileYoungDefault(null, { oldMb: 256 })).toEqual({
+      oldMb: 256,
+    });
+    expect(
+      withProfileYoungDefault('cloud', { youngMb: 8, oldMb: 256 }),
+    ).toEqual({ youngMb: 8, oldMb: 256 });
   });
 });

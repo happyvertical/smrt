@@ -267,5 +267,6 @@ export {
 } from './tool-definitions.ts';
 export {
   DEFAULT_WORKER_LIMITS,
+  HOSTED_YOUNG_MB,
   type WorkerLimits,
 } from './worker-handle.ts';

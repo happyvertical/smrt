@@ -180,13 +180,19 @@ export interface ConnectionBudget {
 }
 
 /**
- * The default: a 4 MiB nursery (#6350). Measured against 16 MiB: about 11 MiB
- * less RSS per worker, same import suite time, list reads about 16% slower.
+ * The engine default (and the desktop's): a 16 MiB nursery. The hosted shell
+ * applies {@link HOSTED_YOUNG_MB} instead (#6350: about 11 MiB less RSS per
+ * worker, list reads about 16% slower).
  */
 export const DEFAULT_WORKER_LIMITS = {
-  youngMb: 4,
+  youngMb: 16,
   oldMb: WORKER_HEAP_MB,
 } as const satisfies WorkerLimits;
+
+/** The cloud profile's young generation default (MiB), resolved once by the shell host. */
+export const HOSTED_YOUNG_MB = 4;
+/** Largest young generation a host or an app may ask for (MiB). */
+export const MAX_YOUNG_MB = 64;
 
 /** Node's `resourceLimits` for a {@link WorkerLimits} (unset fields use the defaults). */
 export function resourceLimitsFor(limits: WorkerLimits = {}) {
@@ -203,6 +209,10 @@ export function resourceLimitsFor(limits: WorkerLimits = {}) {
       throw new RangeError(
         `worker limit ${name} must be a whole ms, 1 or more`,
       );
+  if (young != null && young > MAX_YOUNG_MB)
+    throw new RangeError(
+      `worker limit youngMb must be a whole MiB, 1 to ${MAX_YOUNG_MB}`,
+    );
   for (const [name, v] of [
     ['youngMb', young],
     ['oldMb', limits.oldMb],

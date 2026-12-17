@@ -29,6 +29,12 @@ export interface AppLimits {
     tenant?: { maxEvents: number; windowMs: number };
   };
   /**
+   * This app's worker young generation in MiB (whole, 1 to 64), over the
+   * process-wide `WorkerLimits.youngMb` and the profile default. Fixed when a
+   * worker is built, so a change applies at the app's next open or wake.
+   */
+  workerYoungMb?: number;
+  /**
    * Set by the host, never by a caller: the method-run window ([start, runs])
    * in memory shared by every worker of one host, so a swap (a definition
    * change) starts a new worker without renewing the period. A host makes its
@@ -83,6 +89,9 @@ export function assertAppLimits(limits: AppLimits): AppLimits {
     if (v !== undefined && (!Number.isInteger(v) || v < 0))
       throw new AppError(`appLimits.${k} must be a whole number, 0 or more`);
   }
+  const y = limits.workerYoungMb;
+  if (y !== undefined && (!Number.isInteger(y) || y < 1 || y > 64))
+    throw new AppError('appLimits.workerYoungMb must be a whole MiB, 1 to 64');
   const rl = limits.routeLimits;
   if (rl)
     for (const [name, w] of [

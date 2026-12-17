@@ -39,6 +39,7 @@ import {
   discardOrphanDraft,
   downgradeUserAppToSqlite,
   EngineError,
+  HOSTED_YOUNG_MB,
   type HostOptions,
   isMigratedToPostgres,
   type LimitNotice,
@@ -517,6 +518,19 @@ export function wireHostEvents(
 }
 
 /**
+ * The profile's young generation default under the operator's limits: cloud
+ * 4 MiB ({@link HOSTED_YOUNG_MB}), the desktop the engine's 16. An explicit
+ * `youngMb` (process-wide) wins.
+ * @internal exported for tests
+ */
+export function withProfileYoungDefault(
+  profile: ShellProfile | null,
+  limits: WorkerLimits | undefined,
+): WorkerLimits | undefined {
+  return profile === 'cloud' ? { youngMb: HOSTED_YOUNG_MB, ...limits } : limits;
+}
+
+/**
  * The worker limits with the connection budget (#5464, #5188): every
  * PostgreSQL worker's operations go through the process's one shared pool
  * (`HostLifecycle.brokerPool`), whose connections are reserved once. Only a
@@ -525,6 +539,11 @@ export function wireHostEvents(
  */
 function budgetedLimits(): WorkerLimits | undefined {
   const ctx = requireContext();
+  // Resolved once, here, never in the worker. Young generation, first set wins:
+  // the app's `AppLimits.workerYoungMb` (the engine applies it over this), then
+  // the process-wide `ctx.workerLimits.youngMb` (SMRT_APP_SHELL_WORKER_YOUNG_MB),
+  // then the profile default: the cloud's hosted 4 MiB, the desktop's engine 16.
+  const base = withProfileYoungDefault(shellProfileSync(), ctx.workerLimits);
   // A hosted process with PostgreSQL for its apps always shares one bounded
   // pool (#5188), counted in the budget when there is one; a lifecycle policy
   // alone also keeps the per-host overhead accounting.
@@ -535,10 +554,10 @@ function budgetedLimits(): WorkerLimits | undefined {
         ...(ctx.appDatabase
           ? { dataOpDeadlineMs: DEFAULT_OP_DEADLINE_MS }
           : {}),
-        ...ctx.workerLimits,
+        ...base,
         connections: lifecycle.workerBudget,
       }
-    : ctx.workerLimits;
+    : base;
 }
 
 /**

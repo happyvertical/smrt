@@ -205,7 +205,12 @@ import {
   assertWorkbookSalesAppend,
   type WorkbookSalesAppend,
 } from './workbook-refresh-records.ts';
-import { AppCallError, AppWorker, type WorkerLimits } from './worker-handle.ts';
+import {
+  AppCallError,
+  AppWorker,
+  resourceLimitsFor,
+  type WorkerLimits,
+} from './worker-handle.ts';
 import type { BootInfo, WorkerOp } from './worker-protocol.ts';
 
 type Row = Record<string, unknown>;
@@ -223,8 +228,9 @@ export interface HostOptions {
   /** The worker entry. Defaults to `./app-worker.ts` or `.js` next to this module. */
   workerUrl?: URL | string;
   /**
-   * V8 memory limits of each app worker thread. Default: a 4 MiB young
-   * generation and a 512 MiB old generation (see `DEFAULT_WORKER_LIMITS`).
+   * V8 memory limits of each app worker thread. Default: a 16 MiB young
+   * generation and a 512 MiB old generation (see `DEFAULT_WORKER_LIMITS`; the
+   * hosted shell sets 4 MiB). `appLimits.workerYoungMb` overrides `youngMb`.
    */
   workerLimits?: WorkerLimits;
   /**
@@ -753,7 +759,13 @@ export class AppHost extends EventEmitter {
     this.lockTimeoutMs = opts.swapLockTimeoutMs ?? DEFAULT_LOCK_TIMEOUT_MS;
     this.store = opts.store;
     this.workerUrl = opts.workerUrl ?? defaultWorkerUrl();
-    this.workerLimits = opts.workerLimits;
+    // Per-app young generation (AppLimits.workerYoungMb) over the host-wide
+    // value; refused here if out of bounds. Fixed at worker construction.
+    this.workerLimits =
+      opts.appLimits?.workerYoungMb === undefined
+        ? opts.workerLimits
+        : { ...opts.workerLimits, youngMb: opts.appLimits.workerYoungMb };
+    resourceLimitsFor(this.workerLimits);
     // The method-run window belongs to the host, not to a worker: a swap must
     // not renew the period. Always this host's own (a draft does not share live's).
     this.appLimits = opts.appLimits && {

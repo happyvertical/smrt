@@ -1247,8 +1247,15 @@ ratios, not Linux targets; at 1 worker the host's own share is included), at
 
 - **Young generation cap (#5212).** `AppWorker` passes `resourceLimits` from
   `HostOptions.workerLimits` (`{ youngMb, oldMb }`; shell:
-  `ShellContext.workerLimits`), default `DEFAULT_WORKER_LIMITS` = 4 MiB young (#6350),
-  512 MiB old; `youngMb: null` restores V8's own (about 48 MiB committed).
+  `ShellContext.workerLimits`), engine default `DEFAULT_WORKER_LIMITS` = 16 MiB young,
+  512 MiB old (the desktop); the cloud profile defaults to `HOSTED_YOUNG_MB` = 4 (#6350),
+  resolved once in the shell host (`budgetedLimits`), never in the worker; `youngMb: null` restores V8's own (about 48 MiB committed).
+  Young generation precedence: the app's `AppLimits.workerYoungMb` (from
+  `ShellContext.appLimits(tenantId)`), then the process-wide value
+  (`SMRT_APP_SHELL_WORKER_YOUNG_MB`, cloud only like the other worker env, or
+  `workerLimits.youngMb`), then the profile default. Whole MiB, 1 to 64; anything else is
+  refused (env at the first host open, `workerYoungMb` when the host opens). It is fixed
+  when a worker is built, so a change applies at the app's next open or wake.
   Cost of 4 vs 16 MiB (400 creates then 40 lists of 400 rows, median of 3):
   writes unchanged within noise, reads +16% (about 0.5 ms per list); the
   import-workflow suite (default vitest config) takes the same time; RSS per
