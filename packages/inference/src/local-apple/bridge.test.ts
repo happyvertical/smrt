@@ -1,3 +1,4 @@
+import { execFileSync } from 'node:child_process';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -21,8 +22,14 @@ describe.skipIf(process.platform === 'win32')(
       await rm(directory, { recursive: true });
     });
 
+    // NixOS has no /bin/cat; resolve each tool (the helper itself runs with no PATH).
+    const abs = (_: string, n: string) =>
+      execFileSync('sh', ['-c', `command -v ${n}`], {
+        encoding: 'utf8',
+      }).trim();
     async function script(body: string) {
-      await writeFile(executable, `#!/bin/sh\n${body}\n`, { mode: 0o700 });
+      const text = body.replace(/\/(?:usr\/)?bin\/(cat|sleep|head)\b/g, abs);
+      await writeFile(executable, `#!/bin/sh\n${text}\n`, { mode: 0o700 });
     }
 
     it('passes data only on stdin with no command arguments or inherited secrets', async () => {

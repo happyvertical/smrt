@@ -2,8 +2,8 @@ import type { RecipeSurfaceProvider } from '@happyvertical/smrt-app-runtime/svel
 import type { DatabaseConfig } from '@happyvertical/smrt-core';
 import type { InstalledRecipeRelationships, RecipeRelationshipSelection, ResolvedRecipeBinding } from '@happyvertical/smrt-core/cookbook/engine';
 import type { DatabaseInterface } from '@happyvertical/smrt-core/migrations';
-import { type OperationContext, OperationError, type RecipeSurfaceDefinition } from '@happyvertical/smrt-core/operation-surface';
-import type { NativeCookbookRecipeOptions } from '@happyvertical/smrt-template-sveltekit/host/server';
+import { type HostOperationDefinition, type OperationContext, OperationError, type RecipeSurfaceDefinition } from '@happyvertical/smrt-core/operation-surface';
+import type { NativeCookbookRecipeOptions, NativeStockLevelsRead } from '@happyvertical/smrt-template-sveltekit/host/server';
 import { UserCollection } from '@happyvertical/smrt-users';
 import { nativeStockProfile } from 'virtual:smrt-cookbook-native-profile';
 import { declaredSurfaceOffer, exactlyOne, recipeIn } from '../native-operations/contracts.js';
@@ -29,6 +29,10 @@ interface CompiledProfile {
     inventoryStockActivationModelIds: readonly string[];
     inventoryStockProtectedModelIds: readonly string[];
     isActiveInventoryStockLocation: LocationValidator;
+    /** Absent from an older installed Inventory; the lookup is then not offered. */
+    INVENTORY_STOCK_LEVELS_READ?: HostOperationDefinition;
+    STOCK_LEVEL_READ_PERMISSIONS?: readonly string[];
+    resolveStockLevelQuery?: NativeStockLevelsRead['resolve'];
     inventoryStockRecipeSurface(options: {
       resolveActorProfileId: (context: OperationContext, db: DatabaseConfig) => Promise<string | null>;
     }): RecipeSurfaceDefinition;
@@ -210,9 +214,37 @@ export async function createNativeRecipes(
     }
     : undefined;
 
+  const readDefinition = inventory.INVENTORY_STOCK_LEVELS_READ;
+  const readPermissions = inventory.STOCK_LEVEL_READ_PERMISSIONS;
+  const stockLevels: NativeStockLevelsRead | undefined = readDefinition && readPermissions?.length && inventory.resolveStockLevelQuery
+    ? {
+      definition: readDefinition,
+      requires: readPermissions,
+      recipeId: inventoryDefinition.recipeId,
+      models: { sku: scopeModels.product, location: scopeModels.location, level: scopeModels.level },
+      async units({ tenantId, database }) {
+        const approved: StockBinding[] = [];
+        for (const { recipeId, bindingId } of stockSelections) {
+          const settings = await readBinding(tenantId, recipeId, bindingId, database).catch((error: unknown) => {
+            if (error instanceof OperationError && error.code === 'unavailable') return undefined;
+            throw error;
+          });
+          const binding = commerce.normalizeCommerceStockBindingSettings(settings);
+          if (binding) approved.push(binding);
+        }
+        return (skuId) => {
+          const units = new Set(approved.flatMap(({ skuUnits }) => Object.hasOwn(skuUnits, skuId) && skuUnits[skuId] ? [skuUnits[skuId]] : []));
+          return units.size === 1 ? { unit: [...units][0] } : { unit: null, conflict: units.size > 1 };
+        };
+      },
+      resolve: inventory.resolveStockLevelQuery,
+    }
+    : undefined;
+
   return {
     installed: mounted,
     providers,
+    stockLevels,
     setupOperations: [inventory.inventoryStockSetupOperation, ...recordSetup.map(({ setup }) => setup)],
     workbook: openingOperation ? {
       cookbookRecipeId: 'commerce.market-stock',
@@ -260,7 +292,7 @@ export async function createNativeRecipes(
       [scopeModels.profile]: { labelField: 'name', permission: 'profiles.read' },
       [scopeModels.customer]: { labelField: 'profileId', permission: 'customers.read' },
       [scopeModels.vendor]: { labelField: 'profileId', permission: 'vendors.read', readFields: ['currency'] },
-      [scopeModels.level]: { labelField: 'skuId', permission: 'stock_levels.read', readFields: ['skuId', 'locationId', 'state', 'qty'] },
+      [scopeModels.level]: { labelField: 'skuId', permission: 'stock_levels.read', readFields: ['skuId', 'locationId', 'state', 'qty'], filterFields: ['skuId'] },
       [scopeModels.movement]: { labelField: 'skuId', permission: 'stock_movements.read', readFields: ['skuId', 'locationId', 'qty', 'reasonCode', 'fromState', 'toState', 'occurredAt', 'note'] },
     },
     readOnlyModels: [

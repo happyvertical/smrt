@@ -247,6 +247,8 @@ const personChangeSummary = (
 export type {
   NativeCookbookRecipeOptions,
   NativeRecipeSettings,
+  NativeStockLevelsRead,
+  NativeStockLevelsReader,
 } from './native-recipes.js';
 
 export interface CookbookHostOptions {
@@ -1637,6 +1639,12 @@ export function createCookbookHost(options: CookbookHostOptions) {
         : [];
     });
   };
+  /** Host-mounted read-only assistant tools (stock levels), for catalog hints. */
+  const readOnlyExtras = new WeakSet<object>();
+  const readOnlyExtra = (tool: PrincipalTool): PrincipalTool => {
+    readOnlyExtras.add(tool);
+    return tool;
+  };
   const extra = async (context: {
     principal: Pick<
       AssistantRequestContext['principal'],
@@ -1732,6 +1740,46 @@ export function createCookbookHost(options: CookbookHostOptions) {
           },
         });
       }
+      // Read-only stock levels over the approved Stock levels projection.
+      const levels = await recipeSurfaces.stockLevels(principal);
+      if (
+        levels &&
+        !tools.some(
+          (tool) =>
+            tool.slug === levels.slug ||
+            tool.aiTool.function.name === levels.tool.name,
+        )
+      )
+        tools.push(
+          readOnlyExtra({
+            slug: levels.slug,
+            aiTool: {
+              type: 'function',
+              function: {
+                name: levels.tool.name,
+                description: levels.tool.description,
+                parameters: levels.tool.inputSchema,
+              },
+            },
+            execute: async ({ run, args }) => {
+              run.assertToolAllowed(levels.slug);
+              if (
+                run.context.userId !== userId ||
+                run.context.tenantId !== tenantId
+              )
+                throw new Error('Native recipe principal changed');
+              const active = await recipeSurfaces.stockLevels({
+                ...principal,
+                permissions: run.permissions,
+              });
+              if (!active) throw new Error('Stock levels are unavailable');
+              return active.tool.handler({
+                principal: { tenantId },
+                arguments: args,
+              });
+            },
+          }),
+        );
     }
     if (
       context.principal.permissions?.includes('app.approvals') &&
@@ -2686,7 +2734,16 @@ export function createCookbookHost(options: CookbookHostOptions) {
           .filter((tool) => scopes.includes(tool.slug))
           .map((tool) => ({
             definition: tool.aiTool.function,
-            annotations: nativeDefinitions.get(tool.slug),
+            annotations:
+              nativeDefinitions.get(tool.slug) ??
+              (readOnlyExtras.has(tool)
+                ? {
+                    readOnlyHint: true,
+                    destructiveHint: false,
+                    idempotentHint: true,
+                    openWorldHint: false as const,
+                  }
+                : undefined),
             source:
               tool.slug === 'app.approvals'
                 ? ('lifecycle' as const)
@@ -3160,6 +3217,13 @@ export function createCookbookHost(options: CookbookHostOptions) {
               await PermissionResolver.create({ db: await runtime.database() })
             ).resolvePermissions(verified.id, verified.tenantId)
           ).permissions;
+          const levels = recipeSurfaces
+            ? await recipeSurfaces.stockLevels({
+                tenantId: verified.tenantId,
+                actor: { id: verified.id, type: 'user' },
+                permissions: [...held],
+              })
+            : null;
           const offered = new Set([
             ...(await manifest(verified.tenantId, verified.id, [...held])).map(
               (tool) => tool.slug,
@@ -3173,6 +3237,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
                 },
               } as AssistantRequestContext)
             ).map((tool) => tool.slug),
+            ...(levels?.requires ?? []),
           ]);
           return {
             ...verified,
@@ -3523,6 +3588,23 @@ export function createCookbookHost(options: CookbookHostOptions) {
                   continue;
                 workflows.push(toMcpWorkflowTool(operation));
               }
+              const levels = await recipeSurfaces.stockLevels({
+                tenantId: principal.tenantId!,
+                actor: {
+                  id: principal.id!,
+                  type: principal.kind === 'agent' ? 'agent' : 'user',
+                },
+                permissions: [...scope],
+              });
+              if (
+                levels &&
+                !workflows.some((tool) => tool.name === levels.tool.name) &&
+                (!binding ||
+                  binding.turn.extraTools.some(
+                    (tool) => tool.slug === levels.slug,
+                  ))
+              )
+                workflows.push(toMcpWorkflowTool(levels.tool));
             }
             if (
               (!pluginDelegated || scope.has('app.approvals')) &&

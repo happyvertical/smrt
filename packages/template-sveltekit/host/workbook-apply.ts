@@ -354,6 +354,19 @@ async function applyPlan(
   };
 }
 
+function encodeCursor(cursor: { createdAt: string; id: string }) {
+  return Buffer.from(JSON.stringify(cursor)).toString('base64url');
+}
+
+function decodeCursor(value: string) {
+  try {
+    const parsed = JSON.parse(Buffer.from(value, 'base64url').toString());
+    if (typeof parsed?.createdAt === 'string' && typeof parsed.id === 'string')
+      return { createdAt: parsed.createdAt, id: parsed.id };
+  } catch {}
+  throw new OperationError('invalid', 'Open the saved imports list again.');
+}
+
 export function createWorkbookApply(
   access: WorkbookOwnerAccess,
   setupCompleted: (
@@ -573,6 +586,10 @@ export function createWorkbookApply(
     );
   }
 
+  /** A conflict whose owned, already applied receipt the caller can reopen. */
+  const recoverableConflict = (message: string, proposalId: string) =>
+    Object.assign(new OperationError('conflict', message), { proposalId });
+
   const crossOwnerConflict = () =>
     new OperationError(
       'conflict',
@@ -613,9 +630,9 @@ export function createWorkbookApply(
         if (!applied.owned) throw crossOwnerConflict();
         const role =
           overlap === 'opening' ? 'opening stock' : 'historical sales';
-        throw new OperationError(
-          'conflict',
+        throw recoverableConflict(
           `This workbook may repeat applied ${role}. Open the prior import receipt and reconcile the source before importing.`,
+          applied.proposalId,
         );
       }
       if (applied.receipt) {
@@ -654,9 +671,9 @@ export function createWorkbookApply(
     if (!match) return null;
     if (matches.some(({ owned }) => !owned)) throw crossOwnerConflict();
     if (matches.length !== 1 || !sameAppliedReview(entry.plan, match))
-      throw new OperationError(
-        'conflict',
+      throw recoverableConflict(
         'This workbook source was already applied with a different review. Open its saved receipt to reconcile the change before importing.',
+        match.proposalId,
       );
     return savedView(owner, match);
   }
@@ -758,9 +775,9 @@ export function createWorkbookApply(
         if (applied.some(({ owned }) => !owned)) throw crossOwnerConflict();
         if (applied.length) {
           if (applied.length !== 1 || !sameAppliedReview(plan, applied[0]))
-            throw new OperationError(
-              'conflict',
+            throw recoverableConflict(
               'This workbook source was already applied. Open its saved receipt to reconcile changes.',
+              applied[0].proposalId,
             );
         } else {
           await checkDistinctEvidence(repository, plan);
@@ -906,15 +923,20 @@ export function createWorkbookApply(
       );
       return savedView(owner, revised);
     },
-    async list({ event }: ScopedRequest) {
+    /** Saved imports newest first; `before` continues from a prior page's `next`. */
+    async list({ event, before }: ScopedRequest & { before?: string }) {
       const owner = await access(event);
-      return (await store(owner).list()).map(
-        ({ proposalId, plan, receipt }) => ({
+      const { entries, next } = await store(owner).list(
+        before ? decodeCursor(before) : undefined,
+      );
+      return {
+        entries: entries.map(({ proposalId, plan, receipt }) => ({
           proposalId,
           filename: plan.filename,
           receipt: !!receipt,
-        }),
-      );
+        })),
+        next: next ? encodeCursor(next) : null,
+      };
     },
     async historyList({
       event,

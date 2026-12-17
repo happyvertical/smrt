@@ -69,6 +69,7 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
 
   {#if form?.message}
     <p role="alert">{form.message}</p>
+    {#if form.recoveryHref}<a href={form.recoveryHref}>{t(M['cookbook.workbook.open_receipt'])}</a>{/if}
     {#if form.showSavedImports}<a href="/workbook#saved-imports">{t(M['cookbook.workbook.previous'])}</a>{/if}
   {:else if form?.invalidFile}
     <p role="alert">{t(M['cookbook.workbook.upload_invalid'])}</p>
@@ -209,6 +210,7 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
             <li><a href={item.href}>{item.label}</a> · {t(M[item.applied ? 'cookbook.workbook.applied' : 'cookbook.workbook.saved'])}</li>
           {/each}
         </ul>
+        {#if data.olderHref}<a href={data.olderHref}>{t(M['cookbook.workbook.older'])}</a>{/if}
       {:else}
         <p>{t(M['cookbook.workbook.previous_empty'])}</p>
       {/if}

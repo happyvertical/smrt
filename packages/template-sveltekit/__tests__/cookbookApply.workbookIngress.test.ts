@@ -374,7 +374,11 @@ async function application(root: string, data: Fixture) {
         if (!(error instanceof OperationError))
           return new Response(null, { status: 500 });
         return Response.json(
-          { code: error.code, message: error.message },
+          {
+            code: error.code,
+            message: error.message,
+            ...('proposalId' in error && { proposalId: error.proposalId }),
+          },
           { status: error.status },
         );
       }
@@ -1100,7 +1104,7 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
       (await active.workbook('save', { ...input, digest: firstReview.digest }))
         .status,
     ).toBe(409);
-    expect(await ok('list', {})).toEqual([]);
+    expect(await ok('list', {})).toEqual({ entries: [], next: null });
 
     await selectTemplate(active, templateId);
     const reviewed = await ok('preview', input);
@@ -1444,9 +1448,9 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
       canReconfirm: false,
     });
     const savedList = await ok('list', {});
-    expect(savedList.map(({ proposalId }) => proposalId).sort()).toEqual(
-      [confirmed.proposalId, preexisting.proposalId].sort(),
-    );
+    expect(
+      savedList.entries.map(({ proposalId }) => proposalId).sort(),
+    ).toEqual([confirmed.proposalId, preexisting.proposalId].sort());
     expect(
       (await ok('load', { proposalId: preexisting.proposalId }))?.canApply,
     ).toBe(false);
@@ -2126,6 +2130,190 @@ it('reuses an opening SKU in a separate historical workbook and checks catalog i
       );
       expect(Number(rows[0].total), table).toBe(1);
     }
+  } finally {
+    await app?.close();
+    disableTenancy();
+    await rm(root, { recursive: true, force: true });
+  }
+}, 90000);
+
+it('reaches an older applied workbook receipt after many newer saved reviews', async () => {
+  const root = await realpath(
+    await mkdtemp(join(tmpdir(), 'smrt-workbook-older-')),
+  );
+  let app: App | undefined;
+  try {
+    app = await application(join(root, 'owner'), fixtureData);
+    const active = app;
+    await selectTemplate(active, templateId);
+    const adapter = await getSpreadsheets({ type: 'xlsx' });
+    function opening(quantity: number) {
+      const sheet = createSheet('Stock');
+      [
+        ['ID', 'Name', 'On hand', 'Location'],
+        ['A', 'Mugs', quantity, 'Shop'],
+      ].forEach((cells, row) => {
+        cells.forEach((value, col) => {
+          sheet.cells.set(row + 1, col + 1, {
+            value,
+            type: typeof value === 'number' ? 'number' : 'text',
+          });
+        });
+      });
+      return adapter.write(createWorkbook([sheet]));
+    }
+    const mapping = {
+      stock: {
+        sheet: 'Stock',
+        headerRow: 1,
+        productKey: 1,
+        product: 2,
+        quantity: 3,
+        unit: { value: 'each' },
+        location: { column: 4 },
+      },
+    };
+    type WorkbookApi = NonNullable<Host['workbookImport']>;
+    async function ok<Key extends keyof WorkbookApi>(
+      key: Key,
+      args: Omit<Parameters<WorkbookApi[Key]>[0], 'event'>,
+    ) {
+      const response = await active.workbook(key, args);
+      expect(response.ok, await response.clone().text()).toBe(true);
+      return response.json() as ReturnType<WorkbookApi[Key]>;
+    }
+    const upload = async (quantity: number, filename: string) => ({
+      uploadId: (
+        await ok('inspect', { bytes: await opening(quantity), filename })
+      ).uploadId,
+      mapping,
+      openingOn: '2026-12-02',
+    });
+    const first = await upload(4, 'first.xlsx');
+    const review = await ok('preview', first);
+    const saved = await ok('save', { ...first, digest: review.digest });
+    const applied = await ok('apply', {
+      proposalId: saved.proposalId,
+      digest: saved.digest,
+    });
+    expect(applied.receipt).not.toBeNull();
+
+    const db = await active.runtime().database();
+    const { tenantId, userId } = active.owner;
+    const table = '_smrt_cookbook_workbook_imports';
+    for (let index = 0; index < 23; index++) {
+      const key = `newer-${String(index).padStart(2, '0')}`;
+      await db.query(
+        `INSERT INTO ${table}
+          (tenant_id, owner_id, id, source_key, source_digest, digest, authority, plan, created_at)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        tenantId,
+        userId,
+        key,
+        key,
+        key,
+        key,
+        'fixture',
+        JSON.stringify({ filename: `${key}.xlsx`, preview: {} }),
+        // Two rows share a timestamp to exercise the id tiebreak.
+        `2999-01-01T00:00:${String(Math.floor(index / 2)).padStart(2, '0')}Z`,
+      );
+    }
+    const walk = async () => {
+      const seen: string[] = [];
+      let before: string | undefined;
+      let pages = 0;
+      do {
+        const page = (await ok('list', { before })) as unknown as {
+          entries: { proposalId: string; filename: string }[];
+          next: string | null;
+        };
+        expect(page.entries.length).toBeLessThanOrEqual(20);
+        seen.push(...page.entries.map(({ proposalId }) => proposalId));
+        before = page.next ?? undefined;
+        pages++;
+      } while (before);
+      return { seen, pages };
+    };
+    const firstPage = (await ok('list', {})) as unknown as {
+      entries: { proposalId: string }[];
+      next: string | null;
+    };
+    expect(firstPage.entries.map(({ proposalId }) => proposalId)).not.toContain(
+      saved.proposalId,
+    );
+    expect(firstPage.next).toEqual(expect.any(String));
+    const traversal = await walk();
+    expect(traversal.pages).toBe(2);
+    expect(traversal.seen).toHaveLength(24);
+    expect(new Set(traversal.seen).size).toBe(24);
+    expect(traversal.seen.at(-1)).toBe(saved.proposalId);
+    expect(await walk()).toEqual(traversal);
+    expect((await active.workbook('list', { before: 'garbage' })).status).toBe(
+      400,
+    );
+
+    const tally = async (name: string) =>
+      Number(
+        (
+          await db.query(
+            `SELECT COUNT(*) AS total FROM ${name} WHERE tenant_id = ?`,
+            tenantId,
+          )
+        ).rows[0].total,
+      );
+    const ledger = async () => ({
+      movements: await tally('inventory_stock_movements'),
+      products: await tally('products'),
+      receipt: (
+        await db.query(
+          `SELECT receipt, plan FROM ${table} WHERE tenant_id = ? AND id = ?`,
+          tenantId,
+          saved.proposalId,
+        )
+      ).rows[0],
+    });
+    const before = await ledger();
+
+    // A differently packaged copy with changed content cannot be imported, and
+    // the failure points at the original receipt that paging no longer shows.
+    const copy = await upload(9, 'copy.xlsx');
+    const conflict = await active.workbook('preview', copy);
+    expect(conflict.status).toBe(409);
+    const body = (await conflict.json()) as { proposalId?: string };
+    expect(body.proposalId).toBe(saved.proposalId);
+    const receipt = await ok('load', { proposalId: body.proposalId as string });
+    expect(receipt?.receipt).toEqual(applied.receipt);
+    expect(await ledger()).toEqual(before);
+
+    // Another owner cannot open it or learn its id from the conflict.
+    await db.query(
+      `UPDATE ${table} SET owner_id = ? WHERE tenant_id = ? AND id = ?`,
+      'different-owner',
+      tenantId,
+      saved.proposalId,
+    );
+    const foreign = await active.workbook('preview', copy);
+    expect(foreign.status).toBe(409);
+    expect(await foreign.json()).not.toHaveProperty('proposalId');
+    expect(
+      await (
+        await active.workbook('load', { proposalId: saved.proposalId })
+      ).json(),
+    ).toBeNull();
+    // Another tenant cannot open it either.
+    await db.query(
+      `UPDATE ${table} SET owner_id = ?, tenant_id = ? WHERE tenant_id = ? AND id = ?`,
+      userId,
+      'other-tenant',
+      tenantId,
+      saved.proposalId,
+    );
+    expect(
+      await (
+        await active.workbook('load', { proposalId: saved.proposalId })
+      ).json(),
+    ).toBeNull();
   } finally {
     await app?.close();
     disableTenancy();
