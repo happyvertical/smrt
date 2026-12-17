@@ -95,6 +95,9 @@ import { installShellInference } from './inference.ts';
 import { runAs } from './owner.ts';
 import { openShell, type ShellHarness } from './test-support.ts';
 
+// Workbook seeding tests take ~1 minute quiet and exceeded 180 s on loaded CI shards.
+const SEEDING_TEST_TIMEOUT_MS = 300_000;
+
 const providerSend = vi.hoisted(() => vi.fn());
 vi.mock('@happyvertical/ai', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@happyvertical/ai')>()),
@@ -1529,127 +1532,139 @@ it('refuses a workbook over the configured cell limit before starting a run', as
   ).rejects.toMatchObject({ status: 413 });
   expect(await service.current(h.owner)).toBeNull();
 });
-it('applies imported records only through the owner Apply, then removes the file', async () => {
-  await service.start(h.owner, await request());
-  await worker();
-  await end();
-  const before = await (await AppImportCollection.create({ db: h.db })).list();
-  const id = before[0].id as string;
-  const file = join(h.dir, 'imports', `${id}.xlsx`);
-  const digest = createHash('sha256').update(readFileSync(file)).digest('hex');
-  const receipts = await AppApprovedImportCollection.create({ db: h.db });
-  expect(await receipts.get(id)).toBeNull();
-  await runAs(h.owner, () => changesState());
-  await flushChecks(); // the debounced exact checks pin the digest
-  const state = await runAs(h.owner, () => changesState());
-  expect(Object.keys((await getHost()).describe().models)).toEqual([]);
-  const result = await runAs(h.owner, () => applyOwnBatch(state.digest));
-  expect(result.status).toBe('approved');
-  expect(
-    await (await getHost()).countRows(
-      hostOwner(await getHost()),
-      importModelName('orders'),
-    ),
-  ).toBe(2);
-  expect(
-    (
-      await (
-        await getHost()
-      ).list(hostOwner(await getHost()), importModelName('orders'))
-    )
-      .map((r) => r[importFieldName('total')])
-      .sort(),
-  ).toEqual([1500, 2500]);
-  await until(
-    async () => (await service.current(h.owner))?.status === 'published',
-  );
-  expect(existsSync(file)).toBe(false);
-  expect(await getDraftSlot()).toBeNull();
-  const mapping = (await receipts.get(id))?.mapping;
-  expect(JSON.parse(mapping ?? '{}')).toMatchObject({
-    source: { type: 'xlsx', digest },
-    tables: expect.arrayContaining([
-      expect.objectContaining({
-        key: 'orders',
-        schemaDigest: expect.stringMatching(/^[0-9a-f]{64}$/),
-        engine: {
-          model: importModelName('orders'),
-          table: 'u_orders',
-          version: expect.any(Number),
-        },
-      }),
-    ]),
-    reports: [
-      {
-        key: 'sales',
-        engine: { report: 'sales', version: expect.any(Number) },
-      },
-    ],
-    recipeRefs: [],
-    publication: {
-      generation: state.generation,
-      digest: state.digest,
-      current: (await getHost()).version,
-      cards: expect.arrayContaining(
-        state.cards.map(({ id, revision }) =>
-          expect.objectContaining({ id, revision }),
-        ),
+it(
+  'applies imported records only through the owner Apply, then removes the file',
+  async () => {
+    await service.start(h.owner, await request());
+    await worker();
+    await end();
+    const before = await (
+      await AppImportCollection.create({ db: h.db })
+    ).list();
+    const id = before[0].id as string;
+    const file = join(h.dir, 'imports', `${id}.xlsx`);
+    const digest = createHash('sha256')
+      .update(readFileSync(file))
+      .digest('hex');
+    const receipts = await AppApprovedImportCollection.create({ db: h.db });
+    expect(await receipts.get(id)).toBeNull();
+    await runAs(h.owner, () => changesState());
+    await flushChecks(); // the debounced exact checks pin the digest
+    const state = await runAs(h.owner, () => changesState());
+    expect(Object.keys((await getHost()).describe().models)).toEqual([]);
+    const result = await runAs(h.owner, () => applyOwnBatch(state.digest));
+    expect(result.status).toBe('approved');
+    expect(
+      await (await getHost()).countRows(
+        hostOwner(await getHost()),
+        importModelName('orders'),
       ),
-    },
-  });
-  expect(mapping).not.toMatch(/ada@example.test|grace@example.test/);
+    ).toBe(2);
+    expect(
+      (
+        await (
+          await getHost()
+        ).list(hostOwner(await getHost()), importModelName('orders'))
+      )
+        .map((r) => r[importFieldName('total')])
+        .sort(),
+    ).toEqual([1500, 2500]);
+    await until(
+      async () => (await service.current(h.owner))?.status === 'published',
+    );
+    expect(existsSync(file)).toBe(false);
+    expect(await getDraftSlot()).toBeNull();
+    const mapping = (await receipts.get(id))?.mapping;
+    expect(JSON.parse(mapping ?? '{}')).toMatchObject({
+      source: { type: 'xlsx', digest },
+      tables: expect.arrayContaining([
+        expect.objectContaining({
+          key: 'orders',
+          schemaDigest: expect.stringMatching(/^[0-9a-f]{64}$/),
+          engine: {
+            model: importModelName('orders'),
+            table: 'u_orders',
+            version: expect.any(Number),
+          },
+        }),
+      ]),
+      reports: [
+        {
+          key: 'sales',
+          engine: { report: 'sales', version: expect.any(Number) },
+        },
+      ],
+      recipeRefs: [],
+      publication: {
+        generation: state.generation,
+        digest: state.digest,
+        current: (await getHost()).version,
+        cards: expect.arrayContaining(
+          state.cards.map(({ id, revision }) =>
+            expect.objectContaining({ id, revision }),
+          ),
+        ),
+      },
+    });
+    expect(mapping).not.toMatch(/ada@example.test|grace@example.test/);
 
-  for (const runner of runners) await runner.stop();
-  service.dispose();
-  await closeHost();
-  configureShell({ db: async () => h.db, dataRoot: async () => h.dir });
-  service = install();
-  await service.recover();
-  await expect(
-    runAs(h.owner, () => applyOwnBatch(state.digest)),
-  ).rejects.toThrow('there are no changes waiting');
-  expect((await receipts.get(id))?.mapping).toBe(mapping);
-  expect(await receipts.list()).toHaveLength(1);
-}, 180_000);
-it('records the import as cards by table and keeps the review through a Remove and Put back', async () => {
-  await service.start(h.owner, await request());
-  await worker();
-  await end();
-  await runAs(h.owner, () => changesState());
-  await flushChecks();
-  const state = await runAs(h.owner, () => changesState());
-  expect(state.cards.every((c) => c.source === 'import')).toBe(true);
-  expect(new Set(state.cards.map((c) => c.group)).size).toBe(1);
-  expect(
-    state.cards.find((c) => /^Orders: new table/.test(c.summary)),
-  ).toMatchObject({
-    workbookTable: { label: 'Orders', rows: 2 },
-  });
-  const orders = state.cards.find((c) => /^Orders:/.test(c.summary))!;
-  await runAs(h.owner, () => removeChangeCard(orders.id));
-  // The copy has a new id after the rebuild; the import's review follows it.
-  const after = await service.current(h.owner);
-  expect(after?.status).toBe('review');
-  expect(after?.draftId).toBe((await getDraftSlot())?.id);
-  await runAs(h.owner, () => restoreChangeCard(orders.id));
-  expect((await service.current(h.owner))?.draftId).toBe(
-    (await getDraftSlot())?.id,
-  );
-  await runAs(h.owner, () => changesState());
-  await flushChecks();
-  const ready = await runAs(h.owner, () => changesState());
-  expect(ready.canApply).toBe(true);
-  await runAs(h.owner, () => applyOwnBatch(ready.digest));
-  await until(
-    async () => (await service.current(h.owner))?.status === 'published',
-  );
-  expect(
-    await (await getHost()).countRows(
-      hostOwner(await getHost()),
-      importModelName('orders'),
-    ),
-  ).toBe(2);
-}, 180_000);
+    for (const runner of runners) await runner.stop();
+    service.dispose();
+    await closeHost();
+    configureShell({ db: async () => h.db, dataRoot: async () => h.dir });
+    service = install();
+    await service.recover();
+    await expect(
+      runAs(h.owner, () => applyOwnBatch(state.digest)),
+    ).rejects.toThrow('there are no changes waiting');
+    expect((await receipts.get(id))?.mapping).toBe(mapping);
+    expect(await receipts.list()).toHaveLength(1);
+  },
+  SEEDING_TEST_TIMEOUT_MS,
+);
+it(
+  'records the import as cards by table and keeps the review through a Remove and Put back',
+  async () => {
+    await service.start(h.owner, await request());
+    await worker();
+    await end();
+    await runAs(h.owner, () => changesState());
+    await flushChecks();
+    const state = await runAs(h.owner, () => changesState());
+    expect(state.cards.every((c) => c.source === 'import')).toBe(true);
+    expect(new Set(state.cards.map((c) => c.group)).size).toBe(1);
+    expect(
+      state.cards.find((c) => /^Orders: new table/.test(c.summary)),
+    ).toMatchObject({
+      workbookTable: { label: 'Orders', rows: 2 },
+    });
+    const orders = state.cards.find((c) => /^Orders:/.test(c.summary))!;
+    await runAs(h.owner, () => removeChangeCard(orders.id));
+    // The copy has a new id after the rebuild; the import's review follows it.
+    const after = await service.current(h.owner);
+    expect(after?.status).toBe('review');
+    expect(after?.draftId).toBe((await getDraftSlot())?.id);
+    await runAs(h.owner, () => restoreChangeCard(orders.id));
+    expect((await service.current(h.owner))?.draftId).toBe(
+      (await getDraftSlot())?.id,
+    );
+    await runAs(h.owner, () => changesState());
+    await flushChecks();
+    const ready = await runAs(h.owner, () => changesState());
+    expect(ready.canApply).toBe(true);
+    await runAs(h.owner, () => applyOwnBatch(ready.digest));
+    await until(
+      async () => (await service.current(h.owner))?.status === 'published',
+    );
+    expect(
+      await (await getHost()).countRows(
+        hostOwner(await getHost()),
+        importModelName('orders'),
+      ),
+    ).toBe(2);
+  },
+  SEEDING_TEST_TIMEOUT_MS,
+);
 it('repairs a crash between job admission and saving the import run id with idempotent start', async () => {
   const started = await service.start(h.owner, await request());
   const row = (
@@ -2454,159 +2469,173 @@ async function importRow() {
   return row;
 }
 
-it('re-proves an owner-selected related operation and fences stale or foreign choices and Apply', async () => {
-  service.dispose();
-  const ready = vi.fn(async () => {});
-  service = install('staged', ready);
-  answer = () => browseRelatedIntent;
-  await service.start(h.owner, await contactsRequest('verified-link'));
-  const runner = await worker();
-  const review = await end();
-  expect(review).toMatchObject({
-    status: 'review',
-    design: { design: { tasks: [{ kind: 'browse' }] } },
-    operationChoices: [
-      {
-        id: expect.stringMatching(/^[a-f0-9]{64}$/),
-        kind: 'related',
-        sourceLabel: 'Notes',
-        targetLabel: 'Contacts',
-      },
-    ],
-  });
-  const [operation] = review.operationChoices ?? [];
-  expect(operation).toEqual({
-    id: expect.any(String),
-    kind: 'related',
-    sourceLabel: 'Notes',
-    targetLabel: 'Contacts',
-  });
-  const input = {
-    id: review.id,
-    revision: review.revision,
-    choice: operation.id,
-  };
-  const route = await import(
-    '../../routes/api/shell/import/[action]/+server.ts'
-  );
-  const post = (
-    owner: typeof h.owner,
-    origin = 'http://shell',
-    body: Record<string, unknown> = input,
-  ) => {
-    const url = new URL('http://shell/api/shell/import/revise');
-    return route.POST({
-      request: new Request(url, {
-        method: 'POST',
-        headers: { origin, 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      }),
-      url,
-      locals: {
-        user: { id: owner.id },
-        tenantId: owner.tenantId,
-        permissions: [],
-      },
-      params: { action: 'revise' },
-    } as never);
-  };
-  expect((await post(h.member)).status).toBe(403);
-  expect((await post({ ...h.owner, tenantId: randomUUID() })).status).toBe(403);
-  expect((await post(h.owner, 'http://elsewhere')).status).toBe(403);
-  expect(
-    (await post(h.owner, 'http://shell', { ...input, note: 'Add notes' }))
-      .status,
-  ).toBe(400);
-  expect(
-    (
-      await post(h.owner, 'http://shell', {
-        ...input,
-        choice: browseRelatedIntent,
-      })
-    ).status,
-  ).toBe(400);
-  expect(
-    (await post(h.owner, 'http://shell', { ...input, choice: '0'.repeat(64) }))
-      .status,
-  ).toBe(409);
-  expect(
-    (await post(h.owner, 'http://shell', { ...input, revision: randomUUID() }))
-      .status,
-  ).toBe(409);
+it(
+  're-proves an owner-selected related operation and fences stale or foreign choices and Apply',
+  async () => {
+    service.dispose();
+    const ready = vi.fn(async () => {});
+    service = install('staged', ready);
+    answer = () => browseRelatedIntent;
+    await service.start(h.owner, await contactsRequest('verified-link'));
+    const runner = await worker();
+    const review = await end();
+    expect(review).toMatchObject({
+      status: 'review',
+      design: { design: { tasks: [{ kind: 'browse' }] } },
+      operationChoices: [
+        {
+          id: expect.stringMatching(/^[a-f0-9]{64}$/),
+          kind: 'related',
+          sourceLabel: 'Notes',
+          targetLabel: 'Contacts',
+        },
+      ],
+    });
+    const [operation] = review.operationChoices ?? [];
+    expect(operation).toEqual({
+      id: expect.any(String),
+      kind: 'related',
+      sourceLabel: 'Notes',
+      targetLabel: 'Contacts',
+    });
+    const input = {
+      id: review.id,
+      revision: review.revision,
+      choice: operation.id,
+    };
+    const route = await import(
+      '../../routes/api/shell/import/[action]/+server.ts'
+    );
+    const post = (
+      owner: typeof h.owner,
+      origin = 'http://shell',
+      body: Record<string, unknown> = input,
+    ) => {
+      const url = new URL('http://shell/api/shell/import/revise');
+      return route.POST({
+        request: new Request(url, {
+          method: 'POST',
+          headers: { origin, 'content-type': 'application/json' },
+          body: JSON.stringify(body),
+        }),
+        url,
+        locals: {
+          user: { id: owner.id },
+          tenantId: owner.tenantId,
+          permissions: [],
+        },
+        params: { action: 'revise' },
+      } as never);
+    };
+    expect((await post(h.member)).status).toBe(403);
+    expect((await post({ ...h.owner, tenantId: randomUUID() })).status).toBe(
+      403,
+    );
+    expect((await post(h.owner, 'http://elsewhere')).status).toBe(403);
+    expect(
+      (await post(h.owner, 'http://shell', { ...input, note: 'Add notes' }))
+        .status,
+    ).toBe(400);
+    expect(
+      (
+        await post(h.owner, 'http://shell', {
+          ...input,
+          choice: browseRelatedIntent,
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await post(h.owner, 'http://shell', {
+          ...input,
+          choice: '0'.repeat(64),
+        })
+      ).status,
+    ).toBe(409);
+    expect(
+      (
+        await post(h.owner, 'http://shell', {
+          ...input,
+          revision: randomUUID(),
+        })
+      ).status,
+    ).toBe(409);
 
-  const row = await importRow();
-  const source = join(h.dir, 'imports', `${row.id}.xlsx`);
-  const bytes = readFileSync(source);
-  writeFileSync(source, Buffer.concat([bytes, Buffer.from('stale')]));
-  expect((await post(h.owner)).status).toBe(409);
-  writeFileSync(source, bytes);
-  const oldDigest = await digestToApply();
-  const oldApply = await runAs(h.owner, () =>
-    requestApply(oldDigest, h.owner.id),
-  );
-  await runner.stop();
+    const row = await importRow();
+    const source = join(h.dir, 'imports', `${row.id}.xlsx`);
+    const bytes = readFileSync(source);
+    writeFileSync(source, Buffer.concat([bytes, Buffer.from('stale')]));
+    expect((await post(h.owner)).status).toBe(409);
+    writeFileSync(source, bytes);
+    const oldDigest = await digestToApply();
+    const oldApply = await runAs(h.owner, () =>
+      requestApply(oldDigest, h.owner.id),
+    );
+    await runner.stop();
 
-  const callsBeforeChoice = calls;
-  const readyCallsBeforeChoice = ready.mock.calls.length;
-  answer = () => {
-    throw new Error('A selected operation must not invoke a model');
-  };
-  expect((await post(h.owner)).status).toBe(200);
-  const admitted = await service.current(h.owner);
-  expect(admitted?.revision).not.toBe(review.revision);
-  expect(admitted).not.toHaveProperty('operationChoices');
-  expect(admitted).not.toHaveProperty('revisionInput');
-  expect(
-    await runAs(h.owner, () =>
-      decideApproval(oldApply.approvalId, true, h.owner),
-    ),
-  ).toMatchObject({
-    status: 'failed',
-  });
-  expect((await getHost()).def.models).toEqual({});
+    const callsBeforeChoice = calls;
+    const readyCallsBeforeChoice = ready.mock.calls.length;
+    answer = () => {
+      throw new Error('A selected operation must not invoke a model');
+    };
+    expect((await post(h.owner)).status).toBe(200);
+    const admitted = await service.current(h.owner);
+    expect(admitted?.revision).not.toBe(review.revision);
+    expect(admitted).not.toHaveProperty('operationChoices');
+    expect(admitted).not.toHaveProperty('revisionInput');
+    expect(
+      await runAs(h.owner, () =>
+        decideApproval(oldApply.approvalId, true, h.owner),
+      ),
+    ).toMatchObject({
+      status: 'failed',
+    });
+    expect((await getHost()).def.models).toEqual({});
 
-  service.dispose();
-  service = install('staged', ready);
-  await service.recover();
-  await worker();
-  const revised = await end();
-  expect(revised).toMatchObject({
-    status: 'review',
-    revision: admitted?.revision,
-    proof: { ok: true },
-    design: {
+    service.dispose();
+    service = install('staged', ready);
+    await service.recover();
+    await worker();
+    const revised = await end();
+    expect(revised).toMatchObject({
+      status: 'review',
+      revision: admitted?.revision,
+      proof: { ok: true },
       design: {
-        tasks: expect.arrayContaining([
-          expect.objectContaining({
-            kind: 'related',
-            table: 'notes',
-            parentTable: 'contacts',
-          }),
-        ]),
+        design: {
+          tasks: expect.arrayContaining([
+            expect.objectContaining({
+              kind: 'related',
+              table: 'notes',
+              parentTable: 'contacts',
+            }),
+          ]),
+        },
       },
-    },
-  });
-  expect(revised.id).not.toBe(review.id);
-  expect(calls).toBe(callsBeforeChoice);
-  expect(ready).toHaveBeenCalledTimes(readyCallsBeforeChoice);
-  expect(existsSync(source)).toBe(true);
-  expect((await getHost()).def.models).toEqual({});
-  expect((await post(h.owner)).status).toBe(409);
-  expect(
-    (
-      await post(h.owner, 'http://shell', {
-        ...input,
-        id: revised.id,
-        revision: revised.revision,
-      })
-    ).status,
-  ).toBe(409);
-  const newDigest = await digestToApply();
-  expect(newDigest).not.toBe(oldDigest);
-  expect(await runAs(h.owner, () => applyOwnBatch(newDigest))).toMatchObject({
-    status: 'approved',
-  });
-}, 180_000);
+    });
+    expect(revised.id).not.toBe(review.id);
+    expect(calls).toBe(callsBeforeChoice);
+    expect(ready).toHaveBeenCalledTimes(readyCallsBeforeChoice);
+    expect(existsSync(source)).toBe(true);
+    expect((await getHost()).def.models).toEqual({});
+    expect((await post(h.owner)).status).toBe(409);
+    expect(
+      (
+        await post(h.owner, 'http://shell', {
+          ...input,
+          id: revised.id,
+          revision: revised.revision,
+        })
+      ).status,
+    ).toBe(409);
+    const newDigest = await digestToApply();
+    expect(newDigest).not.toBe(oldDigest);
+    expect(await runAs(h.owner, () => applyOwnBatch(newDigest))).toMatchObject({
+      status: 'approved',
+    });
+  },
+  SEEDING_TEST_TIMEOUT_MS,
+);
 
 it('retains a selected operation with failed binding verification without falling back to a model', async () => {
   service.dispose();
@@ -3042,627 +3071,653 @@ it.each([
   }
 }, 120_000);
 
-it('replays interrupted unified Sales seeding, approves its mapping, and posts stock only for a new sale', async () => {
-  service.dispose();
-  service = install('staged');
-  const stock = sourceSheet('Stock', [
-    ['SKU', 'Available'],
-    ['A', 10],
-    ['B', 6],
-  ]);
-  const lines = sourceSheet('History', [
-    ['SKU', 'Units', 'Rate (CAD)'],
-    ['A', 2, 5],
-    ['B', 1, 8],
-    ['A', 1, 5],
-  ]);
-  const bytes = await (await getSpreadsheets({ type: 'xlsx' })).write(
-    createWorkbook([stock, lines]),
-  );
-  answer = () => ({
-    ...stagedIntent,
-    goal: 'Review and record stock-backed sales',
-    regions: [
-      ...stagedIntent.regions,
-      { region: 'r2', role: 'history', visibility: 'visible' },
-    ],
-    tasks: [
-      ...stagedIntent.tasks,
-      {
-        key: 'browse_history',
-        label: 'Browse historical lines',
-        kind: 'browse',
-        region: 'r2',
-      },
-    ],
-    sales: { stockRegion: 'r1', historyRegion: 'r2' },
-    history: { kind: 'rows', region: 'r2' },
-    reports: [
-      {
-        key: 'past_units',
-        label: 'Past units',
-        region: 'r2',
-        operation: 'sum',
-        field: 'r2c2',
-      },
-    ],
-  });
-  const initialize = AppHost.prototype.initializeWorkbookSalePosting;
-  let stoppingAfterSeed = true;
-  vi.spyOn(
-    AppHost.prototype,
-    'initializeWorkbookSalePosting',
-  ).mockImplementation(async function (
-    this: AppHost,
-    ...args: Parameters<AppHost['initializeWorkbookSalePosting']>
-  ) {
-    if (stoppingAfterSeed) {
-      stoppingAfterSeed = false;
-      await hold();
-      throw new Error(
-        'Test interruption between Sales seeding and the posting guard',
-      );
-    }
-    return initialize.apply(this, args);
-  });
-  const started = await service.start(
-    h.owner,
-    new Request('http://shell/api/shell/import', {
-      method: 'POST',
-      body: bytes as BodyInit,
-    }),
-  );
-  const runner = await worker();
-  await until(
-    async () =>
-      Boolean(release) ||
-      ['failed', 'review'].includes(
-        (await service.current(h.owner))?.status ?? '',
-      ),
-  );
-  try {
-    const held = await getDraftSlot();
-    if (!held?.hold || !held.host)
-      throw new Error('The import draft must still be held');
-    expect(held.host.def.salePosting).toBeUndefined();
-    const sale = Object.entries(held.host.def.models).find(
-      ([, model]) => model.label === 'Sales',
-    )?.[0];
-    if (!sale) throw new Error('Missing staged Sales');
-    expect(await held.host.countRows(hostOwner(held.host), sale)).toBe(3);
-    expect((await getHost()).def.models).toEqual({});
-    expect(await service.action(h.owner, 'stop')).toEqual({ ok: true });
-  } finally {
-    release?.();
-  }
-  await until(async () => runner.activeJobCount() === 0);
-  expect(await getDraftSlot()).toBeNull();
-  const row = await importRow();
-  const path = join(h.dir, 'imports', `${row.id}.xlsx`);
-  expect(readFileSync(path)).toEqual(Buffer.from(bytes));
-
-  await runner.stop();
-  service.dispose();
-  await closeHost();
-  configureShell({ db: async () => h.db, dataRoot: async () => h.dir });
-  service = install('staged');
-  await service.recover();
-  expect(await service.current(h.owner)).toMatchObject({
-    id: started.id,
-    status: 'paused',
-  });
-  await service.action(h.owner, 'resume');
-  await worker();
-  const review = await end();
-  expect(review).toMatchObject({
-    status: 'review',
-    proof: { ok: true, loaded: { stock: 2, history: 3 } },
-    proposal: {
-      projection: 'unified-sale-v1',
-      history: { revenue: 2300, rows: 3 },
-      unifiedSales: {
-        grouping: 'rows',
-        sales: 3,
-        items: 3,
-        sourceTables: ['history'],
-      },
-    },
-  });
-  const sale = review.proposal?.saleModel;
-  const line = review.proposal?.lineModel;
-  const report = review.proposal?.unifiedSales?.revenueReport;
-  if (!sale || !line || !report)
-    throw new Error('Missing proved Sales and revenue');
-  expect(review.design?.experience.navigation).toEqual(
-    expect.arrayContaining([
-      { model: 'History', visible: false, internal: true },
-      { model: line, visible: false, internal: true },
-      { model: sale, visible: true },
-    ]),
-  );
-  expect(review.design?.experience.tasks).toContainEqual({
-    id: 'browse_history',
-    label: 'Browse sales',
-    kind: 'browse',
-    model: sale,
-  });
-  expect(review.plan?.reports ?? []).toEqual([]);
-  expect(calls).toBe(1);
-  expect((await getHost()).def.models).toEqual({});
-  expect(readFileSync(path)).toEqual(Buffer.from(bytes));
-  const draft = await hostFor('draft');
-  expect(Object.keys(draft.def.reports ?? {})).toEqual([report]);
-  expect(await draft.runReport(hostOwner(draft), report)).toMatchObject({
-    rows: [{ revenue: 2300 }],
-  });
-  const waiting = await runAs(h.owner, () => changesState());
-  const guard = waiting.cards.find(({ commands }) =>
-    commands.some(({ type }) => type === 'defineSalePosting'),
-  );
-  if (!guard) throw new Error('Missing posting guard card');
-  await runAs(h.owner, () => removeChangeCard(guard.id));
-  const incompleteDigest = await digestToApply();
-  const incomplete = await runAs(h.owner, () => changesState());
-  if (incomplete.canApply) {
-    const approval = await runAs(h.owner, () =>
-      requestApply(incompleteDigest, h.owner.id),
+it(
+  'replays interrupted unified Sales seeding, approves its mapping, and posts stock only for a new sale',
+  async () => {
+    service.dispose();
+    service = install('staged');
+    const stock = sourceSheet('Stock', [
+      ['SKU', 'Available'],
+      ['A', 10],
+      ['B', 6],
+    ]);
+    const lines = sourceSheet('History', [
+      ['SKU', 'Units', 'Rate (CAD)'],
+      ['A', 2, 5],
+      ['B', 1, 8],
+      ['A', 1, 5],
+    ]);
+    const bytes = await (await getSpreadsheets({ type: 'xlsx' })).write(
+      createWorkbook([stock, lines]),
     );
-    expect(
-      await runAs(h.owner, () =>
-        decideApproval(approval.approvalId, true, h.owner),
-      ),
-    ).toMatchObject({ status: 'failed' });
-  } else {
-    await expect(
-      runAs(h.owner, () => requestApply(incompleteDigest, h.owner.id)),
-    ).rejects.toMatchObject({
-      code: 'refused',
-      details: { reason: 'blocked' },
+    answer = () => ({
+      ...stagedIntent,
+      goal: 'Review and record stock-backed sales',
+      regions: [
+        ...stagedIntent.regions,
+        { region: 'r2', role: 'history', visibility: 'visible' },
+      ],
+      tasks: [
+        ...stagedIntent.tasks,
+        {
+          key: 'browse_history',
+          label: 'Browse historical lines',
+          kind: 'browse',
+          region: 'r2',
+        },
+      ],
+      sales: { stockRegion: 'r1', historyRegion: 'r2' },
+      history: { kind: 'rows', region: 'r2' },
+      reports: [
+        {
+          key: 'past_units',
+          label: 'Past units',
+          region: 'r2',
+          operation: 'sum',
+          field: 'r2c2',
+        },
+      ],
     });
-  }
-  const receipts = await AppApprovedImportCollection.create({ db: h.db });
-  expect(await receipts.get(row.id as string)).toBeNull();
-  expect((await getHost()).def.models).toEqual({});
-  await runAs(h.owner, () => restoreChangeCard(guard.id));
-  const finalDigest = await digestToApply();
-  expect((await runAs(h.owner, () => changesState())).blockers).toEqual([]);
-  expect(await runAs(h.owner, () => applyOwnBatch(finalDigest))).toMatchObject({
-    status: 'approved',
-  });
+    const initialize = AppHost.prototype.initializeWorkbookSalePosting;
+    let stoppingAfterSeed = true;
+    vi.spyOn(
+      AppHost.prototype,
+      'initializeWorkbookSalePosting',
+    ).mockImplementation(async function (
+      this: AppHost,
+      ...args: Parameters<AppHost['initializeWorkbookSalePosting']>
+    ) {
+      if (stoppingAfterSeed) {
+        stoppingAfterSeed = false;
+        await hold();
+        throw new Error(
+          'Test interruption between Sales seeding and the posting guard',
+        );
+      }
+      return initialize.apply(this, args);
+    });
+    const started = await service.start(
+      h.owner,
+      new Request('http://shell/api/shell/import', {
+        method: 'POST',
+        body: bytes as BodyInit,
+      }),
+    );
+    const runner = await worker();
+    await until(
+      async () =>
+        Boolean(release) ||
+        ['failed', 'review'].includes(
+          (await service.current(h.owner))?.status ?? '',
+        ),
+    );
+    try {
+      const held = await getDraftSlot();
+      if (!held?.hold || !held.host)
+        throw new Error('The import draft must still be held');
+      expect(held.host.def.salePosting).toBeUndefined();
+      const sale = Object.entries(held.host.def.models).find(
+        ([, model]) => model.label === 'Sales',
+      )?.[0];
+      if (!sale) throw new Error('Missing staged Sales');
+      expect(await held.host.countRows(hostOwner(held.host), sale)).toBe(3);
+      expect((await getHost()).def.models).toEqual({});
+      expect(await service.action(h.owner, 'stop')).toEqual({ ok: true });
+    } finally {
+      release?.();
+    }
+    await until(async () => runner.activeJobCount() === 0);
+    expect(await getDraftSlot()).toBeNull();
+    const row = await importRow();
+    const path = join(h.dir, 'imports', `${row.id}.xlsx`);
+    expect(readFileSync(path)).toEqual(Buffer.from(bytes));
 
-  const persisted = await receipts.get(row.id as string);
-  const mapping = JSON.parse(persisted?.mapping ?? '{}');
-  expect(mapping).toMatchObject({
-    format: 2,
-    etl: {
-      version: 1,
-      decisions: { saleHistory: { strategy: 'rows' } },
-      source: {
-        prefixFingerprints: {
-          history: {
-            endRow: 4,
-            digest: expect.stringMatching(/^[a-f0-9]{64}$/),
+    await runner.stop();
+    service.dispose();
+    await closeHost();
+    configureShell({ db: async () => h.db, dataRoot: async () => h.dir });
+    service = install('staged');
+    await service.recover();
+    expect(await service.current(h.owner)).toMatchObject({
+      id: started.id,
+      status: 'paused',
+    });
+    await service.action(h.owner, 'resume');
+    await worker();
+    const review = await end();
+    expect(review).toMatchObject({
+      status: 'review',
+      proof: { ok: true, loaded: { stock: 2, history: 3 } },
+      proposal: {
+        projection: 'unified-sale-v1',
+        history: { revenue: 2300, rows: 3 },
+        unifiedSales: {
+          grouping: 'rows',
+          sales: 3,
+          items: 3,
+          sourceTables: ['history'],
+        },
+      },
+    });
+    const sale = review.proposal?.saleModel;
+    const line = review.proposal?.lineModel;
+    const report = review.proposal?.unifiedSales?.revenueReport;
+    if (!sale || !line || !report)
+      throw new Error('Missing proved Sales and revenue');
+    expect(review.design?.experience.navigation).toEqual(
+      expect.arrayContaining([
+        { model: 'History', visible: false, internal: true },
+        { model: line, visible: false, internal: true },
+        { model: sale, visible: true },
+      ]),
+    );
+    expect(review.design?.experience.tasks).toContainEqual({
+      id: 'browse_history',
+      label: 'Browse sales',
+      kind: 'browse',
+      model: sale,
+    });
+    expect(review.plan?.reports ?? []).toEqual([]);
+    expect(calls).toBe(1);
+    expect((await getHost()).def.models).toEqual({});
+    expect(readFileSync(path)).toEqual(Buffer.from(bytes));
+    const draft = await hostFor('draft');
+    expect(Object.keys(draft.def.reports ?? {})).toEqual([report]);
+    expect(await draft.runReport(hostOwner(draft), report)).toMatchObject({
+      rows: [{ revenue: 2300 }],
+    });
+    const waiting = await runAs(h.owner, () => changesState());
+    const guard = waiting.cards.find(({ commands }) =>
+      commands.some(({ type }) => type === 'defineSalePosting'),
+    );
+    if (!guard) throw new Error('Missing posting guard card');
+    await runAs(h.owner, () => removeChangeCard(guard.id));
+    const incompleteDigest = await digestToApply();
+    const incomplete = await runAs(h.owner, () => changesState());
+    if (incomplete.canApply) {
+      const approval = await runAs(h.owner, () =>
+        requestApply(incompleteDigest, h.owner.id),
+      );
+      expect(
+        await runAs(h.owner, () =>
+          decideApproval(approval.approvalId, true, h.owner),
+        ),
+      ).toMatchObject({ status: 'failed' });
+    } else {
+      await expect(
+        runAs(h.owner, () => requestApply(incompleteDigest, h.owner.id)),
+      ).rejects.toMatchObject({
+        code: 'refused',
+        details: { reason: 'blocked' },
+      });
+    }
+    const receipts = await AppApprovedImportCollection.create({ db: h.db });
+    expect(await receipts.get(row.id as string)).toBeNull();
+    expect((await getHost()).def.models).toEqual({});
+    await runAs(h.owner, () => restoreChangeCard(guard.id));
+    const finalDigest = await digestToApply();
+    expect((await runAs(h.owner, () => changesState())).blockers).toEqual([]);
+    expect(
+      await runAs(h.owner, () => applyOwnBatch(finalDigest)),
+    ).toMatchObject({
+      status: 'approved',
+    });
+
+    const persisted = await receipts.get(row.id as string);
+    const mapping = JSON.parse(persisted?.mapping ?? '{}');
+    expect(mapping).toMatchObject({
+      format: 2,
+      etl: {
+        version: 1,
+        decisions: { saleHistory: { strategy: 'rows' } },
+        source: {
+          prefixFingerprints: {
+            history: {
+              endRow: 4,
+              digest: expect.stringMatching(/^[a-f0-9]{64}$/),
+            },
           },
         },
       },
-    },
-    source: { digest: createHash('sha256').update(bytes).digest('hex') },
-    salesProjection: {
-      version: 1,
-      grouping: 'rows',
-      sales: 3,
-      items: 3,
-      revenue: 2300,
-      engine: {
-        sale: { model: sale },
-        line: { model: line },
-        revenue: { report },
-      },
-    },
-    tables: expect.arrayContaining([
-      expect.objectContaining({
-        key: 'history',
+      source: { digest: createHash('sha256').update(bytes).digest('hex') },
+      salesProjection: {
+        version: 1,
+        grouping: 'rows',
+        sales: 3,
+        items: 3,
+        revenue: 2300,
         engine: {
-          model: 'History',
-          table: expect.any(String),
-          version: expect.any(Number),
+          sale: { model: sale },
+          line: { model: line },
+          revenue: { report },
         },
+      },
+      tables: expect.arrayContaining([
+        expect.objectContaining({
+          key: 'history',
+          engine: {
+            model: 'History',
+            table: expect.any(String),
+            version: expect.any(Number),
+          },
+        }),
+      ]),
+    });
+    const live = await getHost();
+    const owner = hostOwner(live);
+    expect(await live.countRows(owner, sale)).toBe(3);
+    expect(await live.countRows(owner, line)).toBe(3);
+    const balances = async () =>
+      Object.fromEntries(
+        (await live.list(owner, 'Stock')).map((item) => [
+          item.sku,
+          item.available,
+        ]),
+      );
+    const products = Object.fromEntries(
+      (await live.list(owner, 'Stock')).map((item) => [item.sku, item.id]),
+    );
+    expect(await balances()).toEqual({ A: 10, B: 6 });
+    const [historical] = await live.list(owner, sale);
+    expect(await live.postSale(owner, String(historical.id))).toMatchObject({
+      alreadyPosted: true,
+    });
+    expect(await balances()).toEqual({ A: 10, B: 6 });
+    const newSale = await live.create(owner, sale, { name: 'Counter sale' });
+    await live.create(owner, line, {
+      sale: newSale.id,
+      product: products.A,
+      quantity: 2,
+      unitPrice: 500,
+    });
+    await live.create(owner, line, {
+      sale: newSale.id,
+      product: products.B,
+      quantity: 1,
+      unitPrice: 800,
+    });
+    expect(await live.runReport(owner, report)).toMatchObject({
+      rows: [{ revenue: 2300 }],
+    });
+    expect(await live.postSale(owner, String(newSale.id))).toMatchObject({
+      gross: 1800,
+      alreadyPosted: false,
+    });
+    expect(await live.postSale(owner, String(newSale.id))).toMatchObject({
+      gross: 1800,
+      alreadyPosted: true,
+    });
+    expect(await balances()).toEqual({ A: 8, B: 5 });
+    expect(await live.runReport(owner, report)).toMatchObject({
+      rows: [{ revenue: 4100 }],
+    });
+    await closeHost();
+    configureShell({ db: async () => h.db, dataRoot: async () => h.dir });
+    const reopened = await getHost();
+    expect(await reopened.runReport(hostOwner(reopened), report)).toMatchObject(
+      {
+        rows: [{ revenue: 4100 }],
+      },
+    );
+    expect((await receipts.get(row.id as string))?.mapping).toBe(
+      persisted?.mapping,
+    );
+  },
+  SEEDING_TEST_TIMEOUT_MS,
+);
+
+it(
+  'rechecks a source-backed grouping revision and publishes its exact executable choices',
+  async () => {
+    service.dispose();
+    const connected = vi.fn(async () => {});
+    service = install('staged', connected);
+    const stock = sourceSheet('Stock', [
+      ['SKU', 'Available'],
+      ['A', 10],
+      ['B', 6],
+    ]);
+    const lines = sourceSheet('History', [
+      ['SKU', 'Units', 'Rate (CAD)', 'Customer', 'Sale Date'],
+      ['A', 2, 5, 'Alex', '2025-12-14'],
+      ['B', 1, 8, 'Alex', '2025-12-14'],
+      ['A', 1, 5, 'Charlie', '2025-12-14'],
+      ['B', 1, 8, 'Charlie', '2025-12-14'],
+      ['A', 1, 5, 'Market', '2025-12-14'],
+      ['B', 1, 8, 'Market', '2025-12-14'],
+    ]);
+    for (const row of [2, 3, 4, 5, 6, 7])
+      lines.cells.set(row, 5, {
+        type: 'date',
+        value: new Date('2025-12-14T00:00:00.000Z'),
+      });
+    const seller = sourceSheet('Business setup', [
+      ['Seller business name', '山川農園'],
+      ['Seller business address', '京都府京都市'],
+    ]);
+    const bytes = await (await getSpreadsheets({ type: 'xlsx' })).write(
+      createWorkbook([seller, stock, lines]),
+    );
+    answer = () => ({
+      ...stagedIntent,
+      goal: 'Review prior sales and record new sales against stock',
+      regions: [
+        ...stagedIntent.regions,
+        { region: 'r2', role: 'history', visibility: 'visible' },
+      ],
+      sales: { stockRegion: 'r1', historyRegion: 'r2' },
+      history: { kind: 'rows', region: 'r2' },
+    });
+    await service.start(
+      h.owner,
+      new Request('http://shell/api/shell/import', {
+        method: 'POST',
+        body: bytes as BodyInit,
       }),
-    ]),
-  });
-  const live = await getHost();
-  const owner = hostOwner(live);
-  expect(await live.countRows(owner, sale)).toBe(3);
-  expect(await live.countRows(owner, line)).toBe(3);
-  const balances = async () =>
-    Object.fromEntries(
-      (await live.list(owner, 'Stock')).map((item) => [
-        item.sku,
-        item.available,
+    );
+    await worker();
+    const review = await end();
+    expect(review).toMatchObject({
+      status: 'review',
+      saleHistoryDecision: { strategy: 'rows' },
+      proposal: { unifiedSales: { sales: 6, items: 6, grouping: 'rows' } },
+    });
+    expect(review.businessSetup).toMatchObject({
+      confirmed: {},
+      suggestions: [
+        {
+          key: 'organizationName',
+          value: '山川農園',
+          sheet: 'Business setup',
+          cell: 'B1',
+        },
+        {
+          key: 'organizationAddress',
+          value: '京都府京都市',
+          sheet: 'Business setup',
+          cell: 'B2',
+        },
+      ],
+    });
+    expect(texts.join(' ')).not.toContain('山川農園');
+    const choices = review.importDecisions?.saleHistory;
+    const buyer = choices?.buyerColumns.find(
+      ({ label }) => label === 'Customer',
+    );
+    const day = choices?.dateColumns.find(({ label }) => label === 'Sale Date');
+    const charlie = buyer?.separateBuyers.find(
+      ({ label }) => label === 'Charlie',
+    );
+    const alex = buyer?.separateBuyers.find(({ label }) => label === 'Alex');
+    if (!choices || !buyer || !day || !charlie || !alex)
+      throw new Error('Missing approved source-backed grouping choices');
+    expect(buyer.separateBuyers.map(({ label }) => label)).not.toContain(
+      'Market',
+    );
+    const input = {
+      id: review.id,
+      revision: review.revision,
+      saleHistory: {
+        strategy: 'customer-date',
+        pairId: choices.pairId,
+        buyerColumn: buyer.id,
+        dateColumn: day.id,
+        separateBuyerKeys: [charlie.key],
+      },
+    };
+    await expect(
+      service.action(h.member, 'revise', input),
+    ).rejects.toMatchObject({ status: 403 });
+    await expect(
+      service.action({ ...h.owner, tenantId: randomUUID() }, 'revise', input),
+    ).rejects.toMatchObject({ status: 403 });
+    await expect(
+      service.action(h.owner, 'revise', {
+        ...input,
+        note: 'Group these sales',
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(
+      service.action(h.owner, 'revise', {
+        ...input,
+        saleHistory: { ...input.saleHistory, pairId: '00'.repeat(32) },
+      }),
+    ).rejects.toMatchObject({
+      code: 'refused',
+      details: { reason: 'changed' },
+    });
+    expect(await service.current(h.owner)).toMatchObject({
+      id: review.id,
+      revision: review.revision,
+    });
+    const oldDigest = await digestToApply();
+    const oldApply = await runAs(h.owner, () =>
+      requestApply(oldDigest, h.owner.id),
+    );
+    const beforeCalls = calls;
+    connected.mockRejectedValue(new Error('Assistant disconnected'));
+    await service.action(h.owner, 'revise', input);
+    const grouped = await end();
+    expect(grouped).toMatchObject({
+      status: 'review',
+      proof: { ok: true },
+      saleHistoryDecision: input.saleHistory,
+      proposal: {
+        history: { rows: 6, revenue: 4400 },
+        unifiedSales: { sales: 5, items: 6, grouping: 'customer-date' },
+      },
+    });
+    expect(grouped.revision).not.toBe(review.revision);
+    expect(grouped).not.toHaveProperty('etl');
+    expect(calls).toBe(beforeCalls);
+    expect(
+      await runAs(h.owner, () =>
+        decideApproval(oldApply.approvalId, true, h.owner),
+      ),
+    ).toMatchObject({ status: 'failed' });
+    expect((await getHost()).def.models).toEqual({});
+    await expect(
+      service.action(h.owner, 'revise', input),
+    ).rejects.toMatchObject({
+      code: 'refused',
+      details: { reason: 'changed' },
+    });
+    expect(grouped.businessSetup).toMatchObject({
+      settingsRevision: 0,
+      required: ['organizationName', 'organizationAddress'],
+      confirmed: {},
+    });
+    expect(grouped.businessSetup?.suggestions).toEqual(
+      review.businessSetup?.suggestions,
+    );
+    const pendingImport = await importRow();
+    const sealedDetail = pendingImport.detail;
+    try {
+      const stale = JSON.parse(sealedDetail);
+      stale.businessEvidence.revision = 'other-revision';
+      pendingImport.detail = JSON.stringify(stale);
+      await pendingImport.save();
+      expect(
+        (await service.current(h.owner))?.businessSetup?.suggestions,
+      ).toBeUndefined();
+    } finally {
+      pendingImport.detail = sealedDetail;
+      await pendingImport.save();
+    }
+    expect(getBusinessSettings((await getHost()).def)).toBeUndefined();
+    await runAs(h.owner, () => changesState());
+    await flushChecks();
+    const unconfirmed = await runAs(h.owner, () => changesState());
+    expect(unconfirmed.blockers).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: 'business_setup_required' }),
       ]),
     );
-  const products = Object.fromEntries(
-    (await live.list(owner, 'Stock')).map((item) => [item.sku, item.id]),
-  );
-  expect(await balances()).toEqual({ A: 10, B: 6 });
-  const [historical] = await live.list(owner, sale);
-  expect(await live.postSale(owner, String(historical.id))).toMatchObject({
-    alreadyPosted: true,
-  });
-  expect(await balances()).toEqual({ A: 10, B: 6 });
-  const newSale = await live.create(owner, sale, { name: 'Counter sale' });
-  await live.create(owner, line, {
-    sale: newSale.id,
-    product: products.A,
-    quantity: 2,
-    unitPrice: 500,
-  });
-  await live.create(owner, line, {
-    sale: newSale.id,
-    product: products.B,
-    quantity: 1,
-    unitPrice: 800,
-  });
-  expect(await live.runReport(owner, report)).toMatchObject({
-    rows: [{ revenue: 2300 }],
-  });
-  expect(await live.postSale(owner, String(newSale.id))).toMatchObject({
-    gross: 1800,
-    alreadyPosted: false,
-  });
-  expect(await live.postSale(owner, String(newSale.id))).toMatchObject({
-    gross: 1800,
-    alreadyPosted: true,
-  });
-  expect(await balances()).toEqual({ A: 8, B: 5 });
-  expect(await live.runReport(owner, report)).toMatchObject({
-    rows: [{ revenue: 4100 }],
-  });
-  await closeHost();
-  configureShell({ db: async () => h.db, dataRoot: async () => h.dir });
-  const reopened = await getHost();
-  expect(await reopened.runReport(hostOwner(reopened), report)).toMatchObject({
-    rows: [{ revenue: 4100 }],
-  });
-  expect((await receipts.get(row.id as string))?.mapping).toBe(
-    persisted?.mapping,
-  );
-}, 180_000);
-
-it('rechecks a source-backed grouping revision and publishes its exact executable choices', async () => {
-  service.dispose();
-  const connected = vi.fn(async () => {});
-  service = install('staged', connected);
-  const stock = sourceSheet('Stock', [
-    ['SKU', 'Available'],
-    ['A', 10],
-    ['B', 6],
-  ]);
-  const lines = sourceSheet('History', [
-    ['SKU', 'Units', 'Rate (CAD)', 'Customer', 'Sale Date'],
-    ['A', 2, 5, 'Alex', '2025-12-14'],
-    ['B', 1, 8, 'Alex', '2025-12-14'],
-    ['A', 1, 5, 'Charlie', '2025-12-14'],
-    ['B', 1, 8, 'Charlie', '2025-12-14'],
-    ['A', 1, 5, 'Market', '2025-12-14'],
-    ['B', 1, 8, 'Market', '2025-12-14'],
-  ]);
-  for (const row of [2, 3, 4, 5, 6, 7])
-    lines.cells.set(row, 5, {
-      type: 'date',
-      value: new Date('2025-12-14T00:00:00.000Z'),
+    await expect(
+      runAs(h.owner, () => requestApply(unconfirmed.digest, h.owner.id)),
+    ).rejects.toMatchObject({ details: { reason: 'blocked' } });
+    await expect(
+      service.action(h.owner, 'confirm-business-setup', setupRequest(review)),
+    ).rejects.toMatchObject({ details: { reason: 'changed' } });
+    await expect(
+      service.action(h.member, 'confirm-business-setup', setupRequest(grouped)),
+    ).rejects.toMatchObject({ status: 403 });
+    await expect(
+      service.action(h.owner, 'confirm-business-setup', {
+        ...setupRequest(grouped),
+        patch: { ...farmIdentity, invoiceTax: { mode: 'none' } },
+      }),
+    ).rejects.toMatchObject({ code: 'invalid' });
+    expect(getBusinessSettings((await getHost()).def)).toBeUndefined();
+    configureChecks({ delayMs: 60_000 });
+    const rechecking = await (async () => {
+      try {
+        await service.action(
+          h.owner,
+          'confirm-business-setup',
+          setupRequest(grouped),
+        );
+        return await runAs(h.owner, () => changesState());
+      } finally {
+        configureChecks({});
+      }
+    })();
+    expect(rechecking).toMatchObject({ checkState: 'stale', canApply: false });
+    expect(rechecking.blockers).not.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ code: 'business_setup_required' }),
+      ]),
+    );
+    const groupedDigest = await digestToApply();
+    expect((await service.current(h.owner))?.businessSetup).toMatchObject({
+      confirmed: farmIdentity,
+      missing: [],
     });
-  const seller = sourceSheet('Business setup', [
-    ['Seller business name', '山川農園'],
-    ['Seller business address', '京都府京都市'],
-  ]);
-  const bytes = await (await getSpreadsheets({ type: 'xlsx' })).write(
-    createWorkbook([seller, stock, lines]),
-  );
-  answer = () => ({
-    ...stagedIntent,
-    goal: 'Review prior sales and record new sales against stock',
-    regions: [
-      ...stagedIntent.regions,
-      { region: 'r2', role: 'history', visibility: 'visible' },
-    ],
-    sales: { stockRegion: 'r1', historyRegion: 'r2' },
-    history: { kind: 'rows', region: 'r2' },
-  });
-  await service.start(
-    h.owner,
-    new Request('http://shell/api/shell/import', {
-      method: 'POST',
-      body: bytes as BodyInit,
-    }),
-  );
-  await worker();
-  const review = await end();
-  expect(review).toMatchObject({
-    status: 'review',
-    saleHistoryDecision: { strategy: 'rows' },
-    proposal: { unifiedSales: { sales: 6, items: 6, grouping: 'rows' } },
-  });
-  expect(review.businessSetup).toMatchObject({
-    confirmed: {},
-    suggestions: [
-      {
-        key: 'organizationName',
-        value: '山川農園',
-        sheet: 'Business setup',
-        cell: 'B1',
-      },
-      {
-        key: 'organizationAddress',
-        value: '京都府京都市',
-        sheet: 'Business setup',
-        cell: 'B2',
-      },
-    ],
-  });
-  expect(texts.join(' ')).not.toContain('山川農園');
-  const choices = review.importDecisions?.saleHistory;
-  const buyer = choices?.buyerColumns.find(({ label }) => label === 'Customer');
-  const day = choices?.dateColumns.find(({ label }) => label === 'Sale Date');
-  const charlie = buyer?.separateBuyers.find(
-    ({ label }) => label === 'Charlie',
-  );
-  const alex = buyer?.separateBuyers.find(({ label }) => label === 'Alex');
-  if (!choices || !buyer || !day || !charlie || !alex)
-    throw new Error('Missing approved source-backed grouping choices');
-  expect(buyer.separateBuyers.map(({ label }) => label)).not.toContain(
-    'Market',
-  );
-  const input = {
-    id: review.id,
-    revision: review.revision,
-    saleHistory: {
-      strategy: 'customer-date',
-      pairId: choices.pairId,
-      buyerColumn: buyer.id,
-      dateColumn: day.id,
-      separateBuyerKeys: [charlie.key],
-    },
-  };
-  await expect(service.action(h.member, 'revise', input)).rejects.toMatchObject(
-    { status: 403 },
-  );
-  await expect(
-    service.action({ ...h.owner, tenantId: randomUUID() }, 'revise', input),
-  ).rejects.toMatchObject({ status: 403 });
-  await expect(
-    service.action(h.owner, 'revise', { ...input, note: 'Group these sales' }),
-  ).rejects.toMatchObject({ status: 400 });
-  await expect(
-    service.action(h.owner, 'revise', {
-      ...input,
-      saleHistory: { ...input.saleHistory, pairId: '00'.repeat(32) },
-    }),
-  ).rejects.toMatchObject({ code: 'refused', details: { reason: 'changed' } });
-  expect(await service.current(h.owner)).toMatchObject({
-    id: review.id,
-    revision: review.revision,
-  });
-  const oldDigest = await digestToApply();
-  const oldApply = await runAs(h.owner, () =>
-    requestApply(oldDigest, h.owner.id),
-  );
-  const beforeCalls = calls;
-  connected.mockRejectedValue(new Error('Assistant disconnected'));
-  await service.action(h.owner, 'revise', input);
-  const grouped = await end();
-  expect(grouped).toMatchObject({
-    status: 'review',
-    proof: { ok: true },
-    saleHistoryDecision: input.saleHistory,
-    proposal: {
-      history: { rows: 6, revenue: 4400 },
-      unifiedSales: { sales: 5, items: 6, grouping: 'customer-date' },
-    },
-  });
-  expect(grouped.revision).not.toBe(review.revision);
-  expect(grouped).not.toHaveProperty('etl');
-  expect(calls).toBe(beforeCalls);
-  expect(
-    await runAs(h.owner, () =>
-      decideApproval(oldApply.approvalId, true, h.owner),
-    ),
-  ).toMatchObject({ status: 'failed' });
-  expect((await getHost()).def.models).toEqual({});
-  await expect(service.action(h.owner, 'revise', input)).rejects.toMatchObject({
-    code: 'refused',
-    details: { reason: 'changed' },
-  });
-  expect(grouped.businessSetup).toMatchObject({
-    settingsRevision: 0,
-    required: ['organizationName', 'organizationAddress'],
-    confirmed: {},
-  });
-  expect(grouped.businessSetup?.suggestions).toEqual(
-    review.businessSetup?.suggestions,
-  );
-  const pendingImport = await importRow();
-  const sealedDetail = pendingImport.detail;
-  try {
-    const stale = JSON.parse(sealedDetail);
-    stale.businessEvidence.revision = 'other-revision';
-    pendingImport.detail = JSON.stringify(stale);
-    await pendingImport.save();
     expect(
-      (await service.current(h.owner))?.businessSetup?.suggestions,
+      await runAs(h.owner, () => applyOwnBatch(groupedDigest)),
+    ).toMatchObject({
+      status: 'approved',
+    });
+    const row = await importRow();
+    const receipts = await AppApprovedImportCollection.create({ db: h.db });
+    const stored = await receipts.get(row.id as string);
+    const mapping = JSON.parse(stored?.mapping ?? '{}');
+    expect(getBusinessSettings((await getHost()).def)).toMatchObject({
+      values: farmIdentity,
+    });
+    expect(JSON.stringify(mapping)).not.toContain(
+      farmIdentity.organizationName,
+    );
+    expect(JSON.stringify(mapping)).not.toContain('山川農園');
+    expect((await service.current(h.owner))?.businessSetup).toBeUndefined();
+    expect((await importRow()).detail).not.toContain('山川農園');
+    expect(mapping).toMatchObject({
+      format: 2,
+      salesProjection: {
+        grouping: 'customer-date',
+        sales: 5,
+        items: 6,
+        revenue: 4400,
+      },
+    });
+    const etl = verifyApprovedWorkbookEtl(mapping.etl);
+    expect(etl).toMatchObject({
+      revision: grouped.revision,
+      source: { businessSetup: { version: 1, sheets: ['Business setup'] } },
+      decisions: {
+        saleHistory: input.saleHistory,
+        groupBuyerKeys: [alex.key],
+      },
+      plan: {
+        engineNames: {
+          tables: { history: { fields: { customer: 'customer' } } },
+        },
+      },
+    });
+    if (!etl) throw new Error('Missing verified published ETL');
+    expect(
+      verifyApprovedWorkbookEtl({
+        ...etl,
+        decisions: { saleHistory: { strategy: 'rows' } },
+      }),
     ).toBeUndefined();
-  } finally {
-    pendingImport.detail = sealedDetail;
-    await pendingImport.save();
-  }
-  expect(getBusinessSettings((await getHost()).def)).toBeUndefined();
-  await runAs(h.owner, () => changesState());
-  await flushChecks();
-  const unconfirmed = await runAs(h.owner, () => changesState());
-  expect(unconfirmed.blockers).toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({ code: 'business_setup_required' }),
-    ]),
-  );
-  await expect(
-    runAs(h.owner, () => requestApply(unconfirmed.digest, h.owner.id)),
-  ).rejects.toMatchObject({ details: { reason: 'blocked' } });
-  await expect(
-    service.action(h.owner, 'confirm-business-setup', setupRequest(review)),
-  ).rejects.toMatchObject({ details: { reason: 'changed' } });
-  await expect(
-    service.action(h.member, 'confirm-business-setup', setupRequest(grouped)),
-  ).rejects.toMatchObject({ status: 403 });
-  await expect(
-    service.action(h.owner, 'confirm-business-setup', {
-      ...setupRequest(grouped),
-      patch: { ...farmIdentity, invoiceTax: { mode: 'none' } },
-    }),
-  ).rejects.toMatchObject({ code: 'invalid' });
-  expect(getBusinessSettings((await getHost()).def)).toBeUndefined();
-  configureChecks({ delayMs: 60_000 });
-  const rechecking = await (async () => {
-    try {
-      await service.action(
+
+    const live = await getHost();
+    const publicationVersion = live.version;
+    await live.execute(
+      hostOwner(live),
+      { type: 'undo', version: publicationVersion },
+      { author: h.owner.id },
+    );
+    expect(getBusinessSettings(live.def)).toBeUndefined();
+    const saleModel = grouped.proposal?.saleModel;
+    if (!saleModel) throw new Error('Expected the approved Sales model.');
+    expect(await live.countRows(hostOwner(live), saleModel)).toBe(5);
+    const refreshUpload = (body: Uint8Array) =>
+      new Request('http://shell/api/shell/import/refresh', {
+        method: 'POST',
+        body: body as BodyInit,
+      });
+    await expect(
+      stageWorkbookRefresh(h.owner, row.id as string, refreshUpload(bytes)),
+    ).resolves.toEqual({ status: 'unchanged' });
+    expect(mapping.publication).toMatchObject({
+      current: publicationVersion,
+      sourceVersion: live.version,
+    });
+    expect(
+      mapping.publication.cards.flatMap(
+        ({ versions }: { versions: number[] }) => versions,
+      ),
+    ).not.toContain(publicationVersion);
+
+    // A new settings revision does not replace the workbook checkpoint.
+    const update = await runAs(h.owner, () =>
+      runCommand(
+        {
+          type: 'setBusinessSettings',
+          expectedRevision: 0,
+          patch: { organizationName: 'Renamed Test Farm' },
+        },
         h.owner,
-        'confirm-business-setup',
-        setupRequest(grouped),
-      );
-      return await runAs(h.owner, () => changesState());
-    } finally {
-      configureChecks({});
-    }
-  })();
-  expect(rechecking).toMatchObject({ checkState: 'stale', canApply: false });
-  expect(rechecking.blockers).not.toEqual(
-    expect.arrayContaining([
-      expect.objectContaining({ code: 'business_setup_required' }),
-    ]),
-  );
-  const groupedDigest = await digestToApply();
-  expect((await service.current(h.owner))?.businessSetup).toMatchObject({
-    confirmed: farmIdentity,
-    missing: [],
-  });
-  expect(
-    await runAs(h.owner, () => applyOwnBatch(groupedDigest)),
-  ).toMatchObject({
-    status: 'approved',
-  });
-  const row = await importRow();
-  const receipts = await AppApprovedImportCollection.create({ db: h.db });
-  const stored = await receipts.get(row.id as string);
-  const mapping = JSON.parse(stored?.mapping ?? '{}');
-  expect(getBusinessSettings((await getHost()).def)).toMatchObject({
-    values: farmIdentity,
-  });
-  expect(JSON.stringify(mapping)).not.toContain(farmIdentity.organizationName);
-  expect(JSON.stringify(mapping)).not.toContain('山川農園');
-  expect((await service.current(h.owner))?.businessSetup).toBeUndefined();
-  expect((await importRow()).detail).not.toContain('山川農園');
-  expect(mapping).toMatchObject({
-    format: 2,
-    salesProjection: {
-      grouping: 'customer-date',
-      sales: 5,
-      items: 6,
-      revenue: 4400,
-    },
-  });
-  const etl = verifyApprovedWorkbookEtl(mapping.etl);
-  expect(etl).toMatchObject({
-    revision: grouped.revision,
-    source: { businessSetup: { version: 1, sheets: ['Business setup'] } },
-    decisions: {
-      saleHistory: input.saleHistory,
-      groupBuyerKeys: [alex.key],
-    },
-    plan: {
-      engineNames: {
-        tables: { history: { fields: { customer: 'customer' } } },
-      },
-    },
-  });
-  if (!etl) throw new Error('Missing verified published ETL');
-  expect(
-    verifyApprovedWorkbookEtl({
-      ...etl,
-      decisions: { saleHistory: { strategy: 'rows' } },
-    }),
-  ).toBeUndefined();
-
-  const live = await getHost();
-  const publicationVersion = live.version;
-  await live.execute(
-    hostOwner(live),
-    { type: 'undo', version: publicationVersion },
-    { author: h.owner.id },
-  );
-  expect(getBusinessSettings(live.def)).toBeUndefined();
-  const saleModel = grouped.proposal?.saleModel;
-  if (!saleModel) throw new Error('Expected the approved Sales model.');
-  expect(await live.countRows(hostOwner(live), saleModel)).toBe(5);
-  const refreshUpload = (body: Uint8Array) =>
-    new Request('http://shell/api/shell/import/refresh', {
-      method: 'POST',
-      body: body as BodyInit,
+      ),
+    );
+    expect(update).toMatchObject({ status: 'change_waiting' });
+    await runAs(h.owner, async () => applyOwnBatch(await digestToApply()));
+    const updatedSettings = getBusinessSettings(live.def);
+    expect(updatedSettings?.values.organizationName).toBe('Renamed Test Farm');
+    for (const [index, value] of ['A', 1, 5, 'Later customer'].entries())
+      lines.cells.set(8, index + 1, {
+        value,
+        type: typeof value === 'number' ? 'number' : 'text',
+      });
+    lines.cells.set(8, 5, {
+      type: 'date',
+      value: new Date('2025-12-15T00:00:00Z'),
     });
-  await expect(
-    stageWorkbookRefresh(h.owner, row.id as string, refreshUpload(bytes)),
-  ).resolves.toEqual({ status: 'unchanged' });
-  expect(mapping.publication).toMatchObject({
-    current: publicationVersion,
-    sourceVersion: live.version,
-  });
-  expect(
-    mapping.publication.cards.flatMap(
-      ({ versions }: { versions: number[] }) => versions,
-    ),
-  ).not.toContain(publicationVersion);
-
-  // A new settings revision does not replace the workbook checkpoint.
-  const update = await runAs(h.owner, () =>
-    runCommand(
-      {
-        type: 'setBusinessSettings',
-        expectedRevision: 0,
-        patch: { organizationName: 'Renamed Test Farm' },
-      },
-      h.owner,
-    ),
-  );
-  expect(update).toMatchObject({ status: 'change_waiting' });
-  await runAs(h.owner, async () => applyOwnBatch(await digestToApply()));
-  const updatedSettings = getBusinessSettings(live.def);
-  expect(updatedSettings?.values.organizationName).toBe('Renamed Test Farm');
-  for (const [index, value] of ['A', 1, 5, 'Later customer'].entries())
-    lines.cells.set(8, index + 1, {
-      value,
-      type: typeof value === 'number' ? 'number' : 'text',
-    });
-  lines.cells.set(8, 5, {
-    type: 'date',
-    value: new Date('2025-12-15T00:00:00Z'),
-  });
-  seller.cells.set('B1', { type: 'text', value: 'Changed in workbook' });
-  const xlsx = await getSpreadsheets({ type: 'xlsx' });
-  const appended = await xlsx.write(createWorkbook([seller, stock, lines]));
-  await expect(
-    stageWorkbookRefresh(h.owner, row.id as string, refreshUpload(appended)),
-  ).resolves.toMatchObject({ status: 'review', sales: 1, items: 1 });
-  await runAs(h.owner, async () => applyOwnBatch(await digestToApply()));
-  expect(getBusinessSettings(live.def)).toEqual(updatedSettings);
-  expect(await live.countRows(hostOwner(live), saleModel)).toBe(6);
-  expect((await receipts.get(row.id as string))?.mapping).toBe(stored?.mapping);
-  const withoutSetupSheet = await xlsx.write(createWorkbook([stock, lines]));
-  await expect(
-    stageWorkbookRefresh(
-      h.owner,
-      row.id as string,
-      refreshUpload(withoutSetupSheet),
-    ),
-  ).resolves.toEqual({ status: 'unchanged' });
-}, 180_000);
+    seller.cells.set('B1', { type: 'text', value: 'Changed in workbook' });
+    const xlsx = await getSpreadsheets({ type: 'xlsx' });
+    const appended = await xlsx.write(createWorkbook([seller, stock, lines]));
+    await expect(
+      stageWorkbookRefresh(h.owner, row.id as string, refreshUpload(appended)),
+    ).resolves.toMatchObject({ status: 'review', sales: 1, items: 1 });
+    await runAs(h.owner, async () => applyOwnBatch(await digestToApply()));
+    expect(getBusinessSettings(live.def)).toEqual(updatedSettings);
+    expect(await live.countRows(hostOwner(live), saleModel)).toBe(6);
+    expect((await receipts.get(row.id as string))?.mapping).toBe(
+      stored?.mapping,
+    );
+    const withoutSetupSheet = await xlsx.write(createWorkbook([stock, lines]));
+    await expect(
+      stageWorkbookRefresh(
+        h.owner,
+        row.id as string,
+        refreshUpload(withoutSetupSheet),
+      ),
+    ).resolves.toEqual({ status: 'unchanged' });
+  },
+  SEEDING_TEST_TIMEOUT_MS,
+);
 
 it('offers safe operations during clarification of an accepted design', async () => {
   service.dispose();
@@ -3699,125 +3754,133 @@ it('offers safe operations during clarification of an accepted design', async ()
   expect((await getHost()).def.models).toEqual({});
 }, 90_000);
 
-it('keeps receipt lines separate across restart and requires a fresh owner Apply', async () => {
-  service.dispose();
-  service = install('staged');
-  answer = () => receiptIntent;
-  const started = await service.start(
-    h.owner,
-    await contactsRequest(undefined, true),
-  );
-  const runner = await worker();
-  const review = await end();
-  expect(review).toMatchObject({
-    status: 'review',
-    id: started.id,
-    canKeepHistoryRows: true,
-    design: { history: { kind: 'receipts', lines: 3, headers: 2 } },
-  });
-  const input = {
-    id: review.id,
-    revision: review.revision,
-    choice: 'keep-history-rows',
-  };
-  await expect(service.action(h.member, 'revise', input)).rejects.toMatchObject(
-    {
+it(
+  'keeps receipt lines separate across restart and requires a fresh owner Apply',
+  async () => {
+    service.dispose();
+    service = install('staged');
+    answer = () => receiptIntent;
+    const started = await service.start(
+      h.owner,
+      await contactsRequest(undefined, true),
+    );
+    const runner = await worker();
+    const review = await end();
+    expect(review).toMatchObject({
+      status: 'review',
+      id: started.id,
+      canKeepHistoryRows: true,
+      design: { history: { kind: 'receipts', lines: 3, headers: 2 } },
+    });
+    const input = {
+      id: review.id,
+      revision: review.revision,
+      choice: 'keep-history-rows',
+    };
+    await expect(
+      service.action(h.member, 'revise', input),
+    ).rejects.toMatchObject({
       status: 403,
-    },
-  );
-  await expect(
-    service.action(h.owner, 'revise', { ...input, choice: 'unknown' }),
-  ).rejects.toMatchObject({ status: 400 });
-  await expect(
-    service.action(h.owner, 'revise', {
-      ...input,
-      note: 'Regroup these receipts',
-    }),
-  ).rejects.toMatchObject({ status: 400 });
-  const row = await importRow();
-  const source = join(h.dir, 'imports', `${row.id}.xlsx`);
-  const oldDigest = await digestToApply();
-  const oldApply = await runAs(h.owner, () =>
-    requestApply(oldDigest, h.owner.id),
-  );
-  await runner.stop();
+    });
+    await expect(
+      service.action(h.owner, 'revise', { ...input, choice: 'unknown' }),
+    ).rejects.toMatchObject({ status: 400 });
+    await expect(
+      service.action(h.owner, 'revise', {
+        ...input,
+        note: 'Regroup these receipts',
+      }),
+    ).rejects.toMatchObject({ status: 400 });
+    const row = await importRow();
+    const source = join(h.dir, 'imports', `${row.id}.xlsx`);
+    const oldDigest = await digestToApply();
+    const oldApply = await runAs(h.owner, () =>
+      requestApply(oldDigest, h.owner.id),
+    );
+    await runner.stop();
 
-  service.dispose();
-  const unavailable = vi.fn(async () => {
-    throw new Error('Assistant unavailable');
-  });
-  service = install('staged', unavailable);
-  const callsBeforeChoice = calls;
-  answer = () => {
-    throw new Error('Row history uses proved bindings');
-  };
-  await service.action(h.owner, 'revise', input);
-  expect(unavailable).not.toHaveBeenCalled();
-  const admitted = await service.current(h.owner);
-  expect(admitted).toMatchObject({ status: 'running' });
-  expect(admitted?.revision).not.toBe(review.revision);
-  expect(admitted).not.toHaveProperty('canKeepHistoryRows');
-  expect(admitted).not.toHaveProperty('revisionInput');
-  expect(JSON.parse((await importRow()).detail).revisionInput).toMatchObject({
-    choice: input.choice,
-    forced: {
+    service.dispose();
+    const unavailable = vi.fn(async () => {
+      throw new Error('Assistant unavailable');
+    });
+    service = install('staged', unavailable);
+    const callsBeforeChoice = calls;
+    answer = () => {
+      throw new Error('Row history uses proved bindings');
+    };
+    await service.action(h.owner, 'revise', input);
+    expect(unavailable).not.toHaveBeenCalled();
+    const admitted = await service.current(h.owner);
+    expect(admitted).toMatchObject({ status: 'running' });
+    expect(admitted?.revision).not.toBe(review.revision);
+    expect(admitted).not.toHaveProperty('canKeepHistoryRows');
+    expect(admitted).not.toHaveProperty('revisionInput');
+    expect(JSON.parse((await importRow()).detail).revisionInput).toMatchObject({
+      choice: input.choice,
+      forced: {
+        revision: admitted?.revision,
+        intent: { ...receiptIntent, history: { kind: 'rows', region: 'r2' } },
+      },
+    });
+    const staleApproval = await runAs(h.owner, () =>
+      decideApproval(oldApply.approvalId, true, h.owner),
+    );
+    expect(staleApproval.status).toBe('failed');
+    expect((await getHost()).def.models).toEqual({});
+
+    service.dispose();
+    await closeHost();
+    configureShell({ db: async () => h.db, dataRoot: async () => h.dir });
+    service = install('staged', unavailable);
+    await service.recover();
+    await worker();
+    const revised = await end();
+    expect(revised).toMatchObject({
+      status: 'review',
       revision: admitted?.revision,
-      intent: { ...receiptIntent, history: { kind: 'rows', region: 'r2' } },
-    },
-  });
-  const staleApproval = await runAs(h.owner, () =>
-    decideApproval(oldApply.approvalId, true, h.owner),
-  );
-  expect(staleApproval.status).toBe('failed');
-  expect((await getHost()).def.models).toEqual({});
-
-  service.dispose();
-  await closeHost();
-  configureShell({ db: async () => h.db, dataRoot: async () => h.dir });
-  service = install('staged', unavailable);
-  await service.recover();
-  await worker();
-  const revised = await end();
-  expect(revised).toMatchObject({
-    status: 'review',
-    revision: admitted?.revision,
-    proof: { ok: true },
-    design: { history: { kind: 'rows' } },
-  });
-  expect(revised.id).not.toBe(review.id);
-  expect(revised).not.toHaveProperty('canKeepHistoryRows');
-  expect(calls).toBe(callsBeforeChoice);
-  await expect(service.action(h.owner, 'revise', input)).rejects.toMatchObject({
-    code: 'refused',
-    details: { reason: 'changed' },
-  });
-  expect(existsSync(source)).toBe(true);
-  expect((await getHost()).def.models).toEqual({});
-  const history = revised.plan?.tables.find(
-    (table) => table.key === 'past_orders',
-  );
-  if (!history) throw new Error('Missing original-row history table');
-  expect(revised.plan?.tables).toHaveLength(2);
-  const applyDigest = await digestToApply();
-  expect(await runAs(h.owner, () => applyOwnBatch(applyDigest))).toMatchObject({
-    status: 'approved',
-  });
-  const live = await getHost();
-  const rows = await live.list(hostOwner(live), importModelName(history.key));
-  expect(
-    rows.map((record) => [
-      record[importFieldName('receipt_id')],
-      record[importFieldName('item')],
-    ]),
-  ).toEqual(
-    expect.arrayContaining([
-      ['R100', 'Tea'],
-      ['R100', 'Coffee'],
-      ['R200', 'Sugar'],
-    ]),
-  );
-  expect(rows).toHaveLength(3);
-}, 180_000);
+      proof: { ok: true },
+      design: { history: { kind: 'rows' } },
+    });
+    expect(revised.id).not.toBe(review.id);
+    expect(revised).not.toHaveProperty('canKeepHistoryRows');
+    expect(calls).toBe(callsBeforeChoice);
+    await expect(
+      service.action(h.owner, 'revise', input),
+    ).rejects.toMatchObject({
+      code: 'refused',
+      details: { reason: 'changed' },
+    });
+    expect(existsSync(source)).toBe(true);
+    expect((await getHost()).def.models).toEqual({});
+    const history = revised.plan?.tables.find(
+      (table) => table.key === 'past_orders',
+    );
+    if (!history) throw new Error('Missing original-row history table');
+    expect(revised.plan?.tables).toHaveLength(2);
+    const applyDigest = await digestToApply();
+    expect(
+      await runAs(h.owner, () => applyOwnBatch(applyDigest)),
+    ).toMatchObject({
+      status: 'approved',
+    });
+    const live = await getHost();
+    const rows = await live.list(hostOwner(live), importModelName(history.key));
+    expect(
+      rows.map((record) => [
+        record[importFieldName('receipt_id')],
+        record[importFieldName('item')],
+      ]),
+    ).toEqual(
+      expect.arrayContaining([
+        ['R100', 'Tea'],
+        ['R100', 'Coffee'],
+        ['R200', 'Sugar'],
+      ]),
+    );
+    expect(rows).toHaveLength(3);
+  },
+  SEEDING_TEST_TIMEOUT_MS,
+);
 
 it('checks the exact source for a failed receipt design and only calls for unresolved bindings', async () => {
   service.dispose();
