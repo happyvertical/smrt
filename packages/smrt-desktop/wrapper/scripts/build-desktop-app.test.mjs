@@ -344,6 +344,7 @@ test('the Tricia product configuration names the routes the shell mounts', () =>
     'productId',
     'sidecar',
     'version',
+    'workerBundle',
   ]);
   const routes = join(root, 'packages', 'app-shell', 'src', 'routes');
   const mounted = (route) =>
