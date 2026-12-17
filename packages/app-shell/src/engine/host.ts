@@ -212,6 +212,14 @@ import {
   type WorkerLimits,
 } from './worker-handle.ts';
 import type { BootInfo, WorkerOp } from './worker-protocol.ts';
+import {
+  bundledWorkerUrl,
+  selectWorker,
+  suppliedWorkerMode,
+  type WorkerModeInfo,
+  type WorkerSelection,
+  wantsBundledWorker,
+} from './worker-select.ts';
 
 type Row = Record<string, unknown>;
 const now = () => new Date().toISOString();
@@ -548,45 +556,19 @@ interface Analysis {
   apply: (author: string) => Promise<ExecuteResult>;
 }
 
-/**
- * The split worker bundle (`tools/bundle-worker.mjs`, #5213): next to the
- * compiled engine or in the source tree (tests). Absent until built.
- * It is the package's `worker-bundle/`, outside `dist/`: never published.
- * A host whose engine copy is inlined in its own build passes `near`, the
- * published `engine/worker` URL, to find the package's `dist/`.
- */
-export function bundledWorkerUrl(
-  near: URL | string = import.meta.url,
-): URL | null {
-  for (const f of [
-    '../../worker-bundle/app-worker.js', // dist/engine/ and src/engine/ alike
-  ]) {
-    const u = new URL(f, near);
-    if (existsSync(fileURLToPath(u))) return u;
-  }
-  return null;
-}
+export { bundledWorkerUrl, wantsBundledWorker };
 
-/** `SMRT_APP_SHELL_WORKER=bundle` selects the bundled worker (a host's `workerUrl` wins). */
-export function wantsBundledWorker(): boolean {
-  return process.env.SMRT_APP_SHELL_WORKER === 'bundle';
-}
-
-function defaultWorkerUrl(): URL {
-  if (wantsBundledWorker()) {
-    const bundled = bundledWorkerUrl();
-    if (!bundled)
-      throw new EngineError(
-        'SMRT_APP_SHELL_WORKER=bundle but the worker bundle is not built (run the package build)',
-        'refused',
-      );
-    return bundled;
-  }
+/** The source worker: next to the engine (compiled or in the source tree). */
+function sourceWorkerUrl(): URL {
   for (const f of ['./app-worker.ts', './app-worker.js']) {
     const u = new URL(f, import.meta.url);
     if (existsSync(fileURLToPath(u))) return u;
   }
   throw new EngineError('app-worker is missing next to the engine', 'refused');
+}
+
+function defaultWorker(): WorkerSelection {
+  return selectWorker({ source: sourceWorkerUrl });
 }
 
 const MAX_TEMPLATE_RECORDS = 100_000;
@@ -692,6 +674,8 @@ export class AppHost extends EventEmitter {
   lastSwapMs = 0;
   private store: VersionStore;
   private workerUrl: URL | string;
+  /** Which worker this host boots from and why (#6349); the health payload reports it. */
+  readonly workerMode: WorkerModeInfo;
   private workerLimits: WorkerLimits | undefined;
   private appLimits: AppLimits | undefined;
   #onRequest: ((request: RestMeter) => void) | undefined;
@@ -758,7 +742,11 @@ export class AppHost extends EventEmitter {
     this.unlisten = this.borrowed?.onLost((e) => this.loseClaim(e));
     this.lockTimeoutMs = opts.swapLockTimeoutMs ?? DEFAULT_LOCK_TIMEOUT_MS;
     this.store = opts.store;
-    this.workerUrl = opts.workerUrl ?? defaultWorkerUrl();
+    const selected = opts.workerUrl ? undefined : defaultWorker();
+    this.workerUrl = opts.workerUrl ?? (selected as WorkerSelection).url;
+    this.workerMode = selected
+      ? { mode: selected.mode, reason: selected.reason }
+      : suppliedWorkerMode(this.workerUrl);
     // Per-app young generation (AppLimits.workerYoungMb) over the host-wide
     // value; refused here if out of bounds. Fixed at worker construction.
     this.workerLimits =

@@ -22,6 +22,10 @@
     "./engine/worker": {
       "import": "./dist/engine/app-worker.js"
     },
+    "./worker-bundle-recipe": {
+      "types": "./dist/engine/worker-bundle-recipe.d.ts",
+      "import": "./dist/engine/worker-bundle-recipe.js"
+    },
     "./runner": {
       "types": "./dist/runner/wire.d.ts",
       "import": "./dist/runner/wire.js"

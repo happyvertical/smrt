@@ -852,6 +852,16 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-app-shell#./worker-bundle-recipe",
+    "issue": 6349,
+    "nearest": [
+      "@happyvertical/smrt-app-shell#./engine",
+      "@happyvertical/smrt-app-shell#./engine/worker"
+    ],
+    "reason": "The esbuild recipe and manifest writer for the split worker bundle, so the package build and a host that bundles the worker from its own locked install tree (the desktop bundler) share one definition. ./engine is the runtime API and must not pull the build-time manifest writer, and ./engine/worker is the compiled worker, not how to bundle it."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-app-shell#./i18n/catalog",
     "issue": 5813,
     "nearest": [

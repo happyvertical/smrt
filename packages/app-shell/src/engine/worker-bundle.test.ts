@@ -70,6 +70,22 @@ describe.skipIf(!bundle)('bundled worker (#5213)', () => {
     }
   });
 
+  it('auto mode picks the valid bundle and the host says so (#6349)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'engine-bundle-auto-'));
+    dirs.push(dir);
+    const before = process.env.SMRT_APP_SHELL_WORKER;
+    process.env.SMRT_APP_SHELL_WORKER = 'auto';
+    let host: AppHost | undefined;
+    try {
+      host = await AppHost.open(dir, { store: new MemoryVersionStore() });
+      expect(host.workerMode).toEqual({ mode: 'bundle', reason: 'verified' });
+    } finally {
+      if (before === undefined) delete process.env.SMRT_APP_SHELL_WORKER;
+      else process.env.SMRT_APP_SHELL_WORKER = before;
+      await host?.close();
+    }
+  });
+
   it('bundle mode (SMRT_APP_SHELL_WORKER=bundle) runs an app: one write, one read, on the bundle', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'engine-bundle-mode-'));
     dirs.push(dir);

@@ -1265,9 +1265,27 @@ ratios, not Linux targets; at 1 worker the host's own share is included), at
   is smaller, so the cap moves it less.
 - **Split worker bundle (#5213).** `tools/bundle-worker.mjs` (esbuild, part of
   `pnpm build`, after `tsc`) writes `worker-bundle/app-worker.js` + chunks (package root, gitignored).
-  Opt-in: a host passes `workerUrl` (`bundledWorkerUrl()` finds it) or sets
-  `SMRT_APP_SHELL_WORKER=bundle` (engine default and shell; a configured
-  `workerUrl` wins; refused if the bundle is not built). Unbundled stays the
+  Selection (#6349), one resolver `selectWorker` (`src/engine/worker-select.ts`) for the engine
+  host and the shell host: `SMRT_APP_SHELL_WORKER` unset/`source` = source worker (default);
+  `bundle` = strict (refused when the bundle is missing or invalid); `auto` = the bundle only
+  if it validates, else the source worker with a recorded reason. A configured `workerUrl`
+  wins. `tools/bundle-worker.mjs` also writes `worker-bundle/manifest.json`
+  (`schema`, `appShellVersion`, `esbuildVersion`, `entry`, `inputDigest`, `outputs`, plus
+  `inputs`: sha256 of every `dist/` file bundled, which `inputDigest` covers). Validation
+  (`checkWorkerBundle`): manifest parses, `appShellVersion` equals the package's version,
+  the entry output digest matches, and `dist/engine/app-worker.js` still has its recorded
+  input digest (a stale bundle). Reasons: `missing | manifest-invalid | version-mismatch |
+  digest-mismatch`. It runs ONCE per process at the first selection and is memoized
+  (process-wide, so an inlined engine copy shares it). Mode and reason: one stderr line per
+  process `app-shell worker mode=<bundle|source> reason=<...>`, `AppHost#workerMode`, and
+  `workerMode` in `/api/_runtime/health` (additive; operational diagnostics, no UI action,
+  so no API/MCP counterpart is needed; `describe()` is unchanged). The esbuild recipe
+  (externals, banner, `keepNames`, `legalComments: 'none'`, manifest writer) is the export
+  `@happyvertical/smrt-app-shell/worker-bundle-recipe`, shared by `tools/bundle-worker.mjs`
+  and a host that bundles from its own locked tree. `charset: 'ascii'` measured no gain
+  (bundle still has non-ASCII comments from dependencies; boot and heap unchanged), so it is
+  not used. Compressed bundle dir: about 5.2 MiB gzip, 3.4 MiB xz (22.9 MiB raw).
+  Unbundled stays the default.
   default. The 22 MiB output sits outside `dist/` so it is not in the published
   tarball (a local registry refused it with 413); a host builds it from the
   repo with the package build (`pnpm --filter @happyvertical/smrt-app-shell build`,

@@ -34,7 +34,6 @@ import { CapacityError } from '../../engine/errors.ts';
 import {
   AppHost,
   type AppLimits,
-  bundledWorkerUrl,
   type DowngradeToSqliteResult,
   discardOrphanDraft,
   downgradeUserAppToSqlite,
@@ -48,8 +47,10 @@ import {
   type MigrateToPostgresResult,
   migrateUserAppToPostgres,
   refusedMethodExecutor,
+  selectWorker,
+  suppliedWorkerMode,
   type WorkerLimits,
-  wantsBundledWorker,
+  type WorkerModeInfo,
 } from '../../engine/index.ts';
 import { AppDraftCollection } from '../objects/AppDraft.ts';
 import { AppImportCollection } from '../objects/AppImport.ts';
@@ -405,26 +406,39 @@ export function appSchemaName(tenantId: string, appId: string): string {
   return `app_${digest}`;
 }
 
-function workerUrl(): URL | string {
+/**
+ * Which worker this shell boots apps from and why (#6349). One resolver with
+ * the engine (`selectWorker`); the adapter-node build inlines the engine, so
+ * the bundle is also looked for beside the published `engine/worker`.
+ */
+function workerSelection(): { url: URL | string } & WorkerModeInfo {
   const configured = requireContext().workerUrl;
-  if (configured) return configured;
-  // SMRT_APP_SHELL_WORKER=bundle: the split worker bundle (#5213).
-  if (wantsBundledWorker()) {
-    const bundled =
-      bundledWorkerUrl() ??
-      bundledWorkerUrl(
+  if (configured) return { url: configured, ...suppliedWorkerMode(configured) };
+  return selectWorker({
+    near: [
+      import.meta.url,
+      () => import.meta.resolve('@happyvertical/smrt-app-shell/engine/worker'),
+    ],
+    source: () => {
+      // From source (dev, tests) the worker sits next to the engine; from a
+      // build it is the package's published engine worker.
+      const local = new URL('../../engine/app-worker.ts', import.meta.url);
+      if (existsSync(fileURLToPath(local))) return local;
+      return new URL(
         import.meta.resolve('@happyvertical/smrt-app-shell/engine/worker'),
       );
-    if (bundled) return bundled;
-    throw new EngineError('the worker bundle is not built', 'refused');
-  }
-  // From source (dev, tests) the worker sits next to the engine; from a build
-  // it is the package's published engine worker.
-  const local = new URL('../../engine/app-worker.ts', import.meta.url);
-  if (existsSync(fileURLToPath(local))) return local;
-  return new URL(
-    import.meta.resolve('@happyvertical/smrt-app-shell/engine/worker'),
-  );
+    },
+  });
+}
+
+function workerUrl(): URL | string {
+  return workerSelection().url;
+}
+
+/** `{ mode, reason }` of the worker the shell boots apps from (health payload). */
+export function workerModeInfo(): WorkerModeInfo {
+  const { mode, reason } = workerSelection();
+  return { mode, reason };
 }
 
 /**

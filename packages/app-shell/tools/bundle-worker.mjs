@@ -1,26 +1,20 @@
 // Bundle the engine worker (`dist/engine/app-worker.js`) into a few split files
-// under `worker-bundle/` (#5213). A worker thread loads about 500 modules
-// and keeps their source text on its heap; the bundle loads the same code from
-// far fewer, and a worker is about half the resident size (see
-// agents/engine.md, "Worker footprint"). Opt-in: the unbundled worker is the
-// default, a host selects this one with `workerUrl` (`bundledWorkerUrl()`) or
-// SMRT_APP_SHELL_WORKER=bundle.
-//
-// Rules this file must keep:
-// - NEVER minify identifiers. smrt claims tables by class name
-//   (`_smrt_billing_relationships`), and a mangled name collides. `keepNames`
-//   also stops the bundler from renaming a colliding top-level class
-//   (`Foo` -> `Foo2`), which would change its `.name`. Whitespace and syntax
-//   minification gain nothing, so none is used.
-// - Native add-ons stay external and resolve from this package at run time,
-//   so the bundle must sit inside the package (`dist/`). The worker opens
-//   SQLite through `@libsql/client` (bundled) over the native `libsql`, which
-//   is therefore a direct dependency of this package (pnpm resolves it from
-//   here). Optional drivers the worker never opens (DuckDB) stay external too.
-import { rmSync } from 'node:fs';
+// under `worker-bundle/` (#5213), with a `manifest.json` (#6349). A worker
+// thread loads about 500 modules and keeps their source text on its heap; the
+// bundle loads the same code from far fewer, and a worker is about half the
+// resident size (see agents/engine.md, "Worker footprint"). The esbuild recipe
+// (externals, banner, keepNames, never minify identifiers) is
+// `@happyvertical/smrt-app-shell/worker-bundle-recipe`, shared with any host
+// that bundles from its own locked tree. Selection: SMRT_APP_SHELL_WORKER
+// (`bundle` strict, `auto` with fallback), or a host's `workerUrl`.
+import { readFileSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
+import {
+  workerBundleOptions,
+  writeWorkerBundleManifest,
+} from '../dist/engine/worker-bundle-recipe.js';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const entry = join(root, 'dist/engine/app-worker.js');
@@ -29,42 +23,17 @@ const entry = join(root, 'dist/engine/app-worker.js');
 const outdir = join(root, 'worker-bundle');
 
 rmSync(outdir, { recursive: true, force: true });
-const result = await build({
-  entryPoints: [entry],
+const result = await build(workerBundleOptions({ entry, outdir }));
+const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
+const esbuildPkg = JSON.parse(
+  readFileSync(join(root, 'node_modules/esbuild/package.json'), 'utf8'),
+);
+writeWorkerBundleManifest({
+  metafile: result.metafile,
   outdir,
-  bundle: true,
-  splitting: true,
-  format: 'esm',
-  platform: 'node',
-  target: 'node26',
-  keepNames: true,
-  minify: false,
-  metafile: true,
-  logLevel: 'warning',
-  // Optional drivers and add-ons that cannot be bundled (native bindings).
-  external: [
-    // The QuickJS variants each ship an `emscripten-module.wasm` the glue
-    // code opens next to itself; they must stay where the package put them.
-    'quickjs-emscripten',
-    'quickjs-emscripten-core',
-    '@jitl/*',
-    '@duckdb/*',
-    'duckdb',
-    'libsql',
-    // PGlite (the engine suite's PostgreSQL pass) loads its WebAssembly
-    // files next to itself, like QuickJS above.
-    '@electric-sql/pglite',
-    'pg-native',
-    'better-sqlite3',
-    'bufferutil',
-    'utf-8-validate',
-    'fsevents',
-    '*.node',
-  ],
-  // Bundled CommonJS dependencies call `require`.
-  banner: {
-    js: "import { createRequire as __smrtCreateRequire } from 'node:module';\nconst require = __smrtCreateRequire(import.meta.url);",
-  },
+  packageRoot: root,
+  appShellVersion: pkg.version,
+  esbuildVersion: esbuildPkg.version,
 });
 const outputs = Object.entries(result.metafile.outputs);
 const bytes = outputs.reduce((n, [, o]) => n + o.bytes, 0);
