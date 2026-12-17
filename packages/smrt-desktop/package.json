@@ -56,6 +56,10 @@
       "types": "./dist/profile.d.ts",
       "import": "./dist/profile.js"
     },
+    "./lan": {
+      "types": "./dist/lan.d.ts",
+      "import": "./dist/lan.js"
+    },
     "./package.json": "./package.json",
     "./i18n/catalogs": {
       "types": "./dist/i18n/catalogs.d.ts",
@@ -88,7 +92,8 @@
     "prepack": "node ../../scripts/prepack-package.js"
   },
   "dependencies": {
-    "@happyvertical/smrt-app-runtime": "workspace:*"
+    "@happyvertical/smrt-app-runtime": "workspace:*",
+    "@happyvertical/smrt-connection-ticket": "workspace:*"
   },
   "devDependencies": {
     "@happyvertical/smrt-core": "workspace:*",

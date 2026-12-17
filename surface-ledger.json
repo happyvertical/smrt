@@ -1746,6 +1746,16 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-desktop#./lan",
+    "issue": 6326,
+    "nearest": [
+      "@happyvertical/smrt-desktop#./profile",
+      "@happyvertical/smrt-connection-ticket#./node"
+    ],
+    "reason": "Serve allowlisted app routes to paired LAN clients over TLS with a key connection tickets pin. The profile entry runs before startup and the ticket entry is the client side; neither listens."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-desktop#./package.json",
     "grandfathered": true
   },

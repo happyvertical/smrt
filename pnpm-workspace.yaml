@@ -14,6 +14,10 @@ overrides:
   # GHSA-w3gc-668g-rf8f: >=7.0.0 <7.1.1 (high, Windows command injection when
   # the command is not a plain program name); fixed in 7.1.1 (2026-11-28).
   'cross-spawn@>=7.0.0 <7.1.1': 7.1.1
+  # GHSA-p4f5-76q4-ffq7: vite dev server reachable over the network permits
+  # remote code execution (critical); fixed in 8.1.7 and 8.3.7 (2026-12-16).
+  'vite@>=8.0.0 <8.1.7': 8.1.7
+  'vite@>=8.3.0 <8.3.7': 8.3.7
   '@types/node': 24.13.2
   '@happyvertical/smrt-types': 'workspace:*'
   '@happyvertical/smrt-config': 'workspace:*'

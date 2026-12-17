@@ -134,7 +134,7 @@ describe('SvelteKit 3 scaffold contract', () => {
     const { default: config } = await import('../../template-site-static-json/template.config.js');
     expect(config.devDependencies['@sveltejs/kit']).toBe('^3.4.1');
     expect(config.devDependencies['@sveltejs/adapter-static']).toBe('^4.0.1');
-    expect(config.devDependencies.vite).toBe('^8.3.3');
+    expect(config.devDependencies.vite).toBe('^8.3.7');
     expect(existsSync(join(root, 'template', 'svelte.config.js'))).toBe(false);
     expect(readFileSync(join(root, 'template', 'vite.config.ts'), 'utf8')).toContain('strict: true');
   });
