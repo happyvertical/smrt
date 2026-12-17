@@ -746,8 +746,14 @@ reason, when the bundle does not validate.
   loaded (a chunk no import the scanner sees reaches still ships), up to the
   ceiling, and none is ever listed as unscanned (`worker_bundle_unscanned`). The app shell
   declares its intended lazy loads in `smrtDesktop.lazyImports`
-  (`@duckdb/node-api`, `@mlc-ai/web-llm`, `oxc-transform`, `tsx`), so a
-  product needs no new `acknowledgedDynamicImports` for the bundle.
+  (`@duckdb/node-api`, `@mlc-ai/web-llm`, `oxc-transform`, `tsx`), so the app
+  shell's own lazy loads need no product entry. Bundled code is attributed to
+  the app shell, not to the package it came from: an approval a product keeps
+  for another package's lazy import of a removed package (for example
+  `{from: "@happyvertical/ai", specifier: "openai"}`), or that package's own
+  `smrtDesktop.lazyImports`, does not apply to the bundle. With `workerBundle`
+  on, the scan fails with `dynamic_import_unacknowledged` until the product
+  lists `{from: "@happyvertical/smrt-app-shell", specifier}` for it.
 - **Report.** `workerBundle: { path, files, bytes, gzipBytes, digest,
   esbuildVersion }`: `gzipBytes` (level 9, file by file) is the size the
   installer and the updater grow by; `digest` is the SHA-256 of the
