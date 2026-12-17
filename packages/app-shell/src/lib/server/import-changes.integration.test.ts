@@ -164,7 +164,7 @@ describe('an import becomes cards grouped by table', () => {
   // Import/proof, exact checks, stale-digest refusal and publish rehearsal are
   // one compound engine lifecycle. This took 13.8s alone; sibling import tests
   // ran about 4x slower in CI and this case exhausted 60s. Match the scoped
-  // 180s lifecycle budget in import-workflow.test.ts; pair our drain hook below.
+  // 180s lifecycle budget in import-workflow.integration.test.ts; pair our drain hook below.
   const compoundImportTimeout = 180_000;
   describe('batch-route import lifecycle', () => {
     let work: Promise<void> | undefined;

@@ -147,9 +147,12 @@ test('affected selection emits app-shell units, not its plain test task', () => 
 test('sibling units avoid sharing a shard while a free shard exists', () => {
   const units = expandTestUnits([APP_SHELL, '@happyvertical/smrt-ingestion']);
   const siblings = SPLIT_TEST_UNITS[APP_SHELL].map((task) => unitId(APP_SHELL, task));
-  // Three units, three shared shards: one per shard, though weights would co-locate.
-  const weights = { ...TEST_SECONDS, [siblings[0]]: 1, [siblings[1]]: 1, [siblings[2]]: 1 };
-  const shards = [1, 2, 3].map((index) => selectShard(units, { index, count: 4 }, weights));
+  // N units, N shared shards: one per shard, though weights would co-locate.
+  const weights = { ...TEST_SECONDS };
+  for (const id of siblings) weights[id] = 1;
+  const shards = siblings.map((_, i) =>
+    selectShard(units, { index: i + 1, count: siblings.length + 1 }, weights),
+  );
   assert.deepEqual(shards.flat().sort(), units);
   for (const shard of shards) {
     assert.ok(shard.filter((id) => siblings.includes(id)).length <= 1, shard.join());

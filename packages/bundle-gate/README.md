@@ -26,7 +26,7 @@ source aliases.
 
 ## Browser fixture (#3621)
 
-`src/__tests__/browser-boundary.spec.ts` builds every **model package** root
+`src/__tests__/browser-boundary.integration.test.ts` builds every **model package** root
 for a browser target and fails when Node-only modules are reachable.
 
 - **Model packages** are derived, not hand-listed: every publishable

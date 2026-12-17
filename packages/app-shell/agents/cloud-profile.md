@@ -139,7 +139,7 @@ inside a context, so the desktop never mixes the two. Its stores pin to the
 installation's one tenant (`Holder.pin` in `host.ts`), and the workbook-import
 job hooks run inside the import owner's context (`import-workflow.ts`). A new
 desktop background path that writes shell rows must do the same.
-`import-job-engines.test.ts` (real local runtime) and
+`import-job-engines.integration.test.ts` (real local runtime) and
 `local-tenant-scope.test.ts` guard it.
 
 Desktop upgrade: a database made before the models were scoped has no
@@ -246,7 +246,7 @@ Engaged ONLY when the profile is `cloud` AND `ShellContext.lifecycle` is set (th
 runtime reads `SMRT_APP_SHELL_IDLE_MS`, `_MAX_OPEN_APPS`, `_MEMORY_CEILING_MB`,
 `_APP_MEMORY_MB`, `_MAX_CONCURRENT_WAKES`, `_MAX_APP_CONNECTIONS`; none set = no policy). Otherwise the
 desktop and an unconfigured hosted process keep the raw host, never a proxy,
-never a timer, never an eviction (`host-lifecycle.test.ts`, "desktop is unchanged").
+never a timer, never an eviction (`host-lifecycle.integration.test.ts`, "desktop is unchanged").
 
 - Hosts handed out by `getHost()` and held draft hosts are wrapped in a proxy
   that counts every call as a lease until it settles; `getHost()` also leases for

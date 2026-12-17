@@ -249,11 +249,11 @@ spreadsheet package's 250,000; `/settings/import` saves an integer in
   mapping distinction without quoting the model's proposed labels. Repair
   feedback stays private, and a retry uses the existing uploaded workbook.
 
-Tests: `src/engine/import-target.test.ts` runs tiny and realistic (42 orders,
+Tests: `src/engine/import-target.integration.test.ts` runs tiny and realistic (42 orders,
 eight customers, title block, text order numbers/year) generated business workbooks
 against both the SQLite reference and engine targets, batch rollback, formula
 refusal, hidden provenance, and 10,000-row load/publish rehearsal.
-`src/lib/server/import-workflow.test.ts` covers bound ChatGPT and API planning
+`src/lib/server/import-workflow.integration.test.ts` covers bound ChatGPT and API planning
 through the real background worker, scripted tracked calls, repeat,
 proof failure, held publishing, stop/resume, restart, cancellation, admission,
 owner/tenant/origin route checks, operation choice replay and stale Apply, and

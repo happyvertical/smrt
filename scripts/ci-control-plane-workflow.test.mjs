@@ -415,7 +415,7 @@ test('browser-bearing cookbook lanes provision Chromium on cache misses and syst
   const suite = parse(readFileSync(new URL('../.github/workflows/test-suite.yml', import.meta.url), 'utf8'));
   const action = parse(readFileSync(new URL('../.github/actions/setup-environment/action.yml', import.meta.url), 'utf8'));
   const { TEMPLATE_SHARD_FILES } = await import('../packages/template-sveltekit/e2e/support/gateSpec.mjs');
-  assert.ok(TEMPLATE_SHARD_FILES['template-1'].includes('__tests__/cookbookApply.bakery.test.ts'));
+  assert.ok(TEMPLATE_SHARD_FILES['template-1'].includes('__tests__/cookbookApply.bakery.integration.test.ts'));
   const install = action.runs.steps.find((step) => step.name === 'Install Playwright browsers');
   assert.equal(install.run, 'pnpm exec playwright install --with-deps chromium');
   assert.match(install.if, /inputs\.setup-playwright == 'true'/);

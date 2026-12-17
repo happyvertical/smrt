@@ -55,6 +55,9 @@ export default defineConfig({
       // Class definitions shared by the SQLite/PG suites; no standalone suite.
       'src/__tests__/issue-3456-sti-persistence.fixture.test.ts',
       '**/coverage/**',
+      // Real process / pack / dev-server boots: `vitest.integration.config.ts`
+      // (`pnpm test:integration:boot`), its own CI job (#6348).
+      '**/*.integration.test.ts',
       // Cross-package integration tests that traverse the entire monorepo.
       // These are run locally or in a dedicated CI step, not in sharded runs.
       ...(process.env.TEST_INTEGRATION ? [] : [

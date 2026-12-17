@@ -38,12 +38,18 @@ export const TEST_SECONDS = {
   '@happyvertical/smrt-analytics': 52,
   '@happyvertical/smrt-app-runtime': 504,
   '@happyvertical/smrt-app-shell#test:configs': 540,
-  '@happyvertical/smrt-app-shell#test:unit:1of2': 951,
-  '@happyvertical/smrt-app-shell#test:unit:2of2': 785,
+  // #6348 moved 19 worker/server-boot files (754 of 1306 s of the default
+  // config's file time, measured locally) into `test:integration`; the three
+  // weights below split the previous 951 + 785 s the same way.
+  '@happyvertical/smrt-app-shell#test:integration': 1000,
+  '@happyvertical/smrt-app-shell#test:unit:1of2': 370,
+  '@happyvertical/smrt-app-shell#test:unit:2of2': 370,
   '@happyvertical/smrt-assets': 48,
-  '@happyvertical/smrt-bundle-gate': 68,
+  '@happyvertical/smrt-bundle-gate': 55,
+  '@happyvertical/smrt-bundle-gate#test:integration': 15,
   '@happyvertical/smrt-chat': 387,
-  '@happyvertical/smrt-cli': 331,
+  '@happyvertical/smrt-cli': 325,
+  '@happyvertical/smrt-cli#test:integration': 10,
   '@happyvertical/smrt-comments': 35,
   '@happyvertical/smrt-commerce': 426,
   '@happyvertical/smrt-content': 155,
@@ -126,7 +132,13 @@ export const SPLIT_TEST_UNITS = {
     'test:unit:1of2',
     'test:unit:2of2',
     'test:configs',
+    'test:integration',
   ],
+  // #6348: `test` is the unit suite only. `test:integration` runs the
+  // `*.integration.test.ts` files (vitest.integration.config.ts) that boot real
+  // processes, so it is its own unit, selected with the package.
+  '@happyvertical/smrt-bundle-gate': ['test', 'test:integration'],
+  '@happyvertical/smrt-cli': ['test', 'test:integration'],
 };
 
 /**
