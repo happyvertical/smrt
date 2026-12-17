@@ -20,6 +20,7 @@ const SQLITE_ONLY = [
   'document-issuance.test.ts',
   'draft.test.ts',
   'publish.test.ts',
+  'replay-boots.test.ts',
   'change-engine.test.ts',
   'import-target.test.ts',
   'import-hours-rate.test.ts',

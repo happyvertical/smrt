@@ -53,6 +53,64 @@ export function canonical(v: unknown): string {
 }
 
 /**
+ * True when booting `to` on data already booted at `from` can change nothing
+ * in the database: the two differ only in presentation (the app's name, its
+ * home experience and business settings, labels and title fields) and in
+ * fields newly hidden. Hidden fields are left out of the registered model, so
+ * hiding one adds no column and drops none; un-hiding one is not neutral,
+ * because the column may then have to be planned. Everything else (models,
+ * field shapes, reports, sale posting, transactions, recipes, methods) must be
+ * equal. Replay uses it to skip booting a worker for such a version (#6345).
+ */
+export function bootNeutralChange(
+  from: AppDefinition,
+  to: AppDefinition,
+): boolean {
+  const modelNames = Object.keys(from.models);
+  if (
+    modelNames.length !== Object.keys(to.models).length ||
+    !modelNames.every((m) => Object.hasOwn(to.models, m))
+  )
+    return false;
+  for (const m of modelNames) {
+    const a = from.models[m].fields;
+    const b = to.models[m].fields;
+    const names = Object.keys(a);
+    if (
+      names.length !== Object.keys(b).length ||
+      !names.every((f) => Object.hasOwn(b, f))
+    )
+      return false;
+    // Un-hiding is a schema question; hiding is not.
+    if (names.some((f) => a[f].hidden && !b[f].hidden)) return false;
+  }
+  const shape = (d: AppDefinition) =>
+    canonical({
+      ...d,
+      name: null,
+      experience: null,
+      businessSettings: null,
+      models: Object.fromEntries(
+        Object.entries(d.models).map(([m, md]) => [
+          m,
+          {
+            ...md,
+            label: null,
+            titleField: null,
+            fields: Object.fromEntries(
+              Object.entries(md.fields).map(([f, fd]) => [
+                f,
+                { ...fd, label: null, hidden: null },
+              ]),
+            ),
+          },
+        ]),
+      ),
+    });
+  return shape(from) === shape(to);
+}
+
+/**
  * Identity of what a publish would apply: the live version it starts from and,
  * per draft version, its summary, definition and steps. The numbers the
  * versions get in live are not part of it.

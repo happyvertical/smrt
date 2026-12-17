@@ -219,6 +219,8 @@ export function resourceLimitsFor(limits: WorkerLimits = {}) {
 
 export class AppWorker {
   readonly version: number;
+  /** The definition this worker booted with. */
+  readonly def: AppDefinition;
   /** The tenant of the app this worker runs: a call for another is refused (#5188). */
   readonly tenantId: string;
   private worker: Worker;
@@ -306,6 +308,7 @@ export class AppWorker {
     },
   ) {
     this.version = init.version;
+    this.def = init.def;
     this.tenantId = tenantFor(init.tenantId, init.database?.kind);
     const {
       limits,

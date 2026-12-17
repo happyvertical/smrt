@@ -151,6 +151,7 @@ import {
 import {
   archivedTables,
   assertNoAside,
+  bootNeutralChange,
   canonical,
   chainDigest,
   type DefinitionDiff,
@@ -629,6 +630,45 @@ export interface RecoveredChange {
 const UNKNOWN_CHANGE =
   'this host lost its claim on the app while a change was running, so whether the change took effect is unknown; reopen the app and check before repeating it.';
 
+/**
+ * Worker operations that never change the app's data. Any other operation (a
+ * write, a method run, a tool or REST call, anything unlisted) counts as a
+ * possible change to what a publish preview rehearses on (#6345).
+ */
+const READ_ONLY_OPS: ReadonlySet<WorkerOp> = new Set<WorkerOp>([
+  'columnInfo',
+  'previewMerge',
+  'previewExtract',
+  'previewLoad',
+  'previewConversion',
+  'previewUndo',
+  'compileReport',
+  'list',
+  'listByIds',
+  'listRelatedExact',
+  'searchRecords',
+  'readStoredRows',
+  'get',
+  'getSalePostingState',
+  'checkTransactionParentForCreate',
+  'checkTransactionLineParents',
+  'checkRecordDelete',
+  'describeInvoiceDraft',
+  'previewOfficialDocumentNumber',
+  'documentRecordState',
+  'documentListCounterparties',
+  'lockedDocumentRecords',
+  'hasOfficialHistory',
+  'officialHistoryState',
+  'countValues',
+  'countRows',
+  'countArchives',
+  'countOverwrites',
+  'copyTo',
+  'snapshot',
+  'pruneSnapshots',
+]);
+
 /** Did the server itself answer (a SQLSTATE that is not a connection failure)? */
 function serverAnswered(e: unknown): boolean {
   const code = String((e as { code?: unknown } | undefined)?.code ?? '');
@@ -1025,7 +1065,30 @@ export class AppHost extends EventEmitter {
   /** Connections parked by `retireApp` for the next worker; see there. */
   private spare: (() => void) | null = null;
 
+  /**
+   * Counts everything that can change what a preview of a publish sees in
+   * this app's data: a new worker (any swap) and every call that is not known
+   * to be read-only. A preview is only reused while it has not moved.
+   */
+  private dataGeneration = 0;
+  /**
+   * A draft's change that cannot change the data (`bootNeutralChange`) is
+   * saved at once but does not start a worker: the running one still has the
+   * older definition. The next call into the app, or any change that boots,
+   * starts one worker for the latest of them, so a run of hides costs one boot
+   * instead of one each (#6345). Draft hosts on local files only.
+   */
+  private pendingSwap: { def: AppDefinition; version: number } | null = null;
+  private syncing: Promise<void> | null = null;
+  /** True while a draft's worker is older than its saved definition. */
+  private get behind() {
+    return !!this.pendingSwap && this.app.version !== this.pendingSwap.version;
+  }
+  /** The last preview of a publish and what it was made from (#6345). */
+  private previewMemo: { key: string; result: PublishPreview } | null = null;
+
   private spawn(def: AppDefinition, version: number, migration?: Migration) {
+    this.dataGeneration++;
     const worker = new AppWorker(this.workerUrl, {
       tenantId: this.tenantId,
       dataDir: this.dataDir,
@@ -1087,6 +1150,26 @@ export class AppHost extends EventEmitter {
   }
 
   /**
+   * Start the worker a draft's deferred changes are waiting for. Runs in the
+   * change queue (or inside it); several callers share one start.
+   */
+  private syncPending(): Promise<void> {
+    if (!this.behind) return Promise.resolve();
+    this.syncing ??= (async () => {
+      try {
+        const p = this.pendingSwap;
+        if (!p || !this.behind) return;
+        // Cleared only once the worker is up: a failed start leaves the draft
+        // behind, so no call is answered by the older definition meanwhile.
+        await this.swap(p.def, p.version, undefined, undefined, false);
+      } finally {
+        this.syncing = null;
+      }
+    })();
+    return this.syncing;
+  }
+
+  /**
    * Start an app runtime on `def`; swap it in only if it comes up. With a
    * migration the old runtime is stopped first, so nothing writes while tables
    * change; if the new one fails, the migration rolled back and the old
@@ -1102,8 +1185,27 @@ export class AppHost extends EventEmitter {
      * lost claim or an unknown outcome never respawns the old worker.
      */
     flight?: { change?: string; reverse?: boolean },
+    defer = true,
   ) {
     const t0 = performance.now();
+    if (
+      defer &&
+      this.draft &&
+      !this.onServer &&
+      !migration &&
+      !flight &&
+      !this.claimLost &&
+      !this.closed &&
+      bootNeutralChange(this.app.def, def)
+    ) {
+      this.pendingSwap = { def, version };
+      return {
+        statements: [],
+        snapshot: null,
+        bootMs: 0,
+        swapMs: Math.round(performance.now() - t0),
+      };
+    }
     const migrating = !!migration?.steps.length;
     if (migrating) await this.retireApp();
     let next: AppWorker | undefined;
@@ -1164,6 +1266,8 @@ export class AppHost extends EventEmitter {
     }
     const old = this.app;
     this.app = next;
+    // Up on `def`: whatever was waiting is overtaken.
+    this.pendingSwap = null;
     if (!migrating) void old.retire();
     this.lastSwapMs = Math.round(performance.now() - t0);
     return { ...booted, swapMs: this.lastSwapMs };
@@ -3443,7 +3547,8 @@ export class AppHost extends EventEmitter {
    * principal of this host's tenant. Never reachable for a caller's request;
    * those go through `onApp` with the caller's principal.
    */
-  private callApp<T>(op: WorkerOp, ...args: unknown[]): Promise<T> {
+  private async callApp<T>(op: WorkerOp, ...args: unknown[]): Promise<T> {
+    await this.syncPending();
     return this.callAs<T>(null, this.#system, op, ...args);
   }
 
@@ -3454,6 +3559,15 @@ export class AppHost extends EventEmitter {
     op: WorkerOp,
     ...args: unknown[]
   ): Promise<T> {
+    // Never reached with a draft behind its definition (`onApp` and `callApp`
+    // bring it up first); a worker of another definition must not answer.
+    if (this.behind)
+      throw new EngineError(
+        'the app is not up to date with its changes',
+        'refused',
+      );
+    const writes = !READ_ONLY_OPS.has(op);
+    if (writes) this.dataGeneration++;
     try {
       return await this.app.callLeased<T>(lease, op, principal, ...args);
     } catch (e) {
@@ -3490,6 +3604,9 @@ export class AppHost extends EventEmitter {
         throw new EngineError(e.message, 'refused', details);
       }
       throw e;
+    } finally {
+      // And again once it is over, so a preview made while it ran is stale.
+      if (writes) this.dataGeneration++;
     }
   }
 
@@ -3557,6 +3674,12 @@ export class AppHost extends EventEmitter {
         const q = this.queue;
         await q;
         if (q !== this.queue) continue;
+        if (this.behind) {
+          // A draft's worker is behind its definition: bring it up first, in
+          // the queue, then look again.
+          await this.run(() => this.syncPending());
+          continue;
+        }
         const target =
           this.methods.kind === 'in-process' && !this.methodCode
             ? null
@@ -3865,6 +3988,10 @@ export class AppHost extends EventEmitter {
     // definition and data the next version's previews must read, so it answers
     // them instead of a second worker booted just for that.
     let prev: AppWorker | null = null;
+    // The definition the data was last put through (booted or skipped over).
+    let before: AppDefinition = chain.base.definition;
+    const isData = (step: Step) =>
+      ['loadRecords', 'extractModel', 'mergeRecords'].includes(step.op);
     try {
       for (let i = 0; i < chain.versions.length; i++) {
         const rec = chain.versions[i];
@@ -3874,6 +4001,26 @@ export class AppHost extends EventEmitter {
             `"${rec.summary}" from the draft is invalid: ${errs.join('; ')}`,
           );
         const steps = structuredClone(rec.migration?.steps ?? []);
+        // A version with no steps that only changes presentation or hides a
+        // field would boot a worker (~175 ms) to change nothing: skip it. The
+        // next version that boots registers its own definition on the same
+        // data, and the last version always boots, so the result (the data,
+        // the stored definition and version) is the same. A version whose
+        // successor previews data steps still boots: that preview reads the
+        // worker of exactly this version (#6345).
+        const last = i === chain.versions.length - 1;
+        const skip =
+          !last &&
+          !place.database &&
+          !steps.length &&
+          !(chain.versions[i + 1].migration?.steps ?? []).some(isData) &&
+          bootNeutralChange(before, rec.definition);
+        before = rec.definition;
+        if (skip) {
+          boots.push({ statements: [], snapshot: null, bootMs: 0 });
+          dataSteps.push([]);
+          continue;
+        }
         const impacts: PublishDataStep[] = [];
         // Only a data step previews; any other version lets the carried worker go
         // before the next boots on the same files.
@@ -3892,7 +4039,7 @@ export class AppHost extends EventEmitter {
             ['loadRecords', 'extractModel', 'mergeRecords'].includes(step.op),
           )
         ) {
-          const before =
+          const preview =
             carried ??
             new AppWorker(this.workerUrl, {
               tenantId: this.tenantId,
@@ -3906,10 +4053,10 @@ export class AppHost extends EventEmitter {
             });
           carried = null;
           try {
-            await before.ready;
+            await preview.ready;
             for (const step of steps) {
               if (step.op === 'loadRecords') {
-                const counts = await before.call<LoadPreview>(
+                const counts = await preview.call<LoadPreview>(
                   'previewLoad',
                   this.#system,
                   step.command,
@@ -3925,7 +4072,9 @@ export class AppHost extends EventEmitter {
                 step.op === 'extractModel' ||
                 step.op === 'mergeRecords'
               ) {
-                const counts = await before.call<ExtractPreview | MergePreview>(
+                const counts = await preview.call<
+                  ExtractPreview | MergePreview
+                >(
                   step.op === 'extractModel'
                     ? 'previewExtract'
                     : 'previewMerge',
@@ -3940,7 +4089,7 @@ export class AppHost extends EventEmitter {
               }
             }
           } finally {
-            await before.retire();
+            await preview.retire();
           }
         }
         for (const step of steps) {
@@ -4022,6 +4171,14 @@ export class AppHost extends EventEmitter {
       const { chain, digest } = await this.publishInputs(draft);
       await this.drainInflight();
       const numbers = await this.nextNumbers(chain);
+      // The same chain over the same data and version numbers gives the same
+      // preview: a check that repeats (every edit re-checks the batch) reuses
+      // it instead of replaying every version again. Local files only: on a
+      // server another process can change the data unseen. Publishing never
+      // reuses it, it rehearses again and compares digests.
+      const key = `${this.dataGeneration}:${numbers.join(',')}:${digest}`;
+      if (!this.onServer && this.previewMemo?.key === key)
+        return { hit: structuredClone(this.previewMemo.result) };
       const dir = makeRehearsalDir(this.dataDir);
       let place: CopyPlace = { dir };
       try {
@@ -4034,6 +4191,8 @@ export class AppHost extends EventEmitter {
         throw e;
       }
       return {
+        hit: null,
+        key,
         chain,
         digest,
         numbers,
@@ -4043,11 +4202,12 @@ export class AppHost extends EventEmitter {
         at: this.version,
       };
     });
+    if (ctx.hit) return ctx.hit;
     try {
       const r = await this.replay(ctx.place, ctx.chain, ctx.numbers);
       const final =
         ctx.chain.versions[ctx.chain.versions.length - 1].definition;
-      return {
+      const preview: PublishPreview = {
         digest: this.replayDigest(ctx.digest, r.dataSteps),
         risky: true,
         fromVersion: ctx.at,
@@ -4099,6 +4259,9 @@ export class AppHost extends EventEmitter {
         archives: r.archives,
         methods: listMethods(ctx.from, final),
       };
+      if (!this.onServer)
+        this.previewMemo = { key: ctx.key, result: structuredClone(preview) };
+      return preview;
     } finally {
       removeRehearsal(this.dataDir, ctx.dir);
       if (ctx.place.database)
@@ -5084,7 +5247,13 @@ export class AppHost extends EventEmitter {
   /** Restart the app runtime on the same definition (e.g. after a crash). */
   restartApp() {
     return this.run(async () => {
-      const s = await this.swap(this.def, this.version);
+      const s = await this.swap(
+        this.def,
+        this.version,
+        undefined,
+        undefined,
+        false,
+      );
       this.emit('changed', { version: this.version, summary: 'app restarted' });
       return { appRestartMs: s.swapMs };
     });
