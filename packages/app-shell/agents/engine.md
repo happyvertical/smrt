@@ -1293,6 +1293,14 @@ ratios, not Linux targets; at 1 worker the host's own share is included), at
   "X is required" error. They are not app-shell dependencies. `worker-bundle.test.ts`
   fails on any new bare `__dirname`/`__filename` in the bundle (allowed by content: jiti's
   wrapper parameters and a regex list).
+  Desktop products: with `"workerBundle": true` in `smrt-desktop.json`, smrt-desktop's
+  `worker_bundle` stage builds this bundle from the installed package's own `dist/` and this
+  recipe (so the recipe module must keep importing Node built-ins only), and the sidecar runs
+  with `SMRT_APP_SHELL_WORKER=auto`; the launch smoke fails unless health reports
+  `mode=bundle` (smrt-desktop README "Worker bundle"). The bundle's own lazy imports of
+  packages a desktop product removes are declared in `package.json`
+  `smrtDesktop.lazyImports`; add a specifier there when the worker gains another
+  intentional on-demand load of an optional package.
   Unbundled stays the default.
   default. The 22 MiB output sits outside `dist/` so it is not in the published
   tarball (a local registry refused it with 413); a host builds it from the
