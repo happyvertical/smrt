@@ -16,6 +16,9 @@
 # install step alone (see below): the build and test steps run pull-request
 # code and never see it.
 #
+# The same job also runs the smrt-desktop profile selector tests
+# (packages/smrt-desktop/src/profile), which the filter lists for that reason.
+#
 # Until one green run of this job is attached to the pull request or recorded
 # on smrt#4837, the Windows claims of @happyvertical/smrt-app-runtime are
 # unverified. The job runs only the app-runtime custody tests; the
@@ -31,6 +34,7 @@ on:
     paths:
       - 'packages/app-runtime/**'
       - 'packages/cli/src/app/**'
+      - 'packages/smrt-desktop/src/profile/**'
       - '.github/workflows/app-runtime-windows.yml'
       - 'scripts/run-with-env.mjs'
   push:
@@ -38,6 +42,7 @@ on:
     paths:
       - 'packages/app-runtime/**'
       - 'packages/cli/src/app/**'
+      - 'packages/smrt-desktop/src/profile/**'
       - '.github/workflows/app-runtime-windows.yml'
       - 'scripts/run-with-env.mjs'
   workflow_dispatch:
@@ -107,7 +112,7 @@ jobs:
             echo "//npm.pkg.github.com/:always-auth=true"
           } > "${userconfig}"
           export NPM_CONFIG_USERCONFIG="${userconfig}"
-          pnpm install --frozen-lockfile --filter "@happyvertical/smrt-app-runtime..." --filter "@happyvertical/smrt-web..."
+          pnpm install --frozen-lockfile --filter "@happyvertical/smrt-app-runtime..." --filter "@happyvertical/smrt-desktop..." --filter "@happyvertical/smrt-web..."
 
       # Fails the job if the install step left a registry credential behind,
       # before any step that runs pull-request code.
@@ -126,7 +131,7 @@ jobs:
       # variables with scripts/run-with-env.mjs (smrt#4857). `cp` resolves from
       # the Git for Windows tools on the runner's PATH.
       - name: Build the dependency closure
-        run: pnpm turbo run build --filter="@happyvertical/smrt-app-runtime^..."
+        run: pnpm turbo run build --filter="@happyvertical/smrt-app-runtime^..." --filter="@happyvertical/smrt-desktop^..."
 
       - name: Restore the core test manifest
         run: pnpm turbo run generate:test --filter='@happyvertical/smrt-core'
@@ -136,3 +141,11 @@ jobs:
         env:
           NODE_ENV: test
         run: pnpm exec vitest run src/windows-custody
+
+      # The desktop data-profile selector (smrt#6323) failed only on a real
+      # Windows runner, so its tests run here too.
+      - name: Desktop profile selector tests
+        working-directory: packages/smrt-desktop
+        env:
+          NODE_ENV: test
+        run: pnpm exec vitest run src/profile

@@ -122,6 +122,7 @@
     "@happyvertical/smrt-manufacturing": "workspace:*",
     "@happyvertical/smrt-marketing": "workspace:*",
     "@happyvertical/smrt-messages": "workspace:*",
+    "@happyvertical/smrt-mobile-contract": "workspace:*",
     "@happyvertical/smrt-personas": "workspace:*",
     "@happyvertical/smrt-places": "workspace:*",
     "@happyvertical/smrt-playbooks": "workspace:*",

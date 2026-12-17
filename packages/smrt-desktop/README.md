@@ -591,6 +591,14 @@ package it meets:
   the bundle fails (`dynamic_import_unacknowledged`) until the product lists
   `{from, specifier}` in `acknowledgedDynamicImports`, which the report
   records, so the owner confirms the lazy path is not on the desktop path.
+  A first-party package (installed under `@happyvertical/`) can declare its own
+  intentional on-demand loads in its `package.json`, for example
+  `"smrtDesktop": { "lazyImports": ["sharp", "@happyvertical/images"] }`
+  (`@happyvertical/smrt-images` does). A lazy load of a removed package that
+  the importing package declares needs no product entry; the report still
+  lists it under acknowledged imports. A declaration in any other package is
+  ignored, a load-time import is never accepted, and every other lazy load
+  still fails with `dynamic_import_unacknowledged` (exit 5).
 
 The same walk also checks that the files the sidecar loads are still there.
 A **relative** import (`./x.js`, `../lib`) whose target does not exist in the
