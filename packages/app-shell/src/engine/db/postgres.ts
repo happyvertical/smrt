@@ -10,7 +10,7 @@
 // without a transaction of its own.
 
 import { randomUUID } from 'node:crypto';
-import { declareRuntimeManagedDatabase } from '@happyvertical/smrt-core/migrations';
+import { declareRuntimeManagedDatabase } from '@happyvertical/smrt-core/app-engine';
 import { getDatabase } from '@happyvertical/sql';
 import { EngineError, StaleFenceError } from '../errors.ts';
 import {

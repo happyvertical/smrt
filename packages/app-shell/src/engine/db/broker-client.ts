@@ -13,7 +13,7 @@
 
 import { AsyncLocalStorage } from 'node:async_hooks';
 import type { MessagePort } from 'node:worker_threads';
-import { registerChangeStreamContextGuard } from '@happyvertical/smrt-core';
+import { registerChangeStreamContextGuard } from '@happyvertical/smrt-core/app-engine';
 import { OperationEndedError } from '../errors.ts';
 import { BOOT_OP } from '../worker-protocol.ts';
 import { transactionMarker } from './transaction-marker.ts';

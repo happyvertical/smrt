@@ -6,14 +6,16 @@ import {
 // run-time smrt models (core's `registerRuntimeModel`) and table changes.
 
 import { workerData } from 'node:worker_threads';
+import type {
+  GeneratedExpression,
+  RuntimeFieldType,
+  RuntimeModelDefinition,
+} from '@happyvertical/smrt-core';
 import {
-  type GeneratedExpression,
   ObjectRegistry,
-  type RuntimeFieldType,
-  type RuntimeModelDefinition,
   runtimeModelEntry,
   SmrtObject,
-} from '@happyvertical/smrt-core';
+} from '@happyvertical/smrt-core/app-engine';
 import type { LoadRecordsCommand } from './data-migrations.ts';
 import { sqliteDialect } from './db/sqlite-dialect.ts';
 import type { ExtractModelCommand } from './extract-model.ts';

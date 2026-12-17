@@ -12,6 +12,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
+import { asciiOnlyOutput } from '../../scripts/ascii-js.mjs';
 import { declarations } from '../../scripts/declarations.js';
 
 // Function to read core package exports and generate entries
@@ -89,6 +90,10 @@ export default defineConfig({
             ? `vendor/${chunk.name.replace(/^.*node_modules\//, '')}.js`
             : '[name].js',
         chunkFileNames: 'chunks/[name]-[hash].js',
+        // Runtime JS carries no JSDoc (the .d.ts files keep it). Legal and
+        // annotation comments (`@license`, `@__PURE__`, `@vite-ignore`) must
+        // survive (#6350).
+        comments: { legal: true, annotation: true, jsdoc: false },
       },
       external: [
         // Node.js built-ins
@@ -215,6 +220,8 @@ export default defineConfig({
     reportCompressedSize: false,
   },
   plugins: [
+    // Runtime JS is ASCII-only so V8 keeps every script one-byte (#6350).
+    asciiOnlyOutput(),
     declarations({
       packageDir: __dirname,
       exclude: [

@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import {
   existsSync,
   mkdtempSync,
+  readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
@@ -67,6 +68,63 @@ describe.skipIf(!bundle)('bundled worker (#5213)', () => {
       ]);
     } finally {
       await host.close();
+    }
+  });
+
+  it('has no bare __dirname/__filename use (ESM has neither) (#6349)', () => {
+    // The lazy optional peers that read them (bull, bullmq, @google-cloud/tasks,
+    // @mlc-ai/web-llm, msgpackr-extract) are external in the recipe, so they
+    // resolve from the host install and fail with the stores' own "X is
+    // required" message when absent. Only these two are allowed, by content:
+    const allowed = [
+      // A list of regexes the bundled `jiti`/config scanner tests sources with.
+      /^\s*\/__(dirname|filename)\/i,$/,
+      // jiti's CommonJS wrapper: the names are parameters it declares itself.
+      /function \(exports, require, module, __filename, __dirname, /,
+    ];
+    const dir = fileURLToPath(new URL('../../worker-bundle/', import.meta.url));
+    const found: string[] = [];
+    for (const f of readdirSync(dir).filter((n) => n.endsWith('.js')))
+      readFileSync(join(dir, f), 'utf8')
+        .split('\n')
+        .forEach((line, i) => {
+          if (
+            /\b__(dirname|filename)\b/.test(line) &&
+            !allowed.some((a) => a.test(line))
+          )
+            found.push(`${f}:${i + 1}: ${line.trim().slice(0, 100)}`);
+        });
+    expect(found).toEqual([]);
+  });
+
+  it('leaves the lazy optional peers external (#6349)', () => {
+    const dir = fileURLToPath(new URL('../../worker-bundle/', import.meta.url));
+    const text = readdirSync(dir)
+      .filter((n) => n.endsWith('.js'))
+      .map((f) => readFileSync(join(dir, f), 'utf8'))
+      .join('\n');
+    for (const m of [
+      'bull',
+      'bullmq',
+      '@google-cloud/tasks',
+      '@mlc-ai/web-llm',
+    ])
+      expect(text).toContain(`import("${m}")`);
+  });
+
+  it('auto mode picks the valid bundle and the host says so (#6349)', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'engine-bundle-auto-'));
+    dirs.push(dir);
+    const before = process.env.SMRT_APP_SHELL_WORKER;
+    process.env.SMRT_APP_SHELL_WORKER = 'auto';
+    let host: AppHost | undefined;
+    try {
+      host = await AppHost.open(dir, { store: new MemoryVersionStore() });
+      expect(host.workerMode).toEqual({ mode: 'bundle', reason: 'verified' });
+    } finally {
+      if (before === undefined) delete process.env.SMRT_APP_SHELL_WORKER;
+      else process.env.SMRT_APP_SHELL_WORKER = before;
+      await host?.close();
     }
   });
 

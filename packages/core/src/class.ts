@@ -143,12 +143,7 @@ import { getClasses, getConstructorIndex } from './registry/shared-state.js';
 import type { SmrtObjectConstructor } from './registry/types.js';
 import { detectEngine } from './schema/ddl/index.js';
 import { SignalBus } from './signals/bus.js';
-import {
-  beginAiRunCall,
-  chargeAiRunCallUnreserved,
-  isAiRunContext,
-} from './system/ai-run-calls.js';
-import { openAiEntryRun } from './system/ai-run-entry.js';
+import { isAiRunContext } from './system/ai-run-context.js';
 import type { AiRunStore } from './system/ai-run-lifecycle.js';
 import { ensureSystemTables as ensureFrameworkSystemTables } from './system/bootstrap.js';
 import {
@@ -1940,7 +1935,7 @@ export class SmrtClass {
     // A decision that is a call of a run (a fusion's `gate` seat, #5005)
     // takes its held reservation and settles with its usage row.
     const handle = run
-      ? await beginAiRunCall(run, {
+      ? await (await import('./system/ai-run-calls.js')).beginAiRunCall(run, {
           inputChars: JSON.stringify(request ?? '').length,
           fallbackUsage: {
             provider: 'unknown',
@@ -2027,7 +2022,9 @@ export class SmrtClass {
     const usageConfig = () =>
       this._aiUsageResolvedConfig ?? this.mergeAiUsageConfig(config.toJSON());
     const templateHash = input.templateHash ?? tags.templateHash;
-    const entry = await openAiEntryRun(store, {
+    const entry = await (
+      await import('./system/ai-run-entry.js')
+    ).openAiEntryRun(store, {
       type: input.type,
       definitionKey: input.definitionKey,
       ...(input.mode ? { mode: input.mode } : {}),
@@ -2208,7 +2205,9 @@ export class SmrtClass {
         },
       );
       if (normalized) {
-        await chargeAiRunCallUnreserved(record.runContext, {
+        await (
+          await import('./system/ai-run-calls.js')
+        ).chargeAiRunCallUnreserved(record.runContext, {
           event: normalized,
           ...(record.tags.callId ? { entryCallId: record.tags.callId } : {}),
           afterSettle: (settled) =>

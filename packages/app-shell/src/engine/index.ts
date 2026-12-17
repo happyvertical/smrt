@@ -112,7 +112,6 @@ export type { ExtractModelCommand, ExtractPreview } from './extract-model.ts';
 export { formulaWords } from './formula.ts';
 export {
   AppHost,
-  bundledWorkerUrl,
   type ChangeResult,
   type CleanUpResult,
   discardOrphanDraft,
@@ -132,7 +131,6 @@ export {
   type RestResult,
   type ToolResult,
   type VersionSummary,
-  wantsBundledWorker,
 } from './host.ts';
 export type { ImportNames, RetainedImportPlan } from './import-names.ts';
 export {
@@ -183,6 +181,20 @@ export type {
   PublishMethod,
 } from './publish.ts';
 export type { AppReportResult, ReportDef, ReportOptions } from './reports.ts';
+export {
+  bundledWorkerUrl,
+  checkWorkerBundle,
+  type SelectWorkerOptions,
+  selectWorker,
+  suppliedWorkerMode,
+  type WorkerBundleCheck,
+  type WorkerFallbackReason,
+  type WorkerMode,
+  type WorkerModeInfo,
+  type WorkerSelection,
+  type WorkerSelectionReason,
+  wantsBundledWorker,
+} from './worker-select.ts';
 
 import { v8BodyProblem } from './method-executor.ts';
 import { SandboxError } from './method-writes.ts';
@@ -267,5 +279,6 @@ export {
 } from './tool-definitions.ts';
 export {
   DEFAULT_WORKER_LIMITS,
+  HOSTED_YOUNG_MB,
   type WorkerLimits,
 } from './worker-handle.ts';

@@ -27,10 +27,11 @@ export const ALLOWED_CALLERS = {
     "The engine's broker-backed PostgreSQL handle builds the app schema from the app definition with its own versioned steps (_app_meta.version), as app-runtime.ts does for SQLite; core's migrate never runs against it.",
 };
 
-/** Core's definition and its one re-export (the `/migrations` subpath); these name the API without using it. */
+/** Core's definition and its re-exports (the `/migrations` subpath and the `/app-engine` leaf); these name the API without using it. */
 export const DEFINITION_FILES = new Set([
   'packages/core/src/migrations/runtime-managed-database.ts',
   'packages/core/src/migrations/index.ts',
+  'packages/core/src/app-engine.ts',
 ]);
 
 const NAME = 'declareRuntimeManagedDatabase';

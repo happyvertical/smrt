@@ -1247,18 +1247,53 @@ ratios, not Linux targets; at 1 worker the host's own share is included), at
 
 - **Young generation cap (#5212).** `AppWorker` passes `resourceLimits` from
   `HostOptions.workerLimits` (`{ youngMb, oldMb }`; shell:
-  `ShellContext.workerLimits`), default `DEFAULT_WORKER_LIMITS` = 16 MiB young,
-  512 MiB old; `youngMb: null` restores V8's own (about 48 MiB committed).
-  Cost (150 sequential creates, then 30 lists of 400 rows, best of 3 runs,
-  median of 7 processes): 16 MiB writes +14%, reads +1%; 8 MiB writes about 2x;
-  4 MiB writes about 2x, reads +20% (and 85 vs 153 MiB at 1 worker). Hence 16
-  for the desktop; a hosted profile that values memory over write latency may
-  pass 4-8. A bundled worker's heap is smaller, so the cap barely moves it.
+  `ShellContext.workerLimits`), engine default `DEFAULT_WORKER_LIMITS` = 16 MiB young,
+  512 MiB old (the desktop); the cloud profile defaults to `HOSTED_YOUNG_MB` = 4 (#6350),
+  resolved once in the shell host (`budgetedLimits`), never in the worker; `youngMb: null` restores V8's own (about 48 MiB committed).
+  Young generation precedence: the app's `AppLimits.workerYoungMb` (from
+  `ShellContext.appLimits(tenantId)`), then the process-wide value
+  (`SMRT_APP_SHELL_WORKER_YOUNG_MB`, cloud only like the other worker env, or
+  `workerLimits.youngMb`), then the profile default. Whole MiB, 1 to 64; anything else is
+  refused (env at the first host open, `workerYoungMb` when the host opens). It is fixed
+  when a worker is built, so a change applies at the app's next open or wake.
+  Cost of 4 vs 16 MiB (400 creates then 40 lists of 400 rows, median of 3):
+  writes unchanged within noise, reads +16% (about 0.5 ms per list); the
+  import-workflow suite (default vitest config) takes the same time; RSS per
+  added worker (source mode, 1 / 5 / 10 workers) 45 / 43 / 40 -> 34 / 32 / 30
+  MiB. 2 MiB saves 2 MiB more but reads +21% and writes were less steady, so 4.
+  A host that values latency over memory may pass 8-16. A bundled worker's heap
+  is smaller, so the cap moves it less.
 - **Split worker bundle (#5213).** `tools/bundle-worker.mjs` (esbuild, part of
   `pnpm build`, after `tsc`) writes `worker-bundle/app-worker.js` + chunks (package root, gitignored).
-  Opt-in: a host passes `workerUrl` (`bundledWorkerUrl()` finds it) or sets
-  `SMRT_APP_SHELL_WORKER=bundle` (engine default and shell; a configured
-  `workerUrl` wins; refused if the bundle is not built). Unbundled stays the
+  Selection (#6349), one resolver `selectWorker` (`src/engine/worker-select.ts`) for the engine
+  host and the shell host: `SMRT_APP_SHELL_WORKER` unset/`source` = source worker (default);
+  `bundle` = strict (refused when the bundle is missing or invalid); `auto` = the bundle only
+  if it validates, else the source worker with a recorded reason. A configured `workerUrl`
+  wins. `tools/bundle-worker.mjs` also writes `worker-bundle/manifest.json`
+  (`schema`, `appShellVersion`, `esbuildVersion`, `entry`, `inputDigest`, `outputs`, plus
+  `inputs`: sha256 of every `dist/` file bundled, which `inputDigest` covers). Validation
+  (`checkWorkerBundle`): manifest parses, `appShellVersion` equals the package's version,
+  the entry output digest matches, and `dist/engine/app-worker.js` still has its recorded
+  input digest (a stale bundle). Reasons: `missing | manifest-invalid | version-mismatch |
+  digest-mismatch`. It runs ONCE per process at the first selection and is memoized
+  (process-wide, so an inlined engine copy shares it). Mode and reason: one stderr line per
+  process `app-shell worker mode=<bundle|source> reason=<...>`, `AppHost#workerMode`, and
+  `workerMode` in `/api/_runtime/health` (additive; operational diagnostics, no UI action,
+  so no API/MCP counterpart is needed; `describe()` is unchanged). The esbuild recipe
+  (externals, banner, `keepNames`, `legalComments: 'none'`, manifest writer) is the export
+  `@happyvertical/smrt-app-shell/worker-bundle-recipe`, shared by `tools/bundle-worker.mjs`
+  and a host that bundles from its own locked tree. `charset: 'ascii'` measured no gain
+  (bundle still has non-ASCII comments from dependencies; boot and heap unchanged), so it is
+  not used. Compressed bundle dir: about 2.1 MiB gzip (10.3 MiB raw) after the lazy optional
+  peers below went external (#6349). Those peers (`bull`, `bullmq`,
+  `@google-cloud/tasks`, `@mlc-ai/web-llm`, `msgpackr-extract`) are CommonJS or
+  emscripten code that reads `__dirname` (undefined in ESM) and loads sibling files; the
+  jobs stores and WebLLM `import()` them lazily in a try/catch, so they resolve from the
+  host install exactly like the source worker's and an absent peer gives the stores' own
+  "X is required" error. They are not app-shell dependencies. `worker-bundle.test.ts`
+  fails on any new bare `__dirname`/`__filename` in the bundle (allowed by content: jiti's
+  wrapper parameters and a regex list).
+  Unbundled stays the default.
   default. The 22 MiB output sits outside `dist/` so it is not in the published
   tarball (a local registry refused it with 413); a host builds it from the
   repo with the package build (`pnpm --filter @happyvertical/smrt-app-shell build`,
@@ -1291,6 +1326,11 @@ ratios, not Linux targets; at 1 worker the host's own share is included), at
   worker loads 13 engine modules of 143 KiB in all, of which those four are
   about 50 KiB of source; publish, import and portable export are not in the
   worker's graph. The remaining weight is core's 290 modules (3.9 MB).
+- **Bench (#6349).** `node tools/bench-worker-boot.mjs` (built package, plain
+  `node`) reports boot median/p90, per-worker heap, RSS added at 1/5/10
+  workers and RSS after close, for `--modes source,bundle`. `--young-mb N`,
+  `--old-mb N` override worker limits, `--node <path>` runs it under another
+  node binary (pointer compression), `--json` for machine output.
 
 ## Calculated fields (#4916)
 

@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import {
   ObjectRegistry,
   withCallerOwnedDatabaseTransaction,
-} from '@happyvertical/smrt-core';
+} from '@happyvertical/smrt-core/app-engine';
 import { dialectOf, tableColumns } from './db/index.ts';
 import {
   type AppDefinition,
