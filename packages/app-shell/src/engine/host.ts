@@ -151,6 +151,7 @@ import {
 import {
   archivedTables,
   assertNoAside,
+  bootNeutralChange,
   canonical,
   chainDigest,
   type DefinitionDiff,
@@ -3865,6 +3866,10 @@ export class AppHost extends EventEmitter {
     // definition and data the next version's previews must read, so it answers
     // them instead of a second worker booted just for that.
     let prev: AppWorker | null = null;
+    // The definition the data was last put through (booted or skipped over).
+    let before: AppDefinition = chain.base.definition;
+    const isData = (step: Step) =>
+      ['loadRecords', 'extractModel', 'mergeRecords'].includes(step.op);
     try {
       for (let i = 0; i < chain.versions.length; i++) {
         const rec = chain.versions[i];
@@ -3874,6 +3879,25 @@ export class AppHost extends EventEmitter {
             `"${rec.summary}" from the draft is invalid: ${errs.join('; ')}`,
           );
         const steps = structuredClone(rec.migration?.steps ?? []);
+        // A version with no steps that only changes presentation or hides a
+        // field would boot a worker (~175 ms) to change nothing: skip it. The
+        // next version that boots registers its own definition on the same
+        // data, and the last version always boots, so the result (the data,
+        // the stored definition and version) is the same. A version whose
+        // successor previews data steps still boots: that preview reads the
+        // worker of exactly this version (#6345).
+        const last = i === chain.versions.length - 1;
+        const skip =
+          !last &&
+          !steps.length &&
+          !(chain.versions[i + 1].migration?.steps ?? []).some(isData) &&
+          bootNeutralChange(before, rec.definition);
+        before = rec.definition;
+        if (skip) {
+          boots.push({ statements: [], snapshot: null, bootMs: 0 });
+          dataSteps.push([]);
+          continue;
+        }
         const impacts: PublishDataStep[] = [];
         // Only a data step previews; any other version lets the carried worker go
         // before the next boots on the same files.
@@ -3892,7 +3916,7 @@ export class AppHost extends EventEmitter {
             ['loadRecords', 'extractModel', 'mergeRecords'].includes(step.op),
           )
         ) {
-          const before =
+          const preview =
             carried ??
             new AppWorker(this.workerUrl, {
               tenantId: this.tenantId,
@@ -3906,10 +3930,10 @@ export class AppHost extends EventEmitter {
             });
           carried = null;
           try {
-            await before.ready;
+            await preview.ready;
             for (const step of steps) {
               if (step.op === 'loadRecords') {
-                const counts = await before.call<LoadPreview>(
+                const counts = await preview.call<LoadPreview>(
                   'previewLoad',
                   this.#system,
                   step.command,
@@ -3925,7 +3949,9 @@ export class AppHost extends EventEmitter {
                 step.op === 'extractModel' ||
                 step.op === 'mergeRecords'
               ) {
-                const counts = await before.call<ExtractPreview | MergePreview>(
+                const counts = await preview.call<
+                  ExtractPreview | MergePreview
+                >(
                   step.op === 'extractModel'
                     ? 'previewExtract'
                     : 'previewMerge',
@@ -3940,7 +3966,7 @@ export class AppHost extends EventEmitter {
               }
             }
           } finally {
-            await before.retire();
+            await preview.retire();
           }
         }
         for (const step of steps) {
