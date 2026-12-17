@@ -17941,6 +17941,161 @@
         "version": "b9e3ad6e"
       },
       "importPath": "@happyvertical/smrt-projects"
+    },
+    "@happyvertical/smrt-projects:WorkItemKeySettings": {
+      "name": "workitemkeysettings",
+      "className": "WorkItemKeySettings",
+      "qualifiedName": "@happyvertical/smrt-projects:WorkItemKeySettings",
+      "collection": "workitemkeysettingses",
+      "description": "The workspace-level key setting: the prefix for work items that belong to no project, and the last number issued under it. One row per tenant.",
+      "filePath": "src/models/WorkItemKeySettings.ts",
+      "packageName": "@happyvertical/smrt-projects",
+      "fields": {
+        "tenantId": {
+          "type": "text",
+          "_meta": {
+            "__tenancy": {
+              "isTenantIdField": true,
+              "autoFilter": true,
+              "required": true,
+              "autoPopulate": true,
+              "nullable": false,
+              "mode": "required",
+              "field": "tenantId",
+              "allowSuperAdminBypass": false
+            },
+            "__statedOptions": [
+              "sqlType",
+              "requiredFor",
+              "__tenancy"
+            ],
+            "sqlType": "UUID",
+            "requiredFor": "tenant-scope"
+          },
+          "required": true
+        },
+        "prefix": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "nullable",
+              "description",
+              "required"
+            ],
+            "description": "Prefix for the keys of work items without a project, such as WORK for WORK-12. Empty means no keys.",
+            "nullable": true,
+            "required": false
+          },
+          "required": false,
+          "description": "Prefix for the keys of work items without a project, such as WORK for WORK-12. Empty means no keys."
+        },
+        "sequence": {
+          "type": "integer",
+          "_meta": {
+            "__statedOptions": [
+              "description"
+            ],
+            "description": "Last number issued for a workspace work item key. Managed when work items are created."
+          },
+          "required": false,
+          "description": "Last number issued for a workspace work item key. Managed when work items are created."
+        }
+      },
+      "methods": {},
+      "decoratorConfig": {
+        "tableName": "work_item_key_settings",
+        "api": false,
+        "mcp": false,
+        "cli": false,
+        "conflictColumns": [
+          "tenant_id"
+        ],
+        "tenantScoped": {
+          "mode": "required"
+        }
+      },
+      "extends": "SmrtObject",
+      "exportName": "WorkItemKeySettings",
+      "collectionExportName": "WorkItemKeySettingsCollection",
+      "validationRules": [],
+      "schema": {
+        "tableName": "work_item_key_settings",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"work_item_key_settings\" (\n  \"_sync_origin_device_id\" TEXT,\n  \"_sync_revision\" INTEGER,\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"prefix\" TEXT,\n  \"sequence\" INTEGER\n);",
+        "columns": {
+          "_sync_origin_device_id": {
+            "type": "TEXT"
+          },
+          "_sync_revision": {
+            "type": "INTEGER"
+          },
+          "id": {
+            "type": "UUID",
+            "primaryKey": true,
+            "referenceKind": "id",
+            "notNull": true
+          },
+          "slug": {
+            "type": "TEXT",
+            "notNull": true
+          },
+          "context": {
+            "type": "TEXT",
+            "notNull": true,
+            "default": ""
+          },
+          "created_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "updated_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "tenant_id": {
+            "type": "UUID",
+            "referenceKind": "tenantId",
+            "notNull": true,
+            "unique": false
+          },
+          "prefix": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "sequence": {
+            "type": "INTEGER",
+            "notNull": false,
+            "unique": false
+          }
+        },
+        "indexes": [
+          {
+            "name": "work_item_key_settings_tenant_id_idx",
+            "columns": [
+              "tenant_id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "work_item_key_settings_slug_context_idx",
+            "columns": [
+              "slug",
+              "context"
+            ]
+          },
+          {
+            "name": "work_item_key_settings_tenant_id_created_at_idx",
+            "columns": [
+              "tenant_id",
+              "created_at"
+            ]
+          }
+        ],
+        "version": "29b4a6ec"
+      },
+      "importPath": "@happyvertical/smrt-projects"
     }
   },
   "moduleType": "smrt",

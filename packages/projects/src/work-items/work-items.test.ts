@@ -23,6 +23,7 @@ import {
   WorkItemExternalSourceService,
   WorkItemSourceConflict,
 } from './external.js';
+import { WorkItemKeySettingsService } from './key-settings.js';
 import { WorkItemClaimableService } from './queue.js';
 import { WorkItemAccessDenied, WorkItemRequestConflict } from './requests.js';
 
@@ -45,6 +46,7 @@ const active = {
 const syncInput = { ref, requestKey: 'first' };
 const classes = [
   'Project',
+  'WorkItemKeySettings',
   'WorkItem',
   'WorkItemOrigin',
   'WorkItemEvent',
@@ -507,6 +509,154 @@ describe.each(
           )
         ).key,
       ).toBe('WORK-40');
+    });
+
+    describe('workspace keys for items without a project', () => {
+      let allowSettings = true;
+      let settings: WorkItemKeySettingsService;
+      const trusted = () =>
+        new WorkItemCreateService({
+          db,
+          authorize: () => true,
+          authorizeExplicitKey: () => true,
+        });
+      beforeEach(() => {
+        allowSettings = true;
+        settings = new WorkItemKeySettingsService({
+          db,
+          authorize: () => allowSettings,
+        });
+      });
+      const loose = (requestKey: string, service = creation) =>
+        service.create(caller, { requestKey, title: requestKey });
+
+      it('issues no key until a prefix is set, then distinct consecutive keys under concurrency', async () => {
+        expect(await settings.getPrefix(caller)).toBeNull();
+        expect((await loose('before')).key).toBeNull();
+        await settings.setPrefix(caller, 'WORK');
+        expect(await settings.getPrefix(caller)).toBe('WORK');
+        const results = await Promise.all(
+          ['a', 'b', 'c', 'd', 'e'].map((n) => loose(n)),
+        );
+        expect(results.map((r) => r.key).sort()).toEqual([
+          'WORK-1',
+          'WORK-2',
+          'WORK-3',
+          'WORK-4',
+          'WORK-5',
+        ]);
+        // The workspace prefix is per tenant.
+        expect(
+          (
+            await creation.create(
+              { ...caller, tenantId: otherTenant },
+              { requestKey: 'x', title: 'Other tenant' },
+            )
+          ).key,
+        ).toBeNull();
+      });
+
+      it('replays the stored key, rolls a failed create back and finds the item by key', async () => {
+        await settings.setPrefix(caller, 'WORK');
+        const first = await loose('once');
+        expect(await loose('once')).toEqual(first);
+        expect(first.key).toBe('WORK-1');
+        await expect(
+          db.transaction?.(async (tx) => {
+            await new WorkItemCreateService({
+              db: tx,
+              authorize: () => true,
+            }).create(caller, { requestKey: 'rb', title: 'Rollback' });
+            throw new Error('caller rollback');
+          }),
+        ).rejects.toThrow('caller rollback');
+        expect((await loose('next')).key).toBe('WORK-2');
+        const queue = new WorkItemClaimableService({
+          db,
+          claims: { isClaimable: async () => true },
+          authorizeRead: () => true,
+        });
+        expect(
+          await queue.getByKey({ tenantId, userId: callerId }, 'WORK-1'),
+        ).toMatchObject({ id: first.workItemId, projectId: null });
+      });
+
+      it('leaves project items on their own sequence', async () => {
+        await settings.setPrefix(caller, 'WORK');
+        const projectId = await makeProject('OPS');
+        expect(
+          (
+            await creation.create(caller, {
+              requestKey: 'p',
+              title: 'P',
+              projectId,
+            })
+          ).key,
+        ).toBe('OPS-1');
+        const unkeyedProject = await makeProject(null);
+        expect(
+          (
+            await creation.create(caller, {
+              requestKey: 'q',
+              title: 'Q',
+              projectId: unkeyedProject,
+            })
+          ).key,
+        ).toBeNull();
+        expect((await loose('l')).key).toBe('WORK-1');
+      });
+
+      it('refuses a prefix that collides with a project prefix, in both directions', async () => {
+        await makeProject('OPS');
+        await expect(settings.setPrefix(caller, 'OPS')).rejects.toThrow(
+          /already uses/,
+        );
+        await expect(settings.setPrefix(caller, 'work')).rejects.toThrow(
+          /prefix/,
+        );
+        await settings.setPrefix(caller, 'WORK');
+        await expect(makeProject('WORK')).rejects.toThrow(/workspace already/);
+        // Clearing frees the prefix.
+        await settings.setPrefix(caller, null);
+        expect(await settings.getPrefix(caller)).toBeNull();
+        expect(await makeProject('WORK')).toBeTruthy();
+      });
+
+      it('lets a trusted explicit key win without consuming the sequence', async () => {
+        await settings.setPrefix(caller, 'WORK');
+        const carried = await trusted().create(caller, {
+          requestKey: 'carry',
+          title: 'Carried',
+          key: 'WORK-40',
+        });
+        expect(carried.key).toBe('WORK-40');
+        const { rows } = await db.query(
+          'SELECT sequence FROM work_item_key_settings WHERE tenant_id = ?',
+          tenantId,
+        );
+        expect(Number(rows[0]?.sequence)).toBe(0);
+        // Allocation continues after the carried-over number.
+        expect((await loose('after')).key).toBe('WORK-41');
+        await expect(
+          trusted().create(caller, {
+            requestKey: 'dup',
+            title: 'Dup',
+            key: 'WORK-40',
+          }),
+        ).rejects.toBeInstanceOf(WorkItemKeyConflict);
+      });
+
+      it('requires permission to read or change the prefix', async () => {
+        allowSettings = false;
+        await expect(settings.setPrefix(caller, 'WORK')).rejects.toBeInstanceOf(
+          WorkItemAccessDenied,
+        );
+        await expect(settings.getPrefix(caller)).rejects.toBeInstanceOf(
+          WorkItemAccessDenied,
+        );
+        allowSettings = true;
+        expect(await settings.getPrefix(caller)).toBeNull();
+      });
     });
 
     it('maps a key taken between the check and the insert to a conflict', async () => {

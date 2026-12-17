@@ -58,6 +58,48 @@ export interface WorkItemCreateOptions {
 }
 
 /**
+ * Issue the next key from the tenant's workspace sequence, for an item that
+ * belongs to no project. Same guarantees as a project sequence; no configured
+ * prefix means no key.
+ */
+async function allocateWorkspaceKey(
+  tx: DatabaseInterface,
+  tenantId: string,
+): Promise<{ key: string; keyNumber: number } | null> {
+  const lock = usesPostgresDialect(tx) ? ' FOR UPDATE' : '';
+  const { rows } = await tx.query(
+    `SELECT prefix, sequence FROM work_item_key_settings WHERE tenant_id = ?${lock}`,
+    tenantId,
+  );
+  const prefix = rows[0]?.prefix;
+  if (typeof prefix !== 'string' || !prefix) return null;
+  const { rows: issued } = await tx.query(
+    'SELECT MAX(key_number) AS highest FROM work_items WHERE tenant_id = ? AND key LIKE ?',
+    tenantId,
+    `${prefix}-%`,
+  );
+  let next =
+    Math.max(Number(rows[0]?.sequence ?? 0), Number(issued[0]?.highest ?? 0)) +
+    1;
+  for (;;) {
+    const { rows: taken } = await tx.query(
+      'SELECT id FROM work_items WHERE tenant_id = ? AND key = ?',
+      tenantId,
+      `${prefix}-${next}`,
+    );
+    if (taken.length === 0) break;
+    next++;
+  }
+  if (!Number.isSafeInteger(next)) throw new WorkItemKeyConflict();
+  await tx.query(
+    'UPDATE work_item_key_settings SET sequence = ? WHERE tenant_id = ?',
+    next,
+    tenantId,
+  );
+  return { key: `${prefix}-${next}`, keyNumber: next };
+}
+
+/**
  * Issue the next key of a project inside the creating transaction. The project
  * row is locked on PostgreSQL; embedded writers are already serialized. The
  * larger of the stored counter and the highest issued number wins, so a stale
@@ -204,7 +246,10 @@ export class WorkItemCreateService {
                   projectId,
                   caller.tenantId,
                 )
-              : { rows: [] };
+              : await tx.query(
+                  'SELECT prefix AS work_item_key_prefix FROM work_item_key_settings WHERE tenant_id = ?',
+                  caller.tenantId,
+                );
             const match = WORK_ITEM_KEY.exec(key);
             keyed = {
               key,
@@ -215,6 +260,8 @@ export class WorkItemCreateService {
             };
           } else if (projectId) {
             keyed = await allocateWorkItemKey(tx, caller.tenantId, projectId);
+          } else {
+            keyed = await allocateWorkspaceKey(tx, caller.tenantId);
           }
           const items = await WorkItemCollection.create({ db: tx });
           const item = await items

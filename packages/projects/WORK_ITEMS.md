@@ -62,6 +62,18 @@ creating transaction, so concurrent creates get distinct consecutive numbers,
 a rolled-back create gives its number to the next create, and an idempotent replay
 returns the original key. A project without a prefix issues no keys.
 
+Items that belong to no project take their key from a workspace sequence. Set
+the tenant's prefix with `WorkItemKeySettingsService.setPrefix(caller, 'WORK')`
+(read it with `getPrefix`; `null` stops new keys, numbers already issued stay).
+Each project-less create then gets `WORK-1`, `WORK-2` and so on, under the same
+guarantees as a project sequence. With no workspace prefix, project-less items
+have no key, as before. The settings row is `work_item_key_settings`, one per
+tenant (`prefix`, `sequence`). The workspace prefix and the project prefixes of a
+tenant must all differ: setting either one to a value the other uses is refused,
+and the unique `(tenant_id, key)` index backstops any race. An explicit key
+passed by a trusted caller wins and does not consume the sequence; allocation
+continues after the highest number already issued.
+
 A host can carry over an existing key by passing `key` to `create` and giving
 the service an `authorizeExplicitKey` callback. Without the callback an explicit
 key is refused. Keys are unique per tenant; a duplicate fails with

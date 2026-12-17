@@ -475,6 +475,18 @@ export class Project extends SmrtHierarchical {
         'VALIDATION_WORK_ITEM_KEY_PREFIX_TAKEN',
       );
     }
+    // The workspace prefix for project-less items must not collide with it.
+    const { rows: workspace } = await this.db.query(
+      'SELECT id FROM work_item_key_settings WHERE tenant_id = ? AND prefix = ?',
+      this.tenantId,
+      this.workItemKeyPrefix,
+    );
+    if (workspace.length > 0) {
+      throw new WriteInputError(
+        'The workspace already uses that work item key prefix.',
+        'VALIDATION_WORK_ITEM_KEY_PREFIX_TAKEN',
+      );
+    }
   }
 
   protected override _hierarchyWhere(): Record<string, string | null> {

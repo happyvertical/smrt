@@ -177,6 +177,7 @@ export { RepositoryDiscussion } from './models/RepositoryDiscussion';
 export * from './models/service-evidence.js';
 export { WorkItem, type WorkItemOptions } from './models/WorkItem';
 export * from './models/WorkItemEvent';
+export { WorkItemKeySettings } from './models/WorkItemKeySettings.js';
 export * from './models/WorkItemOrigin';
 export { WorkItemRequest } from './models/WorkItemRequest.js';
 export * from './models/WorkItemWatch';
@@ -326,6 +327,11 @@ export {
   WorkItemCreateService,
 } from './work-items/create.js';
 export * from './work-items/external.js';
+export {
+  WorkItemKeyPrefixError,
+  type WorkItemKeySettingsOptions,
+  WorkItemKeySettingsService,
+} from './work-items/key-settings.js';
 export * from './work-items/queue.js';
 export {
   WorkItemAccessDenied,

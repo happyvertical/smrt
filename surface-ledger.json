@@ -8656,6 +8656,16 @@
   },
   {
     "kind": "model",
+    "name": "@happyvertical/smrt-projects:WorkItemKeySettings",
+    "issue": 6336,
+    "nearest": [
+      "@happyvertical/smrt-projects:WorkItemRequest",
+      "@happyvertical/smrt-projects:Project"
+    ],
+    "reason": "The workspace key prefix and its issued counter are one row per tenant for items with no project; a project holds only its own prefix and a request receipt is permanent per caller, so neither can carry a per-tenant setting."
+  },
+  {
+    "kind": "model",
     "name": "@happyvertical/smrt-projects:WorkItemRequest",
     "issue": 6278,
     "nearest": [
