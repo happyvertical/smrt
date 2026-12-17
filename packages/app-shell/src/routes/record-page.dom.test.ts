@@ -259,6 +259,15 @@ function linkByLabel(label: string) {
 }
 
 describe('transaction document', () => {
+  it('keeps the bound record fields reachable under Record fields', async () => {
+    transactionPage(historicalSale);
+    await tick();
+    const fields = container.querySelector('details.smrt-record-form__fields');
+    expect(fields?.querySelector('summary')?.textContent).toBe('Record fields');
+    expect(fields?.querySelector('dl.smrt-record-form__grid')).not.toBeNull();
+    expect(fields?.hasAttribute('open')).toBe(false);
+  });
+
   it('reads as one posted sale with authorized product and line links', async () => {
     transactionPage(historicalSale);
     await tick();
@@ -266,7 +275,14 @@ describe('transaction document', () => {
     expect(container.querySelector('time')?.getAttribute('datetime')).toBe(
       '2026-08-20',
     );
-    expect(container.textContent?.match(/Sale 2/g)).toHaveLength(1);
+    // The collapsed Record fields section repeats the stored name by design.
+    const visible = container.cloneNode(true) as HTMLElement;
+    visible
+      .querySelectorAll('details.smrt-record-form__fields')
+      .forEach((section) => {
+        section.remove();
+      });
+    expect(visible.textContent?.match(/Sale 2/g)).toHaveLength(1);
     expect(container.textContent?.match(/Posted sale/g)).toHaveLength(1);
     expect(container.textContent).toContain('Imported historical sale.');
     expect(container.querySelectorAll('table')).toHaveLength(1);
@@ -286,9 +302,9 @@ describe('transaction document', () => {
     expect(
       linkByLabel('View line details for Basil')?.getAttribute('href'),
     ).toBe('/m/SaleItem/basil-line');
-    const totals = [...container.querySelectorAll('dt')].map((cell) =>
-      cell.textContent?.trim(),
-    );
+    const totals = [...container.querySelectorAll('dt')]
+      .filter((cell) => !cell.closest('details'))
+      .map((cell) => cell.textContent?.trim());
     expect(totals).toEqual(['Sale total']);
     expect(container.querySelector('dd')?.textContent).toMatch(/CA\$72\.00/);
     const print = linkByLabel('Open printable sale summary');

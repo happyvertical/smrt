@@ -240,6 +240,28 @@ function askDelete() {
 }
 </script>
 
+{#snippet fieldGrid()}
+  <dl class="smrt-record-form__grid">
+    {#each specs as spec (spec.name)}
+      {@const field = info.fields[spec.name]}
+      {@const link = Object.hasOwn(referenceLinks, spec.name) ? referenceLinks[spec.name] : undefined}
+      <div class="smrt-record-form__item">
+        <dt class="smrt-app-shell__muted">{spec.label}</dt>
+        <dd>
+          {#if link}
+            <a class="smrt-app-shell__link" href={link.href}>{link.label}</a>
+          {:else}
+            {shown(field, record?.[spec.name])}
+          {/if}
+        </dd>
+      </div>
+    {/each}
+  </dl>
+  {#if specs.length === 0}
+    <p class="smrt-app-shell__muted">{shellT(ShellM["app_shell.record_form.this_model_has_no_fields_yet_ask_the_assistant_to_add_some"])}</p>
+  {/if}
+{/snippet}
+
 {#snippet deleteButton()}
   {#if canDelete}
     <button type="button" class="smrt-app-shell__btn smrt-app-shell__btn-danger" onclick={askDelete}>{shellT(ShellM["app_shell.record_form.delete"])}</button>
@@ -250,26 +272,12 @@ function askDelete() {
   <section class="smrt-record-form__details" aria-label={shellT(ShellM["app_shell.recordform.details_6b07a0"], { value1: info.label })} data-smrt-part="details">
     {#if readDetails}
       {@render readDetails()}
+      <details class="smrt-record-form__fields">
+        <summary>{shellT(ShellM["app_shell.transaction_detail.record_fields"])}</summary>
+        {@render fieldGrid()}
+      </details>
     {:else}
-      <dl class="smrt-record-form__grid">
-        {#each specs as spec (spec.name)}
-          {@const field = info.fields[spec.name]}
-          {@const link = Object.hasOwn(referenceLinks, spec.name) ? referenceLinks[spec.name] : undefined}
-          <div class="smrt-record-form__item">
-            <dt class="smrt-app-shell__muted">{spec.label}</dt>
-            <dd>
-              {#if link}
-                <a class="smrt-app-shell__link" href={link.href}>{link.label}</a>
-              {:else}
-                {shown(field, record[spec.name])}
-              {/if}
-            </dd>
-          </div>
-        {/each}
-      </dl>
-      {#if specs.length === 0}
-        <p class="smrt-app-shell__muted">{shellT(ShellM["app_shell.record_form.this_model_has_no_fields_yet_ask_the_assistant_to_add_some"])}</p>
-      {/if}
+      {@render fieldGrid()}
     {/if}
     {#if canUpdate || canDelete || (!readDetails && listBackLabel !== null)}
       <div class="smrt-app-shell__actions">
