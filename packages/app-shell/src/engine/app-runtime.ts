@@ -23,9 +23,7 @@ import {
   withCallerOwnedDatabaseTransaction,
   withEmbeddedWriteTransaction,
 } from '@happyvertical/smrt-core';
-import { configureRouteLimits } from '@happyvertical/smrt-core/generators';
-import { MCPGenerator } from '@happyvertical/smrt-core/generators/mcp';
-import { APIGenerator } from '@happyvertical/smrt-core/generators/rest';
+import { configureRouteLimits } from '@happyvertical/smrt-core/generators/route-limits';
 import { declareRuntimeManagedDatabase } from '@happyvertical/smrt-core/migrations';
 import type { RuntimeReportSpec } from '@happyvertical/smrt-reports';
 import { AppCaps, AppLimitError, type AppLimits } from './app-limits.ts';
@@ -1563,8 +1561,12 @@ export class AppRuntime {
   }
 
   /** The generated MCP surface, acting as the running operation's caller (#5188). */
-  private mcp(db: Handle = this.db) {
+  private async mcp(db: Handle = this.db) {
     const p = currentOpPrincipal();
+    // Loaded on first use: a worker that never serves MCP never loads it.
+    const { MCPGenerator } = await import(
+      '@happyvertical/smrt-core/generators/mcp'
+    );
     return new MCPGenerator({ name: 'app', version: String(this.version) }, {
       db,
       tenantId: p.tenantId,
@@ -1583,7 +1585,7 @@ export class AppRuntime {
   async tools() {
     const mine = this.toolNames();
     const p = currentOpPrincipal();
-    return (await this.mcp().generateTools()).filter((t) => {
+    return (await (await this.mcp()).generateTools()).filter((t) => {
       if (!mine.has(t.name)) return false;
       const target = toolTarget(this.def, t.name);
       return (
@@ -1600,7 +1602,7 @@ export class AppRuntime {
     const dispatch = async (db: Handle = this.db) => {
       try {
         if (created) await this.caps?.checkAdd({ [created]: 1 }, db);
-        return await this.mcp(db).handleToolCall({
+        return await (await this.mcp(db)).handleToolCall({
           method: 'tools/call',
           params: { name, arguments: args },
         } as any);
@@ -1709,6 +1711,10 @@ export class AppRuntime {
           const refused = await this.capRestCheck(created, db);
           if (refused) return refused;
         }
+        // Loaded on first use: a worker that never serves REST never loads it.
+        const { APIGenerator } = await import(
+          '@happyvertical/smrt-core/generators/rest'
+        );
         const api = new APIGenerator(
           {
             basePath: '/api',
