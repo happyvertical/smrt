@@ -76,7 +76,7 @@ async function generateTestManifest() {
       await unregister();
     }
   } catch (error) {
-    console.error('[smrt] ❌ Failed to generate test manifest:', error);
+    console.error('[smrt] \u274c Failed to generate test manifest:', error);
     process.exit(1);
   }
 }

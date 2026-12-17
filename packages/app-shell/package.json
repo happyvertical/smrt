@@ -62,7 +62,7 @@
   ],
   "scripts": {
     "dev": "svelte-kit sync && vite dev",
-    "build": "tsc -p tsconfig.lib.json && node tools/bundle-worker.mjs && node tools/bundle-method-runner.ts && svelte-kit sync && vite build && node tools/publish-manifest.mjs",
+    "build": "tsc -p tsconfig.lib.json --emitDeclarationOnly && tsc -p tsconfig.lib.json --declaration false --removeComments && node tools/ascii-dist.mjs && node tools/bundle-worker.mjs && node tools/bundle-method-runner.ts && svelte-kit sync && vite build && node tools/publish-manifest.mjs",
     "dev:method-runner": "node tools/dev-method-runner.ts",
     "preview": "vite preview",
     "start": "node build",

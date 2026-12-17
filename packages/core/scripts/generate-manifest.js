@@ -153,7 +153,7 @@ async function generateManifest() {
       await unregister();
     }
   } catch (error) {
-    console.error('[smrt] ❌ Failed to generate manifest:', error);
+    console.error('[smrt] \u274c Failed to generate manifest:', error);
     process.exit(1);
   }
 }

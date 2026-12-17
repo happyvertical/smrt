@@ -175,6 +175,10 @@ function withIsolatedCoreFixture<T>(run: (fixtureDir: string) => T): T {
       resolve(workspaceDir, 'scripts/declarations-emitter.ts'),
       join(fixtureRoot, 'scripts/declarations-emitter.ts'),
     );
+    cpSync(
+      resolve(workspaceDir, 'scripts/ascii-js.mjs'),
+      join(fixtureRoot, 'scripts/ascii-js.mjs'),
+    );
     symlinkSync(
       resolve(workspaceDir, 'node_modules'),
       join(fixtureRoot, 'node_modules'),
