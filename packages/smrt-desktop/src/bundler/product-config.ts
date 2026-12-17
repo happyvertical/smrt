@@ -36,6 +36,7 @@ import { BundleTreeError } from './tree-errors.js';
  *   "features": { "default": [], "custom": {} },
  *   "exclude": [],
  *   "maxSizeMB": 350,
+ *   "workerBundle": false,
  *   "nativeExceptions": [],
  *   "acknowledgedDynamicImports": []
  * }
@@ -242,6 +243,12 @@ export interface ProductConfig {
   /** Public runtime assets copied to the bundled app root. */
   readonly runtimeFiles?: readonly string[];
   readonly maxSizeMB?: number;
+  /**
+   * Build the app shell's split worker bundle at bundle time (the
+   * `worker_bundle` stage, smrt#6349) and start the sidecar with
+   * `SMRT_APP_SHELL_WORKER=auto`. Default `false` (absent).
+   */
+  readonly workerBundle?: boolean;
   /**
    * The product accent colour for the app shell: one `#rrggbb` colour, plus an
    * optional dark-mode variant. Restrained use only (primary buttons, links,
@@ -718,6 +725,7 @@ export function parseProductConfig(text: string): ProductConfig {
         'updaterPublicKey',
         'updaterEndpoint',
         'maxSizeMB',
+        'workerBundle',
         'nativeExceptions',
         'acknowledgedDynamicImports',
       ],
@@ -771,6 +779,13 @@ export function parseProductConfig(text: string): ProductConfig {
       bad('maxSizeMB');
     }
     maxSizeMB = record.maxSizeMB as number;
+  }
+
+  if (
+    record.workerBundle !== undefined &&
+    typeof record.workerBundle !== 'boolean'
+  ) {
+    bad('workerBundle');
   }
 
   const hexColor = /^#[0-9a-fA-F]{6}$/;
@@ -864,6 +879,9 @@ export function parseProductConfig(text: string): ProductConfig {
     ...(updaterPublicKey === undefined ? {} : { updaterPublicKey }),
     ...(updaterEndpoint === undefined ? {} : { updaterEndpoint }),
     ...(maxSizeMB === undefined ? {} : { maxSizeMB }),
+    ...(record.workerBundle === undefined
+      ? {}
+      : { workerBundle: record.workerBundle as boolean }),
     nativeExceptions: parseNativeExceptions(record.nativeExceptions),
     acknowledgedDynamicImports: parseAcknowledged(
       record.acknowledgedDynamicImports,

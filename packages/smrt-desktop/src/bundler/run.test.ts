@@ -93,7 +93,9 @@ describe('runBundle layout', () => {
     expect(files).toContain('tauri.bundle.json');
     expect(files).toContain(BUNDLE_FILES_FILENAME);
     expect(files).toContain(BUNDLE_REPORT_FILENAME);
-    expect(result.stages).toEqual(BUNDLE_STAGES.filter((s) => s !== 'measure'));
+    expect(result.stages).toEqual(
+      BUNDLE_STAGES.filter((s) => s !== 'measure' && s !== 'worker_bundle'),
+    );
 
     // Pruned, removed and normalised content is gone.
     expect(files.some((f) => f.endsWith('.map'))).toBe(false);
@@ -517,7 +519,11 @@ describe('determinism', () => {
 });
 
 describe('failure handling', () => {
-  const stages = BUNDLE_STAGES.filter((stage) => stage !== 'measure');
+  // `worker_bundle` runs only for a product that turns it on; its own
+  // failures are in worker-bundle.test.ts.
+  const stages = BUNDLE_STAGES.filter(
+    (stage) => stage !== 'measure' && stage !== 'worker_bundle',
+  );
 
   it.each(
     stages,

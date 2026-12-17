@@ -168,5 +168,13 @@
   },
   "imports": {
     "#lib/*": "./src/lib/*"
+  },
+  "smrtDesktop": {
+    "lazyImports": [
+      "@duckdb/node-api",
+      "@mlc-ai/web-llm",
+      "oxc-transform",
+      "tsx"
+    ]
   }
 }

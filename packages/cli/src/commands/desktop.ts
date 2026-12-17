@@ -49,12 +49,24 @@ type BundleOptionsInput =
 export interface DesktopBundleIo {
   loadBundler(): Promise<BundlerModule>;
   nodeArchiveTransfer?: import('@happyvertical/smrt-desktop/bundler').NodeArchiveTransfer;
+  /**
+   * The pinned esbuild of this build tooling, for a product that turns
+   * `workerBundle` on (smrt#6349). It is a dependency of smrt-cli, never of
+   * smrt-desktop, so it stays out of the app's `--prod` tree.
+   */
+  loadEsbuild?(): Promise<
+    import('@happyvertical/smrt-desktop/bundler').EsbuildLike
+  >;
   stdout(text: string): void;
   stderr(text: string): void;
 }
 
 const defaultIo: DesktopBundleIo = {
   loadBundler: () => import('@happyvertical/smrt-desktop/bundler'),
+  loadEsbuild: async () =>
+    (await import(
+      'esbuild'
+    )) as unknown as import('@happyvertical/smrt-desktop/bundler').EsbuildLike,
   stdout: (text) => {
     process.stdout.write(text);
   },
@@ -250,6 +262,7 @@ export async function runDesktopBundle(
       ...(io.nodeArchiveTransfer === undefined
         ? {}
         : { nodeArchiveTransfer: io.nodeArchiveTransfer }),
+      ...(io.loadEsbuild === undefined ? {} : { loadEsbuild: io.loadEsbuild }),
       onStage: (stage) => {
         step += 1;
         if (!parsed.json) {
@@ -277,6 +290,11 @@ export async function runDesktopBundle(
         `            node ${formatBytes(breakdown.nodeBinary)}, node_modules ${formatBytes(breakdown.nodeModules)}, app build ${formatBytes(breakdown.appBuild)}, other ${formatBytes(breakdown.other)}`,
         `  packages  ${report.packages.length} kept, ${report.features.removedPackages.length} removed`,
         `  natives   ${report.natives.length}`,
+        ...(report.workerBundle === undefined
+          ? []
+          : [
+              `  worker    ${formatBytes(report.workerBundle.bytes)} in ${report.workerBundle.files} files (gzip ${formatBytes(report.workerBundle.gzipBytes)}, esbuild ${report.workerBundle.esbuildVersion})`,
+            ]),
         ...(report.measurements === undefined
           ? []
           : [

@@ -48,6 +48,12 @@ const SUPPORTED_TRIPLE =
   /^(aarch64|x86_64)-(apple-darwin|unknown-linux-gnu|pc-windows-msvc)$/;
 const NODE_VERSION = /^\d+\.\d+\.\d+$/;
 
+/**
+ * The worker bundle's size ceiling (smrt#6349 section 5: about 10-24 MiB is
+ * expected; above this something unintended was inlined).
+ */
+export const WORKER_BUNDLE_MAX_BYTES = 32 * 1024 * 1024;
+
 export interface PlanTarget {
   readonly triple: string;
   readonly os: 'darwin' | 'linux' | 'win32';
@@ -187,6 +193,11 @@ export interface BundlePlan {
   readonly acknowledgedDynamicImports: readonly AcknowledgedImport[];
   readonly nativeExceptions: readonly NativeException[];
   readonly maxSizeBytes?: number;
+  /**
+   * Present when the product turned `workerBundle` on: build the app shell's
+   * split worker bundle (`worker_bundle` stage) and fail above `maxBytes`.
+   */
+  readonly workerBundle?: { readonly maxBytes: number };
   readonly keepSourceMaps: boolean;
   readonly offline: boolean;
   readonly force: boolean;
@@ -517,6 +528,9 @@ export async function createBundlePlan(
     ...(maxSizeMB === undefined
       ? {}
       : { maxSizeBytes: maxSizeMB * 1024 * 1024 }),
+    ...(config?.workerBundle === true
+      ? { workerBundle: { maxBytes: WORKER_BUNDLE_MAX_BYTES } }
+      : {}),
     keepSourceMaps: input.keepSourceMaps === true,
     offline: input.offline === true,
     force: input.force === true,

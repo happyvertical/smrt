@@ -11,8 +11,9 @@ import { request as httpRequest } from 'node:http';
 import { createServer } from 'node:net';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, win32 } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildChildEnv } from './child-env.js';
+import { BundleError } from './errors.js';
 import {
   type DataDirectory,
   type MeasureChild,
@@ -23,7 +24,12 @@ import {
 import { acquireNodeBinary, type NodeArchiveTransfer } from './node-dist.js';
 import { nodeTreeFs, type TreeFs } from './paths.js';
 import { createPnpmRunner } from './pnpm-runner.js';
-import type { BundleSeams } from './run.js';
+import type {
+  BundleSeams,
+  EsbuildLike,
+  WorkerBundleRequest,
+  WorkerBundleResult,
+} from './run.js';
 
 /** Where downloaded Node archives are cached (untrusted, re-hashed on use). */
 export function defaultNodeCacheDir(
@@ -406,6 +412,122 @@ export function createNodeMeasureSeams(): MeasureSeams {
   };
 }
 
+/** The recipe module the staged app shell publishes (`./worker-bundle-recipe`). */
+interface WorkerBundleRecipe {
+  workerBundleOptions(args: {
+    entry: string;
+    outdir: string;
+  }): Record<string, unknown>;
+  writeWorkerBundleManifest(args: {
+    metafile: {
+      inputs: Record<string, unknown>;
+      outputs: Record<string, unknown>;
+    };
+    outdir: string;
+    packageRoot: string;
+    appShellVersion: string;
+    esbuildVersion: string;
+    cwd?: string;
+  }): unknown;
+}
+
+/**
+ * Build the app shell's worker bundle with the caller's esbuild and the
+ * STAGED app shell's own recipe (so the bundle matches the version that
+ * ships), then write its `manifest.json`. esbuild runs with the package as
+ * its working directory, so metafile keys and path comments are relative to
+ * it: no staging path reaches the output, and the same tree gives the same
+ * bytes. A bare import that resolves to nothing in the tree (an optional
+ * peer that is not installed) stays an import, as it is for the source
+ * worker; the scan counts it.
+ */
+export async function buildWorkerBundle(
+  esbuild: EsbuildLike,
+  request: WorkerBundleRequest,
+): Promise<WorkerBundleResult> {
+  const recipe = (await import(
+    pathToFileURL(request.recipe).href
+  )) as WorkerBundleRecipe;
+  if (
+    typeof recipe.workerBundleOptions !== 'function' ||
+    typeof recipe.writeWorkerBundleManifest !== 'function'
+  ) {
+    throw new Error('worker bundle recipe has an unexpected shape');
+  }
+  const options = recipe.workerBundleOptions({
+    entry: request.entry,
+    outdir: request.outdir,
+  });
+  const external = [
+    ...(Array.isArray(options.external) ? (options.external as string[]) : []),
+    ...request.external,
+  ];
+  const result = await esbuild.build({
+    ...options,
+    absWorkingDir: request.packageDir,
+    external,
+    metafile: true,
+    logLevel: 'silent',
+    plugins: [
+      {
+        name: 'smrt-desktop-unresolved-external',
+        setup(build: {
+          onResolve(
+            options: { filter: RegExp },
+            callback: (args: {
+              path: string;
+              kind: string;
+              importer: string;
+              resolveDir: string;
+              pluginData?: unknown;
+            }) => Promise<unknown>,
+          ): void;
+          resolve(
+            path: string,
+            options: Record<string, unknown>,
+          ): Promise<{ errors: readonly unknown[] } & Record<string, unknown>>;
+        }) {
+          const probe = Symbol('probe');
+          build.onResolve({ filter: /^[^./]/ }, async (args) => {
+            if (args.pluginData === probe || args.path.startsWith('node:')) {
+              return undefined;
+            }
+            const resolved = await build.resolve(args.path, {
+              kind: args.kind,
+              importer: args.importer,
+              resolveDir: args.resolveDir,
+              pluginData: probe,
+            });
+            if (resolved.errors.length > 0) {
+              return { path: args.path, external: true };
+            }
+            return {
+              path: resolved.path,
+              external: resolved.external,
+              namespace: resolved.namespace,
+              sideEffects: resolved.sideEffects,
+              suffix: resolved.suffix,
+              pluginData: resolved.pluginData,
+            };
+          });
+        },
+      },
+    ],
+  });
+  if (result.metafile === undefined) {
+    throw new Error('esbuild returned no metafile');
+  }
+  recipe.writeWorkerBundleManifest({
+    metafile: result.metafile,
+    outdir: request.outdir,
+    packageRoot: request.packageDir,
+    appShellVersion: request.appShellVersion,
+    esbuildVersion: esbuild.version,
+    cwd: request.packageDir,
+  });
+  return { esbuildVersion: esbuild.version };
+}
+
 export interface CreateBundleSeamsOptions {
   readonly fs?: TreeFs;
   readonly env?: Readonly<Record<string, string | undefined>>;
@@ -415,6 +537,12 @@ export interface CreateBundleSeamsOptions {
   readonly sourceDateEpoch?: number;
   readonly onStage?: BundleSeams['onStage'];
   readonly nodeArchiveTransfer?: NodeArchiveTransfer;
+  /**
+   * Loads the pinned esbuild of the BUILD tooling (`@happyvertical/smrt-cli`
+   * passes its own). Needed only by a product with `workerBundle` on; this
+   * package never depends on esbuild, so it never reaches a `--prod` tree.
+   */
+  readonly loadEsbuild?: () => Promise<EsbuildLike>;
 }
 
 /** The production seams: real filesystem, pnpm, nodejs.org and processes. */
@@ -446,6 +574,21 @@ export function createBundleSeams(
           : { nodeArchiveTransfer: options.nodeArchiveTransfer }),
       }),
     runPnpm: (request) => pnpm.run(request),
+    ...(options.loadEsbuild === undefined
+      ? {}
+      : {
+          bundleWorker: async (request: WorkerBundleRequest) => {
+            let esbuild: EsbuildLike;
+            try {
+              esbuild = await (
+                options.loadEsbuild as () => Promise<EsbuildLike>
+              )();
+            } catch {
+              throw new BundleError('worker_bundle_tool_missing');
+            }
+            return buildWorkerBundle(esbuild, request);
+          },
+        }),
     pnpmVersion: (childEnv, cwd) => pnpm.version(childEnv, cwd),
     measure: (input) =>
       measureBundle(

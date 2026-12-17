@@ -91,6 +91,21 @@ export interface ReachOptions {
   readonly maxFileBytes?: number;
   /** Stop after this many files. Default 100 000. */
   readonly maxFiles?: number;
+  /**
+   * More load-time roots beside `entry`, each inside `modulesRoot` (the app
+   * shell's `worker-bundle/app-worker.js`, which a worker thread loads by a
+   * URL no literal names). Files under a root's `dir` use its
+   * `maxFileBytes` instead of the default cap (first-party bundled output).
+   * `lazy` lists more files of the root that are scanned as lazily loaded
+   * even when no edge the lexer sees reaches them (every chunk of a split
+   * bundle, so none ships unscanned).
+   */
+  readonly extraRoots?: readonly {
+    readonly entry: string;
+    readonly dir: string;
+    readonly maxFileBytes: number;
+    readonly lazy?: readonly string[];
+  }[];
 }
 
 export interface ReachReport extends ImportScanReport {
@@ -320,7 +335,11 @@ export async function scanReachable(
   const fs = options.fs ?? nodeTreeFs;
   const platform = options.platform ?? process.platform;
   const flavor = platform === 'win32' ? win32 : posix;
-  const maxFileBytes = options.maxFileBytes ?? 8 * 1024 * 1024;
+  const defaultMaxFileBytes = options.maxFileBytes ?? 8 * 1024 * 1024;
+  const extraRoots = options.extraRoots ?? [];
+  const maxFileBytesOf = (path: string): number =>
+    extraRoots.find((root) => isContained(root.dir, path, platform))
+      ?.maxFileBytes ?? defaultMaxFileBytes;
   const maxFiles = options.maxFiles ?? 100_000;
   const acknowledgedList = options.acknowledged ?? [];
 
@@ -486,7 +505,7 @@ export async function scanReachable(
     let text: string;
     try {
       text = Buffer.from(
-        await readRegularFile(path, maxFileBytes, { fs }),
+        await readRegularFile(path, maxFileBytesOf(path), { fs }),
       ).toString('utf8');
     } catch {
       unscanned.push(info.display);
@@ -606,9 +625,16 @@ export async function scanReachable(
   /** Breadth-first walk; `follow` decides which edges are traversed. */
   const walk = async (
     follow: (edge: Edge) => boolean,
+    lazySeeds: readonly string[] = [],
   ): Promise<Map<string, Parsed>> => {
     const reached = new Map<string, Parsed>();
-    const queue = [options.entry];
+    const queue = [
+      ...new Set([
+        options.entry,
+        ...extraRoots.map((root) => root.entry),
+        ...lazySeeds,
+      ]),
+    ];
     const queued = new Set(queue);
     for (let index = 0; index < queue.length; index += 1) {
       const path = queue[index] as string;
@@ -634,7 +660,10 @@ export async function scanReachable(
 
   // Load-time reachability first, then everything that could load.
   const loadTime = await walk((edge) => edge.ref.kind === 'static');
-  const everything = await walk(() => true);
+  const everything = await walk(
+    () => true,
+    extraRoots.flatMap((root) => root.lazy ?? []),
+  );
 
   const staticFindings: ImportFinding[] = [];
   const dynamicFindings: ImportFinding[] = [];

@@ -70,6 +70,7 @@ export const BUNDLE_STAGES = [
   'normalize',
   'segment',
   'prune_copy',
+  'worker_bundle',
   'scan',
   'bridge',
   'node',
@@ -92,6 +93,11 @@ const OWN_CODES = {
   bridge_config_missing:
     'The product configuration has no bridge section (envPrefix and mcpPath)',
   entry_missing: 'The sidecar entry script is not in the build output',
+  worker_bundle_input_missing:
+    'The worker bundle needs the app shell package, its compiled worker and its bundle recipe in the bundle',
+  // usage
+  worker_bundle_tool_missing:
+    'The worker bundle needs esbuild from the build tooling (@happyvertical/smrt-cli), which is not available',
   // provenance
   lockfile_drift:
     'pnpm-lock.yaml does not match package.json, so the frozen install was refused',
@@ -101,6 +107,12 @@ const OWN_CODES = {
   // verification
   bridge_not_self_contained:
     'The bridge file imports something other than Node built-in modules',
+  worker_bundle_recipe_not_self_contained:
+    'The worker bundle recipe imports something other than Node built-in modules',
+  worker_bundle_invalid_output:
+    'The worker bundle holds a file that is not JavaScript or its manifest, or its manifest does not match it',
+  worker_bundle_unscanned:
+    'A worker bundle file could not be scanned for imports',
   build_step_required:
     'An installed package needs a build step and ships no prebuilt binary',
   manifest_round_trip:
@@ -111,8 +123,10 @@ const OWN_CODES = {
     'A process started by the measured sidecar was still running after it was stopped',
   // budget
   size_budget_exceeded: 'The installed size is above the configured budget',
+  worker_bundle_too_large: 'The worker bundle is above its size ceiling',
   // child_failed
   pnpm_failed: 'pnpm install failed',
+  worker_bundle_failed: 'Building the worker bundle failed',
   smoke_start_failed:
     'The bundled sidecar did not answer its health route in time',
   // internal
@@ -127,16 +141,23 @@ const OWN_CATEGORY: Record<OwnCodeName, BundleErrorCategory> = {
   bridge_missing: 'invalid_input',
   bridge_config_missing: 'invalid_input',
   entry_missing: 'invalid_input',
+  worker_bundle_input_missing: 'invalid_input',
+  worker_bundle_tool_missing: 'usage',
   lockfile_drift: 'provenance',
   integrity_failure: 'provenance',
   lockfile_non_registry: 'provenance',
   bridge_not_self_contained: 'verification',
+  worker_bundle_recipe_not_self_contained: 'verification',
+  worker_bundle_invalid_output: 'verification',
+  worker_bundle_unscanned: 'verification',
   build_step_required: 'verification',
   manifest_round_trip: 'verification',
   bundle_changed_while_measuring: 'verification',
   measured_process_survived: 'verification',
   size_budget_exceeded: 'budget',
+  worker_bundle_too_large: 'budget',
   pnpm_failed: 'child_failed',
+  worker_bundle_failed: 'child_failed',
   smoke_start_failed: 'child_failed',
   report_invalid: 'internal',
   internal: 'internal',
