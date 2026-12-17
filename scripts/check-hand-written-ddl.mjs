@@ -69,6 +69,10 @@ export const RUNTIME_MANAGED_SCHEMA_PATHS = Object.keys(RUNTIME_MANAGED_OPENERS)
  */
 export const RUNTIME_MANAGED_DIALECT_PATHS = [
   [
+    'packages/app-shell/src/engine/db/document-issuance.ts',
+    "the runtime-owned app document origin, official number and immutable issue ledgers, installed beside generated records on SQLite and PostgreSQL",
+  ],
+  [
     'packages/app-shell/src/engine/db/sqlite-dialect.ts',
     "the engine's SQLite statements for the runtime-managed app database",
   ],

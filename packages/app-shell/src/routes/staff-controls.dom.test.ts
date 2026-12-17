@@ -2,9 +2,9 @@
 // record routes still decide; this hides what they would refuse.
 import { mount, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import RecordList from '../lib/components/RecordList.svelte';
 import type { Description, RecordRow } from '../lib/ui/types.ts';
 import { description } from '../test/draft-fixtures.ts';
+import ListPage from './m/[model]/+page.svelte';
 import RecordPage from './m/[model]/[id]/+page.svelte';
 import NewPage from './m/[model]/new/+page.svelte';
 
@@ -44,15 +44,16 @@ function app(
   }
   return d;
 }
-const hasButton = (label: string) =>
-  [...container.querySelectorAll('button')].some((b) =>
-    (b.textContent ?? '').trim().startsWith(label),
-  );
+const edit = () => container.querySelector('a[aria-label="Edit Ada"]');
+const remove = () => container.querySelector('button[aria-label="Delete Ada"]');
+const create = () => container.querySelector('a[href$="/new"]');
 const text = () => container.textContent ?? '';
 const list = (d: Description, rows: RecordRow[] = [row]) => {
-  component = mount(RecordList, {
+  component = mount(ListPage, {
     target: container,
-    props: { model: 'Customer', description: d, rows },
+    props: {
+      data: { model: 'Customer', description: d, rows, references: {} },
+    } as never,
   });
 };
 
@@ -60,38 +61,42 @@ describe('staff controls', () => {
   it('the owner sees New, Edit and Delete', async () => {
     list(app(false));
     await tick();
-    expect(text()).toContain('Edit');
-    expect(hasButton('Delete')).toBe(true);
+    expect(edit()).not.toBeNull();
+    expect(remove()).not.toBeNull();
+    expect(create()).not.toBeNull();
   });
 
   it('read-only staff see no Edit, Delete or New', async () => {
     list(app(true, { read: true, create: false, update: false }));
     await tick();
     expect(text()).toContain('Ada');
-    expect(text()).not.toContain('Edit');
-    expect(hasButton('Delete')).toBe(false);
+    expect(edit()).toBeNull();
+    expect(remove()).toBeNull();
+    expect(create()).toBeNull();
     unmount(component);
     list(app(true, { read: true, create: false, update: false }), []);
     await tick();
-    expect(text()).not.toContain('New customer');
+    expect(create()).toBeNull();
   });
 
   it('staff with create and update see Edit and New, never Delete', async () => {
     const d = app(true, { read: true, create: true, update: true });
     list(d);
     await tick();
-    expect(text()).toContain('Edit');
-    expect(hasButton('Delete')).toBe(false);
+    expect(edit()).not.toBeNull();
+    expect(remove()).toBeNull();
     unmount(component);
     list(d, []);
     await tick();
-    expect(text()).toContain('New customer');
+    expect(create()).not.toBeNull();
   });
 
   it('a staff description with no entry for the model is closed', async () => {
     list(app(true));
     await tick();
-    expect(text()).not.toContain('Edit');
+    expect(edit()).toBeNull();
+    expect(remove()).toBeNull();
+    expect(create()).toBeNull();
   });
 
   it('the record page has no Edit or Delete for read-only staff', async () => {

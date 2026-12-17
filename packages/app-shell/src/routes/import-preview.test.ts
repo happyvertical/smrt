@@ -181,6 +181,124 @@ it('refuses anonymous, non-owner and wrong-tenant readers before consulting an i
   expect((await read('?table=orders', h.member)).status).toBe(403);
   expect((await read('?table=orders', h.stranger)).status).toBe(403);
 });
+
+it('previews only the proven canonical Sales and Sale Items of the current owner draft', async () => {
+  await startDraft('Workbook', h.owner);
+  const host = await hostFor('draft');
+  const caller = () => hostOwner(host);
+  const money = { currency: 'CAD', scale: 2 };
+  const amount = { type: 'money', money } as const;
+  const text = { type: 'text' } as const;
+  const whole = { type: 'integer' } as const;
+  const execute = (command: Parameters<typeof host.execute>[1]) =>
+    host.execute(caller(), command, { author: 'test' });
+  await execute({
+    type: 'defineModel',
+    name: 'Stock',
+    titleField: 'name',
+    fields: { name: text, onHand: whole },
+  });
+  await execute({
+    type: 'defineModel',
+    name: 'Sale',
+    titleField: 'name',
+    fields: { name: text, gross: amount, request: text, workbookRow: whole },
+  });
+  const ref = (model: string) =>
+    ({ type: 'reference', ref: model, required: true }) as const;
+  await execute({
+    type: 'defineModel',
+    name: 'SaleItem',
+    fields: {
+      sale: ref('Sale'),
+      product: ref('Stock'),
+      quantity: whole,
+      unitPrice: amount,
+      workbookRow: whole,
+    },
+  });
+  const product = await host.create(caller(), 'Stock', {
+    name: 'Pear',
+    onHand: 9,
+  });
+  const sale = await host.create(caller(), 'Sale', {
+    name: 'Receipt 1',
+    workbookRow: 3,
+  });
+  await host.create(caller(), 'SaleItem', {
+    sale: sale.id,
+    product: product.id,
+    quantity: 1,
+    unitPrice: 250,
+    workbookRow: 3,
+  });
+  await execute({ type: 'hideField', model: 'Sale', field: 'request' });
+  await execute({
+    type: 'defineSalePosting',
+    definition: {
+      sale: { model: 'Sale', gross: 'gross', request: 'request' },
+      line: {
+        model: 'SaleItem',
+        sale: 'sale',
+        product: 'product',
+        quantity: 'quantity',
+        unitPrice: 'unitPrice',
+      },
+      stock: { model: 'Stock', onHand: 'onHand' },
+    },
+  });
+  saved.current = {
+    id: 'run',
+    draftId: (await getDraftSlot())!.id,
+    status: 'review',
+    state: 'done',
+    step: 'review',
+    stopReason: null,
+    proof: { ok: true } as ImportState['proof'],
+    proposal: {
+      kind: 'salesAndStock',
+      stock: { table: 'stock', onHand: 'on_hand', rows: 1 },
+      history: {
+        table: 'lines',
+        product: 'product',
+        quantity: 'quantity',
+        unitPrice: 'unit_price',
+        total: 'total',
+        rows: 1,
+        revenue: 250,
+      },
+      money,
+      saleModel: 'Sale',
+      lineModel: 'SaleItem',
+      unifiedSales: {
+        sales: 1,
+        items: 1,
+        grouping: 'rows',
+        sourceTables: ['lines'],
+      },
+    },
+  };
+  const receivedSale = await read('?table=%40sales');
+  expect(receivedSale.status).toBe(200);
+  expect(await receivedSale.json()).toMatchObject({
+    records: [{ name: 'Receipt 1', gross: null }],
+    fields: expect.arrayContaining([
+      { key: 'gross', label: 'gross', type: 'money', money },
+    ]),
+  });
+  const receivedItems = await read('?table=%40sale-items');
+  expect(receivedItems.status).toBe(200);
+  const data = await receivedItems.json();
+  expect(data.records[0]).toMatchObject({ quantity: 1, unitPrice: 250 });
+  expect(data.records[0]).not.toHaveProperty('workbookRow');
+  expect(Object.values(data.labels)).toEqual([
+    { sale: 'Receipt 1', product: 'Pear' },
+  ]);
+  expect((await read('?table=%40sales', h.member)).status).toBe(403);
+  expect((await read('?table=Stock')).status).toBe(404);
+  saved.current.proposal!.saleModel = 'Stock';
+  expect((await read('?table=%40sales')).status).toBe(409);
+});
 it('plainly refuses when no import is ready, even if another draft exists', async () => {
   expect(await (await read('?table=orders')).json()).toEqual({
     error: 'There is no workbook import ready to review.',

@@ -90,8 +90,12 @@ it('lists reports and sends structural changes to the explicit draft', async () 
   });
   await tick();
   expect(container.querySelector('a[href="/reports/sales"]')).toBeTruthy();
+  container
+    .querySelector<HTMLButtonElement>('button[aria-haspopup="dialog"]')
+    ?.click();
+  await tick();
   [...container.querySelectorAll('button')]
-    .find((b) => b.textContent === 'Rename')
+    .find((b) => b.textContent?.trim() === 'Rename')
     ?.click();
   await tick();
   container
@@ -126,6 +130,12 @@ it('names rename and remove actions by each report title', async () => {
   });
   await tick();
   for (const title of ['Sales by customer', 'Outstanding invoices']) {
+    const trigger = container.querySelector<HTMLButtonElement>(
+      `button[aria-label="Actions for ${title}"]`,
+    );
+    expect(trigger).toBeTruthy();
+    trigger?.click();
+    await tick();
     expect(
       container.querySelector(`button[aria-label="Rename ${title}"]`),
     ).toBeTruthy();

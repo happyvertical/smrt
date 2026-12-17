@@ -422,6 +422,7 @@ export async function requestRecordDelete(
   const caller = authorCaller(owner, host);
   const record = await host.get(caller, model, id); // 404s for a missing record
   if (target === 'draft') return host.remove(caller, model, id);
+  await host.checkRecordDelete(caller, model, id);
   return requestApproval(
     { kind: 'record-delete', model, id },
     {

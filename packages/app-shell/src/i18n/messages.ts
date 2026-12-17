@@ -1,9 +1,402 @@
 import { defineMessages } from '@happyvertical/smrt-ui/i18n/server';
 export const M = defineMessages({
+  'app_shell.business_settings.title': 'Business settings',
+  'app_shell.business_settings.description':
+    'Choose the details and policies to use on new documents.',
+  'app_shell.business_settings.organizationName': 'Business name',
+  'app_shell.business_settings.organizationAddress': 'Business address',
+  'app_shell.business_settings.contactEmail': 'Business email',
+  'app_shell.business_settings.invoiceTerms': 'Invoice payment terms',
+  'app_shell.business_settings.invoiceDueDays':
+    'Days until invoice payment is due',
+  'app_shell.business_settings.invoiceTax': 'Invoice tax policy',
+  'app_shell.business_settings.invoiceNumbering': 'Invoice numbering',
+  'app_shell.business_settings.purchaseOrderNumbering':
+    'Purchase order numbering',
+  'app_shell.business_settings.explicit_no_tax': 'No tax applies',
+  'app_shell.business_settings.explicit_tax_rate': 'Apply a set tax rate',
+  'app_shell.business_settings.tax_percent': 'Tax rate (%)',
+  'app_shell.business_settings.prefix': 'Prefix',
+  'app_shell.business_settings.include_year': 'Include the issue year',
+  'app_shell.business_settings.padding': 'Number of digits',
+  'app_shell.business_settings.start': 'First number',
+  'app_shell.business_settings.manual': 'Allow the owner to enter a number',
+  'app_shell.business_settings.deferred': 'Decide later',
+  'app_shell.business_settings.confirmed': 'Previously confirmed',
+  'app_shell.business_settings.workbook_suggestion':
+    'Workbook suggestion: {value} ({sheet}, {cell})',
+  'app_shell.business_settings.use_workbook_suggestion':
+    'Use workbook suggestion for {field}',
+  'app_shell.business_settings.workbook_title': 'Confirm business details',
+  'app_shell.business_settings.workbook_description':
+    'These details will be available on future documents. Applying the workbook saves them with the app.',
+  'app_shell.business_settings.workbook_blocker':
+    'Confirm business details in the workbook review before applying.',
+  'app_shell.business_settings.workbook_required':
+    'Enter the business details required by this workbook.',
+  'app_shell.business_settings.settings_changed':
+    'Business settings changed. Review the current settings and try again.',
+  'app_shell.business_settings.settings_invalid':
+    'Enter valid business settings to review.',
+  'app_shell.business_settings.submit_confirmation': 'Confirm details',
+  'app_shell.business_settings.submit_review': 'Review business settings',
+  'app_shell.business_settings.summary': 'Change business settings',
+  'app_shell.business_settings.set_policy': 'Set numbering policy',
+  'app_shell.invoice_preparation.save': 'Save draft invoice',
+  'app_shell.invoice_preparation.saving': 'Saving draft…',
+  'app_shell.invoice_preparation.destination': 'Invoice list',
+  'app_shell.invoice_preparation.no_customer_link':
+    'Keep the buyer name from the sale',
+  'app_shell.invoice_preparation.tax_basis':
+    'Business tax default, {rate} of the item subtotal',
+  'app_shell.invoice_preparation.save_failed':
+    'The draft could not be saved. Try again.',
+  'app_shell.invoice_preparation.existing':
+    'This sale already has an invoice in this list.',
+  'app_shell.invoice_preparation.recovered':
+    'An invoice was already saved. Your entries are still here if you want another draft.',
+  'app_shell.invoice_preparation.open_existing': 'Open existing invoice',
+  'app_shell.invoice_preparation.create_another': 'Create another draft',
+  'app_shell.invoice_preparation.origin_removed':
+    'The previous invoice was removed. Review these details before saving a replacement.',
+  'app_shell.invoice_preparation.save_stale':
+    'The draft details changed. Reload the page and review them again.',
+  'app_shell.invoice_preparation.review_saved':
+    'Review the buyer, billing address, business details, dates and payment terms before saving. The draft uses the sale’s recorded items and prices.',
+  'app_shell.transaction_print.preview': 'Print preview',
+  'app_shell.transaction_print.back': 'Back to record',
+  'app_shell.transaction_print.action': 'Print or save PDF',
+  'app_shell.transaction_print.paper': 'Paper size',
+  'app_shell.transaction_print.a4': 'A4',
+  'app_shell.transaction_print.letter': 'Letter',
+  'app_shell.transaction_print.unavailable': 'Transaction unavailable.',
+  'app_shell.transaction_print.blocked': 'This document is not ready to print',
+  'app_shell.transaction_print.browser_failure':
+    'This window could not open a print dialog. Use a supported browser signed in to the app.',
+  'app_shell.transaction_print.native_action':
+    'Use File → Print (⌘P) if available in your desktop app.',
+  'app_shell.transaction_print.sale': 'Sale summary',
+  'app_shell.transaction_print.order': 'Order',
+  'app_shell.transaction_print.invoice': 'Draft invoice',
+  'app_shell.transaction_print.issued-invoice': 'Invoice',
+  'app_shell.transaction_print.issued-purchase-order': 'Purchase order',
+  'app_shell.transaction_print.purchase-order': 'Draft purchase order',
+  'app_shell.transaction_print.sale_note': 'Sale record · Payment unverified',
+  'app_shell.transaction_print.order_note': 'Order record · Payment unverified',
+  'app_shell.transaction_print.archived': 'Archived record',
+  'app_shell.transaction_print.reference': 'Reference',
+  'app_shell.transaction_print.date': 'Date',
+  'app_shell.transaction_print.from': 'From',
+  'app_shell.transaction_print.to': 'To',
+  'app_shell.transaction_print.buyer': 'Buyer',
+  'app_shell.transaction_print.supplier': 'Supplier',
+  'app_shell.transaction_print.status': 'Record status',
+  'app_shell.transaction_print.due': 'Due date',
+  'app_shell.transaction_print.delivery': 'Delivery date',
+  'app_shell.transaction_print.terms': 'Terms',
+  'app_shell.transaction_print.missing': 'Not recorded',
+  'app_shell.transaction_print.description': 'Description',
+  'app_shell.transaction_print.lines': 'Transaction items',
+  'app_shell.transaction_print.quantity': 'Quantity',
+  'app_shell.transaction_print.unit_price': 'Unit price',
+  'app_shell.transaction_print.amount': 'Amount',
+  'app_shell.transaction_print.subtotal': 'Subtotal',
+  'app_shell.transaction_print.tax': 'Tax',
+  'app_shell.transaction_print.discount': 'Discount',
+  'app_shell.transaction_print.total': 'Total',
+  'app_shell.transaction_print.lines-unavailable':
+    'The complete set of items is unavailable to your account.',
+  'app_shell.transaction_print.too-many-lines':
+    'This transaction exceeds the print limit for items.',
+  'app_shell.transaction_print.no-lines': 'Add the items to the record.',
+  'app_shell.transaction_print.missing-line-details':
+    'Some items are missing descriptions or quantities.',
+  'app_shell.transaction_print.missing-amounts':
+    'Some items are missing valid amounts.',
+  'app_shell.transaction_print.currency-unavailable':
+    'The currency is missing or ambiguous.',
+  'app_shell.transaction_print.total-unavailable':
+    'The record has no verified total.',
+  'app_shell.transaction_print.totals-mismatch':
+    'The recorded total and item amounts do not reconcile.',
+  'app_shell.transaction_print.missing-header-details':
+    'The record needs the parties, date and reference.',
+  'app_shell.workbook_design.title': 'Proposed app',
+  'app_shell.workbook_design.keep_history_rows':
+    'Keep historical rows separate',
+  'app_shell.workbook_design.currency_missing':
+    'Add an explicit currency code, such as (CAD) or (USD), to the sales price or amount header, or use a cell format with the currency code. Upload the corrected file. Your current workbook is saved.',
+  'app_shell.workbook_design.currency_conflict':
+    'The workbook gives conflicting currencies for amounts used together. Correct the codes in the currency columns, amount headers, or cell formats, then upload the corrected file.',
+  'app_shell.workbook_design.currency_required':
+    'The workbook needs a currency code for these amounts. Enter the currency the amounts are already in to continue with your saved workbook.',
+  'app_shell.workbook_design.currency_label': 'Workbook currency code',
+  'app_shell.workbook_design.currency_help':
+    'Enter a three-letter code, such as CAD, to label the selected workbook amounts as entered.',
+  'app_shell.workbook_design.currency_question':
+    'What currency is in your workbook?',
+  'app_shell.workbook_design.currency_submit': 'Confirm currency',
+  'app_shell.workbook_design.sale_setup_title': 'Set up sales',
+  'app_shell.workbook_design.sale_setup_help':
+    'Each workbook sales line is preserved individually. Opening stock comes from your workbook. After you review and apply the proposal, posting a new sale deducts its items from stock.',
+  'app_shell.workbook_design.sale_setup_pair': 'Sales and stock tables',
+  'app_shell.workbook_design.sale_setup_pair_name': '{source} with {target}',
+  'app_shell.workbook_design.sale_setup_pick_pair':
+    'Choose sales and stock tables',
+  'app_shell.workbook_design.sale_setup_balance': 'Current stock column',
+  'app_shell.workbook_design.sale_setup_pick_balance': 'Choose a column',
+  'app_shell.workbook_design.sale_setup_submit': 'Rebuild with sales',
+  'app_shell.workbook_design.invalid_format':
+    'The assistant returned a response the import could not read.',
+  'app_shell.workbook_design.unsupported_source':
+    'The import could not use the workbook data named in the proposal. Identify the worksheet and columns that belong in the app.',
+  'app_shell.workbook_design.unverified_design':
+    'The import could not verify the proposed app against the workbook. Describe what the workbook tracks and what the app should do.',
+  'app_shell.workbook_design.unverified_tasks':
+    'The import could not verify that a suggested task is supported by the workbook. Describe what you do day to day and which sheet or columns you use.',
+  'app_shell.workbook_design.unverified_binding':
+    'The import could not verify how the proposed app maps to the workbook. Name the sheets and columns that should supply the records and links.',
+  'app_shell.workbook_design.clarification_label': 'Clarify what you need',
+  'app_shell.workbook_design.clarification_help':
+    'Your workbook is saved. Tell the assistant what you need, using worksheet or column names where helpful.',
+  'app_shell.workbook_design.clarification_submit': 'Plan with clarification',
+  'app_shell.workbook_design.operation_choices': 'Tasks you can add',
+  'app_shell.workbook_design.operation_help':
+    'Choose a task to rebuild the proposal for review.',
+  'app_shell.workbook_design.operation_sale': 'Record a sale',
+  'app_shell.workbook_design.operation_sale_sources':
+    'Set up future sales using {source} and {target}.',
+  'app_shell.workbook_design.operation_related': 'Add {source} to {target}',
+  'app_shell.workbook_design.revising': 'Rebuilding the proposal…',
+  'app_shell.workbook_design.designing': 'Designing your app',
+  'app_shell.workbook_design.binding': 'Mapping workbook data',
+  'app_shell.workbook_design.previous':
+    'This is your previous proposal. The revised app has yet to pass its checks.',
+  'app_shell.workbook_design.activities': 'What the assistant understood',
+  'app_shell.workbook_design.observed': 'From the workbook',
+  'app_shell.workbook_design.inferred': 'Inferred',
+  'app_shell.workbook_design.tasks': 'What you can do',
+  'app_shell.workbook_design.data': 'How your data is organized',
+  'app_shell.workbook_design.visible': 'Shown in navigation',
+  'app_shell.workbook_design.supporting': 'Supporting data',
+  'app_shell.workbook_design.questions': 'Questions to consider',
+  'app_shell.workbook_design.source_captions': 'Worksheet headings',
+  'app_shell.workbook_design.source_captions_help':
+    'These heading cells are above the data tables and will stay outside the import.',
+  'app_shell.workbook_design.receipt_history':
+    'The workbook supports {headers} historical receipts with {lines} items.',
+  'app_shell.workbook_design.revision_label': 'Ask for a revision',
+  'app_shell.workbook_design.revision_help':
+    'Tell the assistant what to change. You can review the rebuilt proposal after it checks the app and the import again.',
+  'app_shell.workbook_design.revision_submit': 'Rebuild proposal',
+  'app_shell.workbook_design.revision_changed':
+    'The proposal changed. Review the latest version, then send your revision again.',
+  'app_shell.workbook_design.revision_failed':
+    'Could not confirm the revision request. Check the import status before trying again.',
+  'app_shell.command_summary.set_app_experience':
+    'Set up Home tasks and navigation',
+  'app_shell.command_summary.remove_transaction':
+    'Remove the transaction view for {modelName}',
+  'app_shell.command_summary.define_transaction':
+    'Set up the transaction view for {modelName}',
+  'app_shell.command_summary.define_transaction_roles':
+    'Set up the transaction view for {modelName} using {lineModel}, linked by {parentField}, with {quantity} and {unitPrice} for line amounts',
+  'app_shell.command_summary.remove_transaction_roles':
+    'Remove the transaction view for {modelName} linked to {lineModel} by {parentField}, using {quantity} and {unitPrice} for line amounts. Keep the saved records.',
+  'app_shell.reducer.removing_transaction': 'Removing a transaction view',
+  'app_shell.document_draft.invoice': 'Draft invoice',
+  'app_shell.document_draft.purchase_order': 'Draft purchase order',
+  'app_shell.invoice_preparation.title': 'Prepare an invoice',
+  'app_shell.invoice_preparation.back_to_sale': 'Back to sale',
+  'app_shell.invoice_preparation.sale_date': 'Sale date',
+  'app_shell.invoice_preparation.sale_customer': 'Sale customer',
+  'app_shell.invoice_preparation.missing': 'Not recorded',
+  'app_shell.invoice_preparation.review_title': 'Invoice details to review',
+  'app_shell.invoice_preparation.review_fields':
+    'Confirm the bill-to customer and address, your business details, invoice number and date, and any payment terms, taxes or discounts that apply.',
+  'app_shell.invoice_preparation.transfer':
+    'Open a draft invoice, enter the confirmed details, then add its lines using the sale above as a reference.',
+  'app_shell.invoice_preparation.add_template':
+    'Add the {template} template from Templates and apply the change to enable invoice drafts.',
+  'app_shell.invoice_preparation.incompatible_currency':
+    'This app has no invoice editor with the sale’s currency and decimal places ({currency}).',
+  'app_shell.invoice_preparation.currency_missing':
+    'This sale has no recorded currency to match to an invoice editor.',
+  'app_shell.invoice_preparation.templates': 'Open templates',
+  'app_shell.invoice_preparation.unavailable':
+    'Open a readable, saved sale with complete item details to prepare an invoice.',
+  'app_shell.invoice_preparation.draft': 'Draft',
+  'app_shell.invoice_preparation.organization': 'Your business',
+  'app_shell.invoice_preparation.organization_address': 'Your business address',
+  'app_shell.invoice_preparation.customer': 'Bill to',
+  'app_shell.invoice_preparation.customer_address': 'Billing address',
+  'app_shell.invoice_preparation.reference': 'Invoice number',
+  'app_shell.invoice_preparation.invoice_date': 'Invoice date',
+  'app_shell.invoice_preparation.due_date': 'Due date',
+  'app_shell.invoice_preparation.terms': 'Payment terms',
+  'app_shell.invoice_preparation.tax': 'Tax',
+  'app_shell.invoice_preparation.discount': 'Discount',
+  'app_shell.invoice_preparation.preview': 'Preview draft invoice',
+  'app_shell.invoice_preparation.edit_draft': 'Edit draft details',
+  'app_shell.invoice_preparation.keep_records': 'Keep an invoice record',
+  'app_shell.invoice_preparation.item_subtotal': 'Subtotal of sale items',
+  'app_shell.invoice_preparation.source_items':
+    'The preview includes all items from this sale at their recorded prices.',
+  'app_shell.invoice_preparation.amount_help':
+    'Enter tax and discount in {currency}, using a period for decimals. Enter zero when you have confirmed that an amount does not apply. The preview shows a total when both are entered.',
+  'app_shell.invoice_preparation.invalid_money':
+    'Use a nonnegative amount with the sale’s decimal places for tax and discount.',
+  'app_shell.invoice_preparation.invalid_date':
+    'Check both dates. The due date must fall on or after the invoice date.',
+  'app_shell.invoice_preparation.unsaved_preview':
+    'Preview details are temporary. Use the invoice editor to keep an app record.',
+  'app_shell.home.other_records': 'Other records',
+  'app_shell.experience.choose_parent':
+    'Choose a record from {model} to continue.',
+  'app_shell.experience.choose_record': 'Choose {record}',
+  'app_shell.sale.add_later': 'Add items later',
+  'app_shell.sale.add_now': 'Add items now',
+  'app_shell.sale.draft_hint':
+    'Save the sale first, then open it to add items and post.',
+  'app_shell.sale.add_item': 'Add item',
+  'app_shell.sale.post': 'Post sale',
+  'app_shell.sale.posting': 'Posting sale…',
+  'app_shell.sale.line': 'Item {number}',
+  'app_shell.sale.remove': 'Remove item',
+  'app_shell.sale.total': 'Sale total',
+  'app_shell.sale.invalid':
+    'Choose a product and enter a positive whole quantity and unit price for every item.',
+  'app_shell.sale.retry':
+    'The app could not confirm the result. Try again to check and finish this same sale.',
+  'app_shell.sale.no_stock': 'Add a product to Stock before posting a sale.',
+  'app_shell.sale.stock_limit': 'This picker shows the first {count} products.',
+  'app_shell.sale.posted': 'Posted sale',
+  'app_shell.stock.add_product': 'Add product',
+  'app_shell.stock.workbook_note':
+    'On-hand counts update when you post a sale. Other workbook columns may show values saved at import.',
+  'app_shell.sale.changes_waiting':
+    'Apply or discard waiting changes before posting this sale.',
+  'app_shell.sale.review_changes': 'Review waiting changes',
+  'app_shell.sale.back_to_sale': 'Back to sale',
+  'app_shell.transaction_detail.draft_sale': 'Draft sale',
+  'app_shell.transaction_detail.organization': 'Organization',
+  'app_shell.transaction_detail.address': 'Address',
+  'app_shell.transaction_detail.due_date': 'Due date',
+  'app_shell.transaction_detail.terms': 'Terms',
+  'app_shell.transaction_detail.items': 'Items',
+  'app_shell.transaction_detail.item_unit': 'Item / unit',
+  'app_shell.transaction_detail.quantity': 'Qty',
+  'app_shell.transaction_detail.unit_price': 'Unit price',
+  'app_shell.transaction_detail.amount': 'Amount',
+  'app_shell.transaction_detail.product': 'View product',
+  'app_shell.transaction_detail.product_for': 'View product for {item}',
+  'app_shell.transaction_detail.line': 'View line details',
+  'app_shell.transaction_detail.line_for': 'View line details for {item}',
+  'app_shell.transaction_detail.lines_unavailable': 'Items are unavailable.',
+  'app_shell.transaction_detail.too_many_lines':
+    'There are too many items to show the complete list here.',
+  'app_shell.transaction_detail.no_items': 'No items yet.',
+  'app_shell.transaction_detail.subtotal': 'Subtotal',
+  'app_shell.transaction_detail.discount': 'Discount',
+  'app_shell.transaction_detail.tax': 'Tax',
+  'app_shell.transaction_detail.total': 'Total',
+  'app_shell.transaction_detail.totals_mismatch':
+    'The recorded total differs from the listed amounts.',
+  'app_shell.transaction_detail.meta_posted': 'Posted',
+  'app_shell.transaction_detail.meta_imported': 'Imported',
+  'app_shell.transaction_detail.archived_sale': 'Imported historical sale.',
+  'app_shell.transaction_detail.open_editable_parent':
+    'Open an editable transaction to add an item.',
+  'app_shell.transaction_detail.back': 'Back to {model}',
+  'app_shell.transaction_detail.open_sale': 'Open printable sale summary',
+  'app_shell.transaction_detail.open_invoice': 'Open printable invoice',
+  'app_shell.transaction_detail.open_purchase_order':
+    'Open printable purchase order',
+  'app_shell.transaction_detail.open_order': 'Open printable order',
+  'app_shell.legacy_number.title': 'Review legacy document number',
+  'app_shell.legacy_number.reference': 'Legacy reference',
+  'app_shell.legacy_number.source_date': 'Source date',
+  'app_shell.legacy_number.series': 'Official series',
+  'app_shell.legacy_number.invoice': 'Invoice',
+  'app_shell.legacy_number.purchase_order': 'Purchase order',
+  'app_shell.legacy_number.official_number': 'Official number',
+  'app_shell.legacy_number.reserve_note':
+    'Reserving this number adds it to the official series. The imported document stays unchanged.',
+  'app_shell.legacy_number.reserve': 'Reserve official number',
+  'app_shell.legacy_number.keep': 'Keep as legacy reference',
+  'app_shell.legacy_number.pattern_conflict':
+    'This reference does not match the current numbering pattern.',
+  'app_shell.legacy_number.number_conflict':
+    'This number is already reserved in the official series.',
+  'app_shell.legacy_number.source_conflict':
+    'This record already has a reservation in the official series.',
+  'app_shell.legacy_number.changed':
+    'The record or numbering settings changed. Review the current details before trying again.',
+  'app_shell.legacy_number.invalid':
+    'The confirmation could not be read. Reload the page and try again.',
+  'app_shell.transaction_issue.invoice': 'Issue invoice',
+  'app_shell.transaction_issue.purchase_order': 'Issue purchase order',
+  'app_shell.transaction_issue.back': 'Back to the draft',
+  'app_shell.transaction_issue.explanation':
+    'Issuing assigns the official number and preserves a copy of the document. It does not send the document or record a payment.',
+  'app_shell.transaction_issue.manual_number':
+    'Official number override (optional)',
+  'app_shell.transaction_issue.missing_details':
+    'Confirm the business and counterparty details, line amounts and tax before issuing.',
+  'app_shell.transaction_issue.settings': 'Business settings',
+  'app_shell.transaction_issue.unavailable': 'This draft cannot be issued.',
+  'app_shell.transaction_issue.invalid':
+    'The issuance request was incomplete. Reload the draft and try again.',
+  'app_shell.transaction_issue.retry':
+    'The document could not be issued. Review the current draft, settings and any official number, then try again.',
+  'app_shell.transaction_detail.prepare_invoice': 'Prepare invoice',
+  'app_shell.workbook_sales.title': 'Sales and inventory',
+  'app_shell.workbook_sales.summary':
+    'The app will start with {stock} product stock records and {history} historical sales rows totaling {total}.',
+  'app_shell.workbook_sales.posting':
+    'Historical sales leave the workbook’s stock balances as provided. New sales can include several items and update stock when posted.',
+  'app_shell.workbook_sales.unified_title': 'Sales',
+  'app_shell.workbook_sales.unified_items': 'Sale items',
+  'app_shell.workbook_sales.unified_totals':
+    'Sales imported: {sales} · Sale items imported: {items}',
+  'app_shell.workbook_sales.unified_revenue': 'Imported sales revenue: {total}',
+  'app_shell.workbook_sales.unified_rows':
+    'Each sales row in the workbook becomes one sale with one item.',
+  'app_shell.workbook_sales.unified_customer_date':
+    'Your selected customers are grouped by date. Other rows remain individual sales.',
+  'app_shell.workbook_sales.unified_receipts':
+    'Verified receipt identifiers group workbook rows into sales with their items.',
+  'app_shell.workbook_decisions.history_title': 'Historical sales',
+  'app_shell.workbook_decisions.history_evidence':
+    '{source} has no verified receipt numbers for these rows. Each row starts as a separate sale so distinct purchases stay separate.',
+  'app_shell.workbook_decisions.history_policy':
+    'How should these sales be imported?',
+  'app_shell.workbook_decisions.rows_choice': 'Keep one sale per workbook row',
+  'app_shell.workbook_decisions.group_choice':
+    'Group sales by customer and date',
+  'app_shell.workbook_decisions.rows_preview':
+    'One sale per row: {rows} sales.',
+  'app_shell.workbook_decisions.buyer_column': 'Customer column',
+  'app_shell.workbook_decisions.date_column': 'Sale date column',
+  'app_shell.workbook_decisions.exceptions': 'Customers to group',
+  'app_shell.workbook_decisions.exceptions_help':
+    'Select a customer only if their rows on the same date belong to one order. Leave customers unchecked if their same-day purchases may be separate orders.',
+  'app_shell.workbook_decisions.channel_exceptions':
+    'Rows for {channels} always stay separate because these labels describe sales channels.',
+  'app_shell.workbook_decisions.group_preview':
+    'Projected sales: {sales} · Grouped sales: {groups} · Individual rows: {rows}',
+  'app_shell.workbook_decisions.group_examples': 'Examples from the workbook',
+  'app_shell.workbook_decisions.group_example':
+    '{buyer} · {date} · {items} items',
+  'app_shell.workbook_decisions.update_proposal': 'Update sales proposal',
+  'app_shell.workbook_sales.source_evidence': 'Workbook source evidence',
+  'app_shell.workbook_sales.source_evidence_help':
+    'See the worksheet rows and checks used to prove the imported sales.',
+  'app_shell.record_list.reset_fields': 'Reset fields',
   'app_shell.record_search.field': 'Search field',
   'app_shell.record_search.query': 'Search value',
   'app_shell.record_search.choose': 'Choose a value',
-  'app_shell.record_search.submit': 'Search all records',
+  'app_shell.record_search.submit': 'Search',
   'app_shell.record_search.clear': 'Clear search',
   'app_shell.record_search.browse_limit':
     'Browse shows up to 500 records. Search covers all records you can read.',
@@ -202,7 +595,7 @@ export const M = defineMessages({
   'app_shell.assistant_panel.apply': 'Apply',
   'app_shell.assistant_panel.apply_now': 'Apply now',
   'app_shell.assistant_panel.ask_me_to_build_or_change_something':
-    'Ask me to build or change something',
+    'Ask the assistant',
   'app_shell.assistant_panel.assistant': 'Assistant',
   'app_shell.assistant_panel.conversation': 'Conversation',
   'app_shell.assistant_panel.could_not_apply_try_again':
@@ -304,9 +697,22 @@ export const M = defineMessages({
   'app_shell.layout.see_history': 'See History',
   'app_shell.layout.these_changes_were_different_when_you_last_looked_review_them_then_apply':
     'These changes were different when you last looked. Review them, then Apply.',
-  'app_shell.layout.voice_mode': 'Voice mode',
-  'app_shell.layout.voice_mode_is_not_available_yet':
-    'Voice mode is not available yet',
+  'app_shell.layout.dictate_message': 'Dictate message',
+  'app_shell.layout.local_dictation_unavailable':
+    'Dictation unavailable: on-device recognition is unavailable for this language',
+  'app_shell.layout.dictation_unavailable_browser':
+    'Dictation unavailable: this browser does not support on-device dictation',
+  'app_shell.layout.dictation_unavailable_pack':
+    'Dictation unavailable: an on-device language pack is required',
+  'app_shell.layout.dictation_unavailable_capture':
+    'Dictation unavailable: no microphone could be opened',
+  'app_shell.layout.dictation_unavailable_page':
+    'Dictation unavailable: this page blocks on-device recognition',
+  'app_shell.layout.microphone_access_denied':
+    'Dictation unavailable: microphone access denied',
+  'app_shell.layout.speak_replies': 'Speak replies',
+  'app_shell.layout.local_playback_unavailable':
+    'Speak replies unavailable: no on-device voice for this language',
   'app_shell.limit_notices.could_not_dismiss_try_again':
     'Could not dismiss. Try again.',
   'app_shell.limit_notices.dismiss': 'Dismiss',
@@ -649,7 +1055,23 @@ export const M = defineMessages({
   'app_shell.record_list.ask_to_delete': 'Ask to delete',
   'app_shell.record_list.could_not_delete': 'Could not delete.',
   'app_shell.record_list.delete': 'Delete',
+  'app_shell.record_list.items': 'Items',
+  'app_shell.record_list.more_items': '+ more',
+  'app_shell.record_list.bag_one': '{count} bag',
+  'app_shell.record_list.bag_other': '{count} bags',
+  'app_shell.record_list.bunch_one': '{count} bunch',
+  'app_shell.record_list.bunch_other': '{count} bunches',
+  'app_shell.record_list.dozen_one': '{count} dozen',
+  'app_shell.record_list.dozen_other': '{count} dozen',
+  'app_shell.record_list.head_one': '{count} head',
+  'app_shell.record_list.head_other': '{count} heads',
+  'app_shell.record_list.each_one': '{count} each',
+  'app_shell.record_list.each_other': '{count} each',
+  'app_shell.record_list.more_item_count': '+{count} more',
+  'app_shell.record_search.by_field': 'Search by {field}',
+  'app_shell.record_list.parent_entry': 'Add items from the parent record.',
   'app_shell.record_list.edit': 'Edit',
+  'app_shell.record_list.view': 'View',
   'app_shell.record_list.from_the_draft_your_live_record_stays_unchanged':
     'from the draft? Your live record stays unchanged.',
   'app_shell.record_list.new': 'New',
@@ -1004,6 +1426,48 @@ export const M = defineMessages({
   'app_shell.attention.link': 'Needs attention',
   'app_shell.attention.kind_approval': 'Waiting for your decision',
   'app_shell.attention.kind_change': 'Change waiting to apply',
+  'app_shell.help.context.open': 'Help with this page',
+  'app_shell.help.context.close': 'Close page help',
+  'app_shell.help.context.loading': 'Loading page help…',
+  'app_shell.help.context.unavailable': 'Help for this page is unavailable.',
+  'app_shell.help.context.home':
+    'Choose a task to go straight to the records you need.',
+  'app_shell.help.context.list':
+    'Search or sort the list, then open a record to see its details. Use Fields to choose which columns to show.',
+  'app_shell.help.context.detail':
+    'Review the saved values and any related records on this page. Use Edit when that action is available.',
+  'app_shell.help.context.new':
+    'Fill in the required fields before saving. Check the form for any missing or invalid values.',
+  'app_shell.help.context.reports':
+    'Open a report to see how it summarizes your records.',
+  'app_shell.help.context.report':
+    'This report summarizes records from the source shown below.',
+  'app_shell.help.context.fields': 'Fields',
+  'app_shell.help.context.required': 'Required',
+  'app_shell.help.context.calculated': 'Calculated',
+  'app_shell.help.context.tasks': 'Related tasks',
+  'app_shell.help.context.source': 'Source records',
+  'app_shell.help.context.grouped': 'Grouped by',
+  'app_shell.help.context.summary': 'What it summarizes',
+  'app_shell.help.context.filtered': 'The report applies filters.',
+  'app_shell.help.context.count': 'Count',
+  'app_shell.help.context.count_distinct': 'Distinct count',
+  'app_shell.help.context.sum': 'Sum',
+  'app_shell.help.context.average': 'Average',
+  'app_shell.help.context.minimum': 'Minimum',
+  'app_shell.help.context.maximum': 'Maximum',
+  'app_shell.help.context.bucket.minute': 'By minute',
+  'app_shell.help.context.bucket.hour': 'By hour',
+  'app_shell.help.context.bucket.day': 'By day',
+  'app_shell.help.context.bucket.week': 'By week',
+  'app_shell.help.context.bucket.month': 'By month',
+  'app_shell.help.context.bucket.quarter': 'By quarter',
+  'app_shell.help.context.bucket.year': 'By year',
+  'app_shell.help.context.full_manual': 'Open full manual',
+  'app_shell.help.context.search': 'Search the manual',
+  'app_shell.help.context.search_action': 'Search',
+  'app_shell.help.context.results': 'Manual search results',
+  'app_shell.help.context.no_results': 'No manual sections match that search.',
   'app_shell.help.title': 'Help',
   'app_shell.help.chapters': 'Help chapters',
   'app_shell.help.model': 'On-device model',
@@ -1431,58 +1895,41 @@ export const M = defineMessages({
   'app_shell.reports.by_bucket': ' by {bucket}',
   'app_shell.reports.where': ', where {conditions}',
   'app_shell.import.blank': 'blank',
-  'app_shell.transaction_print.preview': 'Print preview',
-  'app_shell.transaction_print.back': 'Back to record',
-  'app_shell.transaction_print.action': 'Print or save PDF',
-  'app_shell.transaction_print.paper': 'Paper size',
-  'app_shell.transaction_print.a4': 'A4',
-  'app_shell.transaction_print.letter': 'Letter',
-  'app_shell.transaction_print.unavailable': 'Transaction unavailable.',
-  'app_shell.transaction_print.blocked': 'This document is not ready to print',
-  'app_shell.transaction_print.browser_failure':
-    'This window could not open a print dialog. Use a supported browser signed in to the app.',
-  'app_shell.transaction_print.sale': 'Sale summary',
-  'app_shell.transaction_print.order': 'Order',
-  'app_shell.transaction_print.invoice': 'Invoice record',
-  'app_shell.transaction_print.purchase-order': 'Purchase order record',
-  'app_shell.transaction_print.sale_note': 'Sale record · Payment unverified',
-  'app_shell.transaction_print.order_note': 'Order record · Payment unverified',
-  'app_shell.transaction_print.reference': 'Reference',
-  'app_shell.transaction_print.date': 'Date',
-  'app_shell.transaction_print.from': 'From',
-  'app_shell.transaction_print.to': 'To',
-  'app_shell.transaction_print.buyer': 'Buyer',
-  'app_shell.transaction_print.supplier': 'Supplier',
-  'app_shell.transaction_print.status': 'Record status',
-  'app_shell.transaction_print.due': 'Due date',
-  'app_shell.transaction_print.terms': 'Terms',
-  'app_shell.transaction_print.missing': 'Not recorded',
-  'app_shell.transaction_print.description': 'Description',
-  'app_shell.transaction_print.lines': 'Transaction items',
-  'app_shell.transaction_print.quantity': 'Quantity',
-  'app_shell.transaction_print.unit_price': 'Unit price',
-  'app_shell.transaction_print.amount': 'Amount',
-  'app_shell.transaction_print.subtotal': 'Subtotal',
-  'app_shell.transaction_print.tax': 'Tax',
-  'app_shell.transaction_print.discount': 'Discount',
-  'app_shell.transaction_print.total': 'Total',
-  'app_shell.transaction_print.lines-unavailable':
-    'The complete set of items is unavailable to your account.',
-  'app_shell.transaction_print.too-many-lines':
-    'This transaction exceeds the print limit for items.',
-  'app_shell.transaction_print.no-lines': 'Add the items to the record.',
-  'app_shell.transaction_print.missing-line-details':
-    'Some items are missing descriptions or quantities.',
-  'app_shell.transaction_print.missing-amounts':
-    'Some items are missing valid amounts.',
-  'app_shell.transaction_print.currency-unavailable':
-    'The currency is missing or ambiguous.',
-  'app_shell.transaction_print.total-unavailable':
-    'The record has no verified total.',
-  'app_shell.transaction_print.totals-mismatch':
-    'The recorded total and item amounts do not reconcile.',
-  'app_shell.transaction_print.missing-header-details':
-    'The record needs the parties, date and reference.',
+  'app_shell.workbook_refresh.title': 'Refresh workbook sales',
+  'app_shell.workbook_refresh.source': 'Approved workbook',
+  'app_shell.workbook_refresh.source_placeholder': 'Choose a workbook',
+  'app_shell.workbook_refresh.source_label': '{label} ({sheet})',
+  'app_shell.workbook_refresh.updated_workbook': 'Updated workbook',
+  'app_shell.workbook_refresh.append_help':
+    'Keep the original rows in order and add new sales below them.',
+  'app_shell.workbook_refresh.checking': 'Checking workbook…',
+  'app_shell.workbook_refresh.check': 'Check for new sales',
+  'app_shell.workbook_refresh.review_changes': 'Review changes before applying',
+  'app_shell.workbook_refresh.no_sources':
+    'Approved workbook sales imports that support a refresh will appear here.',
+  'app_shell.workbook_refresh.unchanged': 'This workbook has no new sales.',
+  'app_shell.workbook_refresh.failed':
+    'The workbook could not be refreshed. Try again.',
+  'app_shell.workbook_refresh.incompatible':
+    'This workbook does not match the approved import. Keep the source headings, currency and existing rows unchanged, then append new sales rows after them. Review and reconfirm other changes through a new import.',
+  'app_shell.workbook_refresh.late_line':
+    'A new workbook line belongs to a sale already in the app. Review that sale before refreshing.',
+  'app_shell.workbook_refresh.source_unavailable':
+    'That approved workbook is unavailable.',
+  'app_shell.workbook_refresh.changes_waiting':
+    'You have changes waiting. Apply or discard them before refreshing your workbook.',
+  'app_shell.workbook_refresh.upload_too_large':
+    'The workbook exceeds the import limits. Choose a smaller workbook.',
+  'app_shell.workbook_refresh.upload_invalid':
+    'Choose a readable Excel workbook saved as .xlsx.',
+  'app_shell.workbook_refresh.review_summary':
+    '{sales}, {items}, {revenue} in added revenue.',
+  'app_shell.workbook_refresh.change_summary':
+    'Refresh workbook: {sales}, {items}',
+  'app_shell.count.new_workbook_sale_one': '{count} new sale',
+  'app_shell.count.new_workbook_sale_other': '{count} new sales',
+  'app_shell.count.workbook_sale_item_one': '{count} item',
+  'app_shell.count.workbook_sale_item_other': '{count} items',
   'app_shell.transaction_detail.record_fields': 'Record fields',
   'app_shell.transaction_print.invoice_note': 'Issuance and payment unverified',
   'app_shell.transaction_print.purchase_order_note': 'Issuance unverified',

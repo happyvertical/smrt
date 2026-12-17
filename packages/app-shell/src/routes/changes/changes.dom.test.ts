@@ -278,9 +278,15 @@ describe('changes waiting view', () => {
       'fetch',
       vi.fn(async () => json({ id: 'a1', status: 'approved' })),
     );
+    const navigation = Promise.withResolvers<void>();
+    nav.goto.mockReturnValueOnce(navigation.promise);
     await render();
     button('Apply 2 changes')?.click();
     await vi.waitFor(() => expect(nav.goto).toHaveBeenCalled());
+    expect(toast.success).not.toHaveBeenCalled();
+    expect(button('Apply 2 changes')?.disabled).toBe(true);
+    navigation.resolve();
+    await tick();
     expect(calls()[0]).toEqual([
       '/api/shell/changes/apply',
       'POST',

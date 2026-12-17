@@ -13,15 +13,18 @@ import {
   type RuntimeReportSpec,
 } from '@happyvertical/smrt-reports';
 import type { Command } from '../../engine/index.ts';
+import { SALE_POSTING_TOOLS } from '../../engine/tool-definitions.ts';
 import { toolSummary } from '../assistant/tool-summary.ts';
 import { commandSummary } from '../ui/command-summary.ts';
 import { fieldLabel, recordLabel } from '../ui/fields.ts';
 import type { RecordRow } from '../ui/types.ts';
 import { runCommand } from './builder.ts';
+import { readBusinessSettings } from './business-settings.ts';
 import { structureHost } from './changes.ts';
 import { hostFor } from './host.ts';
 import { assertOwner, principalFor } from './owner.ts';
 import { reportFailure } from './report-display.ts';
+import { createPostedSale, postSale } from './sales.ts';
 import type { CallScope } from './target.ts';
 
 function own<T>(
@@ -34,7 +37,9 @@ function own<T>(
 }
 
 function validateArgs(name: string, args: Record<string, unknown>) {
-  const tool = ENGINE_TOOLS.find((tool) => tool.name === name);
+  const tool = [...ENGINE_TOOLS, ...SALE_POSTING_TOOLS].find(
+    (tool) => tool.name === name,
+  );
   if (!tool) throw new EngineError('unknown engine tool');
   if (!args || typeof args !== 'object' || Array.isArray(args))
     throw new EngineError('tool arguments must be an object');
@@ -125,6 +130,9 @@ export async function runEngineTool(
 ) {
   const owner = await assertOwner();
   validateArgs(name, args);
+  if (name === 'app_getbusinesssettings') return readBusinessSettings(owner);
+  if (name === 'app_postsale') return postSale(owner, String(args.id));
+  if (name === 'app_createpostedsale') return createPostedSale(owner, args);
   if (name === 'app_runreport') {
     const host = await hostFor(scope.records);
     const result = await host

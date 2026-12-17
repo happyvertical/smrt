@@ -1,6 +1,11 @@
 // The shared app engine: runs a person's own smrt app from a definition.
 export { authorizeOp } from './authorize.ts';
 export {
+  type BusinessSettings,
+  type BusinessSettingValues,
+  getBusinessSettings,
+} from './business-settings.ts';
+export {
   type BatchBlocker,
   type BatchCheck,
   type BatchCommand,
@@ -36,6 +41,8 @@ export {
 } from './data-migrations.ts';
 export {
   type AppDefinition,
+  type AppExperience,
+  type AppExperienceTask,
   builtInFields,
   coerceValue,
   convertValue,
@@ -62,9 +69,11 @@ export {
   recipeModelFor,
   refuseChanges,
   routeFor,
+  type SalePostingDef,
   type Step,
   snake,
   suggestFieldName,
+  type TransactionBinding,
   tableFor,
   USER_PKG,
   validate,

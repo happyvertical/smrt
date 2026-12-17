@@ -32,6 +32,8 @@ describe('shipped catalog', () => {
     expect(SHIPPED_TEMPLATES.map((t) => t.id)).toEqual([
       'contacts',
       'customers-invoices',
+      'customers-invoices-cad',
+      'supplier-purchase-orders',
       'jobs-quotes',
       'stock-suppliers',
       'appointments',
@@ -49,6 +51,7 @@ describe('shipped catalog', () => {
     expect(invoices.models.map((m) => m.label)).toEqual([
       'Customers',
       'Invoices',
+      'Invoice lines',
     ]);
     expect(invoices.models[1].fields).toContain('Invoice number');
   });
@@ -129,11 +132,23 @@ describe('templateCommands', () => {
   it('defines referenced models first, one defineModel each', () => {
     const entry = SHIPPED_TEMPLATES.find((t) => t.id === 'customers-invoices')!;
     const commands = templateCommands(entry);
-    expect(commands.map((c) => c.type)).toEqual(['defineModel', 'defineModel']);
-    expect(commands.map((c) => (c as { name: string }).name)).toEqual([
-      'Customer',
-      'Invoice',
+    expect(commands.map((c) => c.type)).toEqual([
+      'defineModel',
+      'defineModel',
+      'defineModel',
+      'defineTransaction',
     ]);
+    expect(
+      commands.flatMap((command) =>
+        command.type === 'defineModel' ? [command.name] : [],
+      ),
+    ).toEqual(['Customer', 'Invoice', 'InvoiceLine']);
+    expect(commands.at(-1)).toMatchObject({
+      definition: {
+        kind: 'invoice',
+        lines: { model: 'InvoiceLine', parentField: 'document' },
+      },
+    });
   });
 
   it('adds a reference field afterwards when two models point at each other', () => {

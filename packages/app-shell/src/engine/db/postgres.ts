@@ -145,6 +145,10 @@ export function scopeDatabase<T extends object>(
     const g: Handle = new Proxy(tx, {
       get(target, prop) {
         if (prop === 'client') return token;
+        // A broker savepoint still uses PostgreSQL. Its dialect marker keeps
+        // core's revision check on the PostgreSQL UPDATE path.
+        if (prop === 'url' && options.serverUrl !== undefined)
+          return options.serverUrl;
         if (prop === 'transaction')
           return (cb: (t: Handle) => Promise<unknown>, o?: object) =>
             target.transaction((inner: Handle) => cb(guardTx(inner)), o);

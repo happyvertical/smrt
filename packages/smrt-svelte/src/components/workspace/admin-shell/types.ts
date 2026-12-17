@@ -48,6 +48,8 @@ export interface ShellPanelConfig {
   scope: ShellScope;
   label: string;
   initial: PanelState;
+  /** Default visibility while the panel is still available in Layout settings. */
+  visibleByDefault?: boolean;
   presentation: PanelPresentation;
   hotkey: ShellHotkeyBinding | null;
   collapsedSize: string;

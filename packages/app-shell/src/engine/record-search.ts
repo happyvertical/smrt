@@ -20,6 +20,11 @@ import {
   type SearchRecord,
 } from './record-search-contract.ts';
 
+import {
+  ISSUED_DOCUMENT_STATUS,
+  issuedStatusField,
+} from './transaction-document.ts';
+
 const BATCH = 128;
 const TIME_BUDGET_MS = 5_000;
 const RANK_BUDGET_BYTES = 24 * 1024 * 1024;
@@ -153,7 +158,10 @@ export async function searchModelRecords(
     filters[input.field] = value;
   }
   if (field.type === 'choice') {
-    if (!field.choices?.includes(input.query))
+    const officialStatus =
+      input.query === ISSUED_DOCUMENT_STATUS &&
+      input.field === issuedStatusField(def, model);
+    if (!officialStatus && !field.choices?.includes(input.query))
       throw new AppError('Search requires a listed choice.');
     filters[input.field] = input.query;
   }
@@ -254,7 +262,11 @@ export async function searchModelRecords(
     for (let i = 0; i < ids.length; i += BATCH) {
       checkBudget();
       for (const row of await referenceRows(target, ids.slice(i, i + BATCH))) {
-        const label = displayRecordLabel(targetFields, row);
+        const label = displayRecordLabel(
+          targetFields,
+          row,
+          targetModel?.titleField,
+        );
         rankBudget -= 96 + label.length * 2;
         checkBudget();
         labels.set(row.id, label);

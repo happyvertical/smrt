@@ -100,8 +100,30 @@ it('keeps the list heading, authored labels, count and navigation in the real Sp
   expect(document.title).toBe(modelLabel);
   expect(text('h1')).toBe(modelLabel);
   expect(text('header p')).toBe('1 registro');
-  expect(text('details dt')).toBe(fieldLabel);
-  expect(text('a[href="/m/Category/new?with=customer%3Aaccount.1"]')).toBe(
+  expect(text('th[data-column-id="name"] button > span')).toBe(fieldLabel);
+  const fields = [...target.querySelectorAll<HTMLButtonElement>('button')].find(
+    (button) => button.textContent?.trim() === 'Campos',
+  );
+  expect(fields).toBeDefined();
+  fields?.click();
+  await tick();
+  const fieldControl = [
+    ...target.querySelectorAll<HTMLLabelElement>('[role="dialog"] label'),
+  ].find(
+    (label) =>
+      label.querySelector('[data-smrt-part="label"]')?.textContent ===
+      fieldLabel,
+  );
+  expect(fieldControl).toBeDefined();
+  expect(
+    fieldControl?.querySelector<HTMLInputElement>('input[type="checkbox"]')
+      ?.checked,
+  ).toBe(true);
+  fields?.click();
+  await tick();
+  const create = 'a[href="/m/Category/new?with=customer%3Aaccount.1"]';
+  expect(text(create)).toBe('Añadir');
+  expect(target.querySelector(create)?.getAttribute('aria-label')).toBe(
     'Añadir un registro en Categorías',
   );
   const status = 'p[role="status"][data-smrt-part="status"]';
@@ -121,7 +143,14 @@ it('keeps the list heading, authored labels, count and navigation in the real Sp
 
 it('uses the whole create heading and document title with the existing form controls', async () => {
   const setLocale = await render(ModelCreate, {
-    data: { ...captionData(true), prefill: {}, returnTo: null },
+    data: {
+      ...captionData(true),
+      prefill: {},
+      returnTo: null,
+      inventory: null,
+      addLater: false,
+      canCreate: true,
+    },
   });
   expect(document.title).toBe('Add a record to Categorías');
   expect(text('h1')).toBe(document.title);
@@ -139,7 +168,14 @@ it('uses the whole create heading and document title with the existing form cont
 
 it('uses the model caption in the read-only route without giving staff a create control', async () => {
   const setLocale = await render(ModelCreate, {
-    data: { ...captionData(false), prefill: {}, returnTo: null },
+    data: {
+      ...captionData(false),
+      prefill: {},
+      returnTo: null,
+      inventory: null,
+      addLater: false,
+      canCreate: true,
+    },
   });
   await setLocale('es');
   expect(target.querySelector('form')).toBeNull();

@@ -9,6 +9,8 @@ import { createEngineImportTarget } from '../../engine/import-target.ts';
 import * as changesRoute from '../../routes/api/shell/changes/+server.ts';
 import * as applyRoute from '../../routes/api/shell/changes/apply/+server.ts';
 import { hostOwner } from '../../test/engine-principal.ts';
+import { AppApprovedImportCollection } from '../objects/AppApprovedImport.ts';
+import { AppImportCollection } from '../objects/AppImport.ts';
 import { runCommand } from './builder.ts';
 import {
   changesState,
@@ -62,6 +64,18 @@ async function runAnImport(fixture = h) {
   const proof = await runImport({ ...workbook, target });
   expect(proof.ok).toBe(true);
   await target.seal();
+  // Model an import already waiting when the app upgrades. It has a scoped
+  // workflow row, but predates source digests and approved mapping receipts.
+  const imports = await AppImportCollection.create({ db: fixture.db });
+  const legacy = await imports.create({
+    id: 'one',
+    ownerId: fixture.owner.id,
+    tenantId: fixture.owner.tenantId,
+    draftId: slot.id,
+    status: 'review',
+    stage: 'review',
+  });
+  await legacy.save();
   slot.hold = null;
   return host;
 }
@@ -195,6 +209,10 @@ describe('an import becomes cards grouped by table', () => {
           const live = await getHost();
           expect(await live.countRows(hostOwner(live), 'Orders')).toBe(2);
           expect(await live.countRows(hostOwner(live), 'Customers')).toBe(2);
+          const receipts = await AppApprovedImportCollection.create({
+            db: fixture.db,
+          });
+          expect(await receipts.list()).toEqual([]);
           expect(live.def.models.Orders.fields.workbookLookup.hidden).toBe(
             true,
           );

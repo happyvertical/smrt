@@ -43,7 +43,10 @@ describe('help chapter page', () => {
       ['/help/two', null],
     ]);
     expect(container.querySelector('[id="step"] h2')?.textContent).toBe('Step');
-    expect(container.querySelector('form')).toBeNull();
+    expect(
+      container.querySelector('form[role=search] input')?.getAttribute('name'),
+    ).toBe('q');
+    expect(container.querySelector('form:not([role=search])')).toBeNull();
   });
 });
 

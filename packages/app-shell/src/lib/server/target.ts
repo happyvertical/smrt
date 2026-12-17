@@ -30,6 +30,8 @@ export interface CallScope {
   structure: Target;
   /** Who is calling (the card's source); unset reads as `api`. */
   source?: 'assistant' | 'api';
+  /** The in-app turn can use current page Help and controls its replay. */
+  contextualHelp?: true;
   /**
    * Set only for a comment turn (#5206): the ONE waiting change the turn is
    * about. It adds the `change_revise` tool for that card and withholds the

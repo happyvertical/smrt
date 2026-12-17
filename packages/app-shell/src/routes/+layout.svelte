@@ -1,19 +1,29 @@
 <script lang="ts">
 import { AppShell } from '@happyvertical/smrt-svelte/app';
-import type { ShellNavItem } from '@happyvertical/smrt-svelte/workspace';
+import type {
+  ShellNavItem,
+  WorkspaceAccountMenuItem,
+} from '@happyvertical/smrt-svelte/workspace';
 import { ToastViewport, toaster } from '@happyvertical/smrt-ui';
 import { createI18nContext, setI18nContext } from '@happyvertical/smrt-ui/i18n';
 import { themeScript } from '@happyvertical/smrt-ui/themes';
 import { onMount, setContext, untrack } from 'svelte';
-import { goto, invalidateAll } from '$app/navigation';
+import { beforeNavigate, goto, invalidateAll } from '$app/navigation';
 import { page } from '$app/state';
 import { M as ShellM } from '../i18n/messages.js';
 import '#lib/ui/ui.css';
 import AssistantPanel from '#lib/assistant/AssistantPanel.svelte';
+import {
+  createAssistantVoice,
+  initialVoiceState,
+} from '#lib/assistant/voice.js';
 import AppearanceSync from '#lib/components/AppearanceSync.svelte';
 import AttentionLink from '#lib/components/AttentionLink.svelte';
 import ChangesPill from '#lib/components/ChangesPill.svelte';
+import ContextHelp from '#lib/components/ContextHelp.svelte';
+import { CONTEXT_HELP_CONTROL } from '#lib/components/ContextHelpButton.svelte';
 import LimitNotices from '#lib/components/LimitNotices.svelte';
+import { helpContextForRoute } from '#lib/help.js';
 import { accentStyleTag } from '#lib/ui/accent.js';
 import { ApiError, isLimitRefusal } from '#lib/ui/api.js';
 import { createLocalizedChanges } from '#lib/ui/changes.js';
@@ -70,6 +80,9 @@ $effect(() => {
 });
 
 const live = new LiveUpdates(shellT, () => localeStore.locale);
+const pillChanges = $derived(
+  data.changes?.batchId === live.appliedBatchId ? null : data.changes,
+);
 
 /**
  * The chat reply block's Apply: the owner's own click, on the same digest-pinned
@@ -110,8 +123,11 @@ async function applyFromChat(applyNow: boolean): Promise<void> {
   });
   await invalidateAll();
 }
-// Only the owner's load has them (staff and signed-out visitors have no queue or Help).
+// The owner's layout also has the attention queue and the bundled manual.
 const attention = $derived('attention' in data ? data.attention : null);
+const helpContext = $derived(helpContextForRoute(page.route.id, page.params));
+let contextHelp = $state<ReturnType<typeof ContextHelp>>();
+setContext(CONTEXT_HELP_CONTROL, () => contextHelp?.getControl());
 const hasHelp = $derived('hasHelp' in data && data.hasHelp === true);
 const isStaff = $derived(data.description?.staff === true);
 const isOwner = $derived(data.description !== null && !isStaff);
@@ -130,22 +146,6 @@ const nav: ShellNavItem[] = $derived(
       }))
     : [],
 );
-const printing = $derived(page.route.id === transactionPrintRoute);
-const accountItems = $derived(
-  isOwner
-    ? userMenuItems(data.description?.pendingApprovals ?? 0, {
-        attention: attention
-          ? attention.ok
-            ? attention.count
-            : null
-          : undefined,
-        help: hasHelp,
-      })
-    : [],
-);
-
-// Voice mode is not available yet: nothing in the repository connects speech
-// in or out to the assistant, so the toggle says so instead of looking active.
 // A plugin view has no chat of its own: sidebar and content only. The server
 // says so for the first document load; a framed page says so itself. Once
 // known it stays (a later data refresh does not carry the request header).
@@ -162,12 +162,100 @@ const onboarding = $derived(
 const focused = $derived(
   page.route.id?.startsWith('/setup') || page.route.id?.startsWith('/welcome'),
 );
+const printing = $derived(page.route.id === transactionPrintRoute);
+const accountItems: WorkspaceAccountMenuItem[] = $derived.by(() => {
+  if (!isOwner) return [];
+  const items: WorkspaceAccountMenuItem[] = userMenuItems(
+    data.description?.pendingApprovals ?? 0,
+    {
+      attention: attention
+        ? attention.ok
+          ? attention.count
+          : null
+        : undefined,
+      help: hasHelp,
+    },
+  );
+  if (data.desktopSupportMenu && !data.embedded && !plugin && !focused) {
+    items.push({
+      id: 'desktop-support',
+      href: '/_desktop/support',
+      label: shellT('product_kit.report_problem.report_a_problem'),
+      reload: true,
+    });
+  }
+  return items;
+});
 const showStatusLinks = $derived(isOwner && !plugin && !onboarding);
 const plan = $derived(planLayout({ owner: isOwner && !onboarding, plugin }));
 // The chat column's open/closed choice, kept per owner on this device.
 const openKey = $derived(assistantOpenKey(data.session.user?.id));
 let panelOpen = $state(false);
 let appShell = $state<ReturnType<typeof AppShell>>();
+let assistantDraft = $state('');
+let voice = $state.raw<ReturnType<typeof createAssistantVoice>>();
+let voiceState = $state.raw(initialVoiceState);
+const dictationUnavailableMessages = {
+  browser: ShellM['app_shell.layout.dictation_unavailable_browser'],
+  language: ShellM['app_shell.layout.local_dictation_unavailable'],
+  pack: ShellM['app_shell.layout.dictation_unavailable_pack'],
+  permission: ShellM['app_shell.layout.microphone_access_denied'],
+  capture: ShellM['app_shell.layout.dictation_unavailable_capture'],
+  page: ShellM['app_shell.layout.dictation_unavailable_page'],
+};
+
+$effect(() => {
+  const owner = data.session.user?.id;
+  const locale = localeStore.locale;
+  if (!owner || !plan.voice || printing || focused || isFramed(window)) return;
+  let storage: Storage | undefined;
+  try {
+    storage = window.localStorage;
+  } catch {
+    // Keep this session's controls usable when device storage is blocked.
+  }
+  const preferred = new Intl.Locale(window.navigator.language || locale);
+  const appLocale = new Intl.Locale(locale);
+  const language =
+    !appLocale.region && preferred.language === appLocale.language
+      ? preferred.baseName
+      : locale;
+  const current = createAssistantVoice(
+    window,
+    language,
+    storage,
+    owner,
+    (state) => {
+      voiceState = state;
+    },
+    (text) => {
+      const prefix = assistantDraft.trimEnd();
+      assistantDraft = [prefix, text].filter(Boolean).join(' ').slice(0, 8000);
+    },
+  );
+  voice = current;
+  return () => {
+    current.destroy();
+    voice = undefined;
+    voiceState = initialVoiceState;
+  };
+});
+
+function cancelVoice() {
+  voice?.cancel();
+}
+
+beforeNavigate(cancelVoice);
+onMount(() => {
+  window.addEventListener('pagehide', cancelVoice);
+  return () => window.removeEventListener('pagehide', cancelVoice);
+});
+
+async function signOutWithVoiceStopped() {
+  cancelVoice();
+  await signOut();
+}
+
 let remembered = $state(false);
 $effect(() => {
   const key = openKey;
@@ -215,15 +303,17 @@ onMount(() => {
 
 {#snippet headerEnd()}
   {#if showStatusLinks}<AttentionLink {attention} current={page.url.pathname === '/attention'} />{/if}
-  {#if showStatusLinks}<ChangesPill changes={data.changes} current={page.url.pathname === '/changes'} />{/if}
+  {#if showStatusLinks}<ChangesPill changes={pillChanges} current={page.url.pathname === '/changes'} />{/if}
 {/snippet}
 
 <svelte:head>
+  {#if !printing}
   <!-- The product accent (config): validated hex only, built on the server. -->
   {@html accentStyleTag(data.accentCss)}
   <!-- The look (the owner's choice over the product's default theme), stamped
        before first paint: validated preset and scheme names only. -->
   {@html lookScript}
+  {/if}
 </svelte:head>
 
 {#if printing}
@@ -246,12 +336,19 @@ onMount(() => {
   currentHref={page.url.pathname}
   runtimeDiagnostics={isOwner}
   user={data.session.user}
-  onSignOut={signOut}
+  onSignOut={signOutWithVoiceStopped}
   settingsHref={isOwner ? '/settings' : undefined}
   accountMenu={{ items: accountItems, theme: true }}
   colorSchemeToggle={false}
-  edgeToggles={{ left: true }}
-  config={{ left: { initial: 'collapsed' } }}
+  edgeToggles={{ left: true, bottom: data.hideFooterByDefault }}
+  config={{
+    left: {
+      initial: (data.description?.transactions?.length || data.description?.salePosting)
+        ? 'expanded'
+        : 'collapsed',
+    },
+    bottom: { visibleByDefault: !data.hideFooterByDefault },
+  }}
   sidebarFooterDivider={false}
   phoneTabBar
   chrome={!focused}
@@ -262,9 +359,19 @@ onMount(() => {
   panelToggle={plan.chat ? { label: shellT(ShellM["app_shell.layout.assistant"]) } : false}
   voiceToggle={plan.voice
     ? {
-        label: shellT(ShellM["app_shell.layout.voice_mode"]),
-        state: 'unavailable',
-        unavailableLabel: shellT(ShellM["app_shell.layout.voice_mode_is_not_available_yet"]),
+        label: shellT(ShellM["app_shell.layout.dictate_message"]),
+        state: voiceState.dictation,
+        unavailableLabel: shellT(dictationUnavailableMessages[voiceState.dictationReason]),
+        onpress: () => {
+          if (voiceState.dictation === 'off') appShell?.openPanel();
+          voice?.toggleDictation();
+        },
+        playback: {
+          label: shellT(ShellM["app_shell.layout.speak_replies"]),
+          state: voiceState.playback,
+          unavailableLabel: shellT(ShellM["app_shell.layout.local_playback_unavailable"]),
+          onpress: () => voice?.togglePlayback(),
+        },
       }
     : false}
   slots={showStatusLinks ? { 'leftSidebar.header': headerEnd } : undefined}
@@ -274,10 +381,15 @@ onMount(() => {
   bind:panelOpen
 >
   {#snippet panel({ open })}
-    <AssistantPanel {open} owner={data.session.user} changes={data.changes} definition={data.description ?? undefined} onapply={applyFromChat} />
+    <AssistantPanel {open} bind:draft={assistantDraft} beginVoiceReply={() => voice?.beginReply()} oncancelvoice={cancelVoice} owner={data.session.user} changes={data.changes} definition={data.description ?? undefined} onapply={applyFromChat} />
   {/snippet}
   {#if isOwner && !plugin && !onboarding}<LimitNotices notices={data.limitNotices} />{/if}
   {#if isOwner}<AppearanceSync />{/if}
+  {#if !focused && !plugin && data.description && helpContext && (isOwner || isStaff)}
+    {#key page.url.pathname}
+      <ContextHelp bind:this={contextHelp} context={helpContext} manualAvailable={hasHelp} version={data.description.version} externalTrigger />
+    {/key}
+  {/if}
   {@render children()}
   <!-- Screen readers hear changes made elsewhere (the assistant, another tab). -->
   <div class="smrt-app-shell-layout__sr-only" aria-live="polite" role="status" data-smrt-part="label">{live.announcement}</div>

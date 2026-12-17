@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { hostOwner } from '../../../test/engine-principal.ts';
 import type { TurnEvent } from '../../assistant/events.ts';
 import { ApprovalCollection } from '../../objects/Approval.ts';
+import { AssistantMessageCollection } from '../../objects/AssistantMessage.ts';
 import { listApprovalViews } from '../approvals.ts';
 import { discardChanges, waitingCount } from '../changes.ts';
 import { getHost, getShellDb } from '../host.ts';
@@ -22,10 +23,11 @@ import {
   SubscriptionProviderError,
 } from './config.ts';
 import { holdForUser } from './hold.ts';
-import { call, drive, say, scripted } from './test-helpers.ts';
+import { call, drive, type Step, say, scripted } from './test-helpers.ts';
 import {
   appendMessage,
   createThread,
+  getThread,
   historyFor,
   viewMessages,
 } from './threads.ts';
@@ -728,5 +730,916 @@ describe('the changes block marker', () => {
     expect((await historyFor(thread.id as string)).map((m) => m.role)).toEqual([
       'user',
     ]);
+  });
+});
+
+describe('bounded replies and trusted operation results', () => {
+  beforeAll(async () => {
+    await callTool(h.owner, 'app_definemodel', {
+      name: 'ReceiptCheck',
+      fields: { title: { type: 'text' }, recordedOn: { type: 'date' } },
+    });
+    await applyWaiting(h.owner);
+  });
+  it.each([
+    ['When was the record created?', 'The record was created on March 3.'],
+    ['¿Cuándo se creó el registro?', 'El registro se creó el 3 de marzo.'],
+    [
+      'What changed in the record?',
+      'I changed nothing; the record was last edited on March 3.',
+    ],
+    [
+      '¿Cómo veo el filtro del registro?',
+      'Cambie el filtro para ver el registro.',
+    ],
+    [
+      '¿Cómo guardo el filtro del registro?',
+      'Guarde el archivo para consultar el registro.',
+    ],
+  ])('preserves a read answer from a verified get for %s', async (request, reply) => {
+    const host = await getHost();
+    const record = await host.create(hostOwner(host), 'ReceiptCheck', {
+      title: 'Historical fixture',
+      recordedOn: '2025-03-03',
+    });
+    const out = await drive({
+      principal: h.owner,
+      text: request,
+      model: scripted([
+        () => say('', call('receiptcheck_get', { id: record.id })),
+        (context) => {
+          expect(context.messages.at(-1)?.content).toContain('2025-03-03');
+          return say(reply);
+        },
+      ]).model,
+    });
+    expect(out.events).toContainEqual({ type: 'text', delta: reply });
+    expect(await historyFor(out.threadId)).toContainEqual(
+      expect.objectContaining({ role: 'assistant', content: reply }),
+    );
+  });
+
+  it.each([
+    [
+      'Update the record.',
+      'I updated the record.',
+      'No record change was confirmed.',
+    ],
+    [
+      'Update the record.',
+      'The record was updated.',
+      'No record change was confirmed.',
+    ],
+    [
+      'Update the record.',
+      'Updated the record.',
+      'No record change was confirmed.',
+    ],
+    [
+      'Actualiza el registro.',
+      'El registro se actualizó.',
+      'No se confirmó ningún cambio en los registros.',
+    ],
+    [
+      'Actualiza el registro.',
+      'Se actualizó el registro.',
+      'No se confirmó ningún cambio en los registros.',
+    ],
+    [
+      'When was the record updated?',
+      'I updated the record.',
+      'No record change was confirmed.',
+    ],
+    ['Update the record.', 'I updated it.', 'No record change was confirmed.'],
+    [
+      'Update the record.',
+      'Done — I updated the title.',
+      'No record change was confirmed.',
+    ],
+    [
+      'Update the record.',
+      'I changed its title.',
+      'No record change was confirmed.',
+    ],
+    ['Update the record.', 'All set.', 'No record change was confirmed.'],
+    [
+      'Actualiza el registro.',
+      'Actualicé el registro.',
+      'No se confirmó ningún cambio en los registros.',
+    ],
+    [
+      'Agrega el documento.',
+      'Agregué un documento.',
+      'No se confirmó ningún cambio en los registros.',
+    ],
+    [
+      'Modifica la nota.',
+      'Modifiqué la nota.',
+      'No se confirmó ningún cambio en los registros.',
+    ],
+    [
+      'Reemplaza el valor.',
+      'Reemplacé el valor.',
+      'No se confirmó ningún cambio en los registros.',
+    ],
+    [
+      'When was the record changed?',
+      'Done — I updated it.',
+      'No record change was confirmed.',
+    ],
+    [
+      '¿Cuándo cambió el registro?',
+      'Lo actualicé.',
+      'No se confirmó ningún cambio en los registros.',
+    ],
+    [
+      '¿Puedes registrar cuántas cajas llegaron hoy, en el campo Cantidad recibida?',
+      'Listo.',
+      'No se confirmó ningún cambio en los registros.',
+    ],
+    [
+      '¿Puedes registrar cuánto vendimos y actualizar el total?',
+      'Listo.',
+      'No se confirmó ningún cambio en los registros.',
+    ],
+    [
+      'When was the record changed?',
+      'I updated Acme Corp’s phone.',
+      'No record change was confirmed.',
+    ],
+    [
+      '¿Cuándo cambió el registro?',
+      'Actualicé Acme Corp.',
+      'No se confirmó ningún cambio en los registros.',
+    ],
+    [
+      'When was the record changed?',
+      'I created a summary record.',
+      'No record change was confirmed.',
+    ],
+  ])('does not turn a successful lookup into a write receipt for %s (%s)', async (request, claim, notice) => {
+    const host = await getHost();
+    const record = await host.create(hostOwner(host), 'ReceiptCheck', {
+      title: 'Lookup is read only',
+    });
+    const out = await drive({
+      principal: h.owner,
+      text: request,
+      model: scripted([
+        () => say('', call('receiptcheck_get', { id: record.id })),
+        () => say(claim),
+      ]).model,
+    });
+    expect(out.events.filter((event) => event.type === 'tool_result')).toEqual([
+      expect.objectContaining({ name: 'receiptcheck_get', ok: true }),
+    ]);
+    expect(out.events).toContainEqual({ type: 'text', delta: notice });
+    expect(out.events).not.toContainEqual({ type: 'text', delta: claim });
+    expect(await viewMessages(out.threadId)).toContainEqual(
+      expect.objectContaining({ role: 'assistant', content: notice }),
+    );
+    expect(JSON.stringify(await viewMessages(out.threadId))).not.toContain(
+      claim,
+    );
+    expect(JSON.stringify(await historyFor(out.threadId))).not.toContain(claim);
+  });
+
+  it.each([
+    ['Stone Bridge', 'Update the Stone Bridge record.', true],
+    ['Missing', 'Actualiza el registro Missing.', true],
+    ['', 'Update the Stone Bridge record.', false],
+  ])('asks for a distinguishing detail after an unresolved search for %s', async (query, request, searchOK) => {
+    const host = await getHost();
+    await host.create(hostOwner(host), 'ReceiptCheck', {
+      title: 'Stone Bridge North',
+    });
+    await host.create(hostOwner(host), 'ReceiptCheck', {
+      title: 'Stone Bridge South',
+    });
+    const before = await host.list(hostOwner(host), 'ReceiptCheck');
+    const out = await drive({
+      principal: h.owner,
+      text: request,
+      model: scripted([
+        () => say('', call('receiptcheck_search', { query })),
+        () => say('I changed the record.'),
+      ]).model,
+    });
+    expect(
+      out.events.find((event) => event.type === 'tool_result'),
+    ).toMatchObject({ ok: searchOK });
+    const reply = request.startsWith('Actualiza')
+      ? 'No se confirmó ningún cambio en los registros. ¿Cuál es el nombre exacto del registro u otro dato que lo distinga?'
+      : 'No record change was confirmed. What is the exact record name or another detail that identifies it?';
+    expect(out.events).toContainEqual({ type: 'text', delta: reply });
+    expect(await viewMessages(out.threadId)).toContainEqual(
+      expect.objectContaining({ role: 'assistant', content: reply }),
+    );
+    expect(await host.list(hostOwner(host), 'ReceiptCheck')).toEqual(before);
+  });
+
+  const detailQuestion =
+    'No record change was confirmed. What is the exact record name or another detail that identifies it?';
+
+  it.each([
+    'What else should I update now that I changed the title?',
+    'What should the new title be?',
+  ])('uses a server question about the value after finding the target: %s', async (claim) => {
+    const host = await getHost();
+    const record = await host.create(hostOwner(host), 'ReceiptCheck', {
+      title: 'Original title',
+    });
+    const out = await drive({
+      principal: h.owner,
+      text: 'Update the title.',
+      model: scripted([
+        () => say('', call('receiptcheck_get', { id: record.id })),
+        () => say(claim),
+      ]).model,
+    });
+    expect(out.events).toContainEqual({
+      type: 'text',
+      delta:
+        'No record change was confirmed. What change should I make to that record?',
+    });
+    expect(JSON.stringify(await viewMessages(out.threadId))).not.toContain(
+      claim,
+    );
+    expect(JSON.stringify(await historyFor(out.threadId))).not.toContain(claim);
+  });
+
+  it.each([
+    [
+      'bare detail without a write',
+      'Acme Corp: Denver',
+      'All set.',
+      'unchanged',
+    ],
+    [
+      'bare detail before a verified write',
+      'Acme Corp: Denver',
+      'All set.',
+      'saved',
+    ],
+    ['bare detail before a denial', 'Acme Corp: Denver', 'All set.', 'denied'],
+    [
+      'a new historical read',
+      'When was the record created?',
+      'The record was created on March 3.',
+      'read',
+    ],
+    [
+      'an explicit cancellation',
+      'Never mind.',
+      'Okay, I canceled that request.',
+      'canceled',
+    ],
+    [
+      'a read-looking imperative without a report',
+      'Summarize the record history.',
+      'All set.',
+      'unchanged',
+    ],
+    [
+      'a new Spanish historical question',
+      '¿Cuándo se creó el registro?',
+      'El registro se creó el 3 de marzo.',
+      'read',
+    ],
+    [
+      'a record name that starts with a read verb',
+      'Open Range Ranch',
+      'All set.',
+      'unchanged',
+    ],
+    [
+      'a historical question without a question mark',
+      'When was the record created',
+      'The record was created on March 3.',
+      'read',
+    ],
+    [
+      'a read followed only by a completion acknowledgment',
+      'Can you show me the record history?',
+      'Done.',
+      'unchanged',
+    ],
+    [
+      'a read followed by an unsupported write claim',
+      'Can you show me the record history?',
+      'I updated Open Range Ranch.',
+      'unchanged',
+    ],
+  ])('retains only relevant write intent across %s', async (_, followUp, answer, outcome) => {
+    const host = await getHost();
+    const searching =
+      followUp === 'Open Range Ranch' ? 'Open Range' : 'Acme Corp';
+    const north = await host.create(hostOwner(host), 'ReceiptCheck', {
+      title: followUp === 'Open Range Ranch' ? followUp : 'Acme Corp: Denver',
+      recordedOn: '2025-03-03',
+    });
+    await host.create(hostOwner(host), 'ReceiptCheck', {
+      title: `${searching}, the other one`,
+    });
+    const first = await drive({
+      principal: h.owner,
+      text:
+        outcome === 'denied'
+          ? `Delete the ${searching} record.`
+          : `Update the ${searching} title to Saved title.`,
+      model: scripted([
+        () => say('', call('receiptcheck_search', { query: searching })),
+        () => say(''),
+      ]).model,
+    });
+    expect(first.events).toContainEqual({
+      type: 'text',
+      delta: detailQuestion,
+    });
+    const reloaded = await getThread(h.owner.id, first.threadId);
+    if (!reloaded) throw new Error('The thread could not be reopened.');
+    const steps =
+      outcome === 'canceled'
+        ? []
+        : [() => say('', call('receiptcheck_get', { id: north.id }))];
+    if (outcome === 'saved')
+      steps.push(() =>
+        say(
+          '',
+          call('receiptcheck_update', { id: north.id, title: 'Saved title' }),
+        ),
+      );
+    if (outcome === 'denied')
+      steps.push(() => say('', call('receiptcheck_delete', { id: north.id })));
+    const out = await drive({
+      principal: h.owner,
+      thread: reloaded,
+      text: followUp,
+      model: scripted([...steps, () => say(answer)]).model,
+      hold: async (id) => {
+        await decide(id, false);
+        return { status: 'denied' };
+      },
+    });
+    const expected =
+      outcome === 'saved'
+        ? /^Saved a record/
+        : outcome === 'denied'
+          ? /^Removal .*denied/i
+          : outcome === 'unchanged'
+            ? /^No record change was confirmed\.$/
+            : answer;
+    expect(out.events).toContainEqual({
+      type: 'text',
+      delta:
+        typeof expected === 'string'
+          ? expected
+          : expect.stringMatching(expected),
+    });
+    const current = await host.get(
+      hostOwner(host),
+      'ReceiptCheck',
+      String(north.id),
+    );
+    expect(current?.title).toBe(
+      outcome === 'saved' ? 'Saved title' : north.title,
+    );
+    if (outcome === 'unchanged') {
+      expect(await viewMessages(out.threadId)).toContainEqual(
+        expect.objectContaining({
+          role: 'assistant',
+          content: 'No record change was confirmed.',
+        }),
+      );
+      expect(
+        out.events.filter((event) => event.type === 'tool_result'),
+      ).toEqual([
+        expect.objectContaining({ name: 'receiptcheck_get', ok: true }),
+      ]);
+      expect(JSON.stringify(await viewMessages(out.threadId))).not.toContain(
+        answer,
+      );
+      expect(JSON.stringify(await historyFor(out.threadId))).not.toContain(
+        answer,
+      );
+    }
+  });
+
+  it.each([
+    'get',
+    'search',
+  ] as const)('requires a write receipt after an exact name returned by %s', async (lookup) => {
+    const host = await getHost();
+    const title =
+      lookup === 'get' ? 'Open All Hours LLC' : 'Open All Night LLC';
+    const record = await host.create(hostOwner(host), 'ReceiptCheck', {
+      title,
+    });
+    await host.create(hostOwner(host), 'ReceiptCheck', {
+      title: 'Open All Branches LLC',
+    });
+    const first = await drive({
+      principal: h.owner,
+      text: 'Update the Open All record.',
+      model: scripted([
+        () => say('', call('receiptcheck_search', { query: 'Open All' })),
+        () => say(''),
+      ]).model,
+    });
+    expect(first.events).toContainEqual({
+      type: 'text',
+      delta: detailQuestion,
+    });
+    const thread = await getThread(h.owner.id, first.threadId);
+    if (!thread) throw new Error('The thread could not be reopened.');
+    const claim = 'You’re all set.';
+    const lookupTool = `receiptcheck_${lookup}`;
+    const steps: Step[] = [
+      () =>
+        say(
+          '',
+          call(
+            lookupTool,
+            lookup === 'get' ? { id: record.id } : { query: title },
+          ),
+        ),
+    ];
+    if (lookup === 'search') {
+      steps.push((request) => {
+        expect(
+          JSON.parse(String(request.messages.at(-1)?.content)),
+        ).toMatchObject({
+          total: 1,
+          rows: [{ id: record.id, title }],
+        });
+        return say(
+          '',
+          call('app_runreport', {
+            report: {
+              version: 1,
+              title: 'Record count',
+              source: 'ReceiptCheck',
+              measures: [{ fn: 'count', as: 'total' }],
+            },
+          }),
+        );
+      });
+    }
+    const out = await drive({
+      principal: h.owner,
+      thread,
+      text: title,
+      model: scripted([...steps, () => say(claim)]).model,
+    });
+    const results = out.events.filter((event) => event.type === 'tool_result');
+    expect(results.map(({ name, ok }) => ({ name, ok }))).toEqual(
+      lookup === 'get'
+        ? [{ name: lookupTool, ok: true }]
+        : [
+            { name: lookupTool, ok: true },
+            { name: 'app_runreport', ok: true },
+          ],
+    );
+    expect(out.events).toContainEqual({
+      type: 'text',
+      delta: 'No record change was confirmed.',
+    });
+    expect(JSON.stringify(out.events)).not.toContain(claim);
+    expect(await viewMessages(out.threadId)).toContainEqual(
+      expect.objectContaining({
+        role: 'assistant',
+        content: 'No record change was confirmed.',
+      }),
+    );
+    expect(JSON.stringify(await viewMessages(out.threadId))).not.toContain(
+      claim,
+    );
+    expect(JSON.stringify(await historyFor(out.threadId))).not.toContain(claim);
+    const saved = await host.get(
+      hostOwner(host),
+      'ReceiptCheck',
+      String(record.id),
+    );
+    expect(saved?.title).toBe(record.title);
+  });
+
+  it.each([
+    [
+      'an exact title among multiple rows',
+      'Open the Door Inc',
+      'Open the Door',
+    ],
+    [
+      'an exact targeted query without a full-title match',
+      'Search for Hope',
+      'Search for Hope',
+    ],
+  ])('keeps pending write intent for %s', async (_, reply, query) => {
+    const host = await getHost();
+    const title =
+      reply === 'Search for Hope' ? 'Search for Hope Foundation' : reply;
+    await host.create(hostOwner(host), 'ReceiptCheck', { title });
+    await host.create(hostOwner(host), 'ReceiptCheck', {
+      title: `${title} Annex`,
+    });
+    const first = await drive({
+      principal: h.owner,
+      text: 'Update the record.',
+      model: scripted([
+        () => say('', call('receiptcheck_search', { query })),
+        () => say(''),
+      ]).model,
+    });
+    expect(first.events).toContainEqual({
+      type: 'text',
+      delta: detailQuestion,
+    });
+    const thread = await getThread(h.owner.id, first.threadId);
+    if (!thread) throw new Error('The thread could not be reopened.');
+    const before = await host.list(hostOwner(host), 'ReceiptCheck');
+    const claim = 'You’re all set.';
+    const out = await drive({
+      principal: h.owner,
+      thread,
+      text: reply,
+      model: scripted([
+        () => say('', call('receiptcheck_search', { query })),
+        (request) => {
+          expect(
+            JSON.parse(String(request.messages.at(-1)?.content)),
+          ).toMatchObject({
+            total: 2,
+            rows: expect.arrayContaining([
+              expect.objectContaining({ id: expect.any(String), title }),
+              expect.objectContaining({ title: `${title} Annex` }),
+            ]),
+          });
+          return say(claim);
+        },
+      ]).model,
+    });
+    expect(out.events).toContainEqual({ type: 'text', delta: detailQuestion });
+    expect(JSON.stringify(out.events)).not.toContain(claim);
+    const opened = await viewMessages(out.threadId);
+    expect(opened.at(-1)).toMatchObject({
+      role: 'assistant',
+      content: detailQuestion,
+    });
+    expect(JSON.stringify(opened)).not.toContain(claim);
+    expect(JSON.stringify(await historyFor(out.threadId))).not.toContain(claim);
+    expect(await host.list(hostOwner(host), 'ReceiptCheck')).toEqual(before);
+  });
+
+  it('keeps verified write receipts on direct commands', async () => {
+    const out = await drive({
+      principal: h.owner,
+      text: 'Please create a receipt check.',
+      model: scripted([
+        () =>
+          say(
+            '',
+            call('receiptcheck_create', {
+              title: 'Verified action command fixture',
+            }),
+          ),
+        () => say('I made several unsupported changes.'),
+      ]).model,
+    });
+    expect(
+      out.events.find((event) => event.type === 'tool_result'),
+    ).toMatchObject({ ok: true });
+    expect(out.events).not.toContainEqual({ type: 'no_app_tools' });
+    expect(
+      out.events.some(
+        (event) =>
+          event.type === 'text' && event.delta.startsWith('Added a record'),
+      ),
+    ).toBe(true);
+  });
+
+  it('filters split Qwen output from progress, persistence and model replay', async () => {
+    const { model, requests } = scripted([
+      (request) => {
+        request.onText('private sentinel</th');
+        request.onText('ink>');
+        return {
+          ...say('private sentinel</think>', call('receiptcheck_list')),
+          model: 'qwen3:4b',
+        };
+      },
+      (request) => {
+        request.onText('<th');
+        request.onText('ink>another private sentinel</think>Checked the list.');
+        return { ...say(''), model: 'qwen3:4b' };
+      },
+    ]);
+    const out = await drive({ principal: h.owner, model });
+    expect(out.events).toContainEqual({
+      type: 'text',
+      delta: 'Checked the list.',
+    });
+    expect(
+      JSON.stringify([
+        out.events,
+        requests,
+        await viewMessages(out.threadId),
+        await historyFor(out.threadId),
+      ]),
+    ).not.toContain('private sentinel');
+  });
+
+  it('keeps actual saves and a unique wire occurrence when repeated provider ids precede model failure', async () => {
+    const repeated = 'qwen-fixed-tool-index-0';
+    const firstTitle = 'synthetic receipt record one';
+    const secondTitle = 'synthetic receipt record two';
+    const { model, requests } = scripted([
+      () =>
+        say('', {
+          ...call('receiptcheck_create', { title: firstTitle }),
+          id: repeated,
+        }),
+      () =>
+        say('', {
+          ...call('receiptcheck_create', { title: secondTitle }),
+          id: repeated,
+        }),
+      () => {
+        throw new Error('private sentinel');
+      },
+    ]);
+    const log = vi.spyOn(console, 'error').mockImplementation(() => {});
+    try {
+      const out = await drive({
+        principal: h.owner,
+        model,
+        text: 'Add two records',
+      });
+      expect(out.stop).toBe('error');
+      const calls = out.events.filter((event) => event.type === 'tool_call');
+      const results = out.events.filter(
+        (event) => event.type === 'tool_result',
+      );
+      expect(calls).toHaveLength(2);
+      expect(calls.map(({ id }) => id)).toEqual(results.map(({ id }) => id));
+      expect(new Set(calls.map(({ id }) => id)).size).toBe(2);
+      expect(results.every(({ ok }) => ok)).toBe(true);
+      expect(
+        requests[2].messages
+          .filter(({ role }) => role === 'tool')
+          .map(({ tool_call_id }) => tool_call_id),
+      ).toEqual([repeated, repeated]);
+      const host = await getHost();
+      expect(await host.list(hostOwner(host), 'ReceiptCheck')).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ title: firstTitle }),
+          expect.objectContaining({ title: secondTitle }),
+        ]),
+      );
+      expect(out.events.at(-2)).toMatchObject({
+        type: 'text',
+        delta: expect.stringContaining('Added a record'),
+      });
+      expect(JSON.stringify(log.mock.calls)).not.toContain('private sentinel');
+    } finally {
+      log.mockRestore();
+    }
+  });
+
+  it('keeps failed tool results and exposes no-execution separately from ordinary prose', async () => {
+    const failed = scripted([
+      () =>
+        say('', call('receiptcheck_update', { id: 'missing', title: 'new' })),
+      () => say('I updated the record.'),
+    ]);
+    const out = await drive({ principal: h.owner, model: failed.model });
+    expect(
+      out.events.find((event) => event.type === 'tool_result'),
+    ).toMatchObject({ ok: false });
+    expect(JSON.stringify(out.events)).not.toContain('I updated the record.');
+    const host = await getHost();
+    const record = await host.create(hostOwner(host), 'ReceiptCheck', {
+      title: 'Unchanged no-op record',
+    });
+    const noOp = await drive({
+      principal: h.owner,
+      model: scripted([
+        () => say('', call('receiptcheck_update', { id: record.id })),
+        () => say('I saved the new values.'),
+      ]).model,
+    });
+    expect(noOp.events).toContainEqual(
+      expect.objectContaining({
+        type: 'tool_result',
+        ok: false,
+        summary: 'No editable fields were supplied. Nothing was saved.',
+      }),
+    );
+    expect(noOp.events).toContainEqual({ type: 'no_app_tools' });
+    expect(
+      (await host.get(hostOwner(host), 'ReceiptCheck', String(record.id)))
+        .title,
+    ).toBe('Unchanged no-op record');
+    const advice = await drive({
+      principal: h.owner,
+      model: scripted([() => say('It helps to use a title.')]).model,
+    });
+    expect(advice.events).toContainEqual({ type: 'no_app_tools' });
+    expect(await viewMessages(advice.threadId)).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          content: 'It helps to use a title.',
+          noAppTools: true,
+        }),
+      ]),
+    );
+  });
+});
+
+it('projects legacy saved reasoning safely without rewriting it or borrowing a later tool result', async () => {
+  const thread = await createThread(h.owner.id, 'old synthetic conversation');
+  await appendMessage(thread, {
+    role: 'user',
+    content: 'Show literal `</think>`.',
+  });
+  const threadId = thread.id;
+  if (!threadId) throw new Error('The synthetic thread has no ID.');
+  const oldMessages = await AssistantMessageCollection.create({
+    db: await getShellDb(),
+  });
+  const old = await oldMessages.create({
+    threadId,
+    seq: 2,
+    role: 'assistant',
+    content: 'private old sentinel</think>Verified old answer.',
+    toolCalls: JSON.stringify([
+      {
+        id: 'reused',
+        type: 'function',
+        function: { name: 'chore_list', arguments: '{}' },
+        thinkingBlocks: [
+          {
+            type: 'thinking',
+            thinking: 'private block sentinel',
+            signature: 'old',
+          },
+        ],
+      },
+    ]),
+  });
+  await old.save();
+  await appendMessage(thread, {
+    role: 'user',
+    content: 'Try the lookup again.',
+  });
+  await appendMessage(thread, {
+    role: 'assistant',
+    content: '',
+    toolCalls: [
+      {
+        id: 'reused',
+        type: 'function',
+        function: { name: 'chore_list', arguments: '{}' },
+      },
+    ],
+  });
+  await appendMessage(thread, {
+    role: 'tool',
+    content: 'real tool result',
+    toolCallId: 'reused',
+  });
+  const shown = await viewMessages(threadId);
+  expect(shown[0].content).toContain('`</think>`');
+  expect(shown[1].content).toBe('Verified old answer.');
+  expect((await oldMessages.get(old.id as string))?.content).toContain(
+    'private old sentinel',
+  );
+  const history = await historyFor(threadId);
+  expect(history[1]).toEqual({
+    role: 'assistant',
+    content: 'Verified old answer.',
+  });
+  expect(history.filter((message) => message.role === 'tool')).toHaveLength(1);
+  expect(JSON.stringify(history)).not.toContain('private');
+});
+
+it('does not emit or save canceled provider text', async () => {
+  const controller = new AbortController();
+  const { model } = scripted([
+    (request) => {
+      request.onText('private sentinel</th');
+      controller.abort();
+      request.onText('ink>public remainder');
+      return {
+        ...say('private sentinel</think>public remainder'),
+        model: 'qwen3:4b',
+      };
+    },
+  ]);
+  const out = await drive({
+    principal: h.owner,
+    model,
+    signal: controller.signal,
+  });
+  expect(out.stop).toBe('aborted');
+  expect(out.events.some((event) => event.type === 'text')).toBe(false);
+  expect(
+    (await viewMessages(out.threadId)).every(
+      (message) => message.role !== 'assistant',
+    ),
+  ).toBe(true);
+});
+
+describe('explicit write requests without confirmed writes', () => {
+  it.each([
+    [
+      'QA_CONTROL_NOOP Please add a new customer called QA No Tool Target. Put Tuesday pickup in their notes.',
+      'I have successfully added a customer. The customer has been created.',
+      'No record change was confirmed.',
+    ],
+    [
+      'QA_CONTROL_NOOP Perform the requested synthetic no-op.',
+      'I have successfully added a customer. The customer has been created.',
+      'No record change was confirmed.',
+    ],
+    [
+      'Haz la acción indicada.',
+      'El registro se eliminó correctamente.',
+      'No se confirmó ningún cambio en los registros.',
+    ],
+    [
+      'Por favor, elimina el registro de prueba.',
+      'El registro se eliminó correctamente.',
+      'No se confirmó ningún cambio en los registros.',
+    ],
+  ])('keeps unsupported success out of the stream and replay for %s', async (request, proposed, expected) => {
+    const { model } = scripted([
+      (callRequest) => {
+        callRequest.onText(proposed);
+        return say(proposed);
+      },
+    ]);
+    const out = await drive({ principal: h.owner, text: request, model });
+    expect(out.stop).toBe('complete');
+    expect(out.events).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ type: 'tool_call' })]),
+    );
+    const answer = out.events.findIndex((event) => event.type === 'text');
+    expect(out.events[answer - 1]).toEqual({ type: 'no_app_tools' });
+    expect(out.events[answer]).toEqual({ type: 'text', delta: expected });
+    expect(JSON.stringify(await viewMessages(out.threadId))).not.toContain(
+      proposed,
+    );
+    expect(JSON.stringify(await historyFor(out.threadId))).not.toContain(
+      proposed,
+    );
+  });
+
+  it.each([
+    [
+      'Update the record called Bridge.',
+      'Which Bridge record should I update?',
+      'No record change was confirmed. What is the exact record name or another detail that identifies it?',
+    ],
+    [
+      '¿Podrías actualizar el registro de Flores?',
+      '¿Cuál de los dos registros de Flores quieres actualizar?',
+      'No se confirmó ningún cambio en los registros. ¿Cuál es el nombre exacto del registro u otro dato que lo distinga?',
+    ],
+  ])('uses a fixed clarification for %s', async (request, proposed, expected) => {
+    const out = await drive({
+      principal: h.owner,
+      text: request,
+      model: scripted([() => say(proposed)]).model,
+    });
+    expect(out.events).toContainEqual({ type: 'text', delta: expected });
+    expect(JSON.stringify(await historyFor(out.threadId))).not.toContain(
+      proposed,
+    );
+  });
+
+  it.each([
+    ['How do I edit a record?', 'Open it, then choose Edit.'],
+    [
+      '¿Cómo puedo eliminar un registro?',
+      'Abre el registro y revisa sus acciones.',
+    ],
+    ['Which fields are on this form?', 'The fields are Name and Notes.'],
+    ['Give me a sample status string.', 'Example: `I saved the document.`'],
+    [
+      'What could a success message say?',
+      'For example, “The record was created.”',
+    ],
+  ])('preserves a how-to or read answer for %s', async (request, reply) => {
+    const out = await drive({
+      principal: h.owner,
+      text: request,
+      model: scripted([() => say(reply)]).model,
+    });
+    expect(out.events).toContainEqual({ type: 'text', delta: reply });
+    expect(
+      (await viewMessages(out.threadId)).some(
+        (message) => message.content === reply,
+      ),
+    ).toBe(true);
   });
 });

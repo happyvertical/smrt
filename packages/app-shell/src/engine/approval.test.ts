@@ -80,6 +80,14 @@ const risky: [string, () => Command][] = [
   ],
   ['removeModel', () => ({ type: 'removeModel', model: 'Errand' })],
   ['cleanUp', () => ({ type: 'cleanUp', keep: 0 })],
+  [
+    'setBusinessSettings',
+    () => ({
+      type: 'setBusinessSettings',
+      expectedRevision: 0,
+      patch: { organizationName: 'Approved business' },
+    }),
+  ],
 ];
 
 describe('approval gate', () => {
@@ -96,6 +104,7 @@ describe('approval gate', () => {
       'removeModel',
       'removeReport',
       'removeTransaction',
+      'setBusinessSettings',
       'setCalculation',
     ]);
     expect(isRiskyTool('chore_delete')).toBe(true);
@@ -234,6 +243,7 @@ describe('approval gate', () => {
         { type: 'exportTemplate' },
         asked,
       )) as Template;
+      expect(tpl.definition).not.toHaveProperty('businessSettings');
       expect(Object.keys(tpl.definition.models.Chore.methods ?? {})).toContain(
         'hello',
       );

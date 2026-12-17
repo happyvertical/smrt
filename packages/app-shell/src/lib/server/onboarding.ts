@@ -60,28 +60,18 @@ import { isDesktopWrapper } from './desktop.ts';
 import { requireLocalProfile, shellProfile } from './host.ts';
 import { guarded, HttpError, json, ownerOf, readJson } from './http.ts';
 import {
-  asOwner,
+  LOCAL_MODEL_ID,
+  LOCAL_MODEL_SERVERS,
   ownerSession,
-  shellInference,
+  readShellInferenceDefaults,
+  selectedKeylessLocalServer,
   shellInferenceController,
 } from './inference.ts';
 import { principalFromLocals, requireOwner, runAs } from './owner.ts';
 
 type Handler = ReturnType<typeof guarded>;
 
-/**
- * The local model servers the welcome step offers, in display order. The
- * address is the server's own default; the probe in smrt-core decides which
- * of them answer. The id is the inference provider/preset a connection
- * is saved under.
- */
-export const LOCAL_MODEL_SERVERS = [
-  { id: 'ollama', label: 'Ollama', address: 'localhost:11434' },
-  { id: 'lemonade', label: 'Lemonade', address: 'localhost:13305' },
-] as const;
-
 type LocalServerId = (typeof LOCAL_MODEL_SERVERS)[number]['id'];
-const MODEL_ID = /^[!-~\u00a1-\uffff]{1,200}$/;
 
 function isLocalServerId(value: unknown): value is LocalServerId {
   return LOCAL_MODEL_SERVERS.some((server) => server.id === value);
@@ -98,7 +88,7 @@ async function localServerStatus() {
       (entry) =>
         entry.service === server.id &&
         entry.available &&
-        entry.models.some((model) => MODEL_ID.test(model)),
+        entry.models.some((model) => LOCAL_MODEL_ID.test(model)),
     ),
   }));
 }
@@ -257,22 +247,17 @@ export function mountOnboardingRoutes(
       await requireLocalProfile('Connecting a local model');
       const owner = await ownerOf(event);
       const servers = await localServerStatus();
-      const defaults = await asOwner(event.locals, (_o, session) =>
-        shellInferenceController().load(session, null),
-      ).then(
-        (page) =>
-          (page as { defaults?: { mode?: string; provider?: string } })
-            .defaults,
-        () => undefined,
-      );
+      const defaults = await runAs(owner, readShellInferenceDefaults);
       const settings = await asSettingsOwner(owner, () =>
         assistantSettings().read(),
       );
       const active =
-        settings.engine === 'api' && defaults?.mode === 'local'
-          ? (defaults.provider ?? null)
+        settings.engine === 'api' &&
+        defaults.model &&
+        LOCAL_MODEL_ID.test(defaults.model)
+          ? (selectedKeylessLocalServer(defaults)?.id ?? null)
           : null;
-      return json({ servers, active: isLocalServerId(active) ? active : null });
+      return json({ servers, active });
     }),
 
     local: guarded(async (event) => {
@@ -287,7 +272,7 @@ export function mountOnboardingRoutes(
       );
       const model =
         found?.available === true
-          ? found.models.find((id) => MODEL_ID.test(id))
+          ? found.models.find((id) => LOCAL_MODEL_ID.test(id))
           : undefined;
       if (!server || !model)
         throw new HttpError(409, 'Not found. Start it, then tap it again.');
@@ -303,32 +288,14 @@ export function mountOnboardingRoutes(
           ],
         },
         async () => {
-          // What Settings shows (mode, provider, model)...
-          const saved = await shellInferenceController().saveDefaults(
-            ownerSession(owner),
-            {
-              mode: 'local',
-              provider: server.id,
-              model,
-            },
-          );
-          if (!saved.ok) return saved;
-          // ...and what inference resolves: a keyless binding to the server.
-          const resolver = shellInference().userResolver();
-          await resolver.write(
-            'user',
-            server.id === 'ollama'
-              ? {
-                  provider: 'ollama',
-                  baseUrl: 'http://127.0.0.1:11434',
-                  model,
-                  // The placeholder a keyless local server takes.
-                  apiKey: 'smrt-local',
-                }
-              : { preset: server.id, model },
-          );
-          await resolver.setMode('user', 'local');
-          return saved;
+          const { defaultTier } = await readShellInferenceDefaults();
+          return shellInferenceController().saveDefaults(ownerSession(owner), {
+            mode: 'local',
+            provider: server.id,
+            baseUrl: server.baseUrl,
+            model,
+            defaultTier,
+          });
         },
       );
       if (!outcome.ok)

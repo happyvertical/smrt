@@ -9905,6 +9905,15 @@
       "owner": "shell"
     },
     {
+      "path": "packages/app-shell/src/lib/objects/AppApprovedImport.ts",
+      "package": "app-shell",
+      "sourceTags": [
+        "ts-helper"
+      ],
+      "baseSourceSha256": "2a83bd52c2021f617bf017cea288a06a7ddf7b25eb02e9ca6615e35be2218772",
+      "owner": "shell"
+    },
+    {
       "path": "packages/app-shell/src/lib/objects/AppDraft.ts",
       "package": "app-shell",
       "sourceTags": [
@@ -10212,6 +10221,15 @@
         "ts-helper"
       ],
       "baseSourceSha256": "a6375a864d6d14f603009d94b1105c8dd7877734e90e45aaa39e90212482b793",
+      "owner": "shell"
+    },
+    {
+      "path": "packages/app-shell/src/lib/server/approved-import.ts",
+      "package": "app-shell",
+      "sourceTags": [
+        "ts-helper"
+      ],
+      "baseSourceSha256": "99c9084340285c8fb83325afd5078b1f50a418e82357d4497ac780758af5c5ab",
       "owner": "shell"
     },
     {

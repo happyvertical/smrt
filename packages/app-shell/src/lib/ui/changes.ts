@@ -357,11 +357,23 @@ export function createLocalizedChanges(
     return rows;
   }
   function cardSummary(card: ChangeCardView): string {
+    if (card.opaque) {
+      const refresh = /^Refresh workbook: (\d+) new sales?, (\d+) items?$/.exec(
+        card.summary,
+      );
+      if (refresh)
+        return shellTranslate('app_shell.workbook_refresh.change_summary', {
+          sales: plural(Number(refresh[1]), 'new workbook sale'),
+          items: plural(Number(refresh[2]), 'workbook sale item'),
+        });
+    }
+    if (card.commands.some(({ type }) => type === 'setBusinessSettings'))
+      return shellTranslate('app_shell.business_settings.summary');
     if (!card.workbookTable) return card.summary;
     const { label, fields, rows } = card.workbookTable;
-    const plural = new Intl.PluralRules(locale);
-    const fieldForm = plural.select(fields) === 'one' ? 'one' : 'other';
-    const rowForm = plural.select(rows) === 'one' ? 'one' : 'other';
+    const pluralRules = new Intl.PluralRules(locale);
+    const fieldForm = pluralRules.select(fields) === 'one' ? 'one' : 'other';
+    const rowForm = pluralRules.select(rows) === 'one' ? 'one' : 'other';
     const number = new Intl.NumberFormat(locale);
     return shellTranslate(
       rows

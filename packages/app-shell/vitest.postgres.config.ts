@@ -3,7 +3,8 @@
 // PGlite (its twin) and, when SMRT_TEST_POSTGRES_URL is set, on the real
 // server. They are excluded from `vitest.config.ts` and
 // `vitest.pglite.config.ts` so the PGlite pass runs once, here, not three
-// times. Run it with `pnpm test:postgres`.
+// times. The low-level document ledger also runs in the ordinary suite on
+// SQLite and PGlite. Run it with `pnpm test:postgres`.
 import { defineConfig } from 'vitest/config';
 import base from './vitest.config.ts';
 
@@ -23,6 +24,8 @@ export const POSTGRES_SUITES = [
   'src/lib/server/guest-rls.postgres.test.ts',
   'src/lib/server/migrate-schema.postgres.test.ts',
   'src/engine/postgres-feed-stream.test.ts',
+  'src/engine/document-issuance.test.ts',
+  'src/engine/runtime-document-workflow.test.ts',
 ];
 
 const baseTest = (base as { test?: Record<string, unknown> }).test ?? {};

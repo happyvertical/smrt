@@ -238,6 +238,18 @@ describe('displayAppName', () => {
     );
   });
 
+  it('includes the app-defined title field in the described model', () => {
+    const definition = app({
+      Products: {
+        fields: { sku: { type: 'text' }, product: { type: 'text' } },
+        titleField: 'product',
+      },
+    });
+    expect(describeApp(definition, 1).models.Products.titleField).toBe(
+      'product',
+    );
+  });
+
   it('feeds the description the shell shows', () => {
     const prev = process.env.SMRT_APP_SHELL_NAME;
     process.env.SMRT_APP_SHELL_NAME = 'Tricia';

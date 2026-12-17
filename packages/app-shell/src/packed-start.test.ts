@@ -246,7 +246,8 @@ it('hands an embedding host the handler and the drain: the host listener stays o
   writeFileSync(
     script,
     `import http from 'node:http';
-const { handler, drain } = await import('@happyvertical/smrt-app-shell/embed');
+const { handler, drain, enableDesktopSupportMenu } = await import('@happyvertical/smrt-app-shell/embed');
+enableDesktopSupportMenu();
 const server = http.createServer(handler);
 await new Promise((resolve) => server.listen(${port}, '127.0.0.1', resolve));
 const url = 'http://127.0.0.1:${port}/api/_runtime/health';

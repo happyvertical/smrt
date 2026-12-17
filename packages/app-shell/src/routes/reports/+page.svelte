@@ -1,5 +1,9 @@
 <script lang="ts">
+import { ShellSectionIcon } from '@happyvertical/smrt-svelte/workspace';
+import { Button, Popover } from '@happyvertical/smrt-ui';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
+import { tick } from 'svelte';
+import ContextHelpButton from '#lib/components/ContextHelpButton.svelte';
 import {
   type Feedback,
   feedbackText,
@@ -24,10 +28,28 @@ import type { PageProps } from './$types';
 let { data }: PageProps = $props();
 let selected = $state<string | null>(null);
 let renaming = $state<string | null>(null);
+let actionsFor = $state<string | null>(null);
+const reportIcons = {
+  table: 'fileText',
+  stat: 'tag',
+  bar: 'chart',
+  line: 'trend',
+  pie: 'pie',
+} as const;
 let to = $state('');
+let renameInput: HTMLInputElement | undefined = $state();
 let busy = $state(false);
 let problem = $state<Feedback | null>(null);
 let waiting = $state(false);
+async function startRename(name: string, title: string) {
+  actionsFor = null;
+  renaming = name;
+  to = title;
+  problem = null;
+  await tick();
+  renameInput?.focus();
+}
+
 async function change(name: string, action: 'rename' | 'remove') {
   busy = true;
   problem = null;
@@ -54,16 +76,45 @@ async function change(name: string, action: 'rename' | 'remove') {
 </script>
 <svelte:head><title>{shellT(ShellM["app_shell.page.reports"])}</title></svelte:head>
 <div class="smrt-app-shell__page">
-  <header class="smrt-app-shell__head"><h1>{shellT(ShellM["app_shell.page.reports"])}</h1></header>
-  <p class="smrt-app-shell__sub">{shellT(ShellM["app_shell.page.ask_the_assistant_to_make_or_change_a_report_run_a_report_here_to_see_the_l"])}</p>
+  <header class="smrt-app-shell__head"><div class="smrt-app-shell__heading-label"><h1>{shellT(ShellM["app_shell.page.reports"])}</h1><ContextHelpButton /></div></header>
   {#if problem}<p class="smrt-app-shell__alert smrt-app-shell__alert-error" role="alert">{feedbackText(problem,shellT)}</p>{/if}
   {#if waiting}<p class="smrt-app-shell__alert" role="status">{shellT(ShellM["app_shell.page.waiting_for_your_approval"])} <a href="/approvals">{shellT(ShellM["app_shell.page.review_the_change"])}</a>.</p>{/if}
   {#if Object.keys(data.description?.reports ?? {}).length === 0}<p class="smrt-app-shell__empty">{shellT(ShellM["app_shell.page.no_reports_yet_ask_the_assistant_for_a_total_or_a_breakdown"])}</p>{/if}
   <ul class="smrt-app-shell__list">
     {#each Object.entries(data.description?.reports ?? {}) as [name, report] (name)}
-      <li class="smrt-app-shell__card smrt-app-shell-reports__item"><h2 class="smrt-app-shell-reports__name"><a href={reportHref(name)}>{report.label ?? report.spec.title}</a></h2><p class="smrt-app-shell-reports__summary">{report.description ?? report.spec.description ?? ''}</p><p class="smrt-app-shell__muted">{shellT(ShellM["app_shell.page.source"])} {data.description?.models[report.spec.source]?.label ?? shellT(ShellM["app_shell.page.removed_model"])}</p>
-        <div class="smrt-app-shell__actions"><a class="smrt-app-shell__btn" href={reportHref(name)}>{shellT(ShellM["app_shell.page.run_report"])}</a><button class="smrt-app-shell__btn" aria-label={shellT(ShellM["app_shell.page.rename_6cb4f3"], { value1: report.label ?? report.spec.title })} onclick={() => { renaming = name; to = report.label ?? report.spec.title; problem = null; }}>{shellT(ShellM["app_shell.page.rename"])}</button><button class="smrt-app-shell__btn smrt-app-shell__btn-danger" aria-label={shellT(ShellM["app_shell.page.remove_0ab4d0"], { value1: report.label ?? report.spec.title })} onclick={() => { selected = name; problem = null; }}>{shellT(ShellM["app_shell.page.remove"])}</button></div>
-        {#if renaming === name}<form onsubmit={(e) => { e.preventDefault(); void change(name, 'rename'); }}><label class="smrt-app-shell__label">{shellT(ShellM["app_shell.page.report_label"])}<input class="smrt-app-shell__input" bind:value={to} required /></label><div class="smrt-app-shell__actions"><button class="smrt-app-shell__btn" disabled={busy}>{shellT(ShellM["app_shell.page.save_label"])}</button><button type="button" class="smrt-app-shell__btn" onclick={() => (renaming = null)}>{shellT(ShellM["app_shell.page.cancel"])}</button></div></form>{/if}
+      {@const title = report.label ?? report.spec.title}
+      {@const summary = report.description ?? report.spec.description}
+      <li class="smrt-app-shell-reports__item">
+        <div class="smrt-app-shell-reports__row">
+          <a class="smrt-app-shell-reports__link" href={reportHref(name)}>
+            <ShellSectionIcon name={reportIcons[report.spec.chart?.type ?? 'table'] ?? 'fileText'} size={20} />
+            <span>
+              <strong>{title}</strong>
+              {#if summary}<span class="smrt-app-shell-reports__summary">{summary}</span>{/if}
+              <span class="smrt-app-shell-reports__summary">{shellT(ShellM['app_shell.page.source'])} {data.description?.models[report.spec.source]?.label ?? shellT(ShellM['app_shell.page.removed_model'])}</span>
+            </span>
+          </a>
+          {#if !data.description?.staff}
+            <Popover
+              label={shellT(ShellM['app_shell.recordlist.actions_for_90b2bf'], { value1: title })}
+              placement="bottom-end"
+              variant="icon"
+              open={actionsFor === name}
+              onopenchange={(open) => (actionsFor = open ? name : null)}
+            >
+              {#snippet trigger()}<ShellSectionIcon name="more" size={20} />{/snippet}
+              <div class="smrt-app-shell-reports__actions">
+                <Button variant="ghost" size="sm" aria-label={shellT(ShellM['app_shell.page.rename_6cb4f3'], { value1: title })} onclick={() => void startRename(name, title)}>
+                  {shellT(ShellM['app_shell.page.rename'])}
+                </Button>
+                <Button variant="ghost" size="sm" aria-label={shellT(ShellM['app_shell.page.remove_0ab4d0'], { value1: title })} onclick={() => { actionsFor = null; selected = name; problem = null; }}>
+                  {shellT(ShellM['app_shell.page.remove'])}
+                </Button>
+              </div>
+            </Popover>
+          {/if}
+        </div>
+        {#if renaming === name}<form onsubmit={(e) => { e.preventDefault(); void change(name, 'rename'); }}><label class="smrt-app-shell__label">{shellT(ShellM["app_shell.page.report_label"])}<input class="smrt-app-shell__input" bind:this={renameInput} bind:value={to} required /></label><div class="smrt-app-shell__actions"><button class="smrt-app-shell__btn" disabled={busy}>{shellT(ShellM["app_shell.page.save_label"])}</button><button type="button" class="smrt-app-shell__btn" onclick={() => (renaming = null)}>{shellT(ShellM["app_shell.page.cancel"])}</button></div></form>{/if}
       </li>
     {/each}
   </ul>
@@ -74,24 +125,50 @@ async function change(name: string, action: 'rename' | 'remove') {
 @layer smrt.reset, smrt.structure, smrt.theme;
 
 @layer smrt.structure {
-  .smrt-app-shell-reports__name {
-    margin: 0 0 var(--smrt-spacing-sm, 0.5rem);
+  .smrt-app-shell-reports__row,
+  .smrt-app-shell-reports__link {
+    display: flex;
+    align-items: center;
+    gap: var(--smrt-spacing-sm);
   }
+
+  .smrt-app-shell-reports__row {
+    justify-content: space-between;
+  }
+
+  .smrt-app-shell-reports__link {
+    flex: 1 1 auto;
+    min-block-size: max(var(--smrt-touch-target-min), 3.5rem);
+    padding-block: var(--smrt-spacing-sm);
+  }
+
   .smrt-app-shell-reports__summary {
-    margin: 0 0 var(--smrt-spacing-sm, 0.5rem);
+    display: block;
+  }
+
+  .smrt-app-shell-reports__actions {
+    display: grid;
+    gap: var(--smrt-spacing-xs);
   }
 }
 
 @layer smrt.theme {
-  .smrt-app-shell-reports__name {
-    font-size: var(--smrt-typography-body-large-size);
+  .smrt-app-shell-reports__item {
+    border-block-end: var(--smrt-hairline);
   }
-  .smrt-app-shell-reports__name a {
+
+  .smrt-app-shell-reports__link {
     color: var(--smrt-color-on-surface);
     text-decoration: none;
   }
-  .smrt-app-shell-reports__name a:hover,
-  .smrt-app-shell-reports__name a:focus-visible {
+
+  .smrt-app-shell-reports__summary {
+    color: var(--smrt-color-on-surface-variant);
+    font-size: var(--smrt-typography-body-small-size);
+  }
+
+  .smrt-app-shell-reports__link:hover strong,
+  .smrt-app-shell-reports__link:focus-visible strong {
     color: var(--smrt-color-primary);
     text-decoration: underline;
   }

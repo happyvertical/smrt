@@ -21,15 +21,25 @@ vi.mock('@happyvertical/smrt-core/byo-inference', () => ({
     }),
 }));
 
+import { CUSTOMIZE_INFERENCE_PERMISSION } from '@happyvertical/smrt-inference/server';
 import { resolveAssistantOptions } from '../lib/server/assistant/config.ts';
-import { installShellInference } from '../lib/server/inference.ts';
+import {
+  installShellInference,
+  ownerSession,
+  readShellInferenceDefaults,
+  shellInferenceController,
+} from '../lib/server/inference.ts';
 import { mountOnboardingRoutes } from '../lib/server/onboarding.ts';
+import { runAs } from '../lib/server/owner.ts';
 import { openShell, type ShellHarness } from '../lib/server/test-support.ts';
 
 const routes = mountOnboardingRoutes({ config: { env: {} } });
 let h: ShellHarness;
+const unavailableVault = vi.fn(async (): Promise<string> => {
+  throw new Error('Test secrets vault is unavailable');
+});
 beforeAll(async () => {
-  h = await openShell();
+  h = await openShell({ secretMasterKey: unavailableVault });
   // What `smrt.ts` does at startup.
   installShellInference();
 });
@@ -111,6 +121,70 @@ describe('local model buttons', () => {
   it('refuses an unknown server and never takes an address or model from the browser', async () => {
     expect((await connect('evil')).status).toBe(400);
     expect((await connect(undefined)).status).toBe(400);
+  });
+
+  it('retries a prior partial Ollama save with the key store unavailable', async () => {
+    probe.answers = [{ service: 'ollama', models: ['qwen3:4b'] }];
+    const owner = {
+      ...h.owner,
+      scopes: [CUSTOMIZE_INFERENCE_PERMISSION],
+    };
+    expect(
+      await runAs(owner, () =>
+        shellInferenceController().saveDefaults(ownerSession(owner), {
+          mode: 'local',
+          provider: 'ollama',
+          model: 'qwen3:4b',
+          defaultTier: 'great',
+        }),
+      ),
+    ).toMatchObject({ ok: true });
+    expect((await list()).body.active).toBeNull();
+    const done = await call(
+      h.owner,
+      routes.local,
+      'POST',
+      '/api/shell/onboarding/local',
+      {
+        server: 'ollama',
+        baseUrl: 'https://ignored.example.test',
+        model: 'ignored',
+      },
+    );
+    expect(done).toMatchObject({
+      status: 200,
+      body: { engine: 'api', server: 'ollama' },
+    });
+    expect((await list()).body.active).toBe('ollama');
+    expect(await runAs(owner, readShellInferenceDefaults)).toMatchObject({
+      defaultTier: 'great',
+    });
+    unavailableVault.mockClear();
+    expect(await resolveAssistantOptions(h.owner, { env: {} })).toMatchObject({
+      provider: 'ollama',
+      model: 'qwen3:4b',
+      baseUrl: 'http://127.0.0.1:11434',
+    });
+    expect(unavailableVault).not.toHaveBeenCalled();
+  });
+
+  it('keeps an explicit owner disable ahead of the local model and does not open the vault', async () => {
+    probe.answers = [{ service: 'ollama', models: ['qwen3:4b'] }];
+    expect((await connect('ollama')).status).toBe(200);
+    const owner = { ...h.owner, scopes: [CUSTOMIZE_INFERENCE_PERMISSION] };
+    expect(
+      await runAs(owner, () =>
+        shellInferenceController().saveDefaults(ownerSession(owner), {
+          mode: 'off',
+        }),
+      ),
+    ).toMatchObject({ ok: true });
+    unavailableVault.mockClear();
+    expect((await list()).body.active).toBeNull();
+    await expect(
+      resolveAssistantOptions(h.owner, { env: {} }),
+    ).rejects.toMatchObject({ name: 'InferenceUnavailableError' });
+    expect(unavailableVault).not.toHaveBeenCalled();
   });
 
   it('binds the detected server as the local model server and the assistant is configured', async () => {

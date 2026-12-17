@@ -1,10 +1,12 @@
 import {
   chmodSync,
+  chownSync,
   mkdirSync,
   mkdtempSync,
   readdirSync,
   realpathSync,
   rmSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -312,10 +314,15 @@ describe('the filesystem checks', () => {
   it('finds a setuid or setgid file, unless the mount ignores the bit', async () => {
     const dir = scratch();
     mkdirSync(join(dir, 'x'));
-    writeFileSync(join(dir, 'x', 'tool'), '');
+    const tool = join(dir, 'x', 'tool');
+    writeFileSync(tool, '');
+    // A temp directory can pass on a group outside ours, so chmod can clear setgid.
+    const gid = process.getgid?.();
+    if (gid !== undefined) chownSync(tool, -1, gid);
     symlinkSync('/', join(dir, 'x', 'loop'));
     await expect(checkNoSetuid([mount(dir)])).resolves.toBeUndefined();
-    chmodSync(join(dir, 'x', 'tool'), 0o4755);
+    chmodSync(tool, 0o4755);
+    expect(statSync(tool).mode & 0o6000).toBe(0o4000);
     await expect(checkNoSetuid([mount(dir)])).rejects.toThrow(/setuid/);
     await expect(
       checkNoSetuid([mount(dir, ['nosuid'])]),
@@ -327,7 +334,8 @@ describe('the filesystem checks', () => {
     await expect(
       checkNoSetuid([mount(dir, ['nosuid']), mount(join(dir, 'x'))]),
     ).rejects.toThrow(/setuid/);
-    chmodSync(join(dir, 'x', 'tool'), 0o2755);
+    chmodSync(tool, 0o2755);
+    expect(statSync(tool).mode & 0o6000).toBe(0o2000);
     await expect(checkNoSetuid([mount(dir)])).rejects.toThrow(/setuid/);
   });
 

@@ -17,6 +17,7 @@ import { POST as readHistory } from '../../api/inference/history/+server.ts';
 const getAI = vi.fn();
 vi.mock('@happyvertical/ai', () => ({ getAI }));
 
+import { CUSTOMIZE_INFERENCE_PERMISSION } from '@happyvertical/smrt-inference/server';
 import {
   assistantStatus,
   resolveAssistantOptions,
@@ -27,8 +28,11 @@ import {
 } from '#lib/server/assistant/model.js';
 import {
   installShellInference,
+  ownerSession,
   shellInference,
+  shellInferenceController,
 } from '#lib/server/inference.js';
+import { runAs } from '#lib/server/owner.js';
 import {
   openShell,
   type ShellHarness,
@@ -433,5 +437,34 @@ describe('first-start schema', () => {
       ]),
     );
     expect(tables.some((name) => name.includes('preference'))).toBe(true);
+  });
+  it('uses a newly saved API credential after an explicit keyless local choice', async () => {
+    const owner = {
+      ...h.owner,
+      scopes: [CUSTOMIZE_INFERENCE_PERMISSION],
+    };
+    expect(
+      await runAs(owner, () =>
+        shellInferenceController().saveDefaults(ownerSession(owner), {
+          mode: 'local',
+          provider: 'ollama',
+          baseUrl: 'http://127.0.0.1:11434',
+          model: 'qwen3:4b',
+        }),
+      ),
+    ).toMatchObject({ ok: true });
+    expect(await resolveAssistantOptions(h.owner, { env: {} })).toMatchObject({
+      provider: 'ollama',
+      model: 'qwen3:4b',
+    });
+    const key = 'sk-test-reselect-after-local-012345';
+    expect(await saveKey(h.owner, { provider: 'openai', key })).toMatchObject({
+      ok: true,
+    });
+    expect(await resolveAssistantOptions(h.owner, { env: {} })).toMatchObject({
+      provider: 'openai',
+      apiKey: key,
+    });
+    expect(JSON.stringify(await loadAs(h.owner))).not.toContain(key);
   });
 });

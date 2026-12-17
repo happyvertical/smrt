@@ -20,7 +20,7 @@ export const load: PageServerLoad = async ({ parent, depends, fetch, url }) => {
     ));
   const signIn = hosted ? await cloudSignInHref() : null;
   const counts: Record<string, { count: number; capped: boolean } | null> = {};
-  if (description) {
+  if (description && !description.experience) {
     await Promise.all(
       Object.keys(description.models).map(async (model) => {
         try {

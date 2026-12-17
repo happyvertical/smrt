@@ -17,6 +17,7 @@ export type TurnStop = AgentTurnStop | 'max_steps' | 'max_tokens';
 export type TurnEvent =
   | Exclude<AgentTurnEvent, { type: 'done' | 'tool_result' | 'error' }>
   | { type: 'thread'; threadId: string }
+  | { type: 'no_app_tools' }
   /** The turn made changes: the reply ends in the "N changes waiting" block. */
   | { type: 'changes_block' }
   | (Omit<Extract<AgentTurnEvent, { type: 'tool_result' }>, 'details'> & {
@@ -62,11 +63,14 @@ export interface AssistantUnavailable extends AssistantStatus {
 }
 
 /** A stored message as the dock shows it. */
+export const NO_APP_TOOLS_NOTE = 'No app tools ran for this reply.';
+
 export interface ThreadMessage {
   id: string;
   seq: number;
   role: 'user' | 'assistant' | 'tool';
   content: string;
+  noAppTools?: true;
   /** A greeting created by the app when the owner chose Start blank. */
   source?: 'blank-setup';
   /** An assistant message that stands for the "changes waiting" block. */

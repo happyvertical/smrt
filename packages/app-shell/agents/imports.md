@@ -3,6 +3,19 @@
 `/import` uploads raw `.xlsx` bytes to owner-only `POST /api/shell/import`.
 `GET` polls; `POST /api/shell/import/stop|resume|retry|cancel|discard` controls the
 current owner's import. All routes use `ownerOf` (same-origin for writes).
+`POST /api/shell/import/revise` accepts JSON `{ id, revision, note }` from the
+owner's design review or a failed v2 import with `canRequestRevision: true`.
+The `id` is the displayed workflow run, `revision` is its workbook candidate
+identity, and `note` is 1–2,000 characters after trimming. A v2 response with
+`canKeepHistoryRows: true` also permits the exact body
+`{ id, revision, choice: 'keep-history-rows' }`. The choice is available for an
+accepted receipt design at owner review or after a recoverable planning failure.
+An eligible v2 review or recoverable binding failure may also return
+`operationChoices` with an opaque `id`, a `kind` of `sale` or `related`, and
+the source and target workbook labels. Submit exactly
+`{ id, revision, choice: operationId }` to select one of those choices.
+The response is `{ ok: true }` when planning has been queued or a 409 with
+`reason: 'changed'` when that review has since changed.
 `GET /api/shell/import/preview?table=<plan key>&limit=` reads only its review draft,
 ordered by workbook row (NULLs last, id tie-break), with record-page labels resolved by id.
 The streamed byte ceiling is `IMPORT_MAX_BYTES` (25 MiB). The adapter-node
@@ -12,17 +25,96 @@ an explicit ceiling. The separate provisional cell ceiling defaults to the
 spreadsheet package's 250,000; `/settings/import` saves an integer in
 1,000..2,000,000 through smrt-preferences. JSON route limits do not apply to bytes.
 
-- `src/lib/server/import-workflow.ts` defines `app-shell.import` and the
-  registered `best` prompt `app-shell.import.plan`. The step is Plan and load;
-  `import-assistant.ts` binds the owner's `assistant` preference (`api`,
+- New uploads use the `app-shell.import.v2` workflow. Its registered `best`
+  prompts are `app-shell.import.design` (Design the app) and
+  `app-shell.import.bindings` (Bind and load). The first stage accepts the
+  closed `WorkbookIntent` over a bounded workbook catalog. The owner's
+  explicit revision note and prior accepted intent are passed separately.
+  Activities distinguish workbook observations from inferred uses.
+  A create task on a region the design marked as related uses its single
+  verified parent region. If the evidence supports multiple parent regions,
+  the design must choose the parent explicitly.
+  The separate Bind and load stage resolves exact bindings supported by the
+  accepted intent and catalog. It calls the configured model when the workbook
+  still requires a binding choice. Both paths validate the same catalog-specific
+  `WorkbookBindings` contract and lower the selected IDs into the existing plan
+  and design. The workflow records both stage checks and still requires workbook
+  checks, read-back proof and owner Apply. If the exact bindings fail checks, the
+  run stops with findings. A refused stage keeps the workbook and offers Try
+  again or an owner clarification.
+- New failures expose allowlisted host categories for the failed Design or Bind
+  stage. Model/provider text is kept out of the projection. A direct write into
+  the historical sales sheet is omitted when a fresh design already admits a
+  dedicated stock-backed sale task. Fresh unified Sales imports preserve every
+  verified source line in protected Sale and Sale Item records with its lineage.
+  Verified receipt grouping takes precedence when identifiers and header
+  evidence support it. Otherwise, the safe default is to preserve separate rows.
+  When workbook data supports customer-and-date grouping, the owner can choose
+  exact saved buyer labels and preview the effect on sales counts. Unselected
+  labels and uncertain rows stay separate. This can keep channels and possible
+  split orders as individual sales. A grouping choice proposes associations; it
+  never identifies duplicate source rows.
+  If only an offered history grouping cannot be validated for a supported Sales
+  pair, the design can be checked once more with separate rows. All other
+  validation, source reconciliation and owner Apply still run. Historical
+  records contribute to Sales revenue and leave opening stock unchanged.
+- **Set up sales** is offered for a recoverable failure or a browsable staged
+  workbook when the catalog can support a stock-backed sales setup. The owner
+  selects the opening balance field and confirms an ISO currency on the saved
+  workbook. The revision keeps sales history as individual source lines and
+  reconstructs the exact binding without a model call. For a sales binding
+  awaiting only the source currency, the wizard asks the owner to confirm it
+  while retaining the workbook. Explicit source currency stays authoritative
+  and conflicting evidence still blocks approval. The binding preserves the
+  exact amounts. Owner decisions are scoped to the exact run, revision, retained
+  source digest and validated fields. Each revision rechecks the complete proof
+  and replaces the superseded Changes batch. The new proof still needs Apply.
+  The approved import receipt retains a versioned executable plan, bound intent,
+  owner choices and source prefix fingerprints for eligible fresh imports.
+- The import row stores the accepted intent before the workflow records its
+  call checkpoint. The private envelope pins its format, owner, tenant, import,
+  run, revision, origin, XLSX SHA-256 and catalog SHA-256. Each stage revalidates
+  this identity and the recovered intent before using it. The first checkpoint
+  carries only an acceptance marker. Restart after a committed design reuses it,
+  including when the call checkpoint still points to Design the app. A retry
+  can carry the completed design forward under the new run ID. An owner
+  revision retires that candidate and runs both stages again. With the explicit
+  **Keep historical rows separate** choice, the server checks the current
+  accepted intent against the exact workbook and catalog in the Changes queue.
+  It saves a private intent for the new revision with that history region set
+  to original rows. Design revalidates and accepts it without contacting a
+  model. Bind and load uses the usual resolver and requests model help only if
+  an actual binding is unresolved. The new proof still requires owner Apply.
+  Polling omits the private envelope, workbook catalog and owner notes.
+- Workbook operation choices come from bounded catalog evidence and the
+  accepted design. The server saves their public labels and run-scoped IDs
+  alongside that design. Before admitting one, it checks the owner, tenant,
+  run, revision, workflow checkpoint and waiting Changes batch. It reloads
+  the retained XLSX and re-derives the exact choice under the Changes queue.
+  The new revision saves the complete selected design and the verified binding
+  fingerprint privately. Design and binding for that choice use host checks
+  without another model call. If replay cannot verify the bindings, the
+  workbook remains available for retry or an owner note. The selected
+  operation still needs load, read-back proof, and a fresh owner Apply.
+- Legacy rows keep `app-shell.import`, its registered `best` prompt
+  `app-shell.import.plan`, and its single Plan and load step even when revised.
+  Both definitions are registered and recovered at startup. No checkpoints
+  move between definitions and already approved receipts retain their format.
+- `import-assistant.ts` binds the owner's `assistant` preference (`api`,
   `chatgpt`, `claude-code`, `codex`) at `best`, using chat's public
-  `runWorkflowStepTurn`. Each attempt opens a tool-free child turn, linked by
-  a handoff; calls/usage roll into the workflow budget and retain its fence.
+  `runWorkflowStepTurn`. Each model attempt opens a tool-free child turn linked
+  by a handoff. Calls and usage roll into the workflow budget and retain its fence.
   ChatGPT planning and API planning with a selected target pass the owner's
   connection as a core tracked binding. The planning prompt supplies usage
   tags and budgets. A failed bound call returns to the import's recovery path.
   An unbound API request uses core's prompt-specific tier routing with the
   configured base. ChatGPT planning with no reported token count is uncosted.
+  An explicit workflow format request on a bound Ollama API target uses the
+  SDK's native JSON Schema mode when the bound client reports `jsonSchema`.
+  Clients without that capability get JSON object mode. Both use the step's
+  output limit and disable thinking. The workflow validates the complete
+  response regardless of format. Other engines and unbound API routes
+  receive the workflow's JSON prompt as text.
   External CLI calls record reported tokens or uncosted reserved usage
   through the external turn tracker.
   CLI planning uses `/mcp?scope=import-plan`: empty catalog, all calls rejected
@@ -33,19 +125,33 @@ spreadsheet package's 250,000; `/settings/import` saves an integer in
   The runtime state-root origin file supplies the current desktop address;
   the upload origin is retained privately in the existing import JSON as the
   development fallback across job recovery.
-  The JSON schema belongs to spreadsheets, and `validatePlan` remains the
-  semantic authority. `checkPlan` errors repeat at most three times with bounded
-  finding codes/locations, then fail `check_failed`. No approval hold.
-- Input is `import:<id>`; `readInput` reads the owner/tenant-scoped `AppImport`
-  and private file. Model input is SDK `profileWorkbook`, names, tables,
-  validations, up to five sample rows, three profile samples and 100 formula
-  examples per sheet. Facts over 120,000 characters are refused, never silently
-  shortened into a partial plan. No whole workbook is sent to a model.
+  The mapping schema belongs to spreadsheets, and `validatePlan` is the
+  semantic authority for mappings. The shell validates the design companion.
+  Legacy checks can request up to three repeats. Each v2 stage allows one
+  model repeat and caps output at 2,500 tokens for design or 4,000 for bindings.
+  The design model sees a compact response shape and bounded workbook choices.
+  Related tasks require an evidenced directed link between distinct regions.
+  Sales pairs and receipt IDs are limited to candidates from the catalog, with
+  the business choice left to the designer. The binding model gets a JSON
+  result example and bounded workbook choices. The typed format request carries
+  each stage's schema, and the workflow validates stage replies. A repair gets
+  host-authored diagnostics and bounded finding locations from its own stage.
+  There is no workflow approval hold.
+- Input is `import:<id>` or `import:<id>:<revision>`. The host reads the
+  owner/tenant-scoped `AppImport` and private file. Model input for v2 is bounded
+  catalog evidence, including source region and column IDs, workbook labels,
+  typed coverage, a few examples and evidenced links. The legacy prompt gets the
+  SDK profile, names, tables, validations and bounded samples. Neither receives
+  workbook bytes.
+  An isolated caption outside a proved tabular source is excluded from the
+  catalog evidence sent to the model. Review discloses its sheet and address
+  after proof. The caption remains in the owner's saved workbook.
 - `AppImport` is a new shell model with no generated API/MCP/CLI surface. Its
   JSON detail holds the plan (including currency/scale), findings and proof;
   bytes are private `imports/<id>.xlsx` (directory 0700, files 0600). Cleanup
-  runs on workbook/app failure, cancellation, discard and publish, and reconciles
-  missed draft events after restart. Engine failures retain input for explicit
+  runs on cancellation, discard and publish, and reconciles missed draft events
+  after restart. Legacy workbook/app failures may drop unusable input; v2
+  preserves the upload until it is discarded, replaced or applied. Engine failures retain input for explicit
   retry (a new run; attempt key saved before admission). Recovery reads the
   saved attempt only through the owner's workflow kit (tenant, owner and
   definition scoped), never by bare run id; an attempt id that names anyone
@@ -57,6 +163,31 @@ spreadsheet package's 250,000; `/settings/import` saves an integer in
   or proving. Recovery discards only its recorded copy, then repeats the step.
   Proof failure discards it; successful proof seals hidden provenance, ends
   the workflow, then releases the hold. No live write path is added.
+- The proven import stages a SHA-256 digest of its exact XLSX bytes and
+  per-table header signatures. Apply writes one private `AppApprovedImport`
+  receipt for the source import in the live version transaction, alongside the
+  published draft journal. The receipt includes owner and tenant ids, mapping
+  format and plan version, source selectors, lookup keys, the resolved model,
+  field and report ids, and recipe references backed by published cards. Each
+  active import card is pinned to its revision and the versions it became, with
+  the batch generation and review/engine digests. Calculations and report
+  definitions can be looked up at their recorded app versions. The receipt
+  omits source records, literal option values, prompt inputs and credentials.
+  A failed commit leaves no receipt. The journal preserves it across a restart
+  even when the batch status or workbook cleanup still needs reconciliation.
+  Older waiting imports without source descriptors can still publish.
+- The design must pass its bounded workbook bindings before the target creates
+  an app. Owner revision uses the retained XLSX and owner note in a fresh,
+  tracked, tool-free run, with the prior validated design when one exists.
+  Revision admission and Apply serialize on the Changes queue. Admission
+  records a new revision before retiring its superseded draft and scheduling
+  inference. Startup can resume that saved admission. An older run, old
+  approval or stale poll cannot revive the superseded draft. A failed revision
+  keeps the file and lets the owner retry or submit another note. Apply pins
+  the candidate revision and both review digests. The live transaction records
+  the source hash, revision and design's enacted card/version alongside its
+  resolved experience and history proof summary. Notes stay in the private
+  job state and out of the approved mapping.
 - Changes waiting (#5207): `createEngineImportTarget`'s `onCommand` hook wraps
   its one `host.execute`; the workflow passes `recordImportCommand` (changes.ts),
   which runs the command on the held copy and records it on ITS TABLE's card
@@ -125,8 +256,11 @@ refusal, hidden provenance, and 10,000-row load/publish rehearsal.
 `src/lib/server/import-workflow.test.ts` covers bound ChatGPT and API planning
 through the real background worker, scripted tracked calls, repeat,
 proof failure, held publishing, stop/resume, restart, cancellation, admission,
-owner/tenant/origin route checks and settings. `routes/import/import.dom.test.ts`
+owner/tenant/origin route checks, operation choice replay and stale Apply, and
+settings. `routes/import/import.dom.test.ts`
 covers picker/refusals, progress/controls, label-only proof review and settings.
+`src/lib/server/approved-import.test.ts` checks the local publication
+transaction, card selection, ownership, rollback, retry and schema signatures.
 Welcome acknowledges the selected filename while onboarding and upload run.
 An accepted upload goes to `/import`, where the running planning step names
 the AI work. If navigation from Welcome fails, its recovery link opens the
@@ -135,9 +269,9 @@ rejected upload.
 All run under package `test` on Node 26/in-process SQLite or Svelte 5/jsdom.
 New capability: no bug-fix base comparison; browser visual QA belongs to integration.
 
-Planning guidance and recursive expression schema come from smrt-spreadsheets.
-Repair prompts include bounded validator messages, paths, fragments and rules;
-check events keep only code/path/message. A refused plan is distinct from an
+Legacy planning guidance and recursive expression schema come from
+smrt-spreadsheets. Legacy repairs include bounded validator messages, paths,
+fragments and rules. Check events keep only code/path/message. A refused plan is distinct from an
 unavailable engine and retries the retained upload without a settings detour.
 Unrepresentable formulas map as plain cached-value columns; review lists them
 under “Formulas not translated”. A proposed translation still must pass proof.
@@ -150,6 +284,14 @@ the field becomes a plain column on its `cachedColumn`, listed under “Formulas
 translated”) and the load repeats; only when no calculation is left to fall back
 is the import discarded, with a message naming the failing finding or calculation.
 Regression: `src/engine/import-hours-rate.test.ts`.
+
+For stock linked to sale posting, saved formula values are labelled as
+workbook values. The bounded workbook planner adds a separate calculated
+field when every source row proves the same Excel `IF` comparison between
+the selected on-hand field and a whole-number threshold in that row, with
+matching saved outputs. The calculated field follows changes to on-hand
+stock or the threshold. Previously published workbooks retain their
+approved mapping and show a note about saved workbook values.
 
 Shell host event wiring formats every changed summary through the same label-based
 formatter as History, with both the before and after definitions (including removed
@@ -170,7 +312,14 @@ Imported money retains `FieldDef.money { currency, scale }` in the versioned
 engine definition. Record display/forms and report cells/CSV use these units;
 report figures and chart readouts use the same host formatter. Missing metadata
 on older definitions keeps the existing USD/scale-2 default. No stored amount
-or proof total is converted to another currency or scale.
+or proof total is converted to another currency or scale. The staged workbook
+binder requires one explicit source ISO currency code for sales prices and
+amounts and the currency’s standard precision. A bare currency symbol cannot
+establish the code. If source currency cannot be verified, preserve the upload
+and ask the owner to label or format the original amount columns and upload a
+corrected workbook. In the unified Sales projection, grouped receipts also
+require explicit ISO codes in saved receipt currency columns to match the
+proved sales amount currency.
 
 Stop/resume status is saved only after the workflow transition succeeds.
 A done run with successful proof reconciles to review even from a stale paused
@@ -185,3 +334,87 @@ intent before/after admission rather than treating a rejected promise as a crash
 Recovery isolates every row (including missing runs/drafts), marks failures locally,
 and logs only constant wording. Import initialization cannot fail shell startup;
 the runtime migration/readiness guard remains fail-closed and routes retry lazily.
+
+## Sales and stock workbook proposal
+
+The v2 designer can select stock-backed sales in `WorkbookIntent` and bind
+stock and history columns in `WorkbookBindings`. The host lowers them into a
+`salesAndStock` proposal with explicit table and field bindings. The older
+planning envelope can supply that proposal directly. The shell projects the
+supported parts of the products, inventory stock and commerce sales recipes
+as editable models, reports and a Post action. The spreadsheet plan owns source
+selectors, coercion and key matching for every import.
+
+The proposed stock table imports the opening balance by product key.
+Historical lines link to those same products by the declared lookup key.
+New v2 Sales proposals populate the same Sales and Sale Items used for future
+posting. The default is one sale and one item for each source row. Grouped
+sales require a verified receipt identity and consistent header evidence.
+The original source rows remain available as technical evidence, including
+unpromoted source fields. The app preserves the original row coordinate on
+each canonical item.
+
+The import checks the source workbook, seeds canonical sales inside the held
+draft, and verifies the resulting totals and product links before owner
+Apply. The historical records are already finalized when the posting guard
+becomes active, so they never update opening stock. Only a new sale posts
+stock using the existing transaction and duplicate protections. The unified
+Sales revenue report summarizes finalized canonical sales in the workbook's
+currency and scale. The protected review exposes canonical Sales and Sale
+Items alongside the source proof. Previously published apps and older
+proposal formats keep their existing layout.
+
+The proven proposal stores the supported recipe references by projection
+version, the digest of the exact XLSX bytes, the final canonical mapping and
+selected header schema signatures for publication. The review projection
+contains the workbook and engine role keys, counts and independently checked
+historical total. The owner still applies all chosen cards through Changes.
+
+## Business setup for document recipes
+
+New workbook reviews use the proven recipe fragments to decide which business
+details to ask for. The sales recipe asks for the business name and address if
+these have not been confirmed in the app. A workbook that only imports contacts
+has no document setup step. Previously started workbook reviews keep their
+existing contract.
+
+A visible worksheet named **Business setup** or **Company details** can
+supply suggestions. Put **Seller business name** or **Seller business
+address** in column A and the saved text value in the adjacent column B cell.
+The review identifies the sheet and value cell. Owners can copy a suggestion
+into the editable field before confirming it. A dedicated sheet with only
+these settings stays outside the imported data; mixed sheets and conflicting
+labels follow ordinary workbook review. Refresh retains the original source
+mapping when an approved setup sheet changes its literal values or is removed.
+
+Confirmed details are app settings. They are staged as a Changes card for the
+current workbook revision, saved in the same approved publish as the import,
+and omitted from reusable templates and workbook refresh mappings. Start a new
+review after changing the mapping. The owner can propose later updates from
+**Settings → Business settings** or via the assistant, then review and apply the
+Changes card. Optional values can remain blank. An explicit no-tax policy differs
+from an unset policy.
+
+## Refresh approved workbook sales
+
+On desktop, the owner can open **Settings → Import → Refresh workbook sales**,
+select an approved workbook with a saved ETL, and upload its updated XLSX. The
+server checks the published mapping, original cell values and formula caches,
+column layout, currency, and the saved grouping decisions. Add new rows below
+each original sales range. A new line for an already imported receipt or
+customer-and-date group requires fresh review. Editing, removing or reordering
+rows, changing stock source data, or changing mapped columns requires a new
+import review. A compatible workbook with the same rows is already current.
+
+The refresh stages only new protected Sales and Sale Items. Its preview shows
+the added revenue and counts. The owner applies it through Changes. Live
+stock and manually recorded sales are preserved. The workbook prefix
+checkpoint follows the app's published history, including undo. Refresh does
+not need an assistant or retain the uploaded file.
+
+`GET /api/shell/import/refresh` lists eligible owner-specific sources.
+`POST /api/shell/import/refresh?source=<approved import id>` takes raw XLSX
+bytes, bounded by the existing import limits. It either returns
+`{ status: 'unchanged' }` or stages a draft and returns
+`{ status: 'review', draftId, sales, items, revenue, currency, scale }`.
+`revenue` is in integer minor units.

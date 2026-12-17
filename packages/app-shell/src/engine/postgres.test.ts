@@ -149,6 +149,21 @@ describe('one schema per app (tenancy)', () => {
     ).not.toContain('app_');
   });
 
+  it('keeps the PostgreSQL dialect marker on a scoped transaction', async () => {
+    const raw = await getDatabase({ type: 'pglite', client: pg } as any);
+    const serverUrl = 'postgres://broker.invalid/app_a/test';
+    const db = scopeDatabase(raw, 'app_a', { serverUrl });
+    expect(db.url).toBe(serverUrl);
+    if (!db.transaction)
+      throw new Error('Expected PostgreSQL transaction support');
+    await db.transaction(async (tx) => {
+      expect(tx.url).toBe(serverUrl);
+      expect((await tx.query('SELECT current_schema() AS name')).rows).toEqual([
+        { name: 'app_a' },
+      ]);
+    });
+  });
+
   it("a temporary table left on the session never stands in for the app's own", async () => {
     const raw: any = await getDatabase({ type: 'pglite', client: pg } as any);
     const db: any = scopeDatabase(raw, 'app_a');

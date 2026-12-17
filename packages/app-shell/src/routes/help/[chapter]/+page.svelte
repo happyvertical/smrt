@@ -3,8 +3,10 @@ import {
   ManualChapter,
   ManualNavigation,
 } from '@happyvertical/smrt-manual/svelte';
+import { Button } from '@happyvertical/smrt-ui';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import AskHelp from '#lib/components/AskHelp.svelte';
+import { MAX_HELP_QUESTION } from '#lib/help.js';
 import { M as ShellM } from '../../../i18n/messages.js';
 import type { PageProps } from './$types';
 
@@ -25,6 +27,22 @@ let { data }: PageProps = $props();
   <div>
     {#if data.askHelp}
       <AskHelp selectTarget={data.selectHelpTarget} />
+    {/if}
+    <form method="GET" action={data.chapter.url} role="search">
+      <label for="manual-query">{shellT(ShellM['app_shell.help.context.search'])}</label>
+      <input id="manual-query" name="q" type="search" value={data.query ?? ''} maxlength={MAX_HELP_QUESTION} required />
+      <Button type="submit">{shellT(ShellM['app_shell.help.context.search_action'])}</Button>
+    </form>
+    {#if data.query}
+      {#if data.results.length}
+        <ul aria-label={shellT(ShellM['app_shell.help.context.results'])}>
+          {#each data.results as { chapterTitle, heading, url }}
+            <li><a href={url}>{chapterTitle}{heading === chapterTitle ? '' : ` · ${heading}`}</a></li>
+          {/each}
+        </ul>
+      {:else}
+        <p role="status">{shellT(ShellM['app_shell.help.context.no_results'])}</p>
+      {/if}
     {/if}
     <ManualChapter chapter={data.chapter} />
   </div>
@@ -49,6 +67,14 @@ let { data }: PageProps = $props();
     display: block;
     padding: var(--smrt-spacing-xs, 0.25rem) var(--smrt-spacing-sm, 0.5rem);
   }
+  form[role='search'] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--smrt-spacing-xs);
+    margin-block-end: var(--smrt-spacing-md);
+  }
+  form label { flex-basis: 100%; }
+  form input { flex: 1 1 10rem; min-inline-size: 0; padding-inline: var(--smrt-spacing-sm); }
   .smrt-app-shell-help__root :global(article h1) {
     margin-block-start: 0;
   }
@@ -60,6 +86,13 @@ let { data }: PageProps = $props();
 }
 
 @layer smrt.theme {
+  form input {
+    border: var(--smrt-hairline) solid var(--smrt-color-outline);
+    border-radius: var(--smrt-radius-sm);
+    background: var(--smrt-color-surface);
+    color: var(--smrt-color-on-surface);
+    font: inherit;
+  }
   .smrt-app-shell-help__root :global(nav a) {
     border-radius: var(--smrt-radius-sm, 0.25rem);
     text-decoration: none;

@@ -73,16 +73,22 @@ export function recordFieldLabel(name: string, def: FieldDef): string {
   return def.label?.trim() || humanizeRecordField(name);
 }
 
-export function recordLabelFields(fields: Record<string, FieldDef>): string[] {
+export function recordLabelFields(
+  fields: Record<string, FieldDef>,
+  titleField?: string,
+): string[] {
   const texts = Object.entries(fields).filter(
     ([, field]) => field.type === 'text' && !field.hidden,
   );
   const nameLike = ([name, field]: [string, FieldDef]) =>
     /(^|\s)(name|title)$/i.test(recordFieldLabel(name, field));
-  return [
+  const ordered = [
     ...texts.filter(nameLike),
     ...texts.filter((text) => !nameLike(text)),
   ].map(([name]) => name);
+  return titleField && ordered.includes(titleField)
+    ? [titleField, ...ordered.filter((name) => name !== titleField)]
+    : ordered;
 }
 
 export function defaultRecordSearchField(
@@ -101,8 +107,9 @@ export function defaultRecordSearchField(
 export function displayRecordLabel(
   fields: Record<string, FieldDef>,
   record: SearchRecord,
+  titleField?: string,
 ): string {
-  for (const name of recordLabelFields(fields)) {
+  for (const name of recordLabelFields(fields, titleField)) {
     const value = record[name];
     if (typeof value === 'string' && value.trim()) return value.trim();
   }

@@ -1,5 +1,6 @@
 // The template catalog routes: owner only, the request names an id, and adding
 // one waits as a change that Apply then makes live (and History can undo).
+import { randomUUID } from 'node:crypto';
 import { disableTenancy, enableTenancy } from '@happyvertical/smrt-tenancy';
 import {
   afterAll,
@@ -26,6 +27,7 @@ import {
   undoOwnBatch,
 } from '../lib/server/changes.ts';
 import { startDraft } from '../lib/server/drafts.ts';
+import * as embedSlot from '../lib/server/embed-slot.ts';
 import { getHost } from '../lib/server/host.ts';
 import { mountOnboardingRoutes } from '../lib/server/onboarding.ts';
 import { mountTemplateRoutes } from '../lib/server/template-routes.ts';
@@ -37,9 +39,19 @@ import {
   runAs,
   type ShellHarness,
 } from '../lib/server/test-support.ts';
+import { readTransactionDocument } from '../lib/server/transactions.ts';
 import { load as loadLayout } from './+layout.server.ts';
 import { POST as applyRoute } from './api/shell/changes/apply/+server.ts';
+import {
+  POST as createRecord,
+  GET as listRecords,
+} from './api/shell/records/[model]/+server.ts';
+import {
+  GET as readRecord,
+  PUT as updateRecord,
+} from './api/shell/records/[model]/[id]/+server.ts';
 import { load as loadChangesPage } from './changes/+page.server.ts';
+import { load as loadNewRecord } from './m/[model]/new/+page.server.ts';
 import { load as loadWelcome } from './welcome/+page.server.ts';
 
 const routes = mountTemplateRoutes(() => buildCatalog({}));
@@ -49,7 +61,7 @@ const ORIGIN = 'http://localhost:5173';
 type Who = { id: string; tenantId: string } | null;
 function request(
   who: Who,
-  method: 'GET' | 'POST',
+  method: 'GET' | 'POST' | 'PUT',
   path: string,
   body?: unknown,
   origin = ORIGIN,
@@ -117,6 +129,10 @@ describe('templates routes', () => {
     expect(Object.keys((await getHost()).describe().models).sort()).toEqual([
       'Customer',
       'Invoice',
+      'InvoiceLine',
+    ]);
+    expect((await getHost()).describe().transactions).toMatchObject([
+      { kind: 'invoice', model: 'Invoice', lines: { model: 'InvoiceLine' } },
     ]);
     // a second template that adds other models still works on a non-empty app
     const second = await call(h.owner, 'POST', { id: 'contacts' });
@@ -126,6 +142,191 @@ describe('templates routes', () => {
       'Contact',
     );
   });
+});
+
+it.each([
+  {
+    template: 'customers-invoices-cad',
+    model: 'Invoice',
+    line: 'InvoiceLine',
+    contact: 'Customer',
+    counterparty: 'customer',
+    kind: 'invoice',
+    date: 'issued',
+    labelKey: 'app_shell.document_draft.invoice',
+    name: 'Mara Fields',
+    subject: 'Stone-ground rye flour',
+  },
+  {
+    template: 'supplier-purchase-orders',
+    model: 'PurchaseOrder',
+    line: 'PurchaseOrderLine',
+    contact: 'Supplier',
+    counterparty: 'supplier',
+    kind: 'purchase-order',
+    date: 'ordered',
+    labelKey: 'app_shell.document_draft.purchase_order',
+    name: 'Prairie Packaging',
+    subject: 'Vented produce carton, 4 L',
+  },
+])('installs $template and writes draft records with linked items through ordinary record routes', async (fixture) => {
+  const shell = await openShell();
+  try {
+    const { owner } = shell;
+    const {
+      template,
+      model,
+      line,
+      contact,
+      counterparty,
+      kind,
+      date,
+      labelKey,
+    } = fixture;
+    // Adding a draft document capability works on a nonempty app.
+    expect((await call(owner, 'POST', { id: 'contacts' })).status).toBe(200);
+    await applyWaiting(owner);
+    const staged = await call(owner, 'POST', { id: template });
+    expect(staged.status, JSON.stringify(staged.body)).toBe(200);
+    expect(staged.body.result.status).toBe('change_waiting');
+    const host = await getHost();
+    expect(host.describe().transactions).toBeUndefined();
+    await applyWaiting(owner);
+    expect(host.def.models).toHaveProperty('Contact');
+    expect(host.def.transactions).toMatchObject([
+      { kind, model, lines: { model: line, parentField: 'document' } },
+    ]);
+    expect(host.def.models[line].fields.unitPrice.money).toEqual({
+      currency: 'CAD',
+      scale: 2,
+    });
+
+    function recordRequest(
+      method: 'GET' | 'POST' | 'PUT',
+      model: string,
+      id?: string,
+      data?: unknown,
+    ) {
+      const endpoint = `/api/shell/records/${model}${id ? `/${id}` : ''}`;
+      return {
+        ...(request(owner, method, endpoint, data) as object),
+        params: { model, id },
+      } as never;
+    }
+
+    async function create(model: string, data: unknown) {
+      const response = await createRecord(
+        recordRequest('POST', model, undefined, data),
+      );
+      const record = await response.json();
+      expect(response.status, JSON.stringify(record)).toBe(201);
+      return record;
+    }
+
+    const newRecord = (model: string, query = '') =>
+      loadNewRecord({
+        ...(request(owner, 'GET', `/m/${model}/new${query}`) as object),
+        params: { model },
+        parent: () => ({
+          description: { ...host.describe(), mode: 'live' },
+        }),
+        depends: () => {},
+        fetch: async () => Response.json({ records: [] }),
+      } as never);
+    expect(await newRecord(model)).toMatchObject({
+      documentDraft: labelKey,
+      prefill: { status: 'Draft' },
+    });
+
+    const party = await create(contact, { name: fixture.name });
+    const draft = await create(model, {
+      [counterparty]: party.id,
+      [date]: '2026-11-21',
+      organization: 'Alder Run Farm',
+      organizationAddress: '25 Crosswind Road',
+      status: 'Draft',
+    });
+    const linked = await newRecord(line, `?with=document:${draft.id}`);
+    if (!linked) throw new Error('Expected related draft creation data');
+    expect(linked).toMatchObject({
+      documentDraft: null,
+      prefill: { document: draft.id },
+      returnTo: `/m/${model}/${draft.id}`,
+    });
+    const item = await create(line, {
+      ...linked.prefill,
+      description: fixture.subject,
+      unit: 'case',
+      quantity: 3,
+      unitPrice: 2450,
+    });
+    const invalid = await createRecord(
+      recordRequest('POST', line, undefined, {
+        document: randomUUID(),
+        description: 'Unlinked item',
+        quantity: 1,
+        unitPrice: 100,
+      }),
+    );
+    expect(invalid.status).toBe(409);
+    expect(await invalid.json()).toEqual({
+      code: 'refused',
+      error: 'The transaction parent is unavailable.',
+    });
+    const items = await listRecords(recordRequest('GET', line));
+    expect(items.status).toBe(200);
+    expect((await items.json()).records).toMatchObject([
+      { id: item.id, document: draft.id },
+    ]);
+    const updated = await updateRecord(
+      recordRequest('PUT', model, draft.id, {
+        number: 'AR-011',
+        terms: 'Due in 30 days',
+        total: 7350,
+      }),
+    );
+    expect(updated.status).toBe(200);
+    expect(
+      await (await readRecord(recordRequest('GET', model, draft.id))).json(),
+    ).toMatchObject({
+      status: 'Draft',
+      total: 7350,
+      [counterparty]: party.id,
+      number: 'AR-011',
+    });
+    expect(
+      await (await readRecord(recordRequest('GET', line, item.id))).json(),
+    ).toMatchObject({
+      document: draft.id,
+      description: fixture.subject,
+      unitPrice: 2450,
+    });
+    expect(
+      await readTransactionDocument(
+        host,
+        { kind: 'owner', principal: owner },
+        model,
+        draft.id,
+      ),
+    ).toMatchObject({
+      kind,
+      printable: true,
+      issues: [],
+      lines: [
+        {
+          id: item.id,
+          quantity: 3,
+          amount: { currency: 'CAD', amountMinor: '7350', scale: 2 },
+        },
+      ],
+      totals: {
+        subtotal: { currency: 'CAD', amountMinor: '7350', scale: 2 },
+        total: { currency: 'CAD', amountMinor: '7350', scale: 2 },
+      },
+    });
+  } finally {
+    await shell.close();
+  }
 });
 
 const configured: AssistantConfigOptions = {
@@ -198,6 +399,18 @@ describe.each([
         return Response.json({ items: [], count: 0 });
       },
     } as never);
+
+  if (profile === 'cloud') {
+    it('keeps desktop support off for hosted owners even with a host opt-in', async () => {
+      vi.spyOn(embedSlot, 'desktopSupportMenuOptions').mockReturnValue({
+        hideFooterByDefault: true,
+      });
+      expect(await home()).toMatchObject({
+        desktopSupportMenu: false,
+        hideFooterByDefault: false,
+      });
+    });
+  }
 
   const apply = async (welcomeAttempt?: string) => {
     await state();

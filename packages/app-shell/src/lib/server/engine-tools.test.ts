@@ -1,10 +1,16 @@
 import { parseRuntimeReportSpec } from '@happyvertical/smrt-reports';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { getBusinessSettings } from '../../engine/business-settings.ts';
 import { ENGINE_TOOLS } from '../../engine/tool-definitions.ts';
+import {
+  GET as businessSettingsGet,
+  POST as businessSettingsPost,
+} from '../../routes/api/shell/business-settings/+server.ts';
 import { hostOwner } from '../../test/engine-principal.ts';
 import { discardChanges, waitingCount } from './changes.ts';
 import { historyFor } from './drafts.ts';
 import { getHost } from './host.ts';
+import type { Principal } from './owner.ts';
 import { callTool, toolsFor } from './policy.ts';
 import {
   applyWaiting,
@@ -20,6 +26,152 @@ beforeAll(async () => {
 afterAll(async () => {
   await h.close();
 });
+it('queues owner business settings and rejects stale or unauthorized proposals', async () => {
+  const patch = { organizationName: 'Test Farm', invoiceTax: { mode: 'none' } };
+  const command = { expectedRevision: 0, patch };
+  await expect(
+    callTool(h.member, 'app_getbusinesssettings', {}),
+  ).rejects.toMatchObject({ status: 403 });
+  await expect(
+    callTool(h.stranger, 'app_setbusinesssettings', command),
+  ).rejects.toMatchObject({ status: 403 });
+  const before = await callTool(h.owner, 'app_getbusinesssettings', {});
+  expect(before.structuredContent).toMatchObject({ revision: 0, values: {} });
+  const result = await callTool(h.owner, 'app_setbusinesssettings', command);
+  expect(result.structuredContent).toMatchObject({ status: 'change_waiting' });
+  expect(getBusinessSettings((await getHost()).def)).toBeUndefined();
+  await applyWaiting(h.owner);
+  const confirmed = getBusinessSettings((await getHost()).def);
+  expect(confirmed).toMatchObject({
+    businessId: expect.stringMatching(/^business-/u),
+    revision: expect.any(Number),
+    values: patch,
+  });
+  await expect(
+    callTool(h.owner, 'app_setbusinesssettings', command),
+  ).rejects.toThrow('Business settings changed');
+  const host = await getHost();
+  const exported = await host.execute(
+    hostOwner(host),
+    { type: 'exportTemplate' },
+    { author: h.owner.id },
+  );
+  expect(JSON.stringify(exported)).not.toContain('Test Farm');
+});
+
+function settingsEvent(
+  principal: Principal,
+  payload?: object,
+  origin = 'http://shell',
+) {
+  const url = new URL('/api/shell/business-settings', 'http://shell');
+  return {
+    url,
+    locals: { user: { id: principal.id }, tenantId: principal.tenantId },
+    request: new Request(url, {
+      method: payload ? 'POST' : 'GET',
+      headers: { origin, 'content-type': 'application/json' },
+      ...(payload ? { body: JSON.stringify(payload) } : {}),
+    }),
+  } as Parameters<typeof businessSettingsGet>[0];
+}
+
+it('exposes current settings to the app owner and proposes route updates through Changes', async () => {
+  const allowed = await businessSettingsGet(settingsEvent(h.owner));
+  expect(allowed.status).toBe(200);
+  const payload = await allowed.json();
+  const edit = {
+    expectedRevision: payload.revision,
+    patch: { invoiceTerms: 'Net 15' },
+  };
+  expect((await businessSettingsGet(settingsEvent(h.member))).status).toBe(403);
+  expect(
+    (await businessSettingsPost(settingsEvent(h.owner, edit, 'http://other')))
+      .status,
+  ).toBe(403);
+  expect(
+    (
+      await businessSettingsPost(
+        settingsEvent(h.owner, { ...edit, businessId: 'wrong' }),
+      )
+    ).status,
+  ).toBe(400);
+  const staged = await businessSettingsPost(settingsEvent(h.owner, edit));
+  expect(staged.status).toBe(200);
+  expect(await staged.json()).toMatchObject({ status: 'change_waiting' });
+  const host = await getHost();
+  expect(getBusinessSettings(host.def)?.values.invoiceTerms).toBeUndefined();
+  await applyWaiting(h.owner);
+  expect(
+    await (await businessSettingsGet(settingsEvent(h.owner))).json(),
+  ).toMatchObject({
+    values: { invoiceTerms: 'Net 15' },
+  });
+  expect((await getHost()).describe()).not.toHaveProperty('businessSettings');
+});
+
+it('stages transaction view removal for the owner to review and apply', async () => {
+  const name = 'app_removetransaction';
+  expect((await toolsFor(h.owner)).map((tool) => tool.name)).toContain(name);
+  await expect(
+    callTool(h.member, name, { model: 'LifecycleInvoice' }),
+  ).rejects.toMatchObject({ status: 403 });
+  const host = await getHost();
+  const owner = hostOwner(host);
+  const opts = { author: h.owner.id, approved: true };
+  const money = {
+    type: 'money',
+    money: { currency: 'CAD', scale: 2 },
+  } as const;
+  await host.execute(
+    owner,
+    { type: 'defineModel', name: 'LifecycleInvoice' },
+    opts,
+  );
+  await host.execute(
+    owner,
+    {
+      type: 'defineModel',
+      name: 'LifecycleItem',
+      fields: {
+        invoice: { type: 'reference', ref: 'LifecycleInvoice' },
+        title: { type: 'text' },
+        quantity: { type: 'integer' },
+        rate: money,
+      },
+    },
+    opts,
+  );
+  await host.execute(
+    owner,
+    {
+      type: 'defineTransaction',
+      definition: {
+        kind: 'invoice',
+        model: 'LifecycleInvoice',
+        header: {},
+        lines: {
+          model: 'LifecycleItem',
+          parentField: 'invoice',
+          subject: 'title',
+          quantity: 'quantity',
+          unitPrice: 'rate',
+        },
+      },
+    },
+    opts,
+  );
+  const result = await callTool(h.owner, name, { model: 'LifecycleInvoice' });
+  expect(result.structuredContent).toMatchObject({ status: 'change_waiting' });
+  expect((await getHost()).describe().transactions?.[0]?.model).toBe(
+    'LifecycleInvoice',
+  );
+  await applyWaiting(h.owner);
+  const description = (await getHost()).describe();
+  expect(description.transactions).toBeUndefined();
+  expect(description.models.LifecycleItem.fields.rate).toMatchObject(money);
+});
+
 it('offers engine additions only to the owner and dispatches reports through the named target', async () => {
   expect(await toolsFor(h.member)).toEqual([]);
   await expect(

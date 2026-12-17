@@ -168,7 +168,9 @@ export class ShellLayoutController {
         label: config.label,
         ...(config.labelKey ? { labelKey: config.labelKey } : {}),
         available: config.initial !== 'hidden',
-        visible: config.initial !== 'hidden' && override?.visible !== false,
+        visible:
+          config.initial !== 'hidden' &&
+          (override?.visible ?? config.visibleByDefault) !== false,
         initial:
           override?.initial ??
           (config.initial === 'expanded' ? 'expanded' : 'collapsed'),

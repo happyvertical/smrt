@@ -14194,6 +14194,19 @@
       "currentSourceSha256": "193aa6e7801b72eeed7f5eb7dd3c49c45d3cd01b78286f5222aa234cc5a3197d"
     },
     {
+      "path": "packages/app-shell/src/lib/objects/AppApprovedImport.ts",
+      "currentSourceSha256": "2a83bd52c2021f617bf017cea288a06a7ddf7b25eb02e9ca6615e35be2218772",
+      "sourceTags": [
+        "ts-helper"
+      ],
+      "classification": "host-data",
+      "owner": "shell",
+      "rationale": "Private publication receipt fields and their stored mappings are machine-owned state.",
+      "evidence": [
+        "packages/app-shell/agents/imports.md"
+      ]
+    },
+    {
       "path": "packages/app-shell/src/lib/objects/AppDraft.ts",
       "owner": "shell",
       "classification": "translated",
@@ -15681,7 +15694,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "c536c1693d488e3f2a638b3358136b3260cd1d99270ad0af4ce075890494aad8"
+      "currentSourceSha256": "a710820f7b94da07d45851575b30c05ac3f40ebf14ab760aa6609f793cebc22a"
     },
     {
       "path": "packages/app-shell/src/lib/server/access-settings.ts",
@@ -16436,6 +16449,19 @@
         "ts-helper"
       ],
       "currentSourceSha256": "a6375a864d6d14f603009d94b1105c8dd7877734e90e45aaa39e90212482b793"
+    },
+    {
+      "path": "packages/app-shell/src/lib/server/approved-import.ts",
+      "currentSourceSha256": "99c9084340285c8fb83325afd5078b1f50a418e82357d4497ac780758af5c5ab",
+      "sourceTags": [
+        "ts-helper"
+      ],
+      "classification": "protocol",
+      "owner": "shell",
+      "rationale": "Serializes private workbook lineage and verifies its transaction identity. Operational exceptions use the existing shell approval error path.",
+      "evidence": [
+        "packages/app-shell/agents/imports.md"
+      ]
     },
     {
       "path": "packages/app-shell/src/lib/server/apps-rest.ts",
@@ -17424,7 +17450,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "3551d59734e4c771385a8d3d4ed96dabd0bfa075a28ea4e060a71cf4a0fde55b"
+      "currentSourceSha256": "47509ceda324651abad7c7f72b78cf58632e976869591324d2d7aac4dd6a26f5"
     },
     {
       "path": "packages/app-shell/src/lib/server/chatgpt.ts",
@@ -17698,7 +17724,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "dce9e0aa07bf5bc10b054d96b26fe5d72c18fb3c51fe90fef762471b7d752bd9"
+      "currentSourceSha256": "9835b57865c88f9f9822227b4d68885ffb027fb732ae87e2a034fc4fe6149da4"
     },
     {
       "path": "packages/app-shell/src/lib/server/embed-slot.ts",
@@ -20416,7 +20442,7 @@
       "sourceTags": [
         "ts-helper"
       ],
-      "currentSourceSha256": "a3606ed8ce928eed037bec4112856902086446639784820cf7563a93f16de39c"
+      "currentSourceSha256": "179f37532e62b607ac6bdc8d05dcba18e92e51050b6272380dfe0c1e24642b0c"
     },
     {
       "path": "packages/app-shell/src/lib/ui/access.ts",

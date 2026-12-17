@@ -9,9 +9,12 @@
 // Owner only: every helper runs through `asOwner` (the same shell.db lookup as
 // every other route) before a body is read; a member or a stranger is refused.
 import {
+  CUSTOMIZE_INFERENCE_PERMISSION,
+  createInferencePreferences,
   createInferenceSettingsController,
   createInferenceSettingsHost,
   type InferenceControllerSession,
+  type InferencePreferences,
   type InferenceSettingsController,
   type InferenceSettingsHost,
   inferenceKeyOrigin,
@@ -28,11 +31,81 @@ import {
 } from './host.ts';
 import {
   currentPrincipal,
+  isOwner,
   type Principal,
   principalFromLocals,
   requireOwner,
   runAs,
 } from './owner.ts';
+
+// Discovery, saved choices and execution share the same fixed endpoints.
+// Local discovery never accepts a browser-provided URL or model.
+export const LOCAL_MODEL_SERVERS = [
+  {
+    id: 'ollama',
+    label: 'Ollama',
+    address: 'localhost:11434',
+    baseUrl: 'http://127.0.0.1:11434',
+    provider: 'ollama',
+  },
+  {
+    id: 'lemonade',
+    label: 'Lemonade',
+    address: 'localhost:13305',
+    baseUrl: 'http://127.0.0.1:13305/v1',
+    provider: 'openai',
+  },
+] as const;
+
+export const LOCAL_MODEL_ID = /^[!-~\u00a1-\uffff]{1,200}$/;
+
+export async function readShellInferenceDefaults() {
+  return (
+    await createInferencePreferences(
+      await createPreferenceStore({ db: await getShellDb() }),
+    ).read()
+  ).choices;
+}
+
+export function selectedKeylessLocalServer(defaults: InferencePreferences) {
+  if (defaults.mode !== 'local') return undefined;
+  return LOCAL_MODEL_SERVERS.find(
+    ({ id, baseUrl }) =>
+      defaults.provider === id && defaults.baseUrl === baseUrl,
+  );
+}
+
+const readLocalSelection: NonNullable<
+  Parameters<typeof createInferenceSettingsHost>[0]['readLocalSelection']
+> = async ({ tenantId, userId }) => {
+  if ((await shellProfile()) !== 'local') return undefined;
+  const owner = currentPrincipal();
+  if (
+    !owner ||
+    owner.id !== userId ||
+    owner.tenantId !== tenantId ||
+    !(await isOwner(owner))
+  )
+    return undefined;
+  const defaults = await readShellInferenceDefaults();
+  if (defaults.mode === 'off') return { mode: 'off' };
+  const server = selectedKeylessLocalServer(defaults);
+  if (!server) return undefined;
+  if (!defaults.model || !LOCAL_MODEL_ID.test(defaults.model))
+    return { mode: 'local' };
+  return {
+    mode: 'local',
+    target: {
+      provider: server.provider,
+      baseUrl: server.baseUrl,
+      model: defaults.model,
+      // The core endpoint fence needs an endpoint/key pair. This fixed
+      // placeholder is attached only in memory and only to this loopback URL.
+      apiKey: 'smrt-local',
+      source: 'local',
+    },
+  };
+};
 
 let host: InferenceSettingsHost | undefined;
 
@@ -45,6 +118,7 @@ export function shellInference(): InferenceSettingsHost {
 function createShellInferenceHost(): InferenceSettingsHost {
   return createInferenceSettingsHost({
     database: getShellDb,
+    readLocalSelection,
     masterKeyProvider: getShellSecretMasterKey,
     // Read only after `getShellDb()` has resolved (every route and every
     // stored-key read opens it first).
@@ -125,7 +199,8 @@ function withoutServerProbesInCloud(
   return {
     ...inner,
     async saveKey(session, change) {
-      if ((await shellProfile()) === 'cloud') {
+      const profile = await shellProfile();
+      if (profile === 'cloud') {
         // The key is later SENT to its endpoint by the server: hosted, only a
         // provider's own public https endpoint may hold one, never an address
         // the owner typed (an internal-network request) or a local server.
@@ -138,7 +213,28 @@ function withoutServerProbesInCloud(
         if (change.baseUrl?.trim() || (origin && !origin.startsWith('https:')))
           return { ...NO_ENDPOINT };
       }
-      return inner.saveKey(session, change);
+      const saved = await inner.saveKey(session, change);
+      if (!saved.ok || profile !== 'local') return saved;
+      const defaults = await readShellInferenceDefaults();
+      if (!selectedKeylessLocalServer(defaults)) return saved;
+      // A successful explicit key save selects the credential-backed path.
+      // Keep the previous keyless choice if the vault write itself failed.
+      const owner = currentPrincipal();
+      if (
+        !owner ||
+        owner.id !== session.userId ||
+        owner.tenantId !== session.tenantId ||
+        !(await isOwner(owner))
+      )
+        return saved;
+      return runAs({ ...owner, scopes: [CUSTOMIZE_INFERENCE_PERMISSION] }, () =>
+        inner.saveDefaults(session, {
+          ...defaults,
+          mode: 'byo',
+          provider: change.provider,
+          baseUrl: change.baseUrl,
+        }),
+      );
     },
     async testConnection(session, input) {
       if ((await shellProfile()) === 'cloud') return { ...NO_PROBES };

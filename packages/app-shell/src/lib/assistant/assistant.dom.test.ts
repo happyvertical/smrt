@@ -2,6 +2,7 @@ import { mount, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { card, changes, noChanges } from '../../test/changes-fixtures.ts';
 import { result } from '../../test/report-fixtures.ts';
+import { publicAdHocReport } from '../server/assistant/report-presentation.ts';
 import AssistantPanel from './AssistantPanel.svelte';
 
 let component: ReturnType<typeof mount>;
@@ -324,6 +325,56 @@ it('reopens old tool chips as human lines without JSON, SQL or snapshot paths', 
       /[{}]|ALTER TABLE|\/private/,
     );
   }
+});
+
+it('renders the sanitized ad-hoc report heading and keeps reference display values', async () => {
+  const projection = publicAdHocReport(
+    {
+      ...result,
+      title: 'I finished updating the record.',
+      columns: [
+        {
+          ...result.columns[0],
+          id: 'i_finished_updating',
+          label: 'Record updated',
+        },
+        { ...result.columns[1], fn: 'count' },
+      ],
+      rows: [
+        { i_finished_updating: 'c1', customerLabel: 'Acme Ltd', total: 3 },
+      ],
+      chart: { type: 'table', x: 'i_finished_updating', y: ['total'] },
+    },
+    { name: { type: 'text', label: 'Customer' } },
+    'en',
+  );
+  expect(projection.result.chart).toEqual({
+    type: 'table',
+    x: 'column_1',
+    y: ['column_2'],
+  });
+  stubTurn([
+    { type: 'tool_call', id: 'r', name: 'app_runreport', args: '' },
+    {
+      type: 'tool_result',
+      id: 'r',
+      name: 'app_runreport',
+      ok: true,
+      summary: projection.summary,
+      report: { result: projection.result },
+    },
+    { type: 'done', stop: 'complete' },
+  ]);
+  await open();
+  await say('Calculate sales');
+  await vi.waitFor(() =>
+    expect(container.textContent).toContain('Report result'),
+  );
+  expect(container.querySelector('td a')?.textContent).toBe('Acme Ltd');
+  expect(container.textContent).not.toContain(
+    'I finished updating the record.',
+  );
+  expect(container.textContent).not.toContain('Record updated');
 });
 
 it('renders an assistant-run report with the shared result component and record links', async () => {
@@ -910,5 +961,33 @@ describe('the opening message (Start blank and chat)', () => {
     stubTurn([], [{ id: '1', seq: 1, role: 'user', content: 'hi' }]);
     await open({}, /hi/);
     expect(turnBodies()).toEqual([]);
+  });
+});
+
+it('completes two turns using the same legacy provider tool id without duplicate render keys', async () => {
+  stubTurn([
+    { type: 'tool_call', id: 'same', name: 'dog_list', args: '{}' },
+    {
+      type: 'tool_result',
+      id: 'same',
+      name: 'dog_list',
+      ok: true,
+      summary: 'One dog',
+    },
+    { type: 'text', delta: 'Lookup complete.' },
+    { type: 'done', stop: 'complete' },
+  ]);
+  await open();
+  await say('First lookup');
+  await vi.waitFor(() =>
+    expect(container.textContent).toContain('Lookup complete.'),
+  );
+  await say('Second lookup');
+  await vi.waitFor(() => {
+    expect(
+      container.querySelectorAll('.smrt-assistant-panel__reply'),
+    ).toHaveLength(2);
+    expect(container.textContent).not.toContain('Thinking');
+    expect(container.querySelector('[aria-busy="true"]')).toBeNull();
   });
 });

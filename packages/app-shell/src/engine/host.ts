@@ -17,6 +17,11 @@ import {
 } from '@happyvertical/smrt-reports';
 import type { AppLimits } from './app-limits.ts';
 import {
+  getBusinessSettings,
+  isBusinessSettingsPatch,
+  mergeBusinessSettingValues,
+} from './business-settings.ts';
+import {
   type Command,
   type ExecuteOptions,
   isRiskyCommand,
@@ -27,6 +32,13 @@ import {
   type Template,
 } from './commands.ts';
 import { assertLoadBounds, type LoadPreview } from './data-migrations.ts';
+import {
+  assertDocumentIssuancePreserved,
+  type DocumentDatabase,
+  type DocumentListLocks,
+  documentIssuanceState,
+  documentLedgerPresent,
+} from './db/document-issuance.ts';
 import {
   type AppClaim,
   acquireAppOwnership,
@@ -82,12 +94,17 @@ import {
   tableFor,
   toolNamesFor,
   validate,
+  type WorkbookSaleSeed,
 } from './definition.ts';
 import {
   fieldDependents,
   rewriteExpression,
   rewriteReports,
 } from './dependents.ts';
+import type {
+  DocumentCounterparty,
+  IssuedDocumentSnapshot,
+} from './document-issuance.ts';
 import {
   checkDraftPath,
   type DraftMarker,
@@ -97,6 +114,7 @@ import {
   writeDraftMarker,
 } from './draft.ts';
 import {
+  AppError,
   ApprovalRequiredError,
   CapacityError,
   ClaimLostError,
@@ -122,6 +140,7 @@ import {
   methodRunnerNotConfigured,
 } from './method-executor.ts';
 import type { MethodLease } from './method-slots.ts';
+import { toolTarget } from './permissions.ts';
 import {
   type EnginePrincipal,
   mintSystemPrincipal,
@@ -160,9 +179,31 @@ import {
   type ReportOptions,
   titleField,
 } from './reports.ts';
+import type {
+  DocumentIssueInput,
+  DocumentIssueReview,
+  OfficialNumberAdoption,
+  OfficialNumberReview,
+  RuntimeDocumentRecordState,
+} from './runtime-document-operations.ts';
+import type { SalePostingResult, SalePostingState } from './sale-posting.ts';
 import { resolveSnapshot } from './snapshots.ts';
 import type { VersionRecord, VersionStore } from './store.ts';
-import { renameTransactionField } from './transaction-document.ts';
+import {
+  clearTransactionViewDisabled,
+  hasTransactionMutationGuard,
+  renameTransactionField,
+} from './transaction-document.ts';
+import type {
+  CreateInvoiceDraftRequest,
+  CreateInvoiceDraftResult,
+  InvoiceDraftDescription,
+  InvoiceDraftSelection,
+} from './transaction-drafts.ts';
+import {
+  assertWorkbookSalesAppend,
+  type WorkbookSalesAppend,
+} from './workbook-refresh-records.ts';
 import { AppCallError, AppWorker, type WorkerLimits } from './worker-handle.ts';
 import type { BootInfo, WorkerOp } from './worker-protocol.ts';
 
@@ -309,7 +350,7 @@ export type PublishStage =
   | 'committed';
 
 export interface PublishDataStep {
-  op: 'loadRecords' | 'extractModel' | 'mergeRecords';
+  op: 'loadRecords' | 'extractModel' | 'mergeRecords' | 'appendWorkbookSales';
   model: string;
   mode?: 'insert' | 'upsert';
   counts: Record<string, unknown>;
@@ -1151,6 +1192,7 @@ export class AppHost extends EventEmitter {
             steps: migration.steps,
             direction: migration.direction === 'up' ? 'down' : 'up',
             version: migration.version,
+            reverse: true,
           }
         : undefined;
       try {
@@ -1483,6 +1525,16 @@ export class AppHost extends EventEmitter {
       if (a.plan.risky && opts.approved !== true && !this.#autoApprove)
         throw new ApprovalRequiredError(a.plan);
       if (
+        cmd.type === 'removeTransaction' &&
+        opts.reviewedPreview &&
+        canonical(opts.reviewedPreview.definition) !==
+          canonical(a.plan.preview?.definition)
+      )
+        throw new EngineError(
+          'The transaction binding changed since review. Review it again.',
+          'refused',
+        );
+      if (
         opts.reviewedPreview &&
         [
           'loadRecords',
@@ -1531,6 +1583,95 @@ export class AppHost extends EventEmitter {
         this.currentRequest = null;
       }
     });
+  }
+
+  /** Stage an already proved workbook append inside a private local draft. */
+  appendWorkbookSales(
+    principal: EnginePrincipal,
+    input: WorkbookSalesAppend,
+    author: string,
+  ): Promise<ChangeResult> {
+    try {
+      requireOwnerPrincipal(principal, this.tenantId);
+      if (!this.draft || this.database.kind !== 'sqlite' || !author)
+        throw new EngineError(
+          'Workbook sales refresh needs a local working copy.',
+          'refused',
+        );
+      assertWorkbookSalesAppend(this.def, input);
+      input = structuredClone(input);
+    } catch (error) {
+      return Promise.reject(error);
+    }
+    return this.run(async () => {
+      await this.drainInflight();
+      assertWorkbookSalesAppend(this.def, input);
+      const sales = input.sales.length;
+      const items = input.items.length;
+      return this.applyChange(
+        this.clone(),
+        `Refresh workbook: ${sales} new ${sales === 1 ? 'sale' : 'sales'}, ${items} ${items === 1 ? 'item' : 'items'}`,
+        author,
+        [{ op: 'appendWorkbookSales', seed: input }],
+      );
+    });
+  }
+
+  /** Internal: the held import coordinator and its card replay may bind verified history. */
+  initializeWorkbookSalePosting(
+    principal: EnginePrincipal,
+    definition: NonNullable<AppDefinition['salePosting']>,
+    seed: WorkbookSaleSeed,
+    author: string,
+  ): Promise<ChangeResult> {
+    const draft = this.draft;
+    try {
+      requireOwnerPrincipal(principal, this.tenantId);
+      if (!draft || this.database.kind !== 'sqlite' || !author)
+        throw new EngineError(
+          'Only a local workbook import draft can set up historical sales.',
+          'refused',
+        );
+      definition = structuredClone(definition);
+      seed = structuredClone(seed);
+    } catch (error) {
+      return Promise.reject(error);
+    }
+    return this.run(async () => {
+      this.refuseIfFrozen({ type: 'defineSalePosting' });
+      await this.drainInflight();
+      const base = await this.store.get(draft.baseVersion);
+      const next = this.withSalePosting(definition);
+      if (
+        !base ||
+        Object.hasOwn(base.definition.models, definition.sale.model) ||
+        Object.hasOwn(base.definition.models, definition.line.model)
+      )
+        throw new EngineError(
+          'Historical sales need new sale and line tables.',
+        );
+      return this.applyChange(
+        next,
+        `set up sale posting for ${definition.sale.model}`,
+        author,
+        [{ op: 'initializeWorkbookSalePosting', seed }],
+      );
+    });
+  }
+
+  private withSalePosting(
+    definition: NonNullable<AppDefinition['salePosting']>,
+  ) {
+    if (this.database.kind !== 'sqlite')
+      throw new EngineError('Sale posting is available only in a local app.');
+    if (this.def.salePosting)
+      throw new EngineError('This app already has a sale posting setup.');
+    if (!definition)
+      throw new EngineError('A sale posting binding is required.');
+    const next = this.clone();
+    next.salePosting = definition;
+    this.assertValid(next);
+    return next;
   }
 
   private clone(): AppDefinition {
@@ -1679,6 +1820,57 @@ export class AppHost extends EventEmitter {
         a.plan.risky = true;
         return a;
       }
+      case 'setBusinessSettings': {
+        const previous = getBusinessSettings(this.def);
+        if (cmd.expectedRevision !== (previous?.revision ?? 0))
+          throw new EngineError(
+            'Business settings changed. Review the current settings and try again.',
+            'refused',
+          );
+        if (
+          !isBusinessSettingsPatch(cmd.patch) ||
+          !Object.keys(cmd.patch).length
+        )
+          throw new EngineError(
+            'Enter valid business settings to review.',
+            'invalid',
+          );
+        const values = mergeBusinessSettingValues(previous?.values, cmd.patch);
+        const identity = await this.callApp<{
+          initial: string;
+          official: string | null;
+        }>('officialBusinessIdentity');
+        const businessId =
+          identity.official ?? previous?.businessId ?? identity.initial;
+        // Content and prior revision keep a rebranched change distinguishable after Undo.
+        // The same approved patch rebuilds identically on a new draft or rehearsal.
+        const revision =
+          Number.parseInt(
+            createHash('sha256')
+              .update(canonical([businessId, cmd.expectedRevision, values]))
+              .digest('hex')
+              .slice(0, 13),
+            16,
+          ) || 1;
+        const d = this.clone();
+        d.businessSettings = { version: 1, businessId, revision, values };
+        return change('change business settings', d);
+      }
+      case 'setAppExperience': {
+        if (!cmd.experience)
+          throw new EngineError('A Home experience is required.');
+        const d = this.clone();
+        d.experience = structuredClone(cmd.experience);
+        this.assertValid(d);
+        return change('set up Home tasks and navigation', d);
+      }
+      case 'defineSalePosting': {
+        const d = this.withSalePosting(cmd.definition);
+        return change(
+          `set up sale posting for ${cmd.definition.sale.model}`,
+          d,
+        );
+      }
       case 'defineTransaction': {
         const d = this.clone();
         const binding = structuredClone(cmd.definition);
@@ -1688,6 +1880,7 @@ export class AppHost extends EventEmitter {
         );
         if (position < 0) d.transactions.push(binding);
         else d.transactions[position] = binding;
+        clearTransactionViewDisabled(d, binding?.model);
         this.assertValid(d);
         return change(
           `define ${binding.kind} transaction for ${binding.model}`,
@@ -1698,16 +1891,16 @@ export class AppHost extends EventEmitter {
         );
       }
       case 'removeTransaction': {
-        const binding = this.def.transactions?.find(
-          (transaction) => transaction.model === cmd.model,
-        );
-        if (!binding)
-          throw new EngineError(`no transaction view for ${cmd.model}`);
         const d = this.clone();
-        d.transactions = d.transactions?.filter(
-          (transaction) => transaction.model !== cmd.model,
-        );
-        if (!d.transactions?.length) delete d.transactions;
+        const bindings = d.transactions ?? [];
+        const binding = bindings.find(({ model }) => model === cmd.model);
+        if (!binding)
+          throw new EngineError('Transaction binding not found.', 'not_found');
+        const remaining = bindings.filter(({ model }) => model !== cmd.model);
+        if (remaining.length) d.transactions = remaining;
+        else delete d.transactions;
+        d.transactionViewDisabled ??= [];
+        d.transactionViewDisabled.push(cmd.model);
         this.assertValid(d);
         return change(`remove transaction view for ${cmd.model}`, d, {
           preview: { definition: binding },
@@ -1847,6 +2040,7 @@ export class AppHost extends EventEmitter {
           throw new EngineError(`${cmd.model}.${cmd.field} is already hidden`);
         const d = this.clone();
         d.models[cmd.model].fields[cmd.field].hidden = true;
+        this.assertValid(d);
         return change(`hide ${cmd.model}.${cmd.field}`, d);
       }
       case 'renameField': {
@@ -1922,16 +2116,18 @@ export class AppHost extends EventEmitter {
       }
       case 'changeFieldType': {
         const st = this.storage(cmd.model, cmd.field);
-        this.refuseDependents(cmd.model, cmd.field);
+        this.refuseDependents(cmd.model, cmd.field, {
+          includeTransactions: false,
+        });
         const to: FieldDef = { ...st.fd, ...cmd.to, hidden: false };
         if (cmd.to.type !== 'choice' && !cmd.to.choices) delete to.choices;
         if (cmd.to.type !== 'reference' && !cmd.to.ref) delete to.ref;
         if (cmd.to.type !== 'money' && cmd.to.money === undefined)
           delete to.money;
+        const d = this.clone();
+        d.models[cmd.model].fields[cmd.field] = shown(to);
+        this.assertValid(d);
         if (st.fd.calculated) {
-          const d = this.clone();
-          d.models[cmd.model].fields[cmd.field] = shown(to);
-          this.assertValid(d);
           return change(
             `change ${cmd.model}.${cmd.field} ${st.fd.type} -> ${to.type}`,
             d,
@@ -1971,9 +2167,6 @@ export class AppHost extends EventEmitter {
           failing: unknown[];
           failingCount: number;
         }>('previewConversion', st.table, 'id', st.column, to);
-        const d = this.clone();
-        d.models[cmd.model].fields[cmd.field] = shown(to);
-        this.assertValid(d);
         return change(
           `change ${cmd.model}.${cmd.field} ${st.fd.type} -> ${to.type}`,
           d,
@@ -2013,10 +2206,20 @@ export class AppHost extends EventEmitter {
             `${cmd.model} belongs to a recipe; its table is shared with the shipped model`,
             'refused',
           );
+        const bindings = this.def.transactions?.filter(
+          ({ model, lines }) =>
+            model === cmd.model || lines.model === cmd.model,
+        );
+        if (bindings?.length)
+          throw new EngineError(
+            `${cmd.model} is used by transaction views for ${bindings.map(({ model }) => model).join(', ')}. Remove those transaction views first.`,
+            'refused',
+          );
         const table = tableFor(cmd.model, md);
         const rows = await this.callApp<number>('countRows', table);
         const d = this.clone();
         delete d.models[cmd.model];
+        clearTransactionViewDisabled(d, cmd.model);
         this.assertValid(d);
         return change(`remove model ${cmd.model}`, d, {
           preview: {
@@ -2146,8 +2349,12 @@ export class AppHost extends EventEmitter {
     };
   }
 
-  private refuseDependents(model: string, field: string) {
-    const deps = fieldDependents(this.def, model, field);
+  private refuseDependents(
+    model: string,
+    field: string,
+    options?: { includeTransactions: boolean },
+  ) {
+    const deps = fieldDependents(this.def, model, field, options);
     if (deps.length)
       throw new EngineError(
         `${model}.${field} is used by: ${deps.join(', ')}`,
@@ -2413,6 +2620,15 @@ export class AppHost extends EventEmitter {
       .reduce((n, c) => n + c.replaced, 0);
     return (rec.migration?.steps ?? []).flatMap<Record<string, unknown>>(
       (step) => {
+        if (step.op === 'appendWorkbookSales') {
+          return [
+            {
+              kind: 'appendWorkbookSales',
+              inserted: step.seed.sales.length + step.seed.items.length,
+              modelLabel: 'Workbook sales',
+            },
+          ];
+        }
         if (
           step.op === 'loadRecords' ||
           step.op === 'extractModel' ||
@@ -2556,12 +2772,31 @@ export class AppHost extends EventEmitter {
   // ---------- templates ----------
 
   private async exportTemplate(includeRecords: boolean): Promise<Template> {
+    const { businessSettings: _businessSettings, ...definition } = this.def;
     const out: Template = {
       format: FORMAT,
       exportedAt: now(),
-      definition: this.def,
+      definition,
     };
     if (includeRecords) {
+      if (await this.callApp<boolean>('hasOfficialHistory'))
+        throw new EngineError(
+          'Use an app backup to keep issued documents and their numbering together.',
+          'refused',
+        );
+      const sale = this.def.salePosting?.sale;
+      if (
+        sale &&
+        (await this.callApp<number>(
+          'countValues',
+          tableFor(sale.model),
+          snake(sale.gross),
+        ))
+      )
+        throw new EngineError(
+          'Use an app backup to export posted sales and their stock together.',
+          'refused',
+        );
       const records: Record<string, Row[]> = {};
       for (const m of Object.keys(this.def.models))
         records[m] = await this.callApp<Row[]>('list', m, MAX_TEMPLATE_RECORDS);
@@ -2584,6 +2819,13 @@ export class AppHost extends EventEmitter {
     if (this.version !== 0 || Object.keys(this.def.models).length)
       throw new EngineError('import needs an empty app', 'refused');
     const def = structuredClone(data.definition);
+    if (def.businessSettings !== undefined)
+      throw new EngineError(
+        'Confirm business settings in this app before using them.',
+        'refused',
+      );
+    if (def.salePosting && this.database.kind !== 'sqlite')
+      throw new EngineError('Sale posting is available only in a local app.');
     if (Object.keys(def.reports ?? {}).length) {
       for (const report of Object.values(def.reports ?? {}))
         report.spec = parseRuntimeReportSpec(report.spec);
@@ -2654,6 +2896,15 @@ export class AppHost extends EventEmitter {
           rows.some((r) => !isObj(r))
         )
           throw new EngineError(`template records for '${m}' are not valid`);
+        const sale = def.salePosting?.sale;
+        if (
+          sale?.model === m &&
+          rows.some((r) => r[sale.gross] != null || r[sale.request])
+        )
+          throw new EngineError(
+            'A template cannot write posted sales. Restore an app backup instead.',
+            'refused',
+          );
         total += rows.length;
         records[m] = rows as Row[];
       }
@@ -2664,7 +2915,14 @@ export class AppHost extends EventEmitter {
       plan: {
         summary: 'import template',
         risky,
-        preview: { models: Object.keys(def.models), methods, records: total },
+        preview: {
+          models: Object.keys(def.models),
+          methods,
+          records: total,
+          ...(def.transactions?.length
+            ? { transactions: def.transactions }
+            : {}),
+        },
       },
       apply: async (author) => {
         const r = await this.applyChange(def, 'import template', author);
@@ -3104,6 +3362,9 @@ export class AppHost extends EventEmitter {
           },
         });
       await this.drainInflight();
+      const officialHistory = await this.callApp<string | null>(
+        'officialHistoryState',
+      );
       const side = schemaOf(this.sideDatabase('n'));
       const aside = schemaOf(this.sideDatabase('o'));
       const kept = await this.callApp<string>(
@@ -3111,9 +3372,22 @@ export class AppHost extends EventEmitter {
         'migrate-before-restore',
       );
       try {
-        await withSchemaAdmin(this.database, (db) =>
-          restoreDump(db, file, side, this.ownerBase()),
-        );
+        await withSchemaAdmin(this.database, async (db) => {
+          await restoreDump(db, file, side, this.ownerBase());
+          if (!officialHistory) return;
+          const { scopeDatabase } = await import('./db/postgres.ts');
+          const restored = scopeDatabase(
+            db,
+            side,
+          ) as unknown as DocumentDatabase;
+          const replacement = (await documentLedgerPresent(
+            restored,
+            'postgres',
+          ))
+            ? await documentIssuanceState(restored)
+            : '';
+          assertDocumentIssuancePreserved(officialHistory, replacement);
+        });
         let swapped = false;
         // #5470: the swap and a compare of the store's pointer are one
         // transaction (the version is unchanged by a restore): a host that
@@ -3208,7 +3482,12 @@ export class AppHost extends EventEmitter {
             });
           throw new EngineError(e.message, 'invalid', e.details);
         }
-        throw new EngineError(e.message, 'refused');
+        const details =
+          op === 'createInvoiceDraft' &&
+          e.details?.reason === 'invoice-origin-removed'
+            ? { reason: 'invoice-origin-removed' }
+            : undefined;
+        throw new EngineError(e.message, 'refused', details);
       }
       throw e;
     }
@@ -3314,6 +3593,21 @@ export class AppHost extends EventEmitter {
       )
         throw new PermissionDeniedError(
           'permission denied: app version changed before operation ran',
+        );
+      if (
+        (op === 'createInvoiceDraft' ||
+          op === 'issueDocument' ||
+          op === 'adoptOfficialDocumentNumber') &&
+        (this.frozenNow || this.draft)
+      )
+        throw new EngineError(
+          'Apply or discard waiting changes before saving or issuing a document.',
+          'refused',
+        );
+      if (op === 'postSale' && (this.frozenNow || this.draft))
+        throw new EngineError(
+          'Apply or discard waiting changes before posting a sale.',
+          'changes_waiting',
         );
       this.inflight++;
       try {
@@ -3649,6 +3943,24 @@ export class AppHost extends EventEmitter {
             await before.retire();
           }
         }
+        for (const step of steps) {
+          if (step.op !== 'appendWorkbookSales') continue;
+          const model = rec.definition.salePosting?.sale.model;
+          if (!model)
+            throw new EngineError(
+              'Workbook sales refresh needs the approved sales mapping.',
+            );
+          impacts.push({
+            op: step.op,
+            model,
+            mode: 'insert',
+            counts: {
+              sales: step.seed.sales.length,
+              items: step.seed.items.length,
+              revenue: step.seed.revenue,
+            },
+          });
+        }
         dataSteps.push(impacts);
         const w = new AppWorker(this.workerUrl, {
           tenantId: this.tenantId,
@@ -3745,7 +4057,10 @@ export class AppHost extends EventEmitter {
           draftVersion: rec.version,
           author: rec.author,
           summary: rec.summary,
-          steps: rec.migration?.steps ?? [],
+          steps:
+            rec.migration?.steps.filter(
+              (step) => step.op !== 'appendWorkbookSales',
+            ) ?? [],
           statements: r.boots[i].statements,
           dataSteps: r.dataSteps[i],
         })),
@@ -3847,7 +4162,12 @@ export class AppHost extends EventEmitter {
     if (
       !chain.versions.some((rec) =>
         rec.migration?.steps.some((step) =>
-          ['loadRecords', 'extractModel', 'mergeRecords'].includes(step.op),
+          [
+            'loadRecords',
+            'extractModel',
+            'mergeRecords',
+            'appendWorkbookSales',
+          ].includes(step.op),
         ),
       ) &&
       digest !== opts.expect
@@ -4282,6 +4602,44 @@ export class AppHost extends EventEmitter {
     this.emit('records', { model });
     return r;
   }
+  checkTransactionParentForCreate(
+    principal: EnginePrincipal,
+    model: string,
+    field: string,
+    parentId: string,
+  ) {
+    return this.onApp<void>(
+      principal,
+      'checkTransactionParentForCreate',
+      model,
+      field,
+      parentId,
+    );
+  }
+
+  checkTransactionLineParents(
+    principal: EnginePrincipal,
+    model: string,
+    id: string,
+  ) {
+    return this.onApp<void>(
+      principal,
+      'checkTransactionLineParents',
+      model,
+      id,
+    );
+  }
+
+  async checkRecordDelete(
+    principal: EnginePrincipal,
+    model: string,
+    id: string,
+    exact = false,
+  ) {
+    if (hasTransactionMutationGuard(this.def, model))
+      await this.onApp<void>(principal, 'checkRecordDelete', model, id, exact);
+  }
+
   async remove(principal: EnginePrincipal, model: string, id: string) {
     const r = await this.onApp<{ deleted: string }>(
       principal,
@@ -4291,6 +4649,182 @@ export class AppHost extends EventEmitter {
     );
     this.emit('records', { model });
     return r;
+  }
+
+  describeInvoiceDraft(
+    principal: EnginePrincipal,
+    input: InvoiceDraftSelection,
+  ) {
+    requireOwnerPrincipal(principal, this.tenantId);
+    return this.onApp<InvoiceDraftDescription>(
+      principal,
+      'describeInvoiceDraft',
+      input,
+    );
+  }
+
+  async createInvoiceDraft(
+    principal: EnginePrincipal,
+    input: CreateInvoiceDraftRequest,
+  ) {
+    requireOwnerPrincipal(principal, this.tenantId);
+    const saved = await this.onApp<CreateInvoiceDraftResult>(
+      principal,
+      'createInvoiceDraft',
+      input,
+    );
+    if (saved.reused) return saved;
+    this.emit('records', { model: saved.model });
+    const binding = this.def.transactions?.find(
+      ({ model }) => model === saved.model,
+    );
+    if (binding) this.emit('records', { model: binding.lines.model });
+    return saved;
+  }
+
+  prepareDocumentIssue(principal: EnginePrincipal, model: string, id: string) {
+    requireOwnerPrincipal(principal, this.tenantId);
+    return this.onApp<DocumentIssueReview | null>(
+      principal,
+      'prepareDocumentIssue',
+      model,
+      id,
+    );
+  }
+
+  async issueDocument(
+    principal: EnginePrincipal,
+    model: string,
+    id: string,
+    input: DocumentIssueInput,
+  ) {
+    requireOwnerPrincipal(principal, this.tenantId);
+    const result = await this.onApp<IssuedDocumentSnapshot>(
+      principal,
+      'issueDocument',
+      model,
+      id,
+      input,
+    );
+    this.emit('records', { model });
+    this.emit('records', { model: result.lineModel });
+    return result;
+  }
+
+  previewOfficialDocumentNumber(
+    principal: EnginePrincipal,
+    model: string,
+    id: string,
+  ) {
+    requireOwnerPrincipal(principal, this.tenantId);
+    return this.onApp<OfficialNumberReview | null>(
+      principal,
+      'previewOfficialDocumentNumber',
+      model,
+      id,
+    );
+  }
+
+  adoptOfficialDocumentNumber(
+    principal: EnginePrincipal,
+    model: string,
+    id: string,
+    input: OfficialNumberAdoption,
+  ) {
+    requireOwnerPrincipal(principal, this.tenantId);
+    return this.onApp<string>(
+      principal,
+      'adoptOfficialDocumentNumber',
+      model,
+      id,
+      input,
+    );
+  }
+
+  lockedDocumentRecords(
+    principal: EnginePrincipal,
+    model: string,
+    ids: string[],
+  ) {
+    return this.documentRecordLocks(principal, model, ids).then(
+      ({ lockedIds }) => lockedIds,
+    );
+  }
+
+  documentRecordLocks(
+    principal: EnginePrincipal,
+    model: string,
+    ids: string[],
+  ) {
+    return this.onApp<DocumentListLocks>(
+      principal,
+      'lockedDocumentRecords',
+      model,
+      ids,
+    );
+  }
+
+  documentListCounterparties(
+    principal: EnginePrincipal,
+    model: string,
+    ids: string[],
+  ) {
+    return this.onApp<DocumentCounterparty[]>(
+      principal,
+      'documentListCounterparties',
+      model,
+      ids,
+    );
+  }
+
+  documentRecordState(principal: EnginePrincipal, model: string, id: string) {
+    return this.onApp<RuntimeDocumentRecordState>(
+      principal,
+      'documentRecordState',
+      model,
+      id,
+    );
+  }
+
+  getSalePostingState(principal: EnginePrincipal, model: string, id: string) {
+    return this.onApp<SalePostingState>(
+      principal,
+      'getSalePostingState',
+      model,
+      id,
+    );
+  }
+
+  async postSale(principal: EnginePrincipal, id: string) {
+    return this.runSalePosting(principal, id);
+  }
+
+  async createPostedSale(principal: EnginePrincipal, input: unknown) {
+    if (!input || typeof input !== 'object')
+      throw new EngineError('A sale submission is required.');
+    return this.runSalePosting(principal, undefined, input);
+  }
+
+  private async runSalePosting(
+    principal: EnginePrincipal,
+    id?: string,
+    input?: unknown,
+  ) {
+    requireOwnerPrincipal(principal, this.tenantId);
+    const result = await this.onApp<SalePostingResult>(
+      principal,
+      'postSale',
+      id,
+      input,
+    );
+    if (!result.alreadyPosted) {
+      this.emit('records', {
+        model: this.def.salePosting?.stock.model ?? null,
+      });
+      this.emit('records', { model: this.def.salePosting?.line.model ?? null });
+      this.emit('records', { model: this.def.salePosting?.sale.model ?? null });
+    }
+    return result;
   }
 
   async runMethod(
@@ -4326,12 +4860,23 @@ export class AppHost extends EventEmitter {
     args: Row = {},
     opts: { approved?: boolean } = {},
   ) {
-    if (isRiskyTool(name) && opts.approved !== true && !this.#autoApprove)
+    if (isRiskyTool(name) && opts.approved !== true && !this.#autoApprove) {
+      const target = toolTarget(this.def, name);
+      if (
+        target?.action === 'delete' &&
+        hasTransactionMutationGuard(this.def, target.model)
+      ) {
+        const id = args.id;
+        if (typeof id !== 'string' || !id)
+          throw new AppError('ID is required for delete');
+        await this.checkRecordDelete(principal, target.model, id);
+      }
       throw new ApprovalRequiredError({
         summary: `call ${name}`,
         risky: true,
         preview: { tool: name, args },
       });
+    }
     const r = await this.onApp<ToolResult>(principal, 'callTool', name, args);
     if (!r.isError) {
       const model =
@@ -4395,6 +4940,15 @@ export class AppHost extends EventEmitter {
         } satisfies RestResult;
       }
       if (method === 'DELETE' && opts.approved !== true && !this.#autoApprove) {
+        const model = restModelFor(this.def, req.url);
+        const [, id] = new URL(req.url, 'http://app.local').pathname
+          .slice('/api'.length)
+          .split('/')
+          .filter(Boolean);
+        if (model && hasTransactionMutationGuard(this.def, model)) {
+          if (!id) throw new AppError('Object ID required for delete');
+          await this.checkRecordDelete(principal, model, id, true);
+        }
         report(refusal('approval_required'));
         throw new ApprovalRequiredError({
           summary: `DELETE ${req.url}`,

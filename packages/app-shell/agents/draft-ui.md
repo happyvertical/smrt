@@ -228,3 +228,20 @@ At 40rem and narrower the relations stack as collapsible sections.
 
 Rows beyond the first 1000 of a related model are not counted (`truncated` is
 set and the "Showing" line shows a plus).
+
+### Transaction documents (#6248)
+
+A transaction binding identifies the exact header and line models, their
+foreign key, and the fields used for the document. Detail and print share
+one server projection. It reads the header, related lines and linked labels
+on the active caller's grants. The transaction's line relation uses an exact
+bounded foreign-key read. Other relation tabs retain the browse preview.
+
+A protected sale uses its stored total and engine posting state. Historical
+workbook data and newly posted sales use the same read path. A stored zero is
+a present amount, and absent tax stays absent. An explicitly recorded draft
+invoice or purchase order can print with unrecorded header details and total
+when its lines are complete. The draft shows a subtotal from those lines
+when none was saved. Unavailable lines or parties, overflow and inconsistent
+amounts block printing. Ordinary record pages retain their CRUD and
+reverse-relation views.
