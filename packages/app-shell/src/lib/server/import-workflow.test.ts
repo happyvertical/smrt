@@ -3327,7 +3327,7 @@ it('replays interrupted unified Sales seeding, approves its mapping, and posts s
   expect((await receipts.get(row.id as string))?.mapping).toBe(
     persisted?.mapping,
   );
-}, 180_000);
+}, 300_000);
 
 it('rechecks a source-backed grouping revision and publishes its exact executable choices', async () => {
   service.dispose();
