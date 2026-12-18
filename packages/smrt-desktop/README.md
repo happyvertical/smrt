@@ -1056,7 +1056,10 @@ The selector recognizes existing app-runtime custody without opening SQLite.
 It picks the new runtime only when there is no legacy data, vault or custody
 evidence. It atomically records the choice beside both data directories on a
 filesystem that supports hard links. Interrupted publication can be retried.
-Conflicting, inconsistent or unreadable storage stops startup. An older
+Conflicting, inconsistent or unreadable storage stops startup. A data root the
+app runtime's own path rule refuses (on Windows a verbatim, UNC or 8.3 form, or
+longer than 130 UTF-16 units, counting the sibling the selector derives) stops
+it with the path-free reason `root-path-rejected` (smrt#6323). An older
 executable continues to use only the original legacy path. If it creates a
 legacy profile on a machine already using the new runtime, a later upgrade
 stops with a conflict and both data directories are preserved.

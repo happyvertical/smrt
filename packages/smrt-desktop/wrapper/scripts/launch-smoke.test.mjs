@@ -412,7 +412,7 @@ test('the launcher keeps a failed health response ahead of stage and home cleanu
       import { syncBuiltinESMExports } from 'node:module';
       import { basename } from 'node:path';
       const cleanupError = (path) => {
-        if (/^smrt-(?:launch-smoke|smoke-home)-/.test(basename(path))) {
+        if (/^(?:smrt-launch-smoke|sh)-/.test(basename(path))) {
           throw new Error('EPERM ?token=fixture-cleanup-secret');
         }
       };
@@ -676,6 +676,30 @@ test('smoke-support isolates and restores the home directory', async () => {
   dispose();
   assert.equal(process.env.HOME, before);
   assert.ok(!existsSync(home));
+});
+
+test('the isolated home keeps the Windows data root within the runtime path budget (smrt#6323)', async () => {
+  const { win32 } = await import('node:path');
+  const { ISOLATED_HOME_PREFIX } = await import('./smoke-support.mjs');
+  const { readFileSync } = await import('node:fs');
+  const { identifier } = JSON.parse(
+    readFileSync(new URL('../tauri.conf.json', import.meta.url), 'utf8'),
+  );
+  // mkdtemp appends six characters. The temp directory is the hosted
+  // runner's (`C:\Users\runneradmin\AppData\Local\Temp`, 8.3 forms already
+  // expanded by realpath.native). Keep 9 units of headroom for a longer sibling
+  // name or user name; the isolated home is the smoke's own, not a person's.
+  const temp = 'C:\\Users\\runneradmin\\AppData\\Local\\Temp';
+  const root = (name) =>
+    win32.join(temp, `${ISOLATED_HOME_PREFIX}ABC123`, 'AppData', 'Local', identifier, name);
+  // The runtime's rule: 240 units in all, 110 reserved for what it derives.
+  const budget = 240 - 110;
+  // The longest sibling a profile selector is given in practice.
+  assert.ok(root('cookbook-runtime').length <= budget, `${root('cookbook-runtime').length} > ${budget}`);
+  assert.ok(root('cookbook-runtime').length + 9 <= budget, 'keep headroom for a longer sibling name');
+  // What failed: the former prefix put the sibling 4 units over.
+  const former = win32.join(temp, 'smrt-smoke-home-ABC123', 'AppData', 'Local', identifier, 'cookbook-runtime');
+  assert.ok(former.length > budget);
 });
 
 test('launch-smoke imports nothing from outside the wrapper directory', async () => {
