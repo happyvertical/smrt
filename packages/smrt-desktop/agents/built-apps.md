@@ -109,7 +109,11 @@ search/save and native approval persistence across the same two process starts.
 
 A bundle built with `"workerBundle": true` (its manifest sets
 `SMRT_APP_SHELL_WORKER=auto`) must report `workerMode.mode` = `bundle` in the
-health body; both smoke paths fail on a fallback (`assertWorkerMode`).
+health body; both smoke paths fail on a fallback (`assertWorkerMode`). A host
+that does not report it (the product's default profile is not the app shell)
+is verified by starting the packaged shell on its own (`verifyWorkerMode`,
+`probeShellWorker`; `--probe-shell` forces it): the bundle must never pass
+unproven (smrt#6349).
 
 ## Validation and reuse
 

@@ -776,7 +776,14 @@ reason, when the bundle does not validate.
 - **Launch smoke.** When the sidecar manifest sets `SMRT_APP_SHELL_WORKER=auto`,
   `wrapper/scripts/launch-smoke.mjs` reads `workerMode` from the health body
   and fails unless it is `mode=bundle`, so a fallback on any target fails CI;
-  the `--sidecar-only` report records `workerMode: "bundle"` per run.
+  the `--sidecar-only` report records `workerMode: "bundle"` per run. Only the
+  app shell's health route reports `workerMode`. A product whose default host
+  is not the shell (its default profile serves another host, such as a
+  cookbook) reports nothing, so the smoke starts the packaged shell on its own
+  (the bundle's `@happyvertical/smrt-app-shell/embed` handler on a loopback
+  port, under the packaged runtime and an owned scratch data directory) and
+  judges that health body the same way; a shell that cannot be started fails
+  the smoke. `--probe-shell` runs that probe even when the host reports.
 
 ### Threat model and closing tests
 
