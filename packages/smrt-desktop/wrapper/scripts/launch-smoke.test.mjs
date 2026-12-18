@@ -749,11 +749,26 @@ test('fails the smoke when a worker-bundle product falls back to the source work
   );
   assert.throws(() => assertWorkerMode(auto, body(undefined)), /mode=missing/);
   assert.throws(() => assertWorkerMode(auto, 'not json'), /mode=missing/);
-  // Only fixed words are echoed, never what the body carried.
+  // Only members of the closed sets are echoed, never what the body carried,
+  // even a short lowercase word.
   assert.throws(
     () => assertWorkerMode(auto, body({ mode: '/Users/x/secret', reason: 'x'.repeat(80) })),
-    /mode=missing reason=missing/,
+    /mode=unrecognized reason=unrecognized/,
   );
+  assert.throws(
+    () => assertWorkerMode(auto, body({ mode: 'hunter', reason: 'secret' })),
+    /mode=unrecognized reason=unrecognized/,
+  );
+  assert.equal(
+    assertWorkerMode(auto, body({ mode: 'bundle', reason: 'secret' })),
+    'worker mode=bundle reason=unrecognized',
+  );
+  for (const reason of ['verified', 'requested', 'missing', 'manifest-invalid', 'version-mismatch', 'digest-mismatch']) {
+    assert.match(
+      assertWorkerMode(auto, body({ mode: 'bundle', reason })),
+      new RegExp(`reason=${reason}$`),
+    );
+  }
   // A bundle that did not opt in is not checked.
   assert.equal(assertWorkerMode({ env: {} }, body({ mode: 'source' })), undefined);
   assert.equal(assertWorkerMode({}, ''), undefined);

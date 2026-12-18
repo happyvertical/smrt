@@ -497,14 +497,27 @@ function readIfExists(path) {
 }
 
 /** Read the sidecar's committed selection from this smoke run's owned tree. */
-const WORKER_MODE_WORD = /^[a-z-]{1,32}$/;
+// Closed sets, mirroring app-shell's `WorkerModeInfo` (worker-select.ts): a
+// value outside them is never echoed, whatever the health body says.
+const WORKER_MODES = new Set(['bundle', 'source', 'auto']);
+const WORKER_REASONS = new Set([
+  'missing',
+  'manifest-invalid',
+  'version-mismatch',
+  'digest-mismatch',
+  'default',
+  'requested',
+  'verified',
+  'host-supplied',
+]);
 
 /**
  * smrt#6349: when the sidecar manifest selects `SMRT_APP_SHELL_WORKER=auto`
  * (the bundler's `worker_bundle` stage ran), the app shell must report the
  * split bundle in its health body. A fallback (`mode=source`, any reason) or
  * a missing field fails the smoke. Returns the line to log, or `undefined`
- * when the bundle did not opt in. Only fixed words are echoed.
+ * when the bundle did not opt in. Only members of the closed sets above are
+ * echoed; anything else prints the fixed token `unrecognized`.
  */
 export function assertWorkerMode(manifest, healthBody) {
   if (manifest?.env?.SMRT_APP_SHELL_WORKER !== 'auto') return undefined;
@@ -514,10 +527,14 @@ export function assertWorkerMode(manifest, healthBody) {
   } catch {
     info = undefined;
   }
-  const word = (value) =>
-    typeof value === 'string' && WORKER_MODE_WORD.test(value) ? value : 'missing';
-  const mode = word(info?.mode);
-  const reason = word(info?.reason);
+  const word = (value, allowed) =>
+    value === undefined || value === null
+      ? 'missing'
+      : typeof value === 'string' && allowed.has(value)
+        ? value
+        : 'unrecognized';
+  const mode = word(info?.mode, WORKER_MODES);
+  const reason = word(info?.reason, WORKER_REASONS);
   if (mode !== 'bundle') {
     throw new Error(
       `the app shell did not boot its worker bundle (mode=${mode} reason=${reason})`,
