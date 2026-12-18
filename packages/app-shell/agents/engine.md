@@ -1297,7 +1297,7 @@ ratios, not Linux targets; at 1 worker the host's own share is included), at
   wrapper parameters and a regex list).
   Desktop products: with `"workerBundle": true` in `smrt-desktop.json`, smrt-desktop's
   `worker_bundle` stage builds this bundle from the installed package's own `dist/` and this
-  recipe (so the recipe module must keep importing Node built-ins only), and the sidecar runs
+  recipe (the bundler statically refuses a recipe module that imports anything but Node built-ins, so keep it that way; the check limits imports, not behavior), and the sidecar runs
   with `SMRT_APP_SHELL_WORKER=auto`; the launch smoke fails unless health reports
   `mode=bundle` (smrt-desktop README "Worker bundle"). The bundle's own lazy imports of
   packages a desktop product removes are declared in `package.json`

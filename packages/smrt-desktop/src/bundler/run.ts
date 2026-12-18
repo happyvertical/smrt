@@ -190,7 +190,7 @@ export interface WorkerBundleRequest {
   readonly entry: string;
   /** Absolute `worker-bundle` directory inside it (does not exist yet). */
   readonly outdir: string;
-  /** Absolute `dist/engine/worker-bundle-recipe.js` (checked: built-ins only). */
+  /** Absolute `dist/engine/worker-bundle-recipe.js` (its imports are checked: built-ins only). */
   readonly recipe: string;
   /** The staged app shell's `package.json` version. */
   readonly appShellVersion: string;
@@ -1251,8 +1251,8 @@ export async function runBundle(
           throw new BundleError('worker_bundle_invalid_output');
         }
         // The recipe is the one module the stage lets run on the build host
-        // (it is data plus a manifest writer); like the bridge, it may import
-        // Node built-ins only.
+        // (it is data plus a manifest writer); like the bridge, its imports are
+        // limited to Node built-ins. That check limits imports, not behavior.
         const recipeBytes = await readRegularFile(recipe, MAX_BRIDGE_BYTES, {
           fs,
         });
