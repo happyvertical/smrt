@@ -471,14 +471,11 @@ export function fakeEsbuild(
     'chunk-AAAA.js': 'export const chunk = 1;\n',
   },
   /**
-   * Lazy loads of external packages the metafile records, by bundled input
-   * (`node_modules`-relative path such as `a/index.js`) and specifier.
+   * The bundled source files the metafile lists, as `node_modules`-relative
+   * paths such as `a/index.js` (they need not exist: the scan then cannot read
+   * them). The app shell sits in `node_modules/@happyvertical/smrt-app-shell`.
    */
-  lazyLoads: readonly {
-    input: string;
-    specifier: string;
-    kind?: string;
-  }[] = [],
+  bundledInputs: readonly string[] = [],
 ): FakeEsbuild {
   const calls: Record<string, unknown>[] = [];
   return {
@@ -498,19 +495,10 @@ export function fakeEsbuild(
       const inputs: Record<string, { imports: unknown[] }> = {
         [relative(cwd, entry)]: { imports: [] },
       };
-      for (const load of lazyLoads) {
-        // The app shell sits in `node_modules/@happyvertical/smrt-app-shell`.
-        const key = relative(
-          cwd,
-          join(cwd, '..', '..', ...load.input.split('/')),
-        );
-        const slot = inputs[key] ?? { imports: [] };
-        inputs[key] = slot;
-        slot.imports.push({
-          path: load.specifier,
-          kind: load.kind ?? 'dynamic-import',
-          external: true,
-        });
+      for (const input of bundledInputs) {
+        inputs[relative(cwd, join(cwd, '..', '..', ...input.split('/')))] = {
+          imports: [],
+        };
       }
       return { metafile: { inputs, outputs } };
     },

@@ -106,13 +106,12 @@ export interface ReachOptions {
     readonly maxFileBytes: number;
     readonly lazy?: readonly string[];
     /**
-     * Who wrote each lazy load of an external package in the root's bundled
-     * files: absolute path of the bundled INPUT file (from the bundler's own
-     * metafile) and the specifier. A finding in a file under `dir` is then
-     * also judged against the packages that wrote it, not only the bundle's
-     * owner; see `originsOf`.
+     * Absolute paths of the source files the bundler bundled into this root
+     * (esbuild's metafile `inputs`). A lazy load in a file under `dir` is
+     * judged against the packages whose own source holds the same load (see
+     * `originsOf`), not only the bundle's owner. Absent: the owner only.
      */
-    readonly origins?: readonly { input: string; specifier: string }[];
+    readonly inputs?: readonly string[];
   }[];
 }
 
@@ -495,8 +494,9 @@ export async function scanReachable(
   const acknowledgedByOrigins = async (
     path: string,
     finding: ImportFinding,
+    kind: ImportRef['kind'],
   ): Promise<boolean> => {
-    const origins = originsOf(path, finding.specifier);
+    const origins = await originsOf(path, finding.specifier, kind);
     if (origins === undefined) return false;
     for (const origin of origins) {
       if (
@@ -539,28 +539,77 @@ export async function scanReachable(
   };
 
   /**
-   * The packages that wrote a lazy load of `specifier` in bundled file
-   * `path`, from the bundler's metafile; `undefined` outside a bundle or when
-   * the metafile names no importer (the finding then belongs to the file's own
-   * owner only). An input the metafile places outside the tree is attributed
-   * to the bundled file itself, so it can never be waved through by someone
-   * else's approval.
+   * For a bundle root, every (kind, specifier) lazy load found by the SAME
+   * lexer in the root's bundled source files, with the files that hold it.
+   * `undefined` when any bundled script cannot be read (attribution is then
+   * off and the bundle's owner is the only one asked). Built once, on demand.
    */
-  const originsOf = (
+  const inputIndexes = new Map<
+    (typeof extraRoots)[number],
+    Promise<Map<string, Set<string>> | undefined>
+  >();
+  const indexOf = (
+    root: (typeof extraRoots)[number],
+  ): Promise<Map<string, Set<string>> | undefined> => {
+    let pending = inputIndexes.get(root);
+    if (pending === undefined) {
+      pending = (async () => {
+        const index = new Map<string, Set<string>>();
+        for (const input of root.inputs ?? []) {
+          if (!SCRIPT.test(input)) continue;
+          let text: string;
+          try {
+            text = Buffer.from(
+              await readRegularFile(input, root.maxFileBytes, { fs }),
+            ).toString('utf8');
+          } catch {
+            return undefined;
+          }
+          for (const ref of extractImports(text).refs) {
+            const key = `${ref.kind}\0${ref.specifier}`;
+            const files = index.get(key) ?? new Set<string>();
+            files.add(input);
+            index.set(key, files);
+          }
+        }
+        return index;
+      })();
+      inputIndexes.set(root, pending);
+    }
+    return pending;
+  };
+
+  /**
+   * The packages whose own source holds the lazy load `kind`/`specifier` that
+   * a bundled file `path` carries, or `undefined` outside a bundle or when no
+   * bundled source holds it (the finding then belongs to the file's own owner
+   * only, so nobody else's approval can cover it). A top-level `require` of an
+   * input is a lazy one once bundled (the CJS wrapper), so it counts for
+   * `require`. An input outside the tree is attributed to the bundled file
+   * itself, so it can never be waved through by someone else's approval.
+   */
+  const originsOf = async (
     path: string,
     specifier: string,
-  ): Parsed['info'][] | undefined => {
+    kind: ImportRef['kind'],
+  ): Promise<Parsed['info'][] | undefined> => {
+    if (kind === 'static') return undefined;
     const root = extraRoots.find((item) =>
       isContained(item.dir, path, platform),
     );
-    if (root?.origins === undefined) return undefined;
+    if (root?.inputs === undefined) return undefined;
+    const index = await indexOf(root);
+    if (index === undefined) return undefined;
+    const files = new Set<string>(index.get(`${kind}\0${specifier}`));
+    if (kind === 'require') {
+      for (const file of index.get(`static\0${specifier}`) ?? []) {
+        files.add(file);
+      }
+    }
     const found: Parsed['info'][] = [];
     const seen = new Set<string>();
-    for (const origin of root.origins) {
-      if (origin.specifier !== specifier) continue;
-      const info = within(origin.input)
-        ? describeFile(origin.input)
-        : describeFile(path);
+    for (const file of [...files].sort()) {
+      const info = within(file) ? describeFile(file) : describeFile(path);
       if (!seen.has(info.owner)) {
         seen.add(info.owner);
         found.push(info);
@@ -809,7 +858,7 @@ export async function scanReachable(
         )
       ) {
         acknowledgedFindings.push(finding);
-      } else if (await acknowledgedByOrigins(path, finding)) {
+      } else if (await acknowledgedByOrigins(path, finding, edge.ref.kind)) {
         acknowledgedFindings.push(finding);
       } else dynamicFindings.push(finding);
     }
