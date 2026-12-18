@@ -72,7 +72,7 @@
     "start": "node build",
     "clean": "rm -rf dist build .svelte-kit",
     "test:packed": "vitest run -c vitest.packed.config.ts",
-    "test:bundled-worker": "SMRT_APP_SHELL_WORKER=bundle vitest run src/engine && SMRT_APP_SHELL_WORKER=bundle vitest run -c vitest.integration.config.ts src/engine",
+    "test:bundled-worker": "svelte-kit sync && SMRT_APP_SHELL_WORKER=bundle SMRT_REQUIRE_WORKER_BUNDLE=1 vitest run src/engine && SMRT_APP_SHELL_WORKER=bundle SMRT_REQUIRE_WORKER_BUNDLE=1 vitest run -c vitest.integration.config.ts src/engine src/lib/server/import-workflow",
     "test": "svelte-kit sync && vitest run && vitest run -c vitest.integration.config.ts && vitest run -c vitest.pglite.config.ts && vitest run -c vitest.dom.config.ts && vitest run -c vitest.packed.config.ts",
     "test:unit:1of2": "svelte-kit sync && vitest run --shard=1/2",
     "test:unit:2of2": "svelte-kit sync && vitest run --shard=2/2",
@@ -168,5 +168,13 @@
   },
   "imports": {
     "#lib/*": "./src/lib/*"
+  },
+  "smrtDesktop": {
+    "lazyImports": [
+      "@duckdb/node-api",
+      "@mlc-ai/web-llm",
+      "oxc-transform",
+      "tsx"
+    ]
   }
 }

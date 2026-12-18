@@ -7,8 +7,9 @@
  * indent, trailing newline) and it carries no timestamp, no absolute path and
  * no host name, so identical inputs produce a byte-identical report. Only
  * `host` and `measurements` describe the machine that ran the bundler; they
- * are the two members excluded from the determinism guarantee, and the report
- * file itself is not part of `bundle-files.sha256`.
+ * and `workerBundle.gzipBytes` (the bundler's own zlib) are excluded from the
+ * determinism guarantee, and the report file itself is not part of
+ * `bundle-files.sha256`.
  *
  * Nothing here can hold a secret: values are hashes, versions, bundle-relative
  * paths and counts.
@@ -183,7 +184,26 @@ export interface BundleReportV1 {
       readonly other: number;
     };
   };
+  /**
+   * The app shell's split worker bundle, when the product turned
+   * `workerBundle` on (smrt#6349): where it is, its file count and bytes, the
+   * digest of its own `sha256  path` file list, its gzip size (level 9, each
+   * file on its own: the installer and updater delta) and the esbuild that
+   * built it. Its files are also in `bundle-files.sha256`.
+   */
+  readonly workerBundle?: ReportWorkerBundle;
   readonly measurements?: BundleMeasurements;
+}
+
+export interface ReportWorkerBundle {
+  /** Bundle-relative `worker-bundle` directory. */
+  readonly path: string;
+  readonly files: number;
+  readonly bytes: number;
+  readonly gzipBytes: number;
+  /** SHA-256 of the directory's file list (`formatFileList`, bundle paths). */
+  readonly digest: string;
+  readonly esbuildVersion: string;
 }
 
 export interface ReportPackageRemoval {
@@ -520,6 +540,18 @@ const SCHEMA = obj([
         ]),
       ],
     ]),
+  ],
+  [
+    'workerBundle',
+    obj([
+      ['path', relPath],
+      ['files', count],
+      ['bytes', count],
+      ['gzipBytes', count],
+      ['digest', sha],
+      ['esbuildVersion', text(64)],
+    ]),
+    true,
   ],
   [
     'measurements',

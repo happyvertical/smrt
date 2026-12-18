@@ -19,6 +19,7 @@ import {
   sha256,
   WORKER_BUNDLE_INPUT,
   WORKER_BUNDLE_MANIFEST,
+  workerBundleInputDigest,
 } from './worker-bundle-recipe.ts';
 
 export type WorkerMode = 'bundle' | 'source';
@@ -70,6 +71,11 @@ export function wantsBundledWorker(): boolean {
  * Validate a bundle: its manifest parses, names this package's version, the
  * entry output still has its recorded digest, and the compiled worker it was
  * built from (`dist/engine/app-worker.js`) still has the recorded input digest.
+ * `inputDigest` must equal the digest of the recorded `inputs` map (a pure
+ * computation, no file reads). The other `inputs` entries are informational:
+ * the bundle is self-contained at run time, so re-hashing every bundled
+ * `dist/` file at boot would cost I/O for files the worker never loads (and a
+ * product's pruned tree need not keep them).
  * Pure and unmemoized; {@link selectWorker} memoizes it per process.
  */
 export function checkWorkerBundle(entry: URL): WorkerBundleCheck {
@@ -101,7 +107,9 @@ export function checkWorkerBundle(entry: URL): WorkerBundleCheck {
     m.entry !== basename(m.entry) ||
     m.entry !== basename(file) ||
     !isDigests(outputs) ||
-    !isDigests(inputs)
+    !isDigests(inputs) ||
+    typeof m.inputDigest !== 'string' ||
+    m.inputDigest !== workerBundleInputDigest(inputs)
   )
     return { ok: false, reason: 'manifest-invalid' };
   let version: unknown;

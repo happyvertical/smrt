@@ -1273,8 +1273,10 @@ ratios, not Linux targets; at 1 worker the host's own share is included), at
   (`schema`, `appShellVersion`, `esbuildVersion`, `entry`, `inputDigest`, `outputs`, plus
   `inputs`: sha256 of every `dist/` file bundled, which `inputDigest` covers). Validation
   (`checkWorkerBundle`): manifest parses, `appShellVersion` equals the package's version,
-  the entry output digest matches, and `dist/engine/app-worker.js` still has its recorded
-  input digest (a stale bundle). Reasons: `missing | manifest-invalid | version-mismatch |
+  `inputDigest` equals the digest of the recorded `inputs` map (pure, no I/O), the entry
+  output digest matches, and `dist/engine/app-worker.js` still has its recorded input digest
+  (a stale bundle). The other `inputs` hashes are informational (a record of what was bundled):
+  the bundle is self-contained, so they are not re-hashed at boot. Reasons: `missing | manifest-invalid | version-mismatch |
   digest-mismatch`. It runs ONCE per process at the first selection and is memoized
   (process-wide, so an inlined engine copy shares it). Mode and reason: one stderr line per
   process `app-shell worker mode=<bundle|source> reason=<...>`, `AppHost#workerMode`, and
@@ -1293,6 +1295,14 @@ ratios, not Linux targets; at 1 worker the host's own share is included), at
   "X is required" error. They are not app-shell dependencies. `worker-bundle.test.ts`
   fails on any new bare `__dirname`/`__filename` in the bundle (allowed by content: jiti's
   wrapper parameters and a regex list).
+  Desktop products: with `"workerBundle": true` in `smrt-desktop.json`, smrt-desktop's
+  `worker_bundle` stage builds this bundle from the installed package's own `dist/` and this
+  recipe (the bundler statically refuses a recipe module that imports anything but Node built-ins, so keep it that way; the check limits imports, not behavior), and the sidecar runs
+  with `SMRT_APP_SHELL_WORKER=auto`; the launch smoke fails unless health reports
+  `mode=bundle` (smrt-desktop README "Worker bundle"). The bundle's own lazy imports of
+  packages a desktop product removes are declared in `package.json`
+  `smrtDesktop.lazyImports`; add a specifier there when the worker gains another
+  intentional on-demand load of an optional package.
   Unbundled stays the default.
   default. The 22 MiB output sits outside `dist/` so it is not in the published
   tarball (a local registry refused it with 413); a host builds it from the

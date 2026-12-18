@@ -18,8 +18,14 @@ import { AppHost, bundledWorkerUrl, MemoryVersionStore } from './index.ts';
 // whole engine suite also runs against it: `pnpm test:bundled-worker`.
 const root = fileURLToPath(new URL('../..', import.meta.url));
 // Build it fresh when the compiled engine is there (the package build leaves
-// both), so the test never judges a stale bundle.
-if (existsSync(join(root, 'dist/engine/app-worker.js')))
+// both), so the test never judges a stale bundle. Not under
+// SMRT_REQUIRE_WORKER_BUNDLE=1 (`test:bundled-worker`): there every engine test
+// runs on the bundle the package build just made, and the rebuild (which
+// removes `worker-bundle/` first) would race the other files' worker boots.
+if (
+  process.env.SMRT_REQUIRE_WORKER_BUNDLE !== '1' &&
+  existsSync(join(root, 'dist/engine/app-worker.js'))
+)
   spawnSync(process.execPath, [join(root, 'tools/bundle-worker.mjs')], {
     stdio: 'ignore',
   });
@@ -28,6 +34,17 @@ const dirs: string[] = [];
 afterAll(() => {
   for (const d of dirs) rmSync(d, { recursive: true, force: true });
 });
+
+// `pnpm test:bundled-worker` (CI) sets SMRT_REQUIRE_WORKER_BUNDLE=1: a missing
+// bundle there is a failure, never a skip (#6349).
+it.runIf(process.env.SMRT_REQUIRE_WORKER_BUNDLE === '1')(
+  'the worker bundle is built (SMRT_REQUIRE_WORKER_BUNDLE=1)',
+  () => {
+    expect(bundle, 'run the package build: worker-bundle/ is missing').not.toBe(
+      null,
+    );
+  },
+);
 
 describe.skipIf(!bundle)('bundled worker (#5213)', () => {
   it('is found from a host build that inlines the engine, via the package URL', () => {

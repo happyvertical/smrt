@@ -125,6 +125,31 @@ describe('worker selection (#6349)', () => {
       (f) => f.writeManifest({ ...f.manifest, entry: '../app-worker.js' }),
     ],
     [
+      'manifest-invalid (inputDigest missing)',
+      'manifest-invalid',
+      (f) => {
+        const { inputDigest: _omit, ...rest } = f.manifest;
+        f.writeManifest(rest);
+      },
+    ],
+    [
+      'manifest-invalid (inputDigest does not cover inputs)',
+      'manifest-invalid',
+      (f) => f.writeManifest({ ...f.manifest, inputDigest: sha256('other') }),
+    ],
+    [
+      'manifest-invalid (an input entry was altered)',
+      'manifest-invalid',
+      (f) =>
+        f.writeManifest({
+          ...f.manifest,
+          inputs: {
+            ...(f.manifest.inputs as Record<string, string>),
+            'dist/engine/extra.js': sha256('extra'),
+          },
+        }),
+    ],
+    [
       'version-mismatch',
       'version-mismatch',
       (f) => f.writeManifest({ ...f.manifest, appShellVersion: '9.9.9' }),

@@ -152,6 +152,34 @@ it('forwards an injected Node archive transfer to the bundle seams', async () =>
   );
 });
 
+it("hands the build tooling's pinned esbuild to the bundle seams (smrt#6349)", async () => {
+  const { io, run } = harness(ok);
+  const loadEsbuild = vi.fn(async () => ({
+    version: '0.0.0',
+    build: async () => ({}),
+  }));
+  expect(
+    await runDesktopBundle([], { out: '/out' }, { ...io, loadEsbuild }),
+  ).toBe(0);
+  expect(run).toHaveBeenCalledWith(
+    expect.anything(),
+    expect.objectContaining({ loadEsbuild }),
+  );
+  // The default loads smrt-cli's own esbuild dependency, lazily.
+  const source = readFileSync(
+    join(dirname(fileURLToPath(import.meta.url)), '../desktop.ts'),
+    'utf8',
+  );
+  expect(source).toMatch(/import\(\s*'esbuild'\s*\)/);
+  const cli = JSON.parse(
+    readFileSync(
+      join(dirname(fileURLToPath(import.meta.url)), '../../../package.json'),
+      'utf8',
+    ),
+  ) as { dependencies: Record<string, string> };
+  expect(cli.dependencies.esbuild).toMatch(/^\d+\.\d+\.\d+$/);
+});
+
 describe('desktop bundle option parsing', () => {
   it('maps every flag onto the bundler input', () => {
     const options: DesktopBundleCliOptions = {
@@ -242,7 +270,9 @@ describe('desktop bundle exit codes', () => {
     expect(out).toContain('Bundle written to /out');
     expect(out).toContain('3.0 MiB in 3 files');
     expect(out).toContain('smrt-start@1.2.3 (aarch64-apple-darwin)');
-    expect(h.stderr.join('')).toContain('[1/14] inputs');
+    expect(h.stderr.join('')).toContain(
+      `[1/${realBundler.BUNDLE_STAGES.length}] inputs`,
+    );
     expect(h.stderr.join('')).toContain('warning: installed size is large');
     expect(h.plan).toHaveBeenCalledWith(
       expect.objectContaining({ outDir: 'o' }),
