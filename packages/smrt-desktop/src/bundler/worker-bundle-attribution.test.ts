@@ -188,16 +188,6 @@ describe('worker bundle scan attribution', () => {
         ]),
       ),
     ).toBe(UNACKNOWLEDGED);
-    // A shadowed require() esbuild did not record next to A's recorded one.
-    expect(
-      await code(
-        build(
-          fixture([A()], approved),
-          `${REQUIRE}${REQUIRE.replace('load', 'x')}`,
-          [load('writer-a', { kind: 'require-call' })],
-        ),
-      ),
-    ).toBe(UNACKNOWLEDGED);
   });
 
   it('accepts fewer surviving loads than esbuild recorded (tree shaking)', async () => {
@@ -205,15 +195,31 @@ describe('worker bundle scan attribution', () => {
     await build(item, LAZY, [load('writer-a', { count: 2 })]);
   });
 
-  it('matches a recorded require() and require.resolve() to the same kind', async () => {
-    const item = fixture([A()], { config: approve('writer-a') });
-    await build(item, REQUIRE, [load('writer-a', { kind: 'require-call' })]);
-    const resolved = fixture([A()], { config: approve('writer-a') });
-    await build(
-      resolved,
-      "export const at = () => require.resolve('googleapis');\n",
-      [load('writer-a', { kind: 'require-resolve' })],
-    );
+  it('does not attribute require() or require.resolve(), recorded or not', async () => {
+    // A recorded require.resolve() must not cover another package's
+    // import.meta.resolve() (esbuild records only the former), and a
+    // recorded require() is written as a helper the scanner does not read.
+    const resolveA = fixture([A()], { config: approve('writer-a') });
+    expect(
+      await code(
+        build(resolveA, RESOLVE, [
+          load('writer-a', { kind: 'require-resolve' }),
+        ]),
+      ),
+    ).toBe(UNACKNOWLEDGED);
+    const requireA = fixture([A()], { config: approve('writer-a') });
+    expect(
+      await code(
+        build(requireA, REQUIRE, [load('writer-a', { kind: 'require-call' })]),
+      ),
+    ).toBe(UNACKNOWLEDGED);
+    // The app shell's own approval still covers them (the earlier model).
+    const shell = fixture([A()], {
+      config: approve('@happyvertical/smrt-app-shell'),
+    });
+    await build(shell, `${REQUIRE}${RESOLVE}`, [
+      load('writer-a', { kind: 'require-call' }),
+    ]);
   });
 
   it('never lets an approval cover a static import of a removed package', async () => {

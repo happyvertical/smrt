@@ -532,23 +532,17 @@ export async function buildWorkerBundle(
   };
 }
 
-/** esbuild import kinds that load a module lazily, in the scanner's terms. */
-const LAZY_KINDS: Readonly<Record<string, 'dynamic' | 'require' | 'resolve'>> =
-  {
-    'dynamic-import': 'dynamic',
-    'require-call': 'require',
-    'require-resolve': 'resolve',
-  };
-
 /**
- * The lazy loads of external packages esbuild recorded, by the bundled source
- * file that made them and the output file it landed in (metafile keys are
- * relative to `packageDir`, the working directory). esbuild records one entry
- * per occurrence and with the specifier decoded and folded as it writes it,
- * so this is the authoritative account of what a chunk's loads are. It does
- * not see everything a chunk holds (`import.meta.resolve`, a shadowed
- * `require`): the scan counts occurrences against it. Sorted, so the same
- * tree gives the same list.
+ * The `import()` loads of external packages esbuild recorded, by the bundled
+ * source file that made them and the output file it landed in (metafile keys
+ * are relative to `packageDir`, the working directory). esbuild records one
+ * entry per `import()` occurrence, with the specifier decoded and folded as it
+ * writes it, so this is the authoritative account of a chunk's `import()`s.
+ * Only those are attributed: `require()` (written as esbuild's `__require`
+ * helper, which the scanner does not read as a load) and `*.resolve()`
+ * (`import.meta.resolve` is not recorded at all, and the scanner cannot tell
+ * it from `require.resolve`) are not, so they keep needing the app shell's
+ * approval. Sorted, so the same tree gives the same list.
  */
 function externalLoadsOf(
   metafile: {
@@ -569,15 +563,14 @@ function externalLoadsOf(
       if (!Array.isArray(imports)) continue;
       const inputPath = resolvePath(packageDir, inputKey);
       for (const item of imports as Record<string, unknown>[]) {
-        const kind =
-          typeof item?.kind === 'string' ? LAZY_KINDS[item.kind] : undefined;
         if (
           item?.external !== true ||
-          kind === undefined ||
+          item.kind !== 'dynamic-import' ||
           typeof item.path !== 'string'
         ) {
           continue;
         }
+        const kind = 'dynamic' as const;
         const id = `${outputPath}\0${inputPath}\0${kind}\0${item.path}`;
         const seen = counts.get(id);
         counts.set(

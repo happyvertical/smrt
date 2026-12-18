@@ -480,7 +480,11 @@ export function fakeEsbuild(
   loads: readonly {
     input: string;
     specifier: string;
-    kind?: 'dynamic-import' | 'require-call' | 'require-resolve';
+    kind?:
+      | 'dynamic-import'
+      | 'require-call'
+      | 'require-resolve'
+      | 'import-statement';
     count?: number;
     output?: string;
   }[] = [],

@@ -199,7 +199,7 @@ export interface WorkerBundleRequest {
 }
 
 /**
- * Lazy loads of an external package that esbuild itself recorded (its
+ * `import()` loads of an external package that esbuild itself recorded (its
  * metafile): which bundled source file made the load, and which output file
  * it landed in. The scan uses them to say which package wrote each lazy load
  * that survives in a chunk. Never reported or written to disk.
@@ -211,8 +211,8 @@ export interface WorkerBundleExternalLoad {
   readonly input: string;
   /** The specifier as esbuild resolved it (what the chunk carries). */
   readonly specifier: string;
-  /** `import()`, `require()` or `require.resolve()`, in the scanner's terms. */
-  readonly kind: 'dynamic' | 'require' | 'resolve';
+  /** Only `import()` is attributed (see `externalLoadsOf`). */
+  readonly kind: 'dynamic';
   /** How many such loads this input made into this output. */
   readonly count: number;
 }

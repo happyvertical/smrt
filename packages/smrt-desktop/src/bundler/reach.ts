@@ -115,7 +115,7 @@ export interface ReachOptions {
       readonly output: string;
       readonly input: string;
       readonly specifier: string;
-      readonly kind: 'dynamic' | 'require' | 'resolve';
+      readonly kind: 'dynamic';
       readonly count: number;
     }[];
   }[];
@@ -566,7 +566,12 @@ export async function scanReachable(
     kind: ImportRef['kind'],
     occurrences: number,
   ): Parsed['info'][] | undefined => {
-    if (kind === 'static') return undefined;
+    // Only `import()` is attributed: esbuild records every one it emits, but
+    // not `import.meta.resolve()` (which the scanner reads as the same kind of
+    // load as `require.resolve()`), and writes `require()` as a helper the
+    // scanner does not read, so a recorded one could stand in for an unrecorded
+    // other.
+    if (kind !== 'dynamic') return undefined;
     const root = extraRoots.find((item) =>
       isContained(item.dir, path, platform),
     );
