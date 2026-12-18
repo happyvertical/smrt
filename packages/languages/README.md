@@ -343,6 +343,11 @@ the runtime import graph; only the host imports the `/jobs` coordinator.
 
 ### Interface locale switching
 
+When the language-switching surface has no stored preference policy or explicit
+host defaults, it enables the locales present in the application's catalogs. It
+uses English as the default when available, or the first canonical locale tag in
+sorted order. An empty catalog keeps the settings service's existing fallback.
+
 Settings and fill panels resolve visible request failures and skipped-job notices
 from the current interface snapshot, including after an interface-only language
 switch. Request diagnostics remain sanitized; translation drafts and catalog
