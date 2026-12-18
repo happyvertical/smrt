@@ -1273,8 +1273,10 @@ ratios, not Linux targets; at 1 worker the host's own share is included), at
   (`schema`, `appShellVersion`, `esbuildVersion`, `entry`, `inputDigest`, `outputs`, plus
   `inputs`: sha256 of every `dist/` file bundled, which `inputDigest` covers). Validation
   (`checkWorkerBundle`): manifest parses, `appShellVersion` equals the package's version,
-  the entry output digest matches, and `dist/engine/app-worker.js` still has its recorded
-  input digest (a stale bundle). Reasons: `missing | manifest-invalid | version-mismatch |
+  `inputDigest` equals the digest of the recorded `inputs` map (pure, no I/O), the entry
+  output digest matches, and `dist/engine/app-worker.js` still has its recorded input digest
+  (a stale bundle). The other `inputs` hashes are informational (a record of what was bundled):
+  the bundle is self-contained, so they are not re-hashed at boot. Reasons: `missing | manifest-invalid | version-mismatch |
   digest-mismatch`. It runs ONCE per process at the first selection and is memoized
   (process-wide, so an inlined engine copy shares it). Mode and reason: one stderr line per
   process `app-shell worker mode=<bundle|source> reason=<...>`, `AppHost#workerMode`, and
