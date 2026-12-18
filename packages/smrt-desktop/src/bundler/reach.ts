@@ -105,6 +105,14 @@ export interface ReachOptions {
     readonly dir: string;
     readonly maxFileBytes: number;
     readonly lazy?: readonly string[];
+    /**
+     * Who wrote each lazy load of an external package in the root's bundled
+     * files: absolute path of the bundled INPUT file (from the bundler's own
+     * metafile) and the specifier. A finding in a file under `dir` is then
+     * also judged against the packages that wrote it, not only the bundle's
+     * owner; see `originsOf`.
+     */
+    readonly origins?: readonly { input: string; specifier: string }[];
   }[];
 }
 
@@ -477,6 +485,39 @@ export async function scanReachable(
     );
   };
 
+  /**
+   * A lazy load in a bundled file is acknowledged when EVERY package that
+   * wrote it (see `originsOf`) is acknowledged under its own name, either by
+   * the product or by its own `smrtDesktop.lazyImports`. So a product's
+   * existing `{from: "@happyvertical/sql", ...}` keeps working with the
+   * packages bundled, while one package's approval never covers another's.
+   */
+  const acknowledgedByOrigins = async (
+    path: string,
+    finding: ImportFinding,
+  ): Promise<boolean> => {
+    const origins = originsOf(path, finding.specifier);
+    if (origins === undefined) return false;
+    for (const origin of origins) {
+      if (
+        !(await declaredLazyImport(origin.owner, finding)) &&
+        !isAcknowledged(
+          {
+            owner: origin.owner,
+            path: origin.display,
+            from: origin.from,
+            text: '',
+          },
+          finding,
+          acknowledgedList,
+        )
+      ) {
+        return false;
+      }
+    }
+    return true;
+  };
+
   /** Resolve a bare specifier from `owner` to a kept file, or `undefined`. */
   const resolveBare = async (
     owner: string,
@@ -495,6 +536,37 @@ export async function scanReachable(
     if (target === undefined || !target.startsWith('./')) return undefined;
     const absolute = flavor.join(dir, ...target.slice(2).split('/'));
     return isContained(dir, absolute, platform) ? probe(absolute) : undefined;
+  };
+
+  /**
+   * The packages that wrote a lazy load of `specifier` in bundled file
+   * `path`, from the bundler's metafile; `undefined` outside a bundle or when
+   * the metafile names no importer (the finding then belongs to the file's own
+   * owner only). An input the metafile places outside the tree is attributed
+   * to the bundled file itself, so it can never be waved through by someone
+   * else's approval.
+   */
+  const originsOf = (
+    path: string,
+    specifier: string,
+  ): Parsed['info'][] | undefined => {
+    const root = extraRoots.find((item) =>
+      isContained(item.dir, path, platform),
+    );
+    if (root?.origins === undefined) return undefined;
+    const found: Parsed['info'][] = [];
+    const seen = new Set<string>();
+    for (const origin of root.origins) {
+      if (origin.specifier !== specifier) continue;
+      const info = within(origin.input)
+        ? describeFile(origin.input)
+        : describeFile(path);
+      if (!seen.has(info.owner)) {
+        seen.add(info.owner);
+        found.push(info);
+      }
+    }
+    return found.length === 0 ? undefined : found;
   };
 
   const parsedCache = new Map<string, Parsed | undefined>();
@@ -736,6 +808,8 @@ export async function scanReachable(
           acknowledgedList,
         )
       ) {
+        acknowledgedFindings.push(finding);
+      } else if (await acknowledgedByOrigins(path, finding)) {
         acknowledgedFindings.push(finding);
       } else dynamicFindings.push(finding);
     }

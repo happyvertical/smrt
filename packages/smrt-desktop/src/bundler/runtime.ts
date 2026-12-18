@@ -10,7 +10,7 @@ import { promises as fsp, readFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
 import { createServer } from 'node:net';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, join, win32 } from 'node:path';
+import { dirname, join, resolve as resolvePath, win32 } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildChildEnv } from './child-env.js';
 import { BundleError } from './errors.js';
@@ -27,6 +27,7 @@ import { createPnpmRunner } from './pnpm-runner.js';
 import type {
   BundleSeams,
   EsbuildLike,
+  WorkerBundleExternalImport,
   WorkerBundleRequest,
   WorkerBundleResult,
 } from './run.js';
@@ -525,7 +526,59 @@ export async function buildWorkerBundle(
     esbuildVersion: esbuild.version,
     cwd: request.packageDir,
   });
-  return { esbuildVersion: esbuild.version };
+  return {
+    esbuildVersion: esbuild.version,
+    externalImports: externalImportsOf(result.metafile, request.packageDir),
+  };
+}
+
+/** esbuild import kinds that load a module lazily (a static one is not here). */
+const LAZY_IMPORT_KINDS: ReadonlySet<string> = new Set([
+  'dynamic-import',
+  'require-call',
+  'require-resolve',
+]);
+
+/**
+ * The lazy loads of external packages in esbuild's metafile, by the bundled
+ * INPUT file that made them (metafile input keys are relative to
+ * `packageDir`, the working directory). Sorted and de-duplicated, so the same
+ * tree gives the same list.
+ */
+function externalImportsOf(
+  metafile: { inputs: Record<string, unknown> },
+  packageDir: string,
+): WorkerBundleExternalImport[] {
+  const seen = new Set<string>();
+  const found: WorkerBundleExternalImport[] = [];
+  for (const [key, input] of Object.entries(metafile.inputs)) {
+    const imports = (input as { imports?: unknown }).imports;
+    if (!Array.isArray(imports)) continue;
+    for (const item of imports as Record<string, unknown>[]) {
+      if (
+        item?.external !== true ||
+        typeof item.kind !== 'string' ||
+        !LAZY_IMPORT_KINDS.has(item.kind)
+      ) {
+        continue;
+      }
+      // `original` is the specifier as written; `path` can be rewritten.
+      const specifier =
+        typeof item.original === 'string' ? item.original : item.path;
+      if (typeof specifier !== 'string') continue;
+      const entry = { input: resolvePath(packageDir, key), specifier };
+      const id = `${entry.input}\0${specifier}`;
+      if (!seen.has(id)) {
+        seen.add(id);
+        found.push(entry);
+      }
+    }
+  }
+  return found.sort(
+    (a, b) =>
+      (a.input < b.input ? -1 : a.input > b.input ? 1 : 0) ||
+      (a.specifier < b.specifier ? -1 : a.specifier > b.specifier ? 1 : 0),
+  );
 }
 
 export interface CreateBundleSeamsOptions {

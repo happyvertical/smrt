@@ -750,13 +750,18 @@ reason, when the bundle does not validate.
   ceiling, and none is ever listed as unscanned (`worker_bundle_unscanned`). The app shell
   declares its intended lazy loads in `smrtDesktop.lazyImports`
   (`@duckdb/node-api`, `@mlc-ai/web-llm`, `oxc-transform`, `tsx`), so the app
-  shell's own lazy loads need no product entry. Bundled code is attributed to
-  the app shell, not to the package it came from: an approval a product keeps
-  for another package's lazy import of a removed package (for example
-  `{from: "@happyvertical/ai", specifier: "openai"}`), or that package's own
-  `smrtDesktop.lazyImports`, does not apply to the bundle. With `workerBundle`
-  on, the scan fails with `dynamic_import_unacknowledged` until the product
-  lists `{from: "@happyvertical/smrt-app-shell", specifier}` for it.
+  shell's own lazy loads need no product entry. A lazy import of a removed
+  package inside a bundled chunk is attributed to the package that wrote it,
+  from esbuild's own metafile (the importing input file), not to the app
+  shell. A product's existing `acknowledgedDynamicImports` (for example
+  `{from: "@happyvertical/ai", specifier: "openai"}`) and a first-party
+  package's own `smrtDesktop.lazyImports` therefore keep working with
+  `workerBundle` on. Every package that wrote the import must be approved
+  (one package's approval never covers another's), and an import the
+  metafile does not attribute, or one the scanner sees at load time, is
+  judged as before: it fails with `dynamic_import_unacknowledged` (or
+  `removed_package_imported`) unless the product lists
+  `{from: "@happyvertical/smrt-app-shell", specifier}` for it.
 - **Report.** `workerBundle: { path, files, bytes, gzipBytes, digest,
   esbuildVersion }`: `gzipBytes` (level 9, file by file) is the size the
   installer and the updater grow by; `digest` is the SHA-256 of the

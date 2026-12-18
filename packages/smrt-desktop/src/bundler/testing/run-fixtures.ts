@@ -470,6 +470,15 @@ export function fakeEsbuild(
       "import Database from 'libsql';\nimport('./chunk-AAAA.js');\nexport default Database;\n",
     'chunk-AAAA.js': 'export const chunk = 1;\n',
   },
+  /**
+   * Lazy loads of external packages the metafile records, by bundled input
+   * (`node_modules`-relative path such as `a/index.js`) and specifier.
+   */
+  lazyLoads: readonly {
+    input: string;
+    specifier: string;
+    kind?: string;
+  }[] = [],
 ): FakeEsbuild {
   const calls: Record<string, unknown>[] = [];
   return {
@@ -486,9 +495,24 @@ export function fakeEsbuild(
         outputs[relative(cwd, join(outdir, name))] = { bytes: data.length };
       }
       const entry = (options.entryPoints as string[])[0] as string;
-      return {
-        metafile: { inputs: { [relative(cwd, entry)]: {} }, outputs },
+      const inputs: Record<string, { imports: unknown[] }> = {
+        [relative(cwd, entry)]: { imports: [] },
       };
+      for (const load of lazyLoads) {
+        // The app shell sits in `node_modules/@happyvertical/smrt-app-shell`.
+        const key = relative(
+          cwd,
+          join(cwd, '..', '..', ...load.input.split('/')),
+        );
+        const slot = inputs[key] ?? { imports: [] };
+        inputs[key] = slot;
+        slot.imports.push({
+          path: load.specifier,
+          kind: load.kind ?? 'dynamic-import',
+          external: true,
+        });
+      }
+      return { metafile: { inputs, outputs } };
     },
   };
 }
