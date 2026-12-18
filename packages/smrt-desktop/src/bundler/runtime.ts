@@ -10,7 +10,7 @@ import { promises as fsp, readFileSync } from 'node:fs';
 import { request as httpRequest } from 'node:http';
 import { createServer } from 'node:net';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, join, win32 } from 'node:path';
+import { dirname, join, resolve as resolvePath, win32 } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { buildChildEnv } from './child-env.js';
 import { BundleError } from './errors.js';
@@ -27,6 +27,7 @@ import { createPnpmRunner } from './pnpm-runner.js';
 import type {
   BundleSeams,
   EsbuildLike,
+  WorkerBundleExternalLoad,
   WorkerBundleRequest,
   WorkerBundleResult,
 } from './run.js';
@@ -525,7 +526,74 @@ export async function buildWorkerBundle(
     esbuildVersion: esbuild.version,
     cwd: request.packageDir,
   });
-  return { esbuildVersion: esbuild.version };
+  return {
+    esbuildVersion: esbuild.version,
+    loads: externalLoadsOf(result.metafile, request.packageDir),
+  };
+}
+
+/**
+ * The `import()` loads of external packages esbuild recorded, by the bundled
+ * source file that made them and the output file it landed in (metafile keys
+ * are relative to `packageDir`, the working directory). esbuild records one
+ * entry per `import()` occurrence, with the specifier decoded and folded as it
+ * writes it, so this is the authoritative account of a chunk's `import()`s.
+ * Only those are attributed: `require()` (written as esbuild's `__require`
+ * helper, which the scanner does not read as a load) and `*.resolve()`
+ * (`import.meta.resolve` is not recorded at all, and the scanner cannot tell
+ * it from `require.resolve`) are not, so they keep needing the app shell's
+ * approval. Sorted, so the same tree gives the same list.
+ */
+function externalLoadsOf(
+  metafile: {
+    inputs: Record<string, unknown>;
+    outputs: Record<string, unknown>;
+  },
+  packageDir: string,
+): WorkerBundleExternalLoad[] {
+  const counts = new Map<string, WorkerBundleExternalLoad>();
+  for (const [outputKey, output] of Object.entries(metafile.outputs)) {
+    const contributing = (output as { inputs?: unknown }).inputs;
+    if (typeof contributing !== 'object' || contributing === null) continue;
+    const outputPath = resolvePath(packageDir, outputKey);
+    for (const inputKey of Object.keys(contributing)) {
+      const imports = (
+        metafile.inputs[inputKey] as { imports?: unknown } | undefined
+      )?.imports;
+      if (!Array.isArray(imports)) continue;
+      const inputPath = resolvePath(packageDir, inputKey);
+      for (const item of imports as Record<string, unknown>[]) {
+        if (
+          item?.external !== true ||
+          item.kind !== 'dynamic-import' ||
+          typeof item.path !== 'string'
+        ) {
+          continue;
+        }
+        const kind = 'dynamic' as const;
+        const id = `${outputPath}\0${inputPath}\0${kind}\0${item.path}`;
+        const seen = counts.get(id);
+        counts.set(
+          id,
+          seen === undefined
+            ? {
+                output: outputPath,
+                input: inputPath,
+                specifier: item.path,
+                kind,
+                count: 1,
+              }
+            : { ...seen, count: seen.count + 1 },
+        );
+      }
+    }
+  }
+  return [...counts.values()].sort((a, b) =>
+    `${a.output}\0${a.input}\0${a.kind}\0${a.specifier}` <
+    `${b.output}\0${b.input}\0${b.kind}\0${b.specifier}`
+      ? -1
+      : 1,
+  );
 }
 
 export interface CreateBundleSeamsOptions {

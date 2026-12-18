@@ -198,8 +198,33 @@ export interface WorkerBundleRequest {
   readonly external: readonly string[];
 }
 
+/**
+ * `import()` loads of an external package that esbuild itself recorded (its
+ * metafile): which bundled source file made the load, and which output file
+ * it landed in. The scan uses them to say which package wrote each lazy load
+ * that survives in a chunk. Never reported or written to disk.
+ */
+export interface WorkerBundleExternalLoad {
+  /** Absolute path of the output file (chunk) holding the load. */
+  readonly output: string;
+  /** Absolute path of the bundled source file that made the load. */
+  readonly input: string;
+  /** The specifier as esbuild resolved it (what the chunk carries). */
+  readonly specifier: string;
+  /** Only `import()` is attributed (see `externalLoadsOf`). */
+  readonly kind: 'dynamic';
+  /** How many such loads this input made into this output. */
+  readonly count: number;
+}
+
 export interface WorkerBundleResult {
   readonly esbuildVersion: string;
+  /**
+   * The recorded lazy loads of external packages. Absent from a seam that
+   * cannot say; every chunk finding is then attributed to the app shell only
+   * (the pre-attribution, fail-closed model).
+   */
+  readonly loads?: readonly WorkerBundleExternalLoad[];
 }
 
 export interface BundleSeams {
@@ -1212,6 +1237,8 @@ export async function runBundle(
           readonly dir: string;
           /** Every `.js` file but the entry (scanned as lazy roots). */
           readonly chunks: readonly string[];
+          /** The loads esbuild recorded (scan attribution). */
+          readonly loads: readonly WorkerBundleExternalLoad[] | undefined;
         }
       | undefined;
     if (plan.workerBundle !== undefined) {
@@ -1353,6 +1380,7 @@ export async function runBundle(
             .filter((file) => file !== WORKER_BUNDLE_ENTRY)
             .sort(compare)
             .map((file) => at(outdir, file)),
+          loads: built.loads,
           report: {
             path: prefix,
             files: digests.length,
@@ -1395,6 +1423,9 @@ export async function runBundle(
                   maxFileBytes: plan.workerBundle.maxBytes,
                   // Every chunk, even one no edge the lexer sees reaches.
                   lazy: workerBundle.chunks,
+                  ...(workerBundle.loads === undefined
+                    ? {}
+                    : { loads: workerBundle.loads }),
                 },
               ],
             }),

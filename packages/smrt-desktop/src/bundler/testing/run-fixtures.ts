@@ -470,6 +470,24 @@ export function fakeEsbuild(
       "import Database from 'libsql';\nimport('./chunk-AAAA.js');\nexport default Database;\n",
     'chunk-AAAA.js': 'export const chunk = 1;\n',
   },
+  /**
+   * Loads the metafile records: the bundled source file (`node_modules`-
+   * relative, such as `a/index.js`; the app shell sits in
+   * `node_modules/@happyvertical/smrt-app-shell`) that made it, the esbuild
+   * kind, and how many (default 1) landed in output file `output` (default
+   * `app-worker.js`).
+   */
+  loads: readonly {
+    input: string;
+    specifier: string;
+    kind?:
+      | 'dynamic-import'
+      | 'require-call'
+      | 'require-resolve'
+      | 'import-statement';
+    count?: number;
+    output?: string;
+  }[] = [],
 ): FakeEsbuild {
   const calls: Record<string, unknown>[] = [];
   return {
@@ -486,9 +504,31 @@ export function fakeEsbuild(
         outputs[relative(cwd, join(outdir, name))] = { bytes: data.length };
       }
       const entry = (options.entryPoints as string[])[0] as string;
-      return {
-        metafile: { inputs: { [relative(cwd, entry)]: {} }, outputs },
+      const inputs: Record<string, { imports: unknown[] }> = {
+        [relative(cwd, entry)]: { imports: [] },
       };
+      for (const load of loads) {
+        const key = relative(
+          cwd,
+          join(cwd, '..', '..', ...load.input.split('/')),
+        );
+        const slot = inputs[key] ?? { imports: [] };
+        inputs[key] = slot;
+        for (let n = 0; n < (load.count ?? 1); n++) {
+          slot.imports.push({
+            path: load.specifier,
+            kind: load.kind ?? 'dynamic-import',
+            external: true,
+          });
+        }
+        const out = outputs[
+          relative(cwd, join(outdir, load.output ?? 'app-worker.js'))
+        ] as { inputs?: Record<string, unknown> } | undefined;
+        if (out !== undefined) {
+          out.inputs = { ...out.inputs, [key]: { bytesInOutput: 1 } };
+        }
+      }
+      return { metafile: { inputs, outputs } };
     },
   };
 }
