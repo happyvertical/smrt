@@ -271,7 +271,7 @@ it('localizes the whole repeated-step message and retries the original question'
 it.each([
   'list',
   'related',
-])('localizes the empty %s as a whole template and keeps its link', async (view) => {
+])('localizes the empty %s as a whole template and keeps its action policy', async (view) => {
   const desc = description();
   desc.models.Order = {
     ...desc.models.Order,
@@ -294,9 +294,10 @@ it.each([
   assert(empty);
   const label = empty.querySelector(list ? 'strong' : 'span');
   const link = empty.querySelector('a');
-  assert(label && link);
-  const href = link.getAttribute('href');
-  expect(href).toContain('/new');
+  assert(label);
+  const href = link?.getAttribute('href');
+  if (list) expect(link).toBeNull();
+  else expect(href).toContain('/new');
   expect(label.textContent).toBe(
     list ? 'No My <b>Orders</b> yet.' : 'No My <b>Orders</b> yet',
   );
@@ -310,5 +311,5 @@ it.each([
   });
   expect(label.textContent).toBe('My <b>Orders</b> (vacío)');
   expect(label.querySelector('b')).toBeNull();
-  expect(link.getAttribute('href')).toBe(href);
+  expect(empty.querySelector('a')?.getAttribute('href')).toBe(href);
 });

@@ -247,17 +247,17 @@ export function createLocalizedFields(
     return message.replace(new RegExp(`^${model}\\.[A-Za-z0-9]+:?\\s*`), '');
   }
   function recordLabel(
-    model: Pick<ModelInfo, 'fields'> | undefined,
+    model: Pick<ModelInfo, 'fields' | 'titleField'> | undefined,
     record: RecordRow,
   ): string {
-    return displayRecordLabel(model?.fields ?? {}, record);
+    return displayRecordLabel(model?.fields ?? {}, record, model?.titleField);
   }
   const NATURAL = new Intl.Collator(locale, {
     numeric: true,
     sensitivity: 'base',
   });
   function sortByLabel(
-    model: Pick<ModelInfo, 'fields'> | undefined,
+    model: Pick<ModelInfo, 'fields' | 'titleField'> | undefined,
     records: RecordRow[],
   ): RecordRow[] {
     return records

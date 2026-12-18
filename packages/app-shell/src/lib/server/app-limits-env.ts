@@ -97,6 +97,13 @@ export function workerLimitsFromEnv(
     if (raw === undefined || raw === '') continue;
     limits[field] = whole(name, raw, 1);
   }
+  const young = env.SMRT_APP_SHELL_WORKER_YOUNG_MB;
+  if (young !== undefined && young !== '') {
+    const mb = whole('SMRT_APP_SHELL_WORKER_YOUNG_MB', young, 1);
+    if (mb > 64)
+      throw new Error('SMRT_APP_SHELL_WORKER_YOUNG_MB must be 1 to 64 (MiB)');
+    limits.youngMb = mb;
+  }
   return Object.keys(limits).length ? limits : undefined;
 }
 

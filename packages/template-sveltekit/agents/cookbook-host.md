@@ -432,7 +432,7 @@ source aliases remain the sole Vitest host-resolution mechanism.
 
 ## Onboarding write-through regression
 
-`__tests__/onboardingWriteThrough.test.ts` starts with an empty cookbook and a
+`__tests__/onboardingWriteThrough.integration.test.ts` starts with an empty cookbook and a
 fresh local state root, claims an owner, completes onboarding/template approval,
 and uses deferred activation with same-name app contact replacements. Each
 bundled template exercises generated REST and the assistant create dispatcher
@@ -662,7 +662,7 @@ activation cases fail with ContractLineItem -> Product unresolved. All original
 REST/assistant write and linked-contact assertions remain. No production registry
 or exposure behavior changes.
 
-`onboardingWriteThrough.test.ts` retains the generated contact route coverage for
+`onboardingWriteThrough.integration.test.ts` retains the generated contact route coverage for
 every bundled template. Mechanic additionally adds a field through the existing
 host MCP HTTP workflow and through a three-step workflow run with the native owner
 approval POST. There is currently no structural field-editor UI in this product;
@@ -847,3 +847,17 @@ History-only imports retain the original catalog and opening movements.
 A grouped sale can have blank counterparty cells. Populated cells must contain
 a readable name, and the names must agree before Apply can record the sale.
 Refresh a pending review if it predates validation of blank counterparty cells.
+
+## Native stock-level lookup (#6293)
+
+`NativeCookbookRecipeOptions.stockLevels` mounts Inventory's read-only
+`inventory_stock_levels` lookup as an assistant tool, a local MCP tool and
+`GET /api/recipes/inventory/stock/levels`. It is not a provider operation, so the
+approved authority fingerprint is unchanged. The host reads through the same
+permission-checked `readRows` projection as the Stock levels view, so quantities
+match it; the Unit column and the lookup's unit come from the owner-approved
+stock bindings (`units`, conflict shown as no unit). `recipeSurfaces.stockLevels`
+returns null unless the principal holds all required permissions and Inventory's
+stock recipe is approved and active for the tenant. An installed Inventory
+without the exports leaves `stockLevels` undefined. The cookbook-template wiring
+is `cookbook-template/src/lib/server/native-recipes.ts`.

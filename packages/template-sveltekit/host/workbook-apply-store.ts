@@ -91,10 +91,12 @@ export function workbookApplyStore(
       );
       return rows[0] ? read(rows[0]) : null;
     },
-    async list() {
+    /** One newest-first page; `before` is the `created_at`/`id` keyset of the last row seen. */
+    async list(before?: { createdAt: string; id: string }, limit = 20) {
       const { rows } = await db.query(
-        `SELECT ${columns} FROM ${table} AS review
+        `SELECT ${columns}, created_at FROM ${table} AS review
          WHERE tenant_id = ? AND owner_id = ?
+           ${before ? 'AND (created_at < ? OR (created_at = ? AND id < ?))' : ''}
            AND (receipt IS NOT NULL OR NOT EXISTS (
              SELECT 1 FROM ${table} AS applied
              WHERE applied.tenant_id = review.tenant_id
@@ -104,11 +106,21 @@ export function workbookApplyStore(
                AND applied.digest = review.digest
                AND applied.receipt IS NOT NULL
            ))
-         ORDER BY created_at DESC, id DESC LIMIT 20`,
+         ORDER BY created_at DESC, id DESC LIMIT ?`,
         tenantId,
         actorId,
+        ...(before ? [before.createdAt, before.createdAt, before.id] : []),
+        limit + 1,
       );
-      return rows.map(read);
+      const page = rows.slice(0, limit);
+      const last = page[page.length - 1];
+      return {
+        entries: page.map(read),
+        next:
+          rows.length > limit && last
+            ? { createdAt: String(last.created_at), id: String(last.id) }
+            : null,
+      };
     },
     async pending(digest: string, authority: string) {
       const { rows } = await db.query(
@@ -137,6 +149,7 @@ export function workbookApplyStore(
         for (const row of rows)
           yield {
             owned: row.owner_id === actorId,
+            proposalId: String(row.id),
             preview: (JSON.parse(String(row.plan)) as WorkbookPlan).preview,
             receipt: includeReceipt
               ? (JSON.parse(String(row.receipt)) as WorkbookReceipt)

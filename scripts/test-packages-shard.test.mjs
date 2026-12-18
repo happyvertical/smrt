@@ -33,8 +33,10 @@ test('the slowest measured packages land in different shards (#5045)', () => {
   const homes = [
     'ingestion#test',
     'messages#test',
-    'app-shell#test:unit:1of2',
-    'app-shell#test:unit:2of2',
+    'app-shell#test:integration',
+    // #6349: the bundled-worker unit (590 s) displaces `test:configs` (540 s)
+    // from the four slowest units, one per shared shard.
+    'app-shell#test:bundled-worker',
   ].map(home);
   assert.ok(homes.every((index) => index >= 0));
   assert.equal(new Set(homes).size, 4);
@@ -44,11 +46,24 @@ test('app-shell is emitted as its split units, never as plain test (#5647)', () 
   const all = ['1/5', '2/5', '3/5', '4/5', '5/5'].flatMap((arg) => shard(arg).filters);
   const units = all.filter((unit) => unit.startsWith('@happyvertical/smrt-app-shell#'));
   assert.deepEqual(units.sort(), [
+    '@happyvertical/smrt-app-shell#test:bundled-worker',
     '@happyvertical/smrt-app-shell#test:configs',
+    '@happyvertical/smrt-app-shell#test:integration',
     '@happyvertical/smrt-app-shell#test:unit:1of2',
     '@happyvertical/smrt-app-shell#test:unit:2of2',
   ]);
   assert.ok(all.every((unit) => unit.includes('#')));
+});
+
+test('integration suites are their own units beside the unit suite (#6348)', () => {
+  const all = ['1/5', '2/5', '3/5', '4/5', '5/5'].flatMap((arg) => shard(arg).filters);
+  for (const name of ['smrt-cli', 'smrt-bundle-gate']) {
+    const units = all.filter((unit) => unit.startsWith(`@happyvertical/${name}#`));
+    assert.deepEqual(units.sort(), [
+      `@happyvertical/${name}#test`,
+      `@happyvertical/${name}#test:integration`,
+    ]);
+  }
 });
 
 test('a single shard still runs everything', () => {

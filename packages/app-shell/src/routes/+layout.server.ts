@@ -5,6 +5,7 @@ import {
   asSettingsOwner,
   assistantSettings,
 } from '#lib/server/agent-cli/service.js';
+import { desktopSupportMenuOptions } from '#lib/server/embed-slot.js';
 import { shellProfile } from '#lib/server/host.js';
 import { callerOf } from '#lib/server/http.js';
 import { readLimitNotices } from '#lib/server/limit-notices.js';
@@ -20,6 +21,7 @@ import { isPluginRequest } from '#lib/ui/layout.js';
 import { loadAttention, loadChanges, loadDescription } from '#lib/ui/load.js';
 import { needsWelcome } from '#lib/ui/onboarding-client.js';
 import { resolveAppearance } from '#lib/ui/theme.js';
+import { transactionPrintRoute } from '#lib/ui/transaction-print.js';
 import { productName as hostProductName } from '../engine/index.ts';
 import { applicationCatalog } from '../i18n/application.js';
 import {
@@ -65,6 +67,17 @@ const loadShell = async (event: Parameters<LayoutServerLoad>[0]) => {
     // Not signed in, or not a member: the owner path below answers as before.
     if (!(e instanceof PolicyError)) throw e;
   }
+  // The print page verifies the caller and its own document reads. It needs
+  // the locale, without loading record menus, approvals or assistant settings.
+  if (event.route?.id === transactionPrintRoute)
+    return {
+      session,
+      description: null,
+      changes: null,
+      embedded,
+      onboardingComplete: true,
+      limitNotices: [],
+    };
   if (caller?.kind === 'staff')
     return {
       session,
@@ -129,6 +142,12 @@ const loadShell = async (event: Parameters<LayoutServerLoad>[0]) => {
       : [];
   return {
     session,
+    desktopSupportMenu:
+      !embedded &&
+      caller?.kind === 'owner' &&
+      description !== null &&
+      desktopSupportMenuOptions() !== undefined &&
+      (await shellProfile()) === 'local',
     description,
     liveDescription,
     changes,
@@ -159,25 +178,32 @@ export const load: LayoutServerLoad = async (event) => {
   const direction = localeDirection(locale);
   event.locals.i18n = i18n;
   event.locals.direction = direction;
+  const printing = event.route?.id === transactionPrintRoute;
   // The host's product name, for the places with no description (signed out).
   const productName = hostProductName();
+  const hideFooterByDefault =
+    !printing &&
+    desktopSupportMenuOptions()?.hideFooterByDefault === true &&
+    (await shellProfile()) === 'local';
   // The product's accent colour (config), as CSS the layout puts in <head>.
-  const accentCss = productAccentCss();
-  const accent = productAccentSwatch();
+  const accentCss = printing ? '' : productAccentCss();
+  const accent = printing ? null : productAccentSwatch();
   // The look: the owner's saved choice over the product's default theme
   // (`SMRT_APP_SHELL_THEME` and its related defaults), rendered before paint.
   const viewer = principalFromLocals(event.locals);
-  const saved = viewer
-    ? await asSettingsOwner(viewer, () => assistantSettings().read()).catch(
-        () => null,
-      )
-    : null;
+  const saved =
+    viewer && !printing
+      ? await asSettingsOwner(viewer, () => assistantSettings().read()).catch(
+          () => null,
+        )
+      : null;
   const appearance = resolveAppearance(saved);
   return {
     ...(await loadShell(event)),
     i18n,
     direction,
     productName,
+    hideFooterByDefault,
     accentCss,
     accent,
     appearance,

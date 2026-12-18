@@ -1,5 +1,35 @@
 # @happyvertical/smrt-core
 
+## 0.79.2
+
+### Patch Changes
+
+- ### Features
+  
+  - bundle the app worker at desktop bundle time (#6349 S2, S3) (#6356) (smrt-desktop)
+  - land the workbook-to-app release line (#6339) (app-shell)
+  - older workbook receipts and assistant stock-level reads (#6292, #6293) (#6334)
+  - serve allowlisted routes to the LAN over TLS with a pinned key (#6326) (#6327) (desktop)
+  - signed, short-lived connection tickets (#5962) (#6315) (connection-ticket)
+  
+  ### Bug Fixes
+  
+  - attribute worker bundle lazy imports to the packages that wrote them (#6358) (smrt-desktop)
+  - Windows profile selection, manifest export, first-party lazy imports (#6331) (desktop)
+  - patch vite for GHSA-p4f5-76q4-ffq7 (#6329) (#6332) (deps)
+  - keep local models in smrt-register.ts on Windows (#6312) (#6314) (core)
+  
+  ### Other Changes
+  
+  - perf: lighter, faster-booting app workers (#6350, #6349 S1) (#6355) (app-shell)
+  - chore: group Dependabot security updates (#6341) (#6342) (deps)
+  - test: split integration-style suites out of unit suites (#6352)
+  - perf: fewer worker boots in draft replay, checks and rebuilds (#6347) (app-shell)
+  - test: raise unified Sales seeding replay timeout to 300s (#6344) (app-shell)
+- @happyvertical/smrt-config@0.79.2
+  - @happyvertical/smrt-scanner@0.79.2
+  - @happyvertical/smrt-types@0.79.2
+
 ## 0.79.1
 
 ### Patch Changes

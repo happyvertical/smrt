@@ -116,7 +116,7 @@ it('sorts calculated columns numerically and displays formatted values', async (
   });
   await tick();
   [...container.querySelectorAll<HTMLButtonElement>('th button')]
-    .find((b) => b.textContent === 'Total')
+    .find((b) => b.querySelector('span')?.textContent === 'Total')
     ?.click();
   await tick();
   expect(container.querySelector('tbody tr')?.textContent).toContain('Second');
@@ -151,7 +151,7 @@ it('publish review explains a calculation change without a spurious type change'
   ).toContain('calculated as Quantity × Price');
 });
 
-it('the model field view identifies calculated fields and their formula', async () => {
+it('allows calculated fields on the record list', async () => {
   component = mount(ModelPage, {
     target: container,
     props: {
@@ -164,12 +164,16 @@ it('the model field view identifies calculated fields and their formula', async 
     } as never,
   });
   await tick();
-  expect(container.querySelector('details')?.textContent).toContain(
-    'Total calculated',
+  container
+    .querySelector<HTMLButtonElement>('[aria-haspopup="dialog"]')
+    ?.click();
+  await tick();
+  const field = [...container.querySelectorAll('label')].find(
+    (label) =>
+      label.querySelector('[data-smrt-part=label]')?.textContent === 'Total',
   );
-  expect(container.querySelector('details')?.textContent).toContain(
-    'Quantity × Price',
-  );
+  expect(field?.querySelector('input')?.checked).toBe(true);
+  expect(container.querySelector('details')).toBeNull();
 });
 
 it('sorts dates chronologically and money numerically in both directions, with nulls', async () => {
@@ -199,7 +203,7 @@ it('sorts dates chronologically and money numerically in both directions, with n
   for (const label of ['When', 'Price']) {
     const button = [
       ...container.querySelectorAll<HTMLButtonElement>('th button'),
-    ].find((b) => b.textContent === label);
+    ].find((b) => b.querySelector('span')?.textContent === label);
     button?.click();
     await tick();
     expect(names()).toEqual(['Empty', 'Earlier', 'Later']);
@@ -232,7 +236,7 @@ it('resets sorting when navigating to another model with different fields', asyn
   try {
     await tick();
     [...container.querySelectorAll<HTMLButtonElement>('th button')]
-      .find((b) => b.textContent === 'Name')
+      .find((b) => b.querySelector('span')?.textContent === 'Name')
       ?.click();
     await tick();
     list.$set({

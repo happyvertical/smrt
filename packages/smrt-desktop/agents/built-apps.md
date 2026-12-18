@@ -107,6 +107,10 @@ report. This is local test orchestration, never an app-supplied execution hook.
 The product uses it for runtime exposure, effective app STI creates, reference
 search/save and native approval persistence across the same two process starts.
 
+A bundle built with `"workerBundle": true` (its manifest sets
+`SMRT_APP_SHELL_WORKER=auto`) must report `workerMode.mode` = `bundle` in the
+health body; both smoke paths fail on a fallback (`assertWorkerMode`).
+
 ## Validation and reuse
 
 Use the desktop package's full build/test/typecheck, Node wrapper script suite,

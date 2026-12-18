@@ -20,6 +20,7 @@ let {
   extraSections,
   withChildren = false,
   withPanels = false,
+  showFooterByDefault = true,
 }: {
   chrome?: boolean;
   onShell?: (shell: ShellState) => void;
@@ -34,6 +35,7 @@ let {
   extraSections?: ShellSettingsMenuItem[];
   withChildren?: boolean;
   withPanels?: boolean;
+  showFooterByDefault?: boolean;
 } = $props();
 </script>
 
@@ -43,7 +45,10 @@ let {
   {hotkeys}
   {layoutEditing}
   user={user as never}
-  config={{ left: { initial: 'expanded' } }}
+  config={{
+    left: { initial: 'expanded' },
+    bottom: { visibleByDefault: showFooterByDefault },
+  }}
 >
   {#if onShell}<ShellStateProbe {onShell} />{/if}
   {#if withChildren}

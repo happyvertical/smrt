@@ -94,6 +94,13 @@ export function createAiModelFactory(
       db,
       className: 'AppShellAssistant',
     });
+    const identity = 'binding' in options ? options.binding.label : options.ai;
+    const configuredModel =
+      identity && 'model' in identity
+        ? identity.model
+        : identity && 'defaultModel' in identity
+          ? identity.defaultModel
+          : undefined;
     // The thread is stored in shell.db, so no transcript copy is made.
     const tracked = createTrackedAiClient({
       db,
@@ -114,7 +121,12 @@ export function createAiModelFactory(
         stream: true,
         onProgress: request.onText,
       });
-      return toolCallsOf(response);
+      return toolCallsOf({
+        ...response,
+        model:
+          response.model ??
+          (typeof configuredModel === 'string' ? configuredModel : undefined),
+      });
     };
     return {
       tracked,

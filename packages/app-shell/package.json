@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-app-shell",
-  "version": "0.79.1",
+  "version": "0.79.2",
   "description": "A smrt app that builds and runs a person's own smrt app from definitions",
   "type": "module",
   "engines": {
@@ -21,6 +21,10 @@
     },
     "./engine/worker": {
       "import": "./dist/engine/app-worker.js"
+    },
+    "./worker-bundle-recipe": {
+      "types": "./dist/engine/worker-bundle-recipe.d.ts",
+      "import": "./dist/engine/worker-bundle-recipe.js"
     },
     "./runner": {
       "types": "./dist/runner/wire.d.ts",
@@ -62,21 +66,22 @@
   ],
   "scripts": {
     "dev": "svelte-kit sync && vite dev",
-    "build": "tsc -p tsconfig.lib.json && node tools/bundle-worker.mjs && node tools/bundle-method-runner.ts && svelte-kit sync && vite build && node tools/publish-manifest.mjs",
+    "build": "tsc -p tsconfig.lib.json --emitDeclarationOnly && tsc -p tsconfig.lib.json --declaration false --removeComments && node tools/ascii-dist.mjs && node tools/bundle-worker.mjs && node tools/bundle-method-runner.ts && svelte-kit sync && vite build && node tools/publish-manifest.mjs",
     "dev:method-runner": "node tools/dev-method-runner.ts",
     "preview": "vite preview",
     "start": "node build",
     "clean": "rm -rf dist build .svelte-kit",
     "test:packed": "vitest run -c vitest.packed.config.ts",
-    "test:bundled-worker": "SMRT_APP_SHELL_WORKER=bundle vitest run src/engine",
-    "test": "svelte-kit sync && vitest run && vitest run -c vitest.pglite.config.ts && vitest run -c vitest.dom.config.ts && vitest run -c vitest.packed.config.ts",
+    "test:bundled-worker": "svelte-kit sync && SMRT_APP_SHELL_WORKER=bundle SMRT_REQUIRE_WORKER_BUNDLE=1 vitest run src/engine && SMRT_APP_SHELL_WORKER=bundle SMRT_REQUIRE_WORKER_BUNDLE=1 vitest run -c vitest.integration.config.ts src/engine src/lib/server/import-workflow",
+    "test": "svelte-kit sync && vitest run && vitest run -c vitest.integration.config.ts && vitest run -c vitest.pglite.config.ts && vitest run -c vitest.dom.config.ts && vitest run -c vitest.packed.config.ts",
     "test:unit:1of2": "svelte-kit sync && vitest run --shard=1/2",
     "test:unit:2of2": "svelte-kit sync && vitest run --shard=2/2",
+    "test:integration": "svelte-kit sync && vitest run -c vitest.integration.config.ts",
     "test:configs": "svelte-kit sync && vitest run -c vitest.pglite.config.ts && vitest run -c vitest.dom.config.ts && vitest run -c vitest.packed.config.ts",
     "test:postgres": "node ../../scripts/run-with-ci-postgres.mjs -- pnpm exec vitest run -c vitest.postgres.config.ts",
     "test:postgres:1of3": "node ../../scripts/run-with-ci-postgres.mjs -- pnpm exec vitest run -c vitest.postgres.config.ts src/engine/postgres-drafts.test.ts",
     "test:postgres:2of3": "node ../../scripts/run-with-ci-postgres.mjs -- pnpm exec vitest run -c vitest.postgres.config.ts src/engine/store-in-swap.test.ts src/engine/broker-pool.postgres.test.ts src/engine/postgres-claim-connection.test.ts src/engine/runtime-login.postgres.test.ts src/engine/broker-roles.postgres.test.ts src/lib/server/hosted-inference-postgres.test.ts src/lib/server/storage-metering-postgres.test.ts",
-    "test:postgres:3of3": "node ../../scripts/run-with-ci-postgres.mjs -- pnpm exec vitest run -c vitest.postgres.config.ts src/engine/postgres-server.test.ts src/engine/portable-export-postgres.test.ts src/lib/server/shell-rls.postgres.test.ts src/lib/server/guest-rls.postgres.test.ts src/lib/server/migrate-schema.postgres.test.ts src/engine/runtime-rls.postgres.test.ts src/engine/postgres-feed-stream.test.ts",
+    "test:postgres:3of3": "node ../../scripts/run-with-ci-postgres.mjs -- pnpm exec vitest run -c vitest.postgres.config.ts src/engine/postgres-server.test.ts src/engine/portable-export-postgres.test.ts src/lib/server/shell-rls.postgres.test.ts src/lib/server/guest-rls.postgres.test.ts src/lib/server/migrate-schema.postgres.test.ts src/engine/runtime-rls.postgres.test.ts src/engine/postgres-feed-stream.test.ts src/engine/document-issuance.test.ts src/engine/runtime-document-workflow.test.ts",
     "test:pglite": "vitest run -c vitest.pglite.config.ts",
     "typecheck": "svelte-kit sync && node ../../scripts/write-source-typecheck-config.mjs tsconfig.json .svelte-kit/tsconfig.typecheck.json && tsc -p .svelte-kit/tsconfig.typecheck.json && node ../../scripts/svelte-check-workspace.mjs --config ./svelte.config.typecheck.js --tsconfig ./.svelte-kit/tsconfig.typecheck.json",
     "verify:exports": "node tools/verify-exports.mjs",
@@ -163,5 +168,13 @@
   },
   "imports": {
     "#lib/*": "./src/lib/*"
+  },
+  "smrtDesktop": {
+    "lazyImports": [
+      "@duckdb/node-api",
+      "@mlc-ai/web-llm",
+      "oxc-transform",
+      "tsx"
+    ]
   }
 }

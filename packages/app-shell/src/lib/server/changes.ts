@@ -16,6 +16,22 @@
 // (`invariants.test.ts`).
 import { createHash, randomUUID } from 'node:crypto';
 import {
+  getBusinessSettings,
+  isBusinessSettingsPatch,
+  mergeBusinessSettingValues,
+  missingApplySettings,
+  workbookSettingRequirements,
+} from '../../engine/business-settings.ts';
+import type { BatchCommand } from '../../engine/change-engine.ts';
+import type { WorkbookSaleSeed } from '../../engine/definition.ts';
+import {
+  WORKBOOK_LOOKUP,
+  WORKBOOK_RECEIPT,
+  WORKBOOK_ROW,
+  WORKBOOK_SOURCE_DIGEST,
+  WORKBOOK_SOURCE_SHEET,
+} from '../../engine/import-bookkeeping.ts';
+import {
   type AppHost,
   type BatchBlocker,
   type BatchCheck,
@@ -28,6 +44,7 @@ import {
   STRUCTURAL_COMMANDS,
 } from '../../engine/index.ts';
 import { AppDraftCollection } from '../objects/AppDraft.ts';
+import { AppImportCollection } from '../objects/AppImport.ts';
 import {
   type ChangeBatch,
   ChangeBatchCollection,
@@ -51,6 +68,7 @@ import {
   type PendingApproval,
   requestApproval,
 } from './approvals.ts';
+import type { ImportPublication } from './approved-import.ts';
 import {
   type CheckClock,
   type CheckScheduler,
@@ -64,7 +82,12 @@ import {
   startDraftWith,
 } from './drafts.ts';
 import { publish } from './events.ts';
-import { getDraftSlot, getHost, getShellDb } from './host.ts';
+import {
+  getDraftSlot,
+  getHost,
+  getShellDb,
+  requireLocalProfile,
+} from './host.ts';
 import {
   assertOwner,
   type Principal,
@@ -191,7 +214,7 @@ export interface ChangesState {
 
 export interface CardInput {
   commands: Command[];
-  source: ChangeCardSource;
+  source: Exclude<ChangeCardSource, 'import'>;
   group?: string;
   /** One line for the card when its commands' own summaries would be noise. */
   summary?: string;
@@ -300,7 +323,10 @@ async function findBatch(
  * commands (the loaded rows are large and never come back: "Put them back" is
  * not offered for an import).
  */
-async function retireBatch(batch: ChangeBatch): Promise<void> {
+async function retireBatch(
+  batch: ChangeBatch,
+  status: 'changed' | 'discarded' = 'discarded',
+): Promise<void> {
   scheduler.cancel(batch.id as string);
   importIndex.delete(batch.id as string);
   for (const card of await cardsOf(batch.id as string)) {
@@ -311,7 +337,7 @@ async function retireBatch(batch: ChangeBatch): Promise<void> {
   batch.status = 'discarded';
   batch.draftId = '';
   await batch.save();
-  emit(batch, 'discarded', 0);
+  emit(batch, status, 0);
 }
 
 /** One card per version of an adopted draft, appended for versions not yet carded. */
@@ -336,11 +362,15 @@ async function syncOpaqueCards(
       source: batch.status === 'held' ? 'import' : 'api',
       commands: '[]',
       draftVersions: JSON.stringify([rec.version]),
-      summary: versionSummary(
-        rec.summary,
-        records.get(rec.parent ?? -1)?.definition,
-        rec.definition,
-      ),
+      summary: rec.migration?.steps.some(
+        (step) => step.op === 'appendWorkbookSales',
+      )
+        ? rec.summary
+        : versionSummary(
+            rec.summary,
+            records.get(rec.parent ?? -1)?.definition,
+            rec.definition,
+          ),
       status: 'active',
       revision: 1,
       opaque: true,
@@ -491,14 +521,33 @@ async function rebuild(
   }
   // An import's provenance hides replay after the LAST load: its tables look
   // each other up by a field the hide makes invisible (the order it ran in).
-  const commands: { key: string; command: Command }[] = [];
-  const hides: { key: string; command: Command }[] = [];
-  for (const card of active)
-    for (const command of readArray<Command>(card.commands))
-      (card.source === 'import' && command.type === 'hideField'
-        ? hides
-        : commands
-      ).push({ key: card.id as string, command });
+  const commands: BatchCommand[] = [];
+  const hides: BatchCommand[] = [];
+  for (const card of active) {
+    for (const { workbookSaleSeed, ...command } of readArray<StoredCommand>(
+      card.commands,
+    )) {
+      const replay: BatchCommand = { key: card.id as string, command };
+      if (
+        card.source === 'import' &&
+        command.type === 'hideField' &&
+        IMPORT_PROVENANCE.has(command.field)
+      ) {
+        hides.push(replay);
+        continue;
+      }
+      if (
+        card.source === 'import' &&
+        command.type === 'defineSalePosting' &&
+        workbookSaleSeed
+      ) {
+        // Restore the import order before validating the completed projection.
+        commands.push(...hides.splice(0));
+        replay.workbookSaleSeed = workbookSaleSeed;
+      }
+      commands.push(replay);
+    }
+  }
   commands.push(...hides);
   const outcome: { blockers: BatchBlocker[]; applied: Map<string, number[]> } =
     {
@@ -714,11 +763,18 @@ async function checksJob(
     batch.checkState = 'checking';
     await batch.save();
     let check: BatchCheck;
+    let setup: BatchBlocker[];
     try {
       const live = await getHost();
       check = await engine.checkBatch(
         principalFor(owner, live.def),
         live,
+        slot.host,
+      );
+      setup = await workbookSetupBlockers(
+        owner,
+        batch.draftId,
+        active,
         slot.host,
       );
     } catch {
@@ -728,7 +784,10 @@ async function checksJob(
     }
     const now = await coll.get(batchId);
     if (!now || Number(now.generation) !== generation) return;
-    const { byCard, general } = ownBlockers(check.blockers, active);
+    const { byCard, general } = ownBlockers(
+      [...check.blockers, ...setup],
+      active,
+    );
     let cardBlocked = false;
     for (const card of active) {
       const next = [
@@ -751,7 +810,8 @@ async function checksJob(
           })),
         )
       : '';
-    batch.checkState = check.ok && !cardBlocked ? 'ok' : 'blocked';
+    batch.checkState =
+      check.ok && !setup.length && !cardBlocked ? 'ok' : 'blocked';
     batch.checkResult = JSON.stringify({
       blockers: general,
       overwrites: {
@@ -767,7 +827,7 @@ async function checksJob(
       batchId,
       generation,
       owner,
-      ok: check.ok,
+      ok: check.ok && !setup.length,
       isCurrent: async () => {
         const row = await (await batches()).get(batchId);
         return (
@@ -843,7 +903,10 @@ const isRevising = (comments: CardComment[]): boolean => {
 };
 
 /** A load's rows are data, not something the browser reads: the summary carries their count. */
-function withoutRows(command: Command): Command {
+function withoutRows({
+  workbookSaleSeed: _seed,
+  ...command
+}: StoredCommand): Command {
   return command.type === 'loadRecords' ? { ...command, rows: [] } : command;
 }
 
@@ -1014,15 +1077,21 @@ async function stateOf(owner: Principal): Promise<ChangesState> {
   const result = readObject(batch.checkResult);
   const slot = await getDraftSlot();
   const held = batch.status === 'held' ? (slot?.hold ?? 'held') : null;
+  const checkState = (batch.checkState || 'none') as ChangesState['checkState'];
+  const rechecking = checkState === 'stale' || checkState === 'checking';
+  const generalBlockers = Array.isArray(result.blockers)
+    ? (result.blockers as BatchBlocker[])
+    : [];
   const blockers: ChangesState['blockers'] = [
-    ...(Array.isArray(result.blockers)
-      ? (result.blockers as BatchBlocker[])
-      : []),
+    // Confirmation makes the previous setup check stale. Show the check in
+    // progress until this generation revalidates the workbook requirements.
+    ...generalBlockers.filter(
+      ({ code }) => !rechecking || code !== 'business_setup_required',
+    ),
     ...active.flatMap((c) =>
       blockingChecks(c).map((k) => ({ ...k, cardId: c.id as string })),
     ),
   ];
-  const checkState = (batch.checkState || 'none') as ChangesState['checkState'];
   const canApply =
     active.length > 0 &&
     checkState === 'ok' &&
@@ -1168,7 +1237,13 @@ const importIndex = new Map<
   { next: number; tables: Map<string, string> }
 >();
 
-const IMPORT_HIDDEN = new Set(['workbookRow', 'workbookLookup']);
+const IMPORT_PROVENANCE = new Set([
+  WORKBOOK_ROW,
+  WORKBOOK_LOOKUP,
+  WORKBOOK_SOURCE_DIGEST,
+  WORKBOOK_SOURCE_SHEET,
+  WORKBOOK_RECEIPT,
+]);
 const rowWord = (n: number) => `${n} ${n === 1 ? 'record' : 'records'}`;
 
 /** Count from full workbook commands before rows are removed from the view. */
@@ -1177,11 +1252,11 @@ function workbookTableSummary(commands: Command[]) {
   if (first?.type !== 'defineModel') return undefined;
   const label = first.label ?? first.name;
   const fields = new Set(
-    Object.keys(first.fields ?? {}).filter((k) => !IMPORT_HIDDEN.has(k)),
+    Object.keys(first.fields ?? {}).filter((k) => !IMPORT_PROVENANCE.has(k)),
   );
   let rows = 0;
   for (const c of commands) {
-    if (c.type === 'addField' && !IMPORT_HIDDEN.has(c.field))
+    if (c.type === 'addField' && !IMPORT_PROVENANCE.has(c.field))
       fields.add(c.field);
     if (c.type === 'loadRecords') rows += c.rows.length;
   }
@@ -1200,15 +1275,28 @@ function importSummary(commands: Command[]): string {
   return `${label}: new table with ${f}${rows ? ` and ${rowWord(rows)}` : ''}`;
 }
 
-export interface ImportCommandInput {
+/** The proof is stored with the command on its import card, outside public command handling. */
+type StoredCommand = Command & { workbookSaleSeed?: WorkbookSaleSeed };
+
+export type ImportCommandInput = {
   /** The import's own working copy (its hold names the import). */
   host: AppHost;
   /** The import's group on /changes: one collapsible group per import. */
   group: string;
-  command: Command;
-  /** Runs `command` on `host`; recorded only if it succeeds. */
-  run: () => Promise<unknown>;
-}
+} & (
+  | {
+      command: Command;
+      /** Runs the command on the held copy. */
+      run: () => Promise<unknown>;
+      workbookSaleSeed?: never;
+    }
+  | {
+      command: Extract<Command, { type: 'defineSalePosting' }>;
+      workbookSaleSeed: WorkbookSaleSeed;
+      /** Recheck the running import's claim inside the changes queue. */
+      assertActive: () => Promise<void>;
+    }
+);
 
 /**
  * Run one command of a workbook import on its held working copy and record it
@@ -1229,7 +1317,7 @@ export function recordImportCommand(
           'refused',
         );
       const batch = await syncBatch(owner);
-      if (!batch || batch.status !== 'held' || batch.draftId !== slot.id)
+      if (batch?.status !== 'held' || batch.draftId !== slot.id)
         throw new EngineError(
           'the workbook import does not own these changes',
           'refused',
@@ -1244,9 +1332,31 @@ export function recordImportCommand(
         };
         importIndex.set(id, index);
       }
-      const { command } = input;
+      const { workbookSaleSeed: _embedded, ...command } =
+        input.command as StoredCommand;
       const prior = structuredClone(input.host.def);
-      const result = (await input.run()) as ChangeResult;
+      let result: ChangeResult;
+      if (input.workbookSaleSeed) {
+        if (
+          slot.holdReason !== 'workbook_import' ||
+          command.type !== 'defineSalePosting' ||
+          !input.group.startsWith('import:')
+        )
+          throw new EngineError(
+            'Only a held workbook import can bind historical sales.',
+            'refused',
+          );
+        await requireLocalProfile('Workbook import');
+        await input.assertActive();
+        result = await input.host.initializeWorkbookSalePosting(
+          principalFor(owner, input.host.def),
+          command.definition,
+          input.workbookSaleSeed,
+          owner.id,
+        );
+      } else {
+        result = (await input.run()) as ChangeResult;
+      }
       const model =
         command.type === 'defineModel'
           ? command.name
@@ -1273,7 +1383,10 @@ export function recordImportCommand(
         });
         created = true;
       }
-      const commands = [...readArray<Command>(card.commands), command];
+      const stored: StoredCommand = input.workbookSaleSeed
+        ? { ...command, workbookSaleSeed: input.workbookSaleSeed }
+        : command;
+      const commands = [...readArray<StoredCommand>(card.commands), stored];
       card.commands = JSON.stringify(commands);
       card.draftVersions = JSON.stringify([
         ...readArray<number>(card.draftVersions),
@@ -1298,6 +1411,43 @@ export function recordImportCommand(
 /** Resolves once every change to the batch queued so far is finished (a rebuild included). */
 export const settled = (): Promise<void> => serial(async () => {});
 
+/** The short import review transition uses the same queue as both Apply checks. */
+export function serializeWorkbookReview<T>(
+  owner: Principal,
+  transition: () => Promise<T>,
+): Promise<T> {
+  return runAs(owner, () => serial(transition));
+}
+
+/** Call inside serializeWorkbookReview, before abandoning a reviewed copy. */
+export async function workbookReviewBatch(
+  owner: Principal,
+  importId: string,
+  draftId: string,
+): Promise<ChangeBatch | null> {
+  if ((await getDraftSlot())?.id !== draftId) return null;
+  const batch = await syncBatch(owner);
+  if (!batch || batch.draftId !== draftId) return null;
+  if (
+    (await cardsOf(batch.id as string)).some(
+      (card) =>
+        card.source !== 'import' || card.cardGroup !== `import:${importId}`,
+    )
+  )
+    throw new EngineError(
+      'Other changes are waiting with this workbook. Review those changes before revising the import.',
+      'refused',
+      { reason: 'unrelated_changes' },
+    );
+  return batch;
+}
+
+/** Call inside serializeWorkbookReview once the new revision is durable. */
+export async function discardWorkbookReview(batch: ChangeBatch): Promise<void> {
+  await discardNow(batch.draftId);
+  await retireBatch(batch, 'changed');
+}
+
 /**
  * Run `commands` as ONE card on the working copy. A tail append executes
  * incrementally (no rebuild). A command that does not apply is refused and no
@@ -1314,12 +1464,18 @@ export async function addChangeCard(
 /** Append under the tenant changes lock. */
 async function appendCard(
   owner: Principal,
-  input: CardInput,
+  input: Omit<CardInput, 'source'> & { source: ChangeCardSource },
   author?: string,
+  importBatch?: ChangeBatch,
 ): Promise<WaitingResult> {
   if (!input.commands.length)
     throw new EngineError('a change needs a command', 'invalid');
-  const batch = await ensureOpenBatch(owner);
+  if (input.source === 'import' && !importBatch)
+    throw new EngineError(
+      'Only the held workbook importer can create import cards.',
+      'refused',
+    );
+  const batch = importBatch ?? (await ensureOpenBatch(owner));
   const cards = await cardsOf(batch.id as string);
   const hadActive = cards.some(isActive);
   const host = hadActive
@@ -1903,7 +2059,7 @@ const MAX_COMMENTS = 40;
  * a known STRUCTURAL command that is not a History command. An unknown type is
  * refused here (`isStructuralCommand` would call it structural). Returns a
  * clean JSON copy with no `approved` key; the engine validates the rest when
- * the card is replayed.
+ * the card is replayed. Workbook experience comes through the import compiler.
  */
 export function cleanCardCommand(value: unknown): Command {
   if (!value || typeof value !== 'object' || Array.isArray(value))
@@ -1913,6 +2069,8 @@ export function cleanCardCommand(value: unknown): Command {
     typeof type !== 'string' ||
     !Object.hasOwn(STRUCTURAL_COMMANDS, type) ||
     STRUCTURAL_COMMANDS[type as keyof typeof STRUCTURAL_COMMANDS] !== true ||
+    type === 'setAppExperience' ||
+    type === 'setBusinessSettings' ||
     MAINTENANCE.has(type)
   )
     throw new EngineError('that kind of change cannot be made here', 'refused');
@@ -2347,6 +2505,8 @@ export interface ApplyAction {
   digest: string;
   /** The engine's `replayDigest`, passed to `publishDraft` as its `expect`. */
   engineDigest: string;
+  /** The exact workbook revisions represented by the active cards. */
+  importRevisions?: Record<string, string>;
   /** Only Welcome's automatic Apply is bound to the still-current setup choice. */
   welcomeAttempt?: string;
 }
@@ -2376,7 +2536,11 @@ async function freshCheck(
     live,
     host,
   );
-  const { byCard, general } = ownBlockers(check.blockers, active);
+  const setup = await workbookSetupBlockers(owner, batch.draftId, active, host);
+  const { byCard, general } = ownBlockers(
+    [...check.blockers, ...setup],
+    active,
+  );
   const blockers: OwnedBlocker[] = [
     ...general,
     ...active.flatMap((c) =>
@@ -2414,6 +2578,136 @@ const REVIEW_AGAIN = (): EngineError =>
     'refused',
     { reason: 'changed' },
   );
+
+function activeWorkbookIds(active: ChangeCard[]) {
+  return new Set(
+    active.flatMap((card) =>
+      card.source === 'import' && card.cardGroup.startsWith('import:')
+        ? [card.cardGroup.slice('import:'.length)]
+        : [],
+    ),
+  );
+}
+
+async function workbookSetupBlockers(
+  owner: Principal,
+  draftId: string,
+  active: ChangeCard[],
+  host: AppHost,
+): Promise<BatchBlocker[]> {
+  const ids = activeWorkbookIds(active);
+  if (!ids.size) return [];
+  const imports = await AppImportCollection.create({ db: await getShellDb() });
+  const values = getBusinessSettings(host.def)?.values;
+  for (const id of ids) {
+    const row = await imports.get(id);
+    // currentImportRevisions checks ownership and draft identity again before approval.
+    if (
+      !row ||
+      row.ownerId !== owner.id ||
+      row.tenantId !== owner.tenantId ||
+      row.draftId !== draftId
+    )
+      continue;
+    const requirements = workbookSettingRequirements(readObject(row.detail));
+    if (missingApplySettings(requirements, values).length)
+      return [
+        {
+          code: 'business_setup_required',
+          message:
+            'Confirm business details in the workbook review before applying.',
+        },
+      ];
+  }
+  return [];
+}
+
+/** Called with the workbook's current revision and Changes lock already held. */
+export async function confirmWorkbookBusinessSetup(
+  owner: Principal,
+  row: { id: string; draftId: string; detail: string },
+  input: { expectedRevision: unknown; patch: unknown },
+): Promise<void> {
+  await requireOwner(owner);
+  const batch = await workbookReviewBatch(owner, row.id, row.draftId);
+  const slot = await getDraftSlot();
+  if (
+    !batch ||
+    batch.status !== 'open' ||
+    !slot?.host ||
+    slot.id !== row.draftId
+  )
+    throw REVIEW_AGAIN();
+  const requirements = workbookSettingRequirements(readObject(row.detail));
+  const { expectedRevision, patch } = input;
+  const previous = getBusinessSettings(slot.host.def);
+  if (expectedRevision !== (previous?.revision ?? 0)) throw REVIEW_AGAIN();
+  if (
+    !requirements.length ||
+    !isBusinessSettingsPatch(patch) ||
+    Object.keys(patch).some(
+      (key) =>
+        !requirements.some(
+          (req) => req.key === key && req.requiredAt === 'apply',
+        ),
+    ) ||
+    missingApplySettings(
+      requirements,
+      mergeBusinessSettingValues(previous?.values, patch),
+    ).length
+  )
+    throw new EngineError(
+      'Enter the business details required by this workbook.',
+      'invalid',
+    );
+  const pendingSettings = (await cardsOf(batch.id as string)).some(
+    (card) =>
+      isActive(card) &&
+      readArray<Command>(card.commands).some(
+        (command) => command.type === 'setBusinessSettings',
+      ),
+  );
+  // One settings card per reviewed plan. A retry reloads the already confirmed settings.
+  if (pendingSettings) throw REVIEW_AGAIN();
+  if (!Object.keys(patch).length) return;
+  await appendCard(
+    owner,
+    {
+      source: 'import',
+      group: `import:${row.id}`,
+      commands: [{ type: 'setBusinessSettings', expectedRevision, patch }],
+    },
+    owner.id,
+    batch,
+  );
+}
+
+async function currentImportRevisions(
+  owner: Principal,
+  draftId: string,
+  active: ChangeCard[],
+): Promise<Record<string, string> | undefined> {
+  const ids = activeWorkbookIds(active);
+  if (!ids.size) return;
+  await requireLocalProfile('Workbook import');
+  const imports = await AppImportCollection.create({ db: await getShellDb() });
+  const revisions: [string, string][] = [];
+  for (const id of ids) {
+    const row = await imports.get(id);
+    if (
+      !row ||
+      row.ownerId !== owner.id ||
+      row.tenantId !== owner.tenantId ||
+      row.draftId !== draftId ||
+      row.status !== 'review'
+    )
+      throw REVIEW_AGAIN();
+    const { revision } = readObject(row.detail);
+    if (typeof revision === 'string' && revision)
+      revisions.push([id, revision]);
+  }
+  return revisions.length ? Object.fromEntries(revisions) : undefined;
+}
 
 /**
  * Must run inside the same changes queue as finishOnboarding. Manual Apply is
@@ -2478,6 +2772,11 @@ export function requestApply(
       checkGeneration(batch, opts.generation);
       const host = await workingCopy(batch, owner);
       const { check, digest, active } = await freshCheck(batch, owner, host);
+      const importRevisions = await currentImportRevisions(
+        owner,
+        batch.draftId,
+        active,
+      );
       await assertCurrentWelcomeApply(owner, welcomeAttempt, active);
       if (digest !== expect) {
         // Keep what the fresh check found, so the next state read shows the
@@ -2523,6 +2822,7 @@ export function requestApply(
         generation: Number(batch.generation),
         digest,
         engineDigest: check.engineDigest as string,
+        ...(importRevisions ? { importRevisions } : {}),
         ...(welcomeAttempt === undefined ? {} : { welcomeAttempt }),
       };
       const n = active.length;
@@ -2540,6 +2840,58 @@ export function requestApply(
       );
     });
   })();
+}
+
+/** Pin each enacted import card to the approved rehearsal before entering publish. */
+async function importPublication(
+  action: ApplyAction,
+  owner: Principal,
+  check: BatchCheck,
+  active: ChangeCard[],
+): Promise<ImportPublication | undefined> {
+  const imports: ImportPublication['imports'] = new Map();
+  for (const card of active) {
+    if (card.source !== 'import' || !card.cardGroup.startsWith('import:'))
+      continue;
+    const id = card.cardGroup.slice('import:'.length);
+    const [command] = readArray<{
+      type: string;
+      name?: string;
+      definition?: { sale?: { model?: string } };
+    }>(card.commands);
+    // The owner approval covers this card, while the receipt pins workbook commands.
+    if (command?.type === 'setBusinessSettings') continue;
+    const cards = imports.get(id) ?? [];
+    cards.push({
+      id: card.id as string,
+      revision: Number(card.revision),
+      draftVersions: readArray<number>(card.draftVersions),
+      model: command?.type === 'defineModel' ? command.name : undefined,
+      report: command?.type === 'defineReport' ? command.name : undefined,
+      postingModel:
+        command?.type === 'defineSalePosting'
+          ? command.definition?.sale?.model
+          : undefined,
+      experience: command?.type === 'setAppExperience' || undefined,
+    });
+    imports.set(id, cards);
+  }
+  if (!imports.size) return;
+  await requireLocalProfile('Workbook import');
+  if (!check.preview || !check.engineDigest) throw REVIEW_AGAIN();
+  return {
+    owner,
+    batchId: action.batchId,
+    generation: action.generation,
+    digest: action.digest,
+    engineDigest: check.engineDigest,
+    revisions: action.importRevisions,
+    versions: check.preview.versions.map(({ draftVersion, version }) => ({
+      draftVersion,
+      version,
+    })),
+    imports,
+  };
 }
 
 /**
@@ -2570,13 +2922,33 @@ export function applyApproved(
           'refused',
         );
       if (Number(batch.generation) !== action.generation) throw REVIEW_AGAIN();
+      if (batch.status === 'held') throw REVIEW_AGAIN();
       const host = await workingCopy(batch, owner);
       const { check, digest, active } = await freshCheck(batch, owner, host);
-      if (digest !== action.digest) throw REVIEW_AGAIN();
+      const revisions = await currentImportRevisions(
+        owner,
+        batch.draftId,
+        active,
+      );
+      if (
+        digest !== action.digest ||
+        check.engineDigest !== action.engineDigest ||
+        JSON.stringify(revisions) !== JSON.stringify(action.importRevisions)
+      )
+        throw REVIEW_AGAIN();
       await assertCurrentWelcomeApply(owner, action.welcomeAttempt, active);
       scheduler.cancel(batch.id as string);
       const result = await publishApproved(
-        { draftId: action.draftId, digest: check.engineDigest as string },
+        {
+          draftId: action.draftId,
+          digest: check.engineDigest as string,
+          importPublication: await importPublication(
+            action,
+            owner,
+            check,
+            active,
+          ),
+        },
         publishWith,
       );
       batch.status = 'applied';

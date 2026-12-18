@@ -8,7 +8,10 @@ import RelatedRecordsHarness from '../i18n/__tests__/RelatedRecordsHarness.svelt
 import { messageCatalog } from '../i18n/catalog.js';
 import RecordList from '../lib/components/RecordList.svelte';
 import RelatedRecords from '../lib/components/RelatedRecords.svelte';
-import type { RelatedData } from '../lib/ui/related.ts';
+import {
+  internalWorkbookSources,
+  type RelatedData,
+} from '../lib/ui/related.ts';
 import type { Description, RecordRow } from '../lib/ui/types.ts';
 import { description } from '../test/draft-fixtures.ts';
 
@@ -77,12 +80,21 @@ function related(
     store?: I18nStore;
     description?: Description;
     others?: RelatedData[];
+    editableBoundLine?: boolean;
+    internalWorkbookSourceModels?: string[];
   } = {},
 ) {
   const props = {
     model: 'Customer',
     description: options.description ?? shop(),
     record: ada,
+    internalWorkbookSourceModels: options.internalWorkbookSourceModels,
+    ...(options.editableBoundLine
+      ? {
+          parentEntryOnlyModels: ['Order'],
+          editableLineRelations: ['Order.customer'],
+        }
+      : {}),
     related: [
       {
         key: 'Order.customer',
@@ -102,6 +114,207 @@ function related(
 }
 
 describe('related records', () => {
+  it.each([
+    { internal: true, workbook: true, editableBoundLine: false, add: false },
+    { internal: false, workbook: true, editableBoundLine: false, add: true },
+    { internal: true, workbook: false, editableBoundLine: false, add: true },
+    { internal: true, workbook: true, editableBoundLine: true, add: true },
+  ])('gates only the generic add for internal workbook sources ($internal/$workbook/$editableBoundLine)', async ({
+    internal,
+    workbook,
+    editableBoundLine,
+    add,
+  }) => {
+    const info = shop();
+    info.experience = {
+      title: 'Customer documents',
+      navigation: [
+        {
+          model: 'Order',
+          visible: false,
+          ...(internal ? { internal: true } : {}),
+        },
+      ],
+      tasks: [],
+    };
+    const fields = {
+      ...info.models.Order.fields,
+      ...(workbook
+        ? {
+            workbookRow: { type: 'integer' as const, hidden: true },
+            workbookLookup: { type: 'text' as const, hidden: true },
+          }
+        : {}),
+    };
+    expect(info.models.Order.fields.workbookRow).toBeUndefined();
+    related(orders, {
+      description: info,
+      editableBoundLine,
+      internalWorkbookSourceModels: internalWorkbookSources(
+        {
+          models: { Order: { fields } },
+          experience: info.experience,
+        },
+        info.models,
+      ),
+    });
+    await tick();
+    const actions = [...container.querySelectorAll('a')];
+    expect(actions.some((a) => a.textContent?.trim() === 'Add order')).toBe(
+      add,
+    );
+    expect(actions.some((a) => a.getAttribute('href') === '/m/Order/o1')).toBe(
+      true,
+    );
+  });
+
+  it('shows an actual related invoice reference or an unknown value, with usable links', async () => {
+    const info = shop();
+    info.models.Order.fields = {
+      issuer: { type: 'text', label: 'Issuer' },
+      ...info.models.Order.fields,
+      number: { type: 'text', label: 'Invoice number' },
+    };
+    info.transactions = [
+      {
+        kind: 'invoice',
+        model: 'Order',
+        header: { reference: 'number' },
+        lines: {
+          model: 'OrderLine',
+          parentField: 'invoice',
+          subject: 'name',
+          quantity: 'qty',
+          unitPrice: 'price',
+        },
+      },
+    ];
+    related(
+      [
+        { ...orders[0], issuer: 'Bridgeleaf Farm Services', number: '' },
+        { ...orders[1], issuer: 'Bridgeleaf Farm Services', number: 'INV-2' },
+      ],
+      { description: info },
+    );
+    await tick();
+    expect(container.querySelector('th')?.textContent).toBe('Invoice number');
+    const links = [...container.querySelectorAll('tbody td:first-child a')];
+    expect(
+      links.map((link) => [
+        link.textContent?.trim(),
+        link.getAttribute('href'),
+      ]),
+    ).toEqual([
+      ['INV-2', '/m/Order/o2'],
+      ['—', '/m/Order/o1'],
+    ]);
+  });
+
+  it('identifies historical and newly posted sale items by product in the Sale details', async () => {
+    const info = shop();
+    const money = {
+      type: 'money',
+      money: { currency: 'CAD', scale: 2 },
+    } as const;
+    info.models = {
+      Sale: {
+        ...info.models.Order,
+        className: 'Sale',
+        label: 'Sales',
+        fields: {},
+      },
+      SaleItem: {
+        ...info.models.Order,
+        className: 'SaleItem',
+        label: 'Sale items',
+        fields: {
+          sale: { type: 'reference', ref: 'Sale' },
+          unit: { type: 'text' },
+          product: { type: 'reference', ref: 'Stock' },
+          quantity: { type: 'number' },
+          unitPrice: money,
+          lineTotal: money,
+        },
+      },
+      Stock: {
+        ...info.models.Customer,
+        className: 'Stock',
+        label: 'Inventory',
+      },
+    };
+    info.salePosting = {
+      sale: { model: 'Sale', gross: 'gross', request: 'request' },
+      line: {
+        model: 'SaleItem',
+        sale: 'sale',
+        product: 'product',
+        quantity: 'quantity',
+        unitPrice: 'unitPrice',
+      },
+      stock: { model: 'Stock', onHand: 'onHand' },
+    };
+    component = mount(RelatedRecords, {
+      target: container,
+      props: {
+        model: 'Sale',
+        description: info,
+        record: { id: 'sale1' },
+        related: [
+          {
+            key: 'SaleItem.sale',
+            total: 2,
+            truncated: false,
+            records: [
+              {
+                id: 'historical',
+                sale: 'sale1',
+                unit: 'dozen',
+                product: 'p1',
+                quantity: 6,
+                unitPrice: 750,
+                lineTotal: 4500,
+              },
+              {
+                id: 'posted',
+                sale: 'sale1',
+                product: 'p2',
+                quantity: 2,
+                unitPrice: 500,
+                lineTotal: 1000,
+              },
+            ],
+          },
+        ],
+        references: {
+          Stock: [
+            { id: 'p1', name: 'Pears' },
+            { id: 'p2', name: 'Beans' },
+          ],
+        },
+      },
+    });
+    await tick();
+    expect(
+      [...container.querySelectorAll('th')].map((cell) =>
+        cell.textContent?.trim(),
+      ),
+    ).toEqual(['Product', 'Quantity', 'Unit price', 'Line total']);
+    const links = [
+      ...container.querySelectorAll<HTMLAnchorElement>(
+        'tbody td:first-child a',
+      ),
+    ];
+    expect(
+      links.map((link) => [
+        link.textContent?.trim(),
+        link.getAttribute('href'),
+      ]),
+    ).toEqual([
+      ['Pears', '/m/SaleItem/historical'],
+      ['Beans', '/m/SaleItem/posted'],
+    ]);
+  });
+
   it('hides the link-back column, adds Total and Status, and sorts newest first', async () => {
     related(orders);
     await tick();

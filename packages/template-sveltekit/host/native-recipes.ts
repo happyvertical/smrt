@@ -33,7 +33,9 @@ import {
   resolveRecipeRelationships,
 } from '@happyvertical/smrt-core/cookbook/engine';
 import {
+  type HostOperationDefinition,
   OperationError,
+  type OperationHostTool,
   validateOperationInput,
 } from '@happyvertical/smrt-core/operation-surface';
 import { isRuntimeModelEnabled } from '@happyvertical/smrt-core/runtime-exposure';
@@ -56,8 +58,52 @@ export type NativeRecipeSettings = Record<
 
 type SetupOperation = { recipeId: string; operation: string };
 
+/** The permission-checked reads the host lends to a stock-level lookup. */
+export interface NativeStockLevelsReader {
+  pageSkus(page: number): Promise<{
+    rows: { id: string; label: string }[];
+    more: boolean;
+  }>;
+  skusByIds(ids: readonly string[]): Promise<{ id: string; label: string }[]>;
+  pageLocations(page: number): Promise<{
+    rows: { id: string; label: string }[];
+    more: boolean;
+  }>;
+  locationsByIds(
+    ids: readonly string[],
+  ): Promise<{ id: string; label: string }[]>;
+  levelsForSku(
+    skuId: string,
+  ): Promise<{ locationId: string; state: string; qty: number }[]>;
+  unitFor(
+    skuId: string,
+  ): { unit: string | null; conflict?: boolean } | undefined;
+}
+
+/**
+ * A read-only stock-level lookup mounted over the same screen projection the
+ * Stock levels view uses (#6293). It is not a provider operation, so the
+ * owner's approved authority fingerprint is unchanged. Offered only while the
+ * Inventory stock recipe is approved and active for the tenant.
+ */
+export interface NativeStockLevelsRead {
+  definition: HostOperationDefinition;
+  /** Permissions the caller needs; the first is the tool's scope slug. */
+  requires: readonly string[];
+  /** The Inventory stock recipe that must be approved. */
+  recipeId: string;
+  models: { sku: string; location: string; level: string };
+  /** Approved per-SKU units for one tenant, read inside its admitted executor. */
+  units(input: {
+    tenantId: string;
+    database: DatabaseInterface;
+  }): Promise<(skuId: string) => { unit: string | null; conflict?: boolean }>;
+  resolve(reader: NativeStockLevelsReader, input: unknown): Promise<unknown>;
+}
+
 /** A static, manifest-verified package registry supplied by the compiled host. */
 export interface NativeCookbookRecipeOptions {
+  stockLevels?: NativeStockLevelsRead;
   providers: readonly RecipeSurfaceProvider[];
   /** Package writes used exclusively through a separate owner-reviewed setup. */
   setupOperations?: readonly SetupOperation[];
@@ -973,9 +1019,182 @@ export function createNativeCookbookRecipes(options: {
     );
   }
 
+  const stockLevels = installed.stockLevels;
+
+  /** The lookup for one principal, or null unless it is approved and permitted. */
+  async function stockLevelsFor(principal: {
+    tenantId: string;
+    actor: { id: string; type: 'user' | 'agent' | 'system' };
+    permissions: readonly string[];
+  }): Promise<{
+    slug: string;
+    requires: readonly string[];
+    tool: OperationHostTool;
+  } | null> {
+    if (
+      !stockLevels ||
+      principal.actor.type === 'system' ||
+      !stockLevels.requires.every((slug) =>
+        principal.permissions.includes(slug),
+      )
+    )
+      return null;
+    const { tenantId } = principal;
+    const locals = {
+      user: { id: principal.actor.id },
+      tenantId,
+      principalKind: principal.actor.type === 'user' ? 'human' : 'agent',
+      permissions: [...principal.permissions],
+    };
+    const labelOf = (model: string) =>
+      own(installed.references, model)?.labelField ?? 'name';
+    const labelled = (model: string, rows: ModelRow[]) =>
+      rows.flatMap((row) => {
+        const label = row[labelOf(model)];
+        return typeof label === 'string' ? [{ id: row.id, label }] : [];
+      });
+    const { models } = stockLevels;
+    const database = await runtime.database();
+    const checked = await current(tenantId, database);
+    if (
+      !checked?.authority.operations.some(
+        ({ recipeId }) => recipeId === stockLevels.recipeId,
+      ) ||
+      !checked.input.cookbook.recipes.includes(stockLevels.recipeId)
+    )
+      return null;
+    const { definition } = stockLevels;
+    return {
+      slug: stockLevels.requires[0],
+      requires: stockLevels.requires,
+      tool: {
+        name: definition.tool,
+        description: definition.description,
+        effect: 'read',
+        idempotent: true,
+        openWorld: false,
+        inputSchema: definition.inputSchema as unknown as Record<
+          string,
+          unknown
+        >,
+        outputSchema: { type: 'object', additionalProperties: true },
+        mapError: (error) =>
+          error instanceof OperationError
+            ? { code: error.code, message: error.message }
+            : { code: 'internal', message: 'The stock lookup failed.' },
+        async handler({ arguments: args }) {
+          // Approval can lapse between listing and calling.
+          if (!(await stockLevelsFor(principal)))
+            throw new OperationError(
+              'unavailable',
+              'Stock levels are not available.',
+            );
+          const units = await stockLevels.units({
+            tenantId,
+            database: await runtime.database(),
+          });
+          const page = async (model: string, n: number) => {
+            const read = await readRows(model, locals, { page: n, search: '' });
+            return { rows: labelled(model, read.rows), more: read.more };
+          };
+          const result = await stockLevels.resolve(
+            {
+              pageSkus: (n) => page(models.sku, n),
+              skusByIds: async (ids) =>
+                labelled(
+                  models.sku,
+                  (await readRows(models.sku, locals, { ids })).rows,
+                ),
+              pageLocations: (n) => page(models.location, n),
+              locationsByIds: async (ids) =>
+                labelled(
+                  models.location,
+                  (await readRows(models.location, locals, { ids })).rows,
+                ),
+              levelsForSku: async (skuId) =>
+                (
+                  await readRows(models.level, locals, {
+                    filter: { field: 'skuId', value: skuId },
+                  })
+                ).rows.flatMap((row) =>
+                  typeof row.locationId === 'string' &&
+                  typeof row.state === 'string' &&
+                  Number.isFinite(Number(row.qty))
+                    ? [
+                        {
+                          locationId: row.locationId,
+                          state: row.state,
+                          qty: Number(row.qty),
+                        },
+                      ]
+                    : [],
+                ),
+              unitFor: units,
+            },
+            args,
+          );
+          return result as Record<string, unknown>;
+        },
+      },
+    };
+  }
+
+  /** Approved units for the Stock levels view; empty when none are approved. */
+  async function stockUnits(locals: object, skuIds: readonly string[]) {
+    const principal = caller(locals);
+    if (!stockLevels || !principal) return new Map<string, string>();
+    const { tenantId } = principal;
+    const lookup = await stockLevels.units({
+      tenantId,
+      database: await runtime.database(),
+    });
+    return new Map(
+      skuIds.flatMap((id) => {
+        const { unit, conflict } = lookup(id);
+        return unit && !conflict ? [[id, unit] as const] : [];
+      }),
+    );
+  }
+
   return {
     ...mount,
+    stockLevels: stockLevelsFor,
+    stockUnits,
     workbookOwner,
+    async rest(event: RequestEvent) {
+      const read = stockLevels?.definition;
+      if (
+        !read ||
+        event.request.method !== 'GET' ||
+        event.url.pathname !== `/api/recipes${read.http.path}`
+      )
+        return mount.rest(event);
+      const principal = caller(event.locals);
+      if (!principal) return json({ code: 'unauthenticated' }, 401);
+      if (
+        !stockLevels.requires.every((slug) =>
+          principal.permissions.includes(slug),
+        )
+      )
+        return json({ code: 'forbidden' }, 403);
+      const listed = await stockLevelsFor(principal);
+      if (!listed) return json({ code: 'not_found' }, 404);
+      const input = Object.fromEntries(event.url.searchParams);
+      try {
+        return json(
+          await listed.tool.handler({
+            arguments: input,
+            principal: { tenantId: principal.tenantId },
+          }),
+        );
+      } catch (error) {
+        const { code, message } = listed.tool.mapError(error);
+        return json(
+          { code, message },
+          error instanceof OperationError ? error.status : 500,
+        );
+      }
+    },
     async definitions(locals: object) {
       const allowed = await mount.allowed(locals);
       return installed.providers.flatMap(({ surface }) => {

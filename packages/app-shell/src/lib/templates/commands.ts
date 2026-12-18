@@ -69,5 +69,8 @@ export function templateCommands(entry: TemplateEntry): Command[] {
       pending.delete(name);
     }
   }
-  return [...define, ...later];
+  const transactions: Command[] = (
+    entry.template.definition.transactions ?? []
+  ).map((definition) => ({ type: 'defineTransaction', definition }));
+  return [...define, ...later, ...transactions];
 }

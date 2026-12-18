@@ -18,7 +18,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, relative } from 'node:path';
 import { nodeTarGz } from '../../testing/tar-fixtures.js';
 import { machoThin, pe } from '../native/testing/native-fixtures.js';
 import {
@@ -29,7 +29,7 @@ import {
 import { type BundleOptionsInput, createBundlePlan } from '../options.js';
 import { nodeTreeFs } from '../paths.js';
 import type { PnpmRequest } from '../pnpm-runner.js';
-import type { BundleSeams } from '../run.js';
+import type { BundleSeams, EsbuildLike } from '../run.js';
 
 export const NODE_VERSION = '26.8.1';
 
@@ -45,6 +45,8 @@ export interface PackageSpec {
   files?: Record<string, string | Buffer>;
   /** Install under another package: `node_modules/<parent>/node_modules/...`. */
   nestedIn?: string;
+  /** Extra `package.json` fields (`smrtDesktop`, say). */
+  manifest?: Record<string, unknown>;
 }
 
 export const DEFAULT_PACKAGES: PackageSpec[] = [
@@ -165,6 +167,7 @@ export function installPackages(
             : {}),
           ...(spec.scripts ? { scripts: spec.scripts } : {}),
           ...(spec.gypfile ? { gypfile: true } : {}),
+          ...spec.manifest,
         },
         null,
         2,
@@ -381,4 +384,151 @@ export function stagingLeftovers(dir: string): string[] {
   return readdirSync(dir).filter((name) =>
     name.startsWith('.smrt-desktop-bundle-'),
   );
+}
+
+/**
+ * A minimal `worker-bundle-recipe.js` with the published contract of
+ * `@happyvertical/smrt-app-shell/worker-bundle-recipe` (Node built-ins only).
+ */
+export const WORKER_BUNDLE_RECIPE = `import { createHash } from 'node:crypto';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { join, relative, resolve, sep } from 'node:path';
+const sha256 = (data) => createHash('sha256').update(data).digest('hex');
+export function workerBundleOptions({ entry, outdir }) {
+  return { entryPoints: [entry], outdir, bundle: true, splitting: true, format: 'esm', keepNames: true, metafile: true, logLevel: 'warning', external: ['libsql', '*.node'] };
+}
+export function writeWorkerBundleManifest({ metafile, outdir, packageRoot, appShellVersion, esbuildVersion, cwd = process.cwd() }) {
+  const inputs = {};
+  for (const key of Object.keys(metafile.inputs)) {
+    const rel = relative(packageRoot, resolve(cwd, key));
+    if (rel.startsWith('dist' + sep)) inputs[rel.split(sep).join('/')] = sha256(readFileSync(resolve(cwd, key)));
+  }
+  const outputs = {};
+  for (const key of Object.keys(metafile.outputs)) {
+    const rel = relative(outdir, resolve(cwd, key));
+    if (!rel.startsWith('..') && rel.endsWith('.js')) outputs[rel.split(sep).join('/')] = sha256(readFileSync(resolve(cwd, key)));
+  }
+  const manifest = { schema: 1, appShellVersion, esbuildVersion, entry: 'app-worker.js', inputDigest: 'x', outputs, inputs };
+  writeFileSync(join(outdir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\\n');
+  return manifest;
+}
+`;
+
+/** The app shell package as the staged tree would hold it. */
+export function appShellPackage(
+  options: {
+    recipe?: string;
+    lazyImports?: readonly string[];
+    version?: string;
+  } = {},
+): PackageSpec {
+  return {
+    name: '@happyvertical/smrt-app-shell',
+    version: options.version ?? '0.79.1',
+    dependencies: { libsql: '^0.5.0' },
+    main: 'dist/index.js',
+    ...(options.lazyImports === undefined
+      ? {}
+      : { manifest: { smrtDesktop: { lazyImports: options.lazyImports } } }),
+    files: {
+      'dist/index.js': 'export const shell = true;\n',
+      'dist/engine/app-worker.js':
+        "import Database from 'libsql';\nexport default Database;\n",
+      'dist/engine/worker-bundle-recipe.js':
+        options.recipe ?? WORKER_BUNDLE_RECIPE,
+    },
+  };
+}
+
+/** The default packages plus the app shell and its `libsql`. */
+export function packagesWithAppShell(
+  shell: PackageSpec = appShellPackage(),
+): PackageSpec[] {
+  return [
+    ...DEFAULT_PACKAGES,
+    shell,
+    {
+      name: 'libsql',
+      version: '0.5.29',
+      files: { 'index.js': 'export default 1;\n' },
+    },
+  ];
+}
+
+export interface FakeEsbuild extends EsbuildLike {
+  readonly calls: Record<string, unknown>[];
+}
+
+/**
+ * An esbuild stand-in: writes `files` (name -> text) into `outdir` and
+ * returns a metafile whose keys are relative to `absWorkingDir`, as esbuild's
+ * are. Default output: an entry that imports `libsql` and one chunk.
+ */
+export function fakeEsbuild(
+  files: Record<string, string | Buffer> = {
+    'app-worker.js':
+      "import Database from 'libsql';\nimport('./chunk-AAAA.js');\nexport default Database;\n",
+    'chunk-AAAA.js': 'export const chunk = 1;\n',
+  },
+  /**
+   * Loads the metafile records: the bundled source file (`node_modules`-
+   * relative, such as `a/index.js`; the app shell sits in
+   * `node_modules/@happyvertical/smrt-app-shell`) that made it, the esbuild
+   * kind, and how many (default 1) landed in output file `output` (default
+   * `app-worker.js`).
+   */
+  loads: readonly {
+    input: string;
+    specifier: string;
+    kind?:
+      | 'dynamic-import'
+      | 'require-call'
+      | 'require-resolve'
+      | 'import-statement';
+    count?: number;
+    output?: string;
+  }[] = [],
+): FakeEsbuild {
+  const calls: Record<string, unknown>[] = [];
+  return {
+    version: '0.28.2',
+    calls,
+    async build(options) {
+      calls.push(options);
+      const cwd = options.absWorkingDir as string;
+      const outdir = options.outdir as string;
+      mkdirSync(outdir, { recursive: true });
+      const outputs: Record<string, unknown> = {};
+      for (const [name, data] of Object.entries(files)) {
+        writeFileSync(join(outdir, name), data);
+        outputs[relative(cwd, join(outdir, name))] = { bytes: data.length };
+      }
+      const entry = (options.entryPoints as string[])[0] as string;
+      const inputs: Record<string, { imports: unknown[] }> = {
+        [relative(cwd, entry)]: { imports: [] },
+      };
+      for (const load of loads) {
+        const key = relative(
+          cwd,
+          join(cwd, '..', '..', ...load.input.split('/')),
+        );
+        const slot = inputs[key] ?? { imports: [] };
+        inputs[key] = slot;
+        for (let n = 0; n < (load.count ?? 1); n++) {
+          slot.imports.push({
+            path: load.specifier,
+            kind: load.kind ?? 'dynamic-import',
+            external: true,
+          });
+        }
+        const out = outputs[
+          relative(cwd, join(outdir, load.output ?? 'app-worker.js'))
+        ] as { inputs?: Record<string, unknown> } | undefined;
+        if (out !== undefined) {
+          out.inputs = { ...out.inputs, [key]: { bytesInOutput: 1 } };
+        }
+      }
+      return { metafile: { inputs, outputs } };
+    },
+  };
 }

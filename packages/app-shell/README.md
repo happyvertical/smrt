@@ -120,8 +120,11 @@ owner). Writes must be same-origin `application/json`. Errors are
 | `POST /api/shell/records/<Model>` | the record's fields | 201 the record |
 | `GET /PUT /api/shell/records/<Model>/<id>` | PUT: changed fields | the record |
 | `DELETE /api/shell/records/<Model>/<id>` | | live: **202** `PendingApproval`, nothing is deleted until approved; draft: **200** `{ deleted: id }` |
+| `POST /api/shell/sales/<id>/post` | Empty | `{ id, gross, alreadyPosted }` for a saved local sale and its lines |
+| `POST /api/shell/sales` | `{ id, data, lines: [{ product, quantity, unitPrice }] }` | `{ id, gross, alreadyPosted }` for a new local sale posted in one transaction |
 | `GET /m/<Model>?searchField=<field>&q=<value>&page=<n>&sort=<field>:<direction>` | | Search readable records of an app-owned model, using a visible own text, choice, or integer field. Page and sort are optional. The list shows the exact total and up to 25 results per page. An existing `where` link filter also applies. |
 | `GET /m/<Model>?where=<field>:<id>` and `/m/<Model>/new?with=<field>:<id>` | | Pages: the table filtered to the records linked to one record, and a new-record form with that link field set (saving returns to the linked record). Only a visible link field and a plain id are honored |
+| `GET /m/<Model>/<id>/print?paper=a4\|letter` | | Authenticated print preview of a transaction record. The caller needs access to the record and its complete set of items. |
 | `/api/app/<route>` (any method; copy in the `x-shell-target` header) | as the app's REST | the app's generated REST (`/api/app/chores` is the app's `/api/chores`); `DELETE` answers **202** `PendingApproval`; only the app's own collection routes are served (`sync/apply`, `_changes`, `_events` and unknown collections are 404) |
 | `GET /reports`, `GET /reports/<name>` | | Saved report list and live result in the owner's saved copy; sidebar group appears when reports exist |
 | `GET /api/shell/reports/<name>` | | Bounded engine result; labels and reference destinations remain separate from raw ids |
@@ -129,6 +132,18 @@ owner). Writes must be same-origin `application/json`. Errors are
 | `POST /api/shell/reports/<name>` | `{ action: 'rename', label }` (display label) or `{ action: 'rename', to }` (definition key) or `{ action: 'remove' }` | Existing builder result or pending approval; live structure is frozen during a draft |
 | `GET /api/events` | | server-sent events |
 | `POST /mcp` | MCP Streamable HTTP | shell tools plus app tools, one policy |
+
+Both sale routes return HTTP 409 with `code: "changes_waiting"` when an
+open change batch prevents posting. The sale composer keeps the entered
+items while the owner reviews, applies or discards the batch. Posting
+still requires a separate click and an unchanged retry uses the same
+submission ID.
+
+On a generated record list, **Fields** controls which eligible columns appear.
+The first five are shown by default. Changes are saved in this browser per
+account and model, and **Reset fields** restores the defaults. Search still
+runs across the readable records for the selected search field, including
+fields hidden from the current table view.
 
 Record search accepts a literal substring for text, matched after NFC normalization
 and lowercasing. Accents remain significant, and `%` and `_` are ordinary
@@ -139,6 +154,22 @@ as tie-breakers, followed by record ID. Reference columns sort by labels the
 caller can read and use the ID when there is no readable target. When search
 exceeds its runtime or ranking limits, the page shows an error and leaves the
 search available to retry.
+
+The two sale routes are for the owner of a local app with a published sale
+posting setup. Apply or discard waiting changes before posting. MCP exposes the same operations as `app_postsale` and
+`app_createpostedsale`. A sale accepts up to 200 lines, with positive whole
+quantities and positive prices in integer minor units. The total uses the
+same minor units. Reuse the sale UUID v4 and the same fields and lines for
+every retry of a one-submit sale. Posted headers and lines are read-only.
+Export the complete app backup to move posted sales and their stock together.
+
+The print preview accepts A4 or Letter and uses the browser’s print dialog to
+print or save a PDF. It can show a sale summary, an order, a draft invoice, or a
+draft purchase order where the app has a transaction binding and the record has
+the required details and reconciled amounts. The preview never issues a document,
+takes payment, or updates stock. An owner can prepare a draft invoice from a
+printable sale using the same preview. Draft edits stay on the page until the
+owner chooses a separate save action, if one is available.
 
 For REST search, use `search=1` with the search parameters above. The MCP
 catalog lists `<model>_search` for each app-owned model the caller can search.
@@ -185,6 +216,73 @@ or an outside MCP client) can approve its own call. The risky ones
 - `callTool(principal, name, args, scope?)`: authorize and run on the copies `scope` names (default: live). A risky call returns a `PendingApproval`.
 - `Principal = { id, tenantId, scopes? }`; get one from the request with `principalFromLocals(locals)` (`owner.ts`).
 
+## Workbook-designed Home
+
+A designed workbook can install a Home title, task links and navigation as part
+of the same versioned definition as its records. Home shows the app title
+once and presents its tasks in the saved order. Primary models without a
+browse task have their own links. Create and browse tasks open the existing
+new-record and searchable record-list pages. A related task
+opens a searchable parent picker and starts the same prefilled form as Add
+on the parent record. Secondary models are available under **Other records**.
+This placement does not change what a caller can access. Staff see only tasks
+supported by their record grants.
+
+Home settings survive restart and portable backup and restore. An edit that
+would invalidate a saved task or navigation entry is refused with the affected
+task or model named.
+
+To remove a transaction view, ask the assistant to remove it from the header
+table. The tool `app_removetransaction` uses the exact model name. Review and
+apply the change to return to the standard record views. The app keeps its
+records, fields and existing sale posting. History can restore the binding.
+
+## Draft invoices and purchase orders
+
+Open Templates and add **Customers and invoices (CAD)**, **Customers and
+invoices (USD)**, or **Supplier purchase orders (CAD)**. Review and apply the
+change to add the document, counterparty and line models. Pick the currency
+that matches the amounts you enter. An app can use one of the two shipped
+invoice templates because they create the same models.
+
+From Home, choose **Draft invoice** or **Draft purchase order**. Save the
+header to open its detail, then add each item through the linked line editor.
+The header and items remain editable records. The printable document
+calculates line amounts and the subtotal from the saved quantities and unit
+prices. Enter the document total and any applicable tax or discount on the
+header.
+
+Owners can choose **Prepare invoice** on a complete saved sale. Review the
+buyer, confirmed business defaults, and any dates, terms, or adjustments that
+apply. **Save draft invoice** copies the sale’s exact quantities, units, item
+prices, and source links into a compatible invoice and opens the saved record.
+If a save response is lost, reopen Prepare invoice and choose **Open existing
+invoice**. Choose **Create another draft** before saving a separate invoice
+from the same sale.
+To link a customer, choose the record explicitly or use the sale’s existing
+relationship when it points to the same customer table. Enter a billing
+address when needed. A blank tax or discount stays unknown, and zero records
+that an adjustment does not apply. **Preview draft invoice** uses the current
+form for printing. With no compatible invoice template installed, the preview
+still fills the confirmed seller details and links to the matching template
+for review before any app changes are made.
+
+For a purchase order, choose a supplier in the draft form or start from the
+supplier’s linked purchase orders. Confirmed organization details fill the
+matching editable fields. Enter the dates and the purchase items for this
+order.
+
+Use **Issue invoice** or **Issue purchase order** to review a saved draft.
+The issue step requires complete printable details and an explicit tax amount
+or an applicable confirmed tax rule. Issuing saves a fixed copy of the document
+and assigns its official number in the same operation. Invoice and purchase
+order numbering run separately. The default numbers start at `INV-0001` and
+`PO-0001`. Business settings can change the prefix, digit padding, starting
+number, optional year and whether the owner may enter an official number.
+An older document with a manually recorded reference offers a review before
+that reference can be reserved. Printing uses the issued copy when available
+and leaves payment, stock and delivery state alone.
+
 ## Settings
 
 `/settings` is the section menu (`ShellSettingsPage`): Appearance, Account,
@@ -202,6 +300,19 @@ created by `prepareShellSchema` on first start (`consumer.packages` in
 `smrt.config.ts` lists their packages). The load and writes are smrt-inference's
 `createInferenceSettingsController`, shared with the template.
 
+Recipes declare which business facts they use. Before applying a workbook
+proposal, the owner can confirm the relevant facts or defer optional details.
+When a new workbook has an unambiguous `Business setup` or `Company details`
+sheet, explicit seller name and address cells can appear as suggestions with
+their worksheet and cell addresses. Selecting a suggestion fills the editable
+field. The owner confirms it separately. Existing confirmed values take
+precedence, and other workbook fields cannot establish the seller’s identity.
+The workbook mapping and business settings are saved separately, so importing
+new rows uses the approved mapping and preserves confirmed business defaults.
+Use **Settings → Business settings** to review and change these defaults or
+ask the assistant to propose a change through the app’s normal review.
+Templates copied to a different app exclude the original business profile.
+
 ## The assistant
 
 The chat column (`src/lib/assistant/AssistantPanel.svelte`, the `panel` of
@@ -213,9 +324,14 @@ tooltips, the footer controls as icons) from the chevron above the footer; the
 choice is remembered per owner, and the footer has no divider line. The boundary between chat and content is a draggable
 separator (arrow keys, double-click resets); its width and the open state are
 remembered per owner. As a plugin view (iframe, or `?embed=plugin`) there is no
-chat and no toggles: the host app is the chat. Voice mode shows as not
-available yet; nothing connects speech to the assistant.
-Owner session required on all of them (401/403); the POST is same-origin.
+chat and no toggles: the host app is the chat. The sidebar microphone
+dictates into the editable draft when the browser confirms on-device speech
+recognition for an already installed language. **Speak replies** is a separate,
+per-owner, opt-in preference on the current device. Playback uses a verified
+on-device voice for new, completed assistant replies. Opening the app or
+restoring the conversation stays silent. Each voice control explains when its
+local capability is unavailable.
+Owner session required on all assistant routes (401/403); the POST is same-origin.
 
 | Route | Body | Response |
 |---|---|---|
@@ -233,7 +349,7 @@ owner's first typed message carries setup context to the engine. Earlier
 stored messages retain their existing attribution.
 
 `TurnEvent` (`src/lib/assistant/events.ts`): `thread {threadId}`, `text {delta}`,
-`tool_call {id,name,args}`, `tool_result {id,name,ok,summary}`,
+`tool_call {id,name,args}`, `tool_result {id,name,ok,summary}`, `no_app_tools`,
 `approval_required {id,name,approvalId,summary,preview}`,
 `approval_decided {id,approvalId,status}`, `error {code,message,action?}`,
 `done {stop}` (`complete | max_steps | max_tokens | timeout | aborted | waiting | error`).
@@ -244,6 +360,13 @@ call, the running tool and any wait.
   app's generated tools); each call is checked against
   a fresh list and then goes through `callTool` (the same policy as `/mcp`).
   Non-owners get no tools and no assistant. Calls run one at a time, in order.
+  The dock uses a unique ID for each dispatch. Model history keeps provider
+  tool IDs with the results from the same call.
+- **Replies.** In-app model answers are checked before display or storage.
+  Reasoning fields stay out of the conversation. The display and replay
+  paths also check older assistant messages. Record confirmations come
+  from tool results and remain available if the model cannot finish the
+  turn. Turns without app tools are marked in the conversation.
 - **Risky calls.** A risky call returns a `PendingApproval`; the turn emits
   `approval_required` and is held (`holdForUser`) until the owner decides it
   (the dock's card POSTs `/api/shell/approvals/<id>`, so it goes through
@@ -487,12 +610,13 @@ a restart). All routes are owner-session, same-origin; there is no ``,
   `/changes` and History read that one count. The pill (`ChangesPill`) sits in
   the header's end slot next to the Assistant button, links to `/changes`, reads
   "N changes waiting" (below 480px "N waiting"), and is absent when nothing
-  waits. It shows a spinner while checking and "needs a look" when blocked.
+  waits. An applied event clears the matching pill while the layout refreshes.
+  It shows a spinner while checking and "needs a look" when blocked.
 - `/changes`: one card per active change in workbook order, with Remove (x),
   Quick edit (name, choice options; no default) and, on the right, what will
   change, Apply and Discard all. Apply sends the reviewed `digest` as `expect`;
   a 409 refreshes the state and asks the owner to review again. A successful
-  Apply toasts "Applied. Your app is live" and lands on the records. Discard is
+  Apply refreshes Home before showing "Applied. Your app is live". Discard is
   instant with "Put them back". Removed cards list with Put back.
 - `ChangeCard` shows Comment (`oncomment`, editable cards only) and a `more`
   snippet that `ChangeCardExtras` fills: the comment thread ("Changing this…"
@@ -591,8 +715,22 @@ is its first `# ` heading, and files list in name order (at most 64, 256 KiB
 each, regular files only). With chapters the shell has a Help entry in the user
 menu, `/help/<chapter>` pages (owner only) and registers the assistant's
 `manual_search` tool and its instruction; the tool checks the owner again on
-every call. With no directory, or none holding a chapter, there is no Help area,
-no menu entry, no route and no tool. Implementation: `src/lib/server/manual.ts`.
+every call. Search the full manual by keyword without an AI model. A product
+with no bundled chapters has no full manual, Help menu item or manual tool.
+
+Home, record lists, record details, new-record forms and reports offer page
+Help through the **?** button, F1 or Cmd/Ctrl+?. The panel leaves the page
+available and returns focus when closed. Its generated chapter uses the current
+published definition and the caller's permissions. It can show visible fields,
+links to available tasks and a report's source. Owners can also see report
+grouping and measures and follow links into the full manual. Page Help reads
+definition metadata only. It never reads records, pending changes, field
+choices, formulas, report filter values or imported cell contents.
+
+The in-app assistant can request one current chapter using
+`manual_search({ context: { view: 'list', name: 'Sale' } })`. The raw chapter is
+available in that turn alone. The CLI and ordinary MCP scopes use the bundled
+manual's keyword mode. See [product surfaces](agents/product-surfaces.md).
 
 ## Product theme and the owner's look
 
@@ -829,12 +967,15 @@ tools; reported usage counts toward the import budget, and calls without usage
 are recorded as uncosted. The model returns a plan; only the workflow's checked
 load can change the draft.
 
-The `app-shell.import` background workflow proposes a plan from bounded workbook
-facts, checks it, loads a fresh draft and proves row counts, source column sums
-and calculated fields against cached workbook values. Progress shows Reading,
-Planning, Checking, Loading and Proving. Stop saves resumable work; Cancel ends
-it. Interrupted work resumes on startup. A budget stop offers a bounded Resume.
-Planning shows elapsed time; completed stages remain visible between polls.
+The background workflow for new uploads first designs an app from bounded
+workbook evidence. A separate mapping stage binds the accepted design to
+workbook regions and columns. The workflow checks the mapping, loads a fresh
+draft, and proves row counts, source-column sums, and calculated fields against
+cached workbook values. Review shows what the assistant observed, what it
+inferred, the proposed tasks, and open questions. The progress display shows
+elapsed time during design and mapping. Stop saves resumable work, Cancel ends
+it, and interrupted work resumes on startup. A budget stop offers a bounded
+Resume.
 An engine failure names the engine and links to Assistant settings. **Try again**
 reuses the private upload with a new workflow run, including after a restart.
 A refused plan explains where the assistant stumbled and offers the same saved-file
@@ -844,8 +985,20 @@ instead. Cancel/discard removes the file.
 The same page shows each table's rows read/skipped/loaded, typed fields and
 source columns, links, choices, calculations, reports, findings with sheet/cell
 examples and totals proof. **Formulas not translated** lists source formulas
-kept as saved values; those fields do not recalculate. **Review and apply** opens the changes waiting view; only the owner's Apply can change live data. **Discard import**
+kept as saved values; those fields do not recalculate. Use **Ask for a revision**
+to give the assistant feedback and rebuild the staged app from the saved
+workbook. Any previous approval is stale once a revision is accepted. Review the
+new app and its proof before applying. Only the owner's Apply can change live
+data. When a new import cannot produce a supported design or mapping, you can
+clarify what you need using the saved workbook. Review lists the coordinates of
+isolated worksheet headings that sit outside the data tables. **Discard import**
 removes the draft and stored workbook. Failed proof also removes its draft.
+When a proposal groups historical receipts, **Keep historical rows separate**
+rebuilds it with each source row on its own. Review and apply the new proposal
+when the checks succeed.
+When **Tasks you can add** appears, you can choose a task supported by the
+current proposal's workbook data. This rebuilds the proposal for review before
+you separately apply it.
 Models keep readable names such as `Customers` and `Orders`; plan fields become
 camelCase (`orderNo`, `unitPrice`, `qty`). Name collisions use numeric suffixes,
 with the resolved names retained in `plan.engineNames`. Hidden `workbookRow` and
@@ -853,15 +1006,38 @@ with the resolved names retained in `plan.engineNames`. Hidden `workbookRow` and
 review and History. Year and identifier checks remain in the proof without being
 presented as useful totals.
 Only one import may run, and none starts while other changes wait (apply or
-discard them first). Importing into existing tables, saved mappings,
+discard them first). Importing into existing tables, mapping management,
 re-import and export are not included.
+
+For a supported local workbook that links historical sales rows to product
+stock by a stable key, a new proposal can include Inventory, Sales and Sale
+items. Each historical source line becomes a protected sale with one item by
+default. The app groups items under one sale when the workbook supplies reliable
+receipt identifiers and consistent header values. Review shows the proposed
+history and opening balances before Apply. Apply retains the source evidence
+and a private, versioned copy of the reviewed mapping. Imported sales leave
+the workbook's on-hand values as supplied.
+
+Open **Sales → New** to add several items and **Post sale** together, or select **Add items later** to save the sale and enter items from
+its related list. Posting writes the sale total and deducts stock in one
+operation. When posting from the new-sale form, it also creates the sale and
+its line items together. If an item would
+take stock below zero, the sale is refused and you can edit it. If the result
+could not be confirmed, try again in the same form to check and finish that same
+sale. Posted sales and their line items are read-only. Sales details show the
+product on each item. The Sales revenue report includes imported and newly
+posted sales once each. Existing saved apps and imports keep their prior
+layout. Workbooks without the required sales and stock evidence use the
+standard table-based import.
 
 The API accepts a raw binary workbook at `POST /api/shell/import`, returning
 `202 { id: <workflow run id> }`. `GET` returns `{ import: <current state> | null }`;
 The state includes a machine-readable `reason` (`engine`, `plan`, `workbook`, `budget`,
 `paused`, `app`, or null) and timestamped `progress` stages.
 `POST /api/shell/import/stop|resume|retry|cancel|discard` controls it. All are owner-only;
-writes check the same origin. The adapter-node build's entry wrapper defaults
+`POST /api/shell/import/revise` accepts `{ id, revision, note }` for the current
+reviewed proposal or a recoverable failed revision. `id` and `revision` come
+from the state returned by `GET`. Writes check the same origin. The adapter-node build's entry wrapper defaults
 `BODY_SIZE_LIMIT` to 25 MiB before loading its handler (also for desktop starts).
 Operators may supply a lower ceiling. No listening service is added.
 See [import invariants](agents/imports.md) for ownership, recovery and validation.

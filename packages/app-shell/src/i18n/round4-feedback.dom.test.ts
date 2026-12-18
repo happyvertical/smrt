@@ -335,7 +335,31 @@ for (const action of ['rename', 'remove'] as const)
           target: 'draft',
         },
       });
-      await click(action === 'rename' ? 'Rename' : 'Remove');
+      const menuLabel = text('en', 'app_shell.recordlist.actions_for_90b2bf', {
+        value1: report.label ?? report.spec.title,
+      });
+      const menu = [
+        ...target.querySelectorAll<HTMLButtonElement>('button'),
+      ].find((button) => button.getAttribute('aria-label') === menuLabel);
+      expect(menu, menuLabel).toBeDefined();
+      expect(menu?.getAttribute('aria-expanded')).toBe('false');
+      menu?.click();
+      await tick();
+      expect(menu?.getAttribute('aria-expanded')).toBe('true');
+      expect(fetcher).not.toHaveBeenCalled();
+      const actionLabel = text(
+        'en',
+        action === 'rename'
+          ? 'app_shell.page.rename_6cb4f3'
+          : 'app_shell.page.remove_0ab4d0',
+        { value1: report.label ?? report.spec.title },
+      );
+      const actionButton = [
+        ...target.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'),
+      ].find((button) => button.getAttribute('aria-label') === actionLabel);
+      expect(actionButton, actionLabel).toBeDefined();
+      actionButton?.click();
+      await tick();
       if (action === 'rename') {
         const input = target.querySelector('input')!;
         input.value = key;

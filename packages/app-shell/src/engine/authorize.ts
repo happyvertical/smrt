@@ -33,6 +33,9 @@ const SYSTEM_ONLY = new Set<WorkerOp>([
   'pruneSnapshots',
   'purgeArchives',
   'importRecords',
+  'hasOfficialHistory',
+  'officialHistoryState',
+  'officialBusinessIdentity',
 ]);
 
 function deny(what: string): never {
@@ -169,19 +172,43 @@ export function authorizeOp(
     case 'listByIds':
     case 'searchRecords':
     case 'readStoredRows':
+    case 'lockedDocumentRecords':
       need(def, p, args[0], 'list');
       break;
     case 'get':
+    case 'getSalePostingState':
+    case 'checkTransactionLineParents':
       need(def, p, args[0], 'get');
       break;
+    case 'checkTransactionParentForCreate':
     case 'create':
       need(def, p, args[0], 'create');
       break;
     case 'update':
       need(def, p, args[0], 'update');
       break;
+    case 'checkRecordDelete':
     case 'remove':
       need(def, p, args[0], 'delete');
+      break;
+    case 'postSale':
+      if (!holds(p, OWNER_SLUG)) deny('only the app owner can post a sale');
+      break;
+    case 'describeInvoiceDraft':
+    case 'createInvoiceDraft':
+    case 'prepareDocumentIssue':
+    case 'issueDocument':
+    case 'previewOfficialDocumentNumber':
+    case 'adoptOfficialDocumentNumber':
+      if (!holds(p, OWNER_SLUG))
+        deny('only the app owner can prepare or issue a document');
+      break;
+    case 'documentListCounterparties':
+      need(def, p, args[0], 'list');
+      need(def, p, args[0], 'get');
+      break;
+    case 'documentRecordState':
+      need(def, p, args[0], 'get');
       break;
     case 'runMethod':
       need(def, p, args[0], String(args[1]));

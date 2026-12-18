@@ -48,7 +48,13 @@ function onboardingFinished(state: unknown) {
 
 function failure(cause: unknown, values?: Record<string, string>) {
   if (cause instanceof OperationError) {
-    return fail(cause.status, { message: cause.message, values, showSavedImports: cause.code === 'conflict' });
+    const proposal = 'proposalId' in cause && typeof cause.proposalId === 'string' && /^[\w-]{1,128}$/.test(cause.proposalId) ? cause.proposalId : undefined;
+    return fail(cause.status, {
+      message: cause.message,
+      values,
+      showSavedImports: cause.code === 'conflict',
+      recoveryHref: proposal ? query({ proposal }) : null,
+    });
   }
   throw cause;
 }
@@ -220,7 +226,7 @@ export const load: PageServerLoad = async (event) => {
     const [upload, saved, previous] = await Promise.all([
       uploadId ? workbook.loadUpload({ event, uploadId: requiredId(uploadId) }) : null,
       proposalId ? workbook.load({ event, proposalId: requiredId(proposalId) }) : null,
-      listing ? workbook.list({ event }) : [],
+      listing ? workbook.list({ event, before: event.url.searchParams.get('before') ?? undefined }) : { entries: [], next: null },
     ]);
     if (proposalId && !saved) error(404);
     return {
@@ -239,7 +245,8 @@ export const load: PageServerLoad = async (event) => {
         applied: !!saved.receipt, review: previewView(saved.preview), openingOn: saved.openingOn,
       } : null,
       listing,
-      previous: previous.map((entry) => ({
+      olderHref: previous.next ? '/workbook?' + new URLSearchParams({ before: previous.next }) + '#saved-imports' : null,
+      previous: previous.entries.map((entry) => ({
         href: query({ proposal: entry.proposalId }),
         label: entry.filename,
         applied: !!entry.receipt,

@@ -52,6 +52,10 @@ and repository rules.
   with `redactDatabaseUrl` / `redactDatabaseUrlsInText`
   (`src/utils/database-url.ts`, #3527): never the password or query string,
   and never the raw string when it cannot be parsed.
+- `./app-engine` (`src/app-engine.ts`, #6350) is the leaf an app-shell worker
+  imports instead of the root: same bindings, no manifest generator, REST/MCP
+  generators or migration planners. Do not add imports of those to it, nor
+  eager `ai-run-*` imports to `class.ts`/`ai-run-client.ts` (lazy by design).
 - `SmrtError` lives in import-free `src/smrt-error.ts`, published as
   `./smrt-error` (#4100) for browser-safe code that must not load the root
   entry; `errors.ts` re-exports that one class. Keep it import-free.

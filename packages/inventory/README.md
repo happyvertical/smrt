@@ -368,6 +368,17 @@ movement and receipt are written in the same transaction as the stock level.
 Existing movements retain their original `occurredAt` and `created_at` values.
 
 
+### Reading stock levels (read-only)
+
+`INVENTORY_STOCK_LEVELS_READ` and `resolveStockLevelQuery(reader, input)` answer
+a stock question for one product, optionally at one location, through a
+host-supplied permission-checked reader. The result is the exact quantity per
+location and state, a list of at most ten alternatives when a product or
+location name is ambiguous, or `not_found`. The lookup requires
+`stock_levels.read`, `skus.read` and `inventory_locations.read`. It is separate
+from `INVENTORY_STOCK_OPERATIONS`, so it does not change an approved recipe's
+authority. The package stores no unit; the host supplies the approved unit.
+
 ## Composing the stock recipe
 
 The `inventory.stock` recipe offers `@happyvertical/smrt-inventory:stock` v1.

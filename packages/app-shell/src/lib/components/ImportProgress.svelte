@@ -1,10 +1,9 @@
 <script lang="ts">
 /**
- * ImportProgress - where a workbook import is: one heading, the five stages as
+ * ImportProgress - where a workbook import is: one heading, its stages as
  * a vertical stepper, and a bar that fills as stages finish. Counts come from
  * the importer (sheets and rows read, tables planned, records loaded, tables
- * checked); a stage with nothing measurable shows an indeterminate bar. The
- * same component serves the Import page and the welcome flow's import.
+ * checked); a stage with nothing measurable shows an indeterminate bar.
  */
 import { Stepper } from '@happyvertical/smrt-ui';
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
@@ -20,10 +19,13 @@ interface Props {
   current: ImportState;
   /** Overrides the uploaded name (the page knows the file it just chose). */
   fileName?: string;
+  /** Localized explanation from the import status, when available. */
+  failureDescription?: string;
   /** Buttons that belong to the state: pause/cancel, review/apply, retry. */
   actions?: Snippet;
 }
-const { current, fileName, actions }: Props = $props();
+const { current, fileName, failureDescription, actions }: Props = $props();
+const titleId = $props.id();
 
 const shellI18n = useShellI18n();
 const shellT = shellI18n.t;
@@ -34,7 +36,19 @@ const number = $derived((value: number) =>
   new Intl.NumberFormat(shellI18n.locale).format(value),
 );
 
-const STAGES = ['reading', 'planning', 'checking', 'loading', 'proving'];
+const LEGACY_STAGES = ['reading', 'planning', 'checking', 'loading', 'proving'];
+const DESIGN_STAGES = [
+  'reading',
+  'designing',
+  'binding',
+  'checking',
+  'loading',
+  'proving',
+];
+const MODEL_STAGES = ['planning', 'designing', 'binding'];
+const stages = $derived(
+  current.plannerVersion === 2 ? DESIGN_STAGES : LEGACY_STAGES,
+);
 const counts = $derived<ImportCounts>(current.counts ?? {});
 const ready = $derived(
   current.status === 'review' || current.status === 'proven',
@@ -44,15 +58,15 @@ const paused = $derived(current.state === 'stopped');
 // The stage the run is in, or the one a failure stopped at.
 const stage = $derived.by(() => {
   if (ready) return '';
-  if (STAGES.includes(current.step)) return current.step;
+  if (stages.includes(current.step)) return current.step;
   if (failed)
     return (
-      current.progress?.findLast((entry) => STAGES.includes(entry.stage))
-        ?.stage ?? 'planning'
+      current.progress?.findLast((entry) => stages.includes(entry.stage))
+        ?.stage ?? stages[1]
     );
-  return 'planning';
+  return stages[1];
 });
-const stageIndex = $derived(STAGES.indexOf(stage));
+const stageIndex = $derived(stages.indexOf(stage));
 
 let now = $state(Date.now());
 onMount(() => {
@@ -112,15 +126,15 @@ function fraction(id: string): number | null {
 }
 
 const steps = $derived(
-  STAGES.map((id, index) => {
+  stages.map((id, index) => {
     const here = id === stage && !ready;
     const failedHere = here && failed;
-    // Elapsed time only where no count exists: the AI planning stage.
+    // Show elapsed time while the assistant works without a measurable count.
     const unmeasured = here && !failed && !paused && line(id) === undefined;
     const detail = failedHere
-      ? failureReason
+      ? undefined
       : (line(id) ??
-        (unmeasured && id === 'planning' && elapsed > 0
+        (unmeasured && MODEL_STAGES.includes(id) && elapsed > 0
           ? shellT(
               ShellM[
                 elapsed === 1
@@ -151,7 +165,7 @@ const steps = $derived(
 const overall = $derived.by(() => {
   if (ready) return 1;
   const share = failed || paused ? 0 : (fraction(stage) ?? 0);
-  return Math.max(0, stageIndex + share) / STAGES.length;
+  return Math.max(0, stageIndex + share) / stages.length;
 });
 const percent = $derived(Math.round(overall * 100));
 const name = $derived(fileName ?? current.fileName);
@@ -167,12 +181,15 @@ const title = $derived(
           : shellT(ShellM['app_shell.import_progress.title']),
 );
 </script>
-<section class="smrt-app-shell__import-progress" data-smrt-component="ImportProgress" data-state={ready ? 'ready' : failed ? 'failed' : paused ? 'paused' : 'running'}>
-  <h2 class="smrt-app-shell__import-title" role="status">{title}</h2>
+<section class="smrt-app-shell__import-progress" aria-labelledby={titleId} data-smrt-component="ImportProgress" data-state={ready ? 'ready' : failed ? 'failed' : paused ? 'paused' : 'running'}>
+  <div class="smrt-app-shell__import-status" role="status">
+    <h2 id={titleId} class="smrt-app-shell__import-title">{title}</h2>
+    {#if failed}<p class="smrt-app-shell__import-description" data-smrt-part="description">{failureDescription ?? failureReason}</p>{/if}
+  </div>
   <div class="smrt-app-shell__import-bar" role="progressbar" aria-label={shellT(ShellM['app_shell.page.import_progress'])} aria-valuemin="0" aria-valuemax="100" aria-valuenow={percent} data-failed={failed ? 'true' : undefined}>
     <span class="smrt-app-shell__import-fill" style:inline-size="{percent}%"></span>
   </div>
-  <Stepper orientation="vertical" label={shellT(ShellM['app_shell.page.import_progress'])} current={ready ? '' : stage} completed={ready ? STAGES : STAGES.slice(0, stageIndex)} {steps} />
+  <Stepper orientation="vertical" label={shellT(ShellM['app_shell.page.import_progress'])} current={ready ? '' : stage} completed={ready ? stages : stages.slice(0, stageIndex)} {steps} />
   {#if actions}<div class="smrt-app-shell__import-actions">{@render actions()}</div>{/if}
 </section>
 <style>
@@ -181,10 +198,15 @@ const title = $derived(
   .smrt-app-shell__import-progress {
     display: flex;
     flex-direction: column;
-    gap: var(--smrt-spacing-4);
+    gap: var(--smrt-spacing-4, 1rem);
     max-inline-size: 36rem;
   }
-  .smrt-app-shell__import-title {
+  .smrt-app-shell__import-status {
+    display: grid;
+    gap: var(--smrt-spacing-2, 0.5rem);
+  }
+  .smrt-app-shell__import-title,
+  .smrt-app-shell__import-description {
     margin: 0;
     overflow-wrap: anywhere;
   }

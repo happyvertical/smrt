@@ -10,6 +10,7 @@
     "dataDirectory": "runtime"
   },
   "features": { "default": ["ai-providers"] },
+  "workerBundle": true,
   "acknowledgedDynamicImports": [
     { "from": "@happyvertical/sql", "specifier": "@duckdb/node-api" },
     { "from": "@happyvertical/smrt-core", "specifier": "tsx" },

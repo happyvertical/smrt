@@ -3,32 +3,87 @@
 //
 // The database comes from the host (`./db`): this file holds no SQL that names
 // one.
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import {
   classifyDatabaseError,
+  declareRuntimeManagedDatabase,
   defineGuestCreate,
+  GlobalInterceptors,
   guestRowDefaults,
+  invalidateCollectionCache,
   isEmbeddedDatabase,
   ObjectRegistry,
   planRuntimeModelDDL,
   registerRuntimeModel,
+  resolveDbCacheKey,
   type SmrtObject,
+  ValidationError,
   withCallerOwnedDatabaseTransaction,
   withEmbeddedWriteTransaction,
-} from '@happyvertical/smrt-core';
-import { configureRouteLimits } from '@happyvertical/smrt-core/generators';
-import { MCPGenerator } from '@happyvertical/smrt-core/generators/mcp';
-import { APIGenerator } from '@happyvertical/smrt-core/generators/rest';
-import { declareRuntimeManagedDatabase } from '@happyvertical/smrt-core/migrations';
+} from '@happyvertical/smrt-core/app-engine';
+import { configureRouteLimits } from '@happyvertical/smrt-core/generators/route-limits';
 import type { RuntimeReportSpec } from '@happyvertical/smrt-reports';
 import { AppCaps, AppLimitError, type AppLimits } from './app-limits.ts';
+import {
+  assertDocumentModelsMutable,
+  assertDocumentRecordsMutable,
+  documentIssuanceState,
+  documentLedgerPresent,
+  hasDocumentIssuanceHistory,
+  isDocumentRecordLocked,
+  isReservedDocumentReference,
+  listDocumentRecordLocks,
+  lockDocumentIssuance,
+  prepareDocumentIssuance,
+  prepareOfficialBusinessIdentity,
+  readDocumentCounterparties,
+  readDocumentDraftOrigin,
+  readIssuedDocument,
+  readOfficialBusinessIdentity,
+} from './db/document-issuance.ts';
+import { projectIssuedStatus } from './db/document-status.ts';
+import type {
+  DocumentCounterparty,
+  DocumentIdentity,
+  DocumentScope,
+} from './document-issuance.ts';
 import type {
   RecordSearchInput,
   RecordSearchResult,
   SearchRecord,
 } from './record-search-contract.ts';
+import {
+  adoptRuntimeOfficialDocumentNumber,
+  createInvoiceDraft,
+  type DocumentIssueInput,
+  type DocumentRuntimeAccess,
+  describeInvoiceDraft,
+  issueRuntimeDocument,
+  type OfficialNumberAdoption,
+  prepareDocumentIssue,
+  previewRuntimeOfficialDocumentNumber,
+  type RuntimeDocumentRecordState,
+  snapshotDocument,
+} from './runtime-document-operations.ts';
+import {
+  hasTransactionMutationGuard,
+  ISSUED_DOCUMENT_STATUS,
+  isOfficialDocumentBinding,
+  issuedStatusField,
+  relatedParentModel,
+  transactionLineParents,
+} from './transaction-document.ts';
+import type {
+  CreateInvoiceDraftRequest,
+  InvoiceDraftSelection,
+} from './transaction-drafts.ts';
+import {
+  transactionBindingFor,
+  transactionSegment,
+} from './transaction-projection.ts';
 
 const DEFAULT_GUEST_MAX_STRING_LENGTH = 4_000;
 
@@ -72,6 +127,7 @@ import {
   reservedMethodReason,
   restRouteAllowed,
   routeFor,
+  type SalePostingDef,
   type Step,
   snake,
   tableFor,
@@ -79,6 +135,7 @@ import {
   toRuntimeModel,
   USER_PKG,
   visible,
+  type WorkbookSaleSeed,
 } from './definition.ts';
 import { AppError, EngineError, PermissionDeniedError } from './errors.ts';
 import {
@@ -88,6 +145,12 @@ import {
   prepareExtract,
   undoExtract,
 } from './extract-model.ts';
+import {
+  WORKBOOK_LOOKUP,
+  WORKBOOK_ROW,
+  WORKBOOK_SOURCE_DIGEST,
+  WORKBOOK_SOURCE_SHEET,
+} from './import-bookkeeping.ts';
 import {
   applyMerge,
   type MergeRecordsCommand,
@@ -114,16 +177,64 @@ import {
   DESKTOP_TENANT,
   type EnginePrincipal,
   holds,
+  mintSystemPrincipal,
   OWNER_SLUG,
 } from './principal.ts';
 import { searchModelRecords } from './record-search.ts';
 import { compileReport, type ReportOptions, runAppReport } from './reports.ts';
+import {
+  hasStoredSaleResult,
+  parseSaleSubmission,
+  postStoredSale,
+  readSaleHead,
+  rewriteSaleSchemaField,
+  type SalePostingResult,
+  type SalePostingState,
+  saleDefinitionKey,
+  syncSaleGuards,
+  validateRestoredSales,
+} from './sale-posting.ts';
 import { pruneMethodSnapshots, pruneMigrationSnapshots } from './snapshots.ts';
-import { relatedParentModel } from './transaction-document.ts';
+import { runWorkbookSalesAppend } from './workbook-refresh-records.ts';
 import { BOOT_OP, type MethodMode, type OpLane } from './worker-protocol.ts';
 
 type Row = Record<string, unknown>;
 type Handle = any;
+
+// Observe the instance core actually saves or deletes after applying its
+// request/tenant policies and normalizing fields. Scope the interceptor to
+// this dispatch so it cannot act on another operation in the worker.
+const generatedDocumentMutation = new AsyncLocalStorage<
+  (
+    instance: SmrtObject,
+    qualifiedName: string | undefined,
+    saves: boolean,
+  ) => Promise<void>
+>();
+const generatedDocumentInterceptor = {
+  name: 'app-shell-generated-document-mutation',
+  async beforeSave(
+    instance: SmrtObject,
+    context: { qualifiedClassName?: string },
+  ) {
+    await generatedDocumentMutation.getStore()?.(
+      instance,
+      context.qualifiedClassName,
+      true,
+    );
+  },
+  async beforeDelete(
+    instance: SmrtObject,
+    context: { qualifiedClassName?: string },
+  ) {
+    await generatedDocumentMutation.getStore()?.(
+      instance,
+      context.qualifiedClassName,
+      false,
+    );
+  },
+};
+
 const q = (s: string) => `"${s.replace(/"/g, '""')}"`;
 /** Most rows of one model a method can read; more fails the call, never truncates. */
 const METHOD_READ_LIMIT = 1000;
@@ -301,6 +412,29 @@ export class AppRuntime {
       await this.warmCollections();
       return { statements: [], snapshot: null };
     }
+    const ledgerDialect =
+      this.database.kind === 'sqlite' ? 'sqlite' : 'postgres';
+    const existingDocumentLedger = await documentLedgerPresent(
+      this.db,
+      ledgerDialect,
+    );
+    if (
+      !existingDocumentLedger &&
+      (this.def.transactions ?? []).some(
+        ({ kind }) => kind === 'invoice' || kind === 'purchase-order',
+      )
+    )
+      await this.tx((tx) => prepareDocumentIssuance(tx));
+    if (existingDocumentLedger) await this.verifyDocumentDefinition();
+    const sale = this.def.salePosting;
+    if (sale && this.database.kind !== 'sqlite')
+      throw new AppError('Sale posting is available only in a local app.');
+    const previousSale =
+      this.database.kind === 'sqlite'
+        ? await this.storedSalePosting()
+        : undefined;
+    const changedSale =
+      saleDefinitionKey(previousSale) !== saleDefinitionKey(sale);
     // Undo (a downward migration) restores what the app already held, so it
     // is exempt (engine.md, per-app caps); only forward changes are held.
     if (this.caps && migration?.direction !== 'down')
@@ -309,6 +443,40 @@ export class AppRuntime {
         await this.storedModelCount(),
       );
     const steps = migration?.steps ?? [];
+    const seedStep = steps.find(
+      (step) => step.op === 'initializeWorkbookSalePosting',
+    );
+    const initialHistory =
+      migration?.direction === 'up' ? seedStep?.seed : undefined;
+    if (
+      migration?.direction === 'up' &&
+      seedStep &&
+      (!initialHistory || previousSale || !sale || steps.length !== 1)
+    )
+      throw new AppError('Invalid workbook sale initialization.');
+    const prepareSaleChange = async (tx: Handle) => {
+      if (!previousSale || !changedSale) return;
+      // Acquire the SQLite write lock before checking for a posted result.
+      await syncSaleGuards(tx, undefined, previousSale);
+      if (migration?.direction === 'down' && migration.reverse && seedStep) {
+        await this.validateWorkbookSaleSeed(tx, previousSale, seedStep.seed);
+      } else if (await hasStoredSaleResult(tx, previousSale))
+        throw new AppError(
+          'The sale posting setup cannot change after a sale is posted.',
+        );
+    };
+    const finishSaleChange = async (tx: Handle) => {
+      if (!changedSale) return;
+      if (sale) {
+        if (initialHistory)
+          await this.validateWorkbookSaleSeed(tx, sale, initialHistory);
+        else if (await hasStoredSaleResult(tx, sale))
+          throw new AppError(
+            'Sale posting needs empty gross and request fields.',
+          );
+      }
+      await syncSaleGuards(tx, sale);
+    };
     if (!steps.length) await this.checkColumns(this.db);
     // With steps the tables change first; planning happens inside the transaction.
     const needed =
@@ -323,6 +491,7 @@ export class AppRuntime {
       );
       await this.tx(async (tx: Handle) =>
         withCallerOwnedDatabaseTransaction(tx, async () => {
+          await prepareSaleChange(tx);
           await this.backfillTenant(tx);
           await tx.query(this.dialect.archiveTableDDL);
           if (
@@ -345,24 +514,52 @@ export class AppRuntime {
             this.caps?.rowsCapped &&
             migration?.direction === 'up' &&
             steps.some((s) =>
-              ['loadRecords', 'extractModel', 'mergeRecords'].includes(s.op),
+              [
+                'loadRecords',
+                'extractModel',
+                'mergeRecords',
+                'appendWorkbookSales',
+              ].includes(s.op),
             );
           const before = grows ? await this.caps?.counts(tx, true) : undefined;
-          for (const step of ordered)
-            statements.push(
-              ...(await this.runStep(tx, step, migration as Migration)),
-            );
+          for (const step of ordered) {
+            const run = () => this.runStep(tx, step, migration as Migration);
+            const rewrite =
+              previousSale &&
+              !changedSale &&
+              (step.op === 'convertColumn' ||
+                step.op === 'calculation' ||
+                (step.op === 'dropColumn' && migration?.direction === 'down'));
+            const sql = rewrite
+              ? await rewriteSaleSchemaField(
+                  tx,
+                  previousSale,
+                  step.table,
+                  step.column,
+                  run,
+                )
+              : await run();
+            statements.push(...sql);
+          }
           if (before) await this.caps?.checkGrowth(before, tx);
           await this.checkColumns(tx);
           statements.push(...(await this.plan(tx, true)));
+          await finishSaleChange(tx);
           await this.applyPolicies(tx, true);
         }),
       );
     }
     await this.applyPolicies(this.db, false);
+    if (existingDocumentLedger) await this.restorePersistedIssuedStatus();
     await this.db.query(
       `CREATE TABLE IF NOT EXISTS _app_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)`,
     );
+    await prepareOfficialBusinessIdentity(this.db);
+    if (changedSale && !needed)
+      await this.tx(async (tx) => {
+        await prepareSaleChange(tx);
+        await finishSaleChange(tx);
+      });
     for (const [k, v] of [
       ['version', String(this.version)],
       ['definition', JSON.stringify(this.def)],
@@ -389,12 +586,56 @@ export class AppRuntime {
     };
   }
 
+  private async storedSalePosting() {
+    if (!(await this.tableExists(this.db, '_app_meta'))) return undefined;
+    const result = await this.db.query(
+      "SELECT value FROM _app_meta WHERE key = 'definition'",
+    );
+    const json = result.rows[0]?.value;
+    return typeof json === 'string'
+      ? (JSON.parse(json) as AppDefinition).salePosting
+      : undefined;
+  }
+
   /**
    * PostgreSQL: row-level security and its policies on every table of the
    * app's models, in the caller's transaction. `changed`: tables were just
    * created or altered, so regenerate; otherwise only when the schema's stored
    * digest differs (a table that predates this, or a copy under a new schema).
    */
+  private async verifyDocumentDefinition() {
+    const scope = this.documentScope();
+    if (!(await hasDocumentIssuanceHistory(this.db, scope))) return;
+    if (!(await this.tableExists(this.db, '_app_meta'))) return;
+    const { rows } = await this.db.query(
+      "SELECT value FROM _app_meta WHERE key = 'definition'",
+    );
+    const previous =
+      typeof rows[0]?.value === 'string'
+        ? (JSON.parse(rows[0].value) as AppDefinition)
+        : undefined;
+    if (!previous) return;
+    const changed = (previous.transactions ?? []).flatMap((binding) => {
+      if (binding.kind !== 'invoice' && binding.kind !== 'purchase-order')
+        return [];
+      const next = this.def.transactions?.find(
+        ({ model }) => model === binding.model,
+      );
+      if (
+        JSON.stringify(binding) === JSON.stringify(next) &&
+        Object.hasOwn(this.def.models, binding.model) &&
+        Object.hasOwn(this.def.models, binding.lines.model)
+      )
+        return [];
+      return [binding.model, binding.lines.model];
+    });
+    if (changed.length)
+      await this.tx(async (tx) => {
+        await lockDocumentIssuance(tx, scope);
+        await assertDocumentModelsMutable(tx, scope, changed);
+      });
+  }
+
   /** PostgreSQL: give tables that predate their tenant column the app's tenant. */
   private async backfillTenant(h: Handle): Promise<void> {
     if (this.database.kind === 'sqlite') return;
@@ -542,6 +783,17 @@ export class AppRuntime {
       out.push(...statements);
       if (!run && statements.length) break; // enough to know there is work
     }
+    const sale = this.def.salePosting?.sale;
+    if (sale && (run || !out.length)) {
+      const table = tableFor(sale.model);
+      const request = snake(sale.request);
+      // The request fingerprint is stored even when the model hides it.
+      if (!(await this.existingColumns(h, table))?.includes(request)) {
+        const sql = `ALTER TABLE ${q(table)} ADD COLUMN ${q(request)} TEXT`;
+        if (run) await h.query(sql);
+        out.push(sql);
+      }
+    }
     return out;
   }
 
@@ -595,6 +847,82 @@ export class AppRuntime {
     return h.tableExists(t);
   }
 
+  /** A terminal import bind only reads and verifies history, then boot installs its guards. */
+  private async validateWorkbookSaleSeed(
+    tx: Handle,
+    binding: SalePostingDef,
+    seed: WorkbookSaleSeed,
+  ): Promise<void> {
+    const badSeed = () =>
+      new AppError(
+        'The historical sales do not match the verified workbook import.',
+      );
+    const { sourceDigest, sales, lines } = seed;
+    if (
+      typeof sourceDigest !== 'string' ||
+      !/^[0-9a-f]{64}$/.test(sourceDigest) ||
+      !Number.isSafeInteger(sales) ||
+      !Number.isSafeInteger(lines) ||
+      sales < 1 ||
+      lines < sales ||
+      lines >= Number.MAX_SAFE_INTEGER
+    )
+      throw badSeed();
+    const { sale, line } = binding;
+    const lineage = [
+      WORKBOOK_ROW,
+      WORKBOOK_LOOKUP,
+      WORKBOOK_SOURCE_DIGEST,
+      WORKBOOK_SOURCE_SHEET,
+    ]
+      .map((field) => q(snake(field)))
+      .join(', ');
+    const salesRows: Row[] = (
+      await tx.query(
+        `SELECT id, ${q(snake(sale.gross))} AS gross, ${q(snake(sale.request))} AS fingerprint,
+          ${lineage} FROM ${q(tableFor(sale.model, this.def.models[sale.model]))} LIMIT ?`,
+        [sales + 1],
+      )
+    ).rows;
+    const lineRows: Row[] = (
+      await tx.query(
+        `SELECT id, ${q(snake(line.sale))} AS sale_id, ${lineage}
+          FROM ${q(tableFor(line.model, this.def.models[line.model]))} LIMIT ?`,
+        [lines + 1],
+      )
+    ).rows;
+    if (salesRows.length !== sales || lineRows.length !== lines)
+      throw badSeed();
+    for (const rows of [salesRows, lineRows]) {
+      const lookups = new Set<string>();
+      for (const row of rows) {
+        const digest = row[snake(WORKBOOK_SOURCE_DIGEST)];
+        const sheet = row[snake(WORKBOOK_SOURCE_SHEET)];
+        const number = row[snake(WORKBOOK_ROW)];
+        const lookup = JSON.stringify([digest, sheet, number]);
+        if (
+          digest !== sourceDigest ||
+          typeof sheet !== 'string' ||
+          !sheet.trim() ||
+          typeof number !== 'number' ||
+          !Number.isSafeInteger(number) ||
+          number < 1 ||
+          row[snake(WORKBOOK_LOOKUP)] !== lookup ||
+          lookups.has(lookup)
+        )
+          throw badSeed();
+        lookups.add(lookup);
+      }
+    }
+    const saleIds = new Set(salesRows.map((row) => row.id));
+    if (
+      salesRows.some((row) => row.gross === null || row.fingerprint !== null) ||
+      lineRows.some((row) => !saleIds.has(row.sale_id))
+    )
+      throw badSeed();
+    await validateRestoredSales(tx, binding);
+  }
+
   // ---------- migration steps ----------
 
   /** Run one step up or down inside the boot transaction; returns what it did. */
@@ -610,7 +938,49 @@ export class AppRuntime {
     };
     const now = new Date().toISOString();
     const up = m.direction === 'up';
+    const models = new Set<string>();
+    if (
+      step.op === 'loadRecords' ||
+      step.op === 'mergeRecords' ||
+      step.op === 'extractModel'
+    )
+      models.add(step.command.model);
+    if (step.op === 'extractModel') models.add(step.command.into);
+    if (step.op === 'mergeRecords')
+      for (const [name, def] of Object.entries(this.def.models))
+        if (
+          Object.values(def.fields).some(
+            (field) => field.ref === step.command.model,
+          )
+        )
+          models.add(name);
+    if ('table' in step)
+      for (const [name, def] of Object.entries(this.def.models))
+        if (tableFor(name, def) === step.table) models.add(name);
+    await this.lockTransactionMutations(tx, models);
+    await this.guardOpaqueDocumentMutations(tx, models);
+    if (
+      (step.op === 'mergeRecords' || step.op === 'extractModel') &&
+      [...models].some(
+        (model) => transactionLineParents(this.def, model).length,
+      )
+    )
+      throw new EngineError(
+        'Write transaction lines with their exact parent.',
+        'refused',
+      );
     switch (step.op) {
+      case 'appendWorkbookSales':
+        if (this.database.kind !== 'sqlite')
+          throw new AppError(
+            'Workbook sales refresh is available only in a local app.',
+          );
+        await runWorkbookSalesAppend(tx, this.def, step.seed, up);
+        done.push(`-- ${up ? 'append' : 'undo'} workbook sales refresh`);
+        break;
+      case 'initializeWorkbookSalePosting':
+        // Guard installation verifies this marker after schema planning.
+        break;
       case 'mergeRecords':
         if (up) await applyMerge(this.def, tx, step.command, m.version);
         else
@@ -633,7 +1003,19 @@ export class AppRuntime {
         else await undoExtract(this.def, tx, step.command, m.version);
         done.push(`-- ${up ? 'extract' : 'undo extract'} model`);
         break;
-      case 'loadRecords':
+      case 'loadRecords': {
+        const model = step.command.model;
+        const parents = transactionLineParents(this.def, model);
+        const checked = new Set<string>();
+        // The owner-approved structural change runs in the private boot lane.
+        // Ordinary worker calls always keep the initiating actor.
+        const principal = mintSystemPrincipal(this.tenantId);
+        const parentFields = (row: Row | undefined | null) =>
+          row
+            ? Object.fromEntries(
+                parents.map(({ field }) => [field, row[snake(field)]]),
+              )
+            : undefined;
         if (up)
           await applyLoad(
             this.def,
@@ -648,13 +1030,37 @@ export class AppRuntime {
               ? { typeId: await this.personType(tx), ...this.tenantStamp() }
               : this.tenantStamp(),
             step.maxUpdates,
+            parents.length
+              ? (before, data) =>
+                  this.guardTransactionParents(
+                    tx,
+                    parents,
+                    parentFields(before),
+                    data,
+                    checked,
+                    principal,
+                  )
+              : undefined,
           );
         else {
           await assertCanUndoRows(this.def, tx, m.version);
-          await undoRows(this.def, tx, m.version);
+          await undoRows(this.def, tx, m.version, {
+            checkWrite: parents.length
+              ? (_, before, after) =>
+                  this.guardTransactionParents(
+                    tx,
+                    parents,
+                    parentFields(before),
+                    parentFields(after),
+                    checked,
+                    principal,
+                  )
+              : undefined,
+          });
         }
         done.push(`-- ${up ? 'load' : 'undo load'} records`);
         break;
+      }
       case 'calculation': {
         const clearing =
           !!step.from?.calculated && !!step.to && !step.to.calculated;
@@ -1155,10 +1561,14 @@ export class AppRuntime {
   }
 
   /** The generated MCP surface, acting as the running operation's caller (#5188). */
-  private mcp() {
+  private async mcp(db: Handle = this.db) {
     const p = currentOpPrincipal();
+    // Loaded on first use: a worker that never serves MCP never loads it.
+    const { MCPGenerator } = await import(
+      '@happyvertical/smrt-core/generators/mcp'
+    );
     return new MCPGenerator({ name: 'app', version: String(this.version) }, {
-      db: this.db,
+      db,
       tenantId: p.tenantId,
       user: { id: p.userId ?? SYSTEM_USER, roles: [] },
       permissions: this.callerSlugs(p),
@@ -1175,7 +1585,7 @@ export class AppRuntime {
   async tools() {
     const mine = this.toolNames();
     const p = currentOpPrincipal();
-    return (await this.mcp().generateTools()).filter((t) => {
+    return (await (await this.mcp()).generateTools()).filter((t) => {
       if (!mine.has(t.name)) return false;
       const target = toolTarget(this.def, t.name);
       return (
@@ -1186,28 +1596,54 @@ export class AppRuntime {
 
   async callTool(name: string, args: Row) {
     if (!this.toolNames().has(name)) throw new AppError(`unknown tool ${name}`);
-    const writes = !/_(list|get)$/.test(name);
-    const created = Object.entries(this.def.models).find(
-      ([m, md]) => `${classNameFor(m, md).toLowerCase()}_create` === name,
-    );
-    const dispatch = async () => {
+    const target = toolTarget(this.def, name);
+    const writes = !!target && !['list', 'get'].includes(target.action);
+    const created = target?.action === 'create' ? target.model : null;
+    const dispatch = async (db: Handle = this.db) => {
       try {
-        return (await this.mcp().handleToolCall({
+        if (created) await this.caps?.checkAdd({ [created]: 1 }, db);
+        return await (await this.mcp(db)).handleToolCall({
           method: 'tools/call',
           params: { name, arguments: args },
-        } as any)) as any;
+        } as any);
       } finally {
         if (writes) this.caps?.invalidate();
       }
     };
-    // A create's cap check and its write are one locked unit (see AppCaps).
-    const r: any =
-      this.caps && created
-        ? await this.caps.withWriteLock(async () => {
-            await this.caps?.checkAdd({ [created[0]]: 1 }, this.db);
-            return dispatch();
-          }, this.db)
-        : await dispatch();
+    let r: Awaited<ReturnType<typeof dispatch>>;
+    if (
+      writes &&
+      target &&
+      hasTransactionMutationGuard(this.def, target.model)
+    ) {
+      if (['create', 'update', 'delete'].includes(target.action)) {
+        r = await this.generatedDocumentWrite(
+          target.model,
+          dispatch,
+          (result) => !!result.isError,
+          false,
+          (error) => ({
+            isError: true,
+            content: [{ type: 'text', text: error.message }],
+            structuredContent: {
+              error: { code: error.code, message: error.message },
+            },
+          }),
+        );
+      } else {
+        // Named methods use runMethod's own transaction and per-row write
+        // guards. Retain the existing model-level refusal for these actions.
+        await this.tx((tx) =>
+          this.guardOpaqueDocumentMutations(tx, [target.model]),
+        );
+        r = await dispatch();
+      }
+    } else {
+      r =
+        this.caps && created
+          ? await this.caps.withWriteLock(() => dispatch(), this.db)
+          : await dispatch();
+    }
     return {
       content: r.content,
       isError: !!r.isError,
@@ -1237,73 +1673,122 @@ export class AppRuntime {
           refused: string | null;
         }
       | undefined;
-    const api = new APIGenerator(
-      {
-        basePath: '/api',
-        requestMeter: (e: {
-          tenantId: string | null;
-          callerKind: string | null;
-          limited: boolean;
-          refused: string | null;
-        }) => {
-          meter = {
-            tenantId: e.tenantId,
-            callerKind: e.callerKind,
-            limited: e.limited,
-            refused: e.refused,
-          };
-        },
-        resolvePrincipal: () => ({
-          tenantId: caller.tenantId,
-          allowCrossTenant: false,
-          authenticated: caller.authenticated,
-          ...(caller.userId ? { userId: caller.userId } : {}),
-          permissions: this.callerSlugs(caller),
-          callerKind: caller.kind,
-        }),
-      } as any,
-      { db: this.db },
-    );
-    for (const [m, md] of Object.entries(this.def.models))
-      api.registerCollection(
-        routeFor(m, md),
-        (await ObjectRegistry.getCollection(this.qualified(m), {
-          db: this.db,
-        })) as any,
-      );
     const url = req.url.startsWith('/')
       ? `http://app.local${req.url}`
       : req.url;
-    const hasBody =
-      req.body !== undefined && req.method !== 'GET' && req.method !== 'HEAD';
-    const mutates = !['GET', 'HEAD'].includes(req.method.toUpperCase());
-    const dispatch = async () => {
+    const method = req.method.toUpperCase();
+    const mutates = method !== 'GET' && method !== 'HEAD';
+    const request = new Request(url, {
+      method: req.method,
+      headers: { 'content-type': 'application/json' },
+      body: mutates ? req.body : undefined,
+    });
+    // Core strips /api, ignores empty segments, and treats POST with or
+    // without an item segment as create for app models (no custom REST
+    // actions). Use the same collection segment for the guard and row caps.
+    const [route] = new URL(url).pathname
+      .slice('/api'.length)
+      .split('/')
+      .filter(Boolean);
+    const target =
+      mutates &&
+      Object.entries(this.def.models).find(
+        ([model, definition]) => routeFor(model, definition) === route,
+      );
+    const protectedModel =
+      target && hasTransactionMutationGuard(this.def, target[0]);
+    const arrayCount =
+      method === 'POST' && (this.caps || protectedModel)
+        ? this.arrayRestCount(req.body)
+        : undefined;
+    const created =
+      method === 'POST' && target && this.caps
+        ? { model: target[0], k: arrayCount ?? 1 }
+        : null;
+    const dispatch = async (db: Handle = this.db): Promise<Response> => {
       try {
-        return await api.generateHandler()(
-          new Request(url, {
-            method: req.method,
-            headers: { 'content-type': 'application/json' },
-            body: hasBody ? req.body : undefined,
-          }),
+        if (created) {
+          const refused = await this.capRestCheck(created, db);
+          if (refused) return refused;
+        }
+        // Loaded on first use: a worker that never serves REST never loads it.
+        const { APIGenerator } = await import(
+          '@happyvertical/smrt-core/generators/rest'
         );
+        const api = new APIGenerator(
+          {
+            basePath: '/api',
+            requestMeter: (e: {
+              tenantId: string | null;
+              callerKind: string | null;
+              limited: boolean;
+              refused: string | null;
+            }) => {
+              meter = {
+                tenantId: e.tenantId,
+                callerKind: e.callerKind,
+                limited: e.limited,
+                refused: e.refused,
+              };
+            },
+            resolvePrincipal: () => ({
+              tenantId: caller.tenantId,
+              allowCrossTenant: false,
+              authenticated: caller.authenticated,
+              ...(caller.userId ? { userId: caller.userId } : {}),
+              permissions: this.callerSlugs(caller),
+              callerKind: caller.kind,
+            }),
+          } as any,
+          { db },
+        );
+        for (const [m, md] of Object.entries(this.def.models))
+          api.registerCollection(
+            routeFor(m, md),
+            (await ObjectRegistry.getCollection(this.qualified(m), {
+              db,
+            })) as any,
+          );
+        return await api.generateHandler()(request);
       } finally {
         if (mutates) this.caps?.invalidate();
       }
     };
     let r: Response;
-    const created =
-      this.caps && req.method.toUpperCase() === 'POST'
-        ? this.capRestTarget(url, req.body)
-        : null;
-    if (this.caps && created) {
-      // Check and write are one locked unit (see AppCaps.withWriteLock).
-      const out = await this.caps.withWriteLock(async () => {
-        const refused = await this.capRestCheck(created);
-        return refused ?? (await dispatch());
-      }, this.db);
-      if (!(out instanceof Response)) return out;
-      r = out;
-    } else r = await dispatch();
+    if (target && protectedModel) {
+      r = await this.generatedDocumentWrite(
+        target[0],
+        dispatch,
+        (result) => !result.ok,
+        arrayCount !== undefined,
+        (error) => {
+          if (error.code === 'forbidden')
+            meter = {
+              tenantId: null,
+              callerKind: caller.kind,
+              limited: false,
+              refused: 'forbidden',
+            };
+          return new Response(
+            JSON.stringify({ error: error.message, code: error.code }),
+            {
+              status:
+                error.code === 'forbidden'
+                  ? 403
+                  : error.code === 'invalid'
+                    ? 400
+                    : 409,
+              headers: { 'content-type': 'application/json' },
+            },
+          );
+        },
+      );
+    } else {
+      r =
+        this.caps && created
+          ? await this.caps.withWriteLock(() => dispatch(), this.db)
+          : await dispatch();
+    }
     return {
       status: r.status,
       contentType: r.headers.get('content-type') ?? 'application/json',
@@ -1312,33 +1797,19 @@ export class AppRuntime {
     };
   }
 
-  /**
-   * A POST under a model's route that core may treat as a create: both
-   * `/api/<route>` and `/api/<route>/<anything>` (core routes a POST with an
-   * object segment that is no declared action to `handleCreate` too, and an app
-   * model declares none), so every such POST is held to the row caps.
-   */
-  private capRestTarget(url: string, body?: string) {
-    const parts = new URL(url).pathname.split('/').filter(Boolean);
-    if (parts.length < 2) return null;
-    const hit = Object.entries(this.def.models).find(
-      ([m, md]) => routeFor(m, md) === parts[1],
-    );
-    if (!hit) return null;
-    let k = 1;
+  private arrayRestCount(body?: string): number | undefined {
     try {
       const parsed = body ? JSON.parse(body) : null;
-      if (Array.isArray(parsed)) k = parsed.length;
+      if (Array.isArray(parsed)) return parsed.length;
     } catch {
-      // not JSON: the generated handler answers that
+      // The generated handler answers malformed input.
     }
-    return { model: hit[0], k };
   }
 
   /** The cap answer for a refused REST create, or null when it may go on. */
-  private async capRestCheck(t: { model: string; k: number }) {
+  private async capRestCheck(t: { model: string; k: number }, db: Handle) {
     try {
-      await this.caps?.checkAdd({ [t.model]: t.k }, this.db);
+      await this.caps?.checkAdd({ [t.model]: t.k }, db);
     } catch (e) {
       if (!(e instanceof AppLimitError)) throw e;
       return new Response(
@@ -1473,12 +1944,16 @@ export class AppRuntime {
   }
 
   /** Hydrated, visible records for just these ids; core bounds the IN batches. */
-  async listByIds(model: string, ids: string[]): Promise<Row[]> {
+  async listByIds(
+    model: string,
+    ids: string[],
+    db: Handle = this.db,
+  ): Promise<Row[]> {
     if (ids.length > 1000 || ids.some((id) => typeof id !== 'string'))
       throw new AppError('Invalid record ids.');
-    const rows = await (await this.collection(model))
+    const rows = await (await this.collection(model, db))
       .listByIds(ids)
-      .catch((e: unknown) => this.unsafeRead(model, e, this.db));
+      .catch((e: unknown) => this.unsafeRead(model, e, db));
     return rows.map((row) => this.plain(model, row));
   }
 
@@ -1515,6 +1990,7 @@ export class AppRuntime {
     parentField: string,
     parentId: string,
     max: number,
+    db: Handle = this.db,
   ): Promise<{ rows: Row[]; overflow: boolean }> {
     const parent = relatedParentModel(this.def, model, parentField);
     if (!parent)
@@ -1530,15 +2006,15 @@ export class AppRuntime {
       throw new AppError('Invalid parent ID or related-record limit.');
 
     // Distinguish an empty transaction from a missing or invisible parent.
-    await this.get(parent, parentId);
-    const rows = await (await this.collection(model))
+    await this.get(parent, parentId, db);
+    const rows = await (await this.collection(model, db))
       .list({
         where: { [parentField]: parentId },
         orderBy: ['created_at ASC', 'id ASC'],
         limit: max + 1,
         cache: false,
       })
-      .catch((e: unknown) => this.unsafeRead(model, e, this.db));
+      .catch((e: unknown) => this.unsafeRead(model, e, db));
     return {
       rows: rows.slice(0, max).map((row) => this.plain(model, row)),
       overflow: rows.length > max,
@@ -1661,12 +2137,383 @@ export class AppRuntime {
     return out;
   }
 
+  private async guardOpaqueDocumentMutations(
+    tx: Handle,
+    models: Iterable<string>,
+  ) {
+    const protectedModels = [...models].filter(
+      (model) => this.documentBindings(model).length,
+    );
+    if (!protectedModels.length) return;
+    const scope = this.documentScope();
+    await lockDocumentIssuance(tx, scope);
+    await assertDocumentModelsMutable(tx, scope, protectedModels);
+  }
+
+  private async generatedDocumentWrite<T>(
+    model: string,
+    dispatch: (db: Handle) => Promise<T>,
+    failed: (result: T) => boolean,
+    opaque = false,
+    refusalResponse?: (error: EngineError) => T,
+  ): Promise<T> {
+    class RejectedDispatch extends Error {
+      readonly result: T;
+      constructor(result: T) {
+        super('Generated write rejected');
+        this.result = result;
+      }
+    }
+    GlobalInterceptors.register(generatedDocumentInterceptor);
+    try {
+      return await this.documentWrite(async (tx) =>
+        withCallerOwnedDatabaseTransaction(tx, async () => {
+          // Acquire before core loads the record so dispatch cannot save
+          // an earlier parent assignment after the parent changes.
+          await this.lockTransactionMutations(tx, [model]);
+          if (opaque) {
+            await this.guardOpaqueDocumentMutations(tx, [model]);
+            if (transactionLineParents(this.def, model).length)
+              throw new EngineError(
+                'Write transaction lines with their exact parent.',
+                'refused',
+              );
+          }
+          let refusal: unknown;
+          const result = await generatedDocumentMutation.run(
+            async (instance, qualifiedName, saves) => {
+              try {
+                if (
+                  qualifiedName !== this.qualified(model) ||
+                  instance.db !== tx
+                )
+                  throw new EngineError(
+                    'The generated document write escaped its target transaction.',
+                    'refused',
+                  );
+                await this.guardTransactionMutation(
+                  tx,
+                  model,
+                  instance.id ?? undefined,
+                  saves ? (instance as unknown as Row) : undefined,
+                  {
+                    lockHeld: true,
+                    expectsRow: instance.isPersisted || !saves,
+                  },
+                );
+              } catch (error) {
+                refusal = error;
+                if (!(error instanceof EngineError)) throw error;
+                throw new ValidationError(
+                  'Document write refused',
+                  'VALIDATION_DOCUMENT_WRITE',
+                );
+              }
+            },
+            () => dispatch(tx),
+          );
+          // Core catches dispatch exceptions to form a wire response. Re-raise
+          // guard failures and roll back other error responses before returning
+          // their original status and payload.
+          if (refusal !== undefined) {
+            if (
+              refusalResponse &&
+              refusal instanceof EngineError &&
+              !this.documentBindings(model).length
+            )
+              throw new RejectedDispatch(refusalResponse(refusal));
+            throw refusal;
+          }
+          if (failed(result)) throw new RejectedDispatch(result);
+          return result;
+        }),
+      );
+    } catch (error) {
+      if (error instanceof RejectedDispatch) return error.result;
+      throw error;
+    }
+  }
+
+  /** The explicit document bindings are the only source of line ownership. */
+  private documentBindings(model: string) {
+    return (this.def.transactions ?? []).filter(
+      (binding) =>
+        (binding.kind === 'invoice' || binding.kind === 'purchase-order') &&
+        (binding.model === model || binding.lines.model === model),
+    );
+  }
+
+  private transactionNeedsIssuanceLock(model: string): boolean {
+    return (
+      this.documentBindings(model).length > 0 ||
+      transactionLineParents(this.def, model).some(
+        (parent) => this.documentBindings(parent.model).length > 0,
+      )
+    );
+  }
+
+  private async lockTransactionMutations(db: Handle, models: Iterable<string>) {
+    const guarded = [...models].filter((model) =>
+      hasTransactionMutationGuard(this.def, model),
+    );
+    if (!guarded.length) return;
+    // SQLite uses its shared worker writer queue. On PostgreSQL, avoid
+    // row-locking SELECTs, which would require UPDATE access on the parent.
+    // Lock the schema's normal transaction writes before any ledger lock.
+    if (this.database.kind !== 'sqlite')
+      await db.query('SELECT pg_advisory_xact_lock(hashtext(?), hashtext(?))', [
+        'smrt-transaction-mutation',
+        this.database.schema,
+      ]);
+    if (guarded.some((model) => this.transactionNeedsIssuanceLock(model)))
+      await lockDocumentIssuance(db, this.documentScope());
+  }
+
+  private async guardTransactionMutation(
+    db: Handle,
+    model: string,
+    id: string | undefined,
+    data?: Row,
+    options: { lockHeld?: boolean; expectsRow?: boolean } = {},
+  ) {
+    const bindings = this.documentBindings(model);
+    if (!hasTransactionMutationGuard(this.def, model)) return;
+    const scope = this.documentScope();
+    if (!options.lockHeld) await this.lockTransactionMutations(db, [model]);
+    const records = id ? [{ model, recordId: id }] : [];
+    const parents = transactionLineParents(this.def, model);
+    const status = issuedStatusField(this.def, model);
+    const reference = this.documentReferenceInput(model, data);
+    const before =
+      id && (parents.length || (status && data) || reference)
+        ? await (await this.collection<SmrtObject & Row>(model, db)).get(
+            { id },
+            {
+              cache: false,
+            },
+          )
+        : undefined;
+    if (parents.length && options.expectsRow && !before)
+      throw new EngineError(
+        'The transaction line is unavailable.',
+        'not_found',
+      );
+    if (status && data && data[status] !== before?.[status])
+      this.assertWritableDocumentStatus(model, data[status]);
+    await this.guardTransactionParents(db, parents, before, data);
+    if (bindings.length) await assertDocumentRecordsMutable(db, scope, records);
+    const sale = this.def.salePosting?.sale;
+    if (sale?.model === model) {
+      if (id) await this.assertUnpostedSale(db, sale, id);
+      if (
+        data &&
+        (data[sale.gross] != null ||
+          (data[sale.request] != null && data[sale.request] !== ''))
+      )
+        throw new EngineError('Posted sale fields are read-only.', 'refused');
+    }
+    if (
+      reference &&
+      reference.value !== before?.[reference.field] &&
+      (await isReservedDocumentReference(
+        db,
+        scope,
+        reference.kind,
+        reference.value,
+      ))
+    )
+      throw new EngineError(
+        'That document number is already reserved.',
+        'refused',
+      );
+  }
+
+  private async assertUnpostedSale(
+    db: Handle,
+    sale: NonNullable<AppDefinition['salePosting']>['sale'],
+    id: string,
+  ) {
+    const head = await readSaleHead(db, sale, id);
+    if (head && head.gross !== null)
+      throw new EngineError('Posted sale records are read-only.', 'refused');
+  }
+
+  private async guardTransactionParents(
+    db: Handle,
+    parents: ReturnType<typeof transactionLineParents>,
+    before: Row | null | undefined,
+    data: Row | undefined,
+    checked = new Set<string>(),
+    principal = currentOpPrincipal(),
+  ) {
+    if (!parents.length) return;
+    const links = (row: Row | undefined) => {
+      const selected = parents.flatMap((parent) => {
+        const value = row?.[parent.field];
+        if (value == null || value === '') return [];
+        if (!transactionSegment(value))
+          throw new EngineError(
+            'Select a valid transaction parent.',
+            'refused',
+          );
+        return [{ ...parent, id: value }];
+      });
+      if (selected.length !== 1)
+        throw new EngineError(
+          'Select one available transaction parent.',
+          'refused',
+        );
+      return selected;
+    };
+    const previous = before ? links(before) : [];
+    const next = data
+      ? links(
+          Object.fromEntries(
+            parents.map(({ field }) => [
+              field,
+              Object.hasOwn(data, field) ? data[field] : before?.[field],
+            ]),
+          ),
+        )
+      : [];
+    for (const parent of [...previous, ...next]) {
+      const key = JSON.stringify([parent.model, parent.field, parent.id]);
+      if (checked.has(key)) continue;
+      await this.assertEditableTransactionParent(db, parent, principal);
+      checked.add(key);
+    }
+  }
+
+  private async assertEditableTransactionParent(
+    db: Handle,
+    parent: ReturnType<typeof transactionLineParents>[number] & { id: string },
+    principal: EnginePrincipal,
+  ) {
+    if (!holds(principal, slugFor(this.def, parent.model, 'get')))
+      throw new PermissionDeniedError('The transaction parent is unavailable.');
+    // PostgreSQL IDs are UUIDs. Reject invalid inputs consistently before
+    // asking PostgreSQL to compare a UUID column.
+    if (
+      this.database.kind !== 'sqlite' &&
+      !/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(
+        parent.id,
+      )
+    )
+      throw new EngineError(
+        'The transaction parent is unavailable.',
+        'refused',
+      );
+    const row = await (
+      await this.collection<SmrtObject & Row>(parent.model, db)
+    ).get({ id: parent.id }, { cache: false });
+    if (!row || row.id !== parent.id)
+      throw new EngineError(
+        'The transaction parent is unavailable.',
+        'refused',
+      );
+    const sale = this.def.salePosting?.sale;
+    if (sale?.model === parent.model)
+      await this.assertUnpostedSale(db, sale, parent.id);
+    if (this.documentBindings(parent.model).length)
+      await assertDocumentRecordsMutable(db, this.documentScope(), [
+        { model: parent.model, recordId: parent.id },
+      ]);
+    const status = parent.status ? row[parent.status] : undefined;
+    if (
+      typeof status === 'string' &&
+      status.trim() &&
+      status.trim().toLowerCase() !== 'draft'
+    )
+      throw new EngineError(
+        'Only draft documents can change their lines.',
+        'refused',
+      );
+  }
+
+  async checkTransactionParentForCreate(
+    model: string,
+    field: string,
+    id: string,
+  ) {
+    const parents = transactionLineParents(this.def, model);
+    if (
+      !transactionSegment(id) ||
+      !parents.some((parent) => parent.field === field)
+    )
+      throw new EngineError('Select a valid transaction parent.', 'refused');
+    await this.documentWrite((tx) =>
+      this.guardTransactionMutation(tx, model, undefined, { [field]: id }),
+    );
+  }
+
+  async checkTransactionLineParents(model: string, id: string) {
+    if (!transactionLineParents(this.def, model).length)
+      throw new EngineError('The transaction line is unavailable.', 'refused');
+    await this.checkRecordDelete(model, id, true);
+  }
+
+  async checkRecordDelete(model: string, id: string, exact: boolean) {
+    await this.documentWrite(async (tx) => {
+      await this.lockTransactionMutations(tx, [model]);
+      const row = await (await this.collection(model, tx)).get(
+        exact ? { id } : id,
+        { cache: false },
+      );
+      if (!row || !transactionSegment(row.id))
+        throw new EngineError('The record is unavailable.', 'not_found');
+      await this.guardTransactionMutation(tx, model, row.id, undefined, {
+        lockHeld: true,
+        expectsRow: true,
+      });
+    });
+  }
+
+  private documentReferenceInput(model: string, data: Row | undefined) {
+    const binding = transactionBindingFor(this.def, model);
+    if (
+      !data ||
+      !binding ||
+      (binding.kind !== 'invoice' && binding.kind !== 'purchase-order')
+    )
+      return;
+    const field = binding.header.reference;
+    if (!field) return;
+    const definition = this.def.models[model]?.fields[field];
+    if (
+      definition?.type !== 'text' ||
+      definition.hidden ||
+      definition.calculated !== undefined
+    )
+      return;
+    const value = coerceValue(definition, data[field]);
+    if (value.ok && typeof value.value === 'string' && value.value)
+      return { field, kind: binding.kind, value: value.value };
+  }
+
+  private assertWritableDocumentStatus(model: string, value: unknown) {
+    if (
+      issuedStatusField(this.def, model) &&
+      typeof value === 'string' &&
+      value.trim().toLowerCase() === ISSUED_DOCUMENT_STATUS.toLowerCase()
+    )
+      throw new EngineError(
+        'Use Issue document to set its status to Issued.',
+        'refused',
+      );
+  }
+
   async create(
     model: string,
     data: Row,
     opts: { id?: string; refs?: boolean; capChecked?: boolean } = {},
     db: Handle = this.db,
   ): Promise<Row> {
+    if (hasTransactionMutationGuard(this.def, model) && db === this.db)
+      return this.documentWrite(
+        (tx) => this.create(model, data, opts, tx),
+        opts.capChecked,
+      );
+    await this.guardTransactionMutation(db, model, opts.id, data);
     const base = await this.coerce(model, data, true, opts.refs !== false, db);
     if (recipeModelFor(model, this.def.models[model]))
       base.typeId = await this.personType(db);
@@ -1683,13 +2530,15 @@ export class AppRuntime {
     };
     // Check and insert are one locked unit, or two creates with one slot left
     // would both pass the check (see AppCaps.withWriteLock).
+    const cappedInsert = async () => {
+      if (!opts.capChecked)
+        await this.caps?.checkAdd({ [model]: 1 }, db, db !== this.db);
+      return insert();
+    };
     const obj =
-      this.caps && !opts.capChecked
-        ? await this.caps.withWriteLock(async () => {
-            await this.caps?.checkAdd({ [model]: 1 }, db);
-            return insert();
-          }, db)
-        : await insert();
+      this.caps && !opts.capChecked && db === this.db
+        ? await this.caps.withWriteLock(cappedInsert, db)
+        : await cappedInsert();
     return this.get(model, String(obj.id), db);
   }
 
@@ -1713,6 +2562,10 @@ export class AppRuntime {
     if (caller.kind !== 'guest')
       throw new PermissionDeniedError('guestCreate is for guest callers only');
     const md = this.modelDef(model);
+    if (transactionLineParents(this.def, model).length)
+      throw new PermissionDeniedError(
+        'Guest access cannot create transaction lines.',
+      );
     if (md.extends || recipeModelFor(model, md))
       throw new PermissionDeniedError('guest access denied');
     const table = tableFor(model, md);
@@ -1760,6 +2613,8 @@ export class AppRuntime {
           `${fd.label ?? k} is required for ${md.label ?? model}`,
         );
     }
+    const status = issuedStatusField(this.def, model);
+    if (status) this.assertWritableDocumentStatus(model, projected[status]);
     const defaults = guestRowDefaults(qualified);
     for (const [f, fd] of Object.entries(md.fields))
       if (fd.calculated) delete defaults[snake(f)];
@@ -1789,6 +2644,22 @@ export class AppRuntime {
       let inserted = false;
       try {
         await this.tx(async (tx: Handle) => {
+          const reference = this.documentReferenceInput(model, projected);
+          if (reference) {
+            const scope = this.documentScope();
+            await lockDocumentIssuance(tx, scope);
+            // Match other data-dependent guest insert refusals and reveal
+            // no reservation information through the public route.
+            if (
+              await isReservedDocumentReference(
+                tx,
+                scope,
+                reference.kind,
+                reference.value,
+              )
+            )
+              throw new GuestConstraintRollback();
+          }
           let res: { rowCount?: number | null } | undefined;
           try {
             res = await tx.query(sql, params);
@@ -1837,9 +2708,24 @@ export class AppRuntime {
     data: Row,
     db: Handle = this.db,
   ): Promise<Row> {
-    const base = await this.coerce(model, data, false, true, db, id);
-    const obj: any = await (await this.collection(model, db)).get(id);
+    if (hasTransactionMutationGuard(this.def, model) && db === this.db)
+      return this.documentWrite((tx) => this.update(model, id, data, tx));
+    const bound = hasTransactionMutationGuard(this.def, model);
+    if (bound) await this.lockTransactionMutations(db, [model]);
+    const obj = await (await this.collection<SmrtObject & Row>(model, db)).get(
+      id,
+      { cache: false },
+    );
     if (!obj) throw new AppError(`no ${model} ${id}`);
+    if (bound) {
+      if (!transactionSegment(obj.id))
+        throw new AppError('The document record identifier is unavailable.');
+      await this.guardTransactionMutation(db, model, obj.id, data, {
+        lockHeld: true,
+        expectsRow: true,
+      });
+    }
+    const base = await this.coerce(model, data, false, true, db, id);
     for (const [k, v] of Object.entries(base)) obj[k] = v;
     await obj.save().catch((e: unknown) => {
       throw this.named(model, e);
@@ -1847,10 +2733,28 @@ export class AppRuntime {
     return this.get(model, id, db);
   }
 
-  async remove(model: string, id: string, db: Handle = this.db) {
+  async remove(
+    model: string,
+    id: string,
+    db: Handle = this.db,
+  ): Promise<{ deleted: string }> {
+    if (hasTransactionMutationGuard(this.def, model) && db === this.db)
+      return this.documentWrite((tx) => this.remove(model, id, tx));
     const del = async () => {
-      const obj: any = await (await this.collection(model, db)).get(id);
+      const bound = hasTransactionMutationGuard(this.def, model);
+      if (bound) await this.lockTransactionMutations(db, [model]);
+      const obj = await (await this.collection(model, db)).get(id, {
+        cache: false,
+      });
       if (!obj) throw new AppError(`no ${model} ${id}`);
+      if (bound) {
+        if (!transactionSegment(obj.id))
+          throw new AppError('The document record identifier is unavailable.');
+        await this.guardTransactionMutation(db, model, obj.id, undefined, {
+          lockHeld: true,
+          expectsRow: true,
+        });
+      }
       await obj.delete();
       if (db === this.db) this.caps?.noteRemoved(model);
       return { deleted: id };
@@ -1863,36 +2767,97 @@ export class AppRuntime {
 
   /** Create records of a template with their ids (references stay valid). */
   async importRecords(records: Record<string, Row[]>) {
-    for (const model of Object.keys(records)) this.modelDef(model);
-    const body = async () => {
-      let n = 0;
+    const models = Object.keys(records);
+    for (const model of models) this.modelDef(model);
+    const guarded = models.some((model) =>
+      hasTransactionMutationGuard(this.def, model),
+    );
+    const rows = Object.entries(records).flatMap(([model, rows]) =>
+      rows.map((row) => ({ model, row })),
+    );
+    const ordered = guarded ? this.orderTemplateTransactionRows(rows) : rows;
+    const write = async (db: Handle) => {
       await this.caps?.checkAdd(
         Object.fromEntries(
-          Object.entries(records).map(([m, rows]) => [m, rows.length]),
+          Object.entries(records).map(([model, rows]) => [model, rows.length]),
         ),
-        this.db,
+        db,
         true,
       );
       try {
-        for (const [model, rows] of Object.entries(records)) {
-          for (const row of rows) {
-            const { id, createdAt: _c, ...data } = row;
-            for (const [f, fd] of Object.entries(this.fieldsOf(model)))
-              if (fd.calculated) delete data[f];
-            await this.create(model, data, {
+        for (const { model, row } of ordered) {
+          const { id, createdAt: _c, ...data } = row;
+          for (const [field, definition] of Object.entries(
+            this.fieldsOf(model),
+          ))
+            if (definition.calculated) delete data[field];
+          await this.create(
+            model,
+            data,
+            {
               id: typeof id === 'string' ? id : undefined,
               refs: false,
               capChecked: true,
-            });
-            n++;
-          }
+            },
+            db,
+          );
         }
       } finally {
         this.caps?.invalidate();
       }
-      return { records: n };
+      return { records: ordered.length };
     };
-    return this.caps ? this.caps.withWriteLock(body, this.db) : body();
+    if (guarded)
+      return this.documentWrite(async (tx) => {
+        await this.lockTransactionMutations(tx, models);
+        return write(tx);
+      });
+    return this.locked(() => write(this.db));
+  }
+
+  /** A template can list a line before its draft parent. Keep non-bound
+   * references on their existing import path and order exact supplied parents. */
+  private orderTemplateTransactionRows(rows: { model: string; row: Row }[]) {
+    type Entry = (typeof rows)[number];
+    const key = (model: string, id: string) => JSON.stringify([model, id]);
+    const byId = new Map<string, Entry>();
+    for (const entry of rows)
+      if (typeof entry.row.id === 'string')
+        byId.set(key(entry.model, entry.row.id), entry);
+    const children = new Map<Entry, Entry[]>();
+    const ready: Entry[] = [];
+    const byModel = new Map<
+      string,
+      ReturnType<typeof transactionLineParents>
+    >();
+    for (const entry of rows) {
+      let bindings = byModel.get(entry.model);
+      if (!bindings) {
+        bindings = transactionLineParents(this.def, entry.model);
+        byModel.set(entry.model, bindings);
+      }
+      const selected = bindings.filter(({ field }) =>
+        transactionSegment(entry.row[field]),
+      );
+      const parent = selected.length === 1 ? selected[0] : undefined;
+      const parentEntry =
+        parent && byId.get(key(parent.model, String(entry.row[parent.field])));
+      if (parentEntry) {
+        const group = children.get(parentEntry) ?? [];
+        group.push(entry);
+        children.set(parentEntry, group);
+      } else {
+        ready.push(entry);
+      }
+    }
+    for (let index = 0; index < ready.length; index++)
+      for (const child of children.get(ready[index]) ?? []) ready.push(child);
+    if (ready.length !== rows.length)
+      throw new EngineError(
+        'Template transaction parents form a cycle.',
+        'refused',
+      );
+    return ready;
   }
 
   /** Find or create the real `person` ProfileType (the type of every app Profile). */
@@ -1905,6 +2870,425 @@ export class AppRuntime {
     )[0];
     if (found) return String(found.id);
     return String((await types.create({ name: 'Person', slug: 'person' })).id);
+  }
+
+  /** Report only committed sale state and workbook origin, with no private values. */
+  /** The database or each hosted app schema is already app-exclusive, including
+   * its rehearsals and backups. Keep the ledger's namespace stable across swaps. */
+  private documentScope(): DocumentScope {
+    return { tenantId: this.tenantId, appId: 'generated-app' };
+  }
+
+  private async ownerDocumentAccess(
+    db: Handle,
+  ): Promise<DocumentRuntimeAccess> {
+    const principal = currentOpPrincipal();
+    if (
+      principal.kind !== 'user' ||
+      !principal.userId ||
+      !holds(principal, OWNER_SLUG)
+    )
+      throw new PermissionDeniedError(
+        'Only the app owner can prepare or issue a document.',
+      );
+    return {
+      def: this.def,
+      scope: this.documentScope(),
+      actorId: principal.userId,
+      read: {
+        get: (model, id) => this.get(model, id, db),
+        related: (model, field, id, max) =>
+          this.listRelatedExact(model, field, id, max, db),
+        references: (model, ids) => this.listByIds(model, ids, db),
+        postingState: (model, id) => this.getSalePostingState(model, id, db),
+      },
+      list: (model, max) => this.list(model, max, db),
+      create: (model, row) => this.create(model, row, {}, db),
+    };
+  }
+
+  private documentWrite<T>(
+    run: (tx: Handle) => Promise<T>,
+    capsAlreadyLocked = false,
+  ) {
+    const transact = async () => {
+      try {
+        return await (this.database.kind === 'sqlite'
+          ? withEmbeddedWriteTransaction(this.db, true, run)
+          : this.tx(run));
+      } finally {
+        // The caller may have added or removed several rows or rolled back.
+        this.caps?.invalidate();
+      }
+    };
+    return capsAlreadyLocked ? transact() : this.locked(transact);
+  }
+
+  async describeInvoiceDraft(input: InvoiceDraftSelection) {
+    return describeInvoiceDraft(
+      this.db,
+      this.database.kind === 'sqlite' ? 'sqlite' : 'postgres',
+      await this.ownerDocumentAccess(this.db),
+      input,
+    );
+  }
+
+  async createInvoiceDraft(input: CreateInvoiceDraftRequest) {
+    return this.documentWrite(async (tx) =>
+      createInvoiceDraft(
+        tx,
+        this.database.kind === 'sqlite' ? 'sqlite' : 'postgres',
+        await this.ownerDocumentAccess(tx),
+        input,
+      ),
+    );
+  }
+
+  async prepareDocumentIssue(model: string, id: string) {
+    const result = await prepareDocumentIssue(
+      this.db,
+      await this.ownerDocumentAccess(this.db),
+      model,
+      id,
+    );
+    return result?.review ?? null;
+  }
+
+  private async restorePersistedIssuedStatus() {
+    const scope = this.documentScope();
+    if (!(await hasDocumentIssuanceHistory(this.db, scope))) return;
+    const targets = (this.def.transactions ?? []).flatMap((binding) => {
+      if (!isOfficialDocumentBinding(binding)) return [];
+      const field = issuedStatusField(this.def, binding.model);
+      if (!field) return [];
+      return [
+        {
+          model: binding.model,
+          table: tableFor(binding.model, this.modelDef(binding.model)),
+          field,
+        },
+      ];
+    });
+    if (!targets.length) return;
+    await this.documentWrite(async (tx) => {
+      await lockDocumentIssuance(tx, scope);
+      for (const target of targets)
+        await projectIssuedStatus(tx, scope, target, this.reportTenant());
+    });
+  }
+
+  async issueDocument(model: string, id: string, input: DocumentIssueInput) {
+    const table = tableFor(model, this.modelDef(model));
+    const snapshot = await this.documentWrite(async (tx) => {
+      const snapshot = await issueRuntimeDocument(
+        tx,
+        await this.ownerDocumentAccess(tx),
+        model,
+        id,
+        input,
+      );
+      const field = transactionBindingFor(this.def, model)?.header.reference;
+      const definition = field
+        ? this.def.models[model]?.fields[field]
+        : undefined;
+      if (
+        field &&
+        definition?.type === 'text' &&
+        !definition.hidden &&
+        definition.calculated === undefined
+      ) {
+        const column = q(snake(field));
+        // Keep source facts in the issued snapshot and project the official
+        // number to the generated table for ordinary lists and search.
+        await tx.query(
+          `UPDATE ${q(table)} SET ${column} = ? WHERE id = ? AND (${column} IS NULL OR ${column} <> ?)`,
+          [snapshot.officialNumber, id, snapshot.officialNumber],
+        );
+      }
+      const status = issuedStatusField(this.def, model);
+      if (status)
+        await projectIssuedStatus(
+          tx,
+          this.documentScope(),
+          { model, table, field: status },
+          this.reportTenant(),
+          id,
+        );
+      return snapshot;
+    });
+    invalidateCollectionCache(resolveDbCacheKey(this.db), table);
+    return snapshot;
+  }
+
+  /** The record's ACL applies to the official document. Rendering its lines
+   * also needs access to the issued line model, even after a display change. */
+  async previewOfficialDocumentNumber(model: string, id: string) {
+    return previewRuntimeOfficialDocumentNumber(
+      this.db,
+      await this.ownerDocumentAccess(this.db),
+      model,
+      id,
+    );
+  }
+
+  async adoptOfficialDocumentNumber(
+    model: string,
+    id: string,
+    input: OfficialNumberAdoption,
+  ) {
+    return this.documentWrite(async (tx) =>
+      adoptRuntimeOfficialDocumentNumber(
+        tx,
+        await this.ownerDocumentAccess(tx),
+        model,
+        id,
+        input,
+      ),
+    );
+  }
+
+  async hasOfficialHistory() {
+    const dialect = this.database.kind === 'sqlite' ? 'sqlite' : 'postgres';
+    return (
+      (await documentLedgerPresent(this.db, dialect)) &&
+      (await hasDocumentIssuanceHistory(this.db, this.documentScope()))
+    );
+  }
+
+  async lockedDocumentRecords(model: string, ids: string[]) {
+    if (!this.documentBindings(model).length)
+      return { lockedIds: [], issuedIds: [] };
+    return listDocumentRecordLocks(this.db, this.documentScope(), model, ids);
+  }
+
+  /** Visible invoice/PO header labels with the same issued line read gate as detail. */
+  async documentListCounterparties(
+    model: string,
+    ids: string[],
+  ): Promise<DocumentCounterparty[]> {
+    if (
+      !Array.isArray(ids) ||
+      ids.length > 500 ||
+      !ids.every(transactionSegment)
+    )
+      throw new AppError('Select at most 500 valid document ids.');
+    const binding = transactionBindingFor(this.def, model);
+    if (
+      !ids.length ||
+      (binding?.kind !== 'invoice' && binding?.kind !== 'purchase-order')
+    )
+      return [];
+    const dialect = this.database.kind === 'sqlite' ? 'sqlite' : 'postgres';
+    if (!(await documentLedgerPresent(this.db, dialect))) return [];
+    const principal = currentOpPrincipal();
+    const visible = await this.listByIds(model, [...new Set(ids)]);
+    const rows = await readDocumentCounterparties(
+      this.db,
+      dialect,
+      this.documentScope(),
+      { model, modelStamp: tableFor(model, this.modelDef(model)) },
+      visible.map(({ id }) => String(id)),
+    );
+    return rows.flatMap(({ id, label, source, lineModel }) =>
+      source === 'draft' ||
+      (lineModel &&
+        Object.hasOwn(this.def.models, lineModel) &&
+        holds(principal, slugFor(this.def, lineModel, 'list')))
+        ? [{ id, label, source }]
+        : [],
+    );
+  }
+
+  officialBusinessIdentity() {
+    return readOfficialBusinessIdentity(
+      this.db,
+      this.database.kind === 'sqlite' ? 'sqlite' : 'postgres',
+      this.documentScope(),
+    );
+  }
+
+  async officialHistoryState() {
+    return (await this.hasOfficialHistory())
+      ? documentIssuanceState(this.db)
+      : null;
+  }
+
+  async documentRecordState(
+    model: string,
+    id: string,
+  ): Promise<RuntimeDocumentRecordState> {
+    if (!transactionSegment(model) || !transactionSegment(id))
+      throw new AppError('This document is unavailable.');
+    const md = this.modelDef(model);
+    await this.get(model, id);
+    const principal = currentOpPrincipal();
+    const scope = this.documentScope();
+    if (
+      !(await documentLedgerPresent(
+        this.db,
+        this.database.kind === 'sqlite' ? 'sqlite' : 'postgres',
+      ))
+    )
+      return { locked: false, issued: false, document: null };
+    const identity: DocumentIdentity = {
+      model,
+      modelStamp: tableFor(model, md),
+      recordId: id,
+    };
+    const issued = await readIssuedDocument(this.db, scope, identity);
+    const binding = transactionBindingFor(this.def, model);
+    if (issued) {
+      const lineModel = issued.lineModel;
+      const readable =
+        Object.hasOwn(this.def.models, lineModel) &&
+        holds(principal, slugFor(this.def, lineModel, 'list'));
+      const relation =
+        binding?.lines.model === lineModel
+          ? `${lineModel}.${binding.lines.parentField}`
+          : undefined;
+      return {
+        locked: true,
+        issued: true,
+        document: readable ? snapshotDocument(issued, relation) : null,
+      };
+    }
+    const origin = await readDocumentDraftOrigin(this.db, scope, identity);
+    const locked = await isDocumentRecordLocked(this.db, scope, {
+      model,
+      recordId: id,
+    });
+    return {
+      locked,
+      issued: false,
+      document: null,
+      buyer: origin?.counterpartyLabel,
+    };
+  }
+
+  async getSalePostingState(
+    model: string,
+    id: string,
+    db: Handle = this.db,
+  ): Promise<SalePostingState> {
+    const sale = this.def.salePosting?.sale;
+    if (this.database.kind !== 'sqlite' || sale?.model !== model)
+      throw new AppError('Sale posting is unavailable for this model.');
+    if (typeof id !== 'string' || !id || id.length > 200)
+      throw new AppError('A sale id is required.');
+    const head = await readSaleHead(db, sale, id);
+    if (!head) throw new AppError('Sale not found.');
+    if (head.gross === null) return 'draft';
+    if (head.fingerprint !== null) return 'posted';
+
+    // A native sale posted from a draft can also lack a request fingerprint.
+    // Historical sales have protected, verified workbook lineage in addition.
+    const fields = this.def.models[model].fields;
+    if (
+      ![
+        WORKBOOK_LOOKUP,
+        WORKBOOK_SOURCE_DIGEST,
+        WORKBOOK_SOURCE_SHEET,
+        WORKBOOK_ROW,
+      ].every((field) => fields[field]?.hidden)
+    )
+      return 'posted';
+    const [origin] = (
+      await db.query(
+        `SELECT ${q(snake(WORKBOOK_LOOKUP))} AS lookup,
+        ${q(snake(WORKBOOK_SOURCE_DIGEST))} AS digest,
+        ${q(snake(WORKBOOK_SOURCE_SHEET))} AS sheet,
+        ${q(snake(WORKBOOK_ROW))} AS row_number
+        FROM ${q(tableFor(model))} WHERE id = ?`,
+        [id],
+      )
+    ).rows;
+    const { lookup, digest, sheet, row_number: rowNumber } = origin ?? {};
+    return typeof digest === 'string' &&
+      /^[0-9a-f]{64}$/.test(digest) &&
+      typeof sheet === 'string' &&
+      sheet.trim() &&
+      typeof rowNumber === 'number' &&
+      Number.isSafeInteger(rowNumber) &&
+      rowNumber > 0 &&
+      lookup === JSON.stringify([digest, sheet, rowNumber])
+      ? 'historical'
+      : 'posted';
+  }
+
+  /** The worker queue serializes all app calls, including ordinary record edits.
+   * The embedded write transaction also pairs stock and draft writes with the
+   * durable receipt so a validation failure, crash or retry cannot split them. */
+  async postSale(id: unknown, input?: unknown): Promise<SalePostingResult> {
+    if (this.database.kind !== 'sqlite' || !this.def.salePosting)
+      throw new AppError('Sale posting is unavailable for this app.');
+    const binding = this.def.salePosting;
+    const submission =
+      input === undefined ? undefined : parseSaleSubmission(input);
+    const saleId = submission?.id ?? id;
+    if (typeof saleId !== 'string' || !saleId || saleId.length > 200)
+      throw new AppError('A sale id is required.');
+    const { sale, line, stock } = binding;
+    return this.locked(async () => {
+      try {
+        return await withEmbeddedWriteTransaction(this.db, true, async (tx) => {
+          const head = await readSaleHead(tx, sale, saleId);
+          if (submission && head && head.fingerprint !== submission.fingerprint)
+            throw new AppError(
+              'This sale id was already used for different details.',
+            );
+          if (head?.gross !== null && head?.gross !== undefined) {
+            if (!Number.isSafeInteger(head.gross) || head.gross <= 0)
+              throw new AppError('This sale has an invalid posted total.');
+            return { id: saleId, gross: head.gross, alreadyPosted: true };
+          }
+          if (!head && !submission) throw new AppError('Sale not found.');
+          if (submission) {
+            if (head) throw new AppError('This sale id already names a draft.');
+            if (
+              Object.hasOwn(submission.data, sale.gross) ||
+              Object.hasOwn(submission.data, sale.request)
+            )
+              throw new AppError('Posted sale fields are read-only.');
+            await this.caps?.checkAdd(
+              {
+                [sale.model]: 1,
+                [line.model]: submission.lines.length,
+              },
+              tx,
+              true,
+            );
+            await this.create(
+              sale.model,
+              submission.data,
+              { id: saleId, capChecked: true },
+              tx,
+            );
+            for (const item of submission.lines)
+              await this.create(
+                line.model,
+                {
+                  [line.sale]: saleId,
+                  [line.product]: item.product,
+                  [line.quantity]: item.quantity,
+                  [line.unitPrice]: item.unitPrice,
+                },
+                { capChecked: true },
+                tx,
+              );
+          }
+          return postStoredSale(
+            tx,
+            binding,
+            saleId,
+            (product, onHand) =>
+              this.update(stock.model, product, { [stock.onHand]: onHand }, tx),
+            submission?.fingerprint,
+          );
+        });
+      } finally {
+        this.caps?.invalidate();
+      }
+    });
   }
 
   // ---------- methods ----------
@@ -2109,6 +3493,11 @@ export class AppRuntime {
               this.db,
               isEmbeddedDatabase(this.db),
               async (tx: Handle) => {
+                // Take the same locks before the method's table locks.
+                await this.lockTransactionMutations(
+                  tx,
+                  writes.map(({ model }) => model),
+                );
                 // A server has other connections: hold their writes off until this
                 // transaction ends, so the re-read below stays true (the embedded
                 // databases have the one connection already).

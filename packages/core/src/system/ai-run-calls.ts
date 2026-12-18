@@ -156,17 +156,7 @@ export async function restoreAiRunContext(
   };
 }
 
-/** Whether a value is an {@link AiRunContext}. */
-export function isAiRunContext(value: unknown): value is AiRunContext {
-  const context = value as Partial<AiRunContext> | null;
-  return Boolean(
-    context &&
-      typeof context === 'object' &&
-      typeof context.runId === 'string' &&
-      context.db &&
-      typeof (context.db as { query?: unknown }).query === 'function',
-  );
-}
+export { isAiRunContext } from './ai-run-context.js';
 
 /** The usage tags a tracked call carries. */
 export function aiRunCallTags(

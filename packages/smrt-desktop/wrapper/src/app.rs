@@ -12,6 +12,8 @@ use std::thread;
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
+#[cfg(target_os = "macos")]
+use tauri::{webview::PageLoadEvent, Url, WebviewWindow};
 use tauri::{AppHandle, Manager, RunEvent, WindowEvent, Wry};
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 use tauri_plugin_shell::ShellExt;
@@ -40,6 +42,202 @@ const TRAY_ICON: &[u8] = include_bytes!("../icons/32x32.png");
 /// Opt-in debugging switch: log a truncated tail of the child's output when a
 /// start fails. Off by default because a runtime can print one-time secrets.
 const LOG_OUTPUT_ENV: &str = "SMRT_DESKTOP_LOG_SIDECAR_OUTPUT";
+
+#[cfg(target_os = "macos")]
+const PRINT_TRANSACTION: &str = "smrt-desktop:print-transaction";
+
+#[cfg(target_os = "macos")]
+#[derive(Default)]
+enum PrintDocument {
+    #[default]
+    Loading,
+    Committed(Url),
+    Finished(Url),
+}
+
+#[cfg(target_os = "macos")]
+#[derive(Default)]
+struct PrintPreview {
+    ready_port: Option<u16>,
+    document: PrintDocument,
+}
+
+#[cfg(target_os = "macos")]
+impl PrintPreview {
+    fn set_port(&mut self, port: Option<u16>) {
+        self.ready_port = port;
+        self.loading();
+    }
+
+    fn loading(&mut self) {
+        self.document = PrintDocument::Loading;
+    }
+
+    fn committed(&mut self, url: &Url) {
+        self.document = if transaction_print_route(url, self.ready_port) {
+            PrintDocument::Committed(url.clone())
+        } else {
+            PrintDocument::Loading
+        };
+    }
+
+    fn finished(&mut self, url: &Url) {
+        // A late finish after a companion reset must have a matching commit
+        // in the current launch, even when the supervisor reuses the port.
+        self.document = match &self.document {
+            PrintDocument::Committed(committed) if committed == url => {
+                PrintDocument::Finished(url.clone())
+            }
+            _ => PrintDocument::Loading,
+        };
+    }
+
+    fn permits(&self, current: &Url) -> bool {
+        matches!(&self.document, PrintDocument::Finished(url) if url == current)
+    }
+}
+
+#[cfg(target_os = "macos")]
+fn transaction_print_route(url: &Url, ready_port: Option<u16>) -> bool {
+    if url.scheme() != "http"
+        || url.host_str() != Some("127.0.0.1")
+        || ready_port.is_none()
+        || url.port() != ready_port
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.fragment().is_some()
+    {
+        return false;
+    }
+
+    // Keep the generated app's ASCII transaction identifier grammar here. Raw
+    // percent escapes cannot pass as separators or as a second spelling.
+    let valid_segment = |segment: &str| {
+        (1..=128).contains(&segment.len())
+            && segment
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || b"_.:-".contains(&byte))
+    };
+    let mut path = url.path().split('/');
+    match (
+        path.next(),
+        path.next(),
+        path.next(),
+        path.next(),
+        path.next(),
+        path.next(),
+    ) {
+        (Some(""), Some("m"), Some(model), Some(id), Some("print"), None)
+            if id != "new" && valid_segment(model) && valid_segment(id) => {}
+        _ => return false,
+    }
+
+    let mut paper = false;
+    let mut draft = false;
+    if let Some(query) = url.query() {
+        for entry in query.split('&') {
+            match entry {
+                "paper=a4" | "paper=letter" if !paper => paper = true,
+                "draft=invoice" if !draft => draft = true,
+                _ => return false,
+            }
+        }
+    }
+    true
+}
+
+#[cfg(target_os = "macos")]
+struct TransactionPrint {
+    item: MenuItem<Wry>,
+    preview: Mutex<PrintPreview>,
+}
+
+#[cfg(target_os = "macos")]
+impl TransactionPrint {
+    fn install(app: &AppHandle) -> Result<(), Box<dyn std::error::Error>> {
+        // WKWebView's native print operation is available from macOS 11.
+        if objc2_foundation::NSProcessInfo::processInfo()
+            .operatingSystemVersion()
+            .majorVersion
+            < 11
+        {
+            return Ok(());
+        }
+        let menu = app.menu().ok_or("missing native app menu")?;
+        let file = menu
+            .items()?
+            .into_iter()
+            .find_map(|item| {
+                let submenu = item.as_submenu()?;
+                (submenu.text().ok()?.as_str() == "File").then(|| submenu.clone())
+            })
+            .ok_or("missing native File menu")?;
+        let item = MenuItem::with_id(app, PRINT_TRANSACTION, "Print…", false, Some("Cmd+P"))?;
+        file.append(&item)?;
+        app.manage(Self {
+            item,
+            preview: Mutex::default(),
+        });
+        Ok(())
+    }
+
+    fn update(app: &AppHandle, change: impl FnOnce(&mut PrintPreview)) {
+        let Some(print) = app.try_state::<Self>() else {
+            return;
+        };
+        change(&mut locked(&print.preview));
+        Self::refresh_menu(app);
+    }
+
+    fn refresh_menu(app: &AppHandle) {
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            if let Some(print) = handle.try_state::<Self>() {
+                let enabled = print.active_preview(&handle).is_some();
+                let _ = print.item.set_enabled(enabled);
+            }
+        });
+    }
+
+    fn active_preview(&self, app: &AppHandle) -> Option<(WebviewWindow, Url)> {
+        let window = app.get_webview_window(MAIN_WINDOW)?;
+        if !window.is_focused().ok()? || !window.is_visible().ok()? {
+            return None;
+        }
+        let current = window.url().ok()?;
+        locked(&self.preview)
+            .permits(&current)
+            .then_some((window, current))
+    }
+
+    fn on_menu_event(app: &AppHandle, event: &tauri::menu::MenuEvent) {
+        if event.id().as_ref() != PRINT_TRANSACTION {
+            return;
+        }
+        let handle = app.clone();
+        let _ = app.run_on_main_thread(move || {
+            let Some(print) = handle.try_state::<Self>() else {
+                return;
+            };
+            let wrapper = handle.state::<Wrapper>();
+            let Some((window, current)) = print.active_preview(&handle) else {
+                return;
+            };
+            if wrapper.lifecycle() != Lifecycle::Running {
+                return;
+            }
+            let phase = locked(&wrapper.supervisor).as_ref().map(Supervisor::phase);
+            if let Some(Phase::Ready { port, .. }) = phase {
+                // The user invoked the native menu. WebKit prints the current
+                // document in this same main-thread turn; the app server owns
+                // authorization for the rendered records.
+                if transaction_print_route(&current, Some(port)) {
+                    let _ = window.print();
+                }
+            }
+        });
+    }
+}
 
 struct TrayUi {
     tray: TrayIcon<Wry>,
@@ -418,6 +616,13 @@ fn on_phase(
         );
         return;
     }
+    #[cfg(target_os = "macos")]
+    TransactionPrint::update(app, |preview| {
+        preview.set_port(match phase {
+            Phase::Ready { port, .. } => Some(*port),
+            _ => None,
+        });
+    });
     if let Some(documents) = app.try_state::<crate::document_ui::Documents>() {
         *locked(&documents.origin) = match phase {
             Phase::Ready { origin, .. } => origin.parse().ok(),
@@ -567,6 +772,8 @@ fn build_local_window(
     app: &tauri::App,
     main_config: &tauri::utils::config::WindowConfig,
 ) -> Result<(), Box<dyn std::error::Error>> {
+    #[cfg(target_os = "macos")]
+    TransactionPrint::install(app.handle())?;
     let preference = crate::appearance::Preference::from_config(app.config())?;
     let material = crate::appearance::available(preference);
     let mut main_config = main_config.clone();
@@ -595,8 +802,17 @@ fn build_local_window(
     *locked(&app.state::<crate::document_ui::Documents>().action_key) = action_key.clone();
     let popup_app = app.handle().clone();
     let nav_app = app.handle().clone();
-    let main = tauri::WebviewWindowBuilder::from_config(app, &main_config)?
-        .on_page_load(|window, _| crate::appearance::schedule_refresh(window.app_handle()));
+    let main = tauri::WebviewWindowBuilder::from_config(app, &main_config)?.on_page_load(
+        |window, _payload| {
+            #[cfg(target_os = "macos")]
+            TransactionPrint::update(window.app_handle(), |preview| match _payload.event() {
+                // On WKWebView, Started is emitted at navigation commit.
+                PageLoadEvent::Started => preview.committed(_payload.url()),
+                PageLoadEvent::Finished => preview.finished(_payload.url()),
+            });
+            crate::appearance::schedule_refresh(window.app_handle());
+        },
+    );
     let main = if documents_enabled {
         main.initialization_script(
             crate::document_ui::ANCHOR_SCRIPT
@@ -613,30 +829,30 @@ fn build_local_window(
     // path bypasses navigation policy before response-time download callbacks.
     // Trusted main-frame anchors use the guarded native retrieval instead.
     main.on_navigation(move |url| {
-        // Opt-out products retain the original navigation and popup behavior.
-        if !documents_enabled {
-            return true;
-        }
-        if url.scheme() == "smrt-private-document" {
+        if documents_enabled && url.scheme() == "smrt-private-document" {
             crate::document_ui::action(&nav_app, url);
             return false;
         }
-        if url.scheme() == "tauri"
+        // Opt-out products retain the original navigation and popup behavior.
+        let allowed = !documents_enabled
+            || url.scheme() == "tauri"
             || (url.scheme() == "http" && url.host_str() == Some("tauri.localhost"))
-        {
-            return true;
+            || nav_app
+                .state::<crate::document_ui::Documents>()
+                .origin
+                .lock()
+                .unwrap()
+                .as_ref()
+                .is_some_and(|origin| {
+                    url.origin() == origin.origin()
+                        && url.username().is_empty()
+                        && url.password().is_none()
+                });
+        #[cfg(target_os = "macos")]
+        if allowed {
+            TransactionPrint::update(&nav_app, PrintPreview::loading);
         }
-        nav_app
-            .state::<crate::document_ui::Documents>()
-            .origin
-            .lock()
-            .unwrap()
-            .as_ref()
-            .is_some_and(|origin| {
-                url.origin() == origin.origin()
-                    && url.username().is_empty()
-                    && url.password().is_none()
-            })
+        allowed
     })
     .build()?;
     Ok(())
@@ -865,10 +1081,24 @@ pub fn run() {
     if let Some(updater) = updater::native_plugin(context.config()) {
         builder = builder.plugin(updater);
     }
+    #[cfg(target_os = "macos")]
+    {
+        builder = builder
+            .on_menu_event(|app, event| TransactionPrint::on_menu_event(app, &event))
+            .on_web_content_process_terminate(|webview| {
+                if webview.label() == MAIN_WINDOW {
+                    TransactionPrint::update(webview.app_handle(), PrintPreview::loading);
+                }
+            });
+    }
     let app = builder
         .plugin(tauri_plugin_shell::init())
         .setup(move |app| setup(app, cloud))
         .on_window_event(|window, event| {
+            #[cfg(target_os = "macos")]
+            if window.label() == MAIN_WINDOW && matches!(event, WindowEvent::Focused(_)) {
+                TransactionPrint::refresh_menu(window.app_handle());
+            }
             if matches!(
                 event,
                 WindowEvent::ThemeChanged(_) | WindowEvent::Focused(true)
@@ -928,6 +1158,124 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn transaction_print_route_accepts_only_the_preview_contract() {
+        let route = "http://127.0.0.1:40123/m/Farm.Sale:Draft/9831-4_print/print";
+        for suffix in [
+            "",
+            "?paper=a4",
+            "?paper=letter",
+            "?draft=invoice",
+            "?paper=a4&draft=invoice",
+            "?draft=invoice&paper=letter",
+        ] {
+            let url = format!("{route}{suffix}").parse().unwrap();
+            assert!(transaction_print_route(&url, Some(40123)), "{url}");
+        }
+
+        for suffix in [
+            "?",
+            "?paper=legal",
+            "?paper=a4&paper=letter",
+            "?lang=es",
+            "?paper=A4",
+            "?draft=Invoice",
+            "?draft=purchase-order",
+            "?draft=invoice&draft=invoice",
+            "?paper=%61%34",
+            "?paper=a4&",
+            "?paper=a4&launchSecret=test",
+            "?paper=a4;lang=en",
+            "#",
+            "#preview",
+            "/",
+        ] {
+            let url = format!("{route}{suffix}").parse().unwrap();
+            assert!(!transaction_print_route(&url, Some(40123)), "{url}");
+        }
+
+        for url in [
+            "https://127.0.0.1:40123/m/Sales/id/print",
+            "http://127.0.0.2:40123/m/Sales/id/print",
+            "http://127.0.0.1.evil.test:40123/m/Sales/id/print",
+            "http://localhost:40123/m/Sales/id/print",
+            "http://[::1]:40123/m/Sales/id/print",
+            "http://127.0.0.1:40124/m/Sales/id/print",
+            "http://127.0.0.1/m/Sales/id/print",
+            "http://user:password@127.0.0.1:40123/m/Sales/id/print",
+            "http://user@127.0.0.1:40123/m/Sales/id/print",
+            "http://127.0.0.1:40123/m//id/print",
+            "http://127.0.0.1:40123/m/Sales//print",
+            "http://127.0.0.1:40123/m/Sales/id",
+            "http://127.0.0.1:40123/m/Sales/new/print",
+            "http://127.0.0.1:40123/m/Sales/one%2ftwo/print",
+            "http://127.0.0.1:40123/m/Sales/one%5Ctwo/print",
+            "http://127.0.0.1:40123/m/Sales/one%252ftwo/print",
+            "http://127.0.0.1:40123/m/Sales/id/print/extra",
+            "http://127.0.0.1:40123/prefix/m/Sales/id/print",
+        ] {
+            assert!(
+                !transaction_print_route(&url.parse().unwrap(), Some(40123)),
+                "{url}"
+            );
+        }
+        let long_id = "a".repeat(129);
+        let url = format!("http://127.0.0.1:40123/m/Sales/{long_id}/print");
+        assert!(!transaction_print_route(&url.parse().unwrap(), Some(40123)));
+    }
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn transaction_print_readiness_requires_a_current_finished_document() {
+        let mut preview = PrintPreview::default();
+        let a4 = "http://127.0.0.1:40123/m/Sales/id/print?paper=a4"
+            .parse()
+            .unwrap();
+        let letter = "http://127.0.0.1:40123/m/Sales/id/print?paper=letter"
+            .parse()
+            .unwrap();
+        preview.committed(&a4);
+        preview.finished(&a4);
+        assert!(!preview.permits(&a4));
+
+        preview.set_port(Some(40123));
+        preview.finished(&a4);
+        assert!(!preview.permits(&a4));
+        preview.committed(&a4);
+        assert!(!preview.permits(&a4));
+        preview.finished(&a4);
+        assert!(preview.permits(&a4));
+        assert!(!preview.permits(&letter));
+        preview.loading();
+        assert!(!preview.permits(&a4));
+        preview.committed(&letter);
+        preview.finished(&a4);
+        assert!(!preview.permits(&a4));
+        assert!(!preview.permits(&letter));
+        preview.committed(&letter);
+        preview.finished(&letter);
+        assert!(preview.permits(&letter));
+
+        preview.set_port(None);
+        preview.committed(&letter);
+        preview.finished(&letter);
+        assert!(!preview.permits(&letter));
+        preview.set_port(Some(40124));
+        preview.committed(&letter);
+        preview.finished(&letter);
+        assert!(!preview.permits(&letter));
+        preview.set_port(Some(40123));
+        preview.committed(&letter);
+        preview.set_port(None);
+        preview.set_port(Some(40123));
+        preview.finished(&letter);
+        assert!(
+            !preview.permits(&letter),
+            "a reused port still requires a load"
+        );
+    }
 
     /// D7 (owner-confirmed): the data directory and the
     /// log live under `app_local_data_dir`. Tauri's `app_data_dir` is Roaming

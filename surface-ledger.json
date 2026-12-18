@@ -852,6 +852,16 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-app-shell#./worker-bundle-recipe",
+    "issue": 6349,
+    "nearest": [
+      "@happyvertical/smrt-app-shell#./engine",
+      "@happyvertical/smrt-app-shell#./engine/worker"
+    ],
+    "reason": "The esbuild recipe and manifest writer for the split worker bundle, so the package build and a host that bundles the worker from its own locked install tree (the desktop bundler) share one definition. ./engine is the runtime API and must not pull the build-time manifest writer, and ./engine/worker is the compiled worker, not how to bundle it."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-app-shell#./i18n/catalog",
     "issue": 5813,
     "nearest": [
@@ -5244,6 +5254,17 @@
   },
   {
     "kind": "model",
+    "name": "@happyvertical/smrt-app-shell:AppApprovedImport",
+    "issue": 6233,
+    "nearest": [
+      "@happyvertical/smrt-app-shell:AppImport",
+      "@happyvertical/smrt-app-shell:AppDraft",
+      "@happyvertical/smrt-app-shell:AppVersion"
+    ],
+    "reason": "A private receipt of the workbook mapping and exact cards that published. Keeping the receipt separate from AppImport lets workflow progress, recovery and cleanup update staged state independently of the atomic live publication."
+  },
+  {
+    "kind": "model",
     "name": "@happyvertical/smrt-app-shell:AppDraft",
     "grandfathered": true
   },
@@ -5671,7 +5692,9 @@
     "kind": "model",
     "name": "@happyvertical/smrt-commerce:HistoricalSaleSourceRow",
     "issue": 6272,
-    "nearest": ["@happyvertical/smrt-commerce:HistoricalSalesLine"],
+    "nearest": [
+      "@happyvertical/smrt-commerce:HistoricalSalesLine"
+    ],
     "reason": "Claims each historical source row once and retains its exact facts under the reviewed sale. Existing historical sales lines require an issued invoice."
   },
   {
@@ -8702,5 +8725,25 @@
       "@happyvertical/smrt-projects:WorkItem"
     ],
     "reason": "Watchers are independent of assignment and require a tenant-and-work-item membership constraint."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-core#./generators/route-limits",
+    "issue": 6350,
+    "nearest": [
+      "@happyvertical/smrt-core#./generators",
+      "@happyvertical/smrt-core#./http"
+    ],
+    "reason": "The app worker configures the process-wide route limits at construction. Importing configureRouteLimits from the ./generators barrel loads the REST and MCP generators eagerly, defeating their lazy load; this subpath exposes the one limiter hook without them. Re-exports the existing module only."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-core#./app-engine",
+    "issue": 6350,
+    "nearest": [
+      "@happyvertical/smrt-core#.",
+      "@happyvertical/smrt-core#./runtime"
+    ],
+    "reason": "The app-shell app worker needs 16 runtime names (registry, SmrtObject, runtime-model, embedded write queue, guest create, db-error classifier, managed-database declaration). The package root loads every subsystem including manifest generation, the REST/MCP generators and migration planners, which an app worker never uses (about 130 files, 9 MiB heap per worker). ./runtime is the unrelated process-runtime utilities. This leaf re-exports the same bindings from their defining modules and adds no logic."
   }
 ]

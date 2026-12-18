@@ -3,8 +3,12 @@ import type {
   RuntimeReportResult,
   RuntimeReportSpec,
 } from '@happyvertical/smrt-reports/svelte';
+import type {
+  AppExperience,
+  TransactionBinding,
+} from '../../engine/definition.ts';
 // Shapes of the shell's JSON routes (see README.md). Kept as plain types so
-// client code never imports the engine or server modules.
+// client code never loads the engine or server modules.
 
 export type FieldType =
   | 'text'
@@ -46,6 +50,7 @@ export interface ModelInfo {
   extends: string | null;
   fields: Record<string, FieldDef>;
   ownFields: string[];
+  titleField?: string;
   methods: Record<string, MethodInfo>;
 }
 
@@ -138,6 +143,20 @@ export type AppReportResult = Omit<RuntimeReportResult, 'columns'> & {
   })[];
 };
 
+export interface SalePosting {
+  sale: { model: string; gross: string; request: string };
+  line: {
+    model: string;
+    sale: string;
+    product: string;
+    quantity: string;
+    unitPrice: string;
+  };
+  stock: { model: string; onHand: string };
+}
+
+export type { TransactionBinding } from '../../engine/definition.ts';
+
 export interface Description {
   mode: Target;
   draft: DraftInfo | null;
@@ -147,6 +166,11 @@ export interface Description {
   recipes: string[];
   models: Record<string, ModelInfo>;
   reports?: Record<string, ReportDef>;
+  salePosting?: SalePosting;
+  /** The bound stock model has published workbook lineage. */
+  workbookStock?: true;
+  transactions?: TransactionBinding[];
+  experience?: AppExperience;
   pendingApprovals: number;
   /** Set only on a staff member's filtered description (#5197): granted models, no builder detail. */
   staff?: boolean;

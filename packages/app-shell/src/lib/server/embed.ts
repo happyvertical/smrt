@@ -30,3 +30,12 @@ export declare const handler: (
  * `SMRT_APP_SHELL_SHUTDOWN_MS` deadline (default 30 s) plus one second.
  */
 export declare const drain: Drain;
+
+/**
+ * Opt the local desktop owner's account menu into the host-owned
+ * `/_desktop/support` link. Call after importing and before serving requests.
+ * The host serves the destination on the same listener.
+ */
+export declare function enableDesktopSupportMenu(
+  options?: import('./embed-slot.js').DesktopSupportMenuOptions,
+): void;

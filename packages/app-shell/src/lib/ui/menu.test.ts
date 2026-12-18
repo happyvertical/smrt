@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { buildMenu, userMenuItems } from './menu.ts';
-import type { ModelInfo } from './types.ts';
+import { buildMenu, modelNavigation, userMenuItems } from './menu.ts';
+import type { Description, ModelInfo } from './types.ts';
 
 const model = (label: string) => ({ label }) as ModelInfo;
 
@@ -11,6 +11,135 @@ describe('menu', () => {
     });
     expect(items.map((i) => i.label)).toEqual(['Home', 'Chores', 'A B']);
     expect(items[2].href).toBe('/m/A%20B');
+  });
+
+  it('keeps ordinary supporting models and omits internal models from both lists', () => {
+    const description = {
+      models: {
+        Asset: model('Assets'),
+        Service: model('Service'),
+        Contact: model('Contacts'),
+        SaleItem: model('Sale items'),
+        SalesSource: model('Workbook sales source'),
+      },
+      experience: {
+        title: 'Operations',
+        navigation: [
+          { model: 'Contact', visible: true },
+          { model: 'Service', visible: false },
+          { model: 'Missing', visible: true },
+          { model: 'SaleItem', visible: false, internal: true as const },
+          { model: 'SalesSource', visible: false, internal: true as const },
+        ],
+        tasks: [],
+      },
+    };
+    expect(buildMenu(description).map((item) => item.href)).toEqual([
+      '/',
+      '/m/Contact',
+      '/m/Asset',
+    ]);
+    expect(modelNavigation(description).secondary).toEqual(['Service']);
+  });
+
+  it('uses bound transaction, stock, and report icons with readable labels', () => {
+    const items = buildMenu({
+      models: {
+        Ledger: model('Sales'),
+        RackCount: model('Inventory'),
+        Demand: model('Orders'),
+        Payable: model('Invoices'),
+        Supply: model('Purchase orders'),
+      },
+      salePosting: {
+        sale: { model: 'Ledger', gross: 'gross', request: 'request' },
+        stock: { model: 'RackCount', onHand: 'count' },
+        line: {
+          model: 'Entry',
+          sale: 'ledger',
+          product: 'item',
+          quantity: 'quantity',
+          unitPrice: 'price',
+        },
+      },
+      transactions: (
+        [
+          ['Ledger', 'sale'],
+          ['Demand', 'order'],
+          ['Payable', 'invoice'],
+          ['Supply', 'purchase-order'],
+        ] as const
+      ).map(([model, kind]) => ({
+        model,
+        kind,
+        header: {},
+        lines: {
+          model: 'Entry',
+          parentField: 'ledger',
+          subject: 'item',
+          quantity: 'quantity',
+          unitPrice: 'price',
+        },
+      })),
+      reports: {
+        revenue: { label: 'Sales revenue' } as NonNullable<
+          Description['reports']
+        >[string],
+      },
+    });
+    expect(items.map(({ label, icon }) => [label, icon])).toEqual([
+      ['Home', 'home'],
+      ['Sales', 'receipt'],
+      ['Inventory', 'package'],
+      ['Orders', 'shoppingCart'],
+      ['Invoices', 'fileText'],
+      ['Purchase orders', 'clipboard'],
+      ['Reports', 'chart'],
+    ]);
+    expect(items.at(-1)).toMatchObject({ href: '/reports', icon: 'chart' });
+    expect(items.at(-1)?.children).toBeUndefined();
+  });
+
+  it('keeps implicit transaction lines out of the rail while honouring a deliberate browse task', () => {
+    const description = {
+      models: { Sale: model('Sales'), SaleLine: model('Sale lines') },
+      transactions: [
+        {
+          kind: 'sale' as const,
+          model: 'Sale',
+          header: {},
+          lines: {
+            model: 'SaleLine',
+            parentField: 'sale',
+            subject: 'product',
+            quantity: 'qty',
+            unitPrice: 'price',
+          },
+        },
+      ],
+      experience: {
+        title: 'Sales',
+        navigation: [{ model: 'SaleLine', visible: true }],
+        tasks: [],
+      },
+    };
+    expect(modelNavigation(description).primary).toEqual(['Sale']);
+    expect(
+      modelNavigation({
+        ...description,
+        experience: {
+          ...description.experience,
+          tasks: [
+            {
+              id: 'audit-items',
+              kind: 'browse',
+              model: 'SaleLine',
+              label: 'Audit sale items',
+            },
+          ],
+        },
+      }).primary,
+    ).toContain('SaleLine');
   });
 
   it('keeps Approvals and History out of the side menu', () => {

@@ -1,0 +1,524 @@
+import assert from 'node:assert/strict';
+import { mkdtemp, realpath, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import {
+  InventoryLocationCollection,
+  StockRecipe,
+} from '@happyvertical/smrt-inventory';
+import {
+  disableTenancy,
+  enableTenancy,
+  withTenant,
+} from '@happyvertical/smrt-tenancy';
+import type { RequestEvent } from '@sveltejs/kit';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import {
+  type App,
+  application,
+  compileFixture,
+  type Fixture,
+  type Review,
+  selectTemplate,
+  setup,
+  stockApprovalTargets,
+  templateId,
+} from './support/nativeCookbookApp.js';
+
+// The compiled host imports this virtual module; the mock only supplies the
+// artifact the scaffold compiler emitted from the installed packages.
+let generatedNativeProfile: unknown;
+vi.mock('virtual:smrt-cookbook-native-profile', () => ({
+  nativeStockProfile: generatedNativeProfile,
+}));
+
+const levelsPath = '/api/recipes/inventory/stock/levels';
+const toolName = 'inventory_stock_levels';
+const level = '@happyvertical/smrt-inventory:StockLevel';
+const sku = '@happyvertical/smrt-products:Sku';
+const location = '@happyvertical/smrt-inventory:InventoryLocation';
+const heldPermissions = [
+  'stock_levels.read',
+  'skus.read',
+  'inventory_locations.read',
+];
+
+let root: string;
+let fixtureData: Fixture;
+
+beforeAll(async () => {
+  root = await realpath(await mkdtemp(join(tmpdir(), 'smrt-stock-assistant-')));
+  fixtureData = await compileFixture(join(root, 'source'), (profile) => {
+    generatedNativeProfile = profile;
+  });
+});
+
+afterAll(async () => {
+  disableTenancy();
+  await rm(root, { recursive: true, force: true });
+});
+
+interface Stocked {
+  skus: Record<string, string>;
+  locations: Record<string, string>;
+}
+
+/** Approve the market stock cookbook with the named products, then receive the quantities. */
+async function stock(
+  app: App,
+  products: readonly { name: string; unit: string }[],
+  receipts: readonly { product: string; location: string; qty: number }[],
+  extraLocations: readonly string[] = [],
+  approve = true,
+): Promise<Stocked> {
+  await selectTemplate(app, 'fresh');
+  await selectTemplate(app, templateId);
+  const skus: Record<string, string> = {};
+  for (const { name } of products)
+    skus[name] = (
+      await setup<{ skuId: string }>(
+        app,
+        'products.simple',
+        'setupStockProduct',
+        {
+          operationId: `product:${name}`,
+          name,
+        },
+      )
+    ).skuId;
+  const { id: first } = await setup<{ id: string }>(
+    app,
+    StockRecipe.id,
+    'setupLocation',
+    {
+      operationId: 'first-location',
+      name: 'Shed',
+    },
+  );
+  const locations: Record<string, string> = {};
+  locations.Shed = first;
+  enableTenancy();
+  await withTenant({ tenantId: app.owner.tenantId }, async () => {
+    const collection = await InventoryLocationCollection.create({
+      db: await app.runtime().database(),
+    });
+    for (const name of extraLocations)
+      locations[name] = (await collection.create({ code: `loc-${name}`, name }))
+        .id!;
+  });
+  if (!approve) return { skus, locations };
+  const settings = Object.fromEntries(
+    stockApprovalTargets.map(({ recipeId }) => [
+      recipeId,
+      {
+        stock: {
+          locationId: first,
+          skuUnits: Object.fromEntries(
+            products.map(({ name, unit }) => [skus[name], unit]),
+          ),
+        },
+      },
+    ]),
+  );
+  const approvalPath = '/api/recipes/approval';
+  const preview = await app.dataOf<Review>(approvalPath, {
+    action: 'preview',
+    settings,
+  });
+  await app.dataOf(approvalPath, {
+    action: 'approve',
+    settings,
+    revision: preview.revision,
+    digest: preview.digest,
+  });
+  let n = 0;
+  for (const { product, location: where, qty } of receipts)
+    await app.dataOf('/api/recipes/inventory/stock/receive', {
+      operationId: `receipt:${++n}`,
+      skuId: skus[product],
+      locationId: locations[where],
+      qty,
+      sourceType: 'Harvest',
+      sourceId: `harvest-${n}`,
+      effectiveAt: '2026-12-14T15:00:00.000Z',
+    });
+  return { skus, locations };
+}
+
+const localsFor = (app: App, permissions: readonly string[]) => ({
+  user: { id: app.owner.userId },
+  tenantId: app.owner.tenantId,
+  principalKind: 'human',
+  permissions: [...permissions],
+});
+
+async function ownerPermissions(app: App) {
+  // The owner session's real grants, as the signed-in layout carries them.
+  const response = await app.request('/', undefined, true, async (event) =>
+    Response.json({
+      permissions: (event.locals as { permissions?: string[] }).permissions,
+    }),
+  );
+  return ((await response.json()) as { permissions: string[] }).permissions;
+}
+
+async function lookup(app: App, query: Record<string, string>) {
+  const response = await app.request(
+    `${levelsPath}?${new URLSearchParams(query)}`,
+  );
+  return {
+    status: response.status,
+    body: (await response.json()) as Record<string, any>,
+  };
+}
+
+async function snapshot(app: App) {
+  const database = await app.runtime().database();
+  const out: Record<string, unknown> = { state: await app.saved() };
+  for (const table of [
+    'inventory_stock_levels',
+    'inventory_stock_movements',
+    'inventory_stock_operation_receipts',
+    '_smrt_cookbook_workbook_imports',
+    'contracts',
+  ])
+    out[table] = (await database.tableExists?.(table))
+      ? (await database.query(`SELECT * FROM ${table} ORDER BY id`)).rows
+      : null;
+  return JSON.stringify(out);
+}
+
+it('answers authorized stock-level reads exactly as the Stock levels view shows them', async () => {
+  let app: App | undefined;
+  try {
+    app = await application(join(root, 'owner'), fixtureData);
+    // Before approval nothing is offered, and nothing leaks.
+    await selectTemplate(app, 'fresh');
+    expect(
+      (await app.assistantTools()).map((t) => t.definition.name),
+    ).not.toContain(toolName);
+    expect((await lookup(app, { product: 'Carrots' })).status).toBe(404);
+    await app.close();
+    app = await application(join(root, 'owner2'), fixtureData);
+
+    const { skus, locations } = await stock(
+      app,
+      [
+        { name: 'Carrots', unit: 'kg' },
+        { name: 'Carrots (bunched)', unit: 'bunch' },
+        { name: 'Kale', unit: 'kg' },
+      ],
+      [
+        { product: 'Carrots', location: 'Shed', qty: 12.5 },
+        { product: 'Carrots (bunched)', location: 'Shed', qty: 4 },
+        { product: 'Kale', location: 'Shed', qty: 3.25 },
+        { product: 'Kale', location: 'Shed 2', qty: 1.75 },
+      ],
+      ['Shed 2'],
+    );
+    const before = await snapshot(app);
+
+    // The tool is in the assistant's catalog, read-only.
+    const tool = (await app.assistantTools()).find(
+      (t) => t.definition.name === toolName,
+    );
+    expect(tool?.annotations?.readOnlyHint).toBe(true);
+
+    // Exact quantity and unit equal the Stock levels view (same reads, same units).
+    const owner = await ownerPermissions(app);
+    const locals = localsFor(app, owner);
+    const surface = app.surface();
+    assert(surface);
+    const view = await surface.modelPage(level, locals, 1, '');
+    const skuLabels = new Map(
+      (
+        await surface.modelRowsByIds(
+          sku,
+          locals,
+          view.rows.map((r) => String(r.skuId)),
+        )
+      ).map((r) => [r.id, String(r.name)]),
+    );
+    const placeLabels = new Map(
+      (
+        await surface.modelRowsByIds(
+          location,
+          locals,
+          view.rows.map((r) => String(r.locationId)),
+        )
+      ).map((r) => [r.id, String(r.name)]),
+    );
+    const units = await surface.stockUnits(
+      locals,
+      view.rows.map((r) => String(r.skuId)),
+    );
+    const shown = view.rows.map((r) => ({
+      product: skuLabels.get(String(r.skuId)),
+      location: placeLabels.get(String(r.locationId)),
+      state: r.state,
+      qty: Number(r.qty),
+      unit: units.get(String(r.skuId)),
+    }));
+    expect(shown).toHaveLength(4);
+    const kale = await lookup(app, { product: 'kale' });
+    expect(kale.status).toBe(200);
+    expect(kale.body).toMatchObject({
+      status: 'ok',
+      unit: 'kg',
+      totals: { available: 5 },
+    });
+    expect(
+      kale.body.levels.map((l: any) => ({
+        product: kale.body.product.label,
+        location: l.location.label,
+        state: l.state,
+        qty: l.qty,
+        unit: kale.body.unit,
+      })),
+    ).toEqual(
+      expect.arrayContaining(shown.filter((row) => row.product === 'Kale')),
+    );
+    expect(kale.body.levels).toHaveLength(2);
+    const exact = await lookup(app, { product: 'carrots', location: 'shed' });
+    expect(exact.body).toMatchObject({
+      status: 'ok',
+      matched: 'exact',
+      unit: 'kg',
+      totals: { available: 12.5 },
+      levels: [{ location: { label: 'Shed' }, state: 'available', qty: 12.5 }],
+    });
+    expect(shown).toContainEqual({
+      product: 'Carrots',
+      location: 'Shed',
+      state: 'available',
+      qty: 12.5,
+      unit: 'kg',
+    });
+
+    // Ambiguity is returned for the user to resolve, never guessed.
+    const product = await lookup(app, { product: 'carr' });
+    expect(product.body).toMatchObject({
+      status: 'ambiguous',
+      field: 'product',
+      more: false,
+    });
+    expect(product.body.alternatives.map((a: any) => a.id).sort()).toEqual(
+      [skus.Carrots, skus['Carrots (bunched)']].sort(),
+    );
+    const place = await lookup(app, { product: 'kale', location: 'she' });
+    expect(place.body).toMatchObject({
+      status: 'ambiguous',
+      field: 'location',
+    });
+    expect(place.body.alternatives.map((a: any) => a.id).sort()).toEqual(
+      [locations.Shed, locations['Shed 2']].sort(),
+    );
+    expect((await lookup(app, { product: 'leek' })).body).toEqual({
+      status: 'not_found',
+      field: 'product',
+    });
+    expect((await lookup(app, { product: 'kale', unknown: '1' })).status).toBe(
+      400,
+    );
+    expect((await lookup(app, {})).status).toBe(400);
+
+    // A role missing any of the three grants is neither offered nor served.
+    for (const missing of heldPermissions) {
+      const permissions = owner.filter((slug) => slug !== missing);
+      expect(
+        await surface.stockLevels({
+          tenantId: app.owner.tenantId,
+          actor: { type: 'user', id: app.owner.userId },
+          permissions,
+        }),
+      ).toBeNull();
+      const url = new URL(
+        `${levelsPath}?product=kale`,
+        'http://127.0.0.1:4999',
+      );
+      const denied = await surface.rest({
+        url,
+        request: new Request(url),
+        params: { path: 'inventory/stock/levels' },
+        locals: localsFor(app, permissions),
+        cookies: { get: () => undefined, getAll: () => [] },
+      } as unknown as RequestEvent);
+      expect(denied.status).toBe(403);
+      expect(JSON.stringify(await denied.json())).not.toContain(skus.Kale);
+    }
+    // The listed tool is read-only and runs under the held principal.
+    const held = await surface.stockLevels({
+      tenantId: app.owner.tenantId,
+      actor: { type: 'user', id: app.owner.userId },
+      permissions: owner,
+    });
+    assert(held);
+    expect(held.slug).toBe('stock_levels.read');
+    expect(held.tool.effect).toBe('read');
+    expect(
+      await held.tool.handler({
+        principal: { tenantId: app.owner.tenantId },
+        arguments: { product: 'kale' },
+      }),
+    ).toMatchObject({ status: 'ok' });
+    // Another tenant id cannot be borrowed.
+    expect(
+      await surface.stockLevels({
+        tenantId: '00000000-0000-4000-8000-0000000000aa',
+        actor: { type: 'user', id: app.owner.userId },
+        permissions: owner,
+      }),
+    ).toBeNull();
+
+    // No request above wrote anything.
+    expect(await snapshot(app)).toBe(before);
+    // A write method is never served here.
+    expect(
+      (await app.request(levelsPath, { product: 'kale' })).status,
+    ).not.toBe(200);
+    expect(await snapshot(app)).toBe(before);
+
+    // Plugin Mode MCP (app.plugin token) exposes and executes inventory_stock_levels.
+    const host = app.host();
+    const connect = await app.request(
+      '/api/plugin-mode',
+      { action: 'connect', client: 'codex' },
+      true,
+      host.pluginMode,
+    );
+    expect(connect.status, await connect.clone().text()).toBe(200);
+    const { readFile } = await import('node:fs/promises');
+    const pluginConfig = JSON.parse(
+      await readFile(
+        join(app.runtime().applicationStateRoot(), 'plugin-mode/codex.json'),
+        'utf8',
+      ),
+    ) as { token: string };
+    const beforeMcp = await snapshot(app);
+    const mcpRpc = async (body: {
+      method: string;
+      params?: { name?: string; [key: string]: unknown };
+      [key: string]: unknown;
+    }) => {
+      const mcpUrl = new URL('/mcp', 'http://127.0.0.1:4999');
+      const res = await host.mcp({
+        url: mcpUrl,
+        request: new Request(mcpUrl, {
+          method: 'POST',
+          headers: {
+            authorization: `Bearer ${pluginConfig.token}`,
+            'content-type': 'application/json',
+            accept: 'application/json, text/event-stream',
+            'mcp-protocol-version': '2026-07-28',
+            'mcp-method': body.method,
+            ...(body.params?.name ? { 'mcp-name': body.params.name } : {}),
+          },
+          body: JSON.stringify(body),
+        }),
+        params: {},
+        locals: {},
+        cookies: { get: () => undefined, getAll: () => [] },
+        getClientAddress: () => '127.0.0.1',
+        route: { id: null },
+      } as unknown as RequestEvent);
+      expect(res.status, await res.clone().text()).toBe(200);
+      const text = await res.text();
+      const line = text.split('\n').find((entry) => entry.startsWith('data: '));
+      return JSON.parse(line ? line.slice('data: '.length) : text);
+    };
+    const mcpMeta = {
+      'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+      'io.modelcontextprotocol/clientCapabilities': {},
+    };
+    const listedMcp = await mcpRpc({
+      jsonrpc: '2.0',
+      id: 1,
+      method: 'tools/list',
+      params: { _meta: mcpMeta },
+    });
+    expect(
+      listedMcp.result.tools.map((t: { name: string }) => t.name),
+    ).toContain(toolName);
+    const calledMcp = await mcpRpc({
+      jsonrpc: '2.0',
+      id: 2,
+      method: 'tools/call',
+      params: {
+        name: toolName,
+        arguments: { product: 'kale' },
+        _meta: mcpMeta,
+      },
+    });
+    expect(calledMcp.result.isError).not.toBe(true);
+    expect(calledMcp.result.structuredContent).toMatchObject({
+      status: 'ok',
+      unit: 'kg',
+      totals: { available: 5 },
+    });
+    expect(await snapshot(app)).toBe(beforeMcp);
+  } finally {
+    await app?.close();
+    disableTenancy();
+  }
+}, 180000);
+
+it('keeps each tenant to its own stock', async () => {
+  let first: App | undefined;
+  let second: App | undefined;
+  try {
+    first = await application(join(root, 'tenant-a'), fixtureData);
+    const a = await stock(
+      first,
+      [{ name: 'Carrots', unit: 'kg' }],
+      [{ product: 'Carrots', location: 'Shed', qty: 5 }],
+    );
+    const aLookup = (await lookup(first, { product: 'carrots' })).body;
+    expect(aLookup).toMatchObject({ unit: 'kg', totals: { available: 5 } });
+    // One live host per process: close the first tenant before opening the next.
+    await first.close();
+    first = undefined;
+    second = await application(join(root, 'tenant-b'), fixtureData);
+    await stock(
+      second,
+      [{ name: 'Carrots', unit: 'each' }],
+      [{ product: 'Carrots', location: 'Shed', qty: 99 }],
+    );
+    expect((await lookup(second, { product: 'carrots' })).body).toMatchObject({
+      unit: 'each',
+      totals: { available: 99 },
+    });
+    expect((await lookup(second, { skuId: a.skus.Carrots })).body).toEqual({
+      status: 'not_found',
+      field: 'product',
+    });
+    expect(
+      JSON.stringify((await lookup(second, { product: 'carrots' })).body),
+    ).not.toContain(a.skus.Carrots);
+  } finally {
+    await first?.close();
+    await second?.close();
+    disableTenancy();
+  }
+}, 180000);
+
+it('offers nothing before approval', async () => {
+  let app: App | undefined;
+  try {
+    app = await application(join(root, 'unapproved'), fixtureData);
+    await stock(app, [{ name: 'Kale', unit: 'kg' }], [], [], false);
+    expect(
+      (await app.assistantTools()).map((t) => t.definition.name),
+    ).not.toContain(toolName);
+    expect((await lookup(app, { product: 'kale' })).status).toBe(404);
+    expect(
+      await app.surface()?.stockLevels({
+        tenantId: app.owner.tenantId,
+        actor: { type: 'user', id: app.owner.userId },
+        permissions: heldPermissions,
+      }),
+    ).toBeNull();
+  } finally {
+    await app?.close();
+    disableTenancy();
+  }
+}, 180000);

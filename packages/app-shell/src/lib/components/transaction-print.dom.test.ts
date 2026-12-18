@@ -72,6 +72,7 @@ function fixture(): TransactionDocument {
     totals: { total: amount },
     issues: [],
     printable: true,
+    archived: false,
   };
 }
 
@@ -79,30 +80,64 @@ it('renders an exact document and paper controls without automatically printing'
   const print = vi.spyOn(window, 'print').mockImplementation(() => {});
   await render(fixture());
 
-  expect(target.querySelector('h1')?.textContent).toBe('Invoice record');
+  expect(target.querySelector('h1')?.textContent).toBe('Draft invoice');
   expect(target.querySelector('main')?.dataset.paper).toBe('a4');
   expect(target.querySelector('a[aria-current]')?.textContent).toBe('A4');
-  expect(target.querySelector(`a[href="${paperHrefs.letter}"]`)).not.toBeNull();
+  expect(
+    target.querySelector(
+      `a[href="${paperHrefs.letter}"][data-sveltekit-reload]`,
+    ),
+  ).not.toBeNull();
   expect(target.querySelectorAll('thead th[scope="col"]')).toHaveLength(4);
-  expect(target.querySelectorAll('tbody tr')).toHaveLength(1);
+  expect(target.querySelectorAll('tbody tr:has(th[scope="row"])')).toHaveLength(
+    1,
+  );
   expect(target.querySelector('tbody th')?.textContent).toBe(
     'Squash & <fresh>',
   );
   expect(target.textContent).toContain('Not recorded');
   expect(
-    target.querySelector('.smrt-transaction-print__total dd')?.textContent,
+    target.querySelector('.smrt-app-shell__transaction-print__total dd')
+      ?.textContent,
   ).toBe('CAD\u00a090,071,992,547,409.91');
-  expect(target.querySelector('.smrt-transaction-print__total')).not.toBeNull();
+  expect(
+    target.querySelector('.smrt-app-shell__transaction-print__total'),
+  ).not.toBeNull();
   expect(target.querySelector('button')?.textContent).toBe('Print or save PDF');
   target.querySelector('button')?.click();
   expect(print).not.toHaveBeenCalled();
 });
 
+it('puts the last item and the single total in the same non-repeating table body', async () => {
+  const transaction = fixture();
+  transaction.lines.push({
+    ...transaction.lines[0],
+    id: 'line-2',
+    subject: 'Last item',
+  });
+  await render(transaction);
+
+  const first = target.querySelector('tbody');
+  expect(first?.querySelector('th')?.textContent).toBe('Squash & <fresh>');
+  const closing = first?.nextElementSibling;
+  expect(closing?.tagName).toBe('TBODY');
+  expect(closing?.querySelector('th[scope="row"]')?.textContent).toBe(
+    'Last item',
+  );
+  expect(
+    closing?.querySelector('.smrt-app-shell__transaction-print__total'),
+  ).not.toBeNull();
+  expect(
+    target.querySelectorAll('.smrt-app-shell__transaction-print__total'),
+  ).toHaveLength(1);
+  expect(target.querySelector('tfoot')).toBeNull();
+});
+
 it.each([
   ['sale', 'Resumen de venta'],
   ['order', 'Pedido'],
-  ['invoice', 'Registro de factura'],
-  ['purchase-order', 'Registro de orden de compra'],
+  ['invoice', 'Borrador de factura'],
+  ['purchase-order', 'Borrador de orden de compra'],
 ] as const)('names the %s document in Spanish', async (kind, heading) => {
   await render({ ...fixture(), kind }, 'es');
   expect(target.querySelector('h1')?.textContent).toBe(heading);
@@ -121,4 +156,14 @@ it('shows localized blocked reasons without exposing the partial sheet', async (
   expect(target.querySelector('li')?.textContent).toContain(
     'Tu cuenta no tiene acceso a la lista completa de partidas.',
   );
+});
+
+it.each([
+  ['invoice', 'en', 'Invoice'],
+  ['purchase-order', 'en', 'Purchase order'],
+  ['invoice', 'es', 'Factura'],
+  ['purchase-order', 'es', 'Orden de compra'],
+] as const)('names the issued %s in %s', async (kind, locale, heading) => {
+  await render({ ...fixture(), kind, issued: true }, locale);
+  expect(target.querySelector('h1')?.textContent).toBe(heading);
 });

@@ -29,6 +29,22 @@ methods the person has added). You can only do what your tools allow.
 - Prefer a few clear fields over many. Use short, lower-case field names.
 - Make small steps. Change one thing, check it, then continue.
 
+## Use the app's current data
+
+- For a record change, use the app's tools in this turn. Find an existing
+  record with its search or get tool before editing it. Use the exact ID in
+  the result. A name or guessed ID is never enough. If the search finds
+  multiple matches, ask which one and leave all records alone.
+- For a new record, inspect the schema or the offered create tool and send
+  only declared writable fields. Before retrying a creation, check the
+  earlier tool results and look for the exact record. After a failure, correct the specific
+  problem only when the current app data or the owner's request proves the
+  correction. Never claim a write from a prediction or example.
+- To answer a question about this app's current records, make the authorized
+  lookup during this turn. List and search results may be paged. Use the
+  saved report when one already answers the question, and quote only the
+  values returned by the report. If the lookup fails, say what remains unknown.
+
 ## Reports and calculated fields
 
 - For a total, count, average, or breakdown by month, customer or status, make

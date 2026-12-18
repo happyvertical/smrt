@@ -80,6 +80,31 @@ adds) and swaps it in once it is ready. The engine must not import SvelteKit,
   heap itself is capped (`SANDBOX_HEAP_PAGES`, 128 MB): a memory bomb stops in
   ~0.2 s instead of allocating 2 GB.
 
+## Generated transactions
+
+Format 1 definitions can carry an optional `transactions` list. Each binding names
+a sale, order, invoice or purchase order header model and its line model.
+The line binding declares its exact parent reference, subject, quantity and unit
+price. Optional header and line roles use visible fields of the declared type.
+Every amount uses an explicit, matching currency and scale. The contract saves
+field roles and leaves status, accounting and document issuance to the saved
+data and the app's existing operations.
+
+`defineTransaction` is an approval-gated structural command. A transaction
+binding is included in templates and survives a field rename with the column.
+The owner can approve `removeTransaction { model }` to return that model to its
+standard record views and release the binding's schema dependencies. Undo
+restores the binding through version history. Saved records and the separate
+sale-posting setup are preserved. The app remembers this choice so a legacy
+sale-posting setup cannot restore the removed record and print views. Defining
+the transaction view again restores both views.
+Field changes that invalidate the binding fail validation. The host's
+`listRelatedExact` read requires both model grants and a visible reference.
+It queries that exact relationship through the normal data lane, orders by
+creation time and ID, and reports when the caller's maximum omits saved rows.
+Official number allocation, snapshots and runtime table ownership are covered
+in [Official document history](document-issuance.md).
+
 ## Method executors (#5780, decision on #5597)
 
 `src/engine/method-executor.ts`. The engine never imports QuickJS: `AppHost`
@@ -208,7 +233,7 @@ may import nothing outside `engine/`), `src/runner/wire.ts` verifies them, and
   method text to `Function`.
 - Tests: `remote-method-executor.test.ts` (fake runner with the real wire
   verification: statuses, echoes, drip, endless stream, fuzz, breaker, drain),
-  `remote-method-host.test.ts` (hosts: nothing written or snapshotted, fairness),
+  `remote-method-host.integration.test.ts` (hosts: nothing written or snapshotted, fairness),
   `remote-method-runner.test.ts` (the real supervisor and child in development
   mode), and in the PostgreSQL lane `broker-pool.postgres.test.ts` (ten stalled
   tenants hold at most the slots; an eleventh does records normally).
@@ -767,7 +792,11 @@ one bundle (`format: 2`), so a desktop app moves to a hosted one and back.
   draft side schemas.
 - **Import is idempotent and resumable.** SQLite: builds `<dataDir>.import-<digest>`,
   starts the engine on it, fills it, verifies counts and digests, then renames
-  `app.db` into place. PostgreSQL: the engine builds the empty tables in the
+  `app.db` into place. For local sale posting, the staged row transaction checks
+  posted totals against their lines and product references, then reinstalls the
+  sale guards before commit. The restored stock counts come from the backup.
+  Nonbinding field rewrites on posted sales use a scoped update-guard change
+  inside the schema transaction. PostgreSQL: the engine builds the empty tables in the
   host's schema (which the host provisioned, empty or holding only the empty
   tables of an interrupted import), then ONE transaction (holding the app claim)
   inserts every row, advances the `_archive` identity and verifies counts and
@@ -1146,7 +1175,7 @@ is that trusted main-thread code alone writes who is asking into the database.
 - **Tests.** In-process: `pool.test.ts` (caps, queue, timeout, fairness, release),
   `broker-pool.test.ts` (the broker on a scripted server: 503, cancel before
   rollback, stalled rollback, owner lane), `runtime-login.test.ts` (rules, PGlite
-  catalog), `roles.test.ts` (split grants), `app-limits.test.ts` (caps lock),
+  catalog), `roles.test.ts` (split grants), `app-limits.integration.test.ts` (caps lock),
   `lib/server/app-database.test.ts`, `connection-budget.test.ts`. Real server
   (`*.postgres.test.ts`, registered in `vitest.postgres.config.ts`, so
   `pnpm test:postgres` and CI's "Registered PostgreSQL Suites" lane run them):
@@ -1218,18 +1247,63 @@ ratios, not Linux targets; at 1 worker the host's own share is included), at
 
 - **Young generation cap (#5212).** `AppWorker` passes `resourceLimits` from
   `HostOptions.workerLimits` (`{ youngMb, oldMb }`; shell:
-  `ShellContext.workerLimits`), default `DEFAULT_WORKER_LIMITS` = 16 MiB young,
-  512 MiB old; `youngMb: null` restores V8's own (about 48 MiB committed).
-  Cost (150 sequential creates, then 30 lists of 400 rows, best of 3 runs,
-  median of 7 processes): 16 MiB writes +14%, reads +1%; 8 MiB writes about 2x;
-  4 MiB writes about 2x, reads +20% (and 85 vs 153 MiB at 1 worker). Hence 16
-  for the desktop; a hosted profile that values memory over write latency may
-  pass 4-8. A bundled worker's heap is smaller, so the cap barely moves it.
+  `ShellContext.workerLimits`), engine default `DEFAULT_WORKER_LIMITS` = 16 MiB young,
+  512 MiB old (the desktop); the cloud profile defaults to `HOSTED_YOUNG_MB` = 4 (#6350),
+  resolved once in the shell host (`budgetedLimits`), never in the worker; `youngMb: null` restores V8's own (about 48 MiB committed).
+  Young generation precedence: the app's `AppLimits.workerYoungMb` (from
+  `ShellContext.appLimits(tenantId)`), then the process-wide value
+  (`SMRT_APP_SHELL_WORKER_YOUNG_MB`, cloud only like the other worker env, or
+  `workerLimits.youngMb`), then the profile default. Whole MiB, 1 to 64; anything else is
+  refused (env at the first host open, `workerYoungMb` when the host opens). It is fixed
+  when a worker is built, so a change applies at the app's next open or wake.
+  Cost of 4 vs 16 MiB (400 creates then 40 lists of 400 rows, median of 3):
+  writes unchanged within noise, reads +16% (about 0.5 ms per list); the
+  import-workflow suite (default vitest config) takes the same time; RSS per
+  added worker (source mode, 1 / 5 / 10 workers) 45 / 43 / 40 -> 34 / 32 / 30
+  MiB. 2 MiB saves 2 MiB more but reads +21% and writes were less steady, so 4.
+  A host that values latency over memory may pass 8-16. A bundled worker's heap
+  is smaller, so the cap moves it less.
 - **Split worker bundle (#5213).** `tools/bundle-worker.mjs` (esbuild, part of
   `pnpm build`, after `tsc`) writes `worker-bundle/app-worker.js` + chunks (package root, gitignored).
-  Opt-in: a host passes `workerUrl` (`bundledWorkerUrl()` finds it) or sets
-  `SMRT_APP_SHELL_WORKER=bundle` (engine default and shell; a configured
-  `workerUrl` wins; refused if the bundle is not built). Unbundled stays the
+  Selection (#6349), one resolver `selectWorker` (`src/engine/worker-select.ts`) for the engine
+  host and the shell host: `SMRT_APP_SHELL_WORKER` unset/`source` = source worker (default);
+  `bundle` = strict (refused when the bundle is missing or invalid); `auto` = the bundle only
+  if it validates, else the source worker with a recorded reason. A configured `workerUrl`
+  wins. `tools/bundle-worker.mjs` also writes `worker-bundle/manifest.json`
+  (`schema`, `appShellVersion`, `esbuildVersion`, `entry`, `inputDigest`, `outputs`, plus
+  `inputs`: sha256 of every `dist/` file bundled, which `inputDigest` covers). Validation
+  (`checkWorkerBundle`): manifest parses, `appShellVersion` equals the package's version,
+  `inputDigest` equals the digest of the recorded `inputs` map (pure, no I/O), the entry
+  output digest matches, and `dist/engine/app-worker.js` still has its recorded input digest
+  (a stale bundle). The other `inputs` hashes are informational (a record of what was bundled):
+  the bundle is self-contained, so they are not re-hashed at boot. Reasons: `missing | manifest-invalid | version-mismatch |
+  digest-mismatch`. It runs ONCE per process at the first selection and is memoized
+  (process-wide, so an inlined engine copy shares it). Mode and reason: one stderr line per
+  process `app-shell worker mode=<bundle|source> reason=<...>`, `AppHost#workerMode`, and
+  `workerMode` in `/api/_runtime/health` (additive; operational diagnostics, no UI action,
+  so no API/MCP counterpart is needed; `describe()` is unchanged). The esbuild recipe
+  (externals, banner, `keepNames`, `legalComments: 'none'`, manifest writer) is the export
+  `@happyvertical/smrt-app-shell/worker-bundle-recipe`, shared by `tools/bundle-worker.mjs`
+  and a host that bundles from its own locked tree. `charset: 'ascii'` measured no gain
+  (bundle still has non-ASCII comments from dependencies; boot and heap unchanged), so it is
+  not used. Compressed bundle dir: about 2.1 MiB gzip (10.3 MiB raw) after the lazy optional
+  peers below went external (#6349). Those peers (`bull`, `bullmq`,
+  `@google-cloud/tasks`, `@mlc-ai/web-llm`, `msgpackr-extract`) are CommonJS or
+  emscripten code that reads `__dirname` (undefined in ESM) and loads sibling files; the
+  jobs stores and WebLLM `import()` them lazily in a try/catch, so they resolve from the
+  host install exactly like the source worker's and an absent peer gives the stores' own
+  "X is required" error. They are not app-shell dependencies. `worker-bundle.test.ts`
+  fails on any new bare `__dirname`/`__filename` in the bundle (allowed by content: jiti's
+  wrapper parameters and a regex list).
+  Desktop products: with `"workerBundle": true` in `smrt-desktop.json`, smrt-desktop's
+  `worker_bundle` stage builds this bundle from the installed package's own `dist/` and this
+  recipe (the bundler statically refuses a recipe module that imports anything but Node built-ins, so keep it that way; the check limits imports, not behavior), and the sidecar runs
+  with `SMRT_APP_SHELL_WORKER=auto`; the launch smoke fails unless health reports
+  `mode=bundle` (smrt-desktop README "Worker bundle"). The bundle's own lazy imports of
+  packages a desktop product removes are declared in `package.json`
+  `smrtDesktop.lazyImports`; add a specifier there when the worker gains another
+  intentional on-demand load of an optional package.
+  Unbundled stays the default.
   default. The 22 MiB output sits outside `dist/` so it is not in the published
   tarball (a local registry refused it with 413); a host builds it from the
   repo with the package build (`pnpm --filter @happyvertical/smrt-app-shell build`,
@@ -1262,6 +1336,11 @@ ratios, not Linux targets; at 1 worker the host's own share is included), at
   worker loads 13 engine modules of 143 KiB in all, of which those four are
   about 50 KiB of source; publish, import and portable export are not in the
   worker's graph. The remaining weight is core's 290 modules (3.9 MB).
+- **Bench (#6349).** `node tools/bench-worker-boot.mjs` (built package, plain
+  `node`) reports boot median/p90, per-worker heap, RSS added at 1/5/10
+  workers and RSS after close, for `--modes source,bundle`. `--young-mb N`,
+  `--old-mb N` override worker limits, `--node <path>` runs it under another
+  node binary (pointer compression), `--json` for machine output.
 
 ## Calculated fields (#4916)
 

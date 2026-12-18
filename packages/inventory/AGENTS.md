@@ -44,6 +44,23 @@ await service.adjust(skuId, locationId, delta, { sourceType, sourceId });
 
 All methods reject zero / negative / non-finite quantities except `adjust`, which accepts non-zero signed deltas. Negative deltas that would drive a state below zero throw `InsufficientStockError`.
 
+## Stock-level reads (#6293)
+
+`INVENTORY_STOCK_LEVELS_READ` and `resolveStockLevelQuery(reader, input)`
+(`src/stock/levels-read.ts`) let a host answer "how much X is at Y" without
+writes. They are deliberately **not** in `INVENTORY_STOCK_OPERATIONS`: adding an
+operation to the shipped `stock` offer changes every approved tenant's authority
+fingerprint and forces re-approval. The definition is an `effect: 'read'`
+operation under `stock_levels.read`; the host also requires `skus.read` and
+`inventory_locations.read` (`STOCK_LEVEL_READ_PERMISSIONS`) so labels are never
+replaced by raw ids. The host supplies a permission-checked, tenant-scoped
+reader; the resolver imports no stock writer. It returns the exact stored
+quantity, up to ten scoped alternatives (`ambiguous`), `not_found`, or
+`too_many`, and never guesses between candidates. Units are not stored here: the
+host passes the owner-approved stock-binding unit, or `unitConflict` when
+approved bindings disagree. Older hosts without the export simply do not offer
+the lookup.
+
 ## First-use stock location
 
 The native `inventory.stock` surface exposes `setupLocation` under the

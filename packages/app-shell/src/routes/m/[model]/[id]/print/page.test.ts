@@ -1,270 +1,159 @@
-import { afterAll, beforeAll, expect, it } from 'vitest';
-import { App } from '../../../../../lib/objects/App.ts';
-import { getHost } from '../../../../../lib/server/host.ts';
-import type { Principal } from '../../../../../lib/server/owner.ts';
-import { callTool, toolsFor } from '../../../../../lib/server/policy.ts';
-import {
-  applyWaiting,
-  openShell,
-  runAs,
-  type ShellHarness,
-} from '../../../../../lib/server/test-support.ts';
-import { hostOwner } from '../../../../../test/engine-principal.ts';
-import { PUT as grant } from '../../../../api/shell/access/+server.ts';
-import { GET as describeApp } from '../../../../api/shell/describe/+server.ts';
-import { GET as list } from '../../../../api/shell/records/[model]/+server.ts';
-import { GET as get } from '../../../../api/shell/records/[model]/[id]/+server.ts';
-import { load as detail } from '../+page.server.ts';
-import { load } from './+page.server.ts';
+import { error } from '@sveltejs/kit';
+import { beforeEach, expect, it, vi } from 'vitest';
+import type { TransactionDocument } from '#lib/ui/transaction-document.js';
+import { load } from './+page.server.js';
 
-let harness: ShellHarness;
-let order: string;
-let other: string;
-const currency = { type: 'money', money: { currency: 'CAD', scale: 2 } };
+const service = vi.hoisted(() => ({
+  caller: vi.fn(),
+  host: vi.fn(),
+  read: vi.fn(),
+  options: vi.fn(),
+}));
 
-beforeAll(async () => {
-  harness = await openShell();
-  const who = harness.owner;
-  await callTool(who, 'app_definemodel', {
-    name: 'Purchase',
-    fields: {
-      number: { type: 'text' },
-      buyer: { type: 'text' },
-      supplier: { type: 'text' },
-      orderDate: { type: 'date' },
-      total: currency,
-    },
-  });
-  await callTool(who, 'app_definemodel', {
-    name: 'PurchaseLine',
-    fields: {
-      purchase: { type: 'reference', ref: 'Purchase' },
-      item: { type: 'text' },
-      quantity: { type: 'number' },
-      price: currency,
-    },
-  });
-  await callTool(who, 'app_definemodel', {
-    name: 'OrdinarySale',
-    fields: { total: currency },
-  });
-  await applyWaiting(who);
-  const host = await getHost();
-  const owner = hostOwner(host);
-  order = String(
-    (
-      await host.create(owner, 'Purchase', {
-        number: 'PO-001',
-        buyer: 'North Farm',
-        supplier: 'Co-op',
-        orderDate: '2026-12-15',
-        total: 375,
-      })
-    ).id,
-  );
-  other = String((await host.create(owner, 'OrdinarySale', { total: 500 })).id);
-  await host.create(owner, 'PurchaseLine', {
-    purchase: order,
-    item: 'Feed',
-    quantity: 1.5,
-    price: 250,
-  });
+vi.mock('#lib/server/http.js', () => ({
+  assertNativeRecordId: vi.fn(async () => {}),
+  callerOf: service.caller,
+  ident: (value: string) => value,
+  loadError: async (cause: { status: 401 | 403 }) => error(cause.status),
+  nativeText: async () => 'Transaction unavailable.',
+}));
+vi.mock('#lib/server/host.js', () => ({ hostFor: service.host }));
+vi.mock('#lib/server/transactions.js', () => ({
+  readTransactionDocument: service.read,
+}));
+vi.mock('#lib/server/invoice-preparation.js', () => ({
+  readInvoiceDraftOptions: service.options,
+}));
 
-  expect((await toolsFor(who)).map(({ name }) => name)).toContain(
-    'app_definetransaction',
-  );
-  expect(
-    (await toolsFor(harness.member)).map(({ name }) => name),
-  ).not.toContain('app_definetransaction');
-  await callTool(who, 'app_definetransaction', {
-    definition: {
-      kind: 'purchase-order',
-      model: 'Purchase',
-      header: {
-        reference: 'number',
-        organization: 'buyer',
-        counterparty: 'supplier',
-        date: 'orderDate',
-        total: 'total',
-      },
-      lines: {
-        model: 'PurchaseLine',
-        parentField: 'purchase',
-        subject: 'item',
-        quantity: 'quantity',
-        unitPrice: 'price',
-      },
-    },
-  });
-  expect(host.def.transactions).toBeUndefined();
-  await applyWaiting(who);
-});
+const sale = {
+  kind: 'sale',
+  model: 'Sales',
+  id: 'sale-1',
+  title: 'Sale',
+  printable: true,
+  archived: false,
+  postingState: 'posted',
+  header: { counterparty: 'Juniper Farm' },
+  lines: [],
+  totals: { total: { currency: 'CAD', amountMinor: '100', scale: 2 } },
+  issues: [],
+} satisfies TransactionDocument;
 
-afterAll(async () => harness?.close());
+const owner = { kind: 'owner', principal: { id: 'owner-1' } };
+const staff = { kind: 'staff', principal: { id: 'staff-1' } };
+const runtime = { describe: () => ({ models: {} }) };
 
-function request(path: string, who: Principal, body?: object) {
-  const url = new URL(path, 'http://localhost');
+function request(query = '') {
   return {
-    url,
-    request: new Request(
-      url,
-      body && {
-        method: 'PUT',
-        headers: { origin: url.origin, 'content-type': 'application/json' },
-        body: JSON.stringify(body),
-      },
-    ),
-    locals: { user: { id: who.id }, tenantId: who.tenantId },
-    cookies: { get: () => undefined },
+    url: new URL(`http://shell/m/Sales/sale-1/print${query}`),
+    params: { model: 'Sales', id: 'sale-1' },
+    depends: vi.fn(),
+    setHeaders: vi.fn(),
+    parent: async () => ({ i18n: { locale: 'en' } }),
   };
 }
 
-function print(who: Principal, model: string, id: string, search = '') {
-  const path = `/m/${model}/${id}/print${search}`;
-  const setHeaders = (headers: Record<string, string>) =>
-    expect(headers).toEqual({ 'cache-control': 'private, no-store' });
-  return load({
-    ...request(path, who),
-    params: { model, id },
-    setHeaders,
-    depends: () => {},
-    parent: () => ({ i18n: { locale: 'en-CA' } }),
-  } as never);
-}
+beforeEach(() => {
+  vi.resetAllMocks();
+  service.caller.mockResolvedValue(owner);
+  service.host.mockResolvedValue(runtime);
+  service.read.mockResolvedValue(sale);
+});
 
-async function allowRead(model: string) {
-  const result = await grant(
-    request('/api/shell/access', harness.owner, {
-      model,
-      action: 'read',
-      allowed: true,
-    }) as never,
+it('rejects callers without a session before accessing the live host', async () => {
+  service.caller.mockRejectedValue({ status: 401 });
+  const event = request();
+  await expect(load(event as never)).rejects.toMatchObject({ status: 401 });
+  expect(service.host).not.toHaveBeenCalled();
+  expect(service.read).not.toHaveBeenCalled();
+});
+
+it('uses the authenticated staff identity for the read and returns no unsafe projection', async () => {
+  service.caller.mockResolvedValue(staff);
+  service.read.mockResolvedValue({
+    ...sale,
+    printable: false,
+    issues: ['lines-unavailable'],
+  });
+  const event = request('?paper=a4&lang=es');
+  const result = await load(event as never);
+  expect(service.host).toHaveBeenCalledExactlyOnceWith('live');
+  expect(service.read).toHaveBeenCalledExactlyOnceWith(
+    runtime,
+    staff,
+    'Sales',
+    'sale-1',
   );
-  expect(result.status).toBe(200);
-}
+  expect(event.setHeaders).toHaveBeenCalledWith({
+    'cache-control': 'private, no-store',
+  });
+  expect(result).toMatchObject({
+    document: null,
+    issues: ['lines-unavailable'],
+    paper: 'a4',
+    backHref: '/m/Sales/sale-1?lang=es',
+  });
+  expect(JSON.stringify(result)).not.toContain('Juniper Farm');
+});
 
-it('previews an approved purchase order with exact arithmetic, paper links and no record changes', async () => {
-  const host = await getHost();
-  const before = await host.get(hostOwner(host), 'Purchase', order);
-  const result = await print(
-    harness.owner,
-    'Purchase',
-    order,
-    '?lang=es&paper=a4',
+it('preserves the checked list context through print and both paper links', async () => {
+  const origin =
+    '/m/Sales?searchField=buyer&q=Juniper+Farm&sort=date%3Adesc&page=2';
+  const encoded = encodeURIComponent(origin);
+  const result = await load(request(`?lang=es&returnTo=${encoded}`) as never);
+  expect(result).toMatchObject({
+    backHref: `/m/Sales/sale-1?lang=es&returnTo=${encoded}`,
+    paperHrefs: {
+      a4: `/m/Sales/sale-1/print?lang=es&returnTo=${encoded}&paper=a4`,
+      letter: `/m/Sales/sale-1/print?lang=es&returnTo=${encoded}&paper=letter`,
+    },
+  });
+});
+
+it.each([
+  'https://example.test',
+  '/m/Other?sort=date',
+  '/m/Sales/wrong',
+])('discards an unrelated print return %s', async (origin) => {
+  const result = await load(
+    request(`?returnTo=${encodeURIComponent(origin)}`) as never,
   );
   expect(result).toMatchObject({
-    paper: 'a4',
-    document: {
-      kind: 'purchase-order',
-      header: { reference: 'PO-001', date: '2026-12-15' },
-      lines: [
-        { subject: 'Feed', quantity: 1.5, amount: { amountMinor: '375' } },
-      ],
-      totals: { total: { amountMinor: '375', currency: 'CAD', scale: 2 } },
-    },
-    backHref: `/m/Purchase/${order}?lang=es`,
+    backHref: '/m/Sales/sale-1',
     paperHrefs: {
-      letter: `/m/Purchase/${order}/print?lang=es&paper=letter`,
+      a4: '/m/Sales/sale-1/print?paper=a4',
+      letter: '/m/Sales/sale-1/print?paper=letter',
     },
-    issues: [],
-  });
-  expect(await host.get(hostOwner(host), 'Purchase', order)).toEqual(before);
-  expect(
-    (await print(harness.owner, 'Purchase', order, '?paper=unknown'))?.paper,
-  ).toBe('letter');
-  await expect(
-    print(harness.owner, 'OrdinarySale', other),
-  ).rejects.toMatchObject({ status: 404 });
-});
-
-it('keeps a staff print closed until both grants exist and blocks missing totals', async () => {
-  const h = harness;
-  await expect(print(h.member, 'Purchase', order)).rejects.toMatchObject({
-    status: 404,
-  });
-  await allowRead('Purchase');
-  await expect(print(h.member, 'Purchase', order)).resolves.toMatchObject({
-    document: null,
-    issues: expect.arrayContaining(['lines-unavailable']),
-  });
-  await allowRead('PurchaseLine');
-  expect(
-    (await print(h.member, 'Purchase', order))?.document?.lines,
-  ).toHaveLength(1);
-  const host = await getHost();
-  await host.update(hostOwner(host), 'Purchase', order, { total: null });
-  await expect(print(h.owner, 'Purchase', order)).resolves.toMatchObject({
-    document: null,
-    issues: expect.arrayContaining(['total-unavailable']),
   });
 });
 
-it('queues owner-reviewed removal, then keeps the records with the ordinary view', async () => {
-  const { owner, member } = harness;
-  const host = await getHost();
-  const header = await host.get(hostOwner(host), 'Purchase', order);
-  const lines = await host.list(hostOwner(host), 'PurchaseLine');
-  const tool = 'app_removetransaction';
-  expect((await toolsFor(owner)).map(({ name }) => name)).toContain(tool);
-  expect((await toolsFor(member)).map(({ name }) => name)).not.toContain(tool);
-  await expect(callTool(member, tool, { model: 'Purchase' })).rejects.toThrow();
-  await expect(callTool(owner, tool, { model: 1 })).rejects.toThrow(
-    /invalid type/,
-  );
-  await expect(
-    callTool(owner, tool, { model: 'OrdinarySale' }),
-  ).rejects.toThrow(/no transaction view/i);
-  const hidePrice = () =>
-    runAs(owner, () => App.hideField('PurchaseLine', 'price'));
-  await expect(hidePrice()).rejects.toThrow(/visible money/);
-
-  await expect(
-    callTool(owner, tool, { model: 'Purchase' }),
-  ).resolves.toMatchObject({
-    structuredContent: {
-      status: 'change_waiting',
-      cardId: expect.any(String),
-      statements: [],
-      humanSummary: expect.stringMatching(/remove transaction view.*purchase/i),
-    },
-  });
-  expect((await getHost()).def.transactions).toHaveLength(1);
-  await expect(print(owner, 'Purchase', order)).resolves.toBeDefined();
-  await applyWaiting(owner);
-  const after = await getHost();
-  expect(after.def.transactions).toBeUndefined();
-  expect(await after.get(hostOwner(after), 'Purchase', order)).toEqual(header);
-  expect(await after.list(hostOwner(after), 'PurchaseLine')).toEqual(lines);
-  await expect(print(owner, 'Purchase', order)).rejects.toMatchObject({
+it('returns the same 404 for missing records and records outside the caller scope', async () => {
+  service.read.mockResolvedValue(null);
+  await expect(load(request() as never)).rejects.toMatchObject({
     status: 404,
+    body: { message: 'Transaction unavailable.' },
   });
-  const recordPage = await detail({
-    ...request(`/m/Purchase/${order}`, owner),
-    params: { model: 'Purchase', id: order },
-    depends: () => {},
-    parent: async () => ({
-      description: await (
-        await describeApp(request('/api/shell/describe', owner) as never)
-      ).json(),
-    }),
-    fetch: (path: string) => {
-      const event = request(path, owner);
-      const [, , , , model, id] = event.url.pathname.split('/');
-      return id
-        ? get({ ...event, params: { model, id } } as never)
-        : list({ ...event, params: { model } } as never);
-    },
-  } as never);
-  expect(recordPage).toMatchObject({
-    record: { id: order },
-    transaction: null,
-    related: [{ key: 'PurchaseLine.purchase', records: [{ item: 'Feed' }] }],
+});
+
+it('prepares invoice only from an owner-authorized printable sale', async () => {
+  const event = request('?draft=invoice');
+  service.caller.mockResolvedValue(staff);
+  await expect(load(event as never)).rejects.toMatchObject({ status: 404 });
+  expect(service.host).not.toHaveBeenCalled();
+  expect(service.options).not.toHaveBeenCalled();
+
+  service.caller.mockResolvedValue(owner);
+  service.read.mockResolvedValueOnce({ ...sale, postingState: 'draft' });
+  await expect(load(event as never)).rejects.toMatchObject({ status: 404 });
+  expect(service.options).not.toHaveBeenCalled();
+
+  service.options.mockResolvedValue({ invoices: [], template: null });
+  await expect(load(event as never)).resolves.toMatchObject({
+    draftInvoice: { sale, invoices: [], template: null },
   });
-  await expect(hidePrice()).resolves.toMatchObject({
-    status: 'change_waiting',
-  });
-  await applyWaiting(owner);
-  expect((await getHost()).def.models.PurchaseLine.fields.price.hidden).toBe(
-    true,
+  expect(service.options).toHaveBeenCalledExactlyOnceWith(
+    runtime,
+    owner.principal,
+    sale,
   );
 });

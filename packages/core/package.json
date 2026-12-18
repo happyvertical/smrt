@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-core",
-  "version": "0.79.1",
+  "version": "0.79.2",
   "description": "Core SMRT framework for business objects, persistence, and generated REST, CLI, MCP, and AI interfaces",
   "author": "HappyVertical",
   "type": "module",
@@ -75,6 +75,16 @@
       "types": "./dist/generators/mcp.d.ts",
       "import": "./dist/generators/mcp.js",
       "default": "./dist/generators/mcp.js"
+    },
+    "./app-engine": {
+      "types": "./dist/app-engine.d.ts",
+      "import": "./dist/app-engine.js",
+      "default": "./dist/app-engine.js"
+    },
+    "./generators/route-limits": {
+      "types": "./dist/generators/route-limits.d.ts",
+      "import": "./dist/generators/route-limits.js",
+      "default": "./dist/generators/route-limits.js"
     },
     "./mcp-serializer": {
       "types": "./dist/mcp-serializer.d.ts",
@@ -282,6 +292,7 @@
     "test:postgres": "pnpm run test:postgres:real && pnpm run test:postgres:pglite",
     "test:postgres:real": "node scripts/generate-test-manifest.js && NODE_OPTIONS=--trace-deprecation node ../../scripts/run-with-ci-postgres.mjs -- pnpm exec vitest run optional.test.ts",
     "test:postgres:pglite": "pnpm run test:pglite",
+    "test:integration:boot": "node scripts/generate-test-manifest.js && vitest run -c vitest.integration.config.ts",
     "test:integration": "TEST_INTEGRATION=1 vitest run src/__tests__/full-registry-integration.test.ts src/__tests__/manifest-no-leak.test.ts",
     "test:watch": "node scripts/generate-test-manifest.js && vitest",
     "build": "node scripts/generate-manifest.js && vite build && cp -r src/vite-plugin/templates dist/vite-plugin/ && cp -r scripts dist/ && cp src/manifest/static-manifest.json dist/manifest.json && cp src/manifest/smrt-knowledge.json dist/smrt-knowledge.json && cp src/cookbook/v1.schema.json dist/cookbook/v1.schema.json",

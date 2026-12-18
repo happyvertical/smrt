@@ -244,6 +244,8 @@
     "--smrt-admin-shell-block-size",
     "--smrt-admin-shell-left-rail-padding",
     "--smrt-admin-shell-left-rail-padding-collapsed",
+    "--smrt-admin-shell-phone-bar-track",
+    "--smrt-admin-shell-phone-top-size",
     "--smrt-admin-shell-scrollbar-thumb",
     "--smrt-admin-shell-scrollbar-thumb-hover",
     "--smrt-admin-shell-scrollbar-track",

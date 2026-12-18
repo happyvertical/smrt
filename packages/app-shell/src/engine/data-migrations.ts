@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import {
   ObjectRegistry,
   withCallerOwnedDatabaseTransaction,
-} from '@happyvertical/smrt-core';
+} from '@happyvertical/smrt-core/app-engine';
 import { dialectOf, tableColumns } from './db/index.ts';
 import {
   type AppDefinition,
@@ -449,6 +449,7 @@ export async function applyLoad(
   seed: string,
   defaults: Row = {},
   maxUpdates?: number,
+  checkWrite?: (before: Row | undefined, data: Row) => Promise<void>,
 ) {
   const { preview, writes, columns, journalBytes } = await prepareLoad(
     def,
@@ -467,6 +468,12 @@ export async function applyLoad(
     ...write,
     id: write.id ?? replayId(seed, String(write.index)),
   }));
+  if (checkWrite)
+    for (const write of prepared)
+      await checkWrite(
+        write.before,
+        write.before ? write.data : { ...defaults, ...write.data },
+      );
   const inserted = prepared.filter((w) => !w.before).map((w) => w.id);
   for (let offset = 0; offset < inserted.length; offset += 500) {
     const ids = inserted.slice(offset, offset + 500);
@@ -606,6 +613,11 @@ export async function undoRows(
   options: {
     skipDeletedReferrers?: { model: string; keep: string };
     previewOnly?: boolean;
+    checkWrite?: (
+      model: string,
+      before: Row | undefined,
+      after: Row | null,
+    ) => Promise<void>;
   } = {},
 ) {
   const entries = (
@@ -761,6 +773,17 @@ export async function undoRows(
       `Cannot undo: ${conflictCount} ${conflictCount === 1 ? 'record needs' : 'records need'} attention. ${conflicts.join('; ')}${conflictCount > conflicts.length ? `; ${conflictCount - conflicts.length} more records` : ''}`,
     );
   if (options.previewOnly) return { skipped: skipped.size };
+  if (options.checkWrite)
+    for (const entry of entries) {
+      const model = String(entry.tbl);
+      const id = String(entry.record_id);
+      if (skipped.has(`${model}:${id}`)) continue;
+      await options.checkWrite(
+        model,
+        current.get(model)?.get(id),
+        JSON.parse(String(entry.value)) as Row | null,
+      );
+    }
   const removals = new Map<string, unknown[]>();
   let tenant: string | null | undefined;
   const generatedByTable = new Map<string, Set<string>>();

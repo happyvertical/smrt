@@ -1,6 +1,8 @@
 // Test helpers for the assistant suites: a scripted stub model (nothing here
 // reaches a network) and a driver that runs one turn and collects its events.
+
 import type { TurnEvent, TurnStop } from '../../assistant/events.ts';
+import type { AssistantThread } from '../../objects/AssistantThread.ts';
 import type { Principal } from '../owner.ts';
 import type { holdForUser } from './hold.ts';
 import type {
@@ -43,6 +45,7 @@ export function scripted(steps: Step[]) {
 
 export async function drive(options: {
   principal: Principal;
+  thread?: AssistantThread;
   model: AssistantModel;
   text?: string;
   limits?: Partial<TurnLimits>;
@@ -50,7 +53,8 @@ export async function drive(options: {
   hold?: typeof holdForUser;
   onEvent?: (event: TurnEvent) => void;
 }): Promise<{ events: TurnEvent[]; stop: TurnStop; threadId: string }> {
-  const thread = await createThread(options.principal.id, 'test');
+  const thread =
+    options.thread ?? (await createThread(options.principal.id, 'test'));
   const events: TurnEvent[] = [];
   const stop = await runTurn({
     principal: options.principal,

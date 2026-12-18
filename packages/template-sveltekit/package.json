@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-template-sveltekit",
-  "version": "0.79.1",
+  "version": "0.79.2",
   "description": "Minimal SvelteKit project template with s-m-r-t framework integration",
   "type": "module",
   "main": "index.js",
@@ -127,6 +127,7 @@
     "prepack": "node ../../scripts/prepack-package.js",
     "build": "tsc -p tsconfig.catalog.json && tsc -p tsconfig.host.json && pnpm run typecheck && node --check index.js",
     "test": "vitest run && vitest run -c vitest.dom.config.ts",
+    "test:integration": "vitest run -c vitest.integration.config.ts",
     "test:e2e": "pnpm exec playwright test --config playwright.config.ts",
     "test:m5": "node ../../scripts/run-with-ci-postgres.mjs -- node e2e/support/gate.mjs",
     "test:m5:part": "node e2e/support/gate.mjs part",

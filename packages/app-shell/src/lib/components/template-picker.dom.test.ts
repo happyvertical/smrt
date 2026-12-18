@@ -75,12 +75,15 @@ const shipped = () =>
 
 it('shows the shipped invoice relationship with display labels and translates the sentence', async () => {
   const { onadd, store } = await render(shipped());
-  button('Customers and invoices').click();
+  button('Customers and invoices (USD)').click();
   await tick();
 
   const invoices = model('Invoices');
   expect(invoices?.textContent).toContain('Invoice number');
   expect(invoices?.textContent).toContain('Customer links to Customers.');
+  expect(model('Invoice lines')?.textContent).toContain(
+    'Invoice links to Invoices.',
+  );
   expect(model('Customers')?.textContent).not.toContain('links to');
   expect(onadd).not.toHaveBeenCalled();
 

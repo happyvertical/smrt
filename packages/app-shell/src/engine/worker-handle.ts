@@ -52,7 +52,7 @@ export class AppCallError extends Error {
   readonly stale: boolean;
   /** Set when the worker refused the caller (#5188). */
   readonly code?: 'unauthorized' | 'forbidden';
-  /** A cap refusal's details (`code: 'app_limit'` and the numbers), else undefined. */
+  /** Allowlisted context for cap and invoice draft refusals. */
   readonly details?: Record<string, unknown>;
   constructor(
     message: string,
@@ -180,13 +180,19 @@ export interface ConnectionBudget {
 }
 
 /**
- * The default: the desktop keeps a roomy nursery so large lists and bulk
- * writes do not scavenge often. Hosted profiles may pass a smaller one.
+ * The engine default (and the desktop's): a 16 MiB nursery. The hosted shell
+ * applies {@link HOSTED_YOUNG_MB} instead (#6350: about 11 MiB less RSS per
+ * worker, list reads about 16% slower).
  */
 export const DEFAULT_WORKER_LIMITS = {
   youngMb: 16,
   oldMb: WORKER_HEAP_MB,
 } as const satisfies WorkerLimits;
+
+/** The cloud profile's young generation default (MiB), resolved once by the shell host. */
+export const HOSTED_YOUNG_MB = 4;
+/** Largest young generation a host or an app may ask for (MiB). */
+export const MAX_YOUNG_MB = 64;
 
 /** Node's `resourceLimits` for a {@link WorkerLimits} (unset fields use the defaults). */
 export function resourceLimitsFor(limits: WorkerLimits = {}) {
@@ -203,6 +209,10 @@ export function resourceLimitsFor(limits: WorkerLimits = {}) {
       throw new RangeError(
         `worker limit ${name} must be a whole ms, 1 or more`,
       );
+  if (young != null && young > MAX_YOUNG_MB)
+    throw new RangeError(
+      `worker limit youngMb must be a whole MiB, 1 to ${MAX_YOUNG_MB}`,
+    );
   for (const [name, v] of [
     ['youngMb', young],
     ['oldMb', limits.oldMb],
@@ -219,6 +229,8 @@ export function resourceLimitsFor(limits: WorkerLimits = {}) {
 
 export class AppWorker {
   readonly version: number;
+  /** The definition this worker booted with. */
+  readonly def: AppDefinition;
   /** The tenant of the app this worker runs: a call for another is refused (#5188). */
   readonly tenantId: string;
   private worker: Worker;
@@ -306,6 +318,7 @@ export class AppWorker {
     },
   ) {
     this.version = init.version;
+    this.def = init.def;
     this.tenantId = tenantFor(init.tenantId, init.database?.kind);
     const {
       limits,
@@ -544,7 +557,11 @@ export class AppWorker {
           r.error,
           r.user,
           r.stale === true,
-          r.limit ? limitDetails(r.limit) : undefined,
+          r.limit
+            ? limitDetails(r.limit)
+            : r.draftOriginRemoved
+              ? { reason: 'invoice-origin-removed' }
+              : undefined,
           r.code,
         ),
       );

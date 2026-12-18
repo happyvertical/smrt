@@ -1,20 +1,35 @@
+import type { BusinessSettingsPatch } from './business-settings.ts';
 import type { LoadRecordsCommand } from './data-migrations.ts';
 // Builder operations are commands. `plan` says what one would do without
 // changing anything; `execute` applies it. Risky commands are refused unless
 // the caller passes `approved: true`: the lowest-layer enforcement of the
 // approval gate (a preview only advises).
-import type { AppDefinition, FieldDef, MethodDef, Step } from './definition.ts';
+import type {
+  AppDefinition,
+  AppExperience,
+  FieldDef,
+  MethodDef,
+  SalePostingDef,
+  Step,
+  TransactionBinding,
+} from './definition.ts';
 import type { ExtractModelCommand } from './extract-model.ts';
 import type { MergeRecordsCommand } from './merge-records.ts';
 import type { ReportDef } from './reports.ts';
-import type { TransactionBinding } from './transaction-document.ts';
 
 export type Command =
   | MergeRecordsCommand
   | ExtractModelCommand
   | LoadRecordsCommand
+  | { type: 'defineSalePosting'; definition: SalePostingDef }
   | { type: 'defineTransaction'; definition: TransactionBinding }
   | { type: 'removeTransaction'; model: string }
+  | { type: 'setAppExperience'; experience: AppExperience }
+  | {
+      type: 'setBusinessSettings';
+      expectedRevision: number;
+      patch: BusinessSettingsPatch;
+    }
   | { type: 'defineReport'; name: string; definition: ReportDef }
   | { type: 'renameReport'; from: string; to: string }
   | { type: 'removeReport'; name: string }
@@ -86,8 +101,8 @@ export interface Template {
 
 /**
  * Commands that must be approved. `importTemplate` is risky only when the
- * template carries method code or transaction bindings (see
- * {@link isRiskyCommand}). `undo` is risky only when the stored version being undone has a `convertColumn` step, which
+ * template carries method code or transaction bindings (see {@link isRiskyCommand}); `undo` is risky
+ * only when the stored version being undone has a `convertColumn` step, which
  * the host decides from the stored version (never from the caller), so it is
  * not in this set.
  */
@@ -95,6 +110,7 @@ export const RISKY_COMMANDS: ReadonlySet<CommandType> = new Set<CommandType>([
   'addMethod',
   'defineTransaction',
   'removeTransaction',
+  'setBusinessSettings',
   'removeField',
   'removeModel',
   'extractModel',
@@ -141,8 +157,11 @@ export function isRiskyCommand(cmd: Command): boolean {
  * deciding which side it is on.
  */
 export const STRUCTURAL_COMMANDS: Readonly<Record<CommandType, boolean>> = {
+  defineSalePosting: true,
   defineTransaction: true,
   removeTransaction: true,
+  setAppExperience: true,
+  setBusinessSettings: true,
   defineReport: true,
   renameReport: true,
   removeReport: true,

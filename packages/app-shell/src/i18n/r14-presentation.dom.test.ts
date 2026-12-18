@@ -76,6 +76,99 @@ it.each([
   );
 });
 
+it('gives the generated app one identity and keeps daily work in task order', async () => {
+  const app = description();
+  await render(Home, {
+    data: {
+      counts: {},
+      session: { authenticated: true },
+      description: {
+        ...app,
+        name: 'Tricia',
+        models: {
+          ...app.models,
+          Product: { ...app.models.Order, label: 'Products' },
+          Archive: { ...app.models.Order, label: 'Archived orders' },
+          Raw: { ...app.models.Order, label: 'Workbook rows' },
+        },
+        experience: {
+          title: 'Farm Stand',
+          description: ' Farm stand. ',
+          tasks: [
+            {
+              id: 'new',
+              label: 'Record a sale',
+              kind: 'create',
+              model: 'Order',
+            },
+            {
+              id: 'browse',
+              label: 'Find a customer',
+              kind: 'browse',
+              model: 'Customer',
+            },
+          ],
+          navigation: [
+            { model: 'Archive', visible: false },
+            { model: 'Raw', visible: false, internal: true },
+          ],
+        },
+      },
+    },
+  });
+  expect([...target.querySelectorAll('h1')].map((h) => h.textContent)).toEqual([
+    'Farm Stand',
+  ]);
+  expect(target.querySelector('header p')).toBeNull();
+  const links = [...target.querySelectorAll('a')];
+  expect(
+    links.map((a) => [clean(a.textContent), a.getAttribute('href')]),
+  ).toEqual([
+    ['Record a sale', '/m/Order/new'],
+    ['Find a customer', '/m/Customer'],
+    ['Orders', '/m/Order'],
+    ['Products', '/m/Product'],
+    ['Archived orders', '/m/Archive'],
+  ]);
+  expect(target.querySelector('details')?.open).toBe(false);
+});
+
+it('uses the app name for a generic saved Home title and keeps staff read-only', async () => {
+  const app = description('live');
+  await render(Home, {
+    data: {
+      counts: {},
+      session: { authenticated: true },
+      description: {
+        ...app,
+        name: 'Farm Stand',
+        staff: true,
+        experience: {
+          title: 'Home',
+          description: 'Find retail customers and orders.',
+          tasks: [
+            {
+              id: 'new',
+              label: 'Add a customer',
+              kind: 'create',
+              model: 'Customer',
+            },
+          ],
+          navigation: [],
+        },
+      },
+    },
+  });
+  expect(target.querySelector('h1')?.textContent).toBe('Farm Stand');
+  expect(clean(target.querySelector('header p')?.textContent)).toBe(
+    'Find retail customers and orders.',
+  );
+  expect(target.querySelector('a[href="/m/Customer/new"]')).toBeNull();
+  expect(target.querySelector('a[href="/m/Customer"]')?.textContent).toBe(
+    'Customers',
+  );
+});
+
 it('keeps the fixed local setup link inside the translatable sentence', async () => {
   const setLocale = await render(Home, {
     data: { session: { authenticated: false }, counts: {} },

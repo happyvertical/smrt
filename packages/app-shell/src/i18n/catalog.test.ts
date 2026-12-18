@@ -18,6 +18,7 @@ import { interfaceCount } from './count.js';
 import { fieldSpanishMessages } from './field-catalog.es.js';
 import { fieldEnglishMessages } from './field-messages.js';
 import { localeDirection, resolveRequestLocale } from './locales.js';
+import { englishTranslate } from './translate.js';
 
 const catalogs = [appShell, productKit, workbench, scaffold];
 const spanish = Object.fromEntries(
@@ -84,6 +85,19 @@ describe('owned interface catalogs', () => {
         label: 'My exact domain name',
       }),
     ).toBe('Añadir modelo: My exact domain name');
+  });
+  it('renders owner operation choices from the shipped workbook catalogs', () => {
+    const choices = 'app_shell.workbook_design.operation_choices';
+    const related = 'app_shell.workbook_design.operation_related';
+    const variables = { source: 'Service History', target: 'Asset Register' };
+    expect(englishTranslate(choices)).toBe('Tasks you can add');
+    expect(englishTranslate(related, variables)).toBe(
+      'Add Service History to Asset Register',
+    );
+    expect(translate(choices)).toBe('Tareas que puedes añadir');
+    expect(translate(related, variables)).toBe(
+      'Añadir Service History a Asset Register',
+    );
   });
   it('uses safe localized labels for unknown external enum values', () => {
     expect(

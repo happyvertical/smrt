@@ -9,6 +9,7 @@
 // assertions fail if the policies are removed: with no policy a forced table
 // shows nobody anything, so the owner tenant's own read fails too.
 
+import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -16,6 +17,7 @@ import { postgresPrincipalSettings } from '@happyvertical/smrt-users/postgres-se
 import { getDatabase } from '@happyvertical/sql';
 import { importPGlite } from '@happyvertical/sql/pglite';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { SHIPPED_TEMPLATES } from '../lib/templates/shipped.ts';
 import { hostOwner } from '../test/engine-principal.ts';
 import type { DatabaseConfig, PGliteClient } from './db/index.ts';
 import { appRoles, provisionAppRoles } from './db/roles.ts';
@@ -398,6 +400,203 @@ describe.each(backends)('run-time model row-level security (%s)', (backend) => {
     expect(allowed.references.Contact).toEqual([
       { id: contact.id, name: 'Private label' },
     ]);
+  });
+
+  it('allows parent-read staff to add a line under forced RLS', async () => {
+    const schema = await newSchema('line_staff');
+    const { host, dir } = await open(schema, TENANT_A);
+    const template = SHIPPED_TEMPLATES.find(
+      (entry) => entry.id === 'customers-invoices-cad',
+    );
+    if (!template) throw new Error('Invoice fixture unavailable');
+    await run(host, { type: 'importTemplate', data: template.template });
+    const invoice = await host.create(hostOwner(host), 'Invoice', {
+      status: 'Draft',
+    });
+    await host.close();
+    hosts.splice(hosts.indexOf(host), 1);
+    await provision(schema);
+    const app = (await open(schema, TENANT_A, dir, true)).host;
+    const invoiceRead = ['get', 'list'].map((action) =>
+      slugFor(app.def, 'Invoice', action),
+    );
+    // Shell staff grants require read access on the model being created.
+    const lineCreate = ['create', 'get', 'list'].map((action) =>
+      slugFor(app.def, 'InvoiceLine', action),
+    );
+    const actor = (permissions: string[], tenantId = TENANT_A) =>
+      enginePrincipal({
+        kind: 'user',
+        tenantId,
+        userId: randomUUID(),
+        permissions,
+      });
+    const staff = actor([...invoiceRead, ...lineCreate]);
+    expect(await flags(schema, 'u_invoices')).toEqual({
+      rls: true,
+      forced: true,
+    });
+    const parent = String(invoice.id);
+    const createLine = (principal: typeof staff) =>
+      app.rest(principal, {
+        method: 'POST',
+        url: '/api/invoice_lines',
+        body: JSON.stringify({
+          document: parent,
+          description: 'Staff entry',
+          quantity: 1,
+          unitPrice: 500,
+        }),
+      });
+
+    await expect(createLine(staff)).resolves.toMatchObject({ status: 201 });
+    await expect(createLine(actor(lineCreate))).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    await expect(
+      createLine(actor([...invoiceRead, ...lineCreate], TENANT_B)),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    await expect(
+      asRuntime(
+        schema,
+        { tenantId: TENANT_A, permissions: [...invoiceRead, ...lineCreate] },
+        'UPDATE u_invoices SET status = status RETURNING id',
+      ),
+    ).resolves.toEqual([]);
+    expect(await app.list(hostOwner(app), 'InvoiceLine')).toEqual([
+      expect.objectContaining({ document: parent, description: 'Staff entry' }),
+    ]);
+  });
+
+  it('rechecks a reassigned line parent under the schema lock on PostgreSQL', async () => {
+    const schema = await newSchema('line_race');
+    const { host, dir } = await open(schema, TENANT_A);
+    await run(host, {
+      type: 'defineModel',
+      name: 'Order',
+      fields: { title: { type: 'text' } },
+    });
+    await run(host, {
+      type: 'defineModel',
+      name: 'OrderLine',
+      fields: {
+        order: { type: 'reference', ref: 'Order', required: true },
+        description: { type: 'text', required: true },
+        quantity: { type: 'integer', required: true },
+        unitPrice: { type: 'money', money: { currency: 'CAD', scale: 2 } },
+      },
+    });
+    await run(host, {
+      type: 'defineTransaction',
+      definition: {
+        kind: 'order',
+        model: 'Order',
+        header: {},
+        lines: {
+          model: 'OrderLine',
+          parentField: 'order',
+          subject: 'description',
+          quantity: 'quantity',
+          unitPrice: 'unitPrice',
+        },
+      },
+    });
+    const actor = hostOwner(host);
+    const before = await host.create(actor, 'Order', {
+      title: 'Current order',
+    });
+    const after = await host.create(actor, 'Order', {
+      title: 'Proposed order',
+    });
+    const line = await host.create(actor, 'OrderLine', {
+      order: before.id,
+      description: 'Unchanged line',
+      quantity: 1,
+      unitPrice: 500,
+    });
+    await host.close();
+    hosts.splice(hosts.indexOf(host), 1);
+    await provision(schema);
+    const app = (await open(schema, TENANT_A, dir, true)).host;
+    const staff = enginePrincipal({
+      kind: 'user',
+      tenantId: TENANT_A,
+      userId: randomUUID(),
+      permissions: [
+        slugFor(app.def, 'Order', 'get'),
+        slugFor(app.def, 'Order', 'list'),
+        slugFor(app.def, 'OrderLine', 'get'),
+        slugFor(app.def, 'OrderLine', 'list'),
+        slugFor(app.def, 'OrderLine', 'update'),
+      ],
+    });
+
+    const reassign = (order: unknown, description: string) =>
+      app.rest(staff, {
+        method: 'PATCH',
+        url: `/api/order_lines/${line.id}`,
+        body: JSON.stringify({ order, description }),
+      });
+    await expect(reassign(after.id, 'Authorized move')).resolves.toMatchObject({
+      status: 200,
+    });
+    await expect(reassign(before.id, 'Unchanged line')).resolves.toMatchObject({
+      status: 200,
+    });
+    // This adapter cannot interleave two independent PostgreSQL transactions.
+    if (backend !== 'postgres') return;
+
+    const pending: { request?: ReturnType<typeof app.rest> } = {};
+    try {
+      await admin.transaction(async (tx) => {
+        await tx.query(
+          'SELECT pg_advisory_xact_lock(hashtext($1), hashtext($2))',
+          ['smrt-transaction-mutation', schema],
+        );
+        pending.request = reassign(after.id, 'Should not persist');
+        // A failure before dispatch must neither leak an unhandled rejection
+        // nor be mistaken for a successful observation of the lock.
+        void pending.request.catch(() => {});
+        await expect
+          .poll(
+            async () => {
+              const { rows } = await tx.query(
+                `SELECT EXISTS (
+               SELECT 1 FROM pg_locks
+               WHERE locktype = 'advisory' AND NOT granted
+                 AND pg_backend_pid() = ANY(pg_blocking_pids(pid))
+             ) AS waiting`,
+              );
+              return rows[0]?.waiting;
+            },
+            { timeout: 5000, interval: 25 },
+          )
+          .toBe(true);
+        await tx.query(
+          "SELECT set_config('smrt.system_context', 'true', true)",
+        );
+        const deleted = await tx.query(
+          `DELETE FROM "${schema}".u_orders WHERE id = $1 RETURNING id`,
+          [after.id],
+        );
+        expect(deleted.rows).toEqual([{ id: after.id }]);
+      });
+      const refused = await pending.request;
+      expect(refused?.status).toBe(409);
+      expect(JSON.parse(refused?.body ?? '{}')).toMatchObject({
+        code: 'refused',
+        error: 'The transaction parent is unavailable.',
+      });
+      expect(
+        await app.get(hostOwner(app), 'OrderLine', String(line.id)),
+      ).toMatchObject({
+        order: before.id,
+        description: 'Unchanged line',
+      });
+    } finally {
+      // The external transaction is closed before waiting for the request.
+      await pending.request?.catch(() => {});
+    }
   });
 
   it('the same table name in two app schemas gets its own policies, with names that differ', async () => {

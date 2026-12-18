@@ -17,6 +17,9 @@
 //   4. the wrapper log shows the window origin and route and contains no
 //      secret-looking 64-hex string, no `launch=` query and no token;
 //   5. the wrapper quits on request and no process of the sidecar is left.
+//   6. a bundle built with `workerBundle` (its sidecar manifest sets
+//      SMRT_APP_SHELL_WORKER=auto) reports `workerMode.mode` = `bundle` in
+//      the health body: a fallback to the source worker fails (smrt#6349).
 //
 //   node launch-smoke.mjs --wrapper <exe> --bundle <bundle dir> \
 //     --triple <rust triple> [--timeout-ms 120000] [--keep] [--identifier <id>]
@@ -494,6 +497,52 @@ function readIfExists(path) {
 }
 
 /** Read the sidecar's committed selection from this smoke run's owned tree. */
+// Closed sets, mirroring app-shell's `WorkerModeInfo` (worker-select.ts): a
+// value outside them is never echoed, whatever the health body says.
+const WORKER_MODES = new Set(['bundle', 'source', 'auto']);
+const WORKER_REASONS = new Set([
+  'missing',
+  'manifest-invalid',
+  'version-mismatch',
+  'digest-mismatch',
+  'default',
+  'requested',
+  'verified',
+  'host-supplied',
+]);
+
+/**
+ * smrt#6349: when the sidecar manifest selects `SMRT_APP_SHELL_WORKER=auto`
+ * (the bundler's `worker_bundle` stage ran), the app shell must report the
+ * split bundle in its health body. A fallback (`mode=source`, any reason) or
+ * a missing field fails the smoke. Returns the line to log, or `undefined`
+ * when the bundle did not opt in. Only members of the closed sets above are
+ * echoed; anything else prints the fixed token `unrecognized`.
+ */
+export function assertWorkerMode(manifest, healthBody) {
+  if (manifest?.env?.SMRT_APP_SHELL_WORKER !== 'auto') return undefined;
+  let info;
+  try {
+    info = JSON.parse(healthBody)?.workerMode;
+  } catch {
+    info = undefined;
+  }
+  const word = (value, allowed) =>
+    value === undefined || value === null
+      ? 'missing'
+      : typeof value === 'string' && allowed.has(value)
+        ? value
+        : 'unrecognized';
+  const mode = word(info?.mode, WORKER_MODES);
+  const reason = word(info?.reason, WORKER_REASONS);
+  if (mode !== 'bundle') {
+    throw new Error(
+      `the app shell did not boot its worker bundle (mode=${mode} reason=${reason})`,
+    );
+  }
+  return `worker mode=bundle reason=${reason}`;
+}
+
 export function smokeRuntimeDirectory(legacy, manifest) {
   const legacyName = basename(legacy);
   const marker = join(dirname(legacy), `.${legacyName}-profile-v1.json`);
@@ -592,6 +641,17 @@ export async function smokeSidecar(options) {
         return (await seams.health(`${origin}${manifest.healthRoute}`, 500)) === 200;
       }, options.timeoutMs ?? 120000, 'packaged sidecar health', 20);
       const firstHttpMs = seams.now() - started;
+      let workerMode;
+      if (manifest.env?.SMRT_APP_SHELL_WORKER === 'auto') {
+        let body;
+        try {
+          body = await (await fetch(`${origin}${manifest.healthRoute}`, { signal: AbortSignal.timeout(30000) })).text();
+        } catch {
+          throw new Error('packaged sidecar request failed');
+        }
+        assertWorkerMode(manifest, body);
+        workerMode = 'bundle';
+      }
       const activeData = smokeRuntimeDirectory(data, manifest);
       await verifyModelBankSmoke(
         manifest, activeData, run === 0 ? 'installed' : 'removed-after-restart',
@@ -662,7 +722,7 @@ export async function smokeSidecar(options) {
         assertDesktopPage(await setup.text(), { setup: true });
         if (![401, 403, 404].includes((await request(options.listRoute, { headers })).status)) throw new Error('signed-out session retained REST access');
       }
-      results.push({ run: run + 1, firstHttpMs: Math.round(firstHttpMs), idleRssKiB: Number(rss.stdout.trim()), tableCount, health: 200, ownerSession: true, restList: 200, signedOutReopen: true, launchReachedApp: true, ...(run === 0 && options.signOutRoute ? { signedOutSessionRevoked: true } : {}), ...(interactionChecks ? { interactionChecks } : {}) });
+      results.push({ run: run + 1, firstHttpMs: Math.round(firstHttpMs), idleRssKiB: Number(rss.stdout.trim()), tableCount, health: 200, ownerSession: true, restList: 200, signedOutReopen: true, launchReachedApp: true, ...(workerMode ? { workerMode } : {}), ...(run === 0 && options.signOutRoute ? { signedOutSessionRevoked: true } : {}), ...(interactionChecks ? { interactionChecks } : {}) });
       await stopMeasuredProcess(child, seams, 10000);
       const exitInfo = await child.exit;
       if (exitInfo?.signal === 'SIGKILL' || !(exitInfo?.code === 0 || exitInfo?.signal === 'SIGTERM')) throw new Error('sidecar did not shut down gracefully');
@@ -759,6 +819,8 @@ async function main() {
     const health = await get(origin, manifest.healthRoute);
     if (health.status !== 200) throw new Error(`health answered ${health.status}`);
     console.log('health: 200 from the companion');
+    const workerMode = assertWorkerMode(manifest, health.body);
+    if (workerMode) console.log(workerMode);
 
     if (options.cloudOrigin) {
       const expectedLine = `window mode=cloud origin=${options.cloudOrigin}`;

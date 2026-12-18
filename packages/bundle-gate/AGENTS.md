@@ -53,7 +53,7 @@ aliases), so run `pnpm build` for chat/personas/messages/commerce first; in CI t
 
 ## Browser fixture (#3621)
 
-`src/__tests__/browser-boundary.spec.ts` builds each model package root (every
+`src/__tests__/browser-boundary.integration.test.ts` builds each model package root (every
 publishable package with `@smrt()` classes, plus core; derived by
 `src/browser-gate/boundary.ts`) with Vite browser conditions over `dist`, and
 fails when `node:` built-ins, `pg`, `express`, `cosmiconfig`, `jiti`, native

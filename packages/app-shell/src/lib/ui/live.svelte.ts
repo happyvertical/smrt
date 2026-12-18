@@ -27,6 +27,8 @@ export class LiveUpdates {
   ) {}
 
   status = $state<LiveStatus>('connecting');
+  /** A committed Apply can arrive before its layout refresh. */
+  appliedBatchId = $state<string | null>(null);
   /** The latest thing worth saying aloud (for an aria-live region). */
   announcement = $state('');
 
@@ -70,6 +72,8 @@ export class LiveUpdates {
     source.addEventListener('shell', (message) => {
       const event = parseShellEvent((message as MessageEvent<string>).data);
       if (!event) return;
+      if (event.type === 'changes' && event.status === 'applied')
+        this.appliedBatchId = event.batchId;
       const say = announcement(event, this.translate, this.locale());
       if (say) this.announcement = say;
       // Draft changes still refresh the bar/count while viewing live. Record

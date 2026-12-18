@@ -16,6 +16,7 @@ import { can } from '#lib/ui/access.js';
 import { createLocalizedColumns } from '#lib/ui/columns.js';
 import { createLocalizedFields } from '#lib/ui/fields.js';
 import { createLocalizedMenu } from '#lib/ui/menu.js';
+import { withRecordReturn } from '#lib/ui/record-return.js';
 import {
   arrangeTabs,
   countLabel,
@@ -23,7 +24,8 @@ import {
   filteredHref,
   prefilledNewHref,
   type RelatedData,
-  relatedColumns,
+  relatedColumnsFor,
+  relatedDocumentReference,
   reverseRelations,
 } from '#lib/ui/related.js';
 import type { Description, RecordRow } from '#lib/ui/types.js';
@@ -37,7 +39,12 @@ interface Props {
   related: RelatedData[];
   /** Records of the models the related tables' link cells point at. */
   references?: Record<string, RecordRow[]>;
-  omitRelation?: string;
+  lockedRelation?: { model: string; field: string };
+  excludedRelationKey?: string;
+  parentEntryOnlyModels?: string[];
+  internalWorkbookSourceModels?: string[];
+  editableLineRelations?: string[];
+  parentHref?: string;
 }
 
 let {
@@ -46,13 +53,31 @@ let {
   record,
   related,
   references = {},
-  omitRelation,
+  lockedRelation,
+  excludedRelationKey,
+  parentEntryOnlyModels = [],
+  internalWorkbookSourceModels = [],
+  editableLineRelations = [],
+  parentHref,
 }: Props = $props();
+const canAdd = (model: string, field: string) =>
+  can(description, model, 'create') &&
+  (lockedRelation?.model !== model || lockedRelation.field !== field) &&
+  (parentEntryOnlyModels.includes(model)
+    ? editableLineRelations.includes(`${model}.${field}`)
+    : !internalWorkbookSourceModels.includes(model));
+
+function addHref(model: string, field: string) {
+  const href = prefilledNewHref(model, field, record.id);
+  return parentHref && parentEntryOnlyModels.includes(model)
+    ? withRecordReturn(href, parentHref)
+    : href;
+}
 
 const info = $derived(description.models[model]);
 const relations = $derived(
   reverseRelations(description.models, model).filter(
-    (relation) => relation.key !== omitRelation,
+    ({ key }) => key !== excludedRelationKey,
   ),
 );
 const data = $derived(new Map(related.map((r) => [r.key, r])));
@@ -109,9 +134,9 @@ function onTabKeys(event: KeyboardEvent) {
   {@const relInfo = rel ? description.models[rel.model] : undefined}
   {#if rel && relInfo}
     {@const loaded = data.get(key)}
-    {@const canCreate = can(description, rel.model, 'create')}
     {@const rows = orderRows(relInfo, loaded?.records ?? [])}
-    {@const columns = relatedColumns(relInfo, rel.field)}
+    {@const columns = relatedColumnsFor(description, model, rel)}
+    {@const documentReference = relatedDocumentReference(description, rel)}
     {@const lower = relInfo.label.toLowerCase()}
     {@const one = singularLabel(relInfo.label).toLowerCase()}
     <div class="smrt-related__panel" data-smrt-part="body">
@@ -128,13 +153,15 @@ function onTabKeys(event: KeyboardEvent) {
               {#each rows as row (row.id)}
                 <tr>
                   {#each columns as col, c (col.name)}
+                    {@const value = cellText(col.def, row[col.name], description.models, lookup)}
                     <td>
                       {#if c === 0}
-                        <a class="smrt-app-shell__link" href="{modelHref(rel.model)}/{encodeURIComponent(row.id)}" data-smrt-part="link">
-                          {cellText(col.def, row[col.name], description.models, lookup) || recordLabel(relInfo, row)}
+                        <a class="smrt-app-shell__link" href="{modelHref(rel.model)}/{encodeURIComponent(row.id)}" data-smrt-part="link"
+                          aria-label={col.name === documentReference && !value ? recordLabel(relInfo, row) : undefined}>
+                          {value || (col.name === documentReference ? '—' : recordLabel(relInfo, row))}
                         </a>
                       {:else}
-                        {cellText(col.def, row[col.name], description.models, lookup)}
+                        {value}
                       {/if}
                     </td>
                   {/each}
@@ -147,20 +174,18 @@ function onTabKeys(event: KeyboardEvent) {
           {shellT(ShellM["app_shell.related_records.showing"])} {rows.length} {shellT(ShellM["app_shell.related_records.of"])} {loaded?.total ?? rows.length}{loaded?.truncated ? '+' : ''}{loaded?.truncated ? shellT(ShellM["app_shell.relatedrecords.only_the_newest_were_searched_98cd21"], { FILTER_SCAN_LIMIT: FILTER_SCAN_LIMIT, lower: lower }) : ''}
         </p>
       {/if}
-      {#if canCreate || rows.length > 0}
-        <div class="smrt-related__actions">
-          {#if canCreate}
-            <a class="smrt-app-shell__btn smrt-app-shell__btn-small" href={prefilledNewHref(rel.model, rel.field, record.id)} data-smrt-part="trigger">
-              {shellT(ShellM["app_shell.related_records.add"])} {one}
-            </a>
-          {/if}
-          {#if rows.length > 0}
-            <a class="smrt-app-shell__link" href={filteredHref(rel.model, rel.field, record.id)} data-smrt-part="link">
-              {shellT(ShellM["app_shell.related_records.see_all"])} {lower} {shellT(ShellM["app_shell.related_records.for"])} {thisLabel}
-            </a>
-          {/if}
-        </div>
-      {/if}
+      <div class="smrt-related__actions">
+        {#if canAdd(rel.model, rel.field)}
+          <a class="smrt-app-shell__btn smrt-app-shell__btn-small" href={addHref(rel.model, rel.field)} data-smrt-part="trigger">
+            {shellT(ShellM["app_shell.related_records.add"])} {one}
+          </a>
+        {/if}
+        {#if rows.length > 0}
+          <a class="smrt-app-shell__link" href={filteredHref(rel.model, rel.field, record.id)} data-smrt-part="link">
+            {shellT(ShellM["app_shell.related_records.see_all"])} {lower} {shellT(ShellM["app_shell.related_records.for"])} {thisLabel}
+          </a>
+        {/if}
+      </div>
     </div>
   {/if}
 {/snippet}
@@ -173,9 +198,8 @@ function onTabKeys(event: KeyboardEvent) {
         {#each relations as rel (rel.key)}
           <li>
             <span class="smrt-app-shell__muted">{shellT(ShellM["app_shell.related_records.empty"], { label: rel.tabLabel })}</span>
-            {#if can(description, rel.model, 'create')}
-              {' · '}
-              <a class="smrt-app-shell__link" href={prefilledNewHref(rel.model, rel.field, record.id)} data-smrt-part="trigger">{shellT(ShellM["app_shell.related_records.add"])} {singularLabel(rel.modelLabel).toLowerCase()}</a>
+            {#if canAdd(rel.model, rel.field)}
+              · <a class="smrt-app-shell__link" href={addHref(rel.model, rel.field)} data-smrt-part="trigger">{shellT(ShellM["app_shell.related_records.add"])} {singularLabel(rel.modelLabel).toLowerCase()}</a>
             {/if}
           </li>
         {/each}

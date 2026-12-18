@@ -8,6 +8,8 @@ import {
   type EnginePrincipal,
   tableFor,
 } from '../../engine/index.ts';
+import type { ReportDef } from '../../engine/reports.ts';
+import { canOpenTask } from '../ui/experience.ts';
 import type { Description, ModelInfo } from '../ui/types.ts';
 import type { ShellEvent } from './events.ts';
 import { hostFor } from './host.ts';
@@ -38,6 +40,20 @@ export function accessOf(
     create: held.has(`${table}.create`),
     update: held.has(`${table}.update`),
   };
+}
+
+/** A report may name only a readable source and readable references. */
+export function staffReportSource(
+  def: AppDefinition,
+  report: ReportDef,
+  canRead: (name: string) => boolean,
+): string | null {
+  const source = report.spec.source;
+  if (typeof source !== 'string' || !canRead(source)) return null;
+  const fields = Object.values(def.models[source]?.fields ?? {});
+  return fields.every(({ ref }) => typeof ref !== 'string' || canRead(ref))
+    ? source
+    : null;
 }
 
 /**
@@ -87,12 +103,10 @@ export async function staffDescription(
   }
   const reports: NonNullable<Description['reports']> = {};
   for (const [name, report] of Object.entries(full.reports ?? {})) {
-    const source = (report.spec as { source?: unknown }).source;
-    if (typeof source !== 'string' || !readable.has(source)) continue;
-    const refs = Object.values(host.def.models[source]?.fields ?? {})
-      .map((f) => f.ref)
-      .filter((r): r is string => typeof r === 'string');
-    if (!refs.every((r) => readable.has(r))) continue;
+    const source = staffReportSource(host.def, report, (model) =>
+      readable.has(model),
+    );
+    if (source === null) continue;
     // Display-safe: every array the renderers read is present and empty, so
     // nothing of the definition (filters, totals, groupings) is shown.
     reports[name] = {
@@ -112,6 +126,39 @@ export async function staffDescription(
       } as never,
     };
   }
+  const transactions = (full.transactions ?? []).filter(
+    ({ model, header, lines }) => {
+      if (!readable.has(model) || !readable.has(lines.model)) return false;
+      const references = [
+        ...Object.values(header).map(
+          (field) => host.def.models[model].fields[field]?.ref,
+        ),
+        host.def.models[lines.model].fields[lines.subject]?.ref,
+      ];
+      return references.every(
+        (reference) => reference === undefined || readable.has(reference),
+      );
+    },
+  );
+  const experience = full.experience && {
+    // Free-form overview copy may name unshared data.
+    title: full.name,
+    navigation: full.experience.navigation.filter(({ model }) =>
+      readable.has(model),
+    ),
+    tasks: full.experience.tasks.filter((task) =>
+      canOpenTask(
+        {
+          mode: 'live',
+          staff: true,
+          access,
+          models,
+          salePosting: full.salePosting,
+        },
+        task,
+      ),
+    ),
+  };
   return {
     staff: true,
     access,
@@ -123,6 +170,8 @@ export async function staffDescription(
     recipes: [],
     models,
     reports,
+    ...(experience ? { experience } : {}),
+    ...(transactions.length ? { transactions } : {}),
     pendingApprovals: 0,
   };
 }

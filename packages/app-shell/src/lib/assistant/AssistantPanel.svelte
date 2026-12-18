@@ -59,6 +59,7 @@ import {
   type Item,
   type StepDefinition,
 } from './reducer.js';
+import { collectVoiceReply } from './voice.js';
 
 // The assistant's chat column, docked at the right of the page by the layout
 // (smrt-svelte's AppShell `panel`, `panelSide="end"`). `open` is the layout's state: the
@@ -70,8 +71,14 @@ let {
   changes = null,
   definition = { models: {} },
   onapply,
+  draft = $bindable(''),
+  beginVoiceReply,
+  oncancelvoice,
 }: {
   open?: boolean;
+  draft?: string;
+  beginVoiceReply?: () => ((text: string) => void) | undefined;
+  oncancelvoice?: () => void;
   owner?: OwnerProfile | null;
   /** The ONE changes state (the layout's): the reply block reads its numbers here. */
   changes?: ChangesState | null;
@@ -82,7 +89,6 @@ let {
 } = $props();
 
 let dock = $state<DockState>(initialState);
-let draft = $state('');
 let views = $state<Record<string, ApprovalView>>({});
 let log: HTMLElement | undefined = $state();
 let field: HTMLTextAreaElement | undefined = $state();
@@ -255,6 +261,14 @@ async function activate(focus: boolean) {
   scrollDown();
 }
 
+// The snippet's open state includes the phone tab as well as the desktop dock.
+let wasOpen = false;
+$effect.pre(() => {
+  const closing = wasOpen && !open;
+  wasOpen = open;
+  if (closing) untrack(() => oncancelvoice?.());
+});
+
 let shownBefore = false;
 $effect(() => {
   if (!open) return;
@@ -281,19 +295,28 @@ async function submit(again?: string) {
   )
     return;
   if (again === undefined) draft = '';
+  oncancelvoice?.();
+  const speak = beginVoiceReply?.();
+  const voiceReply = speak ? collectVoiceReply(speak) : undefined;
   send({ type: 'send', text });
   controller = new AbortController();
   const mine = controller;
+  const epoch = chatEpoch;
+  const isCurrent = () => epoch === chatEpoch && controller === mine;
   try {
     await streamTurn(
       { message: text, threadId: dock.threadId, signal: mine.signal },
       (event) => {
+        if (!isCurrent()) return;
         send({ type: 'event', event });
+        voiceReply?.event(event);
         if (event.type === 'approval_required') void loadViews();
         scrollDown();
       },
     );
+    if (isCurrent() && !mine.signal.aborted) voiceReply?.finish();
   } catch (error) {
+    if (!isCurrent()) return;
     if (error instanceof UnavailableError)
       send({
         type: 'unavailable',
@@ -313,28 +336,32 @@ async function submit(again?: string) {
               ),
       });
   } finally {
-    if (mine.signal.aborted)
-      send({
-        type: 'note',
-        tone: 'info',
-        text: shellT(ShellM['app_shell.assistant_panel.stopped']),
-      });
-    else {
-      const note = stopNote(dock.stop);
-      if (note && dock.stop !== 'aborted')
-        send({ type: 'note', tone: 'info', text: note });
+    if (isCurrent()) {
+      if (mine.signal.aborted)
+        send({
+          type: 'note',
+          tone: 'info',
+          text: shellT(ShellM['app_shell.assistant_panel.stopped']),
+        });
+      else {
+        const note = stopNote(dock.stop);
+        if (note && dock.stop !== 'aborted')
+          send({ type: 'note', tone: 'info', text: note });
+      }
+      send({ type: 'ended' });
+      controller = null;
+      scrollDown();
     }
-    send({ type: 'ended' });
-    if (controller === mine) controller = null;
-    scrollDown();
   }
 }
 
 function stop() {
+  oncancelvoice?.();
   controller?.abort();
 }
 
 function newChat() {
+  oncancelvoice?.();
   stop();
   chatEpoch += 1;
   loadedOnce = true; // a new chat is not replaced by the last thread

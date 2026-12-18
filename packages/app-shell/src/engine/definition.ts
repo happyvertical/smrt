@@ -1,25 +1,35 @@
+import {
+  type BusinessSettings,
+  validBusinessSettings,
+} from './business-settings.ts';
 // The user app's definition: plain, versioned JSON. The engine turns it into
 // run-time smrt models (core's `registerRuntimeModel`) and table changes.
 
 import { workerData } from 'node:worker_threads';
+import type {
+  GeneratedExpression,
+  RuntimeFieldType,
+  RuntimeModelDefinition,
+} from '@happyvertical/smrt-core';
 import {
-  type GeneratedExpression,
   ObjectRegistry,
-  type RuntimeFieldType,
-  type RuntimeModelDefinition,
   runtimeModelEntry,
   SmrtObject,
-} from '@happyvertical/smrt-core';
+} from '@happyvertical/smrt-core/app-engine';
 import type { LoadRecordsCommand } from './data-migrations.ts';
 import { sqliteDialect } from './db/sqlite-dialect.ts';
 import type { ExtractModelCommand } from './extract-model.ts';
+import { WORKBOOK_LOOKUP, WORKBOOK_ROW } from './import-bookkeeping.ts';
 import type { MergeRecordsCommand } from './merge-records.ts';
 import type { ReportDef } from './reports.ts';
+import { type SalePostingDef, validSalePosting } from './sale-posting.ts';
 import {
   type TransactionBinding,
   transactionProblem,
 } from './transaction-document.ts';
+import type { WorkbookSalesAppend } from './workbook-refresh-records.ts';
 
+export type { SalePostingDef } from './sale-posting.ts';
 export type { TransactionBinding } from './transaction-document.ts';
 
 /**
@@ -90,6 +100,24 @@ export interface ModelDef {
   methods?: Record<string, MethodDef>;
 }
 
+/** Home tasks use only the existing model record routes. */
+export type AppExperienceTask = {
+  id: string;
+  label: string;
+  model: string;
+} & (
+  | { kind: 'browse' | 'create'; parentModel?: never; parentField?: never }
+  | { kind: 'related'; parentModel: string; parentField: string }
+);
+
+export interface AppExperience {
+  title: string;
+  description?: string;
+  /** Ordered presentation overrides. Unlisted models keep normal visibility. */
+  navigation: { model: string; visible: boolean; internal?: true }[];
+  tasks: AppExperienceTask[];
+}
+
 export interface AppDefinition {
   format: 1;
   name: string;
@@ -97,7 +125,12 @@ export interface AppDefinition {
   recipes: string[];
   models: Record<string, ModelDef>;
   reports?: Record<string, ReportDef>;
+  salePosting?: SalePostingDef;
   transactions?: TransactionBinding[];
+  /** Models whose prior transaction view was explicitly removed. */
+  transactionViewDisabled?: string[];
+  experience?: AppExperience;
+  businessSettings?: BusinessSettings;
 }
 
 /** The name a brand-new app carries until its owner renames it. */
@@ -407,6 +440,109 @@ export const runtimeType = (t: FieldType) => RUNTIME_TYPE[t];
 const isObj = (v: unknown): v is Record<string, unknown> =>
   !!v && typeof v === 'object' && !Array.isArray(v);
 
+const MAX_EXPERIENCE_TASKS = 50;
+const TASK_ID = /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$/;
+
+function experienceText(value: unknown, max: number): value is string {
+  return typeof value === 'string' && value.length <= max && !!value.trim();
+}
+
+function onlyKeys(value: Record<string, unknown>, keys: readonly string[]) {
+  return Object.keys(value).every((key) => keys.includes(key));
+}
+
+/** Returns the first bounded shape or exact-schema problem in a saved experience. */
+function experienceProblem(def: AppDefinition): string | null {
+  const value: unknown = def.experience;
+  const knownModel = (name: unknown): name is string =>
+    typeof name === 'string' && Object.hasOwn(def.models, name);
+
+  if (
+    !isObj(value) ||
+    !onlyKeys(value, ['title', 'description', 'navigation', 'tasks']) ||
+    !experienceText(value.title, 100) ||
+    (value.description !== undefined && !experienceText(value.description, 500))
+  )
+    return 'Home needs a title (1 to 100 characters) and an optional description (up to 500 characters).';
+  if (!Array.isArray(value.navigation) || value.navigation.length > MAX_MODELS)
+    return `Home can have up to ${MAX_MODELS} navigation entries.`;
+  if (!Array.isArray(value.tasks) || value.tasks.length > MAX_EXPERIENCE_TASKS)
+    return `Home can have up to ${MAX_EXPERIENCE_TASKS} tasks.`;
+
+  const navigation = new Set<string>();
+  const internal = new Set<string>();
+  for (const entry of value.navigation) {
+    if (
+      !isObj(entry) ||
+      !onlyKeys(entry, ['model', 'visible', 'internal']) ||
+      typeof entry.model !== 'string' ||
+      !MODEL_NAME.test(entry.model) ||
+      typeof entry.visible !== 'boolean'
+    )
+      return 'A Home navigation entry needs a model name and a visibility setting.';
+    if (!knownModel(entry.model))
+      return `Home navigation uses model "${entry.model}", which is missing from the app.`;
+    if (navigation.has(entry.model))
+      return `Home navigation lists "${entry.model}" twice.`;
+    if (entry.internal !== undefined) {
+      if (entry.internal !== true || entry.visible)
+        return `Internal model "${entry.model}" must be hidden from Home navigation.`;
+      internal.add(entry.model);
+    }
+    navigation.add(entry.model);
+  }
+
+  const ids = new Set<string>();
+  for (const task of value.tasks) {
+    if (
+      !isObj(task) ||
+      typeof task.id !== 'string' ||
+      !TASK_ID.test(task.id) ||
+      !experienceText(task.label, 100) ||
+      typeof task.model !== 'string' ||
+      !MODEL_NAME.test(task.model) ||
+      (task.kind !== 'browse' &&
+        task.kind !== 'create' &&
+        task.kind !== 'related')
+    )
+      return 'A Home task needs an id, a label, a model and a supported action.';
+    const path = `Home task "${task.label}"`;
+    if (ids.has(task.id)) return `${path} has a duplicate id.`;
+    ids.add(task.id);
+    if (!knownModel(task.model))
+      return `${path} uses model "${task.model}", which is missing from the app.`;
+    if (internal.has(task.model))
+      return `${path} uses internal model "${task.model}".`;
+    const keys = ['id', 'label', 'model', 'kind'];
+    if (task.kind !== 'related') {
+      if (!onlyKeys(task, keys)) return `${path} has unsupported settings.`;
+      continue;
+    }
+    if (
+      !onlyKeys(task, [...keys, 'parentModel', 'parentField']) ||
+      !knownModel(task.parentModel) ||
+      typeof task.parentField !== 'string' ||
+      !isValidFieldName(task.parentField)
+    )
+      return `${path} needs an existing parent model and a link field.`;
+    if (internal.has(task.parentModel))
+      return `${path} opens internal parent model "${task.parentModel}".`;
+    const fields = def.models[task.model]?.fields;
+    const field =
+      fields && Object.hasOwn(fields, task.parentField)
+        ? fields[task.parentField]
+        : undefined;
+    if (
+      field?.type !== 'reference' ||
+      field.hidden ||
+      field.calculated ||
+      field.ref !== task.parentModel
+    )
+      return `${path} needs a visible, editable link from ${task.model}.${task.parentField} to ${task.parentModel}.`;
+  }
+  return null;
+}
+
 /**
  * Check a whole definition. Returns problems; empty means valid. `stored` is
  * the definition already in place (what a change starts from, or the stored
@@ -432,6 +568,11 @@ export function validate(def: unknown, stored?: AppDefinition): string[] {
     errs.push('models must be an object');
     return errs;
   }
+  if (
+    def.businessSettings !== undefined &&
+    !validBusinessSettings(def.businessSettings)
+  )
+    errs.push('invalid app business settings');
   const d = def as unknown as AppDefinition;
   for (const r of d.recipes)
     if (!Object.hasOwn(RECIPES, r)) errs.push(`unknown recipe '${r}'`);
@@ -614,6 +755,14 @@ export function validate(def: unknown, stored?: AppDefinition): string[] {
       }
     }
   }
+  if (d.experience !== undefined) {
+    const problem = experienceProblem(d);
+    if (problem) errs.push(problem);
+  }
+  if (d.salePosting !== undefined && !validSalePosting(d))
+    errs.push(
+      'Invalid sale posting binding. Use app-owned sale, sale line and stock models with matching money fields, references and quantity fields.',
+    );
   const invalidTransaction = transactionProblem(d);
   if (invalidTransaction) errs.push(invalidTransaction);
   if (d.reports !== undefined) {
@@ -697,6 +846,7 @@ export function describeApp(def: AppDefinition, version: number) {
       extends: md.extends ?? null,
       fields: { ...built, ...visible(md.fields) },
       ownFields: Object.keys(visible(md.fields)),
+      ...(md.titleField ? { titleField: md.titleField } : {}),
       methods: Object.fromEntries(
         Object.entries(md.methods ?? {}).map(([k, v]) => [
           k,
@@ -705,13 +855,21 @@ export function describeApp(def: AppDefinition, version: number) {
       ),
     };
   }
+  const stock = def.salePosting?.stock;
+  const stockFields = stock && def.models[stock.model]?.fields;
+  const workbookStock =
+    stockFields?.[WORKBOOK_ROW]?.hidden &&
+    stockFields?.[WORKBOOK_LOOKUP]?.hidden;
   return {
     name: displayAppName(def.name),
     version,
     recipes: def.recipes,
     models,
     reports: def.reports ?? {},
+    ...(def.salePosting ? { salePosting: def.salePosting } : {}),
+    ...(workbookStock ? { workbookStock: true as const } : {}),
     ...(def.transactions ? { transactions: def.transactions } : {}),
+    ...(def.experience ? { experience: def.experience } : {}),
   };
 }
 
@@ -723,6 +881,7 @@ export interface DescribedModel {
   extends: string | null;
   fields: Record<string, FieldDef>;
   ownFields: string[];
+  titleField?: string;
   methods: Record<
     string,
     { description: string; params: Record<string, MethodParamDef> }
@@ -775,12 +934,21 @@ export function toRuntimeModel(
 
 // ---------- migrations ----------
 
+/** Proof supplied by the held workbook import when it binds preloaded history. */
+export interface WorkbookSaleSeed {
+  sourceDigest: string;
+  sales: number;
+  lines: number;
+}
+
 /**
  * One database step of a definition change that is not purely additive. Each
  * has an inverse, which undo runs. Additive changes (new tables and columns)
  * need no step: the app runtime adds what the definition lacks.
  */
 export type Step =
+  | { op: 'initializeWorkbookSalePosting'; seed: WorkbookSaleSeed }
+  | { op: 'appendWorkbookSales'; seed: WorkbookSalesAppend }
   | { op: 'mergeRecords'; command: MergeRecordsCommand }
   | {
       op: 'extractModel';
@@ -834,7 +1002,10 @@ export interface Migration {
    * write never landed can be rolled forward at the next open.
    */
   intent?: string;
-  /** With `intent`: this is the change's own reverse; it records `reversed` and clears `applied` instead. */
+  /**
+   * Rollback of a failed version write. With `intent` it records `reversed`
+   * and clears `applied` instead.
+   */
   reverse?: boolean;
 }
 

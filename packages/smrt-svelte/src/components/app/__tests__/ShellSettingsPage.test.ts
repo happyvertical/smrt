@@ -194,6 +194,32 @@ describe('ShellSettingsPage', () => {
     ).toBeInTheDocument();
   });
 
+  it('lets the user show a footer the host hides by default and remembers it', async () => {
+    const props = {
+      showFooterByDefault: false,
+      section: 'layout',
+      edgeToggles: true,
+    } as const;
+    const footer = () =>
+      document.querySelector('#smrt-admin-shell-bottom-panel');
+    const settings = () => within(part('layout') as HTMLElement);
+
+    const first = render(Harness, props);
+    expect(footer()).toBeNull();
+    await fireEvent.click(
+      settings().getByRole('button', { name: 'Show Footer' }),
+    );
+    await waitFor(() => expect(footer()).not.toBeNull());
+
+    first.unmount();
+    render(Harness, props);
+    await waitFor(() => expect(footer()).not.toBeNull());
+    await fireEvent.click(
+      settings().getByRole('button', { name: 'Hide Footer' }),
+    );
+    await waitFor(() => expect(footer()).toBeNull());
+  });
+
   it('offers collapse / expand only for drop-down regions', () => {
     render(Harness, { edgeToggles: true });
     expect(part('layout')?.textContent).toMatch(/Collapse|Expand/);

@@ -125,7 +125,8 @@ export function resolveInitialPanelState(
   layoutPanel?: ShellLayoutPanel,
 ): PanelState {
   if (config.initial === 'hidden') return 'hidden';
-  if (layoutPanel?.visible === false) return 'hidden';
+  if ((layoutPanel?.visible ?? config.visibleByDefault) === false)
+    return 'hidden';
   return (
     settings.panels?.[edge] ??
     (viewport ? config.viewportDefaults?.[viewport] : undefined) ??

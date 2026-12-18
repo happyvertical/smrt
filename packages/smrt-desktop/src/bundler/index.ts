@@ -78,6 +78,7 @@ export type {
   BundleReportV1,
   ReportImportScan,
   ReportNodePin,
+  ReportWorkerBundle,
   SeriesStats,
 } from './report.js';
 export {
@@ -89,7 +90,14 @@ export {
   serializeBundleReport,
   validateBundleReport,
 } from './report.js';
-export type { BundleResult, BundleSeams, MeasureInput } from './run.js';
+export type {
+  BundleResult,
+  BundleSeams,
+  EsbuildLike,
+  MeasureInput,
+  WorkerBundleRequest,
+  WorkerBundleResult,
+} from './run.js';
 export { runBundle } from './run.js';
 export type { CreateBundleSeamsOptions } from './runtime.js';
 export {

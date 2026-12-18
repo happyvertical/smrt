@@ -459,7 +459,7 @@ function layerPanelId(id: string): string {
       >
         {#if item.icon}
           <span class="smrt-tenant-nav__icon" aria-hidden="true" data-smrt-part="icon">
-            {@render glyph(item.icon, collapsed ? 22 : 18)}
+            {@render glyph(item.icon, collapsed ? 22 : 20)}
           </span>
         {:else if collapsed}
           <span
@@ -1216,6 +1216,10 @@ function layerPanelId(id: string): string {
     content: '';
     border-radius: var(--smrt-radius-full);
     background: var(--smrt-color-primary);
+  }
+  .smrt-tenant-nav a[aria-current='page'] > .smrt-tenant-nav__icon,
+  .smrt-tenant-nav a.smrt-tenant-nav__link--visible-active > .smrt-tenant-nav__icon {
+    color: var(--smrt-color-primary);
   }
   .smrt-tenant-nav a[aria-current='page'] small,
   .smrt-tenant-nav a.smrt-tenant-nav__link--visible-active small {

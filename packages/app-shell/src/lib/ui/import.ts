@@ -4,7 +4,17 @@ import type {
   RunImportResult,
   UntranslatedFormula,
 } from '@happyvertical/smrt-spreadsheets/import';
+import type {
+  BusinessSettingKey,
+  BusinessSettingValues,
+} from '../../engine/business-settings.ts';
 import type { RetainedImportPlan } from '../../engine/import-names.ts';
+import type { WorkbookBusinessSuggestion } from '../../engine/workbook-business-evidence.ts';
+import type { WorkbookDesignReview } from '../../engine/workbook-design.ts';
+import type {
+  WorkbookImportDecisionOptions,
+  WorkbookSaleHistoryDecision,
+} from '../../engine/workbook-import-decisions.ts';
 export type ImportPlanFailureReason =
   | 'engine_auth'
   | 'engine_limit'
@@ -12,6 +22,15 @@ export type ImportPlanFailureReason =
   | 'engine_timeout'
   | 'engine_transport'
   | 'engine_unknown';
+
+export type WorkbookPlanningFailure =
+  | 'invalid-format'
+  | 'unsupported-source'
+  | 'unverified-design'
+  | 'unverified-tasks'
+  | 'unverified-binding'
+  | 'currency-required'
+  | 'currency-conflict';
 
 export function safeImportPlanFailure(
   reason: unknown,
@@ -41,7 +60,64 @@ export interface ImportCounts {
   /** Tables read back and compared so far. */
   proved?: number;
 }
+export interface WorkbookProposalReview {
+  kind: 'salesAndStock';
+  stock: { table: string; onHand: string; rows: number };
+  history: {
+    table: string;
+    product: string;
+    quantity: string;
+    unitPrice: string;
+    total: string;
+    rows: number;
+    revenue: number;
+  };
+  money: { currency: string; scale: number };
+  saleModel: string;
+  lineModel: string;
+  unifiedSales?: {
+    sales: number;
+    items: number;
+    grouping: 'rows' | 'receipts' | 'customer-date';
+    /** Technical plan table keys, available as workbook source evidence. */
+    sourceTables: string[];
+  };
+}
+
+interface WorkbookOperationChoice {
+  id: string;
+  kind: 'sale' | 'related';
+  sourceLabel: string;
+  targetLabel: string;
+}
+
 export interface ImportState {
+  proposal?: WorkbookProposalReview;
+  design?: WorkbookDesignReview;
+  revision?: string;
+  businessSetup?: {
+    settingsRevision: number;
+    required: BusinessSettingKey[];
+    confirmed: BusinessSettingValues;
+    missing: BusinessSettingKey[];
+    suggestions?: WorkbookBusinessSuggestion[];
+  };
+  canRequestRevision?: true;
+  canKeepHistoryRows?: true;
+  canSpecifyCurrency?: true;
+  importDecisions?: WorkbookImportDecisionOptions;
+  saleHistoryDecision?: WorkbookSaleHistoryDecision;
+  /** Choices offered for this exact revision. */
+  operationChoices?: WorkbookOperationChoice[];
+  /** Source-backed sale setups for this exact review or recoverable failure. */
+  saleSetups?: {
+    id: string;
+    sourceLabel: string;
+    targetLabel: string;
+    balances: { id: string; label: string }[];
+  }[];
+  /** New runs track app design and source mapping separately. */
+  plannerVersion?: 2;
   id: string;
   state: string;
   status: string;
@@ -49,6 +125,7 @@ export interface ImportState {
   stopReason: string | null;
   draftId: string | null;
   note?: string;
+  planningFailure?: WorkbookPlanningFailure;
   noteReason?:
     | ImportPlanFailureReason
     | 'engine_connection'
@@ -67,6 +144,7 @@ export interface ImportState {
   proof?: RunImportResult;
 }
 
+import { localizeStoredMessage } from '../../i18n/stored.js';
 import {
   englishTranslate,
   type InterfaceTranslator,
@@ -100,11 +178,15 @@ export function createLocalizedImport(
           return shellTranslate('app_shell.import.engine_unknown_failure');
       }
     }
-    return state.note;
+    return state.note === undefined
+      ? undefined
+      : localizeStoredMessage(state.note, shellTranslate);
   }
   const importStages: Record<string, string> = {
     reading: shellTranslate('app_shell.import.reading_the_workbook_150216'),
     planning: shellTranslate('app_shell.import.planning_the_import_fc1dbf'),
+    designing: shellTranslate('app_shell.workbook_design.designing'),
+    binding: shellTranslate('app_shell.workbook_design.binding'),
     checking: shellTranslate('app_shell.import.checking_the_plan_7d4291'),
     loading: shellTranslate('app_shell.import.loading_your_data_110af8'),
     proving: shellTranslate('app_shell.import.proving_the_loaded_data_6f0f4f'),

@@ -78,7 +78,7 @@ export { ${wrapper.exports.join(', ')} } from '../index.js';
 
   // Write wrapper file
   writeFileSync(wrapperPath, content, 'utf-8');
-  console.log(`✓ Created wrapper: ${wrapper.path}`);
+  console.log(`\u2713 Created wrapper: ${wrapper.path}`);
 }
 
-console.log(`\n✅ Generated ${wrappers.length} wrapper files`);
+console.log(`\n\u2705 Generated ${wrappers.length} wrapper files`);

@@ -38,10 +38,36 @@ export function vitestRuns(script) {
     }));
 }
 
-const unitScripts = SPLIT_TEST_UNITS[APP_SHELL].map((task) => ({
+// `test:bundled-worker` (#6349) re-runs engine files under the bundled worker,
+// on purpose: it is a scheduled unit but not part of `test`'s coverage.
+const BUNDLED = 'test:bundled-worker';
+const unitScripts = SPLIT_TEST_UNITS[APP_SHELL].filter(
+  (task) => task !== BUNDLED,
+).map((task) => ({
   task,
   script: manifest.scripts[task],
 }));
+
+test('test:bundled-worker is a scheduled, strict bundle-mode unit', () => {
+  assert.ok(SPLIT_TEST_UNITS[APP_SHELL].includes(BUNDLED));
+  assert.ok(TEST_SECONDS[unitId(APP_SHELL, BUNDLED)] > 0);
+  assert.deepEqual(turbo.tasks[BUNDLED], turbo.tasks.test);
+  const script = manifest.scripts[BUNDLED];
+  assert.match(script, /^svelte-kit sync && /);
+  assert.doesNotMatch(script, /passWithNoTests|pass-with-no-tests/);
+  const runs = script.split('&&').map((p) => p.trim()).filter((p) => /vitest run/.test(p));
+  const configs = runs.map((r) => /(?:-c|--config)[ =](\S+)/.exec(r)?.[1] ?? 'vitest.config.ts');
+  // Bundle mode under BOTH configs (A1), each strict about a missing bundle.
+  assert.deepEqual(configs, ['vitest.config.ts', 'vitest.integration.config.ts']);
+  for (const run of runs) {
+    assert.match(run, /SMRT_APP_SHELL_WORKER=bundle /);
+    assert.match(run, /SMRT_REQUIRE_WORKER_BUNDLE=1 /);
+  }
+  assert.match(runs[1], /src\/lib\/server\/import-workflow/);
+  // worker-bundle/ must survive a build cache restore.
+  const appTurbo = JSON.parse(readFileSync(new URL('packages/app-shell/turbo.json', root), 'utf8'));
+  assert.ok(appTurbo.tasks.build.outputs.includes('worker-bundle/**'));
+});
 
 test('every unit task is a hard-coded script that keeps svelte-kit sync', () => {
   assert.equal(unitScripts.length > 1, true);
@@ -147,9 +173,12 @@ test('affected selection emits app-shell units, not its plain test task', () => 
 test('sibling units avoid sharing a shard while a free shard exists', () => {
   const units = expandTestUnits([APP_SHELL, '@happyvertical/smrt-ingestion']);
   const siblings = SPLIT_TEST_UNITS[APP_SHELL].map((task) => unitId(APP_SHELL, task));
-  // Three units, three shared shards: one per shard, though weights would co-locate.
-  const weights = { ...TEST_SECONDS, [siblings[0]]: 1, [siblings[1]]: 1, [siblings[2]]: 1 };
-  const shards = [1, 2, 3].map((index) => selectShard(units, { index, count: 4 }, weights));
+  // N units, N shared shards: one per shard, though weights would co-locate.
+  const weights = { ...TEST_SECONDS };
+  for (const id of siblings) weights[id] = 1;
+  const shards = siblings.map((_, i) =>
+    selectShard(units, { index: i + 1, count: siblings.length + 1 }, weights),
+  );
   assert.deepEqual(shards.flat().sort(), units);
   for (const shard of shards) {
     assert.ok(shard.filter((id) => siblings.includes(id)).length <= 1, shard.join());

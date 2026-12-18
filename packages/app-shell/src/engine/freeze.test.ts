@@ -43,22 +43,45 @@ const SAMPLES: Record<CommandType, Command> = {
     rows: [],
     mode: 'insert',
   },
+  setAppExperience: {
+    type: 'setAppExperience',
+    experience: { title: 'Home', navigation: [], tasks: [] },
+  },
   defineTransaction: {
     type: 'defineTransaction',
     definition: {
-      kind: 'order',
-      model: 'Chore',
+      kind: 'sale',
+      model: 'Sale',
       header: {},
       lines: {
         model: 'Line',
-        parentField: 'job',
-        subject: 'title',
+        parentField: 'sale',
+        subject: 'product',
         quantity: 'quantity',
         unitPrice: 'price',
       },
     },
   },
-  removeTransaction: { type: 'removeTransaction', model: 'Chore' },
+  setBusinessSettings: {
+    type: 'setBusinessSettings',
+    expectedRevision: 0,
+    patch: { organizationName: 'Example' },
+  },
+  removeTransaction: { type: 'removeTransaction', model: 'Sale' },
+  defineSalePosting: {
+    type: 'defineSalePosting',
+    definition: {
+      sale: { model: 'Sale', gross: 'gross', request: 'requestHash' },
+      line: {
+        model: 'Line',
+        sale: 'sale',
+        product: 'product',
+        quantity: 'quantity',
+        unitPrice: 'unitPrice',
+      },
+      stock: { model: 'Product', onHand: 'stock' },
+    },
+  },
   defineReport: {
     type: 'defineReport',
     name: 'counts',

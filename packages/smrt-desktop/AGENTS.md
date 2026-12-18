@@ -39,6 +39,12 @@ signature until `scripts/update-node-pins.mjs` is run with `gpg`; each pin's
 provenance is recorded in the report and `--require-verified-pins` refuses an
 unverified one (a test fails if a pin says `gpg-verified` without evidence).
 
+The optional `worker_bundle` stage (`"workerBundle": true`, smrt#6349) builds
+the app shell's split worker bundle with esbuild that the CLI passes in
+(`createBundleSeams({ loadEsbuild })`, pinned in smrt-cli): never add esbuild as
+a dependency of this package; the stage runs nothing from the staged tree but
+the built-ins-only recipe. See README "Worker bundle".
+
 `smrt desktop build` is `src/builder` behind the Node-only `./builder` entry
 (never imported by the root; `exports.test.ts` checks); the CLI command stays
 thin. Every effect is a seam (`BuildSeams`), tests never run tauri or cargo,

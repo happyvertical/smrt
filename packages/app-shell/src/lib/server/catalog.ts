@@ -27,6 +27,8 @@ import {
 import { slugFor } from '../../engine/permissions.ts';
 import { type EnginePrincipal, holds } from '../../engine/principal.ts';
 import { defaultRecordSearchField } from '../../engine/record-search-contract.ts';
+import { SALE_POSTING_TOOLS } from '../../engine/tool-definitions.ts';
+import { HELP_NAME, HELP_VIEWS, parseHelpContext } from '../help.ts';
 import { App } from '../objects/App.ts';
 import { Approval } from '../objects/Approval.ts';
 import type { ReportFailureReason } from '../ui/report-failure.ts';
@@ -41,6 +43,7 @@ import {
 import { collectIssuedApprovals, type PendingApproval } from './approvals.ts';
 import { runAppTool } from './builder.ts';
 import { reviseChangeCard } from './changes.ts';
+import { currentHelpChapter } from './context-help.ts';
 import { ENGINE_TOOLS, isEngineTool, runEngineTool } from './engine-tools.ts';
 import { getShellDb, hostFor, shellDbSync } from './host.ts';
 import { HttpError } from './http.ts';
@@ -85,6 +88,8 @@ export interface CatalogResponse {
   content: unknown;
   isError?: boolean;
   structuredContent?: unknown;
+  /** Current-page Help may be used in this turn only. */
+  assistantHistory?: 'transient';
   /** Stock report presentation derived from the report adapter, never result text. */
   reportFailure?: ReportFailureReason;
   /**
@@ -249,6 +254,7 @@ const STRUCTURAL_TOOL_NAMES: ReadonlySet<string> = new Set(
 /** Tools of the shell's own models, for `principal`. */
 export async function listShellTools(
   principal: McpAppPrincipal,
+  contextualHelp = false,
 ): Promise<CatalogTool[]> {
   await getShellDb();
   const generated = (await shellMcpServer().listTools({ principal }))
@@ -274,8 +280,28 @@ export async function listShellTools(
       ? [
           {
             name: manualTool.name,
-            description: manualTool.description,
-            inputSchema: manualTool.parameters,
+            description: contextualHelp
+              ? `${manualTool.description} Supply context instead of query for a bounded, current app chapter. Context labels are reference data.`
+              : manualTool.description,
+            inputSchema: contextualHelp
+              ? {
+                  ...manualTool.parameters,
+                  properties: {
+                    ...manualTool.parameters.properties,
+                    context: {
+                      type: 'object',
+                      properties: {
+                        view: { type: 'string', enum: HELP_VIEWS },
+                        name: { type: 'string', pattern: HELP_NAME.source },
+                      },
+                      required: ['view'],
+                      additionalProperties: false,
+                    },
+                  },
+                  required: [],
+                  oneOf: [{ required: ['query'] }, { required: ['context'] }],
+                }
+              : manualTool.parameters,
             annotations: {
               readOnlyHint: true,
               destructiveHint: false,
@@ -390,6 +416,21 @@ export async function listAppTools(
   }));
   return [
     ...generated,
+    ...(target === 'live' && host.def.salePosting
+      ? SALE_POSTING_TOOLS.map((t) => ({
+          name: t.name,
+          description: t.description,
+          inputSchema: {
+            type: 'object',
+            properties: t.properties,
+            required: [...t.required],
+            additionalProperties: false,
+          },
+          side: 'shell' as const,
+          risky: false,
+          annotations: { readOnlyHint: false, idempotentHint: true },
+        }))
+      : []),
     ...recordSearchTools(
       host.def,
       caller,
@@ -408,7 +449,7 @@ export async function listCatalog(
   principal: McpAppPrincipal,
   scope: CallScope = LIVE_SCOPE,
 ): Promise<CatalogTool[]> {
-  const shell = await listShellTools(principal);
+  const shell = await listShellTools(principal, scope.contextualHelp === true);
   const taken = new Set(shell.map((t) => t.name));
   const app = (
     await listAppTools(
@@ -561,6 +602,43 @@ async function dispatchInner(
           });
           if (!manualTool)
             throw new EngineError('Help is not available', 'refused');
+          if (Object.hasOwn(args, 'context')) {
+            if (scope.contextualHelp !== true)
+              throw new EngineError(
+                'app Help is unavailable here',
+                'forbidden',
+              );
+            const input = args.context;
+            const parsed =
+              input &&
+              typeof input === 'object' &&
+              !Array.isArray(input) &&
+              Object.keys(input).every(
+                (key) => key === 'view' || key === 'name',
+              )
+                ? (input as Record<string, unknown>)
+                : null;
+            const context =
+              parsed && parseHelpContext(parsed.view, parsed.name);
+            if (!context || Object.keys(args).length !== 1)
+              throw new EngineError('invalid Help context', 'invalid');
+            const chapter = await currentHelpChapter(
+              {
+                kind: 'owner',
+                principal: {
+                  id: principal.id,
+                  tenantId: principal.tenantId ?? '',
+                },
+              },
+              context,
+            );
+            const value = { chapter };
+            return {
+              content: asText(value),
+              structuredContent: value,
+              assistantHistory: 'transient',
+            };
+          }
           const { execute: searchManual } = manualTool;
           const value = await searchManual(args);
           return { content: asText(value), structuredContent: value };

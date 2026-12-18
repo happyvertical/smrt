@@ -1,9 +1,426 @@
 /** Spanish translations preserve identifiers and user-provided values. */
 export const spanishMessages = {
+  'app_shell.business_settings.title': 'Configuración de la empresa',
+  'app_shell.business_settings.description':
+    'Elige los datos y las políticas para los documentos nuevos.',
+  'app_shell.business_settings.organizationName': 'Nombre de la empresa',
+  'app_shell.business_settings.organizationAddress': 'Dirección de la empresa',
+  'app_shell.business_settings.contactEmail':
+    'Correo electrónico de la empresa',
+  'app_shell.business_settings.invoiceTerms':
+    'Condiciones de pago de las facturas',
+  'app_shell.business_settings.invoiceDueDays':
+    'Días hasta el vencimiento de la factura',
+  'app_shell.business_settings.invoiceTax': 'Política fiscal de las facturas',
+  'app_shell.business_settings.invoiceNumbering': 'Numeración de facturas',
+  'app_shell.business_settings.purchaseOrderNumbering':
+    'Numeración de órdenes de compra',
+  'app_shell.business_settings.explicit_no_tax': 'No se aplica ningún impuesto',
+  'app_shell.business_settings.explicit_tax_rate':
+    'Aplicar una tasa de impuesto fija',
+  'app_shell.business_settings.tax_percent': 'Tasa de impuesto (%)',
+  'app_shell.business_settings.prefix': 'Prefijo',
+  'app_shell.business_settings.include_year': 'Incluir el año de emisión',
+  'app_shell.business_settings.padding': 'Cantidad de dígitos',
+  'app_shell.business_settings.start': 'Primer número',
+  'app_shell.business_settings.manual':
+    'Permitir al propietario introducir un número',
+  'app_shell.business_settings.deferred': 'Decidir más tarde',
+  'app_shell.business_settings.confirmed': 'Confirmado anteriormente',
+  'app_shell.business_settings.workbook_suggestion':
+    'Sugerencia del libro: {value} ({sheet}, {cell})',
+  'app_shell.business_settings.use_workbook_suggestion':
+    'Usar la sugerencia del libro para {field}',
+  'app_shell.business_settings.workbook_title':
+    'Confirma los datos de la empresa',
+  'app_shell.business_settings.workbook_description':
+    'Estos datos estarán disponibles en futuros documentos. Al aplicar el libro se guardan con la aplicación.',
+  'app_shell.business_settings.workbook_blocker':
+    'Confirma los datos de la empresa en la revisión del libro antes de aplicarlo.',
+  'app_shell.business_settings.workbook_required':
+    'Introduce los datos de la empresa que requiere este libro.',
+  'app_shell.business_settings.settings_changed':
+    'La configuración de la empresa cambió. Revisa los datos actuales e inténtalo de nuevo.',
+  'app_shell.business_settings.settings_invalid':
+    'Introduce datos válidos de la empresa para revisar.',
+  'app_shell.business_settings.submit_confirmation': 'Confirmar datos',
+  'app_shell.business_settings.submit_review':
+    'Revisar la configuración de la empresa',
+  'app_shell.business_settings.summary':
+    'Cambiar la configuración de la empresa',
+  'app_shell.business_settings.set_policy': 'Definir la política de numeración',
+  'app_shell.invoice_preparation.save': 'Guardar borrador de factura',
+  'app_shell.invoice_preparation.saving': 'Guardando borrador…',
+  'app_shell.invoice_preparation.destination': 'Lista de facturas',
+  'app_shell.invoice_preparation.no_customer_link':
+    'Conservar el nombre del comprador de la venta',
+  'app_shell.invoice_preparation.tax_basis':
+    'Impuesto predeterminado de la empresa, {rate} del subtotal de los artículos',
+  'app_shell.invoice_preparation.save_failed':
+    'No se pudo guardar el borrador. Inténtalo de nuevo.',
+  'app_shell.invoice_preparation.existing':
+    'Esta venta ya tiene una factura en esta lista.',
+  'app_shell.invoice_preparation.recovered':
+    'Ya se guardó una factura. Tus datos siguen aquí si quieres crear otro borrador.',
+  'app_shell.invoice_preparation.open_existing': 'Abrir la factura existente',
+  'app_shell.invoice_preparation.create_another': 'Crear otro borrador',
+  'app_shell.invoice_preparation.origin_removed':
+    'Se eliminó la factura anterior. Revisa estos datos antes de guardar una factura de reemplazo.',
+  'app_shell.invoice_preparation.save_stale':
+    'Los datos del borrador cambiaron. Vuelve a cargar la página y revísalos.',
+  'app_shell.invoice_preparation.review_saved':
+    'Revisa el comprador, la dirección de facturación, los datos de la empresa, las fechas y las condiciones de pago antes de guardar. El borrador usa los artículos y precios registrados en la venta.',
+  'app_shell.transaction_print.preview': 'Vista previa de impresión',
+  'app_shell.transaction_print.back': 'Volver al registro',
+  'app_shell.transaction_print.action': 'Imprimir o guardar PDF',
+  'app_shell.transaction_print.paper': 'Tamaño de papel',
+  'app_shell.transaction_print.a4': 'A4',
+  'app_shell.transaction_print.letter': 'Carta',
+  'app_shell.transaction_print.unavailable': 'Transacción no disponible.',
+  'app_shell.transaction_print.blocked':
+    'Aún no se puede imprimir este documento',
+  'app_shell.transaction_print.browser_failure':
+    'Esta ventana no pudo abrir el cuadro de impresión. Inicia sesión en la aplicación desde un navegador compatible.',
+  'app_shell.transaction_print.native_action':
+    'Usa Archivo → Imprimir (⌘P) si está disponible en la aplicación de escritorio.',
+  'app_shell.transaction_print.sale': 'Resumen de venta',
+  'app_shell.transaction_print.order': 'Pedido',
+  'app_shell.transaction_print.invoice': 'Borrador de factura',
+  'app_shell.transaction_print.issued-invoice': 'Factura',
+  'app_shell.transaction_print.issued-purchase-order': 'Orden de compra',
+  'app_shell.transaction_print.purchase-order': 'Borrador de orden de compra',
+  'app_shell.transaction_print.sale_note':
+    'Registro de venta · Pago sin verificar',
+  'app_shell.transaction_print.order_note':
+    'Registro de pedido · Pago sin verificar',
+  'app_shell.transaction_print.archived': 'Registro archivado',
+  'app_shell.transaction_print.reference': 'Referencia',
+  'app_shell.transaction_print.date': 'Fecha',
+  'app_shell.transaction_print.from': 'De',
+  'app_shell.transaction_print.to': 'Para',
+  'app_shell.transaction_print.buyer': 'Comprador',
+  'app_shell.transaction_print.supplier': 'Proveedor',
+  'app_shell.transaction_print.status': 'Estado del registro',
+  'app_shell.transaction_print.due': 'Fecha de vencimiento',
+  'app_shell.transaction_print.delivery': 'Fecha de entrega',
+  'app_shell.transaction_print.terms': 'Condiciones',
+  'app_shell.transaction_print.missing': 'Sin registrar',
+  'app_shell.transaction_print.description': 'Descripción',
+  'app_shell.transaction_print.lines': 'Partidas de la transacción',
+  'app_shell.transaction_print.quantity': 'Cantidad',
+  'app_shell.transaction_print.unit_price': 'Precio unitario',
+  'app_shell.transaction_print.amount': 'Importe',
+  'app_shell.transaction_print.subtotal': 'Subtotal',
+  'app_shell.transaction_print.tax': 'Impuestos',
+  'app_shell.transaction_print.discount': 'Descuento',
+  'app_shell.transaction_print.total': 'Total',
+  'app_shell.transaction_print.lines-unavailable':
+    'Tu cuenta no tiene acceso a la lista completa de partidas.',
+  'app_shell.transaction_print.too-many-lines':
+    'Esta transacción supera el límite de partidas para imprimir.',
+  'app_shell.transaction_print.no-lines': 'Añade las partidas al registro.',
+  'app_shell.transaction_print.missing-line-details':
+    'A algunas partidas les faltan descripciones o cantidades.',
+  'app_shell.transaction_print.missing-amounts':
+    'A algunas partidas les faltan importes válidos.',
+  'app_shell.transaction_print.currency-unavailable':
+    'La moneda falta o no está clara.',
+  'app_shell.transaction_print.total-unavailable':
+    'El registro no tiene un total verificado.',
+  'app_shell.transaction_print.totals-mismatch':
+    'El total registrado y los importes de las partidas no coinciden.',
+  'app_shell.transaction_print.missing-header-details':
+    'Faltan las partes, la fecha o la referencia en el registro.',
+  'app_shell.workbook_design.title': 'Aplicación propuesta',
+  'app_shell.workbook_design.keep_history_rows':
+    'Mantener separadas las filas históricas',
+  'app_shell.workbook_design.currency_missing':
+    'Añade un código de moneda explícito, como (CAD) o (USD), al encabezado del precio o importe de venta, o usa un formato de celda con el código de moneda. Sube el archivo corregido. Tu hoja de cálculo actual está guardada.',
+  'app_shell.workbook_design.operation_choices': 'Tareas que puedes añadir',
+  'app_shell.workbook_design.currency_conflict':
+    'El libro indica monedas contradictorias para importes que se usan juntos. Corrige los códigos en las columnas de moneda, los encabezados de importe o los formatos de celda y sube el archivo corregido.',
+  'app_shell.workbook_design.currency_required':
+    'El libro necesita un código de moneda para estos importes. Indica la moneda en la que ya están expresados para continuar con el libro guardado.',
+  'app_shell.workbook_design.currency_label': 'Código de moneda del libro',
+  'app_shell.workbook_design.currency_help':
+    'Introduce un código de tres letras, como CAD, para identificar la moneda de los importes seleccionados tal como se ingresaron.',
+  'app_shell.workbook_design.currency_question': '¿Qué moneda usa tu libro?',
+  'app_shell.workbook_design.currency_submit': 'Confirmar moneda',
+  'app_shell.workbook_design.sale_setup_title': 'Configurar ventas',
+  'app_shell.workbook_design.sale_setup_help':
+    'Cada fila de ventas del libro se conserva por separado. Las existencias iniciales se toman del libro. Una vez que revises y apliques la propuesta, contabilizar una venta nueva deducirá sus artículos de las existencias.',
+  'app_shell.workbook_design.sale_setup_pair': 'Tablas de ventas y existencias',
+  'app_shell.workbook_design.sale_setup_pair_name': '{source} con {target}',
+  'app_shell.workbook_design.sale_setup_pick_pair':
+    'Elige las tablas de ventas y existencias',
+  'app_shell.workbook_design.sale_setup_balance':
+    'Columna de existencias actuales',
+  'app_shell.workbook_design.sale_setup_pick_balance': 'Elige una columna',
+  'app_shell.workbook_design.sale_setup_submit': 'Reconstruir con ventas',
+  'app_shell.workbook_design.invalid_format':
+    'El asistente devolvió una respuesta que la importación no pudo leer.',
+  'app_shell.workbook_design.unsupported_source':
+    'La importación no pudo usar los datos del libro indicados en la propuesta. Identifica la hoja y las columnas que debería usar la aplicación.',
+  'app_shell.workbook_design.unverified_design':
+    'La importación no pudo verificar la aplicación propuesta con los datos del libro. Describe qué registras en el libro y qué debe hacer la aplicación.',
+  'app_shell.workbook_design.unverified_tasks':
+    'La importación no pudo verificar que el libro permita una tarea sugerida. Describe lo que haces a diario y qué hoja o columnas utilizas.',
+  'app_shell.workbook_design.unverified_binding':
+    'La importación no pudo verificar la correspondencia entre la aplicación propuesta y el libro. Indica las hojas y columnas de origen de los registros y sus vínculos.',
+  'app_shell.workbook_design.clarification_label': 'Aclara lo que necesitas',
+  'app_shell.workbook_design.clarification_help':
+    'Tu libro está guardado. Dile al asistente qué necesitas e indica los nombres de las hojas o columnas si ayudan a aclararlo.',
+  'app_shell.workbook_design.clarification_submit':
+    'Planificar con la aclaración',
+  'app_shell.workbook_design.operation_help':
+    'Elige una tarea para reconstruir la propuesta y revisarla.',
+  'app_shell.workbook_design.operation_sale': 'Registrar una venta',
+  'app_shell.workbook_design.operation_sale_sources':
+    'Configura las ventas futuras con {source} y {target}.',
+  'app_shell.workbook_design.operation_related': 'Añadir {source} a {target}',
+  'app_shell.workbook_design.revising': 'Reconstruyendo la propuesta…',
+  'app_shell.workbook_design.designing': 'Diseñando tu aplicación',
+  'app_shell.workbook_design.binding': 'Asignando datos del libro de cálculo',
+  'app_shell.workbook_design.previous':
+    'Esta es tu propuesta anterior. La aplicación revisada aún debe pasar las comprobaciones.',
+  'app_shell.workbook_design.activities': 'Lo que entendió el asistente',
+  'app_shell.workbook_design.observed': 'Del libro de cálculo',
+  'app_shell.workbook_design.inferred': 'Deducción',
+  'app_shell.workbook_design.tasks': 'Qué puedes hacer',
+  'app_shell.workbook_design.data': 'Cómo se organizan tus datos',
+  'app_shell.workbook_design.visible': 'En la navegación',
+  'app_shell.workbook_design.supporting': 'Datos de apoyo',
+  'app_shell.workbook_design.questions': 'Preguntas a considerar',
+  'app_shell.workbook_design.source_captions': 'Títulos de las hojas',
+  'app_shell.workbook_design.source_captions_help':
+    'Estas celdas de título están encima de las tablas de datos y quedarán fuera de la importación.',
+  'app_shell.workbook_design.receipt_history':
+    'El libro de cálculo respalda {headers} recibos históricos con {lines} artículos.',
+  'app_shell.workbook_design.revision_label': 'Pedir una revisión',
+  'app_shell.workbook_design.revision_help':
+    'Dile al asistente qué cambiar. Podrás revisar la propuesta cuando vuelva a comprobar la aplicación y la importación.',
+  'app_shell.workbook_design.revision_submit': 'Reconstruir propuesta',
+  'app_shell.workbook_design.revision_changed':
+    'La propuesta cambió. Revisa la última versión y vuelve a enviar tu solicitud.',
+  'app_shell.workbook_design.revision_failed':
+    'No se pudo confirmar la solicitud de revisión. Comprueba el estado de la importación antes de reintentar.',
+  'app_shell.command_summary.set_app_experience':
+    'Configurar las tareas y la navegación de inicio',
+  'app_shell.command_summary.remove_transaction':
+    'Quitar la vista de transacciones de {modelName}',
+  'app_shell.command_summary.define_transaction':
+    'Configurar la vista de transacciones de {modelName}',
+  'app_shell.command_summary.define_transaction_roles':
+    'Configurar la vista de transacciones de {modelName} con {lineModel}, vinculada por {parentField}, con {quantity} y {unitPrice} para los importes',
+  'app_shell.command_summary.remove_transaction_roles':
+    'Quitar la vista de transacciones de {modelName} vinculada a {lineModel} por {parentField}, con {quantity} y {unitPrice} para los importes. Conservar los registros guardados.',
+  'app_shell.reducer.removing_transaction':
+    'Quitando una vista de transacciones',
+  'app_shell.document_draft.invoice': 'Preparar factura',
+  'app_shell.document_draft.purchase_order': 'Preparar orden de compra',
+  'app_shell.invoice_preparation.title': 'Preparar una factura',
+  'app_shell.invoice_preparation.back_to_sale': 'Volver a la venta',
+  'app_shell.invoice_preparation.sale_date': 'Fecha de venta',
+  'app_shell.invoice_preparation.sale_customer': 'Cliente de la venta',
+  'app_shell.invoice_preparation.missing': 'Sin registrar',
+  'app_shell.invoice_preparation.review_title':
+    'Datos de la factura por revisar',
+  'app_shell.invoice_preparation.review_fields':
+    'Confirma el cliente y la dirección de facturación, los datos de tu empresa, el número y la fecha de la factura y las condiciones de pago, los impuestos o descuentos que correspondan.',
+  'app_shell.invoice_preparation.transfer':
+    'Abre un borrador de factura, introduce los datos confirmados y añade las líneas usando la venta anterior como referencia.',
+  'app_shell.invoice_preparation.add_template':
+    'Añade la plantilla {template} desde Plantillas y aplica el cambio para habilitar los borradores de factura.',
+  'app_shell.invoice_preparation.incompatible_currency':
+    'Esta aplicación no tiene un editor de facturas con la moneda y los decimales de la venta ({currency}).',
+  'app_shell.invoice_preparation.currency_missing':
+    'Esta venta no tiene una moneda registrada para usar en un editor de facturas.',
+  'app_shell.invoice_preparation.templates': 'Abrir plantillas',
+  'app_shell.invoice_preparation.unavailable':
+    'Abre una venta guardada y accesible con todos los artículos para preparar una factura.',
+  'app_shell.invoice_preparation.draft': 'Borrador',
+  'app_shell.invoice_preparation.organization': 'Tu empresa',
+  'app_shell.invoice_preparation.organization_address':
+    'Dirección de tu empresa',
+  'app_shell.invoice_preparation.customer': 'Facturar a',
+  'app_shell.invoice_preparation.customer_address': 'Dirección de facturación',
+  'app_shell.invoice_preparation.reference': 'Número de factura',
+  'app_shell.invoice_preparation.invoice_date': 'Fecha de factura',
+  'app_shell.invoice_preparation.due_date': 'Fecha de vencimiento',
+  'app_shell.invoice_preparation.terms': 'Condiciones de pago',
+  'app_shell.invoice_preparation.tax': 'Impuesto',
+  'app_shell.invoice_preparation.discount': 'Descuento',
+  'app_shell.invoice_preparation.preview':
+    'Vista previa del borrador de factura',
+  'app_shell.invoice_preparation.edit_draft': 'Editar datos del borrador',
+  'app_shell.invoice_preparation.keep_records':
+    'Guardar un registro de la factura',
+  'app_shell.invoice_preparation.item_subtotal':
+    'Subtotal de los artículos de la venta',
+  'app_shell.invoice_preparation.source_items':
+    'La vista previa incluye todos los artículos de esta venta con sus precios registrados.',
+  'app_shell.invoice_preparation.amount_help':
+    'Introduce el impuesto y el descuento en {currency} y usa un punto para los decimales. Escribe cero cuando hayas confirmado que un importe no aplica. La vista previa muestra el total cuando introduces ambos.',
+  'app_shell.invoice_preparation.invalid_money':
+    'Para el impuesto y el descuento, introduce un importe no negativo con los decimales de la venta.',
+  'app_shell.invoice_preparation.invalid_date':
+    'Comprueba ambas fechas. La fecha de vencimiento debe ser igual o posterior a la fecha de factura.',
+  'app_shell.invoice_preparation.unsaved_preview':
+    'Los datos de la vista previa son temporales. Usa el editor de facturas para guardar un registro.',
+  'app_shell.home.other_records': 'Otros registros',
+  'app_shell.experience.choose_parent':
+    'Elige un registro de {model} para continuar.',
+  'app_shell.experience.choose_record': 'Elegir {record}',
+  'app_shell.sale.add_later': 'Añadir artículos más tarde',
+  'app_shell.sale.add_now': 'Añadir artículos ahora',
+  'app_shell.sale.draft_hint':
+    'Guarda la venta y ábrela para añadir artículos y registrarla.',
+  'app_shell.sale.add_item': 'Añadir artículo',
+  'app_shell.sale.post': 'Registrar venta',
+  'app_shell.sale.posting': 'Registrando venta…',
+  'app_shell.sale.line': 'Artículo {number}',
+  'app_shell.sale.remove': 'Quitar artículo',
+  'app_shell.sale.total': 'Total de la venta',
+  'app_shell.sale.invalid':
+    'Elige un producto e introduce una cantidad entera positiva y un precio unitario positivo para cada artículo.',
+  'app_shell.sale.retry':
+    'La aplicación no pudo confirmar el resultado. Inténtalo de nuevo para comprobar y finalizar esta misma venta.',
+  'app_shell.sale.no_stock':
+    'Añade un producto a Existencias antes de registrar una venta.',
+  'app_shell.sale.stock_limit':
+    'Este selector muestra los primeros {count} productos.',
+  'app_shell.sale.posted': 'Venta registrada',
+  'app_shell.stock.add_product': 'Añadir producto',
+  'app_shell.stock.workbook_note':
+    'Las existencias se actualizan al registrar una venta. Otras columnas del libro pueden mostrar valores guardados al importar.',
+  'app_shell.sale.changes_waiting':
+    'Aplica o descarta los cambios pendientes antes de registrar esta venta.',
+  'app_shell.sale.review_changes': 'Revisar cambios pendientes',
+  'app_shell.sale.back_to_sale': 'Volver a la venta',
+  'app_shell.transaction_detail.draft_sale': 'Venta en borrador',
+  'app_shell.transaction_detail.organization': 'Organización',
+  'app_shell.transaction_detail.address': 'Dirección',
+  'app_shell.transaction_detail.due_date': 'Fecha de vencimiento',
+  'app_shell.transaction_detail.terms': 'Condiciones',
+  'app_shell.transaction_detail.items': 'Artículos',
+  'app_shell.transaction_detail.item_unit': 'Artículo / unidad',
+  'app_shell.transaction_detail.quantity': 'Cant.',
+  'app_shell.transaction_detail.unit_price': 'Precio unitario',
+  'app_shell.transaction_detail.amount': 'Importe',
+  'app_shell.transaction_detail.product': 'Ver producto',
+  'app_shell.transaction_detail.product_for': 'Ver producto para {item}',
+  'app_shell.transaction_detail.line': 'Ver detalles de la línea',
+  'app_shell.transaction_detail.line_for': 'Ver detalles de la línea de {item}',
+  'app_shell.transaction_detail.lines_unavailable':
+    'Los artículos no están disponibles.',
+  'app_shell.transaction_detail.too_many_lines':
+    'Hay demasiados artículos para mostrar la lista completa aquí.',
+  'app_shell.transaction_detail.no_items': 'Todavía no hay artículos.',
+  'app_shell.transaction_detail.subtotal': 'Subtotal',
+  'app_shell.transaction_detail.discount': 'Descuento',
+  'app_shell.transaction_detail.tax': 'Impuestos',
+  'app_shell.transaction_detail.total': 'Total',
+  'app_shell.transaction_detail.totals_mismatch':
+    'El total registrado difiere de los importes mostrados.',
+  'app_shell.transaction_detail.meta_posted': 'Registrada',
+  'app_shell.transaction_detail.meta_imported': 'Importada',
+  'app_shell.transaction_detail.archived_sale': 'Venta histórica importada.',
+  'app_shell.transaction_detail.open_editable_parent':
+    'Abre una transacción editable para añadir un artículo.',
+  'app_shell.transaction_detail.back': 'Volver a {model}',
+  'app_shell.transaction_detail.open_sale': 'Abrir resumen de venta imprimible',
+  'app_shell.transaction_detail.open_invoice': 'Abrir factura imprimible',
+  'app_shell.transaction_detail.open_purchase_order':
+    'Abrir orden de compra imprimible',
+  'app_shell.transaction_detail.open_order': 'Abrir pedido imprimible',
+  'app_shell.legacy_number.title': 'Revisar la referencia histórica',
+  'app_shell.legacy_number.reference': 'Referencia histórica',
+  'app_shell.legacy_number.source_date': 'Fecha de origen',
+  'app_shell.legacy_number.series': 'Serie oficial',
+  'app_shell.legacy_number.invoice': 'Factura',
+  'app_shell.legacy_number.purchase_order': 'Orden de compra',
+  'app_shell.legacy_number.official_number': 'Número oficial',
+  'app_shell.legacy_number.reserve_note':
+    'Al reservar este número, se añade a la serie oficial. El documento importado no cambia.',
+  'app_shell.legacy_number.reserve': 'Reservar número oficial',
+  'app_shell.legacy_number.keep': 'Conservar como referencia histórica',
+  'app_shell.legacy_number.pattern_conflict':
+    'Esta referencia no coincide con el formato de numeración actual.',
+  'app_shell.legacy_number.number_conflict':
+    'Este número ya está reservado en la serie oficial.',
+  'app_shell.legacy_number.source_conflict':
+    'Este registro ya tiene una reserva en la serie oficial.',
+  'app_shell.legacy_number.changed':
+    'El registro o la configuración de numeración cambió. Revisa los datos actuales antes de volver a intentarlo.',
+  'app_shell.legacy_number.invalid':
+    'No se pudo leer la confirmación. Recarga la página y vuelve a intentarlo.',
+  'app_shell.transaction_issue.invoice': 'Emitir factura',
+  'app_shell.transaction_issue.purchase_order': 'Emitir orden de compra',
+  'app_shell.transaction_issue.back': 'Volver al borrador',
+  'app_shell.transaction_issue.explanation':
+    'Al emitir el documento, se asigna el número oficial y se conserva una copia. No se envía el documento ni se registra ningún pago.',
+  'app_shell.transaction_issue.manual_number':
+    'Número oficial alternativo (opcional)',
+  'app_shell.transaction_issue.missing_details':
+    'Confirma los datos de la empresa y de la contraparte, los importes de las líneas y el impuesto antes de emitir el documento.',
+  'app_shell.transaction_issue.settings': 'Configuración de la empresa',
+  'app_shell.transaction_issue.unavailable':
+    'No se puede emitir este borrador.',
+  'app_shell.transaction_issue.invalid':
+    'La solicitud de emisión está incompleta. Vuelve a cargar el borrador e inténtalo de nuevo.',
+  'app_shell.transaction_issue.retry':
+    'No se pudo emitir el documento. Revisa el borrador, la configuración y el número oficial, y vuelve a intentarlo.',
+  'app_shell.transaction_detail.prepare_invoice': 'Preparar factura',
+  'app_shell.workbook_sales.title': 'Ventas e inventario',
+  'app_shell.workbook_sales.summary':
+    'La aplicación comenzará con {stock} registros de existencias y {history} filas de ventas históricas por un total de {total}.',
+  'app_shell.workbook_sales.posting':
+    'Las ventas históricas conservan los saldos de existencias del libro. Las ventas nuevas pueden incluir varios artículos y actualizan las existencias al registrarse.',
+  'app_shell.workbook_sales.unified_title': 'Ventas',
+  'app_shell.workbook_sales.unified_items': 'Artículos de venta',
+  'app_shell.workbook_sales.unified_totals':
+    'Ventas importadas: {sales} · Artículos de venta importados: {items}',
+  'app_shell.workbook_sales.unified_revenue':
+    'Ingresos por ventas importadas: {total}',
+  'app_shell.workbook_sales.unified_rows':
+    'Cada fila de ventas del libro se convierte en una venta con un artículo.',
+  'app_shell.workbook_sales.unified_customer_date':
+    'Los clientes que seleccionaste se agrupan por fecha. Las demás filas se mantienen como ventas individuales.',
+  'app_shell.workbook_sales.unified_receipts':
+    'Los identificadores de recibo verificados agrupan las filas del libro en ventas con sus artículos.',
+  'app_shell.workbook_decisions.history_title': 'Ventas históricas',
+  'app_shell.workbook_decisions.history_evidence':
+    '{source} no tiene números de recibo verificados para estas filas. Inicialmente cada fila se trata como una venta para conservar las compras por separado.',
+  'app_shell.workbook_decisions.history_policy':
+    '¿Cómo se deben importar estas ventas?',
+  'app_shell.workbook_decisions.rows_choice':
+    'Mantener una venta por fila del libro',
+  'app_shell.workbook_decisions.group_choice':
+    'Agrupar ventas por cliente y fecha',
+  'app_shell.workbook_decisions.rows_preview':
+    'Una venta por fila: {rows} ventas.',
+  'app_shell.workbook_decisions.buyer_column': 'Columna del cliente',
+  'app_shell.workbook_decisions.date_column': 'Columna de la fecha de venta',
+  'app_shell.workbook_decisions.exceptions': 'Clientes que se agruparán',
+  'app_shell.workbook_decisions.exceptions_help':
+    'Selecciona un cliente solo si sus filas de la misma fecha pertenecen a un solo pedido. Deja sin marcar a los clientes cuyas compras del mismo día puedan ser pedidos distintos.',
+  'app_shell.workbook_decisions.channel_exceptions':
+    'Las filas de {channels} se mantienen separadas porque estos nombres corresponden a canales de venta.',
+  'app_shell.workbook_decisions.group_preview':
+    'Ventas previstas: {sales} · Ventas agrupadas: {groups} · Filas individuales: {rows}',
+  'app_shell.workbook_decisions.group_examples': 'Ejemplos del libro',
+  'app_shell.workbook_decisions.group_example':
+    '{buyer} · {date} · {items} artículos',
+  'app_shell.workbook_decisions.update_proposal':
+    'Actualizar propuesta de ventas',
+  'app_shell.workbook_sales.source_evidence': 'Datos de origen del libro',
+  'app_shell.workbook_sales.source_evidence_help':
+    'Consulta las filas de las hojas y las comprobaciones que verificaron las ventas importadas.',
+  'app_shell.record_list.reset_fields': 'Restablecer campos',
   'app_shell.record_search.field': 'Campo de búsqueda',
   'app_shell.record_search.query': 'Valor de búsqueda',
   'app_shell.record_search.choose': 'Elige un valor',
-  'app_shell.record_search.submit': 'Buscar en todos los registros',
+  'app_shell.record_search.submit': 'Buscar',
   'app_shell.record_search.clear': 'Borrar búsqueda',
   'app_shell.record_search.browse_limit':
     'La lista muestra hasta 500 registros. La búsqueda abarca todos los registros que puedes leer.',
@@ -198,7 +615,7 @@ export const spanishMessages = {
   'app_shell.assistant_panel.send': 'Enviar',
   'app_shell.assistant_panel.stop': 'Detener',
   'app_shell.assistant_panel.ask_me_to_build_or_change_something':
-    'Pídeme que cree o cambie algo',
+    'Pregunta al asistente',
   'app_shell.assistant_panel.the_assistant_is_off':
     'El asistente está desactivado.',
   'app_shell.assistant_panel.message_the_assistant':
@@ -352,7 +769,24 @@ export const spanishMessages = {
   'app_shell.record_list.delete': 'Eliminar',
   'app_shell.record_list.ask_to_delete': 'Solicitar eliminación',
   'app_shell.record_list.actions': 'Acciones',
+  'app_shell.record_list.items': 'Artículos',
+  'app_shell.record_list.more_items': '+ más',
+  'app_shell.record_list.bag_one': '{count} bolsa',
+  'app_shell.record_list.bag_other': '{count} bolsas',
+  'app_shell.record_list.bunch_one': '{count} manojo',
+  'app_shell.record_list.bunch_other': '{count} manojos',
+  'app_shell.record_list.dozen_one': '{count} docena',
+  'app_shell.record_list.dozen_other': '{count} docenas',
+  'app_shell.record_list.head_one': '{count} cabeza',
+  'app_shell.record_list.head_other': '{count} cabezas',
+  'app_shell.record_list.each_one': '{count} unidad',
+  'app_shell.record_list.each_other': '{count} unidades',
+  'app_shell.record_list.more_item_count': '+{count} más',
+  'app_shell.record_search.by_field': 'Buscar por {field}',
+  'app_shell.record_list.parent_entry':
+    'Añade artículos desde el registro principal.',
   'app_shell.record_list.edit': 'Editar',
+  'app_shell.record_list.view': 'Ver',
   'app_shell.record_list.newest_first': 'más recientes primero',
   'app_shell.record_list.new': 'Nuevo',
   'app_shell.record_list.add_the_first_one_to_get_started':
@@ -376,9 +810,22 @@ export const spanishMessages = {
   'app_shell.related_records.showing': 'Mostrando',
   'app_shell.layout.reconnecting_to_your_app':
     'Reconectando con tu aplicación…',
-  'app_shell.layout.voice_mode_is_not_available_yet':
-    'El modo de voz todavía no está disponible',
-  'app_shell.layout.voice_mode': 'Modo de voz',
+  'app_shell.layout.dictate_message': 'Dictar mensaje',
+  'app_shell.layout.local_dictation_unavailable':
+    'Dictado no disponible: el reconocimiento en el dispositivo no está disponible para este idioma',
+  'app_shell.layout.dictation_unavailable_browser':
+    'Dictado no disponible: este navegador no admite el dictado en el dispositivo',
+  'app_shell.layout.dictation_unavailable_pack':
+    'Dictado no disponible: se necesita un paquete de idioma en el dispositivo',
+  'app_shell.layout.dictation_unavailable_capture':
+    'Dictado no disponible: no se pudo abrir ningún micrófono',
+  'app_shell.layout.dictation_unavailable_page':
+    'Dictado no disponible: esta página bloquea el reconocimiento en el dispositivo',
+  'app_shell.layout.microphone_access_denied':
+    'Dictado no disponible: se denegó el acceso al micrófono',
+  'app_shell.layout.speak_replies': 'Leer las respuestas en voz alta',
+  'app_shell.layout.local_playback_unavailable':
+    'Lectura en voz alta no disponible: el dispositivo no tiene una voz para este idioma',
   'app_shell.layout.assistant': 'Asistente',
   'app_shell.layout.skip_to_main': 'Saltar al contenido principal',
   'app_shell.layout.my_app': 'Mi aplicación',
@@ -1035,6 +1482,50 @@ export const spanishMessages = {
   'app_shell.attention.link': 'Requiere atención',
   'app_shell.attention.kind_approval': 'Esperando tu decisión',
   'app_shell.attention.kind_change': 'Cambio pendiente de aplicar',
+  'app_shell.help.context.open': 'Ayuda con esta página',
+  'app_shell.help.context.close': 'Cerrar la ayuda de la página',
+  'app_shell.help.context.loading': 'Cargando la ayuda de la página…',
+  'app_shell.help.context.unavailable':
+    'La ayuda para esta página no está disponible.',
+  'app_shell.help.context.home':
+    'Elige una tarea para ir directamente a los registros que necesitas.',
+  'app_shell.help.context.list':
+    'Busca u ordena la lista y abre un registro para ver sus detalles. Usa Campos para elegir las columnas que se muestran.',
+  'app_shell.help.context.detail':
+    'Revisa los valores guardados y los registros relacionados de esta página. Usa Editar cuando esa acción esté disponible.',
+  'app_shell.help.context.new':
+    'Rellena los campos obligatorios antes de guardar. Comprueba si faltan valores o si hay errores en el formulario.',
+  'app_shell.help.context.reports':
+    'Abre un informe para ver cómo resume tus registros.',
+  'app_shell.help.context.report':
+    'Este informe resume los registros de la fuente que se indica a continuación.',
+  'app_shell.help.context.fields': 'Campos',
+  'app_shell.help.context.required': 'Obligatorio',
+  'app_shell.help.context.calculated': 'Calculado',
+  'app_shell.help.context.tasks': 'Tareas relacionadas',
+  'app_shell.help.context.source': 'Registros de origen',
+  'app_shell.help.context.grouped': 'Agrupado por',
+  'app_shell.help.context.summary': 'Qué resume',
+  'app_shell.help.context.filtered': 'El informe aplica filtros.',
+  'app_shell.help.context.count': 'Recuento',
+  'app_shell.help.context.count_distinct': 'Recuento de valores distintos',
+  'app_shell.help.context.sum': 'Suma',
+  'app_shell.help.context.average': 'Promedio',
+  'app_shell.help.context.minimum': 'Mínimo',
+  'app_shell.help.context.maximum': 'Máximo',
+  'app_shell.help.context.bucket.minute': 'Por minuto',
+  'app_shell.help.context.bucket.hour': 'Por hora',
+  'app_shell.help.context.bucket.day': 'Por día',
+  'app_shell.help.context.bucket.week': 'Por semana',
+  'app_shell.help.context.bucket.month': 'Por mes',
+  'app_shell.help.context.bucket.quarter': 'Por trimestre',
+  'app_shell.help.context.bucket.year': 'Por año',
+  'app_shell.help.context.full_manual': 'Abrir el manual completo',
+  'app_shell.help.context.search': 'Buscar en el manual',
+  'app_shell.help.context.search_action': 'Buscar',
+  'app_shell.help.context.results': 'Resultados de búsqueda en el manual',
+  'app_shell.help.context.no_results':
+    'Ninguna sección del manual coincide con esa búsqueda.',
   'app_shell.help.title': 'Ayuda',
   'app_shell.help.chapters': 'Capítulos de ayuda',
   'app_shell.help.model': 'Modelo en el dispositivo',
@@ -1481,61 +1972,43 @@ export const spanishMessages = {
   'app_shell.reports.by_bucket': ' por {bucket}',
   'app_shell.reports.where': ', donde {conditions}',
   'app_shell.import.blank': 'en blanco',
-  'app_shell.transaction_print.preview': 'Vista previa de impresión',
-  'app_shell.transaction_print.back': 'Volver al registro',
-  'app_shell.transaction_print.action': 'Imprimir o guardar PDF',
-  'app_shell.transaction_print.paper': 'Tamaño de papel',
-  'app_shell.transaction_print.a4': 'A4',
-  'app_shell.transaction_print.letter': 'Carta',
-  'app_shell.transaction_print.unavailable': 'Transacción no disponible.',
-  'app_shell.transaction_print.blocked':
-    'Aún no se puede imprimir este documento',
-  'app_shell.transaction_print.browser_failure':
-    'Esta ventana no pudo abrir el cuadro de impresión. Inicia sesión en la aplicación desde un navegador compatible.',
-  'app_shell.transaction_print.sale': 'Resumen de venta',
-  'app_shell.transaction_print.order': 'Pedido',
-  'app_shell.transaction_print.invoice': 'Registro de factura',
-  'app_shell.transaction_print.purchase-order': 'Registro de orden de compra',
-  'app_shell.transaction_print.sale_note':
-    'Registro de venta · Pago sin verificar',
-  'app_shell.transaction_print.order_note':
-    'Registro de pedido · Pago sin verificar',
-  'app_shell.transaction_print.reference': 'Referencia',
-  'app_shell.transaction_print.date': 'Fecha',
-  'app_shell.transaction_print.from': 'De',
-  'app_shell.transaction_print.to': 'Para',
-  'app_shell.transaction_print.buyer': 'Comprador',
-  'app_shell.transaction_print.supplier': 'Proveedor',
-  'app_shell.transaction_print.status': 'Estado del registro',
-  'app_shell.transaction_print.due': 'Fecha de vencimiento',
-  'app_shell.transaction_print.terms': 'Condiciones',
-  'app_shell.transaction_print.missing': 'Sin registrar',
-  'app_shell.transaction_print.description': 'Descripción',
-  'app_shell.transaction_print.lines': 'Partidas de la transacción',
-  'app_shell.transaction_print.quantity': 'Cantidad',
-  'app_shell.transaction_print.unit_price': 'Precio unitario',
-  'app_shell.transaction_print.amount': 'Importe',
-  'app_shell.transaction_print.subtotal': 'Subtotal',
-  'app_shell.transaction_print.tax': 'Impuestos',
-  'app_shell.transaction_print.discount': 'Descuento',
-  'app_shell.transaction_print.total': 'Total',
-  'app_shell.transaction_print.lines-unavailable':
-    'Tu cuenta no tiene acceso a la lista completa de partidas.',
-  'app_shell.transaction_print.too-many-lines':
-    'Esta transacción supera el límite de partidas para imprimir.',
-  'app_shell.transaction_print.no-lines': 'Añade las partidas al registro.',
-  'app_shell.transaction_print.missing-line-details':
-    'A algunas partidas les faltan descripciones o cantidades.',
-  'app_shell.transaction_print.missing-amounts':
-    'A algunas partidas les faltan importes válidos.',
-  'app_shell.transaction_print.currency-unavailable':
-    'La moneda falta o no está clara.',
-  'app_shell.transaction_print.total-unavailable':
-    'El registro no tiene un total verificado.',
-  'app_shell.transaction_print.totals-mismatch':
-    'El total registrado y los importes de las partidas no coinciden.',
-  'app_shell.transaction_print.missing-header-details':
-    'Faltan las partes, la fecha o la referencia en el registro.',
+  'app_shell.workbook_refresh.title': 'Actualizar las ventas del libro',
+  'app_shell.workbook_refresh.source': 'Libro aprobado',
+  'app_shell.workbook_refresh.source_placeholder': 'Elige un libro',
+  'app_shell.workbook_refresh.source_label': '{label} (hoja {sheet})',
+  'app_shell.workbook_refresh.updated_workbook': 'Libro actualizado',
+  'app_shell.workbook_refresh.append_help':
+    'Mantén las filas originales en el mismo orden y añade las ventas nuevas debajo.',
+  'app_shell.workbook_refresh.checking': 'Comprobando el libro…',
+  'app_shell.workbook_refresh.check': 'Buscar ventas nuevas',
+  'app_shell.workbook_refresh.review_changes':
+    'Revisar los cambios antes de aplicarlos',
+  'app_shell.workbook_refresh.no_sources':
+    'Aquí aparecerán las importaciones de ventas aprobadas que se puedan actualizar.',
+  'app_shell.workbook_refresh.unchanged':
+    'Este libro no contiene ventas nuevas.',
+  'app_shell.workbook_refresh.failed':
+    'No se pudo actualizar el libro. Inténtalo de nuevo.',
+  'app_shell.workbook_refresh.incompatible':
+    'Este libro no coincide con la importación aprobada. Conserva los encabezados, la moneda y las filas existentes, y añade las filas de ventas nuevas debajo. Revisa y vuelve a confirmar los demás cambios mediante una nueva importación.',
+  'app_shell.workbook_refresh.late_line':
+    'Una fila nueva del libro pertenece a una venta que ya está en la aplicación. Revisa esa venta antes de actualizar.',
+  'app_shell.workbook_refresh.source_unavailable':
+    'Ese libro aprobado no está disponible.',
+  'app_shell.workbook_refresh.changes_waiting':
+    'Tienes cambios pendientes. Aplícalos o descártalos antes de actualizar el libro.',
+  'app_shell.workbook_refresh.upload_too_large':
+    'El libro supera los límites de importación. Elige un libro más pequeño.',
+  'app_shell.workbook_refresh.upload_invalid':
+    'Elige un libro de Excel legible guardado en formato .xlsx.',
+  'app_shell.workbook_refresh.review_summary':
+    '{sales}, {items} e ingresos adicionales por {revenue}.',
+  'app_shell.workbook_refresh.change_summary':
+    'Actualizar el libro: {sales}, {items}',
+  'app_shell.count.new_workbook_sale_one': '{count} venta nueva',
+  'app_shell.count.new_workbook_sale_other': '{count} ventas nuevas',
+  'app_shell.count.workbook_sale_item_one': '{count} artículo',
+  'app_shell.count.workbook_sale_item_other': '{count} artículos',
   'app_shell.transaction_detail.record_fields': 'Campos del registro',
   'app_shell.transaction_print.invoice_note': 'Emisión y pago sin verificar',
   'app_shell.transaction_print.purchase_order_note': 'Emisión sin verificar',

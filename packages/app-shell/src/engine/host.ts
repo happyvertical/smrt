@@ -17,6 +17,11 @@ import {
 } from '@happyvertical/smrt-reports';
 import type { AppLimits } from './app-limits.ts';
 import {
+  getBusinessSettings,
+  isBusinessSettingsPatch,
+  mergeBusinessSettingValues,
+} from './business-settings.ts';
+import {
   type Command,
   type ExecuteOptions,
   isRiskyCommand,
@@ -27,6 +32,13 @@ import {
   type Template,
 } from './commands.ts';
 import { assertLoadBounds, type LoadPreview } from './data-migrations.ts';
+import {
+  assertDocumentIssuancePreserved,
+  type DocumentDatabase,
+  type DocumentListLocks,
+  documentIssuanceState,
+  documentLedgerPresent,
+} from './db/document-issuance.ts';
 import {
   type AppClaim,
   acquireAppOwnership,
@@ -82,12 +94,17 @@ import {
   tableFor,
   toolNamesFor,
   validate,
+  type WorkbookSaleSeed,
 } from './definition.ts';
 import {
   fieldDependents,
   rewriteExpression,
   rewriteReports,
 } from './dependents.ts';
+import type {
+  DocumentCounterparty,
+  IssuedDocumentSnapshot,
+} from './document-issuance.ts';
 import {
   checkDraftPath,
   type DraftMarker,
@@ -97,6 +114,7 @@ import {
   writeDraftMarker,
 } from './draft.ts';
 import {
+  AppError,
   ApprovalRequiredError,
   CapacityError,
   ClaimLostError,
@@ -122,6 +140,7 @@ import {
   methodRunnerNotConfigured,
 } from './method-executor.ts';
 import type { MethodLease } from './method-slots.ts';
+import { toolTarget } from './permissions.ts';
 import {
   type EnginePrincipal,
   mintSystemPrincipal,
@@ -132,6 +151,7 @@ import {
 import {
   archivedTables,
   assertNoAside,
+  bootNeutralChange,
   canonical,
   chainDigest,
   type DefinitionDiff,
@@ -160,11 +180,46 @@ import {
   type ReportOptions,
   titleField,
 } from './reports.ts';
+import type {
+  DocumentIssueInput,
+  DocumentIssueReview,
+  OfficialNumberAdoption,
+  OfficialNumberReview,
+  RuntimeDocumentRecordState,
+} from './runtime-document-operations.ts';
+import type { SalePostingResult, SalePostingState } from './sale-posting.ts';
 import { resolveSnapshot } from './snapshots.ts';
 import type { VersionRecord, VersionStore } from './store.ts';
-import { renameTransactionField } from './transaction-document.ts';
-import { AppCallError, AppWorker, type WorkerLimits } from './worker-handle.ts';
+import {
+  clearTransactionViewDisabled,
+  hasTransactionMutationGuard,
+  renameTransactionField,
+} from './transaction-document.ts';
+import type {
+  CreateInvoiceDraftRequest,
+  CreateInvoiceDraftResult,
+  InvoiceDraftDescription,
+  InvoiceDraftSelection,
+} from './transaction-drafts.ts';
+import {
+  assertWorkbookSalesAppend,
+  type WorkbookSalesAppend,
+} from './workbook-refresh-records.ts';
+import {
+  AppCallError,
+  AppWorker,
+  resourceLimitsFor,
+  type WorkerLimits,
+} from './worker-handle.ts';
 import type { BootInfo, WorkerOp } from './worker-protocol.ts';
+import {
+  bundledWorkerUrl,
+  selectWorker,
+  suppliedWorkerMode,
+  type WorkerModeInfo,
+  type WorkerSelection,
+  wantsBundledWorker,
+} from './worker-select.ts';
 
 type Row = Record<string, unknown>;
 const now = () => new Date().toISOString();
@@ -182,7 +237,8 @@ export interface HostOptions {
   workerUrl?: URL | string;
   /**
    * V8 memory limits of each app worker thread. Default: a 16 MiB young
-   * generation and a 512 MiB old generation (see `DEFAULT_WORKER_LIMITS`).
+   * generation and a 512 MiB old generation (see `DEFAULT_WORKER_LIMITS`; the
+   * hosted shell sets 4 MiB). `appLimits.workerYoungMb` overrides `youngMb`.
    */
   workerLimits?: WorkerLimits;
   /**
@@ -309,7 +365,7 @@ export type PublishStage =
   | 'committed';
 
 export interface PublishDataStep {
-  op: 'loadRecords' | 'extractModel' | 'mergeRecords';
+  op: 'loadRecords' | 'extractModel' | 'mergeRecords' | 'appendWorkbookSales';
   model: string;
   mode?: 'insert' | 'upsert';
   counts: Record<string, unknown>;
@@ -500,45 +556,19 @@ interface Analysis {
   apply: (author: string) => Promise<ExecuteResult>;
 }
 
-/**
- * The split worker bundle (`tools/bundle-worker.mjs`, #5213): next to the
- * compiled engine or in the source tree (tests). Absent until built.
- * It is the package's `worker-bundle/`, outside `dist/`: never published.
- * A host whose engine copy is inlined in its own build passes `near`, the
- * published `engine/worker` URL, to find the package's `dist/`.
- */
-export function bundledWorkerUrl(
-  near: URL | string = import.meta.url,
-): URL | null {
-  for (const f of [
-    '../../worker-bundle/app-worker.js', // dist/engine/ and src/engine/ alike
-  ]) {
-    const u = new URL(f, near);
-    if (existsSync(fileURLToPath(u))) return u;
-  }
-  return null;
-}
+export { bundledWorkerUrl, wantsBundledWorker };
 
-/** `SMRT_APP_SHELL_WORKER=bundle` selects the bundled worker (a host's `workerUrl` wins). */
-export function wantsBundledWorker(): boolean {
-  return process.env.SMRT_APP_SHELL_WORKER === 'bundle';
-}
-
-function defaultWorkerUrl(): URL {
-  if (wantsBundledWorker()) {
-    const bundled = bundledWorkerUrl();
-    if (!bundled)
-      throw new EngineError(
-        'SMRT_APP_SHELL_WORKER=bundle but the worker bundle is not built (run the package build)',
-        'refused',
-      );
-    return bundled;
-  }
+/** The source worker: next to the engine (compiled or in the source tree). */
+function sourceWorkerUrl(): URL {
   for (const f of ['./app-worker.ts', './app-worker.js']) {
     const u = new URL(f, import.meta.url);
     if (existsSync(fileURLToPath(u))) return u;
   }
   throw new EngineError('app-worker is missing next to the engine', 'refused');
+}
+
+function defaultWorker(): WorkerSelection {
+  return selectWorker({ source: sourceWorkerUrl });
 }
 
 const MAX_TEMPLATE_RECORDS = 100_000;
@@ -588,6 +618,45 @@ export interface RecoveredChange {
 const UNKNOWN_CHANGE =
   'this host lost its claim on the app while a change was running, so whether the change took effect is unknown; reopen the app and check before repeating it.';
 
+/**
+ * Worker operations that never change the app's data. Any other operation (a
+ * write, a method run, a tool or REST call, anything unlisted) counts as a
+ * possible change to what a publish preview rehearses on (#6345).
+ */
+const READ_ONLY_OPS: ReadonlySet<WorkerOp> = new Set<WorkerOp>([
+  'columnInfo',
+  'previewMerge',
+  'previewExtract',
+  'previewLoad',
+  'previewConversion',
+  'previewUndo',
+  'compileReport',
+  'list',
+  'listByIds',
+  'listRelatedExact',
+  'searchRecords',
+  'readStoredRows',
+  'get',
+  'getSalePostingState',
+  'checkTransactionParentForCreate',
+  'checkTransactionLineParents',
+  'checkRecordDelete',
+  'describeInvoiceDraft',
+  'previewOfficialDocumentNumber',
+  'documentRecordState',
+  'documentListCounterparties',
+  'lockedDocumentRecords',
+  'hasOfficialHistory',
+  'officialHistoryState',
+  'countValues',
+  'countRows',
+  'countArchives',
+  'countOverwrites',
+  'copyTo',
+  'snapshot',
+  'pruneSnapshots',
+]);
+
 /** Did the server itself answer (a SQLSTATE that is not a connection failure)? */
 function serverAnswered(e: unknown): boolean {
   const code = String((e as { code?: unknown } | undefined)?.code ?? '');
@@ -605,6 +674,8 @@ export class AppHost extends EventEmitter {
   lastSwapMs = 0;
   private store: VersionStore;
   private workerUrl: URL | string;
+  /** Which worker this host boots from and why (#6349); the health payload reports it. */
+  readonly workerMode: WorkerModeInfo;
   private workerLimits: WorkerLimits | undefined;
   private appLimits: AppLimits | undefined;
   #onRequest: ((request: RestMeter) => void) | undefined;
@@ -671,8 +742,18 @@ export class AppHost extends EventEmitter {
     this.unlisten = this.borrowed?.onLost((e) => this.loseClaim(e));
     this.lockTimeoutMs = opts.swapLockTimeoutMs ?? DEFAULT_LOCK_TIMEOUT_MS;
     this.store = opts.store;
-    this.workerUrl = opts.workerUrl ?? defaultWorkerUrl();
-    this.workerLimits = opts.workerLimits;
+    const selected = opts.workerUrl ? undefined : defaultWorker();
+    this.workerUrl = opts.workerUrl ?? (selected as WorkerSelection).url;
+    this.workerMode = selected
+      ? { mode: selected.mode, reason: selected.reason }
+      : suppliedWorkerMode(this.workerUrl);
+    // Per-app young generation (AppLimits.workerYoungMb) over the host-wide
+    // value; refused here if out of bounds. Fixed at worker construction.
+    this.workerLimits =
+      opts.appLimits?.workerYoungMb === undefined
+        ? opts.workerLimits
+        : { ...opts.workerLimits, youngMb: opts.appLimits.workerYoungMb };
+    resourceLimitsFor(this.workerLimits);
     // The method-run window belongs to the host, not to a worker: a swap must
     // not renew the period. Always this host's own (a draft does not share live's).
     this.appLimits = opts.appLimits && {
@@ -984,7 +1065,30 @@ export class AppHost extends EventEmitter {
   /** Connections parked by `retireApp` for the next worker; see there. */
   private spare: (() => void) | null = null;
 
+  /**
+   * Counts everything that can change what a preview of a publish sees in
+   * this app's data: a new worker (any swap) and every call that is not known
+   * to be read-only. A preview is only reused while it has not moved.
+   */
+  private dataGeneration = 0;
+  /**
+   * A draft's change that cannot change the data (`bootNeutralChange`) is
+   * saved at once but does not start a worker: the running one still has the
+   * older definition. The next call into the app, or any change that boots,
+   * starts one worker for the latest of them, so a run of hides costs one boot
+   * instead of one each (#6345). Draft hosts on local files only.
+   */
+  private pendingSwap: { def: AppDefinition; version: number } | null = null;
+  private syncing: Promise<void> | null = null;
+  /** True while a draft's worker is older than its saved definition. */
+  private get behind() {
+    return !!this.pendingSwap && this.app.version !== this.pendingSwap.version;
+  }
+  /** The last preview of a publish and what it was made from (#6345). */
+  private previewMemo: { key: string; result: PublishPreview } | null = null;
+
   private spawn(def: AppDefinition, version: number, migration?: Migration) {
+    this.dataGeneration++;
     const worker = new AppWorker(this.workerUrl, {
       tenantId: this.tenantId,
       dataDir: this.dataDir,
@@ -1046,6 +1150,26 @@ export class AppHost extends EventEmitter {
   }
 
   /**
+   * Start the worker a draft's deferred changes are waiting for. Runs in the
+   * change queue (or inside it); several callers share one start.
+   */
+  private syncPending(): Promise<void> {
+    if (!this.behind) return Promise.resolve();
+    this.syncing ??= (async () => {
+      try {
+        const p = this.pendingSwap;
+        if (!p || !this.behind) return;
+        // Cleared only once the worker is up: a failed start leaves the draft
+        // behind, so no call is answered by the older definition meanwhile.
+        await this.swap(p.def, p.version, undefined, undefined, false);
+      } finally {
+        this.syncing = null;
+      }
+    })();
+    return this.syncing;
+  }
+
+  /**
    * Start an app runtime on `def`; swap it in only if it comes up. With a
    * migration the old runtime is stopped first, so nothing writes while tables
    * change; if the new one fails, the migration rolled back and the old
@@ -1061,8 +1185,27 @@ export class AppHost extends EventEmitter {
      * lost claim or an unknown outcome never respawns the old worker.
      */
     flight?: { change?: string; reverse?: boolean },
+    defer = true,
   ) {
     const t0 = performance.now();
+    if (
+      defer &&
+      this.draft &&
+      !this.onServer &&
+      !migration &&
+      !flight &&
+      !this.claimLost &&
+      !this.closed &&
+      bootNeutralChange(this.app.def, def)
+    ) {
+      this.pendingSwap = { def, version };
+      return {
+        statements: [],
+        snapshot: null,
+        bootMs: 0,
+        swapMs: Math.round(performance.now() - t0),
+      };
+    }
     const migrating = !!migration?.steps.length;
     if (migrating) await this.retireApp();
     let next: AppWorker | undefined;
@@ -1123,6 +1266,8 @@ export class AppHost extends EventEmitter {
     }
     const old = this.app;
     this.app = next;
+    // Up on `def`: whatever was waiting is overtaken.
+    this.pendingSwap = null;
     if (!migrating) void old.retire();
     this.lastSwapMs = Math.round(performance.now() - t0);
     return { ...booted, swapMs: this.lastSwapMs };
@@ -1151,6 +1296,7 @@ export class AppHost extends EventEmitter {
             steps: migration.steps,
             direction: migration.direction === 'up' ? 'down' : 'up',
             version: migration.version,
+            reverse: true,
           }
         : undefined;
       try {
@@ -1483,6 +1629,16 @@ export class AppHost extends EventEmitter {
       if (a.plan.risky && opts.approved !== true && !this.#autoApprove)
         throw new ApprovalRequiredError(a.plan);
       if (
+        cmd.type === 'removeTransaction' &&
+        opts.reviewedPreview &&
+        canonical(opts.reviewedPreview.definition) !==
+          canonical(a.plan.preview?.definition)
+      )
+        throw new EngineError(
+          'The transaction binding changed since review. Review it again.',
+          'refused',
+        );
+      if (
         opts.reviewedPreview &&
         [
           'loadRecords',
@@ -1531,6 +1687,95 @@ export class AppHost extends EventEmitter {
         this.currentRequest = null;
       }
     });
+  }
+
+  /** Stage an already proved workbook append inside a private local draft. */
+  appendWorkbookSales(
+    principal: EnginePrincipal,
+    input: WorkbookSalesAppend,
+    author: string,
+  ): Promise<ChangeResult> {
+    try {
+      requireOwnerPrincipal(principal, this.tenantId);
+      if (!this.draft || this.database.kind !== 'sqlite' || !author)
+        throw new EngineError(
+          'Workbook sales refresh needs a local working copy.',
+          'refused',
+        );
+      assertWorkbookSalesAppend(this.def, input);
+      input = structuredClone(input);
+    } catch (error) {
+      return Promise.reject(error);
+    }
+    return this.run(async () => {
+      await this.drainInflight();
+      assertWorkbookSalesAppend(this.def, input);
+      const sales = input.sales.length;
+      const items = input.items.length;
+      return this.applyChange(
+        this.clone(),
+        `Refresh workbook: ${sales} new ${sales === 1 ? 'sale' : 'sales'}, ${items} ${items === 1 ? 'item' : 'items'}`,
+        author,
+        [{ op: 'appendWorkbookSales', seed: input }],
+      );
+    });
+  }
+
+  /** Internal: the held import coordinator and its card replay may bind verified history. */
+  initializeWorkbookSalePosting(
+    principal: EnginePrincipal,
+    definition: NonNullable<AppDefinition['salePosting']>,
+    seed: WorkbookSaleSeed,
+    author: string,
+  ): Promise<ChangeResult> {
+    const draft = this.draft;
+    try {
+      requireOwnerPrincipal(principal, this.tenantId);
+      if (!draft || this.database.kind !== 'sqlite' || !author)
+        throw new EngineError(
+          'Only a local workbook import draft can set up historical sales.',
+          'refused',
+        );
+      definition = structuredClone(definition);
+      seed = structuredClone(seed);
+    } catch (error) {
+      return Promise.reject(error);
+    }
+    return this.run(async () => {
+      this.refuseIfFrozen({ type: 'defineSalePosting' });
+      await this.drainInflight();
+      const base = await this.store.get(draft.baseVersion);
+      const next = this.withSalePosting(definition);
+      if (
+        !base ||
+        Object.hasOwn(base.definition.models, definition.sale.model) ||
+        Object.hasOwn(base.definition.models, definition.line.model)
+      )
+        throw new EngineError(
+          'Historical sales need new sale and line tables.',
+        );
+      return this.applyChange(
+        next,
+        `set up sale posting for ${definition.sale.model}`,
+        author,
+        [{ op: 'initializeWorkbookSalePosting', seed }],
+      );
+    });
+  }
+
+  private withSalePosting(
+    definition: NonNullable<AppDefinition['salePosting']>,
+  ) {
+    if (this.database.kind !== 'sqlite')
+      throw new EngineError('Sale posting is available only in a local app.');
+    if (this.def.salePosting)
+      throw new EngineError('This app already has a sale posting setup.');
+    if (!definition)
+      throw new EngineError('A sale posting binding is required.');
+    const next = this.clone();
+    next.salePosting = definition;
+    this.assertValid(next);
+    return next;
   }
 
   private clone(): AppDefinition {
@@ -1679,6 +1924,57 @@ export class AppHost extends EventEmitter {
         a.plan.risky = true;
         return a;
       }
+      case 'setBusinessSettings': {
+        const previous = getBusinessSettings(this.def);
+        if (cmd.expectedRevision !== (previous?.revision ?? 0))
+          throw new EngineError(
+            'Business settings changed. Review the current settings and try again.',
+            'refused',
+          );
+        if (
+          !isBusinessSettingsPatch(cmd.patch) ||
+          !Object.keys(cmd.patch).length
+        )
+          throw new EngineError(
+            'Enter valid business settings to review.',
+            'invalid',
+          );
+        const values = mergeBusinessSettingValues(previous?.values, cmd.patch);
+        const identity = await this.callApp<{
+          initial: string;
+          official: string | null;
+        }>('officialBusinessIdentity');
+        const businessId =
+          identity.official ?? previous?.businessId ?? identity.initial;
+        // Content and prior revision keep a rebranched change distinguishable after Undo.
+        // The same approved patch rebuilds identically on a new draft or rehearsal.
+        const revision =
+          Number.parseInt(
+            createHash('sha256')
+              .update(canonical([businessId, cmd.expectedRevision, values]))
+              .digest('hex')
+              .slice(0, 13),
+            16,
+          ) || 1;
+        const d = this.clone();
+        d.businessSettings = { version: 1, businessId, revision, values };
+        return change('change business settings', d);
+      }
+      case 'setAppExperience': {
+        if (!cmd.experience)
+          throw new EngineError('A Home experience is required.');
+        const d = this.clone();
+        d.experience = structuredClone(cmd.experience);
+        this.assertValid(d);
+        return change('set up Home tasks and navigation', d);
+      }
+      case 'defineSalePosting': {
+        const d = this.withSalePosting(cmd.definition);
+        return change(
+          `set up sale posting for ${cmd.definition.sale.model}`,
+          d,
+        );
+      }
       case 'defineTransaction': {
         const d = this.clone();
         const binding = structuredClone(cmd.definition);
@@ -1688,6 +1984,7 @@ export class AppHost extends EventEmitter {
         );
         if (position < 0) d.transactions.push(binding);
         else d.transactions[position] = binding;
+        clearTransactionViewDisabled(d, binding?.model);
         this.assertValid(d);
         return change(
           `define ${binding.kind} transaction for ${binding.model}`,
@@ -1698,16 +1995,16 @@ export class AppHost extends EventEmitter {
         );
       }
       case 'removeTransaction': {
-        const binding = this.def.transactions?.find(
-          (transaction) => transaction.model === cmd.model,
-        );
-        if (!binding)
-          throw new EngineError(`no transaction view for ${cmd.model}`);
         const d = this.clone();
-        d.transactions = d.transactions?.filter(
-          (transaction) => transaction.model !== cmd.model,
-        );
-        if (!d.transactions?.length) delete d.transactions;
+        const bindings = d.transactions ?? [];
+        const binding = bindings.find(({ model }) => model === cmd.model);
+        if (!binding)
+          throw new EngineError('Transaction binding not found.', 'not_found');
+        const remaining = bindings.filter(({ model }) => model !== cmd.model);
+        if (remaining.length) d.transactions = remaining;
+        else delete d.transactions;
+        d.transactionViewDisabled ??= [];
+        d.transactionViewDisabled.push(cmd.model);
         this.assertValid(d);
         return change(`remove transaction view for ${cmd.model}`, d, {
           preview: { definition: binding },
@@ -1847,6 +2144,7 @@ export class AppHost extends EventEmitter {
           throw new EngineError(`${cmd.model}.${cmd.field} is already hidden`);
         const d = this.clone();
         d.models[cmd.model].fields[cmd.field].hidden = true;
+        this.assertValid(d);
         return change(`hide ${cmd.model}.${cmd.field}`, d);
       }
       case 'renameField': {
@@ -1922,16 +2220,18 @@ export class AppHost extends EventEmitter {
       }
       case 'changeFieldType': {
         const st = this.storage(cmd.model, cmd.field);
-        this.refuseDependents(cmd.model, cmd.field);
+        this.refuseDependents(cmd.model, cmd.field, {
+          includeTransactions: false,
+        });
         const to: FieldDef = { ...st.fd, ...cmd.to, hidden: false };
         if (cmd.to.type !== 'choice' && !cmd.to.choices) delete to.choices;
         if (cmd.to.type !== 'reference' && !cmd.to.ref) delete to.ref;
         if (cmd.to.type !== 'money' && cmd.to.money === undefined)
           delete to.money;
+        const d = this.clone();
+        d.models[cmd.model].fields[cmd.field] = shown(to);
+        this.assertValid(d);
         if (st.fd.calculated) {
-          const d = this.clone();
-          d.models[cmd.model].fields[cmd.field] = shown(to);
-          this.assertValid(d);
           return change(
             `change ${cmd.model}.${cmd.field} ${st.fd.type} -> ${to.type}`,
             d,
@@ -1971,9 +2271,6 @@ export class AppHost extends EventEmitter {
           failing: unknown[];
           failingCount: number;
         }>('previewConversion', st.table, 'id', st.column, to);
-        const d = this.clone();
-        d.models[cmd.model].fields[cmd.field] = shown(to);
-        this.assertValid(d);
         return change(
           `change ${cmd.model}.${cmd.field} ${st.fd.type} -> ${to.type}`,
           d,
@@ -2013,10 +2310,20 @@ export class AppHost extends EventEmitter {
             `${cmd.model} belongs to a recipe; its table is shared with the shipped model`,
             'refused',
           );
+        const bindings = this.def.transactions?.filter(
+          ({ model, lines }) =>
+            model === cmd.model || lines.model === cmd.model,
+        );
+        if (bindings?.length)
+          throw new EngineError(
+            `${cmd.model} is used by transaction views for ${bindings.map(({ model }) => model).join(', ')}. Remove those transaction views first.`,
+            'refused',
+          );
         const table = tableFor(cmd.model, md);
         const rows = await this.callApp<number>('countRows', table);
         const d = this.clone();
         delete d.models[cmd.model];
+        clearTransactionViewDisabled(d, cmd.model);
         this.assertValid(d);
         return change(`remove model ${cmd.model}`, d, {
           preview: {
@@ -2146,8 +2453,12 @@ export class AppHost extends EventEmitter {
     };
   }
 
-  private refuseDependents(model: string, field: string) {
-    const deps = fieldDependents(this.def, model, field);
+  private refuseDependents(
+    model: string,
+    field: string,
+    options?: { includeTransactions: boolean },
+  ) {
+    const deps = fieldDependents(this.def, model, field, options);
     if (deps.length)
       throw new EngineError(
         `${model}.${field} is used by: ${deps.join(', ')}`,
@@ -2413,6 +2724,15 @@ export class AppHost extends EventEmitter {
       .reduce((n, c) => n + c.replaced, 0);
     return (rec.migration?.steps ?? []).flatMap<Record<string, unknown>>(
       (step) => {
+        if (step.op === 'appendWorkbookSales') {
+          return [
+            {
+              kind: 'appendWorkbookSales',
+              inserted: step.seed.sales.length + step.seed.items.length,
+              modelLabel: 'Workbook sales',
+            },
+          ];
+        }
         if (
           step.op === 'loadRecords' ||
           step.op === 'extractModel' ||
@@ -2556,12 +2876,31 @@ export class AppHost extends EventEmitter {
   // ---------- templates ----------
 
   private async exportTemplate(includeRecords: boolean): Promise<Template> {
+    const { businessSettings: _businessSettings, ...definition } = this.def;
     const out: Template = {
       format: FORMAT,
       exportedAt: now(),
-      definition: this.def,
+      definition,
     };
     if (includeRecords) {
+      if (await this.callApp<boolean>('hasOfficialHistory'))
+        throw new EngineError(
+          'Use an app backup to keep issued documents and their numbering together.',
+          'refused',
+        );
+      const sale = this.def.salePosting?.sale;
+      if (
+        sale &&
+        (await this.callApp<number>(
+          'countValues',
+          tableFor(sale.model),
+          snake(sale.gross),
+        ))
+      )
+        throw new EngineError(
+          'Use an app backup to export posted sales and their stock together.',
+          'refused',
+        );
       const records: Record<string, Row[]> = {};
       for (const m of Object.keys(this.def.models))
         records[m] = await this.callApp<Row[]>('list', m, MAX_TEMPLATE_RECORDS);
@@ -2584,6 +2923,13 @@ export class AppHost extends EventEmitter {
     if (this.version !== 0 || Object.keys(this.def.models).length)
       throw new EngineError('import needs an empty app', 'refused');
     const def = structuredClone(data.definition);
+    if (def.businessSettings !== undefined)
+      throw new EngineError(
+        'Confirm business settings in this app before using them.',
+        'refused',
+      );
+    if (def.salePosting && this.database.kind !== 'sqlite')
+      throw new EngineError('Sale posting is available only in a local app.');
     if (Object.keys(def.reports ?? {}).length) {
       for (const report of Object.values(def.reports ?? {}))
         report.spec = parseRuntimeReportSpec(report.spec);
@@ -2654,6 +3000,15 @@ export class AppHost extends EventEmitter {
           rows.some((r) => !isObj(r))
         )
           throw new EngineError(`template records for '${m}' are not valid`);
+        const sale = def.salePosting?.sale;
+        if (
+          sale?.model === m &&
+          rows.some((r) => r[sale.gross] != null || r[sale.request])
+        )
+          throw new EngineError(
+            'A template cannot write posted sales. Restore an app backup instead.',
+            'refused',
+          );
         total += rows.length;
         records[m] = rows as Row[];
       }
@@ -2664,7 +3019,14 @@ export class AppHost extends EventEmitter {
       plan: {
         summary: 'import template',
         risky,
-        preview: { models: Object.keys(def.models), methods, records: total },
+        preview: {
+          models: Object.keys(def.models),
+          methods,
+          records: total,
+          ...(def.transactions?.length
+            ? { transactions: def.transactions }
+            : {}),
+        },
       },
       apply: async (author) => {
         const r = await this.applyChange(def, 'import template', author);
@@ -3104,6 +3466,9 @@ export class AppHost extends EventEmitter {
           },
         });
       await this.drainInflight();
+      const officialHistory = await this.callApp<string | null>(
+        'officialHistoryState',
+      );
       const side = schemaOf(this.sideDatabase('n'));
       const aside = schemaOf(this.sideDatabase('o'));
       const kept = await this.callApp<string>(
@@ -3111,9 +3476,22 @@ export class AppHost extends EventEmitter {
         'migrate-before-restore',
       );
       try {
-        await withSchemaAdmin(this.database, (db) =>
-          restoreDump(db, file, side, this.ownerBase()),
-        );
+        await withSchemaAdmin(this.database, async (db) => {
+          await restoreDump(db, file, side, this.ownerBase());
+          if (!officialHistory) return;
+          const { scopeDatabase } = await import('./db/postgres.ts');
+          const restored = scopeDatabase(
+            db,
+            side,
+          ) as unknown as DocumentDatabase;
+          const replacement = (await documentLedgerPresent(
+            restored,
+            'postgres',
+          ))
+            ? await documentIssuanceState(restored)
+            : '';
+          assertDocumentIssuancePreserved(officialHistory, replacement);
+        });
         let swapped = false;
         // #5470: the swap and a compare of the store's pointer are one
         // transaction (the version is unchanged by a restore): a host that
@@ -3169,7 +3547,8 @@ export class AppHost extends EventEmitter {
    * principal of this host's tenant. Never reachable for a caller's request;
    * those go through `onApp` with the caller's principal.
    */
-  private callApp<T>(op: WorkerOp, ...args: unknown[]): Promise<T> {
+  private async callApp<T>(op: WorkerOp, ...args: unknown[]): Promise<T> {
+    await this.syncPending();
     return this.callAs<T>(null, this.#system, op, ...args);
   }
 
@@ -3180,6 +3559,15 @@ export class AppHost extends EventEmitter {
     op: WorkerOp,
     ...args: unknown[]
   ): Promise<T> {
+    // Never reached with a draft behind its definition (`onApp` and `callApp`
+    // bring it up first); a worker of another definition must not answer.
+    if (this.behind)
+      throw new EngineError(
+        'the app is not up to date with its changes',
+        'refused',
+      );
+    const writes = !READ_ONLY_OPS.has(op);
+    if (writes) this.dataGeneration++;
     try {
       return await this.app.callLeased<T>(lease, op, principal, ...args);
     } catch (e) {
@@ -3208,9 +3596,17 @@ export class AppHost extends EventEmitter {
             });
           throw new EngineError(e.message, 'invalid', e.details);
         }
-        throw new EngineError(e.message, 'refused');
+        const details =
+          op === 'createInvoiceDraft' &&
+          e.details?.reason === 'invoice-origin-removed'
+            ? { reason: 'invoice-origin-removed' }
+            : undefined;
+        throw new EngineError(e.message, 'refused', details);
       }
       throw e;
+    } finally {
+      // And again once it is over, so a preview made while it ran is stale.
+      if (writes) this.dataGeneration++;
     }
   }
 
@@ -3278,6 +3674,12 @@ export class AppHost extends EventEmitter {
         const q = this.queue;
         await q;
         if (q !== this.queue) continue;
+        if (this.behind) {
+          // A draft's worker is behind its definition: bring it up first, in
+          // the queue, then look again.
+          await this.run(() => this.syncPending());
+          continue;
+        }
         const target =
           this.methods.kind === 'in-process' && !this.methodCode
             ? null
@@ -3314,6 +3716,21 @@ export class AppHost extends EventEmitter {
       )
         throw new PermissionDeniedError(
           'permission denied: app version changed before operation ran',
+        );
+      if (
+        (op === 'createInvoiceDraft' ||
+          op === 'issueDocument' ||
+          op === 'adoptOfficialDocumentNumber') &&
+        (this.frozenNow || this.draft)
+      )
+        throw new EngineError(
+          'Apply or discard waiting changes before saving or issuing a document.',
+          'refused',
+        );
+      if (op === 'postSale' && (this.frozenNow || this.draft))
+        throw new EngineError(
+          'Apply or discard waiting changes before posting a sale.',
+          'changes_waiting',
         );
       this.inflight++;
       try {
@@ -3571,6 +3988,10 @@ export class AppHost extends EventEmitter {
     // definition and data the next version's previews must read, so it answers
     // them instead of a second worker booted just for that.
     let prev: AppWorker | null = null;
+    // The definition the data was last put through (booted or skipped over).
+    let before: AppDefinition = chain.base.definition;
+    const isData = (step: Step) =>
+      ['loadRecords', 'extractModel', 'mergeRecords'].includes(step.op);
     try {
       for (let i = 0; i < chain.versions.length; i++) {
         const rec = chain.versions[i];
@@ -3580,6 +4001,26 @@ export class AppHost extends EventEmitter {
             `"${rec.summary}" from the draft is invalid: ${errs.join('; ')}`,
           );
         const steps = structuredClone(rec.migration?.steps ?? []);
+        // A version with no steps that only changes presentation or hides a
+        // field would boot a worker (~175 ms) to change nothing: skip it. The
+        // next version that boots registers its own definition on the same
+        // data, and the last version always boots, so the result (the data,
+        // the stored definition and version) is the same. A version whose
+        // successor previews data steps still boots: that preview reads the
+        // worker of exactly this version (#6345).
+        const last = i === chain.versions.length - 1;
+        const skip =
+          !last &&
+          !place.database &&
+          !steps.length &&
+          !(chain.versions[i + 1].migration?.steps ?? []).some(isData) &&
+          bootNeutralChange(before, rec.definition);
+        before = rec.definition;
+        if (skip) {
+          boots.push({ statements: [], snapshot: null, bootMs: 0 });
+          dataSteps.push([]);
+          continue;
+        }
         const impacts: PublishDataStep[] = [];
         // Only a data step previews; any other version lets the carried worker go
         // before the next boots on the same files.
@@ -3598,7 +4039,7 @@ export class AppHost extends EventEmitter {
             ['loadRecords', 'extractModel', 'mergeRecords'].includes(step.op),
           )
         ) {
-          const before =
+          const preview =
             carried ??
             new AppWorker(this.workerUrl, {
               tenantId: this.tenantId,
@@ -3612,10 +4053,10 @@ export class AppHost extends EventEmitter {
             });
           carried = null;
           try {
-            await before.ready;
+            await preview.ready;
             for (const step of steps) {
               if (step.op === 'loadRecords') {
-                const counts = await before.call<LoadPreview>(
+                const counts = await preview.call<LoadPreview>(
                   'previewLoad',
                   this.#system,
                   step.command,
@@ -3631,7 +4072,9 @@ export class AppHost extends EventEmitter {
                 step.op === 'extractModel' ||
                 step.op === 'mergeRecords'
               ) {
-                const counts = await before.call<ExtractPreview | MergePreview>(
+                const counts = await preview.call<
+                  ExtractPreview | MergePreview
+                >(
                   step.op === 'extractModel'
                     ? 'previewExtract'
                     : 'previewMerge',
@@ -3646,8 +4089,26 @@ export class AppHost extends EventEmitter {
               }
             }
           } finally {
-            await before.retire();
+            await preview.retire();
           }
+        }
+        for (const step of steps) {
+          if (step.op !== 'appendWorkbookSales') continue;
+          const model = rec.definition.salePosting?.sale.model;
+          if (!model)
+            throw new EngineError(
+              'Workbook sales refresh needs the approved sales mapping.',
+            );
+          impacts.push({
+            op: step.op,
+            model,
+            mode: 'insert',
+            counts: {
+              sales: step.seed.sales.length,
+              items: step.seed.items.length,
+              revenue: step.seed.revenue,
+            },
+          });
         }
         dataSteps.push(impacts);
         const w = new AppWorker(this.workerUrl, {
@@ -3710,6 +4171,14 @@ export class AppHost extends EventEmitter {
       const { chain, digest } = await this.publishInputs(draft);
       await this.drainInflight();
       const numbers = await this.nextNumbers(chain);
+      // The same chain over the same data and version numbers gives the same
+      // preview: a check that repeats (every edit re-checks the batch) reuses
+      // it instead of replaying every version again. Local files only: on a
+      // server another process can change the data unseen. Publishing never
+      // reuses it, it rehearses again and compares digests.
+      const key = `${this.dataGeneration}:${numbers.join(',')}:${digest}`;
+      if (!this.onServer && this.previewMemo?.key === key)
+        return { hit: structuredClone(this.previewMemo.result) };
       const dir = makeRehearsalDir(this.dataDir);
       let place: CopyPlace = { dir };
       try {
@@ -3722,6 +4191,8 @@ export class AppHost extends EventEmitter {
         throw e;
       }
       return {
+        hit: null,
+        key,
         chain,
         digest,
         numbers,
@@ -3731,11 +4202,12 @@ export class AppHost extends EventEmitter {
         at: this.version,
       };
     });
+    if (ctx.hit) return ctx.hit;
     try {
       const r = await this.replay(ctx.place, ctx.chain, ctx.numbers);
       const final =
         ctx.chain.versions[ctx.chain.versions.length - 1].definition;
-      return {
+      const preview: PublishPreview = {
         digest: this.replayDigest(ctx.digest, r.dataSteps),
         risky: true,
         fromVersion: ctx.at,
@@ -3745,7 +4217,10 @@ export class AppHost extends EventEmitter {
           draftVersion: rec.version,
           author: rec.author,
           summary: rec.summary,
-          steps: rec.migration?.steps ?? [],
+          steps:
+            rec.migration?.steps.filter(
+              (step) => step.op !== 'appendWorkbookSales',
+            ) ?? [],
           statements: r.boots[i].statements,
           dataSteps: r.dataSteps[i],
         })),
@@ -3784,6 +4259,9 @@ export class AppHost extends EventEmitter {
         archives: r.archives,
         methods: listMethods(ctx.from, final),
       };
+      if (!this.onServer)
+        this.previewMemo = { key: ctx.key, result: structuredClone(preview) };
+      return preview;
     } finally {
       removeRehearsal(this.dataDir, ctx.dir);
       if (ctx.place.database)
@@ -3847,7 +4325,12 @@ export class AppHost extends EventEmitter {
     if (
       !chain.versions.some((rec) =>
         rec.migration?.steps.some((step) =>
-          ['loadRecords', 'extractModel', 'mergeRecords'].includes(step.op),
+          [
+            'loadRecords',
+            'extractModel',
+            'mergeRecords',
+            'appendWorkbookSales',
+          ].includes(step.op),
         ),
       ) &&
       digest !== opts.expect
@@ -4282,6 +4765,44 @@ export class AppHost extends EventEmitter {
     this.emit('records', { model });
     return r;
   }
+  checkTransactionParentForCreate(
+    principal: EnginePrincipal,
+    model: string,
+    field: string,
+    parentId: string,
+  ) {
+    return this.onApp<void>(
+      principal,
+      'checkTransactionParentForCreate',
+      model,
+      field,
+      parentId,
+    );
+  }
+
+  checkTransactionLineParents(
+    principal: EnginePrincipal,
+    model: string,
+    id: string,
+  ) {
+    return this.onApp<void>(
+      principal,
+      'checkTransactionLineParents',
+      model,
+      id,
+    );
+  }
+
+  async checkRecordDelete(
+    principal: EnginePrincipal,
+    model: string,
+    id: string,
+    exact = false,
+  ) {
+    if (hasTransactionMutationGuard(this.def, model))
+      await this.onApp<void>(principal, 'checkRecordDelete', model, id, exact);
+  }
+
   async remove(principal: EnginePrincipal, model: string, id: string) {
     const r = await this.onApp<{ deleted: string }>(
       principal,
@@ -4291,6 +4812,182 @@ export class AppHost extends EventEmitter {
     );
     this.emit('records', { model });
     return r;
+  }
+
+  describeInvoiceDraft(
+    principal: EnginePrincipal,
+    input: InvoiceDraftSelection,
+  ) {
+    requireOwnerPrincipal(principal, this.tenantId);
+    return this.onApp<InvoiceDraftDescription>(
+      principal,
+      'describeInvoiceDraft',
+      input,
+    );
+  }
+
+  async createInvoiceDraft(
+    principal: EnginePrincipal,
+    input: CreateInvoiceDraftRequest,
+  ) {
+    requireOwnerPrincipal(principal, this.tenantId);
+    const saved = await this.onApp<CreateInvoiceDraftResult>(
+      principal,
+      'createInvoiceDraft',
+      input,
+    );
+    if (saved.reused) return saved;
+    this.emit('records', { model: saved.model });
+    const binding = this.def.transactions?.find(
+      ({ model }) => model === saved.model,
+    );
+    if (binding) this.emit('records', { model: binding.lines.model });
+    return saved;
+  }
+
+  prepareDocumentIssue(principal: EnginePrincipal, model: string, id: string) {
+    requireOwnerPrincipal(principal, this.tenantId);
+    return this.onApp<DocumentIssueReview | null>(
+      principal,
+      'prepareDocumentIssue',
+      model,
+      id,
+    );
+  }
+
+  async issueDocument(
+    principal: EnginePrincipal,
+    model: string,
+    id: string,
+    input: DocumentIssueInput,
+  ) {
+    requireOwnerPrincipal(principal, this.tenantId);
+    const result = await this.onApp<IssuedDocumentSnapshot>(
+      principal,
+      'issueDocument',
+      model,
+      id,
+      input,
+    );
+    this.emit('records', { model });
+    this.emit('records', { model: result.lineModel });
+    return result;
+  }
+
+  previewOfficialDocumentNumber(
+    principal: EnginePrincipal,
+    model: string,
+    id: string,
+  ) {
+    requireOwnerPrincipal(principal, this.tenantId);
+    return this.onApp<OfficialNumberReview | null>(
+      principal,
+      'previewOfficialDocumentNumber',
+      model,
+      id,
+    );
+  }
+
+  adoptOfficialDocumentNumber(
+    principal: EnginePrincipal,
+    model: string,
+    id: string,
+    input: OfficialNumberAdoption,
+  ) {
+    requireOwnerPrincipal(principal, this.tenantId);
+    return this.onApp<string>(
+      principal,
+      'adoptOfficialDocumentNumber',
+      model,
+      id,
+      input,
+    );
+  }
+
+  lockedDocumentRecords(
+    principal: EnginePrincipal,
+    model: string,
+    ids: string[],
+  ) {
+    return this.documentRecordLocks(principal, model, ids).then(
+      ({ lockedIds }) => lockedIds,
+    );
+  }
+
+  documentRecordLocks(
+    principal: EnginePrincipal,
+    model: string,
+    ids: string[],
+  ) {
+    return this.onApp<DocumentListLocks>(
+      principal,
+      'lockedDocumentRecords',
+      model,
+      ids,
+    );
+  }
+
+  documentListCounterparties(
+    principal: EnginePrincipal,
+    model: string,
+    ids: string[],
+  ) {
+    return this.onApp<DocumentCounterparty[]>(
+      principal,
+      'documentListCounterparties',
+      model,
+      ids,
+    );
+  }
+
+  documentRecordState(principal: EnginePrincipal, model: string, id: string) {
+    return this.onApp<RuntimeDocumentRecordState>(
+      principal,
+      'documentRecordState',
+      model,
+      id,
+    );
+  }
+
+  getSalePostingState(principal: EnginePrincipal, model: string, id: string) {
+    return this.onApp<SalePostingState>(
+      principal,
+      'getSalePostingState',
+      model,
+      id,
+    );
+  }
+
+  async postSale(principal: EnginePrincipal, id: string) {
+    return this.runSalePosting(principal, id);
+  }
+
+  async createPostedSale(principal: EnginePrincipal, input: unknown) {
+    if (!input || typeof input !== 'object')
+      throw new EngineError('A sale submission is required.');
+    return this.runSalePosting(principal, undefined, input);
+  }
+
+  private async runSalePosting(
+    principal: EnginePrincipal,
+    id?: string,
+    input?: unknown,
+  ) {
+    requireOwnerPrincipal(principal, this.tenantId);
+    const result = await this.onApp<SalePostingResult>(
+      principal,
+      'postSale',
+      id,
+      input,
+    );
+    if (!result.alreadyPosted) {
+      this.emit('records', {
+        model: this.def.salePosting?.stock.model ?? null,
+      });
+      this.emit('records', { model: this.def.salePosting?.line.model ?? null });
+      this.emit('records', { model: this.def.salePosting?.sale.model ?? null });
+    }
+    return result;
   }
 
   async runMethod(
@@ -4326,12 +5023,23 @@ export class AppHost extends EventEmitter {
     args: Row = {},
     opts: { approved?: boolean } = {},
   ) {
-    if (isRiskyTool(name) && opts.approved !== true && !this.#autoApprove)
+    if (isRiskyTool(name) && opts.approved !== true && !this.#autoApprove) {
+      const target = toolTarget(this.def, name);
+      if (
+        target?.action === 'delete' &&
+        hasTransactionMutationGuard(this.def, target.model)
+      ) {
+        const id = args.id;
+        if (typeof id !== 'string' || !id)
+          throw new AppError('ID is required for delete');
+        await this.checkRecordDelete(principal, target.model, id);
+      }
       throw new ApprovalRequiredError({
         summary: `call ${name}`,
         risky: true,
         preview: { tool: name, args },
       });
+    }
     const r = await this.onApp<ToolResult>(principal, 'callTool', name, args);
     if (!r.isError) {
       const model =
@@ -4395,6 +5103,15 @@ export class AppHost extends EventEmitter {
         } satisfies RestResult;
       }
       if (method === 'DELETE' && opts.approved !== true && !this.#autoApprove) {
+        const model = restModelFor(this.def, req.url);
+        const [, id] = new URL(req.url, 'http://app.local').pathname
+          .slice('/api'.length)
+          .split('/')
+          .filter(Boolean);
+        if (model && hasTransactionMutationGuard(this.def, model)) {
+          if (!id) throw new AppError('Object ID required for delete');
+          await this.checkRecordDelete(principal, model, id, true);
+        }
         report(refusal('approval_required'));
         throw new ApprovalRequiredError({
           summary: `DELETE ${req.url}`,
@@ -4530,7 +5247,13 @@ export class AppHost extends EventEmitter {
   /** Restart the app runtime on the same definition (e.g. after a crash). */
   restartApp() {
     return this.run(async () => {
-      const s = await this.swap(this.def, this.version);
+      const s = await this.swap(
+        this.def,
+        this.version,
+        undefined,
+        undefined,
+        false,
+      );
       this.emit('changed', { version: this.version, summary: 'app restarted' });
       return { appRestartMs: s.swapMs };
     });

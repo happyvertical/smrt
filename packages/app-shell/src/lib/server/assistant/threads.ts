@@ -17,6 +17,8 @@ import {
 } from '../../objects/AssistantThread.ts';
 import { getShellDb } from '../host.ts';
 import type { Principal } from '../owner.ts';
+import { answerToolCall, assistantAnswer } from './answer-boundary.ts';
+import type { RequestLanguage } from './mutation-requests.ts';
 
 /** Messages replayed to the model per turn (older ones stay stored). */
 export const HISTORY_MESSAGES = 40;
@@ -82,6 +84,8 @@ export interface NewMessage {
     | ThreadMessage['tool']
     | { cliSession: { tool: string; id: string } }
     | { block: 'changes' }
+    | { noAppTools: true }
+    | { awaitingRecordDetail: RequestLanguage; noAppTools?: true }
     | { source: 'blank-setup' };
 }
 
@@ -118,8 +122,13 @@ async function insertMessage(
     threadId,
     seq,
     role: message.role,
-    content: message.content,
-    toolCalls: message.toolCalls ? JSON.stringify(message.toolCalls) : '',
+    content:
+      message.role === 'assistant'
+        ? assistantAnswer(message.content, 'legacy')
+        : message.content,
+    toolCalls: message.toolCalls
+      ? JSON.stringify(message.toolCalls.map(answerToolCall))
+      : '',
     toolCallId: message.toolCallId ?? '',
     meta: message.meta ? JSON.stringify(message.meta) : '',
     createdAt: new Date().toISOString(),
@@ -236,6 +245,23 @@ function parse<T>(text: string): T | undefined {
   }
 }
 
+/** Only an immediately preceding, server-authored clarification can carry intent. */
+export async function priorRecordDetailLanguage(
+  userMessage: AssistantMessage,
+): Promise<RequestLanguage | null> {
+  if (userMessage.seq <= 1) return null;
+  const [previous] = await (await messagesColl()).list({
+    where: { threadId: userMessage.threadId, seq: userMessage.seq - 1 },
+    limit: 1,
+  });
+  const language =
+    previous?.role === 'assistant'
+      ? parse<{ awaitingRecordDetail?: unknown }>(previous.meta)
+          ?.awaitingRecordDetail
+      : undefined;
+  return language === 'en' || language === 'es' ? language : null;
+}
+
 /** The thread as the dock shows it (tool calls folded into their chips). */
 export async function viewMessages(threadId: string): Promise<ThreadMessage[]> {
   const out: ThreadMessage[] = [];
@@ -254,13 +280,19 @@ export async function viewMessages(threadId: string): Promise<ThreadMessage[]> {
       });
       continue;
     }
-    if (m.role === 'assistant' && !m.content) continue; // tool-call-only step
+    const content =
+      m.role === 'assistant' ? assistantAnswer(m.content, 'legacy') : m.content;
+    const noAppTools =
+      m.role === 'assistant' &&
+      parse<{ noAppTools?: unknown }>(m.meta)?.noAppTools === true;
+    if (m.role === 'assistant' && !content && !noAppTools) continue; // tool-call-only step
     const tool = parse<NonNullable<ThreadMessage['tool']>>(m.meta);
     out.push({
       id: m.id as string,
       seq: m.seq,
       role: m.role,
-      content: m.role === 'tool' ? '' : m.content,
+      content: m.role === 'tool' ? '' : content,
+      ...(noAppTools ? { noAppTools: true } : {}),
       ...(isSetupMessage(m) ? { source: 'blank-setup' } : {}),
       ...(m.role === 'tool' && tool
         ? {
@@ -286,33 +318,48 @@ export async function viewMessages(threadId: string): Promise<ThreadMessage[]> {
  */
 export async function historyFor(threadId: string): Promise<AIMessage[]> {
   const all = (await rows(threadId)).slice(-HISTORY_MESSAGES);
-  const answered = new Set(
-    all.filter((m) => m.role === 'tool').map((m) => m.toolCallId),
-  );
-  const asked = new Set<string>();
   const out: AIMessage[] = [];
-  for (const m of all) {
+  for (let i = 0; i < all.length; i++) {
+    const m = all[i];
     if (isSetupMessage(m)) continue;
-    if (m.role === 'user') out.push({ role: 'user', content: m.content });
-    else if (m.role === 'assistant') {
-      const calls = (parse<AIToolCall[]>(m.toolCalls) ?? []).filter((c) =>
-        answered.has(c.id),
-      );
-      for (const c of calls) asked.add(c.id);
-      if (!calls.length && !m.content) continue;
-      out.push({
-        role: 'assistant',
-        content: m.content,
-        ...(calls.length ? { tool_calls: calls } : {}),
-      });
-    } else if (asked.has(m.toolCallId)) {
+    if (m.role === 'user') {
+      out.push({ role: 'user', content: m.content });
+      continue;
+    }
+    if (m.role !== 'assistant') continue;
+
+    // A native provider may reuse the same ID on each model call. Only the
+    // contiguous tool results of this assistant message answer its calls.
+    const answered = new Map<string, string>();
+    while (all[i + 1]?.role === 'tool') {
+      const result = all[++i];
+      if (!answered.has(result.toolCallId))
+        answered.set(result.toolCallId, result.content);
+    }
+    const seen = new Set<string>();
+    const stored = parse<AIToolCall[]>(m.toolCalls);
+    const calls = (Array.isArray(stored) ? stored : []).flatMap((call) => {
+      if (!call?.function || !answered.has(call.id) || seen.has(call.id))
+        return [];
+      seen.add(call.id);
+      return [answerToolCall(call)];
+    });
+    const content = assistantAnswer(m.content, 'legacy');
+    if (!calls.length && !content) continue;
+    out.push({
+      role: 'assistant',
+      content,
+      ...(calls.length ? { tool_calls: calls } : {}),
+    });
+    for (const call of calls) {
+      const body = answered.get(call.id) ?? '';
       out.push({
         role: 'tool',
-        tool_call_id: m.toolCallId,
+        tool_call_id: call.id,
         content:
-          m.content.length > HISTORY_TOOL_CHARS
-            ? `${m.content.slice(0, HISTORY_TOOL_CHARS)} [cut]`
-            : m.content,
+          body.length > HISTORY_TOOL_CHARS
+            ? `${body.slice(0, HISTORY_TOOL_CHARS)} [cut]`
+            : body,
       });
     }
   }

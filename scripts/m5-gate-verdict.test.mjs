@@ -138,7 +138,7 @@ test('template run plans execute the real DOM inventory through its existing con
     assert.ok(domFiles.includes(`__tests__/i18n/${file}.dom.test.ts`));
   }
   // Pin the planning rule to the real configs' include/exclude contract.
-  assert.match(readFileSync(join(packageRoot, 'vitest.config.ts'), 'utf8'), /exclude:\s*\[\s*['"]__tests__\/i18n\/\*\.dom\.test\.ts['"]\s*\]/);
+  assert.match(readFileSync(join(packageRoot, 'vitest.config.ts'), 'utf8'), /exclude:\s*\[\s*['"]__tests__\/i18n\/\*\.dom\.test\.ts['"],\s*['"]__tests__\/\*\*\/\*\.integration\.test\.ts['"]\s*\]/);
   assert.match(readFileSync(join(packageRoot, 'vitest.dom.config.ts'), 'utf8'), /include:\s*\[\s*['"]__tests__\/i18n\/\*\.dom\.test\.ts['"]\s*\]/);
   const plans = ['template-1', 'template-2', 'template-3'].flatMap((id) => templateVitestRuns(id, expectedFiles));
   const planned = plans.flatMap((run) => run.files);
@@ -147,13 +147,22 @@ test('template run plans execute the real DOM inventory through its existing con
   for (const run of plans) {
     assert.deepEqual(run.args.slice(0, 2), ['--config', run.config]);
     for (const file of run.files) {
-      assert.equal(run.config, domFiles.includes(file) ? 'vitest.dom.config.ts' : 'vitest.config.ts', file);
+      const expected = domFiles.includes(file)
+        ? 'vitest.dom.config.ts'
+        : file.endsWith('.integration.test.ts')
+          ? 'vitest.integration.config.ts'
+          : 'vitest.config.ts';
+      assert.equal(run.config, expected, file);
     }
   }
   const third = templateVitestRuns('template-3', expectedFiles);
-  assert.deepEqual(third.map((run) => run.config), ['vitest.config.ts', 'vitest.dom.config.ts']);
-  assert.deepEqual(third[1].files, domFiles);
-  assert.deepEqual(third[1].args, ['--config', 'vitest.dom.config.ts', ...domFiles]);
+  assert.deepEqual(third.map((run) => run.config), [
+    'vitest.config.ts',
+    'vitest.integration.config.ts',
+    'vitest.dom.config.ts',
+  ]);
+  assert.deepEqual(third[2].files, domFiles);
+  assert.deepEqual(third[2].args, ['--config', 'vitest.dom.config.ts', ...domFiles]);
   for (const file of domFiles) assert.ok(third[0].args.includes(`--exclude=**/${file}`), file);
   // Existing part count and public result version do not change for a config run.
   assert.equal(PARTS.length, 5);
@@ -167,6 +176,20 @@ test('a newly added DOM file is planned in the serial DOM run, not silently omit
   assert.ok(runs.find((run) => run.config === 'vitest.dom.config.ts').files.includes(file));
   assert.ok(runs.find((run) => run.config === 'vitest.config.ts').args.includes(`--exclude=**/${file}`));
   assert.equal(runs.flatMap((run) => run.files).filter((selected) => selected === file).length, 1);
+});
+
+test('a newly added integration file is planned under the integration config, not the unit config (#6348)', () => {
+  const file = '__tests__/future.integration.test.ts';
+  const all = [...expectedFiles, file].sort();
+  const runs = templateVitestRuns('template-3', all);
+  const integration = runs.find((run) => run.config === 'vitest.integration.config.ts');
+  assert.ok(integration.files.includes(file));
+  assert.ok(!runs.find((run) => run.config === 'vitest.config.ts').files.includes(file));
+  assert.equal(runs.flatMap((run) => run.files).filter((selected) => selected === file).length, 1);
+  // Every integration run lists the unit-suite files it must not pick up.
+  for (const other of all.filter((f) => !f.endsWith('.integration.test.ts') && !f.endsWith('.postgres.optional.test.ts'))) {
+    assert.ok(integration.args.includes(`--exclude=**/${other}`) || other.includes('/i18n/'), other);
+  }
 });
 
 test('missing, duplicated, failed or entirely skipped DOM files cannot pass the verdict', () => {
@@ -316,16 +339,16 @@ test('the per-file floor catches a split file that lost its tests', () => {
   const parts = healthyParts();
   const file = parts
     .flatMap((p) => p.files)
-    .find((f) => f.file === '__tests__/cookbookApply.welder.test.ts');
+    .find((f) => f.file === '__tests__/cookbookApply.welder.integration.test.ts');
   file.tests = 0;
   file.passed = 0;
   const verdict = run({ parts });
   assert.equal(verdict.passed, false);
   assert.match(
     messages(verdict),
-    /cookbookApply\.welder\.test\.ts ran no passing tests/,
+    /cookbookApply\.welder\.integration\.test\.ts ran no passing tests/,
   );
-  assert.match(messages(verdict), /cookbookApply\.welder\.test\.ts ran 0 passing/);
+  assert.match(messages(verdict), /cookbookApply\.welder\.integration\.test\.ts ran 0 passing/);
 });
 
 test('a test file in no part, in two parts, or outside the glob fails', () => {

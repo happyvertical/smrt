@@ -15,14 +15,15 @@
 
 import type { SmrtAiUsageEvent } from '@happyvertical/smrt-types';
 import type { AiCallRate } from './system/ai-run-accounting.js';
-import {
-  type AiRunCallRequest,
-  type AiRunContext,
-  type AiRunObservedUsage,
-  beginAiRunCall,
-  isAiRunContext,
+import type {
+  AiRunCallRequest,
+  AiRunContext,
+  AiRunObservedUsage,
 } from './system/ai-run-calls.js';
-import { newAiRunId } from './system/ai-run-model.js';
+import { isAiRunContext } from './system/ai-run-context.js';
+
+// The run machinery is loaded on the first tracked call, not with the class.
+const loadAiRunCalls = () => import('./system/ai-run-calls.js');
 
 /** What a tracked client needs from its owner. */
 export interface AiRunClientHooks {
@@ -222,7 +223,7 @@ export function withAiRunTracking<T>(client: T, hooks: AiRunClientHooks): T {
               ? value.call(target, input, ...rest)
               : value.call(target, input, raw, ...rest);
           }
-          const handle = await beginAiRunCall(
+          const handle = await (await loadAiRunCalls()).beginAiRunCall(
             split.context,
             request(
               hooks,
@@ -276,7 +277,7 @@ export function withAiRunTracking<T>(client: T, hooks: AiRunClientHooks): T {
           }
           const context = split.context;
           return (async function* () {
-            const handle = await beginAiRunCall(
+            const handle = await (await loadAiRunCalls()).beginAiRunCall(
               context,
               request(
                 hooks,
@@ -364,7 +365,10 @@ export function withAiRunEntryCallId<T>(client: T): T {
           input,
           {
             ...options,
-            usageTags: { ...(options.usageTags ?? {}), callId: newAiRunId() },
+            usageTags: {
+              ...(options.usageTags ?? {}),
+              callId: crypto.randomUUID(),
+            },
           },
           ...rest,
         );

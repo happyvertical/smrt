@@ -228,6 +228,7 @@ const ENGINE_STATUS: Record<string, number> = {
   unauthorized: 401,
   forbidden: 403,
   refused: 409,
+  changes_waiting: 409,
   approval_required: 409,
   migration_failed: 409,
   worker_crashed: 503,

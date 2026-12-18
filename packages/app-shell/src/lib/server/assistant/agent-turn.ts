@@ -13,6 +13,7 @@ import type { AgentTool } from '../agent-cli/tools.ts';
 import { getApprovalView } from '../approvals.ts';
 import { subscribe } from '../events.ts';
 import type { Principal } from '../owner.ts';
+import { assistantAnswer, MAX_ANSWER_CHARS } from './answer-boundary.ts';
 import { BLANK_SETUP_CONTEXT, systemPrompt, turnInput } from './guidance.ts';
 import {
   assistantMode,
@@ -61,9 +62,27 @@ export async function runAgentTurn(
   const setup = await isFirstSetupTurn(options.principal, options.thread);
   let changedIn: ModeContext | null = null;
   let showBlock = false;
+  let pendingAnswer = '';
+  let answerOverflow = false;
   const stop = await runInferenceAgentTurn({
     ...options,
     emit(event) {
+      if (event.type === 'text') {
+        if (!answerOverflow) {
+          if (pendingAnswer.length + event.delta.length > MAX_ANSWER_CHARS)
+            answerOverflow = true;
+          else pendingAnswer += event.delta;
+        }
+        return;
+      }
+      if (
+        event.type === 'done' &&
+        event.stop === 'complete' &&
+        !answerOverflow
+      ) {
+        const delta = assistantAnswer(pendingAnswer, 'legacy');
+        if (delta) options.emit({ type: 'text', delta });
+      }
       if (event.type === 'done' && changedIn) {
         // The reply ends in the "N changes waiting" block (see turn.ts).
         changedIn = null;

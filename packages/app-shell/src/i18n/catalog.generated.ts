@@ -633,7 +633,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'app_shell.assistant_panel.ask_me_to_build_or_change_something',
       locale: 'en',
-      template: 'Ask me to build or change something',
+      template: 'Ask the assistant',
     },
     {
       key: 'app_shell.assistant_panel.assistant',
@@ -861,6 +861,169 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.brand.application_title',
       locale: 'en',
       template: 's-m-r-t app',
+    },
+    {
+      key: 'app_shell.business_settings.confirmed',
+      locale: 'en',
+      template: 'Previously confirmed',
+    },
+    {
+      key: 'app_shell.business_settings.contactEmail',
+      locale: 'en',
+      template: 'Business email',
+    },
+    {
+      key: 'app_shell.business_settings.deferred',
+      locale: 'en',
+      template: 'Decide later',
+    },
+    {
+      key: 'app_shell.business_settings.description',
+      locale: 'en',
+      template: 'Choose the details and policies to use on new documents.',
+    },
+    {
+      key: 'app_shell.business_settings.explicit_no_tax',
+      locale: 'en',
+      template: 'No tax applies',
+    },
+    {
+      key: 'app_shell.business_settings.explicit_tax_rate',
+      locale: 'en',
+      template: 'Apply a set tax rate',
+    },
+    {
+      key: 'app_shell.business_settings.include_year',
+      locale: 'en',
+      template: 'Include the issue year',
+    },
+    {
+      key: 'app_shell.business_settings.invoiceDueDays',
+      locale: 'en',
+      template: 'Days until invoice payment is due',
+    },
+    {
+      key: 'app_shell.business_settings.invoiceNumbering',
+      locale: 'en',
+      template: 'Invoice numbering',
+    },
+    {
+      key: 'app_shell.business_settings.invoiceTax',
+      locale: 'en',
+      template: 'Invoice tax policy',
+    },
+    {
+      key: 'app_shell.business_settings.invoiceTerms',
+      locale: 'en',
+      template: 'Invoice payment terms',
+    },
+    {
+      key: 'app_shell.business_settings.manual',
+      locale: 'en',
+      template: 'Allow the owner to enter a number',
+    },
+    {
+      key: 'app_shell.business_settings.organizationAddress',
+      locale: 'en',
+      template: 'Business address',
+    },
+    {
+      key: 'app_shell.business_settings.organizationName',
+      locale: 'en',
+      template: 'Business name',
+    },
+    {
+      key: 'app_shell.business_settings.padding',
+      locale: 'en',
+      template: 'Number of digits',
+    },
+    {
+      key: 'app_shell.business_settings.prefix',
+      locale: 'en',
+      template: 'Prefix',
+    },
+    {
+      key: 'app_shell.business_settings.purchaseOrderNumbering',
+      locale: 'en',
+      template: 'Purchase order numbering',
+    },
+    {
+      key: 'app_shell.business_settings.set_policy',
+      locale: 'en',
+      template: 'Set numbering policy',
+    },
+    {
+      key: 'app_shell.business_settings.settings_changed',
+      locale: 'en',
+      template:
+        'Business settings changed. Review the current settings and try again.',
+    },
+    {
+      key: 'app_shell.business_settings.settings_invalid',
+      locale: 'en',
+      template: 'Enter valid business settings to review.',
+    },
+    {
+      key: 'app_shell.business_settings.start',
+      locale: 'en',
+      template: 'First number',
+    },
+    {
+      key: 'app_shell.business_settings.submit_confirmation',
+      locale: 'en',
+      template: 'Confirm details',
+    },
+    {
+      key: 'app_shell.business_settings.submit_review',
+      locale: 'en',
+      template: 'Review business settings',
+    },
+    {
+      key: 'app_shell.business_settings.summary',
+      locale: 'en',
+      template: 'Change business settings',
+    },
+    {
+      key: 'app_shell.business_settings.tax_percent',
+      locale: 'en',
+      template: 'Tax rate (%)',
+    },
+    {
+      key: 'app_shell.business_settings.title',
+      locale: 'en',
+      template: 'Business settings',
+    },
+    {
+      key: 'app_shell.business_settings.use_workbook_suggestion',
+      locale: 'en',
+      template: 'Use workbook suggestion for {field}',
+    },
+    {
+      key: 'app_shell.business_settings.workbook_blocker',
+      locale: 'en',
+      template:
+        'Confirm business details in the workbook review before applying.',
+    },
+    {
+      key: 'app_shell.business_settings.workbook_description',
+      locale: 'en',
+      template:
+        'These details will be available on future documents. Applying the workbook saves them with the app.',
+    },
+    {
+      key: 'app_shell.business_settings.workbook_required',
+      locale: 'en',
+      template: 'Enter the business details required by this workbook.',
+    },
+    {
+      key: 'app_shell.business_settings.workbook_suggestion',
+      locale: 'en',
+      template: 'Workbook suggestion: {value} ({sheet}, {cell})',
+    },
+    {
+      key: 'app_shell.business_settings.workbook_title',
+      locale: 'en',
+      template: 'Confirm business details',
     },
     {
       key: 'app_shell.change_card.a_change_to_your_app',
@@ -1244,6 +1407,17 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Clean up older changes',
     },
     {
+      key: 'app_shell.command_summary.define_transaction',
+      locale: 'en',
+      template: 'Set up the transaction view for {modelName}',
+    },
+    {
+      key: 'app_shell.command_summary.define_transaction_roles',
+      locale: 'en',
+      template:
+        'Set up the transaction view for {modelName} using {lineModel}, linked by {parentField}, with {quantity} and {unitPrice} for line amounts',
+    },
+    {
       key: 'app_shell.command_summary.enable_recipe_af7384',
       locale: 'en',
       template: 'Enable recipe: {value1}',
@@ -1339,6 +1513,17 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Remove report: {reportName}',
     },
     {
+      key: 'app_shell.command_summary.remove_transaction',
+      locale: 'en',
+      template: 'Remove the transaction view for {modelName}',
+    },
+    {
+      key: 'app_shell.command_summary.remove_transaction_roles',
+      locale: 'en',
+      template:
+        'Remove the transaction view for {modelName} linked to {lineModel} by {parentField}, using {quantity} and {unitPrice} for line amounts. Keep the saved records.',
+    },
+    {
       key: 'app_shell.command_summary.removed_4118fb',
       locale: 'en',
       template: 'Removed',
@@ -1357,6 +1542,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.command_summary.report_6265f8',
       locale: 'en',
       template: '{value1} report: {reportName}',
+    },
+    {
+      key: 'app_shell.command_summary.set_app_experience',
+      locale: 'en',
+      template: 'Set up Home tasks and navigation',
     },
     {
       key: 'app_shell.command_summary.set_up_38331c',
@@ -1524,6 +1714,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: '{count} more columns',
     },
     {
+      key: 'app_shell.count.new_workbook_sale_one',
+      locale: 'en',
+      template: '{count} new sale',
+    },
+    {
+      key: 'app_shell.count.new_workbook_sale_other',
+      locale: 'en',
+      template: '{count} new sales',
+    },
+    {
       key: 'app_shell.count.older_change_one',
       locale: 'en',
       template: '{count} older change',
@@ -1669,6 +1869,26 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'waiting',
     },
     {
+      key: 'app_shell.count.workbook_sale_item_one',
+      locale: 'en',
+      template: '{count} item',
+    },
+    {
+      key: 'app_shell.count.workbook_sale_item_other',
+      locale: 'en',
+      template: '{count} items',
+    },
+    {
+      key: 'app_shell.document_draft.invoice',
+      locale: 'en',
+      template: 'Draft invoice',
+    },
+    {
+      key: 'app_shell.document_draft.purchase_order',
+      locale: 'en',
+      template: 'Draft purchase order',
+    },
+    {
       key: 'app_shell.events.applied',
       locale: 'en',
       template: 'Applied. Your app is live.',
@@ -1717,6 +1937,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.events.undone',
       locale: 'en',
       template: 'Undone. Your app is as it was.',
+    },
+    {
+      key: 'app_shell.experience.choose_parent',
+      locale: 'en',
+      template: 'Choose a record from {model} to continue.',
+    },
+    {
+      key: 'app_shell.experience.choose_record',
+      locale: 'en',
+      template: 'Choose {record}',
     },
     {
       key: 'app_shell.field_input.choose',
@@ -2050,6 +2280,189 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Help chapters',
     },
     {
+      key: 'app_shell.help.context.average',
+      locale: 'en',
+      template: 'Average',
+    },
+    {
+      key: 'app_shell.help.context.bucket.day',
+      locale: 'en',
+      template: 'By day',
+    },
+    {
+      key: 'app_shell.help.context.bucket.hour',
+      locale: 'en',
+      template: 'By hour',
+    },
+    {
+      key: 'app_shell.help.context.bucket.minute',
+      locale: 'en',
+      template: 'By minute',
+    },
+    {
+      key: 'app_shell.help.context.bucket.month',
+      locale: 'en',
+      template: 'By month',
+    },
+    {
+      key: 'app_shell.help.context.bucket.quarter',
+      locale: 'en',
+      template: 'By quarter',
+    },
+    {
+      key: 'app_shell.help.context.bucket.week',
+      locale: 'en',
+      template: 'By week',
+    },
+    {
+      key: 'app_shell.help.context.bucket.year',
+      locale: 'en',
+      template: 'By year',
+    },
+    {
+      key: 'app_shell.help.context.calculated',
+      locale: 'en',
+      template: 'Calculated',
+    },
+    {
+      key: 'app_shell.help.context.close',
+      locale: 'en',
+      template: 'Close page help',
+    },
+    {
+      key: 'app_shell.help.context.count',
+      locale: 'en',
+      template: 'Count',
+    },
+    {
+      key: 'app_shell.help.context.count_distinct',
+      locale: 'en',
+      template: 'Distinct count',
+    },
+    {
+      key: 'app_shell.help.context.detail',
+      locale: 'en',
+      template:
+        'Review the saved values and any related records on this page. Use Edit when that action is available.',
+    },
+    {
+      key: 'app_shell.help.context.fields',
+      locale: 'en',
+      template: 'Fields',
+    },
+    {
+      key: 'app_shell.help.context.filtered',
+      locale: 'en',
+      template: 'The report applies filters.',
+    },
+    {
+      key: 'app_shell.help.context.full_manual',
+      locale: 'en',
+      template: 'Open full manual',
+    },
+    {
+      key: 'app_shell.help.context.grouped',
+      locale: 'en',
+      template: 'Grouped by',
+    },
+    {
+      key: 'app_shell.help.context.home',
+      locale: 'en',
+      template: 'Choose a task to go straight to the records you need.',
+    },
+    {
+      key: 'app_shell.help.context.list',
+      locale: 'en',
+      template:
+        'Search or sort the list, then open a record to see its details. Use Fields to choose which columns to show.',
+    },
+    {
+      key: 'app_shell.help.context.loading',
+      locale: 'en',
+      template: 'Loading page help…',
+    },
+    {
+      key: 'app_shell.help.context.maximum',
+      locale: 'en',
+      template: 'Maximum',
+    },
+    {
+      key: 'app_shell.help.context.minimum',
+      locale: 'en',
+      template: 'Minimum',
+    },
+    {
+      key: 'app_shell.help.context.new',
+      locale: 'en',
+      template:
+        'Fill in the required fields before saving. Check the form for any missing or invalid values.',
+    },
+    {
+      key: 'app_shell.help.context.no_results',
+      locale: 'en',
+      template: 'No manual sections match that search.',
+    },
+    {
+      key: 'app_shell.help.context.open',
+      locale: 'en',
+      template: 'Help with this page',
+    },
+    {
+      key: 'app_shell.help.context.report',
+      locale: 'en',
+      template: 'This report summarizes records from the source shown below.',
+    },
+    {
+      key: 'app_shell.help.context.reports',
+      locale: 'en',
+      template: 'Open a report to see how it summarizes your records.',
+    },
+    {
+      key: 'app_shell.help.context.required',
+      locale: 'en',
+      template: 'Required',
+    },
+    {
+      key: 'app_shell.help.context.results',
+      locale: 'en',
+      template: 'Manual search results',
+    },
+    {
+      key: 'app_shell.help.context.search',
+      locale: 'en',
+      template: 'Search the manual',
+    },
+    {
+      key: 'app_shell.help.context.search_action',
+      locale: 'en',
+      template: 'Search',
+    },
+    {
+      key: 'app_shell.help.context.source',
+      locale: 'en',
+      template: 'Source records',
+    },
+    {
+      key: 'app_shell.help.context.sum',
+      locale: 'en',
+      template: 'Sum',
+    },
+    {
+      key: 'app_shell.help.context.summary',
+      locale: 'en',
+      template: 'What it summarizes',
+    },
+    {
+      key: 'app_shell.help.context.tasks',
+      locale: 'en',
+      template: 'Related tasks',
+    },
+    {
+      key: 'app_shell.help.context.unavailable',
+      locale: 'en',
+      template: 'Help for this page is unavailable.',
+    },
+    {
       key: 'app_shell.help.enable_apple_intelligence',
       locale: 'en',
       template:
@@ -2143,6 +2556,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template:
         'Open this app from your desktop app to sign in. On a first run, {setupLink} from this computer.',
+    },
+    {
+      key: 'app_shell.home.other_records',
+      locale: 'en',
+      template: 'Other records',
     },
     {
       key: 'app_shell.home.pending_approval_one',
@@ -2682,6 +3100,251 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'workbook result in column {value1} · {value2}',
     },
     {
+      key: 'app_shell.invoice_preparation.add_template',
+      locale: 'en',
+      template:
+        'Add the {template} template from Templates and apply the change to enable invoice drafts.',
+    },
+    {
+      key: 'app_shell.invoice_preparation.amount_help',
+      locale: 'en',
+      template:
+        'Enter tax and discount in {currency}, using a period for decimals. Enter zero when you have confirmed that an amount does not apply. The preview shows a total when both are entered.',
+    },
+    {
+      key: 'app_shell.invoice_preparation.back_to_sale',
+      locale: 'en',
+      template: 'Back to sale',
+    },
+    {
+      key: 'app_shell.invoice_preparation.create_another',
+      locale: 'en',
+      template: 'Create another draft',
+    },
+    {
+      key: 'app_shell.invoice_preparation.currency_missing',
+      locale: 'en',
+      template:
+        'This sale has no recorded currency to match to an invoice editor.',
+    },
+    {
+      key: 'app_shell.invoice_preparation.customer',
+      locale: 'en',
+      template: 'Bill to',
+    },
+    {
+      key: 'app_shell.invoice_preparation.customer_address',
+      locale: 'en',
+      template: 'Billing address',
+    },
+    {
+      key: 'app_shell.invoice_preparation.destination',
+      locale: 'en',
+      template: 'Invoice list',
+    },
+    {
+      key: 'app_shell.invoice_preparation.discount',
+      locale: 'en',
+      template: 'Discount',
+    },
+    {
+      key: 'app_shell.invoice_preparation.draft',
+      locale: 'en',
+      template: 'Draft',
+    },
+    {
+      key: 'app_shell.invoice_preparation.due_date',
+      locale: 'en',
+      template: 'Due date',
+    },
+    {
+      key: 'app_shell.invoice_preparation.edit_draft',
+      locale: 'en',
+      template: 'Edit draft details',
+    },
+    {
+      key: 'app_shell.invoice_preparation.existing',
+      locale: 'en',
+      template: 'This sale already has an invoice in this list.',
+    },
+    {
+      key: 'app_shell.invoice_preparation.incompatible_currency',
+      locale: 'en',
+      template:
+        'This app has no invoice editor with the sale’s currency and decimal places ({currency}).',
+    },
+    {
+      key: 'app_shell.invoice_preparation.invalid_date',
+      locale: 'en',
+      template:
+        'Check both dates. The due date must fall on or after the invoice date.',
+    },
+    {
+      key: 'app_shell.invoice_preparation.invalid_money',
+      locale: 'en',
+      template:
+        'Use a nonnegative amount with the sale’s decimal places for tax and discount.',
+    },
+    {
+      key: 'app_shell.invoice_preparation.invoice_date',
+      locale: 'en',
+      template: 'Invoice date',
+    },
+    {
+      key: 'app_shell.invoice_preparation.item_subtotal',
+      locale: 'en',
+      template: 'Subtotal of sale items',
+    },
+    {
+      key: 'app_shell.invoice_preparation.keep_records',
+      locale: 'en',
+      template: 'Keep an invoice record',
+    },
+    {
+      key: 'app_shell.invoice_preparation.missing',
+      locale: 'en',
+      template: 'Not recorded',
+    },
+    {
+      key: 'app_shell.invoice_preparation.no_customer_link',
+      locale: 'en',
+      template: 'Keep the buyer name from the sale',
+    },
+    {
+      key: 'app_shell.invoice_preparation.open_existing',
+      locale: 'en',
+      template: 'Open existing invoice',
+    },
+    {
+      key: 'app_shell.invoice_preparation.organization',
+      locale: 'en',
+      template: 'Your business',
+    },
+    {
+      key: 'app_shell.invoice_preparation.organization_address',
+      locale: 'en',
+      template: 'Your business address',
+    },
+    {
+      key: 'app_shell.invoice_preparation.origin_removed',
+      locale: 'en',
+      template:
+        'The previous invoice was removed. Review these details before saving a replacement.',
+    },
+    {
+      key: 'app_shell.invoice_preparation.preview',
+      locale: 'en',
+      template: 'Preview draft invoice',
+    },
+    {
+      key: 'app_shell.invoice_preparation.recovered',
+      locale: 'en',
+      template:
+        'An invoice was already saved. Your entries are still here if you want another draft.',
+    },
+    {
+      key: 'app_shell.invoice_preparation.reference',
+      locale: 'en',
+      template: 'Invoice number',
+    },
+    {
+      key: 'app_shell.invoice_preparation.review_fields',
+      locale: 'en',
+      template:
+        'Confirm the bill-to customer and address, your business details, invoice number and date, and any payment terms, taxes or discounts that apply.',
+    },
+    {
+      key: 'app_shell.invoice_preparation.review_saved',
+      locale: 'en',
+      template:
+        'Review the buyer, billing address, business details, dates and payment terms before saving. The draft uses the sale’s recorded items and prices.',
+    },
+    {
+      key: 'app_shell.invoice_preparation.review_title',
+      locale: 'en',
+      template: 'Invoice details to review',
+    },
+    {
+      key: 'app_shell.invoice_preparation.sale_customer',
+      locale: 'en',
+      template: 'Sale customer',
+    },
+    {
+      key: 'app_shell.invoice_preparation.sale_date',
+      locale: 'en',
+      template: 'Sale date',
+    },
+    {
+      key: 'app_shell.invoice_preparation.save',
+      locale: 'en',
+      template: 'Save draft invoice',
+    },
+    {
+      key: 'app_shell.invoice_preparation.save_failed',
+      locale: 'en',
+      template: 'The draft could not be saved. Try again.',
+    },
+    {
+      key: 'app_shell.invoice_preparation.save_stale',
+      locale: 'en',
+      template:
+        'The draft details changed. Reload the page and review them again.',
+    },
+    {
+      key: 'app_shell.invoice_preparation.saving',
+      locale: 'en',
+      template: 'Saving draft…',
+    },
+    {
+      key: 'app_shell.invoice_preparation.source_items',
+      locale: 'en',
+      template:
+        'The preview includes all items from this sale at their recorded prices.',
+    },
+    {
+      key: 'app_shell.invoice_preparation.tax',
+      locale: 'en',
+      template: 'Tax',
+    },
+    {
+      key: 'app_shell.invoice_preparation.tax_basis',
+      locale: 'en',
+      template: 'Business tax default, {rate} of the item subtotal',
+    },
+    {
+      key: 'app_shell.invoice_preparation.templates',
+      locale: 'en',
+      template: 'Open templates',
+    },
+    {
+      key: 'app_shell.invoice_preparation.terms',
+      locale: 'en',
+      template: 'Payment terms',
+    },
+    {
+      key: 'app_shell.invoice_preparation.title',
+      locale: 'en',
+      template: 'Prepare an invoice',
+    },
+    {
+      key: 'app_shell.invoice_preparation.transfer',
+      locale: 'en',
+      template:
+        'Open a draft invoice, enter the confirmed details, then add its lines using the sale above as a reference.',
+    },
+    {
+      key: 'app_shell.invoice_preparation.unavailable',
+      locale: 'en',
+      template:
+        'Open a readable, saved sale with complete item details to prepare an invoice.',
+    },
+    {
+      key: 'app_shell.invoice_preparation.unsaved_preview',
+      locale: 'en',
+      template:
+        'Preview details are temporary. Use the invoice editor to keep an app record.',
+    },
+    {
       key: 'app_shell.layout.applied_your_app_is_live',
       locale: 'en',
       template: 'Applied. Your app is live',
@@ -2690,6 +3353,49 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.layout.assistant',
       locale: 'en',
       template: 'Assistant',
+    },
+    {
+      key: 'app_shell.layout.dictate_message',
+      locale: 'en',
+      template: 'Dictate message',
+    },
+    {
+      key: 'app_shell.layout.dictation_unavailable_browser',
+      locale: 'en',
+      template:
+        'Dictation unavailable: this browser does not support on-device dictation',
+    },
+    {
+      key: 'app_shell.layout.dictation_unavailable_capture',
+      locale: 'en',
+      template: 'Dictation unavailable: no microphone could be opened',
+    },
+    {
+      key: 'app_shell.layout.dictation_unavailable_pack',
+      locale: 'en',
+      template: 'Dictation unavailable: an on-device language pack is required',
+    },
+    {
+      key: 'app_shell.layout.dictation_unavailable_page',
+      locale: 'en',
+      template: 'Dictation unavailable: this page blocks on-device recognition',
+    },
+    {
+      key: 'app_shell.layout.local_dictation_unavailable',
+      locale: 'en',
+      template:
+        'Dictation unavailable: on-device recognition is unavailable for this language',
+    },
+    {
+      key: 'app_shell.layout.local_playback_unavailable',
+      locale: 'en',
+      template:
+        'Speak replies unavailable: no on-device voice for this language',
+    },
+    {
+      key: 'app_shell.layout.microphone_access_denied',
+      locale: 'en',
+      template: 'Dictation unavailable: microphone access denied',
     },
     {
       key: 'app_shell.layout.my_app',
@@ -2712,20 +3418,93 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Skip to main content',
     },
     {
+      key: 'app_shell.layout.speak_replies',
+      locale: 'en',
+      template: 'Speak replies',
+    },
+    {
       key: 'app_shell.layout.these_changes_were_different_when_you_last_looked_review_them_then_apply',
       locale: 'en',
       template:
         'These changes were different when you last looked. Review them, then Apply.',
     },
     {
-      key: 'app_shell.layout.voice_mode',
+      key: 'app_shell.legacy_number.changed',
       locale: 'en',
-      template: 'Voice mode',
+      template:
+        'The record or numbering settings changed. Review the current details before trying again.',
     },
     {
-      key: 'app_shell.layout.voice_mode_is_not_available_yet',
+      key: 'app_shell.legacy_number.invalid',
       locale: 'en',
-      template: 'Voice mode is not available yet',
+      template:
+        'The confirmation could not be read. Reload the page and try again.',
+    },
+    {
+      key: 'app_shell.legacy_number.invoice',
+      locale: 'en',
+      template: 'Invoice',
+    },
+    {
+      key: 'app_shell.legacy_number.keep',
+      locale: 'en',
+      template: 'Keep as legacy reference',
+    },
+    {
+      key: 'app_shell.legacy_number.number_conflict',
+      locale: 'en',
+      template: 'This number is already reserved in the official series.',
+    },
+    {
+      key: 'app_shell.legacy_number.official_number',
+      locale: 'en',
+      template: 'Official number',
+    },
+    {
+      key: 'app_shell.legacy_number.pattern_conflict',
+      locale: 'en',
+      template: 'This reference does not match the current numbering pattern.',
+    },
+    {
+      key: 'app_shell.legacy_number.purchase_order',
+      locale: 'en',
+      template: 'Purchase order',
+    },
+    {
+      key: 'app_shell.legacy_number.reference',
+      locale: 'en',
+      template: 'Legacy reference',
+    },
+    {
+      key: 'app_shell.legacy_number.reserve',
+      locale: 'en',
+      template: 'Reserve official number',
+    },
+    {
+      key: 'app_shell.legacy_number.reserve_note',
+      locale: 'en',
+      template:
+        'Reserving this number adds it to the official series. The imported document stays unchanged.',
+    },
+    {
+      key: 'app_shell.legacy_number.series',
+      locale: 'en',
+      template: 'Official series',
+    },
+    {
+      key: 'app_shell.legacy_number.source_conflict',
+      locale: 'en',
+      template: 'This record already has a reservation in the official series.',
+    },
+    {
+      key: 'app_shell.legacy_number.source_date',
+      locale: 'en',
+      template: 'Source date',
+    },
+    {
+      key: 'app_shell.legacy_number.title',
+      locale: 'en',
+      template: 'Review legacy document number',
     },
     {
       key: 'app_shell.limit.guest_rate_detail',
@@ -4557,6 +5336,26 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Ask to delete',
     },
     {
+      key: 'app_shell.record_list.bag_one',
+      locale: 'en',
+      template: '{count} bag',
+    },
+    {
+      key: 'app_shell.record_list.bag_other',
+      locale: 'en',
+      template: '{count} bags',
+    },
+    {
+      key: 'app_shell.record_list.bunch_one',
+      locale: 'en',
+      template: '{count} bunch',
+    },
+    {
+      key: 'app_shell.record_list.bunch_other',
+      locale: 'en',
+      template: '{count} bunches',
+    },
+    {
       key: 'app_shell.record_list.could_not_delete',
       locale: 'en',
       template: 'Could not delete.',
@@ -4565,6 +5364,26 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.record_list.delete',
       locale: 'en',
       template: 'Delete',
+    },
+    {
+      key: 'app_shell.record_list.dozen_one',
+      locale: 'en',
+      template: '{count} dozen',
+    },
+    {
+      key: 'app_shell.record_list.dozen_other',
+      locale: 'en',
+      template: '{count} dozen',
+    },
+    {
+      key: 'app_shell.record_list.each_one',
+      locale: 'en',
+      template: '{count} each',
+    },
+    {
+      key: 'app_shell.record_list.each_other',
+      locale: 'en',
+      template: '{count} each',
     },
     {
       key: 'app_shell.record_list.edit',
@@ -4580,6 +5399,31 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.record_list.from_the_draft_your_live_record_stays_unchanged',
       locale: 'en',
       template: 'from the draft? Your live record stays unchanged.',
+    },
+    {
+      key: 'app_shell.record_list.head_one',
+      locale: 'en',
+      template: '{count} head',
+    },
+    {
+      key: 'app_shell.record_list.head_other',
+      locale: 'en',
+      template: '{count} heads',
+    },
+    {
+      key: 'app_shell.record_list.items',
+      locale: 'en',
+      template: 'Items',
+    },
+    {
+      key: 'app_shell.record_list.more_item_count',
+      locale: 'en',
+      template: '+{count} more',
+    },
+    {
+      key: 'app_shell.record_list.more_items',
+      locale: 'en',
+      template: '+ more',
     },
     {
       key: 'app_shell.record_list.new',
@@ -4602,9 +5446,24 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: '. Nothing is deleted yet.',
     },
     {
+      key: 'app_shell.record_list.parent_entry',
+      locale: 'en',
+      template: 'Add items from the parent record.',
+    },
+    {
+      key: 'app_shell.record_list.reset_fields',
+      locale: 'en',
+      template: 'Reset fields',
+    },
+    {
       key: 'app_shell.record_list.review_it_on_the_approvals_page',
       locale: 'en',
       template: 'Review it on the Approvals page',
+    },
+    {
+      key: 'app_shell.record_list.view',
+      locale: 'en',
+      template: 'View',
     },
     {
       key: 'app_shell.record_list.waiting_for_your_approval',
@@ -4627,6 +5486,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template:
         'Browse shows up to 500 records. Search covers all records you can read.',
+    },
+    {
+      key: 'app_shell.record_search.by_field',
+      locale: 'en',
+      template: 'Search by {field}',
     },
     {
       key: 'app_shell.record_search.choose',
@@ -4667,7 +5531,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'app_shell.record_search.submit',
       locale: 'en',
-      template: 'Search all records',
+      template: 'Search',
     },
     {
       key: 'app_shell.recordform.delete_this_41c868',
@@ -4744,6 +5608,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.reducer.removing_a_report_7ab462',
       locale: 'en',
       template: 'Removing a report',
+    },
+    {
+      key: 'app_shell.reducer.removing_transaction',
+      locale: 'en',
+      template: 'Removing a transaction view',
     },
     {
       key: 'app_shell.reducer.renaming_a_report_5cd35a',
@@ -5123,6 +5992,93 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: ', where {conditions}',
     },
     {
+      key: 'app_shell.sale.add_item',
+      locale: 'en',
+      template: 'Add item',
+    },
+    {
+      key: 'app_shell.sale.add_later',
+      locale: 'en',
+      template: 'Add items later',
+    },
+    {
+      key: 'app_shell.sale.add_now',
+      locale: 'en',
+      template: 'Add items now',
+    },
+    {
+      key: 'app_shell.sale.back_to_sale',
+      locale: 'en',
+      template: 'Back to sale',
+    },
+    {
+      key: 'app_shell.sale.changes_waiting',
+      locale: 'en',
+      template: 'Apply or discard waiting changes before posting this sale.',
+    },
+    {
+      key: 'app_shell.sale.draft_hint',
+      locale: 'en',
+      template: 'Save the sale first, then open it to add items and post.',
+    },
+    {
+      key: 'app_shell.sale.invalid',
+      locale: 'en',
+      template:
+        'Choose a product and enter a positive whole quantity and unit price for every item.',
+    },
+    {
+      key: 'app_shell.sale.line',
+      locale: 'en',
+      template: 'Item {number}',
+    },
+    {
+      key: 'app_shell.sale.no_stock',
+      locale: 'en',
+      template: 'Add a product to Stock before posting a sale.',
+    },
+    {
+      key: 'app_shell.sale.post',
+      locale: 'en',
+      template: 'Post sale',
+    },
+    {
+      key: 'app_shell.sale.posted',
+      locale: 'en',
+      template: 'Posted sale',
+    },
+    {
+      key: 'app_shell.sale.posting',
+      locale: 'en',
+      template: 'Posting sale…',
+    },
+    {
+      key: 'app_shell.sale.remove',
+      locale: 'en',
+      template: 'Remove item',
+    },
+    {
+      key: 'app_shell.sale.retry',
+      locale: 'en',
+      template:
+        'The app could not confirm the result. Try again to check and finish this same sale.',
+    },
+    {
+      key: 'app_shell.sale.review_changes',
+      locale: 'en',
+      template: 'Review waiting changes',
+    },
+    {
+      key: 'app_shell.sale.stock_limit',
+      locale: 'en',
+      template: 'This picker shows the first {count} products.',
+    },
+    {
+      key: 'app_shell.sale.total',
+      locale: 'en',
+      template: 'Sale total',
+    },
+    {
       key: 'app_shell.settings_client.the_app_could_not_be_reached_30fdcd',
       locale: 'en',
       template: 'The app could not be reached.',
@@ -5136,6 +6092,17 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.settings_client.the_change_was_refused_fa8fe8',
       locale: 'en',
       template: 'The change was refused.',
+    },
+    {
+      key: 'app_shell.stock.add_product',
+      locale: 'en',
+      template: 'Add product',
+    },
+    {
+      key: 'app_shell.stock.workbook_note',
+      locale: 'en',
+      template:
+        'On-hand counts update when you post a sale. Other workbook columns may show values saved at import.',
     },
     {
       key: 'app_shell.table.ascending',
@@ -5235,9 +6202,134 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'You do not have permission to do that.',
     },
     {
+      key: 'app_shell.transaction_detail.address',
+      locale: 'en',
+      template: 'Address',
+    },
+    {
+      key: 'app_shell.transaction_detail.amount',
+      locale: 'en',
+      template: 'Amount',
+    },
+    {
+      key: 'app_shell.transaction_detail.archived_sale',
+      locale: 'en',
+      template: 'Imported historical sale.',
+    },
+    {
+      key: 'app_shell.transaction_detail.back',
+      locale: 'en',
+      template: 'Back to {model}',
+    },
+    {
       key: 'app_shell.transaction_detail.configure',
       locale: 'en',
       template: 'Configure transaction view for {model}',
+    },
+    {
+      key: 'app_shell.transaction_detail.discount',
+      locale: 'en',
+      template: 'Discount',
+    },
+    {
+      key: 'app_shell.transaction_detail.draft_sale',
+      locale: 'en',
+      template: 'Draft sale',
+    },
+    {
+      key: 'app_shell.transaction_detail.due_date',
+      locale: 'en',
+      template: 'Due date',
+    },
+    {
+      key: 'app_shell.transaction_detail.item_unit',
+      locale: 'en',
+      template: 'Item / unit',
+    },
+    {
+      key: 'app_shell.transaction_detail.items',
+      locale: 'en',
+      template: 'Items',
+    },
+    {
+      key: 'app_shell.transaction_detail.line',
+      locale: 'en',
+      template: 'View line details',
+    },
+    {
+      key: 'app_shell.transaction_detail.line_for',
+      locale: 'en',
+      template: 'View line details for {item}',
+    },
+    {
+      key: 'app_shell.transaction_detail.lines_unavailable',
+      locale: 'en',
+      template: 'Items are unavailable.',
+    },
+    {
+      key: 'app_shell.transaction_detail.meta_imported',
+      locale: 'en',
+      template: 'Imported',
+    },
+    {
+      key: 'app_shell.transaction_detail.meta_posted',
+      locale: 'en',
+      template: 'Posted',
+    },
+    {
+      key: 'app_shell.transaction_detail.no_items',
+      locale: 'en',
+      template: 'No items yet.',
+    },
+    {
+      key: 'app_shell.transaction_detail.open_editable_parent',
+      locale: 'en',
+      template: 'Open an editable transaction to add an item.',
+    },
+    {
+      key: 'app_shell.transaction_detail.open_invoice',
+      locale: 'en',
+      template: 'Open printable invoice',
+    },
+    {
+      key: 'app_shell.transaction_detail.open_order',
+      locale: 'en',
+      template: 'Open printable order',
+    },
+    {
+      key: 'app_shell.transaction_detail.open_purchase_order',
+      locale: 'en',
+      template: 'Open printable purchase order',
+    },
+    {
+      key: 'app_shell.transaction_detail.open_sale',
+      locale: 'en',
+      template: 'Open printable sale summary',
+    },
+    {
+      key: 'app_shell.transaction_detail.organization',
+      locale: 'en',
+      template: 'Organization',
+    },
+    {
+      key: 'app_shell.transaction_detail.prepare_invoice',
+      locale: 'en',
+      template: 'Prepare invoice',
+    },
+    {
+      key: 'app_shell.transaction_detail.product',
+      locale: 'en',
+      template: 'View product',
+    },
+    {
+      key: 'app_shell.transaction_detail.product_for',
+      locale: 'en',
+      template: 'View product for {item}',
+    },
+    {
+      key: 'app_shell.transaction_detail.quantity',
+      locale: 'en',
+      template: 'Qty',
     },
     {
       key: 'app_shell.transaction_detail.record_fields',
@@ -5248,6 +6340,95 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.transaction_detail.remove_view',
       locale: 'en',
       template: 'Remove transaction view for {model}',
+    },
+    {
+      key: 'app_shell.transaction_detail.subtotal',
+      locale: 'en',
+      template: 'Subtotal',
+    },
+    {
+      key: 'app_shell.transaction_detail.tax',
+      locale: 'en',
+      template: 'Tax',
+    },
+    {
+      key: 'app_shell.transaction_detail.terms',
+      locale: 'en',
+      template: 'Terms',
+    },
+    {
+      key: 'app_shell.transaction_detail.too_many_lines',
+      locale: 'en',
+      template: 'There are too many items to show the complete list here.',
+    },
+    {
+      key: 'app_shell.transaction_detail.total',
+      locale: 'en',
+      template: 'Total',
+    },
+    {
+      key: 'app_shell.transaction_detail.totals_mismatch',
+      locale: 'en',
+      template: 'The recorded total differs from the listed amounts.',
+    },
+    {
+      key: 'app_shell.transaction_detail.unit_price',
+      locale: 'en',
+      template: 'Unit price',
+    },
+    {
+      key: 'app_shell.transaction_issue.back',
+      locale: 'en',
+      template: 'Back to the draft',
+    },
+    {
+      key: 'app_shell.transaction_issue.explanation',
+      locale: 'en',
+      template:
+        'Issuing assigns the official number and preserves a copy of the document. It does not send the document or record a payment.',
+    },
+    {
+      key: 'app_shell.transaction_issue.invalid',
+      locale: 'en',
+      template:
+        'The issuance request was incomplete. Reload the draft and try again.',
+    },
+    {
+      key: 'app_shell.transaction_issue.invoice',
+      locale: 'en',
+      template: 'Issue invoice',
+    },
+    {
+      key: 'app_shell.transaction_issue.manual_number',
+      locale: 'en',
+      template: 'Official number override (optional)',
+    },
+    {
+      key: 'app_shell.transaction_issue.missing_details',
+      locale: 'en',
+      template:
+        'Confirm the business and counterparty details, line amounts and tax before issuing.',
+    },
+    {
+      key: 'app_shell.transaction_issue.purchase_order',
+      locale: 'en',
+      template: 'Issue purchase order',
+    },
+    {
+      key: 'app_shell.transaction_issue.retry',
+      locale: 'en',
+      template:
+        'The document could not be issued. Review the current draft, settings and any official number, then try again.',
+    },
+    {
+      key: 'app_shell.transaction_issue.settings',
+      locale: 'en',
+      template: 'Business settings',
+    },
+    {
+      key: 'app_shell.transaction_issue.unavailable',
+      locale: 'en',
+      template: 'This draft cannot be issued.',
     },
     {
       key: 'app_shell.transaction_print.a4',
@@ -5263,6 +6444,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.transaction_print.amount',
       locale: 'en',
       template: 'Amount',
+    },
+    {
+      key: 'app_shell.transaction_print.archived',
+      locale: 'en',
+      template: 'Archived record',
     },
     {
       key: 'app_shell.transaction_print.back',
@@ -5296,6 +6482,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Date',
     },
     {
+      key: 'app_shell.transaction_print.delivery',
+      locale: 'en',
+      template: 'Delivery date',
+    },
+    {
       key: 'app_shell.transaction_print.description',
       locale: 'en',
       template: 'Description',
@@ -5318,12 +6509,22 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'app_shell.transaction_print.invoice',
       locale: 'en',
-      template: 'Invoice record',
+      template: 'Draft invoice',
     },
     {
       key: 'app_shell.transaction_print.invoice_note',
       locale: 'en',
       template: 'Issuance and payment unverified',
+    },
+    {
+      key: 'app_shell.transaction_print.issued-invoice',
+      locale: 'en',
+      template: 'Invoice',
+    },
+    {
+      key: 'app_shell.transaction_print.issued-purchase-order',
+      locale: 'en',
+      template: 'Purchase order',
     },
     {
       key: 'app_shell.transaction_print.letter',
@@ -5361,6 +6562,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Some items are missing descriptions or quantities.',
     },
     {
+      key: 'app_shell.transaction_print.native_action',
+      locale: 'en',
+      template: 'Use File → Print (⌘P) if available in your desktop app.',
+    },
+    {
       key: 'app_shell.transaction_print.no-lines',
       locale: 'en',
       template: 'Add the items to the record.',
@@ -5388,7 +6594,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'app_shell.transaction_print.purchase-order',
       locale: 'en',
-      template: 'Purchase order record',
+      template: 'Draft purchase order',
     },
     {
       key: 'app_shell.transaction_print.purchase_order_note',
@@ -5831,6 +7037,522 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.welcome.use_key_title',
       locale: 'en',
       template: 'Use an API key',
+    },
+    {
+      key: 'app_shell.workbook_decisions.buyer_column',
+      locale: 'en',
+      template: 'Customer column',
+    },
+    {
+      key: 'app_shell.workbook_decisions.channel_exceptions',
+      locale: 'en',
+      template:
+        'Rows for {channels} always stay separate because these labels describe sales channels.',
+    },
+    {
+      key: 'app_shell.workbook_decisions.date_column',
+      locale: 'en',
+      template: 'Sale date column',
+    },
+    {
+      key: 'app_shell.workbook_decisions.exceptions',
+      locale: 'en',
+      template: 'Customers to group',
+    },
+    {
+      key: 'app_shell.workbook_decisions.exceptions_help',
+      locale: 'en',
+      template:
+        'Select a customer only if their rows on the same date belong to one order. Leave customers unchecked if their same-day purchases may be separate orders.',
+    },
+    {
+      key: 'app_shell.workbook_decisions.group_choice',
+      locale: 'en',
+      template: 'Group sales by customer and date',
+    },
+    {
+      key: 'app_shell.workbook_decisions.group_example',
+      locale: 'en',
+      template: '{buyer} · {date} · {items} items',
+    },
+    {
+      key: 'app_shell.workbook_decisions.group_examples',
+      locale: 'en',
+      template: 'Examples from the workbook',
+    },
+    {
+      key: 'app_shell.workbook_decisions.group_preview',
+      locale: 'en',
+      template:
+        'Projected sales: {sales} · Grouped sales: {groups} · Individual rows: {rows}',
+    },
+    {
+      key: 'app_shell.workbook_decisions.history_evidence',
+      locale: 'en',
+      template:
+        '{source} has no verified receipt numbers for these rows. Each row starts as a separate sale so distinct purchases stay separate.',
+    },
+    {
+      key: 'app_shell.workbook_decisions.history_policy',
+      locale: 'en',
+      template: 'How should these sales be imported?',
+    },
+    {
+      key: 'app_shell.workbook_decisions.history_title',
+      locale: 'en',
+      template: 'Historical sales',
+    },
+    {
+      key: 'app_shell.workbook_decisions.rows_choice',
+      locale: 'en',
+      template: 'Keep one sale per workbook row',
+    },
+    {
+      key: 'app_shell.workbook_decisions.rows_preview',
+      locale: 'en',
+      template: 'One sale per row: {rows} sales.',
+    },
+    {
+      key: 'app_shell.workbook_decisions.update_proposal',
+      locale: 'en',
+      template: 'Update sales proposal',
+    },
+    {
+      key: 'app_shell.workbook_design.activities',
+      locale: 'en',
+      template: 'What the assistant understood',
+    },
+    {
+      key: 'app_shell.workbook_design.binding',
+      locale: 'en',
+      template: 'Mapping workbook data',
+    },
+    {
+      key: 'app_shell.workbook_design.clarification_help',
+      locale: 'en',
+      template:
+        'Your workbook is saved. Tell the assistant what you need, using worksheet or column names where helpful.',
+    },
+    {
+      key: 'app_shell.workbook_design.clarification_label',
+      locale: 'en',
+      template: 'Clarify what you need',
+    },
+    {
+      key: 'app_shell.workbook_design.clarification_submit',
+      locale: 'en',
+      template: 'Plan with clarification',
+    },
+    {
+      key: 'app_shell.workbook_design.currency_conflict',
+      locale: 'en',
+      template:
+        'The workbook gives conflicting currencies for amounts used together. Correct the codes in the currency columns, amount headers, or cell formats, then upload the corrected file.',
+    },
+    {
+      key: 'app_shell.workbook_design.currency_help',
+      locale: 'en',
+      template:
+        'Enter a three-letter code, such as CAD, to label the selected workbook amounts as entered.',
+    },
+    {
+      key: 'app_shell.workbook_design.currency_label',
+      locale: 'en',
+      template: 'Workbook currency code',
+    },
+    {
+      key: 'app_shell.workbook_design.currency_missing',
+      locale: 'en',
+      template:
+        'Add an explicit currency code, such as (CAD) or (USD), to the sales price or amount header, or use a cell format with the currency code. Upload the corrected file. Your current workbook is saved.',
+    },
+    {
+      key: 'app_shell.workbook_design.currency_question',
+      locale: 'en',
+      template: 'What currency is in your workbook?',
+    },
+    {
+      key: 'app_shell.workbook_design.currency_required',
+      locale: 'en',
+      template:
+        'The workbook needs a currency code for these amounts. Enter the currency the amounts are already in to continue with your saved workbook.',
+    },
+    {
+      key: 'app_shell.workbook_design.currency_submit',
+      locale: 'en',
+      template: 'Confirm currency',
+    },
+    {
+      key: 'app_shell.workbook_design.data',
+      locale: 'en',
+      template: 'How your data is organized',
+    },
+    {
+      key: 'app_shell.workbook_design.designing',
+      locale: 'en',
+      template: 'Designing your app',
+    },
+    {
+      key: 'app_shell.workbook_design.inferred',
+      locale: 'en',
+      template: 'Inferred',
+    },
+    {
+      key: 'app_shell.workbook_design.invalid_format',
+      locale: 'en',
+      template: 'The assistant returned a response the import could not read.',
+    },
+    {
+      key: 'app_shell.workbook_design.keep_history_rows',
+      locale: 'en',
+      template: 'Keep historical rows separate',
+    },
+    {
+      key: 'app_shell.workbook_design.observed',
+      locale: 'en',
+      template: 'From the workbook',
+    },
+    {
+      key: 'app_shell.workbook_design.operation_choices',
+      locale: 'en',
+      template: 'Tasks you can add',
+    },
+    {
+      key: 'app_shell.workbook_design.operation_help',
+      locale: 'en',
+      template: 'Choose a task to rebuild the proposal for review.',
+    },
+    {
+      key: 'app_shell.workbook_design.operation_related',
+      locale: 'en',
+      template: 'Add {source} to {target}',
+    },
+    {
+      key: 'app_shell.workbook_design.operation_sale',
+      locale: 'en',
+      template: 'Record a sale',
+    },
+    {
+      key: 'app_shell.workbook_design.operation_sale_sources',
+      locale: 'en',
+      template: 'Set up future sales using {source} and {target}.',
+    },
+    {
+      key: 'app_shell.workbook_design.previous',
+      locale: 'en',
+      template:
+        'This is your previous proposal. The revised app has yet to pass its checks.',
+    },
+    {
+      key: 'app_shell.workbook_design.questions',
+      locale: 'en',
+      template: 'Questions to consider',
+    },
+    {
+      key: 'app_shell.workbook_design.receipt_history',
+      locale: 'en',
+      template:
+        'The workbook supports {headers} historical receipts with {lines} items.',
+    },
+    {
+      key: 'app_shell.workbook_design.revising',
+      locale: 'en',
+      template: 'Rebuilding the proposal…',
+    },
+    {
+      key: 'app_shell.workbook_design.revision_changed',
+      locale: 'en',
+      template:
+        'The proposal changed. Review the latest version, then send your revision again.',
+    },
+    {
+      key: 'app_shell.workbook_design.revision_failed',
+      locale: 'en',
+      template:
+        'Could not confirm the revision request. Check the import status before trying again.',
+    },
+    {
+      key: 'app_shell.workbook_design.revision_help',
+      locale: 'en',
+      template:
+        'Tell the assistant what to change. You can review the rebuilt proposal after it checks the app and the import again.',
+    },
+    {
+      key: 'app_shell.workbook_design.revision_label',
+      locale: 'en',
+      template: 'Ask for a revision',
+    },
+    {
+      key: 'app_shell.workbook_design.revision_submit',
+      locale: 'en',
+      template: 'Rebuild proposal',
+    },
+    {
+      key: 'app_shell.workbook_design.sale_setup_balance',
+      locale: 'en',
+      template: 'Current stock column',
+    },
+    {
+      key: 'app_shell.workbook_design.sale_setup_help',
+      locale: 'en',
+      template:
+        'Each workbook sales line is preserved individually. Opening stock comes from your workbook. After you review and apply the proposal, posting a new sale deducts its items from stock.',
+    },
+    {
+      key: 'app_shell.workbook_design.sale_setup_pair',
+      locale: 'en',
+      template: 'Sales and stock tables',
+    },
+    {
+      key: 'app_shell.workbook_design.sale_setup_pair_name',
+      locale: 'en',
+      template: '{source} with {target}',
+    },
+    {
+      key: 'app_shell.workbook_design.sale_setup_pick_balance',
+      locale: 'en',
+      template: 'Choose a column',
+    },
+    {
+      key: 'app_shell.workbook_design.sale_setup_pick_pair',
+      locale: 'en',
+      template: 'Choose sales and stock tables',
+    },
+    {
+      key: 'app_shell.workbook_design.sale_setup_submit',
+      locale: 'en',
+      template: 'Rebuild with sales',
+    },
+    {
+      key: 'app_shell.workbook_design.sale_setup_title',
+      locale: 'en',
+      template: 'Set up sales',
+    },
+    {
+      key: 'app_shell.workbook_design.source_captions',
+      locale: 'en',
+      template: 'Worksheet headings',
+    },
+    {
+      key: 'app_shell.workbook_design.source_captions_help',
+      locale: 'en',
+      template:
+        'These heading cells are above the data tables and will stay outside the import.',
+    },
+    {
+      key: 'app_shell.workbook_design.supporting',
+      locale: 'en',
+      template: 'Supporting data',
+    },
+    {
+      key: 'app_shell.workbook_design.tasks',
+      locale: 'en',
+      template: 'What you can do',
+    },
+    {
+      key: 'app_shell.workbook_design.title',
+      locale: 'en',
+      template: 'Proposed app',
+    },
+    {
+      key: 'app_shell.workbook_design.unsupported_source',
+      locale: 'en',
+      template:
+        'The import could not use the workbook data named in the proposal. Identify the worksheet and columns that belong in the app.',
+    },
+    {
+      key: 'app_shell.workbook_design.unverified_binding',
+      locale: 'en',
+      template:
+        'The import could not verify how the proposed app maps to the workbook. Name the sheets and columns that should supply the records and links.',
+    },
+    {
+      key: 'app_shell.workbook_design.unverified_design',
+      locale: 'en',
+      template:
+        'The import could not verify the proposed app against the workbook. Describe what the workbook tracks and what the app should do.',
+    },
+    {
+      key: 'app_shell.workbook_design.unverified_tasks',
+      locale: 'en',
+      template:
+        'The import could not verify that a suggested task is supported by the workbook. Describe what you do day to day and which sheet or columns you use.',
+    },
+    {
+      key: 'app_shell.workbook_design.visible',
+      locale: 'en',
+      template: 'Shown in navigation',
+    },
+    {
+      key: 'app_shell.workbook_refresh.append_help',
+      locale: 'en',
+      template: 'Keep the original rows in order and add new sales below them.',
+    },
+    {
+      key: 'app_shell.workbook_refresh.change_summary',
+      locale: 'en',
+      template: 'Refresh workbook: {sales}, {items}',
+    },
+    {
+      key: 'app_shell.workbook_refresh.changes_waiting',
+      locale: 'en',
+      template:
+        'You have changes waiting. Apply or discard them before refreshing your workbook.',
+    },
+    {
+      key: 'app_shell.workbook_refresh.check',
+      locale: 'en',
+      template: 'Check for new sales',
+    },
+    {
+      key: 'app_shell.workbook_refresh.checking',
+      locale: 'en',
+      template: 'Checking workbook…',
+    },
+    {
+      key: 'app_shell.workbook_refresh.failed',
+      locale: 'en',
+      template: 'The workbook could not be refreshed. Try again.',
+    },
+    {
+      key: 'app_shell.workbook_refresh.incompatible',
+      locale: 'en',
+      template:
+        'This workbook does not match the approved import. Keep the source headings, currency and existing rows unchanged, then append new sales rows after them. Review and reconfirm other changes through a new import.',
+    },
+    {
+      key: 'app_shell.workbook_refresh.late_line',
+      locale: 'en',
+      template:
+        'A new workbook line belongs to a sale already in the app. Review that sale before refreshing.',
+    },
+    {
+      key: 'app_shell.workbook_refresh.no_sources',
+      locale: 'en',
+      template:
+        'Approved workbook sales imports that support a refresh will appear here.',
+    },
+    {
+      key: 'app_shell.workbook_refresh.review_changes',
+      locale: 'en',
+      template: 'Review changes before applying',
+    },
+    {
+      key: 'app_shell.workbook_refresh.review_summary',
+      locale: 'en',
+      template: '{sales}, {items}, {revenue} in added revenue.',
+    },
+    {
+      key: 'app_shell.workbook_refresh.source',
+      locale: 'en',
+      template: 'Approved workbook',
+    },
+    {
+      key: 'app_shell.workbook_refresh.source_label',
+      locale: 'en',
+      template: '{label} ({sheet})',
+    },
+    {
+      key: 'app_shell.workbook_refresh.source_placeholder',
+      locale: 'en',
+      template: 'Choose a workbook',
+    },
+    {
+      key: 'app_shell.workbook_refresh.source_unavailable',
+      locale: 'en',
+      template: 'That approved workbook is unavailable.',
+    },
+    {
+      key: 'app_shell.workbook_refresh.title',
+      locale: 'en',
+      template: 'Refresh workbook sales',
+    },
+    {
+      key: 'app_shell.workbook_refresh.unchanged',
+      locale: 'en',
+      template: 'This workbook has no new sales.',
+    },
+    {
+      key: 'app_shell.workbook_refresh.updated_workbook',
+      locale: 'en',
+      template: 'Updated workbook',
+    },
+    {
+      key: 'app_shell.workbook_refresh.upload_invalid',
+      locale: 'en',
+      template: 'Choose a readable Excel workbook saved as .xlsx.',
+    },
+    {
+      key: 'app_shell.workbook_refresh.upload_too_large',
+      locale: 'en',
+      template:
+        'The workbook exceeds the import limits. Choose a smaller workbook.',
+    },
+    {
+      key: 'app_shell.workbook_sales.posting',
+      locale: 'en',
+      template:
+        'Historical sales leave the workbook’s stock balances as provided. New sales can include several items and update stock when posted.',
+    },
+    {
+      key: 'app_shell.workbook_sales.source_evidence',
+      locale: 'en',
+      template: 'Workbook source evidence',
+    },
+    {
+      key: 'app_shell.workbook_sales.source_evidence_help',
+      locale: 'en',
+      template:
+        'See the worksheet rows and checks used to prove the imported sales.',
+    },
+    {
+      key: 'app_shell.workbook_sales.summary',
+      locale: 'en',
+      template:
+        'The app will start with {stock} product stock records and {history} historical sales rows totaling {total}.',
+    },
+    {
+      key: 'app_shell.workbook_sales.title',
+      locale: 'en',
+      template: 'Sales and inventory',
+    },
+    {
+      key: 'app_shell.workbook_sales.unified_customer_date',
+      locale: 'en',
+      template:
+        'Your selected customers are grouped by date. Other rows remain individual sales.',
+    },
+    {
+      key: 'app_shell.workbook_sales.unified_items',
+      locale: 'en',
+      template: 'Sale items',
+    },
+    {
+      key: 'app_shell.workbook_sales.unified_receipts',
+      locale: 'en',
+      template:
+        'Verified receipt identifiers group workbook rows into sales with their items.',
+    },
+    {
+      key: 'app_shell.workbook_sales.unified_revenue',
+      locale: 'en',
+      template: 'Imported sales revenue: {total}',
+    },
+    {
+      key: 'app_shell.workbook_sales.unified_rows',
+      locale: 'en',
+      template:
+        'Each sales row in the workbook becomes one sale with one item.',
+    },
+    {
+      key: 'app_shell.workbook_sales.unified_title',
+      locale: 'en',
+      template: 'Sales',
+    },
+    {
+      key: 'app_shell.workbook_sales.unified_totals',
+      locale: 'en',
+      template: 'Sales imported: {sales} · Sale items imported: {items}',
     },
   ],
 };

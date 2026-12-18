@@ -33,11 +33,20 @@ import {
 } from '../../routes/api/shell/reports/[name]/+server.ts';
 import { GET as reportCsv } from '../../routes/api/shell/reports/[name]/csv/+server.ts';
 import { load as modelPage } from '../../routes/m/[model]/+page.server.ts';
+import { load as newRecordPage } from '../../routes/m/[model]/new/+page.server.ts';
 import { hostOwner } from '../../test/engine-principal.ts';
 import { ModelAccessGrant } from '../objects/ModelAccessGrant.ts';
+import { taskHref } from '../ui/experience.ts';
+import { prefilledNewHref } from '../ui/related.ts';
 import { reportWords } from '../ui/reports.ts';
+import type { Description } from '../ui/types.ts';
 import { runCommand } from './builder.ts';
 import { dispatchTool } from './catalog.ts';
+import {
+  EMBED_SLOT,
+  type EmbedSlot,
+  registerEmbeddedDrain,
+} from './embed-slot.ts';
 import { publish } from './events.ts';
 import { hostFor } from './host.ts';
 import { createShellMcpServer } from './mcp-server.ts';
@@ -113,7 +122,10 @@ beforeAll(async () => {
       {
         type: 'defineModel',
         name: 'Secret',
-        fields: { note: { type: 'text' } },
+        fields: {
+          note: { type: 'text' },
+          chore: { type: 'reference', ref: 'Chore' },
+        },
       },
       h.owner,
       'live',
@@ -131,6 +143,37 @@ beforeAll(async () => {
         h.owner,
         'live',
       );
+    await runCommand(
+      {
+        type: 'setAppExperience',
+        experience: {
+          title: 'Secret operations',
+          description: 'Cover Secret and chores',
+          navigation: [
+            { model: 'Chore', visible: true },
+            { model: 'Secret', visible: false },
+          ],
+          tasks: [
+            {
+              id: 'find',
+              kind: 'browse',
+              model: 'Chore',
+              label: 'Find chores',
+            },
+            { id: 'add', kind: 'create', model: 'Chore', label: 'Add a chore' },
+            {
+              id: 'secret',
+              kind: 'related',
+              model: 'Secret',
+              parentModel: 'Chore',
+              parentField: 'chore',
+              label: 'Log a Secret',
+            },
+          ],
+        },
+      },
+      h.owner,
+    );
   });
   await applyWaiting(h.owner);
   const host = await hostFor('live');
@@ -155,6 +198,7 @@ function ev(
     body?: unknown;
     params?: Record<string, string>;
     locale?: string;
+    destination?: string;
   } = {},
 ) {
   const url = new URL(`http://localhost${path}`);
@@ -167,6 +211,7 @@ function ev(
         origin: url.origin,
         'content-type': 'application/json',
         'accept-language': init.locale ?? 'en',
+        ...(init.destination ? { 'sec-fetch-dest': init.destination } : {}),
       },
       ...(init.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
     }),
@@ -480,7 +525,7 @@ describe('builder routes as staff', () => {
     '/api/shell/app/receive/',
   ];
 
-  it('refuses every other route handler: 403 for staff, 401 for nobody', async () => {
+  it('requires authentication and keeps builder routes owner-only', async () => {
     const seen: string[] = [];
     for (const [file, mod] of Object.entries(routes)) {
       if (/\/api\/(apps|approvals|_changes|_events|_resources)\b/.test(file))
@@ -512,7 +557,16 @@ describe('builder routes as staff', () => {
             body: verb === 'GET' ? undefined : {},
           }),
         );
-        expect(staffRes.status, `${verb} ${route} as staff`).toBe(403);
+        const isContextHelp =
+          verb === 'GET' && route === '/api/shell/help/context';
+        expect(staffRes.status, `${verb} ${route} as staff`).toBe(
+          isContextHelp ? 400 : 403,
+        );
+        // context-help.test.ts exercises the same endpoint with current grants.
+        if (isContextHelp)
+          expect(await staffRes.json()).toEqual({
+            error: 'Invalid Help context.',
+          });
         const anon = await handler(
           ev(null, path, {
             method: verb,
@@ -526,6 +580,7 @@ describe('builder routes as staff', () => {
     expect(seen).toEqual(
       expect.arrayContaining([
         'GET /api/shell/describe',
+        'GET /api/shell/help/context',
         'GET /api/shell/history',
         'POST /api/shell/changes/apply',
         'POST /api/shell/undo',
@@ -680,6 +735,74 @@ describe('the staff view of the app', () => {
     expect(JSON.stringify(d)).not.toMatch(/Secret|plans/);
   });
 
+  it('projects tasks by record grants and sends a valid related task through the parent picker and Add form', async () => {
+    const readOnly = await staffDescription(staff);
+    expect(readOnly.experience?.tasks.map(taskHref)).toEqual(['/m/Chore']);
+    expect(readOnly.experience?.navigation).toEqual([
+      { model: 'Chore', visible: true },
+    ]);
+
+    await runAs(h.owner, () => ModelAccessGrant.grant('Chore', 'create'));
+    try {
+      const writing = await staffDescription(staff);
+      expect(writing.experience?.tasks.map(taskHref)).toEqual([
+        '/m/Chore',
+        '/m/Chore/new',
+      ]);
+    } finally {
+      await runAs(h.owner, () => ModelAccessGrant.revoke('Chore', 'create'));
+    }
+
+    const ownerDescription = (await (
+      await describeGET(ev(h.owner, '/api/shell/describe'))
+    ).json()) as Description;
+    const task = ownerDescription.experience?.tasks.find(
+      (item) => item.kind === 'related',
+    );
+    expect(task).toBeDefined();
+    if (!task) throw new Error('missing related task in description');
+    const path = taskHref(task);
+    const event = (
+      who: Principal,
+      pathname: string,
+      model: string,
+      description: Description,
+    ) => ({
+      ...(ev(who, pathname, { params: { model } }) as object),
+      depends: () => {},
+      parent: async () => ({ description }),
+      fetch: async (input: string) => {
+        const url = new URL(input, 'http://localhost');
+        const name = url.pathname.split('/').at(-1) ?? '';
+        return recordsGET(rec(who, name));
+      },
+    });
+    await expect(
+      modelPage(event(staff, path, 'Chore', readOnly) as never),
+    ).resolves.toMatchObject({
+      picker: null,
+    });
+    await expect(
+      modelPage(event(h.owner, path, 'Chore', ownerDescription) as never),
+    ).resolves.toMatchObject({
+      picker: { id: 'secret', parentField: 'chore' },
+      persistent: { task: 'secret' },
+    });
+    const add = prefilledNewHref('Secret', 'chore', chore);
+    await expect(
+      newRecordPage(event(h.owner, add, 'Secret', ownerDescription) as never),
+    ).resolves.toMatchObject({
+      prefill: { chore },
+      returnTo: `/m/Chore/${chore}`,
+    });
+    await expect(
+      newRecordPage(event(staff, add, 'Secret', readOnly) as never),
+    ).rejects.toMatchObject({
+      status: 303,
+      location: '/',
+    });
+  });
+
   it('a staff member with no grants sees nothing', async () => {
     const d = await withNoGrants(() => staffDescription(staff));
     expect(d.models).toEqual({});
@@ -723,6 +846,59 @@ describe('the staff view of the app', () => {
     const outsider = await load(base(h.stranger));
     expect(outsider.i18n.locale).toBe(locale);
     expect(outsider.description).toBeNull();
+  });
+
+  it('only offers opted-in local owners desktop support outside plugins', async () => {
+    const load = (
+      who: Principal | null,
+      path = '/',
+      destination = 'document',
+    ) => {
+      return layoutLoad({
+        ...(ev(who, path, { destination }) as object),
+        depends: () => {},
+        fetch: async (input: RequestInfo | URL) => {
+          const url = new URL(String(input), 'http://localhost');
+          if (url.pathname === '/api/shell/describe')
+            return describeGET(ev(who, '/api/shell/describe'));
+          return Response.json({}, { status: 404 });
+        },
+      } as Parameters<typeof layoutLoad>[0]);
+    };
+
+    expect(await load(h.owner, '/?desktopSupportMenu=true')).toMatchObject({
+      desktopSupportMenu: false,
+      hideFooterByDefault: false,
+    });
+
+    const globals = globalThis as Record<symbol, unknown>;
+    try {
+      registerEmbeddedDrain(async () => {
+        throw new Error('Unexpected drain');
+      });
+      const slot = globals[EMBED_SLOT] as EmbedSlot;
+      slot.enableDesktopSupportMenu({ hideFooterByDefault: true });
+      slot.enableDesktopSupportMenu();
+      expect(await load(h.owner)).toMatchObject({
+        desktopSupportMenu: true,
+        hideFooterByDefault: true,
+      });
+      expect(await load(h.owner, '/?embed=plugin')).toMatchObject({
+        embedded: true,
+        desktopSupportMenu: false,
+      });
+      expect(await load(h.owner, '/', 'iframe')).toMatchObject({
+        embedded: true,
+        desktopSupportMenu: false,
+      });
+      for (const who of [staff, h.stranger, null]) {
+        const data = await load(who);
+        expect(data).toBeDefined();
+        expect(data && data.desktopSupportMenu).toBeFalsy();
+      }
+    } finally {
+      delete globals[EMBED_SLOT];
+    }
   });
 
   it.each([
