@@ -1,9 +1,11 @@
 /**
  * Scan attribution for the worker bundle (#6357): a lazy import of a removed
- * package inside a bundled chunk is judged against the packages whose own
- * source holds the same load (esbuild's metafile lists the bundled inputs), so
- * a product's existing `acknowledgedDynamicImports` keep working with
- * `workerBundle` on, and one package's approval never covers another's.
+ * package inside a bundled chunk is judged against the packages whose source
+ * made that load, as esbuild's own metafile records it (one entry per
+ * occurrence, specifier decoded as the chunk carries it), so a product's
+ * existing `acknowledgedDynamicImports` keep working with `workerBundle` on,
+ * and one package's approval never covers another's or an occurrence esbuild
+ * did not record.
  */
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
@@ -30,17 +32,24 @@ const here = dirname(fileURLToPath(import.meta.url));
 const BUNDLE =
   'node_modules/@happyvertical/smrt-app-shell/worker-bundle/app-worker.js';
 
-/** A kept package whose source holds `source` (never reached by the app). */
-function writer(name: string, source: string, lazyImports?: string[]) {
+/** A kept package (never reached by the app; only named by the metafile). */
+function writer(name: string, lazyImports?: string[]) {
   return {
     name,
     version: '1.0.0',
-    files: { 'index.js': source },
+    files: { 'index.js': 'export default 1;\n' },
     ...(lazyImports === undefined
       ? {}
       : { manifest: { smrtDesktop: { lazyImports } } }),
   } satisfies PackageSpec;
 }
+
+type Load = NonNullable<Parameters<typeof fakeEsbuild>[1]>[number];
+const load = (name: string, extra: Partial<Load> = {}): Load => ({
+  input: `${name}/index.js`,
+  specifier: 'googleapis',
+  ...extra,
+});
 
 const LAZY = "export const load = () => import('googleapis');\n";
 const REQUIRE = "export const load = () => require('googleapis');\n";
@@ -80,11 +89,11 @@ function seamsWith(item: Fixture, esbuild: FakeEsbuild): BundleSeams {
 async function build(
   item: Fixture,
   chunk: string,
-  inputs: readonly string[],
+  loads: readonly Load[],
 ): Promise<Awaited<ReturnType<typeof runBundle>>> {
   return runBundle(
     await item.plan(),
-    seamsWith(item, fakeEsbuild({ 'app-worker.js': chunk }, inputs)),
+    seamsWith(item, fakeEsbuild({ 'app-worker.js': chunk }, loads)),
   );
 }
 
@@ -104,14 +113,15 @@ const approve = (...from: string[]) => ({
     specifier: 'googleapis',
   })),
 });
+const UNACKNOWLEDGED = 'dynamic_import_unacknowledged';
 
 describe('worker bundle scan attribution', () => {
-  const A = () => writer('writer-a', LAZY);
-  const B = () => writer('writer-b', LAZY);
+  const A = () => writer('writer-a');
+  const B = () => writer('writer-b');
 
   it('accepts a lazy import approved for the package that wrote it', async () => {
     const item = fixture([A()], { config: approve('writer-a') });
-    const { report } = await build(item, LAZY, ['writer-a/index.js']);
+    const { report } = await build(item, LAZY, [load('writer-a')]);
     expect(report.features.acknowledgedDynamicImports).toEqual([
       { from: BUNDLE, specifier: 'googleapis' },
     ]);
@@ -121,101 +131,89 @@ describe('worker bundle scan attribution', () => {
     const item = fixture([A()], {
       config: approve('@happyvertical/smrt-app-shell'),
     });
-    await build(item, LAZY, ['writer-a/index.js']);
+    await build(item, LAZY, [load('writer-a')]);
   });
 
   it('fails closed when nobody approved the import', async () => {
     const item = fixture([A()]);
-    expect(await code(build(item, LAZY, ['writer-a/index.js']))).toBe(
-      'dynamic_import_unacknowledged',
+    expect(await code(build(item, LAZY, [load('writer-a')]))).toBe(
+      UNACKNOWLEDGED,
     );
   });
 
   it('fails closed when only another package is approved', async () => {
     const item = fixture([A(), B()], { config: approve('writer-b') });
-    expect(await code(build(item, LAZY, ['writer-a/index.js']))).toBe(
-      'dynamic_import_unacknowledged',
+    expect(await code(build(item, LAZY, [load('writer-a')]))).toBe(
+      UNACKNOWLEDGED,
     );
   });
 
   it('needs every package that wrote the import approved, not one of them', async () => {
-    const both = ['writer-a/index.js', 'writer-b/index.js'];
+    const both = [load('writer-a'), load('writer-b')];
     const partial = fixture([A(), B()], { config: approve('writer-a') });
-    expect(await code(build(partial, LAZY, both))).toBe(
-      'dynamic_import_unacknowledged',
-    );
+    expect(await code(build(partial, LAZY, both))).toBe(UNACKNOWLEDGED);
     const all = fixture([A(), B()], {
       config: approve('writer-a', 'writer-b'),
     });
     await build(all, LAZY, both);
   });
 
-  it('fails closed when no bundled source holds the load', async () => {
-    const item = fixture([A()], { config: approve('writer-a') });
-    // The metafile lists no input at all, then one that holds something else.
-    expect(await code(build(item, LAZY, []))).toBe(
-      'dynamic_import_unacknowledged',
-    );
-    const other = fixture([writer('writer-a', "export default 'x';\n")], {
-      config: approve('writer-a'),
-    });
-    expect(await code(build(other, LAZY, ['writer-a/index.js']))).toBe(
-      'dynamic_import_unacknowledged',
-    );
+  it('fails closed when esbuild recorded no such load for the chunk', async () => {
+    const item = () => fixture([A()], { config: approve('writer-a') });
+    // Nothing recorded at all.
+    expect(await code(build(item(), LAZY, []))).toBe(UNACKNOWLEDGED);
+    // Another specifier, another kind, another output file.
+    for (const other of [
+      load('writer-a', { specifier: 'other' }),
+      load('writer-a', { kind: 'require-call' }),
+      load('writer-a', { output: 'chunk-AAAA.js' }),
+    ]) {
+      expect(await code(build(item(), LAZY, [other]))).toBe(UNACKNOWLEDGED);
+    }
   });
 
-  it('fails closed when the load is of another kind than the approved package wrote', async () => {
-    // writer-a holds an import(); the chunk carries a require().
-    const item = fixture([A()], { config: approve('writer-a') });
-    expect(await code(build(item, REQUIRE, ['writer-a/index.js']))).toBe(
-      'dynamic_import_unacknowledged',
-    );
-  });
-
-  it('never lets an approved package cover another package writing the same load unseen by esbuild', async () => {
-    // Both packages write require('googleapis') (writer-b through its own
-    // createRequire, which esbuild does not record as an import): the same
-    // lexer finds both in their sources, so both must be approved.
-    const both = ['writer-a/index.js', 'writer-b/index.js'];
-    const shadowed = writer(
-      'writer-b',
-      "import { createRequire } from 'node:module';\nconst require = createRequire(import.meta.url);\nexport const load = () => require('googleapis');\n",
-    );
-    const item = fixture([writer('writer-a', REQUIRE), shadowed], {
-      config: approve('writer-a'),
-    });
-    expect(await code(build(item, REQUIRE, both))).toBe(
-      'dynamic_import_unacknowledged',
-    );
-    // import.meta.resolve() is judged the same way.
-    const resolved = fixture(
-      [writer('writer-a', LAZY), writer('writer-b', RESOLVE)],
-      { config: approve('writer-a') },
-    );
-    expect(await code(build(resolved, `${LAZY}${RESOLVE}`, both))).toBe(
-      'dynamic_import_unacknowledged',
-    );
-  });
-
-  it('counts a top-level require of a bundled package as the lazy load it becomes', async () => {
-    const item = fixture(
-      [
-        writer(
-          'writer-a',
-          "const g = require('googleapis');\nexport default g;\n",
-        ),
-      ],
-      { config: approve('writer-a') },
-    );
-    // Wrapped by the bundler, the same call sits inside a function.
-    await build(item, REQUIRE, ['writer-a/index.js']);
-  });
-
-  it('fails closed when a bundled script cannot be read', async () => {
-    const item = fixture([A()], { config: approve('writer-a') });
+  it('fails closed when the chunk holds a load esbuild did not record', async () => {
+    const approved = { config: approve('writer-a') };
+    // A's import() is recorded once; the chunk has a second one nobody
+    // recorded for A (a package that wrote it where esbuild left it alone).
+    const twice = `${LAZY}export const again = () => import('googleapis');\n`;
     expect(
-      await code(build(item, LAZY, ['writer-a/index.js', 'missing/index.js'])),
-    ).toBe('dynamic_import_unacknowledged');
+      await code(build(fixture([A()], approved), twice, [load('writer-a')])),
+    ).toBe(UNACKNOWLEDGED);
+    // import.meta.resolve() is never recorded as an import.
+    expect(
+      await code(
+        build(fixture([A()], approved), `${LAZY}${RESOLVE}`, [
+          load('writer-a'),
+        ]),
+      ),
+    ).toBe(UNACKNOWLEDGED);
+    // A shadowed require() esbuild did not record next to A's recorded one.
+    expect(
+      await code(
+        build(
+          fixture([A()], approved),
+          `${REQUIRE}${REQUIRE.replace('load', 'x')}`,
+          [load('writer-a', { kind: 'require-call' })],
+        ),
+      ),
+    ).toBe(UNACKNOWLEDGED);
+  });
+
+  it('accepts fewer surviving loads than esbuild recorded (tree shaking)', async () => {
+    const item = fixture([A()], { config: approve('writer-a') });
+    await build(item, LAZY, [load('writer-a', { count: 2 })]);
+  });
+
+  it('matches a recorded require() and require.resolve() to the same kind', async () => {
+    const item = fixture([A()], { config: approve('writer-a') });
+    await build(item, REQUIRE, [load('writer-a', { kind: 'require-call' })]);
+    const resolved = fixture([A()], { config: approve('writer-a') });
+    await build(
+      resolved,
+      "export const at = () => require.resolve('googleapis');\n",
+      [load('writer-a', { kind: 'require-resolve' })],
+    );
   });
 
   it('never lets an approval cover a static import of a removed package', async () => {
@@ -223,19 +221,19 @@ describe('worker bundle scan attribution', () => {
     expect(
       await code(
         build(item, "import g from 'googleapis';\nexport default g;\n", [
-          'writer-a/index.js',
+          load('writer-a'),
         ]),
       ),
     ).toBe('removed_package_imported');
   });
 
   it('honours the originating first-party package own lazyImports', async () => {
-    const item = fixture([writer('@happyvertical/sql', LAZY, ['googleapis'])]);
-    await build(item, LAZY, ['@happyvertical/sql/index.js']);
+    const item = fixture([writer('@happyvertical/sql', ['googleapis'])]);
+    await build(item, LAZY, [load('@happyvertical/sql')]);
     // A third-party package carrying the same field gets no such pass.
-    const third = fixture([writer('writer-a', LAZY, ['googleapis'])]);
-    expect(await code(build(third, LAZY, ['writer-a/index.js']))).toBe(
-      'dynamic_import_unacknowledged',
+    const third = fixture([writer('writer-a', ['googleapis'])]);
+    expect(await code(build(third, LAZY, [load('writer-a')]))).toBe(
+      UNACKNOWLEDGED,
     );
   });
 });
@@ -248,10 +246,20 @@ describe("Tricia's existing approvals with workerBundle on", () => {
     ),
   ) as Record<string, unknown>;
 
-  const duck = "export const duck = () => import('@duckdb/node-api');\n";
-  const tsx = "export const tsx = () => import('tsx');\n";
-  const oxc = "export const oxc = () => import('oxc-transform');\n";
-  const chunk = `${duck}${tsx}${oxc}export default 1;\n`;
+  const chunk = [
+    "export const duck = () => import('@duckdb/node-api');",
+    "export const tsx = () => import('tsx/esm/api');",
+    "export const oxc = () => import('oxc-transform');",
+    'export default 1;',
+    '',
+  ].join('\n');
+  const sql = '@happyvertical/sql';
+  const core = '@happyvertical/smrt-core';
+  const loads = [
+    load(sql, { specifier: '@duckdb/node-api' }),
+    load(core, { specifier: 'tsx/esm/api' }),
+    load(core, { specifier: 'oxc-transform' }),
+  ];
 
   function triciaFixture(extra: PackageSpec[] = []): Fixture {
     const removed = ['@duckdb/node-api', 'tsx', 'oxc-transform'].map(
@@ -261,41 +269,34 @@ describe("Tricia's existing approvals with workerBundle on", () => {
         files: { 'index.js': 'export default 1;\n' },
       }),
     );
-    return fixture(
-      [
-        writer('@happyvertical/sql', duck),
-        writer('@happyvertical/smrt-core', `${tsx}${oxc}`),
-        ...removed,
-        ...extra,
-      ],
-      { config: tricia },
-    );
+    return fixture([writer(sql), writer(core), ...removed, ...extra], {
+      config: tricia,
+    });
   }
-  const bundled = [
-    '@happyvertical/sql/index.js',
-    '@happyvertical/smrt-core/index.js',
-  ];
 
   it('passes the scan with the unchanged acknowledgedDynamicImports keys', async () => {
-    const { report } = await build(triciaFixture(), chunk, bundled);
+    const { report } = await build(triciaFixture(), chunk, loads);
     expect(
       report.features.acknowledgedDynamicImports.map((e) => e.specifier),
-    ).toEqual(['@duckdb/node-api', 'oxc-transform', 'tsx']);
+    ).toEqual(['@duckdb/node-api', 'oxc-transform', 'tsx/esm/api']);
   });
 
   it('still fails closed on a lazy import Tricia did not approve', async () => {
-    const item = triciaFixture([writer('writer-g', LAZY)]);
+    const item = triciaFixture([writer('writer-g')]);
     expect(
-      await code(
-        build(item, `${chunk}${LAZY}`, [...bundled, 'writer-g/index.js']),
-      ),
-    ).toBe('dynamic_import_unacknowledged');
+      await code(build(item, `${chunk}${LAZY}`, [...loads, load('writer-g')])),
+    ).toBe(UNACKNOWLEDGED);
   });
 
   it('does not let the sql approval cover another package writing the same import', async () => {
-    const item = triciaFixture([writer('writer-x', duck)]);
+    const item = triciaFixture([writer('writer-x')]);
     expect(
-      await code(build(item, chunk, [...bundled, 'writer-x/index.js'])),
-    ).toBe('dynamic_import_unacknowledged');
+      await code(
+        build(item, chunk, [
+          ...loads,
+          load('writer-x', { specifier: '@duckdb/node-api' }),
+        ]),
+      ),
+    ).toBe(UNACKNOWLEDGED);
   });
 });

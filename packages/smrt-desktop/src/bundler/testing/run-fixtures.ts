@@ -471,11 +471,19 @@ export function fakeEsbuild(
     'chunk-AAAA.js': 'export const chunk = 1;\n',
   },
   /**
-   * The bundled source files the metafile lists, as `node_modules`-relative
-   * paths such as `a/index.js` (they need not exist: the scan then cannot read
-   * them). The app shell sits in `node_modules/@happyvertical/smrt-app-shell`.
+   * Loads the metafile records: the bundled source file (`node_modules`-
+   * relative, such as `a/index.js`; the app shell sits in
+   * `node_modules/@happyvertical/smrt-app-shell`) that made it, the esbuild
+   * kind, and how many (default 1) landed in output file `output` (default
+   * `app-worker.js`).
    */
-  bundledInputs: readonly string[] = [],
+  loads: readonly {
+    input: string;
+    specifier: string;
+    kind?: 'dynamic-import' | 'require-call' | 'require-resolve';
+    count?: number;
+    output?: string;
+  }[] = [],
 ): FakeEsbuild {
   const calls: Record<string, unknown>[] = [];
   return {
@@ -495,10 +503,26 @@ export function fakeEsbuild(
       const inputs: Record<string, { imports: unknown[] }> = {
         [relative(cwd, entry)]: { imports: [] },
       };
-      for (const input of bundledInputs) {
-        inputs[relative(cwd, join(cwd, '..', '..', ...input.split('/')))] = {
-          imports: [],
-        };
+      for (const load of loads) {
+        const key = relative(
+          cwd,
+          join(cwd, '..', '..', ...load.input.split('/')),
+        );
+        const slot = inputs[key] ?? { imports: [] };
+        inputs[key] = slot;
+        for (let n = 0; n < (load.count ?? 1); n++) {
+          slot.imports.push({
+            path: load.specifier,
+            kind: load.kind ?? 'dynamic-import',
+            external: true,
+          });
+        }
+        const out = outputs[
+          relative(cwd, join(outdir, load.output ?? 'app-worker.js'))
+        ] as { inputs?: Record<string, unknown> } | undefined;
+        if (out !== undefined) {
+          out.inputs = { ...out.inputs, [key]: { bytesInOutput: 1 } };
+        }
       }
       return { metafile: { inputs, outputs } };
     },

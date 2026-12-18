@@ -27,6 +27,7 @@ import { createPnpmRunner } from './pnpm-runner.js';
 import type {
   BundleSeams,
   EsbuildLike,
+  WorkerBundleExternalLoad,
   WorkerBundleRequest,
   WorkerBundleResult,
 } from './run.js';
@@ -527,22 +528,79 @@ export async function buildWorkerBundle(
   });
   return {
     esbuildVersion: esbuild.version,
-    inputs: inputsOf(result.metafile, request.packageDir),
+    loads: externalLoadsOf(result.metafile, request.packageDir),
   };
 }
 
+/** esbuild import kinds that load a module lazily, in the scanner's terms. */
+const LAZY_KINDS: Readonly<Record<string, 'dynamic' | 'require' | 'resolve'>> =
+  {
+    'dynamic-import': 'dynamic',
+    'require-call': 'require',
+    'require-resolve': 'resolve',
+  };
+
 /**
- * The source files esbuild bundled, as absolute paths (metafile input keys are
- * relative to `packageDir`, the working directory). Sorted, so the same tree
- * gives the same list.
+ * The lazy loads of external packages esbuild recorded, by the bundled source
+ * file that made them and the output file it landed in (metafile keys are
+ * relative to `packageDir`, the working directory). esbuild records one entry
+ * per occurrence and with the specifier decoded and folded as it writes it,
+ * so this is the authoritative account of what a chunk's loads are. It does
+ * not see everything a chunk holds (`import.meta.resolve`, a shadowed
+ * `require`): the scan counts occurrences against it. Sorted, so the same
+ * tree gives the same list.
  */
-function inputsOf(
-  metafile: { inputs: Record<string, unknown> },
+function externalLoadsOf(
+  metafile: {
+    inputs: Record<string, unknown>;
+    outputs: Record<string, unknown>;
+  },
   packageDir: string,
-): string[] {
-  return Object.keys(metafile.inputs)
-    .map((key) => resolvePath(packageDir, key))
-    .sort();
+): WorkerBundleExternalLoad[] {
+  const counts = new Map<string, WorkerBundleExternalLoad>();
+  for (const [outputKey, output] of Object.entries(metafile.outputs)) {
+    const contributing = (output as { inputs?: unknown }).inputs;
+    if (typeof contributing !== 'object' || contributing === null) continue;
+    const outputPath = resolvePath(packageDir, outputKey);
+    for (const inputKey of Object.keys(contributing)) {
+      const imports = (
+        metafile.inputs[inputKey] as { imports?: unknown } | undefined
+      )?.imports;
+      if (!Array.isArray(imports)) continue;
+      const inputPath = resolvePath(packageDir, inputKey);
+      for (const item of imports as Record<string, unknown>[]) {
+        const kind =
+          typeof item?.kind === 'string' ? LAZY_KINDS[item.kind] : undefined;
+        if (
+          item?.external !== true ||
+          kind === undefined ||
+          typeof item.path !== 'string'
+        ) {
+          continue;
+        }
+        const id = `${outputPath}\0${inputPath}\0${kind}\0${item.path}`;
+        const seen = counts.get(id);
+        counts.set(
+          id,
+          seen === undefined
+            ? {
+                output: outputPath,
+                input: inputPath,
+                specifier: item.path,
+                kind,
+                count: 1,
+              }
+            : { ...seen, count: seen.count + 1 },
+        );
+      }
+    }
+  }
+  return [...counts.values()].sort((a, b) =>
+    `${a.output}\0${a.input}\0${a.kind}\0${a.specifier}` <
+    `${b.output}\0${b.input}\0${b.kind}\0${b.specifier}`
+      ? -1
+      : 1,
+  );
 }
 
 export interface CreateBundleSeamsOptions {

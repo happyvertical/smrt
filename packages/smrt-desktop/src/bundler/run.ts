@@ -198,16 +198,33 @@ export interface WorkerBundleRequest {
   readonly external: readonly string[];
 }
 
+/**
+ * Lazy loads of an external package that esbuild itself recorded (its
+ * metafile): which bundled source file made the load, and which output file
+ * it landed in. The scan uses them to say which package wrote each lazy load
+ * that survives in a chunk. Never reported or written to disk.
+ */
+export interface WorkerBundleExternalLoad {
+  /** Absolute path of the output file (chunk) holding the load. */
+  readonly output: string;
+  /** Absolute path of the bundled source file that made the load. */
+  readonly input: string;
+  /** The specifier as esbuild resolved it (what the chunk carries). */
+  readonly specifier: string;
+  /** `import()`, `require()` or `require.resolve()`, in the scanner's terms. */
+  readonly kind: 'dynamic' | 'require' | 'resolve';
+  /** How many such loads this input made into this output. */
+  readonly count: number;
+}
+
 export interface WorkerBundleResult {
   readonly esbuildVersion: string;
   /**
-   * Absolute paths of the source files esbuild bundled (the metafile's
-   * `inputs`). The scan reads them to say which package wrote each lazy load
-   * that survives in a chunk. Absent from a seam that cannot say; every chunk
-   * finding is then attributed to the app shell only (the pre-attribution,
-   * fail-closed model).
+   * The recorded lazy loads of external packages. Absent from a seam that
+   * cannot say; every chunk finding is then attributed to the app shell only
+   * (the pre-attribution, fail-closed model).
    */
-  readonly inputs?: readonly string[];
+  readonly loads?: readonly WorkerBundleExternalLoad[];
 }
 
 export interface BundleSeams {
@@ -1220,8 +1237,8 @@ export async function runBundle(
           readonly dir: string;
           /** Every `.js` file but the entry (scanned as lazy roots). */
           readonly chunks: readonly string[];
-          /** The files esbuild bundled (scan attribution). */
-          readonly inputs: readonly string[] | undefined;
+          /** The loads esbuild recorded (scan attribution). */
+          readonly loads: readonly WorkerBundleExternalLoad[] | undefined;
         }
       | undefined;
     if (plan.workerBundle !== undefined) {
@@ -1363,7 +1380,7 @@ export async function runBundle(
             .filter((file) => file !== WORKER_BUNDLE_ENTRY)
             .sort(compare)
             .map((file) => at(outdir, file)),
-          inputs: built.inputs,
+          loads: built.loads,
           report: {
             path: prefix,
             files: digests.length,
@@ -1406,9 +1423,9 @@ export async function runBundle(
                   maxFileBytes: plan.workerBundle.maxBytes,
                   // Every chunk, even one no edge the lexer sees reaches.
                   lazy: workerBundle.chunks,
-                  ...(workerBundle.inputs === undefined
+                  ...(workerBundle.loads === undefined
                     ? {}
-                    : { inputs: workerBundle.inputs }),
+                    : { loads: workerBundle.loads }),
                 },
               ],
             }),
