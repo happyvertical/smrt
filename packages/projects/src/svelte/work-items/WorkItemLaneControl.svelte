@@ -17,8 +17,8 @@ export interface Props {
   fence?: { generation: number; version: number } | null;
   /** Offer one large button for the best next lane. False lists every lane equally. */
   emphasize?: boolean;
-  /** Runs with the destination lane ID after the move succeeds. */
-  onmoved?: (laneId: string) => void;
+  /** Runs with the destination lane ID and the item's new version after the move succeeds. */
+  onmoved?: (laneId: string, version: number) => void;
   /** Localized copy. `{lane}` in `moveTo` is replaced with the lane name. */
   labels?: {
     moveTo: string;
@@ -50,11 +50,26 @@ onDestroy(() => {
   active = false;
 });
 
-let moves = $state.raw<WorkItemLaneSummary[]>([]);
-let loadedVersion = $state<number | null>(null);
+type Loaded = {
+  reader: typeof client;
+  id: string;
+  moves: WorkItemLaneSummary[];
+  version: number;
+};
+let loaded = $state.raw<Loaded | null>(null);
 let pending = $state<string | null>(null);
+let refreshing = $state(false);
 let denied = $state(false);
 let reload = $state(0);
+
+// Lanes read for another item or client are never shown or acted on.
+const view = $derived(
+  loaded && loaded.reader === client && loaded.id === workItemId
+    ? loaded
+    : null,
+);
+const moves = $derived(view?.moves ?? []);
+const busy = $derived(pending !== null || refreshing);
 
 $effect(() => {
   const reader = client;
@@ -66,13 +81,12 @@ $effect(() => {
     .then(
       (result) => {
         if (!current) return;
-        moves = result.moves;
-        loadedVersion = result.version;
+        loaded = { reader, id, moves: result.moves, version: result.version };
+        refreshing = false;
       },
       () => {
-        if (!current) return;
-        moves = [];
-        loadedVersion = null;
+        // Keep what is already shown; a later move or reload can recover.
+        if (current) refreshing = false;
       },
     );
   return () => {
@@ -84,6 +98,7 @@ $effect(() => {
   void client;
   void workItemId;
   pending = null;
+  refreshing = false;
   denied = false;
 });
 
@@ -102,16 +117,17 @@ const text = (lane: WorkItemLaneSummary) =>
   labels.moveTo.replace('{lane}', lane.name);
 
 async function move(lane: WorkItemLaneSummary) {
-  const version = expectedVersion ?? loadedVersion;
-  if (pending !== null || version === null) return;
+  const version = expectedVersion ?? view?.version;
+  if (busy || version === undefined) return;
   const id = workItemId;
   const mover = client;
   const held = fence;
   const isCurrent = () => active && workItemId === id && client === mover;
   pending = lane.id;
   denied = false;
+  let result: Awaited<ReturnType<typeof mover.move>>;
   try {
-    await mover.move({
+    result = await mover.move({
       workItemId: id,
       expectedVersion: version,
       laneId: lane.id,
@@ -124,13 +140,17 @@ async function move(lane: WorkItemLaneSummary) {
     if (isCurrent()) {
       pending = null;
       denied = true;
+      // A conflict means the lanes or version moved on; read them again.
+      refreshing = true;
+      reload += 1;
     }
     return;
   }
   if (!isCurrent()) return;
   pending = null;
+  refreshing = true;
   reload += 1;
-  onmoved?.(lane.id);
+  onmoved?.(lane.id, result.item.version);
 }
 </script>
 
@@ -139,7 +159,7 @@ async function move(lane: WorkItemLaneSummary) {
   {#if primary}
     <Button type="button" variant="primary" size="lg" density="touch" labelWhitespace="trim"
       class="smrt-work-item-lane-control__target"
-      disabled={pending !== null} aria-busy={pending === primary.id}
+      disabled={busy} aria-busy={pending === primary.id}
       onclick={() => move(primary)}
     >
       {pending === primary.id ? labels.moving : text(primary)}
@@ -152,7 +172,7 @@ async function move(lane: WorkItemLaneSummary) {
         {#each others as lane (lane.id)}
           <Button type="button" variant="secondary" density="touch" labelWhitespace="trim"
             class="smrt-work-item-lane-control__target"
-            disabled={pending !== null} aria-busy={pending === lane.id}
+            disabled={busy} aria-busy={pending === lane.id}
             onclick={() => move(lane)}
           >
             {pending === lane.id ? labels.moving : text(lane)}

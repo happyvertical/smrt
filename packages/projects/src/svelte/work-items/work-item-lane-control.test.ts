@@ -69,8 +69,9 @@ it('sends the move with the loaded version and the claim fence, disabling while 
   const pending = Promise.withResolvers<typeof moved>();
   const move = vi.fn(() => pending.promise);
   const onmoved = vi.fn();
+  const read = lanes([lane('Ready', true)]);
   render(WorkItemLaneControl, {
-    client: { lanes: lanes([lane('Ready', true)]), move },
+    client: { lanes: read, move },
     workItemId: id,
     fence: { generation: 2, version: 5 },
     onmoved,
@@ -89,8 +90,9 @@ it('sends the move with the loaded version and the claim fence, disabling while 
     claimVersion: 5,
   });
   pending.resolve(moved);
+  await vi.waitFor(() => expect(read).toHaveBeenCalledTimes(2));
   await vi.waitFor(() =>
-    expect(onmoved).toHaveBeenCalledExactlyOnceWith('lane-Ready'),
+    expect(onmoved).toHaveBeenCalledExactlyOnceWith('lane-Ready', 4),
   );
 });
 
