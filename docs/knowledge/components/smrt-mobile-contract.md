@@ -5,10 +5,10 @@ description: "SMRT mobile contract codegen: manifest + allowlist → mobile-cont
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-05T15:48:19Z"
+  at: "2026-12-17T00:45:30Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:cc3af5ec2f731ba0f4d8105733b2024360f5e50f66ec02b9fe50fd848ebd03b5"
+source_revision: "sha256:cefda8670af6f2ec2aecb67a42324826668465998679294e4d226ad08f77b2bb"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-mobile-contract/package.json"
@@ -38,3 +38,5 @@ sources:
 ## Exports
 
 - `.`
+- `./manifest`
+- `./manifest.json`

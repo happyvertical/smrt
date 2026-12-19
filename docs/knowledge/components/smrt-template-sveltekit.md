@@ -5,10 +5,10 @@ description: "Minimal SvelteKit project template with s-m-r-t framework integrat
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-26T19:54:41Z"
+  at: "2026-12-17T20:17:34Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:5e9459132fb6640722265f189a59311d54cd80d063cc805a2934c4b99a7f32bb"
+source_revision: "sha256:8a1ea4dfbde0511a014419231dd090ae1523f5439a7bffbea7829d332ebb17b6"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/template-sveltekit/package.json"
@@ -60,9 +60,11 @@ sources:
 - [smrt-inference](/components/smrt-inference.md)
 - [smrt-inventory](/components/smrt-inventory.md)
 - [smrt-jobs](/components/smrt-jobs.md)
+- [smrt-languages](/components/smrt-languages.md)
 - [smrt-mcp-openai](/components/smrt-mcp-openai.md)
 - [smrt-playbooks](/components/smrt-playbooks.md)
 - [smrt-preferences](/components/smrt-preferences.md)
+- [smrt-products](/components/smrt-products.md)
 - [smrt-profiles](/components/smrt-profiles.md)
 - [smrt-prompts](/components/smrt-prompts.md)
 - [smrt-reports](/components/smrt-reports.md)
@@ -78,6 +80,7 @@ sources:
 
 ## SDK dependencies
 
+- `@happyvertical/spreadsheets`
 - `@happyvertical/sql`
 
 ## Exports
@@ -87,11 +90,15 @@ sources:
 - `./host/InferenceSettingsPage.svelte`
 - `./host/client`
 - `./host/generate`
+- `./host/i18n`
 - `./host/plugin-mode`
 - `./host/preferences`
 - `./host/server`
 - `./host/settings`
 - `./host/sveltekit-client`
+- `./host/workbook`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./template.config.js`
 - `./template/*`
 

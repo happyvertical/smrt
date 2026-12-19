@@ -5,10 +5,10 @@ description: "Svelte 5 components for SMRT user management - auth, users, tenant
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-27T17:03:10Z"
+  at: "2026-12-16T14:21:16Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:1208259174a3787e77422cf2c86a3f7bc194d52347963593e3d70b34dbe9c21e"
+source_revision: "sha256:b34b1b2e8ffd0df248bbc397f8f81e10806f65eee6d6040566133c9cf1d019c1"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-svelte/package.json"
@@ -93,6 +93,7 @@ sources:
 - [smrt-inference](/components/smrt-inference.md)
 - [smrt-languages](/components/smrt-languages.md)
 - [smrt-mcp-apps](/components/smrt-mcp-apps.md)
+- [smrt-product-kit](/components/smrt-product-kit.md)
 - [smrt-reports](/components/smrt-reports.md)
 - [smrt-scanner](/components/smrt-scanner.md)
 - [smrt-tenancy](/components/smrt-tenancy.md)
@@ -104,12 +105,15 @@ sources:
 ## SDK dependencies
 
 - `@happyvertical/logger`
+- `@happyvertical/speech`
 
 ## Exports
 
 - `.`
 - `./app`
 - `./app/runtime-diagnostics`
+- `./app/settings-sections`
+- `./assistant-tools`
 - `./board`
 - `./browser-ai`
 - `./browser-ai/speech-worker`
@@ -125,6 +129,8 @@ sources:
 - `./data`
 - `./data-surface`
 - `./forms`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./i18n/server`
 - `./import-export`
 - `./import-export/csv`
@@ -134,9 +140,11 @@ sources:
 - `./overview`
 - `./overview/server`
 - `./playground`
+- `./recipe-settings`
 - `./screens`
 - `./settings`
 - `./sortable`
+- `./support`
 - `./web`
 - `./workspace`
 - `./workspace/layout`

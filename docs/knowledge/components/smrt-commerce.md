@@ -5,10 +5,10 @@ description: "Commerce models for the SMRT framework - contracts, fulfillments, 
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-21T20:33:59Z"
+  at: "2026-12-16T14:21:16Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:2d523446d14971894b4edb4658d95b87fe4289fe597e1c25c50f0cbcf47e3c09"
+source_revision: "sha256:cc10c0dda41ecbea1e5c65eee3a3368e86052274eafbce73f60dd5d1415d7146"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/package.json"
@@ -59,45 +59,51 @@ sources:
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/estimate-conversion.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/estimate-conversion.md"
   - id: "agents-16"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/historical-sales-log.md"
+    title: "@happyvertical/smrt-commerce packages/commerce/agents/historical-sales-log.md"
+  - id: "agents-17"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/historical-sales.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/historical-sales.md"
-  - id: "agents-17"
+  - id: "agents-18"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/invoice-quantity.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/invoice-quantity.md"
-  - id: "agents-18"
+  - id: "agents-19"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/invoice-source-binding.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/invoice-source-binding.md"
-  - id: "agents-19"
+  - id: "agents-20"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/money-calculator.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/money-calculator.md"
-  - id: "agents-20"
+  - id: "agents-21"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/money-model.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/money-model.md"
-  - id: "agents-21"
+  - id: "agents-22"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/money-upgrade.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/money-upgrade.md"
-  - id: "agents-22"
+  - id: "agents-23"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/observed-purchase-prices.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/observed-purchase-prices.md"
-  - id: "agents-23"
+  - id: "agents-24"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/order-actions.md"
+    title: "@happyvertical/smrt-commerce packages/commerce/agents/order-actions.md"
+  - id: "agents-25"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/ordinary-accounting.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/ordinary-accounting.md"
-  - id: "agents-24"
+  - id: "agents-26"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/payment-allocations.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/payment-allocations.md"
-  - id: "agents-25"
+  - id: "agents-27"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/purchasing-ui.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/purchasing-ui.md"
-  - id: "agents-26"
+  - id: "agents-28"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/quote-ui.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/quote-ui.md"
-  - id: "agents-27"
+  - id: "agents-29"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/received-sales-contract-money.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/received-sales-contract-money.md"
-  - id: "agents-28"
+  - id: "agents-30"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/settlement-accounts.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/settlement-accounts.md"
-  - id: "agents-29"
+  - id: "agents-31"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/commerce/agents/tax-codes.md"
     title: "@happyvertical/smrt-commerce packages/commerce/agents/tax-codes.md"
 ---
@@ -128,6 +134,7 @@ sources:
 - `packages/commerce/agents/customer-vendor-ui.md`
 - `packages/commerce/agents/document-money.md`
 - `packages/commerce/agents/estimate-conversion.md`
+- `packages/commerce/agents/historical-sales-log.md`
 - `packages/commerce/agents/historical-sales.md`
 - `packages/commerce/agents/invoice-quantity.md`
 - `packages/commerce/agents/invoice-source-binding.md`
@@ -135,6 +142,7 @@ sources:
 - `packages/commerce/agents/money-model.md`
 - `packages/commerce/agents/money-upgrade.md`
 - `packages/commerce/agents/observed-purchase-prices.md`
+- `packages/commerce/agents/order-actions.md`
 - `packages/commerce/agents/ordinary-accounting.md`
 - `packages/commerce/agents/payment-allocations.md`
 - `packages/commerce/agents/purchasing-ui.md`
@@ -161,12 +169,16 @@ sources:
 
 ## SDK dependencies
 
+- `@happyvertical/accounting`
+- `@happyvertical/payments`
 - `@happyvertical/sql`
 
 ## Exports
 
 - `.`
 - `./cost-billing`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./invoices`
 - `./manifest`
 - `./manifest.json`
@@ -194,6 +206,8 @@ sources:
 - `BillingPeriodClose` (collection `billingperiodcloses`, extends `SmrtObject`)
 - `BillingPeriodCloseCollection` (collection `billingperiodcloses`, extends `SmrtCollection`)
 - `Cart` (collection `contracts`, extends `SalesContract`, STI table)
+- `CommerceOrderAction` (collection `commerceorderactions`, extends `SmrtObject`)
+- `CommerceOrderActionCollection` (collection `commerceorderactions`, extends `SmrtCollection`)
 - `Contract` (collection `contracts`, extends `SmrtObject`, STI table)
 - `ContractCollection` (collection `contracts`, extends `SmrtCollection`)
 - `ContractLineItem` (collection `contractlineitems`, extends `SmrtObject`, STI table)
@@ -211,6 +225,10 @@ sources:
 - `HistoricalCustomerFundsAllocation` (collection `historicalcustomerfundsallocations`, extends `SmrtObject`)
 - `HistoricalCustomerFundsAllocationCollection` (collection `historicalcustomerfundsallocations`, extends `SmrtCollection`)
 - `HistoricalCustomerFundsCollection` (collection `historicalcustomerfundses`, extends `SmrtCollection`)
+- `HistoricalSale` (collection `historicalsales`, extends `SmrtObject`)
+- `HistoricalSaleCollection` (collection `historicalsales`, extends `SmrtCollection`)
+- `HistoricalSaleSourceRow` (collection `historicalsalesourcerows`, extends `SmrtObject`)
+- `HistoricalSaleSourceRowCollection` (collection `historicalsalesourcerows`, extends `SmrtCollection`)
 - `HistoricalSalesLine` (collection `historicalsaleslines`, extends `SmrtObject`)
 - `HistoricalSalesLineCollection` (collection `historicalsaleslines`, extends `SmrtCollection`)
 - `Invoice` (collection `invoices`, extends `SmrtObject`)
@@ -230,6 +248,12 @@ sources:
 - `PaymentIntentCollection` (collection `paymentintents`, extends `SmrtCollection`)
 - `Payout` (collection `payouts`, extends `SmrtObject`)
 - `PayoutCollection` (collection `payouts`, extends `SmrtCollection`)
+- `ProcurementRfqCollection` (collection `procurementrfqrecords`, extends `SmrtCollection`)
+- `ProcurementRfqInvitationCollection` (collection `procurementrfqinvitationrecords`, extends `SmrtCollection`)
+- `ProcurementRfqInvitationRecord` (collection `procurementrfqinvitationrecords`, extends `SmrtObject`)
+- `ProcurementRfqRecord` (collection `procurementrfqrecords`, extends `SmrtObject`)
+- `ProcurementRfqRevisionCollection` (collection `procurementrfqrevisionrecords`, extends `SmrtCollection`)
+- `ProcurementRfqRevisionRecord` (collection `procurementrfqrevisionrecords`, extends `SmrtObject`)
 - `ProductionOrder` (collection `contracts`, extends `PurchaseContract`, STI table)
 - `PurchaseContract` (collection `contracts`, extends `Contract`, STI table)
 - `PurchaseContractCollection` (collection `contracts`, extends `SmrtCollection`)

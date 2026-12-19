@@ -5,10 +5,10 @@ description: "Unified multi-channel messaging with STI-based hierarchies"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-26T20:46:29Z"
+  at: "2026-12-06T07:20:15Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:d963ae21594550973e2ab9c3251ff044d668dd55aeed3e5246c907b6df0c4cde"
+source_revision: "sha256:2272240a8e2dfc675652ff4ec11d2ab574b371ae8b0ea1c63e26aceeea1e1377"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/messages/package.json"
@@ -79,6 +79,8 @@ sources:
 
 - `.`
 - `./connect`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
 - `./playground`
