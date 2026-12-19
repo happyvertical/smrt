@@ -337,6 +337,33 @@ it('carries claim attribution through the surface and rejects oversized values',
   });
 });
 
+it('replays a claim sent again with the same request key', async () => {
+  const { agent, workItemId } = fixture;
+  const browser = client(agent);
+  const [{ version }] = (await browser.list({})).items;
+  const input = {
+    workItemId,
+    expectedVersion: version,
+    leaseMs: 60_000,
+    requestKey: 'lost-response',
+  };
+  const first = await browser.claim(input);
+  const again = await browser.claim(input);
+  expect(again.claim).toMatchObject({
+    generation: first.claim.generation,
+    version: first.claim.version,
+    state: 'active',
+  });
+  await browser.release({
+    workItemId,
+    generation: first.claim.generation,
+    version: first.claim.version,
+  });
+  await expect(browser.claim(input)).rejects.toMatchObject({
+    code: 'conflict',
+  });
+});
+
 it('denies get without its own permission', async () => {
   const { alice } = fixture;
   const claims = new WorkItemClaimsService({ db, authorize: () => true });

@@ -360,6 +360,36 @@ describe.each([
     ]);
   });
 
+  it('lets an administrator revoke and then close without the fence', async () => {
+    const lease = await claims.acquire(fixture.agent, {
+      workItemId: fixture.workItemId,
+      leaseMs: 60_000,
+    });
+    const transaction = db.transaction?.bind(db);
+    if (!transaction) throw new Error('Expected transactions.');
+    const before = await workItem();
+    await inTenant(() =>
+      transaction(async (tx) => {
+        await new WorkItemClaimsService({
+          db: tx,
+          authorize: () => true,
+        }).revoke(fixture.alice, lease);
+        await new WorkItemCommandService({ db: tx, authorize }).close(alice, {
+          workItemId: fixture.workItemId,
+          expectedVersion: before.version + 1,
+        });
+      }),
+    );
+    expect(await workItem()).toMatchObject({
+      state: 'closed',
+      version: before.version + 2,
+    });
+    expect((await history()).slice(-2).map((event) => event.type)).toEqual([
+      'claim_revoked',
+      'closed',
+    ]);
+  });
+
   it('lets an agent release first and then close without a fence', async () => {
     const lease = await claims.acquire(fixture.agent, {
       workItemId: fixture.workItemId,
@@ -504,6 +534,9 @@ describe.each([
     const before = await workItem();
     await expect(
       commands.update(alice, { ...(await target()), title: 'Remote' }),
+    ).rejects.toMatchObject({ code: 'unavailable' });
+    await expect(
+      commands.assign(alice, { ...(await target()), target: null }),
     ).rejects.toMatchObject({ code: 'unavailable' });
     expect((await workItem()).version).toBe(before.version);
   });

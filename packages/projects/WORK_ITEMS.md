@@ -88,18 +88,22 @@ repeat with the same input returns the first result without writing, and the
 key reused for other input fails with `WorkItemRequestConflict`. A
 repository-backed item fails with code `unavailable`, because its provider owns
 its content. `assign` needs the caller ID to be the acting user's UUID and,
-like the claims service, refuses while a claim is live.
+like the claims service, refuses while a claim is live; its version conflicts,
+refusals and invalid targets are that service's `WorkItemClaimError`
+(`conflict`, `forbidden`, `invalid_input`).
 
 `close` and `reopen` set `state` only; they do not move the workflow lane or end
 a claim. While a claim is live, only its holder can close with the current
 `claimGeneration` and `claimVersion`. An ended or expired claim needs no fence,
 so an agent can release and then close. To finish an item atomically, run the
 steps on one transaction, constructing every service on that transaction
-handle: `WorkItemWorkflowService.move` to a terminal lane with the fence, then
-`close` with the same fence, then `WorkItemClaimsService.release` (or `revoke`
-for an administrator) with it. The fence stays valid across those steps
-because they change the item version, not the claim. Pass each step the
-version the previous one returned. The services reuse the caller's
+handle. The holder runs `WorkItemWorkflowService.move` to a terminal lane with
+the fence, then `close` with the same fence, then
+`WorkItemClaimsService.release` with it. The fence stays valid across those
+steps because they change the item version, not the claim. An administrator
+who does not hold the claim cannot present the fence, so it runs
+`WorkItemClaimsService.revoke` first and then moves and closes without one.
+Pass each step the version the previous one returned. The services reuse the caller's
 transaction, so any failure rolls back all three when the caller propagates
 the error.
 

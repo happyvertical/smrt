@@ -301,7 +301,9 @@ export class WorkItemCommandService {
    * Set or clear the person or group assignment through
    * `WorkItemClaimsService.assign` on this transaction, which writes its
    * `assignment_changed` event. The caller ID must be the acting user's UUID,
-   * and a live claim must be released or revoked first.
+   * and a live claim must be released or revoked first. Version conflicts,
+   * refusals and invalid targets surface as that service's
+   * `WorkItemClaimError`.
    */
   async assign(
     caller: WorkItemCaller,
@@ -319,6 +321,16 @@ export class WorkItemCommandService {
       requestKey,
       { workItemId, expectedVersion, target: target ?? null },
       async (tx) => {
+        const items = await WorkItemCollection.create({ db: tx });
+        const current = await items.get(
+          { tenantId: caller.tenantId, id: workItemId },
+          { cache: false },
+        );
+        if (current?.repositoryId)
+          throw new WorkItemCommandError(
+            'unavailable',
+            'A repository-backed work item changes through its provider.',
+          );
         const claims = new WorkItemClaimsService({
           db: tx,
           authorize: ({ workItem, db }) =>
@@ -333,7 +345,6 @@ export class WorkItemCommandService {
           { tenantId: caller.tenantId, userId: caller.callerId },
           { workItemId, expectedVersion, target },
         );
-        const items = await WorkItemCollection.create({ db: tx });
         const item = await items.get(
           { tenantId: caller.tenantId, id: workItemId },
           { cache: false },
