@@ -13,6 +13,7 @@ import {
   WorkItemClaimsService,
 } from '../claims/service.js';
 import { WorkItemCollection } from '../collections/WorkItems.js';
+import { WorkItemCommandService } from '../work-items/commands.js';
 import { WorkItemClaimableService } from '../work-items/queue.js';
 import { WorkItemWorkflowService } from '../workflows/index.js';
 import {
@@ -358,4 +359,64 @@ it.skipIf(!pg)(
       });
     }),
   60_000,
+);
+
+it.skipIf(!pg)(
+  'accepts concurrent unversioned comments across connections and fences versioned ones',
+  () =>
+    withScratchDatabase(async (left, right) => {
+      const { alice, bob, tenantId, workItemId } =
+        await seedWorkItemClaimFixture(left);
+      const allow = () => true;
+      const commands = [left, right].map(
+        (db) => new WorkItemCommandService({ db, authorize: allow }),
+      );
+      const callers = [alice, bob].map(({ tenantId, userId }) => ({
+        tenantId,
+        callerId: userId,
+      }));
+      const read = () =>
+        withTenant({ tenantId }, async () => {
+          const items = await WorkItemCollection.create({ db: left });
+          const item = await items.get(workItemId, { cache: false });
+          if (!item) throw new Error('Expected the fixture work item.');
+          return item;
+        });
+      const before = await read();
+      const count = 8;
+      const outcomes = await withTenant({ tenantId }, () =>
+        Promise.allSettled(
+          Array.from({ length: count }, (_, index) =>
+            commands[index % 2].comment(callers[index % 2], {
+              workItemId,
+              body: `Comment ${String(index)}`,
+            }),
+          ),
+        ),
+      );
+      expect(outcomes.filter(({ status }) => status === 'rejected')).toEqual(
+        [],
+      );
+      const after = await read();
+      expect(after.version).toBe(before.version + count);
+      expect(after.commentsCount).toBe(before.commentsCount + count);
+
+      const versioned = await withTenant({ tenantId }, () =>
+        Promise.allSettled(
+          [0, 1].map((index) =>
+            commands[index].comment(callers[index], {
+              workItemId,
+              expectedVersion: after.version,
+              body: `Versioned ${String(index)}`,
+            }),
+          ),
+        ),
+      );
+      expect(
+        versioned.filter(({ status }) => status === 'fulfilled'),
+      ).toHaveLength(1);
+      expect(
+        versioned.find(({ status }) => status === 'rejected'),
+      ).toMatchObject({ reason: { code: 'conflict' } });
+    }),
 );

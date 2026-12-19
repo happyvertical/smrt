@@ -51,7 +51,10 @@ export interface WorkItemOperationInputs {
     workItemId: string;
     expectedVersion: number;
     leaseMs?: number;
+    /** Repeat it after a lost response to get the same live claim back. */
+    requestKey?: string;
   } & WorkItemClaimAttributionFields;
+  current: { workItemId: string };
   heartbeat: {
     workItemId: string;
     generation: number;
@@ -69,6 +72,8 @@ export interface WorkItemOperationResults {
   list: { items: WorkItemQueueEntry[] };
   get: { item: WorkItemQueueEntry };
   claim: { claim: WorkItemClaimReceipt };
+  /** The actor's own live claim, or null when it holds none. */
+  current: { claim: WorkItemClaimReceipt | null };
   heartbeat: { claim: WorkItemClaimReceipt };
   release: { claim: WorkItemClaimReceipt };
 }
@@ -164,9 +169,17 @@ export const WORK_ITEM_OPERATIONS = {
       workItemId: uuid,
       expectedVersion: { ...integer, minimum: 0 },
       leaseMs,
+      requestKey: { type: 'string', minLength: 1, maxLength: 256 },
       ...attribution,
     },
     ['workItemId', 'expectedVersion'],
+  ),
+  current: operation(
+    'current',
+    "Read the caller's own live claim on a work item.",
+    'read',
+    { workItemId: uuid },
+    ['workItemId'],
   ),
   heartbeat: operation(
     'heartbeat',

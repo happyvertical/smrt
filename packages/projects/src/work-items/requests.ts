@@ -84,7 +84,15 @@ export async function lockWorkItemIdentity(
 export function applyWorkItemRequest<T>(
   db: DatabaseInterface,
   caller: WorkItemCaller,
-  operation: 'create' | 'sync-source',
+  operation:
+    | 'create'
+    | 'sync-source'
+    | 'claim'
+    | 'update'
+    | 'comment'
+    | 'assign'
+    | 'close'
+    | 'reopen',
   requestKey: string,
   content: unknown,
   work: (tx: DatabaseInterface) => Promise<T>,

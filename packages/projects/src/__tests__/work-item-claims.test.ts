@@ -921,6 +921,201 @@ describe.each([
     });
   });
 
+  it('lets only the holder read its own live claim', async () => {
+    const { alice, bob, agent, workItemId } = fixture;
+    await expect(claims.current(agent, workItemId)).resolves.toBeNull();
+    const lease = await claims.acquire(agent, {
+      workItemId,
+      leaseMs: 60_000,
+      attribution: { runtime: 'Claude Code', branch: 'feat/x' },
+    });
+    const own = await claims.current(agent, workItemId);
+    expect(own).toMatchObject({
+      generation: lease.generation,
+      version: lease.version,
+      expiresAtMs: lease.expiresAtMs,
+      runtime: 'Claude Code',
+      branch: 'feat/x',
+    });
+    await expect(claims.current(bob, workItemId)).resolves.toBeNull();
+    expect(authorize).toHaveBeenLastCalledWith(
+      expect.objectContaining({ operation: 'current' }),
+    );
+    authorize.mockReturnValueOnce(false);
+    await expect(claims.current(agent, workItemId)).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    await timeout();
+    await expect(claims.current(agent, workItemId)).resolves.toBeNull();
+    await expect(claims.current(alice, randomUUID())).resolves.toBeNull();
+  });
+
+  it('replays a lost acquisition by request key to the same holder', async () => {
+    const { bob, agent, workItemId } = fixture;
+    const expectedVersion = (await workItem())?.version ?? 0;
+    const input = {
+      workItemId,
+      expectedVersion,
+      leaseMs: 60_000,
+      requestKey: 'agent-run-1',
+    };
+    const first = await claims.acquire(agent, input);
+    const afterFirst = await workItem();
+    const eventsAfterFirst = (await history()).length;
+    const replayed = await claims.acquire(agent, input);
+    expect(replayed).toMatchObject({
+      generation: first.generation,
+      version: first.version,
+      state: 'active',
+    });
+    expect((await workItem())?.version).toBe(afterFirst?.version);
+    expect(await history()).toHaveLength(eventsAfterFirst);
+
+    const renewed = await claims.heartbeat(agent, {
+      ...first,
+      leaseMs: 90_000,
+    });
+    await expect(claims.acquire(agent, input)).resolves.toMatchObject({
+      generation: first.generation,
+      version: renewed.version,
+    });
+    await expect(
+      claims.acquire(agent, { ...input, leaseMs: 30_000 }),
+    ).rejects.toMatchObject({ code: 'conflict' });
+    await expect(
+      claims.acquire(bob, { ...input, leaseMs: undefined }),
+    ).rejects.toMatchObject({ code: 'conflict' });
+
+    await claims.release(agent, renewed);
+    await expect(claims.acquire(agent, input)).rejects.toMatchObject({
+      code: 'conflict',
+    });
+    await expect(
+      claims.acquire(agent, { ...input, requestKey: '' }),
+    ).rejects.toMatchObject({ code: 'invalid_input' });
+  });
+
+  it('passes the requested lease to the host authorizer', async () => {
+    const { agent, workItemId } = fixture;
+    authorize.mockImplementation(
+      ({ operation, leaseMs }) =>
+        !(operation === 'acquire' || operation === 'heartbeat') ||
+        (leaseMs ?? 0) <= 60_000,
+    );
+    await expect(
+      claims.acquire(agent, { workItemId, leaseMs: 120_000 }),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    expect(authorize).toHaveBeenLastCalledWith(
+      expect.objectContaining({ operation: 'acquire', leaseMs: 120_000 }),
+    );
+    await expect(
+      claims.acquire(agent, { workItemId, leaseMs: 0 }),
+    ).rejects.toMatchObject({ code: 'invalid_input' });
+    const lease = await claims.acquire(agent, { workItemId, leaseMs: 60_000 });
+    await expect(
+      claims.heartbeat(agent, { ...lease, leaseMs: 90_000 }),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    expect(authorize).toHaveBeenLastCalledWith(
+      expect.objectContaining({ operation: 'heartbeat', leaseMs: 90_000 }),
+    );
+    await claims.release(agent, lease);
+    expect(authorize.mock.lastCall?.[0]).not.toHaveProperty('leaseMs');
+  });
+
+  it('reuses a caller transaction so release and move roll back with it', async () => {
+    const { alice, agent, tenantId, workItemId, workflowId, laneId } = fixture;
+    const terminalLaneId = randomUUID();
+    const authorizeMove = () => true;
+    const workflow = new WorkItemWorkflowService(
+      db,
+      authorizeMove,
+      assertWorkItemClaimAllowsMove,
+    );
+    await withTenant({ tenantId }, () =>
+      workflow.saveWorkflow(
+        { tenantId, actorId: alice.userId },
+        {
+          id: workflowId,
+          name: 'Issue workflow',
+          defaultLaneId: laneId,
+          ongoingLaneId: laneId,
+          lanes: [
+            {
+              id: laneId,
+              name: 'Ready',
+              claimable: true,
+              terminal: false,
+              allowedTransitionLaneIds: [terminalLaneId],
+            },
+            {
+              id: terminalLaneId,
+              name: 'Complete',
+              claimable: false,
+              terminal: true,
+              allowedTransitionLaneIds: [],
+            },
+          ],
+        },
+      ),
+    );
+    const lease = await claims.acquire(agent, { workItemId, leaseMs: 60_000 });
+    const before = await workItem();
+    const eventsBefore = (await history()).length;
+    const transaction = db.transaction?.bind(db);
+    if (!transaction || !before) throw new Error('Expected fixture state.');
+    const closeOut = (abort: boolean) =>
+      withTenant({ tenantId }, () =>
+        transaction(async (tx) => {
+          const scopedWorkflow = new WorkItemWorkflowService(
+            tx,
+            authorizeMove,
+            assertWorkItemClaimAllowsMove,
+          );
+          const scopedClaims = new WorkItemClaimsService({ db: tx, authorize });
+          await scopedWorkflow.move(
+            { tenantId, actorId: agent.userId },
+            {
+              workItemId,
+              expectedVersion: before.version,
+              laneId: terminalLaneId,
+              claimGeneration: lease.generation,
+              claimVersion: lease.version,
+            },
+          );
+          const released = await scopedClaims.release(agent, lease);
+          expect(released.state).toBe('released');
+          if (abort) throw new Error('abort enclosing write');
+        }),
+      );
+
+    await expect(closeOut(true)).rejects.toThrow('abort enclosing write');
+    expect((await workItem())?.version).toBe(before.version);
+    expect(await history()).toHaveLength(eventsBefore);
+    const placement = await db.query(
+      'SELECT lane_id FROM work_item_workflow_placements WHERE work_item_id = ?',
+      workItemId,
+    );
+    expect(String(placement.rows[0]?.lane_id)).toBe(laneId);
+    const kept = await withTenant({ tenantId }, async () =>
+      (await WorkItemClaimCollection.create({ db })).get(
+        { tenantId, workItemId },
+        { cache: false },
+      ),
+    );
+    expect(kept).toMatchObject({
+      state: 'active',
+      generation: lease.generation,
+      version: lease.version,
+    });
+
+    await expect(closeOut(false)).resolves.toBeUndefined();
+    expect((await workItem())?.version).toBe(before.version + 2);
+    expect((await history()).slice(-2).map((event) => event.type)).toEqual([
+      'workflow.moved',
+      'claim_released',
+    ]);
+  });
+
   it('rolls back the claim, assignment, item revision, and event when append fails', async () => {
     const { alice, groupId, workItemId } = fixture;
     const baseVersion = (await workItem())?.version ?? 0;

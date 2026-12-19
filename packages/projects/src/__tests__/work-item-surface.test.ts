@@ -180,7 +180,19 @@ it('mounts REST, MCP, CLI and browser registrations on one real claim lifecycle'
     .mockResolvedValueOnce(false)
     .mockResolvedValueOnce(true);
   const view = render(WorkItemTools, { client: browser, confirmWrite });
-  await vi.waitFor(() => expect(tools.size).toBe(5));
+  await vi.waitFor(() =>
+    expect(tools.size).toBe(Object.keys(WORK_ITEM_OPERATIONS).length),
+  );
+  await expect(browser.current({ workItemId })).resolves.toEqual({
+    claim: expect.objectContaining({
+      generation: claim.generation,
+      version: claim.version,
+      state: 'active',
+    }),
+  });
+  await expect(client(fixture.bob).current({ workItemId })).resolves.toEqual({
+    claim: null,
+  });
   const tool = tools.get(WORK_ITEM_OPERATIONS.release.tool);
   if (!tool) throw new Error('Expected registered release tool.');
   const fence = {
@@ -322,6 +334,33 @@ it('carries claim attribution through the surface and rejects oversized values',
   expect(released.claim.attribution).toMatchObject({
     runtime: 'Claude Code',
     reason: 'Done',
+  });
+});
+
+it('replays a claim sent again with the same request key', async () => {
+  const { agent, workItemId } = fixture;
+  const browser = client(agent);
+  const [{ version }] = (await browser.list({})).items;
+  const input = {
+    workItemId,
+    expectedVersion: version,
+    leaseMs: 60_000,
+    requestKey: 'lost-response',
+  };
+  const first = await browser.claim(input);
+  const again = await browser.claim(input);
+  expect(again.claim).toMatchObject({
+    generation: first.claim.generation,
+    version: first.claim.version,
+    state: 'active',
+  });
+  await browser.release({
+    workItemId,
+    generation: first.claim.generation,
+    version: first.claim.version,
+  });
+  await expect(browser.claim(input)).rejects.toMatchObject({
+    code: 'conflict',
   });
 });
 
