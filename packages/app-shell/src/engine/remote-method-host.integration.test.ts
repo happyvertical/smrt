@@ -8,7 +8,7 @@ import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { afterAll, afterEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   type Action,
   AUDIENCE,
@@ -395,14 +395,36 @@ describe('429 through a host', () => {
   );
 });
 
-describe('fairness across tenants', () => {
+// Eleven apps are eleven app workers (and, on PGlite, eleven databases): CPU
+// bound, and on a loaded CI shard they overran the test's own 60 s (#6090). They
+// are built together, in a hook with its own budget, so the test times only what
+// it proves. One test per describe: the file's afterEach closes what it opens.
+describe('fairness across tenants: stalled tenants', () => {
+  type Fleet = Awaited<ReturnType<typeof app>>;
+  let fake: FakeRunner;
+  let slots: MethodSlots;
+  let tenants: Fleet[];
+  let eleventh: Fleet;
+
+  beforeAll(async () => {
+    const r = await runner();
+    fake = r.fake;
+    slots = new MethodSlots({ total: 2, waitMs: 1500 });
+    const ex = r.executor({ slots, callTimeoutMs: 1500, totalMs: 4000 });
+    // Defining an app asks the runner to check its method; those checks share
+    // one small queue (2 running, 4 waiting), so build four apps at a time.
+    const all: Fleet[] = [];
+    for (let n = 0; n < 11; n += 4)
+      all.push(
+        ...(await Promise.all(
+          Array.from({ length: Math.min(4, 11 - n) }, () => app(ex)),
+        )),
+      );
+    eleventh = all.pop() as Fleet;
+    tenants = all;
+  }, 240_000);
+
   it('10 stalled tenants hold no worker call, and an 11th does records in normal time', async () => {
-    const { fake, executor } = await runner();
-    const slots = new MethodSlots({ total: 2, waitMs: 1500 });
-    const ex = executor({ slots, callTimeoutMs: 1500, totalMs: 4000 });
-    const tenants = [];
-    for (let i = 0; i < 10; i++) tenants.push(await app(ex));
-    const eleventh = await app(ex);
     const good = fake.script;
     fake.script = (s) => (s.path === '/v1/check' ? good(s, 0) : { hang: true });
     const stalled = tenants.map((t) => t.go().catch((e) => e));
@@ -435,7 +457,9 @@ describe('fairness across tenants', () => {
     for (const t of tenants) expect(await t.rows()).toHaveLength(0);
     expect(slots.stats).toEqual({ inFlight: 0, waiting: 0 });
   }, 60_000);
+});
 
+describe('fairness across tenants', () => {
   it('a tenant holds one slot: its second run waits, another tenant goes first', async () => {
     const { fake, executor } = await runner();
     const slots = new MethodSlots({ total: 2, perTenant: 1, waitMs: 5000 });
