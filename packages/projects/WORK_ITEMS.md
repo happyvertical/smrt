@@ -64,6 +64,48 @@ authenticated MCP client using `runWorkItemCommand` from
 `work-items` command, for example `claim --work-item-id <uuid> --expected-version 3`.
 The CLI and registry exports are safe to use without loading server models.
 
+## Change a native item
+
+`WorkItemCommandService` owns the versioned verbs on a native item. Construct it
+with the database and a host `authorize({ caller, operation, workItem, db })`
+callback, where `operation` is `update`, `comment`, `assign`, `close` or
+`reopen`, and call it under the authenticated tenant with a `WorkItemCaller`.
+
+| Verb | Input beyond `workItemId` | Event |
+| --- | --- | --- |
+| `update` | `expectedVersion`; any of `title`, `body`, `priority`, `neededBy` (or `null`), `addLabels`, `removeLabels` | `updated`, with the changed fields (a body change is flagged, not copied) |
+| `comment` | `body`; optional `expectedVersion` | `commented`, with the comment ID |
+| `assign` | `expectedVersion`, `target` (person, group or `null`) | `assignment_changed`, written by `WorkItemClaimsService.assign` |
+| `close`, `reopen` | `expectedVersion`; claim fence and `reason` optional | `closed` or `reopened` |
+
+Each verb checks `expectedVersion` with `WorkItemCollection.getForMutation`,
+advances the version once, calls the host authorizer on the same transaction
+after the item lock, and appends one event. A stale version or missing item
+fails with `WorkItemCommandError` code `conflict`, a refusal with
+`WorkItemAccessDenied`, and malformed input with `TypeError`, before anything
+is written. An optional `requestKey` makes a verb idempotent like `create`: a
+repeat with the same input returns the first result without writing, and the
+key reused for other input fails with `WorkItemRequestConflict`. A
+repository-backed item fails with code `unavailable`, because its provider owns
+its content. `assign` needs the caller ID to be the acting user's UUID and,
+like the claims service, refuses while a claim is live.
+
+`close` and `reopen` set `state` only; they do not move the workflow lane or end
+a claim. While a claim is live, only its holder can close with the current
+`claimGeneration` and `claimVersion`. An ended or expired claim needs no fence,
+so an agent can release and then close. To finish an item atomically, run the
+steps on one transaction, constructing every service on that transaction
+handle: `WorkItemWorkflowService.move` to a terminal lane with the fence, then
+`close` with the same fence, then `WorkItemClaimsService.release` (or `revoke`
+for an administrator) with it. The fence stays valid across those steps
+because they change the item version, not the claim. Pass each step the
+version the previous one returned. The services reuse the caller's
+transaction, so any failure rolls back all three when the caller propagates
+the error.
+
+The service mounts no REST, MCP or CLI routes, like the create and workflow
+services. Hosts expose the verbs through their authenticated surfaces.
+
 ## Human-readable keys
 
 Give a project a `workItemKeyPrefix` such as `WORK` (2 to 16 capitals or
