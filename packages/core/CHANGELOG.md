@@ -1,5 +1,16 @@
 # @happyvertical/smrt-core
 
+## 0.79.5
+
+### Patch Changes
+
+- ### Bug Fixes
+  
+  - let the launch smoke wait out a slow first health answer (#6365) (smrt-desktop)
+- @happyvertical/smrt-config@0.79.5
+  - @happyvertical/smrt-scanner@0.79.5
+  - @happyvertical/smrt-types@0.79.5
+
 ## 0.79.4
 
 ### Patch Changes
