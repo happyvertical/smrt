@@ -38,6 +38,7 @@ type DatabaseInterface = Awaited<ReturnType<typeof getDatabase>>;
 export async function requireExistingOwnedPerson(
   db: DatabaseInterface,
   userId: string,
+  lock = true,
 ): Promise<Profile> {
   return withSystemContext(async () => {
     const unavailable = () =>
@@ -45,7 +46,7 @@ export async function requireExistingOwnedPerson(
         'email_mismatch',
         'Owned Person identity is unavailable',
       );
-    if (isPostgresDatabase(db))
+    if (lock && isPostgresDatabase(db))
       await db.query('SELECT id FROM users WHERE id = ? FOR UPDATE', userId);
     const users = await UserCollection.create({ db });
     const user = await users.get({ id: userId }, { cache: false });
@@ -63,7 +64,7 @@ export async function requireExistingOwnedPerson(
       limit: 2,
     });
     if (owners.length !== 1 || owners[0].id !== userId) throw unavailable();
-    if (isPostgresDatabase(db))
+    if (lock && isPostgresDatabase(db))
       await db.query(
         'SELECT id FROM profiles WHERE id = ? FOR UPDATE',
         user.profileId,
@@ -88,7 +89,7 @@ export async function requireExistingOwnedPerson(
     if (profile.tenantId == null) {
       return profiles.requireCanonicalGlobalPerson(user.profileId, user.email);
     }
-    if (isPostgresDatabase(db))
+    if (lock && isPostgresDatabase(db))
       await db.query(
         'SELECT id FROM memberships WHERE user_id = ? AND tenant_id = ? FOR UPDATE',
         userId,

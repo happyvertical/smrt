@@ -61,6 +61,7 @@ export {
 } from './Permission.js';
 // Per-person PIN on an enrolled device (#3276)
 export { UsersPinCredential } from './PinCredential.js';
+export { UsersRecipientActionLink } from './RecipientActionLink.js';
 export {
   ResourceGrant,
   type ResourceGrantEffect,
