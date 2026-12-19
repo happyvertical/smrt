@@ -381,7 +381,7 @@ function parseArgs(argv) {
   return options;
 }
 
-function get(origin, path, headers = {}) {
+function get(origin, path, headers = {}, timeout = 10_000) {
   return new Promise((resolveGet, rejectGet) => {
     const url = new URL(path, origin);
     const request = http.request(
@@ -391,7 +391,7 @@ function get(origin, path, headers = {}) {
         path: `${url.pathname}${url.search}`,
         method: 'GET',
         headers: { host: url.host, ...headers },
-        timeout: 10_000,
+        timeout,
       },
       (response) => {
         const chunks = [];
@@ -989,7 +989,16 @@ async function main() {
     }, options.timeoutMs, 'the sidecar to report ready in the wrapper log');
     console.log('sidecar ready on the loopback origin');
 
-    const health = await get(origin, manifest.healthRoute);
+    // The first health answer can be slow on a cold Windows runner (the app
+    // runtime inspects custody through PowerShell on a request), after the
+    // wrapper's own probe already saw it: retry with a longer per-request
+    // timeout until the smoke's own deadline instead of failing on one 10 s read.
+    const health = await waitFor(
+      () => get(origin, manifest.healthRoute, {}, 60_000).catch(() => undefined),
+      options.timeoutMs,
+      'the health route to answer',
+      500,
+    );
     if (health.status !== 200) throw new Error(`health answered ${health.status}`);
     console.log('health: 200 from the companion');
     const workerLines = await verifyWorkerMode({
