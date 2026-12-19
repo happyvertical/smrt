@@ -921,6 +921,33 @@ describe.each([
     });
   });
 
+  it('passes the requested lease to the host authorizer', async () => {
+    const { agent, workItemId } = fixture;
+    authorize.mockImplementation(
+      ({ operation, leaseMs }) =>
+        !(operation === 'acquire' || operation === 'heartbeat') ||
+        (leaseMs ?? 0) <= 60_000,
+    );
+    await expect(
+      claims.acquire(agent, { workItemId, leaseMs: 120_000 }),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    expect(authorize).toHaveBeenLastCalledWith(
+      expect.objectContaining({ operation: 'acquire', leaseMs: 120_000 }),
+    );
+    await expect(
+      claims.acquire(agent, { workItemId, leaseMs: 0 }),
+    ).rejects.toMatchObject({ code: 'invalid_input' });
+    const lease = await claims.acquire(agent, { workItemId, leaseMs: 60_000 });
+    await expect(
+      claims.heartbeat(agent, { ...lease, leaseMs: 90_000 }),
+    ).rejects.toMatchObject({ code: 'forbidden' });
+    expect(authorize).toHaveBeenLastCalledWith(
+      expect.objectContaining({ operation: 'heartbeat', leaseMs: 90_000 }),
+    );
+    await claims.release(agent, lease);
+    expect(authorize.mock.lastCall?.[0]).not.toHaveProperty('leaseMs');
+  });
+
   it('reuses a caller transaction so release and move roll back with it', async () => {
     const { alice, agent, tenantId, workItemId, workflowId, laneId } = fixture;
     const terminalLaneId = randomUUID();

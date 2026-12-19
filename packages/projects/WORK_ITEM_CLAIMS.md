@@ -10,7 +10,10 @@ because the one active membership in the item tenant is what admits them; the
 same user without that membership is refused, as is a retired or inactive user.
 A person assignment also requires the profile to resolve to exactly the acting user.
 A service principal still needs a profile in the item tenant. Group membership joins on the authenticated user's ID. Credential custody and
-runtime scheduling live in the host.
+runtime scheduling live in the host. For an `acquire` or `heartbeat` that
+requests a lease, the authorizer also receives `leaseMs`, already checked to be
+1 ms to 24 hours, so a host can refuse a lease longer than the credential
+allows. Other calls, and the advisory queue check, carry no `leaseMs`.
 
 An assignment can target one active person profile, one same-tenant group, or
 nobody. The latter permits any eligible tenant principal whose host authorizer

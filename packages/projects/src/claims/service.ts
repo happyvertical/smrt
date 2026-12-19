@@ -64,6 +64,13 @@ export interface WorkItemClaimsOptions {
     operation: WorkItemClaimOperation;
     workItem: WorkItem;
     db: DatabaseInterface;
+    /**
+     * The lease an `acquire` or `heartbeat` requests, already checked to be
+     * 1 to 86400000 milliseconds, so a host can refuse a lease longer than
+     * the credential allows. Absent when no lease was requested, for every
+     * other operation and for the advisory `isClaimable` check.
+     */
+    leaseMs?: number;
   }): boolean | Promise<boolean>;
 }
 
@@ -475,77 +482,87 @@ export class WorkItemClaimsService {
   }
 
   /** Claim a lane item as a human, or lease it as a tenant service principal. */
-  acquire(
+  async acquire(
     actor: WorkItemClaimActor,
     input: ItemTarget & { attribution?: WorkItemClaimAttribution } & {
       leaseMs?: number;
     },
   ): Promise<WorkItemClaim> {
     const requestedLeaseMs = input?.leaseMs;
-    return this.mutate(actor, input, 'acquire', async (ctx) => {
-      const { db, item, principal, claim, workItemId } = ctx;
-      if (!ctx.lane?.claimable)
-        throw new WorkItemClaimError(
-          'unavailable',
-          'Work item is not in a claimable lane.',
-        );
-      if (!(await isEligible(db, ctx.actor, principal, workItemId, true)))
-        throw new WorkItemClaimError(
-          'forbidden',
-          'Actor is outside the current assignment.',
-        );
-      const leaseMs =
-        principal.kind === 'agent' ? leaseLength(requestedLeaseMs) : null;
-      if (principal.kind === 'human' && requestedLeaseMs !== undefined)
-        throw new WorkItemClaimError(
-          'invalid_input',
-          'Human claims do not take a lease.',
-        );
-      const now = await executorTimeMs(db);
-      if (active(claim, now))
-        throw new WorkItemClaimError('conflict', 'Work item has a live claim.');
+    if (requestedLeaseMs !== undefined) leaseLength(requestedLeaseMs);
+    return this.mutate(
+      actor,
+      input,
+      'acquire',
+      async (ctx) => {
+        const { db, item, principal, claim, workItemId } = ctx;
+        if (!ctx.lane?.claimable)
+          throw new WorkItemClaimError(
+            'unavailable',
+            'Work item is not in a claimable lane.',
+          );
+        if (!(await isEligible(db, ctx.actor, principal, workItemId, true)))
+          throw new WorkItemClaimError(
+            'forbidden',
+            'Actor is outside the current assignment.',
+          );
+        const leaseMs =
+          principal.kind === 'agent' ? leaseLength(requestedLeaseMs) : null;
+        if (principal.kind === 'human' && requestedLeaseMs !== undefined)
+          throw new WorkItemClaimError(
+            'invalid_input',
+            'Human claims do not take a lease.',
+          );
+        const now = await executorTimeMs(db);
+        if (active(claim, now))
+          throw new WorkItemClaimError(
+            'conflict',
+            'Work item has a live claim.',
+          );
 
-      const previous = claim ? claimSnapshot(claim) : null;
-      const next =
-        claim ??
-        (await ctx.claims.prepare({
+        const previous = claim ? claimSnapshot(claim) : null;
+        const next =
+          claim ??
+          (await ctx.claims.prepare({
+            tenantId: ctx.actor.tenantId,
+            workItemId,
+          }));
+        Object.assign(next, {
           tenantId: ctx.actor.tenantId,
           workItemId,
-        }));
-      Object.assign(next, {
-        tenantId: ctx.actor.tenantId,
-        workItemId,
-        holderUserId: principal.userId,
-        holderProfileId: principal.profileId,
-        kind: principal.kind,
-        state: 'active',
-        generation: item.version,
-        version: item.version,
-        expiresAtMs: leaseMs === null ? null : now + leaseMs,
-      });
-      // A new claim starts from its own attribution, not the previous holder's.
-      for (const key of ATTRIBUTION_KEYS)
-        next[key] = ctx.attribution[key] ?? null;
-      await saveClaimRecord(next);
-      await this.append(ctx, 'claim_acquired', {
-        claim: claimSnapshot(next),
-        expiredClaim:
-          previous?.state === 'active'
-            ? { ...previous, state: 'expired' }
-            : null,
-      });
-      return next;
-    });
+          holderUserId: principal.userId,
+          holderProfileId: principal.profileId,
+          kind: principal.kind,
+          state: 'active',
+          generation: item.version,
+          version: item.version,
+          expiresAtMs: leaseMs === null ? null : now + leaseMs,
+        });
+        // A new claim starts from its own attribution, not the previous holder's.
+        for (const key of ATTRIBUTION_KEYS)
+          next[key] = ctx.attribution[key] ?? null;
+        await saveClaimRecord(next);
+        await this.append(ctx, 'claim_acquired', {
+          claim: claimSnapshot(next),
+          expiredClaim:
+            previous?.state === 'active'
+              ? { ...previous, state: 'expired' }
+              : null,
+        });
+        return next;
+      },
+      requestedLeaseMs,
+    );
   }
 
   /** Renew a live agent lease and issue a new version for the same generation. */
-  heartbeat(
+  async heartbeat(
     actor: WorkItemClaimActor,
     input: WorkItemClaimFence & { attribution?: WorkItemClaimAttribution } & {
       leaseMs: number;
     },
   ): Promise<WorkItemClaim> {
-    const requestedLeaseMs = input?.leaseMs;
+    const requestedLeaseMs = leaseLength(input?.leaseMs);
     return this.changeClaim(
       actor,
       input,
@@ -575,6 +592,7 @@ export class WorkItemClaimsService {
         });
         return claim;
       },
+      requestedLeaseMs,
     );
   }
 
@@ -617,6 +635,7 @@ export class WorkItemClaimsService {
       claim: WorkItemClaim,
       now: number,
     ) => Promise<WorkItemClaim>,
+    leaseMs?: number,
   ): Promise<WorkItemClaim> {
     const { generation, version } = input ?? {};
     if (
@@ -626,30 +645,36 @@ export class WorkItemClaimsService {
       version < generation
     )
       throw new WorkItemClaimError('invalid_input', 'Invalid claim fence.');
-    return this.mutate(actor, input, operation, async (ctx) => {
-      const { claim, principal } = ctx;
-      if (
-        claim?.state !== 'active' ||
-        claim.generation !== generation ||
-        claim.version !== version
-      )
-        throw new WorkItemClaimError(
-          'conflict',
-          'Work item claim has changed.',
-        );
+    return this.mutate(
+      actor,
+      input,
+      operation,
+      async (ctx) => {
+        const { claim, principal } = ctx;
+        if (
+          claim?.state !== 'active' ||
+          claim.generation !== generation ||
+          claim.version !== version
+        )
+          throw new WorkItemClaimError(
+            'conflict',
+            'Work item claim has changed.',
+          );
 
-      if (operation === 'heartbeat' || operation === 'release')
-        await assertClaimHolder(ctx.db, ctx.actor, principal, claim);
-      // Group membership may have been locked only after the initial clock sample.
-      const now = await executorTimeMs(ctx.db);
-      const timedOut = expired(claim, now);
-      if ((operation === 'expire') !== timedOut)
-        throw new WorkItemClaimError(
-          'conflict',
-          timedOut ? 'Agent lease expired.' : 'Work item claim is live.',
-        );
-      return change(ctx, claim, now);
-    });
+        if (operation === 'heartbeat' || operation === 'release')
+          await assertClaimHolder(ctx.db, ctx.actor, principal, claim);
+        // Group membership may have been locked only after the initial clock sample.
+        const now = await executorTimeMs(ctx.db);
+        const timedOut = expired(claim, now);
+        if ((operation === 'expire') !== timedOut)
+          throw new WorkItemClaimError(
+            'conflict',
+            timedOut ? 'Agent lease expired.' : 'Work item claim is live.',
+          );
+        return change(ctx, claim, now);
+      },
+      leaseMs,
+    );
   }
 
   private async finish(
@@ -689,6 +714,7 @@ export class WorkItemClaimsService {
     target: ItemTarget,
     operation: WorkItemClaimOperation,
     write: (ctx: ClaimMutation) => Promise<T>,
+    leaseMs?: number,
   ): Promise<T> {
     assertInput(actor, target);
     const attribution = readAttribution(target.attribution);
@@ -731,6 +757,7 @@ export class WorkItemClaimsService {
           operation,
           workItem: item,
           db: tx,
+          ...(leaseMs !== undefined && { leaseMs }),
         })) !== true
       )
         throw new WorkItemClaimError(
