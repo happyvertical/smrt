@@ -1,6 +1,7 @@
 import {
   isDatabaseTransactionActive,
   isEmbeddedDatabase,
+  usesPostgresDialect,
   withEmbeddedWriteTransaction,
 } from '@happyvertical/smrt-core';
 import {
@@ -482,6 +483,16 @@ export class WorkItemCommandService {
     workItemId: string,
     expectedVersion: number | undefined,
   ): Promise<WorkItem> {
+    // Without an expected version the caller accepts any current version, so
+    // a concurrent writer must not turn the version check into a conflict.
+    // Lock the row first so the read below sees the latest committed version.
+    // Embedded engines already serialize writers.
+    if (expectedVersion === undefined && usesPostgresDialect(tx))
+      await tx.query(
+        'SELECT id FROM work_items WHERE id = ? AND tenant_id = ? FOR UPDATE',
+        workItemId,
+        caller.tenantId,
+      );
     const items = await WorkItemCollection.create({ db: tx });
     const item = await items.getForMutation({
       tenantId: caller.tenantId,
