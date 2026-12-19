@@ -16,6 +16,11 @@ import { WorkItemCollection } from '../collections/WorkItems.js';
 import type { WorkItem } from '../models/WorkItem.js';
 import { WorkItemEventCollection } from '../models/WorkItemEvent.js';
 import {
+  applyWorkItemRequest,
+  boundedString,
+  WorkItemRequestConflict,
+} from '../work-items/requests.js';
+import {
   assertWorkItemWorkflowCurrent,
   type LockedWorkItemWorkflow,
   lockWorkItemWorkflow,
@@ -51,6 +56,7 @@ export type WorkItemAssignmentTarget =
 export type WorkItemClaimOperation =
   | 'assign'
   | 'acquire'
+  | 'current'
   | 'heartbeat'
   | 'release'
   | 'expire'
@@ -242,6 +248,32 @@ function active(claim: WorkItemClaim | null, now: number): boolean {
   return !!claim && claim.state === 'active' && !expired(claim, now);
 }
 
+/**
+ * The item's claim if it is active and, for an agent lease, unexpired under
+ * the executor clock; otherwise null. Read it on the transaction that will act
+ * on the answer, after the canonical item lock.
+ */
+export async function readLiveWorkItemClaim(
+  db: DatabaseInterface,
+  tenantId: string,
+  workItemId: string,
+): Promise<WorkItemClaim | null> {
+  assertClaimDatabase(db);
+  assertTenantReadAllowed(tenantId, 'Work item claims');
+  const claims = await WorkItemClaimCollection.create({ db });
+  const claim = await claims.get({ tenantId, workItemId }, { cache: false });
+  return claim && active(claim, await executorTimeMs(db)) ? claim : null;
+}
+
+/** Whether a live claim belongs to exactly this principal. */
+function heldBy(claim: WorkItemClaim, principal: ClaimPrincipal): boolean {
+  return (
+    claim.holderUserId === principal.userId &&
+    claim.holderProfileId === principal.profileId &&
+    claim.kind === principal.kind
+  );
+}
+
 function claimSnapshot(claim: WorkItemClaim) {
   return {
     holderUserId: claim.holderUserId,
@@ -412,6 +444,50 @@ export class WorkItemClaimsService {
     });
   }
 
+  /**
+   * The actor's own live claim on the item, with its generation, version,
+   * lease deadline and attribution, so a holder that lost a response can
+   * continue. Returns null when the item has no live claim or another
+   * principal holds it; another holder's claim is never revealed.
+   */
+  async current(
+    actor: WorkItemClaimActor,
+    workItemId: string,
+  ): Promise<WorkItemClaim | null> {
+    assertInput(actor, { workItemId });
+    workItemId = workItemId.toLowerCase();
+    actor = Object.freeze({
+      tenantId: actor.tenantId.toLowerCase(),
+      userId: actor.userId.toLowerCase(),
+    });
+    const { db, authorize } = this.options;
+    assertTenantReadAllowed(actor.tenantId, 'Work item claims');
+    return withTenant({ tenantId: actor.tenantId }, async () => {
+      const items = await WorkItemCollection.create({ db });
+      const item = await items.get(
+        { tenantId: actor.tenantId, id: workItemId },
+        { cache: false },
+      );
+      if (!item) return null;
+      const principal = await readClaimPrincipal(db, actor, false);
+      if (
+        !principal ||
+        (await authorize({
+          actor,
+          operation: 'current',
+          workItem: item,
+          db,
+        })) !== true
+      )
+        throw new WorkItemClaimError(
+          'forbidden',
+          'Actor may not read work item claims.',
+        );
+      const claim = await readLiveWorkItemClaim(db, actor.tenantId, workItemId);
+      return claim && heldBy(claim, principal) ? claim : null;
+    });
+  }
+
   /** Set or clear the assignment. A live holder must first release or be revoked. */
   assign(
     actor: WorkItemClaimActor,
@@ -486,10 +562,18 @@ export class WorkItemClaimsService {
     actor: WorkItemClaimActor,
     input: ItemTarget & { attribution?: WorkItemClaimAttribution } & {
       leaseMs?: number;
+      /**
+       * Caller-owned key that makes the acquisition replayable. Repeating it
+       * with the same item, expected version and lease returns the claim it
+       * acquired while that claim is still live and held by the actor.
+       */
+      requestKey?: string;
     },
   ): Promise<WorkItemClaim> {
     const requestedLeaseMs = input?.leaseMs;
     if (requestedLeaseMs !== undefined) leaseLength(requestedLeaseMs);
+    if (input?.requestKey !== undefined)
+      return this.acquireOnce(actor, input, input.requestKey);
     return this.mutate(
       actor,
       input,
@@ -553,6 +637,97 @@ export class WorkItemClaimsService {
       },
       requestedLeaseMs,
     );
+  }
+
+  private async acquireOnce(
+    actor: WorkItemClaimActor,
+    input: ItemTarget & { attribution?: WorkItemClaimAttribution } & {
+      leaseMs?: number;
+    },
+    requestKey: string,
+  ): Promise<WorkItemClaim> {
+    assertInput(actor, input);
+    if (!boundedString(requestKey, 256))
+      throw new WorkItemClaimError('invalid_input', 'Invalid request key.');
+    const scope = Object.freeze({
+      tenantId: actor.tenantId.toLowerCase(),
+      userId: actor.userId.toLowerCase(),
+    });
+    const workItemId = input.workItemId.toLowerCase();
+    const { db, authorize } = this.options;
+    let claim: WorkItemClaim | null = null;
+    try {
+      await applyWorkItemRequest(
+        db,
+        { tenantId: scope.tenantId, callerId: scope.userId },
+        'claim',
+        requestKey,
+        {
+          workItemId,
+          expectedVersion: input.expectedVersion ?? null,
+          leaseMs: input.leaseMs ?? null,
+        },
+        async (tx) => {
+          // The request lock is held; the nested acquire reuses this transaction.
+          claim = await new WorkItemClaimsService({
+            ...this.options,
+            db: tx,
+          }).acquire(scope, {
+            workItemId,
+            expectedVersion: input.expectedVersion,
+            leaseMs: input.leaseMs,
+            attribution: input.attribution,
+          });
+          return { workItemId, generation: claim.generation };
+        },
+        async (tx, receipt) => {
+          // Replay reads the claim; it never advances the item version.
+          const items = await WorkItemCollection.create({ db: tx });
+          const item = await items.get(
+            { tenantId: scope.tenantId, id: workItemId },
+            { cache: false },
+          );
+          const principal = await readClaimPrincipal(tx, scope, true);
+          if (
+            !item ||
+            !principal ||
+            (await authorize({
+              actor: scope,
+              operation: 'acquire',
+              workItem: item,
+              db: tx,
+              ...(input.leaseMs !== undefined && { leaseMs: input.leaseMs }),
+            })) !== true
+          )
+            throw new WorkItemClaimError(
+              'forbidden',
+              'Actor may not modify work item claims.',
+            );
+          const live = await readLiveWorkItemClaim(
+            tx,
+            scope.tenantId,
+            workItemId,
+          );
+          if (
+            !live ||
+            !heldBy(live, principal) ||
+            live.generation !== receipt.generation
+          )
+            throw new WorkItemClaimError(
+              'conflict',
+              'The claim acquired with this request key has ended.',
+            );
+          claim = live;
+          return receipt;
+        },
+      );
+    } catch (error) {
+      if (error instanceof WorkItemRequestConflict)
+        throw new WorkItemClaimError('conflict', error.message);
+      throw error;
+    }
+    if (!claim) throw new Error('The claim request returned no claim.');
+    return claim;
   }
 
   /** Renew a live agent lease and issue a new version for the same generation. */

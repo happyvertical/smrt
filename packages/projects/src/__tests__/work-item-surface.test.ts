@@ -180,7 +180,19 @@ it('mounts REST, MCP, CLI and browser registrations on one real claim lifecycle'
     .mockResolvedValueOnce(false)
     .mockResolvedValueOnce(true);
   const view = render(WorkItemTools, { client: browser, confirmWrite });
-  await vi.waitFor(() => expect(tools.size).toBe(5));
+  await vi.waitFor(() =>
+    expect(tools.size).toBe(Object.keys(WORK_ITEM_OPERATIONS).length),
+  );
+  await expect(browser.current({ workItemId })).resolves.toEqual({
+    claim: expect.objectContaining({
+      generation: claim.generation,
+      version: claim.version,
+      state: 'active',
+    }),
+  });
+  await expect(client(fixture.bob).current({ workItemId })).resolves.toEqual({
+    claim: null,
+  });
   const tool = tools.get(WORK_ITEM_OPERATIONS.release.tool);
   if (!tool) throw new Error('Expected registered release tool.');
   const fence = {

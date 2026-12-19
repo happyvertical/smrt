@@ -131,6 +131,10 @@ export function createWorkItemSurface(options: WorkItemSurfaceOptions) {
         await options.claims.acquire(actor, withAttribution(input)),
       ),
     }),
+    current: async (actor, { workItemId }) => {
+      const claim = await options.claims.current(actor, workItemId);
+      return { claim: claim && receipt(claim) };
+    },
     heartbeat: async (actor, input) => ({
       claim: receipt(
         await options.claims.heartbeat(actor, withAttribution(input)),

@@ -36,6 +36,17 @@ claim, including a durable claim left by an inactive holder. A live claim
 blocks reassignment until release or revocation. The event type distinguishes
 holder release, administrative revocation, and lease expiry.
 
+## Reading and replaying a claim
+
+`current(actor, workItemId)` returns the actor's own live claim, or `null` when
+the item has no live claim or another principal holds it. The host authorizer
+sees it as the `current` operation. `acquire` takes an optional `requestKey`;
+the receipt is a `WorkItemRequest` row scoped to the tenant, the acting user
+and the key. A repeat with the same input returns the current row of the claim
+it acquired while that claim is live and held by the actor, without advancing
+the item version. `readLiveWorkItemClaim(tx, tenantId, workItemId)` gives host
+code the same liveness test (active and unexpired under the executor clock).
+
 ## Composing with a caller transaction
 
 Construct the service with a transaction handle (`{ db: tx }`) to run a claim

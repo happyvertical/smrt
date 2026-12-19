@@ -921,6 +921,80 @@ describe.each([
     });
   });
 
+  it('lets only the holder read its own live claim', async () => {
+    const { alice, bob, agent, workItemId } = fixture;
+    await expect(claims.current(agent, workItemId)).resolves.toBeNull();
+    const lease = await claims.acquire(agent, {
+      workItemId,
+      leaseMs: 60_000,
+      attribution: { runtime: 'Claude Code', branch: 'feat/x' },
+    });
+    const own = await claims.current(agent, workItemId);
+    expect(own).toMatchObject({
+      generation: lease.generation,
+      version: lease.version,
+      expiresAtMs: lease.expiresAtMs,
+      runtime: 'Claude Code',
+      branch: 'feat/x',
+    });
+    await expect(claims.current(bob, workItemId)).resolves.toBeNull();
+    expect(authorize).toHaveBeenLastCalledWith(
+      expect.objectContaining({ operation: 'current' }),
+    );
+    authorize.mockReturnValueOnce(false);
+    await expect(claims.current(agent, workItemId)).rejects.toMatchObject({
+      code: 'forbidden',
+    });
+    await timeout();
+    await expect(claims.current(agent, workItemId)).resolves.toBeNull();
+    await expect(claims.current(alice, randomUUID())).resolves.toBeNull();
+  });
+
+  it('replays a lost acquisition by request key to the same holder', async () => {
+    const { bob, agent, workItemId } = fixture;
+    const expectedVersion = (await workItem())?.version ?? 0;
+    const input = {
+      workItemId,
+      expectedVersion,
+      leaseMs: 60_000,
+      requestKey: 'agent-run-1',
+    };
+    const first = await claims.acquire(agent, input);
+    const afterFirst = await workItem();
+    const eventsAfterFirst = (await history()).length;
+    const replayed = await claims.acquire(agent, input);
+    expect(replayed).toMatchObject({
+      generation: first.generation,
+      version: first.version,
+      state: 'active',
+    });
+    expect((await workItem())?.version).toBe(afterFirst?.version);
+    expect(await history()).toHaveLength(eventsAfterFirst);
+
+    const renewed = await claims.heartbeat(agent, {
+      ...first,
+      leaseMs: 90_000,
+    });
+    await expect(claims.acquire(agent, input)).resolves.toMatchObject({
+      generation: first.generation,
+      version: renewed.version,
+    });
+    await expect(
+      claims.acquire(agent, { ...input, leaseMs: 30_000 }),
+    ).rejects.toMatchObject({ code: 'conflict' });
+    await expect(
+      claims.acquire(bob, { ...input, leaseMs: undefined }),
+    ).rejects.toMatchObject({ code: 'conflict' });
+
+    await claims.release(agent, renewed);
+    await expect(claims.acquire(agent, input)).rejects.toMatchObject({
+      code: 'conflict',
+    });
+    await expect(
+      claims.acquire(agent, { ...input, requestKey: '' }),
+    ).rejects.toMatchObject({ code: 'invalid_input' });
+  });
+
   it('passes the requested lease to the host authorizer', async () => {
     const { agent, workItemId } = fixture;
     authorize.mockImplementation(

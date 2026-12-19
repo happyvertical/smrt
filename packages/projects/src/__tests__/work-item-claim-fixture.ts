@@ -34,6 +34,8 @@ export const workItemClaimFixtureClasses = [
   '@happyvertical/smrt-profiles:ProfileType',
   '@happyvertical/smrt-projects:WorkItem',
   '@happyvertical/smrt-projects:WorkItemEvent',
+  '@happyvertical/smrt-projects:WorkItemRequest',
+  '@happyvertical/smrt-projects:Comment',
   '@happyvertical/smrt-projects:WorkItemClaim',
   '@happyvertical/smrt-projects:WorkItemAssignment',
   '@happyvertical/smrt-projects:Workflow',

@@ -37,12 +37,24 @@ CSRF checks in the host when the route accepts cookies.
 | List claimable work | `POST /work-items/list` | `list` | `work_items_list` |
 | Find by key | `POST /work-items/get` | `get` | `work_items_get` |
 | Claim | `POST /work-items/claim` | `claim` | `work_items_claim` |
+| Read own claim | `POST /work-items/current` | `current` | `work_items_current` |
 | Renew agent lease | `POST /work-items/heartbeat` | `heartbeat` | `work_items_heartbeat` |
 | Release | `POST /work-items/release` | `release` | `work_items_release` |
 
 The queue sends its displayed item version with a claim. Renewing or releasing
 a claim requires the returned generation and current claim version. A human
 claim has no lease TTL.
+
+A claimed item leaves the queue, so a holder that loses a response reads its
+fence back with `current`: it returns the caller's own live claim (generation,
+version, `expiresAtMs` and attribution), or `null` when the caller holds none.
+Another holder's claim is never revealed. A claim can also carry a
+caller-owned `requestKey` (up to 256 characters). Repeating the claim with the
+same key, item, expected version and lease returns the claim it acquired,
+without a new version or event, while that claim is live and held by the
+caller; once it has ended, the replay fails with `conflict`. Reusing a key for
+different input also fails with `conflict`. Hosts grant
+`projects.work-items.current` like the other operation permissions.
 
 Register `surface.mcpTools(resolveActor)` using the host's
 `toMcpWorkflowTool`, apply `surface.toolScopes()`, and configure the host MCP
