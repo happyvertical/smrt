@@ -33,6 +33,19 @@ claim, including a durable claim left by an inactive holder. A live claim
 blocks reassignment until release or revocation. The event type distinguishes
 holder release, administrative revocation, and lease expiry.
 
+## Composing with a caller transaction
+
+Construct the service with a transaction handle (`{ db: tx }`) to run a claim
+verb inside a larger write, as `WorkItemCreateService` and
+`WorkItemWorkflowService` do. The service then reuses that transaction instead
+of opening its own, so the caller owns commit and rollback and must propagate
+service errors for its transaction to roll back. A host can, for example, move
+an item into a terminal lane with the claim fence and release the same claim in
+one transaction; a later failure rolls back both. Never construct a service on
+the root database while holding a transaction: on PostgreSQL that uses a
+second connection that cannot see the uncommitted rows and can wait on the
+caller's own locks.
+
 ## Attribution
 
 `acquire`, `heartbeat`, `release`, `expire` and `revoke` take an optional

@@ -20,6 +20,7 @@ import {
   type LockedWorkItemWorkflow,
   lockWorkItemWorkflow,
   readWorkItemWorkflow,
+  workflowTransactionActive,
 } from '../workflows/locking.js';
 import {
   belongsToTenantGroup,
@@ -699,61 +700,66 @@ export class WorkItemClaimsService {
     const { expectedVersion } = target;
     assertTenantReadAllowed(scope.tenantId, 'Work item claims');
     const { db, authorize } = this.options;
-    return withTenant({ tenantId: scope.tenantId }, () =>
-      withEmbeddedWriteTransaction(db, isEmbeddedDatabase(db), async (tx) => {
-        const placement = await lockWorkItemWorkflow(
-          tx,
-          scope.tenantId,
-          workItemId,
+    const operate = async (tx: DatabaseInterface): Promise<T> => {
+      const placement = await lockWorkItemWorkflow(
+        tx,
+        scope.tenantId,
+        workItemId,
+      );
+      const items = await WorkItemCollection.create({ db: tx });
+      const item = await items.getForMutation({
+        tenantId: scope.tenantId,
+        id: workItemId,
+        expectedVersion,
+      });
+      if (!item)
+        throw new WorkItemClaimError(
+          'conflict',
+          'Work item is unavailable or has changed.',
         );
-        const items = await WorkItemCollection.create({ db: tx });
-        const item = await items.getForMutation({
-          tenantId: scope.tenantId,
-          id: workItemId,
-          expectedVersion,
-        });
-        if (!item)
-          throw new WorkItemClaimError(
-            'conflict',
-            'Work item is unavailable or has changed.',
-          );
-        await assertWorkItemWorkflowCurrent(
-          tx,
-          scope.tenantId,
-          workItemId,
-          placement,
-        );
-        const principal = await readClaimPrincipal(tx, scope, true);
-        if (
-          !principal ||
-          (await authorize({
-            actor: scope,
-            operation,
-            workItem: item,
-            db: tx,
-          })) !== true
-        )
-          throw new WorkItemClaimError(
-            'forbidden',
-            'Actor may not modify work item claims.',
-          );
-        const claims = await WorkItemClaimCollection.create({ db: tx });
-        const claim = await claims.get(
-          { tenantId: scope.tenantId, workItemId },
-          { cache: false },
-        );
-        return write({
-          workItemId,
-          db: tx,
-          item,
+      await assertWorkItemWorkflowCurrent(
+        tx,
+        scope.tenantId,
+        workItemId,
+        placement,
+      );
+      const principal = await readClaimPrincipal(tx, scope, true);
+      if (
+        !principal ||
+        (await authorize({
           actor: scope,
-          principal,
-          lane: placement?.lane ?? null,
-          claims,
-          claim,
-          attribution,
-        });
-      }),
+          operation,
+          workItem: item,
+          db: tx,
+        })) !== true
+      )
+        throw new WorkItemClaimError(
+          'forbidden',
+          'Actor may not modify work item claims.',
+        );
+      const claims = await WorkItemClaimCollection.create({ db: tx });
+      const claim = await claims.get(
+        { tenantId: scope.tenantId, workItemId },
+        { cache: false },
+      );
+      return write({
+        workItemId,
+        db: tx,
+        item,
+        actor: scope,
+        principal,
+        lane: placement?.lane ?? null,
+        claims,
+        claim,
+        attribution,
+      });
+    };
+    // A caller's transaction is reused as-is, like the create and workflow
+    // services: the caller owns commit and rollback and must propagate errors.
+    return withTenant({ tenantId: scope.tenantId }, () =>
+      workflowTransactionActive(db)
+        ? operate(db)
+        : withEmbeddedWriteTransaction(db, isEmbeddedDatabase(db), operate),
     );
   }
 
