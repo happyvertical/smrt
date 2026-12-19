@@ -1,5 +1,16 @@
 # @happyvertical/smrt-core
 
+## 0.79.3
+
+### Patch Changes
+
+- ### Bug Fixes
+  
+  - unblock the Tricia desktop launch smoke on Windows and non-shell hosts (#6360) (smrt-desktop)
+- @happyvertical/smrt-config@0.79.3
+  - @happyvertical/smrt-scanner@0.79.3
+  - @happyvertical/smrt-types@0.79.3
+
 ## 0.79.2
 
 ### Patch Changes
