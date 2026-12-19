@@ -1,5 +1,16 @@
 # @happyvertical/smrt-core
 
+## 0.79.6
+
+### Patch Changes
+
+- ### Features
+  
+  - work item command service and claim replay (#6370) (smrt-projects)
+- @happyvertical/smrt-config@0.79.6
+  - @happyvertical/smrt-scanner@0.79.6
+  - @happyvertical/smrt-types@0.79.6
+
 ## 0.79.5
 
 ### Patch Changes
