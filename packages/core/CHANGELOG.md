@@ -1,5 +1,20 @@
 # @happyvertical/smrt-core
 
+## 0.79.4
+
+### Patch Changes
+
+- ### Features
+  
+  - work item claim attribution, keys, global person claims (#6335) (#6338) (projects)
+  
+  ### Other Changes
+  
+  - test: build the stalled-tenants fleet in a hook, four apps at a time (#6364) (app-shell)
+- @happyvertical/smrt-config@0.79.4
+  - @happyvertical/smrt-scanner@0.79.4
+  - @happyvertical/smrt-types@0.79.4
+
 ## 0.79.3
 
 ### Patch Changes

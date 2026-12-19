@@ -1,5 +1,14 @@
 # @happyvertical/smrt-template-site-static-json
 
+## 0.79.4
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.79.4
+  - @happyvertical/smrt-config@0.79.4
+  - @happyvertical/smrt-ui@0.79.4
+
 ## 0.79.3
 
 ### Patch Changes
