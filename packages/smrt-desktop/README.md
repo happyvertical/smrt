@@ -776,7 +776,14 @@ reason, when the bundle does not validate.
 - **Launch smoke.** When the sidecar manifest sets `SMRT_APP_SHELL_WORKER=auto`,
   `wrapper/scripts/launch-smoke.mjs` reads `workerMode` from the health body
   and fails unless it is `mode=bundle`, so a fallback on any target fails CI;
-  the `--sidecar-only` report records `workerMode: "bundle"` per run.
+  the `--sidecar-only` report records `workerMode: "bundle"` per run. Only the
+  app shell's health route reports `workerMode`. A product whose default host
+  is not the shell (its default profile serves another host, such as a
+  cookbook) reports nothing, so the smoke starts the packaged shell on its own
+  (the bundle's `@happyvertical/smrt-app-shell/embed` handler on a loopback
+  port, under the packaged runtime and an owned scratch data directory) and
+  judges that health body the same way; a shell that cannot be started fails
+  the smoke. `--probe-shell` runs that probe even when the host reports.
 
 ### Threat model and closing tests
 
@@ -1056,7 +1063,10 @@ The selector recognizes existing app-runtime custody without opening SQLite.
 It picks the new runtime only when there is no legacy data, vault or custody
 evidence. It atomically records the choice beside both data directories on a
 filesystem that supports hard links. Interrupted publication can be retried.
-Conflicting, inconsistent or unreadable storage stops startup. An older
+Conflicting, inconsistent or unreadable storage stops startup. A data root the
+app runtime's own path rule refuses (on Windows a verbatim, UNC or 8.3 form, or
+longer than 130 UTF-16 units, counting the sibling the selector derives) stops
+it with the path-free reason `root-path-rejected` (smrt#6323). An older
 executable continues to use only the original legacy path. If it creates a
 legacy profile on a machine already using the new runtime, a later upgrade
 stops with a conflict and both data directories are preserved.

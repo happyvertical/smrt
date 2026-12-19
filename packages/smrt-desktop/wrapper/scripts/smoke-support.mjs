@@ -129,6 +129,16 @@ export const REMOVE = {
 };
 
 /**
+ * Prefix of the isolated home directory. Keep it short: on Windows the
+ * wrapper's data root lives beneath it (`<home>\\AppData\\Local\\<identifier>\\
+ * <runtime>`), and the app runtime refuses a data root, or a sibling a profile
+ * selector derives from it, longer than 130 UTF-16 units (smrt#6323). On a
+ * hosted runner the long `smrt-smoke-home-` prefix pushed a 16-character
+ * sibling name over that limit. `launch-smoke.test.mjs` pins the budget.
+ */
+export const ISOLATED_HOME_PREFIX = 'sh-';
+
+/**
  * Point HOME and the OS data and log locations at a throwaway directory for
  * this process (the wrapper derives its data and log directories from them),
  * and return a function that restores them and removes the directory. The
@@ -136,7 +146,7 @@ export const REMOVE = {
  */
 export function installIsolatedHome() {
   const base = realpathSync.native(tmpdir());
-  const home = mkdtempSync(join(base, 'smrt-smoke-home-'));
+  const home = mkdtempSync(join(base, ISOLATED_HOME_PREFIX));
   const environment = {
     HOME: home,
     USERPROFILE: home,

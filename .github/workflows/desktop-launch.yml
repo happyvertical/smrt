@@ -1,6 +1,6 @@
 # =============================================================================
 # Desktop launch smoke: the generic app on macOS, Windows and Linux (smrt#4835),
-# and Tricia (the app shell) on all three (Linux and Windows experimental)
+# and Tricia (the app shell) on all three
 # =============================================================================
 # Proves, from an EMPTY data directory, that the reusable Tauri wrapper starts
 # a generic s-m-r-t app built from this repository's own SvelteKit template:
@@ -12,8 +12,9 @@
 #
 # Two apps are built and launched: the generic app (the repository's SvelteKit
 # template, all three platforms) and Tricia (packages/app-shell, the desktop
-# MVP product, all three platforms; Linux and Windows are experimental). Tricia is in the same jobs as one more matrix
-# entry, so it shares the scripts, the wrapper build and the checks.
+# MVP product, all three platforms, none experimental: its worker bundle is
+# proven to boot on each OS, smrt#6349). Tricia is in the same jobs as one more
+# matrix entry, so it shares the scripts, the wrapper build and the checks.
 #
 # This is deliberately its own workflow and its own jobs. It is NOT part of the
 # required `Verify build` legs of desktop-release.yml, which stay exactly as
@@ -94,14 +95,10 @@ jobs:
         include:
           - app: tricia
             target: aarch64-apple-darwin
-          # Not yet proven green off macOS: see `experimental` below.
           - app: tricia
             target: x86_64-pc-windows-msvc
-            experimental: true
           - app: tricia
             target: x86_64-unknown-linux-gnu
-            experimental: true
-    continue-on-error: ${{ matrix.experimental == true }}
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -207,13 +204,13 @@ jobs:
             target: x86_64-pc-windows-msvc
             binary: smrt-desktop-wrapper.exe
             experimental: true
-          # Tricia on Windows: same checks, same not-yet-proven status.
+          # Tricia on Windows: same checks.
           - app: tricia
             label: windows
             runner: windows-latest
             target: x86_64-pc-windows-msvc
             binary: smrt-desktop-wrapper.exe
-            experimental: true
+            experimental: false
           # Not run by the author (written on macOS): needs xvfb-run and the
           # webkit2gtk packages below. Expected to work, unproven.
           - app: generic
@@ -222,13 +219,13 @@ jobs:
             target: x86_64-unknown-linux-gnu
             binary: smrt-desktop-wrapper
             experimental: true
-          # Tricia on Linux: same checks, same not-yet-proven status.
+          # Tricia on Linux: same checks.
           - app: tricia
             label: linux
             runner: ubuntu-latest
             target: x86_64-unknown-linux-gnu
             binary: smrt-desktop-wrapper
-            experimental: true
+            experimental: false
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -276,6 +273,7 @@ jobs:
 
       - name: Launch the wrapper against the bundle
         env:
+          APP: ${{ matrix.app }}
           TARGET: ${{ matrix.target }}
           BINARY: ${{ matrix.binary }}
         run: |
@@ -284,6 +282,12 @@ jobs:
             --bundle "$RUNNER_TEMP/app-bundle"
             --triple "$TARGET"
           )
+          # Tricia is the app shell, which reports its own worker mode. Also
+          # start the packaged shell on its own, so the probe a product with a
+          # different default host depends on (smrt#6349) runs on every OS.
+          if [ "$APP" = "tricia" ]; then
+            args+=(--probe-shell)
+          fi
           if [ "$RUNNER_OS" = "Linux" ]; then
             xvfb-run -a node "$WRAPPER_DIR/scripts/launch-smoke.mjs" "${args[@]}"
           else

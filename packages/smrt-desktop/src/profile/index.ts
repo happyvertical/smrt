@@ -14,6 +14,7 @@ import {
   defaultLocalSealedKeyDirectory,
   defaultLocalVaultKeyDirectory,
   inspectInstallationCustody,
+  LocalRuntimeError,
   resolveApplicationStateRoot,
 } from '@happyvertical/smrt-app-runtime';
 import { asciiLower, isPortableSegment } from '../internal/grammar.js';
@@ -43,6 +44,7 @@ export type DesktopProfileReason =
   | 'invalid-options'
   | 'invalid-names'
   | 'root-not-private'
+  | 'root-path-rejected'
   | 'custody-not-recoverable'
   | 'orphaned-key-material'
   | 'parent-unreachable'
@@ -107,6 +109,30 @@ async function hasContents(directory: string): Promise<boolean> {
   return (await readdir(directory)).length > 0;
 }
 
+/**
+ * The state root the runtime derives for a data root. It is also the first
+ * check of the runtime's own path rule (on Windows: a plain `X:\` path, no
+ * 8.3 or device forms, at most 130 UTF-16 units so the files the runtime
+ * derives stay under MAX_PATH). A data root the runtime would refuse at
+ * startup is a verdict named here, not an unexplained failure (smrt#6323).
+ */
+function stateRootOf(paths: {
+  appId: string;
+  sourceRoot: string;
+  dataDirectory: string;
+}): string {
+  try {
+    return resolveApplicationStateRoot(paths);
+  } catch (error) {
+    if (
+      error instanceof LocalRuntimeError &&
+      error.code === 'invalid_configuration'
+    )
+      throw unavailable('root-path-rejected');
+    throw error;
+  }
+}
+
 async function inspectRoot(
   dataDirectory: string,
   options: DesktopProfileOptions,
@@ -116,6 +142,7 @@ async function inspectRoot(
     sourceRoot: options.sourceRoot,
     dataDirectory,
   };
+  const stateRoot = stateRootOf(paths);
   if (await hasContents(dataDirectory)) {
     // A refusal (another owner, damaged custody) is a verdict, not an I/O fault.
     const result = await inspectInstallationCustody(paths).catch(
@@ -139,7 +166,7 @@ async function inspectRoot(
   for (const directory of [
     defaultLocalVaultKeyDirectory(dataDirectory),
     defaultLocalSealedKeyDirectory(dataDirectory),
-    resolveApplicationStateRoot(paths),
+    stateRoot,
   ]) {
     if (await hasContents(directory))
       throw unavailable('orphaned-key-material');
