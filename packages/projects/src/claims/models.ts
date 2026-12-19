@@ -104,6 +104,26 @@ export class WorkItemClaim extends SmrtObject {
   @field({ type: 'integer', nullable: true })
   expiresAtMs: number | null = null;
 
+  /** Optional attribution of the latest transitions: who ran the work, where and why. */
+  @field({ type: 'text', nullable: true })
+  runtime: string | null = null;
+
+  @field({ type: 'text', nullable: true })
+  session: string | null = null;
+
+  @field({ type: 'text', nullable: true })
+  branch: string | null = null;
+
+  @field({ type: 'text', nullable: true })
+  worktree: string | null = null;
+
+  @field({ type: 'text', nullable: true })
+  reason: string | null = null;
+
+  /** Structured handoff, conventionally JSON text. */
+  @field({ type: 'text', nullable: true })
+  handoff: string | null = null;
+
   override async save(
     options?: Parameters<SmrtObject['save']>[0],
   ): Promise<this> {

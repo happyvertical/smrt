@@ -1459,7 +1459,7 @@
     "package": "projects",
     "objectRef": "@happyvertical/smrt-projects:Project",
     "sourcePath": "packages/projects/src/models/Project.ts",
-    "sourceSha256": "91ef4b7f2a8add6e3a3ea6042d38467bc63b461d99df29bf1bbbb6e3abb7fb78",
+    "sourceSha256": "0c8399d173b2113d6e9d6e45edf2bf9b405cf2abad487c68d28845f8a023870f",
     "labelKey": "projects.models.Project.label",
     "descriptionKey": "projects.models.Project.description"
   },
@@ -1491,7 +1491,7 @@
     "package": "projects",
     "objectRef": "@happyvertical/smrt-projects:WorkItem",
     "sourcePath": "packages/projects/src/models/WorkItem.ts",
-    "sourceSha256": "80696f98bdda15289ae1c516528722ca64dad3d71f5ded3a2a7aa1ca7a739b54",
+    "sourceSha256": "131796cf581d3a7ee1aca504af25992fa16c70864c4be7ec6f0d32963ac5fe49",
     "labelKey": "projects.models.WorkItem.label",
     "descriptionKey": null
   },

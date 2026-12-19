@@ -1,4 +1,4 @@
-import { type SmrtSaveOptions, smrt } from '@happyvertical/smrt-core';
+import { field, type SmrtSaveOptions, smrt } from '@happyvertical/smrt-core';
 import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy';
 import {
   RepositoryDiscussion,
@@ -10,7 +10,12 @@ export interface WorkItemOptions extends RepositoryDiscussionOptions {
   version?: number;
   priority?: number;
   neededBy?: Date | null;
+  key?: string | null;
+  keyNumber?: number | null;
 }
+
+/** A human-readable key such as `WORK-12`. */
+export const WORK_ITEM_KEY = /^([A-Z][A-Z0-9]{1,15})-([1-9][0-9]{0,15})$/;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -32,6 +37,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   },
   indexes: [
     {
+      name: 'work_items_key_idx',
+      unique: true,
+      columns: ['tenantId', 'key'],
+    },
+    {
       name: 'work_items_repository_number_idx',
       columns: ['tenantId', 'repositoryId', 'number'],
     },
@@ -49,12 +59,22 @@ export class WorkItem extends RepositoryDiscussion {
   priority = 0;
   neededBy: Date | null = null;
 
+  /** Human-readable key such as WORK-12, unique per tenant. Empty when none was assigned. */
+  @field({ type: 'text', nullable: true })
+  key: string | null = null;
+
+  /** The number part of a key issued under the project's prefix. */
+  @field({ type: 'integer', nullable: true })
+  keyNumber: number | null = null;
+
   constructor(options: WorkItemOptions = {}) {
     super(options);
     if (options.tenantId != null) this.tenantId = options.tenantId;
     if (options.version !== undefined) this.version = options.version;
     if (options.priority !== undefined) this.priority = options.priority;
     if (options.neededBy !== undefined) this.neededBy = options.neededBy;
+    if (options.key !== undefined) this.key = options.key;
+    if (options.keyNumber !== undefined) this.keyNumber = options.keyNumber;
   }
 
   override get id(): string | null | undefined {
@@ -104,6 +124,20 @@ export class WorkItem extends RepositoryDiscussion {
       throw new TypeError(
         'Work item priority must be a nonnegative safe integer.',
       );
+    }
+    if (
+      this.key !== null &&
+      (typeof this.key !== 'string' || !WORK_ITEM_KEY.test(this.key))
+    ) {
+      throw new TypeError('Work item key must look like WORK-12.');
+    }
+    if (
+      this.keyNumber !== null &&
+      (this.key === null ||
+        !Number.isSafeInteger(this.keyNumber) ||
+        this.keyNumber < 1)
+    ) {
+      throw new TypeError('Work item key number requires a key.');
     }
     await super.validateBeforeSave();
   }
