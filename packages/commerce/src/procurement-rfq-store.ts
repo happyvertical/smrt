@@ -11,6 +11,7 @@ import {
   ProcurementRfqInvitationCollection,
   type ProcurementRfqInvitationRecord,
   type ProcurementRfqRecord,
+  type ProcurementRfqResponseRevisionRecord,
   ProcurementRfqRevisionCollection,
 } from './models/ProcurementRfq.js';
 import {
@@ -49,7 +50,9 @@ export interface SealedSubmission {
   lineTerms: ProcurementRfqLineTerms[];
 }
 
-export interface AwardSnapshot extends ProcurementRfqAward {
+export interface AwardSnapshot
+  extends Omit<ProcurementRfqAward, 'responseRevision'> {
+  responseRevision?: number;
   requestId: string;
   subject: string;
   awardedAt: string;
@@ -226,8 +229,9 @@ export async function loadSupplierInvitation(
 export async function getSealedQuote(
   db: DatabaseInterface,
   invitation: ProcurementRfqInvitationRecord,
+  revision?: ProcurementRfqResponseRevisionRecord,
 ) {
-  const id = invitation.supplierQuoteId;
+  const id = revision?.supplierQuoteId ?? invitation.supplierQuoteId;
   if (!id) return null;
   const quote = await (await ContractCollection.create({ db })).get(
     { id, tenantId: invitation.tenantId },
@@ -242,7 +246,9 @@ export async function getSealedQuote(
   const money = getReceivedPurchaseMoney(quote);
   if (!money)
     throw new Error('Sealed supplier quote is missing its received money');
-  const submission = readSnapshot<SealedSubmission>(invitation.submissionJson);
+  const submission = readSnapshot<SealedSubmission>(
+    revision?.submissionJson ?? invitation.submissionJson,
+  );
   return { quote, money, submission };
 }
 
@@ -302,6 +308,13 @@ export async function acceptPurchaseDocument(
     throw new Error('Procurement document was not frozen');
 }
 
+/** Missing pointer on older submitted invitations denotes the original revision. */
+export function currentResponseRevision(
+  invitation: ProcurementRfqInvitationRecord,
+): number {
+  return invitation.supplierQuoteId ? invitation.responseRevision || 1 : 0;
+}
+
 export function invitationView(
   invitation: ProcurementRfqInvitationRecord,
 ): ProcurementRfqInvitation {
@@ -310,11 +323,19 @@ export function invitationView(
     vendorId: invitation.vendorId,
     status: invitation.revokedAt
       ? 'revoked'
-      : invitation.supplierQuoteId
-        ? 'submitted'
-        : 'pending',
+      : invitation.declinedAt
+        ? 'declined'
+        : invitation.supplierQuoteId
+          ? 'submitted'
+          : invitation.viewedAt
+            ? 'viewed'
+            : 'pending',
     expiresAt: invitation.expiresAt?.toISOString() ?? null,
     responseId: invitation.supplierQuoteId,
+    responseRevision: currentResponseRevision(invitation) || null,
+    viewedAt: invitation.viewedAt?.toISOString() ?? null,
+    declinedAt: invitation.declinedAt?.toISOString() ?? null,
+    declineReason: invitation.declineReason || null,
   };
 }
 
@@ -326,6 +347,7 @@ export function awardView(
     rfqId,
     revision,
     responseId,
+    responseRevision = 1,
     supplierQuoteId,
     purchaseOrderId,
     lines,
@@ -334,6 +356,7 @@ export function awardView(
     rfqId,
     revision,
     responseId,
+    responseRevision,
     supplierQuoteId,
     purchaseOrderId,
     lines,

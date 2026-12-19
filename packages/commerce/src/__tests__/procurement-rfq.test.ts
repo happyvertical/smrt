@@ -5,6 +5,8 @@ import {
   proveProcurementRfq,
   proveProcurementRfqCallerRollback,
   proveProcurementRfqConcurrentRetries,
+  proveProcurementRfqRecipientRaces,
+  proveProcurementRfqResponseRevisions,
 } from './helpers/procurement-rfq-suite.js';
 
 describe('procurement RFQ on SQLite', () => {
@@ -20,6 +22,14 @@ describe('procurement RFQ on SQLite', () => {
     [
       'concurrent retries preserve a single issue, response and award',
       proveProcurementRfqConcurrentRetries,
+    ],
+    [
+      'recipient lifecycle, legacy response history and tax recoverability',
+      proveProcurementRfqResponseRevisions,
+    ],
+    [
+      'terminal supplier mutations serialize with revisions and awards',
+      proveProcurementRfqRecipientRaces,
     ],
   ] as const) {
     it(name, async () => {

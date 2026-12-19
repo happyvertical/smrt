@@ -5,9 +5,11 @@ import {
   ProcurementRfqCollection,
   ProcurementRfqInvitationCollection,
   type ProcurementRfqRecord,
+  ProcurementRfqResponseRevisionCollection,
   ProcurementRfqRevisionCollection,
   writeProcurementRecord,
 } from './models/ProcurementRfq.js';
+import { MoneyValidationError } from './money.js';
 import {
   type AwardSnapshot,
   acceptPurchaseDocument,
@@ -15,6 +17,7 @@ import {
   buyer,
   buyerView,
   createPurchaseDocument,
+  currentResponseRevision,
   expired,
   getSealedQuote,
   type IssuedSnapshot,
@@ -33,6 +36,7 @@ import {
 import {
   type AwardProcurementRfqInput,
   type CreateProcurementRfqInput,
+  type DeclineProcurementRfqInvitationInput,
   type GetProcurementRfqInput,
   type GetProcurementRfqInvitationInput,
   type IssueProcurementRfqInput,
@@ -44,6 +48,7 @@ import {
   type ProcurementRfqIssue,
   type ProcurementRfqResponseReceipt,
   type ProcurementRfqSupplierInvitation,
+  type ReviseProcurementRfqResponseInput,
   type RevokeProcurementRfqInvitationInput,
   type SubmitProcurementRfqResponseInput,
   type UpdateProcurementRfqInput,
@@ -58,7 +63,10 @@ import {
   validId,
   validRevision,
 } from './procurement-rfq-validation.js';
-import { recordReceivedPurchaseMoney } from './received-purchase-money.js';
+import {
+  recordReceivedPurchaseMoney,
+  validateReceivedTaxConfiguration,
+} from './received-purchase-money.js';
 import { ContractStatus } from './types/index.js';
 
 function same(left: unknown, right: unknown): boolean {
@@ -277,43 +285,124 @@ export async function revokeProcurementRfqInvitation(
   });
 }
 
-/** Authorize one supplier view before any host-managed evidence is opened. */
+function supplierView({
+  rfq,
+  draft,
+  invitation,
+}: Awaited<
+  ReturnType<typeof loadSupplierInvitation>
+>): ProcurementRfqSupplierInvitation {
+  const view = invitationView(invitation);
+  if (view.status === 'revoked') unavailable();
+  const open = rfq.status === 'issued' && !invitation.declinedAt;
+  return {
+    id: view.id,
+    rfqId: recordId(rfq),
+    revision: rfq.revision,
+    draft,
+    status: view.status,
+    acceptingResponse: open && !invitation.supplierQuoteId,
+    acceptingRevision: open && !!invitation.supplierQuoteId,
+    responseRevision: view.responseRevision,
+    expiresAt: view.expiresAt,
+    viewedAt: view.viewedAt,
+    declinedAt: view.declinedAt,
+    declineReason: view.declineReason,
+  };
+}
+
+/** Read-only supplier authorization before host-managed evidence is opened. */
 export async function getProcurementRfqInvitation(
   input: GetProcurementRfqInvitationInput,
 ): Promise<ProcurementRfqSupplierInvitation> {
   const principal = supplier(input.scope, 'read');
-  const { rfq, draft, invitation } = await loadSupplierInvitation(
-    input.db,
-    principal,
-    input.scope,
+  return supplierView(
+    await loadSupplierInvitation(input.db, principal, input.scope),
   );
-  return {
-    id: recordId(invitation),
-    rfqId: recordId(rfq),
-    revision: rfq.revision,
-    draft,
-    status: invitation.supplierQuoteId ? 'submitted' : 'pending',
-    acceptingResponse: rfq.status === 'issued' && !invitation.supplierQuoteId,
-    expiresAt: invitation.expiresAt?.toISOString() ?? null,
-  };
+}
+
+/** Explicitly acknowledge the first view; ordinary reads never mutate status. */
+export async function markProcurementRfqInvitationViewed(
+  input: GetProcurementRfqInvitationInput,
+): Promise<ProcurementRfqSupplierInvitation> {
+  const principal = supplier(input.scope, 'read');
+  return withMutation(input.db, principal, async (db) => {
+    const state = await loadSupplierInvitation(db, principal, input.scope);
+    if (!state.invitation.viewedAt) {
+      if (state.rfq.status !== 'issued' || state.invitation.declinedAt)
+        conflict('Invitation is closed');
+      state.invitation.viewedAt = new Date();
+      await writeProcurementRecord(state.invitation);
+    }
+    return supplierView(state);
+  });
+}
+
+/** Decline a solicitation, retaining any prior sealed response as history. */
+export async function declineProcurementRfqInvitation(
+  input: DeclineProcurementRfqInvitationInput,
+): Promise<ProcurementRfqSupplierInvitation> {
+  const principal = supplier(input.scope, 'submit');
+  const reason =
+    input.reason === undefined
+      ? ''
+      : requiredText(input.reason, 'Decline reason', 500);
+  return withMutation(input.db, principal, async (db) => {
+    const state = await loadSupplierInvitation(db, principal, input.scope);
+    const { rfq, invitation } = state;
+    if (invitation.declinedAt) {
+      if (
+        (invitation.declineReason || '') !== reason ||
+        invitation.declinedBy !== principal.subject
+      )
+        conflict(
+          'Invitation was already declined with another reason or actor',
+        );
+      return supplierView(state);
+    }
+    if (rfq.status !== 'issued') conflict('RFQ is closed to supplier actions');
+    invitation.declinedAt = new Date();
+    invitation.declineReason = reason;
+    invitation.declinedBy = principal.subject;
+    await writeProcurementRecord(invitation);
+    return supplierView(state);
+  });
 }
 
 function receipt(
   invitationId: string,
   quoteId: string,
+  responseRevision: number,
 ): ProcurementRfqResponseReceipt {
-  return { invitationId, responseId: quoteId, supplierQuoteId: quoteId };
+  return {
+    invitationId,
+    responseId: quoteId,
+    supplierQuoteId: quoteId,
+    responseRevision,
+  };
 }
 
-/**
- * Seal one SupplierQuote from explicitly supplied money evidence. Submitting a
- * response freezes received money. Buyer acceptance occurs only on award.
- */
+/** Seal the first SupplierQuote from explicitly supplied money evidence. */
 export async function submitProcurementRfqResponse(
   input: SubmitProcurementRfqResponseInput,
 ): Promise<ProcurementRfqResponseReceipt> {
+  return sealResponse(input, 0);
+}
+
+/** Append a separate immutable SupplierQuote for an explicitly selected current response. */
+export async function reviseProcurementRfqResponse(
+  input: ReviseProcurementRfqResponseInput,
+): Promise<ProcurementRfqResponseReceipt> {
+  return sealResponse(input, validRevision(input.expectedResponseRevision));
+}
+
+async function sealResponse(
+  input: SubmitProcurementRfqResponseInput,
+  expected: number,
+): Promise<ProcurementRfqResponseReceipt> {
   const principal = supplier(input.scope, 'submit');
   const requestId = requiredText(input.requestId, 'Request ID');
+  const responseRevision = validRevision(expected + 1);
   return withMutation(input.db, principal, async (db) => {
     const { rfq, draft, invitation } = await loadSupplierInvitation(
       db,
@@ -321,26 +410,65 @@ export async function submitProcurementRfqResponse(
       input.scope,
     );
     const id = recordId(invitation);
+    const tenantId = principal.tenantId;
     const { evidenceRef, facts, lineTerms } = normalizeResponse(
       input.response,
       draft,
     );
-    const sealed = await getSealedQuote(db, invitation);
-    if (sealed) {
+    const revisions = await ProcurementRfqResponseRevisionCollection.create({
+      db,
+    });
+    const current = currentResponseRevision(invitation);
+    const prior = await revisions.get(
+      { tenantId, invitationId: id, requestId },
+      { cache: false },
+    );
+    const legacy =
+      current === 1 && !invitation.responseRevision
+        ? await getSealedQuote(db, invitation)
+        : null;
+    const replay = prior
+      ? await getSealedQuote(db, invitation, prior)
+      : legacy?.submission.requestId === requestId
+        ? legacy
+        : null;
+    if (replay) {
       if (
-        sealed.submission.subject !== principal.subject ||
-        sealed.submission.requestId !== requestId ||
-        sealed.money.evidenceRef !== evidenceRef ||
-        !same(sealed.money.facts, facts) ||
-        !same(sealed.submission.lineTerms, lineTerms)
+        (prior?.revision ?? 1) !== responseRevision ||
+        replay.submission.subject !== principal.subject ||
+        replay.submission.requestId !== requestId ||
+        replay.money.evidenceRef !== evidenceRef ||
+        !same(replay.money.facts, facts) ||
+        !same(replay.submission.lineTerms, lineTerms)
       )
-        conflict('Invitation already has a sealed response');
-      return receipt(id, recordId(sealed.quote));
+        conflict('Response request identity already used');
+      return receipt(id, recordId(replay.quote), responseRevision);
     }
-    if (rfq.status !== 'issued') conflict('RFQ is closed to new responses');
+    if (expected === 0 && current !== 0)
+      conflict('Invitation already has a sealed response');
+    if (current !== expected)
+      throw new ProcurementRfqError(
+        'STALE_REVISION',
+        'The response revision changed',
+      );
+    if (rfq.status !== 'issued' || invitation.declinedAt)
+      conflict('RFQ or invitation is closed to new responses');
+
+    // Materialize old installations' original response only as part of the first
+    // successful revision. Its sealed quote and original receipt remain unchanged.
+    if (legacy) {
+      await revisions.insert({
+        tenantId,
+        invitationId: id,
+        revision: 1,
+        supplierQuoteId: recordId(legacy.quote),
+        requestId: legacy.submission.requestId,
+        submissionJson: invitation.submissionJson,
+      });
+    }
     const quote = await createPurchaseDocument(
       db,
-      principal.tenantId,
+      tenantId,
       invitation.vendorId,
       'SupplierQuote',
       facts.currency,
@@ -349,7 +477,7 @@ export async function submitProcurementRfqResponse(
     const quoteId = recordId(quote);
     await recordReceivedPurchaseMoney({
       db,
-      tenantId: principal.tenantId,
+      tenantId,
       contractId: quoteId,
       requestId,
       evidenceRef,
@@ -361,10 +489,20 @@ export async function submitProcurementRfqResponse(
       submittedAt: new Date().toISOString(),
       lineTerms,
     };
-    invitation.submissionJson = JSON.stringify(submission);
+    const submissionJson = JSON.stringify(submission);
+    await revisions.insert({
+      tenantId,
+      invitationId: id,
+      revision: responseRevision,
+      supplierQuoteId: quoteId,
+      requestId,
+      submissionJson,
+    });
+    invitation.submissionJson = submissionJson;
     invitation.supplierQuoteId = quoteId;
+    invitation.responseRevision = responseRevision;
     await writeProcurementRecord(invitation);
-    return receipt(id, quoteId);
+    return receipt(id, quoteId, responseRevision);
   });
 }
 
@@ -404,11 +542,24 @@ export async function compareProcurementRfq(
       sealed.money.facts,
       sealed.submission.lineTerms,
     );
+    let taxValidationError: string | undefined;
+    try {
+      await validateReceivedTaxConfiguration(
+        input.db,
+        tenantId,
+        sealed.money.facts,
+      );
+    } catch (error) {
+      if (!(error instanceof MoneyValidationError)) throw error;
+      taxValidationError = error.message;
+    }
     suppliers.push({
       invitation,
       cells,
+      ...(taxValidationError ? { taxValidationError } : {}),
       response: {
         responseId: supplierQuoteId,
+        responseRevision: currentResponseRevision(record),
         supplierQuoteId,
         currency,
         netMinor,
@@ -418,6 +569,8 @@ export async function compareProcurementRfq(
       awardable:
         rfq.status === 'issued' &&
         !record.revokedAt &&
+        !record.declinedAt &&
+        !taxValidationError &&
         sealed.quote.status === ContractStatus.DRAFT &&
         cells.every(({ cell }) => cell.status === 'comparable') &&
         ((
@@ -444,6 +597,10 @@ export async function awardProcurementRfq(
   const { tenantId, subject } = principal;
   const rfqId = validId(input.rfqId, 'RFQ ID');
   const responseId = validId(input.responseId, 'Response ID');
+  const expectedResponseRevision =
+    input.expectedResponseRevision === undefined
+      ? undefined
+      : validRevision(input.expectedResponseRevision);
   const expected = validRevision(input.expectedRevision);
   const requestId = requiredText(input.requestId, 'Request ID');
   return withMutation(input.db, principal, async (db) => {
@@ -454,7 +611,9 @@ export async function awardProcurementRfq(
       if (
         prior.requestId !== requestId ||
         prior.subject !== subject ||
-        prior.responseId !== responseId
+        prior.responseId !== responseId ||
+        (expectedResponseRevision !== undefined &&
+          expectedResponseRevision !== (prior.responseRevision ?? 1))
       )
         conflict('RFQ was already awarded with another request');
       return awardView(rfq) as ProcurementRfqAward;
@@ -469,7 +628,17 @@ export async function awardProcurementRfq(
       },
       { cache: false },
     );
-    if (!invitation || invitation.revokedAt) unavailable();
+    if (!invitation || invitation.revokedAt || invitation.declinedAt)
+      unavailable();
+    const responseRevision = currentResponseRevision(invitation);
+    if (
+      expectedResponseRevision !== undefined &&
+      expectedResponseRevision !== responseRevision
+    )
+      throw new ProcurementRfqError(
+        'STALE_REVISION',
+        'The response revision changed',
+      );
     const sealed = await getSealedQuote(db, invitation);
     if (!sealed) unavailable();
     const cells = compareResponseLines(
@@ -494,6 +663,12 @@ export async function awardProcurementRfq(
         'Award requires an active supplier and a complete comparable response',
       );
 
+    try {
+      await validateReceivedTaxConfiguration(db, tenantId, sealed.money.facts);
+    } catch (error) {
+      if (!(error instanceof MoneyValidationError)) throw error;
+      throw new ProcurementRfqError('NOT_AWARDABLE', error.message);
+    }
     const supplierQuoteId = recordId(sealed.quote);
     await acceptPurchaseDocument(db, tenantId, supplierQuoteId);
     const order = await createPurchaseDocument(
@@ -519,6 +694,7 @@ export async function awardProcurementRfq(
       rfqId,
       revision: expected,
       responseId,
+      responseRevision,
       supplierQuoteId,
       purchaseOrderId,
       lines,
