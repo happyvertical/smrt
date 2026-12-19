@@ -4,6 +4,7 @@ import {
   OperationError,
 } from '@happyvertical/smrt-core/operation-surface';
 import {
+  claimAttribution,
   type WorkItemClaimActor,
   WorkItemClaimError,
   type WorkItemClaimsService,
@@ -44,15 +45,46 @@ function claimActor(context: OperationContext): WorkItemClaimActor {
   return { tenantId: context.tenantId, userId: context.actor.id };
 }
 
-function receipt({
-  workItemId,
-  generation,
-  kind,
-  state,
-  version,
-  expiresAtMs,
-}: WorkItemClaimReceipt): WorkItemClaimReceipt {
-  return { workItemId, generation, kind, state, version, expiresAtMs };
+function receipt(
+  claim: Omit<WorkItemClaimReceipt, 'attribution'> &
+    Parameters<typeof claimAttribution>[0],
+): WorkItemClaimReceipt {
+  const { workItemId, generation, kind, state, version, expiresAtMs } = claim;
+  const attribution = claimAttribution(claim);
+  return {
+    workItemId,
+    generation,
+    kind,
+    state,
+    version,
+    expiresAtMs,
+    ...(Object.keys(attribution).length > 0 && { attribution }),
+  };
+}
+
+const ATTRIBUTION_FIELDS = [
+  'runtime',
+  'session',
+  'branch',
+  'worktree',
+  'reason',
+  'handoff',
+] as const;
+
+/** Move the flat attribution fields of a surface input into the service's `attribution` object. */
+function withAttribution<T extends Record<string, unknown>>(input: T) {
+  const attribution: Record<string, unknown> = {};
+  const rest: Record<string, unknown> = { ...input };
+  for (const field of ATTRIBUTION_FIELDS) {
+    if (field in rest) attribution[field] = rest[field];
+    delete rest[field];
+  }
+  return { ...rest, attribution } as Omit<
+    T,
+    (typeof ATTRIBUTION_FIELDS)[number]
+  > & {
+    attribution: Record<string, string>;
+  };
 }
 
 type Run = {
@@ -70,8 +102,9 @@ export function createWorkItemSurface(options: WorkItemSurfaceOptions) {
     list: async (actor, input) => {
       const { items } = await options.claimable.list(actor, input);
       return {
-        items: items.map(({ id, title, version, neededBy }) => ({
+        items: items.map(({ id, key, title, version, neededBy }) => ({
           id,
+          key,
           title,
           version,
           neededBy,
@@ -79,14 +112,34 @@ export function createWorkItemSurface(options: WorkItemSurfaceOptions) {
         })),
       };
     },
+    get: async (actor, { key }) => {
+      const item = await options.claimable.getByKey(actor, key);
+      if (!item) throw new OperationError('not_found', 'Work item not found.');
+      return {
+        item: {
+          id: item.id,
+          key: item.key,
+          title: item.title,
+          version: item.version,
+          neededBy: item.neededBy,
+          href: options.itemHref(item.id),
+        },
+      };
+    },
     claim: async (actor, input) => ({
-      claim: receipt(await options.claims.acquire(actor, input)),
+      claim: receipt(
+        await options.claims.acquire(actor, withAttribution(input)),
+      ),
     }),
     heartbeat: async (actor, input) => ({
-      claim: receipt(await options.claims.heartbeat(actor, input)),
+      claim: receipt(
+        await options.claims.heartbeat(actor, withAttribution(input)),
+      ),
     }),
     release: async (actor, input) => ({
-      claim: receipt(await options.claims.release(actor, input)),
+      claim: receipt(
+        await options.claims.release(actor, withAttribution(input)),
+      ),
     }),
   };
   const surface = createOperationSurface<WorkItemOperationName>({

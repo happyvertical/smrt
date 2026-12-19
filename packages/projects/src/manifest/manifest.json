@@ -840,8 +840,14 @@
       ],
       "schema": {
         "tableName": "work_items",
-        "ddl": "CREATE TABLE IF NOT EXISTS \"work_items\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"repository_id\" UUID,\n  \"project_id\" UUID,\n  \"number\" INTEGER DEFAULT 0,\n  \"node_id\" TEXT DEFAULT '',\n  \"title\" TEXT DEFAULT '',\n  \"body\" TEXT DEFAULT '',\n  \"state\" TEXT DEFAULT 'open',\n  \"author\" TEXT DEFAULT '',\n  \"labels\" JSON DEFAULT '[]',\n  \"assignees\" JSON DEFAULT '[]',\n  \"comments_count\" INTEGER DEFAULT 0,\n  \"last_synced_at\" TIMESTAMP,\n  \"original_body\" TEXT DEFAULT '',\n  \"synthesis_count\" INTEGER DEFAULT 0,\n  \"tenant_id\" UUID NOT NULL,\n  \"version\" INTEGER NOT NULL DEFAULT 0,\n  \"priority\" INTEGER NOT NULL DEFAULT 0,\n  \"needed_by\" TIMESTAMP\n);",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"work_items\" (\n  \"_sync_origin_device_id\" TEXT,\n  \"_sync_revision\" INTEGER,\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"repository_id\" UUID,\n  \"project_id\" UUID,\n  \"number\" INTEGER DEFAULT 0,\n  \"node_id\" TEXT DEFAULT '',\n  \"title\" TEXT DEFAULT '',\n  \"body\" TEXT DEFAULT '',\n  \"state\" TEXT DEFAULT 'open',\n  \"author\" TEXT DEFAULT '',\n  \"labels\" JSON DEFAULT '[]',\n  \"assignees\" JSON DEFAULT '[]',\n  \"comments_count\" INTEGER DEFAULT 0,\n  \"last_synced_at\" TIMESTAMP,\n  \"original_body\" TEXT DEFAULT '',\n  \"synthesis_count\" INTEGER DEFAULT 0,\n  \"tenant_id\" UUID NOT NULL,\n  \"version\" INTEGER NOT NULL DEFAULT 0,\n  \"priority\" INTEGER NOT NULL DEFAULT 0,\n  \"needed_by\" TIMESTAMP,\n  \"key\" TEXT,\n  \"key_number\" INTEGER\n);",
         "columns": {
+          "_sync_origin_device_id": {
+            "type": "TEXT"
+          },
+          "_sync_revision": {
+            "type": "INTEGER"
+          },
           "id": {
             "type": "UUID",
             "primaryKey": true,
@@ -984,6 +990,16 @@
             "type": "TIMESTAMP",
             "notNull": false,
             "unique": false
+          },
+          "key": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "key_number": {
+            "type": "INTEGER",
+            "notNull": false,
+            "unique": false
           }
         },
         "indexes": [
@@ -993,6 +1009,14 @@
               "tenant_id",
               "slug",
               "context"
+            ],
+            "unique": true
+          },
+          {
+            "name": "work_items_key_idx",
+            "columns": [
+              "tenant_id",
+              "key"
             ],
             "unique": true
           },
@@ -1032,7 +1056,7 @@
             ]
           }
         ],
-        "version": "09a2b5bc"
+        "version": "2e5413f5"
       },
       "importPath": "@happyvertical/smrt-projects"
     },
@@ -1547,6 +1571,78 @@
             "required": false
           },
           "required": false
+        },
+        "runtime": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "nullable",
+              "required"
+            ],
+            "nullable": true,
+            "required": false
+          },
+          "required": false
+        },
+        "session": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "nullable",
+              "required"
+            ],
+            "nullable": true,
+            "required": false
+          },
+          "required": false
+        },
+        "branch": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "nullable",
+              "required"
+            ],
+            "nullable": true,
+            "required": false
+          },
+          "required": false
+        },
+        "worktree": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "nullable",
+              "required"
+            ],
+            "nullable": true,
+            "required": false
+          },
+          "required": false
+        },
+        "reason": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "nullable",
+              "required"
+            ],
+            "nullable": true,
+            "required": false
+          },
+          "required": false
+        },
+        "handoff": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "nullable",
+              "required"
+            ],
+            "nullable": true,
+            "required": false
+          },
+          "required": false
         }
       },
       "methods": {
@@ -1619,8 +1715,14 @@
       ],
       "schema": {
         "tableName": "work_item_claims",
-        "ddl": "CREATE TABLE IF NOT EXISTS \"work_item_claims\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"work_item_id\" UUID NOT NULL,\n  \"holder_user_id\" UUID NOT NULL,\n  \"holder_profile_id\" UUID NOT NULL,\n  \"kind\" TEXT DEFAULT 'human',\n  \"state\" TEXT DEFAULT 'active',\n  \"generation\" INTEGER NOT NULL DEFAULT 1,\n  \"version\" INTEGER NOT NULL DEFAULT 1,\n  \"expires_at_ms\" INTEGER\n);",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"work_item_claims\" (\n  \"_sync_origin_device_id\" TEXT,\n  \"_sync_revision\" INTEGER,\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"work_item_id\" UUID NOT NULL,\n  \"holder_user_id\" UUID NOT NULL,\n  \"holder_profile_id\" UUID NOT NULL,\n  \"kind\" TEXT DEFAULT 'human',\n  \"state\" TEXT DEFAULT 'active',\n  \"generation\" INTEGER NOT NULL DEFAULT 1,\n  \"version\" INTEGER NOT NULL DEFAULT 1,\n  \"expires_at_ms\" INTEGER,\n  \"runtime\" TEXT,\n  \"session\" TEXT,\n  \"branch\" TEXT,\n  \"worktree\" TEXT,\n  \"reason\" TEXT,\n  \"handoff\" TEXT\n);",
         "columns": {
+          "_sync_origin_device_id": {
+            "type": "TEXT"
+          },
+          "_sync_revision": {
+            "type": "INTEGER"
+          },
           "id": {
             "type": "UUID",
             "primaryKey": true,
@@ -1704,6 +1806,36 @@
             "type": "INTEGER",
             "notNull": false,
             "unique": false
+          },
+          "runtime": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "session": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "branch": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "worktree": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "reason": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "handoff": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
           }
         },
         "indexes": [
@@ -1748,7 +1880,7 @@
             ]
           }
         ],
-        "version": "4d67bb2d"
+        "version": "6ac688b7"
       },
       "importPath": "@happyvertical/smrt-projects"
     },
@@ -1794,8 +1926,14 @@
       ],
       "schema": {
         "tableName": "work_item_claims",
-        "ddl": "CREATE TABLE IF NOT EXISTS \"work_item_claims\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"work_item_id\" UUID NOT NULL,\n  \"holder_user_id\" UUID NOT NULL,\n  \"holder_profile_id\" UUID NOT NULL,\n  \"kind\" TEXT DEFAULT 'human',\n  \"state\" TEXT DEFAULT 'active',\n  \"generation\" INTEGER NOT NULL DEFAULT 1,\n  \"version\" INTEGER NOT NULL DEFAULT 1,\n  \"expires_at_ms\" INTEGER\n);",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"work_item_claims\" (\n  \"_sync_origin_device_id\" TEXT,\n  \"_sync_revision\" INTEGER,\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"work_item_id\" UUID NOT NULL,\n  \"holder_user_id\" UUID NOT NULL,\n  \"holder_profile_id\" UUID NOT NULL,\n  \"kind\" TEXT DEFAULT 'human',\n  \"state\" TEXT DEFAULT 'active',\n  \"generation\" INTEGER NOT NULL DEFAULT 1,\n  \"version\" INTEGER NOT NULL DEFAULT 1,\n  \"expires_at_ms\" INTEGER,\n  \"runtime\" TEXT,\n  \"session\" TEXT,\n  \"branch\" TEXT,\n  \"worktree\" TEXT,\n  \"reason\" TEXT,\n  \"handoff\" TEXT\n);",
         "columns": {
+          "_sync_origin_device_id": {
+            "type": "TEXT"
+          },
+          "_sync_revision": {
+            "type": "INTEGER"
+          },
           "id": {
             "type": "UUID",
             "primaryKey": true,
@@ -1879,6 +2017,36 @@
             "type": "INTEGER",
             "notNull": false,
             "unique": false
+          },
+          "runtime": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "session": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "branch": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "worktree": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "reason": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "handoff": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
           }
         },
         "indexes": [
@@ -1923,7 +2091,7 @@
             ]
           }
         ],
-        "version": "4d67bb2d"
+        "version": "6ac688b7"
       },
       "importPath": "@happyvertical/smrt-projects"
     },
@@ -3334,7 +3502,7 @@
       ],
       "schema": {
         "tableName": "projects",
-        "ddl": "CREATE TABLE IF NOT EXISTS \"projects\" (\n  \"_sync_origin_device_id\" TEXT,\n  \"_sync_revision\" INTEGER,\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"parent_id\" UUID,\n  \"tenant_id\" UUID,\n  \"title\" TEXT DEFAULT '',\n  \"description\" TEXT DEFAULT '',\n  \"owner\" TEXT DEFAULT '',\n  \"url\" TEXT DEFAULT '',\n  \"kind\" TEXT,\n  \"project_type_key\" TEXT,\n  \"capability_overrides\" TEXT,\n  \"external_project_ref\" JSON,\n  \"lifecycle_state\" TEXT DEFAULT 'draft'\n);",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"projects\" (\n  \"_sync_origin_device_id\" TEXT,\n  \"_sync_revision\" INTEGER,\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"parent_id\" UUID,\n  \"tenant_id\" UUID,\n  \"title\" TEXT DEFAULT '',\n  \"description\" TEXT DEFAULT '',\n  \"owner\" TEXT DEFAULT '',\n  \"url\" TEXT DEFAULT '',\n  \"kind\" TEXT,\n  \"project_type_key\" TEXT,\n  \"capability_overrides\" TEXT,\n  \"external_project_ref\" JSON,\n  \"lifecycle_state\" TEXT DEFAULT 'draft',\n  \"work_item_key_prefix\" TEXT,\n  \"work_item_key_sequence\" INTEGER\n);",
         "columns": {
           "_sync_origin_device_id": {
             "type": "TEXT"
@@ -3438,6 +3606,16 @@
             "notNull": false,
             "unique": false,
             "default": "draft"
+          },
+          "work_item_key_prefix": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "work_item_key_sequence": {
+            "type": "INTEGER",
+            "notNull": false,
+            "unique": false
           }
         },
         "indexes": [
@@ -3450,6 +3628,14 @@
             ],
             "unique": true,
             "nullsNotDistinct": true
+          },
+          {
+            "name": "projects_work_item_key_prefix_idx",
+            "columns": [
+              "tenant_id",
+              "work_item_key_prefix"
+            ],
+            "unique": true
           },
           {
             "name": "projects_tenant_id_created_at_idx",
@@ -3465,7 +3651,7 @@
             ]
           }
         ],
-        "version": "b2e6f655"
+        "version": "cd3bcf94"
       },
       "importPath": "@happyvertical/smrt-projects"
     },
@@ -5419,6 +5605,20 @@
       "filePath": "src/models/WorkItem.ts",
       "packageName": "@happyvertical/smrt-projects",
       "fields": {
+        "created_at": {
+          "type": "datetime",
+          "_meta": {
+            "__statedOptions": []
+          },
+          "required": false
+        },
+        "updated_at": {
+          "type": "datetime",
+          "_meta": {
+            "__statedOptions": []
+          },
+          "required": false
+        },
         "repositoryId": {
           "type": "foreignKey",
           "_meta": {
@@ -5636,17 +5836,27 @@
           },
           "required": false
         },
-        "created_at": {
-          "type": "datetime",
+        "key": {
+          "type": "text",
           "_meta": {
-            "__statedOptions": []
+            "__statedOptions": [
+              "nullable",
+              "required"
+            ],
+            "nullable": true,
+            "required": false
           },
           "required": false
         },
-        "updated_at": {
-          "type": "datetime",
+        "keyNumber": {
+          "type": "integer",
           "_meta": {
-            "__statedOptions": []
+            "__statedOptions": [
+              "nullable",
+              "required"
+            ],
+            "nullable": true,
+            "required": false
           },
           "required": false
         }
@@ -5927,6 +6137,14 @@
         },
         "indexes": [
           {
+            "name": "work_items_key_idx",
+            "unique": true,
+            "columns": [
+              "tenantId",
+              "key"
+            ]
+          },
+          {
             "name": "work_items_repository_number_idx",
             "columns": [
               "tenantId",
@@ -5970,8 +6188,14 @@
       ],
       "schema": {
         "tableName": "work_items",
-        "ddl": "CREATE TABLE IF NOT EXISTS \"work_items\" (\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"repository_id\" UUID,\n  \"project_id\" UUID,\n  \"number\" INTEGER DEFAULT 0,\n  \"node_id\" TEXT DEFAULT '',\n  \"title\" TEXT DEFAULT '',\n  \"body\" TEXT DEFAULT '',\n  \"state\" TEXT DEFAULT 'open',\n  \"author\" TEXT DEFAULT '',\n  \"labels\" JSON DEFAULT '[]',\n  \"assignees\" JSON DEFAULT '[]',\n  \"comments_count\" INTEGER DEFAULT 0,\n  \"last_synced_at\" TIMESTAMP,\n  \"original_body\" TEXT DEFAULT '',\n  \"synthesis_count\" INTEGER DEFAULT 0,\n  \"tenant_id\" UUID NOT NULL,\n  \"version\" INTEGER NOT NULL DEFAULT 0,\n  \"priority\" INTEGER NOT NULL DEFAULT 0,\n  \"needed_by\" TIMESTAMP\n);",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"work_items\" (\n  \"_sync_origin_device_id\" TEXT,\n  \"_sync_revision\" INTEGER,\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"repository_id\" UUID,\n  \"project_id\" UUID,\n  \"number\" INTEGER DEFAULT 0,\n  \"node_id\" TEXT DEFAULT '',\n  \"title\" TEXT DEFAULT '',\n  \"body\" TEXT DEFAULT '',\n  \"state\" TEXT DEFAULT 'open',\n  \"author\" TEXT DEFAULT '',\n  \"labels\" JSON DEFAULT '[]',\n  \"assignees\" JSON DEFAULT '[]',\n  \"comments_count\" INTEGER DEFAULT 0,\n  \"last_synced_at\" TIMESTAMP,\n  \"original_body\" TEXT DEFAULT '',\n  \"synthesis_count\" INTEGER DEFAULT 0,\n  \"tenant_id\" UUID NOT NULL,\n  \"version\" INTEGER NOT NULL DEFAULT 0,\n  \"priority\" INTEGER NOT NULL DEFAULT 0,\n  \"needed_by\" TIMESTAMP,\n  \"key\" TEXT,\n  \"key_number\" INTEGER\n);",
         "columns": {
+          "_sync_origin_device_id": {
+            "type": "TEXT"
+          },
+          "_sync_revision": {
+            "type": "INTEGER"
+          },
           "id": {
             "type": "UUID",
             "primaryKey": true,
@@ -6114,6 +6338,16 @@
             "type": "TIMESTAMP",
             "notNull": false,
             "unique": false
+          },
+          "key": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "key_number": {
+            "type": "INTEGER",
+            "notNull": false,
+            "unique": false
           }
         },
         "indexes": [
@@ -6123,6 +6357,14 @@
               "tenant_id",
               "slug",
               "context"
+            ],
+            "unique": true
+          },
+          {
+            "name": "work_items_key_idx",
+            "columns": [
+              "tenant_id",
+              "key"
             ],
             "unique": true
           },
@@ -6162,7 +6404,7 @@
             ]
           }
         ],
-        "version": "09a2b5bc"
+        "version": "2e5413f5"
       },
       "importPath": "@happyvertical/smrt-projects"
     },
@@ -6587,6 +6829,32 @@
           "required": false,
           "default": "draft",
           "description": "Whether the project is a draft, operating, paused, or archived."
+        },
+        "workItemKeyPrefix": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "nullable",
+              "description",
+              "required"
+            ],
+            "description": "Prefix for the keys of new work items, such as WORK for WORK-12. Empty means no keys.",
+            "nullable": true,
+            "required": false
+          },
+          "required": false,
+          "description": "Prefix for the keys of new work items, such as WORK for WORK-12. Empty means no keys."
+        },
+        "workItemKeySequence": {
+          "type": "integer",
+          "_meta": {
+            "__statedOptions": [
+              "description"
+            ],
+            "description": "Last number issued for a work item key. Managed when work items are created."
+          },
+          "required": false,
+          "description": "Last number issued for a work item key. Managed when work items are created."
         }
       },
       "methods": {
@@ -6952,6 +7220,16 @@
         }
       },
       "decoratorConfig": {
+        "indexes": [
+          {
+            "name": "projects_work_item_key_prefix_idx",
+            "unique": true,
+            "columns": [
+              "tenantId",
+              "workItemKeyPrefix"
+            ]
+          }
+        ],
         "api": {
           "include": [
             "list",
@@ -6995,7 +7273,7 @@
       "displayLabelField": "title",
       "schema": {
         "tableName": "projects",
-        "ddl": "CREATE TABLE IF NOT EXISTS \"projects\" (\n  \"_sync_origin_device_id\" TEXT,\n  \"_sync_revision\" INTEGER,\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"parent_id\" UUID,\n  \"tenant_id\" UUID,\n  \"title\" TEXT DEFAULT '',\n  \"description\" TEXT DEFAULT '',\n  \"owner\" TEXT DEFAULT '',\n  \"url\" TEXT DEFAULT '',\n  \"kind\" TEXT,\n  \"project_type_key\" TEXT,\n  \"capability_overrides\" TEXT,\n  \"external_project_ref\" JSON,\n  \"lifecycle_state\" TEXT DEFAULT 'draft'\n);",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"projects\" (\n  \"_sync_origin_device_id\" TEXT,\n  \"_sync_revision\" INTEGER,\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"parent_id\" UUID,\n  \"tenant_id\" UUID,\n  \"title\" TEXT DEFAULT '',\n  \"description\" TEXT DEFAULT '',\n  \"owner\" TEXT DEFAULT '',\n  \"url\" TEXT DEFAULT '',\n  \"kind\" TEXT,\n  \"project_type_key\" TEXT,\n  \"capability_overrides\" TEXT,\n  \"external_project_ref\" JSON,\n  \"lifecycle_state\" TEXT DEFAULT 'draft',\n  \"work_item_key_prefix\" TEXT,\n  \"work_item_key_sequence\" INTEGER\n);",
         "columns": {
           "_sync_origin_device_id": {
             "type": "TEXT"
@@ -7099,6 +7377,16 @@
             "notNull": false,
             "unique": false,
             "default": "draft"
+          },
+          "work_item_key_prefix": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "work_item_key_sequence": {
+            "type": "INTEGER",
+            "notNull": false,
+            "unique": false
           }
         },
         "indexes": [
@@ -7111,6 +7399,14 @@
             ],
             "unique": true,
             "nullsNotDistinct": true
+          },
+          {
+            "name": "projects_work_item_key_prefix_idx",
+            "columns": [
+              "tenant_id",
+              "work_item_key_prefix"
+            ],
+            "unique": true
           },
           {
             "name": "projects_tenant_id_created_at_idx",
@@ -7126,7 +7422,7 @@
             ]
           }
         ],
-        "version": "b2e6f655"
+        "version": "cd3bcf94"
       },
       "importPath": "@happyvertical/smrt-projects"
     },
@@ -17643,6 +17939,161 @@
           }
         ],
         "version": "b9e3ad6e"
+      },
+      "importPath": "@happyvertical/smrt-projects"
+    },
+    "@happyvertical/smrt-projects:WorkItemKeySettings": {
+      "name": "workitemkeysettings",
+      "className": "WorkItemKeySettings",
+      "qualifiedName": "@happyvertical/smrt-projects:WorkItemKeySettings",
+      "collection": "workitemkeysettingses",
+      "description": "The workspace-level key setting: the prefix for work items that belong to no project, and the last number issued under it. One row per tenant.",
+      "filePath": "src/models/WorkItemKeySettings.ts",
+      "packageName": "@happyvertical/smrt-projects",
+      "fields": {
+        "tenantId": {
+          "type": "text",
+          "_meta": {
+            "__tenancy": {
+              "isTenantIdField": true,
+              "autoFilter": true,
+              "required": true,
+              "autoPopulate": true,
+              "nullable": false,
+              "mode": "required",
+              "field": "tenantId",
+              "allowSuperAdminBypass": false
+            },
+            "__statedOptions": [
+              "sqlType",
+              "requiredFor",
+              "__tenancy"
+            ],
+            "sqlType": "UUID",
+            "requiredFor": "tenant-scope"
+          },
+          "required": true
+        },
+        "prefix": {
+          "type": "text",
+          "_meta": {
+            "__statedOptions": [
+              "nullable",
+              "description",
+              "required"
+            ],
+            "description": "Prefix for the keys of work items without a project, such as WORK for WORK-12. Empty means no keys.",
+            "nullable": true,
+            "required": false
+          },
+          "required": false,
+          "description": "Prefix for the keys of work items without a project, such as WORK for WORK-12. Empty means no keys."
+        },
+        "sequence": {
+          "type": "integer",
+          "_meta": {
+            "__statedOptions": [
+              "description"
+            ],
+            "description": "Last number issued for a workspace work item key. Managed when work items are created."
+          },
+          "required": false,
+          "description": "Last number issued for a workspace work item key. Managed when work items are created."
+        }
+      },
+      "methods": {},
+      "decoratorConfig": {
+        "tableName": "work_item_key_settings",
+        "api": false,
+        "mcp": false,
+        "cli": false,
+        "conflictColumns": [
+          "tenant_id"
+        ],
+        "tenantScoped": {
+          "mode": "required"
+        }
+      },
+      "extends": "SmrtObject",
+      "exportName": "WorkItemKeySettings",
+      "collectionExportName": "WorkItemKeySettingsCollection",
+      "validationRules": [],
+      "schema": {
+        "tableName": "work_item_key_settings",
+        "ddl": "CREATE TABLE IF NOT EXISTS \"work_item_key_settings\" (\n  \"_sync_origin_device_id\" TEXT,\n  \"_sync_revision\" INTEGER,\n  \"id\" UUID PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMP NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" UUID NOT NULL,\n  \"prefix\" TEXT,\n  \"sequence\" INTEGER\n);",
+        "columns": {
+          "_sync_origin_device_id": {
+            "type": "TEXT"
+          },
+          "_sync_revision": {
+            "type": "INTEGER"
+          },
+          "id": {
+            "type": "UUID",
+            "primaryKey": true,
+            "referenceKind": "id",
+            "notNull": true
+          },
+          "slug": {
+            "type": "TEXT",
+            "notNull": true
+          },
+          "context": {
+            "type": "TEXT",
+            "notNull": true,
+            "default": ""
+          },
+          "created_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "updated_at": {
+            "type": "TIMESTAMP",
+            "notNull": true,
+            "default": "current_timestamp"
+          },
+          "tenant_id": {
+            "type": "UUID",
+            "referenceKind": "tenantId",
+            "notNull": true,
+            "unique": false
+          },
+          "prefix": {
+            "type": "TEXT",
+            "notNull": false,
+            "unique": false
+          },
+          "sequence": {
+            "type": "INTEGER",
+            "notNull": false,
+            "unique": false
+          }
+        },
+        "indexes": [
+          {
+            "name": "work_item_key_settings_tenant_id_idx",
+            "columns": [
+              "tenant_id"
+            ],
+            "unique": true
+          },
+          {
+            "name": "work_item_key_settings_slug_context_idx",
+            "columns": [
+              "slug",
+              "context"
+            ]
+          },
+          {
+            "name": "work_item_key_settings_tenant_id_created_at_idx",
+            "columns": [
+              "tenant_id",
+              "created_at"
+            ]
+          }
+        ],
+        "version": "29b4a6ec"
       },
       "importPath": "@happyvertical/smrt-projects"
     }

@@ -17,6 +17,7 @@ import {
   tenantId,
 } from '@happyvertical/smrt-tenancy';
 import type { ExternalProjectRef } from '@happyvertical/smrt-types';
+import { isTransactionHandle } from '@happyvertical/sql';
 import { hasTrackerEvidence } from '../project-board-evidence.js';
 import { assertProjectTenant } from '../project-scope.js';
 import { getProjectTypeWriteRegistry } from '../project-type-scope.js';
@@ -35,6 +36,7 @@ import {
   type ProjectStatus,
   type SyncOptions,
 } from '../types.js';
+import { lockWorkItemKeySettings } from '../work-items/key-settings-lock.js';
 import type { Issue } from './Issue.js';
 import type { ProjectBoard, ProjectBoardOptions } from './ProjectBoard.js';
 import type { PullRequest } from './PullRequest.js';
@@ -93,7 +95,12 @@ export interface ProjectOptions extends SmrtObjectOptions, LegacyBoardOptions {
   tenantId?: string | null;
   parentId?: string | null;
   lifecycleState?: ProjectLifecycleState;
+  workItemKeyPrefix?: string | null;
+  workItemKeySequence?: number;
 }
+
+/** Human-readable work item key prefix, such as `WORK` in `WORK-12`. */
+export const WORK_ITEM_KEY_PREFIX = /^[A-Z][A-Z0-9]{1,15}$/;
 
 function normalizeExternalProjectRef(
   value: unknown,
@@ -110,6 +117,13 @@ function normalizeExternalProjectRef(
 /** A project groups work and can connect to tracker boards. */
 @TenantScoped({ mode: 'optional' })
 @smrt({
+  indexes: [
+    {
+      name: 'projects_work_item_key_prefix_idx',
+      unique: true,
+      columns: ['tenantId', 'workItemKeyPrefix'],
+    },
+  ],
   api: { include: ['list', 'get', 'create', 'update'] },
   mcp: { include: ['list', 'get', 'sync', 'addItem', 'updateItemStatus'] },
   // Preserve the original operator command namespaces and grants.
@@ -179,6 +193,21 @@ export class Project extends SmrtHierarchical {
   })
   lifecycleState: ProjectLifecycleState = 'draft';
 
+  @field({
+    type: 'text',
+    nullable: true,
+    description:
+      'Prefix for the keys of new work items, such as WORK for WORK-12. Empty means no keys.',
+  })
+  workItemKeyPrefix: string | null = null;
+
+  @field({
+    type: 'integer',
+    description:
+      'Last number issued for a work item key. Managed when work items are created.',
+  })
+  workItemKeySequence = 0;
+
   #board: ProjectBoard | null = null;
   #pendingBoard: ProjectBoardOptions | null = null;
   #storedTenant: string | null | undefined;
@@ -198,6 +227,8 @@ export class Project extends SmrtHierarchical {
     this.tenantId = options.tenantId ?? null;
     this.parentId = options.parentId ?? null;
     this.lifecycleState = options.lifecycleState ?? 'draft';
+    this.workItemKeyPrefix = options.workItemKeyPrefix ?? null;
+    this.workItemKeySequence = options.workItemKeySequence ?? 0;
 
     const board = {
       providerProjectId: options.projectId ?? '',
@@ -301,6 +332,15 @@ export class Project extends SmrtHierarchical {
   }
 
   override async save(options: SmrtSaveOptions = {}): Promise<this> {
+    // The prefix check and the write must share one transaction with the lock.
+    if (
+      this.workItemKeyPrefix &&
+      this.db.transaction &&
+      !isDatabaseTransactionActive(this.db) &&
+      !isTransactionHandle(this.db)
+    ) {
+      return this.withTransaction(() => this.save(options));
+    }
     const tenant = this.tenantId ?? getCurrentTenant()?.tenantId ?? null;
     assertProjectTenant(tenant);
     if (this.#storedTenant !== undefined && this.#storedTenant !== tenant) {
@@ -372,6 +412,7 @@ export class Project extends SmrtHierarchical {
     this.externalProjectRef = normalizeExternalProjectRef(
       this.externalProjectRef,
     );
+    await this.validateWorkItemKeys();
     const registry = getProjectTypeWriteRegistry(this.tenantId);
     let rejection: ValidationError | undefined;
     if (registry) {
@@ -410,6 +451,55 @@ export class Project extends SmrtHierarchical {
         throw rejection;
     }
     await super.validateBeforeSave();
+  }
+
+  private async validateWorkItemKeys(): Promise<void> {
+    // Rows that predate the column read back as null.
+    if (this.workItemKeySequence == null) this.workItemKeySequence = 0;
+    if (
+      !Number.isSafeInteger(this.workItemKeySequence) ||
+      this.workItemKeySequence < 0
+    ) {
+      throw new WriteInputError(
+        'The work item key sequence must be a nonnegative integer.',
+        'VALIDATION_WORK_ITEM_KEY_SEQUENCE',
+      );
+    }
+    // An empty prefix means no keys, the same as none.
+    if (this.workItemKeyPrefix === '') this.workItemKeyPrefix = null;
+    if (this.workItemKeyPrefix === null) return;
+    if (!WORK_ITEM_KEY_PREFIX.test(this.workItemKeyPrefix)) {
+      throw new WriteInputError(
+        'The work item key prefix must be 2 to 16 capital letters or digits and start with a letter.',
+        'VALIDATION_WORK_ITEM_KEY_PREFIX',
+      );
+    }
+    // Serialize with WorkItemKeySettingsService.setPrefix and other project saves.
+    await lockWorkItemKeySettings(this.db, String(this.tenantId));
+    const { rows } = await this.db.query(
+      'SELECT id FROM projects WHERE tenant_id = ? AND work_item_key_prefix = ? AND id <> ?',
+      this.tenantId,
+      this.workItemKeyPrefix,
+      this.id ?? '',
+    );
+    if (rows.length > 0) {
+      throw new WriteInputError(
+        'Another project in this tenant already uses that work item key prefix.',
+        'VALIDATION_WORK_ITEM_KEY_PREFIX_TAKEN',
+      );
+    }
+    // The workspace prefix for project-less items must not collide with it.
+    const { rows: workspace } = await this.db.query(
+      'SELECT id FROM work_item_key_settings WHERE tenant_id = ? AND prefix = ?',
+      this.tenantId,
+      this.workItemKeyPrefix,
+    );
+    if (workspace.length > 0) {
+      throw new WriteInputError(
+        'The workspace already uses that work item key prefix.',
+        'VALIDATION_WORK_ITEM_KEY_PREFIX_TAKEN',
+      );
+    }
   }
 
   protected override _hierarchyWhere(): Record<string, string | null> {

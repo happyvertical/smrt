@@ -2,6 +2,7 @@ import {
   type OperationSchema,
   validateOperationInput,
 } from '@happyvertical/smrt-core/operation-surface';
+import { WORK_ITEM_CLAIM_ATTRIBUTION_LIMITS } from '../claims/limits.js';
 
 interface Schema extends OperationSchema {
   pattern?: string;
@@ -11,11 +12,22 @@ interface Schema extends OperationSchema {
 
 export interface WorkItemQueueEntry {
   id: string;
+  key: string | null;
   title: string;
   version: number;
   neededBy: string | null;
   href: string;
 }
+
+/** Who ran a claim transition, where and why. Every field is optional. */
+export type WorkItemClaimAttributionFields = {
+  runtime?: string;
+  session?: string;
+  branch?: string;
+  worktree?: string;
+  reason?: string;
+  handoff?: string;
+};
 
 export interface WorkItemClaimReceipt {
   workItemId: string;
@@ -24,6 +36,7 @@ export interface WorkItemClaimReceipt {
   generation: number;
   version: number;
   expiresAtMs: number | null;
+  attribution?: WorkItemClaimAttributionFields;
 }
 
 export interface WorkItemOperationInputs {
@@ -33,18 +46,28 @@ export interface WorkItemOperationInputs {
     dueBy?: string;
     limit?: number;
   };
-  claim: { workItemId: string; expectedVersion: number; leaseMs?: number };
+  get: { key: string };
+  claim: {
+    workItemId: string;
+    expectedVersion: number;
+    leaseMs?: number;
+  } & WorkItemClaimAttributionFields;
   heartbeat: {
     workItemId: string;
     generation: number;
     version: number;
     leaseMs: number;
-  };
-  release: { workItemId: string; generation: number; version: number };
+  } & WorkItemClaimAttributionFields;
+  release: {
+    workItemId: string;
+    generation: number;
+    version: number;
+  } & WorkItemClaimAttributionFields;
 }
 
 export interface WorkItemOperationResults {
   list: { items: WorkItemQueueEntry[] };
+  get: { item: WorkItemQueueEntry };
   claim: { claim: WorkItemClaimReceipt };
   heartbeat: { claim: WorkItemClaimReceipt };
   release: { claim: WorkItemClaimReceipt };
@@ -69,6 +92,14 @@ const integer: Schema = {
   maximum: Number.MAX_SAFE_INTEGER,
 };
 const leaseMs = { ...integer, maximum: 86_400_000 };
+const attribution = Object.fromEntries(
+  Object.entries(WORK_ITEM_CLAIM_ATTRIBUTION_LIMITS).map(
+    ([name, maxLength]) => [
+      name,
+      { type: 'string', minLength: 1, maxLength } as Schema,
+    ],
+  ),
+);
 const fence = { workItemId: uuid, generation: integer, version: integer };
 
 function operation<Name extends WorkItemOperationName>(
@@ -111,6 +142,20 @@ export const WORK_ITEM_OPERATIONS = {
     },
     [],
   ),
+  get: operation(
+    'get',
+    'Find a work item by its key, such as WORK-12.',
+    'read',
+    {
+      key: {
+        type: 'string',
+        pattern: '^[A-Z][A-Z0-9]{1,15}-[1-9][0-9]{0,15}$',
+        minLength: 3,
+        maxLength: 33,
+      },
+    },
+    ['key'],
+  ),
   claim: operation(
     'claim',
     'Claim a work item.',
@@ -119,6 +164,7 @@ export const WORK_ITEM_OPERATIONS = {
       workItemId: uuid,
       expectedVersion: { ...integer, minimum: 0 },
       leaseMs,
+      ...attribution,
     },
     ['workItemId', 'expectedVersion'],
   ),
@@ -129,6 +175,7 @@ export const WORK_ITEM_OPERATIONS = {
     {
       ...fence,
       leaseMs,
+      ...attribution,
     },
     [...Object.keys(fence), 'leaseMs'],
   ),
@@ -136,7 +183,7 @@ export const WORK_ITEM_OPERATIONS = {
     'release',
     'Release a work item claim.',
     'write',
-    fence,
+    { ...fence, ...attribution },
     Object.keys(fence),
   ),
 };

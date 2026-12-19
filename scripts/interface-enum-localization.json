@@ -5708,7 +5708,7 @@
       "objectRef": "@happyvertical/smrt-projects:WorkItem",
       "field": "state",
       "sourcePath": "packages/projects/src/models/WorkItem.ts",
-      "sourceSha256": "80696f98bdda15289ae1c516528722ca64dad3d71f5ded3a2a7aa1ca7a739b54",
+      "sourceSha256": "131796cf581d3a7ee1aca504af25992fa16c70864c4be7ec6f0d32963ac5fe49",
       "values": [
         "open",
         "closed"
@@ -5723,7 +5723,7 @@
       "objectRef": "@happyvertical/smrt-projects:WorkItemClaim",
       "field": "kind",
       "sourcePath": "packages/projects/src/claims/models.ts",
-      "sourceSha256": "f94b0251cf74011d396875bd24e9bfd479badceab72c75b973ee16f37c10caae",
+      "sourceSha256": "7efea1d257263f8c2dbc7ad7f651eceb2fe351909990754a62f18e116ee2a4b9",
       "values": [
         "human",
         "agent"
@@ -5738,7 +5738,7 @@
       "objectRef": "@happyvertical/smrt-projects:WorkItemClaim",
       "field": "state",
       "sourcePath": "packages/projects/src/claims/models.ts",
-      "sourceSha256": "f94b0251cf74011d396875bd24e9bfd479badceab72c75b973ee16f37c10caae",
+      "sourceSha256": "7efea1d257263f8c2dbc7ad7f651eceb2fe351909990754a62f18e116ee2a4b9",
       "values": [
         "active",
         "released",

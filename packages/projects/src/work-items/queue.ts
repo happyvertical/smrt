@@ -5,6 +5,7 @@ import type {
 } from '../claims/service.js';
 import { WorkItemCollection } from '../collections/WorkItems.js';
 import type { WorkItem } from '../models/WorkItem.js';
+import { WORK_ITEM_KEY } from '../models/WorkItem.js';
 import { validWorkItemDueDate, validWorkItemPriority } from './create.js';
 import { inWorkItemTenant, uuid } from './requests.js';
 
@@ -18,6 +19,7 @@ export interface WorkItemClaimableFilters {
 export interface WorkItemClaimableRow {
   readonly id: string;
   readonly projectId: string | null;
+  readonly key: string | null;
   readonly title: string;
   readonly version: number;
   readonly priority: number;
@@ -90,6 +92,7 @@ export class WorkItemClaimableService {
             items.push({
               id: item.id,
               projectId: item.projectId ?? null,
+              key: item.key ?? null,
               title: item.title,
               version: item.version,
               priority: item.priority,
@@ -99,6 +102,42 @@ export class WorkItemClaimableService {
           }
           if (page.length < pageSize) return { items };
         }
+      },
+    );
+  }
+
+  /** Look up one item by its human-readable key, when the actor may read it. */
+  async getByKey(
+    actor: WorkItemClaimActor,
+    key: string,
+  ): Promise<WorkItemClaimableRow | null> {
+    if (typeof key !== 'string' || !WORK_ITEM_KEY.test(key)) {
+      throw new TypeError('Invalid work item key.');
+    }
+    return inWorkItemTenant(
+      { tenantId: actor.tenantId, callerId: actor.userId },
+      async () => {
+        const collection = await WorkItemCollection.create({
+          db: this.options.db,
+        });
+        const item = await collection.get(
+          { tenantId: actor.tenantId, key },
+          { cache: false },
+        );
+        if (
+          !item?.id ||
+          (await this.options.authorizeRead(actor, item)) !== true
+        )
+          return null;
+        return {
+          id: item.id,
+          projectId: item.projectId ?? null,
+          key: item.key ?? null,
+          title: item.title,
+          version: item.version,
+          priority: item.priority,
+          neededBy: item.neededBy?.toISOString() ?? null,
+        };
       },
     );
   }

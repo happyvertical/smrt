@@ -180,7 +180,7 @@ it('mounts REST, MCP, CLI and browser registrations on one real claim lifecycle'
     .mockResolvedValueOnce(false)
     .mockResolvedValueOnce(true);
   const view = render(WorkItemTools, { client: browser, confirmWrite });
-  await vi.waitFor(() => expect(tools.size).toBe(4));
+  await vi.waitFor(() => expect(tools.size).toBe(5));
   const tool = tools.get(WORK_ITEM_OPERATIONS.release.tool);
   if (!tool) throw new Error('Expected registered release tool.');
   const fence = {
@@ -260,4 +260,92 @@ it('preserves generated Issue reads without exposing a generated mutation route'
   });
   caller = foreign;
   expect((await handler(new Request(item))).status).toBe(404);
+});
+
+it('finds an item by key over REST, MCP and the CLI, and rejects unknown or malformed keys', async () => {
+  const { alice, workItemId } = fixture;
+  await db.query('UPDATE work_items SET key = ?, key_number = 7', 'WORK-7');
+  const found = await client(alice).get({ key: 'WORK-7' });
+  expect(found.item).toMatchObject({
+    id: workItemId,
+    key: 'WORK-7',
+    href: itemHref(workItemId),
+  });
+  expect((await client(alice).list({})).items[0]).toMatchObject({
+    key: 'WORK-7',
+  });
+  const principal = {
+    id: alice.userId,
+    tenantId: alice.tenantId,
+    scopes: [WORK_ITEM_OPERATIONS.get.permission],
+  };
+  const server = mcp();
+  const viaCli = (await runWorkItemCommand(
+    ['get', '--key', 'WORK-7'],
+    (name, args) => server.callTool({ name, arguments: args, principal }),
+  )) as Awaited<ReturnType<typeof server.callTool>>;
+  expect(viaCli.structuredContent).toMatchObject({
+    item: { id: workItemId, key: 'WORK-7' },
+  });
+  await expect(client(alice).get({ key: 'WORK-8' })).rejects.toThrow();
+  await expect(client(alice).get({ key: 'work 7' })).rejects.toThrow();
+});
+
+it('carries claim attribution through the surface and rejects oversized values', async () => {
+  const { alice, workItemId } = fixture;
+  const browser = client(alice);
+  const { items } = await browser.list({});
+  const base = { workItemId, expectedVersion: items[0].version };
+  await expect(
+    browser.claim({ ...base, runtime: 'x'.repeat(129) }),
+  ).rejects.toThrow();
+  await expect(
+    browser.claim({ ...base, session: 7 as unknown as string }),
+  ).rejects.toThrow();
+  const { claim } = await browser.claim({
+    ...base,
+    runtime: 'Claude Code',
+    branch: 'feat/work-phase-b-gaps',
+    handoff: '{"next":"review"}',
+  });
+  expect(claim.attribution).toEqual({
+    runtime: 'Claude Code',
+    branch: 'feat/work-phase-b-gaps',
+    handoff: '{"next":"review"}',
+  });
+  const released = await browser.release({
+    workItemId,
+    generation: claim.generation,
+    version: claim.version,
+    reason: 'Done',
+  });
+  expect(released.claim.attribution).toMatchObject({
+    runtime: 'Claude Code',
+    reason: 'Done',
+  });
+});
+
+it('denies get without its own permission', async () => {
+  const { alice } = fixture;
+  const claims = new WorkItemClaimsService({ db, authorize: () => true });
+  const guarded = createWorkItemSurface({
+    claims,
+    claimable: new WorkItemClaimableService({
+      db,
+      claims,
+      authorizeRead: () => true,
+    }),
+    permit: (_actor, operation) =>
+      operation.permission !== WORK_ITEM_OPERATIONS.get.permission,
+    itemHref,
+  });
+  const response = await guarded.rest(
+    new Request('https://host.test/api/work-items/get', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ key: 'WORK-7' }),
+    }),
+    { path: '/work-items/get', actor: alice },
+  );
+  expect(response.status).toBe(403);
 });

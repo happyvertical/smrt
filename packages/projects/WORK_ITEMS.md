@@ -35,6 +35,7 @@ CSRF checks in the host when the route accepts cookies.
 | Operation | HTTP route | CLI verb | MCP and WebMCP tool |
 | --- | --- | --- | --- |
 | List claimable work | `POST /work-items/list` | `list` | `work_items_list` |
+| Find by key | `POST /work-items/get` | `get` | `work_items_get` |
 | Claim | `POST /work-items/claim` | `claim` | `work_items_claim` |
 | Renew agent lease | `POST /work-items/heartbeat` | `heartbeat` | `work_items_heartbeat` |
 | Release | `POST /work-items/release` | `release` | `work_items_release` |
@@ -50,6 +51,45 @@ authenticated MCP client using `runWorkItemCommand` from
 `@happyvertical/smrt-projects/work-items/cli`. Arguments start after the
 `work-items` command, for example `claim --work-item-id <uuid> --expected-version 3`.
 The CLI and registry exports are safe to use without loading server models.
+
+## Human-readable keys
+
+Give a project a `workItemKeyPrefix` such as `WORK` (2 to 16 capitals or
+digits, starting with a letter, unique within the tenant by a unique index; an empty value means none) and every item created
+in it through `WorkItemCreateService` gets the next key, `WORK-1`, `WORK-2` and
+so on, whether or not the item has a repository. The number is issued in the
+creating transaction, so concurrent creates get distinct consecutive numbers,
+a rolled-back create gives its number to the next create, and an idempotent replay
+returns the original key. A project without a prefix issues no keys.
+
+Items that belong to no project take their key from a workspace sequence. Set
+the tenant's prefix with `WorkItemKeySettingsService.setPrefix(caller, 'WORK')`
+(read it with `getPrefix`; `null` stops new keys, numbers already issued stay).
+Each project-less create then gets `WORK-1`, `WORK-2` and so on, under the same
+guarantees as a project sequence. With no workspace prefix, project-less items
+have no key, as before. The settings row is `work_item_key_settings`, one per
+tenant (`prefix`, `sequence`). The workspace prefix and the project prefixes of a
+tenant must all differ: setting either one to a value the other uses is refused,
+and the unique `(tenant_id, key)` index backstops any race. Setting a project or workspace prefix is serialized on the tenant's settings
+row, so two concurrent saves cannot both take the same prefix. A host must
+migrate the new `work_item_key_settings` table (the release upgrade gate creates
+it for existing tenants) before saving a project with a prefix, because that
+save reads the table; releases are generated from commits, so this note is the
+upgrade record. An explicit key
+passed by a trusted caller wins and does not consume the sequence; allocation
+continues after the highest number already issued.
+
+A host can carry over an existing key by passing `key` to `create` and giving
+the service an `authorizeExplicitKey` callback. Without the callback an explicit
+key is refused. Keys are unique per tenant; a duplicate fails with
+`WorkItemKeyConflict`. Allocation continues after the highest number already
+issued for the project and skips numbers held by carried-over keys.
+
+`WorkItemClaimableService.getByKey` and the `get` operation resolve a key to the
+item the actor may read. Queue entries include `key`, which is `null` for an
+unkeyed item. Key columns are `key` and `key_number` on `work_items`, and
+`work_item_key_prefix` and `work_item_key_sequence` on `projects`; all are
+optional, so existing rows need no backfill.
 
 ## Optional Svelte components
 
