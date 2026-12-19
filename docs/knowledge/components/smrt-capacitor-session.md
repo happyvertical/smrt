@@ -5,10 +5,10 @@ description: "Capacitor Android plugin that keeps a WebView cookie session durab
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-20T04:26:33Z"
+  at: "2026-12-16T00:10:57Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:20bf359bc0efab9b374dcdab92987c5164eb80a16e110e0eab90e82c781c8b89"
+source_revision: "sha256:735ecbe10fbf92f82eb7e33bc0a78167901880e0ce38bf5b50194b6f39d52fed"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/smrt-capacitor-session/package.json"

@@ -5,10 +5,10 @@ description: "Voice profile management for AI-powered voice synthesis and clonin
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-21T20:33:21Z"
+  at: "2026-12-16T10:20:26Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:50a2138d84b47f59684a28b2911f9b55b0ed43732836b60395268bb0d7f28662"
+source_revision: "sha256:b42d20dc63078abf50acfbea16e61a0827e7ed6334070600a02da42abc5a5c3a"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/voice/package.json"
@@ -43,12 +43,15 @@ sources:
 ## SDK dependencies
 
 - `@happyvertical/logger`
+- `@happyvertical/speech`
 - `@happyvertical/sql`
 - `@happyvertical/utils`
 
 ## Exports
 
 - `.`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
 

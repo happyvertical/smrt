@@ -5,10 +5,10 @@ description: "Tenant-scoped reactions and lightweight polls with shared particip
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-21T20:33:21Z"
+  at: "2026-12-06T07:20:15Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:6a2cfcba071d8e3d9b95655edac1b6190122f94d55f24b87df53680ffa7e783b"
+source_revision: "sha256:414d8e96123afa43b371627648e23ed4332c9b37fd3e016a95713675b5d78f08"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/reactions/package.json"
@@ -36,6 +36,7 @@ sources:
 - [smrt-comments](/components/smrt-comments.md)
 - [smrt-core](/components/smrt-core.md)
 - [smrt-tenancy](/components/smrt-tenancy.md)
+- [smrt-ui](/components/smrt-ui.md)
 - [smrt-vitest](/components/smrt-vitest.md)
 
 ## SDK dependencies
@@ -45,6 +46,8 @@ sources:
 ## Exports
 
 - `.`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
 - `./server`
