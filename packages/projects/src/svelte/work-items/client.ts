@@ -39,5 +39,7 @@ export function createWorkItemRestClient(
     current: (input) => call('current', input),
     heartbeat: (input) => call('heartbeat', input),
     release: (input) => call('release', input),
+    lanes: (input) => call('lanes', input),
+    move: (input) => call('move', input),
   };
 }

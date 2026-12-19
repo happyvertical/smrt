@@ -40,6 +40,8 @@ CSRF checks in the host when the route accepts cookies.
 | Read own claim | `POST /work-items/current` | `current` | `work_items_current` |
 | Renew agent lease | `POST /work-items/heartbeat` | `heartbeat` | `work_items_heartbeat` |
 | Release | `POST /work-items/release` | `release` | `work_items_release` |
+| Read lanes | `POST /work-items/lanes` | `lanes` | `work_items_lanes` |
+| Move lane | `POST /work-items/move` | `move` | `work_items_move` |
 
 The queue sends its displayed item version with a claim. Renewing or releasing
 a claim requires the returned generation and current claim version. A human
@@ -63,6 +65,29 @@ authenticated MCP client using `runWorkItemCommand` from
 `@happyvertical/smrt-projects/work-items/cli`. Arguments start after the
 `work-items` command, for example `claim --work-item-id <uuid> --expected-version 3`.
 The CLI and registry exports are safe to use without loading server models.
+
+### Lanes and moves
+
+`lanes` takes `{ workItemId }` and returns `{ version, lane, moves }`: the
+item's version, its current placement lane (`null` when it has none) and the
+lanes its lane's `allowedTransitionLaneIds` permit, each as `{ id, name,
+claimable, terminal }`. An actor who may read the item but may not list
+workflows gets `moves: []`. `move` takes `{ workItemId, expectedVersion,
+laneId, claimGeneration?, claimVersion? }` and returns
+`{ item: { id, version, lane } }` with the item's new version. It calls
+`WorkItemWorkflowService.move`, so the claim fence applies: a live-claimed item
+moves only for its holder, who presents the claim's `claimGeneration` and
+`claimVersion`.
+
+Both operations need the host to pass
+`workflows: new WorkItemWorkflowService(db, authorize, assertWorkItemClaimAllowsMove)`
+to `createWorkItemSurface`; without it they answer `not_found`, so existing
+hosts keep working. Workflow errors map to operation errors: `denied` to
+`forbidden`, `missing` to `not_found`, `invalid` to `invalid`, and `stale`,
+`in-use` and `capacity` to `conflict`. Hosts grant
+`projects.work-items.lanes` and `projects.work-items.move` like the other
+permissions. `WorkItemClaimableService.getById` supplies the read-checked item
+version.
 
 ## Change a native item
 
@@ -168,6 +193,17 @@ Pass a `projectId` to narrow the queue, or mount `WorkItemClaimButton` with an
 authorized work item UUID and current version on another screen. The touch
 controls have a 44px minimum target and announce claim failure. Pass `labels`
 for localized copy. Serve item links on the same origin.
+
+Mount `WorkItemLaneControl` on an item's own page with `client` (the REST client
+needs `lanes` and `move`) and `workItemId`. It loads the allowed lanes and
+renders nothing when there are none. By default it shows one large button,
+"Move to <lane>", for the best next lane (a lane named `ready`, else the first
+claimable lane, else the first nonterminal lane; never a terminal lane), and
+puts the other lanes in an "Other lanes" disclosure. Set `emphasize={false}` to
+list every lane equally, `fence={{ generation, version }}` to move an item the
+caller has claimed, `expectedVersion` to use the page's version instead of the
+one it loads, `onmoved(laneId)` to refresh the page, and `labels` (`moveTo` with
+a `{lane}` placeholder, `moving`, `others`, `another`, `denied`) to localize.
 
 A host can mount `WorkItemTools` once on a page with the same REST client. It
 registers reads immediately when WebMCP is available and offers writes when
