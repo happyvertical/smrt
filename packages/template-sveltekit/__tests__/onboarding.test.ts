@@ -70,6 +70,9 @@ describe('durable owner first run', () => {
       }),
     };
     mount = await createCookbookOnboarding(localOptions); await read();
+    expect((await change('propose', { uploadId: 'source' })).status).toBe(409);
+    await change('welcome');
+    await change('skip');
     expect((await change('propose', { uploadId: 'foreign' })).status).toBe(409);
     expect((await change('propose', { uploadId: 'source' })).status).toBe(200);
     expect(saved.proposal?.recipes.map((recipe) => recipe.id)).toEqual(['projects.tracker']);
@@ -90,12 +93,68 @@ describe('durable owner first run', () => {
     expect((await change('apply')).status).toBe(409);
     expect((await change('blank')).status).toBe(200);
     expect(saved.proposal?.sourceAvailable).toBe(true);
-    expect(saved.proposal?.recipes).toEqual([]);
+    expect(saved.proposal?.recipes.filter((recipe) => recipe.selected)).toEqual([]);
     expect((await change('preview', { id: saved.proposal!.id })).status).toBe(200);
     expect((await change('apply')).status).toBe(200);
     mount = await createCookbookOnboarding(localOptions); await read();
     expect(saved.step).toBe('done');
-    expect(saved.proposal?.recipes).toEqual([]);
+    expect(saved.proposal?.recipes.filter((recipe) => recipe.selected)).toEqual([]);
+  });
+  it('persists native look, connected-or-skipped AI, and start/designer transitions without implicit selection', async () => {
+    let configured = false;
+    const localOptions = { ...options, workbookSource: () => null, aiConfigured: async () => configured };
+    mount = await createCookbookOnboarding(localOptions); await read();
+    expect((await change('blank')).status).toBe(409);
+    await change('welcome');
+    mount = await createCookbookOnboarding(localOptions); await read();
+    expect(saved.step).toBe('ai');
+    const before = saved.revision;
+    expect((await change('continue')).status).toBe(409);
+    await read(); expect(saved.revision).toBe(before);
+    configured = true;
+    await change('continue'); expect(saved.step).toBe('template');
+    await change('blank');
+    expect(saved.proposal?.recipes).toEqual([{id: 'classes', label: 'Classes', reason: 'Available to add to your app.', selected: false}]);
+    await change('edit', {recipeIds: ['classes']});
+    expect(saved.proposal?.recipes[0].selected).toBe(true);
+    mount = await createCookbookOnboarding(localOptions); await read();
+    expect(saved.proposal?.recipes[0].selected).toBe(true);
+    await change('back'); expect(saved.step).toBe('template'); expect(saved.proposal).toBeNull();
+    await change('back'); expect(saved.step).toBe('ai');
+    await change('back'); expect(saved.step).toBe('welcome');
+    await change('welcome'); configured = false;
+    await change('skip'); expect(saved.step).toBe('template');
+    expect((await mount.handle(event({action: 'blank', revision: before}))).status).toBe(409);
+  });
+  it('revises only an explicitly authorized draft and refuses stale or interrupted requests without mutating it', async () => {
+    let configured = false;
+    let changedDuringInference = false;
+    const chat = vi.fn(async () => {
+      if (changedDuringInference) configured = false;
+      return {content: JSON.stringify({status: 'revise', recipes: [{id: 'classes', selected: true}], mappings: []}), finishReason: 'stop'};
+    });
+    const localOptions: typeof options = {
+      ...options, workbookSource: () => null,
+      workbookRevisionAvailable: async () => configured,
+      workbookRevisionGrant: async () => configured ? { revision: 'selected-local', ai: {chat: chat as never} } : null,
+    };
+    mount = await createCookbookOnboarding(localOptions); await read();
+    await change('welcome'); await change('skip'); await change('blank');
+    const original = saved;
+    expect(saved.revisionAvailable).toBe(false);
+    expect((await change('revise', {note: 'Add classes'})).status).toBe(409);
+    expect(chat).not.toHaveBeenCalled();
+    configured = true; changedDuringInference = true;
+    expect((await change('revise', {note: 'Add classes'})).status).toBe(409);
+    await read(); expect(saved.revision).toBe(original.revision);
+    expect(saved.proposal).toEqual(original.proposal);
+    configured = true; changedDuringInference = false;
+    expect((await mount.handle(event({action: 'revise', revision: 'stale', note: 'Add classes'}))).status).toBe(409);
+    expect((await change('revise', {note: 'Add classes'})).status).toBe(200);
+    expect(saved.proposal?.id).not.toBe(original.proposal?.id);
+    expect(saved.proposal?.recipes[0].selected).toBe(true);
+    expect(saved.preview).toBeNull();
+    expect(vi.mocked(options.invoke).mock.calls.filter(([, , args]) => args.apply)).toHaveLength(0);
   });
   it('preserves template setup when the host has no workbook capability', async () => {
     const revision = saved.revision;
@@ -116,6 +175,7 @@ describe('durable owner first run', () => {
   });
   it('resumes templates if a previously enabled workbook capability disappears before approval', async () => {
     mount = await createCookbookOnboarding({ ...options, workbookSource: () => null }); await read();
+    await change('welcome'); await change('skip');
     expect((await change('blank')).status).toBe(200);
     expect(saved.proposal).toBeTruthy();
     mount = await createCookbookOnboarding(options); await read();

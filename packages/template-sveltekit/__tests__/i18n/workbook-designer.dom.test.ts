@@ -1,0 +1,103 @@
+import type { OnboardingProposal } from '@happyvertical/smrt-svelte/onboarding';
+import { mount, tick, unmount } from 'svelte';
+import { expect, it, vi } from 'vitest';
+import WorkbookDesigner from '../../cookbook-template/src/lib/components/WorkbookDesigner.svelte';
+import WorkbookDesignerProgress from '../../cookbook-template/src/lib/components/WorkbookDesignerProgress.svelte';
+
+const proposal: OnboardingProposal = {
+  id: 'synthetic-proposal',
+  uploadId: 'synthetic-upload',
+  sourceDigest: 'digest',
+  sourceAvailable: true,
+  title: 'Inventory',
+  recipes: [{ id: 'inventory', label: 'Stock', reason: 'Quantity heading', selected: true }],
+  evidence: [{
+    recipeId: 'inventory',
+    sheet: 'Warehouse',
+    headerRow: 3,
+    headers: ['Product', 'Quantity', 'Available'],
+    reason: 'Product and quantity headings',
+  }],
+  uncertainties: ['Verify the unit of measurement.'],
+  mappingHints: [{
+    sheet: 'Warehouse',
+    headerRow: 3,
+    role: 'stock',
+    recipeId: 'inventory',
+    fields: { quantity: 2 },
+    missing: ['unit'],
+    availableColumns: [{ column: 1, header: 'Product' }, { column: 2, header: 'Quantity' }, { column: 3, header: 'Available' }],
+  }],
+};
+
+it('shows source evidence and actual editable column choices without requiring AI', async () => {
+  const target = document.createElement('div');
+  const onToggle = vi.fn();
+  const onMapField = vi.fn();
+  const component = mount(WorkbookDesigner, {
+    target,
+    props: {
+      proposal, recipeIds: ['inventory'], hints: proposal.mappingHints,
+      filename: 'example.xlsx', pending: false, busy: false, onToggle, onMapField,
+    },
+  });
+  try {
+    await tick();
+    expect(target.querySelector('table')?.textContent).toContain('Warehouse (headers at row 3)');
+    expect(target.textContent).toContain('Verify the unit of measurement.');
+    expect(target.querySelector('textarea')).toBeNull();
+    const field = [...target.querySelectorAll('select')].find(select => select.value === '2')!;
+    field.value = '3';
+    field.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(onMapField).toHaveBeenCalledWith(0, 'quantity', '3');
+    const choice = target.querySelector<HTMLInputElement>('input[type=checkbox]')!;
+    choice.checked = false;
+    choice.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(onToggle).toHaveBeenCalledWith('inventory', false);
+  } finally {
+    await unmount(component);
+  }
+});
+
+it('offers a real local revision action only with its consent-bound capability', async () => {
+  const target = document.createElement('div');
+  const onRevise = vi.fn();
+  const component = mount(WorkbookDesigner, {
+    target,
+    props: {
+      proposal, recipeIds: ['inventory'], hints: proposal.mappingHints,
+      pending: false, busy: false, onToggle: vi.fn(), onMapField: vi.fn(),
+      canRevise: true, onRevise,
+    },
+  });
+  try {
+    await tick();
+    expect(target.textContent).toContain('selected local AI model');
+    const note = target.querySelector('textarea')!;
+    note.value = 'Prefer a stock list';
+    note.dispatchEvent(new Event('input', { bubbles: true }));
+    await tick();
+    target.querySelector('form')?.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    expect(onRevise).toHaveBeenCalledWith('Prefer a stock list');
+  } finally {
+    await unmount(component);
+  }
+});
+
+it('never marks native loading or receipt verification finished while waiting for approval', async () => {
+  const target = document.createElement('div');
+  const component = mount(WorkbookDesignerProgress, {
+    target,
+    props: { stage: 'loading', typed: true },
+  });
+  try {
+    await tick();
+    expect(target.querySelector('[aria-valuemin="0"]')?.getAttribute('aria-valuenow')).toBe('60');
+    expect(target.textContent).toContain('Load approved records');
+    expect(target.textContent).toContain('Verify the import receipt');
+    expect(target.textContent).not.toContain('Design the app');
+    expect(target.textContent).not.toContain('Workbook imported');
+  } finally {
+    await unmount(component);
+  }
+});

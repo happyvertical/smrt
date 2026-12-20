@@ -27,6 +27,10 @@ import {
   resolveCompositionProposal,
   type StoredComposition,
 } from './workbook-composition.js';
+import {
+  reviseWorkbookComposition,
+  type WorkbookRevisionGrant,
+} from './workbook-revision.js';
 
 const TABLE = '_smrt_cookbook_onboarding';
 const initial: OnboardingProgress = {
@@ -55,6 +59,12 @@ export async function createCookbookOnboarding(options: {
   compositionIdentity?: string;
   workbookSource?(actor: Actor, uploadId: string): CompositionSource | null;
   authorize(event: { locals: unknown }): Promise<Actor | null>;
+  aiConfigured?(event: RequestEvent): Promise<boolean>;
+  workbookRevisionAvailable?(actor: Actor): Promise<boolean>;
+  workbookRevisionGrant?(
+    event: RequestEvent,
+    actor: Actor,
+  ): Promise<WorkbookRevisionGrant | null>;
   invoke(
     actor: Actor,
     name: CookbookToolName,
@@ -201,6 +211,11 @@ export async function createCookbookOnboarding(options: {
       preview: saved.preview,
       approval: saved.approvalId ? approval : null,
       templates,
+      ...(saved.step === 'template' &&
+      saved.composition &&
+      options.workbookRevisionAvailable
+        ? { revisionAvailable: await options.workbookRevisionAvailable(actor) }
+        : {}),
       proposal: saved.composition
         ? {
             ...saved.composition.proposal,
@@ -263,7 +278,7 @@ export async function createCookbookOnboarding(options: {
         typeof body.revision !== 'string'
       )
         return json({ code: 'invalid_request' }, 400);
-      if (size > 4096 && body.action !== 'edit')
+      if (size > 4096 && !['edit', 'revise'].includes(body.action))
         return json({ code: 'body_too_large' }, 413);
       const allowed = [
         'action',
@@ -274,7 +289,9 @@ export async function createCookbookOnboarding(options: {
             ? ['uploadId']
             : body.action === 'edit'
               ? ['recipeIds', 'mappingHints']
-              : []),
+              : body.action === 'revise'
+                ? ['note']
+                : []),
       ];
       if (Object.keys(body).some((key) => !allowed.includes(key)))
         return json({ code: 'invalid_request' }, 400);
@@ -291,8 +308,12 @@ export async function createCookbookOnboarding(options: {
         (!held || ['pending', 'approved', 'executing'].includes(held.status));
       if (body.revision !== saved.revision)
         return json({ code: 'conflict' }, 409);
+      if (held?.status === 'succeeded' && saved.step !== 'done') {
+        await project(actor, saved);
+        return json({ code: 'conflict' }, 409);
+      }
       if (
-        ['propose', 'blank', 'edit'].includes(body.action) &&
+        ['propose', 'blank', 'edit', 'revise'].includes(body.action) &&
         !options.workbookSource
       )
         return json({ code: 'workbook_unavailable' }, 404);
@@ -302,7 +323,7 @@ export async function createCookbookOnboarding(options: {
         case 'blank': {
           if (
             unsettled ||
-            saved.step === 'done' ||
+            saved.step !== 'template' ||
             (saved.completed && !saved.rerunning)
           )
             return json({ code: 'invalid_step' }, 409);
@@ -328,6 +349,43 @@ export async function createCookbookOnboarding(options: {
             step: 'template',
             composition,
             selected: composition.proposal.id,
+            preview: null,
+            signature: undefined,
+            approvalId: null,
+          });
+          break;
+        }
+        case 'revise': {
+          const grant = options.workbookRevisionGrant;
+          if (!grant) return json({ code: 'revision_unavailable' }, 409);
+          if (saved.step !== 'template' || unsettled || !saved.composition)
+            return json({ code: 'invalid_step' }, 409);
+          if (
+            typeof body.note !== 'string' ||
+            !body.note.trim() ||
+            body.note.length > 2000
+          )
+            return json({ code: 'invalid_request' }, 400);
+          if (!sourceCurrent(actor, saved.composition))
+            return json({ code: 'source_unavailable' }, 409);
+          const result = await reviseWorkbookComposition({
+            catalog: options.catalog,
+            stored: saved.composition,
+            source: sourceFor(actor, saved.composition),
+            note: body.note,
+            authorize: () => grant(event, actor),
+            signal: event.request.signal,
+          });
+          if (result.status !== 'revised')
+            return json(
+              { code: `revision_${result.status}` },
+              result.status === 'invalid' ? 400 : 409,
+            );
+          if (!sourceCurrent(actor, saved.composition))
+            return json({ code: 'source_unavailable' }, 409);
+          Object.assign(next, {
+            composition: result.composition,
+            selected: result.composition.proposal.id,
             preview: null,
             signature: undefined,
             approvalId: null,
@@ -364,13 +422,26 @@ export async function createCookbookOnboarding(options: {
         case 'continue':
         case 'skip':
           if (saved.step !== 'ai') return json({ code: 'invalid_step' }, 409);
+          if (
+            body.action === 'continue' &&
+            options.aiConfigured &&
+            !(await options.aiConfigured(event))
+          )
+            return json({ code: 'engine_not_ready' }, 409);
           next.step = 'template';
           break;
         case 'back':
           if (unsettled || !['ai', 'template'].includes(saved.step))
             return json({ code: 'invalid_step' }, 409);
-          next.step = saved.step === 'ai' ? 'welcome' : 'ai';
+          if (options.workbookSource && saved.composition) {
+            next.step = 'template';
+          } else {
+            if (options.workbookSource && saved.rerunning)
+              return json({ code: 'invalid_step' }, 409);
+            next.step = saved.step === 'ai' ? 'welcome' : 'ai';
+          }
           next.preview = null;
+          next.signature = undefined;
           next.selected = null;
           next.approvalId = null;
           next.composition = undefined;

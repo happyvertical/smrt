@@ -19,6 +19,10 @@ const shellI18n=setI18nContext(createI18nContext(data.i18n));
 const shellT=shellI18n.t;
 $effect(()=>{shellI18n.snapshot=data.i18n;document.documentElement.lang=data.i18n.locale;document.documentElement.dir=data.direction;});
 const presentationCatalog=$derived(data.cookbookApp?{...data.cookbookApp.catalog,recipes:data.cookbookApp.catalog.recipes.map(recipe=>localizeRecipeDefinition(recipe,shellT))}:null);
+const presentationCookbook = $derived(data.cookbookApp ? {
+  ...data.cookbookApp.cookbook,
+  theme: data.productTheme ? { preset: data.productTheme, ...data.cookbookApp.cookbook.theme } : data.cookbookApp.cookbook.theme,
+} : null);
 const assistantBase = createCookbookAssistant({ onchange: invalidateAll });
 const assistant = $derived({ ...assistantBase, introduction: data.assistantIntroduction });
 async function saveEdits(next: Cookbook) {
@@ -35,7 +39,7 @@ async function saveEdits(next: Cookbook) {
 {#if data.cookbookApp}
   <CookbookApp
     i18n={data.i18n}
-    cookbook={data.cookbookApp.cookbook}
+    cookbook={presentationCookbook!}
     catalog={presentationCatalog!}
     href={(path: string) => path.replace(/(.)\/$/, '$1')}
     title={data.cookbookApp.cookbook.name ?? shellT(ShellM["template_sveltekit.layout.my_app"])}
@@ -61,6 +65,7 @@ async function saveEdits(next: Cookbook) {
     edgeToggles={{ left: true }}
     config={{ left: { initial: 'expanded' } }}
     assistant={data.session.authenticated ? assistant : undefined}
+    panelOpen={page.url.searchParams.get('assistant') === '1' ? true : undefined}
     embed={data.embed}
     phoneTabBar
     runtimeDiagnostics={data.session.authenticated}

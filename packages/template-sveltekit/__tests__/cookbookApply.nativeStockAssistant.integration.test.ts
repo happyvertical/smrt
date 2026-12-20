@@ -85,7 +85,12 @@ it('reviews a workbook-derived composition, rechecks the owner upload after rest
         uploadId,
       });
     };
-    await app.dataOf<OnboardingState>(path);
+    let start = await app.dataOf<OnboardingState>(path);
+    start = await app.dataOf(path, {
+      action: 'welcome',
+      revision: start.revision,
+    });
+    await app.dataOf(path, { action: 'skip', revision: start.revision });
     const before = await app.saved();
     const first = await upload();
     let state = await propose(first.uploadId);
@@ -713,3 +718,215 @@ it('offers nothing before approval', async () => {
     disableTenancy();
   }
 }, 180000);
+
+it('revises an owner proposal through the explicitly connected local Ollama protocol', async () => {
+  // Exercise the actual SDK and native local-engine fence. Only synthetic
+  // localhost HTTP responses are intercepted, so no local daemon is needed.
+  const requests: Record<string, unknown>[] = [];
+  let reply = '';
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string | URL | Request, init?: RequestInit) => {
+      const url = new URL(
+        typeof input === 'string'
+          ? input
+          : input instanceof URL
+            ? input.href
+            : input.url,
+      );
+      if (url.origin !== 'http://127.0.0.1:11434')
+        throw new Error('Unexpected network request');
+      if (url.pathname === '/api/version')
+        return Response.json({ version: '0.40.22' });
+      if (url.pathname === '/api/show')
+        return Response.json({
+          // biome-ignore lint/style/useNamingConvention: Ollama protocol field.
+          model_info: {
+            'general.architecture': 'fixture',
+            'fixture.context_length': 32768,
+          },
+        });
+      if (url.pathname === '/api/chat') {
+        expect(init?.redirect).toBe('error');
+        requests.push(JSON.parse(String(init?.body)));
+        return Response.json({
+          model: 'fixture:latest:local',
+          done: true,
+          // biome-ignore lint/style/useNamingConvention: Ollama protocol field.
+          done_reason: 'stop',
+          message: { role: 'assistant', content: reply },
+          // biome-ignore lint/style/useNamingConvention: Ollama protocol field.
+          prompt_eval_count: 20,
+          // biome-ignore lint/style/useNamingConvention: Ollama protocol field.
+          eval_count: 10,
+        });
+      }
+      throw new Error('Unexpected Ollama request');
+    }),
+  );
+  let app: App | undefined;
+  try {
+    app = await application(join(root, 'revision-local'), fixtureData, {
+      configuredAssistant: true,
+    });
+    const active = app;
+    const path = '/api/onboarding';
+    const connect = '/api/connect-ai';
+    let state = await app.dataOf<OnboardingState>(path);
+    state = await app.dataOf(path, {
+      action: 'welcome',
+      revision: state.revision,
+    });
+    const { createInferenceSettingsPage } = await import('../host/settings.js');
+    const { actions } = createInferenceSettingsPage(
+      app.host().inferenceSettings,
+    );
+    const defaults = async (model: string) =>
+      active.request('/settings/inference', {}, true, async (event) => {
+        const form = new FormData();
+        form.set(
+          'payload',
+          JSON.stringify({
+            mode: 'local',
+            provider: 'ollama',
+            baseUrl: 'http://127.0.0.1:11434',
+            model,
+          }),
+        );
+        expect(
+          await actions.saveDefaults({
+            ...event,
+            request: new Request(event.url, { method: 'POST', body: form }),
+          }),
+        ).toMatchObject({ ok: true });
+        return new Response();
+      });
+    await defaults('fixture');
+    const status = async () =>
+      (
+        await active.request(
+          connect,
+          undefined,
+          true,
+          active.host().connectAi.GET,
+        )
+      ).json();
+    const connection = await status();
+    expect(connection).toMatchObject({
+      apiLocalProvider: 'ollama',
+      apiReady: true,
+      configured: false,
+    });
+    expect(
+      (
+        await active.request(
+          connect,
+          {
+            action: 'select',
+            engine: 'api',
+            localRevision: connection.apiLocalRevision,
+          },
+          true,
+          active.host().connectAi.POST,
+        )
+      ).ok,
+    ).toBe(true);
+    expect((await status()).configured).toBe(true);
+    const before = (await app.saved()).cookbook;
+    state = await app.dataOf(path, {
+      action: 'continue',
+      revision: state.revision,
+    });
+    const bytes = await readFile(
+      new URL(
+        '../fixtures/native-stock-market/opening-stock.xlsx',
+        import.meta.url,
+      ),
+    );
+    const upload = await app.workbook('inspect', {
+      bytes,
+      filename: 'fixture.xlsx',
+    });
+    expect(upload.ok).toBe(true);
+    const { uploadId } = await upload.json();
+    state = await app.dataOf(path, {
+      action: 'propose',
+      uploadId,
+      revision: state.revision,
+    });
+    expect(state.revisionAvailable).toBe(true);
+    const candidate = state.proposal!.recipes.find(
+      (recipe) => !recipe.selected,
+    )!;
+    expect(candidate).toBeDefined();
+    state = await app.dataOf(path, {
+      action: 'preview',
+      id: state.proposal!.id,
+      revision: state.revision,
+    });
+    expect(state.preview).toBeTruthy();
+    const old = state;
+    reply = JSON.stringify({
+      status: 'revise',
+      recipes: [{ id: candidate.id, selected: true }],
+      mappings: [],
+    });
+    state = await app.dataOf(path, {
+      action: 'revise',
+      note: `Add ${candidate.label}`,
+      revision: state.revision,
+    });
+    expect(
+      state.proposal?.recipes.find(({ id }) => id === candidate.id)?.selected,
+    ).toBe(true);
+    expect(state.proposal?.id).not.toBe(old.proposal?.id);
+    expect(state.preview).toBeNull();
+    expect((await app.saved()).cookbook).toEqual(before);
+    expect(requests).toHaveLength(1);
+    expect(requests[0]).toMatchObject({
+      model: 'fixture:latest:local',
+      format: { type: 'object' },
+      truncate: false,
+      shift: false,
+    });
+    expect(requests[0]).not.toHaveProperty('tools');
+    expect(JSON.stringify(requests[0])).not.toContain('Product A');
+    reply = '{malformed';
+    expect(
+      (
+        await app.request(path, {
+          action: 'revise',
+          note: 'Try another revision',
+          revision: state.revision,
+        })
+      ).status,
+    ).toBe(400);
+    expect((await app.dataOf<OnboardingState>(path)).proposal).toEqual(
+      state.proposal,
+    );
+    await defaults('different-fixture');
+    expect(
+      (
+        await app.request(path, {
+          action: 'revise',
+          note: 'Remove it',
+          revision: state.revision,
+        })
+      ).status,
+    ).toBe(409);
+    expect(requests).toHaveLength(2);
+    expect((await app.dataOf<OnboardingState>(path)).proposal).toEqual(
+      state.proposal,
+    );
+    await app.reopen();
+    const reopened = await app.dataOf<OnboardingState>(path);
+    expect(reopened.proposal?.id).toBe(state.proposal?.id);
+    expect(reopened.proposal?.sourceAvailable).toBe(false);
+    expect(reopened.revisionAvailable).toBe(false);
+    expect((await app.saved()).cookbook).toEqual(before);
+  } finally {
+    await app?.close();
+    disableTenancy();
+    vi.unstubAllGlobals();
+  }
+}, 120000);

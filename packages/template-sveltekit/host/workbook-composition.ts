@@ -39,17 +39,22 @@ export function createCompositionProposal(
   const advice = source && adviseWorkbook(source.inspection, catalog);
   const document = documentFor(catalog, advice?.recipeIds ?? []);
   if (!document) return null;
-  const recipes = document.recipes.map((id) => {
-    const recipe = catalog.recipes.find((item) => item.id === id)!;
-    return {
-      id,
-      label: recipe.label,
-      reason:
-        advice?.evidence.find((item) => item.recipeId === id)?.reason ??
-        'Required by the proposed app.',
-      selected: true,
-    };
-  });
+  const selected = new Set(document.recipes);
+  const recipes = catalog.recipes
+    .filter((recipe) => documentFor(catalog, [recipe.id]) !== null)
+    .map((recipe) => {
+      const id = recipe.id;
+      return {
+        id,
+        label: recipe.label,
+        reason:
+          advice?.evidence.find((item) => item.recipeId === id)?.reason ??
+          (selected.has(id)
+            ? 'Required by the proposed app.'
+            : 'Available to add to your app.'),
+        selected: selected.has(id),
+      };
+    });
   const originalHints = advice?.mappingHints ?? [];
   return {
     proposal: {

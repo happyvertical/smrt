@@ -125,7 +125,11 @@ export async function compileFixture(
 }
 
 
-export async function application(root: string, data: Fixture) {
+export async function application(
+  root: string,
+  data: Fixture,
+  options: { configuredAssistant?: boolean } = {},
+) {
   const { sourceRoot, packageName, activationManifest, activationLoaders } =
     data;
   const appId = `workbook-${randomUUID()}`;
@@ -179,7 +183,7 @@ export async function application(root: string, data: Fixture) {
       app: data.app,
       nativeRecipes,
       workflowBudget: { steps: 3 },
-      assistant: {
+      ...(options.configuredAssistant ? {} : { assistant: {
         ai: {
           chat: async () => ({
             content: JSON.stringify({
@@ -197,7 +201,7 @@ export async function application(root: string, data: Fixture) {
             finishReason: 'stop',
           }),
         } as never,
-      },
+      } }),
     });
     await host.init();
     database = await host.runtime.database();

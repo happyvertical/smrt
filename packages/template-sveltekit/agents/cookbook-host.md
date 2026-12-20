@@ -329,6 +329,31 @@ All new execution cases use in-process SQLite, fake providers and existing CLI
 fixtures. Tricia's suites are run unchanged as downstream compatibility evidence.
 
 First-run onboarding: [composition and test contract](onboarding.md).
+
+### Conversational workbook proposal revision
+
+The owner may explicitly request a revision in the workbook Designer when
+Connect AI has accepted the current local Ollama configuration and the owner
+still holds `inference.customize`. The host checks the grant and configuration
+revision again after inference. Structured proposal editing stays available
+without AI, including for ChatGPT, CLI and cloud API engines.
+
+The local model receives the owner's request, installed recipe choices and
+labels, sheet and header evidence, column types and verified mapping choices.
+The inference request excludes row samples, workbook bytes, credentials and
+application tools. The local connection must enforce loopback, local-model
+execution and redirect rejection. Revision has no provider fallback or off-device
+inference route.
+
+The response is a bounded structured diff selecting or clearing existing
+recipe and mapping choices. The host validates that diff against the current
+source and passes it through the same composition edit authority as a manual
+edit. A successful edit creates a fresh proposal and discards its old preview
+and approval references. Revision is bound to the current owner and onboarding
+revision. A stale source, revoked grant, malformed response or unsupported
+request preserves the proposal. Cookbook publication and workbook import still
+require their separate owner review and approval.
+
 ## Apply-owned generation (D2)
 
 `host/generate` adds `prepareCookbookHost({root?,objectsDir?,collectionAliases?})`

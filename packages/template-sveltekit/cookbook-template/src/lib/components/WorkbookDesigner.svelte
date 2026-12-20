@@ -1,0 +1,136 @@
+<script lang="ts">
+import { Checkbox, FormGroup, Select } from '@happyvertical/smrt-ui/forms';
+import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { Button, Card } from '@happyvertical/smrt-ui/ui';
+import type { OnboardingProposal } from '@happyvertical/smrt-svelte/onboarding';
+import type { Snippet } from 'svelte';
+import { M } from '../i18n/cookbook.js';
+
+let { proposal, recipeIds, hints, filename, pending, busy, onToggle, onMapField, canRevise = false, onRevise, children }: {
+  proposal: OnboardingProposal;
+  recipeIds: string[];
+  hints: OnboardingProposal['mappingHints'];
+  filename?: string | null;
+  pending: boolean;
+  busy: boolean;
+  onToggle: (id: string, checked: boolean) => void;
+  onMapField: (index: number, field: string, value: string) => void;
+  canRevise?: boolean;
+  onRevise?: (note: string) => void;
+  children?: Snippet;
+} = $props();
+const { t } = useI18n();
+const id = $props.id();
+let revisionNote = $state('');
+function fieldLabel(field: string) {
+  const key = `cookbook.workbook.${field}` as keyof typeof M;
+  return M[key] ? t(M[key]) : field;
+}
+</script>
+
+<div class="designer-review" data-smrt-component="WorkbookDesigner">
+  <Card padding="sm">
+    <section aria-labelledby="{id}-contents">
+      <h2 id="{id}-contents">{proposal.title}</h2>
+      {#if filename}<p class="source">{filename}</p>{/if}
+      {#if proposal.recipes.length}
+        <h3>{t(M['cookbook.onboarding.app_contents'])}</h3>
+        <ul class="choices">
+          {#each proposal.recipes as recipe (recipe.id)}
+            <li>
+              <Checkbox label={recipe.label} checked={recipeIds.includes(recipe.id)} disabled={busy || pending} onchange={(event) => onToggle(recipe.id, event.currentTarget.checked)} interaction={false} />
+              <p class="source">{recipe.reason}</p>
+            </li>
+          {/each}
+        </ul>
+      {:else}<p>{t(M['cookbook.onboarding.empty_proposal'])}</p>{/if}
+    </section>
+  </Card>
+  {#if proposal.evidence.length}
+    <Card padding="sm">
+      <section aria-labelledby="{id}-evidence">
+        <h2 id="{id}-evidence">{t(M['cookbook.onboarding.workbook_evidence'])}</h2>
+        <div class="tablewrap">
+          <table aria-labelledby="{id}-evidence">
+            <thead>
+              <tr><th scope="col">{t(M['cookbook.designer.source'])}</th><th scope="col">{t(M['cookbook.designer.columns'])}</th><th scope="col">{t(M['cookbook.designer.reason'])}</th></tr>
+            </thead>
+            <tbody>
+              {#each proposal.evidence as item (JSON.stringify([item.recipeId,item.sheet,item.headerRow]))}
+                <tr>
+                  <td>{t(M['cookbook.workbook.region'], {sheet: item.sheet, row: item.headerRow})}</td>
+                  <td>{item.headers.join(' · ')}</td><td>{item.reason}</td>
+                </tr>
+              {/each}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </Card>
+  {/if}
+  {#if proposal.uncertainties.length}
+    <Card padding="sm">
+      <section aria-labelledby="{id}-findings">
+        <h2 id="{id}-findings">{t(M['cookbook.onboarding.uncertain'])}</h2>
+        <ul>{#each proposal.uncertainties as uncertainty}<li>{uncertainty}</li>{/each}</ul>
+      </section>
+    </Card>
+  {/if}
+  {#if hints.length}
+    <h2>{t(M['cookbook.onboarding.mapping_title'])}</h2>
+    <p>{t(M['cookbook.onboarding.mapping_help'])}</p>
+    {#each hints as hint, index}
+      <Card padding="sm">
+        <section aria-labelledby="{id}-mapping-{index}">
+          <h3 id="{id}-mapping-{index}">{hint.role === 'stock' ? t(M['cookbook.workbook.opening']) : hint.role === 'sales' ? t(M['cookbook.workbook.sales']) : t(M['cookbook.onboarding.advisory_only'])}</h3>
+          <p class="source">{t(M['cookbook.workbook.region'], {sheet: hint.sheet, row: hint.headerRow})}</p>
+          {#each hint.missing.filter((field) => field.includes(' ')) as unresolved}<p>{unresolved}</p>{/each}
+          <div class="mapping">
+            {#each [...new Set([...Object.keys(hint.fields), ...hint.missing])].filter((field) => !field.includes(' ')).sort() as field (field)}
+              <FormGroup label={fieldLabel(field)}>
+                <Select value={String(hint.fields[field] ?? '')} interaction={false} disabled={pending || busy || !recipeIds.includes(hint.recipeId)} onchange={(event) => onMapField(index, field, event.currentTarget.value)}>
+                  <option value="">{t(M['cookbook.onboarding.skip_field'])}</option>
+                  {#each hint.availableColumns as column (column.column)}
+                    <option value={String(column.column)}>{t(M['cookbook.workbook.column'], {column: column.column})} · {column.header}</option>
+                  {/each}
+                </Select>
+              </FormGroup>
+            {/each}
+          </div>
+        </section>
+      </Card>
+    {/each}
+  {/if}
+  {#if canRevise && onRevise}
+    <Card padding="sm">
+      <form class="revision" aria-labelledby="{id}-revision" onsubmit={(event) => {
+        event.preventDefault();
+        if (!onRevise || !revisionNote.trim() || pending || busy) return;
+        onRevise(revisionNote.trim());
+      }}>
+        <h2 id="{id}-revision">{t(M['cookbook.designer.revise'])}</h2>
+        <p id="{id}-revision-help">{t(M['cookbook.designer.revise_help'])}</p>
+        <label for="{id}-note">{t(M['cookbook.designer.revise_note'])}</label>
+        <textarea id="{id}-note" bind:value={revisionNote} aria-describedby="{id}-revision-help" required maxlength={2000} disabled={pending || busy} rows={3}></textarea>
+        <Button type="submit" disabled={pending || busy || !revisionNote.trim()}>{t(M['cookbook.designer.revise_submit'])}</Button>
+      </form>
+    </Card>
+  {/if}
+  {#if children}{@render children()}{/if}
+</div>
+
+<style>
+  .designer-review, section, .revision { display: grid; gap: var(--smrt-spacing-3); min-inline-size: 0; }
+  .designer-review { margin-block: var(--smrt-spacing-4); }
+  h2,h3,p,ul { margin: 0; }
+  .source { color: var(--smrt-color-on-surface-variant); font-size: var(--smrt-typography-body-medium-size); }
+  .choices { display: grid; gap: var(--smrt-spacing-3); list-style: none; padding: 0; }
+  .mapping { display: grid; gap: var(--smrt-spacing-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
+  .revision { justify-items: start; }
+  .revision textarea { inline-size: 100%; resize: vertical; font: inherit; padding: var(--smrt-spacing-2); color: inherit; background: var(--smrt-color-surface); border: var(--smrt-hairline); border-radius: var(--smrt-radius-small); }
+  .tablewrap { max-inline-size: 100%; overflow-x: auto; border: var(--smrt-card-border, var(--smrt-hairline)); border-radius: var(--smrt-panel-radius, var(--smrt-radius-medium)); }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: var(--smrt-table-cell-padding-block) var(--smrt-spacing-3); text-align: start; vertical-align: top; border-block-end: var(--smrt-hairline); }
+  th { white-space: nowrap; color: var(--smrt-color-on-surface-variant); font-size: var(--smrt-typography-body-small-size); }
+  tbody tr:last-child td { border-block-end: 0; }
+</style>

@@ -1,10 +1,14 @@
 <script lang="ts">
 import { goto } from '$app/navigation';
 import { AssistantApprovalCard, createAssistantHttpTransport } from '@happyvertical/smrt-chat/svelte';
-import { createConnectAiClient } from '@happyvertical/smrt-svelte/connect-ai';
-import { createOnboardingClient, FirstRunOnboarding, type OnboardingAction, type OnboardingProposal, type OnboardingState } from '@happyvertical/smrt-svelte/onboarding';
-import { Checkbox, FormGroup, Input, Select } from '@happyvertical/smrt-ui/forms';
+import { ConnectAi, createConnectAiClient, engineReady, type ConnectAiState } from '@happyvertical/smrt-svelte/connect-ai';
+import { AppearancePicker, createOnboardingClient, FirstRunOnboarding, type OnboardingAction, type OnboardingProposal, type OnboardingState } from '@happyvertical/smrt-svelte/onboarding';
+import { FormGroup, Input } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { Stepper } from '@happyvertical/smrt-ui';
+import { InferenceDefaultView } from '@happyvertical/smrt-inference/svelte';
+import { postSetting } from '@happyvertical/smrt-template-sveltekit/host/sveltekit-client';
+import WorkbookDesigner from '../../lib/components/WorkbookDesigner.svelte';
 import { Button, Card } from '@happyvertical/smrt-ui/ui';
 import { onMount, tick, untrack } from 'svelte';
 import { M } from '../../lib/i18n/cookbook.js';
@@ -32,16 +36,108 @@ const unavailable = $derived(!!proposal?.uploadId && !proposal.sourceAvailable);
 const hasUnreviewedUpload = $derived(!!requestedUploadId && requestedUploadId !== proposal?.uploadId);
 const needsRestart = $derived(progress?.completed && !progress.rerunning);
 const active = new AbortController();
+const appearanceLabels = $derived({
+  density: t(M['cookbook.wizard.density']),
+  mode_label: t(M['cookbook.wizard.mode_label']),
+  light: t(M['cookbook.wizard.light']),
+  dark: t(M['cookbook.wizard.dark']),
+  system: t(M['cookbook.wizard.system']),
+  density_comfortable: t(M['cookbook.wizard.density_comfortable']),
+  density_compact: t(M['cookbook.wizard.density_compact']),
+  palette_blue: t(M['cookbook.wizard.palette_blue']),
+  palette_violet: t(M['cookbook.wizard.palette_violet']),
+  palette_teal: t(M['cookbook.wizard.palette_teal']),
+  palette_green: t(M['cookbook.wizard.palette_green']),
+  palette_orange: t(M['cookbook.wizard.palette_orange']),
+  palette_rose: t(M['cookbook.wizard.palette_rose']),
+  theme_label: t(M['cookbook.wizard.theme_label']),
+  colour: t(M['cookbook.wizard.colour']),
+  colour_default: t(M['cookbook.wizard.colour_default']),
+  colour_fixed: t(M['cookbook.wizard.colour_fixed']),
+  colour_default_help: t(M['cookbook.wizard.colour_default_help']),
+ });
+const step = $derived(progress?.step === 'welcome' ? 1 : progress?.step === 'ai' ? 2 : 3);
+let keyForm = $state(false);
+let ready = $state(false);
+let connectionSeen: string | null | undefined;
+let startView = $state<'options' | 'import'>(untrack(() => data.uploadId ? 'import' : 'options'));
+let dragging = $state(false);
+let fileInput = $state<HTMLInputElement>();
+let uploadForm = $state<HTMLFormElement>();
+let fileError = $state<'invalid' | 'size' | null>(null);
+let keyError = $state<string | null>(null);
+let discovered = $state<{ service: string; baseUrl: string; models: string[] }[]>([]);
+const wizardTitle = $derived(step === 1 ? t(M['cookbook.wizard.look']) : step === 2 ? t(M[keyForm ? 'cookbook.wizard.use_key' : 'cookbook.wizard.connect']) : t(M[startView === 'import' ? 'cookbook.wizard.import' : 'cookbook.wizard.start_title']));
+
+function reportConnection(info: ConnectAiState, configured: boolean) {
+  ready = configured;
+  const key = configured ? info.engine : null;
+  if (connectionSeen !== undefined && key && key !== connectionSeen && step === 2 && !busy) void run({ action: 'continue' });
+  connectionSeen = key;
+}
+async function saveKey(action: string, payload: unknown) {
+  if (busy) return;
+  busy = true;
+  keyError = null;
+  let connected = false;
+  try {
+    const outcome = await postSetting(action, payload, { reload: false });
+    if (!outcome.ok) throw new Error(outcome.error ?? t(M['cookbook.onboarding.error']));
+    const state = await connectAi.state(active.signal);
+    if (state.apiReady) {
+      await connectAi.choose('api', active.signal, state.apiLocalRevision);
+      const next = await connectAi.state(active.signal);
+      ready = engineReady(next);
+      connected = ready;
+    }
+  } catch (error) {
+    keyError = error instanceof Error ? error.message : t(M['cookbook.onboarding.error']);
+  } finally { busy = false; }
+  if (connected) { keyForm = false; await run({ action: 'continue' }); }
+}
+async function probeKey(action: string, payload: unknown) {
+  const outcome = await postSetting(action, payload, { reload: false });
+  return outcome.ok && outcome.data?.result ? outcome.data.result as { reachable: boolean; detail: string } : { reachable: false, detail: outcome.error ?? t(M['cookbook.onboarding.error']) };
+}
+async function discoverModels() {
+  const outcome = await postSetting('discoverModels', {}, { reload: false });
+  discovered = (outcome.data?.discovered as typeof discovered) ?? [];
+}
+function onUpload(event: SubmitEvent) {
+  if (busy) { event.preventDefault(); return; }
+  const file = fileInput?.files?.[0];
+  if (!file?.name.toLowerCase().endsWith('.xlsx') || !file.size) { event.preventDefault(); fileError = 'invalid'; if (fileInput) fileInput.value = ''; return; }
+  if (file.size > data.maxWorkbookBytes) { event.preventDefault(); fileError = 'size'; if (fileInput) fileInput.value = ''; return; }
+  fileError = null;
+  busy = true;
+}
+function drop(event: DragEvent) {
+  event.preventDefault();
+  dragging = false;
+  if (busy || !fileInput || !event.dataTransfer?.files.length) return;
+  fileInput.files = event.dataTransfer.files;
+  uploadForm?.requestSubmit();
+}
+async function navigateStep(id: string) {
+  if (busy) return;
+  if (Number(id) === step - 1) {
+    keyForm = false;
+    startView = 'options';
+    connectionSeen = undefined;
+    await run({ action: 'back' });
+  }
+}
+
 
 async function accept(next: OnboardingState) {
+  requestedUploadId = next.proposal ? next.proposal.uploadId : progress?.proposal ? null : requestedUploadId;
   progress = next;
-  requestedUploadId = next.proposal?.uploadId ?? null;
   recipeIds = next.proposal?.recipes.filter(({selected}) => selected).map(({id}) => id) ?? [];
   hints = structuredClone(next.proposal?.mappingHints ?? []);
   dirty = false;
   if (next.completed && !next.rerunning) {
     const typed = recipeIds.includes('commerce.market-stock') && next.proposal?.mappingHints.some((hint) => hint.role !== 'advisory' && recipeIds.includes(hint.recipeId));
-    const href = next.proposal?.uploadId && typed ? '/workbook?' + new URLSearchParams({ upload: next.proposal.uploadId }) : '/';
+    const href = next.proposal?.uploadId && typed ? '/workbook?' + new URLSearchParams({ upload: next.proposal.uploadId }) : next.proposal?.uploadId === null && ready ? '/?assistant=1' : '/';
     await goto(data.returnToWorkbook?.includes('proposal=') ? data.returnToWorkbook : href, { invalidateAll: true });
     return;
   }
@@ -83,11 +179,7 @@ function mapField(index: number, field: string, value: string) {
   hint.missing = value ? hint.missing.filter((entry) => entry !== field) : [...new Set([...hint.missing, field])];
   dirty = true;
 }
-function fieldLabel(field: string) {
-  const key = `cookbook.workbook.${field}` as keyof typeof M;
-  return M[key] ? t(M[key]) : field;
-}
-onMount(() => { heading?.focus(); return () => active.abort(); });
+onMount(() => { heading?.focus(); if (data.workbookAvailable) void connectAi.state(active.signal).then((state) => { ready = engineReady(state); }).catch(() => {}); return () => active.abort(); });
 </script>
 
 <svelte:head><title>{t(M['cookbook.onboarding.title'])} {data.productName ?? t(M['template_sveltekit.onboarding.app_name'])}</title></svelte:head>
@@ -97,6 +189,59 @@ onMount(() => { heading?.focus(); return () => active.abort(); });
     <FirstRunOnboarding {client} {connectAi} {approvalTransport} initialState={data.onboarding} {appName} description={t(M['cookbook.onboarding.description'])} apiKeyHref="/settings/inference?returnTo=onboarding" oncomplete={() => goto('/', { invalidateAll: true })} />
   {/if}
 {:else}
+{#if !needsRestart && (!proposal || hasUnreviewedUpload || (unavailable && !pending))}
+<main class="welcome" aria-busy={busy}>
+  <header class="welcome-head">
+    <Stepper label={t(M['cookbook.wizard.steps'])} current={String(step)} skippedLabel={t(M['cookbook.wizard.skipped'])} steps={[
+      { id: '1', label: t(M['cookbook.wizard.look']), disabled: busy || step !== 2 },
+      { id: '2', label: t(M['cookbook.wizard.connect']), disabled: busy || step !== 3, skipped: step > 2 && !ready },
+      { id: '3', label: t(M['cookbook.wizard.start']), disabled: busy },
+    ]} onselect={navigateStep} />
+    <h1 bind:this={heading} tabindex="-1">{wizardTitle}</h1>
+  </header>
+  {#if step === 1}
+    <Card padding="lg"><p>{t(M['cookbook.wizard.look_intro'])}</p><AppearancePicker labels={appearanceLabels} /></Card>
+  {:else if step === 2}
+    <Card padding="lg">
+      {#if keyForm && data.inference}
+        <InferenceDefaultView compact defaults={data.inference.defaults} providers={data.inference.providers} {busy} discoveredModels={discovered} hostedModeAvailable={false} onSaveDefaults={(change) => saveKey('saveDefaults', change)} onSaveKey={(change) => saveKey('saveKey', change)} onTestConnection={(request) => probeKey('testConnection', request)} onDiscoverModels={discoverModels} />
+        {#if keyError}<p role="alert">{keyError}</p>{/if}
+      {:else}
+        <p>{t(M['cookbook.wizard.connect_intro'])}</p>
+        <ConnectAi client={connectAi} variant="onboarding" presentation="compact" apiKeyHref="/settings/inference?returnTo=onboarding" onUseApiKey={data.inference ? () => (keyForm = true) : undefined} onchange={reportConnection} />
+      {/if}
+    </Card>
+  {:else if startView === 'import' || hasUnreviewedUpload}
+    {#if data.expired || unavailable}<p role="alert">{t(M['cookbook.workbook.expired'])}</p>{/if}
+    {#if hasUnreviewedUpload && requestedUploadId}
+      <p>{t(M['cookbook.workbook.sample_file'], {name: data.filename ?? ''})}</p>
+      <Button disabled={busy || pending} onclick={() => run({action: 'propose', uploadId: requestedUploadId!})}>{t(M['cookbook.onboarding.review_proposal'])}</Button>
+    {/if}
+    {#if !pending}
+      <form bind:this={uploadForm} method="POST" enctype="multipart/form-data" action="/workbook?/inspect" class="drop" class:dragging aria-label={t(M['cookbook.wizard.drop_label'])} ondragover={(event) => { event.preventDefault(); dragging = !busy; }} ondragleave={() => (dragging = false)} ondrop={drop} onsubmit={onUpload}>
+        <p>{t(M[dragging ? 'cookbook.wizard.drop_over' : 'cookbook.wizard.drop'])}</p>
+        <Button disabled={busy} onclick={() => fileInput?.click()}>{t(M['cookbook.wizard.file'])}</Button>
+        <input bind:this={fileInput} class="file-input" type="file" name="workbook" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" tabindex="-1" aria-hidden="true" onchange={() => uploadForm?.requestSubmit()} />
+        {#if busy}<p role="status">{t(M['cookbook.onboarding.inspect'])}</p>{/if}
+        {#if fileError}<p role="alert">{t(M[fileError === 'size' ? 'cookbook.workbook.file_limit' : 'cookbook.wizard.invalid_file'])}</p>{/if}
+      </form>
+    {/if}
+  {:else}
+    <section class="options" aria-label={t(M['cookbook.wizard.start'])}>
+      <button type="button" class="option" disabled={busy} onclick={() => (startView = 'import')}><strong>{t(M['cookbook.wizard.import'])}</strong><span>{t(M['cookbook.wizard.import_line'])}</span></button>
+      <button type="button" class="option" disabled={busy} onclick={() => run({action: 'blank'})}><strong>{ready ? t(M['cookbook.wizard.blank']) : t(M['cookbook.onboarding.start_blank'])}</strong><span>{ready ? t(M['cookbook.wizard.blank_line']) : t(M['cookbook.onboarding.empty_proposal'])}</span></button>
+    </section>
+  {/if}
+  <footer class="wizard-footer">
+    {#if step > 1}<Button variant="secondary" class="wizard-back" disabled={busy} onclick={() => { if (keyForm) keyForm = false; else if (step === 3 && (startView === 'import' || hasUnreviewedUpload)) { startView = 'options'; requestedUploadId = null; } else void navigateStep(String(step - 1)); }}>← {t('ui.onboarding.back')}</Button>{/if}
+    {#if step === 1}<Button disabled={busy} onclick={() => run({action:'welcome'})}>{t('ui.onboarding.continue')} →</Button>
+    {:else if step === 2 && ready}<Button disabled={busy} onclick={() => run({action:'continue'})}>{t('ui.onboarding.continue')} →</Button>
+    {:else if step === 2}<Button variant="secondary" disabled={busy} onclick={() => run({action:'skip'})}>{t('ui.onboarding.skip')}</Button>{/if}
+  </footer>
+  {#if progress?.rerunning && !pending}<Button variant="ghost" disabled={busy} onclick={() => run({action: 'cancel'})}>{t(M['cookbook.onboarding.cancel'])}</Button>{/if}
+  {#if failed}<p role="alert" tabindex="-1" bind:this={notice}>{t(M['cookbook.onboarding.error'])}</p><Button variant="secondary" disabled={busy} onclick={() => run()}>{t(M['cookbook.onboarding.reload'])}</Button>{/if}
+</main>
+{:else}
 <main class="setup" aria-busy={busy}>
   <Card padding="lg">
     {#if needsRestart}
@@ -104,77 +249,9 @@ onMount(() => { heading?.focus(); return () => active.abort(); });
       <p>{t(M['cookbook.onboarding.restart_help'])}</p>
       <Button disabled={busy} onclick={() => run({action: 'restart'})}>{t(M['cookbook.onboarding.restart_title'])}</Button>
       <Button href="/settings" variant="ghost">{t(M['cookbook.onboarding.back_settings'])}</Button>
-    {:else if !proposal || hasUnreviewedUpload || (unavailable && !pending)}
-      <h1 bind:this={heading} tabindex="-1">{t(M['cookbook.onboarding.workbook_title'])}</h1>
-      <p>{t(M['cookbook.onboarding.workbook_intro'])}</p>
-      {#if data.expired || unavailable}<p role="alert">{t(M['cookbook.workbook.expired'])}</p>{/if}
-      {#if hasUnreviewedUpload && requestedUploadId}
-        <p>{t(M['cookbook.workbook.sample_file'], {name: data.filename ?? ''})}</p>
-        <Button disabled={busy || pending} onclick={() => run({action: 'propose', uploadId: requestedUploadId!})}>{t(M['cookbook.onboarding.review_proposal'])}</Button>
-      {/if}
-      {#if data.workbookAvailable && !pending}
-        <form method="POST" enctype="multipart/form-data" action="/workbook?/inspect" class="upload" onsubmit={(event) => { if (busy) event.preventDefault(); else busy = true; }}>
-          <FormGroup label={t(M['cookbook.workbook.file'])} hint={t(M['cookbook.workbook.file_limit'])} required>
-            <Input type="file" name="workbook" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" interaction={false} required />
-          </FormGroup>
-          <Button type="submit" disabled={busy}>{t(M['cookbook.onboarding.inspect'])}</Button>
-        </form>
-      {/if}
-      {#if !pending}<Button variant="ghost" disabled={busy} onclick={() => run({action: 'blank'})}>{t(M['cookbook.onboarding.start_blank'])}</Button>{/if}
     {:else}
       <h1 bind:this={heading} tabindex="-1">{t(M['cookbook.onboarding.proposal_title'])}</h1>
-      <h2>{proposal.title}</h2>
-      {#if proposal.uploadId && data.filename}<p>{t(M['cookbook.workbook.sample_file'], {name: data.filename})}</p>{/if}
-      {#if proposal.recipes.length}
-        <fieldset>
-          <legend>{t(M['cookbook.onboarding.app_contents'])}</legend>
-          {#each proposal.recipes as recipe (recipe.id)}
-            <Checkbox label={recipe.label} checked={recipeIds.includes(recipe.id)} disabled={busy || pending} onchange={(event) => toggle(recipe.id, event.currentTarget.checked)} interaction={false} />
-            <p class="reason">{recipe.reason}</p>
-          {/each}
-        </fieldset>
-      {:else}<p>{t(M['cookbook.onboarding.empty_proposal'])}</p>{/if}
-      {#if proposal.evidence.length}
-        <section>
-          <h2>{t(M['cookbook.onboarding.workbook_evidence'])}</h2>
-          <ul>
-            {#each proposal.evidence as item (JSON.stringify([item.recipeId,item.sheet,item.headerRow]))}
-              <li><strong>{t(M['cookbook.workbook.region'], {sheet: item.sheet, row: item.headerRow})}</strong> · {item.headers.join(' · ')}<p>{item.reason}</p></li>
-            {/each}
-          </ul>
-        </section>
-      {/if}
-      {#if proposal.uncertainties.length}
-        <section>
-          <h2>{t(M['cookbook.onboarding.uncertain'])}</h2>
-          <ul>{#each proposal.uncertainties as uncertainty}<li>{uncertainty}</li>{/each}</ul>
-        </section>
-      {/if}
-      {#if hints.length}
-        <section>
-          <h2>{t(M['cookbook.onboarding.mapping_title'])}</h2>
-          <p>{t(M['cookbook.onboarding.mapping_help'])}</p>
-          {#each hints as hint, index}
-            <fieldset>
-              <legend>{t(M['cookbook.workbook.region'], {sheet: hint.sheet, row: hint.headerRow})}</legend>
-              <p>{hint.role === 'stock' ? t(M['cookbook.workbook.opening']) : hint.role === 'sales' ? t(M['cookbook.workbook.sales']) : t(M['cookbook.onboarding.advisory_only'])}</p>
-              {#each hint.missing.filter((field) => field.includes(' ')) as unresolved}<p>{unresolved}</p>{/each}
-              <div class="mapping">
-                {#each [...new Set([...Object.keys(hint.fields), ...hint.missing])].filter((field) => !field.includes(' ')).sort() as field (field)}
-                  <FormGroup label={fieldLabel(field)}>
-                    <Select value={String(hint.fields[field] ?? '')} interaction={false} disabled={pending || busy} onchange={(event) => mapField(index, field, event.currentTarget.value)}>
-                      <option value="">{t(M['cookbook.onboarding.skip_field'])}</option>
-                      {#each hint.availableColumns as column (column.column)}
-                        <option value={String(column.column)}>{t(M['cookbook.workbook.column'], {column: column.column})} · {column.header}</option>
-                      {/each}
-                    </Select>
-                  </FormGroup>
-                {/each}
-              </div>
-            </fieldset>
-          {/each}
-        </section>
-      {/if}
+      {#if proposal}<WorkbookDesigner {proposal} {recipeIds} {hints} filename={data.filename} {pending} {busy} onToggle={toggle} onMapField={mapField} canRevise={progress?.revisionAvailable} onRevise={(note) => run({ action: 'revise', note })} />{/if}
       <p>{t(M['cookbook.onboarding.approval_help'])}</p>
       {#if progress?.preview && !dirty}
         <section>
@@ -191,6 +268,7 @@ onMount(() => { heading?.focus(); return () => active.abort(); });
         {#key progress.approval.id}<AssistantApprovalCard approval={progress.approval} transport={approvalTransport} ondecided={() => run()} />{/key}
         {#if ['denied','failed','expired'].includes(progress.approval.status)}<Button variant="secondary" disabled={busy || unavailable} onclick={() => run(undefined, true)}>{t(M['cookbook.workbook.retry'])}</Button>{/if}
       {/if}
+      {#if !pending}<Button variant="ghost" disabled={busy} onclick={() => run({action: 'back'})}>← {t('ui.onboarding.back')}</Button>{/if}
       {#if !pending && data.workbookAvailable}
         <form method="POST" enctype="multipart/form-data" action="/workbook?/inspect" class="upload" onsubmit={(event) => { if (busy) event.preventDefault(); else busy = true; }}>
           <FormGroup label={t(M['cookbook.workbook.upload_another'])}>
@@ -208,14 +286,26 @@ onMount(() => { heading?.focus(); return () => active.abort(); });
   </Card>
 </main>
 {/if}
+{/if}
 
 <style>
+  .welcome { width: min(100%, 40rem); box-sizing: border-box; margin-inline: auto; padding: var(--smrt-spacing-6); }
+  .welcome-head { display: grid; gap: var(--smrt-spacing-6); margin-block-end: var(--smrt-spacing-6); }
+  .welcome-head h1 { margin: 0; }
+  .welcome-head h1:focus { outline: none; }
+  .wizard-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--smrt-spacing-2); margin-block-start: var(--smrt-spacing-3); }
+  .wizard-footer :global(.wizard-back) { margin-inline-end: auto; }
+  .options { display: grid; gap: var(--smrt-spacing-3); }
+  .option { display: grid; gap: var(--smrt-spacing-1); padding: var(--smrt-spacing-4); cursor: pointer; border: 1px solid var(--smrt-color-outline-variant); border-radius: var(--smrt-radius-md); background: var(--smrt-color-surface); color: var(--smrt-color-on-surface); text-align: start; font: inherit; }
+  .option span { color: var(--smrt-color-on-surface-variant); }
+  .option:hover:not(:disabled) { border-color: var(--smrt-color-primary); }
+  .option:focus-visible { outline: medium solid var(--smrt-color-primary); outline-offset: 2px; }
+  .drop { display: grid; justify-items: center; gap: var(--smrt-spacing-3); padding: var(--smrt-spacing-8); text-align: center; border: 2px dashed var(--smrt-color-outline-variant); border-radius: var(--smrt-radius-md); background: var(--smrt-color-surface); }
+  .drop.dragging { border-color: var(--smrt-color-primary); background: var(--smrt-color-primary-container); color: var(--smrt-color-on-primary-container); }
+  .drop p { margin: 0; overflow-wrap: anywhere; }
+  .file-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
   .setup { width: min(100%, 58rem); margin-inline: auto; padding: var(--smrt-spacing-4); box-sizing: border-box; }
-  .upload, fieldset { display: grid; gap: var(--smrt-spacing-3); align-items: start; justify-items: start; margin-block: var(--smrt-spacing-4); }
-  fieldset { min-inline-size: 0; border: var(--smrt-border-width, 1px) solid var(--smrt-color-outline); padding: var(--smrt-spacing-3); }
-  legend { font-weight: 600; }
+  .upload { display: grid; gap: var(--smrt-spacing-3); align-items: start; justify-items: start; margin-block: var(--smrt-spacing-4); }
   section { margin-block: var(--smrt-spacing-5); }
-  .reason { margin-block: 0 var(--smrt-spacing-2); }
-  .mapping { inline-size: 100%; display: grid; gap: var(--smrt-spacing-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
   [role='alert'] { color: var(--smrt-color-error); }
 </style>

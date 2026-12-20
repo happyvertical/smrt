@@ -999,6 +999,30 @@ export function createCookbookHost(options: CookbookHostOptions) {
     };
     setCookbookToolService(service);
     setRuntimeExposureGate(gate);
+    const workbookRevision = async (actor: {
+      tenantId: string;
+      userId: string;
+      permissions?: readonly string[];
+    }) => {
+      if (
+        options.assistant?.ai ||
+        !actor.permissions?.includes('inference.customize')
+      )
+        return null;
+      if (!(await isOwner(actor.tenantId, actor.userId))) return null;
+      const { permissions } = await (
+        await PermissionResolver.create({ db })
+      ).resolvePermissions(actor.userId, actor.tenantId);
+      if (!permissions.has('inference.customize')) return null;
+      const binding = await readCookbookEngineBinding(
+        db,
+        actor.tenantId,
+        actor.userId,
+      );
+      if (binding.engine !== 'api' || !binding.localRevision) return null;
+      const revision = await localChoiceRevision(actor);
+      return revision === binding.localRevision ? revision : null;
+    };
     onboarding = options.onboarding
       ? await createCookbookOnboarding({
           db,
@@ -1006,6 +1030,37 @@ export function createCookbookHost(options: CookbookHostOptions) {
           compositionIdentity: app.compositionIdentity,
           ...(workbookImport
             ? {
+                aiConfigured: async (event: RequestEvent) => {
+                  const response = await connectAi.GET({
+                    ...event,
+                    request: new Request(event.url),
+                  });
+                  return (
+                    response.ok && (await response.json()).configured === true
+                  );
+                },
+                workbookRevisionAvailable: async (actor) => {
+                  try {
+                    return !!(await workbookRevision(actor));
+                  } catch {
+                    return false;
+                  }
+                },
+                workbookRevisionGrant: async (event, actor) => {
+                  try {
+                    const revision = await workbookRevision(actor);
+                    if (!revision) return null;
+                    const ai = await configuredAssistantAI({
+                      event,
+                      principal: { ...actor },
+                    });
+                    return revision === (await workbookRevision(actor))
+                      ? { revision, ai }
+                      : null;
+                  } catch {
+                    return null;
+                  }
+                },
                 workbookSource: (
                   actor: { tenantId: string; userId: string },
                   uploadId: string,

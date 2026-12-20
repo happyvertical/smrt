@@ -3,7 +3,8 @@ import { page } from '$app/state';
 import { CurrencyDisplay } from '@happyvertical/smrt-ui/display';
 import { FormGroup, Input } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
-import { Button } from '@happyvertical/smrt-ui/ui';
+import { Button, Card } from '@happyvertical/smrt-ui/ui';
+import WorkbookDesignerProgress from '../../lib/components/WorkbookDesignerProgress.svelte';
 import { M } from '../../lib/i18n/cookbook.js';
 import WorkbookFields from './workbook-fields.svelte';
 import type { PageProps } from './$types';
@@ -17,7 +18,8 @@ const review = $derived(form?.review ?? (!data.upload && !data.refreshing ? data
 const openingOn = $derived(form?.values?.openingOn ?? data.saved?.openingOn);
 const reviewingSaved = $derived(!data.upload && !data.refreshing && !!data.saved);
 const canSave = $derived(!!form?.review && !!form.canSave && !!form.digest);
-const fileName = $derived(data.upload?.filename);
+const fileName = $derived(data.upload?.filename ?? data.saved?.filename);
+const receipt = $derived(reviewingSaved ? data.saved?.receipt : null);
 const number = $derived(new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 6 }));
 const common = $derived([
   { key: 'quantity', label: t(M['cookbook.workbook.quantity']), required: true },
@@ -61,7 +63,7 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
 
 <svelte:head><title>{t(M['cookbook.workbook.title'])}</title></svelte:head>
 
-<main class="workbook">
+<main class="workbook" data-smrt-component="WorkbookDesignerImport" aria-busy={applying}>
   <div class="actions">
     <Button href={data.backHref} variant="ghost">{t(M[data.backHref === '/onboarding' ? 'cookbook.workbook.back_setup' : 'cookbook.workbook.back_operations'])}</Button>
     {#if data.upload || data.saved}<Button href="/workbook" variant="ghost">{t(M['cookbook.workbook.upload_another'])}</Button>{/if}
@@ -88,12 +90,20 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
     <p role="alert">{t(M['cookbook.workbook.expired'])}</p>
   {/if}
 
-  {#if fileName}<p>{t(M['cookbook.workbook.sample_file'], { name: fileName })}</p>{/if}
+  {#if data.upload || reviewingSaved}
+    <WorkbookDesignerProgress typed={!data.designed} filename={fileName} stage={receipt ? 'proving' : reviewingSaved ? 'loading' : review ? 'checking' : 'binding'}
+      complete={!!receipt?.verified} failed={!!receipt && !receipt.verified} busy={applying}
+      details={review ? {
+        checking: review.summary.saleLines ? t(M['cookbook.workbook.sale_rows'], { count: review.summary.saleLines }) : t(M['cookbook.workbook.opening_rows'], { count: review.summary.openingRows }),
+        ...(receipt && { proving: t(M[receipt.verified ? 'cookbook.designer.receipt_verified' : 'cookbook.designer.receipt_mismatch']) }),
+      } : {}}
+    />
+  {/if}
   {#if data.upload?.priorHref}
-    <section class="review">
+    <Card padding="sm"><section class="review">
       <p>{t(M['cookbook.workbook.prior_import'])}</p>
       <Button href={data.upload.priorHref} variant="secondary">{t(M['cookbook.workbook.open_saved_import'])}</Button>
-    </section>
+    </section></Card>
   {/if}
   {#if !data.upload && !reviewingSaved}
     <p>{t(M[data.initialSetup ? 'cookbook.onboarding.workbook_intro' : 'cookbook.workbook.upload_description'])}</p>
@@ -106,7 +116,7 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
   {/if}
 
   {#if review}
-    <section class="review">
+    <Card padding="sm"><section class="review">
       <h2>{t(M['cookbook.workbook.review'])}</h2>
       {#if review.summary.openingRows}
         <h3>{t(M['cookbook.workbook.opening_rows'], { count: review.summary.openingRows })}</h3>
@@ -117,13 +127,16 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
             <li>{t(M['cookbook.workbook.stock_total'], { location: row.location, quantity: number.format(row.quantity), unit: row.unit })}</li>
           {/each}
         </ul>
-        <details>
+        <details open>
           <summary>{t(M['cookbook.workbook.sample_stock'])}</summary>
-          <ul>
-            {#each review.stockSample as row (row.row)}
-              <li>{row.product} · {t(M['cookbook.workbook.stock_total'], { location: row.location, quantity: number.format(row.quantity), unit: row.unit })}</li>
-            {/each}
-          </ul>
+          <div class="tablewrap"><table aria-label={t(M['cookbook.workbook.sample_stock'])}>
+            <thead><tr>
+              <th scope="col">{t(M['cookbook.designer.rows'])}</th><th scope="col">{t(M['cookbook.workbook.product'])}</th><th scope="col">{t(M['cookbook.workbook.quantity'])}</th><th scope="col">{t(M['cookbook.workbook.unit'])}</th><th scope="col">{t(M['cookbook.workbook.location'])}</th>
+            </tr></thead>
+            <tbody>{#each review.stockSample as row (row.row)}
+              <tr><td>{row.row}</td><td>{row.product}</td><td>{number.format(row.quantity)}</td><td>{row.unit}</td><td>{row.location}</td></tr>
+            {/each}</tbody>
+          </table></div>
         </details>
       {/if}
       {#if review.summary.saleLines}
@@ -140,17 +153,35 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
             <li>{sale.currency} · <CurrencyDisplay amount={sale.amountMinor} currency={sale.currency} unit="cents" /> · {t(M['cookbook.workbook.sale_count'], { count: sale.saleCount })}</li>
           {/each}
         </ul>
-        <details>
+        <details open>
           <summary>{t(M['cookbook.workbook.sample_sales'])}</summary>
-          <ul>
-            {#each review.salesSample as row (row.row)}
-              <li>{row.date} · {row.product} · {number.format(row.quantity)} {row.unit} · {row.currency} <CurrencyDisplay amount={row.amountMinor} currency={row.currency} unit="cents" /></li>
-            {/each}
-          </ul>
+          <div class="tablewrap"><table aria-label={t(M['cookbook.workbook.sample_sales'])}>
+            <thead><tr>
+              <th scope="col">{t(M['cookbook.designer.rows'])}</th><th scope="col">{t(M['cookbook.workbook.date'])}</th><th scope="col">{t(M['cookbook.workbook.product'])}</th><th scope="col">{t(M['cookbook.workbook.quantity'])}</th><th scope="col">{t(M['cookbook.workbook.unit'])}</th><th scope="col">{t(M['cookbook.workbook.lineTotal'])}</th>
+            </tr></thead>
+            <tbody>{#each review.salesSample as row (row.row)}
+              <tr><td>{row.row}</td><td>{row.date}</td><td>{row.product}</td><td>{number.format(row.quantity)}</td><td>{row.unit}</td><td>{row.currency} <CurrencyDisplay amount={row.amountMinor} currency={row.currency} unit="cents" /></td></tr>
+            {/each}</tbody>
+          </table></div>
         </details>
       {/if}
       {#if reviewingSaved && data.saved?.applied}
         <p role="status">{t(M['cookbook.workbook.applied'])}</p>
+        {#if receipt}
+          <section class="receipt">
+            <h3>{t(M['cookbook.designer.receipt'])}</h3>
+            <p role={receipt.verified ? 'status' : 'alert'}>{t(M[receipt.verified ? 'cookbook.designer.receipt_verified' : 'cookbook.designer.receipt_mismatch'])}</p>
+            <ul>
+              <li>{t(M['cookbook.designer.receipt_products'], {count: receipt.products})}</li>
+              <li>{t(M['cookbook.designer.receipt_openings'], {count: receipt.openings})}</li>
+              <li>{t(M['cookbook.designer.receipt_sales'], {count: receipt.sales, rows: receipt.salesRows})}</li>
+            </ul>
+            {#if receipt.salesTotals.length}
+              <h4>{t(M['cookbook.designer.receipt_totals'])}</h4>
+              <ul>{#each receipt.salesTotals as sale (sale.currency)}<li>{sale.currency} · <CurrencyDisplay amount={sale.amountMinor} currency={sale.currency} unit="cents" /></li>{/each}</ul>
+            {/if}
+          </section>
+        {/if}
         {#if data.canOpenRecords}
           <div class="actions">
             {#if review.summary.openingRows}<Button href="/m/inventory/StockMovement">{t(M['cookbook.workbook.view_stock'])}</Button>{/if}
@@ -185,7 +216,7 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
         <p>{t(M['cookbook.workbook.apply_prerequisite'])}</p>
         <Button href={data.onboardingHref}>{t(M[data.setupComplete ? 'cookbook.workbook.open_cookbook' : 'cookbook.workbook.continue_setup'])}</Button>
       {/if}
-    </section>
+    </section></Card>
   {/if}
 
   {#if data.upload}
@@ -219,9 +250,18 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
 </main>
 
 <style>
-  .workbook { display: grid; gap: var(--smrt-spacing-4); margin: var(--smrt-spacing-4); max-inline-size: 58rem; }
+  .workbook { display: grid; gap: var(--smrt-spacing-4); margin: var(--smrt-spacing-4); max-inline-size: 64rem; }
   .workbook h1, .workbook h2, .workbook h3, .workbook p { margin: 0; }
   .actions { display: flex; flex-wrap: wrap; gap: var(--smrt-spacing-3); }
   .mapping, .review, .upload { display: grid; gap: var(--smrt-spacing-3); justify-items: start; }
   .mapping { justify-items: stretch; }
+  .review { min-inline-size: 0; }
+  .review details { max-inline-size: 100%; }
+  .receipt { display: grid; gap: var(--smrt-spacing-2); }
+  .receipt h4, .receipt ul { margin: 0; }
+  .tablewrap { max-inline-size: 100%; overflow-x: auto; border: var(--smrt-card-border, var(--smrt-hairline)); border-radius: var(--smrt-panel-radius, var(--smrt-radius-medium)); }
+  table { width: 100%; border-collapse: collapse; }
+  th, td { padding: var(--smrt-table-cell-padding-block) var(--smrt-spacing-3); text-align: start; vertical-align: top; border-block-end: var(--smrt-hairline); }
+  th { white-space: nowrap; color: var(--smrt-color-on-surface-variant); font-size: var(--smrt-typography-body-small-size); }
+  tbody tr:last-child td { border-block-end: 0; }
 </style>

@@ -1,7 +1,13 @@
 import { host } from '#lib/server/smrt.js';
+import { createInferenceSettingsPage } from '@happyvertical/smrt-template-sveltekit/host/settings';
+import { nativeLanguageSnapshot } from '#lib/server/i18n.js';
+import type { Actions, RequestEvent } from '@sveltejs/kit';
+import { NATIVE_WORKBOOK_MAX_BYTES } from '@happyvertical/smrt-template-sveltekit/host/workbook';
 import { OperationError } from '@happyvertical/smrt-core/operation-surface';
-import { redirect } from '@sveltejs/kit';
+import { error, redirect } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
+
+const inferenceSettings = createInferenceSettingsPage(host.inferenceSettings);
 
 export const load: PageServerLoad = async (event) => {
   if (!event.locals.user) redirect(303, '/setup');
@@ -37,12 +43,34 @@ export const load: PageServerLoad = async (event) => {
     !data.onboarding.rerunning &&
     searchParams.get('restart') !== '1'
   ) redirect(303, returnToWorkbook ?? '/');
+  if (workbook && data.onboarding && !event.locals.i18n) await nativeLanguageSnapshot(event);
+  const inference = workbook && data.onboarding
+    ? await inferenceSettings.load(event)
+    : null;
   return {
+    inference: inference ? { defaults: inference.defaults, providers: inference.providers } : null,
     onboarding: data.onboarding,
     workbookAvailable: !!workbook,
+    maxWorkbookBytes: NATIVE_WORKBOOK_MAX_BYTES,
     uploadId: resume.get('upload'),
     filename,
     expired: !!uploadId && !resume.has('upload'),
     returnToWorkbook,
   };
 };
+
+// Reuse the settings action authorization and secret handling. The wizard's
+// same-page form only mounts the inference controls exercised during setup.
+export const actions: Actions = Object.fromEntries(
+  ['saveKey', 'saveDefaults', 'testCandidate', 'discoverModels', 'testConnection'].map((name) => [
+    name,
+    async (event: RequestEvent) => {
+      if (!host.workbookImport) error(404, 'Unavailable');
+      const progress = await host.onboarding({ ...event, request: new Request(event.url) });
+      if (!progress.ok) error(403, 'Owner session required');
+      if ((await progress.json()).step !== 'ai') error(409, 'AI setup is not active');
+      if (!event.locals.i18n) await nativeLanguageSnapshot(event);
+      return inferenceSettings.actions[name](event);
+    },
+  ]),
+);

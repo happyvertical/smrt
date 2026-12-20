@@ -1,7 +1,10 @@
 import type { OnboardingState } from '@happyvertical/smrt-svelte/onboarding';
 import { mount, tick, unmount } from 'svelte';
-import { expect, it, vi } from 'vitest';
-import OnboardingPage from '../../cookbook-template/src/routes/onboarding/+page.svelte';
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import OnboardingPage from './WorkbookOnboardingHarness.svelte';
+
+beforeEach(() => vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} })));
+afterEach(() => vi.unstubAllGlobals());
 
 const { change } = vi.hoisted(() => ({ change: vi.fn() }));
 vi.mock('@happyvertical/smrt-svelte/onboarding', async (importOriginal) => ({
@@ -36,21 +39,46 @@ function render(state: OnboardingState, workbookAvailable = true) {
   const page = mount(OnboardingPage, { target, props: { data: {
     onboarding: state, workbookAvailable, uploadId: state.proposal?.uploadId ?? null,
     filename: state.proposal ? 'example.xlsx' : null,
-    expired: false, returnToWorkbook: null,
+    expired: false, returnToWorkbook: null, inference: null, maxWorkbookBytes: 8 * 1024 * 1024,
   } } });
   return { target, page };
 }
 
-it('opens workbook selection with a single blank escape and no template/provider picker', async () => {
+it('resumes Look, AI, and Start through the saved revision and offers import or blank only', async () => {
   const { target, page } = render(start);
+  const button = (label: string) => [...target.querySelectorAll('button')].find((item) => item.textContent?.trim() === label)!;
   try {
     await tick();
-    expect(target.querySelector('h1')?.textContent).toBe('Start with your workbook');
-    expect(target.querySelector('input[type=file]')).toBeTruthy();
-    expect([...target.querySelectorAll('button')].filter((item) => item.textContent?.trim() === 'Start blank')).toHaveLength(1);
+    expect(target.querySelector('h1')?.textContent).toBe('Choose a look');
+    expect(target.querySelector('[data-smrt-component="AppearancePicker"]')).toBeTruthy();
+    expect(target.querySelector('input[type=file]')).toBeNull();
+    change.mockResolvedValueOnce({ ...start, step: 'ai', revision: 'two' });
+    button('Continue →').click();
+    await vi.waitFor(() => expect(target.querySelector('h1')?.textContent).toBe('Connect your AI'));
+    change.mockResolvedValueOnce({ ...start, step: 'template', revision: 'three' });
+    button('Skip for now').click();
+    await vi.waitFor(() => expect(target.querySelector('h1')?.textContent).toBe('How do you want to start?'));
+    expect(target.textContent).toContain('Start blank');
     expect(target.textContent).not.toContain('Stock market starter');
-    expect(target.textContent).not.toContain('Connect AI');
-  } finally { await unmount(page); target.remove(); }
+    [...target.querySelectorAll('button')].find((item) => item.textContent?.includes('Import data'))!.click();
+    await tick();
+    expect(target.querySelector('input[type=file]')).toBeTruthy();
+    expect(target.textContent).toContain('Drop a spreadsheet here');
+    expect(change.mock.calls.map(([action, revision]) => [action.action, revision])).toEqual([['welcome','one'],['skip','two']]);
+  } finally { await unmount(page); target.remove(); change.mockReset(); }
+});
+
+it('resumes the saved AI step and returns to Look through Back', async () => {
+  const { target, page } = render({ ...start, step: 'ai', revision: 'two' });
+  try {
+    await vi.waitFor(() => expect(target.querySelector('h1')?.textContent).toBe('Connect your AI'));
+    expect(target.querySelector('[aria-current=step]')?.textContent).toContain('Connect your AI');
+    expect([...target.querySelectorAll('button')].some((item) => item.textContent?.trim() === 'Continue →')).toBe(false);
+    change.mockResolvedValueOnce({ ...start, revision: 'back' });
+    [...target.querySelectorAll('button')].find((item) => item.textContent?.trim() === '← Back')!.click();
+    await vi.waitFor(() => expect(target.querySelector('h1')?.textContent).toBe('Choose a look'));
+    expect(change.mock.calls[0].slice(0, 2)).toEqual([{ action: 'back' }, 'two']);
+  } finally { await unmount(page); target.remove(); change.mockReset(); }
 });
 
 it('keeps the real generic initial and restart template wizard without workbook capability', async () => {
@@ -82,7 +110,7 @@ it('keeps the native workbook path on setup restart before choosing a new compos
   const { target, page } = render({ ...start, step: 'template', completed: true, rerunning: true });
   try {
     await tick();
-    expect(target.querySelector('input[type=file]')).toBeTruthy();
+    expect(target.textContent).toContain('Import data');
     expect(target.textContent).toContain('Start blank');
     expect(target.textContent).not.toContain('Stock market starter');
   } finally { await unmount(page); target.remove(); }

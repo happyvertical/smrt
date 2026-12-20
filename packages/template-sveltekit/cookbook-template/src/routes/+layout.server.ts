@@ -1,4 +1,5 @@
 import { redirect } from '@sveltejs/kit';
+import { isValidPreset } from '@happyvertical/smrt-ui/themes/presets';
 import { loadLanguageState } from '#lib/server/i18n.js';
 import { loadCookbook } from '#lib/server/cookbook.js';
 import { host } from '#lib/server/smrt.js';
@@ -20,6 +21,7 @@ export const load: LayoutServerLoad = async (event) => {
     qaAvailable: await host.qaAvailable(event),
     desktopSupportMenu: process.env.SMRT_DESKTOP_SUPPORT_MENU === '1',
     productName: process.env.SMRT_APP_SHELL_NAME?.trim() || null,
+    productTheme: process.env.SMRT_APP_SHELL_THEME && isValidPreset(process.env.SMRT_APP_SHELL_THEME) ? process.env.SMRT_APP_SHELL_THEME : null,
     embed: event.url.searchParams.get('embed') === '1',
     /** The project's cookbook and recipe catalog; `null` without a cookbook. */
     cookbookApp: data.session.authenticated

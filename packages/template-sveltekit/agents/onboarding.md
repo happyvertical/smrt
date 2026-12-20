@@ -134,3 +134,27 @@ progress uses UI Progress. ConnectAi accepts `headingId` to reuse its parent
 heading. Greetings use the public pure workspace `applyShellLayout` projection
 so lead lists follow the actual cookbook section ordering and wording, with
 short sentences limited to offered actions. Backgrounds fill 100dvh with tokens.
+
+## Native workbook first run
+
+Workbook-capable hosts use the same revisioned owner/tenant onboarding row.
+The welcome step shows appearance using the persistent AppShell theme context
+(same browser profile and origin). The AI step mounts the inference settings
+controller's key-free defaults and provider inventory and its usual settings
+actions. An explicit configured engine permits Continue; Skip advances without
+selecting an engine or sending workbook data to it. Start creates an empty or
+locally inspected workbook composition. Designer renders the persisted proposal,
+evidence and editable installed recipe and mapping choices; going back to Start
+clears this staged proposal. Revision edits always require a new preview.
+
+Explicit conversational revision is available only for a selected, unchanged
+local Ollama engine with live owner inference authority. It receives bounded
+proposal metadata and structural workbook evidence, never workbook rows or
+credentials, and may suggest only validated recipe and mapping choices. Other
+engines can use the manual controls. Proposal revision cannot apply changes.
+
+App approval remains separate from typed workbook import. Typed review receipts
+show stored linked product and nonzero movement counts, historical sale
+transaction and source line counts and totals against the reviewed plan; they
+do not claim a readback of on-hand stock quantity. A denied or unavailable
+review leaves the existing application and typed data unchanged.

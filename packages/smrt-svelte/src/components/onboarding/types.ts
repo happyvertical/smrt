@@ -44,6 +44,8 @@ export interface OnboardingState extends OnboardingProgress {
   revision: string;
   templates: OnboardingTemplate[];
   proposal?: OnboardingProposal | null;
+  /** An explicitly selected, authorized local model may revise the proposal. */
+  revisionAvailable?: boolean;
   preview: null | {
     id: string;
     previewToken: string;
@@ -67,6 +69,7 @@ export type OnboardingAction =
   | { action: 'preview'; id: string }
   | { action: 'propose'; uploadId: string }
   | { action: 'blank' }
+  | { action: 'revise'; note: string }
   | {
       action: 'edit';
       recipeIds: string[];

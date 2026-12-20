@@ -237,6 +237,35 @@ function previewView(preview: NativeWorkbookPreview) {
   };
 }
 
+function receiptView(saved: Awaited<ReturnType<Service['load']>>) {
+  if (!saved?.receipt) return null;
+  const { receipt, preview } = saved;
+  const totals = new Map<string, number>();
+  const salesRows = receipt.sales.reduce((sum, sale) => {
+    totals.set(sale.currency, (totals.get(sale.currency) ?? 0) + sale.amountMinor);
+    return sum + sale.rowCount;
+  }, 0);
+  const openings = new Set(receipt.openings.map(({ sourceRowId }) => sourceRowId));
+  const expectedOpenings = preview.opening.filter(({ quantity }) => quantity !== 0);
+  const expectedTotals = Object.entries(preview.summary.salesTotalsMinor);
+  const verified =
+    receipt.products.length === preview.summary.products &&
+    receipt.openings.length === expectedOpenings.length &&
+    expectedOpenings.every(({ sourceRowId }) => openings.has(sourceRowId)) &&
+    receipt.sales.length === preview.summary.saleTransactions &&
+    salesRows === preview.summary.saleLines &&
+    expectedTotals.length === totals.size &&
+    expectedTotals.every(([currency, amount]) => totals.get(currency) === amount);
+  return {
+    verified,
+    products: receipt.products.length,
+    openings: receipt.openings.length,
+    sales: receipt.sales.length,
+    salesRows,
+    salesTotals: [...totals].map(([currency, amountMinor]) => ({ currency, amountMinor })),
+  };
+}
+
 export const load: PageServerLoad = async (event) => {
   if (!event.locals.user) redirect(303, '/setup');
   const workbook = service();
@@ -265,10 +294,12 @@ export const load: PageServerLoad = async (event) => {
       } : null,
       expired: !!uploadId && !upload,
       saved: saved ? {
-        proposalId: saved.proposalId, digest: saved.digest, canApply: saved.canApply,
+        proposalId: saved.proposalId, filename: saved.filename, digest: saved.digest, canApply: saved.canApply,
         canReconfirm: saved.canReconfirm, refreshReason: saved.refreshReason,
-        applied: !!saved.receipt, review: previewView(saved.preview), openingOn: saved.openingOn,
+        applied: !!saved.receipt, receipt: receiptView(saved), review: previewView(saved.preview), openingOn: saved.openingOn,
       } : null,
+      designed: !!navigation.onboarding?.proposal?.sourceDigest &&
+        navigation.onboarding.proposal.sourceDigest === (upload?.inspection.sourceDigest ?? saved?.preview.sourceDigest),
       listing,
       olderHref: previous.next ? '/workbook?' + new URLSearchParams({ before: previous.next }) + '#saved-imports' : null,
       previous: previous.entries.map((entry) => ({
