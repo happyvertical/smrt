@@ -30,6 +30,7 @@ export const M = defineMessages({
   'ui.recipe_settings.new_api_key': 'API key',
   'ui.recipe_settings.key_stored': 'A key is stored.',
   'ui.recipe_settings.no_key': 'No key is stored.',
+  'ui.recipe_settings.read_only': 'Read-only settings.',
   'ui.recipe_settings.not_set': 'No provider is saved here.',
   'ui.recipe_settings.managed': 'Managed by the platform.',
   'ui.recipe_settings.unusable': 'This server address is no longer allowed.',

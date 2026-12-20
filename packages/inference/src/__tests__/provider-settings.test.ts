@@ -302,6 +302,62 @@ for (const type of ['sqlite', 'pglite'] as const)
       }
     });
 
+    it('reads both scoped bindings with a read-only grant on every surface', async () => {
+      const alice = person(A, ALICE);
+      await surface().invoke('setMine', alice, save);
+      await surface().invoke('setTenant', alice, save);
+      const readOnly = surface({
+        permit: ({ operation }) => operation.permission === 'inference.read',
+      });
+      const expected = await readOnly.invoke('get', alice);
+      expect(expected).toMatchObject({
+        mine: { model: 'gpt-x', hasApiKey: true },
+        tenant: { model: 'gpt-x', hasApiKey: true },
+      });
+      expect(JSON.stringify(expected)).not.toContain(SENTINEL);
+      const client = createOperationRestClient(INFERENCE_SETTINGS_OPERATIONS, {
+        basePath: 'http://app.test',
+        fetch: ((url: string, init: RequestInit) =>
+          readOnly.rest(new Request(url, init), {
+            path: new URL(url).pathname,
+            context: alice,
+          })) as typeof fetch,
+      });
+      expect(await client('get')).toEqual(expected);
+      const tools = readOnly.mcpTools({ context: () => alice });
+      const callMcp = (tool: string, input: Record<string, unknown> = {}) =>
+        tools
+          .find((entry) => entry.name === tool)
+          ?.handler({
+            arguments: input,
+            principal: { tenantId: A },
+          });
+      expect(await callMcp('inference_settings_get')).toEqual(expected);
+      for (const operation of INFERENCE_SETTINGS_OPERATIONS) {
+        if (operation.name === 'get') continue;
+        const input = operation.name.startsWith('set') ? save : {};
+        await expect(
+          readOnly.invoke(operation.name, alice, input),
+        ).rejects.toMatchObject({ code: 'forbidden' });
+        await expect(client(operation.name, input)).rejects.toMatchObject({
+          code: 'forbidden',
+        });
+        await expect(callMcp(operation.tool, input)).rejects.toMatchObject({
+          code: 'forbidden',
+        });
+      }
+      expect(await readOnly.invoke('get', alice)).toEqual(expected);
+      expect(await readOnly.invoke('get', person(A, BOB))).toMatchObject({
+        mine: null,
+        tenant: expected.tenant,
+      });
+      expect(await readOnly.invoke('get', person(B, ALICE))).toMatchObject({
+        mine: null,
+        tenant: null,
+      });
+      expect(probes).toHaveLength(0);
+    });
+
     it('keeps a preset binding’s key with the endpoint it names', async () => {
       const s = surface({ allowedBaseUrls: [LOCAL] });
       const alice = person(A, ALICE);

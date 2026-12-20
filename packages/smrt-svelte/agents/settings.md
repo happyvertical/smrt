@@ -75,7 +75,12 @@ Which model answers is the tier binding's choice, not a setting here.
 `InferenceProviderSettings`. Each takes a `host` (`call`, optional `can`,
 `onchange`, `agentTools`, `confirmToolWrite`) and draws nothing without one.
 While mounted it registers its operations as WebMCP tools calling the same
-`host.call`; writes wait for the person, with secrets redacted.
+`host.call`; writes wait for the person, with secrets redacted. The inference
+provider panel renders both scopes from the authorized `get` response. Each
+scope without save permission shows its stored values and status with a
+localized read-only caption; test and remove retain their operation grants.
+Replace the provider host on a principal or tenant-context change; the panel
+clears its previous response and ignores completions that belong to the old host.
 
 `./support` exports `SupportCenter` (#6019): the Help page over
 `@happyvertical/smrt-product-kit/support/surface`, signed-in people only. It
