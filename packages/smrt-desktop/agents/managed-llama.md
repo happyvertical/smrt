@@ -205,3 +205,17 @@ pnpm --filter @happyvertical/smrt-desktop exec vitest run src/local-llama
 For the isolated native smoke, run the same command on macOS under
 `/usr/bin/sandbox-exec -p '(version 1) (allow default) (deny network-outbound (remote ip))'`
 with the fixture files already present.
+
+## Background idle-sleep inhibition
+
+For explicitly started installations or background inference, a trusted host
+can acquire a scoped OS idle-sleep inhibitor through its wrapper or sidecar.
+`withIdleSleepInhibition(acquire, job)` calls the host-owned asynchronous
+acquisition function and awaits its release function when the job resolves,
+fails or is cancelled. For example, the host can wrap
+`withIdleSleepInhibition(acquireIdleSleepInhibition, () => bank.install(id))`.
+The wrapper owns the platform-specific inhibitor implementation (macOS power
+assertion, Windows execution state, or Linux login-manager inhibitor) and its
+cleanup on process exit. The provider itself does not keep a permanent sleep
+lease. A host must implement and measure that hook on supported operating
+systems as part of its installed-system qualification.

@@ -8,6 +8,10 @@ import {
   type ManagedLlamaSelection,
 } from './runtime.js';
 
+export {
+  type AcquireIdleSleepInhibition,
+  withIdleSleepInhibition,
+} from './idle-sleep.js';
 export type { OnDemandLlamaProvider } from './on-demand.js';
 export {
   DEFAULT_LLAMA_MODEL_PACK,
