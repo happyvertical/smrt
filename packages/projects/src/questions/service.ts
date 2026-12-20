@@ -454,7 +454,6 @@ export class ProjectQuestionsService {
     try {
       return { question: await this.record(answered), replay };
     } catch (error) {
-      if (replay) throw error;
       logger.error('Committed project question answer could not be reread', {
         questionId: input.questionId,
         error: error instanceof Error ? error.message : String(error),
@@ -470,17 +469,19 @@ export class ProjectQuestionsService {
           answerMedia: answered.getAnswerMedia(),
           answeredAt: iso(answered.answeredAt),
           // Unconfirmed: a later read reports what the effect actually did.
-          effect: effectId
-            ? {
-                id: effectId,
-                status: 'pending',
-                running: false,
-                attempts: 0,
-                selectedOptionId: answered.selectedOptionId,
-                lastError: '',
-                completedAt: null,
-              }
-            : null,
+          effect: replay
+            ? before.effect
+            : effectId
+              ? {
+                  id: effectId,
+                  status: 'pending',
+                  running: false,
+                  attempts: 0,
+                  selectedOptionId: answered.selectedOptionId,
+                  lastError: '',
+                  completedAt: null,
+                }
+              : null,
         },
       };
     }
