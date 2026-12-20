@@ -96,11 +96,12 @@ export const spanishMessages = {
     'Configura tu aplicación local',
   'cookbook.fresh.title': '¿Qué te gustaría crear?',
   'cookbook.fresh.description':
-    'Cuéntale al asistente cómo trabajas para añadir tus primeras listas o elige una plantilla en Configuración.',
+    'Cuéntale al asistente cómo trabajas para añadir tus primeras listas o revisa la configuración de la aplicación desde un libro de Excel en Configuración.',
   'cookbook.onboarding.title': 'Bienvenido',
   'cookbook.onboarding.description':
     'Tu propia aplicación para el trabajo y las personas que te importan.',
-  'cookbook.settings.template': 'Volver a empezar desde una plantilla',
+  'cookbook.settings.template':
+    'Volver a revisar la configuración de la aplicación',
   'cookbook.onboarding.return': 'Volver a la configuración',
   'template_sveltekit.materialized_report_drilldown.selected_measure_with_colon':
     'Medida seleccionada:',

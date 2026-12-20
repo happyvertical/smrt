@@ -66,6 +66,16 @@ afterEach(async () => {
   vi.clearAllMocks();
 });
 
+it('offers a localized review of app setup through the existing restart route', async () => {
+  const { target, store } = await render('prebuilt');
+  const restart = () => target.querySelector('a[href="/onboarding?restart=1"]')?.textContent?.trim();
+  expect(restart()).toBe('Review app setup again');
+  expect(target.textContent).not.toContain('Start over from a template');
+  store.snapshot = snapshot('es');
+  await tick();
+  expect(restart()).toBe('Volver a revisar la configuración de la aplicación');
+});
+
 it('keeps one real prebuilt settings toggle failure reactive in EN, ES and EN', async () => {
   const fetch = vi.fn(async (_url: string, _init: RequestInit) =>
     new Response('Untranslated transport error {unrelated}', { status: 409 }),

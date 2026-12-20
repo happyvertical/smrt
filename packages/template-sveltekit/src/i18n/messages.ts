@@ -94,11 +94,11 @@ export const M = defineMessages({
     'Set up your local application',
   'cookbook.fresh.title': 'What would you like to build?',
   'cookbook.fresh.description':
-    'Tell your assistant about your work to add your first lists, or choose a template in Settings.',
+    'Tell your assistant about your work to add your first lists, or review app setup from a workbook in Settings.',
   'cookbook.onboarding.title': 'Welcome',
   'cookbook.onboarding.description':
     'Your own app for the work and people that matter to you.',
-  'cookbook.settings.template': 'Start over from a template',
+  'cookbook.settings.template': 'Review app setup again',
   'cookbook.onboarding.return': 'Back to setup',
   'template_sveltekit.materialized_report_drilldown.selected_measure_with_colon':
     'Selected measure:',

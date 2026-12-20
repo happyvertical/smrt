@@ -7,7 +7,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'cookbook.fresh.description',
       locale: 'en',
       template:
-        'Tell your assistant about your work to add your first lists, or choose a template in Settings.',
+        'Tell your assistant about your work to add your first lists, or review app setup from a workbook in Settings.',
     },
     {
       key: 'cookbook.fresh.title',
@@ -32,7 +32,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'cookbook.settings.template',
       locale: 'en',
-      template: 'Start over from a template',
+      template: 'Review app setup again',
     },
     {
       key: 'template_sveltekit.brand.application_title',
