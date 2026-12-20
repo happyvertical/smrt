@@ -15,6 +15,7 @@ export const load: LayoutServerLoad = async (event) => {
   return {
     ...data,
     ...await loadLanguageState(event),
+    qaAvailable: await host.qaAvailable(event),
     desktopSupportMenu: process.env.SMRT_DESKTOP_SUPPORT_MENU === '1',
     productName: process.env.SMRT_APP_SHELL_NAME?.trim() || null,
     embed: event.url.searchParams.get('embed') === '1',

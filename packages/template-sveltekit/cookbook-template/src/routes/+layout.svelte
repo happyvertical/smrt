@@ -4,6 +4,7 @@ import { M as ShellM } from '../lib/i18n/cookbook.js';
 
 import {localizeRecipeDefinition} from '@happyvertical/smrt-core/cookbook/engine';
 import ApplicationShell from '#lib/ApplicationShell.svelte';
+import QaOverlay from '#lib/components/QaOverlay.svelte';
 import { CookbookApp } from '@happyvertical/smrt-svelte/cookbook';
 import { createCookbookAssistant } from '@happyvertical/smrt-template-sveltekit/host/client';
 import { signOut } from '@happyvertical/smrt-template-sveltekit/host/sveltekit-client';
@@ -45,14 +46,17 @@ async function saveEdits(next: Cookbook) {
     onSignOut={signOut}
     accountMenu={{
       theme: true,
-      items: data.desktopSupportMenu && data.session.authenticated && !data.embed
+      items: [
+        ...(data.desktopSupportMenu && data.session.authenticated && !data.embed
         ? [{
           id: 'desktop-support',
           href: '/_desktop/support',
           label: shellT(ShellM['cookbook.desktop.report_problem']),
           reload: true,
         }]
-        : undefined,
+        : []),
+        ...(data.qaAvailable && !data.embed ? [{id: 'local-qa', href: '/settings?qa=1', label: 'Local QA (F3)'}] : []),
+      ],
     }}
     edgeToggles={{ left: true }}
     config={{ left: { initial: 'expanded' } }}
@@ -65,6 +69,7 @@ async function saveEdits(next: Cookbook) {
     chrome={!page.route.id?.startsWith('/setup') && !page.route.id?.startsWith('/onboarding')}
   >
     {@render children()}
+    {#if data.qaAvailable && !data.embed}<QaOverlay />{/if}
   </CookbookApp>
 {/if}
 </LanguageLayout>

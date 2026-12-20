@@ -167,6 +167,7 @@ import {
   PLUGIN_PERMISSION,
   type PluginModeState,
 } from './plugin-mode.js';
+import { createCookbookQa, QA_PERMISSION } from './qa.js';
 import { requireSettingsSession } from './settings.js';
 import { createCookbookHostState, readCookbookEngineBinding } from './state.js';
 import { createWorkbookApply } from './workbook-apply.js';
@@ -429,6 +430,13 @@ export function createCookbookHost(options: CookbookHostOptions) {
   const history = options.nativeRecipes?.workbook?.history;
   registerPermissionDefinitions([
     ...INFERENCE_PERMISSION_DEFINITIONS,
+    {
+      slug: QA_PERMISSION,
+      category: 'app',
+      name: 'Local QA reports',
+      description:
+        'Explicitly inspect and export safe local QA bookmarks while enabled',
+    },
     ...(history ? [history.permission, history.readPermission] : []),
     {
       slug: 'app.approvals',
@@ -445,6 +453,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
         'Delegate the current enabled app tool surface to a local AI client; destructive calls still require owner approval',
     },
   ]);
+  const qa = createCookbookQa(runtime);
   const preferenceStore = async () =>
     createPreferenceStore({ db: await runtime.database() });
   const readInferenceDefaults = async () =>
@@ -3039,6 +3048,8 @@ export function createCookbookHost(options: CookbookHostOptions) {
     assistant,
     connectAi,
     pluginMode: pluginMode.handle,
+    qa: qa.handle,
+    qaAvailable: qa.available,
     inferenceSettings,
     assistantSettings,
     async history(event: RequestEvent) {
@@ -3663,6 +3674,21 @@ export function createCookbookHost(options: CookbookHostOptions) {
                   };
                 },
               });
+            if (
+              !binding &&
+              !pluginDelegated &&
+              principal.id &&
+              principal.tenantId
+            ) {
+              workflows.push(
+                ...(await qa.tools(
+                  event,
+                  { id: principal.id, tenantId: principal.tenantId },
+                  scope,
+                  !!bearer,
+                )),
+              );
+            }
             if (
               !binding &&
               !pluginDelegated &&
