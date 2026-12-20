@@ -79,6 +79,56 @@ references to the next worker. A job kind with different workspace,
 worker, checker and publisher plugins, such as a media render, uses the
 same lifecycle.
 
+### Host-owned single-attempt runs
+
+An application that already owns an authoritative claim, run session and
+attempt can explicitly select `HostRunOptions`. For a configured single-worker
+profile, use `FixedWorkerForeman` to forward the admitted instruction without
+a model turn. The selected ID still has to be registered in the job kind.
+Set `maxRetries: 0` on that kind and use a distinct supervisor ID.
+
+```ts
+import {
+  FixedWorkerForeman,
+  HarnessOrchestrator,
+  type HostRunOptions,
+} from '@happyvertical/smrt-harness';
+
+const runs: HostRunOptions = {
+  mode: 'host',
+  supervisorId,
+  create: bindCanonicalRun,
+};
+const orchestrator = new HarnessOrchestrator({
+  registry,
+  foreman: new FixedWorkerForeman('codex'),
+  runs,
+  artifacts: artifactStore,
+  transport,
+  authorize: resolveLiveJobAuthority,
+});
+```
+
+`bindCanonicalRun(job)` is the application's trusted authority factory. It
+returns a `HarnessRunAuthority` bound to the exact admitted scope and workspace.
+Its `open()` returns the existing session ID. `start(sessionId, workerId)`
+returns the existing attempt ID and current revision. `report(context, report,
+reference, revision)` commits the authorized report reference using that revision.
+The supervisor's subsequent `start(sessionId, supervisorId)` reserves the logical
+terminal report with the same attempt ID and a newer revision. If planning or
+dispatch is denied before any worker starts, the supervisor start is the only
+start call. `close(sessionId)` confirms the authoritative terminal outcome.
+The host must reject stale or foreign claims and mismatched run/attempt IDs,
+fence concurrent execution and reconcile uncertain writes before another run.
+Authority operations must throw on denial or uncertainty. In particular, a
+lost worker report response stops the lifecycle before publication, and a lost
+terminal response stops it without another publication or a finished notice.
+
+All existing live principal, artifact, checker and publication gates run in
+this configuration. The host owns its run records and supplies the canonical
+IDs throughout. The default `ExternalRunOptions` constructor path continues
+using `smrt-agents` with separate worker attempts and a terminal attempt.
+
 ## Configuration-defined remote CLI workers
 
 Register a plain noninteractive CLI with `createConfiguredWorker(config, remoteHost)`.
@@ -200,8 +250,8 @@ an application host, and no prerelease file dependency is required.
 Artifact and report storage belongs to the host. The orchestrator rejects
 malformed references and checks their provenance through the artifact
 store before accepting them. Each worker attempt and the terminal outcome
-are persisted through smrt-agents' run API; a host-owned report is linked
-from each attempt's outcome. The terminal report distinguishes a failed
+are persisted through the selected authority (`smrt-agents` by default); a
+host-owned report is linked from each attempt's outcome. The terminal report distinguishes a failed
 job, a published job and a publication requiring reconciliation. The
 session's `done` status means all attempts have been closed and their
 outcomes handled. Read the terminal outcome and report for the job result.
@@ -234,6 +284,7 @@ subsequent integration slices.
 | smrt-chat | Keep principal-bound model turn and tool authorization | `@happyvertical/smrt-chat/headless`, `runHeadlessToolTurn` |
 | smrt-inference | Extend the CLI's trusted workspace input in the sibling slice | `@happyvertical/smrt-inference/server`, `runAgentTurn` |
 | Harness host | Own the live claim authorization, scoped workspace/MCP preparation, artifact content and publication | `HarnessRegistry`, `HarnessOrchestrator`, `CliWorkerHost`, `ArtifactStore`, `JobTransport` |
+| External host run owner | Extend orchestration to an application's existing authoritative single-attempt lifecycle | `HostRunOptions`, `HarnessRunAuthority`, `FixedWorkerForeman` |
 
 The package creates no new schema or alternate writer. Its run adapter uses
 the owning API's transaction and authorization callbacks. Its worker and
@@ -255,6 +306,9 @@ validated by the sibling inference slice.
 | Admit registered job and workspace | Non-code kind runs without core edits | Foreign actor, tenant, claim, context or job denied | Host-resolved principal and claim | Run-store admission, integration |
 | Plan and dispatch | Actual headless turn selects registered worker | Unknown decision, prohibited editing tool, revoked dispatch grant | Bound actor/tenant, scoped tools | SQLite permission DB, model transport seam |
 | Own run evidence | Session, attempts and outcome readback | Authoritative run creation denied | Host supervisor / runner id | SQLite and DuckDB owning API/transactions |
+| Bind host-owned run | Factory receives admitted job; canonical IDs and advancing revision reach worker, checker, publisher and reports | Unsupported retries, foreign attempt or stale terminal revision denied | Host-bound supervisor and worker | Host callback fixture; application-owned state and transaction enforcement tested in its own host |
+| Fixed single-worker profile | Registered worker receives original instruction without model invocation | Live dispatch/publication denial and failed check remain terminal | Live actor/claim plus configured worker | Host callback fixture with normal artifact and publication lifecycle |
+| Uncertain host authority | Successful report followed by close and finished notice | Open, start, report and close uncertainty propagate; publication response loss reports reconciliation; no repeat dispatch | Bound claim and canonical attempt | Host callback failure injection; no local persistence fallback |
 | Independent validation and limits | Failed check repaired and then published | Retry exhaustion, expiry, malformed output, unauthorized input | Current claim, checker and worker | Real run store and controlled plugin seams |
 | Artifact boundary | Typed authorized references given to plan, worker, checker and publisher | Inline, foreign or revoked artifact blocked | Job/attempt scope | Host artifact authorization callback |
 | Bidirectional messages | Accepted reference reaches next decision | Wrong session/attempt/context, duplicate or reordered delivery, concurrent job rejected | Authenticated envelope, active scope | In-process transport, no Work app |
