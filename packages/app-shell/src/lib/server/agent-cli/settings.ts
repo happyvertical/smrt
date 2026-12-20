@@ -56,6 +56,7 @@ export const CHATGPT_MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}$/;
 
 export interface AssistantPreferences {
   engine?: AssistantEngine;
+  aiSkipped?: true;
   chatgptModel?: string;
   onboarding?: OnboardingOutcome;
   onboardingStart?: 'blank';
@@ -114,6 +115,9 @@ export function validateAssistantPreferences(payload: unknown) {
         issues.push(
           issue(member, `engine is one of ${ASSISTANT_ENGINES.join(', ')}`),
         );
+    } else if (member === 'aiSkipped') {
+      if (value === true) canonical.aiSkipped = true;
+      else issues.push(issue(member, 'aiSkipped must be true'));
     } else if (member === 'chatgptModel') {
       if (typeof value === 'string' && CHATGPT_MODEL_PATTERN.test(value))
         canonical.chatgptModel = value;
@@ -236,6 +240,7 @@ export class AssistantSettingsError extends Error {
 export interface AssistantSettings {
   /** The engine in effect (`api` until one is chosen). */
   engine: AssistantEngine;
+  aiSkipped?: true;
   /** `null` until onboarding is finished or skipped. */
   onboarding: OnboardingOutcome | null;
   onboardingStart: 'blank' | null;
@@ -269,6 +274,7 @@ export function createAssistantSettings(
       const app = state.tenant.payload as AssistantPreferences | null;
       return {
         engine: prefs.engine ?? 'api',
+        ...(prefs.aiSkipped ? { aiSkipped: true as const } : {}),
         onboarding: prefs.onboarding ?? null,
         onboardingStart: app?.onboardingStart ?? null,
         onboardingTemplate: app?.onboardingTemplate ?? null,
@@ -298,6 +304,7 @@ export function createAssistantSettings(
           ...((state.tenant.payload as AssistantPreferences | null) ?? {}),
           ...patch,
         } as AssistantPreferences & { palette?: string | null };
+        if (patch.engine) delete next.aiSkipped;
         if (next.palette === null) delete next.palette;
         const result = await s.save(
           ASSISTANT_PREFERENCE_KIND,

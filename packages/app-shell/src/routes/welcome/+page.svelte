@@ -4,6 +4,7 @@ import {
   useI18n as useShellI18n,
 } from '@happyvertical/smrt-ui/i18n';
 import { IMPORT_MAX_BYTES } from '#lib/import-limits.js';
+import { submitWorkbookRequest } from '#lib/ui/import.js';
 import { M as ShellM } from '../../i18n/messages.js';
 import { localizeStoredMessage } from '../../i18n/stored.js';
 
@@ -228,7 +229,7 @@ async function importFile(file: File | undefined) {
   workbookStart = { name: file.name };
   try {
     await completeFresh();
-    const response = await fetch('/api/shell/import', {
+    const response = await submitWorkbookRequest('/api/shell/import', {
       method: 'POST',
       headers: {
         'content-type':
@@ -237,6 +238,10 @@ async function importFile(file: File | undefined) {
       },
       body: file,
     });
+    if (!response) {
+      workbookStart = undefined;
+      return;
+    }
     if (!response.ok) {
       const body = await response.json().catch(() => ({}));
       throw new Error(

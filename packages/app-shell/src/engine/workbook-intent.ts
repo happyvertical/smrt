@@ -1313,14 +1313,7 @@ Use links only when the listed match has the intended business meaning. For each
 When sales is selected, bind onHand in the stock region and product, quantity, unitPrice and optional total in the sales history region. Product needs the listed stock link. Use separate columns for stock, quantity and amounts. Use one explicit source currency code and its standard decimal places. An ambiguous symbol like $ is insufficient. Do not assume a currency from the language, location, or a generic symbol. Include total only for a separate quantity-times-price amount. Use null when sales is off.
 For receipts, follow the selected receipt and headerColumns IDs if given. With a separate header region, select its column IDs and include the listed link from line receipt ID to header receipt ID. Inline headerColumns include receipt and any stable header details. Omit per-line fields from headers. Use null for row history or no history.`;
 
-const columnOrder = [
-  'id',
-  'label',
-  'kind',
-  'coverage',
-  'currencyFormat',
-  'examples…',
-];
+const columnOrder = ['id', 'label', 'kind', 'coverage', 'currencyFormat'];
 
 function regionEvidence(catalog: WorkbookCatalog) {
   return catalog.regions.map((region) => ({
@@ -1338,7 +1331,6 @@ function regionEvidence(catalog: WorkbookCatalog) {
           ? 'complete'
           : 'partial',
       column.currencyFormat ?? null,
-      ...column.examples.slice(0, 2),
     ]),
   }));
 }

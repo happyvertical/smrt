@@ -158,23 +158,31 @@ export async function resolveTrackedAssistantOptions(
   );
   // The configured base is still eligible for prompt-specific tier routing.
   if (!bound) return { ai: options as AIClientOptions };
+  return { binding: await bindAssistantTarget({ options, source }) };
+}
+
+export async function bindAssistantTarget({
+  options,
+  source,
+}: Pick<
+  Awaited<ReturnType<typeof resolveApiTarget>>,
+  'options' | 'source'
+>): Promise<TrackedAiClientBinding> {
   const { getAI } = await import('@happyvertical/ai');
   const ai = await getAI(options as AIClientOptions);
   const provider = options.provider ?? options.type;
   const model = options.model ?? options.defaultModel;
   return {
-    binding: {
-      ai: ai as unknown as TrackedAiClientBinding['ai'],
-      ...(typeof provider === 'string'
-        ? {
-            label: {
-              provider,
-              ...(typeof model === 'string' ? { model } : {}),
-            },
-          }
-        : {}),
-      ...(source ? { source } : {}),
-    },
+    ai: ai as unknown as TrackedAiClientBinding['ai'],
+    ...(typeof provider === 'string'
+      ? {
+          label: {
+            provider,
+            ...(typeof model === 'string' ? { model } : {}),
+          },
+        }
+      : {}),
+    ...(source ? { source } : {}),
   };
 }
 

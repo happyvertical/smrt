@@ -25,7 +25,7 @@ import {
 } from '../inference-settings-gate.ts';
 import { isOwner, type Principal, runAs } from '../owner.ts';
 import type { CallScope } from '../target.ts';
-import { resolveApiTarget } from './config.ts';
+import { AssistantNotConfiguredError, resolveApiTarget } from './config.ts';
 import { assistantEngine } from './engine.ts';
 
 const LIFETIME_MS = 10 * 60_000;
@@ -75,7 +75,10 @@ async function enabled(owner: Principal): Promise<boolean> {
     isDesktopWrapper() &&
     (await shellProfile()) === 'local' &&
     (await isOwner(owner)) &&
-    (await assistantEngine(owner)) === 'api'
+    (await assistantEngine(owner).catch((error) => {
+      if (error instanceof AssistantNotConfiguredError) return undefined;
+      throw error;
+    })) === 'api'
   );
 }
 

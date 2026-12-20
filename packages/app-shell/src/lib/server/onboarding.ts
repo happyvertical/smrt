@@ -125,7 +125,7 @@ export async function isOnboardingReady(
     assistantSettings().read(),
   );
   const engine = (await shellProfile()) === 'cloud' ? 'api' : settings.engine;
-  return ready(engine, owner, config);
+  return !settings.aiSkipped && ready(engine, owner, config);
 }
 
 export function mountOnboardingRoutes(
@@ -378,16 +378,6 @@ export function mountOnboardingRoutes(
       }
       if (body.action === 'sign-out') {
         const out = await sharedAction(event, { action: 'chatgpt-sign-out' });
-        const settings = await asSettingsOwner(owner, () =>
-          assistantSettings().read(),
-        );
-        // Signed out of the plan: the engine falls back to nothing chosen.
-        if (settings.engine === 'chatgpt')
-          await writeInferenceSettings(() =>
-            asSettingsOwner(owner, () =>
-              assistantSettings().write({ engine: 'api' }),
-            ),
-          );
         return json({
           result: 'signed_out',
           remoteRevocationConfirmed: out.remoteRevocationConfirmed,

@@ -230,7 +230,7 @@ describe('under the desktop wrapper', () => {
 });
 
 describe('sign out and the model', () => {
-  it('signing out clears the sign-in and the engine that used it', async () => {
+  it('signing out keeps the unavailable engine selected', async () => {
     signedIn = true;
     await post('engine', { engine: 'chatgpt' });
     const out = await chatgpt({ action: 'sign-out' });
@@ -241,7 +241,7 @@ describe('sign out and the model', () => {
     expect(signedOut).toBe(1);
     const after = (await state()).body;
     expect(after.chatgpt.signedIn).toBe(false);
-    expect(after.engine).toBe('api');
+    expect(after.engine).toBe('chatgpt');
   });
 
   it('lists the account’s models and saves a known choice only', async () => {

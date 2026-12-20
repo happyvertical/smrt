@@ -1,4 +1,5 @@
 /** Bind workbook planning to the owner's assistant engine; chat owns the turn. */
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import type {
   AIClient,
@@ -35,8 +36,9 @@ import type { ImportPlanFailureReason } from '../ui/import.ts';
 import { cliStatus } from './agent-cli/service.ts';
 import {
   AssistantNotConfiguredError,
+  bindAssistantTarget,
+  resolveApiTarget,
   resolveChatGPTAssistantModel,
-  resolveTrackedAssistantOptions,
 } from './assistant/config.ts';
 import { assistantEngine, statusFor } from './assistant/engine.ts';
 import { productionAgent } from './assistant/routes.ts';
@@ -46,7 +48,8 @@ import {
   chatgptConnection,
 } from './chatgpt.ts';
 import { HttpError } from './http.ts';
-import type { Principal } from './owner.ts';
+import { LOCAL_MODEL_SERVERS } from './inference.ts';
+import { type Principal, requireOwner } from './owner.ts';
 
 const NETWORK_CODES = new Set([
   'ECONNREFUSED',
@@ -152,9 +155,7 @@ export function importPlanFailure(
 
 export interface ImportAssistantOptions {
   engine?: (owner: Principal) => Promise<AssistantEngineId>;
-  agent?: AgentEngineDeps;
-  origin?: () => Promise<string | undefined>;
-  /** Tests: a scripted external driver; production uses the shared CLI adapter. */
+  /** Tests: a scripted driver with no external process or tools. */
   driver?: AssistantTurnDriver;
 }
 
@@ -219,13 +220,87 @@ export function createToollessCliDriver(input: {
 export function createImportAssistant(
   options: ImportAssistantOptions & {
     db: DatabaseInterface;
-    root: string;
   },
 ) {
   const engineOf = options.engine ?? assistantEngine;
+  function requireWorkbookEngine(engine: AssistantEngineId) {
+    if ((engine === 'claude-code' || engine === 'codex') && !options.driver)
+      throw new HttpError(
+        409,
+        'Workbook design needs a connection that answers without tools. Choose ChatGPT, an API key, or a local model in Settings → Assistant.',
+      );
+  }
+  async function connection(owner: Principal, selected?: AssistantEngineId) {
+    await requireOwner(owner);
+    const engine = selected ?? (await engineOf(owner));
+    requireWorkbookEngine(engine);
+    const api =
+      engine === 'api'
+        ? await resolveApiTarget(
+            owner,
+            { tier: 'best' },
+            {
+              db: options.db,
+              className: 'AppShellImport',
+            },
+          )
+        : undefined;
+    const provider = api ? (api.options.provider ?? api.options.type) : engine;
+    const chatgpt =
+      engine === 'chatgpt' ? await chatgptConnection() : undefined;
+    const model = api
+      ? (api.options.model ?? api.options.defaultModel)
+      : chatgpt
+        ? ((await resolveChatGPTAssistantModel(owner, { tier: 'best' })) ??
+          engineTierModel({
+            engine,
+            tier: 'best',
+            catalog: await chatgpt.models(),
+          }))
+        : engineTierModel({ engine, tier: 'best' });
+    const account = (await chatgpt?.status())?.account?.label;
+    if (typeof provider !== 'string' || !provider)
+      throw new AssistantNotConfiguredError();
+    const endpoint =
+      typeof api?.options.baseUrl === 'string'
+        ? new URL(api.options.baseUrl)
+        : undefined;
+    const local =
+      api?.source === 'local' &&
+      LOCAL_MODEL_SERVERS.some(
+        (server) =>
+          server.baseUrl === api.options.baseUrl &&
+          server.provider === provider,
+      );
+    const identity = createHash('sha256')
+      .update(
+        JSON.stringify([engine, provider, model, endpoint?.href, account]),
+      )
+      .digest('hex');
+    const label =
+      engine === 'api'
+        ? `${provider}${endpoint ? ` at ${endpoint.origin}` : ''}`
+        : engine === 'chatgpt'
+          ? account
+            ? `ChatGPT (${account})`
+            : 'ChatGPT'
+          : engine === 'codex'
+            ? 'Codex CLI'
+            : 'Claude Code CLI';
+    return {
+      engine,
+      api,
+      model: typeof model === 'string' ? model : undefined,
+      identity,
+      label: model ? `${label} (${model})` : label,
+      local: !!local,
+    };
+  }
   return {
+    connection,
     async ready(owner: Principal) {
       const engine = await engineOf(owner);
+      requireWorkbookEngine(engine);
       const status = await statusFor(engine, owner, {
         config: { tier: 'best' },
         cliStatus,
@@ -250,7 +325,7 @@ export function createImportAssistant(
         prompt: ResolvedPrompt;
         parent: WorkflowStepTurnOptions['tracking']['parent'];
         signal: AbortSignal;
-        origin?: string;
+        expectedConnection?: string;
         tracked?: TrackedAiClient;
         /** Opt in to provider formatting for a workflow-owned JSON schema. */
         format?: ImportResponseFormat;
@@ -258,11 +333,24 @@ export function createImportAssistant(
         maxTokens?: number;
       },
     ) {
-      const engine = input.engine ?? (await engineOf(owner));
-      const model =
-        engine === 'chatgpt'
-          ? await resolveChatGPTAssistantModel(owner, { tier: 'best' })
-          : engineTierModel({ engine, tier: 'best' });
+      const engine = input.expectedConnection
+        ? await engineOf(owner)
+        : (input.engine ?? (await engineOf(owner)));
+      const connectionChanged = () =>
+        new AssistantNotConfiguredError(
+          'The workbook assistant changed. Review the connection before trying again.',
+        );
+      requireWorkbookEngine(engine);
+      const selected =
+        input.tracked && engine === 'api'
+          ? undefined
+          : await connection(owner, engine);
+      if (
+        input.expectedConnection &&
+        input.expectedConnection !== selected?.identity
+      )
+        throw connectionChanged();
+      const model = selected?.model;
       const selection = {
         engine,
         tier: 'best' as const,
@@ -289,27 +377,17 @@ export function createImportAssistant(
               settingsHref: CHATGPT_SETTINGS_HREF,
             })
           : undefined;
-      const apiOptions =
-        engine === 'api' && !input.tracked
-          ? await resolveTrackedAssistantOptions(
-              owner,
-              { tier: 'best' },
-              { db: options.db, className: 'AppShellImport' },
-            )
-          : undefined;
-      // A bound Ollama client has one authorized target. Unbound API routes
-      // still select their candidate through prompt-specific tier routing.
+      const binding = selected?.api
+        ? await bindAssistantTarget(selected.api)
+        : undefined;
       const format = input.format;
       const ollama =
-        format &&
-        apiOptions &&
-        'binding' in apiOptions &&
-        apiOptions.binding.label?.provider.toLowerCase() === 'ollama'
-          ? apiOptions.binding
+        format && binding?.label?.provider.toLowerCase() === 'ollama'
+          ? binding
           : undefined;
       const label = { provider: engine, ...(model ? { model } : {}) };
       const providerOptions =
-        apiOptions ??
+        (binding ? { binding } : undefined) ??
         (ai
           ? {
               binding: {
@@ -334,17 +412,9 @@ export function createImportAssistant(
         });
       const turnDriver =
         engine === 'claude-code' || engine === 'codex'
-          ? (options.driver ??
-            createToollessCliDriver({
-              tool: engine,
-              root: options.root,
-              origin: async () => (await options.origin?.()) ?? input.origin,
-              agent: options.agent,
-              holder: 'import-plan',
-              label: 'Workbook planning',
-            }))
+          ? options.driver
           : undefined;
-      return runWorkflowStepTurn({
+      const result = await runWorkflowStepTurn({
         // The built-in runner replaces ai with the tracked client before calling it.
         ai: ai ?? {
           chat: async () => {
@@ -366,6 +436,12 @@ export function createImportAssistant(
         ),
         tracking: { tracked, prompt: input.prompt, parent: input.parent },
       });
+      if (input.expectedConnection) {
+        const current = await connection(owner);
+        if (current.identity !== input.expectedConnection)
+          throw connectionChanged();
+      }
+      return result;
     },
   };
 }

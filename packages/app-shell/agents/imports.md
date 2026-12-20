@@ -25,6 +25,25 @@ an explicit ceiling. The separate provisional cell ceiling defaults to the
 spreadsheet package's 250,000; `/settings/import` saves an integer in
 1,000..2,000,000 through smrt-preferences. JSON route limits do not apply to bytes.
 
+Workbook planning uses the selected assistant connection. Before a remote
+call, upload and model-backed revision requests return 428 with the recipient,
+a description of the workbook metadata to be sent, and a short-lived consent
+token. Confirming resubmits the same action with `X-Workbook-Consent`.
+Consent binds the owner and workspace, workbook bytes or reviewed revision,
+and selected connection. Each model stage compares its route to the grant.
+Owner-approved retries can reuse a grant while the connection and revision
+match. If credentials fail or the route changes, planning stops and preserves
+the workbook for retry. Previously queued work without consent also stops
+before making a model call. A verified local server needs no remote consent.
+Workbook design requires a tool-free transport. Choose ChatGPT, an API key,
+or an approved local model. Claude Code and Codex remain available for chat.
+
+Prompts carry workbook structure such as names, columns, types, counts, and
+verified relationship hints, plus the prior accepted design and the owner's
+instructions when revising. The file and raw rows stay in the local app.
+Workbook review uses its own revision action. Automatic change review and
+per-card AI comments do not process workbook imports.
+
 - New uploads use the `app-shell.import.v2` workflow. Its registered `best`
   prompts are `app-shell.import.design` (Design the app) and
   `app-shell.import.bindings` (Bind and load). The first stage accepts the

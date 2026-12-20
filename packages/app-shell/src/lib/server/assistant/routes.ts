@@ -166,10 +166,17 @@ export function mountAssistantRoutes(
   return {
     status: guard(async (event) => {
       const owner = await ownerOf(event);
-      const status = await statusFor(await engineOf(owner), owner, {
-        config: options,
-        cliStatus: statusOfCli,
-      });
+      let status: Awaited<ReturnType<typeof statusFor>>;
+      try {
+        status = await statusFor(await engineOf(owner), owner, {
+          config: options,
+          cliStatus: statusOfCli,
+        });
+      } catch (error) {
+        const body = unavailableBody(error);
+        if (!body) throw error;
+        return json(body);
+      }
       const setupPending = await runAs(
         owner,
         async () =>
@@ -229,7 +236,14 @@ export function mountAssistantRoutes(
           409,
         );
 
-      const engine = await engineOf(owner);
+      let engine: AssistantEngineId;
+      try {
+        engine = await engineOf(owner);
+      } catch (error) {
+        const body = unavailableBody(error);
+        if (!body) throw error;
+        return json(body, 503);
+      }
       // Hosted: never a program or a sign-in on the server's own machine.
       if ((await shellProfile()) === 'cloud' && engine !== 'api')
         throw new HttpError(409, 'The hosted assistant uses your own API key.');
@@ -356,7 +370,14 @@ export function mountAssistantRoutes(
     async comment(event, owner, input) {
       if (running.has(owner.id))
         throw new HttpError(409, 'the assistant is already working on a turn');
-      const engine = await engineOf(owner);
+      let engine: AssistantEngineId;
+      try {
+        engine = await engineOf(owner);
+      } catch (error) {
+        const body = unavailableBody(error);
+        if (!body) throw error;
+        throw new HttpError(503, body.error);
+      }
       const tool = cliTool(engine);
       let model: Awaited<ReturnType<AssistantModelFactory>> | undefined;
       if (tool) {
