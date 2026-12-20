@@ -10,7 +10,8 @@
 # environment, nothing is uploaded except the short-lived bundle hand-off
 # between the two jobs below.
 #
-# Two apps are built and launched: the generic app (the repository's SvelteKit
+# Three apps are built and launched: a CLI-generated Cookbook on macOS arm64
+# and Linux x64, the generic app (the repository's SvelteKit
 # template, all three platforms) and Tricia (packages/app-shell, the desktop
 # MVP product, all three platforms, none experimental: its worker bundle is
 # proven to boot on each OS, smrt#6349). Tricia is in the same jobs as one more
@@ -93,6 +94,10 @@ jobs:
           - x86_64-pc-windows-msvc
           - x86_64-unknown-linux-gnu
         include:
+          - app: cookbook
+            target: aarch64-apple-darwin
+          - app: cookbook
+            target: x86_64-unknown-linux-gnu
           - app: tricia
             target: aarch64-apple-darwin
           - app: tricia
@@ -119,8 +124,12 @@ jobs:
       # The template, the CLI and the MCP bridge need their workspace
       # dependencies built before the packages are packed.
       - name: Build the packages the generic app needs
-        if: matrix.app == 'generic'
-        run: pnpm turbo run build --filter='@happyvertical/smrt-template-sveltekit...'
+        if: matrix.app == 'generic' || matrix.app == 'cookbook'
+        run: |
+          pnpm turbo run build \
+            --filter='@happyvertical/smrt-template-sveltekit...' \
+            --filter='@happyvertical/smrt-cli...' \
+            --filter='@happyvertical/smrt-app-cli...'
 
       # The shell's own build output is packed too (the bundle loads the
       # package at run time), plus the CLI and the MCP bridge the script uses.
@@ -177,6 +186,19 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # A real CLI-generated cookbook app must redirect its anonymous /.
+          - app: cookbook
+            label: macos
+            runner: macos-15
+            target: aarch64-apple-darwin
+            binary: smrt-desktop-wrapper
+            experimental: false
+          - app: cookbook
+            label: linux
+            runner: ubuntu-latest
+            target: x86_64-unknown-linux-gnu
+            binary: smrt-desktop-wrapper
+            experimental: false
           # Verified by running it on a macOS arm64 machine.
           - app: generic
             label: macos
@@ -288,8 +310,12 @@ jobs:
           if [ "$APP" = "tricia" ]; then
             args+=(--probe-shell)
           fi
+          set -o pipefail
           if [ "$RUNNER_OS" = "Linux" ]; then
-            xvfb-run -a node "$WRAPPER_DIR/scripts/launch-smoke.mjs" "${args[@]}"
+            xvfb-run -a node "$WRAPPER_DIR/scripts/launch-smoke.mjs" "${args[@]}" | tee "$RUNNER_TEMP/desktop-launch.log"
           else
-            node "$WRAPPER_DIR/scripts/launch-smoke.mjs" "${args[@]}"
+            node "$WRAPPER_DIR/scripts/launch-smoke.mjs" "${args[@]}" | tee "$RUNNER_TEMP/desktop-launch.log"
+          fi
+          if [ "$APP" = "cookbook" ]; then
+            grep -Fq 'home page: redirects to /setup, which was checked above' "$RUNNER_TEMP/desktop-launch.log"
           fi

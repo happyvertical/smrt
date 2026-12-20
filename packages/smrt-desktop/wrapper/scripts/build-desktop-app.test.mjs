@@ -356,8 +356,14 @@ test('the Tricia product configuration names the routes the shell mounts', () =>
   assert.ok(config.features.default.includes('ai-providers'));
 });
 
-test('the known apps are generic and tricia', () => {
-  assert.deepEqual(Object.keys(APPS), ['generic', 'tricia']);
+test('the known apps include the CLI-generated cookbook fixture', () => {
+  assert.deepEqual(Object.keys(APPS), ['generic', 'cookbook', 'tricia']);
+  const fixture = join(root, 'packages', 'smrt-desktop', 'examples', APPS.cookbook.example, APPS.cookbook.cookbook);
+  assert.deepEqual(JSON.parse(readFileSync(fixture, 'utf8')).recipes, ['profiles.identity', 'reports.runtime']);
+  const workflow = readFileSync(join(root, '.github', 'workflows', 'desktop-launch.yml'), 'utf8');
+  assert.match(workflow, /app: cookbook\n\s+target: aarch64-apple-darwin/);
+  assert.match(workflow, /app: cookbook\n\s+target: x86_64-unknown-linux-gnu/);
+  assert.match(workflow, /home page: redirects to \/setup, which was checked above/);
 });
 
 test('backdating changes only the publish times', () => {
