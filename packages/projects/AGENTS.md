@@ -89,6 +89,8 @@ list. A host calls `setProjectQuestionsHost({ client, resolveMediaUrl })`, with
 Imports from the server side are type-only. Every action is a registry
 operation; media loads only from a URL the host resolver returned, and `can`
 only hides controls (the server authorizes).
+Questions and Waiting defer offset paging during a local write, discarding an
+in-flight page and resuming with the current matching count after it settles.
 
 Recipe `projects.questions` (`src/recipes.ts`): Questions and Waiting entries
 with badge counts, the `question-stepper` widget and `ProjectQuestionList` /

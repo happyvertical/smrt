@@ -12,6 +12,7 @@ import { Badge, Button, Card } from '@happyvertical/smrt-ui/ui';
 import { untrack } from 'svelte';
 import {
   createAnswerKeys,
+  createPageWriteGuard,
   effectUnfinished,
   errorCode,
   recommendedOption,
@@ -74,21 +75,34 @@ let itemFailure = $state<{ id: string; code: string } | null>(null);
 let expanded = $state(new Set<string>());
 let reviewing = $state(false);
 let sequence = 0;
+let paging = false;
+const pageWrites = createPageWriteGuard(
+  () => {
+    if (!paging) return false;
+    sequence += 1;
+    paging = false;
+    return true;
+  },
+  () => void load(true),
+);
 
 async function load(more = false) {
+  if (more && pageWrites.deferIfWriting()) return;
+  if (!more) pageWrites.reset();
   const active = host;
   if (!active) {
     loading = false;
     return;
   }
   const mine = ++sequence;
+  paging = more;
   failure = '';
   const size = Math.min(Math.max(pageSize, 1), 200);
   try {
     const result = await active.client.list({
       ...query,
       limit: more ? size : Math.min(Math.max(items.length, size), 200),
-      offset: more ? items.filter((item) => isPendingQuestion(item)).length : 0,
+      offset: more ? items.filter(matches).length : 0,
     });
     if (mine !== sequence) return;
     const known = new Set(items.map((item) => item.id));
@@ -99,7 +113,10 @@ async function load(more = false) {
   } catch (error) {
     if (mine === sequence) failure = errorCode(error);
   } finally {
-    if (mine === sequence) loading = false;
+    if (mine === sequence) {
+      paging = false;
+      loading = false;
+    }
   }
 }
 
@@ -121,17 +138,24 @@ $effect(() => {
   untrack(() => void load());
 });
 
+function matches(item: ProjectQuestionRecord): boolean {
+  return (
+    isPendingQuestion(item) &&
+    (!owner || (item.owner?.type === owner.type && item.owner?.id === owner.id))
+  );
+}
+
 function changed(question: ProjectQuestionRecord) {
   const known = items.find((item) => item.id === question.id);
   if (!known) return;
+  total += Number(matches(question)) - Number(matches(known));
   // A settled question leaves; one whose follow-up failed stays to be retried.
-  if (isPendingQuestion(question) || effectUnfinished(question)) {
+  if (matches(question) || effectUnfinished(question)) {
     items = items.map((item) => (item.id === question.id ? question : item));
     if (effectUnfinished(question))
       expanded = new Set(expanded).add(question.id);
   } else {
     items = items.filter((item) => item.id !== question.id);
-    total = Math.max(total - 1, items.length);
     if (!items.length && total) void load();
   }
 }
@@ -141,6 +165,7 @@ async function accept(question: ProjectQuestionRecord, optionId: string) {
   if (!active || busy) return;
   busy = question.id;
   itemFailure = null;
+  pageWrites.writing(true);
   const command = {
     questionId: question.id,
     expectedRevision: question.revision,
@@ -160,6 +185,7 @@ async function accept(question: ProjectQuestionRecord, optionId: string) {
     if (code === 'conflict' || code === 'not_found') await load();
   } finally {
     busy = '';
+    pageWrites.writing(false);
   }
 }
 
@@ -268,14 +294,14 @@ function toggle(id: string) {
               </div>
 
               {#if expanded.has(item.id)}
-                <ProjectQuestionCard question={item} {host} onchange={changed} />
+                <ProjectQuestionCard question={item} {host} onchange={changed} onwriting={pageWrites.writing} />
               {/if}
             </div>
           </Card>
         </li>
       {/each}
     </ul>
-    {#if items.filter((item) => isPendingQuestion(item)).length < total}
+    {#if items.filter(matches).length < total}
       <div>
         <Button type="button" variant="secondary" onclick={() => load(true)}>
           {t(Q['projects.questions.load_more'])}
