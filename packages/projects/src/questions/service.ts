@@ -460,8 +460,7 @@ export class ProjectQuestionsService {
       });
       let effect: ProjectQuestionEffectState | null | undefined;
       try {
-        const current = await this.currentEffect(answered);
-        effect = current ? this.effectState(current) : null;
+        effect = await this.effectForAnswer(answered);
       } catch (readError) {
         logger.error('Project question answer effect could not be reread', {
           questionId: input.questionId,
@@ -858,6 +857,25 @@ export class ProjectQuestionsService {
     return (
       Date.now() - claimed < (this.options.effectLeaseMs ?? DEFAULT_LEASE_MS)
     );
+  }
+
+  /** Confirm the effect of the committed revision returned by answer(). */
+  private async effectForAnswer(
+    answer: ProjectQuestion,
+  ): Promise<ProjectQuestionEffectState | null | undefined> {
+    const effect = await withTenant({ tenantId: answer.tenantId }, () =>
+      this.collections.effects.findOne({
+        where: {
+          tenantId: answer.tenantId,
+          questionId: answer.id as string,
+          answerRevision: answer.revision,
+        },
+      }),
+    );
+    if (!effect) return null;
+    // Reopening can cancel an unfinished effect after the answer commits.
+    if (effect.status === 'cancelled') return undefined;
+    return this.effectState(effect);
   }
 
   /** Newest effect of the current answer. */

@@ -1378,6 +1378,38 @@ describe.each([
     );
   });
 
+  it('keeps the fallback effect tied to its answer when another answer commits', async () => {
+    const questions = await service({ onAnswer: async () => {} });
+    const other = await service({ onAnswer: async () => {} });
+    const { question } = await approve(questions);
+    const internal = questions as unknown as {
+      record: (...args: unknown[]) => Promise<unknown>;
+    };
+    const read = internal.record.bind(questions);
+    let firstEffectId: string | undefined;
+    const broken = vi
+      .spyOn(internal, 'record')
+      .mockImplementationOnce(read)
+      .mockImplementationOnce(read)
+      .mockImplementationOnce(async () => {
+        firstEffectId = (await other.get(owner, question.id)).effect?.id;
+        await other.reopen(owner, choose(question.id, 2));
+        await other.answer(owner, choose(question.id, 3));
+        throw new Error('database went away');
+      });
+    const answered = await questions.answer(owner, choose(question.id));
+    broken.mockRestore();
+    const latest = await other.get(owner, question.id);
+    expect(firstEffectId).toBeDefined();
+    expect(latest.revision).toBe(4);
+    expect(latest.effect?.id).toBeDefined();
+    expect(latest.effect?.id).not.toBe(firstEffectId);
+    expect(answered).toMatchObject({
+      replay: false,
+      question: { revision: 2, effect: { id: firstEffectId, status: 'done' } },
+    });
+  });
+
   it('omits effect state when both post-commit reads fail', async () => {
     const onAnswer = vi.fn(async () => {});
     const questions = await service({ onAnswer });
@@ -1385,7 +1417,7 @@ describe.each([
     const command = { ...choose(question.id), requestKey: 'unknown-effect' };
     const internal = questions as unknown as {
       record: (...args: unknown[]) => Promise<unknown>;
-      currentEffect: (...args: unknown[]) => Promise<unknown>;
+      effectForAnswer: (...args: unknown[]) => Promise<unknown>;
     };
     const read = internal.record.bind(questions);
     const broken = vi
@@ -1394,7 +1426,7 @@ describe.each([
       .mockImplementationOnce(read)
       .mockRejectedValueOnce(new Error('database went away'));
     const effectRead = vi
-      .spyOn(internal, 'currentEffect')
+      .spyOn(internal, 'effectForAnswer')
       .mockRejectedValueOnce(new Error('database went away'));
     const result = await questions.answer(owner, command);
     broken.mockRestore();
@@ -1420,14 +1452,21 @@ describe.each([
     const onAnswer = vi.fn(async () => {});
     const questions = await service({ onAnswer });
     const { question } = await approve(questions);
+    const internal = questions as unknown as {
+      record: (...args: unknown[]) => Promise<unknown>;
+      runEffect: () => Promise<boolean>;
+    };
+    const read = internal.record.bind(questions);
+    const runner = vi
+      .spyOn(internal, 'runEffect')
+      .mockRejectedValueOnce(new Error('database went away'));
     const broken = vi
-      .spyOn(
-        questions as unknown as { runEffect: () => Promise<boolean> },
-        'runEffect',
-      )
+      .spyOn(internal, 'record')
+      .mockImplementationOnce(read)
       .mockRejectedValueOnce(new Error('database went away'));
     const answered = await questions.answer(owner, choose(question.id));
     broken.mockRestore();
+    runner.mockRestore();
     expect(answered).toMatchObject({
       replay: false,
       question: { status: 'answered', effect: { status: 'pending' } },
