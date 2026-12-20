@@ -339,16 +339,16 @@ the same bounded, no-follow file descriptor as an offline build and extracts
 from the exact bytes it verified. Cache hits, local archives, and offline
 misses skip the transfer.
 
-The installed CLI uses the built-in transfer. SDK adoption can be qualified
-through CLI I/O injection using a verified local `@happyvertical/files/download`
-pack. To enable it for distributed builds, pin the SDK release that exports the
-entry point and generate exact byte counts for each supported release file at
-pin-update time. Count the whole artifact under the existing size ceiling
-while streaming its SHA-256, and record the size only after the digest matches
-the release pin. Keep the SHA-256 and signature provenance as the authority
-and pass the recorded size, digest, deadline, and redirect policy to
-`downloadVerifiedFile` from the CLI. Keep SDK imports on the build side so the
-desktop package root and bundler can load with Node built-ins alone.
+The installed CLI lazily uses `downloadVerifiedFile` from the aligned
+`@happyvertical/files/download` SDK entrypoint. The pin-update script measures
+the exact archive lengths under the existing size ceiling and records them
+only after matching the release digest (use `--dist-dir` for local copies).
+The CLI supplies the generated length, SHA-256, deadline and strict redirect
+policy. Existing signature provenance and the independently checked SHA-256
+remain authoritative. The desktop package root and bundler retain their
+built-ins-only dependency boundary. SDK 0.124.3 and 0.124.4 publish the same
+transfer implementation; the repository-wide 0.124.4 pin is tracked separately
+in [#6359](https://github.com/happyvertical/smrt/pull/6359).
 
 ### Output
 

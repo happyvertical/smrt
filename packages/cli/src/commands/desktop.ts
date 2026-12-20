@@ -63,6 +63,29 @@ export interface DesktopBundleIo {
 
 const defaultIo: DesktopBundleIo = {
   loadBundler: () => import('@happyvertical/smrt-desktop/bundler'),
+  nodeArchiveTransfer: async (request) => {
+    const { expectedBytes } = request;
+    if (
+      expectedBytes === undefined ||
+      !Number.isSafeInteger(expectedBytes) ||
+      expectedBytes <= 0 ||
+      expectedBytes > request.maxBytes
+    ) {
+      throw new Error('Node archive size is invalid');
+    }
+    const { downloadVerifiedFile } = await import(
+      '@happyvertical/files/download'
+    );
+    await downloadVerifiedFile({
+      url: request.url,
+      storageRoot: request.storageRoot,
+      destination: request.destination,
+      expectedBytes,
+      digest: { algorithm: 'sha256', encoding: 'hex', value: request.sha256 },
+      redirect: request.redirect,
+      signal: request.signal,
+    });
+  },
   loadEsbuild: async () =>
     (await import(
       'esbuild'

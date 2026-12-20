@@ -1,5 +1,12 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -7,6 +14,7 @@ import { describe, expect, it } from 'vitest';
 // @ts-expect-error plain ESM script with JSDoc types; only its pure exports run.
 import * as script from '../../scripts/update-node-pins.mjs';
 import {
+  lookupPinBytes,
   NODE_PIN_PROVENANCE,
   NODE_PINS,
   pinProvenanceProblems,
@@ -19,6 +27,12 @@ const pinsSource = readFileSync(join(here, 'node-pins.ts'), 'utf8');
 const H = (c: string) => c.repeat(64);
 const FPR_A = 'A'.repeat(40);
 const FPR_B = 'B'.repeat(40);
+
+function fixtureSizes(version: string) {
+  return Object.fromEntries(
+    script.requiredDistFiles(version).map((file: string) => [file, 42]),
+  );
+}
 
 function shasumsFor(version: string, extra = ''): string {
   const lines = script
@@ -119,6 +133,40 @@ describe('update-node-pins (offline parts)', () => {
     expect(script.renderPinsBlock(records)).toBe(pinsSource.slice(start, end));
   });
 
+  it('measures only complete hash-matching bytes and refuses oversized or incorrect input', async () => {
+    const bytes = Buffer.from('example');
+    const digest = createHash('sha256').update(bytes).digest('hex');
+    async function* chunks() {
+      yield bytes.subarray(0, 2);
+      yield bytes.subarray(2);
+    }
+    await expect(script.measureDist(chunks(), digest)).resolves.toBe(
+      bytes.length,
+    );
+    await expect(script.measureDist(chunks(), H('a'))).rejects.toThrow(
+      /digest mismatch/,
+    );
+    async function* oversized() {
+      const chunk = Buffer.alloc(1024 * 1024);
+      for (let i = 0; i < 129; i += 1) yield chunk;
+    }
+    await expect(script.measureDist(oversized(), digest)).rejects.toThrow(
+      /too large/,
+    );
+  });
+
+  it('gives every committed release file an exact bounded size tied to its hash', () => {
+    const records = script.parsePinsBlock(pinsSource);
+    for (const { version, pins, sizes } of records) {
+      for (const [file, digest] of pins) {
+        expect(lookupPinBytes(version, file, digest)).toBe(sizes[file]);
+        expect(sizes[file]).toBeGreaterThan(0);
+        expect(sizes[file]).toBeLessThanOrEqual(script.MAX_DIST_BYTES);
+        expect(lookupPinBytes(version, file, H('a'))).toBeUndefined();
+      }
+    }
+  });
+
   it('parses the committed block to exactly the exported table', () => {
     const records = script.parsePinsBlock(pinsSource);
     const fromBlock = Object.fromEntries(
@@ -138,6 +186,7 @@ describe('update-node-pins (offline parts)', () => {
     const record = {
       version: '26.9.0',
       pins,
+      sizes: fixtureSizes('26.9.0'),
       provenance: script.buildProvenance({
         version: '26.9.0',
         retrieved: '2026-12-01T00:00:00Z',
@@ -185,6 +234,7 @@ describe('update-node-pins (offline parts)', () => {
         version,
         script.parseShasums(shasumsFor(version)),
       ),
+      sizes: fixtureSizes(version),
       provenance: script.buildProvenance({
         version,
         retrieved: '2026-12-01T00:00:00Z',
@@ -283,7 +333,9 @@ describe('update-node-pins (offline parts)', () => {
       signerFingerprints: [],
     };
     expect(() =>
-      script.renderPinsBlock([{ version: '1.2.3', pins, provenance }]),
+      script.renderPinsBlock([
+        { version: '1.2.3', pins, sizes: fixtureSizes('1.2.3'), provenance },
+      ]),
     ).toThrow(/malformed provenance/);
   });
 
@@ -364,7 +416,15 @@ describe('update-node-pins (offline parts)', () => {
     try {
       const shasums = join(dir, 'SHASUMS256.txt');
       const out = join(dir, 'node-pins.ts');
-      writeFileSync(shasums, shasumsFor('26.9.0'));
+      const validLines = script
+        .requiredDistFiles('26.9.0')
+        .map((file: string) => {
+          const path = join(dir, file);
+          mkdirSync(dirname(path), { recursive: true });
+          writeFileSync(path, file);
+          return `${createHash('sha256').update(file).digest('hex')}  ${file}`;
+        });
+      writeFileSync(shasums, validLines.join('\n'));
       writeFileSync(out, pinsSource);
       const stdout = execFileSync(
         process.execPath,
@@ -373,6 +433,8 @@ describe('update-node-pins (offline parts)', () => {
           '26.9.0',
           '--shasums',
           shasums,
+          '--dist-dir',
+          dir,
           '--unverified',
           '--out',
           out,
@@ -393,7 +455,33 @@ describe('update-node-pins (offline parts)', () => {
         provenance: { verification: string; signerFingerprints: string[] };
       };
       expect(fresh.provenance.verification).toBe('unverified');
+      expect(
+        records.find((r: { version: string }) => r.version === '26.9.0').sizes[
+          'win-x64/node.exe'
+        ],
+      ).toBe('win-x64/node.exe'.length);
       expect(fresh.provenance.signerFingerprints).toEqual([]);
+      // Changed local bytes fail verification and leave the generated file untouched.
+      writeFileSync(join(dir, 'win-x64/node.exe'), 'tampered');
+      expect(() =>
+        execFileSync(
+          process.execPath,
+          [
+            join(here, '..', '..', 'scripts', 'update-node-pins.mjs'),
+            '26.9.0',
+            '--shasums',
+            shasums,
+            '--dist-dir',
+            dir,
+            '--unverified',
+            '--out',
+            out,
+          ],
+          { encoding: 'utf8', stdio: 'pipe' },
+        ),
+      ).toThrow();
+      expect(readFileSync(out, 'utf8')).toBe(written);
+
       // Without --unverified and without gpg inputs the script refuses.
       expect(() =>
         execFileSync(
