@@ -453,3 +453,107 @@ Stub command specs, stream turns and credential-echo tests cover both modes. The
 S1 live proof used the built `s1-settings` product with the desktop sidecar environment and four harmless turns, one engine/state pair each. Claude on refused shell access (zero tool calls); Claude off used Bash for `date +%F`. Codex on reported shell unavailable; Codex off used exec_command for the same harmless date command. Product `docs/qa-live-engines.md` carries the exact prompts, requested/reported models and final validation. These checks do not exercise ChatGPT sign-in or chat; its SDK event-stream fix remains unreleased.
 
 ChatGPT failure diagnostics (V2): `reportAgentFailure('chatgpt', ...)` follows bounded own-data `cause` wrappers and records only allow-listed provider codes plus a bounded `req_` or UUID request id. It never logs error messages, account fields, response bodies, tokens or arbitrary metadata. The wire error remains the existing safe message; the correlated server reference identifies the cause. Tests exercise direct and wrapped SDK failures and rejection of secret-bearing message/account fields.
+
+## Explicit coding worktree mode (#6381)
+
+A trusted host can pass `runAgentTurn({ …, worktree: { path, confinement } })`.
+All three types (`AgentWorktreeMode`, `AgentWorktreeConfinement`,
+`AgentWorktreeSession`) are exported from `@happyvertical/smrt-inference/server`.
+This is an explicit third invocation mode. Leave `protection` omitted or true;
+`protection: false` conflicts with a worktree. Existing protected and
+unrestricted invocations retain their prior behavior.
+
+The host provisions and authorizes the persistent canonical absolute Git
+worktree, exclusively owns its lifecycle during the run, and binds the
+`taskId`, `runId`, and `principalId` to its authenticated allocation. Pass a
+separate canonical, owner-only directory as `confinement.profilePath`, reserved
+for this CLI's own login/configuration and session state. It must contain no
+Work, forge, provider API-key, or unrelated helper credentials. The host
+provisions the selected CLI's own file-backed sign-in there through its native
+login flow (Codex file store; Claude's file fallback when the keychain is
+unavailable). Never copy an owner's ambient HOME, token cache or keychain.
+See [Codex configuration](https://developers.openai.com/docs/config-file/config-reference)
+and [Claude authentication](https://code.claude.com/docs/en/authentication).
+
+The host persists `message.meta.cliSession.worktree` as the authorized session
+binding and supplies it as `confinement.resume` on the next turn; `lastSession()`
+must return its matching ID. The runner validates the stored engine, session ID,
+task, run, principal, canonical workspace and dedicated profile before launch.
+Foreign/malformed or unbound resume is refused. An expired session or classified
+pre-output model fallback retries in the same workspace with a fresh attempt
+directory. Native coding actions also count as activity, so a failed attempt
+after an effect does not restart automatically. The runner cleans only transient
+attempt state; the workspace and CLI profile persist. The host provides
+exclusive allocation, prevents concurrent replacement of the approved roots,
+and holds authorization for any independently registered MCP operation.
+
+### Local host security boundary
+
+The first supported OS is macOS with `/usr/bin/sandbox-exec` (Seatbelt). The
+outer deny-default policy applies to the CLI and its descendant processes.
+Other platforms, unsafe paths, absent Git markers, non-private profiles,
+pre-existing hardlinks and unavailable confinement fail closed. Hosts provision
+clean worktrees without hardlinked files (including hardlinked dependencies).
+An authorized checkout and the selected CLI's private profile are writable,
+along with one ephemeral attempt-local temp directory. A symlink outside those
+trees does not enlarge the write or read boundary. The host may supply narrow,
+canonical, read-only paths for trusted runtime dependencies and Git metadata;
+these paths must contain no credentials. Git linked-worktree metadata lives
+outside the checkout; permit reads explicitly only after checking it for
+secret-bearing Git config. The worker can edit files and inspect Git status;
+Git index/ref writes to the external metadata are denied. The host owns those
+operations.
+
+The CLI receives an isolated HOME and its own CODEX_HOME or CLAUDE_CONFIG_DIR.
+No inherited provider/Work/forge keys, SSH agent sockets, proxies, XDG credential
+stores or ambient keychain are granted. System executables, libraries,
+certificate roots and time-zone data are read-only. Codex's mandatory managed
+preferences synchronization requires exactly the local-user and daemon
+CFPreferences generation shared memory objects plus the cfprefsd daemon/agent;
+there is no user-preference or keychain authorization. Claude may bind its
+private transient socket only inside this attempt. The outbound network is
+limited to HTTPS (TCP 443), the system DNS socket and the one configured
+loopback MCP TCP port; unrelated localhost TCP ports and Unix helper sockets
+are denied. A trusted local host must ensure it has no ambient privileged
+services exposed over allowed HTTPS. The policy does not authenticate remote
+HTTPS hostnames or establish a customer/multi-tenant adversarial sandbox.
+
+Codex and Claude coding capabilities are explicitly enabled under the outer OS
+boundary, with normal protected user-config/foreign-MCP guards retained. Codex
+shell children inherit only PATH, HOME, TMPDIR and LANG. Claude enables its
+subprocess environment scrub as defense in depth. The short-lived scoped MCP
+token is delivered only in the CLI environment and the runner always revokes
+it. Native tool payloads/result bodies are excluded from app events and
+diagnostics; answer text is buffered and the token is redacted even when split
+around native actions. The authorized MCP route still enforces tool scopes and
+approval decisions. The CLI's own login and transcript storage is outside the
+runner's app event contract; keep the profile private. Stop and timeout retain
+the runner's process-group cancellation and attempt cleanup.
+
+### Verification and limits
+
+| Behavior/invariant and trigger | Positive/control | Failure/denial | Actor/context, executor/runtime | External edge, test level, command |
+| --- | --- | --- | --- | --- |
+| Explicit workspace launch | Both adapters run descendant shell, persist edits | Symlink/sibling writes, ambient file read and inherited credentials denied | Host owner, no DB; Node + Darwin Seatbelt | Actual OS subprocess, `vitest run src/agent-cli/worktree.test.ts` |
+| Workspace/profile ownership and resume | Scoped session resume and retry in persistent directory | Foreign principal/run/task/profile/id, malformed/missing scope, noncanonical path, hardlink and protection conflict | Host-owned scope; no DB; Darwin | Runner and command construction, same test |
+| Native tool events | Fixed-name confined action and buffered response | Credential split around native action redacted, foreign MCP guard retained | Scoped turn, Node/Darwin | Runner fixture, same test and `turn.test.ts` |
+| MCP transport/credential helpers | Both adapter launch specs deliver scoped bearer to fixture HTTP port | Other localhost port, Unix helper socket, ambient preferences and keychain denied | Host mock authenticated service, no DB; Darwin | Real OS process + HTTP/socket fixtures, same test |
+| Git linked metadata | Approved read-only metadata enables Git status | Git add cannot mutate external index | Host-provisioned Git checkout, no DB; Darwin | Actual Git + OS process, same test |
+| Default and unsupported modes | Existing protected/unrestricted adapter tests still pass | Unsupported OS refuses launch | Local host; supported mode Darwin, other OS refusal | `session.test.ts`, `turn.test.ts`, `worktree.test.ts` |
+| State authority | Existing host session record extended with scope; inference owns CLI invocation, attempt cleanup, token lifetime | No additional workspace writer/owner or provider secret store | Existing authenticated host authorizes and persists; no DB in inference | `AgentTurnMessage` / public `./server`, typecheck and integrated harness validation |
+
+Native no-model controls on macOS arm64 26.6.2, with independent empty owner-only
+profiles and synthetic non-credential file fixtures, exercised Claude Code
+2.1.339 and Codex 0.177.3. Their actual `claude auth status` / `codex login status`
+recognized their respective file-backed profile with all outbound network
+denied, and empty profiles reported signed out. No real vendor login or
+entitlement was tested. Both native CLIs reached server/discover and tools/list with the scoped bearer
+against the installed MCP SDK and built smrt-app-mcp protocol adapter (the
+initial hand-written fixture response was incompatible with Codex and was
+replaced for the probe). No model/API call was made. The narrow CFPreferences grants denied
+ordinary user preference/keychain reads in the negative controls. Public
+unauthenticated HTTPS HEAD requests to api.openai.com and api.anthropic.com
+succeeded under the egress policy. The committed OS fixture tests prove
+filesystem confinement and HTTP bearer delivery independently of vendor model
+behavior. Deployment-specific login provisioning, a billed account turn and
+non-macOS enforcement remain outside this proof.

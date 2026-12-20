@@ -16,6 +16,13 @@ import { runProcess } from './runner.js';
 import { buildAgentRun } from './session.js';
 import type { AgentEvent } from './stream.js';
 import { AGENT_TOOL_INFO, type AgentTool } from './tools.js';
+import {
+  AgentWorktreeError,
+  type AgentWorktreeMode,
+  type AgentWorktreeSession,
+  validateWorktree,
+  worktreeSession,
+} from './worktree.js';
 
 export type AgentTurnStop =
   | 'complete'
@@ -73,6 +80,20 @@ export interface AgentEngineDeps {
   limits?: Partial<AgentTurnLimits>;
 }
 
+/** Whole buffered answer, including native action/message boundaries. */
+function redactWorktreeText(text: string, token: string): string {
+  if (token.length < 4) return redactInferenceSecret(text, token);
+  // Codex inserts paragraph breaks between whole message items. A CLI may emit
+  // two halves on either side of an otherwise ignored native action.
+  const separated = new RegExp(
+    Array.from(token, (character) =>
+      character.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
+    ).join('\\s*'),
+    'g',
+  );
+  return redactInferenceSecret(text.replace(separated, '[redacted]'), token);
+}
+
 function cut(text: string, max: number): string {
   return text.length > max ? `${text.slice(0, max)} [cut]` : text;
 }
@@ -121,10 +142,18 @@ export interface AgentTurnMessage {
         summary: string;
         approvalId?: string;
       }
-    | { cliSession: { tool: string; id: string } };
+    | {
+        cliSession: {
+          tool: string;
+          id: string;
+          worktree?: AgentWorktreeSession;
+        };
+      };
 }
 
 export interface AgentTurnOptions {
+  /** Trusted host-allotted coding worktree, mutually exclusive with unrestricted mode. */
+  worktree?: AgentWorktreeMode;
   /** Trusted host setting, never engine input; default protected. */
   protection?: boolean;
   text: string;
@@ -172,6 +201,7 @@ function blockedToolName(name: string): string {
   return /^[a-zA-Z0-9][a-zA-Z0-9_.:-]{0,127}$/.test(name) ? name : 'unknown';
 }
 const diagnosticCodes = new Set([
+  'agent_worktree_unavailable',
   'agent_cli_missing',
   'agent_cli_signed_out',
   'agent_cli_startup',
@@ -407,7 +437,26 @@ async function runAgentTurnImpl(
     );
 
   let resumeId = await host.lastSession();
+  const worktree = options.worktree;
+  const buffered = options.protection === false || !!worktree;
+  const worktreeStateDir = worktree ? await deps.stateDir() : undefined;
+  if (options.worktree !== undefined) {
+    try {
+      if (!worktree || !worktreeStateDir || options.protection === false)
+        throw new AgentWorktreeError();
+      validateWorktree(worktree, tool, resumeId, worktreeStateDir);
+    } catch {
+      return fail(
+        'agent_worktree_unavailable',
+        'Coding worktree confinement is unavailable or invalid.',
+      );
+    }
+  }
 
+  if (worktree && options.signal.aborted) {
+    emit({ type: 'done', stop: 'aborted' });
+    return 'aborted';
+  }
   let token: string;
   try {
     token = await deps.credentials.mint({ timeoutMs: limits.turnTimeoutMs });
@@ -444,6 +493,7 @@ async function runAgentTurnImpl(
     let sawTool = false;
     let stop = 'complete' as AgentTurnStop;
     let sessionId: string | null = null;
+    let expectedSessionId: string | null = null;
     let finished: Extract<AgentEvent, { type: 'done' }> | null = null;
     const names = new Map<string, string>();
     let queue: Promise<void> = Promise.resolve();
@@ -457,7 +507,9 @@ async function runAgentTurnImpl(
     ) => {
       stop = 'error';
       controller.abort();
-      const safeName = blockedToolName(name);
+      const safeName = blockedToolName(
+        worktree ? redactInferenceSecret(name, token) : name,
+      );
       const reference = reportAgentFailure(
         tool,
         'guard',
@@ -479,6 +531,19 @@ async function runAgentTurnImpl(
       if (stop === 'error' && controller.signal.aborted) return;
       switch (event.type) {
         case 'session':
+          if (worktree) {
+            try {
+              worktreeSession(worktree, tool, event.id);
+              if (
+                (expectedSessionId && expectedSessionId !== event.id) ||
+                (sessionId && sessionId !== event.id)
+              )
+                throw new AgentWorktreeError();
+            } catch {
+              blockTool('invalid_session', 'unknown_item');
+              return;
+            }
+          }
           sessionId = event.id;
           return;
         case 'result_channel':
@@ -496,14 +561,13 @@ async function runAgentTurnImpl(
         case 'text':
           streamedAny = true;
           pendingText += event.delta;
-          if (options.protection !== false)
-            emit({ type: 'text', delta: event.delta });
+          if (!buffered) emit({ type: 'text', delta: event.delta });
           return;
         case 'message': {
           const delta = `${pendingText ? '\n\n' : ''}${event.text}`;
           streamedAny = true;
           pendingText += delta;
-          if (options.protection !== false) emit({ type: 'text', delta });
+          if (!buffered) emit({ type: 'text', delta });
           return;
         }
         case 'forbidden':
@@ -516,8 +580,12 @@ async function runAgentTurnImpl(
             });
             return;
           }
-          if (tool === 'codex' && event.kind === 'confined_builtin') {
+          if (
+            (tool === 'codex' || worktree) &&
+            event.kind === 'confined_builtin'
+          ) {
             toolCalls++;
+            if (worktree) sawTool = true;
             // The secured spec owns the OS boundary. Record only the fixed
             // tool name, never commands, patches, paths or child output.
             reportAgentFailure(
@@ -542,6 +610,13 @@ async function runAgentTurnImpl(
           return;
         case 'tool_use': {
           toolCalls++;
+          if (
+            worktree &&
+            (event.id.includes(token) || event.name.includes(token))
+          ) {
+            blockTool('unknown', 'unoffered_mcp');
+            return;
+          }
           if (!host.allowTool(event.name)) {
             blockTool(event.name, 'unoffered_mcp');
             return;
@@ -553,8 +628,10 @@ async function runAgentTurnImpl(
             type: 'function',
             function: { name: event.name, arguments: event.args },
           };
-          if (options.protection === false) {
-            pendingText = redactInferenceSecret(pendingText, token);
+          if (buffered) {
+            pendingText = worktree
+              ? redactWorktreeText(pendingText, token)
+              : redactInferenceSecret(pendingText, token);
             if (pendingText) emit({ type: 'text', delta: pendingText });
             call.function.arguments = redactInferenceSecret(
               call.function.arguments,
@@ -577,6 +654,7 @@ async function runAgentTurnImpl(
         }
         case 'tool_result': {
           const name = names.get(event.id) ?? '';
+          if (worktree && !name) return;
           const text = cut(
             redactInferenceSecret(event.text, token),
             limits.toolResultChars,
@@ -608,7 +686,7 @@ async function runAgentTurnImpl(
           }
           const { summary, details } = await host.describeResult({
             name,
-            text: event.text,
+            text: worktree ? text : event.text,
             ok: event.ok,
             approvalId,
           });
@@ -636,7 +714,9 @@ async function runAgentTurnImpl(
           return;
         }
         case 'execution_model':
-          reportedModel = event.model;
+          reportedModel = worktree
+            ? redactInferenceSecret(event.model, token)
+            : event.model;
           return;
         case 'done':
           if (event.tokens !== undefined) {
@@ -672,6 +752,14 @@ async function runAgentTurnImpl(
     let fallback: EngineExecution['fallback'];
     const attempt = async (resume: string | null) => {
       const guidance = await host.guidance();
+      if (worktree && controller.signal.aborted)
+        return {
+          exitCode: null,
+          termination: null,
+          timedOut: false,
+          aborted: true,
+          stderrTail: '',
+        };
       const spec = buildAgentRun({
         tool,
         protection: options.protection,
@@ -679,7 +767,18 @@ async function runAgentTurnImpl(
         ...(options.effort ? { effort: options.effort } : {}),
         outputSchema: options.outputSchema,
         location,
-        stateDir: await deps.stateDir(),
+        stateDir: worktreeStateDir ?? (await deps.stateDir()),
+        ...(worktree
+          ? {
+              worktree: {
+                ...worktree,
+                confinement: {
+                  ...worktree.confinement,
+                  resume: resume ? worktree.confinement.resume : null,
+                },
+              },
+            }
+          : {}),
         mcpUrl: options.mcpUrl,
         token,
         systemPrompt: guidance.systemPrompt,
@@ -687,7 +786,8 @@ async function runAgentTurnImpl(
         resumeId: resume,
         ...(deps.baseEnv ? { baseEnv: deps.baseEnv } : {}),
       });
-      sessionId = spec.sessionId;
+      expectedSessionId = spec.sessionId;
+      sessionId = worktree ? null : spec.sessionId;
       try {
         return await runProcess({
           command: spec.command,
@@ -772,8 +872,7 @@ async function runAgentTurnImpl(
     const done = finished as Extract<AgentEvent, { type: 'done' }> | null;
     if (!streamedAny && done?.ok && done.text) {
       pendingText += done.text;
-      if (options.protection !== false)
-        emit({ type: 'text', delta: done.text });
+      if (!buffered) emit({ type: 'text', delta: done.text });
     }
     if (
       stop === 'error' &&
@@ -827,8 +926,7 @@ async function runAgentTurnImpl(
     const note = await host.completionNote?.();
     if (note) {
       pendingText += `${pendingText ? '\n\n' : ''}${note}`;
-      if (options.protection !== false)
-        emit({ type: 'text', delta: `\n\n${note}` });
+      if (!buffered) emit({ type: 'text', delta: `\n\n${note}` });
     }
     const execution: EngineExecution = {
       engine: tool,
@@ -848,19 +946,40 @@ async function runAgentTurnImpl(
     };
     // Native commands can see their process environment. Buffer this mode's
     // answer until a tool/message boundary so split credentials cannot escape.
-    if (options.protection === false) {
-      pendingText = redactInferenceSecret(pendingText, token);
+    if (buffered) {
+      pendingText = worktree
+        ? redactWorktreeText(pendingText, token)
+        : redactInferenceSecret(pendingText, token);
       if (pendingText) emit({ type: 'text', delta: pendingText });
     }
     if (pendingText || sessionId)
       await host.appendMessage({
         role: 'assistant',
         content: pendingText,
-        ...(sessionId ? { meta: { cliSession: { tool, id: sessionId } } } : {}),
+        ...(sessionId
+          ? {
+              meta: {
+                cliSession: {
+                  tool,
+                  id: sessionId,
+                  ...(worktree
+                    ? { worktree: worktreeSession(worktree, tool, sessionId) }
+                    : {}),
+                },
+              },
+            }
+          : {}),
       });
     await host.recordExecution?.(execution);
     emit({ type: 'done', stop });
     return stop;
+  } catch (error) {
+    if (worktree && error instanceof AgentWorktreeError)
+      return fail(
+        'agent_worktree_unavailable',
+        'Coding worktree confinement is unavailable or invalid.',
+      );
+    throw error;
   } finally {
     options.signal.removeEventListener('abort', onAbort);
     try {
