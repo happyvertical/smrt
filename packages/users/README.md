@@ -525,9 +525,13 @@ permissions alone do not carry a session tenant.
 Removing or suspending a `Membership` (deleting it, saving any status but
 active, or moving it) also revokes that person's sessions for that tenant,
 non-expiring and layered ones included, so a re-invite or reactivation never
-revives them. Their other tenants' sessions are untouched. Loss that does not
-write that membership (raw SQL, an inheriting ancestor role's descendant
-sessions) keeps the row and cookie: it loads again if access returns,
+revives them. Tenant-bound session creation requires a current direct or
+inherited membership. Session minting and tenant switching serialize their
+authority check and session write with membership removal, so an overlapping
+operation is either included in the revocation or refused. Their other tenants'
+sessions are untouched. Loss that does not
+write a membership (raw SQL, or changing an ancestor role's inheritance flag)
+keeps the row and cookie: it loads again if access returns,
 `switchSessionTenant` can still move it to a tenant the user belongs to, and
 sign-out still revokes it.
 

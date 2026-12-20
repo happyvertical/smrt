@@ -34,6 +34,9 @@ describe('TerminalAuthService', () => {
   let requests: UsersCliAuthRequestCollection;
   let sessions: SessionCollection;
 
+  const joinFixtureTenant = (userId: string) =>
+    joinTenant({ type: 'sqlite', url: dbPath }, userId, 'tenant-1');
+
   beforeEach(async () => {
     dbPath = join(
       tmpdir(),
@@ -121,11 +124,7 @@ describe('TerminalAuthService', () => {
   it('approves a pending request and mints a session bound to the user', async () => {
     const user = await users.create({ email: 'cli@example.com' });
     await user.save();
-    await joinTenant(
-      { type: 'sqlite', url: dbPath },
-      user.id as string,
-      'tenant-1',
-    );
+    await joinFixtureTenant(user.id as string);
 
     const started = await service.createRequest('https://example.com');
 
@@ -168,6 +167,7 @@ describe('TerminalAuthService', () => {
   it('allows exactly one concurrent exchange of an approved device code', async () => {
     const user = await users.create({ email: 'concurrent-cli@example.com' });
     await user.save();
+    await joinFixtureTenant(user.id as string);
     const userId = user.id;
     if (!userId) throw new Error('Expected persisted terminal user.');
     const started = await service.createRequest('https://example.com');
@@ -199,6 +199,7 @@ describe('TerminalAuthService', () => {
       email: 'approval-exchange-race@example.com',
     });
     await user.save();
+    await joinFixtureTenant(user.id as string);
     const userId = user.id;
     if (!userId) throw new Error('Expected persisted terminal user.');
     const started = await service.createRequest('https://example.com');
@@ -237,6 +238,7 @@ describe('TerminalAuthService', () => {
   it('keeps approval idempotent — re-approving a request is a no-op', async () => {
     const user = await users.create({ email: 'cli@example.com' });
     await user.save();
+    await joinFixtureTenant(user.id as string);
     const started = await service.createRequest('https://example.com');
 
     const first = await service.approveRequest({
@@ -258,6 +260,7 @@ describe('TerminalAuthService', () => {
   it('keeps approval idempotent after the CLI already consumed the token', async () => {
     const user = await users.create({ email: 'consumed-approval@example.com' });
     await user.save();
+    await joinFixtureTenant(user.id as string);
     const userId = user.id;
     if (!userId) throw new Error('Expected persisted terminal user.');
     const started = await service.createRequest('https://example.com');
@@ -285,6 +288,7 @@ describe('TerminalAuthService', () => {
   it('allows exactly one concurrent approval session to be minted', async () => {
     const user = await users.create({ email: 'approval-race@example.com' });
     await user.save();
+    await joinFixtureTenant(user.id as string);
     const userId = user.id;
     if (!userId) throw new Error('Expected persisted terminal user.');
     const started = await service.createRequest('https://example.com');
@@ -309,6 +313,7 @@ describe('TerminalAuthService', () => {
   it('rolls a minted session back when approval persistence fails', async () => {
     const user = await users.create({ email: 'approval-rollback@example.com' });
     await user.save();
+    await joinFixtureTenant(user.id as string);
     const userId = user.id;
     if (!userId) throw new Error('Expected persisted terminal user.');
     const started = await service.createRequest('https://example.com');
@@ -395,11 +400,7 @@ describe('TerminalAuthService', () => {
   it('revokes a bearer session on destroy', async () => {
     const user = await users.create({ email: 'cli@example.com' });
     await user.save();
-    await joinTenant(
-      { type: 'sqlite', url: dbPath },
-      user.id as string,
-      'tenant-1',
-    );
+    await joinFixtureTenant(user.id as string);
     const started = await service.createRequest('https://example.com');
     const approved = await service.approveRequest({
       withoutApproverSession: true,
@@ -438,6 +439,7 @@ describe('TerminalAuthService', () => {
     });
     const user = await users.create({ email: 'attacker@example.com' });
     await user.save();
+    await joinFixtureTenant(user.id as string);
 
     const fail = async () => {
       await limited.approveRequest({
@@ -487,6 +489,7 @@ describe('TerminalAuthService', () => {
     });
     const user = await users.create({ email: 'cli@example.com' });
     await user.save();
+    await joinFixtureTenant(user.id as string);
 
     // Burn 2 failed attempts (one short of the cap).
     for (let i = 0; i < 2; i++) {
@@ -544,6 +547,7 @@ describe('TerminalAuthService', () => {
     });
     const user = await users.create({ email: 'parallel@example.com' });
     await user.save();
+    await joinFixtureTenant(user.id as string);
 
     const attempts = await Promise.allSettled(
       Array.from({ length: 10 }, (_, index) =>
@@ -573,6 +577,7 @@ describe('TerminalAuthService', () => {
     });
     const user = await users.create({ email: 'candidate@example.com' });
     await user.save();
+    await joinFixtureTenant(user.id as string);
     if (!user.id) throw new Error('Expected persisted candidate user.');
     // Observe real SQL executions: duplicate non-arbiter slug candidates caused
     // the PostgreSQL concurrent UPSERT failure; user_id must still share a budget.
@@ -610,6 +615,7 @@ describe('TerminalAuthService', () => {
     });
     const user = await users.create({ email: 'rollover@example.com' });
     await user.save();
+    await joinFixtureTenant(user.id as string);
     if (!user.id) throw new Error('Expected persisted rollover user.');
 
     vi.useFakeTimers();
@@ -646,6 +652,7 @@ describe('TerminalAuthService', () => {
   it('preserves a committed approval when limiter cleanup fails', async () => {
     const user = await users.create({ email: 'cleanup-failure@example.com' });
     await user.save();
+    await joinFixtureTenant(user.id as string);
     if (!user.id) throw new Error('Expected persisted cleanup-failure user.');
     const started = await service.createRequest('https://example.com');
     // Since #3273 the budget lives in the shared login limiter; its release
@@ -680,6 +687,7 @@ describe('TerminalAuthService', () => {
     });
     const user = await users.create({ email: 'cli@example.com' });
     await user.save();
+    await joinFixtureTenant(user.id as string);
 
     for (let i = 0; i < 2; i++) {
       await expect(
