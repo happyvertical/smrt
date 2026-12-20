@@ -85,6 +85,7 @@ it('reviews a workbook-derived composition, rechecks the owner upload after rest
         uploadId,
       });
     };
+    await app.dataOf<OnboardingState>(path);
     const before = await app.saved();
     const first = await upload();
     let state = await propose(first.uploadId);
