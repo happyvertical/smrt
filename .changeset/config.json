@@ -38,6 +38,7 @@
       "@happyvertical/smrt-features",
       "@happyvertical/smrt-fields",
       "@happyvertical/smrt-gnode",
+      "@happyvertical/smrt-harness",
       "@happyvertical/smrt-images",
       "@happyvertical/smrt-inference",
       "@happyvertical/smrt-ingestion",

@@ -186,6 +186,17 @@
   },
   {
     "kind": "package",
+    "name": "@happyvertical/smrt-harness",
+    "issue": 6382,
+    "nearest": [
+      "@happyvertical/smrt-agents",
+      "@happyvertical/smrt-chat",
+      "@happyvertical/smrt-inference"
+    ],
+    "reason": "Coordinates job-specific plugins and the principal-bound foreman. Agents owns run persistence, chat owns the model turn and already depends on agents, and inference owns CLI dispatch; none owns the cross-package lifecycle."
+  },
+  {
+    "kind": "package",
     "name": "@happyvertical/smrt-human-resources",
     "grandfathered": true
   },
@@ -2102,6 +2113,17 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-gnode#./manifest.json",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-harness#.",
+    "issue": 6382,
+    "nearest": [
+      "@happyvertical/smrt-agents#./server",
+      "@happyvertical/smrt-chat#./headless",
+      "@happyvertical/smrt-inference#./server"
+    ],
+    "reason": "Coordinates job-specific plugins and the principal-bound foreman. Agents owns run persistence, chat owns the model turn and already depends on agents, and inference owns CLI dispatch; none owns the cross-package lifecycle."
   },
   {
     "kind": "entry-point",
