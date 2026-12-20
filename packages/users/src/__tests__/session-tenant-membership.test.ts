@@ -158,11 +158,13 @@ describe('session tenant requires membership (#6044)', () => {
   });
 
   it('never renews an idle-limited cookie without membership in its tenant', async () => {
+    await inherit(true);
     const service = await SessionService.create(options);
     const id = await service.createSession(userId, childId, {
       ttl: 60,
       data: { idleSeconds: 60 },
     });
+    await inherit(false);
     const handle = createSessionHandler({
       ...options,
       renewOnUse: true,
