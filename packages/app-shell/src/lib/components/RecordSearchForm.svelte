@@ -3,9 +3,16 @@ import { Button, Icon } from '@happyvertical/smrt-ui';
 import { Input, Select } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { type Snippet, untrack } from 'svelte';
-import { RECORD_SEARCH_QUERY_LENGTH } from '../../engine/record-search-contract.ts';
+import { goto } from '$app/navigation';
+import {
+  hasRecordSearchQuery,
+  RECORD_SEARCH_QUERY_LENGTH,
+} from '../../engine/record-search-contract.ts';
 import { M } from '../../i18n/messages.js';
-import type { recordSearchOptions } from '../ui/record-search.ts';
+import {
+  recordSearchHref,
+  type recordSearchOptions,
+} from '../ui/record-search.ts';
 
 let {
   action,
@@ -42,6 +49,20 @@ const searchLabel = $derived(
     : t(M['app_shell.record_search.query']),
 );
 
+function submitChoice(event: SubmitEvent) {
+  if (selectedField?.def.type !== 'choice') return;
+  // Native GET forms normalize line endings. A declared choice must keep its
+  // exact value, including a lone LF or CR, when encoded into the URL.
+  event.preventDefault();
+  void goto(
+    recordSearchHref(action, persistent, {
+      searchField: selected,
+      q: value,
+      sort: sort || null,
+    }),
+  );
+}
+
 function measureInputWidth(node: HTMLElement) {
   const measure = () => {
     inputWidth = node.clientWidth;
@@ -71,7 +92,7 @@ function measureInputWidth(node: HTMLElement) {
   </Select>
 {/snippet}
 
-<form method="GET" {action} class="smrt-app-shell__record-search">
+<form method="GET" {action} onsubmit={submitChoice} class="smrt-app-shell__record-search">
   {#each Object.entries(persistent) as [name, value] (name)}
     <input type="hidden" {name} {value} />
   {/each}
@@ -117,7 +138,7 @@ function measureInputWidth(node: HTMLElement) {
       <Button
         type="submit"
         variant="ghost"
-        disabled={!value.trim()}
+        disabled={!hasRecordSearchQuery(selectedField?.def, value)}
         aria-label={t(M['app_shell.record_search.submit'])}
         title={t(M['app_shell.record_search.submit'])}
         class="smrt-app-shell__record-search__submit"
