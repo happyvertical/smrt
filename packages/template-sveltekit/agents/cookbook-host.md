@@ -2,13 +2,15 @@
 
 The CLI starter compiles the app's initial recipes and policies from `smrt.application.json` and takes its REST allowlist from `hostedModels`. The app owns its SvelteKit layout and routes. Use `smrt cookbook apply --runtime-composition` for the runtime-composed starter and its onboarding recipe picker. [Cookbook graduation](../../cli/agents/cookbook-apply.md#graduate-an-existing-bundled-host) covers existing hosts.
 
-The runtime host offers the curated planner template documents from
+The native stock-market runtime host offers the curated planner template documents from
 `host/cookbook-library.generated.json`. Regenerate the portable snapshot from
 the planner's canonical library using
 `node packages/template-sveltekit/scripts/generate-cookbook-library.mjs` after
-editing its entries. The catalog parity test checks every document. A native
-stock-market profile adds its Stock and orders document to this library and
-keeps its statically compiled operations. Onboarding adds Fresh. Missing recipe
+editing its entries. The catalog parity test checks every document. The native
+profile adds its Stock and orders document to this library and keeps its
+statically compiled operations. Generic hosts retain the cookbook service's
+bundled CLI documents and existing navigation and exposure contracts.
+Onboarding adds Fresh. Missing recipe
 or model providers are reported in the picker; the runtime only activates
 compiled, installed providers. Hosts targeting all shipped templates install
 the commerce, inventory, products, profiles, events, ledgers, expenses,

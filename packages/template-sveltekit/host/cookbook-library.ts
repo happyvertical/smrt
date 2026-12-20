@@ -8,11 +8,13 @@ import library from './cookbook-library.generated.json' with { type: 'json' };
 export function hostCookbookLibrary(
   nativeProfile?: unknown,
   initialComposition?: Cookbook,
-): readonly EngineLibraryCookbook[] {
+): readonly EngineLibraryCookbook[] | undefined {
+  // Generic generated hosts keep the cookbook service's bundled CLI
+  // documents. Their layouts are part of the existing starter contract.
+  if (nativeProfile !== 'stock-market' || !initialComposition) return undefined;
   // JSON inference widens schema literals and makes the heterogeneous layout
   // keys optional across entries. The parity test validates each document.
   const templates = library as unknown as readonly EngineLibraryCookbook[];
-  if (nativeProfile !== 'stock-market' || !initialComposition) return templates;
   return [
     {
       id: 'stock-market',

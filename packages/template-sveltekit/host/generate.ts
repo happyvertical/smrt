@@ -195,7 +195,7 @@ export async function prepareCookbookHost(
           ...recipe.nav.map((entry) => entry.model),
         ]),
         ...(cookbook.features ?? []),
-        ...cookbooks.flatMap(({ document }) =>
+        ...(cookbooks ?? []).flatMap(({ document }) =>
           document.features.filter((ref) => declared.has(ref)),
         ),
       ]),
@@ -336,7 +336,7 @@ export async function prepareCookbookHost(
     ...(source.expose === undefined ? {} : { hostedModels: expose }),
     catalog: {
       ...catalog,
-      cookbooks,
+      ...(cookbooks ? { cookbooks } : {}),
       recipes: catalog.recipes.map((r) => ({
         ...r,
         requires: r.requires ?? [],

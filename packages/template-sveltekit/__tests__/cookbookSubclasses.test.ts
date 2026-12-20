@@ -228,6 +228,7 @@ describe('cookbook app customization points', () => {
       '@happyvertical/smrt-profiles:Profile',
     );
     expect(result.app.catalog).not.toHaveProperty('objects');
+    expect(result.app.catalog).not.toHaveProperty('cookbooks');
     expect(
       await readFile(
         join(root, 'src/lib/types/smrt-generated/cookbook-host.d.ts'),

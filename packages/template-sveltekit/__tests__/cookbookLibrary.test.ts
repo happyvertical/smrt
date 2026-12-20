@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { validateCookbook } from '@happyvertical/smrt-core/cookbook';
 import { createCookbookEngine } from '@happyvertical/smrt-core/cookbook/engine';
+import { BUNDLED_COOKBOOK_TEMPLATES } from '@happyvertical/smrt-core/cookbook/tools';
 import type { Cookbook } from '@happyvertical/smrt-types';
 import { describe, expect, it } from 'vitest';
 import {
@@ -37,13 +38,31 @@ describe('portable host cookbook library', () => {
       }) => ({ id, name, document }),
     );
     expect(expected).toHaveLength(16);
-    expect(hostCookbookLibrary()).toEqual(expected);
     expect(hostCookbookLibrary('stock-market', stock)).toEqual([
       { id: 'stock-market', name: 'Stock and orders', document: stock },
       ...expected,
     ]);
-    for (const { document } of hostCookbookLibrary()) {
+    for (const { document } of hostCookbookLibrary('stock-market', stock)!) {
       expect(validateCookbook(document).ok).toBe(true);
+    }
+  });
+
+  it('leaves generic hosts on the bundled CLI starter documents and their navigation labels', () => {
+    expect(hostCookbookLibrary(undefined, stock)).toBeUndefined();
+    const bundled = BUNDLED_COOKBOOK_TEMPLATES;
+    expect(bundled.map(({ id }) => id)).toEqual([
+      'bakery',
+      'mechanic',
+      'welder',
+      'yoga-studio',
+    ]);
+    for (const [id, item, label] of [
+      ['mechanic', 'item:products:Product', 'Parts'],
+      ['welder', 'item:commerce:Order', 'Jobs'],
+      ['yoga-studio', 'item:commerce:Customer', 'Members'],
+    ]) {
+      const template = bundled.find((entry) => entry.id === id);
+      expect(template?.document.layout?.items?.[item]?.label).toBe(label);
     }
   });
 

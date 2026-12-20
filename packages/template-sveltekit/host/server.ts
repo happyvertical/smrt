@@ -312,6 +312,10 @@ async function readHostApp(
         { recipes: catalog.recipes.map((r) => r.id) },
       );
       if (!checked.ok) throw new Error(checked.errors.join('; '));
+      const cookbooks = hostCookbookLibrary(
+        packageJson.smrtNativeProfile,
+        checked.cookbook,
+      );
       // The catalog keeps search/help while dropping full model declarations.
       return {
         cookbook: checked.cookbook,
@@ -321,10 +325,7 @@ async function readHostApp(
         ),
         catalog: {
           ...catalog,
-          cookbooks: hostCookbookLibrary(
-            packageJson.smrtNativeProfile,
-            checked.cookbook,
-          ),
+          ...(cookbooks ? { cookbooks } : {}),
           recipes: catalog.recipes.map((r) => ({
             ...r,
             requires: r.requires ?? [],
