@@ -417,36 +417,7 @@ async function recordReceivedContractMoney(
           'Negotiated award requires separate approved monetary evidence',
         );
     }
-    for (const component of snapshot.facts.taxComponents ?? []) {
-      if (component.taxCodeId) {
-        const code = await (await TaxCodeCollection.create({ db })).get(
-          { id: component.taxCodeId },
-          { cache: false },
-        );
-        if (!code || code.tenantId !== tenantId)
-          invalid('Tax report code must belong to the active tenant');
-        if (
-          component.classification !== null &&
-          code.kind !== component.classification
-        )
-          invalid('Explicit tax classification must match its selected code');
-        if (
-          component.taxComponentId &&
-          !code.components.some(
-            (entry) => entry.taxComponentId === component.taxComponentId,
-          )
-        )
-          invalid('Tax component must belong to its selected tax code');
-      }
-      if (component.taxComponentId) {
-        const tax = await (await TaxComponentCollection.create({ db })).get(
-          { id: component.taxComponentId },
-          { cache: false },
-        );
-        if (!tax || tax.tenantId !== tenantId)
-          invalid('Tax report component must belong to the active tenant');
-      }
-    }
+    await validateReceivedTaxConfiguration(db, tenantId, snapshot.facts);
     if (contract.status !== ContractStatus.DRAFT || contract.moneySnapshotId)
       invalid('Received money requires an unfrozen draft');
     if (contract.currency !== snapshot.facts.currency)
@@ -465,6 +436,44 @@ async function recordReceivedContractMoney(
     await contract.saveDerived(DOCUMENT_MONEY_WRITE);
     return snapshot;
   });
+}
+
+/** @internal Validate current report identities without writing money or changing facts. */
+export async function validateReceivedTaxConfiguration(
+  db: DatabaseInterface,
+  tenantId: string,
+  facts: ReceivedPurchaseMoneyFacts,
+): Promise<void> {
+  for (const component of facts.taxComponents ?? []) {
+    if (component.taxCodeId) {
+      const code = await (await TaxCodeCollection.create({ db })).get(
+        { id: component.taxCodeId },
+        { cache: false },
+      );
+      if (!code || code.tenantId !== tenantId)
+        invalid('Tax report code must belong to the active tenant');
+      if (
+        component.classification !== null &&
+        code.kind !== component.classification
+      )
+        invalid('Explicit tax classification must match its selected code');
+      if (
+        component.taxComponentId &&
+        !code.components.some(
+          (entry) => entry.taxComponentId === component.taxComponentId,
+        )
+      )
+        invalid('Tax component must belong to its selected tax code');
+    }
+    if (component.taxComponentId) {
+      const tax = await (await TaxComponentCollection.create({ db })).get(
+        { id: component.taxComponentId },
+        { cache: false },
+      );
+      if (!tax || tax.tenantId !== tenantId)
+        invalid('Tax report component must belong to the active tenant');
+    }
+  }
 }
 
 /** A received order cannot silently disappear from tax reporting when facts are unknown. */

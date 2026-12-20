@@ -116,7 +116,7 @@ export class ProcurementRfqRevisionRecord extends SmrtObject {
   }
 }
 
-/** One addressed invitation, its revocation, and its single sealed SupplierQuote. */
+/** One addressed invitation, its revocation, and its current sealed SupplierQuote. */
 @TenantScoped({ mode: 'required' })
 @smrt({
   tableName: 'procurement_rfq_invitations',
@@ -153,6 +153,12 @@ export class ProcurementRfqInvitationRecord extends SmrtObject {
   })
   supplierQuoteId: string | null = null;
   @field({ type: 'text' }) submissionJson = '';
+  // Legacy submissions have no ledger entry until their first revision.
+  @field({ type: 'integer' }) responseRevision = 0;
+  @field({ type: 'datetime', nullable: true }) viewedAt: Date | null = null;
+  @field({ type: 'datetime', nullable: true }) declinedAt: Date | null = null;
+  @field({ type: 'text' }) declineReason = '';
+  @field({ type: 'text' }) declinedBy = '';
   @field({ type: 'datetime', nullable: true }) expiresAt: Date | null = null;
   @field({ type: 'datetime', nullable: true }) revokedAt: Date | null = null;
   @field({ type: 'text' }) revokedBy = '';
@@ -198,6 +204,72 @@ export class ProcurementRfqInvitationCollection extends SmrtCollection<Procureme
   async insert(
     input: Parameters<
       SmrtCollection<ProcurementRfqInvitationRecord>['create']
+    >[0],
+  ) {
+    return writeProcurementRecord(await this.createUnsaved(input));
+  }
+}
+
+/** Append-only history of sealed responses, including their request identity. */
+@TenantScoped({ mode: 'required' })
+@smrt({
+  tableName: 'procurement_rfq_response_revisions',
+  api: false,
+  cli: false,
+  mcp: false,
+  indexes: [
+    {
+      name: 'procurement_rfq_response_revisions_number',
+      columns: ['tenantId', 'invitationId', 'revision'],
+      unique: true,
+    },
+    {
+      name: 'procurement_rfq_response_revisions_request',
+      columns: ['tenantId', 'invitationId', 'requestId'],
+      unique: true,
+    },
+    {
+      name: 'procurement_rfq_response_revisions_quote',
+      columns: ['tenantId', 'supplierQuoteId'],
+      unique: true,
+    },
+  ],
+})
+export class ProcurementRfqResponseRevisionRecord extends SmrtObject {
+  static readonly commandWriteContract = {
+    owner: 'reviseProcurementRfqResponse',
+    refusal:
+      'Procurement RFQ response revision writes require their owning commands',
+  } as const;
+
+  @tenantId() tenantId = '';
+  @foreignKey(ProcurementRfqInvitationRecord, { onDelete: 'RESTRICT' })
+  invitationId = '';
+  @field({ type: 'integer' }) revision = 1;
+  @foreignKey('SupplierQuote', { validateSubtype: true, onDelete: 'RESTRICT' })
+  supplierQuoteId = '';
+  @field({ type: 'text' }) requestId = '';
+  @field({ type: 'text' }) submissionJson = '';
+
+  override async save(options?: SmrtSaveOptions): Promise<this> {
+    assertCommandWrite(
+      this,
+      ProcurementRfqResponseRevisionRecord.commandWriteContract.refusal,
+    );
+    return super.save(options);
+  }
+
+  override async delete(): Promise<void> {
+    rejectDeletion();
+  }
+}
+
+export class ProcurementRfqResponseRevisionCollection extends SmrtCollection<ProcurementRfqResponseRevisionRecord> {
+  static readonly _itemClass = ProcurementRfqResponseRevisionRecord;
+
+  async insert(
+    input: Parameters<
+      SmrtCollection<ProcurementRfqResponseRevisionRecord>['create']
     >[0],
   ) {
     return writeProcurementRecord(await this.createUnsaved(input));

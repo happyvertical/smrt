@@ -431,6 +431,7 @@ export {
 export {
   ProcurementRfqInvitationRecord,
   ProcurementRfqRecord,
+  ProcurementRfqResponseRevisionRecord,
   ProcurementRfqRevisionRecord,
 } from './models/ProcurementRfq.js';
 export { PurchasePriceObservation } from './models/PurchasePriceObservation.js';
