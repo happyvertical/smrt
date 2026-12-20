@@ -157,6 +157,38 @@ describe('session tenant requires membership (#6044)', () => {
     });
   });
 
+  it('never renews an idle-limited cookie without membership in its tenant', async () => {
+    await inherit(true);
+    const service = await SessionService.create(options);
+    const id = await service.createSession(userId, childId, {
+      ttl: 60,
+      data: { idleSeconds: 60 },
+    });
+    await inherit(false);
+    const handle = createSessionHandler({
+      ...options,
+      renewOnUse: true,
+      enterTenantContext: true,
+    });
+    const before = await stamps(id);
+    pass(10);
+    const denied = event(id);
+    await handle({ event: denied, resolve: async () => new Response() });
+    expect(denied.locals).toMatchObject({ user: null, tenantId: null });
+    expect(denied.set).toEqual([]);
+    expect(await stamps(id)).toEqual(before);
+
+    await inherit(true);
+    const allowed = event(id);
+    await handle({ event: allowed, resolve: async () => new Response() });
+    expect(allowed.locals).toMatchObject({
+      user: { id: userId },
+      tenantId: childId,
+    });
+    expect(allowed.set).toEqual([id]);
+    expect((await stamps(id))[0]).toBe(Date.now() + 60_000);
+  });
+
   // A write that bypasses the model revokes nothing: the load check is what
   // refuses it, and only while access is gone.
   it('refuses, then loads again, after a loss written around the model', async () => {

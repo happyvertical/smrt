@@ -352,6 +352,100 @@ describe('session lifetimes (#6027)', () => {
     expect(await use()).toBe(1);
   });
 
+  it.each([
+    [7 * DAY, 600, 60],
+    ['never', 600, 60],
+    [60, 600, 6],
+  ] as const)('paces cookie renewal by the shorter lifetime (handler %s, row idle %s)', async (ttl, idleSeconds, interval) => {
+    const id = await createSessionCookie(event(), userId, tenantId, {
+      ...options,
+      ttl: idleSeconds,
+      data: { idleSeconds },
+      authMethod: 'password',
+    });
+    const handle = createSessionHandler({ ...options, ttl, renewOnUse: true });
+    const use = async () => {
+      const request = event(id);
+      await handle({ event: request, resolve: async () => new Response() });
+      expect(request.locals).toMatchObject({
+        user: { id: userId },
+        tenantId,
+        sessionId: id,
+        authMethod: 'password',
+      });
+      expect(await left(id)).toBe(idleSeconds);
+      return request.set;
+    };
+    const renewed = [
+      { value: id, options: expect.objectContaining({ maxAge: idleSeconds }) },
+    ];
+    expect(await use()).toEqual(renewed);
+    pass(interval - 1);
+    expect(await use()).toEqual([]);
+    pass(1);
+    expect(await use()).toEqual(renewed);
+    pass(idleSeconds - 1);
+    expect(await use()).toEqual(renewed);
+    pass(idleSeconds + 1);
+    const expired = event(id);
+    await handle({ event: expired, resolve: async () => new Response() });
+    expect(expired.locals).toMatchObject({ user: null, sessionId: null });
+    expect(expired.set).toEqual([]);
+  });
+
+  it('renews an idle-limited cookie only up to its absolute expiry', async () => {
+    const absoluteExpiresAt = new Date(Date.now() + 75_000).toISOString();
+    const id = await createSessionCookie(event(), userId, tenantId, {
+      ...options,
+      ttl: 60,
+      data: { idleSeconds: 60, absoluteExpiresAt },
+    });
+    const handle = createSessionHandler({ ...options, renewOnUse: true });
+    const use = async () => {
+      const request = event(id);
+      await handle({ event: request, resolve: async () => new Response() });
+      return request;
+    };
+    expect((await use()).set[0].options.maxAge).toBe(60);
+    pass(20);
+    expect((await use()).set[0]?.options.maxAge).toBe(55);
+    expect(await expiryMs(id)).toBe(Date.parse(absoluteExpiresAt));
+    pass(55);
+    const expired = await use();
+    expect(expired.locals).toMatchObject({ user: null, sessionId: null });
+    expect(expired.set).toEqual([]);
+  });
+
+  it('never renews a layered idle-limited session cookie', async () => {
+    const service = await SessionService.create(options);
+    const parent = await service.createSession(userId, tenantId);
+    const id = await service.createSession(userId, tenantId, {
+      ttl: 60,
+      parentSessionId: parent,
+      authMethod: 'pin',
+      data: { idleSeconds: 60 },
+    });
+    const handle = createSessionHandler({ ...options, renewOnUse: true });
+    const use = async () => {
+      const request = event(id);
+      await handle({ event: request, resolve: async () => new Response() });
+      expect(request.set).toEqual([]);
+      return request.locals;
+    };
+    expect(await use()).toMatchObject({
+      user: { id: userId },
+      authMethod: 'pin',
+    });
+    pass(10);
+    expect(await use()).toMatchObject({
+      user: { id: userId },
+      authMethod: 'pin',
+    });
+    await sessions.revokeSession(parent);
+    pass(10);
+    expect(await use()).toMatchObject({ user: null, sessionId: null });
+  });
+
   it('caps the cookie of a non-expiring session at the browser limit', async () => {
     const e = event();
     const ttl: SessionTtl = 'never';

@@ -165,7 +165,8 @@ export interface SessionHandlerOptions extends SmrtClassOptions {
    * Renew on use (default: false): extends the stored session like
    * `autoExtend` and re-sends the cookie, so an active browser stays signed
    * in. Pass the same cookie options the session was set with. The cookie is
-   * re-sent at most hourly per session and process; layered sessions never.
+   * re-sent at most hourly per session and process, with shorter intervals
+   * for short handler lifetimes or session idle limits; layered sessions never.
    */
   renewOnUse?: boolean;
   /** Paths to skip session loading (e.g., '/api/health') */
@@ -378,11 +379,18 @@ export function createSessionHandler(options: SessionHandlerOptions): Handle {
   // When each session's cookie was last re-sent by this process. Re-sending on
   // every response would widen the race with a tenant switch or sign-out.
   const renewedCookies = new Map<string, number>();
-  const renewInterval =
+  const handlerRenewInterval =
     ttl === 'never'
       ? COOKIE_RENEW_INTERVAL_MS
       : Math.min(COOKIE_RENEW_INTERVAL_MS, ttl * 100);
-  const cookieDue = (id: string): boolean => {
+  const cookieDue = (
+    id: string,
+    idleSeconds: number | null = null,
+  ): boolean => {
+    const renewInterval =
+      idleSeconds === null
+        ? handlerRenewInterval
+        : Math.min(handlerRenewInterval, idleSeconds * 100);
     const now = Date.now();
     if (now - (renewedCookies.get(id) ?? 0) < renewInterval) {
       return false;
@@ -456,13 +464,13 @@ export function createSessionHandler(options: SessionHandlerOptions): Handle {
 
           // Before `resolve`, so a sign-out or tenant switch downstream wins.
           let renewed = false;
-          const { expiresAt, parent } = context.session ?? {};
+          const { expiresAt, idleSeconds, parent } = context.session ?? {};
           if (
             options.renewOnUse === true &&
             sessionId &&
             expiresAt &&
             !parent &&
-            cookieDue(sessionId)
+            cookieDue(sessionId, idleSeconds)
           ) {
             event.cookies.set(cookieName, sessionId, {
               path: options.cookiePath ?? '/',

@@ -7,6 +7,12 @@ import { description } from '../../test/draft-fixtures.js';
 import RecordList from './RecordList.svelte';
 import RecordSearchForm from './RecordSearchForm.svelte';
 
+const navigation = vi.hoisted(() => ({
+  goto: vi.fn(async (_href: string) => {}),
+  invalidate: vi.fn(async () => {}),
+}));
+vi.mock('$app/navigation', () => navigation);
+
 let instance: ReturnType<typeof mount>;
 let target: HTMLDivElement;
 
@@ -14,6 +20,7 @@ afterEach(async () => {
   if (instance) await unmount(instance);
   target?.remove();
   vi.unstubAllGlobals();
+  vi.clearAllMocks();
 });
 
 async function render<T extends Record<string, unknown>>(
@@ -55,7 +62,10 @@ it('submits a named search icon only for a value and preserves the form context'
       {
         name: 'status',
         label: 'Status',
-        def: { type: 'choice', choices: ['Active'] },
+        def: {
+          type: 'choice',
+          choices: ['Active', '   ', 'x'.repeat(401), '\n', '\r'],
+        },
       },
     ],
     field: 'name',
@@ -103,6 +113,30 @@ it('submits a named search icon only for a value and preserves the form context'
   expect(submit.disabled).toBe(false);
   expect(new FormData(form).get('searchField')).toBe('status');
   expect(new FormData(form).get('q')).toBe('Active');
+  for (const value of ['   ', 'x'.repeat(401), '\n', '\r']) {
+    choice.value = value;
+    choice.dispatchEvent(new Event('change', { bubbles: true }));
+    await tick();
+    expect(submit.disabled).toBe(false);
+    expect(new FormData(form).get('q')).toBe(value);
+    const submitEvent = new Event('submit', {
+      bubbles: true,
+      cancelable: true,
+    });
+    form.dispatchEvent(submitEvent);
+    await tick();
+    expect(submitEvent.defaultPrevented).toBe(true);
+    const [href] = navigation.goto.mock.lastCall ?? [];
+    expect(
+      Object.fromEntries(new URL(href ?? '', 'http://localhost').searchParams),
+    ).toEqual({
+      searchField: 'status',
+      q: value,
+      sort: 'name:asc',
+      task: 'choose-customer',
+      where: 'organization:123',
+    });
+  }
 });
 
 it('gives row icons record names, preserves the list return, and requires confirmation', async () => {

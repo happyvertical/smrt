@@ -48,6 +48,8 @@ export interface Props {
   host?: ProjectQuestionsHost;
   /** Heading level of the prompt. */
   headingLevel?: 2 | 3 | 4;
+  /** Called when a local write starts and settles. */
+  onwriting?: (active: boolean) => void;
   /** Called after a write, or after a reload that found a newer version. */
   onchange?: (
     question: ProjectQuestionRecord,
@@ -60,6 +62,7 @@ const {
   host: hostProp,
   headingLevel = 3,
   onchange,
+  onwriting,
 }: Props = $props();
 
 const i18n = useI18n();
@@ -139,6 +142,7 @@ async function run(
   const id = record.id;
   busy = true;
   failure = '';
+  onwriting?.(true);
   try {
     const result = await call(active.client);
     if (record.id !== id) return false;
@@ -154,6 +158,7 @@ async function run(
     return false;
   } finally {
     busy = false;
+    onwriting?.(false);
   }
 }
 

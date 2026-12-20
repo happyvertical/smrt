@@ -210,8 +210,8 @@ export interface ProjectQuestionRecord {
   askedAt: string | null;
   answeredAt: string | null;
   waiting: ProjectWaitingDetails | null;
-  /** Effect of the current answer; null when there is none. */
-  effect: ProjectQuestionEffectState | null;
+  /** Effect of the current answer; null when absent, omitted if read-back failed. */
+  effect?: ProjectQuestionEffectState | null;
 }
 
 export interface ProjectQuestionListInput {

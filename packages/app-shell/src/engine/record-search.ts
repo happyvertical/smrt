@@ -10,9 +10,9 @@ import { type EnginePrincipal, holds } from './principal.ts';
 import {
   displayRecordLabel,
   isRecordSearchField,
+  isRecordSearchQuery,
   parseRecordLink,
   RECORD_SEARCH_PAGE_SIZE,
-  RECORD_SEARCH_QUERY_LENGTH,
   type RecordSearchInput,
   type RecordSearchResult,
   recordDateField,
@@ -114,11 +114,7 @@ export async function searchModelRecords(
     !isRecordSearchField(fields[input.field])
   )
     throw new AppError('Unknown searchable field.');
-  if (
-    typeof input.query !== 'string' ||
-    input.query.length > RECORD_SEARCH_QUERY_LENGTH ||
-    !input.query.trim()
-  )
+  if (!isRecordSearchQuery(fields[input.field], input.query))
     throw new AppError('Invalid record search query.');
   if (!Number.isSafeInteger(input.page) || input.page < 1)
     throw new AppError('Invalid record search page.');
@@ -198,7 +194,7 @@ export async function searchModelRecords(
   }
 
   const matches: SearchRecord[] = [];
-  const needle = fold(input.query);
+  const needle = field.type === 'text' ? fold(input.query) : '';
   let cursor: string | undefined;
   while (true) {
     checkBudget();

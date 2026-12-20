@@ -10,7 +10,7 @@ import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { EmptyState } from '@happyvertical/smrt-ui/layout';
 import { Button, Card } from '@happyvertical/smrt-ui/ui';
 import { untrack } from 'svelte';
-import { errorCode } from './actions.js';
+import { createPageWriteGuard, errorCode } from './actions.js';
 import { externalQuestionChanges } from './changes.svelte.js';
 import { useProjectQuestionsHost } from './host.js';
 import ProjectQuestionCard from './ProjectQuestionCard.svelte';
@@ -65,14 +65,27 @@ let loading = $state(true);
 let failure = $state('');
 let reviewing = $state(false);
 let sequence = 0;
+let paging = false;
+const pageWrites = createPageWriteGuard(
+  () => {
+    if (!paging) return false;
+    sequence += 1;
+    paging = false;
+    return true;
+  },
+  () => void load(true),
+);
 
 async function load(more = false) {
+  if (more && pageWrites.deferIfWriting()) return;
+  if (!more) pageWrites.reset();
   const active = host;
   if (!active) {
     loading = false;
     return;
   }
   const mine = ++sequence;
+  paging = more;
   failure = '';
   const size = Math.min(Math.max(pageSize, 1), 200);
   try {
@@ -90,7 +103,10 @@ async function load(more = false) {
   } catch (error) {
     if (mine === sequence) failure = errorCode(error);
   } finally {
-    if (mine === sequence) loading = false;
+    if (mine === sequence) {
+      paging = false;
+      loading = false;
+    }
   }
 }
 
@@ -114,6 +130,8 @@ $effect(() => {
 
 /** Whether the server still returns this item under the current filter. */
 function matches(item: ProjectQuestionRecord): boolean {
+  if (owner && (item.owner?.type !== owner.type || item.owner?.id !== owner.id))
+    return false;
   if (status === 'all') return true;
   return status === 'pending'
     ? isPendingQuestion(item)
@@ -164,7 +182,7 @@ function changed(question: ProjectQuestionRecord) {
       {#each items as item (item.id)}
         <li data-question-id={item.id}>
           <Card>
-            <ProjectQuestionCard question={item} {host} headingLevel={headingLevel === 1 ? 2 : headingLevel === 2 ? 3 : 4} onchange={changed} />
+            <ProjectQuestionCard question={item} {host} headingLevel={headingLevel === 1 ? 2 : headingLevel === 2 ? 3 : 4} onchange={changed} onwriting={pageWrites.writing} />
           </Card>
         </li>
       {/each}
