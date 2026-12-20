@@ -18,9 +18,10 @@ pub(super) fn https_url(url: &Url) -> bool {
 }
 
 pub(super) fn client() -> Result<Client, reqwest::Error> {
-    // Reqwest's provider is supplied by the application, as it is in the pinned plugin.
+    // Rustls selects and installs the provider enabled by its crate features
+    // when building a configuration. Reqwest's no-provider client uses it.
     if rustls::crypto::CryptoProvider::get_default().is_none() {
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        let _ = rustls::ClientConfig::builder();
     }
     Client::builder()
         .user_agent("tauri-plugin-updater/2.14.1")
@@ -153,7 +154,7 @@ mod tests {
         thread::spawn(move || {
             let (mut stream, _) = listener.accept().unwrap();
             let mut request = [0; 1024];
-            stream.read(&mut request).unwrap();
+            assert!(stream.read(&mut request).unwrap() > 0);
             stream.write_all(raw).unwrap();
         });
         Client::builder()
