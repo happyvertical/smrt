@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  INFERENCE_PRESETS,
   ObjectRegistry,
   resolveInference,
   setInferenceResolver,
@@ -17,7 +18,12 @@ import {
   parseOperationCommand,
 } from '@happyvertical/smrt-core/operation-surface';
 import { getTestDatabase } from '@happyvertical/smrt-core/testing';
-import { Secret, SecretAuditLog, TenantKey } from '@happyvertical/smrt-secrets';
+import {
+  Secret,
+  SecretAuditLog,
+  SecretService,
+  TenantKey,
+} from '@happyvertical/smrt-secrets';
 import { enableTenancy, withTenant } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -29,6 +35,8 @@ import {
 } from '../provider-settings.js';
 import {
   createUserInferenceResolver,
+  INFERENCE_PROVIDER_CONFIG_SECRET_TYPE,
+  inferenceProviderConfigSecretName,
   type UserInferenceResolver,
 } from '../resolver.js';
 
@@ -377,6 +385,121 @@ for (const type of ['sqlite', 'pglite'] as const)
       await expect(
         s.invoke('setMine', alice, { provider: 'openrouter', model: 'm' }),
       ).rejects.toMatchObject({ code: 'invalid' });
+    });
+
+    it.each([
+      'lemonade',
+      'llama.cpp',
+      'lm-studio',
+    ] as const)('uses the allowed %s default endpoint on read, test and save', async (preset) => {
+      const baseUrl = INFERENCE_PRESETS[preset].baseUrl;
+      const alice = person(A, ALICE);
+      const allowed = surface({ allowedBaseUrls: [baseUrl] });
+      const denied = surface();
+      const write = (config: Record<string, unknown>) =>
+        withTenant({ tenantId: A, userId: ALICE }, () =>
+          resolver.write('user', { preset, model: 'm', ...config }),
+        );
+      const edit = { provider: 'openai-compatible', baseUrl, model: 'm2' };
+      await write({ apiKey: SENTINEL });
+      expect(await denied.invoke('get', alice)).toMatchObject({
+        mine: { usable: false },
+      });
+      await expect(denied.invoke('testMine', alice)).rejects.toMatchObject({
+        code: 'invalid',
+      });
+      await expect(denied.invoke('setMine', alice, edit)).rejects.toMatchObject(
+        { code: 'invalid' },
+      );
+      expect(probes).toHaveLength(0);
+      expect(await allowed.invoke('get', alice)).toMatchObject({
+        mine: {
+          provider: 'openai-compatible',
+          baseUrl,
+          model: 'm',
+          usable: true,
+          hasApiKey: true,
+        },
+      });
+      await allowed.invoke('testMine', alice);
+      expect(probes.at(-1)).toMatchObject({
+        url: `${baseUrl}/models`,
+        headers: expect.stringContaining(SENTINEL),
+      });
+      expect(await allowed.invoke('setMine', alice, edit)).toMatchObject({
+        mine: {
+          provider: 'openai-compatible',
+          baseUrl,
+          model: 'm2',
+          usable: true,
+          hasApiKey: true,
+        },
+      });
+      await allowed.invoke('testMine', alice);
+      expect(probes.at(-1)?.headers).toContain(SENTINEL);
+
+      // An explicit endpoint takes precedence even when the default is allowed.
+      await write({ baseUrl: LOCAL, apiKey: SENTINEL });
+      expect(await allowed.invoke('get', alice)).toMatchObject({
+        mine: { baseUrl: LOCAL, usable: false },
+      });
+      await expect(allowed.invoke('testMine', alice)).rejects.toMatchObject({
+        code: 'invalid',
+      });
+      expect(probes).toHaveLength(2);
+      await allowed.invoke('setMine', alice, edit);
+      await allowed.invoke('testMine', alice);
+      expect(probes.at(-1)?.headers).not.toContain(SENTINEL);
+
+      // A legacy keyless binding remains keyless on an ordinary edit.
+      await write({});
+      expect(await allowed.invoke('get', alice)).toMatchObject({
+        mine: { usable: true, hasApiKey: false },
+      });
+      expect(await allowed.invoke('setMine', alice, edit)).toMatchObject({
+        mine: { usable: true, hasApiKey: false },
+      });
+      await allowed.invoke('testMine', alice);
+      expect(probes.at(-1)?.headers).not.toContain(SENTINEL);
+    });
+
+    it('rejects unknown presets or malformed explicit endpoints stored by another writer', async () => {
+      const baseUrl = INFERENCE_PRESETS.lemonade.baseUrl;
+      const s = surface({ allowedBaseUrls: [baseUrl] });
+      const secrets = await SecretService.create({ db });
+      const alice = person(A, ALICE);
+      for (const config of [
+        { preset: 'toString', model: 'm' },
+        { preset: 'lemonade', model: 'm', baseUrl: 'invalid' },
+        {
+          preset: 'lemonade',
+          model: 'm',
+          baseUrl: `http://${SENTINEL}@127.0.0.1:13305/v1`,
+        },
+      ]) {
+        await withTenant({ tenantId: A, userId: ALICE }, () =>
+          secrets.store(
+            inferenceProviderConfigSecretName({ userId: ALICE }),
+            JSON.stringify(config),
+            {
+              category: INFERENCE_PROVIDER_CONFIG_SECRET_TYPE,
+            },
+          ),
+        );
+        for (const name of ['get', 'testMine', 'setMine'] as const) {
+          await expect(
+            s.invoke(
+              name,
+              alice,
+              name === 'setMine'
+                ? { provider: 'openai-compatible', baseUrl, model: 'm2' }
+                : {},
+            ),
+          ).rejects.toMatchObject({ code: 'unavailable' });
+        }
+      }
+      expect(probes).toHaveLength(0);
+      expect(logs.join('')).not.toContain(SENTINEL);
     });
 
     it('isolates tenants and users, and keeps a key with its endpoint', async () => {
