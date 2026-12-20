@@ -1,6 +1,7 @@
 import { execFileSync } from 'node:child_process';
 import { freemem, release, totalmem } from 'node:os';
 import type { LocalInferenceReason } from '../local-inference/index.js';
+import type { ModelPackManifest } from '../model-bank/index.js';
 import { LLAMA_DARWIN_ARM64_RELEASE, QWEN4_MODEL_PACK } from './pins.js';
 
 export interface QualifiedLlamaSettings {
@@ -21,9 +22,10 @@ export function checkHost(
   availableMemoryBytes: number,
   getHostKey: () => string,
   profiles: ReadonlyMap<string, QualifiedLlamaSettings>,
+  pack: ModelPackManifest = QWEN4_MODEL_PACK,
 ): QualifiedLlamaSettings | LocalInferenceReason {
   if (platform !== 'darwin' || arch !== 'arm64') return 'unsupported-platform';
-  if (memoryBytes < QWEN4_MODEL_PACK.requirements.minimumMemoryBytes) {
+  if (memoryBytes < pack.requirements.minimumMemoryBytes) {
     return 'insufficient-memory';
   }
   if (!profiles.size) return 'runtime-unavailable';
@@ -38,9 +40,9 @@ export function checkHost(
   return profile;
 }
 
-export function qualifiedLlamaSettings():
-  | QualifiedLlamaSettings
-  | LocalInferenceReason {
+export function qualifiedLlamaSettings(
+  pack: ModelPackManifest = QWEN4_MODEL_PACK,
+): QualifiedLlamaSettings | LocalInferenceReason {
   return checkHost(
     process.platform,
     process.arch,
@@ -54,11 +56,12 @@ export function qualifiedLlamaSettings():
       }).trim();
       return [
         LLAMA_DARWIN_ARM64_RELEASE.revision,
-        QWEN4_MODEL_PACK.revision,
+        pack.revision,
         model,
         release(),
       ].join(':');
     },
     QUALIFIED_HOSTS,
+    pack,
   );
 }
