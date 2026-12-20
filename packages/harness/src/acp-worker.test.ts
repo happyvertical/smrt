@@ -1,0 +1,347 @@
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+import { describe, expect, it, vi } from 'vitest';
+import { type AcpWorkerHost, createAcpWorker } from './acp-worker.js';
+import type { WorkerInput } from './contracts.js';
+import {
+  type RemoteSandboxBackend,
+  type RemoteSandboxProfile,
+  remoteScopeId,
+} from './remote-sandbox.js';
+import {
+  ActiveSessionRouter,
+  type SessionBinding,
+  type SessionEvent,
+} from './session-wire.js';
+
+const fixture = fileURLToPath(
+  new URL('./test-fixtures/acp-stdio.mjs', import.meta.url),
+);
+const profile = {
+  id: 'fixture-acp',
+  imageRef: 'approved/acp',
+  executable: process.execPath,
+  argv: [fixture],
+  workspaceMode: 'read-write',
+  timeoutMs: 10_000,
+  maxOutputBytes: 128 * 1024,
+} satisfies RemoteSandboxProfile;
+
+function testHost(options: { loadSessionId?: string; args?: string[] } = {}) {
+  const events: SessionEvent[] = [];
+  const input: WorkerInput = {
+    job: {
+      scope: {
+        actorId: 'owner',
+        tenantId: 'tenant',
+        projectId: 'project',
+        taskId: 'task',
+        claimId: 'claim',
+        contextId: 'context',
+        jobId: 'job',
+      },
+      kind: 'coding',
+      workspace: { id: 'workspace', kind: 'worktree', inputs: [] },
+      instruction: 'initial',
+    },
+    sessionId: 'run-session',
+    attemptId: 'attempt',
+    instruction: 'initial',
+    feedback: [],
+    artifacts: [],
+    signal: AbortSignal.timeout(10_000),
+    deadline: Date.now() + 10_000,
+  };
+  let authorized = true;
+  let allocationRunning = true;
+  let processExited = false;
+  let kill: (() => Promise<void>) | undefined;
+  const backend: RemoteSandboxBackend = {
+    start: vi.fn(async (request) => ({
+      id: 'allocation',
+      scopeId: request.scopeId,
+    })),
+    status: vi.fn(async () =>
+      allocationRunning ? ('running' as const) : ('stopped' as const),
+    ),
+    exec: vi.fn(),
+    readFile: vi.fn(),
+    writeFile: vi.fn(),
+    openProcess: vi.fn(async (_, command) => {
+      const child = spawn(
+        command.executable,
+        [...(command.argv ?? []), ...(options.args ?? [])],
+        { shell: false, env: {} },
+      );
+      const started = Date.now();
+      const exited = new Promise<{ exitCode: number; durationMs: number }>(
+        (resolve, reject) => {
+          child.once('error', reject);
+          child.once('close', (exitCode) => {
+            processExited = true;
+            resolve({
+              exitCode: exitCode ?? 1,
+              durationMs: Date.now() - started,
+            });
+          });
+        },
+      );
+      kill = async () => {
+        child.kill();
+        await exited;
+      };
+      return {
+        stdout: child.stdout,
+        stderr: child.stderr,
+        writeInput: (bytes) =>
+          new Promise<void>((resolve, reject) =>
+            child.stdin.write(bytes, (err) => (err ? reject(err) : resolve())),
+          ),
+        closeInput: async () => {
+          child.stdin.end();
+        },
+        wait: () => exited,
+        cancel: async () => {
+          allocationRunning = false;
+          await kill?.();
+        },
+      };
+    }),
+    stop: vi.fn(async () => {
+      allocationRunning = false;
+      await kill?.();
+    }),
+  };
+  const host: AcpWorkerHost = {
+    backend,
+    router: new ActiveSessionRouter(),
+    authorize: vi.fn(
+      async (candidate) =>
+        authorized && remoteScopeId(candidate) === remoteScopeId(input),
+    ),
+    prepare: vi.fn(async (candidate) => ({
+      scopeId: remoteScopeId(candidate),
+      workspaceRef: 'ref-workspace',
+      imageRef: profile.imageRef,
+    })),
+    resolveSession: vi.fn(async () => ({
+      cwd: '/workspace',
+      ...(options.loadSessionId
+        ? { loadSessionId: options.loadSessionId }
+        : {}),
+    })),
+    send: vi.fn(async (event) => {
+      events.push(event);
+    }),
+    collect: vi.fn(async () => {
+      expect(allocationRunning).toBe(true);
+      expect(processExited).toBe(true);
+      return [{ kind: 'diff', ref: 'checked-diff' }];
+    }),
+  };
+  const run = createAcpWorker(profile, host).run(input);
+  function waitEvent(kind: SessionEvent['kind'], turnId?: string) {
+    return vi.waitFor(() => {
+      const event = events.find(
+        (event) => event.kind === kind && (!turnId || event.turnId === turnId),
+      );
+      if (!event) throw new Error('Expected session event');
+      return event;
+    });
+  }
+  function command(
+    opened: SessionEvent,
+    sequence: number,
+    kind: string,
+    turnId: string,
+    text?: string,
+  ) {
+    const {
+      sequence: _sequence,
+      kind: _kind,
+      turnId: _turnId,
+      ...binding
+    } = opened as SessionBinding & {
+      sequence: number;
+      kind: string;
+      turnId: string;
+    };
+    return {
+      ...binding,
+      sequence,
+      kind,
+      turnId,
+      ...(text !== undefined ? { text } : {}),
+    };
+  }
+  return {
+    input,
+    events,
+    host,
+    run,
+    waitEvent,
+    command,
+    revoke() {
+      authorized = false;
+    },
+  };
+}
+
+describe('configured ACP worker', () => {
+  it('negotiates v1, denies permissions and unknown calls, holds one real process for follow-ups and explicit finish', async () => {
+    const { input, events, host, run, waitEvent, command } = testHost();
+    const opened = await waitEvent('opened');
+    const initial = await waitEvent('completed', opened.turnId);
+    expect(initial).toMatchObject({ stopReason: 'end_turn' });
+    expect(host.collect).not.toHaveBeenCalled();
+    expect(host.backend.stop).not.toHaveBeenCalled();
+    expect(events.find((event) => event.kind === 'update')).toMatchObject({
+      text: 'fixture-session turn-1 permission-denied',
+    });
+    const send = (
+      sequence: number,
+      kind: string,
+      turnId: string,
+      text?: string,
+    ) =>
+      host.router.receive(
+        command(opened, sequence, kind, turnId, text),
+        input.job.scope,
+      );
+    await expect(
+      host.router.receive(command(opened, 1, 'prompt', 'foreign', 'hold'), {
+        ...input.job.scope,
+        actorId: 'other',
+      }),
+    ).rejects.toThrow();
+    await expect(
+      host.router.receive(
+        {
+          ...command(opened, 1, 'prompt', 'foreign', 'hold'),
+          attemptId: 'other',
+        },
+        input.job.scope,
+      ),
+    ).rejects.toThrow();
+    await send(1, 'prompt', 'second', 'hold');
+    await waitEvent('update', 'second');
+    await expect(send(1, 'prompt', 'duplicate', 'hold')).rejects.toThrow(
+      'Stale',
+    );
+    await send(2, 'prompt', 'busy', 'should never run');
+    await waitEvent('busy', 'busy');
+    await send(3, 'cancel', 'second');
+    await waitEvent('cancelled', 'second');
+    await expect(send(4, 'prompt', 'second', 'duplicate turn')).rejects.toThrow(
+      'Duplicate',
+    );
+    await send(4, 'prompt', 'third', 'next');
+    await waitEvent('completed', 'third');
+    expect(
+      events.find(
+        (event) => event.kind === 'update' && event.turnId === 'third',
+      ),
+    ).toMatchObject({ text: 'fixture-session turn-3 permission-denied' });
+    expect(host.backend.openProcess).toHaveBeenCalledTimes(1);
+    await send(5, 'finish', 'finish');
+    await expect(run).resolves.toEqual({
+      status: 'completed',
+      artifacts: [{ kind: 'diff', ref: 'checked-diff' }],
+    });
+    expect(host.collect).toHaveBeenCalledTimes(1);
+    expect(host.backend.stop).toHaveBeenCalledTimes(1);
+    expect(events.at(-1)).toMatchObject({ kind: 'closed', turnId: 'finish' });
+    expect(events.map((event) => event.sequence)).toEqual(
+      events.map((_, index) => index + 1),
+    );
+    await expect(send(6, 'prompt', 'late', 'late')).rejects.toThrow(
+      'authority',
+    );
+  });
+
+  it('uses advertised session/load and does not import provider replay', async () => {
+    const { events, input, host, run, waitEvent, command } = testHost({
+      loadSessionId: 'loaded-session',
+    });
+    const opened = await waitEvent('opened');
+    await waitEvent('completed', opened.turnId);
+    expect(events.filter((event) => event.kind === 'update')).toEqual([
+      expect.objectContaining({
+        text: 'loaded-session turn-1 permission-denied',
+      }),
+    ]);
+    await host.router.receive(
+      command(opened, 1, 'finish', 'finish'),
+      input.job.scope,
+    );
+    await expect(run).resolves.toMatchObject({ status: 'completed' });
+  });
+
+  it.each([
+    { loadSessionId: 'loaded-session', args: ['--no-load'] },
+    { args: ['--v2'] },
+  ])('fails closed on negotiation mismatch %j', async (options) => {
+    const { run, host, events } = testHost(options);
+    await expect(run).resolves.toMatchObject({ status: 'failed' });
+    expect(events).toEqual([]);
+    expect(host.collect).not.toHaveBeenCalled();
+    expect(host.backend.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('tears down the worker on disconnect without collecting artifacts or reopening the session', async () => {
+    const { input, host, run, waitEvent, command } = testHost();
+    const opened = await waitEvent('opened');
+    await waitEvent('completed', opened.turnId);
+    await host.router.receive(
+      command(opened, 1, 'prompt', 'disconnect', 'disconnect'),
+      input.job.scope,
+    );
+    await expect(run).resolves.toMatchObject({ status: 'failed' });
+    await waitEvent('disconnected', 'disconnect');
+    expect(host.collect).not.toHaveBeenCalled();
+    expect(host.backend.openProcess).toHaveBeenCalledTimes(1);
+    expect(host.backend.stop).toHaveBeenCalledTimes(1);
+    await expect(
+      host.router.receive(
+        command(opened, 2, 'prompt', 'late', 'late'),
+        input.job.scope,
+      ),
+    ).rejects.toThrow('authority');
+  });
+
+  it.each([
+    'oversize',
+    'foreign-session',
+  ])('terminates an invalid ACP stream (%s)', async (text) => {
+    const { input, host, run, waitEvent, command, events } = testHost();
+    const opened = await waitEvent('opened');
+    await waitEvent('completed', opened.turnId);
+    await host.router.receive(
+      command(opened, 1, 'prompt', 'invalid', text),
+      input.job.scope,
+    );
+    await expect(run).resolves.toMatchObject({ status: 'failed' });
+    expect(events.at(-1)).toMatchObject({
+      kind: 'disconnected',
+      turnId: 'invalid',
+    });
+    expect(
+      events.some(
+        (event) => event.kind === 'update' && event.turnId === 'invalid',
+      ),
+    ).toBe(false);
+    expect(host.collect).not.toHaveBeenCalled();
+    expect(host.backend.stop).toHaveBeenCalledTimes(1);
+  });
+
+  it('revokes an idle session and stops the allocation without owner interaction', async () => {
+    const { host, run, waitEvent, revoke } = testHost();
+    const failure = expect(run).rejects.toThrow('authority');
+    const opened = await waitEvent('opened');
+    await waitEvent('completed', opened.turnId);
+    revoke();
+    await failure;
+    expect(host.collect).not.toHaveBeenCalled();
+    expect(host.backend.stop).toHaveBeenCalledTimes(1);
+  });
+});

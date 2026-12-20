@@ -51,6 +51,7 @@
     "directory": "packages/harness"
   },
   "dependencies": {
+    "@agentclientprotocol/sdk": "2.15.0",
     "@happyvertical/smrt-agents": "workspace:*",
     "@happyvertical/smrt-chat": "workspace:*",
     "@happyvertical/smrt-inference": "workspace:*"

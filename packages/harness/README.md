@@ -268,3 +268,135 @@ check the packed type and runtime exports. A real Work transport, forked
 foremen, deployment-specific permission grants, remote PostgreSQL,
 personal CLI login and recovery across process restarts remain integration
 evidence for subsequent slices.
+
+## Interactive ACP workers
+
+`createAcpWorker(profile, host)` registers a `Worker` that uses the same remote
+sandbox backend and profile validator as configured CLI workers. The transport
+is a non-TTY, bidirectional `openProcess` with direct executable and argv. Use
+an approved image containing an ACP-capable provider and a host-resolved provider
+login. No provider is launched via a shell.
+
+```ts
+const router = new ActiveSessionRouter();
+const worker = createAcpWorker({
+  id: 'interactive-acp',
+  imageRef: 'approved/acp-image',
+  executable: 'acp-agent',
+  argv: ['--stdio'],
+  workspaceMode: 'read-write',
+  timeoutMs: 30 * 60 * 1000,
+  maxOutputBytes: 8 * 1024 * 1024,
+  credentialRef: 'login/provider',
+  cwd: '.',
+}, { ...remoteHost, router, send: sendWorkEvent, resolveSession });
+
+registry.workers.register(worker);
+// In an already authenticated host transport handler, resolve the exact
+// canonical job scope for the permitted owner and route the versioned command.
+await router.receive(workCommand, authenticatedJobScope);
+```
+
+The example executable and selector are operator placeholders. `resolveSession`
+returns the absolute workspace directory **inside the allocated image** and may
+return a provider `loadSessionId` from an authoritative record for that attempt.
+The host must verify that the directory, attempt, image and any resume identifier
+belong to its scoped allocation. `send` delivers the normalized event to Work's
+canonical, authorized run transcript. The Work sender/worker credential is
+verified at the host transport boundary. The actor in the envelope is the
+permitted job-owner principal, obtained from that authenticated authority, and
+is never treated as proof of authentication. Do not expose `router.receive`
+directly to unauthenticated clients.
+
+The host begins the foreman's initial prompt, keeps the single allocation and
+provider session alive across Work follow-ups and checks the live claim on every
+command, outbound event and a 500 ms idle poll. A revoked or timed-out claim
+loses access immediately on the next check and triggers allocation cleanup.
+Only explicit owner `finish` while idle ends the worker normally. It closes
+stdin, waits for a clean provider exit, inspects the workspace with the host's
+artifact collector and returns references to the normal harness checker. The
+publisher remains the separate orchestrator boundary. A provider that does not
+exit on stdin EOF within the attempt deadline fails closed. An unexpected
+provider exit, transport disconnect or unacknowledged turn cancellation fails the
+attempt and stops the allocation. A later orchestrator retry is a distinct
+attempt with a new worker-session binding. Plain configured CLI workers do not
+register an interactive session.
+
+### Work session wire v1
+
+Every command and event is a flat JSON object with these required common fields:
+
+| Field | Value |
+| --- | --- |
+| `version` | `1` |
+| `tenantId`, `projectId`, `taskId`, `claimId`, `jobId` | The immutable canonical claim binding |
+| `runSessionId`, `attemptId` | The harness run/attempt IDs |
+| `workerSessionId` | A host worker-generated UUID distinct from the provider session ID |
+| `actorId` | The authenticated, permitted job-owner principal |
+| `sequence` | Positive safe integer, contiguous starting at one independently for each direction |
+| `kind` | One of the command or event values below |
+
+The host additionally supplies the full authenticated `JobScope`, including
+`contextId`, to `ActiveSessionRouter.receive`. The router validates that scope
+alongside every common wire field, rejects unknown keys, cross-scope IDs and
+stale sequences, and unregisters the binding at session end. A duplicate prompt
+or finish turn ID is rejected even with a fresh sequence. Use the active turn ID
+for cancellation. Accepted busy commands consume their sequence and ID. Invalid
+or duplicate commands do not consume a sequence. A connection never silently
+rebinds to a different provider session.
+
+| Command `kind` | Additional fields | Meaning |
+| --- | --- | --- |
+| `prompt` | `turnId`, `text` (1–16,384 chars) | Run another turn in the bound provider session |
+| `cancel` | `turnId` | Cancel that currently active turn. No automatic retry |
+| `finish` | `turnId` (a fresh ID) | Close an idle session and initiate artifact checking |
+
+| Event `kind` | Additional fields | Meaning |
+| --- | --- | --- |
+| `opened` | `turnId` | Session ready with initial foreground turn reserved |
+| `update` | `turnId`, `text` (at most 16,384 chars) | Visible agent text chunk |
+| `completed` | `turnId`, `stopReason` | ACP prompt response; idle for further turns or finish |
+| `cancelled` | `turnId` | ACP prompt response with `cancelled` |
+| `busy` | `turnId`, optional `message` | Another foreground turn owns the session |
+| `failed`, `disconnected` | optional `turnId`, optional `message` | Terminal failure after opening |
+| `closed` | finish `turnId` | Clean provider exit and artifact collection complete |
+
+Foreground commands are rejected with `busy` rather than queued. The host uses
+run/attempt status for failures before `opened`, and for revocation that prevents
+further outbound event authorization. `closed` marks the interactive session
+terminal; authoritative check and publication outcomes follow in the existing
+harness run lifecycle. Work owns durable transcript storage and authorized
+history replay, including reconnecting Work clients. The Harness router lives
+only for the active worker process.
+
+### ACP negotiations and limits
+
+The client uses the official stable ACP protocol v1 SDK
+`@agentclientprotocol/sdk@2.15.0` and its newline-delimited JSON-RPC transport.
+It exchanges `initialize` with protocol version 1, advertises no client file,
+terminal or other optional capabilities, sends `session/new` with the scoped
+absolute cwd and no MCP servers, and only sends `session/load` when a host
+supplied a scoped resume ID and the peer advertised `loadSession`. Provider
+history replay during load is not imported into Work. Protocol versions other
+than 1 and unsupported load fail closed. Provider auth is configured in the
+image/host login boundary; interactive ACP authentication, client FS/terminal,
+MCP forwarding, agent config/mode changes, subagents and non-text updates are
+outside this pilot. Permission requests select a one-time rejection when
+available, otherwise return a cancelled outcome. Unknown requests receive
+JSON-RPC method-not-found. Only visible text updates are normalized; stderr,
+reasoning chunks, tool call payloads and raw JSON-RPC messages are not emitted.
+
+Frames are capped at 64 KiB, output by profile bytes and 8,192 incoming RPC
+messages, and the session accepts up to 512 owner commands. Host delivery is
+serialized with a maximum 32 pending events and overflow fails the attempt.
+Turn cancellation is cooperative with a 5-second response window before
+allocation teardown. The real stdio test peer covers protocol negotiation,
+load capability and same-session affinity, permission denial, unsupported file
+requests, direct follow-up, busy and duplicate rejection, cancellation, graceful
+EOF before collection, disconnect, oversized/foreign frames and idle revocation.
+It makes no provider or live cluster calls.
+
+- [ACP v1 overview](https://agentclientprotocol.com/protocol/v1/overview)
+- [ACP v1 session setup](https://agentclientprotocol.com/protocol/v1/session-setup)
+- [ACP v1 prompt turn](https://agentclientprotocol.com/protocol/v1/prompt-turn)
+- [Official TypeScript SDK](https://www.npmjs.com/package/@agentclientprotocol/sdk/v/2.15.0)
