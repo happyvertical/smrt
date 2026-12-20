@@ -456,6 +456,37 @@ const { user, tenant, membership } = await accessRequests.graduateAccessRequest(
 // Graduation is idempotent and reuses the existing User/Membership paths.
 ```
 
+For hosts that need a workspace, audit receipt, or invite outbox entry to
+commit with graduation, provide a stable idempotency key and an optional
+transaction hook:
+
+```typescript
+const result = await accessRequests.graduateAccessRequest(request.id, {
+  by: operatorId,
+  tenant: { create: { name: 'Acme Inc' } },
+  idempotencyKey: operationId,
+  onGraduate: async ({ accessRequest, user, tenant }, tx) => {
+    await recordWorkspaceAndInviteIntent(tx, accessRequest.id, user.id, tenant?.id);
+  },
+});
+```
+
+Construct the service on a root database executor and use the supplied
+transaction executor for all host record writes. A thrown hook rolls back
+the graduation and host records together. The same key returns the original
+user, tenant and membership on retry without running the hook or emitting a
+second graduation event. A different key, or a key supplied for an already
+unkeyed graduation, fails with `GRADUATION_CONFLICT`. The request's stored
+receipt is server-owned; public form metadata cannot set it. Keys are scoped
+to individual requests and must be 1–200 printable ASCII characters without
+surrounding whitespace. Use opaque identifiers, never credentials.
+
+The hook is for transactional writes only. Persist an invite intent in your
+host outbox, and send it after commit using the request ID plus operation ID as
+a durable delivery identity. External delivery and its retry/deduplication
+remain host responsibilities. Upgrade existing application databases using
+the normal smrt schema migration to add the nullable `graduationReceipt` field.
+
 ### SvelteKit hooks
 
 ```typescript

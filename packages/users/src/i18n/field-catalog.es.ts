@@ -51,6 +51,8 @@ export const fieldSpanishMessages = {
   'users.fields.AccessRequest.decidedAt.label': 'Fecha de decisión',
   'users.fields.AccessRequest.decidedBy.label': 'Decidido por',
   'users.fields.AccessRequest.resultingUserId.label': 'Usuario resultante',
+  'users.fields.AccessRequest.graduationReceipt.label':
+    'Comprobante de incorporación',
   'users.fields.AccessRequest.tenantHint.label': 'Indicación de organización',
   'users.fields.UsersCliAuthApproveLimit.userId.label': 'Usuario',
   'users.fields.UsersCliAuthApproveLimit.attemptCount.label':
