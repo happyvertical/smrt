@@ -888,7 +888,6 @@ jobs:
       # sha512 integrity and refuses a lockfile that disagrees with
       # package.json. The signing step runs the binary by absolute path.
       - name: Install the locked Tauri CLI
-        if: runner.os == 'macOS'
         run: |
           mkdir -p "$SIGNING_TOOLS"
           cp "$DESKTOP_PKG/wrapper/signing-tools/package.json" "$DESKTOP_PKG/wrapper/signing-tools/package-lock.json" "$SIGNING_TOOLS/"
@@ -984,8 +983,7 @@ jobs:
             -C "$UNSIGNED_DIR" "$PRODUCT_NAME.app"
 
       # The Linux installer is copied, unchanged, to the layout the leg stager
-      # expects (no platform code-signing certificate exists for it, and the
-      # updater cannot update a .deb, so it carries no signature).
+      # expects; the next step signs those exact .deb bytes for the updater.
       - name: Stage the installer (Linux)
         if: runner.os == 'Linux'
         env:
@@ -996,19 +994,22 @@ jobs:
           mkdir -p "$SIGNED_DIR/$INSTALLER_DIR"
           cp "$UNSIGNED_DIR"/* "$SIGNED_DIR/$INSTALLER_DIR/"
 
-      # SECRET STEP 3 of 3 (macOS): the updater signing key and
+      # SECRET STEP 3 of 3: the updater signing key and
       # its password only, read by `tauri signer sign` from the environment.
       # It signs exactly one file and writes `<file>.sig` beside it. Nothing is
       # built or installed here.
       - name: Sign the updater payload
-        if: runner.os == 'macOS'
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
           set -euo pipefail
           shopt -s nullglob
-          payloads=("$SIGNED_DIR"/macos/*.app.tar.gz)
+          if [ "$RUNNER_OS" = Linux ]; then
+            payloads=("$SIGNED_DIR"/deb/*.deb)
+          else
+            payloads=("$SIGNED_DIR"/macos/*.app.tar.gz)
+          fi
           test "${#payloads[@]}" -eq 1
           "$SIGNING_TOOLS/node_modules/.bin/tauri" signer sign "${payloads[0]}"
 
@@ -1667,6 +1668,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          node "$DESKTOP_PKG/wrapper/scripts/release-feed.mjs" guard --repo "$GH_REPO" --tag "$RELEASE_TAG" --candidate .desktop-publish/latest.json
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release create "$RELEASE_TAG" \
               --prerelease \

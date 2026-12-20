@@ -989,11 +989,12 @@ configurations that supply only a key still parse as before.
 
 The consumer build clears updater settings from the wrapper template. It
 embeds the product key and either the one configured endpoint for macOS or
-Windows, or an empty endpoint list when the field is omitted or the target is
-Linux. Updater artifact generation stays off for unsigned builds. This
-configuration enables **Check for Updates…** in the native macOS tray for an
-installed app. A check compares the current version with the HTTPS feed and
-asks before downloading an update. Update requests and redirects use HTTPS.
+Windows. Linux uses an empty endpoint list by default; a consuming product
+can set `linuxUpdater: true` with its approved endpoint and key to enable
+updates for the installed Debian package. Updater artifact generation stays
+off for unsigned builds. This configuration enables **Check for Updates…**
+in the native tray for an installed app. A check compares the current version
+with the HTTPS feed and asks before downloading an update. Update requests and redirects use HTTPS.
 The feed is limited to 1 MiB and the download to 256 MiB, including responses
 without a declared length. The updater verifies the package against the
 product’s key and signed version, then checks that its bundle identifier,
@@ -1005,15 +1006,30 @@ Archive validation allows 1 GiB decoded, 50,000 entries or staged paths,
 128 path components per entry, and 64 KiB per extended tar record.
 It stages path markers on the installation volume and reads at most 1 MiB of
 bundle metadata and 64 MiB of the main executable.
+On Windows, the signature must also bind the original Tauri NSIS filename
+to the installed product name, advertised version and native target
+architecture. The bootstrap executable must have a PE header.
+On Linux, the wrapper checks the installed Debian package's version,
+architecture and ownership of the running executable. It checks the signed
+candidate filename and Debian control metadata for the same product and
+architecture and the advertised version. The verified bytes are held in a
+sealed memory file during installation. The product asks for consent, then
+uses PolicyKit (`pkexec`) to run the system package installer. The candidate
+must also be newer under Debian version ordering, and dpkg refuses downgrades
+and skips an already-installed version. There is no password collection or
+sudo fallback. Missing system tools, denied
+authorization or failed package installation stop the update. An interrupted
+package install requires repair through the system package manager.
 The companion keeps running until these checks succeed. The updater then
-stops it, replaces the app bundle, and relaunches from the same location.
+stops it and hands installation and relaunch to the platform installer. Use a separate updater key per product.
 
 Releases signed manually with the pinned Tauri CLI must use
 `signer sign --app-version` with the version announced by the feed. Leave the
 endpoint unset for apps without a feed. If a failed replacement cannot restore
 the previous macOS bundle, the tray disables update checks. Quit and manually
-reinstall the app from its normal distribution channel. Windows retains the
-build configuration for future client support.
+reinstall the app from its normal distribution channel. Linux remains an
+OS-managed .deb installation by default; the updater is opt-in and uses the
+same package installation path.
 
 `--smoke` additionally builds the wrapper in debug (`cargo build --locked`) and
 runs `scripts/launch-smoke.mjs` against the bundle from an empty data
@@ -1165,7 +1181,9 @@ The eight macOS secrets are `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`,
 `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`,
 `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. All are
 required for a release; there is no unsigned-release switch. Linux builds are
-copied through as `.deb` (no code signing, no updater entry). Choose
+signed as the exact final `.deb` bytes and listed under Debian-specific updater
+keys. The default installed Linux app continues to use the system package manager
+without an updater endpoint. Choose
 `x86_64-pc-windows-msvc` with `release: false` to build and smoke-test an
 unsigned NSIS installer.
 

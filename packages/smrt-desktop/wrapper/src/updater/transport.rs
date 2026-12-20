@@ -38,15 +38,22 @@ pub(super) fn client() -> Result<Client, reqwest::Error> {
 }
 
 /// Mirror the pinned updater's URL substitutions before handing the response
-/// to its public restore_update parser. macOS always uses the App installer.
+/// to its public restore_update parser. The wrapper ships App, NSIS, and Debian installers.
 pub(super) fn endpoint(template: &Url, version: &str) -> Result<Url, ()> {
+    let (target, installer) = if cfg!(target_os = "windows") {
+        ("windows", "nsis")
+    } else if cfg!(target_os = "linux") {
+        ("linux", "deb")
+    } else {
+        ("darwin", "app")
+    };
     let version = version.replace('+', "%2B");
     let mut expanded = template.as_str().to_owned();
     for (key, value) in [
         ("current_version", version.as_str()),
-        ("target", "darwin"),
+        ("target", target),
         ("arch", std::env::consts::ARCH),
-        ("bundle_type", "app"),
+        ("bundle_type", installer),
     ] {
         expanded = expanded
             .replace(&format!("%7B%7B{key}%7D%7D"), value)
@@ -132,8 +139,22 @@ mod tests {
         assert_eq!(
             endpoint(&template, "1.0.0+build.1").unwrap().as_str(),
             format!(
-                "https://updates.example.org/darwin/{}/1.0.0%2Bbuild.1?format=app",
-                std::env::consts::ARCH
+                "https://updates.example.org/{}/{}/1.0.0%2Bbuild.1?format={}",
+                if cfg!(target_os = "windows") {
+                    "windows"
+                } else if cfg!(target_os = "linux") {
+                    "linux"
+                } else {
+                    "darwin"
+                },
+                std::env::consts::ARCH,
+                if cfg!(target_os = "windows") {
+                    "nsis"
+                } else if cfg!(target_os = "linux") {
+                    "deb"
+                } else {
+                    "app"
+                }
             )
         );
         for url in [

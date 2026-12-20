@@ -198,6 +198,11 @@ jobs:
           CARGO_PROFILE_TEST_DEBUG: '0'
         run: cargo test --locked --lib --test native-updater
 
+      - name: Verify Windows and Linux updater admission and lifecycle
+        if: runner.os != 'macOS'
+        working-directory: packages/smrt-desktop/wrapper
+        run: cargo test --locked --lib
+
       # No product bundle exists in this repository, so there is no
       # externalBin, no resources and nothing to package: the wrapper is
       # compiled and linked, and `--no-bundle` stops there. A product build
@@ -608,9 +613,8 @@ jobs:
       # the CLI and every platform package) and refuses a lockfile that
       # disagrees with package.json; lifecycle scripts are off. The signing
       # step runs the binary by absolute path from that directory, never from
-      # PATH. (The Linux leg signs nothing and does not need it.)
+      # PATH.
       - name: Install the locked Tauri CLI
-        if: runner.os != 'Linux'
         run: npm ci --ignore-scripts --no-audit --no-fund --registry https://registry.npmjs.org/ --prefix "$WRAPPER_DIR/signing-tools"
 
       # SECRET STEP 1 of 3 (macOS): the certificate and its password only.
@@ -703,8 +707,7 @@ jobs:
             -C "$UNSIGNED_DIR" "$PRODUCT_NAME.app"
 
       # Windows and Linux installers are copied, unchanged, to the layout the
-      # leg stager expects. (No platform code-signing certificate exists for
-      # them; the Windows installer carries the updater signature only.)
+      # leg stager expects; both carry an updater signature over those bytes.
       - name: Stage the installer (Windows and Linux)
         if: runner.os != 'macOS'
         env:
@@ -715,12 +718,11 @@ jobs:
           mkdir -p "$SIGNED_DIR/$INSTALLER_DIR"
           cp "$UNSIGNED_DIR"/* "$SIGNED_DIR/$INSTALLER_DIR/"
 
-      # SECRET STEP 3 of 3 (macOS and Windows): the updater signing key and
+      # SECRET STEP 3 of 3: the updater signing key and
       # its password only, read by `tauri signer sign` from the environment.
       # It signs exactly one file and writes `<file>.sig` beside it. Nothing is
       # built or installed here.
       - name: Sign the updater payload
-        if: runner.os != 'Linux'
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
@@ -729,6 +731,8 @@ jobs:
           shopt -s nullglob
           if [ "$RUNNER_OS" = macOS ]; then
             payloads=("$SIGNED_DIR"/macos/*.app.tar.gz)
+          elif [ "$RUNNER_OS" = Linux ]; then
+            payloads=("$SIGNED_DIR"/deb/*.deb)
           else
             payloads=("$SIGNED_DIR"/nsis/*-setup.exe)
           fi
@@ -799,6 +803,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: desktop-release
+    concurrency:
+      group: desktop-release-publish-${{ github.repository }}
+      cancel-in-progress: false
     permissions:
       contents: write
     env:
@@ -851,6 +858,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          node "$WRAPPER_DIR/scripts/release-feed.mjs" guard --repo "$GH_REPO" --tag "$RELEASE_TAG" --candidate .desktop-publish/latest.json
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release create "$RELEASE_TAG" \
               --prerelease \

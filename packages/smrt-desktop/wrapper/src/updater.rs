@@ -1,4 +1,4 @@
-//! The macOS tray owns update checks and consent. Webviews have no updater API.
+//! The native tray owns update checks and consent. Webviews have no updater API.
 
 use std::path::Path;
 
@@ -9,22 +9,36 @@ use tauri::utils::config::Config;
 use tauri::{AppHandle, Manager, Url, Wry};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
+#[cfg(target_os = "macos")]
 #[path = "updater/bundle.rs"]
 mod bundle;
+#[cfg(any(test, target_os = "linux"))]
+#[path = "updater/linux.rs"]
+mod linux;
 #[path = "updater/transport.rs"]
 mod transport;
+#[cfg(any(test, target_os = "windows"))]
+#[path = "updater/windows.rs"]
+mod windows;
 
 use crate::app::{install_update, product_window, show_product_window, Lifecycle, Wrapper};
 
 /// Only a signed, compatible bundle can reach the supervisor drain.
 pub(crate) struct VerifiedUpdate {
+    #[cfg(not(target_os = "linux"))]
     update: Update,
+    #[cfg(not(target_os = "linux"))]
     bytes: Vec<u8>,
+    #[cfg(target_os = "linux")]
+    package: linux::DebPackage,
 }
 
 impl VerifiedUpdate {
     pub(crate) fn install(self) -> tauri_plugin_updater::Result<()> {
-        self.update.install(self.bytes)
+        #[cfg(not(target_os = "linux"))]
+        return self.update.install(self.bytes);
+        #[cfg(target_os = "linux")]
+        self.package.install()
     }
 }
 
@@ -70,7 +84,20 @@ fn native_config(config: &Config) -> Option<Value> {
     }))
 }
 
+fn supported_bundle() -> bool {
+    #[cfg(target_os = "linux")]
+    return matches!(
+        tauri::utils::platform::bundle_type(),
+        Some(tauri::utils::config::BundleType::Deb)
+    );
+    #[cfg(not(target_os = "linux"))]
+    true
+}
+
 pub(crate) fn native_plugin(config: &Config) -> Option<NativePlugin> {
+    if !supported_bundle() {
+        return None;
+    }
     Some(NativePlugin {
         updater: tauri_plugin_updater::Builder::new().build(),
         config: native_config(config)?,
@@ -78,7 +105,7 @@ pub(crate) fn native_plugin(config: &Config) -> Option<NativePlugin> {
 }
 
 pub(crate) fn configured(app: &AppHandle) -> bool {
-    native_config(app.config()).is_some()
+    supported_bundle() && native_config(app.config()).is_some()
 }
 
 async fn find_update(app: &AppHandle, client: &reqwest::Client) -> Result<Option<Update>, ()> {
@@ -87,7 +114,13 @@ async fn find_update(app: &AppHandle, client: &reqwest::Client) -> Result<Option
     let Some(release) = transport::feed(client, endpoint).await? else {
         return Ok(None);
     };
-    let updater = app.updater_builder().build().map_err(|_| ())?;
+    let updater = app
+        .updater_builder()
+        .version_comparator(|current, release| release.version.cmp_precedence(&current).is_gt());
+    // Debian-specific feed keys cannot be confused with AppImage or RPM.
+    #[cfg(target_os = "linux")]
+    let updater = updater.target(format!("linux-{}-deb", std::env::consts::ARCH));
+    let updater = updater.build().map_err(|_| ())?;
     match updater.restore_update(release).map_err(|_| ())? {
         Some(update) if !transport::https_url(&update.download_url) => Err(()),
         update => Ok(update),
@@ -100,24 +133,52 @@ async fn prepare_update(
     update: Update,
 ) -> Result<VerifiedUpdate, ()> {
     let bytes = transport::payload(client, update.download_url.clone()).await?;
-    let id = app.config().identifier.clone();
+    #[cfg(target_os = "macos")]
+    let product_identity = app.config().identifier.clone();
+    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    let product_identity = app.config().product_name.clone().ok_or(())?;
     let executable = tauri::utils::platform::current_exe().map_err(|_| ())?;
-    tauri::async_runtime::spawn_blocking(move || verify_package(update, bytes, &id, &executable))
-        .await
-        .map_err(|_| ())?
+    tauri::async_runtime::spawn_blocking(move || {
+        verify_package(update, bytes, &product_identity, &executable)
+    })
+    .await
+    .map_err(|_| ())?
 }
 
 pub(crate) fn verify_package(
     update: Update,
     bytes: Vec<u8>,
-    id: &str,
+    product_identity: &str,
     executable: &Path,
 ) -> Result<VerifiedUpdate, ()> {
     update.verify(&bytes).map_err(|_| ())?;
-    bundle::verify(&bytes, id, &update.version, executable).map_err(|_error| {
+    #[cfg(target_os = "windows")]
+    {
+        let _ = executable;
+        windows::verify(
+            &bytes,
+            &update.signature,
+            &update.version,
+            product_identity,
+            std::env::consts::ARCH,
+        )?;
+    }
+    #[cfg(target_os = "macos")]
+    bundle::verify(&bytes, product_identity, &update.version, executable).map_err(|_error| {
         #[cfg(test)]
         eprintln!("updater bundle preflight: {_error}");
     })?;
+    #[cfg(target_os = "linux")]
+    return linux::DebPackage::prepare(
+        &bytes,
+        &update.signature,
+        &update.current_version,
+        &update.version,
+        product_identity,
+        executable,
+    )
+    .map(|package| VerifiedUpdate { package });
+    #[cfg(not(target_os = "linux"))]
     Ok(VerifiedUpdate { update, bytes })
 }
 
@@ -147,6 +208,11 @@ pub(crate) fn check(app: &AppHandle) {
 
 async fn check_once(app: &AppHandle) {
     let wrapper = app.state::<Wrapper>();
+    #[cfg(target_os = "linux")]
+    if !linux::tools_available() {
+        check_message(app, "Updates require PolicyKit and Debian package tools. Install them or update through your system package manager.", MessageLevel::Error).await;
+        return;
+    }
     let client = match transport::client() {
         Ok(client) => client,
         Err(_) => {
@@ -184,13 +250,19 @@ async fn check_once(app: &AppHandle) {
         return;
     };
     show_product_window(app);
+    #[cfg(not(target_os = "linux"))]
+    let description = format!(
+        "{product} {} is available. Install it and restart {product}?",
+        update.version
+    );
+    #[cfg(target_os = "linux")]
+    let description = format!(
+        "{product} {} is available. Install it with the system package manager and restart {product}? Administrator authorization may be required.", update.version
+    );
     let consent = AsyncMessageDialog::new()
         .set_parent(&window)
         .set_title("Install Update")
-        .set_description(format!(
-            "{product} {} is available. Install it and restart {product}?",
-            update.version
-        ))
+        .set_description(description)
         .set_buttons(MessageButtons::OkCancelCustom(
             "Install".into(),
             "Cancel".into(),
@@ -299,6 +371,6 @@ mod tests {
                 "requireSignedVersion": true
             }))
         );
-        assert!(native_plugin(&config).is_some());
+        assert_eq!(native_plugin(&config).is_some(), supported_bundle());
     }
 }
