@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { randomUUID } from 'node:crypto';
 import {
   createMcpAppServer,
   type McpAppPrincipal,
@@ -6,11 +7,16 @@ import {
 } from '@happyvertical/smrt-app-mcp';
 import { getTestDatabase } from '@happyvertical/smrt-core';
 import { APIGenerator } from '@happyvertical/smrt-core/generators';
-import { disableTenancy, enableTenancy } from '@happyvertical/smrt-tenancy';
+import {
+  disableTenancy,
+  enableTenancy,
+  withTenant,
+} from '@happyvertical/smrt-tenancy';
 import { render } from '@happyvertical/smrt-vitest/svelte';
 import type { DatabaseInterface } from '@happyvertical/sql';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  assertWorkItemClaimAllowsMove,
   type WorkItemClaimActor,
   WorkItemClaimsService,
 } from '../claims/service.js';
@@ -21,6 +27,7 @@ import { runWorkItemCommand } from '../work-item-surface/cli.js';
 import { WORK_ITEM_OPERATIONS } from '../work-item-surface/operations.js';
 import { createWorkItemSurface } from '../work-item-surface/surface.js';
 import { WorkItemClaimableService } from '../work-items/queue.js';
+import { WorkItemWorkflowService } from '../workflows/service.js';
 import {
   seedWorkItemClaimFixture,
   workItemClaimFixtureClasses,
@@ -387,4 +394,189 @@ it('denies get without its own permission', async () => {
     { path: '/work-items/get', actor: alice },
   );
   expect(response.status).toBe(403);
+});
+
+describe('lane reads and moves', () => {
+  const reviewId = randomUUID();
+  const doneId = randomUUID();
+  const hiddenId = randomUUID();
+  let lanesSurface: ReturnType<typeof createWorkItemSurface>;
+  let readyId: string;
+
+  function laneClient(actor: WorkItemClaimActor | null, target = lanesSurface) {
+    return createWorkItemRestClient({
+      basePath: 'https://host.test/api',
+      fetch: (input, init) => {
+        const request = new Request(input, init);
+        return target.rest(request, {
+          path: new URL(request.url).pathname.slice('/api'.length),
+          actor,
+        });
+      },
+    });
+  }
+
+  beforeEach(async () => {
+    const { tenantId, workflowId, laneId, alice } = fixture;
+    readyId = laneId;
+    const workflows = new WorkItemWorkflowService(
+      db,
+      () => true,
+      assertWorkItemClaimAllowsMove,
+    );
+    await withTenant({ tenantId }, () =>
+      workflows.saveWorkflow(
+        { tenantId, actorId: alice.userId },
+        {
+          id: workflowId,
+          name: 'Issue workflow',
+          defaultLaneId: laneId,
+          ongoingLaneId: laneId,
+          lanes: [
+            {
+              id: laneId,
+              name: 'Ready',
+              claimable: true,
+              terminal: false,
+              allowedTransitionLaneIds: [reviewId, doneId],
+            },
+            {
+              id: reviewId,
+              name: 'Review',
+              claimable: false,
+              terminal: false,
+              allowedTransitionLaneIds: [laneId],
+            },
+            {
+              id: doneId,
+              name: 'Done',
+              claimable: false,
+              terminal: true,
+              allowedTransitionLaneIds: [],
+            },
+            {
+              id: hiddenId,
+              name: 'Hidden',
+              claimable: false,
+              terminal: false,
+              allowedTransitionLaneIds: [],
+            },
+          ],
+        },
+      ),
+    );
+    const claims = new WorkItemClaimsService({ db, authorize: () => true });
+    lanesSurface = createWorkItemSurface({
+      claims,
+      claimable: new WorkItemClaimableService({
+        db,
+        claims,
+        authorizeRead: () => true,
+      }),
+      workflows,
+      permit: () => true,
+      itemHref,
+    });
+  });
+
+  it('reads the current lane and only the lanes it may move to', async () => {
+    const { alice, workItemId } = fixture;
+    await expect(laneClient(alice).lanes({ workItemId })).resolves.toEqual({
+      version: 0,
+      lane: { id: readyId, name: 'Ready', claimable: true, terminal: false },
+      moves: [
+        { id: reviewId, name: 'Review', claimable: false, terminal: false },
+        { id: doneId, name: 'Done', claimable: false, terminal: true },
+      ],
+    });
+  });
+
+  it('moves an item, bumps its version and refuses stale or disallowed moves', async () => {
+    const { alice, workItemId } = fixture;
+    const browser = laneClient(alice);
+    await expect(
+      browser.move({ workItemId, expectedVersion: 0, laneId: hiddenId }),
+    ).rejects.toMatchObject({ code: 'invalid' });
+    await expect(
+      browser.move({ workItemId, expectedVersion: 41, laneId: reviewId }),
+    ).rejects.toMatchObject({ code: 'conflict' });
+    const moved = await browser.move({
+      workItemId,
+      expectedVersion: 0,
+      laneId: reviewId,
+    });
+    expect(moved.item).toEqual({
+      id: workItemId,
+      version: 1,
+      lane: { id: reviewId, name: 'Review', claimable: false, terminal: false },
+    });
+    const after = await browser.lanes({ workItemId });
+    expect(after).toMatchObject({
+      version: 1,
+      lane: { id: reviewId },
+      moves: [{ id: readyId }],
+    });
+  });
+
+  it('requires the claim fence to move a live-claimed item', async () => {
+    const { alice, agent, workItemId } = fixture;
+    const { claim } = await laneClient(agent).claim({
+      workItemId,
+      expectedVersion: 0,
+      leaseMs: 60_000,
+    });
+    const { version } = await laneClient(agent).lanes({ workItemId });
+    const input = { workItemId, expectedVersion: version, laneId: reviewId };
+    await expect(laneClient(alice).move(input)).rejects.toMatchObject({
+      code: 'conflict',
+    });
+    await expect(laneClient(agent).move(input)).rejects.toMatchObject({
+      code: 'conflict',
+    });
+    const moved = await laneClient(agent).move({
+      ...input,
+      claimGeneration: claim.generation,
+      claimVersion: claim.version,
+    });
+    expect(moved.item.lane.id).toBe(reviewId);
+  });
+
+  it('answers not_found on a host without a workflow service', async () => {
+    const { alice, workItemId } = fixture;
+    const browser = laneClient(alice, surface);
+    await expect(browser.lanes({ workItemId })).rejects.toMatchObject({
+      code: 'not_found',
+    });
+    await expect(
+      browser.move({ workItemId, expectedVersion: 0, laneId: reviewId }),
+    ).rejects.toMatchObject({ code: 'not_found' });
+  });
+
+  it('returns no moves when the actor cannot list workflows', async () => {
+    const { alice, workItemId, tenantId } = fixture;
+    const claims = new WorkItemClaimsService({ db, authorize: () => true });
+    const limited = createWorkItemSurface({
+      claims,
+      claimable: new WorkItemClaimableService({
+        db,
+        claims,
+        authorizeRead: () => true,
+      }),
+      workflows: new WorkItemWorkflowService(
+        db,
+        (_actor, action, target) =>
+          action === 'read' && target.workItemId === undefined ? false : true,
+        assertWorkItemClaimAllowsMove,
+      ),
+      permit: () => true,
+      itemHref,
+    });
+    expect(tenantId).toBe(alice.tenantId);
+    await expect(
+      laneClient(alice, limited).lanes({ workItemId }),
+    ).resolves.toMatchObject({
+      lane: { id: readyId },
+      moves: [],
+    });
+  });
 });
