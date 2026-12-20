@@ -178,10 +178,11 @@ describe('session tenant requires membership (#6044)', () => {
 
   it('carries a child tenant only through an inheriting role', async () => {
     const service = await SessionService.create(options);
-    const id = await service.createSession(userId, childId);
-    expect(await service.loadSessionContext(id)).toBeNull();
-
+    await expect(service.createSession(userId, childId)).rejects.toThrow(
+      'active membership',
+    );
     await inherit(true);
+    const id = await service.createSession(userId, childId);
     expect(await service.loadSessionContext(id)).toMatchObject({
       tenantId: childId,
       membership: null,

@@ -63,7 +63,10 @@ import type { SmrtClassOptions } from '@happyvertical/smrt-core';
 import { withSystemContext } from '@happyvertical/smrt-tenancy';
 import { MembershipCollection } from '../collections/MembershipCollection.js';
 import { UsersPinCredentialCollection } from '../collections/PinCredentialCollection.js';
-import { isSessionlessPrincipalUser } from '../collections/SessionCollection.js';
+import {
+  isSessionlessPrincipalUser,
+  SessionMembershipError,
+} from '../collections/SessionCollection.js';
 import { UserCollection } from '../collections/UserCollection.js';
 import type { UsersPinCredential } from '../models/PinCredential.js';
 import {
@@ -664,6 +667,8 @@ export class DeviceCredentialService {
           .destroySession(mintedSessionId)
           .catch(() => undefined);
       }
+      if (error instanceof SessionMembershipError)
+        throw new DeviceCredentialError();
       throw error;
     }
   }

@@ -30,6 +30,7 @@ import {
   RoleCollection,
   RolePermissionCollection,
   SessionCollection,
+  SessionStatus,
   TenantCollection,
   UserCollection,
   UserStatus,
@@ -1569,10 +1570,20 @@ describe('desktop local MCP credential handler', () => {
       name: 'Other',
       slug: 'other',
     });
-    const wrongTenantSession = await sessions.createSession({
+    const wrongTenant = {
       tenantId: anotherTenant.id as string,
       userId: owner.userId,
-      authMethod: 'password',
+      authMethod: 'password' as const,
+    };
+    await expect(sessions.createSession(wrongTenant)).rejects.toThrow(
+      'active membership',
+    );
+    // A historical bearer written around the guarded mint still cannot act.
+    const wrongTenantSession = await sessions.create({
+      ...wrongTenant,
+      id: randomUUID(),
+      status: SessionStatus.ACTIVE,
+      expiresAt: new Date(Date.now() + 60_000),
     });
     const cappedSession = await sessions.createSession({
       tenantId: owner.tenantId,

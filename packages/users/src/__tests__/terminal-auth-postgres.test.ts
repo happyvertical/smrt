@@ -6,6 +6,8 @@ import {
 } from '@happyvertical/smrt-vitest';
 import { afterEach, describe, expect, it } from 'vitest';
 import { UsersCliAuthRequestCollection } from '../collections/CliAuthRequestCollection.js';
+import { MembershipCollection } from '../collections/MembershipCollection.js';
+import { RoleCollection } from '../collections/RoleCollection.js';
 import { SessionCollection } from '../collections/SessionCollection.js';
 import { TenantCollection } from '../collections/TenantCollection.js';
 import { UserCollection } from '../collections/UserCollection.js';
@@ -26,6 +28,7 @@ describePostgres('TerminalAuthService on PostgreSQL', () => {
   let isolated: IsolatedTestDbResult | undefined;
   let userIds: string[] = [];
   let tenantIdForCleanup: string | undefined;
+  let roleIdForCleanup: string | undefined;
   let userCodeForCleanup: string | undefined;
 
   afterEach(async () => {
@@ -53,6 +56,10 @@ describePostgres('TerminalAuthService on PostgreSQL', () => {
             'DELETE FROM users_login_attempts WHERE updated_at < ?',
             new Date(Date.now() + 60_000).toISOString(),
           );
+          await isolated.baseDb.query(
+            'DELETE FROM memberships WHERE user_id = ?',
+            id,
+          );
           await isolated.baseDb.query('DELETE FROM users WHERE id = ?', id);
         }
         if (tenantIdForCleanup)
@@ -60,12 +67,18 @@ describePostgres('TerminalAuthService on PostgreSQL', () => {
             'DELETE FROM tenants WHERE id = ?',
             tenantIdForCleanup,
           );
+        if (roleIdForCleanup)
+          await isolated.baseDb.query(
+            'DELETE FROM roles WHERE id = ?',
+            roleIdForCleanup,
+          );
       }
     } finally {
       await isolated?.cleanup();
       isolated = undefined;
       userIds = [];
       tenantIdForCleanup = undefined;
+      roleIdForCleanup = undefined;
       userCodeForCleanup = undefined;
     }
   });
@@ -98,6 +111,8 @@ describePostgres('TerminalAuthService on PostgreSQL', () => {
         'User',
         'Tenant',
         'Session',
+        'Membership',
+        'Role',
         'UsersCliAuthApproveLimit',
         'UsersCliAuthRequest',
         'UsersLoginAttempt',
@@ -135,6 +150,15 @@ describePostgres('TerminalAuthService on PostgreSQL', () => {
     if (!userId || !tenantId) {
       throw new Error('Expected persisted terminal user and tenant.');
     }
+    const role = await (await RoleCollection.create(options)).create({
+      name: randomUUID(),
+    });
+    roleIdForCleanup = role.id as string;
+    await (await MembershipCollection.create(options)).create({
+      userId,
+      tenantId,
+      roleId: roleIdForCleanup,
+    });
     const started = await service.createRequest('https://example.com');
     userCodeForCleanup = started.userCode;
     const approvals = await Promise.all(

@@ -65,7 +65,10 @@ import type {
 import { MembershipCollection } from '../collections/MembershipCollection.js';
 import { UsersPasskeyChallengeCollection } from '../collections/PasskeyChallengeCollection.js';
 import { UsersPasskeyCredentialCollection } from '../collections/PasskeyCredentialCollection.js';
-import { SessionCollection } from '../collections/SessionCollection.js';
+import {
+  SessionCollection,
+  SessionMembershipError,
+} from '../collections/SessionCollection.js';
 import { UserCollection } from '../collections/UserCollection.js';
 import {
   PASSKEY_CHALLENGE_TTL_CEILING_SECONDS,
@@ -937,6 +940,8 @@ export class PasskeyCredentialService {
           .destroySession(mintedSessionId)
           .catch(() => undefined);
       }
+      if (error instanceof SessionMembershipError)
+        throw new PasskeyCredentialError();
       throw error;
     }
   }

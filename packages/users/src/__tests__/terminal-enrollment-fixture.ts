@@ -129,11 +129,17 @@ export async function exerciseDeviceEnrollment(
     otherTenantId,
     { authMethod: 'oidc' },
   );
-  const missingMembership = await sessions.createSession(
-    userId,
-    otherTenantId,
-    { authMethod: 'oidc' },
-  );
+  // An invalid historical bearer written around the mint boundary.
+  const missingMembership = (
+    await sessionRows.create({
+      id: randomUUID(),
+      userId,
+      tenantId: otherTenantId,
+      authMethod: 'oidc',
+      status: SessionStatus.ACTIVE,
+      expiresAt: new Date(Date.now() + 60_000),
+    })
+  ).id as string;
   const terminalBrowser = await sessions.createSession(userId, tenantId, {
     authMethod: 'terminal',
   });
