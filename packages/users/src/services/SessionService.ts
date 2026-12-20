@@ -89,6 +89,8 @@ export interface SessionContext {
   reauthenticatedAt?: Date | null;
   /** When the session ends unless renewed; `loadSessionContext` sets it. */
   expiresAt?: Date;
+  /** The stored sliding idle limit in seconds, or null when none is set. */
+  idleSeconds?: number | null;
   /** True for a session that does not expire (it can still be revoked). */
   neverExpires?: boolean;
 }
@@ -367,6 +369,7 @@ export class SessionService {
         permissionCeiling,
         reauthenticatedAt: current.getReauthenticatedAt(),
         expiresAt: current.expiresAt,
+        idleSeconds: current.getIdleSeconds(),
         neverExpires: current.isNeverExpiring(),
       };
     }
