@@ -220,6 +220,7 @@ it('offers the portable catalog alongside stock, activates a reviewed different 
     await selectTemplate(app, 'yoga-studio');
     const selected = await app.saved();
     expect(selected.cookbook.recipes).toContain('events.calendar');
+    expect(app.host().workbookImport).toBeDefined();
     const layout = async () => {
       const response = await app.request('/', undefined, true, async (event) =>
         Response.json(await app.host().load(event)),
@@ -232,6 +233,7 @@ it('offers the portable catalog alongside stock, activates a reviewed different 
     );
     await app.reopen();
     expect(await app.saved()).toEqual(selected);
+    expect(app.host().workbookImport).toBeDefined();
     expect((await layout()).enabledModels).toContain(
       '@happyvertical/smrt-events:Event',
     );

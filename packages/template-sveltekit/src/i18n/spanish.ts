@@ -96,6 +96,8 @@ export const spanishMessages = {
     'Configura tu aplicación local',
   'cookbook.fresh.title': '¿Qué te gustaría crear?',
   'cookbook.fresh.description':
+    'Cuéntale al asistente cómo trabajas para añadir tus primeras listas o elige una plantilla en Configuración.',
+  'cookbook.fresh.workbook_description':
     'Cuéntale al asistente cómo trabajas para añadir tus primeras listas o revisa la configuración de la aplicación desde un libro de Excel en Configuración.',
   'cookbook.onboarding.title': 'Bienvenido',
   'cookbook.onboarding.description':

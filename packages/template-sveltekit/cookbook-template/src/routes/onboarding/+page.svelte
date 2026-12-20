@@ -1,7 +1,8 @@
 <script lang="ts">
 import { goto } from '$app/navigation';
 import { AssistantApprovalCard, createAssistantHttpTransport } from '@happyvertical/smrt-chat/svelte';
-import { createOnboardingClient, type OnboardingAction, type OnboardingProposal, type OnboardingState } from '@happyvertical/smrt-svelte/onboarding';
+import { createConnectAiClient } from '@happyvertical/smrt-svelte/connect-ai';
+import { createOnboardingClient, FirstRunOnboarding, type OnboardingAction, type OnboardingProposal, type OnboardingState } from '@happyvertical/smrt-svelte/onboarding';
 import { Checkbox, FormGroup, Input, Select } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button, Card } from '@happyvertical/smrt-ui/ui';
@@ -12,6 +13,8 @@ import type { PageProps } from './$types';
 let { data }: PageProps = $props();
 const { t } = useI18n();
 const client = createOnboardingClient({ endpoint: '/api/onboarding' });
+const connectAi = createConnectAiClient({ endpoint: '/api/connect-ai' });
+const appName = $derived(data.productName ?? t(M['template_sveltekit.onboarding.app_name']));
 const approvalTransport = createAssistantHttpTransport({ endpoint: '/api/assistant' });
 let progress = $state<OnboardingState | null>(untrack(() => data.onboarding));
 let requestedUploadId = $state<string | null>(untrack(() => data.uploadId));
@@ -89,6 +92,11 @@ onMount(() => { heading?.focus(); return () => active.abort(); });
 
 <svelte:head><title>{t(M['cookbook.onboarding.title'])} {data.productName ?? t(M['template_sveltekit.onboarding.app_name'])}</title></svelte:head>
 
+{#if !data.workbookAvailable}
+  {#if data.onboarding}
+    <FirstRunOnboarding {client} {connectAi} {approvalTransport} initialState={data.onboarding} {appName} description={t(M['cookbook.onboarding.description'])} apiKeyHref="/settings/inference?returnTo=onboarding" oncomplete={() => goto('/', { invalidateAll: true })} />
+  {/if}
+{:else}
 <main class="setup" aria-busy={busy}>
   <Card padding="lg">
     {#if needsRestart}
@@ -199,6 +207,7 @@ onMount(() => { heading?.focus(); return () => active.abort(); });
     {/if}
   </Card>
 </main>
+{/if}
 
 <style>
   .setup { width: min(100%, 58rem); margin-inline: auto; padding: var(--smrt-spacing-4); box-sizing: border-box; }

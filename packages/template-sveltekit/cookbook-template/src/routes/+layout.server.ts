@@ -6,14 +6,16 @@ import type { LayoutServerLoad } from './$types';
 
 export const load: LayoutServerLoad = async (event) => {
   const data = await host.load(event);
+  const workbookAvailable = !!host.workbookImport;
   if (
     data.onboarding &&
     !data.onboarding.completed &&
-    !['/onboarding', '/settings/inference', '/workbook'].includes(event.url.pathname)
+    !['/onboarding', '/settings/inference', ...(workbookAvailable ? ['/workbook'] : [])].includes(event.url.pathname)
   )
     redirect(303, '/onboarding');
   return {
     ...data,
+    workbookAvailable,
     ...await loadLanguageState(event),
     qaAvailable: await host.qaAvailable(event),
     desktopSupportMenu: process.env.SMRT_DESKTOP_SUPPORT_MENU === '1',

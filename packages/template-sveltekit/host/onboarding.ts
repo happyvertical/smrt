@@ -158,6 +158,24 @@ export async function createCookbookOnboarding(options: {
         preview: null,
       });
     }
+    // A host without workbook capability must resume ordinary template setup.
+    // Keep any already-issued approval visible until it settles.
+    if (
+      !options.workbookSource &&
+      saved.step === 'template' &&
+      saved.composition &&
+      (!saved.approvalId ||
+        (approval && ['denied', 'failed', 'expired'].includes(approval.status)))
+    ) {
+      saved = await save(actor, saved, {
+        ...saved,
+        composition: undefined,
+        selected: null,
+        approvalId: null,
+        preview: null,
+        signature: undefined,
+      });
+    }
     let templates: OnboardingTemplate[] = [];
     if (saved.step === 'template' && !saved.composition) {
       try {
@@ -181,7 +199,7 @@ export async function createCookbookOnboarding(options: {
       approvalId: saved.approvalId,
       revision: saved.revision,
       preview: saved.preview,
-      approval,
+      approval: saved.approvalId ? approval : null,
       templates,
       proposal: saved.composition
         ? {
@@ -273,6 +291,11 @@ export async function createCookbookOnboarding(options: {
         (!held || ['pending', 'approved', 'executing'].includes(held.status));
       if (body.revision !== saved.revision)
         return json({ code: 'conflict' }, 409);
+      if (
+        ['propose', 'blank', 'edit'].includes(body.action) &&
+        !options.workbookSource
+      )
+        return json({ code: 'workbook_unavailable' }, 404);
       const next = { ...saved };
       switch (body.action) {
         case 'propose':
@@ -385,7 +408,8 @@ export async function createCookbookOnboarding(options: {
             return json({ code: 'invalid_step' }, 409);
           if (
             saved.composition &&
-            (body.id !== saved.composition.proposal.id ||
+            (!options.workbookSource ||
+              body.id !== saved.composition.proposal.id ||
               !sourceCurrent(actor, saved.composition))
           )
             return json({ code: 'source_unavailable' }, 409);
@@ -408,7 +432,11 @@ export async function createCookbookOnboarding(options: {
         case 'apply': {
           if (saved.step !== 'template' || !saved.preview || saved.approvalId)
             return json({ code: 'invalid_step' }, 409);
-          if (saved.composition && !sourceCurrent(actor, saved.composition))
+          if (
+            saved.composition &&
+            (!options.workbookSource ||
+              !sourceCurrent(actor, saved.composition))
+          )
             return json({ code: 'source_unavailable' }, 409);
           // Refresh process-local preview receipts after a restart, but only for exactly the reviewed diff/revision.
           const preview = await options.invoke(actor, 'cookbook.apply', {

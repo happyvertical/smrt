@@ -7,12 +7,18 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'cookbook.fresh.description',
       locale: 'en',
       template:
-        'Tell your assistant about your work to add your first lists, or review app setup from a workbook in Settings.',
+        'Tell your assistant about your work to add your first lists, or choose a template in Settings.',
     },
     {
       key: 'cookbook.fresh.title',
       locale: 'en',
       template: 'What would you like to build?',
+    },
+    {
+      key: 'cookbook.fresh.workbook_description',
+      locale: 'en',
+      template:
+        'Tell your assistant about your work to add your first lists, or review app setup from a workbook in Settings.',
     },
     {
       key: 'cookbook.onboarding.description',

@@ -4,8 +4,13 @@ import { expect, it, vi } from 'vitest';
 import OnboardingPage from '../../cookbook-template/src/routes/onboarding/+page.svelte';
 
 const { change } = vi.hoisted(() => ({ change: vi.fn() }));
-vi.mock('@happyvertical/smrt-svelte/onboarding', () => ({
+vi.mock('@happyvertical/smrt-svelte/onboarding', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@happyvertical/smrt-svelte/onboarding')>(),
   createOnboardingClient: () => ({ change, state: vi.fn() }),
+}));
+vi.mock('@happyvertical/smrt-svelte/connect-ai', async (importOriginal) => ({
+  ...await importOriginal<typeof import('@happyvertical/smrt-svelte/connect-ai')>(),
+  createConnectAiClient: () => ({ state: vi.fn(async () => ({ engine: null, configured: false, tools: [], chatgpt: { signedIn: false, signingIn: false }, apiReady: false, hosted: true })) }),
 }));
 
 const start: OnboardingState = {
@@ -25,11 +30,11 @@ const proposal: OnboardingState = {
   },
 };
 
-function render(state: OnboardingState) {
+function render(state: OnboardingState, workbookAvailable = true) {
   const target = document.createElement('div');
   document.body.append(target);
   const page = mount(OnboardingPage, { target, props: { data: {
-    onboarding: state, workbookAvailable: true, uploadId: state.proposal?.uploadId ?? null,
+    onboarding: state, workbookAvailable, uploadId: state.proposal?.uploadId ?? null,
     filename: state.proposal ? 'example.xlsx' : null,
     expired: false, returnToWorkbook: null,
   } } });
@@ -45,6 +50,41 @@ it('opens workbook selection with a single blank escape and no template/provider
     expect([...target.querySelectorAll('button')].filter((item) => item.textContent?.trim() === 'Start blank')).toHaveLength(1);
     expect(target.textContent).not.toContain('Stock market starter');
     expect(target.textContent).not.toContain('Connect AI');
+  } finally { await unmount(page); target.remove(); }
+});
+
+it('keeps the real generic initial and restart template wizard without workbook capability', async () => {
+  const { target, page } = render(start, false);
+  try {
+    await tick();
+    expect(target.querySelector('[data-smrt-component="FirstRunOnboarding"]')).toBeTruthy();
+    expect(target.querySelector('input[type=file]')).toBeNull();
+    const startButton = [...target.querySelectorAll('button')].find((item) => item.textContent?.trim() === 'Get started')!;
+    change.mockResolvedValueOnce({ ...start, step: 'ai' });
+    startButton.click();
+    await vi.waitFor(() => expect(target.textContent).toContain('Skip for now'));
+    change.mockResolvedValueOnce({ ...start, step: 'template' });
+    [...target.querySelectorAll('button')].find((item) => item.textContent?.trim() === 'Skip for now')!.click();
+    await vi.waitFor(() => expect(target.textContent).toContain('Stock market starter'));
+    expect(target.textContent).not.toContain('Start blank');
+    expect(change.mock.calls.map(([action]) => action.action)).toEqual(['welcome', 'skip']);
+  } finally { await unmount(page); target.remove(); change.mockReset(); }
+  const rerun = render({ ...start, step: 'template', completed: true, rerunning: true }, false);
+  try {
+    await tick();
+    expect(rerun.target.textContent).toContain('Stock market starter');
+    expect(rerun.target.textContent).toContain('Keep my current app');
+    expect(rerun.target.querySelector('input[type=file]')).toBeNull();
+  } finally { await unmount(rerun.page); rerun.target.remove(); }
+});
+
+it('keeps the native workbook path on setup restart before choosing a new composition', async () => {
+  const { target, page } = render({ ...start, step: 'template', completed: true, rerunning: true });
+  try {
+    await tick();
+    expect(target.querySelector('input[type=file]')).toBeTruthy();
+    expect(target.textContent).toContain('Start blank');
+    expect(target.textContent).not.toContain('Stock market starter');
   } finally { await unmount(page); target.remove(); }
 });
 

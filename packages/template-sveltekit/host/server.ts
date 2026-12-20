@@ -1003,11 +1003,18 @@ export function createCookbookHost(options: CookbookHostOptions) {
           db,
           catalog: app.catalog,
           compositionIdentity: app.compositionIdentity,
-          workbookSource: (actor, uploadId) =>
-            workbookImport?.compositionSource(
-              { tenantId: actor.tenantId, actorId: actor.userId },
-              uploadId,
-            ) ?? null,
+          ...(workbookImport
+            ? {
+                workbookSource: (
+                  actor: { tenantId: string; userId: string },
+                  uploadId: string,
+                ) =>
+                  workbookImport.compositionSource(
+                    { tenantId: actor.tenantId, actorId: actor.userId },
+                    uploadId,
+                  ),
+              }
+            : {}),
           authorize: async (event) => {
             const p = resolveAssistantPrincipalFromLocals(event.locals);
             return p && (await isOwner(p.tenantId, p.userId))

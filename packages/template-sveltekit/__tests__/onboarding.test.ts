@@ -97,6 +97,33 @@ describe('durable owner first run', () => {
     expect(saved.step).toBe('done');
     expect(saved.proposal?.recipes).toEqual([]);
   });
+  it('preserves template setup when the host has no workbook capability', async () => {
+    const revision = saved.revision;
+    for (const action of ['propose', 'blank', 'edit']) {
+      const response = await change(action, action === 'propose' ? { uploadId: 'source' } : action === 'edit' ? { recipeIds: [] } : {});
+      expect(response.status).toBe(404);
+    }
+    await read(); expect(saved.revision).toBe(revision);
+    expect(saved.proposal).toBeNull();
+    await change('welcome'); await change('skip');
+    expect(saved.templates.map(({id}) => id)).toEqual(['yoga-studio']);
+    await change('preview', { id: 'yoga-studio' }); await change('apply');
+    approval = 'succeeded'; await read();
+    await change('restart'); expect(saved.rerunning).toBe(true);
+    expect(saved.templates.map(({id}) => id)).toEqual(['yoga-studio']);
+    await change('preview', { id: 'yoga-studio' }); await change('cancel');
+    expect(saved.step).toBe('done');
+  });
+  it('resumes templates if a previously enabled workbook capability disappears before approval', async () => {
+    mount = await createCookbookOnboarding({ ...options, workbookSource: () => null }); await read();
+    expect((await change('blank')).status).toBe(200);
+    expect(saved.proposal).toBeTruthy();
+    mount = await createCookbookOnboarding(options); await read();
+    expect(saved.proposal).toBeNull();
+    expect(saved.preview).toBeNull();
+    expect(saved.templates.map(({id}) => id)).toEqual(['yoga-studio']);
+    expect((await change('preview', { id: 'yoga-studio' })).status).toBe(200);
+  });
   it('rejects concurrent apply and stale replay before creating a second approval', async () => {
     await change('welcome'); await change('skip'); await change('preview', { id: 'yoga-studio' });
     const invoke = vi.mocked(options.invoke);
