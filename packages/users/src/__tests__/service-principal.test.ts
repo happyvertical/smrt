@@ -85,26 +85,18 @@ describe('ServicePrincipalService (#5245)', () => {
   };
   /**
    * A session row for `userId` written around createSession(), as raw SQL
-   * would: mint one for a throwaway person, then repoint it.
+   * would, to preserve coverage of load-time checks on historical rows.
    */
   const plantSession = async (userId: string, parentSessionId?: string) => {
-    const carrier = await (await UserCollection.create({ db })).create({
-      email: `${randomUUID()}@example.com`,
-      status: UserStatus.ACTIVE,
-    });
-    const session = await (
-      await SessionCollection.create({ db })
-    ).createSession({
-      userId: carrier.id as string,
+    const session = await (await SessionCollection.create({ db })).create({
+      id: randomUUID(),
+      userId,
       tenantId,
       authMethod: 'oidc',
+      status: SessionStatus.ACTIVE,
+      expiresAt: new Date(Date.now() + 60_000),
       parentSessionId: parentSessionId ?? null,
     });
-    await db.query(
-      'UPDATE sessions SET user_id = ? WHERE id = ?',
-      userId,
-      session.id,
-    );
     return session.id as string;
   };
   const person = async () => {
@@ -712,7 +704,8 @@ describe('ServicePrincipalService (#5245)', () => {
       'utf8',
     );
     // The only generic create in the collection is the guarded mint.
-    expect(collection.match(/\bthis\.create\(/g)).toHaveLength(1);
+    expect(collection.match(/\bthis\.createUnsaved\(/g)).toHaveLength(1);
+    expect(collection.match(/\bthis\.create\(/g)).toBeNull();
     expect(collection).toMatch(
       /async createSession\([^)]*\)[^{]*\{\s*if \(await this\.isSessionlessPrincipal\(options\.userId\)\)/,
     );

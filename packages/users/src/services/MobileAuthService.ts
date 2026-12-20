@@ -48,6 +48,7 @@ import type {
 } from '@happyvertical/smrt-mobile-contract';
 import { MembershipCollection } from '../collections/MembershipCollection.js';
 import { RoleCollection } from '../collections/RoleCollection.js';
+import { SessionMembershipError } from '../collections/SessionCollection.js';
 import { TenantCollection } from '../collections/TenantCollection.js';
 import {
   type OidcClaims,
@@ -924,10 +925,8 @@ export class MobileAuthService {
       tenants,
     );
 
-    const sessionId = await this.sessionService.createSession(
-      resolved.id,
-      tenantId ?? undefined,
-      {
+    const sessionId = await this.sessionService
+      .createSession(resolved.id, tenantId ?? undefined, {
         ttl: this.sessionTtl,
         userAgent: meta.userAgent,
         ipAddress: meta.ipAddress,
@@ -941,8 +940,16 @@ export class MobileAuthService {
           oidcIssuer: claims.iss.slice(0, MAX_STORED_CLAIM_LENGTH),
           oidcSubject: claims.sub.slice(0, MAX_STORED_CLAIM_LENGTH),
         },
-      },
-    );
+      })
+      .catch((error) => {
+        if (error instanceof SessionMembershipError)
+          throw new MobileAuthError(
+            403,
+            'signin_not_permitted',
+            'This account is not permitted to sign in.',
+          );
+        throw error;
+      });
 
     const email = resolved.email ?? claims.email ?? '';
     return {

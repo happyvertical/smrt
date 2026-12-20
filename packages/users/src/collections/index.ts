@@ -78,6 +78,7 @@ export {
 export {
   type CreateSessionOptions,
   SessionCollection,
+  SessionMembershipError,
 } from './SessionCollection.js';
 export {
   type CreateChildTenantOptions,

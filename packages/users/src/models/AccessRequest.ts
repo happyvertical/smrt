@@ -42,8 +42,16 @@ export interface AccessRequestOptions {
   decidedAt?: Date | null;
   decidedBy?: string | null;
   resultingUserId?: string | null;
+  graduationReceipt?: string | null;
   tenantHint?: string | null;
   [key: string]: unknown;
+}
+
+/** Server-owned identity of a completed keyed graduation. */
+interface AccessRequestGraduationReceipt {
+  key: string;
+  tenantId: string | null;
+  membershipId: string | null;
 }
 
 /**
@@ -149,6 +157,10 @@ export class AccessRequest extends SmrtObject {
   @field({ nullable: true })
   resultingUserId: string | null = null;
 
+  /** Server-owned, persisted idempotency key and graduation result identifiers. */
+  @field({ nullable: true })
+  graduationReceipt: string | null = null;
+
   /**
    * Optional JSON hint about the org/tenant the requester wants, stored as a
    * JSON string (null when absent). Advisory only — the operator decides the
@@ -173,6 +185,8 @@ export class AccessRequest extends SmrtObject {
     if (options.decidedBy !== undefined) this.decidedBy = options.decidedBy;
     if (options.resultingUserId !== undefined)
       this.resultingUserId = options.resultingUserId;
+    if (options.graduationReceipt !== undefined)
+      this.graduationReceipt = options.graduationReceipt;
     if (options.tenantHint !== undefined) this.tenantHint = options.tenantHint;
   }
 
@@ -196,6 +210,33 @@ export class AccessRequest extends SmrtObject {
    */
   setRequestContext(value: Record<string, unknown>): void {
     this.requestContext = JSON.stringify(value ?? {});
+  }
+
+  /** Parse the server-owned receipt, failing closed on missing or malformed data. */
+  getGraduationReceipt(): AccessRequestGraduationReceipt | null {
+    try {
+      const receipt = JSON.parse(this.graduationReceipt ?? 'null');
+      if (
+        !receipt ||
+        typeof receipt.key !== 'string' ||
+        !receipt.key ||
+        (receipt.tenantId !== null &&
+          (typeof receipt.tenantId !== 'string' || !receipt.tenantId)) ||
+        (receipt.membershipId !== null &&
+          (typeof receipt.membershipId !== 'string' ||
+            !receipt.membershipId)) ||
+        (receipt.tenantId === null) !== (receipt.membershipId === null)
+      )
+        return null;
+      return receipt;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Persist the identity of a completed keyed graduation. */
+  setGraduationReceipt(receipt: AccessRequestGraduationReceipt): void {
+    this.graduationReceipt = JSON.stringify(receipt);
   }
 
   /**

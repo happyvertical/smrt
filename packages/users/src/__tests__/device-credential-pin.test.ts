@@ -3,6 +3,7 @@
  * SessionService that it relies on.
  */
 
+import { randomUUID } from 'node:crypto';
 import { existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -291,6 +292,13 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
   });
 
   it('never widens tenant scope: the person must belong to the device tenant', async () => {
+    const memberships = await MembershipCollection.create(options);
+    const own = await memberships.findByUserAndTenant(deviceUserId, tenantId);
+    await memberships.create({
+      userId: deviceUserId,
+      tenantId: otherTenantId,
+      roleId: own?.roleId,
+    });
     const otherDevice = await sessions.createSession({
       userId: deviceUserId,
       tenantId: otherTenantId,
@@ -997,12 +1005,23 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
       });
       await elsewhere.save();
 
-      // The public mint API accepts both fields; the load must not.
-      const crossTenant = await sessionService.createSession(
-        welderId,
-        otherTenantId,
-        { authMethod: 'pin', parentSessionId: deviceToken },
-      );
+      await expect(
+        sessionService.createSession(welderId, otherTenantId, {
+          authMethod: 'pin',
+          parentSessionId: deviceToken,
+        }),
+      ).rejects.toThrow('active membership');
+      // A malformed historical row written around the public mint must also fail to load.
+      const crossTenant = (
+        await sessions.create({
+          id: randomUUID(),
+          userId: welderId,
+          tenantId: otherTenantId,
+          authMethod: 'pin',
+          parentSessionId: deviceToken,
+          expiresAt: new Date(Date.now() + 60_000),
+        })
+      ).id as string;
       expect(await sessionService.loadSessionContext(crossTenant)).toBeNull();
 
       const sameTenant = await sessionService.createSession(
@@ -1388,10 +1407,22 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
 
       // Layers do not nest: a session on a layered parent never loads.
       const person = await signIn(service, welderId);
-      const nested = await sessionService.createSession(foremanId, tenantId, {
-        authMethod: 'pin',
-        parentSessionId: person.sessionId,
-      });
+      await expect(
+        sessionService.createSession(foremanId, tenantId, {
+          authMethod: 'pin',
+          parentSessionId: person.sessionId,
+        }),
+      ).rejects.toThrow('active membership');
+      const nested = (
+        await sessions.create({
+          id: randomUUID(),
+          userId: foremanId,
+          tenantId,
+          authMethod: 'pin',
+          parentSessionId: person.sessionId,
+          expiresAt: new Date(Date.now() + 60_000),
+        })
+      ).id as string;
       expect(await sessionService.loadSessionContext(nested)).toBeNull();
     });
 
