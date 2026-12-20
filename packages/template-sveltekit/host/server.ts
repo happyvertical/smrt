@@ -151,6 +151,10 @@ import {
   createCompositionAdmission,
   projectCookbookCollections,
 } from './composition-admission.js';
+import {
+  hostCompositionIdentity,
+  hostCookbookLibrary,
+} from './cookbook-library.js';
 import { createCookbookLocalSelection } from './local-inference.js';
 import {
   createNativeCookbookRecipes,
@@ -261,6 +265,8 @@ export interface CookbookHostOptions {
   app?: {
     cookbook: Cookbook;
     catalog: CookbookToolOptions['catalog'];
+    /** Exact compiled provider and profile fingerprint for template reviews. */
+    compositionIdentity?: string;
     /** Compiled provider models for an explicit production composition. */
     hostedModels?: readonly string[];
   };
@@ -297,6 +303,9 @@ async function readHostApp(
     (await (async () => {
       const manifests = await readInstalledManifests(root);
       const catalog = catalogFromManifests(manifests, true);
+      const packageJson = JSON.parse(
+        await readFile(join(root, 'package.json'), 'utf8'),
+      );
       const checked = validateCookbook(
         JSON.parse(await readFile(join(root, 'smrt.cookbook.json'), 'utf8')),
         { recipes: catalog.recipes.map((r) => r.id) },
@@ -305,8 +314,16 @@ async function readHostApp(
       // The catalog keeps search/help while dropping full model declarations.
       return {
         cookbook: checked.cookbook,
+        compositionIdentity: hostCompositionIdentity(
+          manifests,
+          packageJson.smrtNativeProfile,
+        ),
         catalog: {
           ...catalog,
+          cookbooks: hostCookbookLibrary(
+            packageJson.smrtNativeProfile,
+            checked.cookbook,
+          ),
           recipes: catalog.recipes.map((r) => ({
             ...r,
             requires: r.requires ?? [],
@@ -882,6 +899,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
           c.tenantId ? editors.get(c.tenantId) : undefined,
       },
       catalog: app.catalog,
+      compositionIdentity: app.compositionIdentity,
       engineFor: state.engineFor,
       isOwner: (c) => isOwner(c.tenantId, c.userId),
       can: async (c, slug) => (await livePermissions(c)).has(slug),
@@ -965,6 +983,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
       ? await createCookbookOnboarding({
           db,
           catalog: app.catalog,
+          compositionIdentity: app.compositionIdentity,
           authorize: async (event) => {
             const p = resolveAssistantPrincipalFromLocals(event.locals);
             return p && (await isOwner(p.tenantId, p.userId))
@@ -1004,6 +1023,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
                   ...actor,
                   surface: 'mcp',
                   initialSetup,
+                  requireTemplatePreview: true,
                 }),
             );
           },

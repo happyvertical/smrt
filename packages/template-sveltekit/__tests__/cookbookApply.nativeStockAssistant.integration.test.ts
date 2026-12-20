@@ -6,6 +6,7 @@ import {
   InventoryLocationCollection,
   StockRecipe,
 } from '@happyvertical/smrt-inventory';
+import type { OnboardingState } from '@happyvertical/smrt-svelte/onboarding';
 import {
   disableTenancy,
   enableTenancy,
@@ -57,6 +58,75 @@ afterAll(async () => {
   disableTenancy();
   await rm(root, { recursive: true, force: true });
 });
+
+it('offers the portable catalog alongside stock, activates a reviewed different cookbook, and persists it through restart', async () => {
+  const app = await application(join(root, 'general-catalog'), fixtureData);
+  try {
+    const path = '/api/onboarding';
+    let state = await app.dataOf<OnboardingState>(path);
+    state = await app.dataOf(path, {
+      action: 'welcome',
+      revision: state.revision,
+    });
+    state = await app.dataOf(path, {
+      action: 'skip',
+      revision: state.revision,
+    });
+    expect(state.templates).toHaveLength(18);
+    for (const id of [
+      'fresh',
+      'stock-market',
+      'bakery',
+      'mechanic',
+      'welder',
+      'yoga-studio',
+    ]) {
+      expect(
+        state.templates.find((template) => template.id === id)?.missing,
+      ).toEqual([]);
+    }
+    expect(
+      state.templates.find((template) => template.id === 'agency')?.missing,
+    ).toContain('projects.tracker');
+    const before = await app.saved();
+    expect(
+      (
+        await app.request(path, {
+          action: 'preview',
+          id: 'agency',
+          revision: state.revision,
+        })
+      ).ok,
+    ).toBe(false);
+    expect(await app.saved()).toEqual(before);
+    await selectTemplate(app, 'yoga-studio');
+    const selected = await app.saved();
+    expect(selected.cookbook.recipes).toContain('events.calendar');
+    const layout = async () => {
+      const response = await app.request('/', undefined, true, async (event) =>
+        Response.json(await app.host().load(event)),
+      );
+      expect(response.ok).toBe(true);
+      return (await response.json()) as { enabledModels: string[] };
+    };
+    expect((await layout()).enabledModels).toContain(
+      '@happyvertical/smrt-events:Event',
+    );
+    await app.reopen();
+    expect(await app.saved()).toEqual(selected);
+    expect((await layout()).enabledModels).toContain(
+      '@happyvertical/smrt-events:Event',
+    );
+    await selectTemplate(app, templateId);
+    expect((await app.saved()).cookbook.recipes).toContain(
+      'commerce.market-stock',
+    );
+    expect(app.surface()?.stockLevels).toBeTypeOf('function');
+  } finally {
+    await app.close();
+    disableTenancy();
+  }
+}, 120000);
 
 interface Stocked {
   skus: Record<string, string>;

@@ -43,6 +43,7 @@ type Saved = OnboardingProgress & {
 export async function createCookbookOnboarding(options: {
   db: DatabaseInterface;
   catalog: EngineCatalog;
+  compositionIdentity?: string;
   authorize(event: { locals: unknown }): Promise<Actor | null>;
   invoke(
     actor: Actor,
@@ -53,6 +54,12 @@ export async function createCookbookOnboarding(options: {
   approval(actor: Actor, id: string): Promise<AssistantApprovalView | null>;
 }) {
   const { db } = options;
+  const reviewSignature = (id: string, diff: unknown) =>
+    hash({ id, diff, compositionIdentity: options.compositionIdentity });
+  // The local runtime holds a single writer lease. Reserve each owner's
+  // transition before calling the cookbook service, whose durable mutation
+  // and approval run in their own transaction.
+  const pendingTransitions = new Set<string>();
   await db.query(
     `CREATE TABLE IF NOT EXISTS ${TABLE} (tenant_id TEXT NOT NULL, user_id TEXT NOT NULL, revision TEXT NOT NULL, state TEXT NOT NULL, PRIMARY KEY (tenant_id, user_id))`,
   );
@@ -155,6 +162,7 @@ export async function createCookbookOnboarding(options: {
     if (!actor) return json({ code: 'not_allowed' }, 403);
     if (!['GET', 'POST'].includes(event.request.method))
       return json({ code: 'method_not_allowed' }, 405);
+    let transitionKey: string | undefined;
     try {
       if (event.request.method === 'GET')
         return json(await project(actor, await read(actor)));
@@ -202,6 +210,10 @@ export async function createCookbookOnboarding(options: {
         typeof body.revision !== 'string'
       )
         return json({ code: 'invalid_request' }, 400);
+      const key = JSON.stringify([actor.tenantId, actor.userId]);
+      if (pendingTransitions.has(key)) return json({ code: 'conflict' }, 409);
+      pendingTransitions.add(key);
+      transitionKey = key;
       const saved = await read(actor);
       const held = saved.approvalId
         ? await options.approval(actor, saved.approvalId)
@@ -273,7 +285,7 @@ export async function createCookbookOnboarding(options: {
             before: lists(diff.before),
             after: lists(diff.after),
           };
-          next.signature = hash(diff);
+          next.signature = reviewSignature(body.id, diff);
           break;
         }
         case 'apply': {
@@ -284,7 +296,8 @@ export async function createCookbookOnboarding(options: {
             id: saved.preview.id,
           });
           if (
-            hash(preview.diff) !== saved.signature ||
+            reviewSignature(saved.preview.id, preview.diff) !==
+              saved.signature ||
             preview.revision !== saved.preview.revision
           )
             return json({ code: 'preview_changed' }, 409);
@@ -324,6 +337,8 @@ export async function createCookbookOnboarding(options: {
       )
         return json({ code: 'not_allowed' }, 403);
       return json({ code: 'onboarding_failed' }, 503);
+    } finally {
+      if (transitionKey) pendingTransitions.delete(transitionKey);
     }
   }
   return {

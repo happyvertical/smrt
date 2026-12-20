@@ -59,6 +59,8 @@ export interface CookbookToolContext {
   profileId?: string | null;
   /** Trusted human first-run route, derived from durable server state; never tool arguments. */
   initialSetup?: boolean;
+  /** Trusted host onboarding always reviews a template before applying it. */
+  requireTemplatePreview?: boolean;
 }
 export interface CookbookToolDefinition {
   name: CookbookToolName;
@@ -133,6 +135,8 @@ export interface CookbookToolAudit {
   summary: string;
 }
 export interface CookbookToolOptions {
+  /** Fingerprint of the compiled provider manifests and host runtime profile. */
+  compositionIdentity?: string;
   /** Tenant-bound editor; its awaited publisher updates engineFor and the host web definitions. */
   modelEditorFor?(
     context: CookbookToolContext,
@@ -432,6 +436,7 @@ export function createCookbookToolService(options: CookbookToolOptions) {
     revision: number;
     template: string;
     document: string;
+    compositionIdentity?: string;
     expires: number;
   };
   const previews = new Map<string, Preview>();
@@ -1075,6 +1080,8 @@ export function createCookbookToolService(options: CookbookToolOptions) {
         // A preview or pending decision is an intention, never a success claim.
         summary = `Use ${template.name}.`;
         const requiresPreview =
+          context.requireTemplatePreview === true ||
+          typeof args.previewToken === 'string' ||
           (await options.previewBeforeApply?.(context)) !== false;
         if (!context.workflowAction && args.apply !== true && requiresPreview) {
           for (const [key, value] of previews)
@@ -1088,6 +1095,7 @@ export function createCookbookToolService(options: CookbookToolOptions) {
             revision: before.revision,
             template: template.id,
             document: digest(canonical(staged.cookbook())),
+            compositionIdentity: options.compositionIdentity,
             expires: Date.now() + 15 * 60_000,
           });
           return read({
@@ -1150,6 +1158,7 @@ export function createCookbookToolService(options: CookbookToolOptions) {
             preview.revision !== before.revision ||
             args.expectedRevision !== before.revision ||
             preview.template !== template.id ||
+            preview.compositionIdentity !== options.compositionIdentity ||
             preview.document !== digest(canonical(staged.cookbook())))
         )
           fail('conflict', 'Preview this template again before applying it.');
@@ -1238,6 +1247,9 @@ export function createCookbookToolService(options: CookbookToolOptions) {
         after: digest(staged.state()),
         ...(name === 'cookbook.apply'
           ? {
+              ...(options.compositionIdentity
+                ? { compositionIdentity: options.compositionIdentity }
+                : {}),
               preview: context.workflowAction
                 ? { before: before.cookbook, after: staged.cookbook() }
                 : previews.get(String(args.previewToken)),
@@ -1384,6 +1396,8 @@ export function createCookbookToolService(options: CookbookToolOptions) {
             true,
             result,
           );
+        if (name === 'cookbook.apply' && typeof args.previewToken === 'string')
+          previews.delete(args.previewToken);
         return result;
       } catch (error) {
         if (

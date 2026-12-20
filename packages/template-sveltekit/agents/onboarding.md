@@ -47,7 +47,11 @@ bounded JSON POST accepts only known actions and a current revision. Owner
 membership is checked on every call; cookbook tool permissions are rechecked by
 the canonical tool service. Preview labels come from the engine snapshot, including
 layout overrides/hidden items. Apply regenerates the process-local preview token
-and checks the original diff fingerprint/revision before applying. Unfinished first run counts the current cookbook list collections
+and checks the original template ID, diff fingerprint, compiled provider and
+native profile identity, and revision before applying. The trusted onboarding
+route always requires the explicit preview, even when the assistant's preview
+preference is disabled. Durable template approvals carry the same compiled
+provider identity. Unfinished first run counts the current cookbook list collections
 through the tenant-scoped public collection API. With no rows, the explicit Use
 confirmation applies directly; technical owner identity is not a person-facing
 list. Populated apps and Settings restarts request a durable owner approval. Approval decisions use chat's existing route/continuation. A
@@ -63,6 +67,8 @@ are reviewed through the canonical preview, with owner approval for replacement.
 | Welcome/AI advance | Engine first; explicit skip | Wrong step, unknown action rejected | Authenticated local owner | SQLite scoped CAS | Node 26 / HTTP | Component + host / package test |
 | Resume/complete | Recreate helper at each step; done stays done | Stale revision cannot overwrite progress | Owner and tenant identity | One UPDATE CAS; failed action saves nothing | SQLite / Fetch | Host / template test |
 | Preview/apply | Cookbook labels, durable hold, success after restart | Changed preview, apply failure, denied hold retry | Live owner/tool permission | Core CAS/audit + runtime approval continuation | SQLite / cookbook tools | Host + core / package test |
+| Runtime template catalog | Fresh, stock and all 16 planner documents; Yoga activates Events and survives restart | Missing provider, stale profile/closure, concurrent apply or replay | Live owner, tenant-bound review and approval | Per-owner local transition reservation + core cookbook/editor CAS and approval ledger | Local SQLite, generated native profile | `pnpm --filter @happyvertical/smrt-template-sveltekit exec vitest run __tests__/cookbookLibrary.test.ts __tests__/onboarding.test.ts` and `pnpm --filter @happyvertical/smrt-template-sveltekit exec vitest run -c vitest.integration.config.ts __tests__/cookbookApply.nativeStockAssistant.integration.test.ts` |
+| Trusted template preview | Explicit review when assistant preview preference is off, approved hold with unchanged provider identity | Missing review, expired/stale receipt, changed provider identity and foreign principal | Trusted onboarding marker plus owner session and tool checks | Cookbook tool receipt, approval ledger, core CAS | In-process SQLite | `pnpm --filter @happyvertical/smrt-core exec vitest run src/cookbook/tools.test.ts` |
 | Transport security | Same-origin owner | Anonymous, other tenant/non-owner, foreign origin, malformed/oversized body | Session bound, no body identity | No mutation on refusal | Local SQLite only | Host / template test |
 | Accessible UI | Keyboard focus, labelled buttons, axe; phone wrapping | Retry remains on step | Browser owner | No SQL in component | jsdom / fake clients | Component / Svelte test |
 | Working app | Yoga sections, named customer, stub assistant reads | No-engine inline prompt | Auto-claimed local owner | Product SQLite and generated REST | adapter-node / stub model | Product first-run smoke |

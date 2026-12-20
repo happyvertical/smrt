@@ -33,7 +33,7 @@ async function change(action: string, extra = {}) {
 beforeEach(async () => {
   db = await getTestDatabase(); actor = { tenantId: randomUUID(), userId: randomUUID() }; approval = 'pending'; changed = false; fail = false;
   options = { db, catalog, authorize: async e => (e.locals as { user: string }).user === 'owner' ? actor : null,
-    invoke: vi.fn(async (_actor, name, args) => {
+    invoke: vi.fn<typeof options.invoke>(async (_actor, name, args) => {
       if (name === 'cookbook.listTemplates') return { status: 'ok', summary: '', templates: [{ id: 'yoga-studio', name: 'Yoga Studio', description: 'Classes', lists: ['Our customers'], missing: [] }] };
       if (args.id !== 'yoga-studio') throw new Error('Unknown template');
       if (fail) throw new Error('private database failure');
@@ -44,9 +44,43 @@ beforeEach(async () => {
   };
   mount = await createCookbookOnboarding(options); await read();
 });
-afterEach(async () => { await db.close(); });
+afterEach(async () => { await db.close?.(); });
 
 describe('durable owner first run', () => {
+  it('rejects concurrent apply and stale replay before creating a second approval', async () => {
+    await change('welcome'); await change('skip'); await change('preview', { id: 'yoga-studio' });
+    const invoke = vi.mocked(options.invoke);
+    const original = invoke.getMockImplementation()!;
+    let entered!: () => void; let release!: () => void;
+    const started = new Promise<void>((resolve) => { entered = resolve; });
+    const blocked = new Promise<void>((resolve) => { release = resolve; });
+    invoke.mockImplementation(async (...args) => {
+      if (args[2].apply) { entered(); await blocked; }
+      return original(...args);
+    });
+    const request = { action: 'apply', revision: saved.revision };
+    const first = mount.handle(event(request));
+    await started;
+    try {
+      expect((await mount.handle(event(request))).status).toBe(409);
+    } finally {
+      release();
+    }
+    expect((await first).status).toBe(200);
+    expect((await mount.handle(event(request))).status).toBe(409);
+    expect(invoke.mock.calls.filter(([, , args]) => args.apply)).toHaveLength(1);
+  });
+  it('requires a fresh owner review when the compiled provider or profile changes across restart', async () => {
+    mount = await createCookbookOnboarding({ ...options, compositionIdentity: 'original' });
+    await read();
+    await change('welcome'); await change('skip'); await change('preview', { id: 'yoga-studio' });
+    mount = await createCookbookOnboarding({ ...options, compositionIdentity: 'changed' });
+    await read();
+    expect((await change('apply')).status).toBe(409);
+    expect(vi.mocked(options.invoke).mock.calls.filter(([, , args]) => args.apply)).toHaveLength(0);
+    await change('preview', { id: 'yoga-studio' });
+    expect((await change('apply')).status).toBe(200);
+  });
   it('resumes each step, including preview and pending approval, and never restarts completed onboarding', async () => {
     expect(saved.step).toBe('welcome');
     await change('welcome'); expect(saved.step).toBe('ai');

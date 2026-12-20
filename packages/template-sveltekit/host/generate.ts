@@ -11,6 +11,10 @@ import {
 } from '@happyvertical/smrt-svelte/cookbook/server';
 import type { Cookbook } from '@happyvertical/smrt-types';
 import type { Plugin } from 'vite';
+import {
+  hostCompositionIdentity,
+  hostCookbookLibrary,
+} from './cookbook-library.js';
 import { compileCookbookNativeProfile } from './native-profile.js';
 
 const cookbookFile = 'smrt.cookbook.json';
@@ -177,6 +181,11 @@ export async function prepareCookbookHost(
     throw new Error(`[smrt] ${input}: ${checked.errors.join('; ')}`);
   }
   const { cookbook } = checked;
+  const cookbooks = hostCookbookLibrary(
+    packageJson.smrtNativeProfile,
+    cookbook,
+  );
+  const declared = new Set(catalog.models.map((model) => model.id));
   const expose =
     source.expose ??
     [
@@ -186,9 +195,11 @@ export async function prepareCookbookHost(
           ...recipe.nav.map((entry) => entry.model),
         ]),
         ...(cookbook.features ?? []),
+        ...cookbooks.flatMap(({ document }) =>
+          document.features.filter((ref) => declared.has(ref)),
+        ),
       ]),
     ].sort();
-  const declared = new Set(catalog.models.map((model) => model.id));
   const missing = expose.filter((ref) => !declared.has(ref));
   if (source.expose && missing.length > 0)
     throw new Error(
@@ -318,18 +329,14 @@ export async function prepareCookbookHost(
   );
   const app = {
     cookbook: checked.cookbook,
+    compositionIdentity: hostCompositionIdentity(
+      manifests,
+      packageJson.smrtNativeProfile,
+    ),
     ...(source.expose === undefined ? {} : { hostedModels: expose }),
     catalog: {
       ...catalog,
-      ...(packageJson.smrtNativeProfile === 'stock-market' && {
-        cookbooks: [
-          {
-            id: 'stock-market',
-            name: checked.cookbook.name ?? 'Stock and orders',
-            document: checked.cookbook,
-          },
-        ],
-      }),
+      cookbooks,
       recipes: catalog.recipes.map((r) => ({
         ...r,
         requires: r.requires ?? [],
