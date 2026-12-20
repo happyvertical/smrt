@@ -295,7 +295,9 @@ function desktopRunnerViolations(text) {
     for (const entry of result.entries) {
       const runner = entry.runner;
       const id = entry.target ?? entry.label ?? '?';
-      if (DESKTOP_HOSTED_RUNNERS.includes(runner)) continue;
+      const isWindowsCompatibility =
+        job === 'verify-build' && id === 'windows-x64-server-2022' && runner === 'windows-2022';
+      if (DESKTOP_HOSTED_RUNNERS.includes(runner) || isWindowsCompatibility) continue;
       const isSigningMac =
         job === 'release' &&
         runner === DESKTOP_SIGNING_RUNNER_EXPRESSION &&
@@ -629,10 +631,34 @@ test('the desktop loader diagnostic runs only after a Windows updater unit-test 
   assert.equal(unitTests.run, 'cargo test --locked --lib');
   assert.equal(unitTests['continue-on-error'], undefined);
 
+  const summary = steps[testIndex - 1];
+  assert.equal(summary.if, "runner.os == 'Windows'");
+  assert.equal(summary.shell, 'pwsh');
+  assert.match(summary.run, /\$env:GITHUB_STEP_SUMMARY/);
+  assert.doesNotMatch(summary.run, /dumpbin|DLL|dependents/);
   const diagnostic = steps[testIndex + 1];
+  assert.doesNotMatch(diagnostic.run, /GITHUB_STEP_SUMMARY/);
   assert.equal(diagnostic.if, "failure() && runner.os == 'Windows' && steps.updater-unit-tests.conclusion == 'failure'");
   assert.equal(diagnostic.shell, 'pwsh');
   assert.equal(diagnostic['working-directory'], unitTests['working-directory']);
+});
+
+test('the pinned Windows comparison also runs the required updater unit tests', () => {
+  const text = desktopWorkflow();
+  const { doc } = parseDesktopWorkflow(text);
+  const verify = doc.toJS().jobs['verify-build'];
+  const windows = verify.strategy.matrix.include.filter(({ runner }) => runner.startsWith('windows-'));
+  assert.deepEqual(windows, [
+    { label: 'windows-x64', runner: 'windows-latest', binary: 'smrt-desktop-wrapper.exe' },
+    { label: 'windows-x64-server-2022', runner: 'windows-2022', binary: 'smrt-desktop-wrapper.exe' },
+  ]);
+  assert.equal(verify['continue-on-error'], undefined);
+  const build = verify.steps.find(({ name }) => name === 'Build the wrapper without a product (unsigned)');
+  const upload = verify.steps.find(({ name }) => name === 'Upload the unsigned wrapper binary (verification only)');
+  assert.equal(build.if, "matrix.runner != 'windows-2022'");
+  assert.equal(upload.if, "github.event_name != 'pull_request' && matrix.runner != 'windows-2022'");
+  assert.ok(desktopRunnerViolations(text.replace('runner: windows-latest', 'runner: windows-2022'))
+    .some((violation) => violation.includes('runner windows-2022 for windows-x64 is not allowed')));
 });
 
 test('a job header a line reader cannot place cannot hide a runs-on', () => {

@@ -143,6 +143,10 @@ jobs:
           - label: windows-x64
             runner: windows-latest
             binary: smrt-desktop-wrapper.exe
+          # Compare the same unit tests on a separate supported Windows image.
+          - label: windows-x64-server-2022
+            runner: windows-2022
+            binary: smrt-desktop-wrapper.exe
           - label: linux-x64
             runner: ubuntu-latest
             binary: smrt-desktop-wrapper
@@ -198,6 +202,24 @@ jobs:
           CARGO_PROFILE_TEST_DEBUG: '0'
         run: cargo test --locked --lib --test native-updater
 
+      - name: Summarize Windows updater test environment
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          '### Windows updater unit-test environment' >> $env:GITHUB_STEP_SUMMARY
+          '' >> $env:GITHUB_STEP_SUMMARY
+          if ($env:ImageOS -match '\A[a-zA-Z0-9_-]+\z') {
+            "- ImageOS: $env:ImageOS" >> $env:GITHUB_STEP_SUMMARY
+          }
+          if ($env:ImageVersion -match '\A[0-9]+(\.[0-9]+)+\z') {
+            "- ImageVersion: $env:ImageVersion" >> $env:GITHUB_STEP_SUMMARY
+          }
+          "- Windows build: $([Environment]::OSVersion.Version)" >> $env:GITHUB_STEP_SUMMARY
+          rustc --version | Where-Object { $_ -match '\Arustc [0-9]+\.[0-9]+\.[0-9]+ \([0-9a-f]+ [0-9-]+\)\z' } |
+            ForEach-Object { "- $_" >> $env:GITHUB_STEP_SUMMARY }
+          cargo --version | Where-Object { $_ -match '\Acargo [0-9]+\.[0-9]+\.[0-9]+ \([0-9a-f]+ [0-9-]+\)\z' } |
+            ForEach-Object { "- $_" >> $env:GITHUB_STEP_SUMMARY }
+
       - name: Verify Windows and Linux updater admission and lifecycle
         id: updater-unit-tests
         if: runner.os != 'macOS'
@@ -209,12 +231,6 @@ jobs:
         shell: pwsh
         working-directory: packages/smrt-desktop/wrapper
         run: |
-          if ($env:ImageOS -match '^[a-zA-Z0-9_-]+$') { Write-Output "ImageOS: $env:ImageOS" }
-          if ($env:ImageVersion -match '^[0-9.]+$') { Write-Output "ImageVersion: $env:ImageVersion" }
-          Write-Output "Windows version: $([Environment]::OSVersion.Version)"
-          rustc --version
-          cargo --version
-
           # Report static DLL names only. A cached binary may remain after a compile failure.
           $testBinary = Get-ChildItem -Path target/debug/deps -File -Filter 'smrt_desktop_wrapper-*.exe' -ErrorAction SilentlyContinue |
             Where-Object Name -Match '^smrt_desktop_wrapper-[a-f0-9]+\.exe$' |
@@ -246,11 +262,12 @@ jobs:
       # release path below. This is a compile/link smoke, not a product build.
       # `--locked` refuses a Cargo.lock that would need to change.
       - name: Build the wrapper without a product (unsigned)
+        if: matrix.runner != 'windows-2022'
         working-directory: packages/smrt-desktop/wrapper
         run: tauri build --no-bundle -- --locked
 
       - name: Upload the unsigned wrapper binary (verification only)
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && matrix.runner != 'windows-2022'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: desktop-wrapper-unsigned-${{ matrix.label }}
