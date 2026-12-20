@@ -1,4 +1,5 @@
 <script lang="ts">
+import { accentStyleTag } from '@happyvertical/smrt-svelte/onboarding/product-accent';
 import {createI18nContext,setI18nContext} from '@happyvertical/smrt-ui/i18n';
 import { M as ShellM } from '../lib/i18n/cookbook.js';
 
@@ -34,6 +35,8 @@ async function saveEdits(next: Cookbook) {
   if (!response.ok) throw new Error(shellT(ShellM["template_sveltekit.layout.could_not_save_your_layout_preferences"]));
 }
 </script>
+
+<svelte:head>{@html accentStyleTag(data.accentCss)}</svelte:head>
 
 <LanguageLayout snapshot={data.i18n} direction={data.direction}>
 {#if data.cookbookApp}

@@ -10,13 +10,21 @@ const proposal: OnboardingProposal = {
   sourceDigest: 'digest',
   sourceAvailable: true,
   title: 'Inventory',
-  recipes: [{ id: 'inventory', label: 'Stock', reason: 'Quantity heading', selected: true }],
+  recipes: [
+    { id: 'inventory', label: 'Stock', reason: 'Quantity heading', selected: true },
+    { id: 'sales', label: 'Sales', reason: 'Date heading', selected: false },
+    { id: 'customers', label: 'Customers', reason: 'Available to add', selected: false },
+    { id: 'chat', label: 'Team Chat', reason: 'Available to add', selected: false },
+  ],
   evidence: [{
     recipeId: 'inventory',
     sheet: 'Warehouse',
     headerRow: 3,
     headers: ['Product', 'Quantity', 'Available'],
     reason: 'Product and quantity headings',
+  }, {
+    recipeId: 'sales', sheet: 'Sales', headerRow: 1,
+    headers: ['Date', 'Amount'], reason: 'Date heading',
   }],
   uncertainties: ['Verify the unit of measurement.'],
   mappingHints: [{
@@ -46,14 +54,37 @@ it('shows source evidence and actual editable column choices without requiring A
     expect(target.querySelector('table')?.textContent).toContain('Warehouse (headers at row 3)');
     expect(target.textContent).toContain('Verify the unit of measurement.');
     expect(target.querySelector('textarea')).toBeNull();
+    expect(target.querySelectorAll('[data-smrt-part="proposed-tasks"] input[type=checkbox]')).toHaveLength(2);
+    expect(target.textContent).not.toContain('Team Chat');
+    expect(target.textContent).not.toContain('Customers');
+    expect(target.querySelector('[aria-valuemin="0"]')?.getAttribute('aria-valuenow')).toBe('33');
+    expect(target.querySelector('[aria-current="step"]')?.textContent).toContain('Bind workbook fields');
+    expect(target.querySelector('[data-state="waiting"]')).toBeTruthy();
     const field = [...target.querySelectorAll('select')].find(select => select.value === '2')!;
     field.value = '3';
     field.dispatchEvent(new Event('change', { bubbles: true }));
     expect(onMapField).toHaveBeenCalledWith(0, 'quantity', '3');
+    field.value = '';
+    field.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(onMapField).toHaveBeenCalledWith(0, 'quantity', '');
     const choice = target.querySelector<HTMLInputElement>('input[type=checkbox]')!;
     choice.checked = false;
     choice.dispatchEvent(new Event('change', { bubbles: true }));
     expect(onToggle).toHaveBeenCalledWith('inventory', false);
+    const reveal = [...target.querySelectorAll('button')].find(button => button.textContent?.includes('Add another task'))!;
+    reveal.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+    await tick();
+    const search = target.querySelector<HTMLInputElement>('input[type=search]')!;
+    expect(search).toBeTruthy();
+    search.value = 'customer';
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    await tick();
+    expect(target.textContent).toContain('Customers');
+    expect(target.textContent).not.toContain('Team Chat');
+    const additional = target.querySelector<HTMLInputElement>('[data-smrt-part="additional-tasks"] input[type=checkbox]')!;
+    additional.checked = true;
+    additional.dispatchEvent(new Event('change', { bubbles: true }));
+    expect(onToggle).toHaveBeenCalledWith('customers', true);
   } finally {
     await unmount(component);
   }
@@ -96,6 +127,26 @@ it('never marks native loading or receipt verification finished while waiting fo
     expect(target.textContent).toContain('Load approved records');
     expect(target.textContent).toContain('Verify the import receipt');
     expect(target.textContent).not.toContain('Design the app');
+    expect(target.textContent).not.toContain('Workbook imported');
+  } finally {
+    await unmount(component);
+  }
+});
+
+it('shows review pending when the native preview exists', async () => {
+  const target = document.createElement('div');
+  const component = mount(WorkbookDesigner, {
+    target,
+    props: {
+      proposal, recipeIds: ['inventory'], hints: proposal.mappingHints,
+      pending: false, busy: false, reviewed: true,
+      onToggle: vi.fn(), onMapField: vi.fn(),
+    },
+  });
+  try {
+    await tick();
+    expect(target.querySelector('[aria-current="step"]')?.textContent).toContain('Check and review the plan');
+    expect(target.querySelector('[aria-valuemin="0"]')?.getAttribute('aria-valuenow')).toBe('50');
     expect(target.textContent).not.toContain('Workbook imported');
   } finally {
     await unmount(component);

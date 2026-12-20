@@ -46,6 +46,8 @@ interface Props {
   pollMs?: number;
   /** Compact saved-product wording/grouping; defaults stay unchanged. */
   presentation?: 'compact';
+  /** Optional disclosure of the host's installed CLI connections in the simple first-run view. */
+  additionalProvidersLabel?: string;
   /**
    * When set, "Use an API key" calls this instead of following `apiKeyHref`
    * (the host shows its own key form in place; the link stays the fallback).
@@ -63,6 +65,7 @@ let {
   onchange,
   pollMs = 2500,
   presentation,
+  additionalProvidersLabel,
   headingId,
   onUseApiKey,
 }: Props = $props();
@@ -430,6 +433,9 @@ onMount(() => {
       </div>
       {/if}
 
+      {#if additionalProvidersLabel && apiRow(compactInfo) === 'available' && !compactInfo.apiLocalProvider}
+        <div><Button variant="secondary" disabled={busy} onclick={useApi}>{t(M['ui.connect_ai.use_key'])}</Button></div>
+      {/if}
       <p class="smrt-connect-ai__simple-more">
         <a
           class="smrt-app-shell__link"
@@ -442,6 +448,16 @@ onMount(() => {
             : undefined}
         >{t(M['ui.connect_ai.simple_use_key'])}</a>
       </p>
+      {#if additionalProvidersLabel && compactInfo.tools.some((tool) => tool.installed || tool.tool === compactInfo.engine)}
+        <details open={compactInfo.tools.some((tool) => tool.tool === compactInfo.engine)}>
+          <summary>{additionalProvidersLabel}</summary>
+          <ul class="smrt-connect-ai__tools" aria-label={additionalProvidersLabel}>
+            {#each compactInfo.tools.filter((tool) => tool.installed || tool.tool === compactInfo.engine) as tool (tool.tool)}
+              {@render toolRow(tool, compactInfo)}
+            {/each}
+          </ul>
+        </details>
+      {/if}
     </div>
   {:else}
     {@const gpt = chatgptAction(compactInfo, t)}
@@ -655,6 +671,7 @@ onMount(() => {
 @layer smrt.reset, smrt.structure, smrt.theme;
 
 @layer smrt.structure {
+  .smrt-app-shell__sr-only { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .smrt-connect-ai__tools {
     list-style: none;
     margin: 0;
@@ -708,6 +725,8 @@ onMount(() => {
   .smrt-connect-ai__simple ul {
     margin: 0;
   }
+  .smrt-connect-ai__simple-more a { color: var(--smrt-color-primary); }
+  .smrt-connect-ai__simple details summary { cursor: pointer; color: var(--smrt-color-on-surface-variant); }
   .smrt-connect-ai__group {
     margin-block-end: var(--smrt-spacing-2);
   }

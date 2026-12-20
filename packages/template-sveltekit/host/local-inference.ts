@@ -4,10 +4,31 @@ import type {
 } from '@happyvertical/smrt-inference/server';
 import { getPreferencePrincipal } from '@happyvertical/smrt-preferences';
 
+export const COOKBOOK_OLLAMA_URL = 'http://127.0.0.1:11434';
 const OLLAMA_ENDPOINTS = new Set([
-  'http://127.0.0.1:11434',
+  COOKBOOK_OLLAMA_URL,
   'http://localhost:11434',
 ]);
+
+export function validCookbookLocalModel(value: unknown): value is string {
+  return typeof value === 'string' && /^[!-~\u00a1-\uffff]{1,200}$/.test(value);
+}
+
+/** Only the supported, fixed Ollama inventory may become a choice. */
+export function cookbookOllamaModels(discovered: unknown): string[] {
+  if (!Array.isArray(discovered)) return [];
+  const ollama = discovered.find(
+    (entry) =>
+      entry &&
+      typeof entry === 'object' &&
+      entry.service === 'ollama' &&
+      entry.baseUrl === COOKBOOK_OLLAMA_URL &&
+      Array.isArray(entry.models),
+  );
+  return ollama
+    ? [...new Set<string>(ollama.models.filter(validCookbookLocalModel))]
+    : [];
+}
 
 /** Resolve an explicit, keyless Ollama selection for the local cookbook owner. */
 export function createCookbookLocalSelection(options: {
@@ -32,12 +53,11 @@ export function createCookbookLocalSelection(options: {
     const { mode, provider, baseUrl, model } = await options.readDefaults();
     if (mode === 'off') return { mode: 'off' };
     if (mode !== 'local') return undefined;
-    const endpoint = baseUrl ?? 'http://127.0.0.1:11434';
+    const endpoint = baseUrl ?? COOKBOOK_OLLAMA_URL;
     if (
       provider !== 'ollama' ||
       !OLLAMA_ENDPOINTS.has(endpoint) ||
-      !model ||
-      !/^[!-~\u00a1-\uffff]{1,200}$/.test(model)
+      !validCookbookLocalModel(model)
     )
       return { mode: 'local' };
 

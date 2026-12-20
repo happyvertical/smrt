@@ -39,7 +39,7 @@ function render(state: OnboardingState, workbookAvailable = true) {
   const page = mount(OnboardingPage, { target, props: { data: {
     onboarding: state, workbookAvailable, uploadId: state.proposal?.uploadId ?? null,
     filename: state.proposal ? 'example.xlsx' : null,
-    expired: false, returnToWorkbook: null, inference: null, maxWorkbookBytes: 8 * 1024 * 1024,
+    expired: false, returnToWorkbook: null, inference: null, accent: { light: '#1a1a1a', dark: '#e6e6e6' }, maxWorkbookBytes: 8 * 1024 * 1024,
   } } });
   return { target, page };
 }
@@ -51,6 +51,8 @@ it('resumes Look, AI, and Start through the saved revision and offers import or 
     await tick();
     expect(target.querySelector('h1')?.textContent).toBe('Choose a look');
     expect(target.querySelector('[data-smrt-component="AppearancePicker"]')).toBeTruthy();
+    expect(target.querySelector<HTMLElement>('[data-smrt-component="AppearancePicker"] label:has(input[name="theme-palette"][value=""])')?.style.getPropertyValue('--smrt-app-shell-swatch')).toBe('#1a1a1a');
+    expect([...target.querySelectorAll<HTMLButtonElement>('[data-smrt-component="Stepper"] button')].every((item) => item.disabled)).toBe(true);
     expect(target.querySelector('input[type=file]')).toBeNull();
     change.mockResolvedValueOnce({ ...start, step: 'ai', revision: 'two' });
     button('Continue →').click();

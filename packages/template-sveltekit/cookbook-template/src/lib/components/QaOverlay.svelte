@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { onMount } from 'svelte';
+  import { onMount, tick } from 'svelte';
   import { page } from '$app/state';
   import { Button } from '@happyvertical/smrt-ui/ui';
 
@@ -12,6 +12,39 @@
   let message = $state('');
   let note = $state('bookmark');
   let area = $state('page');
+  let overlay = $state<HTMLElement>();
+  let previousFocus: HTMLElement | null = null;
+
+  // The shell's main pane isolates its stacking context and can become inert.
+  // Keep the non-modal HUD under the themed shell, above edges/phone chrome,
+  // and retain the shell's occupied footer-track tokens.
+  function placeAboveChrome(node: HTMLElement) {
+    const shell = node.closest('[data-smrt-component="AdminShell"]');
+    if (!shell) return;
+    shell.append(node);
+    return { destroy: () => node.remove() };
+  }
+
+  function closeControls(restoreFocus = false) {
+    open = false;
+    message = '';
+    if (restoreFocus && previousFocus?.isConnected) previousFocus.focus();
+    previousFocus = null;
+  }
+
+  async function toggleControls(keyboard = false) {
+    if (open) {
+      closeControls(keyboard);
+      return;
+    }
+    previousFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    open = true;
+    void update('state');
+    if (keyboard) {
+      await tick();
+      if (open) overlay?.querySelector('button')?.focus();
+    }
+  }
   const notes = ['bookmark', 'layout', 'clipped-content', 'overlapping-content', 'missing-control', 'navigation', 'interaction', 'unresponsive-control', 'accessibility', 'performance', 'unexpected-result'];
   const areas = ['page', 'header', 'sidebar', 'assistant', 'dialog', 'form', 'table', 'other'];
   // Categorize route templates; never read query strings, path values or DOM.
@@ -63,19 +96,31 @@
   onMount(() => {
     void update('state');
     const keydown = (event: KeyboardEvent) => {
-      if (event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
-      if (event.key === 'F3') { event.preventDefault(); open = !open; if (open) void update('state'); }
+      if (event.defaultPrevented || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (event.key === 'Escape' && open) {
+        const inside = !!overlay?.contains(document.activeElement);
+        if (inside) event.preventDefault();
+        closeControls(inside);
+      }
+      if (event.key === 'F3') { event.preventDefault(); void toggleControls(true); }
       if (event.key === 'F9' && report?.enabled) { event.preventDefault(); void update('mark'); }
     };
+    const outsidePointer = (event: PointerEvent) => {
+      if (open && event.target instanceof Node && !overlay?.contains(event.target)) closeControls();
+    };
     window.addEventListener('keydown', keydown);
-    return () => window.removeEventListener('keydown', keydown);
+    window.addEventListener('pointerdown', outsidePointer);
+    return () => {
+      window.removeEventListener('keydown', keydown);
+      window.removeEventListener('pointerdown', outsidePointer);
+    };
   });
 </script>
 
 {#if open || report?.enabled || message}
-  <aside class="qa-overlay" aria-label="Local QA">
+  <aside bind:this={overlay} use:placeAboveChrome class="qa-overlay" aria-label="Local QA">
     <div class="qa-row">
-      <Button onclick={() => {open = !open; if (open) void update('state');}}>{report?.enabled ? 'QA on (F3)' : 'QA off (F3)'}</Button>
+      <Button aria-expanded={open} onclick={() => toggleControls()}>{report?.enabled ? 'QA on (F3)' : 'QA off (F3)'}</Button>
       {#if report?.enabled}<Button disabled={busy} onclick={() => update('mark')}>Bookmark (F9)</Button>{/if}
       {#if message}<span role="status">{message}</span>{/if}
     </div>
@@ -109,7 +154,7 @@
           {#if report?.sessionId || !report}
             <Button disabled={busy} onclick={() => {if (window.confirm('Delete the retained QA report?')) void update('delete');}}>Delete report</Button>
           {/if}
-          <Button onclick={() => {open = false; message = '';}}>Close</Button>
+          <Button onclick={() => closeControls(true)}>Close</Button>
         </div>
         {#if report?.markers.length}
           <h3>Bookmarks ({report.markers.length}/100)</h3>
@@ -126,11 +171,18 @@
 
 <style>
   .qa-overlay {
+    --qa-gap: var(--smrt-spacing-4, 1rem);
+    --qa-footer: max(var(--smrt-admin-shell-phone-bar-track, 0px), env(safe-area-inset-bottom, 0px));
     position: fixed;
-    inset-block-end: var(--smrt-spacing-4, 1rem);
-    inset-inline-end: var(--smrt-spacing-4, 1rem);
+    box-sizing: border-box;
+    display: flex;
+    flex-direction: column;
+    inset-block-end: calc(var(--qa-gap) + var(--qa-footer));
+    inset-inline-end: var(--qa-gap);
     z-index: var(--smrt-z-index-toast, 1000);
-    max-inline-size: min(34rem, calc(100vw - 2rem));
+    max-inline-size: min(34rem, calc(100vw - 2 * var(--qa-gap)));
+    max-block-size: calc(100vh - 2 * var(--qa-gap) - var(--qa-footer));
+    max-block-size: calc(100dvh - 2 * var(--qa-gap) - var(--qa-footer) - env(safe-area-inset-top, 0px));
     color: var(--smrt-color-on-surface, CanvasText);
     background: var(--smrt-color-surface, Canvas);
     border: thin solid var(--smrt-color-outline, currentColor);
@@ -145,8 +197,10 @@
     flex-wrap: wrap;
   }
   .qa-panel {
+    min-block-size: 0;
     max-block-size: min(65vh, 32rem);
     overflow: auto;
+    overscroll-behavior: contain;
   }
   .qa-panel h2 { margin-block: .75rem .5rem; }
   .qa-panel p { overflow-wrap: anywhere; }

@@ -611,6 +611,35 @@ describe('onboarding: ChatGPT, a local model or an API key', () => {
     await expectNoA11yViolations(container);
   });
 
+  it('lets the native compact host disclose installed tools and explicitly choose a saved key', async () => {
+    const info = state();
+    info.apiReady = true;
+    Object.assign(info.tools[0], {
+      installed: true,
+      signedIn: true,
+      ready: true,
+    });
+    const api = simpleClient(info);
+    const { container } = render(ConnectAi, {
+      client: api,
+      apiKeyHref: '/settings',
+      presentation: 'compact',
+      additionalProvidersLabel: 'Other installed AI connections',
+    });
+    expect(
+      await screen.findByRole('button', { name: 'Continue with ChatGPT' }),
+    ).toBeInTheDocument();
+    const disclosure = container.querySelector('details')!;
+    expect(disclosure.open).toBe(false);
+    expect(disclosure.textContent).toContain('Claude Code');
+    expect(disclosure.textContent).not.toContain('Codex');
+    expect(api.choose).not.toHaveBeenCalled();
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Use my API key' }),
+    );
+    expect(api.choose).toHaveBeenCalledWith('api', expect.any(AbortSignal));
+  });
+
   it('a local button binds that server', async () => {
     const info = state();
     const api = simpleClient(info);

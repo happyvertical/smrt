@@ -17,7 +17,7 @@ import type { PageProps } from './$types';
 let { data }: PageProps = $props();
 const { t } = useI18n();
 const client = createOnboardingClient({ endpoint: '/api/onboarding' });
-const connectAi = createConnectAiClient({ endpoint: '/api/connect-ai' });
+const connectAi = createConnectAiClient({ endpoint: '/api/connect-ai', localServers: untrack(() => data.workbookAvailable) });
 const appName = $derived(data.productName ?? t(M['template_sveltekit.onboarding.app_name']));
 const approvalTransport = createAssistantHttpTransport({ endpoint: '/api/assistant' });
 let progress = $state<OnboardingState | null>(untrack(() => data.onboarding));
@@ -195,20 +195,20 @@ onMount(() => { heading?.focus(); if (data.workbookAvailable) void connectAi.sta
     <Stepper label={t(M['cookbook.wizard.steps'])} current={String(step)} skippedLabel={t(M['cookbook.wizard.skipped'])} steps={[
       { id: '1', label: t(M['cookbook.wizard.look']), disabled: busy || step !== 2 },
       { id: '2', label: t(M['cookbook.wizard.connect']), disabled: busy || step !== 3, skipped: step > 2 && !ready },
-      { id: '3', label: t(M['cookbook.wizard.start']), disabled: busy },
+      { id: '3', label: t(M['cookbook.wizard.start']), disabled: true },
     ]} onselect={navigateStep} />
     <h1 bind:this={heading} tabindex="-1">{wizardTitle}</h1>
   </header>
   {#if step === 1}
-    <Card padding="lg"><p>{t(M['cookbook.wizard.look_intro'])}</p><AppearancePicker labels={appearanceLabels} /></Card>
+    <Card padding="md"><p>{t(M['cookbook.wizard.look_intro'])}</p><AppearancePicker labels={appearanceLabels} accent={data.accent} /></Card>
   {:else if step === 2}
-    <Card padding="lg">
+    <Card padding="md">
       {#if keyForm && data.inference}
         <InferenceDefaultView compact defaults={data.inference.defaults} providers={data.inference.providers} {busy} discoveredModels={discovered} hostedModeAvailable={false} onSaveDefaults={(change) => saveKey('saveDefaults', change)} onSaveKey={(change) => saveKey('saveKey', change)} onTestConnection={(request) => probeKey('testConnection', request)} onDiscoverModels={discoverModels} />
         {#if keyError}<p role="alert">{keyError}</p>{/if}
       {:else}
         <p>{t(M['cookbook.wizard.connect_intro'])}</p>
-        <ConnectAi client={connectAi} variant="onboarding" presentation="compact" apiKeyHref="/settings/inference?returnTo=onboarding" onUseApiKey={data.inference ? () => (keyForm = true) : undefined} onchange={reportConnection} />
+        <ConnectAi client={connectAi} variant="onboarding" presentation="compact" additionalProvidersLabel={t(M['cookbook.wizard.other_ai'])} apiKeyHref="/settings/inference?returnTo=onboarding" onUseApiKey={data.inference ? () => (keyForm = true) : undefined} onchange={reportConnection} />
       {/if}
     </Card>
   {:else if startView === 'import' || hasUnreviewedUpload}
@@ -251,7 +251,7 @@ onMount(() => { heading?.focus(); if (data.workbookAvailable) void connectAi.sta
       <Button href="/settings" variant="ghost">{t(M['cookbook.onboarding.back_settings'])}</Button>
     {:else}
       <h1 bind:this={heading} tabindex="-1">{t(M['cookbook.onboarding.proposal_title'])}</h1>
-      {#if proposal}<WorkbookDesigner {proposal} {recipeIds} {hints} filename={data.filename} {pending} {busy} onToggle={toggle} onMapField={mapField} canRevise={progress?.revisionAvailable} onRevise={(note) => run({ action: 'revise', note })} />{/if}
+      {#if proposal}<WorkbookDesigner {proposal} {recipeIds} {hints} filename={data.filename} {pending} {busy} reviewed={!!progress?.preview && !dirty} onToggle={toggle} onMapField={mapField} canRevise={progress?.revisionAvailable} onRevise={(note) => run({ action: 'revise', note })} />{/if}
       <p>{t(M['cookbook.onboarding.approval_help'])}</p>
       {#if progress?.preview && !dirty}
         <section>
@@ -293,7 +293,11 @@ onMount(() => { heading?.focus(); if (data.workbookAvailable) void connectAi.sta
   .welcome-head { display: grid; gap: var(--smrt-spacing-6); margin-block-end: var(--smrt-spacing-6); }
   .welcome-head h1 { margin: 0; }
   .welcome-head h1:focus { outline: none; }
-  .wizard-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--smrt-spacing-2); margin-block-start: var(--smrt-spacing-3); }
+  /* A non-interactive future or current marker is still readable status. */
+  .welcome-head :global(.smrt-stepper__step:disabled) { opacity: 1; }
+  .wizard-footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--smrt-spacing-2); margin-block-start: var(--smrt-spacing-4); }
+  .wizard-footer :global(button) { font: inherit; padding-inline: var(--smrt-spacing-6); }
+  .wizard-footer :global(button.smrt-button__secondary) { border-color: var(--smrt-color-outline); color: var(--smrt-color-on-surface); background: var(--smrt-color-surface-container-low); }
   .wizard-footer :global(.wizard-back) { margin-inline-end: auto; }
   .options { display: grid; gap: var(--smrt-spacing-3); }
   .option { display: grid; gap: var(--smrt-spacing-1); padding: var(--smrt-spacing-4); cursor: pointer; border: 1px solid var(--smrt-color-outline-variant); border-radius: var(--smrt-radius-md); background: var(--smrt-color-surface); color: var(--smrt-color-on-surface); text-align: start; font: inherit; }
@@ -306,6 +310,6 @@ onMount(() => { heading?.focus(); if (data.workbookAvailable) void connectAi.sta
   .file-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
   .setup { width: min(100%, 58rem); margin-inline: auto; padding: var(--smrt-spacing-4); box-sizing: border-box; }
   .upload { display: grid; gap: var(--smrt-spacing-3); align-items: start; justify-items: start; margin-block: var(--smrt-spacing-4); }
-  section { margin-block: var(--smrt-spacing-5); }
+  .setup section { margin-block: var(--smrt-spacing-5); }
   [role='alert'] { color: var(--smrt-color-error); }
 </style>

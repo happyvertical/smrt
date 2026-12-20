@@ -1,4 +1,5 @@
 import { redirect } from '@sveltejs/kit';
+import { accentCss, accentSwatch } from '@happyvertical/smrt-svelte/onboarding/product-accent';
 import { isValidPreset } from '@happyvertical/smrt-ui/themes/presets';
 import { loadLanguageState } from '#lib/server/i18n.js';
 import { loadCookbook } from '#lib/server/cookbook.js';
@@ -21,6 +22,8 @@ export const load: LayoutServerLoad = async (event) => {
     qaAvailable: await host.qaAvailable(event),
     desktopSupportMenu: process.env.SMRT_DESKTOP_SUPPORT_MENU === '1',
     productName: process.env.SMRT_APP_SHELL_NAME?.trim() || null,
+    accentCss: accentCss(),
+    accent: accentSwatch(),
     productTheme: process.env.SMRT_APP_SHELL_THEME && isValidPreset(process.env.SMRT_APP_SHELL_THEME) ? process.env.SMRT_APP_SHELL_THEME : null,
     embed: event.url.searchParams.get('embed') === '1',
     /** The project's cookbook and recipe catalog; `null` without a cookbook. */

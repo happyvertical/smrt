@@ -141,7 +141,13 @@ Workbook-capable hosts use the same revisioned owner/tenant onboarding row.
 The welcome step shows appearance using the persistent AppShell theme context
 (same browser profile and origin). The AI step mounts the inference settings
 controller's key-free defaults and provider inventory and its usual settings
-actions. An explicit configured engine permits Continue; Skip advances without
+actions. Compact Connect AI discovers only supported choices from the fixed
+loopback model inventory. Selecting Ollama probes the inventory again, preserves
+an already chosen model if present (missing models are refused), or selects the
+first confirmed local model and pins the saved preference revision. The model
+inventory and credentials stay server-side. Unselected or changed local
+preferences cannot resolve an inference client until explicitly accepted.
+An explicit configured engine permits Continue; Skip advances without
 selecting an engine or sending workbook data to it. Start creates an empty or
 locally inspected workbook composition. Designer renders the persisted proposal,
 evidence and editable installed recipe and mapping choices; going back to Start

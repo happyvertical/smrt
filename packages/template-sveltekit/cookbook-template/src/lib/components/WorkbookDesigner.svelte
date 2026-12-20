@@ -5,8 +5,9 @@ import { Button, Card } from '@happyvertical/smrt-ui/ui';
 import type { OnboardingProposal } from '@happyvertical/smrt-svelte/onboarding';
 import type { Snippet } from 'svelte';
 import { M } from '../i18n/cookbook.js';
+import WorkbookDesignerProgress from './WorkbookDesignerProgress.svelte';
 
-let { proposal, recipeIds, hints, filename, pending, busy, onToggle, onMapField, canRevise = false, onRevise, children }: {
+let { proposal, recipeIds, hints, filename, pending, busy, onToggle, onMapField, reviewed = false, canRevise = false, onRevise, children }: {
   proposal: OnboardingProposal;
   recipeIds: string[];
   hints: OnboardingProposal['mappingHints'];
@@ -15,6 +16,7 @@ let { proposal, recipeIds, hints, filename, pending, busy, onToggle, onMapField,
   busy: boolean;
   onToggle: (id: string, checked: boolean) => void;
   onMapField: (index: number, field: string, value: string) => void;
+  reviewed?: boolean;
   canRevise?: boolean;
   onRevise?: (note: string) => void;
   children?: Snippet;
@@ -22,6 +24,19 @@ let { proposal, recipeIds, hints, filename, pending, busy, onToggle, onMapField,
 const { t } = useI18n();
 const id = $props.id();
 let revisionNote = $state('');
+let showTasks = $state(false);
+let taskQuery = $state('');
+const relevant = $derived(new Set([
+  ...proposal.evidence.map(({ recipeId }) => recipeId),
+  ...hints.map(({ recipeId }) => recipeId),
+]));
+const primaryTasks = $derived(proposal.recipes.filter(recipe =>
+  recipe.selected || recipeIds.includes(recipe.id) || relevant.has(recipe.id)));
+const additionalTasks = $derived(proposal.recipes.filter(recipe =>
+  !recipe.selected && !recipeIds.includes(recipe.id) && !relevant.has(recipe.id)));
+const filteredTasks = $derived(additionalTasks.filter(recipe =>
+  recipe.label.toLocaleLowerCase().includes(taskQuery.trim().toLocaleLowerCase())));
+
 function fieldLabel(field: string) {
   const key = `cookbook.workbook.${field}` as keyof typeof M;
   return M[key] ? t(M[key]) : field;
@@ -29,21 +44,48 @@ function fieldLabel(field: string) {
 </script>
 
 <div class="designer-review" data-smrt-component="WorkbookDesigner">
+  {#if proposal.uploadId}
+    <WorkbookDesignerProgress stage={reviewed ? 'checking' : 'binding'} {filename}
+      details={{
+        reading: t(M['cookbook.designer.inspected']),
+        designing: t(M['cookbook.designer.proposed_tasks'], { count: recipeIds.length }),
+        binding: t(M['cookbook.designer.review_mappings']),
+      }}
+    />
+  {/if}
   <Card padding="sm">
     <section aria-labelledby="{id}-contents">
-      <h2 id="{id}-contents">{proposal.title}</h2>
-      {#if filename}<p class="source">{filename}</p>{/if}
-      {#if proposal.recipes.length}
-        <h3>{t(M['cookbook.onboarding.app_contents'])}</h3>
-        <ul class="choices">
-          {#each proposal.recipes as recipe (recipe.id)}
+      <h2 id="{id}-contents">{t(M['cookbook.designer.proposed_heading'])}</h2>
+      {#if primaryTasks.length}
+        <ul class="choices" data-smrt-part="proposed-tasks">
+          {#each primaryTasks as recipe (recipe.id)}
             <li>
               <Checkbox label={recipe.label} checked={recipeIds.includes(recipe.id)} disabled={busy || pending} onchange={(event) => onToggle(recipe.id, event.currentTarget.checked)} interaction={false} />
-              <p class="source">{recipe.reason}</p>
+              {#if relevant.has(recipe.id)}<p class="source">{recipe.reason}</p>{/if}
             </li>
           {/each}
         </ul>
       {:else}<p>{t(M['cookbook.onboarding.empty_proposal'])}</p>{/if}
+      {#if additionalTasks.length}
+        <div class="add-task">
+          <Button variant="secondary" aria-expanded={showTasks} aria-controls="{id}-additional" disabled={busy || pending} onclick={() => { showTasks = !showTasks; }}>
+            {t(M[showTasks ? 'cookbook.designer.hide_tasks' : 'cookbook.designer.add_task'])}
+          </Button>
+          {#if showTasks}
+            <div class="additional" id="{id}-additional">
+              <label for="{id}-task-search">{t(M['cookbook.designer.search_tasks'])}</label>
+              <input id="{id}-task-search" type="search" bind:value={taskQuery} disabled={busy || pending} />
+              {#if filteredTasks.length}
+                <ul class="choices" data-smrt-part="additional-tasks">
+                  {#each filteredTasks as recipe (recipe.id)}
+                    <li><Checkbox label={recipe.label} checked={false} disabled={busy || pending} onchange={(event) => onToggle(recipe.id, event.currentTarget.checked)} interaction={false} /></li>
+                  {/each}
+                </ul>
+              {:else}<p role="status">{t(M['cookbook.designer.no_tasks'])}</p>{/if}
+            </div>
+          {/if}
+        </div>
+      {/if}
     </section>
   </Card>
   {#if proposal.evidence.length}
@@ -125,6 +167,9 @@ function fieldLabel(field: string) {
   h2,h3,p,ul { margin: 0; }
   .source { color: var(--smrt-color-on-surface-variant); font-size: var(--smrt-typography-body-medium-size); }
   .choices { display: grid; gap: var(--smrt-spacing-3); list-style: none; padding: 0; }
+  .add-task, .additional { display: grid; justify-items: start; gap: var(--smrt-spacing-2); min-inline-size: 0; }
+  .additional { inline-size: 100%; }
+  .additional input { inline-size: 100%; color: inherit; background: var(--smrt-color-surface); border: var(--smrt-hairline); border-radius: var(--smrt-radius-small); padding: var(--smrt-spacing-2); font: inherit; }
   .mapping { display: grid; gap: var(--smrt-spacing-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
   .revision { justify-items: start; }
   .revision textarea { inline-size: 100%; resize: vertical; font: inherit; padding: var(--smrt-spacing-2); color: inherit; background: var(--smrt-color-surface); border: var(--smrt-hairline); border-radius: var(--smrt-radius-small); }

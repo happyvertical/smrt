@@ -10,7 +10,7 @@ import {
   isAgentTool,
   isChatGPTAuthorizationUrl,
 } from '@happyvertical/smrt-inference/server';
-import type { ConnectAiState } from './types.js';
+import type { ConnectAiLocalServer, ConnectAiState } from './types.js';
 
 /** Authenticated bindings: the host must verify owner, tenant and settings authority first. */
 export interface ConnectAiServerBinding {
@@ -18,6 +18,14 @@ export interface ConnectAiServerBinding {
   select(engine: InferenceEngineId): Promise<void>;
   /** Persist a local-only intent tied to the shown revision. False means stale. */
   selectLocal?(revision: string): Promise<boolean>;
+  /** Optional local host-owned, fixed loopback choices. */
+  localServers?(): Promise<{
+    servers: ConnectAiLocalServer[];
+    active: string | null;
+  }>;
+  useLocalServer?(
+    id: string,
+  ): Promise<'selected' | 'unknown' | 'unavailable' | 'changed' | 'denied'>;
   cli: Pick<
     ReturnType<typeof createAgentCliService>,
     'cliStatus' | 'agentLogin'
@@ -182,6 +190,30 @@ export function mountConnectAiRoutes<E extends ConnectAiRequestEvent>(options: {
           body = parsed as Record<string, unknown>;
         } catch {
           return error(400, 'invalid_request');
+        }
+        if (body.action === 'local-servers') {
+          if (Object.keys(body).length !== 1)
+            return error(400, 'invalid_request');
+          if (!binding.localServers)
+            return error(404, 'local_servers_unavailable');
+          return json(await binding.localServers());
+        }
+        if (body.action === 'use-local-server') {
+          if (
+            Object.keys(body).length !== 2 ||
+            typeof body.id !== 'string' ||
+            !/^[a-z0-9-]{1,64}$/.test(body.id)
+          )
+            return error(400, 'invalid_request');
+          if (!binding.useLocalServer)
+            return error(404, 'local_servers_unavailable');
+          const outcome = await binding.useLocalServer(body.id);
+          if (outcome === 'unknown') return error(400, 'unknown_server');
+          if (outcome === 'denied') return error(403, 'not_allowed');
+          if (outcome === 'changed')
+            return error(409, 'engine_selection_changed');
+          if (outcome === 'unavailable') return error(409, 'engine_not_ready');
+          return json({ ok: true });
         }
         if (body.action === 'select') {
           if (!known(body.engine)) return error(400, 'unknown_engine');

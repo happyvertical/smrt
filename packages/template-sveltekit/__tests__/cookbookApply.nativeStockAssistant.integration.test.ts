@@ -778,11 +778,11 @@ it('revises an owner proposal through the explicitly connected local Ollama prot
       revision: state.revision,
     });
     const { createInferenceSettingsPage } = await import('../host/settings.js');
-    const { actions } = createInferenceSettingsPage(
-      app.host().inferenceSettings,
-    );
     const defaults = async (model: string) =>
       active.request('/settings/inference', {}, true, async (event) => {
+        const { actions } = createInferenceSettingsPage(
+          active.host().inferenceSettings,
+        );
         const form = new FormData();
         form.set(
           'payload',
@@ -801,7 +801,6 @@ it('revises an owner proposal through the explicitly connected local Ollama prot
         ).toMatchObject({ ok: true });
         return new Response();
       });
-    await defaults('fixture');
     const status = async () =>
       (
         await active.request(
@@ -811,27 +810,90 @@ it('revises an owner proposal through the explicitly connected local Ollama prot
           active.host().connectAi.GET,
         )
       ).json();
-    const connection = await status();
-    expect(connection).toMatchObject({
-      apiLocalProvider: 'ollama',
-      apiReady: true,
-      configured: false,
-    });
+    const post = (body: unknown, authenticated = true) =>
+      active.request(
+        connect,
+        body,
+        authenticated,
+        active.host().connectAi.POST,
+      );
+    let inventory: string[] = [];
+    const stubDiscovery = () =>
+      vi
+        .spyOn(active.host().inferenceSettings, 'discoverModels')
+        .mockImplementation(async () => ({
+          discovered: [
+            {
+              service: 'ollama',
+              baseUrl: 'http://127.0.0.1:11434',
+              models: inventory,
+            },
+          ],
+        }));
+    let discovery = stubDiscovery();
+    const list = async () => (await post({ action: 'local-servers' })).json();
+    const choose = async () =>
+      post({ action: 'use-local-server', id: 'ollama' });
+    expect((await post({ action: 'local-servers' }, false)).status).toBe(403);
     expect(
       (
-        await active.request(
-          connect,
-          {
-            action: 'select',
-            engine: 'api',
-            localRevision: connection.apiLocalRevision,
-          },
-          true,
-          active.host().connectAi.POST,
-        )
-      ).ok,
-    ).toBe(true);
-    expect((await status()).configured).toBe(true);
+        await post({
+          action: 'use-local-server',
+          id: 'ollama',
+          baseUrl: 'https://example.test',
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (await post({ action: 'use-local-server', id: 'unknown' })).status,
+    ).toBe(400);
+    expect(discovery).not.toHaveBeenCalled();
+    expect(await list()).toEqual({
+      servers: [
+        {
+          id: 'ollama',
+          label: 'Ollama',
+          address: 'http://127.0.0.1:11434',
+          available: false,
+        },
+      ],
+      active: null,
+    });
+    expect((await choose()).status).toBe(409);
+    state = await app.dataOf(path, {
+      action: 'skip',
+      revision: state.revision,
+    });
+    expect((await status()).engine).toBeNull();
+    expect(requests).toHaveLength(0);
+    state = await app.dataOf(path, {
+      action: 'back',
+      revision: state.revision,
+    });
+    inventory = ['fixture', 'other-model'];
+    expect((await list()).servers[0].available).toBe(true);
+    expect((await choose()).status).toBe(200);
+    expect(await status()).toMatchObject({
+      apiLocalProvider: 'ollama',
+      apiReady: true,
+      configured: true,
+      engine: 'api',
+    });
+    expect((await list()).active).toBe('ollama');
+    inventory = ['other-model'];
+    expect((await choose()).status).toBe(409);
+    expect(requests).toHaveLength(0);
+    inventory = ['other-model', 'fixture'];
+    discovery.mockRestore();
+    await active.reopen();
+    discovery = stubDiscovery();
+    expect((await list()).active).toBe('ollama');
+    expect(await status()).toMatchObject({ engine: 'api', configured: true });
+    expect((await choose()).status).toBe(200);
+    // The saved fixture model wins even when it is now listed second.
+    expect(requests).toHaveLength(0);
+    state = await app.dataOf<OnboardingState>(path);
+    discovery.mockRestore();
     const before = (await app.saved()).cookbook;
     state = await app.dataOf(path, {
       action: 'continue',

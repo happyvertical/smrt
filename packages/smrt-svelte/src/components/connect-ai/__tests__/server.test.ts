@@ -89,6 +89,71 @@ function event(body?: unknown, headers: Record<string, string> = {}) {
 }
 
 describe('Connect AI route over inference APIs', () => {
+  it('mounts fixed local choices only for the opted-in binding and checks request authority and shape', async () => {
+    const { routes, binding, authorize } = setup();
+    const scan = {
+      servers: [
+        {
+          id: 'ollama',
+          label: 'Ollama',
+          address: 'http://127.0.0.1:11434',
+          available: true,
+        },
+      ],
+      active: null,
+    };
+    const list = () => routes.POST(event({ action: 'local-servers' }));
+    const choose = (id: string) =>
+      routes.POST(event({ action: 'use-local-server', id }));
+    expect((await list()).status).toBe(404);
+    binding.localServers = vi.fn(async () => scan);
+    binding.useLocalServer = vi.fn(async (id) =>
+      id === 'ollama' ? 'selected' : 'unknown',
+    );
+    authorize.mockResolvedValueOnce(null);
+    expect((await list()).status).toBe(403);
+    expect(binding.localServers).not.toHaveBeenCalled();
+    expect(
+      (
+        await routes.POST(
+          event({
+            action: 'use-local-server',
+            id: 'ollama',
+            model: 'untrusted',
+          }),
+        )
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await routes.POST(
+          event(
+            { action: 'use-local-server', id: 'ollama' },
+            { origin: 'https://foreign.test' },
+          ),
+        )
+      ).status,
+    ).toBe(403);
+    expect(binding.useLocalServer).not.toHaveBeenCalled();
+    expect(await (await list()).json()).toEqual(scan);
+    expect((await choose('unlisted')).status).toBe(400);
+    expect((await choose('ollama')).status).toBe(200);
+    vi.mocked(binding.useLocalServer).mockResolvedValueOnce('unavailable');
+    expect((await choose('ollama')).status).toBe(409);
+    const fetch = vi.fn(async (_url, init?: RequestInit) =>
+      routes.POST(event(JSON.parse(String(init?.body)))),
+    );
+    const client = createConnectAiClient({
+      endpoint: '/api/connect-ai',
+      fetch: fetch as typeof globalThis.fetch,
+      localServers: true,
+    });
+    expect(await client.localServers?.()).toEqual(scan);
+    await client.useLocalServer?.('ollama');
+    expect(
+      createConnectAiClient({ endpoint: '/api/connect-ai' }).localServers,
+    ).toBeUndefined();
+  });
   it('rejects a stale local selection when the current API choice is cloud-backed', async () => {
     const { routes, binding, setApi } = setup();
     const revision = '1'.repeat(64);

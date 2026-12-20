@@ -1,9 +1,15 @@
-import type { ConnectAiClient, ConnectAiState } from './types.js';
+import type {
+  ConnectAiClient,
+  ConnectAiLocalServer,
+  ConnectAiState,
+} from './types.js';
 
 /** Same-origin JSON transport for mountConnectAiRoutes. It never exposes server error text. */
 export function createConnectAiClient(options: {
   endpoint: string;
   fetch?: typeof fetch;
+  /** Enable the host-mounted fixed local model choices. */
+  localServers?: boolean;
 }): ConnectAiClient {
   const endpoint = options.endpoint;
   if (
@@ -55,6 +61,18 @@ export function createConnectAiClient(options: {
   };
   return {
     state: (signal) => call<ConnectAiState>(undefined, signal),
+    ...(options.localServers
+      ? {
+          localServers: (signal?: AbortSignal) =>
+            call<{ servers: ConnectAiLocalServer[]; active: string | null }>(
+              { action: 'local-servers' },
+              signal,
+            ),
+          useLocalServer: async (id: string, signal?: AbortSignal) => {
+            await call({ action: 'use-local-server', id }, signal);
+          },
+        }
+      : {}),
     connect: async (tool, signal) => {
       await call({ action: 'connect', tool }, signal);
     },

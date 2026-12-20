@@ -155,7 +155,11 @@ import {
   hostCompositionIdentity,
   hostCookbookLibrary,
 } from './cookbook-library.js';
-import { createCookbookLocalSelection } from './local-inference.js';
+import {
+  COOKBOOK_OLLAMA_URL,
+  cookbookOllamaModels,
+  createCookbookLocalSelection,
+} from './local-inference.js';
 import {
   createNativeCookbookRecipes,
   type NativeCookbookRecipeOptions,
@@ -523,6 +527,13 @@ export function createCookbookHost(options: CookbookHostOptions) {
     // A configured client can only come from the same accepted local snapshot.
     // This terminal result blocks vault, tier and environment fallbacks.
     if (localRevision && localRevision !== revision) return { mode: 'local' };
+    if (
+      options.nativeRecipes &&
+      !probing &&
+      !localRevision &&
+      selection?.mode === 'local'
+    )
+      return { mode: 'local' };
     if (
       options.nativeRecipes &&
       selection?.mode === 'local' &&
@@ -3049,6 +3060,35 @@ export function createCookbookHost(options: CookbookHostOptions) {
       )
         return null;
       const host = await ready();
+      // Only the native workbook host exposes the compact, local model choice.
+      // Refresh real owner authority before discovery and again before writes.
+      const canChooseLocal = async () =>
+        (await isOwner(principal.tenantId, principal.userId)) &&
+        (
+          await (
+            await PermissionResolver.create({ db: await runtime.database() })
+          ).resolvePermissions(principal.userId, principal.tenantId)
+        ).permissions.has('inference.customize');
+      const settingsSession = {
+        tenantId: principal.tenantId,
+        userId: principal.userId,
+        can: (permission: string) => permission === 'inference.customize',
+      };
+      const discoverOllama = async () =>
+        cookbookOllamaModels(
+          (await inferenceSettings.discoverModels(settingsSession)).discovered,
+        );
+      const selectLocal = async (localRevision: string) => {
+        if (localRevision !== (await localChoiceRevision(principal)))
+          return false;
+        await host.state.select(
+          principal.tenantId,
+          principal.userId,
+          'api',
+          localRevision,
+        );
+        return localRevision === (await localChoiceRevision(principal));
+      };
       return {
         engine: async () => {
           const binding = await readCookbookEngineBinding(
@@ -3067,17 +3107,86 @@ export function createCookbookHost(options: CookbookHostOptions) {
         },
         select: (engine) =>
           host.state.select(principal.tenantId, principal.userId, engine),
-        selectLocal: async (localRevision) => {
-          if (localRevision !== (await localChoiceRevision(principal)))
-            return false;
-          await host.state.select(
-            principal.tenantId,
-            principal.userId,
-            'api',
-            localRevision,
-          );
-          return localRevision === (await localChoiceRevision(principal));
-        },
+        selectLocal,
+        ...(workbookImport && !options.assistant?.ai
+          ? {
+              localServers: async () => {
+                if (!(await canChooseLocal()))
+                  throw new Error('Owner session required');
+                const models = await discoverOllama();
+                const binding = await readCookbookEngineBinding(
+                  await runtime.database(),
+                  principal.tenantId,
+                  principal.userId,
+                );
+                const revision = await localChoiceRevision(principal);
+                const { choices } = await readInferenceDefaults();
+                const active =
+                  binding.engine === 'api' &&
+                  !!revision &&
+                  binding.localRevision === revision &&
+                  choices.mode === 'local' &&
+                  choices.provider === 'ollama' &&
+                  models.includes(choices.model ?? '');
+                return {
+                  servers: [
+                    {
+                      id: 'ollama',
+                      label: 'Ollama',
+                      address: COOKBOOK_OLLAMA_URL,
+                      available: models.length > 0,
+                    },
+                  ],
+                  active: active ? 'ollama' : null,
+                };
+              },
+              useLocalServer: async (id: string) => {
+                if (id !== 'ollama') return 'unknown' as const;
+                if (!(await canChooseLocal())) return 'denied' as const;
+                const models = await discoverOllama();
+                if (!(await canChooseLocal())) return 'denied' as const;
+                const { choices } = await readInferenceDefaults();
+                // Preserve an explicit Ollama model. Once selected, a missing model
+                // must be repaired by the owner rather than substituted silently.
+                const model =
+                  choices.mode === 'local' &&
+                  choices.provider === 'ollama' &&
+                  choices.model
+                    ? choices.model
+                    : models[0];
+                if (!model || !models.includes(model))
+                  return 'unavailable' as const;
+                const saved = await inferenceSettings.saveDefaults(
+                  settingsSession,
+                  {
+                    mode: 'local',
+                    provider: 'ollama',
+                    baseUrl: COOKBOOK_OLLAMA_URL,
+                    model,
+                    ...(choices.defaultTier
+                      ? { defaultTier: choices.defaultTier }
+                      : {}),
+                  },
+                );
+                if (!saved.ok)
+                  return saved.status === 403
+                    ? ('denied' as const)
+                    : ('changed' as const);
+                const { selection, revision } =
+                  await resolveLocalChoice(principal);
+                if (!(await canChooseLocal())) return 'denied' as const;
+                if (
+                  !revision ||
+                  selection?.mode !== 'local' ||
+                  selection.target?.model !== model ||
+                  selection.target.baseUrl !== COOKBOOK_OLLAMA_URL ||
+                  !(await selectLocal(revision))
+                )
+                  return 'changed' as const;
+                return 'selected' as const;
+              },
+            }
+          : {}),
         cli: {
           ...cli,
           cliStatus: async (tool, statusOptions) =>
