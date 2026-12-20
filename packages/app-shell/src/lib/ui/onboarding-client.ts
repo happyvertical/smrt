@@ -8,7 +8,10 @@ export {
   visibleTools,
 } from '@happyvertical/smrt-svelte/connect-ai/client';
 
-import type { ConnectAiState } from '@happyvertical/smrt-svelte/connect-ai';
+import {
+  type ConnectAiState,
+  createConnectAiClient,
+} from '@happyvertical/smrt-svelte/connect-ai';
 import type { AssistantEngineId } from '../assistant/events.ts';
 import { targetPath } from './target.ts';
 export type ToolInfo = ConnectAiState['tools'][number] & {
@@ -168,7 +171,12 @@ export function createLocalizedOnboardingClient(
       (signal?: AbortSignal): Fetch =>
       (input, init) =>
         fetch(input, { ...init, signal });
+    const { managedLocalModel } = createConnectAiClient({
+      endpoint: '/api/connect-ai',
+      managedLocalModel: true,
+    });
     return {
+      managedLocalModel,
       async state(signal) {
         const info = await fetchOnboarding(true, boundFetch(signal));
         const { engineReady } = await import(

@@ -16,6 +16,23 @@ import type { NativeRecipeApproval } from './native-recipes.js';
 const TABLE = '_smrt_cookbook_host';
 const AUDIT = '_smrt_cookbook_host_audit';
 
+export interface CookbookManagedTarget {
+  id: string;
+  revision: string;
+}
+
+function isManagedTarget(value: unknown): value is CookbookManagedTarget {
+  if (!value || typeof value !== 'object') return false;
+  const { id, revision } = value as Partial<CookbookManagedTarget>;
+  return (
+    Object.keys(value).length === 2 &&
+    typeof id === 'string' &&
+    /^[a-z0-9-]{1,100}$/.test(id) &&
+    typeof revision === 'string' &&
+    /^[a-zA-Z0-9._-]{1,150}$/.test(revision)
+  );
+}
+
 type SavedCookbookState = EngineState & {
   nativeApproval?: NativeRecipeApproval;
 };
@@ -37,7 +54,11 @@ export async function readCookbookEngineBinding(
   db: DatabaseInterface,
   tenantId: string,
   userId: string,
-): Promise<{ engine: InferenceEngineId | null; localRevision?: string }> {
+): Promise<{
+  engine: InferenceEngineId | null;
+  localRevision?: string;
+  managedTarget?: CookbookManagedTarget;
+}> {
   const row = (
     await db.query(
       `SELECT state FROM ${TABLE} WHERE tenant_id = ? AND user_id = ?`,
@@ -46,7 +67,9 @@ export async function readCookbookEngineBinding(
     )
   ).rows[0];
   if (!row) return { engine: null };
-  const { engine, localRevision } = JSON.parse(String(row.state));
+  const { engine, localRevision, managedTarget } = JSON.parse(
+    String(row.state),
+  );
   if (
     engine !== undefined &&
     !['api', 'chatgpt', 'claude-code', 'codex'].includes(engine)
@@ -59,9 +82,24 @@ export async function readCookbookEngineBinding(
       !/^[a-f0-9]{64}$/.test(localRevision))
   )
     throw new Error('Invalid saved local engine revision');
+  if (
+    managedTarget != null &&
+    (engine !== 'api' ||
+      localRevision != null ||
+      !isManagedTarget(managedTarget))
+  )
+    throw new Error('Invalid saved managed model');
   return {
     engine: engine ?? null,
     ...(localRevision ? { localRevision } : {}),
+    ...(managedTarget
+      ? {
+          managedTarget: {
+            id: managedTarget.id,
+            revision: managedTarget.revision,
+          },
+        }
+      : {}),
   };
 }
 
@@ -377,23 +415,30 @@ export async function createCookbookHostState(
       tenantId: string,
       userId: string,
       engine: InferenceEngineId,
-      localRevision?: string,
+      local?: string | CookbookManagedTarget,
     ) {
+      const localRevision = typeof local === 'string' ? local : undefined;
+      const managedTarget = typeof local === 'object' ? local : undefined;
       if (
         !userId ||
         !['api', 'chatgpt', 'claude-code', 'codex'].includes(engine) ||
+        (managedTarget !== undefined &&
+          (engine !== 'api' || !isManagedTarget(managedTarget))) ||
         (localRevision !== undefined &&
           (engine !== 'api' || !/^[a-f0-9]{64}$/.test(localRevision)))
       )
         throw new Error('Invalid engine');
       // Update engine and intent together. A later explicit ordinary choice clears the pin.
       await db.query(
-        `INSERT INTO ${TABLE} (tenant_id, user_id, state) VALUES (?, ?, ?) ON CONFLICT(tenant_id, user_id) DO UPDATE SET state = json_set(${TABLE}.state, '$.engine', json_extract(excluded.state, '$.engine'), '$.localRevision', json_extract(excluded.state, '$.localRevision'))`,
+        `INSERT INTO ${TABLE} (tenant_id, user_id, state) VALUES (?, ?, ?) ON CONFLICT(tenant_id, user_id) DO UPDATE SET state = json_set(${TABLE}.state, '$.engine', json_extract(excluded.state, '$.engine'), '$.localRevision', json_extract(excluded.state, '$.localRevision'), '$.managedTarget', json_extract(excluded.state, '$.managedTarget'))`,
         tenantId,
         userId,
         JSON.stringify({
           engine,
           localRevision: localRevision ?? null,
+          managedTarget: managedTarget
+            ? { id: managedTarget.id, revision: managedTarget.revision }
+            : null,
           generation: randomUUID(),
         }),
       );

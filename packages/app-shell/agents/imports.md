@@ -38,6 +38,14 @@ before making a model call. A verified local server needs no remote consent.
 Workbook design requires a tool-free transport. Choose ChatGPT, an API key,
 or an approved local model. Claude Code and Codex remain available for chat.
 
+An eligible packaged desktop owner can explicitly select an installed model
+through the managed-model controls. Those controls restore the current owner
+session and use the pinned target and revision. Another connection remains
+available through explicit selection, with its saved settings preserved.
+Workbook calls use the same private local text transport as chat. The runtime
+limits requests to 16 KiB of text and 1,024 output tokens. Requests larger than
+that need a smaller workbook or another explicitly chosen connection.
+
 Prompts carry workbook structure such as names, columns, types, counts, and
 verified relationship hints, plus the prior accepted design and the owner's
 instructions when revising. The file and raw rows stay in the local app.

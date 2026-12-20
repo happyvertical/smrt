@@ -68,14 +68,21 @@ export async function statusFor(
     cliStatus(tool: AgentTool): Promise<AgentCliStatus>;
   },
 ): Promise<AssistantStatus> {
-  return inferenceEngineStatus(engine, {
+  const api =
+    engine === 'api'
+      ? await assistantStatus(principal, options.config)
+      : undefined;
+  const status = await inferenceEngineStatus(engine, {
     cliStatus: options.cliStatus,
     chatgpt: { status: async () => (await chatgptConnection()).status() },
-    apiStatus: () => assistantStatus(principal, options.config),
+    apiStatus: async () => api ?? { configured: false },
     actions: {
       cli: SETUP_ACTION,
       chatgpt: { label: 'Sign in with ChatGPT', href: CHATGPT_SETTINGS_HREF },
       api: { label: 'Open Inference settings', href: '/settings/inference' },
     },
   });
+  return api?.engineLabel
+    ? { ...status, engineLabel: api.engineLabel }
+    : status;
 }

@@ -27,6 +27,7 @@ import {
   getTestDatabase,
   snapshotObjectRegistryState,
 } from '@happyvertical/smrt-core/testing';
+import type { ManagedLocalInferenceAvailability } from '@happyvertical/smrt-desktop/local-inference';
 import { createAgentCliService } from '@happyvertical/smrt-inference/server';
 import { TaskRunner } from '@happyvertical/smrt-jobs';
 import { ProfileTypeCollection } from '@happyvertical/smrt-profiles';
@@ -773,6 +774,211 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       configured: false,
     });
     await expect(resolve()).rejects.toMatchObject({ reason: 'unconfigured' });
+  });
+
+  it('binds the managed download to a desktop owner session and changes engine only on verified use', async () => {
+    const runtime = host.runtime;
+    await host.shutdown();
+    host.dispose();
+    let authMethod = 'local-bootstrap';
+    let sessionId = 'verified-owner-session';
+    const local = await runtime.localRuntime();
+    vi.spyOn(runtime, 'localRuntime').mockResolvedValue({
+      ...local,
+      restoreSession: vi.fn(async () => ({
+        user: owner,
+        tenantId,
+        authMethod,
+        permissionCeiling: null,
+      })),
+    } as unknown as Awaited<ReturnType<typeof runtime.localRuntime>>);
+    const availability: ManagedLocalInferenceAvailability = {
+      target: { id: 'test-model', label: 'Test local model', kind: 'managed' },
+      model: {
+        revision: 'test-model-r1',
+        license: {
+          id: 'Apache-2.0',
+          notice: 'https://example.invalid/license',
+        },
+        expectedBytes: 100,
+      },
+      readiness: { state: 'license-required' },
+    };
+    const complete = vi.fn(async () => ({ text: 'Local greeting' }));
+    const managedLocalModel = {
+      status: async () => structuredClone(availability),
+      acknowledgeLicense: vi.fn(async () => {}),
+      install: vi.fn(async () => {
+        availability.readiness = {
+          state: 'installing',
+          progress: { expectedBytes: 100, bytesWritten: 20 },
+        };
+        return structuredClone(availability);
+      }),
+      cancel: vi.fn(async () => {
+        availability.readiness = { state: 'cancelled' };
+        return true;
+      }),
+      activate: vi.fn(async () => structuredClone(availability)),
+      selected: async (id: string, revision: string) =>
+        availability.readiness.state === 'ready' &&
+        id === availability.target.id &&
+        revision === availability.model.revision
+          ? {
+              target: availability.target,
+              status: async () => availability,
+              complete,
+            }
+          : null,
+      stop: vi.fn(async () => {}),
+    };
+    host = createCookbookHost({
+      runtime,
+      cli,
+      app: { cookbook, catalog },
+      managedLocalModel,
+      nativeRecipes: { providers: [], installed: [] },
+    });
+    await host.init();
+    const state = await createCookbookHostState(db, catalog, cookbook);
+    await state.select(tenantId, owner.id, 'chatgpt');
+    const route = '/api/connect-ai/managed-local-model';
+    const desktopEvent = (
+      path: string,
+      method = 'GET',
+      body?: unknown,
+    ): RequestEvent => {
+      const base = event(path, method, body);
+      return {
+        ...base,
+        locals: { ...base.locals, sessionId },
+        getClientAddress: () => '127.0.0.1',
+        cookies: { get: () => sessionId } as unknown as RequestEvent['cookies'],
+      };
+    };
+    const get = async () => {
+      const response = await request(
+        desktopEvent(route),
+        host.managedLocalModel.GET,
+      );
+      expect(response.status).toBe(200);
+      return response.json();
+    };
+    const post = (action: string, offer: string, other: object = {}) =>
+      request(
+        desktopEvent(route, 'POST', {
+          action,
+          offer,
+          targetId: availability.target.id,
+          revision: availability.model.revision,
+          ...other,
+        }),
+        host.managedLocalModel.POST,
+      );
+
+    const readyToDownload = await get();
+    const license = { licenseId: 'Apache-2.0', acceptLicense: true };
+    expect(await readCookbookEngineBinding(db, tenantId, owner.id)).toEqual({
+      engine: 'chatgpt',
+    });
+    authMethod = 'password';
+    expect(await get()).toMatchObject({
+      blockedReason: 'desktop-required',
+      selected: false,
+    });
+    expect(await get()).not.toHaveProperty('offer');
+    expect(
+      (await post('download', readyToDownload.offer, license)).status,
+    ).toBe(403);
+    authMethod = 'local-bootstrap';
+    sessionId = 'new-owner-session';
+    expect(
+      (await post('download', readyToDownload.offer, license)).status,
+    ).toBe(409);
+    sessionId = 'verified-owner-session';
+    expect(
+      (
+        await post('download', readyToDownload.offer, {
+          ...license,
+          revision: 'old',
+        })
+      ).status,
+    ).toBe(409);
+    expect(managedLocalModel.install).not.toHaveBeenCalled();
+    const downloading = await post('download', readyToDownload.offer, license);
+    expect(downloading.status).toBe(200);
+    expect(
+      managedLocalModel.acknowledgeLicense,
+    ).toHaveBeenCalledExactlyOnceWith(
+      'test-model',
+      'test-model-r1',
+      'Apache-2.0',
+    );
+    expect(await readCookbookEngineBinding(db, tenantId, owner.id)).toEqual({
+      engine: 'chatgpt',
+    });
+    const downloadStatus = await downloading.json();
+    expect(downloadStatus).toMatchObject({
+      availability: { readiness: { state: 'installing' } },
+      selected: false,
+    });
+    expect((await post('cancel', downloadStatus.offer)).status).toBe(200);
+    const retryable = await get();
+    expect((await post('download', retryable.offer, license)).status).toBe(200);
+    expect(managedLocalModel.install).toHaveBeenCalledTimes(2);
+
+    availability.readiness = { state: 'ready' };
+    expect((await post('use', (await get()).offer)).status).toBe(200);
+    expect(await readCookbookEngineBinding(db, tenantId, owner.id)).toEqual({
+      engine: 'api',
+      managedTarget: { id: 'test-model', revision: 'test-model-r1' },
+    });
+    expect(
+      await (
+        await request(desktopEvent('/api/connect-ai'), host.connectAi.GET)
+      ).json(),
+    ).toMatchObject({
+      engine: null,
+      configured: true,
+      managedModelActive: true,
+    });
+    const id = await thread();
+    const send = () =>
+      request(
+        desktopEvent(`/api/assistant/threads/${id}/messages`, 'POST', {
+          content: 'Hello privately',
+          clientRequestId: randomUUID(),
+        }),
+        host.assistant.handle,
+      );
+    const chat = await send();
+    expect(chat.status).toBe(200);
+    await chat.text();
+    expect(complete).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        prompt: 'Hello privately',
+        maxOutputTokens: 1024,
+      }),
+    );
+    const workflow = await request(
+      desktopEvent('/api/assistant/runs', 'POST', {
+        threadId: id,
+        content: 'Read my records',
+      }),
+      host.assistant.handle,
+    );
+    expect(workflow.status).toBe(409);
+    await expect(workflow.json()).resolves.toMatchObject({
+      code: 'managed_workflow_unsupported',
+      message: expect.stringContaining('Choose another AI to run a workflow'),
+    });
+    availability.readiness = { state: 'incompatible' };
+    expect((await send()).status).toBe(503);
+    expect(complete).toHaveBeenCalledTimes(1);
+    await state.select(tenantId, owner.id, 'chatgpt');
+    expect(await readCookbookEngineBinding(db, tenantId, owner.id)).toEqual({
+      engine: 'chatgpt',
+    });
   });
 
   it('loads the owner assistant settings, rejects stale saves and resets to all on', async () => {

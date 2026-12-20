@@ -28,6 +28,8 @@ export interface ConnectAiState {
     account?: { label: string };
   };
   apiReady: boolean;
+  /** The explicit managed-model selection is ready on this device. */
+  managedModelActive?: boolean;
   /** This host cannot run a terminal assistant. Existing selections are still shown. */
   cliAvailable?: false;
   /** A ready, owner-configured keyless local API engine. */
@@ -51,6 +53,53 @@ export interface ConnectAiLocalServer {
   address: string;
   /** It answered on its default address a moment ago. */
   available: boolean;
+}
+
+/** Safe projection of the host's managed-model bank. Browser code imports no runtime. */
+export interface ConnectAiManagedModelState {
+  availability: {
+    target: { id: string; label: string; kind: 'managed' };
+    model: {
+      revision: string;
+      license: { id: string; notice: string };
+      expectedBytes: number;
+    };
+    readiness: {
+      state:
+        | 'ready'
+        | 'unavailable'
+        | 'not-installed'
+        | 'installing'
+        | 'license-required'
+        | 'incompatible'
+        | 'insufficient-disk'
+        | 'cancelled'
+        | 'failed';
+      reason?: string;
+      progress?: { bytesWritten: number; expectedBytes: number };
+    };
+  } | null;
+  blockedReason?: 'desktop-required' | 'qualification-required' | 'unavailable';
+  planned?: { label: string; expectedBytes: number };
+  offer?: string;
+  selected: boolean;
+}
+
+export type ConnectAiManagedModelAction = {
+  targetId: string;
+  revision: string;
+  offer: string;
+} & (
+  | { action: 'download'; licenseId: string; acceptLicense: true }
+  | { action: 'cancel' | 'use' }
+);
+
+export interface ConnectAiManagedModelClient {
+  state(signal?: AbortSignal): Promise<ConnectAiManagedModelState>;
+  change(
+    action: ConnectAiManagedModelAction,
+    signal?: AbortSignal,
+  ): Promise<ConnectAiManagedModelState>;
 }
 
 /** Browser transport; keys and credentials are handled by inference settings, never this API. */
@@ -90,4 +139,6 @@ export interface ConnectAiClient {
   }>;
   /** Optional: bind this local server and use it; rejects when it is not running. */
   useLocalServer?(id: string, signal?: AbortSignal): Promise<void>;
+  /** Optional authenticated managed-model endpoint. */
+  managedLocalModel?: ConnectAiManagedModelClient;
 }

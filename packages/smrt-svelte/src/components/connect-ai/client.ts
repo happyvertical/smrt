@@ -1,6 +1,7 @@
 import type {
   ConnectAiClient,
   ConnectAiLocalServer,
+  ConnectAiManagedModelState,
   ConnectAiState,
 } from './types.js';
 
@@ -10,6 +11,8 @@ export function createConnectAiClient(options: {
   fetch?: typeof fetch;
   /** Enable the host-mounted fixed local model choices. */
   localServers?: boolean;
+  /** Enable the host's optional authenticated managed-model subroute. */
+  managedLocalModel?: boolean;
 }): ConnectAiClient {
   const endpoint = options.endpoint;
   if (
@@ -26,16 +29,17 @@ export function createConnectAiClient(options: {
   const call = async <T>(
     body?: Record<string, unknown>,
     signal?: AbortSignal,
+    path = endpoint,
   ): Promise<T> => {
     const page = globalThis.location;
     if (
       page &&
-      new URL(endpoint, globalThis.document?.baseURI ?? page.href).origin !==
+      new URL(path, globalThis.document?.baseURI ?? page.href).origin !==
         page.origin
     ) {
       throw new Error('Connect AI requires a same-origin route path.');
     }
-    const response = await doFetch(endpoint, {
+    const response = await doFetch(path, {
       method: body ? 'POST' : 'GET',
       mode: 'same-origin',
       credentials: 'same-origin',
@@ -61,6 +65,24 @@ export function createConnectAiClient(options: {
   };
   return {
     state: (signal) => call<ConnectAiState>(undefined, signal),
+    ...(options.managedLocalModel
+      ? {
+          managedLocalModel: {
+            state: (signal) =>
+              call<ConnectAiManagedModelState>(
+                undefined,
+                signal,
+                `${endpoint}/managed-local-model`,
+              ),
+            change: (action, signal) =>
+              call<ConnectAiManagedModelState>(
+                action,
+                signal,
+                `${endpoint}/managed-local-model`,
+              ),
+          } satisfies NonNullable<ConnectAiClient['managedLocalModel']>,
+        }
+      : {}),
     ...(options.localServers
       ? {
           localServers: (signal?: AbortSignal) =>
@@ -98,11 +120,15 @@ export function createConnectAiClient(options: {
 
 // Presentation decisions shared with compact hosts and saved shell UI tests.
 type ToolInfo = ConnectAiState['tools'][number];
-type OnboardingInfo = Pick<ConnectAiState, 'engine' | 'apiReady' | 'tools'> & {
+type OnboardingInfo = Pick<
+  ConnectAiState,
+  'engine' | 'apiReady' | 'tools' | 'managedModelActive'
+> & {
   chatgpt?: ConnectAiState['chatgpt'];
 };
 /** Whether the engine in effect can answer right now. */
 export function engineReady(info: OnboardingInfo): boolean {
+  if (info.managedModelActive === true) return true;
   if (info.engine === 'api') return info.apiReady;
   if (info.engine === 'chatgpt') return info.chatgpt?.signedIn === true;
   const tool = info.tools.find((t) => t.tool === info.engine);

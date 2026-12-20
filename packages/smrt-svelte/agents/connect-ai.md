@@ -140,6 +140,33 @@ ready/login/missing DTO and `errorMessage` to project fixed key-free errors. The
 ordinary `connect(): Promise<void>` contract and default error policy stay
 unchanged. Tricia uses these hooks for a CLI removed between status and click.
 
+## Managed local model in onboarding
+
+Hosts with the authenticated `/api/connect-ai/managed-local-model` subroute
+can opt in with `createConnectAiClient({ endpoint, managedLocalModel: true })`.
+Expanding the wizard disclosure reads the model bank's current offer. Browser
+and unqualified desktop contexts show the reason and any distinct planned
+model metadata supplied by the product. Existing connection and Skip controls
+stay available. The browser imports no Desktop runtime and owns only temporary
+display and checkbox state.
+
+Qualified devices show the exact model, size, and license. The owner accepts
+the license and clicks Download using the current offer. The controls show
+reported download bytes, allow cancellation, and require a fresh acceptance
+before retrying a cancelled or failed download. A separate Use action appears
+after verification. Connect AI refreshes engine readiness only once the host
+confirms that the selected model is ready. The host authorizes the principal,
+binds offers, and owns download and selection state. Switching steps or
+unmounting aborts browser requests and polling.
+
+| Invariant | Trigger | Allow | Failure/deny | Actor, executor and runtime | Edge and validation |
+| --- | --- | --- | --- | --- | --- |
+| Fail closed | Open disclosure | Eligible offer exposes exact model, bytes and license | Browser/unqualified or absent offer exposes no download or use | Browser receiving a key-free owner-scoped projection; Node/jsdom, no SQL in UI | Connect AI DOM and same-origin Fetch fixtures |
+| Explicit download and retry | Accept license and click Download | Current offer sent once; reported progress and Cancel work | Unchecked or changed offer, interruption, failed request and cancel never select | Browser dispatches; desktop model bank owns download and integrity, no UI persistence | Connect AI DOM qualified fixture; isolated Node model-bank proofs belong to its package |
+| Explicit activation | Click Use after verification | Host confirms selected and ready; refresh reports readiness | No Use while downloading; rejected Use preserves prior connection | Browser dispatches; host owns saved binding and its transaction | Connect AI DOM qualified fixture and installed host readback |
+
+Run `pnpm --dir packages/smrt-svelte exec vitest run src/components/connect-ai/__tests__/ConnectAi.test.ts` for the browser fixture rows.
+
 `./onboarding` composes this step with durable template selection; see
 [host first-run contract](../../template-sveltekit/agents/onboarding.md).
 

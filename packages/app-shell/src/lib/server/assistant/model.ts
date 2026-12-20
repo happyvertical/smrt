@@ -48,6 +48,7 @@ import {
  */
 export interface TrackedAssistantModel extends AssistantModel {
   readonly tracked: TrackedAiClient;
+  readonly toolFree?: true;
   bind(prompt: ResolvedPrompt, run: AiRunContext): AssistantModel;
 }
 
@@ -95,6 +96,7 @@ export function createAiModelFactory(
       className: 'AppShellAssistant',
     });
     const identity = 'binding' in options ? options.binding.label : options.ai;
+    const toolFree = 'toolFree' in options && options.toolFree;
     const configuredModel =
       identity && 'model' in identity
         ? identity.model
@@ -114,8 +116,8 @@ export function createAiModelFactory(
       request: Parameters<AssistantModel['complete']>[0],
     ) => {
       const response = await (ai as unknown as AiChat).chat(request.messages, {
-        tools: request.tools,
-        toolChoice: 'auto',
+        tools: toolFree ? [] : request.tools,
+        toolChoice: toolFree ? 'none' : 'auto',
         maxTokens: request.maxTokens,
         signal: request.signal,
         stream: true,
@@ -130,6 +132,7 @@ export function createAiModelFactory(
     };
     return {
       tracked,
+      ...(toolFree ? { toolFree: true as const } : {}),
       // Outside a run (a caller that did not bind one): a single tracked call.
       async complete(request) {
         const prompt = await resolveAssistantPrompt({

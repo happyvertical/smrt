@@ -109,6 +109,17 @@ describe('bounded conversational composition revision', () => {
     expect(chat).not.toHaveBeenCalled();
   });
 
+  it('honors the exact selected provider request and output caps without retrying', async () => {
+    const f = fixture(undefined, 'text');
+    const restricted = { ...f.grant, maxInputBytes: 8, maxOutputTokens: 1024 };
+    f.authorize.mockResolvedValue(restricted);
+    expect(await f.run()).toEqual({ status: 'unsupported' });
+    expect(f.chat).not.toHaveBeenCalled();
+    f.authorize.mockResolvedValue({ ...restricted, maxInputBytes: 16 * 1024 });
+    expect(await f.run()).toMatchObject({ status: 'revised' });
+    expect(f.chat).toHaveBeenCalledExactlyOnceWith(expect.any(Array), expect.objectContaining({ maxTokens: 1024 }));
+  });
+
   it.each([
     '{ partial',
     JSON.stringify({ ...valid, tools: [] }),

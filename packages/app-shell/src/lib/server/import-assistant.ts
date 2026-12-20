@@ -49,6 +49,11 @@ import {
 } from './chatgpt.ts';
 import { HttpError } from './http.ts';
 import { LOCAL_MODEL_SERVERS } from './inference.ts';
+import {
+  managedLocalBinding,
+  managedLocalChoice,
+  selectManagedLocalProvider,
+} from './managed-local-model.ts';
 import { type Principal, requireOwner } from './owner.ts';
 
 const NETWORK_CODES = new Set([
@@ -234,8 +239,13 @@ export function createImportAssistant(
     await requireOwner(owner);
     const engine = selected ?? (await engineOf(owner));
     requireWorkbookEngine(engine);
+    const managed =
+      engine === 'api' ? await managedLocalChoice(owner) : undefined;
+    const installed = managed
+      ? await selectManagedLocalProvider(owner, managed)
+      : undefined;
     const api =
-      engine === 'api'
+      engine === 'api' && !managed
         ? await resolveApiTarget(
             owner,
             { tier: 'best' },
@@ -245,19 +255,25 @@ export function createImportAssistant(
             },
           )
         : undefined;
-    const provider = api ? (api.options.provider ?? api.options.type) : engine;
+    const provider = managed
+      ? 'managed-local'
+      : api
+        ? (api.options.provider ?? api.options.type)
+        : engine;
     const chatgpt =
       engine === 'chatgpt' ? await chatgptConnection() : undefined;
-    const model = api
-      ? (api.options.model ?? api.options.defaultModel)
-      : chatgpt
-        ? ((await resolveChatGPTAssistantModel(owner, { tier: 'best' })) ??
-          engineTierModel({
-            engine,
-            tier: 'best',
-            catalog: await chatgpt.models(),
-          }))
-        : engineTierModel({ engine, tier: 'best' });
+    const model = managed
+      ? managed.targetId
+      : api
+        ? (api.options.model ?? api.options.defaultModel)
+        : chatgpt
+          ? ((await resolveChatGPTAssistantModel(owner, { tier: 'best' })) ??
+            engineTierModel({
+              engine,
+              tier: 'best',
+              catalog: await chatgpt.models(),
+            }))
+          : engineTierModel({ engine, tier: 'best' });
     const account = (await chatgpt?.status())?.account?.label;
     if (typeof provider !== 'string' || !provider)
       throw new AssistantNotConfiguredError();
@@ -274,11 +290,19 @@ export function createImportAssistant(
       );
     const identity = createHash('sha256')
       .update(
-        JSON.stringify([engine, provider, model, endpoint?.href, account]),
+        JSON.stringify([
+          engine,
+          provider,
+          model,
+          endpoint?.href,
+          account,
+          managed?.revision,
+        ]),
       )
       .digest('hex');
-    const label =
-      engine === 'api'
+    const label = installed
+      ? installed.target.label
+      : engine === 'api'
         ? `${provider}${endpoint ? ` at ${endpoint.origin}` : ''}`
         : engine === 'chatgpt'
           ? account
@@ -290,10 +314,14 @@ export function createImportAssistant(
     return {
       engine,
       api,
+      managed:
+        installed && managed
+          ? managedLocalBinding(owner, managed, installed)
+          : undefined,
       model: typeof model === 'string' ? model : undefined,
       identity,
       label: model ? `${label} (${model})` : label,
-      local: !!local,
+      local: !!local || !!installed,
     };
   }
   return {
@@ -377,9 +405,9 @@ export function createImportAssistant(
               settingsHref: CHATGPT_SETTINGS_HREF,
             })
           : undefined;
-      const binding = selected?.api
-        ? await bindAssistantTarget(selected.api)
-        : undefined;
+      const binding =
+        selected?.managed ??
+        (selected?.api ? await bindAssistantTarget(selected.api) : undefined);
       const format = input.format;
       const ollama =
         format && binding?.label?.provider.toLowerCase() === 'ollama'

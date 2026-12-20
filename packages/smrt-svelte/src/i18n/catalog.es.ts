@@ -309,6 +309,43 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.connect_ai.simple_chatgpt': 'Continuar con ChatGPT',
   'ui.connect_ai.simple_account': 'Cuenta existente',
   'ui.connect_ai.simple_local': 'Modelos locales',
+  'ui.connect_ai.managed_title': 'Descargar un modelo local',
+  'ui.connect_ai.managed_heading': 'Modelo local gestionado',
+  'ui.connect_ai.managed_checking':
+    'Comprobando la disponibilidad del modelo local…',
+  'ui.connect_ai.managed_desktop_required':
+    'Las descargas gestionadas requieren la aplicación de escritorio.',
+  'ui.connect_ai.managed_qualification_required':
+    'Las descargas gestionadas aún no están disponibles para este entorno de escritorio.',
+  'ui.connect_ai.managed_unavailable':
+    'No hay un modelo gestionado disponible en este dispositivo. Puedes elegir otra IA u omitir este paso.',
+  'ui.connect_ai.managed_planned':
+    'Está previsto ofrecer {model} ({size}), pero aún no se puede descargar.',
+  'ui.connect_ai.managed_privacy':
+    'La descarga obtiene los archivos del modelo. Al usar el modelo local, los datos de los libros y las instrucciones permanecen en este dispositivo.',
+  'ui.connect_ai.managed_license': 'Licencia: {license}.',
+  'ui.connect_ai.managed_terms': 'Leer los términos de la licencia',
+  'ui.connect_ai.managed_accept': 'Acepto la licencia del modelo',
+  'ui.connect_ai.managed_download': 'Descargar modelo',
+  'ui.connect_ai.managed_retry': 'Reintentar la descarga',
+  'ui.connect_ai.managed_downloading':
+    'Descargando los archivos del modelo. La aplicación los verifica antes de que el modelo esté listo.',
+  'ui.connect_ai.managed_progress': 'Progreso de la descarga del modelo',
+  'ui.connect_ai.managed_bytes': '{downloaded} de {total} descargados',
+  'ui.connect_ai.managed_cancel': 'Cancelar descarga',
+  'ui.connect_ai.managed_cancelled': 'Descarga cancelada.',
+  'ui.connect_ai.managed_failed':
+    'La descarga o la verificación falló. Puedes reintentar la descarga.',
+  'ui.connect_ai.managed_disk':
+    'No hay suficiente espacio para este modelo. Libera espacio y comprueba de nuevo.',
+  'ui.connect_ai.managed_ready':
+    'Descarga verificada. El modelo está listo para usar.',
+  'ui.connect_ai.managed_use': 'Usar este modelo local',
+  'ui.connect_ai.managed_connected': 'Modelo local conectado.',
+  'ui.connect_ai.managed_read_failed':
+    'No se pudo comprobar el modelo local. Inténtalo de nuevo.',
+  'ui.connect_ai.managed_action_failed':
+    'No se pudo completar la acción. Comprueba el estado del modelo local y vuelve a intentarlo.',
   'ui.connect_ai.simple_use_key': 'Usar una clave de API',
   'ui.connect_ai.simple_using': 'Usando {server}.',
   'ui.connect_ai.simple_connected': 'Conectado',

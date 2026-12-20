@@ -18,6 +18,35 @@ license before installing the pack, and can check progress, cancel, or retry.
 Offer the provider for use once both pinned files verify.
 [Model bank operations](../README.md#opt-in-local-inference-and-model-bank)
 
+### Packaged desktop connection
+
+The installed product can register the shared managed model control from
+`@happyvertical/smrt-desktop/managed-local-model` after its launcher chooses
+`SMRT_DATA_DIR`. Pass the verified-download SDK adapter to
+`registerPackagedDesktopManagedLocalModel` before importing the web host.
+Registration requires the reserved privileged wrapper signals and fixes the
+binary directory to `llama-runtime` under the selected profile. It performs no
+transfer, opens no model bank and starts no model. On an unprivileged browser
+sidecar the product can register informational planned model metadata with
+`registerDesktopManagedLocalModelPlan`. It supplies no management capability.
+
+Both hosts can mount `mountManagedLocalModelRoutes` at
+`/api/connect-ai/managed-local-model`. Supply live owner, tenant and exact
+session resolution plus a host-owned, idempotent selection write. Every
+management action requires the same-origin request and a short-lived offer
+for the displayed pack and its current operation state. Download requires the
+displayed license and an explicit acceptance. Retry uses a new offer without
+automatically resuming on restart. Poll for progress after starting a transfer.
+Cancel stops the active transfer before atomic promotion. Use verifies the
+pack and runtime before the host persists the choice. Only a separate explicit
+text request can launch the provider. Call the control's `stop` during host
+shutdown to cancel pending transfers and stop the worker.
+
+Model status does not qualify a new profile. A previously verified 35 GB pack
+must be rehashed after a sidecar restart before it is ready. Concurrent reads
+share a verification in progress. A planned pack label and estimated size
+describe future work and do not make that pack selectable.
+
 Call the provider's asynchronous `start(signal?)` from trusted lifecycle
 control. A start verifies the entire pack through the bank, then stages
 only the pinned executable and Mach-O dependencies in a private directory.

@@ -4,6 +4,42 @@ export const M = defineMessages({
   'ui.connect_ai.simple_chatgpt': 'Continue with ChatGPT',
   'ui.connect_ai.simple_account': 'Existing Account',
   'ui.connect_ai.simple_local': 'Local Models',
+  'ui.connect_ai.managed_title': 'Download a local model',
+  'ui.connect_ai.managed_heading': 'Managed local model',
+  'ui.connect_ai.managed_checking': 'Checking local model availability…',
+  'ui.connect_ai.managed_desktop_required':
+    'Managed downloads require the desktop app.',
+  'ui.connect_ai.managed_qualification_required':
+    'Managed downloads are unavailable until this desktop runtime is qualified.',
+  'ui.connect_ai.managed_unavailable':
+    'A managed model is unavailable on this device. You can choose another AI or skip this step.',
+  'ui.connect_ai.managed_planned':
+    '{model} ({size}) is planned and is not available to download yet.',
+  'ui.connect_ai.managed_privacy':
+    'The download retrieves model files. Workbook contents and prompts stay on this device when you use the local model.',
+  'ui.connect_ai.managed_license': 'License: {license}.',
+  'ui.connect_ai.managed_terms': 'Read license terms',
+  'ui.connect_ai.managed_accept': 'I accept the model license',
+  'ui.connect_ai.managed_download': 'Download model',
+  'ui.connect_ai.managed_retry': 'Retry download',
+  'ui.connect_ai.managed_downloading':
+    'Downloading model files. The app verifies them before the model is ready.',
+  'ui.connect_ai.managed_progress': 'Model download progress',
+  'ui.connect_ai.managed_bytes': '{downloaded} of {total} downloaded',
+  'ui.connect_ai.managed_cancel': 'Cancel download',
+  'ui.connect_ai.managed_cancelled': 'Download cancelled.',
+  'ui.connect_ai.managed_failed':
+    'The download or verification failed. You can retry the download.',
+  'ui.connect_ai.managed_disk':
+    'There is not enough disk space for this model. Free space, then check again.',
+  'ui.connect_ai.managed_ready':
+    'Download verified. The model is ready to use.',
+  'ui.connect_ai.managed_use': 'Use this local model',
+  'ui.connect_ai.managed_connected': 'Local model connected.',
+  'ui.connect_ai.managed_read_failed':
+    'Could not check the local model. Try again.',
+  'ui.connect_ai.managed_action_failed':
+    'Could not complete the local model action. Check its current status and try again.',
   'ui.connect_ai.simple_use_key': 'Use an API key',
   'ui.connect_ai.simple_using': 'Using {server}.',
   'ui.connect_ai.simple_connected': 'Connected',

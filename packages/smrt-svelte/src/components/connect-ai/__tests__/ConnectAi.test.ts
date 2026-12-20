@@ -3,7 +3,13 @@ import { render, screen, waitFor } from '@testing-library/svelte';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import ConnectAi from '../ConnectAi.svelte';
-import type { ConnectAiClient, ConnectAiState } from '../types.js';
+import { createConnectAiClient } from '../client.js';
+import type {
+  ConnectAiClient,
+  ConnectAiManagedModelAction,
+  ConnectAiManagedModelState,
+  ConnectAiState,
+} from '../types.js';
 
 function state(): ConnectAiState {
   return {
@@ -119,6 +125,242 @@ describe.each([
 });
 
 afterEach(() => vi.restoreAllMocks());
+
+describe('managed model onboarding', () => {
+  const title = 'Download a local model';
+  const planned = { label: 'Fixture planned 4B', expectedBytes: 3_413_000_000 };
+  const qualified = (
+    state: NonNullable<
+      ConnectAiManagedModelState['availability']
+    >['readiness']['state'],
+  ): ConnectAiManagedModelState => ({
+    availability: {
+      target: {
+        id: 'fixture-local',
+        label: 'Fixture qualified 4B',
+        kind: 'managed',
+      },
+      model: {
+        revision: 'fixture-r1',
+        license: {
+          id: 'Fixture license',
+          notice: 'https://example.test/license',
+        },
+        expectedBytes: 3_413_000_000,
+      },
+      readiness: {
+        state,
+        ...(state === 'installing'
+          ? {
+              progress: {
+                bytesWritten: 1_000_000_000,
+                expectedBytes: 3_413_000_000,
+              },
+            }
+          : {}),
+      },
+    },
+    offer: `fixture-${state}`,
+    selected: false,
+  });
+
+  it.each([
+    ['desktop-required', 'Managed downloads require the desktop app.'],
+    [
+      'qualification-required',
+      'Managed downloads are unavailable until this desktop runtime is qualified.',
+    ],
+  ] as const)('shows %s without an available model or download action', async (blockedReason, explanation) => {
+    const user = userEvent.setup();
+    const info = state();
+    const api = client(info);
+    const managed = {
+      state: vi.fn(async () => ({
+        availability:
+          blockedReason === 'qualification-required'
+            ? qualified('unavailable').availability
+            : null,
+        blockedReason,
+        planned,
+        selected: false,
+      })),
+      change: vi.fn(),
+    };
+    const { container } = render(ConnectAi, {
+      client: {
+        ...api,
+        localServers: async () => ({
+          servers: [
+            {
+              id: 'ollama',
+              label: 'Ollama',
+              address: 'localhost',
+              available: true,
+            },
+          ],
+          active: null,
+        }),
+        managedLocalModel: managed,
+      },
+      presentation: 'compact',
+      apiKeyHref: '/settings/inference',
+    });
+    expect(await screen.findByRole('button', { name: /Ollama/ })).toBeEnabled();
+    expect(managed.state).not.toHaveBeenCalled();
+    await user.click(screen.getByText(title));
+    expect(await screen.findByText(explanation)).toBeInTheDocument();
+    expect(
+      screen.getByText(/Fixture planned 4B \(3.41 GB\)/),
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Fixture qualified 4B')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Download model' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Use this local model' }),
+    ).toBeNull();
+    expect(managed.change).not.toHaveBeenCalled();
+    expect(api.choose).not.toHaveBeenCalled();
+    await expectNoA11yViolations(container);
+  });
+
+  it('requires explicit license acceptance, reports progress, and only selects after a separate verified-use action', async () => {
+    const user = userEvent.setup();
+    const info = state();
+    const api = client(info);
+    let current = qualified('license-required');
+    let rejectUse = true;
+    const managed = {
+      state: vi.fn(async () => current),
+      change: vi.fn(async (request: ConnectAiManagedModelAction) => {
+        if (request.action === 'download') current = qualified('installing');
+        else if (request.action === 'cancel') current = qualified('cancelled');
+        else {
+          if (rejectUse) throw new Error('private error');
+          current = { ...qualified('ready'), selected: true };
+          info.managedModelActive = true;
+        }
+        return current;
+      }),
+    };
+    const onchange = vi.fn();
+    const { container } = render(ConnectAi, {
+      client: { ...api, managedLocalModel: managed },
+      apiKeyHref: '/settings/inference',
+      pollMs: 250,
+      onchange,
+    });
+    await user.click(screen.getByText(title));
+    const download = await screen.findByRole('button', {
+      name: 'Download model',
+    });
+    expect(download).toBeDisabled();
+    expect(managed.change).not.toHaveBeenCalled();
+    expect(screen.getByText('Fixture qualified 4B')).toBeInTheDocument();
+    expect(screen.getByText(/3.41 GB/)).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', { name: /Read license terms/ }),
+    ).toHaveAttribute('href', 'https://example.test/license');
+    await user.click(
+      screen.getByRole('checkbox', { name: 'I accept the model license' }),
+    );
+    await user.click(download);
+    expect(
+      await screen.findByRole('progressbar', {
+        name: 'Model download progress',
+      }),
+    ).toHaveAttribute('value', '1000000000');
+    expect(
+      screen.getByRole('heading', { name: 'Managed local model' }),
+    ).toHaveFocus();
+    expect(managed.change).toHaveBeenCalledExactlyOnceWith(
+      {
+        action: 'download',
+        targetId: 'fixture-local',
+        revision: 'fixture-r1',
+        offer: 'fixture-license-required',
+        licenseId: 'Fixture license',
+        acceptLicense: true,
+      },
+      expect.any(AbortSignal),
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Use this local model' }),
+    ).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Cancel download' }));
+    expect(await screen.findByText('Download cancelled.')).toBeInTheDocument();
+    const retry = screen.getByRole('button', { name: 'Retry download' });
+    expect(retry).toBeDisabled();
+    await user.click(
+      screen.getByRole('checkbox', { name: 'I accept the model license' }),
+    );
+    await user.click(retry);
+    expect(await screen.findByRole('progressbar')).toBeInTheDocument();
+    current = qualified('ready');
+    const use = await screen.findByRole('button', {
+      name: 'Use this local model',
+    });
+    expect(
+      screen.getByText('Download verified. The model is ready to use.'),
+    ).toBeInTheDocument();
+    expect(managed.change).toHaveBeenCalledTimes(3);
+    expect(onchange).toHaveBeenLastCalledWith(info, false);
+    await user.click(use);
+    expect(await screen.findByRole('alert')).not.toHaveTextContent(
+      'private error',
+    );
+    expect(screen.queryByText('Local model connected.')).toBeNull();
+    rejectUse = false;
+    await user.click(
+      screen.getByRole('button', { name: 'Use this local model' }),
+    );
+    expect(
+      await screen.findByText('Local model connected.'),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(onchange).toHaveBeenLastCalledWith(info, true));
+    expect(api.choose).not.toHaveBeenCalled();
+    await expectNoA11yViolations(container);
+  });
+
+  it('uses the same-origin managed route and explicit typed action body', async () => {
+    const fetcher = vi.fn<typeof fetch>(async () =>
+      Response.json(qualified('ready')),
+    );
+    const client = createConnectAiClient({
+      endpoint: '/api/connect-ai',
+      managedLocalModel: true,
+      fetch: fetcher,
+    });
+    const actions = client.managedLocalModel;
+    if (!actions) throw new Error('Missing managed model transport');
+    const signal = new AbortController().signal;
+    await actions.state(signal);
+    const request = {
+      action: 'use',
+      targetId: 'fixture-local',
+      offer: 'fixture-ready',
+      revision: 'fixture-r1',
+    } as const;
+    await actions.change(request, signal);
+    expect(fetcher).toHaveBeenNthCalledWith(
+      1,
+      '/api/connect-ai/managed-local-model',
+      expect.objectContaining({
+        method: 'GET',
+        credentials: 'same-origin',
+        signal,
+      }),
+    );
+    expect(fetcher).toHaveBeenNthCalledWith(
+      2,
+      '/api/connect-ai/managed-local-model',
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify(request),
+        credentials: 'same-origin',
+        signal,
+      }),
+    );
+  });
+});
 
 describe.each([
   'onboarding',

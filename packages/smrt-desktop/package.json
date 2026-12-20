@@ -77,6 +77,10 @@
     "./local-llama": {
       "types": "./dist/local-llama.d.ts",
       "import": "./dist/local-llama.js"
+    },
+    "./managed-local-model": {
+      "types": "./dist/managed-local-model.d.ts",
+      "import": "./dist/managed-local-model.js"
     }
   },
   "scripts": {

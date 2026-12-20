@@ -851,7 +851,10 @@ export async function runTurn(options: RunTurnOptions): Promise<TurnStop> {
 
     const mode = await turnMode();
     const scope = { ...mode.scope, contextualHelp: true as const };
-    const tools = await assistantTools(principal, scope);
+    const tools =
+      isTrackedAssistantModel(options.model) && options.model.toolFree
+        ? []
+        : await assistantTools(principal, scope);
     const offered = new Map(tools.map((t) => [t.name, t]));
     const outline = await appToolOutline(mode, tools);
 

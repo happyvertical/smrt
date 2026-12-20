@@ -54,8 +54,26 @@ export type OnboardingOutcome = (typeof ONBOARDING_OUTCOMES)[number];
 /** A model id from the plan's catalog: bounded, no whitespace. */
 export const CHATGPT_MODEL_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,99}$/;
 
+export interface ManagedLocalChoice {
+  targetId: string;
+  revision: string;
+}
+
+function isManagedLocalChoice(value: unknown): value is ManagedLocalChoice {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  const choice = value as Partial<ManagedLocalChoice>;
+  return (
+    Object.keys(choice).length === 2 &&
+    typeof choice.targetId === 'string' &&
+    /^[a-z0-9-]{1,96}$/.test(choice.targetId) &&
+    typeof choice.revision === 'string' &&
+    /^[a-zA-Z0-9._-]{1,128}$/.test(choice.revision)
+  );
+}
+
 export interface AssistantPreferences {
   engine?: AssistantEngine;
+  managedLocal?: ManagedLocalChoice;
   aiSkipped?: true;
   chatgptModel?: string;
   onboarding?: OnboardingOutcome;
@@ -115,6 +133,9 @@ export function validateAssistantPreferences(payload: unknown) {
         issues.push(
           issue(member, `engine is one of ${ASSISTANT_ENGINES.join(', ')}`),
         );
+    } else if (member === 'managedLocal') {
+      if (isManagedLocalChoice(value)) canonical.managedLocal = value;
+      else issues.push(issue(member, 'invalid managed model selection'));
     } else if (member === 'aiSkipped') {
       if (value === true) canonical.aiSkipped = true;
       else issues.push(issue(member, 'aiSkipped must be true'));
@@ -240,6 +261,7 @@ export class AssistantSettingsError extends Error {
 export interface AssistantSettings {
   /** The engine in effect (`api` until one is chosen). */
   engine: AssistantEngine;
+  managedLocal?: ManagedLocalChoice;
   aiSkipped?: true;
   /** `null` until onboarding is finished or skipped. */
   onboarding: OnboardingOutcome | null;
@@ -274,6 +296,9 @@ export function createAssistantSettings(
       const app = state.tenant.payload as AssistantPreferences | null;
       return {
         engine: prefs.engine ?? 'api',
+        ...(prefs.engine === 'api' && app?.managedLocal
+          ? { managedLocal: app.managedLocal }
+          : {}),
         ...(prefs.aiSkipped ? { aiSkipped: true as const } : {}),
         onboarding: prefs.onboarding ?? null,
         onboardingStart: app?.onboardingStart ?? null,
@@ -304,7 +329,11 @@ export function createAssistantSettings(
           ...((state.tenant.payload as AssistantPreferences | null) ?? {}),
           ...patch,
         } as AssistantPreferences & { palette?: string | null };
-        if (patch.engine) delete next.aiSkipped;
+        if (patch.engine) {
+          delete next.aiSkipped;
+          if (patch.engine !== 'api' || !patch.managedLocal)
+            delete next.managedLocal;
+        }
         if (next.palette === null) delete next.palette;
         const result = await s.save(
           ASSISTANT_PREFERENCE_KIND,

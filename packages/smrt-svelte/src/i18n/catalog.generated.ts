@@ -933,6 +933,139 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Checking the AI available on this computer…',
     },
     {
+      key: 'ui.connect_ai.managed_accept',
+      locale: 'en',
+      template: 'I accept the model license',
+    },
+    {
+      key: 'ui.connect_ai.managed_action_failed',
+      locale: 'en',
+      template:
+        'Could not complete the local model action. Check its current status and try again.',
+    },
+    {
+      key: 'ui.connect_ai.managed_bytes',
+      locale: 'en',
+      template: '{downloaded} of {total} downloaded',
+    },
+    {
+      key: 'ui.connect_ai.managed_cancel',
+      locale: 'en',
+      template: 'Cancel download',
+    },
+    {
+      key: 'ui.connect_ai.managed_cancelled',
+      locale: 'en',
+      template: 'Download cancelled.',
+    },
+    {
+      key: 'ui.connect_ai.managed_checking',
+      locale: 'en',
+      template: 'Checking local model availability…',
+    },
+    {
+      key: 'ui.connect_ai.managed_connected',
+      locale: 'en',
+      template: 'Local model connected.',
+    },
+    {
+      key: 'ui.connect_ai.managed_desktop_required',
+      locale: 'en',
+      template: 'Managed downloads require the desktop app.',
+    },
+    {
+      key: 'ui.connect_ai.managed_disk',
+      locale: 'en',
+      template:
+        'There is not enough disk space for this model. Free space, then check again.',
+    },
+    {
+      key: 'ui.connect_ai.managed_download',
+      locale: 'en',
+      template: 'Download model',
+    },
+    {
+      key: 'ui.connect_ai.managed_downloading',
+      locale: 'en',
+      template:
+        'Downloading model files. The app verifies them before the model is ready.',
+    },
+    {
+      key: 'ui.connect_ai.managed_failed',
+      locale: 'en',
+      template:
+        'The download or verification failed. You can retry the download.',
+    },
+    {
+      key: 'ui.connect_ai.managed_heading',
+      locale: 'en',
+      template: 'Managed local model',
+    },
+    {
+      key: 'ui.connect_ai.managed_license',
+      locale: 'en',
+      template: 'License: {license}.',
+    },
+    {
+      key: 'ui.connect_ai.managed_planned',
+      locale: 'en',
+      template:
+        '{model} ({size}) is planned and is not available to download yet.',
+    },
+    {
+      key: 'ui.connect_ai.managed_privacy',
+      locale: 'en',
+      template:
+        'The download retrieves model files. Workbook contents and prompts stay on this device when you use the local model.',
+    },
+    {
+      key: 'ui.connect_ai.managed_progress',
+      locale: 'en',
+      template: 'Model download progress',
+    },
+    {
+      key: 'ui.connect_ai.managed_qualification_required',
+      locale: 'en',
+      template:
+        'Managed downloads are unavailable until this desktop runtime is qualified.',
+    },
+    {
+      key: 'ui.connect_ai.managed_read_failed',
+      locale: 'en',
+      template: 'Could not check the local model. Try again.',
+    },
+    {
+      key: 'ui.connect_ai.managed_ready',
+      locale: 'en',
+      template: 'Download verified. The model is ready to use.',
+    },
+    {
+      key: 'ui.connect_ai.managed_retry',
+      locale: 'en',
+      template: 'Retry download',
+    },
+    {
+      key: 'ui.connect_ai.managed_terms',
+      locale: 'en',
+      template: 'Read license terms',
+    },
+    {
+      key: 'ui.connect_ai.managed_title',
+      locale: 'en',
+      template: 'Download a local model',
+    },
+    {
+      key: 'ui.connect_ai.managed_unavailable',
+      locale: 'en',
+      template:
+        'A managed model is unavailable on this device. You can choose another AI or skip this step.',
+    },
+    {
+      key: 'ui.connect_ai.managed_use',
+      locale: 'en',
+      template: 'Use this local model',
+    },
+    {
       key: 'ui.connect_ai.missing',
       locale: 'en',
       template: 'Not installed on this computer.',

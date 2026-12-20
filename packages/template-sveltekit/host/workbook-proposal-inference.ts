@@ -7,10 +7,25 @@ export interface WorkbookRevisionGrant {
   ai: Pick<Awaited<ReturnType<typeof configuredAssistantAI>>, 'chat'>;
   destination?: OnboardingAiDisclosure['destination'];
   format?: 'json_schema' | 'json_object' | 'text';
+  maxInputBytes?: number;
+  maxOutputTokens?: number;
 }
 
 const MAX_RESPONSE_BYTES = 16_000;
 const TIMEOUT_MS = 90_000;
+
+export function workbookProposalFits(
+  messages: OnboardingAiDisclosure['messages'],
+  grant: Pick<WorkbookRevisionGrant, 'maxInputBytes'>,
+) {
+  return (
+    grant.maxInputBytes === undefined ||
+    messages.reduce(
+      (bytes, { content }) => bytes + Buffer.byteLength(content),
+      0,
+    ) <= grant.maxInputBytes
+  );
+}
 
 const SCHEMA = {
   type: 'object',
@@ -52,7 +67,7 @@ export async function requestWorkbookProposal(options: {
   signal?: AbortSignal;
 }): Promise<
   | { status: 'suggested'; value: unknown }
-  | { status: 'unavailable' | 'invalid' | 'changed' }
+  | { status: 'unavailable' | 'unsupported' | 'invalid' | 'changed' }
 > {
   const { authorize, signal } = options;
   if (signal?.aborted) return { status: 'unavailable' };
@@ -66,6 +81,8 @@ export async function requestWorkbookProposal(options: {
   try {
     const grant = await authorize();
     if (!grant || requestSignal.aborted) return { status: 'unavailable' };
+    if (!workbookProposalFits(options.messages, grant))
+      return { status: 'unsupported' };
     const format = grant.format ?? 'json_schema';
     const response = await grant.ai.chat(options.messages, {
       ...(format === 'json_schema'
@@ -85,7 +102,7 @@ export async function requestWorkbookProposal(options: {
           : {}),
       toolChoice: 'none',
       continueOnLength: false,
-      maxTokens: 2048,
+      maxTokens: Math.min(grant.maxOutputTokens ?? 2048, 2048),
       timeout: TIMEOUT_MS,
       signal: requestSignal,
       onProgress: (delta) => {
@@ -99,6 +116,8 @@ export async function requestWorkbookProposal(options: {
     if (
       !current ||
       current.revision !== grant.revision ||
+      current.maxInputBytes !== grant.maxInputBytes ||
+      current.maxOutputTokens !== grant.maxOutputTokens ||
       (current.format ?? 'json_schema') !== format ||
       requestSignal.aborted
     )

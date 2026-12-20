@@ -36,6 +36,23 @@ API-key setup stays on the inference settings page; returning to onboarding
 refreshes ConnectAi status. Step headings receive focus; controls use shared
 primitives, translated messages and tokens; grids wrap on phones and use no motion.
 
+The optional **Download a local model** card uses the desktop service mounted at
+`/api/connect-ai/managed-local-model`. A direct, restored desktop owner session
+with live inference permission can review the exact model pack license, download,
+cancel, retry, and explicitly select a verified pack. Other signed-in owner
+sessions can read status. The lifecycle leaves the previous selection in place
+until a verified **Use**. The owner/tenant Cookbook binding stores the target ID
+and revision separately from saved API keys and Ollama settings. Changing the
+engine explicitly clears the managed selection. Hosts without the registered
+desktop service cannot download or select a managed model.
+
+The selected managed model uses private, on-device text inference. It can reply
+in chat and return JSON suggestions under Workbook Designer's existing consent
+and validation. The provider accepts up to 16 KiB of input and 1,024 output
+tokens. It has no app tools, so tool-based workflows require another engine.
+If the verified pack becomes unavailable, the request fails without using
+another model or showing the app's tool affordances as usable.
+
 An unconfigured host renders chat's `AiUnavailableNotice` with its existing
 `unconfigured` reason and a Connect AI link. It does not mount AssistantDock,
 its composer/polling, or the tool-derived greeting until an engine is connected.
@@ -85,6 +102,7 @@ mapping and transaction after composition completion. Other roles remain advisor
 | Trusted template preview | Explicit review when assistant preview preference is off, approved hold with unchanged provider identity | Missing review, expired/stale receipt, changed provider identity and foreign principal | Trusted onboarding marker plus owner session and tool checks | Cookbook tool receipt, approval ledger, core CAS | In-process SQLite | `pnpm --filter @happyvertical/smrt-core exec vitest run src/cookbook/tools.test.ts` |
 | Transport security | Same-origin owner | Anonymous, other tenant/non-owner, foreign origin, malformed/oversized body | Session bound, no body identity | No mutation on refusal | Local SQLite only | Host / template test |
 | Accessible UI | Keyboard focus, labelled buttons, axe; phone wrapping | Retry remains on step | Browser owner | No SQL in component | jsdom / fake clients | Component / Svelte test |
+| Managed pack selection | License-reviewed install, cancel, retry, verified explicit use and private chat | Browser session is status-only; stale pack rejects; unavailable pack preserves the pin and refuses without fallback | Restored direct desktop owner, active tenant and live inference permission | Desktop model bank owns pack state; owner engine row changes atomically only after readiness | Local SQLite / shared Fetch mounts and fake private provider | `pnpm --filter @happyvertical/smrt-template-sveltekit exec vitest run __tests__/cookbookHost.part1.test.ts` |
 | Working app | Yoga sections, named customer, stub assistant reads | No-engine inline prompt | Auto-claimed local owner | Product SQLite and generated REST | adapter-node / stub model | Product first-run smoke |
 
 ## Reuse check

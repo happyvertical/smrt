@@ -11,5 +11,8 @@ export {
 export type {
   ConnectAiClient,
   ConnectAiLocalServer,
+  ConnectAiManagedModelAction,
+  ConnectAiManagedModelClient,
+  ConnectAiManagedModelState,
   ConnectAiState,
 } from './types.js';

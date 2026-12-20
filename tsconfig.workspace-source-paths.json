@@ -532,6 +532,9 @@
       "@happyvertical/smrt-desktop/local-llama": [
         "./packages/smrt-desktop/src/local-llama/index.ts"
       ],
+      "@happyvertical/smrt-desktop/managed-local-model": [
+        "./packages/smrt-desktop/src/managed-local-model/index.ts"
+      ],
       "@happyvertical/smrt-desktop/model-bank": [
         "./packages/smrt-desktop/src/model-bank/index.ts"
       ],
@@ -1422,6 +1425,9 @@
       ],
       "@happyvertical/smrt-svelte/onboarding": [
         "./packages/smrt-svelte/src/components/onboarding/index.ts"
+      ],
+      "@happyvertical/smrt-svelte/onboarding/product-accent": [
+        "./packages/smrt-svelte/src/components/onboarding/product-accent.ts"
       ],
       "@happyvertical/smrt-svelte/overview": [
         "./packages/smrt-svelte/src/components/overview/index.ts"

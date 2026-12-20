@@ -101,6 +101,11 @@ import {
   setRuntimeExposureGate,
 } from '@happyvertical/smrt-core/runtime-exposure';
 import {
+  type DesktopManagedLocalModel,
+  desktopManagedLocalModel,
+  mountManagedLocalModelRoutes,
+} from '@happyvertical/smrt-desktop/managed-local-model';
+import {
   type AssistantSettings,
   type ChatGPTPlanConnection,
   createAgentCliService,
@@ -166,6 +171,12 @@ import {
   createCookbookLocalSelection,
 } from './local-inference.js';
 import {
+  MANAGED_INPUT_BYTES,
+  MANAGED_OUTPUT_TOKENS,
+  managedCookbookAI,
+  managedDesktopSession,
+} from './managed-local-model.js';
+import {
   createNativeCookbookRecipes,
   type NativeCookbookRecipeOptions,
 } from './native-recipes.js';
@@ -178,7 +189,11 @@ import {
 } from './plugin-mode.js';
 import { createCookbookQa, QA_PERMISSION } from './qa.js';
 import { requireSettingsSession } from './settings.js';
-import { createCookbookHostState, readCookbookEngineBinding } from './state.js';
+import {
+  type CookbookManagedTarget,
+  createCookbookHostState,
+  readCookbookEngineBinding,
+} from './state.js';
 import { createWorkbookApply } from './workbook-apply.js';
 import { initializeWorkbookApplyStore } from './workbook-apply-store.js';
 import {
@@ -287,6 +302,8 @@ export interface CookbookHostOptions {
   nativeRecipes?: NativeCookbookRecipeOptions;
   /** A lower known context limit for the native cookbook's local Ollama model. */
   localOllamaContextLength?: number;
+  /** Trusted in-process service override. Desktop startup owns the default registration. */
+  managedLocalModel?: DesktopManagedLocalModel;
   /** Opt-in first-run composition; owner sign-in remains runtime-owned. */
   onboarding?: boolean;
   assistant?: Pick<
@@ -435,6 +452,10 @@ function isNativeReadOnly(
 /** One local owner host per process. Construct before runtime.init seeds permissions. */
 export function createCookbookHost(options: CookbookHostOptions) {
   const { runtime } = options;
+  const managedControl = () =>
+    options.nativeRecipes && !options.assistant?.ai
+      ? (options.managedLocalModel ?? desktopManagedLocalModel())
+      : null;
   const protectedModels = new Set(options.nativeRecipes?.readOnlyModels);
   registerPreferenceKind(inferencePreferenceKind, { replace: true });
   const history = options.nativeRecipes?.workbook?.history;
@@ -521,6 +542,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
     );
     if (
       binding.engine === 'api' &&
+      !binding.managedTarget &&
       binding.localRevision !== (await localChoiceRevision(principal))
     )
       return null;
@@ -537,13 +559,14 @@ export function createCookbookHost(options: CookbookHostOptions) {
     )
       return undefined;
     const probing = allowUnselectedApiProbe.getStore();
-    const { localRevision } = probing
+    const { localRevision, managedTarget } = probing
       ? {}
       : await readCookbookEngineBinding(
           await runtime.database(),
           principal.tenantId,
           principal.userId,
         );
+    if (managedTarget) return { mode: 'local' };
     const { selection, revision } = await resolveLocalChoice(principal);
     // A configured client can only come from the same accepted local snapshot.
     // This terminal result blocks vault, tier and environment fallbacks.
@@ -672,6 +695,23 @@ export function createCookbookHost(options: CookbookHostOptions) {
     !!tenantId &&
     !!id &&
     isApprovalOwner(await runtime.database(), { tenantId, id });
+  const currentModelOwner = async (principal: {
+    userId: string;
+    tenantId: string;
+  }) =>
+    (await isOwner(principal.tenantId, principal.userId)) &&
+    (
+      await (
+        await PermissionResolver.create({ db: await runtime.database() })
+      ).resolvePermissions(principal.userId, principal.tenantId)
+    ).permissions.has('inference.customize');
+  const canManageModel = async (
+    event: RequestEvent,
+    principal: { userId: string; tenantId: string },
+  ) =>
+    !event.request.signal.aborted &&
+    (await managedDesktopSession(runtime, event, principal)) &&
+    (await currentModelOwner(principal));
 
   async function initialize() {
     await runtime.init();
@@ -1072,7 +1112,10 @@ export function createCookbookHost(options: CookbookHostOptions) {
                 aiConfigured: async (event: RequestEvent): Promise<boolean> => {
                   const response: Response = await connectAi.GET({
                     ...event,
-                    request: new Request(event.url),
+                    request: new Request(event.url, {
+                      headers: event.request.headers,
+                      signal: event.request.signal,
+                    }),
                   });
                   return (
                     response.ok && (await response.json()).configured === true
@@ -1111,16 +1154,18 @@ export function createCookbookHost(options: CookbookHostOptions) {
                     if (!context) return null;
                     const route = await nativeTextRoute(context, 'best', true);
                     if (!route) return null;
-                    const ai = route.api
-                      ? await route.api.connect()
-                      : await createChatGPTAssistantAI({
-                          connection: await chatgpt(),
-                          model: route.selection.model,
-                          toolNamespace: {
-                            name: 'smrt_app',
-                            description: 'Work with this app',
-                          },
-                        });
+                    const ai = route.managed
+                      ? managedAI(context, route)
+                      : route.api
+                        ? await route.api.connect()
+                        : await createChatGPTAssistantAI({
+                            connection: await chatgpt(),
+                            model: route.selection.model,
+                            toolNamespace: {
+                              name: 'smrt_app',
+                              description: 'Work with this app',
+                            },
+                          });
                     const current = await nativeTextRoute(
                       context,
                       'best',
@@ -1136,6 +1181,12 @@ export function createCookbookHost(options: CookbookHostOptions) {
                       ai,
                       format: route.format,
                       destination: route.destination,
+                      ...(route.managed
+                        ? {
+                            maxInputBytes: MANAGED_INPUT_BYTES,
+                            maxOutputTokens: MANAGED_OUTPUT_TOKENS,
+                          }
+                        : {}),
                     };
                   } catch {
                     return null;
@@ -1479,6 +1530,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
       } finally {
         stopped = true;
         disposeWorkflowRuns?.();
+        await managedControl()?.stop();
       }
     })());
   const onShutdown = () => {
@@ -2100,6 +2152,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
     };
     format: 'json_schema' | 'json_object' | 'text';
     api?: Awaited<ReturnType<typeof prepareAssistantApiTarget>>;
+    managed?: CookbookManagedTarget;
   };
   const nativeTextRoutes = new WeakMap<Request, NativeTextRoute>();
 
@@ -2156,6 +2209,29 @@ export function createCookbookHost(options: CookbookHostOptions) {
       format,
     });
     if (engine === 'api') {
+      if (binding.managedTarget) {
+        const { id, revision } = binding.managedTarget;
+        if (
+          !(await canManageModel(
+            context.event as RequestEvent,
+            context.principal,
+          ))
+        )
+          return null;
+        const provider = await managedControl()?.selected(id, revision);
+        return provider?.target.id === id && provider.target.kind === 'managed'
+          ? {
+              ...result(
+                provider.target.label,
+                id,
+                'Private on-device model',
+                false,
+                [id, revision],
+              ),
+              managed: { id, revision },
+            }
+          : null;
+      }
       const api = await prepareAssistantApiTarget({
         ...context,
         selection: { engine, tier },
@@ -2198,6 +2274,33 @@ export function createCookbookHost(options: CookbookHostOptions) {
     return selection.model
       ? result(engine, selection.model, 'Terminal assistant', true, [])
       : null;
+  }
+
+  function managedAI(context: AssistantRequestContext, route: NativeTextRoute) {
+    const expected = route.managed;
+    if (!expected) throw unavailableNativeSelection();
+    return managedCookbookAI({
+      model: expected.id,
+      unavailable: unavailableNativeSelection,
+      async selected() {
+        const control = managedControl();
+        if (!control) return null;
+        const { id, revision } = expected;
+        const provider = await control.selected(id, revision);
+        if (provider?.target.id !== id || provider.target.kind !== 'managed')
+          return null;
+        const live = await nativeEngine(context.principal);
+        return live?.managedTarget?.id === id &&
+          live.managedTarget.revision === revision &&
+          control === managedControl() &&
+          (await canManageModel(
+            context.event as RequestEvent,
+            context.principal,
+          ))
+          ? provider
+          : null;
+      },
+    });
   }
 
   function unavailableNativeSelection(
@@ -2290,6 +2393,12 @@ export function createCookbookHost(options: CookbookHostOptions) {
     const host = await ready();
     const selection = await resolveSelection(context);
     const route = nativeTextRoutes.get(context.event.request);
+    if (route?.managed)
+      throw new AssistantRouteError(
+        409,
+        'managed_workflow_unsupported',
+        'The on-device model supports text and Workbook Designer. Choose another AI to run a workflow.',
+      );
     return {
       ...selection,
       ...(route ? { bindingRevision: route.revision } : {}),
@@ -2415,6 +2524,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
         ? {
             api: async (context: AssistantRequestContext) => {
               const route = await verifyNativeTextRoute(context);
+              if (route.managed) return managedAI(context, route);
               if (!route.api) throw unavailableNativeSelection();
               return route.api.connect();
             },
@@ -2642,8 +2752,12 @@ export function createCookbookHost(options: CookbookHostOptions) {
     },
     ...adapters,
     resolveSelection,
-    assistantSettings: async () =>
-      (await (await ready()).assistantSettings.read()).settings,
+    assistantSettings: async (context) => {
+      const { settings } = await (await ready()).assistantSettings.read();
+      return nativeTextRoutes.get(context.event.request)?.managed
+        ? { ...settings, escalateToWorkflow: false }
+        : settings;
+    },
     turnBudget: (context) => turnBudget(context),
     maxTurnTokens: (context) =>
       workflowSteps.get(context.event.request)?.limits.maxTurnTokens,
@@ -2663,6 +2777,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
     // Onboarding asks for a change straight away: a workflow run, before any
     // model call. A workflow step itself never defers.
     deferWorkflowTurn: async (context) =>
+      !nativeTextRoutes.get(context.event.request)?.managed &&
       !workflowSteps.has(context.event.request) &&
       (await onboardingActive(context)),
     onWorkflowEscalation: async (context, input) => {
@@ -2692,15 +2807,23 @@ export function createCookbookHost(options: CookbookHostOptions) {
         name,
       ),
     ),
-    allowedTools: allowed,
+    allowedTools: (context) =>
+      nativeTextRoutes.get(context.event.request)?.managed
+        ? []
+        : allowed(context),
     tools: (context) =>
-      manifest(
-        context.principal.tenantId,
-        context.principal.userId,
-        context.principal.permissions ??
-          (context.event.locals as SmrtRuntimeLocals).permissions,
-      ),
-    extraTools: extra,
+      nativeTextRoutes.get(context.event.request)?.managed
+        ? []
+        : manifest(
+            context.principal.tenantId,
+            context.principal.userId,
+            context.principal.permissions ??
+              (context.event.locals as SmrtRuntimeLocals).permissions,
+          ),
+    extraTools: (context) =>
+      nativeTextRoutes.get(context.event.request)?.managed
+        ? []
+        : extra(context),
     approvalContinuations: async () => (await ready()).continuations,
     // These tools hold in their own canonical service; never create a second chat hold.
     approvalPolicy: async () => ({
@@ -2814,6 +2937,8 @@ export function createCookbookHost(options: CookbookHostOptions) {
     },
     describeTool: describePublicAssistantTool,
     systemPrompt: async (context) => {
+      if (nativeTextRoutes.get(context.event.request)?.managed)
+        return 'Help the owner with general questions. This on-device model has no app tools or access to records. Do not claim to read or change app data. The owner can use the app directly or choose another AI to run workflows.';
       const base = options.assistant?.systemPrompt;
       const prompt =
         typeof base === 'function'
@@ -2991,7 +3116,12 @@ export function createCookbookHost(options: CookbookHostOptions) {
               maxDurationMs: workflowBudget.runTimeoutMs,
             });
       return json({ run: await runs.present(state) });
-    } catch {
+    } catch (cause) {
+      if (
+        cause instanceof AssistantRouteError &&
+        cause.code === 'managed_workflow_unsupported'
+      )
+        return json({ code: cause.code, message: cause.message }, cause.status);
       return json({ code: 'workflow_run_unavailable' }, 409);
     }
   };
@@ -3228,27 +3358,30 @@ export function createCookbookHost(options: CookbookHostOptions) {
       p && host.onboarding
         ? await host.onboarding.load(event as RequestEvent)
         : null;
-    const allowedSlugs = p
-      ? new Set(
-          await allowed({ event, principal: p } as AssistantRequestContext),
-        )
-      : new Set<string>();
-    const offered = p
-      ? (await manifest(p.tenantId, p.userId, [...allowedSlugs])).filter((t) =>
-          allowedSlugs.has(t.slug),
-        )
-      : [];
-    const extras = p
-      ? await host.service.list({
-          surface: 'assistant',
-          tenantId: p.tenantId,
-          userId: p.userId,
-        })
-      : [];
     const connectStatus = p ? await connectAi.GET(event as RequestEvent) : null;
-    const connected = connectStatus?.ok
-      ? (await connectStatus.json()).configured === true
-      : false;
+    const connection = connectStatus?.ok ? await connectStatus.json() : null;
+    const managed = connection?.managedModelActive === true;
+    const allowedSlugs =
+      p && !managed
+        ? new Set(
+            await allowed({ event, principal: p } as AssistantRequestContext),
+          )
+        : new Set<string>();
+    const offered =
+      p && !managed
+        ? (await manifest(p.tenantId, p.userId, [...allowedSlugs])).filter(
+            (t) => allowedSlugs.has(t.slug),
+          )
+        : [];
+    const extras =
+      p && !managed
+        ? await host.service.list({
+            surface: 'assistant',
+            tenantId: p.tenantId,
+            userId: p.userId,
+          })
+        : [];
+    const connected = connection?.configured === true;
     const cookbookApp = projectCookbookApp(
       host,
       composition,
@@ -3256,7 +3389,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
       tenantId,
     );
     const introductionShell =
-      engine && visible ? buildCookbookShell(cookbookApp) : null;
+      !managed && engine && visible ? buildCookbookShell(cookbookApp) : null;
     const navigation = introductionShell
       ? applyShellLayout(
           [],
@@ -3323,7 +3456,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
         composition.features.length > 0,
     };
   }
-  const connectAi = mountConnectAiRoutes<RequestEvent>({
+  const connectAiBase = mountConnectAiRoutes<RequestEvent>({
     supportsCli: protectedModels.size === 0,
     authorize: async (event) => {
       const principal = resolveAssistantPrincipalFromLocals(event.locals);
@@ -3367,8 +3500,10 @@ export function createCookbookHost(options: CookbookHostOptions) {
       };
       return {
         engine: async () => {
-          if (options.nativeRecipes && !options.assistant?.ai)
-            return (await nativeEngine(principal))?.engine ?? null;
+          if (options.nativeRecipes && !options.assistant?.ai) {
+            const binding = await nativeEngine(principal);
+            return binding?.managedTarget ? null : (binding?.engine ?? null);
+          }
           const binding = await readCookbookEngineBinding(
             await runtime.database(),
             principal.tenantId,
@@ -3497,6 +3632,74 @@ export function createCookbookHost(options: CookbookHostOptions) {
       };
     },
   });
+  const connectAi = {
+    ...connectAiBase,
+    // biome-ignore lint/style/useNamingConvention: SvelteKit HTTP method export.
+    async GET(event: RequestEvent): Promise<Response> {
+      const response = await connectAiBase.GET(event);
+      if (!response.ok || !options.nativeRecipes || options.assistant?.ai)
+        return response;
+      try {
+        const principal = resolveAssistantPrincipalFromLocals(event.locals);
+        if (!principal) return response;
+        const binding = await nativeEngine(principal);
+        if (!binding?.managedTarget) return response;
+        const route = await nativeTextRoute({ event, principal }, 'best');
+        const managedModelActive = !!route?.managed;
+        return json({
+          ...(await response.json()),
+          engine: null,
+          configured: managedModelActive,
+          managedModelActive,
+        });
+      } catch {
+        return json({ code: 'connect_ai_unavailable' }, 503);
+      }
+    },
+  };
+  const managedLocalModel = mountManagedLocalModelRoutes<RequestEvent>({
+    control: managedControl,
+    async authorize(event: RequestEvent) {
+      const principal = resolveAssistantPrincipalFromLocals(event.locals);
+      const locals = event.locals as SmrtRuntimeLocals;
+      if (
+        !principal ||
+        !locals.sessionId ||
+        !locals.permissions?.includes('inference.customize') ||
+        !(await currentModelOwner(principal))
+      )
+        return null;
+      const { tenantId, userId: ownerId } = principal;
+      return {
+        tenantId,
+        ownerId,
+        sessionId: locals.sessionId,
+        canManage: await canManageModel(event, principal),
+        async selected(id: string, revision: string) {
+          const { managedTarget } = await readCookbookEngineBinding(
+            await runtime.database(),
+            tenantId,
+            ownerId,
+          );
+          return (
+            managedTarget?.id === id && managedTarget.revision === revision
+          );
+        },
+        async select(id: string, revision: string) {
+          const host = await ready();
+          const provider = await managedControl()?.selected(id, revision);
+          if (
+            provider?.target.kind !== 'managed' ||
+            provider.target.id !== id ||
+            !(await canManageModel(event, principal))
+          )
+            return false;
+          await host.state.select(tenantId, ownerId, 'api', { id, revision });
+          return true;
+        },
+      };
+    },
+  });
 
   return {
     runtime,
@@ -3510,6 +3713,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
     load,
     assistant,
     connectAi,
+    managedLocalModel,
     pluginMode: pluginMode.handle,
     qa: qa.handle,
     qaAvailable: qa.available,

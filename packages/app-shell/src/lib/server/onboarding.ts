@@ -256,6 +256,7 @@ export function mountOnboardingRoutes(
       );
       const active =
         settings.engine === 'api' &&
+        !settings.managedLocal &&
         defaults.model &&
         LOCAL_MODEL_ID.test(defaults.model)
           ? (selectedKeylessLocalServer(defaults)?.id ?? null)

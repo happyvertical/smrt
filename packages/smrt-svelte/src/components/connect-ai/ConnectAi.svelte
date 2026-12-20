@@ -25,6 +25,7 @@ import {
   visibleTools,
 } from './client.js';
 import LocalServerMark from './LocalServerMark.svelte';
+import ManagedLocalModel from './ManagedLocalModel.svelte';
 import type {
   ConnectAiClient,
   ConnectAiLocalServer,
@@ -641,6 +642,10 @@ onMount(() => {
   {/if}
 </section>
 
+{/if}
+
+{#if variant === 'onboarding' && client.managedLocalModel}
+  <ManagedLocalModel client={client.managedLocalModel} onUsed={refresh} {pollMs} />
 {/if}
 
 {#snippet toolRow(tool: ConnectAiState['tools'][number], current: ConnectAiState)}

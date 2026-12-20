@@ -28,6 +28,7 @@ import {
   resolveCompositionProposal,
   type StoredComposition,
 } from './workbook-composition.js';
+import { workbookProposalFits } from './workbook-proposal-inference.js';
 import {
   reviseWorkbookComposition,
   type WorkbookRevisionGrant,
@@ -457,6 +458,8 @@ export async function createCookbookOnboarding(options: {
               grant: current.revision,
               destination: current.destination,
               format: current.format,
+              maxInputBytes: current.maxInputBytes,
+              maxOutputTokens: current.maxOutputTokens,
             });
           const liveGrant = async () => {
             if ((await readPersisted(actor, db))?.revision !== saved.revision)
@@ -488,6 +491,8 @@ export async function createCookbookOnboarding(options: {
             const current = await liveGrant();
             if (!current?.destination)
               return json({ code: 'revision_unavailable' }, 409);
+            if (!workbookProposalFits(messages, current))
+              return json({ code: 'revision_unsupported' }, 409);
             const consentId = randomUUID();
             aiReceipts.set(key, {
               id: consentId,

@@ -890,6 +890,9 @@ describe('approval gate invariants', () => {
       'routes/api/assistant/threads/+server.ts#GET',
       'routes/api/assistant/threads/[id]/+server.ts#GET',
       'routes/api/assistant/turn/+server.ts#POST',
+      // The managed-model handler restores the local owner session for every operation.
+      'routes/api/connect-ai/managed-local-model/+server.ts#GET',
+      'routes/api/connect-ai/managed-local-model/+server.ts#POST',
       // owner-only look (theme preset + colour scheme); the handlers call ownerOf (pinned below)
       'routes/api/shell/appearance/+server.ts#GET',
       'routes/api/shell/appearance/+server.ts#PUT',

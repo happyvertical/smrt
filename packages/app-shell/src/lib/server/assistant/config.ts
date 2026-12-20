@@ -36,6 +36,11 @@ import type { AssistantStatus } from '../../assistant/events.ts';
 import { CHATGPT_ASSISTANT_CLASS, CHATGPT_SETTINGS_HREF } from '../chatgpt.ts';
 import { shellProfile } from '../host.ts';
 import { assertHostedInferenceEntitled } from '../hosted-inference.ts';
+import {
+  managedLocalBinding,
+  managedLocalChoice,
+  selectManagedLocalProvider,
+} from '../managed-local-model.ts';
 import { type Principal, runAs } from '../owner.ts';
 import { assistantSystemPrompt } from './guidance.ts';
 
@@ -150,7 +155,19 @@ export async function resolveTrackedAssistantOptions(
   principal: Principal,
   config: AssistantConfigOptions,
   usage: { db: DatabaseInterface; className: string },
-): Promise<{ binding: TrackedAiClientBinding } | { ai: AIClientOptions }> {
+): Promise<
+  { binding: TrackedAiClientBinding; toolFree?: true } | { ai: AIClientOptions }
+> {
+  const managed = await managedLocalChoice(principal);
+  if (managed)
+    return {
+      toolFree: true,
+      binding: managedLocalBinding(
+        principal,
+        managed,
+        await selectManagedLocalProvider(principal, managed),
+      ),
+    };
   const { options, source, bound } = await resolveApiTarget(
     principal,
     config,
@@ -191,6 +208,10 @@ export async function resolveApiTarget(
   config: AssistantConfigOptions,
   usage?: { db: DatabaseInterface; className: string },
 ) {
+  if (await managedLocalChoice(principal))
+    throw new AssistantNotConfiguredError(
+      'This request requires an API connection. The selected managed model is local.',
+    );
   // Cloud admits only an owner's saved key or a verified hosted binding.
   // An app tier binding could still fill credentials from the environment
   // without `base`, so check the resolved target before returning options.
@@ -387,6 +408,11 @@ export async function assistantStatus(
   config: AssistantConfigOptions = {},
 ): Promise<AssistantStatus> {
   try {
+    const managed = await managedLocalChoice(principal);
+    if (managed) {
+      const provider = await selectManagedLocalProvider(principal, managed);
+      return { configured: true, engineLabel: provider.target.label };
+    }
     await resolveAssistantOptions(principal, config);
     return { configured: true };
   } catch (error) {
