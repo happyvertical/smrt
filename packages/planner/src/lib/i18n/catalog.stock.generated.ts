@@ -696,7 +696,7 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/core/dist/i18n/catalog.js',
     publicSha256:
-      'c6cc19917246182fe65ac033b3bb01f9a2043f8420e90a206ba9fd9d6eecda2d',
+      '66b44fbecff8055fb179205afaa96d1124496c1171f8f68deb16e9bbef655112',
     payloadSha256:
       'a08dfde17894fba6b68323ac8c88936e7d4b61e73d3b0df6b8aec7055d3aa68e',
     sourceFiles: {
