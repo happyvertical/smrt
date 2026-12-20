@@ -54,7 +54,7 @@
 #                      writes the rolling release and latest.json in the
 #                      CALLER's repository. All targets or nothing.
 #
-# Windows (x86_64-pc-windows-msvc) joins a release with Authenticode signing
+# Windows (x64 or ARM64) joins a release with Authenticode signing
 # through Azure Artifact Signing and GitHub OIDC (no client secret). NSIS packs
 # the executables, so the leg is four hops around the signing identity:
 #
@@ -115,7 +115,8 @@ on:
         description: >-
           Comma-separated Rust targets: aarch64-apple-darwin,
           x86_64-apple-darwin, x86_64-unknown-linux-gnu,
-          and x86_64-pc-windows-msvc (a release needs the six Azure Artifact
+          aarch64-unknown-linux-gnu, x86_64-pc-windows-msvc,
+          and aarch64-pc-windows-msvc (a release needs the six Azure Artifact
           Signing secrets and `id-token: write` on the calling job).
         type: string
         default: 'aarch64-apple-darwin,x86_64-unknown-linux-gnu'
@@ -218,6 +219,7 @@ jobs:
       sign_matrix: ${{ steps.plan.outputs.sign_matrix }}
       targets: ${{ steps.plan.outputs.targets }}
       windows: ${{ steps.plan.outputs.windows }}
+      windows_matrix: ${{ steps.plan.outputs.windows_matrix }}
     steps:
       - name: Validate the inputs and plan the matrix
         id: plan
@@ -237,17 +239,19 @@ jobs:
             if (BRIDGE_PATH === "") fail("bridge_path is required: smrt desktop bundle needs the pre-bundled MCP bridge file");
             if (!safe.test(BRIDGE_PATH)) fail("bridge_path must be a relative path of plain segments");
             if (DESKTOP_VERSION !== "" && !/^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$/.test(DESKTOP_VERSION)) fail("smrt_desktop_version must be an exact version");
-            const windows = "x86_64-pc-windows-msvc";
+            const isWindows = (target) => target.endsWith("-pc-windows-msvc");
             const table = {
               "aarch64-apple-darwin": { runner: "macos-15", smoke: true },
               "x86_64-apple-darwin": { runner: "macos-15-intel", smoke: true },
               "x86_64-unknown-linux-gnu": { runner: "ubuntu-latest", smoke: true },
-              [windows]: { runner: "windows-latest", smoke: true },
+              "aarch64-unknown-linux-gnu": { runner: "ubuntu-24.04-arm", smoke: true },
+              "x86_64-pc-windows-msvc": { runner: "windows-latest", smoke: true },
+              "aarch64-pc-windows-msvc": { runner: "windows-11-arm", smoke: true },
             };
             const targets = TARGETS.split(",").map((value) => value.trim());
             if (targets.length === 0 || new Set(targets).size !== targets.length) fail("targets must be a non-empty list without duplicates");
-            const hasWindows = RELEASE === "true" && targets.includes(windows);
-            if (hasWindows && targets.every((target) => target === windows)) {
+            const hasWindows = RELEASE === "true" && targets.some(isWindows);
+            if (hasWindows && targets.every(isWindows)) {
               fail("A Windows release needs a macOS or Linux target alongside it");
             }
             const include = targets.map((target) => {
@@ -257,10 +261,14 @@ jobs:
             // Both macOS arches sign on the hosted arm64 runner; nothing here
             // reads a repository variable, so no other runner can appear.
             const sign = RELEASE === "true"
-              ? targets.filter((target) => target !== windows).map((target) => target.endsWith("-apple-darwin")
+              ? targets.filter((target) => !isWindows(target)).map((target) => target.endsWith("-apple-darwin")
                 ? { target, runner: "macos-15" }
-                : { target, runner: "ubuntu-latest", installer_dir: "deb" })
+                : { target, runner: table[target].runner, installer_dir: "deb" })
               : [];
+            const windows = hasWindows
+              ? targets.filter(isWindows).map((target) => ({ target, runner: table[target].runner }))
+              : [];
+            appendFileSync(process.env.GITHUB_OUTPUT, "windows_matrix=" + JSON.stringify({ include: windows }) + "\n");
             appendFileSync(process.env.GITHUB_OUTPUT, "matrix=" + JSON.stringify({ include }) + "\n");
             appendFileSync(process.env.GITHUB_OUTPUT, "targets=" + targets.join(",") + "\n");
             appendFileSync(process.env.GITHUB_OUTPUT, "sign_matrix=" + JSON.stringify({ include: sign }) + "\n");
@@ -685,7 +693,7 @@ jobs:
           fi
           rm -rf "$RUNNER_TEMP/installer" "$RUNNER_TEMP/pe-record"
           args=(desktop build --app "$GITHUB_WORKSPACE/$APP_DIR" --bundle "$RUNNER_TEMP/bundle" --target "$TARGET" --out "$RUNNER_TEMP/installer")
-          if [ "$RELEASE" = "true" ] && [ "$TARGET" = "x86_64-pc-windows-msvc" ]; then
+          if [ "$RELEASE" = "true" ] && [[ "$TARGET" == *-pc-windows-msvc ]]; then
             # The Windows release is built twice around the signing job: this
             # pass records every binary Tauri would sign (and signs none); the
             # repack job puts the signed ones back. The smoke runs on the
@@ -734,10 +742,10 @@ jobs:
 
       # Windows release only: the binaries Tauri asked to sign, as a directory.
       - name: Upload the Windows binaries for signing
-        if: inputs.release && matrix.target == 'x86_64-pc-windows-msvc'
+        if: inputs.release && endsWith(matrix.target, '-pc-windows-msvc')
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: desktop-pe-record
+          name: desktop-pe-record-${{ matrix.target }}
           path: ${{ runner.temp }}/pe-record
           if-no-files-found: error
           retention-days: 1
@@ -878,6 +886,7 @@ jobs:
             --write-overlay "$OVERLAY_FILE"
           node -e '
             const o = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
+            process.stdout.write("NODE_SIDECAR=" + o.bundle.externalBin[0].split("/").pop() + "\n");
             process.stdout.write("PRODUCT_NAME=" + o.productName + "\n");
             process.stdout.write("PRODUCT_VERSION=" + o.version + "\n");
           ' "$OVERLAY_FILE" >> "$GITHUB_ENV"
@@ -891,7 +900,7 @@ jobs:
         run: |
           mkdir -p "$SIGNING_TOOLS"
           cp "$DESKTOP_PKG/wrapper/signing-tools/package.json" "$DESKTOP_PKG/wrapper/signing-tools/package-lock.json" "$SIGNING_TOOLS/"
-          npm ci --ignore-scripts --no-audit --no-fund --registry https://registry.npmjs.org/ --prefix "$SIGNING_TOOLS"
+          (cd "$SIGNING_TOOLS" && npm ci --ignore-scripts --no-audit --no-fund --registry https://registry.npmjs.org/)
 
       # SECRET STEP 1 of 3 (macOS): the certificate and its password only.
       # Imports the .p12 into a temporary keychain that the always() step
@@ -943,9 +952,22 @@ jobs:
           chmod -R u+rwX "$app"
           chmod 755 "$app"/Contents/MacOS/*
 
+          # V8 needs JIT under the hardened runtime. Grant it only to the
+          # exact Node executable derived from the verified bundle overlay.
+          node="$app/Contents/MacOS/$NODE_SIDECAR"
+          test -f "$node"
+          file -b "$node" | grep -q 'Mach-O'
+          entitlements="$RUNNER_TEMP/desktop-node-entitlements.plist"
+          cat > "$entitlements" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict><key>com.apple.security.cs.allow-jit</key><true/></dict></plist>
+          PLIST
           sign() {
+            local binary="$1"
+            shift
             codesign --force --timestamp --options runtime \
-              --keychain "$keychain" --sign "$APPLE_SIGNING_IDENTITY" "$1"
+              --keychain "$keychain" --sign "$APPLE_SIGNING_IDENTITY" "$@" "$binary"
           }
           notarize() {
             result="$(xcrun notarytool submit "$1" \
@@ -957,7 +979,11 @@ jobs:
           }
 
           while IFS= read -r -d '' file; do
-            if file -b "$file" | grep -q 'Mach-O'; then sign "$file"; fi
+            if [ "$file" = "$node" ]; then
+              sign "$file" --entitlements "$entitlements"
+            elif file -b "$file" | grep -q 'Mach-O'; then
+              sign "$file"
+            fi
           done < <(find "$app/Contents" -type f -print0)
           sign "$app"
           codesign --verify --deep --strict --verbose=2 "$app"
@@ -1011,7 +1037,7 @@ jobs:
             payloads=("$SIGNED_DIR"/macos/*.app.tar.gz)
           fi
           test "${#payloads[@]}" -eq 1
-          "$SIGNING_TOOLS/node_modules/.bin/tauri" signer sign "${payloads[0]}"
+          "$SIGNING_TOOLS/node_modules/.bin/tauri" signer sign --app-version "$PRODUCT_VERSION" "${payloads[0]}"
 
       # A build that came out unsigned or un-notarized must not stand as a
       # release. This runs BEFORE the leg is uploaded.
@@ -1074,9 +1100,12 @@ jobs:
   # `desktop-release` environment, so a job without that environment cannot
   # sign even with `id-token: write`.
   sign-windows-binaries:
-    name: Sign the Windows binaries
+    name: Sign the Windows binaries (${{ matrix.target }})
     if: inputs.release && needs.plan.outputs.windows == 'true'
     needs: [plan, tools, release-preflight, build]
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.windows_matrix) }}
     runs-on: windows-latest
     timeout-minutes: 30
     environment: desktop-release
@@ -1142,7 +1171,7 @@ jobs:
       - name: Download the recorded binaries
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
-          name: desktop-pe-record
+          name: desktop-pe-record-${{ matrix.target }}
           path: ${{ runner.temp }}/pe-record
 
       - name: Verify the recorded binaries
@@ -1201,7 +1230,7 @@ jobs:
       - name: Upload the signed binaries
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: desktop-pe-signed
+          name: desktop-pe-signed-${{ matrix.target }}
           path: ${{ runner.temp }}/pe-record
           if-no-files-found: error
           retention-days: 1
@@ -1219,10 +1248,13 @@ jobs:
   # NSIS installer again with the signed binaries put back (sign relay, apply
   # mode). The installer it produces is still unsigned.
   repack-windows:
-    name: Repackage the Windows installer
+    name: Repackage the Windows installer (${{ matrix.target }})
     if: inputs.release && needs.plan.outputs.windows == 'true'
     needs: [plan, build, sign-windows-binaries]
-    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.windows_matrix) }}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 90
     permissions:
       contents: read
@@ -1241,10 +1273,12 @@ jobs:
           node-version: ${{ inputs.node_version }}
 
       - name: Set up Rust
+        env:
+          TARGET: ${{ matrix.target }}
         run: |
           rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
           rustup default "$RUST_TOOLCHAIN"
-          rustup target add x86_64-pc-windows-msvc
+          rustup target add "$TARGET"
 
       - name: Install pnpm and the pinned Tauri CLI (scripts disabled)
         env:
@@ -1269,33 +1303,34 @@ jobs:
       - name: Download the bundle
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
-          name: desktop-bundle-x86_64-pc-windows-msvc
+          name: desktop-bundle-${{ matrix.target }}
           path: ${{ runner.temp }}/bundle
 
       - name: Download the signed binaries
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
-          name: desktop-pe-signed
+          name: desktop-pe-signed-${{ matrix.target }}
           path: ${{ runner.temp }}/pe-signed
 
       # Fails unless Tauri asked to sign exactly as many binaries as were
       # recorded and every one was replaced by its signed counterpart.
       - name: Package the installer with the signed binaries
         env:
+          TARGET: ${{ matrix.target }}
           APP_DIR: ${{ inputs.app_dir }}
         run: |
           rm -rf "$RUNNER_TEMP/installer"
           pnpm --dir "$APP_DIR" exec smrt desktop build \
             --app "$GITHUB_WORKSPACE/$APP_DIR" \
             --bundle "$RUNNER_TEMP/bundle" \
-            --target x86_64-pc-windows-msvc \
+            --target "$TARGET" \
             --out "$RUNNER_TEMP/installer" \
             --sign-relay apply --sign-relay-dir "$RUNNER_TEMP/pe-signed"
 
       - name: Upload the repackaged installer
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
-          name: desktop-repacked-x86_64-pc-windows-msvc
+          name: desktop-repacked-${{ matrix.target }}
           path: ${{ runner.temp }}/installer
           if-no-files-found: error
           retention-days: 1
@@ -1304,9 +1339,12 @@ jobs:
   # executable inside it, signs the updater payload over the final bytes and
   # stages the leg. Runs no cargo, no `smrt` and nothing of the caller's.
   sign-windows:
-    name: Sign and verify (x86_64-pc-windows-msvc)
+    name: Sign and verify (${{ matrix.target }})
     if: inputs.release && needs.plan.outputs.windows == 'true'
     needs: [plan, tools, release-preflight, repack-windows]
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.plan.outputs.windows_matrix) }}
     runs-on: windows-latest
     timeout-minutes: 60
     environment: desktop-release
@@ -1317,7 +1355,7 @@ jobs:
       run:
         shell: bash
     env:
-      TARGET: x86_64-pc-windows-msvc
+      TARGET: ${{ matrix.target }}
     steps:
       - name: Checkout the caller
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -1390,13 +1428,13 @@ jobs:
       - name: Download the bundle
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
-          name: desktop-bundle-x86_64-pc-windows-msvc
+          name: desktop-bundle-${{ matrix.target }}
           path: ${{ runner.temp }}/desktop-bundle
 
       - name: Download the repackaged installer
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
-          name: desktop-repacked-x86_64-pc-windows-msvc
+          name: desktop-repacked-${{ matrix.target }}
           path: ${{ runner.temp }}/desktop-unsigned
 
       # Derives the product identity from the bundle, checked against the
@@ -1422,7 +1460,7 @@ jobs:
         run: |
           mkdir -p "$SIGNING_TOOLS"
           cp "$DESKTOP_PKG/wrapper/signing-tools/package.json" "$DESKTOP_PKG/wrapper/signing-tools/package-lock.json" "$SIGNING_TOOLS/"
-          npm ci --ignore-scripts --no-audit --no-fund --registry https://registry.npmjs.org/ --prefix "$SIGNING_TOOLS"
+          (cd "$SIGNING_TOOLS" && npm ci --ignore-scripts --no-audit --no-fund --registry https://registry.npmjs.org/)
 
       - name: Stage the installer
         run: |
@@ -1498,7 +1536,7 @@ jobs:
           shopt -s nullglob
           payloads=("$SIGNED_DIR"/nsis/*-setup.exe)
           test "${#payloads[@]}" -eq 1
-          "$SIGNING_TOOLS/node_modules/.bin/tauri" signer sign "${payloads[0]}"
+          "$SIGNING_TOOLS/node_modules/.bin/tauri" signer sign --app-version "$PRODUCT_VERSION" "${payloads[0]}"
 
       # Collect exactly one installer (and, where the updater can use it, one
       # archive with its signature) under safe unique names. The updater

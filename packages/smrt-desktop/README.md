@@ -1151,8 +1151,8 @@ resolves the desktop scripts from the caller's installed
 Without `release` (pull requests, the default) it checks out the caller,
 installs the caller's locked tree (`pnpm install --frozen-lockfile
 --ignore-scripts`), builds the app, runs `smrt desktop bundle` and `smrt desktop
-build --smoke` per target on a hosted runner (macOS arm64, macOS x64, Linux
-x64, Windows x64) and, outside pull requests, uploads the unsigned installer (one
+build --smoke` per target on a hosted runner (macOS, Linux and Windows, each
+x64 and ARM64) and, outside pull requests, uploads the unsigned installer (one
 `installer.tar` per target, so macOS `.app` modes survive). `contents: read`,
 no secret, no environment.
 
@@ -1182,15 +1182,19 @@ The eight macOS secrets are `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`,
 `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. All are
 required for a release; there is no unsigned-release switch. Linux builds are
 signed as the exact final `.deb` bytes and listed under Debian-specific updater
-keys. The default installed Linux app continues to use the system package manager
-without an updater endpoint. Choose
-`x86_64-pc-windows-msvc` with `release: false` to build and smoke-test an
-unsigned NSIS installer.
+keys on either architecture. The default installed Linux app continues to use
+the system package manager without an updater endpoint.
+The macOS signing step grants the hardened-runtime `allow-jit` entitlement only
+to the verified Node sidecar, which needs it to execute V8-generated code.
+Choose `x86_64-pc-windows-msvc` or `aarch64-pc-windows-msvc` with
+`release: false` to build and smoke-test an unsigned NSIS installer. Windows
+ARM64 requires ARM64 prebuilds for every native dependency; bundling fails
+closed if any are missing. The default targets remain macOS ARM64 and Linux x64.
 
 #### Windows releases (Authenticode through Azure Artifact Signing)
 
-Adding `x86_64-pc-windows-msvc` to a `release: true` call signs the Windows
-leg. It needs at least one macOS or Linux target alongside it, and a
+Adding `x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc`, or both to a
+`release: true` call signs each Windows leg. It needs at least one macOS or Linux target alongside it, and a
 `@happyvertical/smrt-desktop` that ships `sign-relay.mjs` and
 `release-windows.mjs` (the `tools` job fails with "pin a version that signs
 Windows releases" otherwise; macOS and Linux releases never read them).
@@ -1217,7 +1221,7 @@ the caller's permissions even for skipped jobs, so every caller that picks up
 this workflow version adds it). The optional `windows_publisher` input pins a
 substring of the signer subject.
 
-NSIS packs the executables into the installer, so the Windows leg is four hops
+NSIS packs the executables into the installer, so each Windows leg is four hops
 around the signing identity: `build` runs `smrt desktop build --sign-relay
 record`, which routes every binary Tauri would sign (app executable, sidecars
 that are not already signed, resource DLLs, NSIS plugins, uninstaller; not the finished installer, which `sign-windows` signs) through a
@@ -1228,9 +1232,14 @@ put back; `sign-windows` signs the installer, extracts it and requires `Valid`
 and timestamped on every executable inside (the Node sidecar keeps its own
 publisher signature) and a single signer for everything else, then signs the
 updater payload over those exact bytes. `publish` takes the Windows entry
-(`windows-x86_64`, `windows-x86_64-nsis`) into `latest.json` like the macOS one
+(`windows-x86_64`, `windows-x86_64-nsis` or `windows-aarch64`,
+`windows-aarch64-nsis`) into `latest.json` like the macOS one
 and still needs every target. The launch smoke runs on the unsigned pull
 request build; the release pass cannot combine it with the relay.
+
+Each hop exchanges target-qualified artifacts. The ARM64 installer builds and
+repackages on the native Windows ARM64 hosted runner; Authenticode signing
+runs on Windows x64, which signs binaries of either architecture.
 
 The relay also carries what Tauri's `signCommand` never sees on its own: the
 `*.node` addons and DLLs shipped as resources (relayed before Tauri builds, in
@@ -1250,9 +1259,9 @@ which provides `smrt`), and a `bridge_path`: the file in the installed
 `@happyvertical/smrt-app-cli` (see "Bridge"), or a committed one.
 What the caller creates in its repository settings: the `desktop-release`
 environment (restricted to the default branch, required reviewers, the secrets
-above). The signing legs run on the hosted `macos-15` runner only; the
-reusable workflow reads no runner variable, so a self-hosted signing runner is
-not offered.
+above). macOS signing uses the hosted `macos-15` runner and Windows signing
+uses `windows-latest`. Linux staging uses the corresponding hosted Linux
+runner. The reusable workflow accepts no runner override.
 
 ```yaml
 # .github/workflows/desktop.yml in the consuming repository
@@ -1319,7 +1328,9 @@ preflight refuses until each exists (nothing is defaulted or generated):
 
 Proven from a repository outside this one (smrt#4965): the unsigned build and
 launch smoke on macOS arm64 and Linux x64, on a pull request with no secrets,
-and the release jobs skipped when `release` is off.
+and the release jobs skipped when `release` is off. Tricia’s unsigned
+consumer workflow also passes on Windows x64 with smrt 0.79.5. The ARM64
+Windows and Linux release legs still need hosted-runner qualification.
 
 Not proven by a real run: that environment secrets reach the called jobs as
 written, the environment check's `actions: read` token permission (it fails

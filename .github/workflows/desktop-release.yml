@@ -603,6 +603,7 @@ jobs:
             --write-overlay "$OVERLAY_FILE"
           node -e '
             const o = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
+            process.stdout.write("NODE_SIDECAR=" + o.bundle.externalBin[0].split("/").pop() + "\n");
             process.stdout.write("PRODUCT_NAME=" + o.productName + "\n");
             process.stdout.write("PRODUCT_VERSION=" + o.version + "\n");
           ' "$OVERLAY_FILE" >> "$GITHUB_ENV"
@@ -615,7 +616,9 @@ jobs:
       # step runs the binary by absolute path from that directory, never from
       # PATH.
       - name: Install the locked Tauri CLI
-        run: npm ci --ignore-scripts --no-audit --no-fund --registry https://registry.npmjs.org/ --prefix "$WRAPPER_DIR/signing-tools"
+        run: |
+          cd "$WRAPPER_DIR/signing-tools"
+          npm ci --ignore-scripts --no-audit --no-fund --registry https://registry.npmjs.org/
 
       # SECRET STEP 1 of 3 (macOS): the certificate and its password only.
       # Imports the .p12 into a temporary keychain that the always() step
@@ -667,9 +670,22 @@ jobs:
           chmod -R u+rwX "$app"
           chmod 755 "$app"/Contents/MacOS/*
 
+          # V8 needs JIT under the hardened runtime. Grant it only to the
+          # exact Node executable derived from the verified bundle overlay.
+          node="$app/Contents/MacOS/$NODE_SIDECAR"
+          test -f "$node"
+          file -b "$node" | grep -q 'Mach-O'
+          entitlements="$RUNNER_TEMP/desktop-node-entitlements.plist"
+          cat > "$entitlements" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict><key>com.apple.security.cs.allow-jit</key><true/></dict></plist>
+          PLIST
           sign() {
+            local binary="$1"
+            shift
             codesign --force --timestamp --options runtime \
-              --keychain "$keychain" --sign "$APPLE_SIGNING_IDENTITY" "$1"
+              --keychain "$keychain" --sign "$APPLE_SIGNING_IDENTITY" "$@" "$binary"
           }
           notarize() {
             result="$(xcrun notarytool submit "$1" \
@@ -681,7 +697,11 @@ jobs:
           }
 
           while IFS= read -r -d '' file; do
-            if file -b "$file" | grep -q 'Mach-O'; then sign "$file"; fi
+            if [ "$file" = "$node" ]; then
+              sign "$file" --entitlements "$entitlements"
+            elif file -b "$file" | grep -q 'Mach-O'; then
+              sign "$file"
+            fi
           done < <(find "$app/Contents" -type f -print0)
           sign "$app"
           codesign --verify --deep --strict --verbose=2 "$app"
@@ -737,7 +757,7 @@ jobs:
             payloads=("$SIGNED_DIR"/nsis/*-setup.exe)
           fi
           test "${#payloads[@]}" -eq 1
-          "$GITHUB_WORKSPACE/$WRAPPER_DIR/signing-tools/node_modules/.bin/tauri" signer sign "${payloads[0]}"
+          "$GITHUB_WORKSPACE/$WRAPPER_DIR/signing-tools/node_modules/.bin/tauri" signer sign --app-version "$PRODUCT_VERSION" "${payloads[0]}"
 
       # A build that came out unsigned or un-notarized must not stand as a
       # release. This runs BEFORE the leg is uploaded, so a failure here keeps
