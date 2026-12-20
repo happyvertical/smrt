@@ -475,11 +475,15 @@ Construct the service on a root database executor and use the supplied
 transaction executor for all host record writes. A thrown hook rolls back
 the graduation and host records together. The same key returns the original
 user, tenant and membership on retry without running the hook or emitting a
-second graduation event. A different key, or a key supplied for an already
-unkeyed graduation, fails with `GRADUATION_CONFLICT`. The request's stored
-receipt is server-owned; public form metadata cannot set it. Keys are scoped
-to individual requests and must be 1–200 printable ASCII characters without
-surrounding whitespace. Use opaque identifiers, never credentials.
+second graduation event. If the membership has moved to another user or
+tenant by the time the service reads the committed result, graduation returns
+`GRADUATION_CONFLICT` before emitting an event. The committed graduation and
+host receipts remain available for reconciliation. A different key, or a key
+supplied for an already unkeyed graduation, also fails with
+`GRADUATION_CONFLICT`. The request's stored receipt is server-owned; public
+form metadata cannot set it. Keys are scoped to individual requests and must
+be 1–200 printable ASCII characters without surrounding whitespace. Use
+opaque identifiers, never credentials.
 
 The hook is for transactional writes only. Persist an invite intent in your
 host outbox, and send it after commit using the request ID plus operation ID as

@@ -663,6 +663,8 @@ export class AccessRequestService {
    * membership for the requested tenant, if any) without re-creating anything.
    * For keyed graduations, the persisted receipt returns the original tenant
    * and membership even if subsequent tenant options are omitted or changed.
+   * If the membership moves before readback, the committed receipt remains
+   * available for reconciliation and the call fails with `GRADUATION_CONFLICT`.
    * Use a root database executor for keyed graduation.
    *
    * Requires `access-requests:manage`.
@@ -742,7 +744,10 @@ export class AccessRequestService {
     if (
       !user ||
       (result.tenant && !tenant) ||
-      (result.membership && !membership)
+      (result.membership && !membership) ||
+      (result.accessRequest.graduationReceipt !== null &&
+        membership &&
+        (membership.userId !== user.id || membership.tenantId !== tenant?.id))
     ) {
       throw new AccessRequestError(
         'Graduation result is no longer available.',

@@ -16,9 +16,12 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { getTestDatabase } from '@happyvertical/smrt-core';
+import {
+  getTestDatabase,
+  isDatabaseTransactionActive,
+} from '@happyvertical/smrt-core';
 import { type DatabaseInterface, getDatabase } from '@happyvertical/sql';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MembershipCollection } from '../collections/MembershipCollection.js';
 import { RoleCollection } from '../collections/RoleCollection.js';
 import { TenantCollection } from '../collections/TenantCollection.js';
@@ -29,6 +32,7 @@ import {
   AccessRequestError,
   type AccessRequestEvent,
   AccessRequestService,
+  type GraduateAccessRequestResult,
 } from '../services/AccessRequestService.js';
 import {
   AccessRequestStatus,
@@ -860,6 +864,81 @@ describe.each(graduationDialects)('atomic keyed graduation (%s)', (type) => {
         result.user.id as string,
       ),
     ).toHaveLength(0);
+  });
+
+  it.each([
+    { field: 'userId', replay: false },
+    { field: 'tenantId', replay: false },
+    { field: 'userId', replay: true },
+    { field: 'tenantId', replay: true },
+  ] as const)('refuses a mismatched root membership $field (replay: $replay)', async ({
+    field,
+    replay,
+  }) => {
+    const onGraduate = vi.fn(
+      async (result: GraduateAccessRequestResult, tx: DatabaseInterface) => {
+        await tx.query(
+          'INSERT INTO test_graduation_receipts (request_id, tenant_id) VALUES (?, ?)',
+          id,
+          result.tenant?.id,
+        );
+      },
+    );
+    const options = { tenant, idempotencyKey: key, onGraduate };
+    if (replay) await service.graduateAccessRequest(id, options);
+    const eventCount = events.length;
+
+    // Inject only a synthetic association on the root readback. The
+    // transaction, stored receipt, and real membership stay intact.
+    const mismatchedId = randomUUID();
+    let injected = false;
+    const get = MembershipCollection.prototype.get;
+    const rootRead = vi
+      .spyOn(MembershipCollection.prototype, 'get')
+      .mockImplementation(async function (this: MembershipCollection, ...args) {
+        const membership = await get.apply(this, args);
+        if (
+          membership &&
+          this.db === db &&
+          !isDatabaseTransactionActive(this.db)
+        ) {
+          membership[field] = mismatchedId;
+          injected = true;
+        }
+        return membership;
+      });
+    const outcome = await service
+      .graduateAccessRequest(id, replay ? {} : options)
+      .then(
+        (value) => ({ value }),
+        (error: unknown) => ({ error }),
+      )
+      .finally(() => rootRead.mockRestore());
+    expect(injected).toBe(true);
+    expect(outcome).toEqual({
+      error: expect.objectContaining({
+        code: 'GRADUATION_CONFLICT',
+        message: 'Graduation result is no longer available.',
+      }),
+    });
+    expect(JSON.stringify(outcome)).not.toContain(mismatchedId);
+    expect(events).toHaveLength(eventCount);
+
+    const stored = await service.getAccessRequest(id);
+    expect(stored?.status).toBe(AccessRequestStatus.GRADUATED);
+    const receipt = stored?.getGraduationReceipt();
+    expect(receipt?.key).toBe(key);
+    expect(
+      await db.get('test_graduation_receipts', { request_id: id }),
+    ).toMatchObject({ tenant_id: receipt?.tenantId });
+
+    const result = await service.graduateAccessRequest(id, options);
+    expect(result.created).toBe(false);
+    expect(result.membership?.id).toBe(receipt?.membershipId);
+    expect(result.membership?.tenantId).toBe(result.tenant?.id);
+    expect(result.membership?.userId).toBe(result.user.id);
+    expect(onGraduate).toHaveBeenCalledTimes(1);
+    expect(events).toHaveLength(eventCount);
   });
 
   it('rejects invalid keys and does not claim a legacy graduation', async () => {
