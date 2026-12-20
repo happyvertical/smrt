@@ -39,15 +39,15 @@
   },
   "devDependencies": {
     "@happyvertical/smrt-core": "workspace:*",
-    "@peculiar/x509": "2.2.0",
-    "@types/node": "24.13.6",
+    "@peculiar/x509": "3.1.0",
+    "@types/node": "26.6.12",
     "reflect-metadata": "0.2.2",
     "typescript": "6.0.3",
     "vite": "8.1.6",
     "vitest": "4.1.11"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=24.18.0"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org",
