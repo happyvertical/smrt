@@ -54,6 +54,13 @@ async function removeTenantDependents(
   });
   const cliRequests = await CliAuthRequestCollection.create(options);
   await deleteAll(await cliRequests.list({ where }));
+  // Scoped recipient links (including committed receipts) have no authority
+  // or retention purpose without the destination tenant. The sensitive
+  // ledger has no hooks or generated operations; delete it on the same tx.
+  await cliRequests.db.query(
+    'DELETE FROM users_recipient_action_links WHERE tenant_id = ?',
+    tenantId,
+  );
   for (const session of sessions) {
     // `sessionId` is sensitive, so it cannot be a list() filter.
     await cliRequests.db.query(
@@ -363,7 +370,8 @@ export class TenantService {
    * - groups with their members and group roles;
    * - tenant-scoped roles with their role permissions (system roles have no
    *   tenant and stay);
-   * - resource grants, leaves first.
+   * - resource grants, leaves first;
+   * - existing-recipient action links, including their mutation receipts.
    *
    * Refused (nothing is deleted): a tenant that still has child tenants, since
    * deleting a whole subtree is a separate, explicit decision. A role of this

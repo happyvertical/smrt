@@ -5774,6 +5774,16 @@
   },
   {
     "kind": "model",
+    "name": "@happyvertical/smrt-commerce:ProcurementRfqResponseRevisionRecord",
+    "issue": 6376,
+    "nearest": [
+      "@happyvertical/smrt-commerce:ProcurementRfqInvitationRecord",
+      "@happyvertical/smrt-commerce:SupplierQuote"
+    ],
+    "reason": "The immutable response revision links a sealed SupplierQuote to its invitation, request and ordered response terms. The invitation retains current access and response identity; the quote owns exact money. Neither existing owner can retain each previous committed version with a unique request and quote identity."
+  },
+  {
+    "kind": "model",
     "name": "@happyvertical/smrt-commerce:ProcurementRfqRevisionRecord",
     "issue": 6196,
     "nearest": [
@@ -8292,6 +8302,17 @@
     "kind": "model",
     "name": "@happyvertical/smrt-users:UsersLoginAuditEvent",
     "grandfathered": true
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-users:UsersRecipientActionLink",
+    "issue": 6377,
+    "nearest": [
+      "@happyvertical/smrt-users:UsersMagicLinkToken",
+      "@happyvertical/smrt-users:ResourceGrant",
+      "@happyvertical/smrt-users:TenantGuestGrant"
+    ],
+    "reason": "Digest-only storage for an expiring, revocable action capability tied to an existing recipient, resource, exact actions and version, with a single-use mutation receipt. MagicLinkToken serves authentication and lacks revocable resource scope; ResourceGrant and TenantGuestGrant remain live authorization sources and do not own credential or redemption lifetime."
   },
   {
     "kind": "model",

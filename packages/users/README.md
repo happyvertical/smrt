@@ -8,6 +8,17 @@ Multi-tenant user management with RBAC, hierarchical tenants, session handling, 
 pnpm add @happyvertical/smrt-users
 ```
 
+## Existing-recipient action links
+
+`RecipientActionLinkService` delivers scoped read and one-time mutation
+capabilities to existing active canonical users. The host authorizes the issuer
+and rechecks its current share and resource authority on every use. Following a
+link is read-only, and a deliberate submission can be recovered by querying its
+committed receipt. These links convey no session or membership authority. Before
+enabling the integration, run the normal `smrt db:migrate` for the additive
+`users_recipient_action_links` table and complete the existing User/Profile
+email-key backfills. See [the host integration and transaction contract](agents/recipient-action-links.md).
+
 ## Audience-bound device enrollment
 
 Set `deviceEnrollmentAudience` on the host's `TerminalAuthService` to enable

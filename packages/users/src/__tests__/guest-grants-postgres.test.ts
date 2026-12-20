@@ -76,6 +76,7 @@ const CLASSES = [
   'TenantGuestGrant',
   'TenantPermissionOverride',
   'UsersCliAuthRequest',
+  'UsersRecipientActionLink',
   'GpgProduct5196',
 ];
 

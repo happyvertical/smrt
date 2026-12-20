@@ -327,6 +327,7 @@ export {
   type PostgresPolicyExtras,
   type PostgresPolicyScope,
 } from './PostgresPermissionPolicies.js';
+export * from './RecipientActionLinkService.js';
 export {
   type CreateResourceGrantOptions,
   checkResourceOperationPermission,
