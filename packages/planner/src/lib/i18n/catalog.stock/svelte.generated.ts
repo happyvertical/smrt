@@ -802,6 +802,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'The local AI does not accept the required secure options. Update the CLI, then retry.',
     },
     {
+      key: 'ui.connect_ai.cli_unavailable',
+      locale: 'en',
+      template:
+        '{tool} is unavailable in this app. Choose another AI to continue.',
+    },
+    {
       key: 'ui.connect_ai.codex',
       locale: 'en',
       template: 'Codex',
@@ -6215,6 +6221,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'es',
       template:
         'La IA local no admite las opciones de seguridad necesarias. Actualiza la CLI y vuelve a intentarlo.',
+    },
+    {
+      key: 'ui.connect_ai.cli_unavailable',
+      locale: 'es',
+      template:
+        '{tool} no está disponible en esta aplicación. Elige otra IA para continuar.',
     },
     {
       key: 'ui.connect_ai.codex',

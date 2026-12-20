@@ -3,8 +3,8 @@
   "packageCount": 92,
   "catalogCount": 64,
   "aggregateCount": 68,
-  "english": 20373,
-  "spanish": 20373,
+  "english": 20395,
+  "spanish": 20395,
   "packages": {
     "ads": {
       "kind": "interface",
@@ -38,8 +38,8 @@
     },
     "app-shell": {
       "kind": "interface",
-      "english": 1567,
-      "spanish": 1567
+      "english": 1587,
+      "spanish": 1587
     },
     "approvals": {
       "kind": "interface",
@@ -363,8 +363,8 @@
     },
     "smrt-svelte": {
       "kind": "interface",
-      "english": 1070,
-      "spanish": 1070
+      "english": 1071,
+      "spanish": 1071
     },
     "smrt-ui": {
       "kind": "interface",
@@ -413,8 +413,8 @@
     },
     "template-sveltekit": {
       "kind": "interface",
-      "english": 71,
-      "spanish": 71
+      "english": 72,
+      "spanish": 72
     },
     "tenancy": {
       "kind": "interface",
