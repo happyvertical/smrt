@@ -401,7 +401,10 @@ export function createWorkbookApply(
     }
   }
 
-  function readUpload(owner: WorkbookOwner, id: string) {
+  function readUpload(
+    owner: Pick<WorkbookOwner, 'tenantId' | 'actorId'>,
+    id: string,
+  ) {
     const upload = uploads.get(id);
     if (!upload) return null;
     if (upload.expires <= Date.now()) {
@@ -679,6 +682,19 @@ export function createWorkbookApply(
   }
 
   return {
+    /** Internal composition proposal evidence. The caller supplies an already
+     * authorized owner identity; no workbook bytes or cross-owner upload lookup. */
+    compositionSource(
+      owner: Pick<WorkbookOwner, 'tenantId' | 'actorId'>,
+      uploadId: string,
+    ) {
+      const upload = readUpload(owner, uploadId);
+      if (!upload) return null;
+      return {
+        inspection: structuredClone(upload.inspection),
+        draftDigest: digest(upload.draft ?? null),
+      };
+    },
     async inspect({
       event,
       bytes,

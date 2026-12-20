@@ -26,6 +26,7 @@ import { modelParts, navItemId } from './engine/nav.js';
 import { buildCommandTools, checkSchema } from './engine/schemas.js';
 import type {
   EngineCatalog,
+  EngineLibraryCookbook,
   EngineRecipe,
   EngineState,
   JsonSchema,
@@ -137,6 +138,12 @@ export interface CookbookToolAudit {
 export interface CookbookToolOptions {
   /** Fingerprint of the compiled provider manifests and host runtime profile. */
   compositionIdentity?: string;
+  /** Resolve a host-owned, actor-scoped reviewed composition. Clients supply
+   * only its opaque ID; the host must reconstruct and authorize the document. */
+  resolveTemplate?(
+    id: string,
+    context: CookbookToolContext,
+  ): Promise<(EngineLibraryCookbook & { identity: string }) | null>;
   /** Tenant-bound editor; its awaited publisher updates engineFor and the host web definitions. */
   modelEditorFor?(
     context: CookbookToolContext,
@@ -437,6 +444,7 @@ export function createCookbookToolService(options: CookbookToolOptions) {
     template: string;
     document: string;
     compositionIdentity?: string;
+    templateIdentity?: string;
     expires: number;
   };
   const previews = new Map<string, Preview>();
@@ -611,10 +619,10 @@ export function createCookbookToolService(options: CookbookToolOptions) {
       revision: engine.snapshot().revision,
     };
   }
-  function templateInfo(id: string) {
-    const template = catalog.cookbooks?.find((t) => t.id === id);
+  function templateInfo(id: string, available = catalog) {
+    const template = available.cookbooks?.find((t) => t.id === id);
     if (!template) return fail('not_found', 'Unknown cookbook template.');
-    const probe = createCookbookEngine({ catalog });
+    const probe = createCookbookEngine({ catalog: available });
     const result = probe.run({ name: 'apply_cookbook', input: { id } });
     if (!result.ok) return fail(result.error.code, result.error.message);
     const unknownRecipes = probe.snapshot().unavailable;
@@ -967,9 +975,30 @@ export function createCookbookToolService(options: CookbookToolOptions) {
       if (recovered) return recovered;
       if (name.startsWith('app.'))
         return await invokeApp(name as AppToolName, args, context);
+      const proposal =
+        name === 'cookbook.apply' &&
+        !catalog.cookbooks?.some((entry) => entry.id === args.id)
+          ? await options.resolveTemplate?.(String(args.id), context)
+          : null;
+      if (proposal && (proposal.id !== args.id || context.workflowAction))
+        fail('invalid_input', 'Review the proposed app from setup.');
+      const proposalCatalog = proposal
+        ? { ...catalog, cookbooks: [...(catalog.cookbooks ?? []), proposal] }
+        : catalog;
+      const assertProposalCurrent = async () => {
+        if (
+          proposal &&
+          (await options.resolveTemplate?.(proposal.id, context))?.identity !==
+            proposal.identity
+        )
+          fail('conflict', 'Review the proposed app again before applying it.');
+      };
       const engine = options.engineFor(context)!;
       const before = engine.state();
-      const staged = createCookbookEngine({ catalog, state: before });
+      const staged = createCookbookEngine({
+        catalog: proposalCatalog,
+        state: before,
+      });
       const event = (
         outcome: CookbookToolAudit['outcome'],
         summary: string,
@@ -1065,7 +1094,10 @@ export function createCookbookToolService(options: CookbookToolOptions) {
         ((!context.initialSetup && !isEmptyCookbook(before.cookbook)) ||
           !(await options.isAppEmpty(context)));
       if (name === 'cookbook.apply') {
-        const { template, missing } = templateInfo(String(args.id));
+        const { template, missing } = templateInfo(
+          String(args.id),
+          proposalCatalog,
+        );
         if (missing.length)
           fail(
             'unavailable',
@@ -1080,6 +1112,7 @@ export function createCookbookToolService(options: CookbookToolOptions) {
         // A preview or pending decision is an intention, never a success claim.
         summary = `Use ${template.name}.`;
         const requiresPreview =
+          !!proposal ||
           context.requireTemplatePreview === true ||
           typeof args.previewToken === 'string' ||
           (await options.previewBeforeApply?.(context)) !== false;
@@ -1096,6 +1129,7 @@ export function createCookbookToolService(options: CookbookToolOptions) {
             template: template.id,
             document: digest(canonical(staged.cookbook())),
             compositionIdentity: options.compositionIdentity,
+            templateIdentity: proposal?.identity,
             expires: Date.now() + 15 * 60_000,
           });
           return read({
@@ -1159,6 +1193,7 @@ export function createCookbookToolService(options: CookbookToolOptions) {
             args.expectedRevision !== before.revision ||
             preview.template !== template.id ||
             preview.compositionIdentity !== options.compositionIdentity ||
+            preview.templateIdentity !== proposal?.identity ||
             preview.document !== digest(canonical(staged.cookbook())))
         )
           fail('conflict', 'Preview this template again before applying it.');
@@ -1250,6 +1285,7 @@ export function createCookbookToolService(options: CookbookToolOptions) {
               ...(options.compositionIdentity
                 ? { compositionIdentity: options.compositionIdentity }
                 : {}),
+              ...(proposal ? { templateIdentity: proposal.identity } : {}),
               preview: context.workflowAction
                 ? { before: before.cookbook, after: staged.cookbook() }
                 : previews.get(String(args.previewToken)),
@@ -1257,6 +1293,7 @@ export function createCookbookToolService(options: CookbookToolOptions) {
           : {}),
       };
       if (approvalRequired) {
+        await assertProposalCurrent();
         const approval = await approveChange(
           name,
           args,
@@ -1269,6 +1306,7 @@ export function createCookbookToolService(options: CookbookToolOptions) {
       }
       try {
         await assertAllowed(context, name);
+        await assertProposalCurrent();
         // With an editor, activation runs inside editor.apply, after the
         // editor's own authorization and durable revision check.
         if (
@@ -1308,6 +1346,7 @@ export function createCookbookToolService(options: CookbookToolOptions) {
           );
         // Recheck after every host await, including the live empty-data check.
         await assertAllowed(context, name);
+        await assertProposalCurrent();
         if (!same(options.engineFor(context)!.state(), before))
           fail(
             'conflict',
@@ -1356,6 +1395,7 @@ export function createCookbookToolService(options: CookbookToolOptions) {
             // for an approval-free template apply, that the app is still empty.
             async () => {
               await assertAllowed(context, name);
+              await assertProposalCurrent();
               if (
                 name === 'cookbook.apply' &&
                 !hold &&

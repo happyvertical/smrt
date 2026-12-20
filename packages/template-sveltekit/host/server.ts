@@ -900,6 +900,9 @@ export function createCookbookHost(options: CookbookHostOptions) {
             ).resolvePermissions(c.userId, c.tenantId)
           ).permissions
         : new Set();
+    let onboarding:
+      | Awaited<ReturnType<typeof createCookbookOnboarding>>
+      | undefined;
     const service = createCookbookToolService({
       ...(admitComposition ? { admitComposition } : {}),
       ...(options.activation ? { activation: options.activation() } : {}),
@@ -909,6 +912,13 @@ export function createCookbookHost(options: CookbookHostOptions) {
       },
       catalog: app.catalog,
       compositionIdentity: app.compositionIdentity,
+      resolveTemplate: async (id, context) => {
+        if (!onboarding || !context.tenantId || !context.userId) return null;
+        return onboarding.resolveProposal(
+          { tenantId: context.tenantId, userId: context.userId },
+          id,
+        );
+      },
       engineFor: state.engineFor,
       isOwner: (c) => isOwner(c.tenantId, c.userId),
       can: async (c, slug) => (await livePermissions(c)).has(slug),
@@ -988,11 +998,16 @@ export function createCookbookHost(options: CookbookHostOptions) {
     };
     setCookbookToolService(service);
     setRuntimeExposureGate(gate);
-    const onboarding = options.onboarding
+    onboarding = options.onboarding
       ? await createCookbookOnboarding({
           db,
           catalog: app.catalog,
           compositionIdentity: app.compositionIdentity,
+          workbookSource: (actor, uploadId) =>
+            workbookImport?.compositionSource(
+              { tenantId: actor.tenantId, actorId: actor.userId },
+              uploadId,
+            ) ?? null,
           authorize: async (event) => {
             const p = resolveAssistantPrincipalFromLocals(event.locals);
             return p && (await isOwner(p.tenantId, p.userId))
@@ -1344,17 +1359,18 @@ export function createCookbookHost(options: CookbookHostOptions) {
         installed: options.nativeRecipes,
       })
     : undefined;
-  const workbookImport = recipeSurfaces?.workbookOwner
-    ? createWorkbookApply(recipeSurfaces.workbookOwner, async (owner, tx) => {
-        const { onboarding } = await ready();
-        return (
-          (await onboarding?.isFinished(
-            { tenantId: owner.tenantId, userId: owner.actorId },
-            tx,
-          )) === true
-        );
-      })
-    : undefined;
+  const workbookImport: ReturnType<typeof createWorkbookApply> | undefined =
+    recipeSurfaces?.workbookOwner
+      ? createWorkbookApply(recipeSurfaces.workbookOwner, async (owner, tx) => {
+          const { onboarding } = await ready();
+          return (
+            (await onboarding?.isFinished(
+              { tenantId: owner.tenantId, userId: owner.actorId },
+              tx,
+            )) === true
+          );
+        })
+      : undefined;
   const publishedDefinitions = new Map<
     string,
     AppModelSnapshot['webDefinitions']

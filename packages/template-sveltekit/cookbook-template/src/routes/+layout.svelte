@@ -66,7 +66,7 @@ async function saveEdits(next: Cookbook) {
     runtimeDiagnostics={data.session.authenticated}
     layoutEditing={data.session.authenticated}
     oncookbookchange={data.session.authenticated ? saveEdits : undefined}
-    chrome={!page.route.id?.startsWith('/setup') && !page.route.id?.startsWith('/onboarding')}
+    chrome={!page.route.id?.startsWith('/setup') && !page.route.id?.startsWith('/onboarding') && (page.url.pathname !== '/workbook' || !data.onboarding || data.onboarding.completed)}
   >
     {@render children()}
     {#if data.qaAvailable && !data.embed}<QaOverlay />{/if}

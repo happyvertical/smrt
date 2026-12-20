@@ -60,6 +60,20 @@ restart. Failed/denied holds retain the step and require a fresh preview to retr
 No rows are deleted by template application; changed policies/navigation/recipes
 are reviewed through the canonical preview, with owner approval for replacement.
 
+The native workbook entry in the cookbook template is workbook-first. The
+owner can upload a workbook or start blank, then inspect and edit one proposed
+composition. `host/workbook-advisor.ts` derives bounded evidence from visible
+workbook regions, headings, column types and overlap counts while selecting
+only installed recipe dependencies. `host/workbook-composition.ts` reconstructs
+the cookbook through the engine and stores the proposal with the existing owner
+onboarding row. Edits change the opaque proposal identity and clear the review.
+The trusted template resolver binds the exact proposed document, source digest,
+mapping hints, provider/profile fingerprint and app revision to the cookbook
+service's existing preview and approval. The owner must re-upload an expired
+workbook before preview or approval; no workbook contents or unreviewed mapping
+become app records. Native stock/historical sales import is a separate typed
+mapping and transaction after composition completion. Other roles remain advisory.
+
 ## Test design
 
 | Behavior / trigger | Positive | Failure | Actor/context | Executor/transaction | Runtime/edge | Level / command |

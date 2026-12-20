@@ -216,9 +216,20 @@ export async function inspectNativeWorkbook(bytes: Uint8Array) {
       .filter(({ state }) => state === 'visible')
       .map(({ name }) => name),
   );
+  const visibleRegions = new Set(
+    profile.sheets
+      .filter(({ name }) => visible.has(name))
+      .flatMap(({ regions }) => regions.map(({ id }) => id)),
+  );
   return {
     cookbookId: 'stock-market' as const,
     sourceDigest,
+    relationships: profile.overlaps
+      .filter(
+        ({ from, to }) =>
+          visibleRegions.has(from.region) && visibleRegions.has(to.region),
+      )
+      .slice(0, 128),
     sheets: profile.sheets
       .filter(({ name }) => visible.has(name))
       .map(({ name, regions }) => ({

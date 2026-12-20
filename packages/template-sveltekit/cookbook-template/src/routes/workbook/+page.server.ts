@@ -6,6 +6,7 @@ import {
   type WorkbookMappedValue,
   NATIVE_WORKBOOK_MAX_BYTES,
 } from '@happyvertical/smrt-template-sveltekit/host/workbook';
+import type { OnboardingState } from '@happyvertical/smrt-svelte/onboarding';
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -65,7 +66,7 @@ function regionsFor(inspection: Uploaded['inspection']) {
       key: JSON.stringify([sheet.name, headerRow]),
       sheet: sheet.name,
       headerRow,
-      columns: region.columns,
+      columns: region.columns.map(({ column, header }) => ({ column, header })),
     })),
   ));
 }
@@ -181,6 +182,30 @@ function valuesFor(mapping: NativeWorkbookMapping) {
   return result;
 }
 
+function advisedValues(state: OnboardingState | null, upload: Uploaded | null) {
+  const proposal = state?.proposal;
+  if (!proposal || !upload || proposal.uploadId !== upload.uploadId) return {};
+  const selected = new Set(proposal.recipes.filter((recipe) => recipe.selected).map(({id}) => id));
+  if (!selected.has('commerce.market-stock')) return {};
+  const result: Record<string, string> = {};
+  for (const role of ['stock', 'sales'] as const) {
+    const candidates = proposal.mappingHints.filter((hint) => hint.role === role && selected.has(hint.recipeId));
+    if (candidates.length !== 1) continue;
+    const hint = candidates[0];
+    const target = role === 'stock' ? 'opening' : role;
+    const allowed = new Set(regionsFor(upload.inspection).find((region) => region.sheet === hint.sheet && region.headerRow === hint.headerRow)?.columns.map(({column}) => column) ?? []);
+    if (!allowed.size) continue;
+    result[target + '.region'] = JSON.stringify([hint.sheet, hint.headerRow]);
+    const supported = role === 'stock'
+      ? ['product', 'productKey', 'sku', 'rowKey', 'quantity', 'unit', 'location']
+      : ['product', 'productKey', 'sku', 'rowKey', 'quantity', 'unit', 'date', 'unitPrice', 'lineTotal', 'currency', 'counterparty', 'location', 'transaction'];
+    for (const [field, column] of Object.entries(hint.fields)) {
+      if (supported.includes(field) && allowed.has(column)) result[target + '.' + field] = String(column);
+    }
+  }
+  return result;
+}
+
 function previewView(preview: NativeWorkbookPreview) {
   const opening = new Map<string, { location: string; unit: string; quantity: number }>();
   for (const row of preview.opening) {
@@ -253,7 +278,7 @@ export const load: PageServerLoad = async (event) => {
       })),
       values: upload?.draft
         ? { ...valuesFor(upload.draft.mapping), ...(upload.draft.openingOn && { openingOn: upload.draft.openingOn }) }
-        : saved ? { ...valuesFor(saved.preview.mapping), ...(saved.openingOn && { openingOn: saved.openingOn }) } : {},
+        : saved ? { ...valuesFor(saved.preview.mapping), ...(saved.openingOn && { openingOn: saved.openingOn }) } : advisedValues(navigation.onboarding, upload),
       refreshing,
       setupComplete,
       canOpenRecords,
@@ -261,7 +286,7 @@ export const load: PageServerLoad = async (event) => {
       refreshHref: proposalId ? query({ proposal: proposalId, refresh: true }) : null,
       backHref: canOpenRecords ? '/operations' : '/onboarding',
       onboardingHref: onboardingLink(upload?.uploadId, saved?.proposalId, setupComplete),
-      catalog: Object.fromEntries((navigation.onboarding?.templates ?? []).map(({ id, name }) => [id, name])),
+      initialSetup: !canOpenRecords,
     };
   } catch (cause) {
     if (cause instanceof OperationError) error(cause.status, cause.message);
@@ -282,6 +307,20 @@ export const actions: Actions = {
       upload = await workbook.inspect({ event, filename: file.name, bytes: new Uint8Array(await file.arrayBuffer()) });
     } catch (cause) {
       return failure(cause);
+    }
+    const stateResponse = await event.fetch('/api/onboarding');
+    if (stateResponse.ok) {
+      const state: OnboardingState = await stateResponse.json();
+      if (!state.completed || state.rerunning) {
+        await event.fetch('/api/onboarding', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', origin: event.url.origin },
+          body: JSON.stringify({ action: 'propose', revision: state.revision, uploadId: upload.uploadId }),
+        });
+        // Even if proposal generation fails (for example a stale revision), the
+        // retained, owner-scoped upload can be reviewed again from setup.
+        redirect(303, onboardingLink(upload.uploadId, proposalId ?? undefined, false));
+      }
     }
     redirect(303, query({ upload: upload.uploadId, proposal: proposalId ?? undefined, refresh: !!proposalId }));
   },

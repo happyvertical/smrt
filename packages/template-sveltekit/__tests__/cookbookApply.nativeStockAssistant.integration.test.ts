@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, realpath, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -58,6 +58,124 @@ afterAll(async () => {
   disableTenancy();
   await rm(root, { recursive: true, force: true });
 });
+
+it('reviews a workbook-derived composition, rechecks the owner upload after restart, and imports only on a separate approval', async () => {
+  const app = await application(join(root, 'workbook-first'), fixtureData);
+  try {
+    const bytes = await readFile(
+      new URL(
+        '../fixtures/native-stock-market/opening-stock.xlsx',
+        import.meta.url,
+      ),
+    );
+    const path = '/api/onboarding';
+    const upload = async () => {
+      const response = await app.workbook('inspect', {
+        bytes,
+        filename: 'opening-stock.xlsx',
+      });
+      expect(response.ok).toBe(true);
+      return (await response.json()) as { uploadId: string };
+    };
+    const propose = async (uploadId: string) => {
+      const state = await app.dataOf<OnboardingState>(path);
+      return app.dataOf<OnboardingState>(path, {
+        action: 'propose',
+        revision: state.revision,
+        uploadId,
+      });
+    };
+    const before = await app.saved();
+    const first = await upload();
+    let state = await propose(first.uploadId);
+    expect(state.proposal?.recipes.map((recipe) => recipe.id)).toContain(
+      'commerce.market-stock',
+    );
+    expect(
+      state.proposal?.mappingHints.some((hint) => hint.role === 'stock'),
+    ).toBe(true);
+    expect(state.templates).toEqual([]);
+    expect(await app.saved()).toEqual(before);
+    const id = state.proposal!.id;
+    expect(
+      (
+        await app.request(path, {
+          action: 'edit',
+          revision: state.revision,
+          recipeIds: ['not.installed'],
+        })
+      ).status,
+    ).toBe(400);
+    expect(
+      (
+        await app.request(
+          path,
+          { action: 'preview', revision: state.revision, id },
+          false,
+        )
+      ).ok,
+    ).toBe(false);
+    state = await app.dataOf(path, {
+      action: 'preview',
+      revision: state.revision,
+      id,
+    });
+    expect(await app.saved()).toEqual(before);
+    await app.reopen();
+    state = await app.dataOf(path);
+    expect(state.proposal?.sourceAvailable).toBe(false);
+    expect(
+      (await app.request(path, { action: 'apply', revision: state.revision }))
+        .status,
+    ).toBe(409);
+    expect(await app.saved()).toEqual(before);
+    const second = await upload();
+    state = await propose(second.uploadId);
+    expect(state.proposal?.id).not.toBe(id);
+    await selectTemplate(app, state.proposal!.id);
+    const applied = await app.saved();
+    expect(applied.cookbook.recipes).toContain('commerce.market-stock');
+    const input = {
+      uploadId: second.uploadId,
+      mapping: {
+        stock: {
+          sheet: 'Stock Snapshot',
+          headerRow: 1,
+          productKey: 1,
+          product: 2,
+          quantity: 3,
+          unit: { value: 'each' },
+          location: { value: 'Main' },
+        },
+      },
+      openingOn: '2026-12-02',
+    };
+    const review = await app.workbook('preview', input);
+    expect(review.ok).toBe(true);
+    const { digest } = (await review.json()) as { digest: string };
+    const saved = await app.workbook('save', { ...input, digest });
+    expect(saved.ok).toBe(true);
+    const receipt = (await saved.json()) as {
+      proposalId: string;
+      receipt: unknown;
+    };
+    expect(receipt.receipt).toBeNull();
+    const imported = await app.workbook('apply', {
+      proposalId: receipt.proposalId,
+      digest,
+    });
+    expect(imported.ok, await imported.clone().text()).toBe(true);
+    expect(
+      ((await imported.json()) as { receipt: unknown }).receipt,
+    ).toBeTruthy();
+    await app.reopen();
+    expect(await app.saved()).toEqual(applied);
+    expect((await app.dataOf<OnboardingState>(path)).completed).toBe(true);
+  } finally {
+    await app.close();
+    disableTenancy();
+  }
+}, 120000);
 
 it('offers the portable catalog alongside stock, activates a reviewed different cookbook, and persists it through restart', async () => {
   const app = await application(join(root, 'general-catalog'), fixtureData);

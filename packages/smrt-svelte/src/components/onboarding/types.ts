@@ -14,9 +14,36 @@ export interface OnboardingTemplate {
   lists: string[];
   missing: string[];
 }
+/** Owner-reviewed workbook-derived composition. Legacy callers can omit it. */
+export interface OnboardingProposal {
+  id: string;
+  uploadId: string | null;
+  sourceDigest: string | null;
+  sourceAvailable: boolean;
+  title: string;
+  recipes: { id: string; label: string; reason: string; selected: boolean }[];
+  evidence: {
+    recipeId: string;
+    sheet: string;
+    headerRow: number;
+    headers: string[];
+    reason: string;
+  }[];
+  uncertainties: string[];
+  mappingHints: {
+    sheet: string;
+    headerRow: number;
+    role: 'stock' | 'sales' | 'advisory';
+    recipeId: string;
+    fields: Record<string, number>;
+    missing: string[];
+    availableColumns: { column: number; header: string }[];
+  }[];
+}
 export interface OnboardingState extends OnboardingProgress {
   revision: string;
   templates: OnboardingTemplate[];
+  proposal?: OnboardingProposal | null;
   preview: null | {
     id: string;
     previewToken: string;
@@ -37,7 +64,19 @@ export type OnboardingAction =
         | 'restart'
         | 'cancel';
     }
-  | { action: 'preview'; id: string };
+  | { action: 'preview'; id: string }
+  | { action: 'propose'; uploadId: string }
+  | { action: 'blank' }
+  | {
+      action: 'edit';
+      recipeIds: string[];
+      mappingHints?: Array<
+        Pick<
+          OnboardingProposal['mappingHints'][number],
+          'sheet' | 'headerRow' | 'role' | 'recipeId' | 'fields'
+        >
+      >;
+    };
 export interface OnboardingClient {
   state(signal?: AbortSignal): Promise<OnboardingState>;
   change(

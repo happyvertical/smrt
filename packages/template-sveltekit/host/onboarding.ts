@@ -19,6 +19,14 @@ import type {
 import type { Cookbook } from '@happyvertical/smrt-types';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import type { RequestEvent } from '@sveltejs/kit';
+import {
+  type CompositionSource,
+  compositionSourceCurrent,
+  createCompositionProposal,
+  editCompositionProposal,
+  resolveCompositionProposal,
+  type StoredComposition,
+} from './workbook-composition.js';
 
 const TABLE = '_smrt_cookbook_onboarding';
 const initial: OnboardingProgress = {
@@ -39,11 +47,13 @@ type Saved = OnboardingProgress & {
   revision: string;
   preview: OnboardingState['preview'];
   signature?: string;
+  composition?: StoredComposition;
 };
 export async function createCookbookOnboarding(options: {
   db: DatabaseInterface;
   catalog: EngineCatalog;
   compositionIdentity?: string;
+  workbookSource?(actor: Actor, uploadId: string): CompositionSource | null;
   authorize(event: { locals: unknown }): Promise<Actor | null>;
   invoke(
     actor: Actor,
@@ -54,12 +64,32 @@ export async function createCookbookOnboarding(options: {
   approval(actor: Actor, id: string): Promise<AssistantApprovalView | null>;
 }) {
   const { db } = options;
-  const reviewSignature = (id: string, diff: unknown) =>
-    hash({ id, diff, compositionIdentity: options.compositionIdentity });
+  const reviewSignature = (
+    id: string,
+    diff: unknown,
+    stored?: StoredComposition,
+  ) =>
+    hash({
+      id,
+      diff,
+      compositionIdentity: options.compositionIdentity,
+      proposalIdentity:
+        stored && resolveCompositionProposal(options.catalog, stored)?.identity,
+    });
   // The local runtime holds a single writer lease. Reserve each owner's
   // transition before calling the cookbook service, whose durable mutation
   // and approval run in their own transaction.
   const pendingTransitions = new Set<string>();
+  const sourceFor = (actor: Actor, stored: StoredComposition) =>
+    stored.proposal.uploadId
+      ? (options.workbookSource?.(actor, stored.proposal.uploadId) ?? null)
+      : null;
+  const sourceCurrent = (actor: Actor, stored: StoredComposition) =>
+    compositionSourceCurrent(
+      stored,
+      options.compositionIdentity,
+      sourceFor(actor, stored),
+    );
   await db.query(
     `CREATE TABLE IF NOT EXISTS ${TABLE} (tenant_id TEXT NOT NULL, user_id TEXT NOT NULL, revision TEXT NOT NULL, state TEXT NOT NULL, PRIMARY KEY (tenant_id, user_id))`,
   );
@@ -129,7 +159,7 @@ export async function createCookbookOnboarding(options: {
       });
     }
     let templates: OnboardingTemplate[] = [];
-    if (saved.step === 'template') {
+    if (saved.step === 'template' && !saved.composition) {
       try {
         templates = (await options.invoke(actor, 'cookbook.listTemplates', {}))
           .templates as OnboardingTemplate[];
@@ -153,6 +183,12 @@ export async function createCookbookOnboarding(options: {
       preview: saved.preview,
       approval,
       templates,
+      proposal: saved.composition
+        ? {
+            ...saved.composition.proposal,
+            sourceAvailable: sourceCurrent(actor, saved.composition),
+          }
+        : null,
     };
   }
   const json = (data: unknown, status = 200) =>
@@ -176,14 +212,14 @@ export async function createCookbookOnboarding(options: {
       const reader = event.request.body?.getReader();
       if (!reader) return json({ code: 'invalid_request' }, 400);
       let raw = '';
+      let size = 0;
       try {
         const decoder = new TextDecoder();
-        let size = 0;
         for (;;) {
           const chunk = await reader.read();
           if (chunk.done) break;
           size += chunk.value.byteLength;
-          if (size > 4096) {
+          if (size > 65_536) {
             await reader.cancel();
             return json({ code: 'body_too_large' }, 413);
           }
@@ -197,18 +233,32 @@ export async function createCookbookOnboarding(options: {
       try {
         body = JSON.parse(raw);
       } catch {
-        return json({ code: 'invalid_request' }, 400);
+        return size > 4096
+          ? json({ code: 'body_too_large' }, 413)
+          : json({ code: 'invalid_request' }, 400);
       }
       if (
         !body ||
         Array.isArray(body) ||
         typeof body !== 'object' ||
-        Object.keys(body).some(
-          (k) => !['action', 'revision', 'id'].includes(k),
-        ) ||
         typeof body.action !== 'string' ||
         typeof body.revision !== 'string'
       )
+        return json({ code: 'invalid_request' }, 400);
+      if (size > 4096 && body.action !== 'edit')
+        return json({ code: 'body_too_large' }, 413);
+      const allowed = [
+        'action',
+        'revision',
+        ...(body.action === 'preview'
+          ? ['id']
+          : body.action === 'propose'
+            ? ['uploadId']
+            : body.action === 'edit'
+              ? ['recipeIds', 'mappingHints']
+              : []),
+      ];
+      if (Object.keys(body).some((key) => !allowed.includes(key)))
         return json({ code: 'invalid_request' }, 400);
       const key = JSON.stringify([actor.tenantId, actor.userId]);
       if (pendingTransitions.has(key)) return json({ code: 'conflict' }, 409);
@@ -225,6 +275,64 @@ export async function createCookbookOnboarding(options: {
         return json({ code: 'conflict' }, 409);
       const next = { ...saved };
       switch (body.action) {
+        case 'propose':
+        case 'blank': {
+          if (
+            unsettled ||
+            saved.step === 'done' ||
+            (saved.completed && !saved.rerunning)
+          )
+            return json({ code: 'invalid_step' }, 409);
+          const uploadId = body.action === 'propose' ? body.uploadId : null;
+          if (
+            body.action === 'propose' &&
+            (typeof uploadId !== 'string' || !/^[\w-]{1,128}$/.test(uploadId))
+          )
+            return json({ code: 'invalid_request' }, 400);
+          const source = uploadId
+            ? (options.workbookSource?.(actor, uploadId) ?? null)
+            : null;
+          if (uploadId && !source)
+            return json({ code: 'source_unavailable' }, 409);
+          const composition = createCompositionProposal(
+            options.catalog,
+            options.compositionIdentity,
+            uploadId,
+            source,
+          );
+          if (!composition) return json({ code: 'invalid_proposal' }, 409);
+          Object.assign(next, {
+            step: 'template',
+            composition,
+            selected: composition.proposal.id,
+            preview: null,
+            signature: undefined,
+            approvalId: null,
+          });
+          break;
+        }
+        case 'edit': {
+          if (saved.step !== 'template' || unsettled || !saved.composition)
+            return json({ code: 'invalid_step' }, 409);
+          if (!sourceCurrent(actor, saved.composition))
+            return json({ code: 'source_unavailable' }, 409);
+          const composition = editCompositionProposal(
+            options.catalog,
+            saved.composition,
+            sourceFor(actor, saved.composition),
+            body.recipeIds,
+            body.mappingHints,
+          );
+          if (!composition) return json({ code: 'invalid_proposal' }, 400);
+          Object.assign(next, {
+            composition,
+            selected: composition.proposal.id,
+            preview: null,
+            signature: undefined,
+            approvalId: null,
+          });
+          break;
+        }
         case 'welcome':
           if (saved.step !== 'welcome' || saved.completed)
             return json({ code: 'invalid_step' }, 409);
@@ -242,6 +350,7 @@ export async function createCookbookOnboarding(options: {
           next.preview = null;
           next.selected = null;
           next.approvalId = null;
+          next.composition = undefined;
           break;
         case 'restart':
           if (!saved.completed || saved.rerunning)
@@ -252,6 +361,7 @@ export async function createCookbookOnboarding(options: {
             selected: null,
             preview: null,
             approvalId: null,
+            composition: undefined,
           });
           break;
         case 'cancel':
@@ -263,6 +373,7 @@ export async function createCookbookOnboarding(options: {
             selected: null,
             preview: null,
             approvalId: null,
+            composition: undefined,
           });
           break;
         case 'preview': {
@@ -272,6 +383,12 @@ export async function createCookbookOnboarding(options: {
             typeof body.id !== 'string'
           )
             return json({ code: 'invalid_step' }, 409);
+          if (
+            saved.composition &&
+            (body.id !== saved.composition.proposal.id ||
+              !sourceCurrent(actor, saved.composition))
+          )
+            return json({ code: 'source_unavailable' }, 409);
           const preview = await options.invoke(actor, 'cookbook.apply', {
             id: body.id,
           });
@@ -285,19 +402,24 @@ export async function createCookbookOnboarding(options: {
             before: lists(diff.before),
             after: lists(diff.after),
           };
-          next.signature = reviewSignature(body.id, diff);
+          next.signature = reviewSignature(body.id, diff, saved.composition);
           break;
         }
         case 'apply': {
           if (saved.step !== 'template' || !saved.preview || saved.approvalId)
             return json({ code: 'invalid_step' }, 409);
+          if (saved.composition && !sourceCurrent(actor, saved.composition))
+            return json({ code: 'source_unavailable' }, 409);
           // Refresh process-local preview receipts after a restart, but only for exactly the reviewed diff/revision.
           const preview = await options.invoke(actor, 'cookbook.apply', {
             id: saved.preview.id,
           });
           if (
-            reviewSignature(saved.preview.id, preview.diff) !==
-              saved.signature ||
+            reviewSignature(
+              saved.preview.id,
+              preview.diff,
+              saved.composition,
+            ) !== saved.signature ||
             preview.revision !== saved.preview.revision
           )
             return json({ code: 'preview_changed' }, 409);
@@ -343,6 +465,18 @@ export async function createCookbookOnboarding(options: {
   }
   return {
     handle,
+    async resolveProposal(actor: Actor, id: string) {
+      const saved = await readPersisted(actor, db);
+      const stored = saved?.composition;
+      if (
+        saved?.step !== 'template' ||
+        !stored ||
+        stored.proposal.id !== id ||
+        !sourceCurrent(actor, stored)
+      )
+        return null;
+      return resolveCompositionProposal(options.catalog, stored);
+    },
     async isFinished(actor: Actor, executor: DatabaseInterface) {
       const state = await readPersisted(actor, executor);
       return (

@@ -1,10 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { getTestDatabase } from '@happyvertical/smrt-core/testing';
+import { createSheet, createWorkbook, getSpreadsheets } from '@happyvertical/spreadsheets';
 import type { OnboardingState } from '@happyvertical/smrt-svelte/onboarding';
 import type { Cookbook } from '@happyvertical/smrt-types';
 import type { RequestEvent } from '@sveltejs/kit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createCookbookOnboarding } from '../host/onboarding.js';
+import { inspectNativeWorkbook } from '../host/workbook.js';
 
 const empty: Cookbook = { $schema: 'https://smrt.happyvertical.com/schemas/cookbook/v1.json', version: 1, recipes: [], features: [], policies: [] };
 const yoga: Cookbook = { ...empty, recipes: ['classes'], layout: { version: 1, items: { 'item:fixture:Customer': { label: 'Our customers' } } } };
@@ -47,6 +49,54 @@ beforeEach(async () => {
 afterEach(async () => { await db.close?.(); });
 
 describe('durable owner first run', () => {
+  it('scopes a workbook proposal to its owner and source, validates edits, and expires the preview after restart', async () => {
+    const sheet = createSheet('Projects');
+    [['Task', 'Status', 'Assignee'], ['private task', 'Open', 'Person A']].forEach((row, r) => row.forEach((value, c) => sheet.cells.set(r + 1, c + 1, { type: 'text', value })));
+    const inspection = await inspectNativeWorkbook(await (await getSpreadsheets({ type: 'xlsx' })).write(createWorkbook([sheet])));
+    const projectModel = '@fixture/app:Project';
+    const projectCatalog = { recipes: [{ id: 'projects.tracker', label: 'Projects', models: [projectModel], nav: [{ model: projectModel, label: 'Projects' }], requires: [] }], models: [{ id: projectModel, name: 'Project', packageId: 'fixture' }] };
+    const sourceOwner = actor;
+    let sourceAvailable = true;
+    const localOptions: typeof options = {
+      ...options,
+      catalog: projectCatalog,
+      compositionIdentity: 'provider',
+      workbookSource: (principal, uploadId) => sourceAvailable && uploadId === 'source' && principal.userId === sourceOwner.userId && principal.tenantId === sourceOwner.tenantId ? { inspection, draftDigest: 'draft' } : null,
+      invoke: vi.fn<typeof options.invoke>(async (principal, name, args) => {
+        if (name === 'cookbook.listTemplates') return { status: 'ok', summary: '', templates: [] };
+        const proposal = await mount.resolveProposal(principal, String(args.id));
+        if (!proposal) throw new Error('proposal unavailable');
+        return args.apply ? { status: 'ok', summary: '' } : { status: 'preview', summary: '', revision: 0, previewToken: randomUUID(), diff: { before: empty, after: proposal.document } };
+      }),
+    };
+    mount = await createCookbookOnboarding(localOptions); await read();
+    expect((await change('propose', { uploadId: 'foreign' })).status).toBe(409);
+    expect((await change('propose', { uploadId: 'source' })).status).toBe(200);
+    expect(saved.proposal?.recipes.map((recipe) => recipe.id)).toEqual(['projects.tracker']);
+    expect(JSON.stringify(saved.proposal)).not.toContain('private task');
+    const first = saved.proposal!;
+    expect((await change('preview', { id: first.id })).status).toBe(200);
+    const hints = first.mappingHints.map((hint) => ({ ...hint, fields: { ...hint.fields, title: 999 } }));
+    expect((await change('edit', { recipeIds: ['projects.tracker'], mappingHints: hints })).status).toBe(400);
+    expect((await change('edit', { recipeIds: [], mappingHints: first.mappingHints })).status).toBe(200);
+    expect(saved.proposal?.id).not.toBe(first.id);
+    expect(saved.preview).toBeNull();
+    expect((await change('apply')).status).toBe(409);
+    expect(await mount.resolveProposal(actor, first.id)).toBeNull();
+    expect((await change('preview', { id: saved.proposal!.id })).status).toBe(200);
+    sourceAvailable = false;
+    mount = await createCookbookOnboarding(localOptions); await read();
+    expect(saved.proposal?.sourceAvailable).toBe(false);
+    expect((await change('apply')).status).toBe(409);
+    expect((await change('blank')).status).toBe(200);
+    expect(saved.proposal?.sourceAvailable).toBe(true);
+    expect(saved.proposal?.recipes).toEqual([]);
+    expect((await change('preview', { id: saved.proposal!.id })).status).toBe(200);
+    expect((await change('apply')).status).toBe(200);
+    mount = await createCookbookOnboarding(localOptions); await read();
+    expect(saved.step).toBe('done');
+    expect(saved.proposal?.recipes).toEqual([]);
+  });
   it('rejects concurrent apply and stale replay before creating a second approval', async () => {
     await change('welcome'); await change('skip'); await change('preview', { id: 'yoga-studio' });
     const invoke = vi.mocked(options.invoke);

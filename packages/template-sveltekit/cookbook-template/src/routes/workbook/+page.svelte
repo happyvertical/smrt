@@ -11,6 +11,7 @@ import type { PageProps } from './$types';
 let { data, form }: PageProps = $props();
 const i18n = useI18n();
 const { t } = i18n;
+let applying = $state(false);
 const values = $derived(form?.values ?? data.values);
 const review = $derived(form?.review ?? (!data.upload && !data.refreshing ? data.saved?.review : undefined));
 const openingOn = $derived(form?.values?.openingOn ?? data.saved?.openingOn);
@@ -65,7 +66,7 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
     <Button href={data.backHref} variant="ghost">{t(M[data.backHref === '/onboarding' ? 'cookbook.workbook.back_setup' : 'cookbook.workbook.back_operations'])}</Button>
     {#if data.upload || data.saved}<Button href="/workbook" variant="ghost">{t(M['cookbook.workbook.upload_another'])}</Button>{/if}
   </div>
-  <h1>{t(M['cookbook.workbook.title'])}</h1>
+  <h1>{t(M[data.initialSetup ? 'cookbook.onboarding.workbook_title' : 'cookbook.workbook.title'])}</h1>
 
   {#if form?.message}
     <p role="alert">{form.message}</p>
@@ -95,19 +96,18 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
     </section>
   {/if}
   {#if !data.upload && !reviewingSaved}
-    <p>{t(M['cookbook.workbook.upload_description'])}</p>
+    <p>{t(M[data.initialSetup ? 'cookbook.onboarding.workbook_intro' : 'cookbook.workbook.upload_description'])}</p>
     <form method="POST" enctype="multipart/form-data" action={post('inspect')} class="upload">
       <FormGroup label={t(M['cookbook.workbook.file'])} required>
         <Input name="workbook" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required interaction={false} />
       </FormGroup>
-      <Button type="submit">{t(M['cookbook.workbook.inspect'])}</Button>
+      <Button type="submit">{t(M[data.initialSetup ? 'cookbook.onboarding.inspect' : 'cookbook.workbook.inspect'])}</Button>
     </form>
   {/if}
 
   {#if review}
     <section class="review">
       <h2>{t(M['cookbook.workbook.review'])}</h2>
-      {#if data.catalog[review.cookbookId]}<p>{t(M['cookbook.workbook.catalog_name'], { name: data.catalog[review.cookbookId] })}</p>{/if}
       {#if review.summary.openingRows}
         <h3>{t(M['cookbook.workbook.opening_rows'], { count: review.summary.openingRows })}</h3>
         {#if review.zeroOpeningRows}<p>{t(M['cookbook.workbook.zero_opening'], { count: review.zeroOpeningRows })}</p>{/if}
@@ -166,9 +166,9 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
         <Button href={data.onboardingHref}>{t(M['cookbook.workbook.continue_setup'])}</Button>
       {:else if reviewingSaved && (data.saved?.canApply || data.saved?.canReconfirm)}
         <p>{t(M[data.saved.canApply ? 'cookbook.workbook.confirm_help' : 'cookbook.workbook.reconfirm_help'])}</p>
-        <form method="POST" action={post('apply')}>
+        <form method="POST" action={post('apply')} onsubmit={(event) => { if (applying) event.preventDefault(); else applying = true; }}>
           <input type="hidden" name="digest" value={data.saved.digest} />
-          <Button type="submit">{t(M['cookbook.workbook.approve'])}</Button>
+          <Button type="submit" disabled={applying}>{t(M['cookbook.workbook.approve'])}</Button>
         </form>
       {:else if reviewingSaved && data.refreshHref}
         <p>{t(M[data.saved?.refreshReason === 'counterparty' ? 'cookbook.workbook.refresh_counterparties' : 'cookbook.workbook.review_changed'])}</p>
@@ -201,7 +201,7 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
     {/if}
   {/if}
   {#if data.refreshing && data.detailHref}<Button href={data.detailHref} variant="ghost">{t(M['cookbook.workbook.reopen'])}</Button>{/if}
-  {#if data.listing}
+  {#if data.listing && !data.initialSetup}
     <section id="saved-imports" aria-labelledby="saved-imports-heading">
       <h2 id="saved-imports-heading">{t(M['cookbook.workbook.previous'])}</h2>
       {#if data.previous.length}
