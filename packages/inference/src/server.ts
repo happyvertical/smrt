@@ -88,6 +88,11 @@ export {
   runAgentTurn,
   tokenFailureMessage,
 } from './agent-cli/turn.js';
+export type {
+  AgentWorktreeConfinement,
+  AgentWorktreeMode,
+  AgentWorktreeSession,
+} from './agent-cli/worktree.js';
 export * from './assistant-settings.js';
 export {
   CHATGPT_AUTH_HOST,
