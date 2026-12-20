@@ -458,6 +458,17 @@ export class ProjectQuestionsService {
         questionId: input.questionId,
         error: error instanceof Error ? error.message : String(error),
       });
+      let effect: ProjectQuestionEffectState | null | undefined;
+      try {
+        const current = await this.currentEffect(answered);
+        effect = current ? this.effectState(current) : null;
+      } catch (readError) {
+        logger.error('Project question answer effect could not be reread', {
+          questionId: input.questionId,
+          error:
+            readError instanceof Error ? readError.message : String(readError),
+        });
+      }
       return {
         replay,
         question: {
@@ -468,20 +479,8 @@ export class ProjectQuestionsService {
           answer: answered.answer,
           answerMedia: answered.getAnswerMedia(),
           answeredAt: iso(answered.answeredAt),
-          // Unconfirmed: a later read reports what the effect actually did.
-          effect: replay
-            ? before.effect
-            : effectId
-              ? {
-                  id: effectId,
-                  status: 'pending',
-                  running: false,
-                  attempts: 0,
-                  selectedOptionId: answered.selectedOptionId,
-                  lastError: '',
-                  completedAt: null,
-                }
-              : null,
+          // Undefined means the effect could not be confirmed; JSON omits it.
+          effect,
         },
       };
     }

@@ -1370,12 +1370,50 @@ describe.each([
         status: 'answered',
         revision: 2,
         selectedOptionId: 'approve',
-        effect: { status: 'pending' },
+        effect: { status: 'done' },
       },
     });
     expect((await questions.get(owner, question.id)).effect?.status).toBe(
       'done',
     );
+  });
+
+  it('omits effect state when both post-commit reads fail', async () => {
+    const onAnswer = vi.fn(async () => {});
+    const questions = await service({ onAnswer });
+    const { question } = await approve(questions);
+    const command = { ...choose(question.id), requestKey: 'unknown-effect' };
+    const internal = questions as unknown as {
+      record: (...args: unknown[]) => Promise<unknown>;
+      currentEffect: (...args: unknown[]) => Promise<unknown>;
+    };
+    const read = internal.record.bind(questions);
+    const broken = vi
+      .spyOn(internal, 'record')
+      .mockImplementationOnce(read)
+      .mockImplementationOnce(read)
+      .mockRejectedValueOnce(new Error('database went away'));
+    const effectRead = vi
+      .spyOn(internal, 'currentEffect')
+      .mockRejectedValueOnce(new Error('database went away'));
+    const result = await questions.answer(owner, command);
+    broken.mockRestore();
+    effectRead.mockRestore();
+    expect(result).toMatchObject({
+      replay: false,
+      question: { status: 'answered', revision: 2 },
+    });
+    expect(result.question.effect).toBeUndefined();
+    expect(JSON.parse(JSON.stringify(result.question))).not.toHaveProperty(
+      'effect',
+    );
+    expect(
+      (await questions.answer(owner, command)).question.effect,
+    ).toMatchObject({
+      status: 'done',
+      attempts: 1,
+    });
+    expect(onAnswer).toHaveBeenCalledTimes(1);
   });
 
   it('returns the committed answer when the effect cannot be run', async () => {
