@@ -1322,6 +1322,33 @@ describe.each([
     expect(onAnswer).not.toHaveBeenCalled();
   });
 
+  it('returns a confirmed replay when its final read fails', async () => {
+    const onAnswer = vi.fn(async () => {});
+    const questions = await service({ onAnswer });
+    const { question } = await approve(questions);
+    const command = { ...choose(question.id), requestKey: 'replay-read-fault' };
+    const committed = await questions.answer(owner, command);
+    const internal = questions as unknown as {
+      record: (...args: unknown[]) => Promise<unknown>;
+    };
+    const read = internal.record.bind(questions);
+    const broken = vi
+      .spyOn(internal, 'record')
+      .mockImplementationOnce(read)
+      .mockRejectedValueOnce(new Error('database went away'));
+    const replayed = await questions.answer(owner, command);
+    broken.mockRestore();
+    expect(replayed).toMatchObject({
+      replay: true,
+      question: { status: 'answered', revision: committed.question.revision },
+    });
+    expect(await questions.answer(owner, command)).toEqual({
+      replay: true,
+      question: committed.question,
+    });
+    expect(onAnswer).toHaveBeenCalledTimes(1);
+  });
+
   it('returns the committed answer when it cannot be read back', async () => {
     const questions = await service({ onAnswer: async () => {} });
     const { question } = await approve(questions);
