@@ -1,5 +1,17 @@
 # @happyvertical/smrt-core
 
+## 0.79.7
+
+### Patch Changes
+
+- ### Features
+  
+  - work item lane move operation and lane control (#6380) (projects)
+  - add first-class dictation support to Input and Textarea (#6083) (smrt-ui)
+- @happyvertical/smrt-config@0.79.7
+  - @happyvertical/smrt-scanner@0.79.7
+  - @happyvertical/smrt-types@0.79.7
+
 ## 0.79.6
 
 ### Patch Changes

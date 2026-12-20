@@ -8,6 +8,8 @@ import {
   proveProcurementRfq,
   proveProcurementRfqCallerRollback,
   proveProcurementRfqConcurrentRetries,
+  proveProcurementRfqRecipientRaces,
+  proveProcurementRfqResponseRevisions,
 } from './helpers/procurement-rfq-suite.js';
 
 const describePostgres = isPostgresAvailable() ? describe : describe.skip;
@@ -19,6 +21,7 @@ describePostgres('procurement RFQ on PostgreSQL', () => {
         'ProcurementRfqRecord',
         'ProcurementRfqRevisionRecord',
         'ProcurementRfqInvitationRecord',
+        'ProcurementRfqResponseRevisionRecord',
         'Contract',
         'ContractLineItem',
         'Customer',
@@ -37,6 +40,8 @@ describePostgres('procurement RFQ on PostgreSQL', () => {
       await proveProcurementRfq(database.baseDb);
       await proveProcurementRfqCallerRollback(database.baseDb);
       await proveProcurementRfqConcurrentRetries(database.baseDb);
+      await proveProcurementRfqResponseRevisions(database.baseDb);
+      await proveProcurementRfqRecipientRaces(database.baseDb);
     } finally {
       disableTenancy();
       await database.cleanup();

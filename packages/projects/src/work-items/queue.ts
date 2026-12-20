@@ -141,4 +141,38 @@ export class WorkItemClaimableService {
       },
     );
   }
+
+  /** Look up one item by its canonical ID, when the actor may read it. */
+  async getById(
+    actor: WorkItemClaimActor,
+    workItemId: string,
+  ): Promise<WorkItemClaimableRow | null> {
+    if (!uuid(workItemId)) throw new TypeError('Invalid work item ID.');
+    return inWorkItemTenant(
+      { tenantId: actor.tenantId, callerId: actor.userId },
+      async () => {
+        const collection = await WorkItemCollection.create({
+          db: this.options.db,
+        });
+        const item = await collection.get(
+          { tenantId: actor.tenantId, id: workItemId },
+          { cache: false },
+        );
+        if (
+          !item?.id ||
+          (await this.options.authorizeRead(actor, item)) !== true
+        )
+          return null;
+        return {
+          id: item.id,
+          projectId: item.projectId ?? null,
+          key: item.key ?? null,
+          title: item.title,
+          version: item.version,
+          priority: item.priority,
+          neededBy: item.neededBy?.toISOString() ?? null,
+        };
+      },
+    );
+  }
 }

@@ -39,6 +39,14 @@ export interface WorkItemClaimReceipt {
   attribution?: WorkItemClaimAttributionFields;
 }
 
+/** A workflow lane as the surface describes it. */
+export interface WorkItemLaneSummary {
+  id: string;
+  name: string;
+  claimable: boolean;
+  terminal: boolean;
+}
+
 export interface WorkItemOperationInputs {
   list: {
     projectId?: string;
@@ -66,6 +74,15 @@ export interface WorkItemOperationInputs {
     generation: number;
     version: number;
   } & WorkItemClaimAttributionFields;
+  lanes: { workItemId: string };
+  move: {
+    workItemId: string;
+    expectedVersion: number;
+    laneId: string;
+    /** Required when the item is claimed: the holder's current fence. */
+    claimGeneration?: number;
+    claimVersion?: number;
+  };
 }
 
 export interface WorkItemOperationResults {
@@ -76,6 +93,15 @@ export interface WorkItemOperationResults {
   current: { claim: WorkItemClaimReceipt | null };
   heartbeat: { claim: WorkItemClaimReceipt };
   release: { claim: WorkItemClaimReceipt };
+  /** The item's version and lane, and the lanes its workflow lets it move to. */
+  lanes: {
+    version: number;
+    lane: WorkItemLaneSummary | null;
+    moves: WorkItemLaneSummary[];
+  };
+  move: {
+    item: { id: string; version: number; lane: WorkItemLaneSummary };
+  };
 }
 
 export type WorkItemOperationName = keyof WorkItemOperationInputs;
@@ -198,6 +224,26 @@ export const WORK_ITEM_OPERATIONS = {
     'write',
     { ...fence, ...attribution },
     Object.keys(fence),
+  ),
+  lanes: operation(
+    'lanes',
+    "Read a work item's current lane and the lanes it may move to.",
+    'read',
+    { workItemId: uuid },
+    ['workItemId'],
+  ),
+  move: operation(
+    'move',
+    'Move a work item to another lane of its workflow.',
+    'write',
+    {
+      workItemId: uuid,
+      expectedVersion: { ...integer, minimum: 0 },
+      laneId: uuid,
+      claimGeneration: integer,
+      claimVersion: integer,
+    },
+    ['workItemId', 'expectedVersion', 'laneId'],
   ),
 };
 
