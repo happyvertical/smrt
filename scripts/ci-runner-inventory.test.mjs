@@ -619,6 +619,22 @@ test('the runs-on expressions of the desktop-release matrix jobs are exact', () 
   assert.notEqual(desktopRunsOn(signing).release, DESKTOP_SIGNING_RUNS_ON);
 });
 
+test('the desktop loader diagnostic runs only after a Windows updater unit-test failure', () => {
+  const { doc } = parseDesktopWorkflow(desktopWorkflow());
+  const { steps } = doc.toJS().jobs['verify-build'];
+  const testIndex = steps.findIndex((step) => step.id === 'updater-unit-tests');
+  assert.ok(testIndex >= 0);
+  const unitTests = steps[testIndex];
+  assert.equal(unitTests.if, "runner.os != 'macOS'");
+  assert.equal(unitTests.run, 'cargo test --locked --lib');
+  assert.equal(unitTests['continue-on-error'], undefined);
+
+  const diagnostic = steps[testIndex + 1];
+  assert.equal(diagnostic.if, "failure() && runner.os == 'Windows' && steps.updater-unit-tests.conclusion == 'failure'");
+  assert.equal(diagnostic.shell, 'pwsh');
+  assert.equal(diagnostic['working-directory'], unitTests['working-directory']);
+});
+
 test('a job header a line reader cannot place cannot hide a runs-on', () => {
   const text = desktopWorkflow();
   const BEFORE = '  release-publish:\n';

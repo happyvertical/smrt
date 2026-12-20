@@ -199,9 +199,45 @@ jobs:
         run: cargo test --locked --lib --test native-updater
 
       - name: Verify Windows and Linux updater admission and lifecycle
+        id: updater-unit-tests
         if: runner.os != 'macOS'
         working-directory: packages/smrt-desktop/wrapper
         run: cargo test --locked --lib
+
+      - name: Report Windows updater unit-test load context
+        if: failure() && runner.os == 'Windows' && steps.updater-unit-tests.conclusion == 'failure'
+        shell: pwsh
+        working-directory: packages/smrt-desktop/wrapper
+        run: |
+          if ($env:ImageOS -match '^[a-zA-Z0-9_-]+$') { Write-Output "ImageOS: $env:ImageOS" }
+          if ($env:ImageVersion -match '^[0-9.]+$') { Write-Output "ImageVersion: $env:ImageVersion" }
+          Write-Output "Windows version: $([Environment]::OSVersion.Version)"
+          rustc --version
+          cargo --version
+
+          # Report static DLL names only. A cached binary may remain after a compile failure.
+          $testBinary = Get-ChildItem -Path target/debug/deps -File -Filter 'smrt_desktop_wrapper-*.exe' -ErrorAction SilentlyContinue |
+            Where-Object Name -Match '^smrt_desktop_wrapper-[a-f0-9]+\.exe$' |
+            Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          if (-not $testBinary -or -not (Test-Path -LiteralPath $vswhere -PathType Leaf)) {
+            Write-Output 'No wrapper unit-test executable or Visual Studio locator found.'
+            exit 0
+          }
+          $dumpbin = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
+            -find 'VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe' 2>$null | Select-Object -First 1
+          if (-not $dumpbin) {
+            Write-Output 'MSVC dumpbin is unavailable.'
+            exit 0
+          }
+          $imports = & $dumpbin /nologo /dependents $testBinary.FullName 2>$null |
+            ForEach-Object { if ($_.Trim() -match '^[a-zA-Z0-9_.-]+\.dll$') { $_.Trim() } }
+          if ($LASTEXITCODE -ne 0 -or -not $imports) {
+            Write-Output 'No static DLL dependency list was available.'
+            exit 0
+          }
+          Write-Output "Static DLL dependencies of newest wrapper unit-test executable ($($testBinary.Name)):"
+          $imports | Sort-Object -Unique
 
       # No product bundle exists in this repository, so there is no
       # externalBin, no resources and nothing to package: the wrapper is
