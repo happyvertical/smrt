@@ -44,6 +44,7 @@ export interface WorkflowRunExecution {
   engine: InferenceEngineId;
   tier: InferenceTier;
   model?: string;
+  bindingRevision?: string;
   effort?: ReasoningEffort;
   previewBeforeApply: boolean;
 }
@@ -372,6 +373,9 @@ function readExecution(value: unknown): WorkflowRunExecution | undefined {
     typeof record.engine !== 'string' ||
     !['api', 'chatgpt', 'claude-code', 'codex'].includes(record.engine) ||
     (record.model !== undefined && typeof record.model !== 'string') ||
+    (record.bindingRevision !== undefined &&
+      (typeof record.bindingRevision !== 'string' ||
+        !/^[a-f0-9]{64}$/.test(record.bindingRevision))) ||
     (record.effort !== undefined && !isReasoningEffort(record.effort))
   )
     return undefined;
@@ -383,6 +387,9 @@ function readExecution(value: unknown): WorkflowRunExecution | undefined {
         ? (record.tier as InferenceTier)
         : 'best',
     ...(typeof record.model === 'string' ? { model: record.model } : {}),
+    ...(typeof record.bindingRevision === 'string'
+      ? { bindingRevision: record.bindingRevision }
+      : {}),
     ...(isReasoningEffort(record.effort) ? { effort: record.effort } : {}),
     previewBeforeApply: record.previewBeforeApply !== false,
   };

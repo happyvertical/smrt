@@ -7,7 +7,7 @@ import type { Snippet } from 'svelte';
 import { M } from '../i18n/cookbook.js';
 import WorkbookDesignerProgress from './WorkbookDesignerProgress.svelte';
 
-let { proposal, recipeIds, hints, filename, pending, busy, onToggle, onMapField, reviewed = false, canRevise = false, onRevise, children }: {
+let { proposal, recipeIds, hints, filename, pending, busy, onToggle, onMapField, reviewed = false, canRevise = false, onRevise, onInterpret, revisionNote = $bindable(''), children }: {
   proposal: OnboardingProposal;
   recipeIds: string[];
   hints: OnboardingProposal['mappingHints'];
@@ -19,11 +19,12 @@ let { proposal, recipeIds, hints, filename, pending, busy, onToggle, onMapField,
   reviewed?: boolean;
   canRevise?: boolean;
   onRevise?: (note: string) => void;
+  onInterpret?: () => void;
+  revisionNote?: string;
   children?: Snippet;
 } = $props();
 const { t } = useI18n();
 const id = $props.id();
-let revisionNote = $state('');
 let showTasks = $state(false);
 let taskQuery = $state('');
 const relevant = $derived(new Set([
@@ -145,6 +146,9 @@ function fieldLabel(field: string) {
   {/if}
   {#if canRevise && onRevise}
     <Card padding="sm">
+      {#if onInterpret}
+        <Button variant="secondary" disabled={pending || busy} onclick={onInterpret}>{t(M['cookbook.designer.ai_interpret'])}</Button>
+      {/if}
       <form class="revision" aria-labelledby="{id}-revision" onsubmit={(event) => {
         event.preventDefault();
         if (!onRevise || !revisionNote.trim() || pending || busy) return;

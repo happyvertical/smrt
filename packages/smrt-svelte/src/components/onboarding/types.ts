@@ -40,12 +40,29 @@ export interface OnboardingProposal {
     availableColumns: { column: number; header: string }[];
   }[];
 }
+export type OnboardingAiOperation = 'interpret' | 'revise';
+
+export interface OnboardingAiDisclosure {
+  consentId: string;
+  operation: OnboardingAiOperation;
+  destination: {
+    provider: string;
+    model: string;
+    route: string;
+    offDevice: boolean;
+  };
+  messages: { role: 'system' | 'user'; content: string }[];
+}
+
 export interface OnboardingState extends OnboardingProgress {
   revision: string;
   templates: OnboardingTemplate[];
   proposal?: OnboardingProposal | null;
-  /** An explicitly selected, authorized local model may revise the proposal. */
+  /** An explicitly selected model is available for draft design. */
   revisionAvailable?: boolean;
+  revisionUnavailableReason?: 'cli_unsupported' | 'engine_unavailable';
+  /** Returned only when preparing a single AI action. */
+  aiDisclosure?: OnboardingAiDisclosure;
   preview: null | {
     id: string;
     previewToken: string;
@@ -69,7 +86,14 @@ export type OnboardingAction =
   | { action: 'preview'; id: string }
   | { action: 'propose'; uploadId: string }
   | { action: 'blank' }
-  | { action: 'revise'; note: string }
+  | { action: 'prepare_ai'; operation: OnboardingAiOperation; note?: string }
+  | { action: 'cancel_ai'; consentId: string }
+  | {
+      action: 'confirm_ai';
+      operation: OnboardingAiOperation;
+      consentId: string;
+      note?: string;
+    }
   | {
       action: 'edit';
       recipeIds: string[];

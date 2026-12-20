@@ -2,7 +2,7 @@
 import { goto } from '$app/navigation';
 import { AssistantApprovalCard, createAssistantHttpTransport } from '@happyvertical/smrt-chat/svelte';
 import { ConnectAi, createConnectAiClient, engineReady, type ConnectAiState } from '@happyvertical/smrt-svelte/connect-ai';
-import { AppearancePicker, createOnboardingClient, FirstRunOnboarding, type OnboardingAction, type OnboardingProposal, type OnboardingState } from '@happyvertical/smrt-svelte/onboarding';
+import { AppearancePicker, createOnboardingClient, FirstRunOnboarding, type OnboardingAction, type OnboardingAiDisclosure, type OnboardingAiOperation, type OnboardingProposal, type OnboardingState } from '@happyvertical/smrt-svelte/onboarding';
 import { FormGroup, Input } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Stepper } from '@happyvertical/smrt-ui';
@@ -30,6 +30,10 @@ let failed = $state(false);
 let heading = $state<HTMLHeadingElement>();
 let notice = $state<HTMLElement>();
 let reviewHeading = $state<HTMLHeadingElement>();
+let consentHeading = $state<HTMLHeadingElement>();
+let aiReview = $state<{ disclosure: OnboardingAiDisclosure; note?: string } | null>(null);
+let aiFailed = $state(false);
+let revisionNote = $state('');
 const pending = $derived(!!progress?.approvalId && (!progress.approval || ['pending', 'approved', 'executing'].includes(progress.approval.status)));
 const proposal = $derived(progress?.proposal);
 const unavailable = $derived(!!proposal?.uploadId && !proposal.sourceAvailable);
@@ -149,6 +153,9 @@ async function run(action?: OnboardingAction, preview = false) {
   if (busy || !progress) return;
   busy = true;
   failed = false;
+  aiReview = null;
+  aiFailed = false;
+  if (action && ['back', 'blank', 'propose', 'restart', 'cancel'].includes(action.action)) revisionNote = '';
   try {
     let next = progress;
     if (preview && dirty) {
@@ -165,6 +172,46 @@ async function run(action?: OnboardingAction, preview = false) {
     }
   } finally {
     busy = false;
+  }
+}
+
+async function prepareAi(operation: OnboardingAiOperation, note?: string) {
+  if (busy || !progress || dirty || aiReview) return;
+  busy = true;
+  aiFailed = false;
+  try {
+    const next = await client.change({ action: 'prepare_ai', operation, note }, progress.revision, active.signal);
+    if (!next.aiDisclosure) throw new Error('Missing request disclosure');
+    aiReview = { disclosure: next.aiDisclosure, note };
+    await tick();
+    consentHeading?.focus();
+  } catch {
+    if (!active.signal.aborted) aiFailed = true;
+  } finally {
+    busy = false;
+  }
+}
+
+async function decideAi(approve: boolean) {
+  if (busy || !progress || !aiReview) return;
+  const { disclosure: { consentId, operation }, note } = aiReview;
+  busy = true;
+  aiFailed = false;
+  try {
+    const next = await client.change(approve
+      ? { action: 'confirm_ai', consentId, operation, note }
+      : { action: 'cancel_ai', consentId }, progress.revision, active.signal);
+    if (approve) {
+      revisionNote = '';
+      await accept(next);
+    }
+  } catch {
+    if (!active.signal.aborted) aiFailed = true;
+  } finally {
+    busy = false;
+    aiReview = null;
+    await tick();
+    heading?.focus();
   }
 }
 
@@ -251,7 +298,31 @@ onMount(() => { heading?.focus(); if (data.workbookAvailable) void connectAi.sta
       <Button href="/settings" variant="ghost">{t(M['cookbook.onboarding.back_settings'])}</Button>
     {:else}
       <h1 bind:this={heading} tabindex="-1">{t(M['cookbook.onboarding.proposal_title'])}</h1>
-      {#if proposal}<WorkbookDesigner {proposal} {recipeIds} {hints} filename={data.filename} {pending} {busy} reviewed={!!progress?.preview && !dirty} onToggle={toggle} onMapField={mapField} canRevise={progress?.revisionAvailable} onRevise={(note) => run({ action: 'revise', note })} />{/if}
+      {#if aiReview}
+        {@const { disclosure, note } = aiReview}
+        <section class="ai-review" aria-labelledby="ai-review-heading">
+          <h2 id="ai-review-heading" bind:this={consentHeading} tabindex="-1">{t(M['cookbook.designer.ai_review'])}</h2>
+          <p>{t(M[disclosure.destination.offDevice ? 'cookbook.designer.ai_remote' : 'cookbook.designer.ai_local'], disclosure.destination)}</p>
+          <p>{t(M['cookbook.designer.ai_included'])}</p>
+          <p>{t(M['cookbook.designer.ai_excluded'])}</p>
+          {#if note}<p><strong>{t(M['cookbook.designer.revise_note'])}</strong> {note}</p>{/if}
+          <details>
+            <summary>{t(M['cookbook.designer.ai_details'])}</summary>
+            {#each disclosure.messages as message (message.role)}
+              <pre>{message.role === 'user' ? JSON.stringify(JSON.parse(message.content), null, 2) : message.content}</pre>
+            {/each}
+          </details>
+          <Button disabled={busy} onclick={() => decideAi(true)}>{t(M[disclosure.destination.offDevice ? 'cookbook.designer.ai_send' : 'cookbook.designer.ai_run_local'])}</Button>
+          <Button variant="secondary" disabled={busy} onclick={() => decideAi(false)}>{t(M['cookbook.designer.ai_cancel'])}</Button>
+        </section>
+      {:else}
+      {#if proposal}<WorkbookDesigner {proposal} {recipeIds} {hints} filename={data.filename} {pending} {busy} reviewed={!!progress?.preview && !dirty} onToggle={toggle} onMapField={mapField} canRevise={progress?.revisionAvailable && !dirty} onRevise={(note) => prepareAi('revise', note)} onInterpret={proposal.uploadId ? () => prepareAi('interpret') : undefined} bind:revisionNote />{/if}
+      {#if dirty && progress?.revisionAvailable}<p>{t(M['cookbook.designer.ai_save_edits'])}</p>{/if}
+      {#if aiFailed}<p role="alert">{t(M['cookbook.designer.ai_failed'])}</p><Button href="/settings/inference" variant="ghost">{t(M['cookbook.designer.ai_settings'])}</Button>{/if}
+      {#if progress?.revisionUnavailableReason}
+        <p>{t(M[progress.revisionUnavailableReason === 'cli_unsupported' ? 'cookbook.designer.ai_cli_unsupported' : 'cookbook.designer.ai_unavailable'])}</p>
+        <Button href="/settings/inference" variant="ghost">{t(M['cookbook.designer.ai_settings'])}</Button>
+      {/if}
       <p>{t(M['cookbook.onboarding.approval_help'])}</p>
       {#if progress?.preview && !dirty}
         <section>
@@ -276,6 +347,7 @@ onMount(() => { heading?.focus(); if (data.workbookAvailable) void connectAi.sta
           </FormGroup>
           <Button type="submit" variant="secondary" disabled={busy}>{t(M['cookbook.onboarding.inspect'])}</Button>
         </form>
+      {/if}
       {/if}
     {/if}
     {#if progress?.rerunning && !pending}<Button variant="ghost" disabled={busy} onclick={() => run({action: 'cancel'})}>{t(M['cookbook.onboarding.cancel'])}</Button>{/if}
@@ -311,5 +383,6 @@ onMount(() => { heading?.focus(); if (data.workbookAvailable) void connectAi.sta
   .setup { width: min(100%, 58rem); margin-inline: auto; padding: var(--smrt-spacing-4); box-sizing: border-box; }
   .upload { display: grid; gap: var(--smrt-spacing-3); align-items: start; justify-items: start; margin-block: var(--smrt-spacing-4); }
   .setup section { margin-block: var(--smrt-spacing-5); }
+  .ai-review pre { white-space: pre-wrap; overflow-wrap: anywhere; }
   [role='alert'] { color: var(--smrt-color-error); }
 </style>

@@ -89,6 +89,35 @@ function event(body?: unknown, headers: Record<string, string> = {}) {
 }
 
 describe('Connect AI route over inference APIs', () => {
+  it('retains an existing unsupported CLI choice without probing or offering installation', async () => {
+    const { authorize, binding, setApi } = setup();
+    await binding.select('codex');
+    const probe = vi.spyOn(binding.cli, 'cliStatus');
+    const routes = mountConnectAiRoutes({ authorize, supportsCli: false });
+    setApi(true);
+    expect(await (await routes.GET(event())).json()).toMatchObject({
+      apiReady: true,
+      cliAvailable: false,
+      configured: false,
+      engine: 'codex',
+      tools: [],
+    });
+    for (const body of [
+      { action: 'select', engine: 'claude-code' },
+      { action: 'connect', tool: 'codex' },
+    ]) {
+      const response = await routes.POST(event(body));
+      expect(response.status).toBe(409);
+      expect(await response.json()).toEqual({ code: 'engine_not_supported' });
+    }
+    expect(probe).not.toHaveBeenCalled();
+    expect(await binding.engine()).toBe('codex');
+    expect(
+      (await routes.POST(event({ action: 'select', engine: 'api' }))).ok,
+    ).toBe(true);
+    expect(await binding.engine()).toBe('api');
+  });
+
   it('mounts fixed local choices only for the opted-in binding and checks request authority and shape', async () => {
     const { routes, binding, authorize } = setup();
     const scan = {

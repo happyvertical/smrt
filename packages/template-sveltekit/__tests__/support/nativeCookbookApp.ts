@@ -13,6 +13,7 @@ import {
 import type { SmartObjectManifest } from '@happyvertical/smrt-core/manifest';
 import { OperationError } from '@happyvertical/smrt-core/operation-surface';
 import { loadVerifiedSmrtGenerationSnapshot } from '@happyvertical/smrt-core/vite-plugin';
+import type { ChatGPTPlanConnection } from '@happyvertical/smrt-inference/server';
 import type { RequestEvent } from '@sveltejs/kit';
 import { build } from 'esbuild';
 import { expect } from 'vitest';
@@ -128,7 +129,7 @@ export async function compileFixture(
 export async function application(
   root: string,
   data: Fixture,
-  options: { configuredAssistant?: boolean } = {},
+  options: { configuredAssistant?: boolean; chatgpt?: ChatGPTPlanConnection } = {},
 ) {
   const { sourceRoot, packageName, activationManifest, activationLoaders } =
     data;
@@ -181,6 +182,7 @@ export async function application(
       root: sourceRoot,
       onboarding: true,
       app: data.app,
+      ...(options.chatgpt ? { chatgpt: options.chatgpt } : {}),
       nativeRecipes,
       workflowBudget: { steps: 3 },
       ...(options.configuredAssistant ? {} : { assistant: {

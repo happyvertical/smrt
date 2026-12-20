@@ -127,7 +127,20 @@ const ALL_OPTIONS = [
   { tool: 'codex' as const, key: M['ui.connect_ai.codex'] },
 ];
 // Hosted: the server has no CLI to find and no browser to sign in with.
-const tools = $derived(info?.hosted ? [] : ALL_OPTIONS);
+const tools = $derived(
+  info?.hosted
+    ? []
+    : info?.cliAvailable === false
+      ? ALL_OPTIONS.filter(({ tool }) => tool === 'chatgpt')
+      : ALL_OPTIONS,
+);
+const unsupportedCli = $derived(
+  info?.cliAvailable === false
+    ? ALL_OPTIONS.find(
+        ({ tool }) => tool !== 'chatgpt' && tool === info?.engine,
+      )
+    : undefined,
+);
 
 async function refresh(): Promise<void> {
   if (stopped) return;
@@ -373,6 +386,10 @@ onMount(() => {
   };
 });
 </script>
+
+{#if unsupportedCli}
+  <p role="status">{t(M['ui.connect_ai.cli_unavailable'], { tool: t(unsupportedCli.key) })}</p>
+{/if}
 
 {#if presentation === 'compact'}
 <div class="smrt-connect-ai__connect" data-smrt-component="ConnectAi" data-variant={variant}>

@@ -90,20 +90,25 @@ it('shows source evidence and actual editable column choices without requiring A
   }
 });
 
-it('offers a real local revision action only with its consent-bound capability', async () => {
+it('offers explicit review actions for AI interpretation and revision', async () => {
   const target = document.createElement('div');
   const onRevise = vi.fn();
+  const onInterpret = vi.fn();
   const component = mount(WorkbookDesigner, {
     target,
     props: {
       proposal, recipeIds: ['inventory'], hints: proposal.mappingHints,
       pending: false, busy: false, onToggle: vi.fn(), onMapField: vi.fn(),
-      canRevise: true, onRevise,
+      canRevise: true, onRevise, onInterpret,
     },
   });
   try {
     await tick();
-    expect(target.textContent).toContain('selected local AI model');
+    expect(target.textContent).toContain("You'll review what the AI would receive");
+    const interpret = [...target.querySelectorAll('button')].find(button => button.textContent?.includes('Ask AI to interpret the workbook'));
+    interpret?.click();
+    expect(onInterpret).toHaveBeenCalledOnce();
+    expect(onRevise).not.toHaveBeenCalled();
     const note = target.querySelector('textarea')!;
     note.value = 'Prefer a stock list';
     note.dispatchEvent(new Event('input', { bubbles: true }));

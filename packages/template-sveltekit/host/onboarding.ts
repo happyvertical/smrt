@@ -12,6 +12,7 @@ import type {
 } from '@happyvertical/smrt-core/cookbook/tools';
 import type {
   OnboardingAction,
+  OnboardingAiDisclosure,
   OnboardingProgress,
   OnboardingState,
   OnboardingTemplate,
@@ -30,9 +31,11 @@ import {
 import {
   reviseWorkbookComposition,
   type WorkbookRevisionGrant,
+  workbookRevisionPayload,
 } from './workbook-revision.js';
 
 const TABLE = '_smrt_cookbook_onboarding';
+const CONSENT_LIFETIME_MS = 5 * 60_000;
 const initial: OnboardingProgress = {
   step: 'welcome',
   completed: false,
@@ -60,7 +63,13 @@ export async function createCookbookOnboarding(options: {
   workbookSource?(actor: Actor, uploadId: string): CompositionSource | null;
   authorize(event: { locals: unknown }): Promise<Actor | null>;
   aiConfigured?(event: RequestEvent): Promise<boolean>;
-  workbookRevisionAvailable?(actor: Actor): Promise<boolean>;
+  workbookRevisionAvailable?(
+    actor: Actor,
+    event?: RequestEvent,
+  ): Promise<boolean>;
+  workbookRevisionUnavailableReason?(
+    actor: Actor,
+  ): Promise<OnboardingState['revisionUnavailableReason'] | null>;
   workbookRevisionGrant?(
     event: RequestEvent,
     actor: Actor,
@@ -90,6 +99,12 @@ export async function createCookbookOnboarding(options: {
   // transition before calling the cookbook service, whose durable mutation
   // and approval run in their own transaction.
   const pendingTransitions = new Set<string>();
+  // Receipts are deliberately process-local and contain no request text.
+  // Restarting requires a fresh review, including after a failed attempt.
+  const aiReceipts = new Map<
+    string,
+    { id: string; digest: string; expiresAt: number }
+  >();
   const sourceFor = (actor: Actor, stored: StoredComposition) =>
     stored.proposal.uploadId
       ? (options.workbookSource?.(actor, stored.proposal.uploadId) ?? null)
@@ -135,18 +150,28 @@ export async function createCookbookOnboarding(options: {
     if (!row) throw new Error('Onboarding unavailable');
     return row;
   }
-  async function save(actor: Actor, before: Saved, after: Saved) {
+  async function save(
+    actor: Actor,
+    before: Saved,
+    after: Saved,
+    verify?: () => Promise<unknown>,
+  ) {
     const revision = randomUUID();
-    const result = await withEmbeddedWriteQueue(db, true, () =>
-      db.query(
+    const result = await withEmbeddedWriteQueue(db, true, async () => {
+      if (verify && !(await verify())) return null;
+      return db.query(
         `UPDATE ${TABLE} SET revision = ?, state = ? WHERE tenant_id = ? AND user_id = ? AND revision = ? RETURNING revision`,
         revision,
         JSON.stringify(after),
         actor.tenantId,
         actor.userId,
         before.revision,
-      ),
-    );
+      );
+    });
+    if (!result)
+      throw Object.assign(new Error('Revision changed'), {
+        code: 'revision_changed',
+      });
     if (result.rows.length !== 1) throw new Error('Onboarding changed');
     return { ...after, revision };
   }
@@ -155,7 +180,11 @@ export async function createCookbookOnboarding(options: {
       .snapshot()
       .sections.filter((s) => !s.hidden)
       .flatMap((s) => s.items.filter((i) => !i.hidden).map((i) => i.label));
-  async function project(actor: Actor, saved: Saved): Promise<OnboardingState> {
+  async function project(
+    actor: Actor,
+    saved: Saved,
+    event?: RequestEvent,
+  ): Promise<OnboardingState> {
     const approval = saved.approvalId
       ? await options.approval(actor, saved.approvalId)
       : null;
@@ -201,6 +230,14 @@ export async function createCookbookOnboarding(options: {
           throw error;
       }
     }
+    const revisionAvailable =
+      saved.step === 'template' && saved.composition
+        ? await options.workbookRevisionAvailable?.(actor, event)
+        : undefined;
+    const revisionUnavailableReason =
+      revisionAvailable === false
+        ? await options.workbookRevisionUnavailableReason?.(actor)
+        : undefined;
     return {
       step: saved.step,
       completed: saved.completed,
@@ -211,11 +248,8 @@ export async function createCookbookOnboarding(options: {
       preview: saved.preview,
       approval: saved.approvalId ? approval : null,
       templates,
-      ...(saved.step === 'template' &&
-      saved.composition &&
-      options.workbookRevisionAvailable
-        ? { revisionAvailable: await options.workbookRevisionAvailable(actor) }
-        : {}),
+      ...(revisionAvailable !== undefined ? { revisionAvailable } : {}),
+      ...(revisionUnavailableReason ? { revisionUnavailableReason } : {}),
       proposal: saved.composition
         ? {
             ...saved.composition.proposal,
@@ -234,7 +268,7 @@ export async function createCookbookOnboarding(options: {
     let transitionKey: string | undefined;
     try {
       if (event.request.method === 'GET')
-        return json(await project(actor, await read(actor)));
+        return json(await project(actor, await read(actor), event));
       if (event.request.headers.get('origin') !== event.url.origin)
         return json({ code: 'invalid_origin' }, 403);
       if (
@@ -278,7 +312,10 @@ export async function createCookbookOnboarding(options: {
         typeof body.revision !== 'string'
       )
         return json({ code: 'invalid_request' }, 400);
-      if (size > 4096 && !['edit', 'revise'].includes(body.action))
+      if (
+        size > 4096 &&
+        !['edit', 'prepare_ai', 'confirm_ai'].includes(body.action)
+      )
         return json({ code: 'body_too_large' }, 413);
       const allowed = [
         'action',
@@ -289,9 +326,13 @@ export async function createCookbookOnboarding(options: {
             ? ['uploadId']
             : body.action === 'edit'
               ? ['recipeIds', 'mappingHints']
-              : body.action === 'revise'
-                ? ['note']
-                : []),
+              : body.action === 'prepare_ai'
+                ? ['operation', 'note']
+                : body.action === 'confirm_ai'
+                  ? ['operation', 'note', 'consentId']
+                  : body.action === 'cancel_ai'
+                    ? ['consentId']
+                    : []),
       ];
       if (Object.keys(body).some((key) => !allowed.includes(key)))
         return json({ code: 'invalid_request' }, 400);
@@ -309,15 +350,23 @@ export async function createCookbookOnboarding(options: {
       if (body.revision !== saved.revision)
         return json({ code: 'conflict' }, 409);
       if (held?.status === 'succeeded' && saved.step !== 'done') {
-        await project(actor, saved);
+        await project(actor, saved, event);
         return json({ code: 'conflict' }, 409);
       }
       if (
-        ['propose', 'blank', 'edit', 'revise'].includes(body.action) &&
+        [
+          'propose',
+          'blank',
+          'edit',
+          'prepare_ai',
+          'confirm_ai',
+          'cancel_ai',
+        ].includes(body.action) &&
         !options.workbookSource
       )
         return json({ code: 'workbook_unavailable' }, 404);
       const next = { ...saved };
+      let verifyBeforeSave: (() => Promise<unknown>) | undefined;
       switch (body.action) {
         case 'propose':
         case 'blank': {
@@ -355,25 +404,122 @@ export async function createCookbookOnboarding(options: {
           });
           break;
         }
-        case 'revise': {
+        case 'cancel_ai': {
+          if (aiReceipts.get(key)?.id === body.consentId)
+            aiReceipts.delete(key);
+          return json(await project(actor, saved, event));
+        }
+        case 'prepare_ai':
+        case 'confirm_ai': {
+          const receipt = aiReceipts.get(key);
+          if (
+            body.action === 'confirm_ai' &&
+            (!receipt ||
+              receipt.id !== body.consentId ||
+              receipt.expiresAt <= Date.now())
+          )
+            return json({ code: 'revision_consent_required' }, 409);
+          // Consume before validating or contacting a provider. Retrying a
+          // failed or interrupted request always requires a fresh receipt.
+          aiReceipts.delete(key);
           const grant = options.workbookRevisionGrant;
           if (!grant) return json({ code: 'revision_unavailable' }, 409);
           if (saved.step !== 'template' || unsettled || !saved.composition)
             return json({ code: 'invalid_step' }, 409);
+          const { operation } = body;
+          const stored = saved.composition;
           if (
-            typeof body.note !== 'string' ||
-            !body.note.trim() ||
-            body.note.length > 2000
+            (operation !== 'interpret' && operation !== 'revise') ||
+            (operation === 'interpret' &&
+              (!stored.proposal.uploadId || body.note !== undefined)) ||
+            (operation === 'revise' &&
+              (typeof body.note !== 'string' ||
+                !body.note.trim() ||
+                body.note.length > 2000))
           )
             return json({ code: 'invalid_request' }, 400);
-          if (!sourceCurrent(actor, saved.composition))
+          if (!sourceCurrent(actor, stored))
             return json({ code: 'source_unavailable' }, 409);
+          const note = body.note?.trim();
+          const source = sourceFor(actor, stored);
+          const messages = workbookRevisionPayload({ stored, source, note });
+          if (!messages) return json({ code: 'revision_unsupported' }, 409);
+          const messageDigest = hash(messages);
+          const binding = (current: WorkbookRevisionGrant) =>
+            hash({
+              actor: key,
+              operation,
+              proposalRevision: saved.revision,
+              proposalId: stored.proposal.id,
+              source: stored.proposal.sourceDigest,
+              uploadId: stored.proposal.uploadId,
+              messageDigest,
+              grant: current.revision,
+              destination: current.destination,
+              format: current.format,
+            });
+          const liveGrant = async () => {
+            if ((await readPersisted(actor, db))?.revision !== saved.revision)
+              return null;
+            const current = await grant(event, actor);
+            const liveSource = sourceFor(actor, stored);
+            if (
+              !current?.destination ||
+              event.request.signal.aborted ||
+              !compositionSourceCurrent(
+                stored,
+                options.compositionIdentity,
+                liveSource,
+              ) ||
+              hash(
+                workbookRevisionPayload({ stored, source: liveSource, note }),
+              ) !== messageDigest
+            )
+              return null;
+            return current;
+          };
+          if (body.action === 'prepare_ai') {
+            const now = Date.now();
+            for (const [owner, receipt] of aiReceipts) {
+              if (receipt.expiresAt <= now) aiReceipts.delete(owner);
+            }
+            if (aiReceipts.size >= 128)
+              return json({ code: 'revision_unavailable' }, 409);
+            const current = await liveGrant();
+            if (!current?.destination)
+              return json({ code: 'revision_unavailable' }, 409);
+            const consentId = randomUUID();
+            aiReceipts.set(key, {
+              id: consentId,
+              digest: binding(current),
+              expiresAt: now + CONSENT_LIFETIME_MS,
+            });
+            const aiDisclosure: OnboardingAiDisclosure = {
+              consentId,
+              operation,
+              destination: current.destination,
+              messages,
+            };
+            return json({
+              ...(await project(actor, saved, event)),
+              aiDisclosure,
+            });
+          }
+          const authorize = async () => {
+            const current = await liveGrant();
+            return current &&
+              receipt &&
+              receipt.expiresAt > Date.now() &&
+              binding(current) === receipt.digest
+              ? current
+              : null;
+          };
           const result = await reviseWorkbookComposition({
             catalog: options.catalog,
-            stored: saved.composition,
-            source: sourceFor(actor, saved.composition),
-            note: body.note,
-            authorize: () => grant(event, actor),
+            stored,
+            source,
+            note,
+            authorize,
             signal: event.request.signal,
           });
           if (result.status !== 'revised')
@@ -381,8 +527,7 @@ export async function createCookbookOnboarding(options: {
               { code: `revision_${result.status}` },
               result.status === 'invalid' ? 400 : 409,
             );
-          if (!sourceCurrent(actor, saved.composition))
-            return json({ code: 'source_unavailable' }, 409);
+          verifyBeforeSave = authorize;
           Object.assign(next, {
             composition: result.composition,
             selected: result.composition.proposal.id,
@@ -548,7 +693,13 @@ export async function createCookbookOnboarding(options: {
         default:
           return json({ code: 'invalid_request' }, 400);
       }
-      return json(await project(actor, await save(actor, saved, next)));
+      return json(
+        await project(
+          actor,
+          await save(actor, saved, next, verifyBeforeSave),
+          event,
+        ),
+      );
     } catch (error) {
       if (
         error &&
@@ -557,6 +708,12 @@ export async function createCookbookOnboarding(options: {
         error.code === 'forbidden'
       )
         return json({ code: 'not_allowed' }, 403);
+      if (
+        error instanceof Error &&
+        'code' in error &&
+        error.code === 'revision_changed'
+      )
+        return json({ code: 'revision_changed' }, 409);
       return json({ code: 'onboarding_failed' }, 503);
     } finally {
       if (transitionKey) pendingTransitions.delete(transitionKey);
@@ -584,9 +741,9 @@ export async function createCookbookOnboarding(options: {
         state.step === 'done'
       );
     },
-    async load(event: { locals: unknown }) {
+    async load(event: RequestEvent) {
       const actor = await options.authorize(event);
-      return actor ? project(actor, await read(actor)) : null;
+      return actor ? project(actor, await read(actor), event) : null;
     },
   };
 }

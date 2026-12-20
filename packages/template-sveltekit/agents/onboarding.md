@@ -153,11 +153,29 @@ locally inspected workbook composition. Designer renders the persisted proposal,
 evidence and editable installed recipe and mapping choices; going back to Start
 clears this staged proposal. Revision edits always require a new preview.
 
-Explicit conversational revision is available only for a selected, unchanged
-local Ollama engine with live owner inference authority. It receives bounded
-proposal metadata and structural workbook evidence, never workbook rows or
-credentials, and may suggest only validated recipe and mapping choices. Other
-engines can use the manual controls. Proposal revision cannot apply changes.
+Workbook inspection works locally and creates a draft without contacting AI.
+When an eligible, explicitly selected engine is available, the owner can ask
+AI to interpret the workbook or describe a design change in their own words.
+The designer shows the selected model and route, whether the request leaves
+the device, and exactly which messages the provider would receive. The owner
+confirms each request separately. The one-use receipt expires and binds the
+owner, workspace, current draft and source, request, and accepted selection.
+Changes during inference prevent the draft update. Restarting the process or
+retrying a failed request requires a fresh review.
+
+Native text and workbook requests use the owner's stored engine. A native
+API connection needs a single resolved provider and model. ChatGPT uses its
+own sign-in and the model available for the requested tier. Native workflow
+runs keep that route pinned and stop when the selection changes. Earlier
+unbound native workflow runs require a fresh request. Cookbook profiles with
+protected native models do not offer terminal assistants because the CLI
+transport requires access this host cannot grant. An existing terminal choice
+remains visible so the owner can choose a supported connection.
+
+Design requests use bounded proposal metadata and structural workbook evidence.
+Workbook row samples and app records stay out of the messages. AI suggests
+validated recipe and mapping edits. Manual design, app approval, and typed
+workbook import remain separate actions.
 
 App approval remains separate from typed workbook import. Typed review receipts
 show stored linked product and nonzero movement counts, historical sale

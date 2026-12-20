@@ -42,6 +42,27 @@ describe.each([
   undefined,
   'compact',
 ] as const)('startup readiness in %s presentation', (presentation) => {
+  it('shows an existing unavailable terminal choice without offering another terminal install', async () => {
+    const info: ConnectAiState = {
+      ...state(),
+      engine: 'codex',
+      cliAvailable: false,
+      tools: [],
+    };
+    render(ConnectAi, {
+      client: client(info),
+      presentation,
+      apiKeyHref: '/settings',
+    });
+    expect(
+      await screen.findByText(
+        'Codex is unavailable in this app. Choose another AI to continue.',
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /How to install/ })).toBeNull();
+    expect(screen.queryByText('In use')).toBeNull();
+  });
+
   it('does not trust a configured snapshot without a successful per-engine preflight', async () => {
     const info = state();
     info.engine = 'claude-code';

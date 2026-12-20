@@ -833,6 +833,13 @@ export function configuredAssistantAI(
 async function prepareConfiguredAssistantAI(
   context: AssistantRequestContext,
 ): Promise<AIInterface> {
+  return (await prepareAssistantApiTarget(context)).connect();
+}
+
+/** Prepare one target. The host can verify its identity before creating a client. */
+export async function prepareAssistantApiTarget(
+  context: AssistantRequestContext,
+) {
   if (getConfig() === null) {
     configLoad ??= loadConfig().catch((error: unknown) => {
       configLoad = undefined;
@@ -869,13 +876,36 @@ async function prepareConfiguredAssistantAI(
       }),
   );
   if (!resolved.options) throw notConfigured;
+  const { provider, model, baseUrl, source } = resolved.resolution.target;
+  return {
+    target: {
+      kind: inferenceTargetKind(resolved.resolution.target),
+      provider,
+      model,
+      baseUrl,
+      source,
+    },
+    bound: resolved.bound,
+    capabilities: resolved.capabilities,
+    connect: () => connectAssistantApiTarget(context, resolved),
+  };
+}
+
+async function connectAssistantApiTarget(
+  context: AssistantRequestContext,
+  resolved: Awaited<ReturnType<typeof resolveInferenceTarget>>,
+): Promise<AIInterface> {
+  const { principal } = context;
+  const resolvedOptions = resolved.options;
+  if (!resolvedOptions)
+    throw new Error('The prepared AI target has no options.');
   const localContext = localOllamaContext(resolved.resolution.target);
   // Imported per turn, as the dev routes do: mounting (and SvelteKit's
   // build-time route analysis) never loads a provider SDK.
   const { getAI } = await import('@happyvertical/ai');
   const selectedModel = localContext?.model ?? context.selection?.model;
   const options = {
-    ...resolved.options,
+    ...resolvedOptions,
     ...(localContext
       ? {
           contextLength: localContext.contextLength,
@@ -898,14 +928,14 @@ async function prepareConfiguredAssistantAI(
 
   // These are the allowlisted identity fields of the resolved SDK options.
   // Keep the actual credentialed client and carry only its safe attribution.
-  const provider = resolved.options.type ?? resolved.options.provider;
+  const provider = resolvedOptions.type ?? resolvedOptions.provider;
   const model =
-    selectedModel ?? resolved.options.defaultModel ?? resolved.options.model;
+    selectedModel ?? resolvedOptions.defaultModel ?? resolvedOptions.model;
   const label =
     typeof provider === 'string'
       ? { provider, ...(typeof model === 'string' ? { model } : {}) }
       : undefined;
-  let record = resolved.options.onUsage as AiUsageRecorder;
+  let record = resolvedOptions.onUsage as AiUsageRecorder;
   const sdkClient = await getAI({
     ...options,
     onUsage: (event: unknown) => {
@@ -925,8 +955,8 @@ async function prepareConfiguredAssistantAI(
     ? await boundLocalOllamaChat(
         sdkClient,
         localContext,
-        resolved.options.contextLength,
-        resolved.options.maxTokens,
+        resolvedOptions.contextLength,
+        resolvedOptions.maxTokens,
       )
     : sdkClient;
   routeConfiguredUsage.set(ai, (db) => {

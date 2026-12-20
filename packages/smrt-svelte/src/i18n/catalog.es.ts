@@ -347,6 +347,8 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.connect_ai.unknown': 'Instalado, pero no respondió.',
   'ui.connect_ai.unusable':
     'Instalado, pero no se puede usar en esta aplicación.',
+  'ui.connect_ai.cli_unavailable':
+    '{tool} no está disponible en esta aplicación. Elige otra IA para continuar.',
   'ui.connect_ai.use': 'Usar mi {tool}',
   'ui.connect_ai.use_key': 'Usar mi clave de API',
   'ui.localized.connect_ai.using_chatgpt': 'Usando ChatGPT.',

@@ -18,6 +18,8 @@ export const M = defineMessages({
   'ui.connect_ai.tool_host_policy':
     'This Codex version cannot start the app tool host. Update Codex, then check again.',
   'ui.connect_ai.unusable': 'Installed, but not usable in this app.',
+  'ui.connect_ai.cli_unavailable':
+    '{tool} is unavailable in this app. Choose another AI to continue.',
   'ui.connect_ai.working_directory':
     'The local AI needs a writable temporary directory. Check the app permissions, then retry.',
   'ui.connect_ai.runtime_unavailable':

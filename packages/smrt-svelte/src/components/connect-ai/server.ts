@@ -56,6 +56,8 @@ export function mountConnectAiRoutes<E extends ConnectAiRequestEvent>(options: {
   allowUnconfiguredApiSelection?: boolean;
   /** Include inference's non-secret remote revocation confirmation for existing host routes. */
   includeSignOutConfirmation?: boolean;
+  /** Whether this host permits terminal assistants. Enabled for existing integrations by default. */
+  supportsCli?: boolean;
 }) {
   const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), {
@@ -88,7 +90,7 @@ export function mountConnectAiRoutes<E extends ConnectAiRequestEvent>(options: {
     const [engine, tools, chatgpt, api] = await Promise.all([
       binding.engine(),
       Promise.all(
-        AGENT_TOOLS.map(async (tool) => {
+        (options.supportsCli === false ? [] : AGENT_TOOLS).map(async (tool) => {
           const found = await binding.cli.cliStatus(tool, { fresh: true });
           return {
             tool,
@@ -105,7 +107,9 @@ export function mountConnectAiRoutes<E extends ConnectAiRequestEvent>(options: {
       apiStatus(binding),
     ]);
     const status =
-      engine && known(engine)
+      engine &&
+      known(engine) &&
+      (!isAgentTool(engine) || options.supportsCli !== false)
         ? await inferenceEngineStatus(engine, {
             cliStatus: async (tool) =>
               tools.find((found) => found.tool === tool)!,
@@ -118,6 +122,9 @@ export function mountConnectAiRoutes<E extends ConnectAiRequestEvent>(options: {
       engine: known(engine) ? engine : null,
       configured: status?.configured === true,
       tools,
+      ...(options.supportsCli === false
+        ? { cliAvailable: false as const }
+        : {}),
       chatgpt: {
         signedIn: chatgpt.signedIn,
         signingIn: chatgpt.signingIn,
@@ -217,6 +224,8 @@ export function mountConnectAiRoutes<E extends ConnectAiRequestEvent>(options: {
         }
         if (body.action === 'select') {
           if (!known(body.engine)) return error(400, 'unknown_engine');
+          if (isAgentTool(body.engine) && options.supportsCli === false)
+            return error(409, 'engine_not_supported');
           const expected = body.localRevision;
           if (
             expected !== undefined &&
@@ -253,6 +262,8 @@ export function mountConnectAiRoutes<E extends ConnectAiRequestEvent>(options: {
         }
         if (body.action === 'connect') {
           if (!isAgentTool(body.tool)) return error(400, 'unknown_tool');
+          if (options.supportsCli === false)
+            return error(409, 'engine_not_supported');
           const found = await binding.cli.cliStatus(body.tool, { fresh: true });
           if (!found.installed) return error(409, 'cli_missing');
           if (found.signedIn === null) return error(502, 'cli_no_answer');

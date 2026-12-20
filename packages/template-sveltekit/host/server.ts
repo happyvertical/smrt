@@ -26,12 +26,14 @@ import {
   createOwnerLinkHandler,
   createSessionLayoutLoad,
   createSmrtSvelteKitRuntime,
+  isLoopbackAddress,
   type SmrtRuntimeLocals,
   type SmrtSvelteKitRuntime,
   type SmrtSvelteKitRuntimeOptions,
 } from '@happyvertical/smrt-app-runtime/sveltekit';
 import {
   buildManifestToolCatalog,
+  chatUnconfiguredBody,
   describeAssistantTool,
   invokeManifestTool,
   type ManifestTool,
@@ -42,14 +44,17 @@ import { readAssistantTurnStream } from '@happyvertical/smrt-chat/assistant-turn
 import {
   type AgentCliChatBinding,
   createAgentCliTurnDriver,
+  createChatGPTAssistantAI,
   createInferenceAssistantAdapters,
 } from '@happyvertical/smrt-chat/engines';
 import {
   type AssistantModelSelection,
   type AssistantRequestContext,
+  AssistantRouteError,
   configuredAssistantAI,
   type MountAssistantRoutesOptions,
   mountAssistantRoutes,
+  prepareAssistantApiTarget,
   resolveAssistantPrincipalFromLocals,
   resolveChatAssistantTier,
 } from '@happyvertical/smrt-chat/sveltekit';
@@ -505,6 +510,22 @@ export function createCookbookHost(options: CookbookHostOptions) {
       { tenantId: principal.tenantId, userId: principal.userId },
       async () => (await resolveLocalChoice(principal)).revision,
     );
+  const nativeEngine = async (principal: {
+    tenantId: string;
+    userId: string;
+  }) => {
+    const binding = await readCookbookEngineBinding(
+      await runtime.database(),
+      principal.tenantId,
+      principal.userId,
+    );
+    if (
+      binding.engine === 'api' &&
+      binding.localRevision !== (await localChoiceRevision(principal))
+    )
+      return null;
+    return binding;
+  };
   const readLocalSelection: ReturnType<
     typeof createCookbookLocalSelection
   > = async (principal) => {
@@ -1019,20 +1040,27 @@ export function createCookbookHost(options: CookbookHostOptions) {
         options.assistant?.ai ||
         !actor.permissions?.includes('inference.customize')
       )
-        return null;
-      if (!(await isOwner(actor.tenantId, actor.userId))) return null;
+        return false;
+      if (!(await isOwner(actor.tenantId, actor.userId))) return false;
       const { permissions } = await (
         await PermissionResolver.create({ db })
       ).resolvePermissions(actor.userId, actor.tenantId);
-      if (!permissions.has('inference.customize')) return null;
-      const binding = await readCookbookEngineBinding(
-        db,
-        actor.tenantId,
-        actor.userId,
-      );
-      if (binding.engine !== 'api' || !binding.localRevision) return null;
-      const revision = await localChoiceRevision(actor);
-      return revision === binding.localRevision ? revision : null;
+      return permissions.has('inference.customize');
+    };
+    const workbookContext = async (
+      event: RequestEvent | undefined,
+      actor: Parameters<typeof workbookRevision>[0],
+    ): Promise<AssistantRequestContext | null> => {
+      if (!event?.request) return null;
+      const principal = resolveAssistantPrincipalFromLocals(event.locals);
+      if (
+        !principal ||
+        principal.userId !== actor.userId ||
+        principal.tenantId !== actor.tenantId ||
+        !(await workbookRevision(actor))
+      )
+        return null;
+      return { event, principal };
     };
     onboarding = options.onboarding
       ? await createCookbookOnboarding({
@@ -1041,8 +1069,8 @@ export function createCookbookHost(options: CookbookHostOptions) {
           compositionIdentity: app.compositionIdentity,
           ...(workbookImport
             ? {
-                aiConfigured: async (event: RequestEvent) => {
-                  const response = await connectAi.GET({
+                aiConfigured: async (event: RequestEvent): Promise<boolean> => {
+                  const response: Response = await connectAi.GET({
                     ...event,
                     request: new Request(event.url),
                   });
@@ -1050,24 +1078,65 @@ export function createCookbookHost(options: CookbookHostOptions) {
                     response.ok && (await response.json()).configured === true
                   );
                 },
-                workbookRevisionAvailable: async (actor) => {
+                workbookRevisionAvailable: async (actor, event) => {
                   try {
-                    return !!(await workbookRevision(actor));
+                    const context = await workbookContext(event, actor);
+                    return (
+                      !!context &&
+                      !!(await nativeTextRoute(context, 'best', true))
+                    );
                   } catch {
                     return false;
                   }
                 },
+                workbookRevisionUnavailableReason: async (actor) => {
+                  if (!(await workbookRevision(actor))) return null;
+                  const binding = await readCookbookEngineBinding(
+                    db,
+                    actor.tenantId,
+                    actor.userId,
+                  );
+                  if (
+                    binding.engine === 'claude-code' ||
+                    binding.engine === 'codex'
+                  )
+                    return 'cli_unsupported' as const;
+                  return binding.engine
+                    ? ('engine_unavailable' as const)
+                    : null;
+                },
                 workbookRevisionGrant: async (event, actor) => {
                   try {
-                    const revision = await workbookRevision(actor);
-                    if (!revision) return null;
-                    const ai = await configuredAssistantAI({
-                      event,
-                      principal: { ...actor },
-                    });
-                    return revision === (await workbookRevision(actor))
-                      ? { revision, ai }
-                      : null;
+                    const context = await workbookContext(event, actor);
+                    if (!context) return null;
+                    const route = await nativeTextRoute(context, 'best', true);
+                    if (!route) return null;
+                    const ai = route.api
+                      ? await route.api.connect()
+                      : await createChatGPTAssistantAI({
+                          connection: await chatgpt(),
+                          model: route.selection.model,
+                          toolNamespace: {
+                            name: 'smrt_app',
+                            description: 'Work with this app',
+                          },
+                        });
+                    const current = await nativeTextRoute(
+                      context,
+                      'best',
+                      true,
+                    );
+                    if (
+                      current?.revision !== route.revision ||
+                      !(await workbookRevision(actor))
+                    )
+                      return null;
+                    return {
+                      revision: route.revision,
+                      ai,
+                      format: route.format,
+                      destination: route.destination,
+                    };
                   } catch {
                     return null;
                   }
@@ -1568,7 +1637,11 @@ export function createCookbookHost(options: CookbookHostOptions) {
   const apiStatus = async (context: AssistantRequestContext) => {
     if (options.assistant?.ai) return { configured: true };
     try {
-      await configuredAssistantAI(context);
+      if (options.nativeRecipes) {
+        const api = await prepareAssistantApiTarget(context);
+        if (!exactNativeApiTarget(api)) return { configured: false };
+        await api.connect();
+      } else await configuredAssistantAI(context);
       return { configured: true };
     } catch {
       return { configured: false };
@@ -2016,13 +2089,184 @@ export function createCookbookHost(options: CookbookHostOptions) {
     };
   }
 
+  type NativeTextRoute = {
+    selection: AssistantModelSelection;
+    revision: string;
+    destination: {
+      provider: string;
+      model: string;
+      route: string;
+      offDevice: boolean;
+    };
+    format: 'json_schema' | 'json_object' | 'text';
+    api?: Awaited<ReturnType<typeof prepareAssistantApiTarget>>;
+  };
+  const nativeTextRoutes = new WeakMap<Request, NativeTextRoute>();
+
+  function exactNativeApiTarget(
+    api: Awaited<ReturnType<typeof prepareAssistantApiTarget>>,
+  ) {
+    const { provider, model, baseUrl, source } = api.target;
+    if (
+      !api.bound ||
+      api.target.kind !== 'single' ||
+      !provider ||
+      !model ||
+      !baseUrl ||
+      !source ||
+      source === 'app' ||
+      provider === 'chatgpt-plan' ||
+      provider === 'claude-cli'
+    )
+      return null;
+    return { provider, model, baseUrl, source };
+  }
+
+  async function nativeTextRoute(
+    context: AssistantRequestContext,
+    tier: InferenceTier,
+    workbook = false,
+  ): Promise<NativeTextRoute | null> {
+    const binding = await nativeEngine(context.principal);
+    const engine = binding?.engine;
+    if (!engine) return null;
+    const effort = resolveEngineEffort({ tier });
+    const result = (
+      provider: string,
+      model: string,
+      route: string,
+      offDevice: boolean,
+      identity: readonly unknown[],
+      format: NativeTextRoute['format'] = 'text',
+    ): NativeTextRoute => ({
+      selection: { engine, tier, model, ...(effort ? { effort } : {}) },
+      revision: createHash('sha256')
+        .update(
+          JSON.stringify([
+            engine,
+            provider,
+            model,
+            route,
+            offDevice,
+            ...identity,
+          ]),
+        )
+        .digest('hex'),
+      destination: { provider, model, route, offDevice },
+      format,
+    });
+    if (engine === 'api') {
+      const api = await prepareAssistantApiTarget({
+        ...context,
+        selection: { engine, tier },
+      });
+      const target = exactNativeApiTarget(api);
+      if (!target) return null;
+      const { provider, model, baseUrl, source } = target;
+      const endpoint = new URL(baseUrl);
+      const pinnedOllama = source === 'local' && !!binding.localRevision;
+      const local = pinnedOllama && isLoopbackAddress(endpoint.hostname);
+      const format = pinnedOllama
+        ? 'json_schema'
+        : api.capabilities.source !== 'assumed' && api.capabilities.json
+          ? 'json_object'
+          : 'text';
+      return {
+        ...result(
+          provider,
+          model,
+          endpoint.origin,
+          !local,
+          [baseUrl, source, binding.localRevision],
+          format,
+        ),
+        api,
+      };
+    }
+    if (engine === 'chatgpt') {
+      const connection = await chatgpt();
+      const status = await connection.status();
+      if (!status.signedIn || status.signingIn) return null;
+      const selection = await engineSelection(engine, tier);
+      if (!selection.model) return null;
+      return result('ChatGPT', selection.model, 'ChatGPT subscription', true, [
+        status.account?.label,
+      ]);
+    }
+    if (workbook || protectedModels.size) return null;
+    const selection = await engineSelection(engine, tier);
+    return selection.model
+      ? result(engine, selection.model, 'Terminal assistant', true, [])
+      : null;
+  }
+
+  function unavailableNativeSelection(
+    message = 'The selected AI is unavailable here. Choose a connected AI in settings.',
+  ) {
+    const { code, type, unavailable } = chatUnconfiguredBody();
+    return new AssistantRouteError(503, code, message, { type, unavailable });
+  }
+
+  async function currentNativeTextRoute(
+    context: AssistantRequestContext,
+    tier: InferenceTier,
+  ) {
+    try {
+      const route = await nativeTextRoute(context, tier);
+      if (route) return route;
+    } catch {
+      // Provider setup errors may contain credentials. Return the stable refusal.
+    }
+    if (protectedModels.size) {
+      const binding = await nativeEngine(context.principal);
+      if (binding?.engine === 'codex' || binding?.engine === 'claude-code')
+        throw unavailableNativeSelection(
+          'Terminal assistants are unavailable in this app. Choose another AI in settings.',
+        );
+    }
+    throw unavailableNativeSelection();
+  }
+
+  async function verifyNativeTextRoute(context: AssistantRequestContext) {
+    const expected = nativeTextRoutes.get(context.event.request);
+    if (!expected) throw unavailableNativeSelection();
+    const current = await currentNativeTextRoute(
+      context,
+      expected.selection.tier,
+    );
+    if (current.revision !== expected.revision)
+      throw unavailableNativeSelection();
+    return current;
+  }
+
   /** A workflow step keeps its run's pinned execution; any other turn asks for the assistant's tier. */
   async function resolveSelection(
     context: AssistantRequestContext,
   ): Promise<AssistantModelSelection> {
     const pinned = workflowSteps.get(context.event.request);
+    if (options.nativeRecipes && !options.assistant?.ai) {
+      const tier =
+        pinned?.execution.tier ??
+        (await resolveChatAssistantTier({
+          db: await runtime.database(),
+          tenantId: context.principal.tenantId,
+        }));
+      const route = await currentNativeTextRoute(context, tier);
+      const earlier = nativeTextRoutes.get(context.event.request);
+      if (
+        (pinned && pinned.execution.bindingRevision !== route.revision) ||
+        (earlier && earlier.revision !== route.revision)
+      )
+        throw unavailableNativeSelection();
+      nativeTextRoutes.set(context.event.request, route);
+      return route.selection;
+    }
     if (pinned) {
-      const { previewBeforeApply: _preview, ...selection } = pinned.execution;
+      const {
+        previewBeforeApply: _preview,
+        bindingRevision: _revision,
+        ...selection
+      } = pinned.execution;
       return selection;
     }
     const engine =
@@ -2044,8 +2288,11 @@ export function createCookbookHost(options: CookbookHostOptions) {
     context: AssistantRequestContext,
   ): Promise<WorkflowRunExecution> {
     const host = await ready();
+    const selection = await resolveSelection(context);
+    const route = nativeTextRoutes.get(context.event.request);
     return {
-      ...(await resolveSelection(context)),
+      ...selection,
+      ...(route ? { bindingRevision: route.revision } : {}),
       previewBeforeApply:
         (await host.assistantSettings.read()).settings.previewBeforeApply !==
         false,
@@ -2134,20 +2381,45 @@ export function createCookbookHost(options: CookbookHostOptions) {
               .protectLocalCli !== false,
         }),
       chatgpt: { status: async () => (await chatgpt()).status() },
-      apiStatus: () => apiStatus(c),
+      // The preflight already resolved the route. The adapter checks the
+      // live identity again before connecting the client it will actually use.
+      apiStatus: () =>
+        nativeTextRoutes.has(c.event.request)
+          ? Promise.resolve({ configured: true })
+          : apiStatus(c),
       actions: { api: { label: 'Connect AI', href: '/settings/inference' } },
     }),
-    chatgpt: async (context) => ({
-      connection: await chatgpt(),
-      fallback: {
-        ownerId: context.principal.userId,
-        connectionKey: `chatgpt:${JSON.stringify(await (await chatgpt()).models())}:${await (await ready()).state.engineGeneration(context.principal.tenantId, context.principal.userId)}`,
-        store: (await ready()).state.fallbackStore(context.principal.tenantId),
-      },
-      toolNamespace: { name: 'smrt_app', description: 'Work with this app' },
-      settingsHref: '/settings',
-    }),
-    ...(options.assistant?.ai ? { api: options.assistant.ai } : {}),
+    chatgpt: async (context) => {
+      if (options.nativeRecipes && !options.assistant?.ai)
+        await verifyNativeTextRoute(context);
+      return {
+        connection: await chatgpt(),
+        ...(!options.nativeRecipes
+          ? {
+              fallback: {
+                ownerId: context.principal.userId,
+                connectionKey: `chatgpt:${JSON.stringify(await (await chatgpt()).models())}:${await (await ready()).state.engineGeneration(context.principal.tenantId, context.principal.userId)}`,
+                store: (await ready()).state.fallbackStore(
+                  context.principal.tenantId,
+                ),
+              },
+            }
+          : {}),
+        toolNamespace: { name: 'smrt_app', description: 'Work with this app' },
+        settingsHref: '/settings',
+      };
+    },
+    ...(options.assistant?.ai
+      ? { api: options.assistant.ai }
+      : options.nativeRecipes
+        ? {
+            api: async (context: AssistantRequestContext) => {
+              const route = await verifyNativeTextRoute(context);
+              if (!route.api) throw unavailableNativeSelection();
+              return route.api.connect();
+            },
+          }
+        : {}),
     cli: (tool, context) => {
       if (protectedModels.size)
         throw new Error(
@@ -2203,7 +2475,8 @@ export function createCookbookHost(options: CookbookHostOptions) {
                     .schema,
                 }
               : {}),
-            ...(turn.selection?.model &&
+            ...(!options.nativeRecipes &&
+            turn.selection?.model &&
             nextEngineModel({ engine: tool, model: turn.selection.model })
               ? {
                   fallback: {
@@ -2952,7 +3225,9 @@ export function createCookbookHost(options: CookbookHostOptions) {
       : undefined;
     const p = resolveAssistantPrincipalFromLocals(event.locals);
     const onboarding =
-      p && host.onboarding ? await host.onboarding.load(event) : null;
+      p && host.onboarding
+        ? await host.onboarding.load(event as RequestEvent)
+        : null;
     const allowedSlugs = p
       ? new Set(
           await allowed({ event, principal: p } as AssistantRequestContext),
@@ -3049,6 +3324,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
     };
   }
   const connectAi = mountConnectAiRoutes<RequestEvent>({
+    supportsCli: protectedModels.size === 0,
     authorize: async (event) => {
       const principal = resolveAssistantPrincipalFromLocals(event.locals);
       if (
@@ -3091,15 +3367,14 @@ export function createCookbookHost(options: CookbookHostOptions) {
       };
       return {
         engine: async () => {
+          if (options.nativeRecipes && !options.assistant?.ai)
+            return (await nativeEngine(principal))?.engine ?? null;
           const binding = await readCookbookEngineBinding(
             await runtime.database(),
             principal.tenantId,
             principal.userId,
           );
-          if (
-            binding.localRevision ||
-            (options.nativeRecipes && binding.engine === 'api')
-          ) {
+          if (binding.localRevision) {
             const revision = await localChoiceRevision(principal);
             if (binding.localRevision !== revision) return null;
           }

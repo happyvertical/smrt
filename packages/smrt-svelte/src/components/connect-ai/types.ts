@@ -28,6 +28,8 @@ export interface ConnectAiState {
     account?: { label: string };
   };
   apiReady: boolean;
+  /** This host cannot run a terminal assistant. Existing selections are still shown. */
+  cliAvailable?: false;
   /** A ready, owner-configured keyless local API engine. */
   apiLocalProvider?: 'ollama';
   /** Opaque revision of the local target shown for this explicit choice. */

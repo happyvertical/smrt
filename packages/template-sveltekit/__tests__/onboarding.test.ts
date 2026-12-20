@@ -126,31 +126,117 @@ describe('durable owner first run', () => {
     await change('skip'); expect(saved.step).toBe('template');
     expect((await mount.handle(event({action: 'blank', revision: before}))).status).toBe(409);
   });
-  it('revises only an explicitly authorized draft and refuses stale or interrupted requests without mutating it', async () => {
+  it('reviews structural workbook evidence before interpretation and refuses an expired source', async () => {
+    const sheet = createSheet('Projects');
+    [['Task', 'Status'], ['private workbook row', 'Open']].forEach((row, r) => row.forEach((value, c) => sheet.cells.set(r + 1, c + 1, { type: 'text', value })));
+    const inspection = await inspectNativeWorkbook(await (await getSpreadsheets({ type: 'xlsx' })).write(createWorkbook([sheet])));
+    let available = true;
+    const chat = vi.fn(async () => ({ content: JSON.stringify({ status: 'revise', recipes: [], mappings: [] }), finishReason: 'stop' }));
+    mount = await createCookbookOnboarding({
+      ...options,
+      workbookSource: (_actor, id) => available && id === 'source' ? { inspection, draftDigest: 'draft' } : null,
+      workbookRevisionAvailable: async () => true,
+      workbookRevisionGrant: async () => ({
+        revision: 'selected-local',
+        destination: { provider: 'Local model', model: 'fixture-model', route: 'http://127.0.0.1:4998', offDevice: false },
+        ai: { chat: chat as never },
+      }),
+    });
+    await read(); await change('welcome'); await change('continue');
+    await change('propose', { uploadId: 'source' });
+    expect(chat).not.toHaveBeenCalled();
+    const request = { operation: 'interpret' };
+    expect((await change('prepare_ai', request)).status).toBe(200);
+    const first = saved.aiDisclosure!;
+    expect(first.messages[1]?.content).toContain('Projects');
+    expect(first.messages[1]?.content).toContain('Task');
+    expect(first.messages[1]?.content).not.toContain('private workbook row');
+    available = false;
+    expect((await change('confirm_ai', { ...request, consentId: first.consentId })).status).toBe(409);
+    expect(chat).not.toHaveBeenCalled();
+    available = true;
+    expect((await change('confirm_ai', { ...request, consentId: first.consentId })).status).toBe(409);
+    expect((await change('prepare_ai', request)).status).toBe(200);
+    const disclosure = saved.aiDisclosure!;
+    expect((await change('confirm_ai', { ...request, consentId: disclosure.consentId })).status).toBe(200);
+    expect(chat).toHaveBeenCalledExactlyOnceWith(disclosure.messages, expect.anything());
+    expect(saved.preview).toBeNull();
+  });
+  it('binds explicit AI consent to a scoped draft, request, and provider and consumes it before execution', async () => {
     let configured = false;
-    let changedDuringInference = false;
+    let route = 'https://model.example';
+    let revokeDuringInference = false;
+    let failDuringInference = false;
+    let finishInference: (() => void) | undefined;
+    let startInference: (() => void) | undefined;
     const chat = vi.fn(async () => {
-      if (changedDuringInference) configured = false;
+      if (failDuringInference) throw new Error('private provider failure');
+      if (revokeDuringInference) configured = false;
+      if (startInference) await new Promise<void>(resolve => { finishInference = resolve; startInference?.(); });
       return {content: JSON.stringify({status: 'revise', recipes: [{id: 'classes', selected: true}], mappings: []}), finishReason: 'stop'};
     });
     const localOptions: typeof options = {
       ...options, workbookSource: () => null,
       workbookRevisionAvailable: async () => configured,
-      workbookRevisionGrant: async () => configured ? { revision: 'selected-local', ai: {chat: chat as never} } : null,
+      workbookRevisionGrant: async () => configured ? {
+        revision: 'selected-api',
+        destination: { provider: 'Hosted API', model: 'fixture-model', route, offDevice: true },
+        ai: {chat: chat as never},
+      } : null,
     };
     mount = await createCookbookOnboarding(localOptions); await read();
     await change('welcome'); await change('skip'); await change('blank');
     const original = saved;
+    const request = { operation: 'revise', note: 'Add classes' };
+    const confirm = (consentId: string, extra = {}) => change('confirm_ai', { ...request, consentId, ...extra });
+    const prepare = async () => {
+      expect((await change('prepare_ai', { ...request, note: ' Add classes ' })).status).toBe(200);
+      expect(saved.aiDisclosure?.destination).toEqual({ provider: 'Hosted API', model: 'fixture-model', route, offDevice: true });
+      expect(saved.aiDisclosure?.messages[1]?.content).toContain('Add classes');
+      return saved.aiDisclosure!.consentId;
+    };
     expect(saved.revisionAvailable).toBe(false);
-    expect((await change('revise', {note: 'Add classes'})).status).toBe(409);
+    expect((await change('prepare_ai', request)).status).toBe(409);
+    configured = true;
+    expect((await confirm(randomUUID())).status).toBe(409);
+    expect((await confirm(await prepare(), { note: 'Remove classes' })).status).toBe(409);
+    const changedRoute = await prepare();
+    route = 'https://another.example';
+    expect((await confirm(changedRoute)).status).toBe(409);
+    const restarted = await prepare();
+    mount = await createCookbookOnboarding(localOptions); await read();
+    expect(saved.aiDisclosure).toBeUndefined();
+    expect((await confirm(restarted)).status).toBe(409);
+    const cancelled = await prepare();
+    expect((await change('cancel_ai', { consentId: cancelled })).status).toBe(200);
+    expect((await confirm(cancelled)).status).toBe(409);
+    const otherOwner = await prepare();
+    const owner = actor;
+    actor = { tenantId: owner.tenantId, userId: randomUUID() };
+    await read(); await change('welcome'); await change('skip'); await change('blank');
+    expect((await confirm(otherOwner)).status).toBe(409);
+    actor = owner; await read();
     expect(chat).not.toHaveBeenCalled();
-    configured = true; changedDuringInference = true;
-    expect((await change('revise', {note: 'Add classes'})).status).toBe(409);
+    failDuringInference = true;
+    const failed = await prepare();
+    expect((await confirm(failed)).status).toBe(409);
+    expect((await confirm(failed)).status).toBe(409);
+    expect(chat).toHaveBeenCalledTimes(1);
+    failDuringInference = false;
+    revokeDuringInference = true;
+    expect((await confirm(await prepare())).status).toBe(409);
     await read(); expect(saved.revision).toBe(original.revision);
     expect(saved.proposal).toEqual(original.proposal);
-    configured = true; changedDuringInference = false;
-    expect((await mount.handle(event({action: 'revise', revision: 'stale', note: 'Add classes'}))).status).toBe(409);
-    expect((await change('revise', {note: 'Add classes'})).status).toBe(200);
+    configured = true; revokeDuringInference = false;
+    const receipt = await prepare();
+    const started = new Promise<void>(resolve => { startInference = resolve; });
+    const inference = confirm(receipt);
+    await started;
+    expect((await confirm(receipt)).status).toBe(409);
+    finishInference?.();
+    expect((await inference).status).toBe(200);
+    expect((await confirm(receipt)).status).toBe(409);
+    expect(chat).toHaveBeenCalledTimes(3);
     expect(saved.proposal?.id).not.toBe(original.proposal?.id);
     expect(saved.proposal?.recipes[0].selected).toBe(true);
     expect(saved.preview).toBeNull();

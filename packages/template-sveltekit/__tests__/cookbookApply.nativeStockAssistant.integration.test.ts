@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
 import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { readAssistantTurnStream } from '@happyvertical/smrt-chat/assistant-turn';
+import type { ChatGPTPlanConnection } from '@happyvertical/smrt-inference/server';
 import {
   InventoryLocationCollection,
   StockRecipe,
@@ -180,6 +183,391 @@ it('reviews a workbook-derived composition, rechecks the owner upload after rest
   } finally {
     await app.close();
     disableTenancy();
+  }
+}, 120000);
+
+it('interprets a workbook through the explicitly selected ChatGPT plan with no tools on the wire', async () => {
+  const model = 'gpt-6-astra';
+  const requests: Record<string, unknown>[] = [];
+  let reply = '';
+  const noNetwork = vi.fn(async () => {
+    throw new Error('Unexpected network request');
+  });
+  vi.stubGlobal('fetch', noNetwork);
+  const chatgpt: ChatGPTPlanConnection = {
+    status: async () => ({
+      signedIn: true,
+      signingIn: false,
+      account: { label: 'fixture' },
+    }),
+    models: async () => [{ id: model, label: 'Fixture model' }],
+    defaultModel: async () => model,
+    clientOptions: async (selection) => ({
+      type: 'chatgpt-plan',
+      clientId: 'fixture-client',
+      defaultModel: selection?.model,
+      sessionManager: { accessToken: async () => 'fixture-token' },
+      fetch: async (input: RequestInfo | URL, init?: RequestInit) => {
+        const request = new Request(input, init);
+        expect(request.method).toBe('POST');
+        expect(request.url).toBe('https://api.openai.com/v1/responses');
+        requests.push(await request.json());
+        const events = [
+          { type: 'response.output_text.delta', delta: reply },
+          { type: 'response.completed', response: { model } },
+        ];
+        return new Response(
+          events.map((event) => `data: ${JSON.stringify(event)}\n\n`).join(''),
+          {
+            headers: { 'content-type': 'text/event-stream' },
+          },
+        );
+      },
+    }),
+    start: async () => {
+      throw new Error('Already signed in');
+    },
+    cancel: async () => {},
+    signOut: async () => ({ remoteRevocationConfirmed: true }),
+  };
+  let app: App | undefined;
+  try {
+    app = await application(join(root, 'interpret-chatgpt'), fixtureData, {
+      configuredAssistant: true,
+      chatgpt,
+    });
+    const path = '/api/onboarding';
+    const connect = '/api/connect-ai';
+    const active = app;
+    const status = await active.request(
+      connect,
+      undefined,
+      true,
+      active.host().connectAi.GET,
+    );
+    expect(await status.json()).toMatchObject({
+      engine: null,
+      configured: false,
+      chatgpt: { signedIn: true },
+      cliAvailable: false,
+      tools: [],
+    });
+    expect(
+      (
+        await active.request(
+          connect,
+          { action: 'select', engine: 'chatgpt' },
+          true,
+          active.host().connectAi.POST,
+        )
+      ).ok,
+    ).toBe(true);
+    let state = await active.dataOf<OnboardingState>(path);
+    state = await active.dataOf(path, {
+      action: 'welcome',
+      revision: state.revision,
+    });
+    state = await active.dataOf(path, {
+      action: 'continue',
+      revision: state.revision,
+    });
+    const bytes = await readFile(
+      new URL(
+        '../fixtures/native-stock-market/opening-stock.xlsx',
+        import.meta.url,
+      ),
+    );
+    const upload = await active.workbook('inspect', {
+      bytes,
+      filename: 'fixture.xlsx',
+    });
+    expect(upload.ok).toBe(true);
+    const { uploadId } = await upload.json();
+    state = await active.dataOf(path, {
+      action: 'propose',
+      uploadId,
+      revision: state.revision,
+    });
+    const candidate = state.proposal!.recipes.find((entry) => !entry.selected)!;
+    reply = JSON.stringify({
+      status: 'revise',
+      recipes: [{ id: candidate.id, selected: true }],
+      mappings: [],
+    });
+    const prepared = await active.dataOf<OnboardingState>(path, {
+      action: 'prepare_ai',
+      operation: 'interpret',
+      revision: state.revision,
+    });
+    expect(prepared.aiDisclosure?.destination).toMatchObject({
+      provider: 'ChatGPT',
+      model,
+      offDevice: true,
+    });
+    expect(requests).toHaveLength(0);
+    const next = await active.dataOf<OnboardingState>(path, {
+      action: 'confirm_ai',
+      operation: 'interpret',
+      revision: state.revision,
+      consentId: prepared.aiDisclosure!.consentId,
+    });
+    expect(
+      next.proposal?.recipes.find((entry) => entry.id === candidate.id)
+        ?.selected,
+    ).toBe(true);
+    expect(requests).toEqual([
+      { model, stream: true, store: false, input: expect.any(Array) },
+    ]);
+    expect(JSON.stringify(requests)).not.toContain('Product A');
+    state = await active.dataOf(path, {
+      action: 'back',
+      revision: next.revision,
+    });
+    state = await active.dataOf(path, {
+      action: 'blank',
+      revision: state.revision,
+    });
+    expect(state.proposal?.uploadId).toBeNull();
+    expect(requests).toHaveLength(1);
+    await selectTemplate(active, state.proposal!.id);
+    await active.reopen();
+    const retained = await active.request(
+      connect,
+      undefined,
+      true,
+      active.host().connectAi.GET,
+    );
+    expect(await retained.json()).toMatchObject({
+      engine: 'chatgpt',
+      configured: true,
+    });
+    const { thread } = await active.dataOf<{ thread: { id: string } }>(
+      '/api/assistant/threads',
+      { title: 'Blank app assistant' },
+    );
+    reply = 'Your blank app is ready.';
+    const chat = await active.request(
+      `/api/assistant/threads/${thread.id}/messages`,
+      {
+        content: 'Is my blank app ready?',
+        clientRequestId: randomUUID(),
+      },
+    );
+    expect(chat.ok, await chat.clone().text()).toBe(true);
+    const turn = await readAssistantTurnStream<{ content?: string }>(
+      chat,
+      () => {},
+    );
+    expect(turn.done?.message?.content).toBe(reply);
+    expect(requests).toHaveLength(2);
+    expect(requests[1]).toMatchObject({ model });
+    expect(noNetwork).not.toHaveBeenCalled();
+  } finally {
+    await app?.close();
+    disableTenancy();
+    vi.unstubAllGlobals();
+  }
+}, 120000);
+
+it('keeps a consented API call on its exact configured provider, endpoint and model', async () => {
+  const openai = {
+    provider: 'openai',
+    baseUrl: 'http://127.0.0.1:23230/v1',
+    model: 'local-fixture',
+  };
+  const anthropic = {
+    provider: 'anthropic',
+    baseUrl: 'https://api.anthropic.invalid',
+    model: 'claude-sonnet-4-6',
+  };
+  const calls: Array<{ url: string; body: Record<string, unknown> }> = [];
+  let reply = '';
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const request = new Request(input, init);
+      const body = (await request.json()) as Record<string, unknown>;
+      calls.push({ url: request.url, body });
+      if (request.url === `${openai.baseUrl}/chat/completions`) {
+        return Response.json({
+          id: 'fixture',
+          object: 'chat.completion',
+          created: 1,
+          model: openai.model,
+          choices: [
+            {
+              index: 0,
+              message: { role: 'assistant', content: reply },
+              // biome-ignore lint/style/useNamingConvention: OpenAI protocol field.
+              finish_reason: 'stop',
+            },
+          ],
+          usage: {
+            // biome-ignore lint/style/useNamingConvention: OpenAI protocol field.
+            prompt_tokens: 1,
+            // biome-ignore lint/style/useNamingConvention: OpenAI protocol field.
+            completion_tokens: 1,
+            // biome-ignore lint/style/useNamingConvention: OpenAI protocol field.
+            total_tokens: 2,
+          },
+        });
+      }
+      if (request.url === `${anthropic.baseUrl}/v1/messages`) {
+        return Response.json({
+          id: 'fixture',
+          type: 'message',
+          role: 'assistant',
+          model: anthropic.model,
+          content: [{ type: 'text', text: reply }],
+          // biome-ignore lint/style/useNamingConvention: Anthropic protocol field.
+          stop_reason: 'end_turn',
+          usage: {
+            // biome-ignore lint/style/useNamingConvention: Anthropic protocol field.
+            input_tokens: 1,
+            // biome-ignore lint/style/useNamingConvention: Anthropic protocol field.
+            output_tokens: 1,
+          },
+        });
+      }
+      throw new Error('Unexpected API request');
+    }),
+  );
+  let app: App | undefined;
+  try {
+    app = await application(join(root, 'revision-api'), fixtureData, {
+      configuredAssistant: true,
+    });
+    const active = app;
+    const { createInferenceSettingsPage } = await import('../host/settings.js');
+    const configure = async ({ provider, baseUrl, model }: typeof openai) => {
+      const response = await active.request(
+        '/settings/inference',
+        {},
+        true,
+        async (event) => {
+          const { actions } = createInferenceSettingsPage(
+            active.host().inferenceSettings,
+          );
+          const form = (payload: unknown) => {
+            const request = new FormData();
+            request.set('payload', JSON.stringify(payload));
+            return {
+              ...event,
+              request: new Request(event.url, {
+                method: 'POST',
+                body: request,
+              }),
+            };
+          };
+          expect(
+            await actions.saveDefaults(
+              form({ mode: 'byo', provider, baseUrl, model }),
+            ),
+          ).toMatchObject({ ok: true });
+          expect(
+            await actions.saveKey(
+              form({ provider, baseUrl, key: 'synthetic-api-key' }),
+            ),
+          ).toMatchObject({ ok: true });
+          return new Response();
+        },
+      );
+      expect(response.ok).toBe(true);
+    };
+    await configure(openai);
+    const connect = '/api/connect-ai';
+    expect(
+      (
+        await active.request(
+          connect,
+          { action: 'select', engine: 'api' },
+          true,
+          active.host().connectAi.POST,
+        )
+      ).ok,
+    ).toBe(true);
+    const path = '/api/onboarding';
+    let state = await active.dataOf<OnboardingState>(path);
+    state = await active.dataOf(path, {
+      action: 'welcome',
+      revision: state.revision,
+    });
+    state = await active.dataOf(path, {
+      action: 'continue',
+      revision: state.revision,
+    });
+    state = await active.dataOf(path, {
+      action: 'blank',
+      revision: state.revision,
+    });
+    const prepare = (note: string) =>
+      active.dataOf<OnboardingState>(path, {
+        action: 'prepare_ai',
+        operation: 'revise',
+        revision: state.revision,
+        note,
+      });
+    const confirm = (note: string, receipt: OnboardingState) =>
+      active.request(path, {
+        action: 'confirm_ai',
+        operation: 'revise',
+        revision: state.revision,
+        note,
+        consentId: receipt.aiDisclosure!.consentId,
+      });
+    const candidate = state.proposal!.recipes.find((entry) => !entry.selected)!;
+    const note = `Add ${candidate.label}`;
+    reply = JSON.stringify({
+      status: 'revise',
+      recipes: [{ id: candidate.id, selected: true }],
+      mappings: [],
+    });
+    const initial = await prepare(note);
+    expect(initial.aiDisclosure?.destination).toMatchObject({
+      provider: openai.provider,
+      model: openai.model,
+      route: 'http://127.0.0.1:23230',
+    });
+    expect(calls).toHaveLength(0);
+    const accepted = await confirm(note, initial);
+    expect(accepted.ok, await accepted.clone().text()).toBe(true);
+    state = (await accepted.json()) as OnboardingState;
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({
+      url: `${openai.baseUrl}/chat/completions`,
+      body: { model: openai.model },
+    });
+    expect(calls[0]?.body).not.toHaveProperty('tools');
+
+    const remove = `Remove ${candidate.label}`;
+    const stale = await prepare(remove);
+    await configure(anthropic);
+    expect((await confirm(remove, stale)).status).toBe(409);
+    expect(calls).toHaveLength(1);
+    reply = JSON.stringify({
+      status: 'revise',
+      recipes: [{ id: candidate.id, selected: false }],
+      mappings: [],
+    });
+    const next = await prepare(remove);
+    expect(next.aiDisclosure?.destination).toEqual({
+      provider: anthropic.provider,
+      model: anthropic.model,
+      route: anthropic.baseUrl,
+      offDevice: true,
+    });
+    const done = await confirm(remove, next);
+    expect(done.ok, await done.clone().text()).toBe(true);
+    expect(calls).toHaveLength(2);
+    expect(calls[1]).toMatchObject({
+      url: `${anthropic.baseUrl}/v1/messages`,
+      body: { model: anthropic.model },
+    });
+    expect(calls[1]?.body).not.toHaveProperty('tools');
+  } finally {
+    await app?.close();
+    disableTenancy();
+    vi.unstubAllGlobals();
   }
 }, 120000);
 
@@ -834,6 +1222,20 @@ it('revises an owner proposal through the explicitly connected local Ollama prot
     const list = async () => (await post({ action: 'local-servers' })).json();
     const choose = async () =>
       post({ action: 'use-local-server', id: 'ollama' });
+    const { thread } = await active.dataOf<{ thread: { id: string } }>(
+      '/api/assistant/threads',
+      { title: 'AI selection' },
+    );
+    const send = () =>
+      active.request(`/api/assistant/threads/${thread.id}/messages`, {
+        content: 'Describe the app',
+        clientRequestId: randomUUID(),
+      });
+    await defaults('fixture');
+    const unselected = await send();
+    expect(unselected.status).toBe(503);
+    expect(await unselected.json()).toMatchObject({ code: 'ai_unavailable' });
+    expect(requests).toHaveLength(0);
     expect((await post({ action: 'local-servers' }, false)).status).toBe(403);
     expect(
       (
@@ -917,6 +1319,7 @@ it('revises an owner proposal through the explicitly connected local Ollama prot
       revision: state.revision,
     });
     expect(state.revisionAvailable).toBe(true);
+    expect(requests).toHaveLength(0);
     const candidate = state.proposal!.recipes.find(
       (recipe) => !recipe.selected,
     )!;
@@ -933,11 +1336,38 @@ it('revises an owner proposal through the explicitly connected local Ollama prot
       recipes: [{ id: candidate.id, selected: true }],
       mappings: [],
     });
-    state = await app.dataOf(path, {
-      action: 'revise',
-      note: `Add ${candidate.label}`,
-      revision: state.revision,
+    const prepare = (revision: string, note: string) =>
+      active.dataOf<OnboardingState>(path, {
+        action: 'prepare_ai',
+        operation: 'revise',
+        revision,
+        note,
+      });
+    const confirm = (revision: string, note: string, consentId: string) =>
+      active.request(path, {
+        action: 'confirm_ai',
+        operation: 'revise',
+        revision,
+        consentId,
+        note,
+      });
+    const revisionNote = `Add ${candidate.label}`;
+    const prepared = await prepare(state.revision, revisionNote);
+    expect(prepared.aiDisclosure?.destination).toEqual({
+      provider: 'ollama',
+      model: 'fixture',
+      route: 'http://127.0.0.1:11434',
+      offDevice: false,
     });
+    expect(prepared.aiDisclosure?.messages).toHaveLength(2);
+    expect(requests).toHaveLength(0);
+    const accepted = await confirm(
+      state.revision,
+      revisionNote,
+      prepared.aiDisclosure!.consentId,
+    );
+    expect(accepted.ok, await accepted.clone().text()).toBe(true);
+    state = (await accepted.json()) as OnboardingState;
     expect(
       state.proposal?.recipes.find(({ id }) => id === candidate.id)?.selected,
     ).toBe(true);
@@ -953,29 +1383,30 @@ it('revises an owner proposal through the explicitly connected local Ollama prot
     });
     expect(requests[0]).not.toHaveProperty('tools');
     expect(JSON.stringify(requests[0])).not.toContain('Product A');
+    expect(requests[0]?.messages).toEqual(prepared.aiDisclosure?.messages);
     reply = '{malformed';
+    const invalidNote = 'Try another revision';
+    const invalid = await prepare(state.revision, invalidNote);
     expect(
       (
-        await app.request(path, {
-          action: 'revise',
-          note: 'Try another revision',
-          revision: state.revision,
-        })
+        await confirm(
+          state.revision,
+          invalidNote,
+          invalid.aiDisclosure!.consentId,
+        )
       ).status,
     ).toBe(400);
     expect((await app.dataOf<OnboardingState>(path)).proposal).toEqual(
       state.proposal,
     );
+    const staleNote = 'Remove it';
+    const stale = await prepare(state.revision, staleNote);
     await defaults('different-fixture');
     expect(
-      (
-        await app.request(path, {
-          action: 'revise',
-          note: 'Remove it',
-          revision: state.revision,
-        })
-      ).status,
+      (await confirm(state.revision, staleNote, stale.aiDisclosure!.consentId))
+        .status,
     ).toBe(409);
+    expect(await status()).toMatchObject({ engine: null, configured: false });
     expect(requests).toHaveLength(2);
     expect((await app.dataOf<OnboardingState>(path)).proposal).toEqual(
       state.proposal,
