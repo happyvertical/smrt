@@ -108,7 +108,7 @@ it('uses a supplied version, shows a denial alert and lets the person retry', as
   expect((await screen.findByRole('alert')).textContent).toBe(
     'Could not move this item.',
   );
-  expect(button).toHaveProperty('disabled', false);
+  await vi.waitFor(() => expect(button).toHaveProperty('disabled', false));
   expect(move).toHaveBeenCalledWith({
     workItemId: id,
     expectedVersion: 9,
