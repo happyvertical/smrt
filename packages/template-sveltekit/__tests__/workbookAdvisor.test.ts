@@ -139,6 +139,23 @@ describe('local workbook recipe advice', () => {
     expect(purchase.recipeIds).not.toContain('commerce.market-stock');
     expect(purchase.recipeIds).not.toContain('inventory.stock');
   });
+  it('withholds ambiguous bookkeeping evidence and explains the competing account headings', async () => {
+    const duplicateLedger: [string, Rows] = ['Ledger', [
+      ['Account Code', 'Account', 'Debit', 'Credit', 'Date'],
+      ['101', 'Private account sample A', 50, 0, '2026-12-01'],
+      ['102', 'Private account sample B', 0, 50, '2026-12-01'],
+    ]];
+    const ambiguous = await advise(projects, time, duplicateLedger);
+    expect(ambiguous.recipeIds).not.toContain('ledgers.bookkeeping');
+    expect(ambiguous.recipeIds).toContain('projects.tracker');
+    expect(ambiguous.recipeIds).toContain('timesheets.time-entries');
+    expect(ambiguous.uncertainties).toEqual(expect.arrayContaining([
+      expect.stringMatching(/Ledger, header row 1: ledgers.bookkeeping has multiple candidate account columns, "Account Code" \(column 1\), "Account" \(column 2\).*upload it again/),
+    ]));
+    expect(JSON.stringify(ambiguous)).not.toContain('Private account sample');
+    const unambiguous = await advise(ledger);
+    expect(unambiguous.recipeIds).toContain('ledgers.bookkeeping');
+  });
   it('reports multiple suggested source regions as uncertain, avoiding a guessed native role', async () => {
     const result = await advise(stock, ['Inventory second', stock[1]]);
     expect(result.mapping?.stock).toBeUndefined();

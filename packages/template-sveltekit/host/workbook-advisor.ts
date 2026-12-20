@@ -381,6 +381,7 @@ function matchesKind(column: Column, kind?: Field['kind']) {
 
 function matchFields(region: Region, rule: Rule) {
   const matches = new Map<string, Column>();
+  const ambiguous = new Map<string, Column[]>();
   for (const [name, spec] of Object.entries(rule.fields)) {
     const columns = region.columns.filter(
       (column) =>
@@ -389,20 +390,25 @@ function matchFields(region: Region, rule: Rule) {
         matchesKind(column, spec.kind),
     );
     if (columns.length === 1) matches.set(name, columns[0]);
+    else if (columns.length > 1) ambiguous.set(name, columns);
   }
-  return matches;
+  return { matches, ambiguous };
 }
 
-function satisfies(groups: string[][], matched: Map<string, Column>) {
+function satisfies(
+  groups: string[][],
+  matched: Map<string, Column>,
+  ambiguous?: Map<string, Column[]>,
+) {
   // Distinct semantic signals must come from distinct physical columns.
   function search(index: number, used: Set<number>): boolean {
     if (index === groups.length) return true;
     return groups[index].some((name) => {
-      const column = matched.get(name)?.column;
-      return (
-        column !== undefined &&
-        !used.has(column) &&
-        search(index + 1, new Set([...used, column]))
+      const match = matched.get(name);
+      const candidates = match ? [match] : (ambiguous?.get(name) ?? []);
+      return candidates.some(
+        ({ column }) =>
+          !used.has(column) && search(index + 1, new Set([...used, column])),
       );
     });
   }
@@ -576,7 +582,7 @@ export function adviseWorkbook(
       const headerRow = region.headerRows[0];
       if (!headerRow || headerRow >= region.range.end.row) continue;
       for (const rule of rules) {
-        const matched = matchFields(region, rule);
+        const { matches: matched, ambiguous } = matchFields(region, rule);
         const name = normalize(sheet.name);
         if (rule.excludeNames?.test(name)) continue;
         const title = rule.names.test(name);
@@ -596,8 +602,27 @@ export function adviseWorkbook(
           !qualifiedByLink &&
           !(title && satisfies(rule.groups, matched)) &&
           !(rule.strong && strongHeading && satisfies(rule.strong, matched))
-        )
+        ) {
+          // Explain otherwise qualifying evidence that was withheld because
+          // its semantic roles could refer to multiple physical columns.
+          const couldQualify =
+            ambiguous.size > 0 &&
+            ((title && satisfies(rule.groups, matched, ambiguous)) ||
+              (rule.strong &&
+                strongHeading &&
+                satisfies(rule.strong, matched, ambiguous)));
+          if (couldQualify && available.has(rule.id)) {
+            for (const [role, columns] of ambiguous) {
+              const headings = columns
+                .map(({ header, column }) => `"${header}" (column ${column})`)
+                .join(', ');
+              uncertainties.add(
+                `${sheet.name}, header row ${headerRow}: ${rule.id} has multiple candidate ${role} columns, ${headings}. Clarify which column represents ${role} in the workbook and upload it again to review this recipe.`,
+              );
+            }
+          }
           continue;
+        }
         if (!available.has(rule.id)) {
           uncertainties.add(
             `Evidence suggests ${rule.id}, but its installed provider or dependencies are unavailable.`,
@@ -690,7 +715,7 @@ export function adviseWorkbook(
   }
   if (!evidence.length)
     uncertainties.add(
-      'No available recipe has enough corroborating workbook evidence. Choose recipes manually or start blank.',
+      'No available recipe has enough corroborating workbook evidence. Start blank or choose a clearer workbook.',
     );
   if (mappingHints.some((hint) => hint.role === 'advisory'))
     uncertainties.add(
