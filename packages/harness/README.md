@@ -79,6 +79,122 @@ references to the next worker. A job kind with different workspace,
 worker, checker and publisher plugins, such as a media render, uses the
 same lifecycle.
 
+## Configuration-defined remote CLI workers
+
+Register a plain noninteractive CLI with `createConfiguredWorker(config, remoteHost)`.
+The orchestrator uses the same worker, independent checker and privileged
+publisher lifecycle for remote and local adapters. The host loads the config
+from an operator-controlled source and supplies a sandbox backend structurally
+compatible with the SDK `SandboxBackend`. The orchestrator process needs no
+vendor CLI installation or platform-specific confinement. The approved image
+and remote sandbox must enforce confinement and contain the CLI.
+
+For example, these JSON profiles can be passed directly to
+`createConfiguredWorker` after the host has registered the corresponding
+approved images and credential grants. The model names are examples of
+operator selection. These are live CLI configurations, so a deployment must
+provide the images, credentials and any provider-side model entitlement.
+
+```json
+{
+  "id": "codex-remote",
+  "imageRef": "approved/codex",
+  "executable": "codex",
+  "argv": ["exec", "--json", "--model", "gpt-5.4", "-"],
+  "promptMode": "stdin",
+  "workspaceMode": "read-write",
+  "credentialRef": "login/codex",
+  "timeoutMs": 900000,
+  "maxOutputBytes": 1048576,
+  "cwd": "."
+}
+```
+
+```json
+{
+  "id": "claude-remote",
+  "imageRef": "approved/claude",
+  "executable": "claude",
+  "argv": ["--print", "--model", "sonnet", "--"],
+  "promptMode": "argument",
+  "workspaceMode": "read-write",
+  "credentialRef": "login/claude",
+  "timeoutMs": 900000,
+  "maxOutputBytes": 1048576,
+  "cwd": "."
+}
+```
+
+```ts
+import { createConfiguredWorkers } from '@happyvertical/smrt-harness';
+
+// Load this array from the operator's JSON profile file.
+const profiles = [codexProfile, claudeProfile];
+for (const worker of createConfiguredWorkers(profiles, remoteHost)) {
+  registry.workers.register(worker);
+}
+```
+
+Select the desired worker IDs in the job kind's `workers` array. Change
+`argv`, including model selection, and register the new configuration at
+host startup. The generic adapter performs no automatic model or provider
+fallback. To make another worker available after failure, explicitly
+register it and include it in the job kind. A CLI that supports a single
+positional prompt must honor `--` as the end of options. The adapter appends
+the complete prompt as one argument after this delimiter. Alternatively use
+`stdin` with the CLI's documented prompt-from-stdin arguments. Arguments and
+prompt text are passed directly without shell expansion. CLIs that require an
+interactive terminal need a separate terminal/protocol adapter. A host may
+register an optional trusted `resultParser` ID if a CLI reports failure in
+zero-exit output. It can veto completion but cannot supply workspace artifacts
+or override a nonzero exit result.
+
+`RemoteSandboxHost.authorize` verifies the exact current attempt, claim,
+operator-selected executable/arguments/image, requested workspace mode and
+login grant. `prepare` returns `scopeId: remoteScopeId(input)`, the identical
+approved image/credential selectors and an opaque workspace reference scoped
+to this attempt. The host must enforce workspace mode, resolve approved content
+and keep forge and Work credentials outside the sandbox. The SDK receives only
+references. The backend must enforce handle scope, path confinement, bounded
+operations, idempotent start reconciliation and successful stop confirmation.
+A start response without a matching scoped handle requires backend-side
+reconciliation. The worker cannot safely clean up an unidentified allocation.
+
+The worker checks live authority and running status before invoking the CLI.
+`ConfiguredWorkerHost.recordResult` stores bounded stdout, stderr, exit code
+and duration privately and returns an authorized log reference. It is the
+host's responsibility to sanitize logs, apply retention and restrict access.
+For exit-zero output, `collect` independently inspects the actual workspace
+while its allocation is still active and returns checked artifact references.
+A completed worker must return at least one inspected artifact. The trusted
+checker still verifies the results, and only the host publisher can publish.
+Cancellation, expiry, worker error and denied authority stop the allocation.
+If the backend cannot confirm cleanup, the attempt fails. An uncertain start
+or stop requires the backend/host's reconciliation before resource reuse.
+Host callbacks must obey the supplied, profile-bounded attempt signal. The
+profile timeout bounds the entire attempt, including authority checks,
+preparation, dispatch and execution. The SDK's separate lifecycle timeout
+limits allocation start and stop operations, while the execution timeout uses
+the remaining attempt budget. Cleanup may finish after the attempt deadline,
+and is awaited before the worker returns. The backend must authorize cleanup
+against durable scoped allocation ownership even if the live claim was revoked.
+
+`src/configured-worker.test.ts` exercises real offline subprocess fixtures
+with both CLI argument formats and independently selected models, including
+literal hostile prompt characters. No provider credentials or model calls
+are needed. The scoped test backend checks handles and records lifecycle
+ordering. Run `pnpm --filter @happyvertical/smrt-harness test` to execute
+these fixtures alongside the owning run-store tests. The application package
+owns claims and workspace materialization, the SDK owns sandbox resources,
+and `smrt-agents` retains authoritative session and attempt persistence.
+There is no new schema or migration. Live provider login, cluster execution
+and deployment-specific workspace grants require separate integration evidence.
+The Work host must compose the released SDK's sandbox backend with its own
+claim authorizer, workspace/materialization service, log and artifact store,
+checker and publisher. Until the compatible SDK version and Work host are
+released, the profiles can be exercised with a trusted compatible backend in
+an application host, and no prerelease file dependency is required.
+
 ## State, messages and uncertainty
 
 Artifact and report storage belongs to the host. The orchestrator rejects

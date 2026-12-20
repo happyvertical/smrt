@@ -11,6 +11,7 @@ import {
   type ArtifactReference,
   type AttemptReport,
   createCliWorker,
+  createConfiguredWorker,
   HarnessOrchestrator,
   HarnessRegistry,
   HeadlessForeman,
@@ -19,6 +20,8 @@ import {
   type JobNotice,
   type JobScope,
   type OrchestratorOptions,
+  type RemoteSandboxBackend,
+  remoteScopeId,
   type WorkerInput,
 } from './index.js';
 
@@ -205,6 +208,85 @@ describe.each(['sqlite', 'duckdb'] as const)('harness on %s', (engine) => {
       'finished',
     ]);
     expect(f.notices.map((n) => n.sequence)).toEqual([1, 2, 3]);
+  });
+
+  it('registers the remote CLI, checks inspected artifacts and records uncertain publication', async () => {
+    const f = fixture();
+    const backend = {
+      start: vi.fn<RemoteSandboxBackend['start']>(async (request) => ({
+        id: 'alloc',
+        scopeId: request.scopeId,
+      })),
+      status: vi.fn<RemoteSandboxBackend['status']>(async () => 'running'),
+      exec: vi.fn<RemoteSandboxBackend['exec']>(async () => ({
+        exitCode: 0,
+        durationMs: 10,
+        stdout: new Uint8Array(),
+        stderr: new Uint8Array(),
+      })),
+      stop: vi.fn<RemoteSandboxBackend['stop']>(async () => {}),
+      openProcess: vi.fn<RemoteSandboxBackend['openProcess']>(),
+      readFile: vi.fn<RemoteSandboxBackend['readFile']>(),
+      writeFile: vi.fn<RemoteSandboxBackend['writeFile']>(),
+    };
+    const log = { kind: 'logs', ref: 'asset:logs' };
+    const collect = vi.fn(async () => [render]);
+    const worker = createConfiguredWorker(
+      {
+        id: 'configured-remote',
+        imageRef: 'approved-cli',
+        executable: 'cli',
+        argv: [],
+        promptMode: 'stdin',
+        workspaceMode: 'read-write',
+        timeoutMs: 5000,
+        maxOutputBytes: 1024,
+      },
+      {
+        backend,
+        authorize: async (input) =>
+          input.job.scope.claimId === scope.claimId &&
+          input.job.scope.actorId === scope.actorId,
+        prepare: async (input, profile) => ({
+          scopeId: remoteScopeId(input),
+          imageRef: profile.imageRef,
+          workspaceRef: 'workspace-ref',
+        }),
+        collect,
+        recordResult: async () => log,
+      },
+    );
+    f.registry.workers.register(worker);
+    const kind = f.registry.kinds.get('render');
+    kind.workers = [worker.id];
+    f.ai.chat.mockResolvedValue({
+      content: JSON.stringify({
+        worker: worker.id,
+        instruction: 'Render remotely',
+      }),
+      finishReason: 'stop',
+    });
+    f.publisher.mockRejectedValueOnce(new Error('lost publication response'));
+    const result = await f.orchestrator.run(job);
+    expect(result.status).toBe('reconciliation-required');
+    expect(backend.exec).toHaveBeenCalledOnce();
+    expect(collect).toHaveBeenCalledBefore(backend.stop);
+    expect(backend.stop).toHaveBeenCalledBefore(f.checker);
+    expect(f.checker).toHaveBeenCalledWith(expect.anything(), [render, log]);
+    expect(f.publisher).toHaveBeenCalledOnce();
+    const outcomes = await f.reader.readOutcomes(result.sessionId);
+    expect(
+      outcomes.map((outcome) => f.reports.get(outcome.payloadRef ?? '')),
+    ).toMatchObject([
+      { worker: worker.id, status: 'completed', artifacts: [render, log] },
+      {
+        worker: 'host',
+        status: 'reconciliation-required',
+        reason: 'publish-unknown',
+      },
+    ]);
+    await expect(f.orchestrator.run(job)).rejects.toThrow('already started');
+    expect(backend.exec).toHaveBeenCalledOnce();
   });
 
   it('returns failed checks to the worker and stops at the configured retry bound', async () => {
