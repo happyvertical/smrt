@@ -228,14 +228,13 @@ const resolved = $derived(theme.state.resolvedScheme);
 @layer smrt.structure {
   .smrt-app-shell-appearance__sr-only {
     position: absolute;
-    width: 1px;
-    height: 1px;
+    width: var(--smrt-spacing-1);
+    height: var(--smrt-spacing-1);
     padding: 0;
-    margin: -1px;
+    margin: calc(-1 * var(--smrt-spacing-1));
     overflow: hidden;
     clip: rect(0, 0, 0, 0);
     white-space: nowrap;
-    border: 0;
   }
   .smrt-app-shell-appearance__root {
     display: grid;
@@ -304,6 +303,9 @@ const resolved = $derived(theme.state.resolvedScheme);
 }
 
 @layer smrt.theme {
+  .smrt-app-shell-appearance__sr-only {
+    border: 0;
+  }
   .smrt-app-shell-appearance__muted {
     color: var(--smrt-color-on-surface-variant, inherit);
     font-size: var(--smrt-typography-body-medium-size);
