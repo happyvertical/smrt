@@ -6,6 +6,11 @@ the principal-bound headless foreman, and the CLI adapters.
 
 - SMRT Agents' `ExternalCodingAgentRuns` owns sessions, attempts and outcomes.
   `HarnessRuns` adapts that public API without managing tables.
+- Explicit `HostRunOptions` lets an application bind its own canonical run and
+  single attempt via `HarnessRunAuthority`. The host must fence and authorize
+  writes and reconcile uncertainty. Host mode forbids retries and advances the
+  same attempt for terminal reporting. `FixedWorkerForeman` uses a registered
+  host-selected worker without calling a model, with all normal gates intact.
 - SMRT Chat's `runHeadlessToolTurn` owns model/tool dispatch and principal RBAC.
   The foreman selects a worker and writes its instruction. Only host-approved
   read operations can be offered as tools.

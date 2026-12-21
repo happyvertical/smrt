@@ -11,14 +11,19 @@ import {
   type ArtifactReference,
   type AttemptReport,
   createCliWorker,
+  createConfiguredWorker,
+  FixedWorkerForeman,
   HarnessOrchestrator,
   HarnessRegistry,
+  type HarnessRunAuthority,
   HeadlessForeman,
   type Job,
   type JobAuthority,
   type JobNotice,
   type JobScope,
   type OrchestratorOptions,
+  type RemoteSandboxBackend,
+  remoteScopeId,
   type WorkerInput,
 } from './index.js';
 
@@ -169,6 +174,233 @@ describe.each(['sqlite', 'duckdb'] as const)('harness on %s', (engine) => {
     };
   }
 
+  function hostFixture() {
+    const f = fixture();
+    f.registry.kinds.get('render').limits.maxRetries = 0;
+    const sessionId = randomUUID();
+    const attemptId = randomUUID();
+    const authority = {
+      open: vi.fn<HarnessRunAuthority['open']>(async () => sessionId),
+      start: vi.fn<HarnessRunAuthority['start']>(async (_session, runner) => ({
+        attemptId,
+        revision: runner === 'host' ? 8 : 7,
+      })),
+      report: vi.fn<HarnessRunAuthority['report']>(async () => {}),
+      close: vi.fn<HarnessRunAuthority['close']>(async () => {}),
+    };
+    const create = vi.fn((_job: Job) => authority);
+    const orchestrator = new HarnessOrchestrator({
+      ...f.options,
+      foreman: new FixedWorkerForeman('renderer'),
+      runs: { mode: 'host', supervisorId: 'host', create },
+    });
+    return { ...f, orchestrator, authority, create, sessionId, attemptId };
+  }
+
+  it('uses the admitted host session and one canonical attempt for worker and terminal reports without a model call', async () => {
+    const f = hostFixture();
+    await expect(f.orchestrator.run(job)).resolves.toEqual({
+      sessionId: f.sessionId,
+      status: 'published',
+      artifacts: [published],
+    });
+    const context = expect.objectContaining({
+      job,
+      sessionId: f.sessionId,
+      attemptId: f.attemptId,
+    });
+    expect(f.create).toHaveBeenCalledWith(job);
+    expect(f.authority.start.mock.calls).toEqual([
+      [f.sessionId, 'renderer'],
+      [f.sessionId, 'host'],
+    ]);
+    expect(f.worker).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        job,
+        sessionId: f.sessionId,
+        attemptId: f.attemptId,
+        instruction: job.instruction,
+      }),
+    );
+    expect(f.checker).toHaveBeenCalledExactlyOnceWith(context, [render]);
+    expect(f.publisher).toHaveBeenCalledExactlyOnceWith(context, [render]);
+    expect(f.authority.report).toHaveBeenNthCalledWith(
+      1,
+      context,
+      expect.objectContaining({ worker: 'renderer', status: 'completed' }),
+      expect.objectContaining({ kind: 'report' }),
+      7,
+    );
+    expect(f.authority.report).toHaveBeenNthCalledWith(
+      2,
+      context,
+      expect.objectContaining({ worker: 'host', status: 'completed' }),
+      expect.objectContaining({ kind: 'report' }),
+      8,
+    );
+    expect(f.authority.close).toHaveBeenCalledExactlyOnceWith(f.sessionId);
+    expect(
+      f.notices.map((notice) => [
+        notice.kind,
+        notice.sessionId,
+        notice.attemptId,
+      ]),
+    ).toEqual([
+      ['started', f.sessionId, undefined],
+      ['attempt', f.sessionId, f.attemptId],
+      ['finished', f.sessionId, f.attemptId],
+    ]);
+    expect(f.ai.chat).not.toHaveBeenCalled();
+    await expect(getAiRun(db, f.sessionId)).resolves.toBeNull();
+    await expect(getAiRun(db, f.attemptId)).resolves.toBeNull();
+  });
+
+  it('rejects host retries before opening an authoritative run', async () => {
+    const f = hostFixture();
+    f.registry.kinds.get('render').limits.maxRetries = 1;
+    await expect(f.orchestrator.run(job)).rejects.toThrow(
+      'requires one worker attempt',
+    );
+    expect(f.create).not.toHaveBeenCalled();
+    expect(f.worker).not.toHaveBeenCalled();
+  });
+
+  it('keeps artifact authorization ahead of fixed-worker dispatch', async () => {
+    const f = hostFixture();
+    job.workspace.inputs = [{ kind: 'preview', ref: 'foreign:input' }];
+    await expect(f.orchestrator.run(job)).resolves.toMatchObject({
+      status: 'failed',
+    });
+    expect(f.worker).not.toHaveBeenCalled();
+    expect(f.publisher).not.toHaveBeenCalled();
+    expect(f.authority.start.mock.calls).toEqual([[f.sessionId, 'host']]);
+  });
+
+  it('does not dispatch an unregistered fixed worker or fall back to a model', async () => {
+    const f = hostFixture();
+    const orchestrator = new HarnessOrchestrator({
+      ...f.options,
+      foreman: new FixedWorkerForeman('missing-worker'),
+      runs: { mode: 'host', supervisorId: 'host', create: f.create },
+    });
+    await expect(orchestrator.run(job)).resolves.toMatchObject({
+      status: 'failed',
+    });
+    expect(f.worker).not.toHaveBeenCalled();
+    expect(f.ai.chat).not.toHaveBeenCalled();
+    expect(f.authority.start.mock.calls).toEqual([[f.sessionId, 'host']]);
+  });
+
+  it('propagates a lost terminal report after one publication without closing or retrying', async () => {
+    const f = hostFixture();
+    f.authority.report.mockResolvedValueOnce(undefined);
+    f.authority.report.mockRejectedValueOnce(new Error('terminal report lost'));
+    await expect(f.orchestrator.run(job)).rejects.toThrow(
+      'terminal report lost',
+    );
+    expect(f.worker).toHaveBeenCalledOnce();
+    expect(f.publisher).toHaveBeenCalledOnce();
+    expect(f.authority.close).not.toHaveBeenCalled();
+    expect(f.notices.map((notice) => notice.kind)).toEqual([
+      'started',
+      'attempt',
+    ]);
+    await expect(f.orchestrator.run(job)).rejects.toThrow('already started');
+  });
+
+  it.each([
+    'open',
+    'start',
+    'report',
+    'close',
+  ] as const)('propagates uncertain host %s without replacing the run or repeating work', async (operation) => {
+    const f = hostFixture();
+    f.authority[operation].mockRejectedValueOnce(new Error('lost response'));
+    await expect(f.orchestrator.run(job)).rejects.toThrow('lost response');
+    await expect(f.orchestrator.run(job)).rejects.toThrow('already started');
+    expect(f.authority[operation]).toHaveBeenCalledOnce();
+    expect(f.worker).toHaveBeenCalledTimes(
+      ['report', 'close'].includes(operation) ? 1 : 0,
+    );
+    expect(f.publisher).toHaveBeenCalledTimes(operation === 'close' ? 1 : 0);
+    expect(f.notices.some((notice) => notice.kind === 'finished')).toBe(false);
+  });
+
+  it.each([
+    'foreign attempt',
+    'stale revision',
+  ] as const)('refuses publication if the host terminal reports a %s', async (fault) => {
+    const f = hostFixture();
+    f.authority.start.mockResolvedValueOnce({
+      attemptId: f.attemptId,
+      revision: 7,
+    });
+    f.authority.start.mockResolvedValueOnce({
+      attemptId: fault === 'foreign attempt' ? randomUUID() : f.attemptId,
+      revision: fault === 'stale revision' ? 7 : 8,
+    });
+    await expect(f.orchestrator.run(job)).rejects.toThrow(
+      'advance the canonical attempt',
+    );
+    expect(f.worker).toHaveBeenCalledOnce();
+    expect(f.publisher).not.toHaveBeenCalled();
+    expect(f.authority.report).toHaveBeenCalledOnce();
+    expect(f.authority.close).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    'dispatch',
+    'publish',
+  ] as const)('keeps the live %s gate in host mode', async (denied) => {
+    const f = hostFixture();
+    f.authorize.mockImplementation(async (_job, phase) =>
+      phase === denied
+        ? null
+        : {
+            scope,
+            principal: { runAsUserId: scope.actorId, tenantId: scope.tenantId },
+          },
+    );
+    await expect(f.orchestrator.run(job)).resolves.toMatchObject({
+      status: 'failed',
+    });
+    expect(f.worker).toHaveBeenCalledTimes(denied === 'dispatch' ? 0 : 1);
+    expect(f.publisher).not.toHaveBeenCalled();
+    expect(f.authority.report).toHaveBeenLastCalledWith(
+      expect.objectContaining({ attemptId: f.attemptId }),
+      expect.objectContaining({ worker: 'host', status: 'failed' }),
+      expect.anything(),
+      8,
+    );
+  });
+
+  it('does not retry a failed check and records a terminal reconciliation when publication is uncertain', async () => {
+    const f = hostFixture();
+    f.checker.mockResolvedValueOnce({ passed: false, evidence: [evidence] });
+    await expect(f.orchestrator.run(job)).resolves.toMatchObject({
+      status: 'failed',
+    });
+    expect(f.worker).toHaveBeenCalledOnce();
+    expect(f.publisher).not.toHaveBeenCalled();
+    const next = hostFixture();
+    next.publisher.mockRejectedValueOnce(new Error('lost response'));
+    await expect(next.orchestrator.run(job)).resolves.toMatchObject({
+      status: 'reconciliation-required',
+    });
+    expect(next.authority.report).toHaveBeenLastCalledWith(
+      expect.objectContaining({ attemptId: next.attemptId }),
+      expect.objectContaining({
+        worker: 'host',
+        status: 'reconciliation-required',
+        reason: 'publish-unknown',
+      }),
+      expect.anything(),
+      8,
+    );
+    await expect(next.orchestrator.run(job)).rejects.toThrow('already started');
+    expect(next.publisher).toHaveBeenCalledOnce();
+  });
+
   it('executes a non-code job with the real headless turn and reads persisted session, worker and publisher attempts', async () => {
     const f = fixture();
     const result = await f.orchestrator.run(job);
@@ -205,6 +437,85 @@ describe.each(['sqlite', 'duckdb'] as const)('harness on %s', (engine) => {
       'finished',
     ]);
     expect(f.notices.map((n) => n.sequence)).toEqual([1, 2, 3]);
+  });
+
+  it('registers the remote CLI, checks inspected artifacts and records uncertain publication', async () => {
+    const f = fixture();
+    const backend = {
+      start: vi.fn<RemoteSandboxBackend['start']>(async (request) => ({
+        id: 'alloc',
+        scopeId: request.scopeId,
+      })),
+      status: vi.fn<RemoteSandboxBackend['status']>(async () => 'running'),
+      exec: vi.fn<RemoteSandboxBackend['exec']>(async () => ({
+        exitCode: 0,
+        durationMs: 10,
+        stdout: new Uint8Array(),
+        stderr: new Uint8Array(),
+      })),
+      stop: vi.fn<RemoteSandboxBackend['stop']>(async () => {}),
+      openProcess: vi.fn<RemoteSandboxBackend['openProcess']>(),
+      readFile: vi.fn<RemoteSandboxBackend['readFile']>(),
+      writeFile: vi.fn<RemoteSandboxBackend['writeFile']>(),
+    };
+    const log = { kind: 'logs', ref: 'asset:logs' };
+    const collect = vi.fn(async () => [render]);
+    const worker = createConfiguredWorker(
+      {
+        id: 'configured-remote',
+        imageRef: 'approved-cli',
+        executable: 'cli',
+        argv: [],
+        promptMode: 'stdin',
+        workspaceMode: 'read-write',
+        timeoutMs: 5000,
+        maxOutputBytes: 1024,
+      },
+      {
+        backend,
+        authorize: async (input) =>
+          input.job.scope.claimId === scope.claimId &&
+          input.job.scope.actorId === scope.actorId,
+        prepare: async (input, profile) => ({
+          scopeId: remoteScopeId(input),
+          imageRef: profile.imageRef,
+          workspaceRef: 'workspace-ref',
+        }),
+        collect,
+        recordResult: async () => log,
+      },
+    );
+    f.registry.workers.register(worker);
+    const kind = f.registry.kinds.get('render');
+    kind.workers = [worker.id];
+    f.ai.chat.mockResolvedValue({
+      content: JSON.stringify({
+        worker: worker.id,
+        instruction: 'Render remotely',
+      }),
+      finishReason: 'stop',
+    });
+    f.publisher.mockRejectedValueOnce(new Error('lost publication response'));
+    const result = await f.orchestrator.run(job);
+    expect(result.status).toBe('reconciliation-required');
+    expect(backend.exec).toHaveBeenCalledOnce();
+    expect(collect).toHaveBeenCalledBefore(backend.stop);
+    expect(backend.stop).toHaveBeenCalledBefore(f.checker);
+    expect(f.checker).toHaveBeenCalledWith(expect.anything(), [render, log]);
+    expect(f.publisher).toHaveBeenCalledOnce();
+    const outcomes = await f.reader.readOutcomes(result.sessionId);
+    expect(
+      outcomes.map((outcome) => f.reports.get(outcome.payloadRef ?? '')),
+    ).toMatchObject([
+      { worker: worker.id, status: 'completed', artifacts: [render, log] },
+      {
+        worker: 'host',
+        status: 'reconciliation-required',
+        reason: 'publish-unknown',
+      },
+    ]);
+    await expect(f.orchestrator.run(job)).rejects.toThrow('already started');
+    expect(backend.exec).toHaveBeenCalledOnce();
   });
 
   it('returns failed checks to the worker and stops at the configured retry bound', async () => {
