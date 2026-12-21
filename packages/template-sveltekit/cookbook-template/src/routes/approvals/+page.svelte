@@ -152,9 +152,12 @@
     }
     .cookbook-approvals dl {
       display: grid;
-      grid-template-columns: max-content minmax(0, 1fr);
+      grid-template-columns: 6rem minmax(0, 1fr);
       gap: var(--smrt-spacing-xs, 0.25rem) var(--smrt-spacing-md, 1rem);
       margin: 0;
+    }
+    .cookbook-approvals__args {
+      padding: var(--smrt-spacing-sm, 0.75rem);
     }
     .cookbook-approvals dd {
       margin: 0;
@@ -201,6 +204,10 @@
     }
     .cookbook-approvals__card--warn {
       border-color: var(--smrt-color-error);
+    }
+    .cookbook-approvals__args {
+      border-radius: var(--smrt-radius-md);
+      background: var(--smrt-color-surface-container-high);
     }
     .cookbook-approvals dt {
       color: var(--smrt-color-on-surface-variant);
