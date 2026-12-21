@@ -32,6 +32,7 @@ function isAppearanceDensity(
 }
 
 interface Props {
+  /** The localized labels for every control in the picker. */
   labels: AppearancePickerLabels;
   /** Called when the owner changes their appearance. */
   onpick?: () => void;
@@ -127,6 +128,7 @@ const resolved = $derived(theme.state.resolvedScheme);
         <div class="smrt-app-shell-appearance__tile" data-selected={preset === name}>
           <ThemeThumbnail preset={name} colorScheme={resolved} />
           <label class="smrt-app-shell-appearance__name">
+            <!-- raw-primitive-allow: visually hidden native radio inside a custom tile/swatch label; no primitive owns a radio-card control -->
             <input
               class="smrt-app-shell-appearance__sr-only"
               type="radio"
@@ -150,6 +152,7 @@ const resolved = $derived(theme.state.resolvedScheme);
     <div class="smrt-app-shell-appearance__swatches">
       {#if !paletteFixed}
         <label class="smrt-app-shell-appearance__swatch" data-selected={!paletteFixed && onDefault} style:--smrt-app-shell-swatch={defaultColour}>
+          <!-- raw-primitive-allow: visually hidden native radio inside a custom tile/swatch label; no primitive owns a radio-card control -->
           <input
             class="smrt-app-shell-appearance__sr-only"
             type="radio"
@@ -168,6 +171,7 @@ const resolved = $derived(theme.state.resolvedScheme);
       {/if}
       {#each palettes as option (option.value)}
         <label class="smrt-app-shell-appearance__swatch" data-selected={!paletteFixed && paletteSelected === option.value} style:--smrt-app-shell-swatch={swatch(option.value)}>
+          <!-- raw-primitive-allow: visually hidden native radio inside a custom tile/swatch label; no primitive owns a radio-card control -->
           <input
             class="smrt-app-shell-appearance__sr-only"
             type="radio"
