@@ -6,8 +6,8 @@ import { type EnginePrincipal, holds } from '../../engine/principal.ts';
 import {
   defaultRecordSearchField,
   isRecordSearchField,
+  isRecordSearchQuery,
   parseRecordLink,
-  RECORD_SEARCH_QUERY_LENGTH,
   type RecordSearchInput,
   type RecordSearchResult,
 } from '../../engine/record-search-contract.ts';
@@ -29,8 +29,9 @@ export const recordSearchInputSchema = {
   properties: {
     query: {
       type: 'string',
-      maxLength: RECORD_SEARCH_QUERY_LENGTH,
       minLength: 1,
+      description:
+        'A declared choice is matched exactly. Text and integer queries are limited to 400 characters.',
     },
     field: fieldSchema,
     page: {
@@ -169,9 +170,7 @@ export async function runRecordSearch(
     !fieldName(field) ||
     !Object.hasOwn(fields, field) ||
     !isRecordSearchField(fields[field]) ||
-    typeof query !== 'string' ||
-    query.length > RECORD_SEARCH_QUERY_LENGTH ||
-    !query.trim() ||
+    !isRecordSearchQuery(fields[field], query) ||
     typeof page !== 'number' ||
     !Number.isSafeInteger(page) ||
     page < 1 ||

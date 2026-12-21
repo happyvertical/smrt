@@ -114,6 +114,7 @@ export {
   type SeedRolePermissionsResult,
   type SeedSystemRolesOptions,
   SessionCollection,
+  SessionMembershipError,
   TenantCollection,
   TenantGuestGrantCollection,
   TenantHierarchyError,

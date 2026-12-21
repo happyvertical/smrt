@@ -5,10 +5,10 @@ description: "Record comments and mention hooks for SMRT applications"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-21T20:33:21Z"
+  at: "2026-12-06T07:20:15Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:3518712c923918258b48c6a0018d568afbafd6a9470c7d93c2c0ad88743bf3b3"
+source_revision: "sha256:d8e10bb74456cfb9150fa76a411884c57a18e0a2da33c11383a9804cd7feb1ff"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/comments/package.json"
@@ -44,11 +44,14 @@ sources:
 - [smrt-core](/components/smrt-core.md)
 - [smrt-messages](/components/smrt-messages.md)
 - [smrt-tenancy](/components/smrt-tenancy.md)
+- [smrt-ui](/components/smrt-ui.md)
 - [smrt-vitest](/components/smrt-vitest.md)
 
 ## Exports
 
 - `.`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
 - `./participation`

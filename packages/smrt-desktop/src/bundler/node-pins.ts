@@ -94,6 +94,24 @@ const NODE_PINS_DATA: NodePinTable = {
       '5cba0ea928508c65ddadefc0681d2fb6d95f1f3beea4428f04397631140ee8e5',
   },
 };
+const NODE_PIN_BYTES_DATA = {
+  '26.12.1': {
+    'node-v26.12.1-darwin-arm64.tar.gz': 58334853,
+    'node-v26.12.1-darwin-x64.tar.gz': 59800211,
+    'node-v26.12.1-linux-arm64.tar.gz': 62602144,
+    'node-v26.12.1-linux-x64.tar.gz': 62907493,
+    'win-arm64/node.exe': 91382600,
+    'win-x64/node.exe': 105319752,
+  },
+  '26.8.1': {
+    'node-v26.8.1-darwin-arm64.tar.gz': 57813947,
+    'node-v26.8.1-darwin-x64.tar.gz': 59214465,
+    'node-v26.8.1-linux-arm64.tar.gz': 62035643,
+    'node-v26.8.1-linux-x64.tar.gz': 62281031,
+    'win-arm64/node.exe': 90328392,
+    'win-x64/node.exe': 103747400,
+  },
+};
 const NODE_PIN_PROVENANCE_DATA: NodePinProvenanceTable = {
   '26.12.1': {
     verification: 'gpg-verified',
@@ -120,6 +138,19 @@ function freezeTable(table: NodePinTable): NodePinTable {
 }
 
 export const NODE_PINS: NodePinTable = freezeTable(NODE_PINS_DATA);
+
+/** Exact archive length measured only after matching its committed pin. */
+export function lookupPinBytes(
+  version: string,
+  file: string,
+  digest: string,
+): number | undefined {
+  if (!Object.hasOwn(NODE_PIN_BYTES_DATA, version)) return undefined;
+  if (NODE_PINS[version]?.[file] !== digest) return undefined;
+  const sizes: Readonly<Record<string, Readonly<Record<string, number>>>> =
+    NODE_PIN_BYTES_DATA;
+  return sizes[version]?.[file];
+}
 
 function freezeProvenance(
   table: NodePinProvenanceTable,

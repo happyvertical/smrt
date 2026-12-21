@@ -17,6 +17,7 @@ import {
   checkManagedLlamaRuntime,
   createManagedLlamaProvider,
   createOnDemandLlamaProvider,
+  DEFAULT_LLAMA_MODEL_PACK,
 } from './index.js';
 import { withOnDemandStart } from './on-demand.js';
 import { LLAMA_DARWIN_ARM64_RELEASE, QWEN4_MODEL_PACK } from './pins.js';
@@ -46,9 +47,9 @@ const behavior = readFileSync(model, 'utf8');
 const alias = value('--alias');
 const secret = readFileSync(value('--api-key-file'), 'utf8');
 const socket = value('--host');
+if (behavior === 'ignores-stop') process.on('SIGTERM', () => {});
 writeFileSync(model + '.state', JSON.stringify({ pid: process.pid, socket }));
 if (behavior === 'stalled' || behavior === 'ignores-stop') {
-  if (behavior === 'ignores-stop') process.on('SIGTERM', () => {});
   setInterval(() => {}, 1000);
 } else {
   createServer(async (req, res) => {
@@ -191,6 +192,53 @@ describe('pinned managed llama.cpp', () => {
     );
   });
 
+  it.each([
+    'metal',
+    'cuda',
+    'vulkan',
+  ] as const)('keeps the explicitly selected lightweight %s candidate unqualified', async (accelerator) => {
+    const resolveInstalled = vi.fn();
+    const selection = {
+      modelId: DEFAULT_LLAMA_MODEL_PACK.target.id,
+      accelerator,
+    };
+    const options = {
+      ...selection,
+      bank: { resolveInstalled },
+      binaryDirectory: '/does/not/exist',
+    };
+    const provider = createManagedLlamaProvider(options);
+    expect(provider.target).toEqual(DEFAULT_LLAMA_MODEL_PACK.target);
+    expect((await provider.start()).readiness.state).not.toBe('ready');
+    expect(
+      (await createOnDemandLlamaProvider(options).status()).readiness.state,
+    ).not.toBe('ready');
+    expect(
+      await checkManagedLlamaRuntime(options.binaryDirectory, selection),
+    ).not.toBe('ready');
+    await expect(provider.complete(input)).rejects.toThrow('unavailable');
+    expect(resolveInstalled).not.toHaveBeenCalled();
+  });
+
+  it('rejects an unknown persisted model selection without substituting a model', async () => {
+    const resolveInstalled = vi.fn();
+    const options = {
+      modelId: 'unknown-model',
+      bank: { resolveInstalled },
+      binaryDirectory: '/does/not/exist',
+    };
+    expect(() => createManagedLlamaProvider(options)).toThrow(
+      'Unknown managed llama model.',
+    );
+    expect(() => createOnDemandLlamaProvider(options)).toThrow(
+      'Unknown managed llama model.',
+    );
+    expect(
+      await checkManagedLlamaRuntime(options.binaryDirectory, options),
+    ).toBe('runtime-unavailable');
+    expect(resolveInstalled).not.toHaveBeenCalled();
+  });
+
   it('never accesses the bank on unqualified on-demand status or completion', async () => {
     const resolveInstalled = vi.fn();
     const provider = createOnDemandLlamaProvider({
@@ -295,8 +343,26 @@ describe('pinned managed llama.cpp', () => {
 
   it('bounds startup and reaps a worker that ignores graceful stop', async () => {
     const { provider, workerState } = await fixture('ignores-stop', 800);
-    expect((await provider.start()).readiness.state).toBe('failed');
-    const { pid } = await workerState();
+    // Arm the real deadline only after the child has installed its signal
+    // handler, so slow process scheduling cannot prevent that path being tested.
+    const deadline = new AbortController();
+    const timeout = vi
+      .spyOn(AbortSignal, 'timeout')
+      .mockReturnValueOnce(deadline.signal);
+    const starting = provider.start();
+    try {
+      expect(timeout).toHaveBeenCalledExactlyOnceWith(800);
+    } finally {
+      timeout.mockRestore();
+    }
+    const { pid } = await vi.waitFor(workerState, { timeout: 10_000 });
+    expect(() => process.kill(pid, 0)).not.toThrow();
+    const signal = AbortSignal.timeout(800);
+    signal.addEventListener('abort', () => deadline.abort(signal.reason), {
+      once: true,
+    });
+    expect((await starting).readiness.state).toBe('failed');
+    expect(signal.aborted).toBe(true);
     expect(() => process.kill(pid, 0)).toThrow();
   });
 

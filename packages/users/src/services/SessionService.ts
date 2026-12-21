@@ -3,7 +3,12 @@
  * @packageDocumentation
  */
 
-import type { SmrtClassOptions } from '@happyvertical/smrt-core';
+import {
+  isDatabaseTransactionActive,
+  isEmbeddedDatabase,
+  type SmrtClassOptions,
+  withEmbeddedWriteTransaction,
+} from '@happyvertical/smrt-core';
 import { MembershipCollection } from '../collections/MembershipCollection.js';
 import {
   type CreateSessionOptions,
@@ -89,6 +94,8 @@ export interface SessionContext {
   reauthenticatedAt?: Date | null;
   /** When the session ends unless renewed; `loadSessionContext` sets it. */
   expiresAt?: Date;
+  /** The stored sliding idle limit in seconds, or null when none is set. */
+  idleSeconds?: number | null;
   /** True for a session that does not expire (it can still be revoked). */
   neverExpires?: boolean;
 }
@@ -367,6 +374,7 @@ export class SessionService {
         permissionCeiling,
         reauthenticatedAt: current.getReauthenticatedAt(),
         expiresAt: current.expiresAt,
+        idleSeconds: current.getIdleSeconds(),
         neverExpires: current.isNeverExpiring(),
       };
     }
@@ -580,6 +588,38 @@ export class SessionService {
     sessionId: string,
     tenantId: string | null,
   ): Promise<SwitchTenantResult> {
+    if (tenantId === null) return this.switchTenantLocked(sessionId, tenantId);
+    const db = this.sessionCollection.db;
+    const perform = async (tx: typeof db) => {
+      const bound = await SessionService.create({
+        ...this.options,
+        db: tx,
+        _reuseInitializedDb: true,
+        _deferRuntimeInitialization: true,
+      });
+      return bound.switchTenantLocked(sessionId, tenantId);
+    };
+    const result = isDatabaseTransactionActive(db)
+      ? await this.switchTenantLocked(sessionId, tenantId)
+      : await withEmbeddedWriteTransaction(db, isEmbeddedDatabase(db), perform);
+    if (result.switched && result.session) {
+      const membership = await this.membershipCollection.findByUserAndTenant(
+        result.session.userId,
+        tenantId,
+      );
+      if (membership?.isActive()) await this.rememberTenant(membership);
+      // Return a session bound to the original executor, not the completed tx.
+      result.session = await this.sessionCollection.get(
+        result.sessionId as string,
+      );
+    }
+    return result;
+  }
+
+  private async switchTenantLocked(
+    sessionId: string,
+    tenantId: string | null,
+  ): Promise<SwitchTenantResult> {
     const failClosed: SwitchTenantResult = {
       switched: false,
       sessionId: null,
@@ -587,7 +627,7 @@ export class SessionService {
       rotated: false,
     };
 
-    const session = await this.sessionCollection.findValidSession(sessionId);
+    let session = await this.sessionCollection.findValidSession(sessionId);
     if (!session) return failClosed;
 
     // Clearing the tenant context crosses no privilege boundary, so keep the
@@ -603,6 +643,13 @@ export class SessionService {
         rotated: false,
       };
     }
+
+    const locked = await this.sessionCollection.lockMemberships([
+      session.userId,
+    ]);
+    // Removal may have committed while we waited for the membership row.
+    session = await this.sessionCollection.findValidSession(sessionId);
+    if (!session) return failClosed;
 
     // A layered session (#3276) inherits its tenant scope from the session
     // it rides on and may never widen it: a person signed in by PIN on a
@@ -621,7 +668,11 @@ export class SessionService {
       session.userId,
       tenantId,
     );
-    if (!membership?.isActive()) {
+    if (
+      !membership?.id ||
+      !locked.has(membership.id) ||
+      !membership.isActive()
+    ) {
       return failClosed;
     }
 
@@ -642,15 +693,12 @@ export class SessionService {
       }
       const current = await this.sessionCollection.findValidSession(sessionId);
       if (!current) return failClosed;
-      await this.rememberTenant(membership);
       return { switched: true, sessionId, session: current, rotated: false };
     }
 
-    // Rotate FAIL-CLOSED: revoke the old session FIRST, then mint the fresh one.
-    // If the second write fails the caller ends up needing to re-auth (the old
-    // id is already invalid) rather than retaining a still-valid stale-tenant
-    // session — so a captured pre-switch id provably stops validating before we
-    // ever report success.
+    // Revoke the old session before minting the fresh one. The membership
+    // lock and both writes remain in the same transaction. If a write fails,
+    // the original context is retained and no new credential is issued.
     await this.sessionCollection.revokeSession(sessionId);
     // Anything layered on the old id is already invalid; mark it so listings
     // agree (a device switching tenant signs its people out).
@@ -677,7 +725,6 @@ export class SessionService {
       parentSessionId: session.parentSessionId,
     });
 
-    await this.rememberTenant(membership);
     return {
       switched: true,
       sessionId: rotated.id as string,
@@ -708,8 +755,14 @@ export class SessionService {
    */
   private async rememberTenant(membership: Membership): Promise<void> {
     try {
-      membership.lastSelectedAt = new Date();
-      await membership.save();
+      // A concurrent removal may have won after the switch committed. Never
+      // save a stale active Membership just to update this convenience hint.
+      await this.membershipCollection.db.query(
+        'UPDATE memberships SET last_selected_at = ? WHERE id = ? AND status = ?',
+        new Date().toISOString(),
+        membership.id,
+        'active',
+      );
     } catch {
       // The remembered tenant is a convenience hint; ignore write failures.
     }

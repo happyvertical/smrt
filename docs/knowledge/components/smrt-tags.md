@@ -5,10 +5,10 @@ description: "Reusable tagging system with hierarchies, contexts, and multi-lang
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-05T15:48:19Z"
+  at: "2026-12-06T07:20:15Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:8aafbd784cd5ca464be069107247892c21241df81cdfb8c02441538f10ce403c"
+source_revision: "sha256:d3a0527a0ed6b86d4160f105350571565b2b655d6aa91e20443275135a8819cc"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/tags/package.json"
@@ -47,6 +47,8 @@ sources:
 ## Exports
 
 - `.`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
 - `./utils`

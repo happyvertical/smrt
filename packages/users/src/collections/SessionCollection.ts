@@ -3,7 +3,11 @@
  * @packageDocumentation
  */
 
-import { SmrtCollection } from '@happyvertical/smrt-core';
+import {
+  isDatabaseTransactionActive,
+  SmrtCollection,
+  usesPostgresDialect,
+} from '@happyvertical/smrt-core';
 import {
   assertSessionTtl,
   DEFAULT_SESSION_TTL,
@@ -25,7 +29,7 @@ import {
   matchesDeviceEnrollment,
   readDeviceEnrollmentBinding,
 } from '../services/device-enrollment.js';
-import { SessionStatus } from '../types/index.js';
+import { MembershipStatus, SessionStatus } from '../types/index.js';
 
 /**
  * Options for creating a new session
@@ -67,6 +71,13 @@ export async function isSessionlessPrincipalUser(
   );
   const kind = result.rows?.[0]?.principal_kind;
   return kind !== null && kind !== undefined;
+}
+
+/** The requested tenant authority disappeared before a session could be written. */
+export class SessionMembershipError extends Error {
+  constructor() {
+    super('An active membership is required to establish a tenant session.');
+  }
 }
 
 /**
@@ -147,7 +158,7 @@ export class SessionCollection extends SmrtCollection<Session> {
       }
       data[SESSION_DATA_KEYS.neverExpires] = true;
     }
-    const session = await this.create({
+    const session = await this.createUnsaved({
       id: generateSessionId(),
       userId: options.userId,
       tenantId: options.tenantId ?? null,
@@ -162,8 +173,114 @@ export class SessionCollection extends SmrtCollection<Session> {
       deviceEnrollmentBinding: binding ? JSON.stringify(binding) : null,
       parentSessionId: options.parentSessionId ?? null,
     });
-    await session.save();
+    if (!options.tenantId && !options.parentSessionId) {
+      await session.save();
+      return session;
+    }
+
+    const save = async () => {
+      const sessions = await SessionCollection.create({
+        db: session.db,
+        _reuseInitializedDb: true,
+        _deferRuntimeInitialization: true,
+      });
+      await sessions.assertMintMembership(options, binding);
+      await session.save();
+    };
+    if (isDatabaseTransactionActive(this.db)) await save();
+    else await session.withTransaction(save);
     return session;
+  }
+
+  /**
+   * Lock the membership rows that can authorize a user across direct and
+   * inherited tenant contexts. Membership.save/delete must write these same
+   * rows before sweeping sessions. A concurrent embedded writer either waits
+   * or aborts its transaction; neither may commit a stale mint.
+   * The caller MUST hold a transaction through its final session write.
+   */
+  async lockMemberships(userIds: string[]): Promise<Set<string>> {
+    if (!isDatabaseTransactionActive(this.db)) {
+      throw new Error('Session membership locking requires a transaction.');
+    }
+    const ids = [...new Set(userIds)];
+    const predicate = `user_id IN (${ids.map(() => '?').join(', ')})`;
+    const result = await this.db.query(
+      usesPostgresDialect(this.db)
+        ? `SELECT id FROM memberships WHERE ${predicate} ORDER BY id FOR UPDATE`
+        : `UPDATE memberships SET status = status WHERE ${predicate} RETURNING id`,
+      ...ids,
+    );
+    return new Set((result.rows ?? []).map((row) => String(row.id)));
+  }
+
+  private async assertMintMembership(
+    options: CreateSessionOptions,
+    binding?: DeviceEnrollmentBinding,
+  ): Promise<void> {
+    const { userId, tenantId, parentSessionId } = options;
+    const parent = parentSessionId
+      ? await this.findValidSession(parentSessionId)
+      : null;
+    if (parentSessionId && (!parent || parent.isLayered()))
+      throw new SessionMembershipError();
+    if (parent && tenantId && parent.tenantId !== tenantId)
+      throw new SessionMembershipError();
+    // A tenantless parent and child have no tenant membership to lock.
+    if (!tenantId && !parent?.tenantId) return;
+    const locked = await this.lockMemberships(
+      parent ? [userId, parent.userId] : [userId],
+    );
+    const currentParent = parentSessionId
+      ? await this.findValidSession(parentSessionId)
+      : null;
+    if (
+      parent &&
+      (!currentParent ||
+        currentParent.userId !== parent.userId ||
+        currentParent.tenantId !== parent.tenantId)
+    ) {
+      throw new SessionMembershipError();
+    }
+    const { MembershipCollection } = await import('./MembershipCollection.js');
+    const collectionOptions = {
+      db: this.db,
+      _reuseInitializedDb: true,
+      _deferRuntimeInitialization: true,
+    };
+    const memberships = await MembershipCollection.create(collectionOptions);
+    const requireMembership = async (user: string, tenant: string) => {
+      const direct = await memberships.findByUserAndTenant(user, tenant);
+      if (direct) {
+        if (
+          !direct.id ||
+          !locked.has(direct.id) ||
+          direct.status !== MembershipStatus.ACTIVE
+        )
+          throw new SessionMembershipError();
+        return direct.id;
+      }
+      const { PermissionResolver } = await import(
+        '../services/PermissionResolver.js'
+      );
+      const resolver = await PermissionResolver.create(collectionOptions, {
+        ancestorReadPolicy: null,
+      });
+      const { membershipId } = await resolver.resolvePermissions(user, tenant, {
+        membership: null,
+      });
+      if (!membershipId || !locked.has(membershipId))
+        throw new SessionMembershipError();
+      return membershipId;
+    };
+    const effectiveTenant = tenantId ?? parent?.tenantId;
+    if (effectiveTenant) {
+      const id = await requireMembership(userId, effectiveTenant);
+      if (binding && binding.membershipId !== id)
+        throw new SessionMembershipError();
+    }
+    if (parent?.tenantId)
+      await requireMembership(parent.userId, parent.tenantId);
   }
 
   /**

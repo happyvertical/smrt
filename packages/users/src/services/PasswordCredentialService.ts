@@ -59,6 +59,7 @@ import { UsersPasswordCredentialCollection } from '../collections/PasswordCreden
 import {
   isSessionlessPrincipalUser,
   SessionCollection,
+  SessionMembershipError,
 } from '../collections/SessionCollection.js';
 import { UserCollection } from '../collections/UserCollection.js';
 import type { UsersPasswordCredential } from '../models/PasswordCredential.js';
@@ -790,6 +791,8 @@ export class PasswordCredentialService {
           .destroySession(mintedSessionId)
           .catch(() => undefined);
       }
+      if (error instanceof SessionMembershipError)
+        throw new PasswordCredentialError();
       throw error;
     }
   }

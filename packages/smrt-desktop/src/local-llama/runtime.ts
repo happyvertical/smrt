@@ -1,7 +1,7 @@
 import type { ChildProcess } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { tmpdir, totalmem } from 'node:os';
 import { join } from 'node:path';
 import type {
   LocalInferenceAvailability,
@@ -11,7 +11,13 @@ import type {
   LocalTextRequest,
 } from '../local-inference/index.js';
 import type { ModelBank, ModelPackManifest } from '../model-bank/index.js';
-import { LLAMA_DARWIN_ARM64_RELEASE, QWEN4_MODEL_PACK } from './pins.js';
+import {
+  LLAMA_DARWIN_ARM64_RELEASE,
+  LLAMA_LINUX_X64_CUDA_RELEASE,
+  LLAMA_LINUX_X64_VULKAN_RELEASE,
+  llamaModelPack,
+  QWEN4_MODEL_PACK,
+} from './pins.js';
 import {
   type RuntimeRelease,
   supervise,
@@ -22,9 +28,21 @@ import {
   type QualifiedLlamaSettings,
   qualifiedLlamaSettings,
 } from './qualification.js';
+import {
+  type LlamaAccelerator,
+  selectLlamaRuntimeArchive,
+} from './runtime-archives.js';
 import { chat, type LlamaEndpoint, proveReadiness } from './transport.js';
 
-export interface ManagedLlamaOptions {
+export interface ManagedLlamaSelection {
+  /** Existing callers without a model keep their Qwen4 binding. New hosts
+   * use DEFAULT_LLAMA_MODEL_PACK.target.id for the lightweight candidate. */
+  modelId?: string;
+  /** Explicit accelerator choice; legacy managed runtimes use Metal. */
+  accelerator?: 'metal' | LlamaAccelerator;
+}
+
+export interface ManagedLlamaOptions extends ManagedLlamaSelection {
   /** Sidecar-owned model bank with this exact compiled pack registered. */
   bank: Pick<ModelBank, 'resolveInstalled'>;
   /** Trusted, absolute path to the extracted pinned release directory. */
@@ -38,7 +56,7 @@ export interface ManagedLlamaProvider extends LocalTextProvider {
 
 interface RuntimeConfig {
   pack: ModelPackManifest;
-  release: RuntimeRelease;
+  release?: RuntimeRelease;
   qualify: () => QualifiedLlamaSettings | LocalInferenceReason;
   startupMs: number;
 }
@@ -53,12 +71,52 @@ interface Run {
   completing: boolean;
 }
 
-const DEFAULT_CONFIG: RuntimeConfig = {
-  pack: QWEN4_MODEL_PACK,
-  release: LLAMA_DARWIN_ARM64_RELEASE,
-  qualify: qualifiedLlamaSettings,
-  startupMs: 180_000,
-};
+export function configuredLlamaRuntime(
+  selection: ManagedLlamaSelection,
+): RuntimeConfig {
+  const pack = llamaModelPack(selection.modelId ?? QWEN4_MODEL_PACK.target.id);
+  const accelerator = selection.accelerator ?? 'metal';
+  if (accelerator === 'metal') {
+    return {
+      pack,
+      release: LLAMA_DARWIN_ARM64_RELEASE,
+      qualify: () => qualifiedLlamaSettings(pack),
+      startupMs: 180_000,
+    };
+  }
+  const candidate = selectLlamaRuntimeArchive(
+    process.platform,
+    process.arch,
+    accelerator,
+  );
+  const linuxReleases = {
+    cuda: LLAMA_LINUX_X64_CUDA_RELEASE,
+    vulkan: LLAMA_LINUX_X64_VULKAN_RELEASE,
+  };
+  const release =
+    process.platform === 'linux' && process.arch === 'x64'
+      ? linuxReleases[accelerator]
+      : undefined;
+  return {
+    pack,
+    release,
+    startupMs: 180_000,
+    qualify: () => {
+      if (
+        !candidate ||
+        !pack.requirements.platforms?.includes(process.platform) ||
+        !pack.requirements.architectures?.includes(process.arch)
+      )
+        return 'unsupported-platform';
+      if (totalmem() < pack.requirements.minimumMemoryBytes)
+        return 'insufficient-memory';
+      // Linux requires measured GPU/driver identity, memory and offline proof;
+      // Windows additionally needs a qualified private transport. Archive
+      // verification alone cannot qualify either runtime.
+      return 'runtime-unavailable';
+    },
+  };
+}
 
 const UNAVAILABLE = {
   state: 'unavailable',
@@ -69,7 +127,7 @@ const FAILED = {
   reason: 'runtime-unavailable',
 } as const;
 
-// One Metal model allocation per sidecar, even if a host creates two handles.
+// One managed model allocation per sidecar, even if a host creates two handles.
 let activeRuntime: LlamaRuntime | undefined;
 
 export class LlamaRuntime implements ManagedLlamaProvider {
@@ -79,7 +137,7 @@ export class LlamaRuntime implements ManagedLlamaProvider {
 
   constructor(
     private readonly options: ManagedLlamaOptions,
-    private readonly config: RuntimeConfig = DEFAULT_CONFIG,
+    private readonly config: RuntimeConfig = configuredLlamaRuntime(options),
   ) {
     this.target = config.pack.target;
   }
@@ -155,6 +213,7 @@ export class LlamaRuntime implements ManagedLlamaProvider {
     let readiness: LocalInferenceReadiness;
     try {
       const { pack, release } = this.config;
+      if (!release) throw new Error('Local inference runtime is unavailable.');
       const installed = await this.options.bank.resolveInstalled(
         pack.target.id,
         {

@@ -153,7 +153,10 @@ built from `db` takes `masterKeyProvider` for a runtime-held master key.
 - Keys go only through the user resolver (smrt-secrets;
   `SMRT_SECRET_MASTER_KEY` required) and are never returned. Env-variable key
   references are not offered: a tenant could point one at server secrets.
-- Endpoints are the vendors' own plus exact operator-listed base URLs. Register
+- Endpoints are the vendors' own plus exact operator-listed base URLs. A saved
+  preset without its own endpoint uses its preset default for read, test and
+  key retention on save, with non-OpenRouter presets shown as OpenAI-compatible.
+  An explicit endpoint is always checked in preference to the default. Register
   `guardInferenceEndpoints(resolver, urls)` so user and tenant bindings written
   by other paths are re-checked when used.
 - No application scope. A stored key stays only with the endpoint it was saved

@@ -1235,6 +1235,33 @@ describe('cookbook apply refreshes agent docs (#4878)', () => {
 });
 
 describe('source-checkout SDK identity', () => {
+  it.each([
+    undefined,
+    '/selected-checkout',
+  ])('only scaffolds the checkout hook when SMRT_ROOT is selected (%s)', (smrtRoot) => {
+    vi.stubEnv('SMRT_ROOT', smrtRoot);
+    try {
+      const dir = join(work, 'bundled-app');
+      applyCookbook({
+        cookbook: {
+          $schema: 'https://smrt.happyvertical.com/schemas/cookbook/v1.json',
+          version: 1,
+          recipes: [],
+          features: [],
+          policies: [],
+        },
+        packages: [],
+        hostedModels: [],
+        dir,
+        install: false,
+        cliVersion: '0.79.6',
+      });
+      expect(existsSync(join(dir, '.pnpmfile.cjs'))).toBe(Boolean(smrtRoot));
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('bundles the complete authored provider closure independently of generated manifests', () => {
     const bundled = acquireTemplate('bundled:sveltekit');
     try {

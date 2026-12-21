@@ -40,8 +40,10 @@ function listen(
 ): Promise<number> {
   return new Promise((resolve, reject) => {
     const server = createServer(identity, (socket) => {
-      socket.on('data', (data) => received.push(data.toString()));
-      socket.write('hello');
+      socket.on('data', (data) => {
+        received.push(data.toString());
+        socket.write('hello');
+      });
     });
     // A failed bind (no IPv6 loopback, say) rejects instead of hanging.
     server.once('error', reject);

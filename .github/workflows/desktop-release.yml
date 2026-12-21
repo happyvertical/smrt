@@ -143,6 +143,10 @@ jobs:
           - label: windows-x64
             runner: windows-latest
             binary: smrt-desktop-wrapper.exe
+          # Compare the same unit tests on a separate supported Windows image.
+          - label: windows-x64-server-2022
+            runner: windows-2022
+            binary: smrt-desktop-wrapper.exe
           - label: linux-x64
             runner: ubuntu-latest
             binary: smrt-desktop-wrapper
@@ -198,6 +202,59 @@ jobs:
           CARGO_PROFILE_TEST_DEBUG: '0'
         run: cargo test --locked --lib --test native-updater
 
+      - name: Summarize Windows updater test environment
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          '### Windows updater unit-test environment' >> $env:GITHUB_STEP_SUMMARY
+          '' >> $env:GITHUB_STEP_SUMMARY
+          if ($env:ImageOS -match '\A[a-zA-Z0-9_-]+\z') {
+            "- ImageOS: $env:ImageOS" >> $env:GITHUB_STEP_SUMMARY
+          }
+          if ($env:ImageVersion -match '\A[0-9]+(\.[0-9]+)+\z') {
+            "- ImageVersion: $env:ImageVersion" >> $env:GITHUB_STEP_SUMMARY
+          }
+          "- Windows build: $([Environment]::OSVersion.Version)" >> $env:GITHUB_STEP_SUMMARY
+          rustc --version | Where-Object { $_ -match '\Arustc [0-9]+\.[0-9]+\.[0-9]+ \([0-9a-f]+ [0-9-]+\)\z' } |
+            ForEach-Object { "- $_" >> $env:GITHUB_STEP_SUMMARY }
+          cargo --version | Where-Object { $_ -match '\Acargo [0-9]+\.[0-9]+\.[0-9]+ \([0-9a-f]+ [0-9-]+\)\z' } |
+            ForEach-Object { "- $_" >> $env:GITHUB_STEP_SUMMARY }
+
+      - name: Verify Windows and Linux updater admission and lifecycle
+        id: updater-unit-tests
+        if: runner.os != 'macOS'
+        working-directory: packages/smrt-desktop/wrapper
+        run: cargo test --locked --lib
+
+      - name: Report Windows updater unit-test load context
+        if: failure() && runner.os == 'Windows' && steps.updater-unit-tests.conclusion == 'failure'
+        shell: pwsh
+        working-directory: packages/smrt-desktop/wrapper
+        run: |
+          # Report static DLL names only. A cached binary may remain after a compile failure.
+          $testBinary = Get-ChildItem -Path target/debug/deps -File -Filter 'smrt_desktop_wrapper-*.exe' -ErrorAction SilentlyContinue |
+            Where-Object Name -Match '^smrt_desktop_wrapper-[a-f0-9]+\.exe$' |
+            Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          if (-not $testBinary -or -not (Test-Path -LiteralPath $vswhere -PathType Leaf)) {
+            Write-Output 'No wrapper unit-test executable or Visual Studio locator found.'
+            exit 0
+          }
+          $dumpbin = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
+            -find 'VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe' 2>$null | Select-Object -First 1
+          if (-not $dumpbin) {
+            Write-Output 'MSVC dumpbin is unavailable.'
+            exit 0
+          }
+          $imports = & $dumpbin /nologo /dependents $testBinary.FullName 2>$null |
+            ForEach-Object { if ($_.Trim() -match '^[a-zA-Z0-9_.-]+\.dll$') { $_.Trim() } }
+          if ($LASTEXITCODE -ne 0 -or -not $imports) {
+            Write-Output 'No static DLL dependency list was available.'
+            exit 0
+          }
+          Write-Output "Static DLL dependencies of newest wrapper unit-test executable ($($testBinary.Name)):"
+          $imports | Sort-Object -Unique
+
       # No product bundle exists in this repository, so there is no
       # externalBin, no resources and nothing to package: the wrapper is
       # compiled and linked, and `--no-bundle` stops there. A product build
@@ -205,11 +262,12 @@ jobs:
       # release path below. This is a compile/link smoke, not a product build.
       # `--locked` refuses a Cargo.lock that would need to change.
       - name: Build the wrapper without a product (unsigned)
+        if: matrix.runner != 'windows-2022'
         working-directory: packages/smrt-desktop/wrapper
         run: tauri build --no-bundle -- --locked
 
       - name: Upload the unsigned wrapper binary (verification only)
-        if: github.event_name != 'pull_request'
+        if: github.event_name != 'pull_request' && matrix.runner != 'windows-2022'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: desktop-wrapper-unsigned-${{ matrix.label }}
@@ -598,6 +656,7 @@ jobs:
             --write-overlay "$OVERLAY_FILE"
           node -e '
             const o = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
+            process.stdout.write("NODE_SIDECAR=" + o.bundle.externalBin[0].split("/").pop() + "\n");
             process.stdout.write("PRODUCT_NAME=" + o.productName + "\n");
             process.stdout.write("PRODUCT_VERSION=" + o.version + "\n");
           ' "$OVERLAY_FILE" >> "$GITHUB_ENV"
@@ -608,10 +667,11 @@ jobs:
       # the CLI and every platform package) and refuses a lockfile that
       # disagrees with package.json; lifecycle scripts are off. The signing
       # step runs the binary by absolute path from that directory, never from
-      # PATH. (The Linux leg signs nothing and does not need it.)
+      # PATH.
       - name: Install the locked Tauri CLI
-        if: runner.os != 'Linux'
-        run: npm ci --ignore-scripts --no-audit --no-fund --registry https://registry.npmjs.org/ --prefix "$WRAPPER_DIR/signing-tools"
+        run: |
+          cd "$WRAPPER_DIR/signing-tools"
+          npm ci --ignore-scripts --no-audit --no-fund --registry https://registry.npmjs.org/
 
       # SECRET STEP 1 of 3 (macOS): the certificate and its password only.
       # Imports the .p12 into a temporary keychain that the always() step
@@ -663,9 +723,22 @@ jobs:
           chmod -R u+rwX "$app"
           chmod 755 "$app"/Contents/MacOS/*
 
+          # V8 needs JIT under the hardened runtime. Grant it only to the
+          # exact Node executable derived from the verified bundle overlay.
+          node="$app/Contents/MacOS/$NODE_SIDECAR"
+          test -f "$node"
+          file -b "$node" | grep -q 'Mach-O'
+          entitlements="$RUNNER_TEMP/desktop-node-entitlements.plist"
+          cat > "$entitlements" <<'PLIST'
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict><key>com.apple.security.cs.allow-jit</key><true/></dict></plist>
+          PLIST
           sign() {
+            local binary="$1"
+            shift
             codesign --force --timestamp --options runtime \
-              --keychain "$keychain" --sign "$APPLE_SIGNING_IDENTITY" "$1"
+              --keychain "$keychain" --sign "$APPLE_SIGNING_IDENTITY" "$@" "$binary"
           }
           notarize() {
             result="$(xcrun notarytool submit "$1" \
@@ -677,7 +750,11 @@ jobs:
           }
 
           while IFS= read -r -d '' file; do
-            if file -b "$file" | grep -q 'Mach-O'; then sign "$file"; fi
+            if [ "$file" = "$node" ]; then
+              sign "$file" --entitlements "$entitlements"
+            elif file -b "$file" | grep -q 'Mach-O'; then
+              sign "$file"
+            fi
           done < <(find "$app/Contents" -type f -print0)
           sign "$app"
           codesign --verify --deep --strict --verbose=2 "$app"
@@ -703,8 +780,7 @@ jobs:
             -C "$UNSIGNED_DIR" "$PRODUCT_NAME.app"
 
       # Windows and Linux installers are copied, unchanged, to the layout the
-      # leg stager expects. (No platform code-signing certificate exists for
-      # them; the Windows installer carries the updater signature only.)
+      # leg stager expects; both carry an updater signature over those bytes.
       - name: Stage the installer (Windows and Linux)
         if: runner.os != 'macOS'
         env:
@@ -715,12 +791,11 @@ jobs:
           mkdir -p "$SIGNED_DIR/$INSTALLER_DIR"
           cp "$UNSIGNED_DIR"/* "$SIGNED_DIR/$INSTALLER_DIR/"
 
-      # SECRET STEP 3 of 3 (macOS and Windows): the updater signing key and
+      # SECRET STEP 3 of 3: the updater signing key and
       # its password only, read by `tauri signer sign` from the environment.
       # It signs exactly one file and writes `<file>.sig` beside it. Nothing is
       # built or installed here.
       - name: Sign the updater payload
-        if: runner.os != 'Linux'
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
@@ -729,11 +804,13 @@ jobs:
           shopt -s nullglob
           if [ "$RUNNER_OS" = macOS ]; then
             payloads=("$SIGNED_DIR"/macos/*.app.tar.gz)
+          elif [ "$RUNNER_OS" = Linux ]; then
+            payloads=("$SIGNED_DIR"/deb/*.deb)
           else
             payloads=("$SIGNED_DIR"/nsis/*-setup.exe)
           fi
           test "${#payloads[@]}" -eq 1
-          "$GITHUB_WORKSPACE/$WRAPPER_DIR/signing-tools/node_modules/.bin/tauri" signer sign "${payloads[0]}"
+          "$GITHUB_WORKSPACE/$WRAPPER_DIR/signing-tools/node_modules/.bin/tauri" signer sign --app-version "$PRODUCT_VERSION" "${payloads[0]}"
 
       # A build that came out unsigned or un-notarized must not stand as a
       # release. This runs BEFORE the leg is uploaded, so a failure here keeps
@@ -799,6 +876,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: desktop-release
+    concurrency:
+      group: desktop-release-publish-${{ github.repository }}
+      cancel-in-progress: false
     permissions:
       contents: write
     env:
@@ -851,6 +931,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
         run: |
+          node "$WRAPPER_DIR/scripts/release-feed.mjs" guard --repo "$GH_REPO" --tag "$RELEASE_TAG" --candidate .desktop-publish/latest.json
           if ! gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
             gh release create "$RELEASE_TAG" \
               --prerelease \

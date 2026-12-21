@@ -2936,6 +2936,9 @@ checksum = "20dafead71c16a34e1ff357ddefc8afc11e7d51d6d2b9fbd07eaa48e3e540220"
 dependencies = [
  "block2",
  "dispatch2",
+ "glib-sys",
+ "gobject-sys",
+ "gtk-sys",
  "js-sys",
  "libc",
  "log",
@@ -3437,11 +3440,13 @@ checksum = "149309498a5f7334b12ddae0cad8aba81ce785fe91755068867e017cf98fee46"
 
 [[package]]
 name = "smrt-desktop-wrapper"
-version = "0.79.7"
+version = "0.79.8"
 dependencies = [
+ "base64 0.23.1",
  "block2",
  "flate2",
  "getrandom 0.3.4",
+ "heck 0.5.0",
  "libc",
  "objc2",
  "objc2-app-kit",

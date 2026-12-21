@@ -18,7 +18,7 @@
 // anywhere else, no credential is read, and everything lives under --out.
 //
 //   node build-desktop-app.mjs --out <dir outside the checkout> \
-//     [--app generic|tricia] \
+//     [--app generic|cookbook|tricia] \
 //     [--targets aarch64-apple-darwin,x86_64-unknown-linux-gnu] [--measure] \
 //     [--port <n>] [--bridge <file>] [--model-bank-smoke]
 //
@@ -58,6 +58,12 @@ export const APPS = Object.freeze({
     example: 'generic-app',
     source: 'template',
     packageName: 'generic-smrt-app',
+  }),
+  cookbook: Object.freeze({
+    example: 'generic-app',
+    source: 'template',
+    cookbook: 'desktop-smoke.cookbook.json',
+    packageName: '@smrt-app/desktop-smoke',
   }),
   tricia: Object.freeze({
     example: 'tricia',
@@ -518,11 +524,11 @@ function stageModelBankSmoke(app, version) {
 async function instantiateApp(app, root, registryUrl, manifest) {
   const dir = join(root, 'app');
   const example = join(repoRoot, 'packages', 'smrt-desktop', 'examples', app.example);
-  if (app.source === 'template') {
+  if (app.source === 'template' && !app.cookbook) {
     const templateIndex = join(repoRoot, 'packages', 'template-sveltekit', 'index.js');
     const { copyTemplate } = await import(pathToFileURL(templateIndex).href);
     copyTemplate(dir, { name: app.packageName });
-  } else {
+  } else if (app.source === 'app-shell') {
     const shellDir = join(repoRoot, 'packages', 'app-shell');
     for (const rel of listShellFiles(shellDir)) {
       mkdirSync(dirname(join(dir, rel)), { recursive: true });
@@ -694,7 +700,21 @@ async function main() {
     throw new Error('--out must be outside the app checkout');
   }
   const packages = readWorkspacePackages(repoRoot);
-  const manifest = appSpec
+  // The real cookbook command generates the app, including its root route
+  // and locked-version declarations. Its manifest determines the package
+  // closure, so scaffold before publishing the workspace packages.
+  if (appSpec?.cookbook) {
+    run(process.execPath, [
+      join(repoRoot, 'packages', 'cli', 'bin', 'smrt.js'),
+      'cookbook', 'apply',
+      join(repoRoot, 'packages', 'smrt-desktop', 'examples', appSpec.example, appSpec.cookbook),
+      join(root, 'app'),
+      '--no-install', '--no-registry', '--manifests', join(repoRoot, 'packages'),
+    ]);
+  }
+  const manifest = appSpec?.cookbook
+    ? JSON.parse(readFileSync(join(root, 'app', 'package.json'), 'utf8'))
+    : appSpec
     ? appRootManifest(appSpec, packages)
     : builtAppManifest(JSON.parse(readFileSync(join(options.app, 'package.json'), 'utf8')), packages);
   const modelBankVersion = options.modelBankSmoke
@@ -718,7 +738,9 @@ async function main() {
     // build is adapter-node's (`smrt app build` for the template, the same
     // Vite build for the shell).
     run('pnpm', ['install', '--ignore-scripts'], { cwd: app });
-    if (appSpec?.source === 'template') {
+    if (appSpec?.cookbook) {
+      run('pnpm', ['run', 'build'], { cwd: app });
+    } else if (appSpec?.source === 'template') {
       run('pnpm', ['exec', 'smrt', 'app', 'build'], { cwd: app });
     } else if (appSpec) {
       run('pnpm', ['exec', 'svelte-kit', 'sync'], { cwd: app });

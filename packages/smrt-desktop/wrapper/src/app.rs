@@ -27,14 +27,14 @@ use crate::process::{
 };
 use crate::signals::{block_termination_signals, wait_for_termination_signal};
 use crate::supervisor::{emergency_kill, Phase, Supervisor, SupervisorConfig, SupervisorParams};
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 use crate::updater;
 
 pub(crate) const MAIN_WINDOW: &str = "main";
 const CLOUD_WINDOW: &str = "cloud";
 const TRAY_OPEN: &str = "smrt-desktop:show-window";
 const TRAY_RETRY: &str = "smrt-desktop:restart-companion";
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 const TRAY_UPDATE: &str = "smrt-desktop:check-for-updates";
 const TRAY_QUIT: &str = "smrt-desktop:quit";
 const LOG_FILE: &str = "supervisor.log";
@@ -243,7 +243,7 @@ struct TrayUi {
     tray: TrayIcon<Wry>,
     status: MenuItem<Wry>,
     retry: MenuItem<Wry>,
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     update: Option<MenuItem<Wry>>,
 }
 
@@ -259,11 +259,11 @@ pub(crate) struct Wrapper {
 pub(crate) enum Lifecycle {
     #[default]
     Running,
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     CheckingForUpdate,
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     InstallingUpdate,
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     RepairRequired,
     Quitting,
 }
@@ -272,7 +272,7 @@ impl Lifecycle {
     fn start_quit(&mut self) -> bool {
         match self {
             Self::Quitting => return false,
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
             Self::InstallingUpdate => return false,
             _ => {}
         }
@@ -280,7 +280,7 @@ impl Lifecycle {
         true
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     fn transition(&mut self, from: Self, to: Self) -> bool {
         if *self != from {
             return false;
@@ -311,17 +311,17 @@ impl Wrapper {
         locked(&self.lifecycle).start_quit()
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     pub(crate) fn lifecycle(&self) -> Lifecycle {
         *locked(&self.lifecycle)
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     pub(crate) fn transition(&self, from: Lifecycle, to: Lifecycle) -> bool {
         locked(&self.lifecycle).transition(from, to)
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     fn record_restore_failure(&self, error: &tauri_plugin_updater::Error) -> bool {
         if !matches!(
             error,
@@ -338,7 +338,7 @@ impl Wrapper {
 enum TrayAction {
     ShowWindow,
     RestartCompanion,
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     CheckForUpdates,
     Quit,
 }
@@ -348,7 +348,7 @@ impl TrayAction {
         match id {
             TRAY_OPEN => Some(Self::ShowWindow),
             TRAY_RETRY => Some(Self::RestartCompanion),
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
             TRAY_UPDATE => Some(Self::CheckForUpdates),
             TRAY_QUIT => Some(Self::Quit),
             _ => None,
@@ -574,7 +574,7 @@ fn publish(app: &AppHandle, status: String, retryable: bool, ready_url: Option<S
             let _ = ui.status.set_text(&status);
             let _ = ui.retry.set_enabled(retryable);
             let _ = ui.tray.set_tooltip(Some(&status));
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
             if wrapper.lifecycle() == Lifecycle::RepairRequired {
                 if let Some(update) = &ui.update {
                     let _ = update.set_enabled(false);
@@ -661,7 +661,7 @@ fn build_tray(app: &AppHandle, cloud_mode: bool) -> tauri::Result<TrayUi> {
     let quit = MenuItem::with_id(app, TRAY_QUIT, "Quit", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(app, &[&status, &open, &retry, &separator])?;
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     let update = if updater::configured(app) {
         let item = MenuItem::with_id(app, TRAY_UPDATE, "Check for Updates…", true, None::<&str>)?;
         menu.append(&item)?;
@@ -686,7 +686,7 @@ fn build_tray(app: &AppHandle, cloud_mode: bool) -> tauri::Result<TrayUi> {
                         }
                     }
                 }
-                #[cfg(target_os = "macos")]
+                #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
                 Some(TrayAction::CheckForUpdates) => updater::check(app),
                 Some(TrayAction::Quit) => begin_quit(app),
                 None => {}
@@ -697,7 +697,7 @@ fn build_tray(app: &AppHandle, cloud_mode: bool) -> tauri::Result<TrayUi> {
         tray,
         status,
         retry,
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
         update,
     })
 }
@@ -729,7 +729,7 @@ fn stop_supervisor(app: &AppHandle) {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 pub(crate) fn install_update(
     app: &AppHandle,
     update: updater::VerifiedUpdate,
@@ -745,16 +745,25 @@ pub(crate) fn install_update(
         }
     }
 
-    match update.install() {
+    let failure = match update.install() {
         Ok(()) => return Ok(()),
         Err(error) if wrapper.record_restore_failure(&error) => {
             publish(app, "Reinstall required".into(), false, None);
+            #[cfg(target_os = "linux")]
+            return Err("The package installation failed. Quit and repair or reinstall the app with your system package manager.");
+            #[cfg(not(target_os = "linux"))]
             return Err(
                 "The previous app could not be restored. Quit and manually reinstall the app.",
             );
         }
-        Err(_) => {}
-    }
+        #[cfg(target_os = "linux")]
+        Err(tauri_plugin_updater::Error::Io(error))
+            if error.kind() == io::ErrorKind::PermissionDenied =>
+        {
+            "The update was not authorized. Try again or use your system package manager."
+        }
+        Err(_) => "The update could not be installed. You can try again later.",
+    };
 
     if let Some(previous) = supervisor {
         match previous.restart_stopped() {
@@ -765,7 +774,7 @@ pub(crate) fn install_update(
             }
         }
     }
-    Err("The update could not be installed. You can try again later.")
+    Err(failure)
 }
 
 fn build_local_window(
@@ -1077,7 +1086,7 @@ pub fn run() {
     builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
         show_product_window(app);
     }));
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     if let Some(updater) = updater::native_plugin(context.config()) {
         builder = builder.plugin(updater);
     }
@@ -1358,7 +1367,7 @@ mod tests {
         assert!(!wrapper.start_quit());
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     #[test]
     fn tray_update_is_a_distinct_native_action() {
         assert_eq!(
@@ -1368,7 +1377,7 @@ mod tests {
         assert_eq!(TrayAction::from_menu_id("plugin:updater|check"), None);
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     #[test]
     fn cancel_or_check_failure_allows_another_check_and_quit_cancels_install() {
         use Lifecycle::*;
@@ -1383,7 +1392,7 @@ mod tests {
         assert_eq!(wrapper.lifecycle(), Quitting);
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     #[test]
     fn an_admitted_install_owns_shutdown_and_failure_reenables_quit() {
         use Lifecycle::*;
@@ -1398,7 +1407,7 @@ mod tests {
         assert!(wrapper.start_quit());
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     #[test]
     fn failed_bundle_restore_blocks_further_updates_and_allows_quit_without_a_companion() {
         use Lifecycle::*;

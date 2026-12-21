@@ -180,6 +180,66 @@ it('routes both named Help calls exclusively to the selected ready managed provi
   expect(managedComplete).toHaveBeenCalledTimes(2);
 });
 
+it('reads the reinstalled profile model and requires explicit selection of a ready alternative', async () => {
+  vi.stubEnv('OPENAI_API_KEY', 'configured-test-key');
+  const egress = vi.fn(() => Promise.reject(new Error('network forbidden')));
+  vi.stubGlobal('fetch', egress);
+  await expect((await post({ question })).json()).resolves.toMatchObject({
+    status: 'answer',
+  });
+  expect(complete).toHaveBeenCalledOnce();
+
+  const edited = {
+    id: 'qwen3.5-4b-q4-k-m',
+    label: 'Qwen3.5',
+    kind: 'managed',
+  } as const;
+  const localStatus = vi
+    .fn<() => Promise<LocalInferenceAvailability>>()
+    .mockResolvedValue({ target: edited, readiness: { state: 'ready' } });
+  const localComplete = vi
+    .fn<(input: LocalTextRequest) => Promise<{ text: string }>>()
+    .mockResolvedValue({ text: '[1]' });
+  const provider = {
+    target: edited,
+    status: localStatus,
+    complete: localComplete,
+  };
+
+  uninstall();
+  uninstall = installLocalHelpProvider(provider);
+  expect(await (await getTargets()).json()).toMatchObject({
+    defaultTargetId: edited.id,
+  });
+  expect(await (await post({ question })).json()).toMatchObject({
+    status: 'answer',
+  });
+  expect(localComplete).toHaveBeenCalledOnce();
+  expect(complete).toHaveBeenCalledOnce();
+
+  localStatus.mockResolvedValue({
+    target: edited,
+    readiness: { state: 'unavailable', reason: 'runtime-unavailable' },
+  });
+  expect(await (await post({ question })).json()).toMatchObject({
+    status: 'unavailable',
+  });
+  uninstall();
+  uninstall = installLocalHelpProviders([
+    provider,
+    { target, status, complete },
+  ]);
+  expect(await (await post({ question })).json()).toMatchObject({
+    status: 'unavailable',
+  });
+  expect(
+    await (await post({ question, targetId: target.id })).json(),
+  ).toMatchObject({ status: 'answer' });
+  expect(localComplete).toHaveBeenCalledOnce();
+  expect(complete).toHaveBeenCalledTimes(2);
+  expect(egress).not.toHaveBeenCalled();
+});
+
 it('lists static, owner-only choices and refuses blocked or unknown choices without fallback', async () => {
   const { managedStatus, managedComplete } = installTwoTargets(true);
   const catalog = {

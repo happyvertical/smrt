@@ -240,6 +240,95 @@ describe('ProjectQuestionList', () => {
   });
 });
 
+describe.each([
+  ProjectQuestionList,
+  ProjectWaitingList,
+])('Question paging', (List) => {
+  it('accounts for reassigning a card out of the owner filter', async () => {
+    const currentOwner = { type: 'user' as const, id: 'u1' };
+    const first = question('a', { owner: currentOwner });
+    const second = question('b', { owner: currentOwner });
+    const third = question('c', { owner: currentOwner });
+    const client = fakeClient([first, second]);
+    client.list.mockResolvedValueOnce({ items: [first, second], total: 3 });
+    client.list.mockResolvedValueOnce({ items: [third], total: 2 });
+    render(List, {
+      props: {
+        host: hostOf(client, {
+          owners: [{ type: 'user', id: 'u2', label: 'Sam' }],
+        }),
+        owner: currentOwner,
+        pageSize: 2,
+      },
+    });
+    await screen.findByText('Prompt a');
+    if (List === ProjectWaitingList) {
+      await userEvent.click(
+        screen.getAllByRole('button', { name: 'Show details' })[0],
+      );
+    }
+    await userEvent.selectOptions(
+      screen.getAllByLabelText('Assign to')[0],
+      'user:u2',
+    );
+    await userEvent.click(screen.getAllByRole('button', { name: 'Assign' })[0]);
+    await userEvent.click(button('Load more'));
+    expect(client.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({ offset: 1 }),
+    );
+    await screen.findByText('Prompt c');
+  });
+
+  it.each([
+    'answer first',
+    'page first',
+  ] as const)('retries an in-flight next page when %s resolves', async (order) => {
+    const first = question('a');
+    const second = question('b');
+    const third = question('c');
+    const fourth = question('d');
+    const client = fakeClient([first, second]);
+    const stale = Promise.withResolvers<{
+      items: ProjectQuestionRecord[];
+      total: number;
+    }>();
+    const answer = Promise.withResolvers<{
+      question: ReturnType<typeof answeredCopy>;
+      replay: boolean;
+    }>();
+    if (order === 'page first')
+      client.answer.mockReturnValueOnce(answer.promise);
+    client.list.mockResolvedValueOnce({ items: [first, second], total: 4 });
+    client.list.mockReturnValueOnce(stale.promise);
+    client.list.mockResolvedValueOnce({ items: [third], total: 3 });
+    render(List, { props: { host: hostOf(client), pageSize: 2 } });
+    await screen.findByText('Prompt a');
+    await userEvent.click(button('Load more'));
+    expect(client.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({ offset: 2 }),
+    );
+    if (List === ProjectQuestionList) {
+      await userEvent.click(screen.getByLabelText(/Do a/));
+      await userEvent.click(
+        screen.getAllByRole('button', { name: 'Save answer' })[0],
+      );
+    } else {
+      await userEvent.click(button('Accept: Do a'));
+    }
+    stale.resolve({ items: [fourth], total: 3 });
+    if (order === 'page first') {
+      await stale.promise;
+      expect(screen.queryByText('Prompt d')).toBeNull();
+      answer.resolve({ question: answeredCopy(first), replay: false });
+    }
+    await screen.findByText('Prompt c');
+    expect(client.list).toHaveBeenLastCalledWith(
+      expect.objectContaining({ offset: 1 }),
+    );
+    expect(screen.queryByText('Prompt d')).toBeNull();
+  });
+});
+
 describe('ProjectQuestionCard', () => {
   it('maps each control to one client operation', async () => {
     const record = question('a', { waiting: null });

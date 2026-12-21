@@ -205,6 +205,7 @@ Status legend:
 | Package | Status | Purpose |
 | --- | --- | --- |
 | [`smrt-agents`](./packages/agents/README.md) | Stable | Agent lifecycle, discovery, dispatch, and scheduling. |
+| [`smrt-harness`](./packages/harness/README.md) | Preview | Scoped job orchestration, a headless foreman, CLI workers, validation and publication. |
 | [`smrt-jobs`](./packages/jobs/README.md) | Stable | Durable background jobs, task runners, and schedules. |
 | [`smrt-users`](./packages/users/README.md) | Stable | Users, tenants, sessions, RBAC, permissions, and RLS. |
 | [`smrt-profiles`](./packages/profiles/README.md) | Stable | Identity profiles, authentication bindings, and relationships. |

@@ -2807,7 +2807,13 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     const projected: Record<string, unknown> = {};
 
     for (const fieldName of outputFields) {
-      projected[fieldName] = formattedData[fieldName];
+      // The SQL projection aliases each column to its declared field name.
+      // Keep literal text before the legacy date-name heuristic can coerce it.
+      projected[fieldName] =
+        fields[fieldName]?.type?.toLowerCase() === 'text' &&
+        typeof row[fieldName] === 'string'
+          ? row[fieldName]
+          : formattedData[fieldName];
     }
 
     return projected;

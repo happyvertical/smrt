@@ -79,6 +79,7 @@ export function shellToolName(name: string): string {
 export function claudeParser(
   outputSchema?: Record<string, unknown>,
   protection = true,
+  worktree = false,
 ) {
   let streamed = false;
   const resultIds = new Set<string>();
@@ -133,7 +134,17 @@ export function claudeParser(
             out.push({ type: 'result_channel', name: 'StructuredOutput' });
             continue;
           }
-          if (!name.startsWith(CLAUDE_PREFIX) && !protection) {
+          if (
+            worktree &&
+            ['Bash', 'Read', 'Write', 'Edit', 'Glob', 'Grep'].includes(name)
+          ) {
+            resultIds.add(str(b.id));
+            out.push({
+              type: 'forbidden',
+              what: name,
+              kind: 'confined_builtin',
+            });
+          } else if (!name.startsWith(CLAUDE_PREFIX) && !protection) {
             resultIds.add(str(b.id));
             out.push({ type: 'forbidden', what: name, kind: 'native_builtin' });
           } else if (!name.startsWith(CLAUDE_PREFIX))
@@ -214,8 +225,13 @@ const CODEX_ALLOWED_ITEMS: ReadonlySet<string> = new Set([
 
 /** Codex `exec --json`: whole items, no text deltas. */
 export function codexParser(
-  options: { confinedBuiltins?: boolean; nativeTools?: boolean } = {},
+  options: {
+    confinedBuiltins?: boolean;
+    nativeTools?: boolean;
+    trackConfinedStarts?: boolean;
+  } = {},
 ) {
+  const startedConfined = new Set<string>();
   return (line: string): AgentEvent[] => {
     const e = parse(line);
     if (!e) return [];
@@ -250,16 +266,20 @@ export function codexParser(
     if (
       options.confinedBuiltins &&
       ['file_change', 'command_execution'].includes(kind)
-    )
-      return type === 'item.completed'
-        ? [
-            {
-              type: 'forbidden',
-              what: kind === 'file_change' ? 'apply_patch' : 'exec_command',
-              kind: 'confined_builtin',
-            },
-          ]
-        : [];
+    ) {
+      const id = str(item.id);
+      if (type === 'item.started') {
+        if (!options.trackConfinedStarts) return [];
+        if (id) startedConfined.add(id);
+      } else if (startedConfined.delete(id)) return [];
+      return [
+        {
+          type: 'forbidden',
+          what: kind === 'file_change' ? 'apply_patch' : 'exec_command',
+          kind: 'confined_builtin',
+        },
+      ];
+    }
     if (options.nativeTools && !CODEX_ALLOWED_ITEMS.has(kind))
       return type === 'item.completed'
         ? [

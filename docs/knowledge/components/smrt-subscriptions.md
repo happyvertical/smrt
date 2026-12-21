@@ -5,10 +5,10 @@ description: "Tenant subscriptions, entitlement resolution, usage thresholds, an
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-17T21:17:44Z"
+  at: "2026-12-16T10:20:26Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:48d3599db9578e435280b3dd42751090babf37fc1f9fc84da681314f14dc5579"
+source_revision: "sha256:7fe2bec2480326e725716a8ac5ecb83dc1c5983d93e63eefceaf51aeadfd79a1"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/subscriptions/package.json"
@@ -42,11 +42,14 @@ sources:
 
 ## SDK dependencies
 
+- `@happyvertical/accounting`
 - `@happyvertical/sql`
 
 ## Exports
 
 - `.`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
 - `./svelte`

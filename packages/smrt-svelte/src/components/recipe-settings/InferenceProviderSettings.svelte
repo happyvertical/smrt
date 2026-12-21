@@ -18,14 +18,19 @@ import OperationTools from './OperationTools.svelte';
 import type { InferenceProviderHost } from './types.js';
 
 export interface Props {
-  /** Absent: the panel draws nothing. */
+  /** Absent: the panel draws nothing. Replace on principal/context changes. */
   host?: InferenceProviderHost;
 }
 
 const { host }: Props = $props();
 const { t } = useI18n();
 
-let view = $state.raw<InferenceSettingsView | null>(null);
+let loaded = $state.raw<{
+  host: InferenceProviderHost;
+  view: InferenceSettingsView;
+} | null>(null);
+const view = $derived(loaded?.host === host ? (loaded?.view ?? null) : null);
+let hostRevision = 0;
 let failure = $state<string | null>(null);
 let busy = $state(false);
 let tested = $state.raw<Record<string, InferenceProviderTestResult>>({});
@@ -50,32 +55,51 @@ async function run(
   name: InferenceSettingsOperationName,
   input?: Record<string, unknown>,
 ) {
-  if (!host || busy) return;
+  const activeHost = host;
+  if (!activeHost || busy) return;
+  const revision = hostRevision;
+  const isCurrent = () => activeHost === host && revision === hostRevision;
   busy = true;
   failure = null;
+  if (name === 'get') {
+    loaded = null;
+    tested = {};
+  }
   try {
-    const result = await host.call(name, input);
+    const result = await activeHost.call(name, input);
+    if (!isCurrent()) return;
     if (name === 'testMine' || name === 'testTenant') {
       tested = {
         ...tested,
         [name]: result as unknown as InferenceProviderTestResult,
       };
     } else {
-      view = result as unknown as InferenceSettingsView;
+      loaded = {
+        host: activeHost,
+        view: result as unknown as InferenceSettingsView,
+      };
       if (name !== 'get') {
         tested = {};
-        host.onchange?.(name, result);
+        activeHost.onchange?.(name, result);
       }
     }
   } catch (error) {
-    failure = t(failureMessage(error));
+    if (isCurrent()) failure = t(failureMessage(error));
   } finally {
-    busy = false;
+    if (isCurrent()) busy = false;
   }
 }
 
 $effect(() => {
-  if (host) untrack(() => run('get'));
+  const currentHost = host;
+  untrack(() => {
+    hostRevision++;
+    loaded = null;
+    tested = {};
+    failure = null;
+    busy = false;
+    if (currentHost) void run('get');
+  });
 });
 </script>
 
@@ -96,22 +120,22 @@ $effect(() => {
     {/if}
     {#if view}
       {#each LEVELS as level (level.key)}
-        {#if allowed(`set${level.suffix}`)}
-          <InferenceProviderForm
-            heading={t(level.heading)}
-            providers={view.providers}
-            current={view[level.key]}
-            {busy}
-            tested={tested[`test${level.suffix}`] ?? null}
-            onsave={(input) => run(`set${level.suffix}`, input)}
-            ontest={allowed(`test${level.suffix}`)
-              ? () => run(`test${level.suffix}`)
-              : undefined}
-            onremove={allowed(`remove${level.suffix}`)
-              ? () => run(`remove${level.suffix}`)
-              : undefined}
-          />
-        {/if}
+        <InferenceProviderForm
+          heading={t(level.heading)}
+          providers={view.providers}
+          current={view[level.key]}
+          {busy}
+          tested={tested[`test${level.suffix}`] ?? null}
+          onsave={allowed(`set${level.suffix}`)
+            ? (input) => run(`set${level.suffix}`, input)
+            : undefined}
+          ontest={allowed(`test${level.suffix}`)
+            ? () => run(`test${level.suffix}`)
+            : undefined}
+          onremove={allowed(`remove${level.suffix}`)
+            ? () => run(`remove${level.suffix}`)
+            : undefined}
+        />
       {/each}
     {:else if !failure}
       <p>{t(M['ui.recipe_settings.loading'])}</p>

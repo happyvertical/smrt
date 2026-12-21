@@ -36,7 +36,14 @@
  */
 
 import { createLogger } from '@happyvertical/logger';
-import type { SmrtClassOptions } from '@happyvertical/smrt-core';
+import {
+  isDatabaseTransactionActive,
+  isEmbeddedDatabase,
+  isPostgresDatabase,
+  type SmrtClassOptions,
+  withEmbeddedWriteTransaction,
+} from '@happyvertical/smrt-core';
+import type { DatabaseInterface } from '@happyvertical/sql';
 import { AccessRequestCollection } from '../collections/AccessRequestCollection.js';
 import { MembershipCollection } from '../collections/MembershipCollection.js';
 import { RoleCollection } from '../collections/RoleCollection.js';
@@ -282,6 +289,19 @@ export interface GraduateAccessRequestOptions
   allowFromRequested?: boolean;
   /** Operator note stored on the request. */
   note?: string | null;
+  /** Stable host operation identifier scoped to this request. Reuse it on retry. */
+  idempotencyKey?: string;
+  /**
+   * Record host-owned state in the graduation transaction. Requires an
+   * idempotency key. Use only the supplied executor for database writes; do
+   * not send email or perform other irreversible side effects in this hook.
+   * The hook runs only for a fresh graduation and its errors roll back all
+   * graduation writes. Models and executor must not escape the hook.
+   */
+  onGraduate?: (
+    result: GraduateAccessRequestResult,
+    db: DatabaseInterface,
+  ) => void | Promise<void>;
 }
 
 /**
@@ -308,7 +328,9 @@ export type AccessRequestErrorCode =
   | 'NOT_FOUND'
   | 'INVALID_TRANSITION'
   | 'TENANT_NOT_FOUND'
-  | 'ROLE_NOT_FOUND';
+  | 'ROLE_NOT_FOUND'
+  | 'INVALID_IDEMPOTENCY_KEY'
+  | 'GRADUATION_CONFLICT';
 
 /**
  * Error thrown for access-request domain failures the caller is expected to
@@ -639,6 +661,11 @@ export class AccessRequestService {
    * otherwise (reusing {@link UserCollection}). Idempotent: a second call on an
    * already-`GRADUATED` request returns the same user (and an existing
    * membership for the requested tenant, if any) without re-creating anything.
+   * For keyed graduations, the persisted receipt returns the original tenant
+   * and membership even if subsequent tenant options are omitted or changed.
+   * If the membership moves before readback, the committed receipt remains
+   * available for reconciliation and the call fails with `GRADUATION_CONFLICT`.
+   * Use a root database executor for keyed graduation.
    *
    * Requires `access-requests:manage`.
    *
@@ -655,8 +682,122 @@ export class AccessRequestService {
       accessRequestId: id,
     });
 
+    const { idempotencyKey, onGraduate } = options;
+    if (
+      (idempotencyKey !== undefined &&
+        (typeof idempotencyKey !== 'string' ||
+          !/^[\x21-\x7e](?:[\x20-\x7e]{0,198}[\x21-\x7e])?$/u.test(
+            idempotencyKey,
+          ))) ||
+      (onGraduate && idempotencyKey === undefined)
+    ) {
+      throw new AccessRequestError(
+        'Graduation keys must be 1–200 printable ASCII characters without surrounding whitespace; onGraduate requires a key.',
+        'INVALID_IDEMPOTENCY_KEY',
+      );
+    }
+
+    const db = this.#requests.db as DatabaseInterface;
+    // The keyed API owns commit, so a successful result is durable and the
+    // event cannot run ahead of a caller's later rollback.
+    if (idempotencyKey !== undefined && isDatabaseTransactionActive(db)) {
+      throw new AccessRequestError(
+        'Keyed graduation requires a root database executor.',
+        'GRADUATION_CONFLICT',
+      );
+    }
+    const postgres = isPostgresDatabase(db);
+    const { result, fresh } = await withEmbeddedWriteTransaction(
+      db,
+      isEmbeddedDatabase(db),
+      async (tx) => {
+        // Serialize competing graduation attempts before they read status or
+        // create authority. The embedded queue/transaction serializes local
+        // adapters; PostgreSQL needs an explicit row lock.
+        if (postgres) {
+          await tx.query(
+            'SELECT id FROM access_requests WHERE id = ? FOR UPDATE',
+            id,
+          );
+        }
+        const bound = await AccessRequestService.create({
+          ...this.#options,
+          db: tx,
+        });
+        const outcome = await bound.#graduate(id, options);
+        if (outcome.fresh && onGraduate) await onGraduate(outcome.result, tx);
+        return outcome;
+      },
+      idempotencyKey === undefined,
+    );
+
+    // Rehydrate on the service's original executor so returned models are
+    // usable after the transaction handle closes.
+    const accessRequest = await this.#load(id);
+    const user = await this.#users.get(result.user.id as string);
+    const tenant = result.tenant
+      ? await this.#tenants.get(result.tenant.id as string)
+      : null;
+    const membership = result.membership
+      ? await this.#memberships.get(result.membership.id as string)
+      : null;
+    if (
+      !user ||
+      (result.tenant && !tenant) ||
+      (result.membership && !membership) ||
+      (result.accessRequest.graduationReceipt !== null &&
+        membership &&
+        (membership.userId !== user.id || membership.tenantId !== tenant?.id))
+    ) {
+      throw new AccessRequestError(
+        'Graduation result is no longer available.',
+        'GRADUATION_CONFLICT',
+      );
+    }
+    const committed = {
+      accessRequest,
+      user,
+      tenant: tenant ?? undefined,
+      membership: membership ?? undefined,
+      created: result.created,
+    };
+    if (fresh) {
+      await this.#emit({
+        type: 'access-request.graduated',
+        accessRequest,
+        at: new Date(),
+        by: options.by,
+        user,
+        membership: committed.membership,
+        tenant: committed.tenant,
+      });
+    }
+    return committed;
+  }
+
+  /** Graduate using collections bound to the same transaction. */
+  async #graduate(
+    id: string,
+    options: GraduateAccessRequestOptions,
+  ): Promise<{ result: GraduateAccessRequestResult; fresh: boolean }> {
     const request = await this.#load(id);
     const tenantOption = options.tenant ?? 'none';
+
+    if (request.status === AccessRequestStatus.GRADUATED) {
+      if (request.graduationReceipt !== null) {
+        return {
+          result: await this.#replayGraduation(request, options.idempotencyKey),
+          fresh: false,
+        };
+      }
+      // Existing unkeyed graduations cannot be claimed by a new host operation.
+      if (options.idempotencyKey !== undefined) {
+        throw new AccessRequestError(
+          'Request already graduated without this key.',
+          'GRADUATION_CONFLICT',
+        );
+      }
+    }
 
     // Idempotent re-graduation: return the same user (and existing membership
     // for the requested tenant, if resolvable) without mutating anything.
@@ -671,10 +812,13 @@ export class AccessRequestService {
           tenantOption,
         );
         return {
-          user: existingUser,
-          membership: membership ?? undefined,
-          accessRequest: request,
-          created: false,
+          result: {
+            user: existingUser,
+            membership: membership ?? undefined,
+            accessRequest: request,
+            created: false,
+          },
+          fresh: false,
         };
       }
       // resultingUserId is stale/missing — fall through and re-link by email.
@@ -743,22 +887,65 @@ export class AccessRequestService {
     // Mark graduated.
     request.status = AccessRequestStatus.GRADUATED;
     request.resultingUserId = user.id as string;
+    if (options.idempotencyKey !== undefined) {
+      request.setGraduationReceipt({
+        key: options.idempotencyKey,
+        tenantId: tenant?.id ?? null,
+        membershipId: membership?.id ?? null,
+      });
+    }
     request.decidedAt = new Date();
     if (options.by) request.decidedBy = options.by;
     if (options.note != null) request.note = options.note;
     await request.save();
 
-    await this.#emit({
-      type: 'access-request.graduated',
-      accessRequest: request,
-      at: new Date(),
-      by: options.by,
-      user,
-      membership,
-      tenant,
-    });
+    return {
+      result: { user, membership, tenant, accessRequest: request, created },
+      fresh: true,
+    };
+  }
 
-    return { user, membership, tenant, accessRequest: request, created };
+  /** Resolve the original keyed result without reapplying graduation options. */
+  async #replayGraduation(
+    request: AccessRequest,
+    key?: string,
+  ): Promise<GraduateAccessRequestResult> {
+    const receipt = request.getGraduationReceipt();
+    if (!receipt || (key !== undefined && receipt.key !== key)) {
+      throw new AccessRequestError(
+        'Graduation receipt does not match this operation.',
+        'GRADUATION_CONFLICT',
+      );
+    }
+    const user = request.resultingUserId
+      ? await this.#users.get(request.resultingUserId)
+      : null;
+    const tenant = receipt.tenantId
+      ? await this.#tenants.get(receipt.tenantId)
+      : null;
+    const membership = receipt.membershipId
+      ? await this.#memberships.get(receipt.membershipId)
+      : null;
+    if (
+      !user ||
+      (receipt.tenantId && !tenant) ||
+      (receipt.membershipId &&
+        (!membership ||
+          membership.userId !== user.id ||
+          membership.tenantId !== tenant?.id))
+    ) {
+      throw new AccessRequestError(
+        'Graduation result is no longer available.',
+        'GRADUATION_CONFLICT',
+      );
+    }
+    return {
+      user,
+      tenant: tenant ?? undefined,
+      membership: membership ?? undefined,
+      accessRequest: request,
+      created: false,
+    };
   }
 
   // ============= Internals =============

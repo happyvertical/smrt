@@ -5,10 +5,10 @@ description: "Multi-location stock tracking for the SMRT framework — Sku, Inve
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-21T20:33:21Z"
+  at: "2026-12-17T01:11:49Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:28c18302458e79d5835af4573950dadb509a86c3b1b05da29a7b4676a03913b3"
+source_revision: "sha256:849f7a91234c6e57a2449e313b272deff3de2af9d410977aaaa74e59bdbd5bd6"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/inventory/package.json"
@@ -47,6 +47,8 @@ sources:
 ## Exports
 
 - `.`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
 - `./svelte`
@@ -69,6 +71,8 @@ sources:
 - `StockLevelCollection` (collection `stocklevels`, extends `SmrtCollection`)
 - `StockMovement` (collection `stockmovements`, extends `SmrtObject`)
 - `StockMovementCollection` (collection `stockmovements`, extends `SmrtCollection`)
+- `StockOperationReceipt` (collection `stockoperationreceipts`, extends `SmrtObject`)
+- `StockOperationReceiptCollection` (collection `stockoperationreceipts`, extends `SmrtCollection`)
 
 ## MCP tools
 

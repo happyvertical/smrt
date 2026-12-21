@@ -1,10 +1,13 @@
 import { type ChildProcess, spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { lstat, readFile, realpath, writeFile } from 'node:fs/promises';
+import { createReadStream } from 'node:fs';
+import { lstat, open, realpath, rm } from 'node:fs/promises';
 import { basename, dirname, isAbsolute, join } from 'node:path';
 
 export interface RuntimeRelease {
   executable: string;
+  maxFileBytes?: number;
+  verificationTimeoutMs?: number;
   files: Readonly<Record<string, string>>;
 }
 
@@ -17,6 +20,7 @@ export async function verifyRuntimeFiles(
   if (!isAbsolute(binaryDirectory))
     throw new Error('Invalid runtime directory.');
   const root = await realpath(binaryDirectory);
+  const maxFileBytes = pin.maxFileBytes ?? 16 * 1024 ** 2;
   for (const [name, digest] of Object.entries(pin.files)) {
     signal.throwIfAborted();
     const source = await realpath(join(root, name));
@@ -25,21 +29,35 @@ export async function verifyRuntimeFiles(
     if (
       dirname(source) !== root ||
       !info.isFile() ||
-      info.size > 16 * 1024 ** 2
+      info.size > maxFileBytes
     ) {
       throw new Error('Invalid local inference runtime files.');
     }
-    const bytes = await readFile(source, { signal });
-    if (createHash('sha256').update(bytes).digest('hex') !== digest) {
-      throw new Error('Invalid local inference runtime files.');
-    }
-    if (destination) {
-      const path = join(destination, name);
-      await writeFile(path, bytes, {
-        mode: name === pin.executable ? 0o500 : 0o400,
-        flag: 'wx',
-        signal,
-      });
+    const path = destination && join(destination, name);
+    const output = path ? await open(path, 'wx', 0o400) : undefined;
+    try {
+      const hash = createHash('sha256');
+      let bytes = 0;
+      // CUDA libraries can be hundreds of MiB. The private staged copy is
+      // produced from the same bounded byte stream that is hashed.
+      for await (const chunk of createReadStream(source, { signal })) {
+        bytes += chunk.length;
+        if (bytes > info.size || bytes > maxFileBytes) {
+          throw new Error('Invalid local inference runtime files.');
+        }
+        hash.update(chunk);
+        await output?.writeFile(chunk, { signal });
+      }
+      signal.throwIfAborted();
+      if (bytes !== info.size || hash.digest('hex') !== digest) {
+        throw new Error('Invalid local inference runtime files.');
+      }
+      if (name === pin.executable) await output?.chmod(0o500);
+      await output?.close();
+    } catch (error) {
+      await output?.close().catch(() => {});
+      if (output && path) await rm(path, { force: true });
+      throw error;
     }
   }
 }

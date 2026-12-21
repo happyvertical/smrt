@@ -339,16 +339,16 @@ the same bounded, no-follow file descriptor as an offline build and extracts
 from the exact bytes it verified. Cache hits, local archives, and offline
 misses skip the transfer.
 
-The installed CLI uses the built-in transfer. SDK adoption can be qualified
-through CLI I/O injection using a verified local `@happyvertical/files/download`
-pack. To enable it for distributed builds, pin the SDK release that exports the
-entry point and generate exact byte counts for each supported release file at
-pin-update time. Count the whole artifact under the existing size ceiling
-while streaming its SHA-256, and record the size only after the digest matches
-the release pin. Keep the SHA-256 and signature provenance as the authority
-and pass the recorded size, digest, deadline, and redirect policy to
-`downloadVerifiedFile` from the CLI. Keep SDK imports on the build side so the
-desktop package root and bundler can load with Node built-ins alone.
+The installed CLI lazily uses `downloadVerifiedFile` from the aligned
+`@happyvertical/files/download` SDK entrypoint. The pin-update script measures
+the exact archive lengths under the existing size ceiling and records them
+only after matching the release digest (use `--dist-dir` for local copies).
+The CLI supplies the generated length, SHA-256, deadline and strict redirect
+policy. Existing signature provenance and the independently checked SHA-256
+remain authoritative. The desktop package root and bundler retain their
+built-ins-only dependency boundary. SDK 0.124.3 and 0.124.4 publish the same
+transfer implementation; the repository-wide 0.124.4 pin is tracked separately
+in [#6359](https://github.com/happyvertical/smrt/pull/6359).
 
 ### Output
 
@@ -989,11 +989,12 @@ configurations that supply only a key still parse as before.
 
 The consumer build clears updater settings from the wrapper template. It
 embeds the product key and either the one configured endpoint for macOS or
-Windows, or an empty endpoint list when the field is omitted or the target is
-Linux. Updater artifact generation stays off for unsigned builds. This
-configuration enables **Check for Updates…** in the native macOS tray for an
-installed app. A check compares the current version with the HTTPS feed and
-asks before downloading an update. Update requests and redirects use HTTPS.
+Windows. Linux uses an empty endpoint list by default; a consuming product
+can set `linuxUpdater: true` with its approved endpoint and key to enable
+updates for the installed Debian package. Updater artifact generation stays
+off for unsigned builds. This configuration enables **Check for Updates…**
+in the native tray for an installed app. A check compares the current version
+with the HTTPS feed and asks before downloading an update. Update requests and redirects use HTTPS.
 The feed is limited to 1 MiB and the download to 256 MiB, including responses
 without a declared length. The updater verifies the package against the
 product’s key and signed version, then checks that its bundle identifier,
@@ -1005,15 +1006,30 @@ Archive validation allows 1 GiB decoded, 50,000 entries or staged paths,
 128 path components per entry, and 64 KiB per extended tar record.
 It stages path markers on the installation volume and reads at most 1 MiB of
 bundle metadata and 64 MiB of the main executable.
+On Windows, the signature must also bind the original Tauri NSIS filename
+to the installed product name, advertised version and native target
+architecture. The bootstrap executable must have a PE header.
+On Linux, the wrapper checks the installed Debian package's version,
+architecture and ownership of the running executable. It checks the signed
+candidate filename and Debian control metadata for the same product and
+architecture and the advertised version. The verified bytes are held in a
+sealed memory file during installation. The product asks for consent, then
+uses PolicyKit (`pkexec`) to run the system package installer. The candidate
+must also be newer under Debian version ordering, and dpkg refuses downgrades
+and skips an already-installed version. There is no password collection or
+sudo fallback. Missing system tools, denied
+authorization or failed package installation stop the update. An interrupted
+package install requires repair through the system package manager.
 The companion keeps running until these checks succeed. The updater then
-stops it, replaces the app bundle, and relaunches from the same location.
+stops it and hands installation and relaunch to the platform installer. Use a separate updater key per product.
 
 Releases signed manually with the pinned Tauri CLI must use
 `signer sign --app-version` with the version announced by the feed. Leave the
 endpoint unset for apps without a feed. If a failed replacement cannot restore
 the previous macOS bundle, the tray disables update checks. Quit and manually
-reinstall the app from its normal distribution channel. Windows retains the
-build configuration for future client support.
+reinstall the app from its normal distribution channel. Linux remains an
+OS-managed .deb installation by default; the updater is opt-in and uses the
+same package installation path.
 
 `--smoke` additionally builds the wrapper in debug (`cargo build --locked`) and
 runs `scripts/launch-smoke.mjs` against the bundle from an empty data
@@ -1135,8 +1151,8 @@ resolves the desktop scripts from the caller's installed
 Without `release` (pull requests, the default) it checks out the caller,
 installs the caller's locked tree (`pnpm install --frozen-lockfile
 --ignore-scripts`), builds the app, runs `smrt desktop bundle` and `smrt desktop
-build --smoke` per target on a hosted runner (macOS arm64, macOS x64, Linux
-x64, Windows x64) and, outside pull requests, uploads the unsigned installer (one
+build --smoke` per target on a hosted runner (macOS, Linux and Windows, each
+x64 and ARM64) and, outside pull requests, uploads the unsigned installer (one
 `installer.tar` per target, so macOS `.app` modes survive). `contents: read`,
 no secret, no environment.
 
@@ -1161,18 +1177,28 @@ publishes, in these jobs:
 | `sign` | `desktop-release` | three named steps (macOS and Linux) | re-verifies the bundle against the packaged Node pin table, signs and notarizes the macOS app and dmg, signs the updater archive, verifies it against the committed key; no cargo, no `smrt`, no app build |
 | `publish` | `desktop-release` | none (`contents: write`) | serialized by a `desktop-release-publish-<repo>` concurrency group (`cancel-in-progress: false`); needs every leg; verifies every updater signature against the committed key, writes the `desktop-latest` prerelease and `latest.json` in the CALLER's repository |
 
+Signed releases require a `smrt-desktop` pin that ships the rolling release
+version guard. The tools job checks the pin before the release builds or signs
+anything. Unsigned consumer builds do not use the packaged release tools.
+
 The eight macOS secrets are `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`,
 `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`,
 `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. All are
 required for a release; there is no unsigned-release switch. Linux builds are
-copied through as `.deb` (no code signing, no updater entry). Choose
-`x86_64-pc-windows-msvc` with `release: false` to build and smoke-test an
-unsigned NSIS installer.
+signed as the exact final `.deb` bytes and listed under Debian-specific updater
+keys on either architecture. The default installed Linux app continues to use
+the system package manager without an updater endpoint.
+The macOS signing step grants the hardened-runtime `allow-jit` entitlement only
+to the verified Node sidecar, which needs it to execute V8-generated code.
+Choose `x86_64-pc-windows-msvc` or `aarch64-pc-windows-msvc` with
+`release: false` to build and smoke-test an unsigned NSIS installer. Windows
+ARM64 requires ARM64 prebuilds for every native dependency; bundling fails
+closed if any are missing. The default targets remain macOS ARM64 and Linux x64.
 
 #### Windows releases (Authenticode through Azure Artifact Signing)
 
-Adding `x86_64-pc-windows-msvc` to a `release: true` call signs the Windows
-leg. It needs at least one macOS or Linux target alongside it, and a
+Adding `x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc`, or both to a
+`release: true` call signs each Windows leg. It needs at least one macOS or Linux target alongside it, and a
 `@happyvertical/smrt-desktop` that ships `sign-relay.mjs` and
 `release-windows.mjs` (the `tools` job fails with "pin a version that signs
 Windows releases" otherwise; macOS and Linux releases never read them).
@@ -1199,7 +1225,7 @@ the caller's permissions even for skipped jobs, so every caller that picks up
 this workflow version adds it). The optional `windows_publisher` input pins a
 substring of the signer subject.
 
-NSIS packs the executables into the installer, so the Windows leg is four hops
+NSIS packs the executables into the installer, so each Windows leg is four hops
 around the signing identity: `build` runs `smrt desktop build --sign-relay
 record`, which routes every binary Tauri would sign (app executable, sidecars
 that are not already signed, resource DLLs, NSIS plugins, uninstaller; not the finished installer, which `sign-windows` signs) through a
@@ -1210,9 +1236,14 @@ put back; `sign-windows` signs the installer, extracts it and requires `Valid`
 and timestamped on every executable inside (the Node sidecar keeps its own
 publisher signature) and a single signer for everything else, then signs the
 updater payload over those exact bytes. `publish` takes the Windows entry
-(`windows-x86_64`, `windows-x86_64-nsis`) into `latest.json` like the macOS one
+(`windows-x86_64`, `windows-x86_64-nsis` or `windows-aarch64`,
+`windows-aarch64-nsis`) into `latest.json` like the macOS one
 and still needs every target. The launch smoke runs on the unsigned pull
 request build; the release pass cannot combine it with the relay.
+
+Each hop exchanges target-qualified artifacts. The ARM64 installer builds and
+repackages on the native Windows ARM64 hosted runner; Authenticode signing
+runs on Windows x64, which signs binaries of either architecture.
 
 The relay also carries what Tauri's `signCommand` never sees on its own: the
 `*.node` addons and DLLs shipped as resources (relayed before Tauri builds, in
@@ -1232,9 +1263,9 @@ which provides `smrt`), and a `bridge_path`: the file in the installed
 `@happyvertical/smrt-app-cli` (see "Bridge"), or a committed one.
 What the caller creates in its repository settings: the `desktop-release`
 environment (restricted to the default branch, required reviewers, the secrets
-above). The signing legs run on the hosted `macos-15` runner only; the
-reusable workflow reads no runner variable, so a self-hosted signing runner is
-not offered.
+above). macOS signing uses the hosted `macos-15` runner and Windows signing
+uses `windows-latest`. Linux staging uses the corresponding hosted Linux
+runner. The reusable workflow accepts no runner override.
 
 ```yaml
 # .github/workflows/desktop.yml in the consuming repository
@@ -1301,7 +1332,9 @@ preflight refuses until each exists (nothing is defaulted or generated):
 
 Proven from a repository outside this one (smrt#4965): the unsigned build and
 launch smoke on macOS arm64 and Linux x64, on a pull request with no secrets,
-and the release jobs skipped when `release` is off.
+and the release jobs skipped when `release` is off. Tricia’s unsigned
+consumer workflow also passes on Windows x64 with smrt 0.79.5. The ARM64
+Windows and Linux release legs still need hosted-runner qualification.
 
 Not proven by a real run: that environment secrets reach the called jobs as
 written, the environment check's `actions: read` token permission (it fails

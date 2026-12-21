@@ -47,6 +47,7 @@ export const fieldEnglishMessages = {
   'users.fields.AccessRequest.decidedAt.label': 'Decided at',
   'users.fields.AccessRequest.decidedBy.label': 'Decided by',
   'users.fields.AccessRequest.resultingUserId.label': 'Resulting user',
+  'users.fields.AccessRequest.graduationReceipt.label': 'Graduation receipt',
   'users.fields.AccessRequest.tenantHint.label': 'Organization hint',
   'users.fields.UsersCliAuthApproveLimit.userId.label': 'User',
   'users.fields.UsersCliAuthApproveLimit.attemptCount.label': 'Attempt count',

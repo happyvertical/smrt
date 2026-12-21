@@ -831,7 +831,9 @@ export async function runBuild(
     }
     const kind = installerKindFor(plan.target);
     const endpoint =
-      kind.bundles === 'deb' ? undefined : config.updaterEndpoint;
+      kind.bundles === 'deb' && !config.linuxUpdater
+        ? undefined
+        : config.updaterEndpoint;
     const wrapperConfig = {
       ...(config.theme === undefined
         ? {}

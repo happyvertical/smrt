@@ -34,6 +34,26 @@ export function isRecordSearchField(field: FieldDef | undefined): boolean {
   );
 }
 
+/** A choice may contain whitespace; other fields need a nonblank query. */
+export function hasRecordSearchQuery(
+  field: FieldDef | undefined,
+  query: string,
+): boolean {
+  return field?.type === 'choice' ? query.length > 0 : !!query.trim();
+}
+
+/** Exact choices are constrained by their declaration, not the text limit. */
+export function isRecordSearchQuery(
+  field: FieldDef,
+  query: unknown,
+): query is string {
+  return (
+    typeof query === 'string' &&
+    hasRecordSearchQuery(field, query) &&
+    (field.type === 'choice' || query.length <= RECORD_SEARCH_QUERY_LENGTH)
+  );
+}
+
 export function parseRecordLink(
   raw: string | null | undefined,
   fields: Record<string, FieldDef>,

@@ -705,6 +705,27 @@ describe('installer inputs (smrt desktop build)', () => {
     });
   });
 
+  it('requires explicit Linux updater opt-in with an approved feed and key', () => {
+    expect(parseProductConfig(text({})).linuxUpdater).toBeUndefined();
+    expect(parseProductConfig(text({ linuxUpdater: false })).linuxUpdater).toBe(
+      false,
+    );
+    expect(
+      parseProductConfig(
+        text({
+          linuxUpdater: true,
+          updaterEndpoint: endpoint,
+          updaterPublicKey: pubkey,
+        }),
+      ).linuxUpdater,
+    ).toBe(true);
+    for (const value of [true, 'true', null]) {
+      expect(() => parseProductConfig(text({ linuxUpdater: value }))).toThrow(
+        expect.objectContaining({ field: 'linuxUpdater' }),
+      );
+    }
+  });
+
   it.each([
     null,
     '',
