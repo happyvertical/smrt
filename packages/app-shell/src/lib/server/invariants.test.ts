@@ -1142,6 +1142,44 @@ describe('approval gate invariants', () => {
       );
   });
 
+  it('no MCP tool, /mcp route or assistant tool path reaches managed model install, license acceptance, use or cancel', () => {
+    // Downloading, accepting a license and switching the engine are UI-only
+    // (agents/ui-api-mcp-parity.md): they need the same-origin REST POST and
+    // its one-time offer. Only these files may name the mutating control.
+    const mutating =
+      /\b(?:acknowledgeLicense|install|activate|cancel)\s*\(|\bbinding\.select\b|\.select\(\s*targetId/;
+    const allowed = new Set([
+      'routes/api/connect-ai/managed-local-model/+server.ts',
+    ]);
+    const code = (text: string) =>
+      text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    for (const [f, raw] of files) {
+      const t = code(raw);
+      if (!/managed/i.test(t) || allowed.has(f)) continue;
+      expect(t.match(/\backnowledgeLicense\b/), f).toBeNull();
+      if (
+        f === 'lib/server/managed-model-tools.ts' ||
+        f === 'lib/server/catalog.ts' ||
+        f === 'lib/server/engine-tools.ts' ||
+        f === 'lib/server/mcp-server.ts' ||
+        f.startsWith('lib/server/assistant/')
+      )
+        expect(t, f).not.toMatch(mutating);
+    }
+    const tools = code(
+      files.find(([f]) => f === 'lib/server/managed-model-tools.ts')?.[1] ?? '',
+    );
+    // The control is only ever listed or read, never called to change state.
+    expect(tools).toMatch(/desktopManagedLocalModel\(\)/);
+    expect(tools).toMatch(/control\.list|control\.status/);
+    expect(tools).not.toMatch(/control\.(?!list|status|qualificationBlocked)/);
+    expect(tools).not.toMatch(
+      /\.(?:selected|stop)\(|sameOrigin|\.offer\b|\.license\b|\.notice\b/,
+    );
+    // No byte-count figure other than the download size may be surfaced.
+    expect(tools).not.toMatch(/disclosure|freeBytes|totalBytes|requiredBytes/);
+  });
+
   it('the assistant never decides approvals or reads a login', () => {
     for (const [f, t] of files.filter(([f]) =>
       f.startsWith('lib/server/assistant/'),

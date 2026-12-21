@@ -12,3 +12,19 @@ MCP. A UI action with no API and MCP equivalent is a defect (#5811).
 
 Reference: [docs/ui-surfaces.md](../docs/ui-surfaces.md). The automated check is
 tracked in #5812.
+
+## Deliberate UI-only actions
+
+Some UI actions are intentionally not on MCP. Each needs a human decision that
+a model-driven caller must never make for the owner.
+
+- **Managed local model** (app-shell Settings, Assistant): `managed_model_status`
+  (read-only: model, download size, readiness, selection, reason code) and
+  `managed_model_propose` (points the owner to the chooser, changes nothing) are
+  the MCP surface. Downloading, accepting the model license and using/switching
+  the engine are UI-only: they run through the same-origin REST POST with a
+  one-time offer bound to what the owner was shown, and `invariants.test.ts`
+  pins that no MCP tool, `/mcp` route or assistant tool reaches `install`,
+  `acknowledgeLicense`, `activate`, `cancel` or `select`. Cancel is also left
+  out: it needs that offer, and a caller could abort the owner's download.
+  Same rule as `approval_decide` (`NON_TOOL_METHODS`).

@@ -51,7 +51,7 @@ type BlockedReason =
   | 'qualification-required'
   | 'unavailable';
 /** Per-pack suitability. Distinguishes why one pack cannot be offered. */
-type PackBlockedReason =
+export type PackBlockedReason =
   | 'qualification-required'
   | 'insufficient-memory'
   | 'unsupported-platform'
@@ -101,7 +101,11 @@ function availableAction(
   );
 }
 
-function packBlockedFor(
+/**
+ * Why one pack cannot be offered, as a code only. Shared by the REST chooser
+ * and the read-only MCP status so both name the same reason.
+ */
+export function packBlockedFor(
   availability: ManagedLocalInferenceAvailability,
   control: DesktopManagedLocalModel,
 ): PackBlockedReason | undefined {

@@ -5,4 +5,8 @@ export {
   registerDesktopManagedLocalModelPlan,
   registerPackagedDesktopManagedLocalModel,
 } from './control.js';
-export { mountManagedLocalModelRoutes } from './routes.js';
+export {
+  mountManagedLocalModelRoutes,
+  type PackBlockedReason,
+  packBlockedFor,
+} from './routes.js';

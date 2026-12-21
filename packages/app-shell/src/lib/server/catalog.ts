@@ -53,9 +53,17 @@ import { runAppTool } from './builder.ts';
 import { reviseChangeCard } from './changes.ts';
 import { currentHelpChapter } from './context-help.ts';
 import { ENGINE_TOOLS, isEngineTool, runEngineTool } from './engine-tools.ts';
-import { getShellDb, hostFor, shellDbSync } from './host.ts';
+import { getShellDb, hostFor, shellDbSync, shellProfile } from './host.ts';
 import { HttpError } from './http.ts';
 import { ownerSession, shellInferenceController } from './inference.ts';
+import {
+  allowsManagedModelMcp,
+  isManagedModelTool,
+  MANAGED_MODEL_STATUS_TOOL,
+  managedModelMcpTools,
+  managedModelStatus,
+  proposeManagedModel,
+} from './managed-model-tools.ts';
 import { manualSearchToolFor } from './manual.ts';
 import {
   PolicyError,
@@ -486,6 +494,15 @@ export async function listCatalog(
       risky: false,
     },
   ];
+  // Owner-only, local profile (desktop-required is answered by the tool).
+  if (
+    principal.id &&
+    principal.tenantId &&
+    !scope.reviseCardId &&
+    allowsManagedModelMcp(principal) &&
+    (await shellProfile()) === 'local'
+  )
+    shell.push(...managedModelMcpTools.map((tool) => ({ ...tool })));
   const taken = new Set([...shell, ...modelTools].map((t) => t.name));
   if (
     principal.id &&
@@ -608,6 +625,27 @@ async function dispatchInner(
             structuredContent: output.value,
             ...(output.reviewId ? { modelReviewId: output.reviewId } : {}),
           };
+        }
+        if (isManagedModelTool(tool.name)) {
+          if (!allowsManagedModelMcp(principal))
+            throw new PolicyError(403, 'managed model tool unavailable');
+          const owner = await requireOwner({
+            id: principal.id,
+            tenantId: principal.tenantId ?? '',
+          });
+          try {
+            const value =
+              tool.name === MANAGED_MODEL_STATUS_TOOL
+                ? await managedModelStatus(owner)
+                : await proposeManagedModel(owner, args);
+            return { content: asText(value), structuredContent: value };
+          } catch (error) {
+            if (!(error instanceof HttpError)) throw error;
+            return {
+              content: [{ type: 'text', text: error.message }],
+              isError: true,
+            };
+          }
         }
         if (isAppearanceTool(tool.name)) {
           if (scope.source === 'assistant' || !allowsAppearanceMcp(principal))
