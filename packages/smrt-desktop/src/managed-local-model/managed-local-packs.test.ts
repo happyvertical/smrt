@@ -765,3 +765,41 @@ it('lets the control itself admit only one transfer at a time', async () => {
   );
   await control.stop();
 });
+
+it('counts reservations per pack so one requester cannot free another’s slot', async () => {
+  const f = await fixture();
+  const { control } = await f.assemble();
+  const reserve = control.reserveDownload;
+  if (!reserve) throw new Error('control lacks reserveDownload');
+  const a = reserve.call(control, small.target.id);
+  const b = reserve.call(control, small.target.id);
+  // A loses ownership and releases; B still holds the slot for the same pack.
+  a();
+  a();
+  expect(control.activeDownload?.()).toBe(small.target.id);
+  expect(() => reserve.call(control, medium.target.id)).toThrow(
+    expect.objectContaining({ code: 'download_in_progress' }),
+  );
+  b();
+  expect(control.activeDownload?.()).toBeUndefined();
+  const c = reserve.call(control, medium.target.id);
+  expect(control.activeDownload?.()).toBe(medium.target.id);
+  c();
+  await control.stop();
+});
+
+it('invalidates outstanding reservations when the control stops', async () => {
+  const f = await fixture();
+  const { control } = await f.assemble();
+  const reserve = control.reserveDownload;
+  if (!reserve) throw new Error('control lacks reserveDownload');
+  const release = reserve.call(control, small.target.id);
+  await control.stop();
+  expect(control.activeDownload?.()).toBeUndefined();
+  expect(() => release()).not.toThrow();
+  expect(() => reserve.call(control, small.target.id)).toThrow();
+  await expect(
+    control.install(small.target.id, small.revision, small.license.id),
+  ).rejects.toThrow('selection changed');
+  expect(f.download).not.toHaveBeenCalled();
+});

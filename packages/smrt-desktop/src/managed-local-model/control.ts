@@ -107,8 +107,10 @@ export function managedLocalModelControl(options: {
   >();
   // At most one transfer at a time; keyed by the pack that owns it.
   const installs = new Map<string, Promise<unknown>>();
-  // A pack that has claimed the slot but not yet started its transfer.
-  const reserved = new Set<string>();
+  // Packs that have claimed the slot but not yet started their transfer, with
+  // how many requests hold each: one requester releasing must not free the
+  // slot another requester for the same pack still relies on.
+  const reserved = new Map<string, number>();
   const bound = new Map<string, LocalTextProvider>();
   let running: string | undefined;
   let stopping: Promise<void> | undefined;
@@ -196,13 +198,22 @@ export function managedLocalModelControl(options: {
       );
     },
     activeDownload: () =>
-      installs.keys().next().value ?? reserved.values().next().value,
+      installs.keys().next().value ?? reserved.keys().next().value,
     reserveDownload(targetId) {
-      if (installs.has(targetId) || reserved.has(targetId)) return () => {};
-      if (installs.size || reserved.size) throw new ManagedModelBusyError();
-      reserved.add(targetId);
+      if (stopping) throw new Error('Managed model unavailable.');
+      entry(targetId);
+      if (installs.has(targetId)) return () => {};
+      if (!reserved.has(targetId) && (installs.size || reserved.size))
+        throw new ManagedModelBusyError();
+      reserved.set(targetId, (reserved.get(targetId) ?? 0) + 1);
+      let released = false;
       return () => {
-        reserved.delete(targetId);
+        if (released) return;
+        released = true;
+        const count = reserved.get(targetId);
+        if (count === undefined) return;
+        if (count > 1) reserved.set(targetId, count - 1);
+        else reserved.delete(targetId);
       };
     },
     async acknowledgeLicense(targetId, revision, licenseId) {
@@ -214,7 +225,7 @@ export function managedLocalModelControl(options: {
       const bank = await options.bank();
       requirePack(targetId, revision, licenseId);
       if (!installs.has(targetId)) {
-        if (installs.size || [...reserved].some((id) => id !== targetId))
+        if (installs.size || [...reserved.keys()].some((id) => id !== targetId))
           throw new ManagedModelBusyError();
         const started = bank.install(targetId).finally(() => {
           installs.delete(targetId);
@@ -243,6 +254,11 @@ export function managedLocalModelControl(options: {
       }
     },
     stop() {
+      if (!stopping) {
+        // Outstanding reservations die with the control: nothing may start a
+        // transfer after stop, and a late release then has nothing to free.
+        reserved.clear();
+      }
       stopping ??= Promise.resolve().then(async () => {
         const errors: unknown[] = [];
         try {
