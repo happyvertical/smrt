@@ -390,7 +390,7 @@ onMount(() => {
 </script>
 
 {#if unsupportedCli}
-  <p role="status">{t(M['ui.connect_ai.cli_unavailable'], { tool: t(unsupportedCli.key) })}</p>
+  <p data-smrt-component="ConnectAi" role="status">{t(M['ui.connect_ai.cli_unavailable'], { tool: t(unsupportedCli.key) })}</p>
 {/if}
 
 {#if presentation === 'compact'}
@@ -770,7 +770,6 @@ onMount(() => {
   }
   .smrt-connect-ai__group {
     margin: 0 0 var(--smrt-spacing-2);
-    font-size: var(--smrt-typography-body-medium-size, 1rem);
   }
   .smrt-connect-ai__managed {
     margin-block-start: var(--smrt-spacing-4);
@@ -834,6 +833,7 @@ onMount(() => {
 
 @layer smrt.theme {
   .smrt-connect-ai__group {
+    font-size: var(--smrt-typography-body-medium-size, 1rem);
     font-weight: var(--smrt-typography-weight-semibold, 600);
   }
   /* OpenAI's black variant with its white logo; the edge keeps it visible on a dark page. */
