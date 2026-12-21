@@ -29,7 +29,8 @@ import {
 import { chat, type LlamaEndpoint, proveReadiness } from './transport.js';
 
 export interface ManagedLlamaSelection {
-  /** Existing callers without a model keep their Qwen4 binding. */
+  /** Existing callers without a model keep their Qwen4 binding. New hosts
+   * use DEFAULT_LLAMA_MODEL_PACK.target.id for the lightweight candidate. */
   modelId?: string;
   /** Explicit accelerator choice; the managed runtime here uses Metal. */
   accelerator?: 'metal';

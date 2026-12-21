@@ -45,24 +45,6 @@ export const QWEN4_MODEL_PACK = deepFreeze({
   ],
 } satisfies ModelPackManifest);
 
-/** Managed-model catalog order. Hosts show the first pack by default. */
-export const DEFAULT_LLAMA_MODEL_PACK = QWEN4_MODEL_PACK;
-export const LLAMA_MODEL_CATALOG = deepFreeze({
-  version: 1 as const,
-  packs: [DEFAULT_LLAMA_MODEL_PACK],
-});
-
-export type LlamaModelId =
-  (typeof LLAMA_MODEL_CATALOG.packs)[number]['target']['id'];
-
-export function llamaModelPack(modelId: string): ModelPackManifest {
-  const pack = LLAMA_MODEL_CATALOG.packs.find(
-    (entry) => entry.target.id === modelId,
-  );
-  if (!pack) throw new Error('Unknown managed llama model.');
-  return pack;
-}
-
 export const LLAMA_DARWIN_ARM64_RELEASE = deepFreeze({
   revision: 'fac2b1567e5ad734819fb2d30287d7e64721255d',
   tag: 'b13016',
@@ -97,3 +79,62 @@ export const LLAMA_DARWIN_ARM64_RELEASE = deepFreeze({
       'c44f37da121750c6a0a241b462a4f2ebaa3d0a54fabdcd245925e437049fb110',
   },
 });
+
+const lightRepository = `${modelOrigin}/unsloth/Qwen3.5-4B-GGUF`;
+const lightRevision = 'e87f176479d0855a907a41277aca2f8ee7a09523';
+
+/** Lightweight candidate for a 16–32 GiB desktop. Admission still requires measurement. */
+export const QWEN35_MODEL_PACK = deepFreeze({
+  target: {
+    id: 'qwen3.5-4b-q4-k-m' as const,
+    label: 'Qwen3.5-4B (Q4_K_M)',
+    kind: 'managed',
+  },
+  origin: modelOrigin,
+  revision: lightRevision,
+  license: {
+    id: 'Apache-2.0',
+    notice: `${lightRepository}/blob/${lightRevision}/README.md`,
+  },
+  requirements: {
+    backend: 'llama.cpp',
+    // Candidate floor, not a measured resident-memory requirement.
+    minimumMemoryBytes: 16 * 1024 ** 3,
+    platforms: ['darwin', 'linux', 'win32'],
+    architectures: ['arm64', 'x64'],
+  },
+  files: [
+    {
+      name: 'Qwen3.5-4B-Q4_K_M.gguf',
+      url: `${lightRepository}/resolve/${lightRevision}/Qwen3.5-4B-Q4_K_M.gguf`,
+      bytes: 2_740_937_888,
+      sha256:
+        '00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4',
+    },
+    {
+      name: 'mmproj-F16.gguf',
+      url: `${lightRepository}/resolve/${lightRevision}/mmproj-F16.gguf`,
+      bytes: 672_423_616,
+      sha256:
+        'cd88edcf8d031894960bb0c9c5b9b7e1fea6ebee02b9f7ce925a00d12891f864',
+    },
+  ],
+} satisfies ModelPackManifest);
+
+/** Preferred managed-model catalog order for new desktop configurations. */
+export const DEFAULT_LLAMA_MODEL_PACK = QWEN35_MODEL_PACK;
+export const LLAMA_MODEL_CATALOG = deepFreeze({
+  version: 1 as const,
+  packs: [DEFAULT_LLAMA_MODEL_PACK, QWEN4_MODEL_PACK],
+});
+
+export type LlamaModelId =
+  (typeof LLAMA_MODEL_CATALOG.packs)[number]['target']['id'];
+
+export function llamaModelPack(modelId: string): ModelPackManifest {
+  const pack = LLAMA_MODEL_CATALOG.packs.find(
+    (entry) => entry.target.id === modelId,
+  );
+  if (!pack) throw new Error('Unknown managed llama model.');
+  return pack;
+}
