@@ -252,3 +252,96 @@ it('keeps the existing connection if the owner loses permission during activatio
   ).toMatchObject({ engine: 'chatgpt' });
   expect(complete).not.toHaveBeenCalled();
 });
+
+const withReadiness = (
+  readiness: (typeof availability)['readiness'] | Record<string, unknown>,
+) => ({ ...availability, readiness }) as never;
+
+/** Everything a settings write could touch: the assistant and inference choices. */
+async function settingsSnapshot() {
+  return JSON.stringify({
+    assistant: await asSettingsOwner(shell.owner, () =>
+      assistantSettings().read(),
+    ),
+    inference: await asSettingsOwner(shell.owner, readShellInferenceDefaults),
+  });
+}
+
+it('leaves every stored setting untouched through a failed, corrupted or cancelled install', async () => {
+  await asSettingsOwner(shell.owner, () =>
+    assistantSettings().write({ engine: 'chatgpt' }),
+  );
+  const before = await settingsSnapshot();
+  expect(before).toContain('chatgpt');
+  let readiness: Record<string, unknown> = { state: 'license-required' };
+  vi.mocked(control.status).mockImplementation(async () =>
+    withReadiness(readiness),
+  );
+  const offerNow = async () => (await (await GET(event())).json()).offer;
+  const download = (offer: unknown) => ({
+    action: 'download',
+    targetId: target.id,
+    revision,
+    offer,
+    licenseId: availability.model.license.id,
+    acceptLicense: true,
+  });
+  try {
+    // A transfer that fails.
+    vi.mocked(control.install).mockImplementationOnce(async () => {
+      readiness = { state: 'failed', reason: 'transfer-failed' };
+      return withReadiness(readiness);
+    });
+    expect((await POST(event(download(await offerNow())))).status).toBe(200);
+    expect(control.install).toHaveBeenCalledTimes(1);
+    expect(await settingsSnapshot()).toBe(before);
+
+    // A retry that fails the integrity check.
+    vi.mocked(control.install).mockImplementationOnce(async () => {
+      readiness = { state: 'failed', reason: 'integrity-failure' };
+      return withReadiness(readiness);
+    });
+    expect((await POST(event(download(await offerNow())))).status).toBe(200);
+    expect(control.install).toHaveBeenCalledTimes(2);
+    expect(
+      (await (await GET(event())).json()).availability.readiness,
+    ).toMatchObject({ reason: 'integrity-failure' });
+    expect(await settingsSnapshot()).toBe(before);
+
+    // An install the owner cancels.
+    readiness = {
+      state: 'installing',
+      progress: { bytesWritten: 1, expectedBytes: 4 },
+    };
+    vi.mocked(control.cancel).mockImplementationOnce(async () => {
+      readiness = { state: 'cancelled' };
+      return true;
+    });
+    expect(
+      (
+        await POST(
+          event({
+            action: 'cancel',
+            targetId: target.id,
+            revision,
+            offer: await offerNow(),
+          }),
+        )
+      ).status,
+    ).toBe(200);
+    expect(control.cancel).toHaveBeenCalledTimes(1);
+    expect(await settingsSnapshot()).toBe(before);
+
+    expect(control.activate).not.toHaveBeenCalled();
+    expect(control.selected).not.toHaveBeenCalled();
+    expect(await preference()).toBeUndefined();
+
+    // Positive control: the same snapshot does change once an owner uses it.
+    readiness = { state: 'ready' };
+    expect((await POST(event(choose(await offerNow())))).status).toBe(200);
+    expect(await preference()).toEqual({ targetId: target.id, revision });
+    expect(await settingsSnapshot()).not.toBe(before);
+  } finally {
+    vi.mocked(control.status).mockImplementation(async () => availability);
+  }
+});
