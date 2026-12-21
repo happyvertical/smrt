@@ -118,7 +118,9 @@ async function decide(approve: boolean) {
   try {
     view = reconcileAssistantApprovalView(
       view,
-      await transport.decideApproval(approval.id, approve),
+      await (view.revision
+        ? transport.decideApproval(approval.id, approve, view.revision)
+        : transport.decideApproval(approval.id, approve)),
     );
     await ondecided?.();
   } catch {

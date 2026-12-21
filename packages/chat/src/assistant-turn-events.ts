@@ -128,6 +128,12 @@ export interface AssistantApprovalView extends AssistantApprovalRequest {
   status: import('@happyvertical/smrt-app-runtime').OwnerApprovalStatus;
   decidedBy?: string | null;
   decidedAt?: number | null;
+  /**
+   * What the owner is being shown, when the host supplies it
+   * (`approvalRevision`). A decision that sends it back is refused if the hold
+   * has since changed or been decided.
+   */
+  revision?: string;
 }
 
 /**

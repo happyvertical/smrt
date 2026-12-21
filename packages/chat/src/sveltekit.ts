@@ -526,6 +526,13 @@ export interface MountAssistantRoutesOptions {
   describeTool?: DescribeAssistantTool;
   /** Trusted host presentation. Tool payloads stay in storage/provider history, not public messages. */
   toolPresentation?: 'generic';
+  /**
+   * A stable digest of what the owner is shown for a hold, published on each
+   * approval view so the client can send it back as `expectedRevision`.
+   */
+  approvalRevision?(
+    record: import('@happyvertical/smrt-app-runtime').OwnerApproval,
+  ): string;
   /** Trusted presentation of an authorized canonical hold; never reads model-selected UI flags. */
   presentApproval?(
     record: import('@happyvertical/smrt-app-runtime').OwnerApproval,
@@ -3251,6 +3258,9 @@ export function mountAssistantRoutes(
       status: record.status,
       decidedBy: record.decidedBy,
       decidedAt: record.decidedAt,
+      ...(options.approvalRevision
+        ? { revision: options.approvalRevision(record) }
+        : {}),
       ...(options.toolPresentation === 'generic' ||
       record.continuation ||
       record.result === undefined

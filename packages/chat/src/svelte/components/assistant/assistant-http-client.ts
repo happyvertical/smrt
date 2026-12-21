@@ -316,10 +316,10 @@ export function createAssistantHttpTransport(
       if (!response.ok) throw await failure(response);
       return (await response.json()).approvals;
     },
-    async decideApproval(id, approve) {
+    async decideApproval(id, approve, expectedRevision) {
       const response = await postJson(
         `/approvals/${encodeURIComponent(id)}/decide`,
-        { approve },
+        { approve, ...(expectedRevision ? { expectedRevision } : {}) },
       );
       if (!response.ok) throw await failure(response);
       return (await response.json()).approval;

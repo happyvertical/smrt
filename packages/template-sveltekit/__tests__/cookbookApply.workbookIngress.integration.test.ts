@@ -48,6 +48,7 @@ import {
 import { testHomeEnvironment } from '../../vitest/src/test-home.js';
 import { prepareCookbookHost } from '../host/generate.js';
 import { createCookbookApplication } from '../host/server.js';
+import { withApprovalRevision } from './support/approvalRevision.js';
 
 const origin = 'http://127.0.0.1:4999';
 const fixture = new URL('../fixtures/native-stock-market/', import.meta.url);
@@ -300,6 +301,10 @@ async function application(root: string, data: Fixture) {
     authenticated = true,
     handler?: (event: RequestEvent) => Promise<Response>,
   ) {
+    const sent = await withApprovalRevision(path, body, () =>
+      request('/api/assistant/approvals', undefined, authenticated),
+    );
+    body = sent;
     const url = new URL(path, origin);
     const native = host.recipeSurfaces;
     assert(native);

@@ -181,6 +181,25 @@ describe('createAssistantHttpTransport', () => {
   });
 });
 
+describe('createAssistantHttpTransport approvals', () => {
+  it('sends the revision the owner was shown, and nothing when there is none', async () => {
+    const bodies: unknown[] = [];
+    const transport = createAssistantHttpTransport({
+      endpoint: '/api/assistant',
+      fetchImpl: (async (_url: string, init?: RequestInit) => {
+        bodies.push(JSON.parse(String(init?.body)));
+        return jsonResponse({ approval: { id: 'a1', status: 'approved' } });
+      }) as unknown as typeof fetch,
+    });
+    await transport.decideApproval?.('a1', true, 'rev-1');
+    await transport.decideApproval?.('a1', false);
+    expect(bodies).toEqual([
+      { approve: true, expectedRevision: 'rev-1' },
+      { approve: false },
+    ]);
+  });
+});
+
 describe('createAssistantHttpTransport context', () => {
   it('sends the configured context with a send and a resume, reading a function per request', async () => {
     const bodies: Array<Record<string, unknown>> = [];

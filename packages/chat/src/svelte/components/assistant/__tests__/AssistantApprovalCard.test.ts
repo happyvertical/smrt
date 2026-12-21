@@ -72,6 +72,29 @@ describe('AssistantApprovalCard', () => {
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
   });
 
+  it('decides at the revision the verified list read showed', async () => {
+    const transport = createInMemoryAssistantTransport();
+    transport.listApprovals = vi.fn(async () => [
+      { ...approval, revision: 'rev-7' },
+    ]);
+    transport.decideApproval = vi.fn(async () => ({
+      ...approval,
+      status: 'succeeded',
+    }));
+    render(AssistantApprovalCard, { props: { approval, transport } });
+    const approve = screen.getByRole('button', { name: 'Approve' });
+    await vi.waitFor(() =>
+      expect(approve.hasAttribute('disabled')).toBe(false),
+    );
+    await userEvent.click(approve);
+    expect(await screen.findByText('Approved and completed')).toBeTruthy();
+    expect(transport.decideApproval).toHaveBeenCalledExactlyOnceWith(
+      'a1',
+      true,
+      'rev-7',
+    );
+  });
+
   it('denies and restores terminal state from storage on reload', async () => {
     const transport = createInMemoryAssistantTransport();
     transport.listApprovals = vi.fn(async () => [approval]);

@@ -1,3 +1,4 @@
+import { withApprovalRevision } from './approvalRevision.js';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, readFile, symlink, writeFile } from 'node:fs/promises';
@@ -233,6 +234,10 @@ export async function application(
     authenticated = true,
     handler?: (event: RequestEvent) => Promise<Response>,
   ) {
+    const sent = await withApprovalRevision(path, body, () =>
+      request('/api/assistant/approvals', undefined, authenticated),
+    );
+    body = sent;
     const url = new URL(path, origin);
     const native = host.recipeSurfaces;
     assert(native);

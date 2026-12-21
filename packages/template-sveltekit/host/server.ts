@@ -2906,6 +2906,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
     }),
     ...options.assistant,
     toolPresentation: 'generic',
+    approvalRevision,
     presentApproval: async (record) => {
       const binding = record.continuation?.principal;
       const client = Object.values(PLUGIN_CLIENTS).find(
@@ -3034,9 +3035,9 @@ export function createCookbookHost(options: CookbookHostOptions) {
   });
 
   /**
-   * `409 stale_revision` when a decision carries an `expectedRevision` that is
-   * not the approval's current one. Only a same-origin owner session is told
-   * anything: every other caller falls through to the assistant route's own
+   * `400 revision_required` when an owner's decision names no `expectedRevision`
+   * and `409 stale_revision` when it names one that is not the approval's
+   * current one. Only a same-origin owner session is told anything: every other caller falls through to the assistant route's own
    * authentication, origin and ownership refusals, unchanged. The request body
    * is read from a clone, so the route still reads its own.
    */
@@ -3066,7 +3067,15 @@ export function createCookbookHost(options: CookbookHostOptions) {
     } catch {
       return null;
     }
-    if (expected === undefined) return null;
+    // The owner's own session always names what it was shown.
+    if (expected === undefined)
+      return json(
+        {
+          code: 'revision_required',
+          error: 'Review this request again before deciding.',
+        },
+        400,
+      );
     const record = await (await ready()).authority.get(
       principal.tenantId,
       approvalId,

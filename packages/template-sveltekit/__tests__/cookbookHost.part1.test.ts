@@ -59,6 +59,7 @@ import {
   createCookbookHostState,
   readCookbookEngineBinding,
 } from '../host/state.js';
+import { withApprovalRevision } from './support/approvalRevision.js';
 import { checkpointFault } from './support/cookbookHostFault.js';
 import {
   CUSTOMER,
@@ -141,7 +142,12 @@ async function request(e: RequestEvent, handler: (e: RequestEvent) => unknown) {
   });
 }
 async function chat(path: string, body?: unknown, method = 'POST') {
-  return request(event(`/api/assistant/${path}`, method, body), (e) =>
+  const sent = await withApprovalRevision(path, body, () =>
+    request(event('/api/assistant/approvals', 'GET'), (e) =>
+      host.assistant.handle(e),
+    ),
+  );
+  return request(event(`/api/assistant/${path}`, method, sent), (e) =>
     host.assistant.handle(e),
   );
 }

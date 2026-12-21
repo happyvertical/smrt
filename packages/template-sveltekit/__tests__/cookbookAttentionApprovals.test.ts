@@ -303,6 +303,41 @@ describe('actor × action matrix for the approval decision', () => {
     ).toBe(200);
   });
 
+  it('an owner decision with no revision is refused and leaves the approval pending', async () => {
+    const id = await hold();
+    for (const body of [{ approve: true }, { approve: false }]) {
+      const missing = await decide(id, body);
+      expect(missing.status).toBe(400);
+      expect((await missing.json()).code).toBe('revision_required');
+    }
+    expect((await readApproval(id))!.status).toBe('pending');
+    expect(await recipes()).toContain('host.customers');
+  });
+
+  it('the approvals the assistant route lists carry the revision the owner decides on', async () => {
+    const id = await hold();
+    const read = await h.chat('approvals', undefined, { method: 'GET' });
+    expect(read.status).toBe(200);
+    const view = (await read.json()).approvals.find(
+      (approval: { id: string }) => approval.id === id,
+    );
+    expect(view.revision).toBe(approvalRevision((await readApproval(id))!));
+    // Deciding with exactly that value is accepted.
+    expect(
+      (await decide(id, { approve: false, expectedRevision: view.revision }))
+        .status,
+    ).toBe(200);
+  });
+
+  it('a caller that is not the owner session still reaches the route’s own refusal', async () => {
+    const id = await hold();
+    const member = await decide(id, { approve: true }, 'other');
+    expect(member.status).toBe(403);
+    const anonymous = await decide(id, { approve: true }, 'anonymous');
+    expect([401, 403]).toContain(anonymous.status);
+    expect((await readApproval(id))!.status).toBe('pending');
+  });
+
   it('a decision is single-use: replay is refused and runs nothing twice', async () => {
     const id = await hold();
     const revision = approvalRevision((await readApproval(id))!);

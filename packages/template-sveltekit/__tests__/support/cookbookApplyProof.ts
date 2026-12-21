@@ -65,6 +65,13 @@ try {
     assert.ok(schema.prepare('SELECT name FROM sqlite_master WHERE type = ? AND name = ?').get('table', table), table + ' was provisioned at activation');
 } finally { schema.close(); }
 const origin = 'http://127.0.0.1:4999';
+const decideApproval = async (id, cookie) => {
+  // The owner session names the revision it was shown, as the browser does.
+  const list = await (await request('/api/assistant/approvals', cookie)).json();
+  const revision = list.approvals.find((approval) => approval.id === id)?.revision;
+  assert.ok(revision, 'the approvals list publishes a revision');
+  return request('/api/assistant/approvals/' + id + '/decide', cookie, { approve: true, expectedRevision: revision });
+};
 const request = async (path, cookie, body, headers = {}) => {
   const response = await server.respond(new Request(origin + path, {
     method: body ? 'POST' : 'GET',
@@ -100,7 +107,7 @@ if (process.env.SMRT_TEST_COMPOSITION !== 'production') {
     await change('apply');
     if (requiresOwnerApproval) {
     assert.equal(onboarding.approval.status, 'pending');
-    const decision = await request('/api/assistant/approvals/' + onboarding.approvalId + '/decide', cookie, { approve: true });
+    const decision = await decideApproval(onboarding.approvalId, cookie);
     assert.equal(decision.status, 200);
     onboarding = await (await request('/api/onboarding', cookie)).json();
     } else {
@@ -276,7 +283,7 @@ if (process.env.SMRT_TEST_COOKBOOK === 'bakery') {
     const disable = await tool('recipes_disable', { id: accounting.id, expectedRevision: accounting.revision });
     const hold = JSON.parse(disable.content[0].text);
     assert.equal(hold.status, 'approval_required', JSON.stringify(disable));
-    const decision = await request('/api/assistant/approvals/' + hold.approvalId + '/decide', cookie, { approve: true });
+    const decision = await decideApproval(hold.approvalId, cookie);
     assert.equal(decision.status, 200, await decision.clone().text());
     assert.equal((await decision.json()).approval.status, 'succeeded');
     const removed = await describe(accounting.id);

@@ -1,4 +1,5 @@
 /** Regression for the exact empty-phone payload submitted after template onboarding. */
+import { withApprovalRevision } from './support/approvalRevision.js';
 import { randomUUID } from 'node:crypto';
 import {
   existsSync,
@@ -112,13 +113,16 @@ function event(path: string, method = 'GET', body?: unknown): RequestEvent {
     getClientAddress: () => '127.0.0.1',
   } as unknown as RequestEvent;
 }
-function request(
+async function request(
   path: string,
   handler: (e: RequestEvent) => unknown,
   body?: unknown,
 ) {
+  const sent = await withApprovalRevision(path, body, () =>
+    request('/api/assistant/approvals', host!.assistant.handle),
+  );
   return host!.handle({
-    event: event(path, body === undefined ? 'GET' : 'POST', body),
+    event: event(path, sent === undefined ? 'GET' : 'POST', sent),
     resolve: async (e) => (await handler(e)) as Response,
   });
 }
