@@ -5,10 +5,10 @@ description: "Hierarchical event management with participant tracking and SMRT f
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-21T20:33:21Z"
+  at: "2026-12-16T10:20:26Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:3ac486232565189b74b20ad6b402df1482d37304c78d84a8f8d9f8c307d5d5f0"
+source_revision: "sha256:223d6d3dae39d9d1488895b1ac745c91fed002159c7fa053e9accdd022e0b138"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/events/package.json"
@@ -46,6 +46,7 @@ sources:
 
 - `@happyvertical/ai`
 - `@happyvertical/files`
+- `@happyvertical/icalendar`
 - `@happyvertical/logger`
 - `@happyvertical/sql`
 - `@happyvertical/utils`
@@ -53,6 +54,8 @@ sources:
 ## Exports
 
 - `.`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
 - `./playground`

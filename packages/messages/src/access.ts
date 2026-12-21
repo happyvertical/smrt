@@ -110,6 +110,20 @@ export interface MailAccessConfig {
   options: SmrtClassOptions;
   /** The host's access-check hook. Without it every owned account is closed. */
   resolvePrincipal?: MailAccessResolver;
+  /**
+   * Trusted server hook, entered after direct triage acquires its native account
+   * lane. Open any transaction/locks and recheck host authority here, then await
+   * operation inside runWithMailAccess with that executor and fresh principal.
+   * Does not encompass a calling service's work before/after triage.
+   */
+  aroundTriage?: <T>(
+    context: MailTriageExecutionContext,
+    operation: () => Promise<T>,
+  ) => Promise<T>;
+}
+
+export interface MailTriageExecutionContext {
+  readonly accountId: string;
 }
 
 interface MailAccessState {
@@ -117,6 +131,7 @@ interface MailAccessState {
   /** Database options seen on a mail row, used until the host configures. */
   learned: Map<unknown, SmrtClassOptions>;
   system: ReturnType<typeof createHandoffContext<true>>;
+  scoped?: ReturnType<typeof createHandoffContext<MailAccessConfig>>;
 }
 
 const STATE_KEY = Symbol.for('@happyvertical/smrt-messages:mail-access');
@@ -145,6 +160,24 @@ export function configureMailAccess(config: MailAccessConfig): void {
   state().config = { ...config, options: withoutListBounds(config.options) };
 }
 
+/** Replace startup policy only for this callback's async context; never bypass ACL. */
+export function runWithMailAccess<T>(
+  config: MailAccessConfig,
+  operation: () => T,
+): T {
+  const current = state();
+  current.scoped ??= createHandoffContext<MailAccessConfig>();
+  return current.scoped.run(
+    { ...config, options: withoutListBounds(config.options) },
+    operation,
+  );
+}
+
+/** Package-private executor selection for native triage after its host hook. */
+export function getScopedMailAccessConfig(): MailAccessConfig | undefined {
+  return state().scoped?.getStore();
+}
+
 /** Remove the configuration (tests). Owned accounts then fail closed. */
 export function resetMailAccess(): void {
   state().config = null;
@@ -170,7 +203,7 @@ export function learnMailAccessOptions(
   options: SmrtClassOptions | undefined,
 ): void {
   const current = state();
-  if (current.config || !options) return;
+  if (getScopedMailAccessConfig() || current.config || !options) return;
   // One entry per database, so a process with several keeps each of them.
   const key = options.db ?? options;
   current.learned.delete(key);
@@ -183,6 +216,8 @@ export function learnMailAccessOptions(
 
 /** Every policy in force: the configured one, else one per learned database. */
 export function getEffectiveMailAccessConfigs(): MailAccessConfig[] {
+  const scoped = getScopedMailAccessConfig();
+  if (scoped) return [scoped];
   const current = state();
   if (current.config) return [current.config];
   return [...current.learned.values()].map((options) => ({ options }));
@@ -190,6 +225,8 @@ export function getEffectiveMailAccessConfigs(): MailAccessConfig[] {
 
 /** The configured policy, else a closed one over the learned database. */
 export function getEffectiveMailAccessConfig(): MailAccessConfig | null {
+  const scoped = getScopedMailAccessConfig();
+  if (scoped) return scoped;
   const current = state();
   if (current.config) return current.config;
   const latest = [...current.learned.values()].pop();
@@ -197,7 +234,7 @@ export function getEffectiveMailAccessConfig(): MailAccessConfig | null {
 }
 
 export function getMailAccessConfig(): MailAccessConfig | null {
-  return state().config;
+  return getScopedMailAccessConfig() ?? state().config;
 }
 
 /**
@@ -423,7 +460,7 @@ export async function deniedMailAccountIds(
     } catch (error) {
       // A learned database that has since been closed holds nothing to read
       // through it; forget it. Any other failure stays fail-closed.
-      if (!state().config && /CLIENT_CLOSED/.test(String(error))) {
+      if (!getMailAccessConfig() && /CLIENT_CLOSED/.test(String(error))) {
         state().learned.delete(config.options.db ?? config.options);
         continue;
       }

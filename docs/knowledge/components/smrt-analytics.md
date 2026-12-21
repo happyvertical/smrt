@@ -5,10 +5,10 @@ description: "Analytics integration models for SMRT framework"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-21T20:33:21Z"
+  at: "2026-12-06T07:20:15Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:2a5d43d02ab7c8fb5d86757d6e9559bf7ac6b4d955c0e5bcba3a188318636194"
+source_revision: "sha256:af051deebd45b206e29913b0a40a89eb9334615075fe37d9e10a767f9364b948"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/analytics/package.json"
@@ -57,6 +57,8 @@ sources:
 
 - `.`
 - `./browser`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
 - `./observability`
