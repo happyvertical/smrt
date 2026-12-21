@@ -41,6 +41,7 @@ describe('the package subpaths', () => {
       './local-inference',
       './model-bank',
       './local-llama',
+      './managed-local-model',
     ]);
     expect(exports['./i18n/catalogs']).toEqual({
       types: './dist/i18n/catalogs.d.ts',
