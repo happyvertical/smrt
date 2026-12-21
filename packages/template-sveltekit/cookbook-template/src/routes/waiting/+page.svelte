@@ -11,9 +11,17 @@
   type Item = PageProps['data']['items'][number];
 
   // What the last action did, for the item it was about.
+  const DONE_KEYS = {
+    answered: 'cookbook.waiting.done_answered',
+    dismissed: 'cookbook.waiting.done_dismissed',
+    reopened: 'cookbook.waiting.done_reopened',
+  } as const;
+  const done = $derived(
+    form && 'done' in form && typeof form.done === 'string' && form.done in DONE_KEYS ? (form.done as keyof typeof DONE_KEYS) : null,
+  );
   const outcome = $derived(
-    form && 'done' in form
-      ? { id: form.id, tone: 'ok' as const, text: t(M[`cookbook.waiting.done_${form.done}`]) }
+    form && done
+      ? { id: form.id, tone: 'ok' as const, text: t(M[DONE_KEYS[done]]) }
       : form && 'code' in form
         ? {
             id: form.id,
