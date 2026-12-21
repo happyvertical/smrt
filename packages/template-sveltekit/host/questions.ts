@@ -23,11 +23,14 @@ import {
   createProjectQuestionsAttentionSource,
   PROJECT_QUESTION_OPERATIONS,
   type ProjectQuestionAuthorizationRequest,
+  type ProjectQuestionJsonSchema,
   type ProjectQuestionListScope,
   type ProjectQuestionRecord,
   ProjectQuestionsService,
   projectQuestionErrorCode,
+  validateProjectQuestionInput,
 } from '@happyvertical/smrt-projects/questions';
+import { withTenant } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import type { CookbookAttentionSourceDefinition } from './attention.js';
 
@@ -188,6 +191,9 @@ export const RAISE_INPUT_SCHEMA = {
   additionalProperties: false,
 } as const;
 
+/** Open items one raiser may have waiting on the owner at once. */
+export const MAX_OPEN_PER_RAISER = 25;
+
 /** A target when the assistant names none: the raising conversation or task. */
 const DEFAULT_TARGET_TYPE = '@happyvertical/smrt-template-sveltekit:Decision';
 
@@ -247,6 +253,22 @@ export function createCookbookQuestions(options: {
   const toolService = async () => (await build()).tool;
   const ownerService = async () => (await build()).owner;
 
+  /** Open or deferred items raised under one root (conversation or credential). */
+  const openFromRaiser = async (tenantId: string, root: string) => {
+    const db = (await build()).db;
+    const escaped = root.replace(/[\\%_]/g, (c) => `\\${c}`);
+    const { rows } = await withTenant({ tenantId }, () =>
+      db.query(
+        `SELECT COUNT(*) AS total FROM project_questions q JOIN project_waiting_items w ON w.question_id = q.id AND w.tenant_id = ? WHERE q.tenant_id = ? AND q.status IN ('open', 'deferred') AND w.raised_by_type = 'agent' AND (w.raised_by_id = ? OR w.raised_by_id LIKE ? ESCAPE '\\')`,
+        tenantId,
+        tenantId,
+        root,
+        `${escaped}/%`,
+      ),
+    );
+    return Number((rows[0] as { total?: unknown } | undefined)?.total ?? 0);
+  };
+
   const ownerContext = (principal: QuestionsPrincipal) => ({
     tenantId: principal.tenantId,
     actor: { type: 'user' as const, id: principal.userId },
@@ -267,6 +289,12 @@ export function createCookbookQuestions(options: {
       try {
         if (!(await options.isOwner(principal.tenantId, principal.userId)))
           throw new QuestionsError('forbidden', 'This is not allowed.');
+        const invalid = validateProjectQuestionInput(
+          RAISE_INPUT_SCHEMA as unknown as ProjectQuestionJsonSchema,
+          input,
+          'input',
+        );
+        if (invalid) throw new QuestionsError('invalid', invalid);
         const actor = {
           type: 'agent' as const,
           id: raiserActorId({
@@ -277,6 +305,14 @@ export function createCookbookQuestions(options: {
         const waiting = input.waiting as Record<string, unknown> | undefined;
         if (!waiting || typeof waiting !== 'object')
           throw new QuestionsError('invalid', 'waiting details are required.');
+        if (
+          (await openFromRaiser(principal.tenantId, actorRoot(actor.id))) >=
+          MAX_OPEN_PER_RAISER
+        )
+          throw new QuestionsError(
+            'invalid',
+            `You already have ${MAX_OPEN_PER_RAISER} decisions waiting on the owner. Wait for some to be answered before raising more.`,
+          );
         const target = (input.target as { type: string; id: string }) ?? {
           type: DEFAULT_TARGET_TYPE,
           id: String(input.requestKey ?? actor.id),
@@ -375,13 +411,16 @@ export function createCookbookQuestions(options: {
   const owner = {
     async list(
       principal: QuestionsPrincipal,
-      input: { status?: 'pending' | 'answered' | 'dismissed' | 'all' } = {},
+      input: {
+        status?: 'pending' | 'answered' | 'dismissed' | 'all';
+        limit?: number;
+      } = {},
     ) {
       try {
         return await (await ownerService()).list(ownerContext(principal), {
           status: input.status ?? 'pending',
           waitingOnly: true,
-          limit: 200,
+          limit: Math.min(Math.max(input.limit ?? 200, 1), 200),
         });
       } catch (error) {
         throw questionsFailure(error);

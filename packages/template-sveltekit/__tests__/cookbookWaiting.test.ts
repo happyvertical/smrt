@@ -9,6 +9,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   actorRoot,
   createCookbookQuestions,
+  MAX_OPEN_PER_RAISER,
   ownerAuthorizer,
   raiserActorId,
   toolAuthorizer,
@@ -177,9 +178,15 @@ describe('raising: what the assistant can do', () => {
       visibility: 'client',
       askedBy: { type: 'user', id: h.people.owner.id },
     });
-    // Whatever it passed, the stored owner is the human owner and the raiser an agent.
-    expect(hostile.error, hostile.raw).toBeUndefined();
-    expect(await row(hostile.result!.id)).toMatchObject({
+    // Fields the host decides are not accepted at all, and nothing is stored.
+    expect(hostile.result).toMatchObject({ error: { code: 'invalid' } });
+    const { rows } = await h.db.query(
+      'SELECT COUNT(*) AS n FROM project_questions',
+    );
+    expect(Number((rows[0] as { n: unknown }).n)).toBe(0);
+    // Without them the stored owner is the human owner and the raiser an agent.
+    const clean = await raise();
+    expect(await row(clean.id)).toMatchObject({
       ownerType: 'user',
       ownerId: h.people.owner.id,
       raisedByType: 'agent',
@@ -654,6 +661,124 @@ describe('the answer comes back to the raiser, nothing else does', () => {
             question: { askedBy: { type: 'agent', id } },
           } as never),
         ).toBe(false);
+  });
+});
+
+describe('raise input, caps and paging', () => {
+  const principal = () => ({
+    tenantId: h.tenantId,
+    userId: h.people.owner.id,
+  });
+  const questions = () =>
+    createCookbookQuestions({
+      database: async () => h.db,
+      isOwner: async () => true,
+    });
+  const thread = (id: string) =>
+    ({ surface: 'assistant', threadId: id }) as const;
+
+  it('validates raise input against the published schema, whatever the caller', async () => {
+    const q = questions();
+    const bad: unknown[] = [
+      { ...RAISE, owner: { type: 'agent', id: 'x' } },
+      { ...RAISE, prompt: 7 },
+      { ...RAISE, prompt: 'x'.repeat(10_001) },
+      { ...RAISE, waiting: { ...RAISE.waiting, urgency: 'whenever' } },
+      { prompt: 'No waiting details' },
+      { ...RAISE, task: 't'.repeat(61) },
+    ];
+    for (const input of bad)
+      await expect(
+        q.tools.raise(principal(), thread('t-v'), input as never),
+        JSON.stringify(input).slice(0, 80),
+      ).rejects.toMatchObject({ code: 'invalid' });
+    const { rows } = await h.db.query(
+      'SELECT COUNT(*) AS n FROM project_questions',
+    );
+    expect(Number((rows[0] as { n: unknown }).n)).toBe(0);
+    // The same through the MCP surface: a clear invalid result, nothing stored.
+    const viaMcp = await call('waiting_raise', {
+      ...RAISE,
+      owner: { type: 'agent', id: 'x' },
+    });
+    expect(viaMcp.result).toMatchObject({ error: { code: 'invalid' } });
+  });
+
+  it('caps open items per raiser; others and a freed slot are unaffected', async () => {
+    const q = questions();
+    const a = thread('t-cap-a');
+    const raised: string[] = [];
+    for (let i = 0; i < MAX_OPEN_PER_RAISER; i++)
+      raised.push(
+        (await q.tools.raise(principal(), a, { ...RAISE, requestKey: `k${i}` }))
+          .id,
+      );
+    const over = await q.tools
+      .raise(principal(), a, { ...RAISE, requestKey: 'k-over' })
+      .then(
+        () => null,
+        (error: { code?: string; message?: string }) => error,
+      );
+    expect(over).toMatchObject({ code: 'invalid' });
+    expect(over?.message).toMatch(/25 decisions waiting/);
+    // The task label does not dodge the cap; the root is what counts.
+    await expect(
+      q.tools.raise(principal(), a, {
+        ...RAISE,
+        requestKey: 'k-task',
+        task: 'another task',
+      }),
+    ).rejects.toMatchObject({ code: 'invalid' });
+    // Another conversation is unaffected.
+    await expect(
+      q.tools.raise(principal(), thread('t-cap-b'), {
+        ...RAISE,
+        requestKey: 'k-b',
+      }),
+    ).resolves.toMatchObject({ status: 'open' });
+    // Answering one frees a slot.
+    await answer(raised[0]!, 1, { selectedOptionId: 'cheap' });
+    await expect(
+      q.tools.raise(principal(), a, { ...RAISE, requestKey: 'k-after' }),
+    ).resolves.toMatchObject({ status: 'open' });
+  });
+
+  it('pending items are never pushed out by resolved ones', async () => {
+    const q = questions();
+    const a = thread('t-page');
+    const old = await q.tools.raise(principal(), a, {
+      ...RAISE,
+      requestKey: 'old',
+      waiting: { ...RAISE.waiting, urgency: 'low' },
+    });
+    for (let i = 0; i < 3; i++) {
+      const done = await q.tools.raise(principal(), a, {
+        ...RAISE,
+        requestKey: `done-${i}`,
+      });
+      await answer(done.id, 1, { selectedOptionId: 'cheap' });
+    }
+    const all = await list('owner', 'all');
+    expect(all.items).toHaveLength(4);
+    // One page of the mixed list is not enough to see the waiting item...
+    const mixed = await h.through(ui(), (e) =>
+      h.host.waiting.list(e, { status: 'all', limit: 1 }),
+    );
+    expect(mixed.items.map((i) => i.id)).not.toContain(old.id);
+    // ...which is why the page reads pending on its own.
+    const pending = await h.through(ui(), (e) =>
+      h.host.waiting.list(e, { status: 'pending', limit: 1 }),
+    );
+    expect(pending.items.map((i) => i.id)).toEqual([old.id]);
+    const page = readFileSync(
+      join(
+        import.meta.dirname,
+        '../cookbook-template/src/routes/waiting/+page.server.ts',
+      ),
+      'utf8',
+    );
+    expect(page).not.toMatch(/status:\s*'all'/);
+    expect(page).toMatch(/status:\s*'pending'/);
   });
 });
 

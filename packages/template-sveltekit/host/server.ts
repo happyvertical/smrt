@@ -3915,7 +3915,10 @@ export function createCookbookHost(options: CookbookHostOptions) {
     waiting: {
       async list(
         event: RequestEvent,
-        input: { status?: 'pending' | 'answered' | 'dismissed' | 'all' } = {},
+        input: {
+          status?: 'pending' | 'answered' | 'dismissed' | 'all';
+          limit?: number;
+        } = {},
       ) {
         await ready();
         return questions.owner.list(await ownerSession(event, false), input);

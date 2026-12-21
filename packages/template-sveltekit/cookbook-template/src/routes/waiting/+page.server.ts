@@ -54,13 +54,17 @@ export const load: PageServerLoad = async (event) => {
   if (!event.locals.user) redirect(303, '/setup');
   event.depends('app:attention');
   try {
-    const read = await host.waiting.list(event, { status: 'all' });
-    const rows = read.items.map(shape);
-    const pending = rows.filter((row) => row.status === 'open' || row.status === 'deferred');
+    // Pending and resolved are read apart, so a long history can never push a
+    // waiting decision off the page.
+    const [waiting, answered, dismissed] = await Promise.all([
+      host.waiting.list(event, { status: 'pending' }),
+      host.waiting.list(event, { status: 'answered', limit: 50 }),
+      host.waiting.list(event, { status: 'dismissed', limit: 50 }),
+    ]);
     return {
-      items: pending,
-      resolved: rows
-        .filter((row) => row.status === 'answered' || row.status === 'dismissed')
+      items: waiting.items.map(shape),
+      resolved: [...answered.items, ...dismissed.items]
+        .map(shape)
         .sort((a, b) => String(b.answeredAt ?? '').localeCompare(String(a.answeredAt ?? '')))
         .slice(0, 8),
       unavailable: false,
