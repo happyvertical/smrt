@@ -52,6 +52,8 @@ export async function createAttentionHarness(
     hostOptions?: Record<string, unknown>;
     /** A file database, so the host can be rebooted against the same profile. */
     database?: { type: 'sqlite'; url: string };
+    /** Issues the local MCP credential an agent turn is bound to. */
+    issueLocalToken?: () => string;
   } = {},
 ) {
   const restoreRegistry = snapshotObjectRegistryState();
@@ -178,7 +180,9 @@ export async function createAttentionHarness(
         mcpTokens: {
           list: async () => [],
           issue: async () => {
-            throw new Error('Not used by these tests');
+            if (!options.issueLocalToken)
+              throw new Error('Not used by these tests');
+            return { token: options.issueLocalToken() };
           },
           revokeHolder: async () => 'revoked',
         },
