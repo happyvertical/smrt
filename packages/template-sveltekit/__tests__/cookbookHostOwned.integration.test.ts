@@ -82,6 +82,9 @@ afterAll(async () => {
 
 it('lists smrt-ingestion among the packages the host owns', () => {
   expect(HOST_OWNED_PACKAGES).toContain(INGESTION);
+  // The stored originals are Asset rows: no assets or tags recipe is offered.
+  expect(HOST_OWNED_PACKAGES).toContain('@happyvertical/smrt-assets');
+  expect(HOST_OWNED_PACKAGES).toContain('@happyvertical/smrt-tags');
   expect(
     withoutHostOwned([{ packageName: INGESTION }, { packageName: '@x/y' }]),
   ).toEqual([{ packageName: '@x/y' }]);
@@ -96,19 +99,26 @@ it('adds no ingestion recipe to the catalog', async () => {
       id.startsWith('ingestion.'),
     ),
   ).toEqual([]);
+  expect(
+    ids(withPackage.prepared.app).filter((id: string) =>
+      /^(assets|tags)\./.test(id),
+    ),
+  ).toEqual([]);
   // The catalog is still the host's own: recipes from packages it does not own remain.
   expect(ids(withPackage.prepared.app).length).toBeGreaterThan(0);
-  // A cookbook that names an ingestion recipe is refused, as for any unknown one.
-  await writeFile(
-    join(withPackage.sourceRoot, 'smrt.cookbook.json'),
-    JSON.stringify({
-      $schema: 'https://smrt.happyvertical.com/schemas/cookbook/v1.json',
-      version: 1,
-      recipes: ['ingestion.inbox'],
-      policies: [],
-    }),
-  );
-  await expect(
-    generateCookbookSubclasses({ root: withPackage.sourceRoot }),
-  ).rejects.toThrow(/ingestion\.inbox/);
+  // A cookbook that names a recipe of a host-owned package is refused, as for any unknown one.
+  for (const recipe of ['ingestion.inbox', 'assets.library', 'tags.taxonomy']) {
+    await writeFile(
+      join(withPackage.sourceRoot, 'smrt.cookbook.json'),
+      JSON.stringify({
+        $schema: 'https://smrt.happyvertical.com/schemas/cookbook/v1.json',
+        version: 1,
+        recipes: [recipe],
+        policies: [],
+      }),
+    );
+    await expect(
+      generateCookbookSubclasses({ root: withPackage.sourceRoot }),
+    ).rejects.toThrow(recipe);
+  }
 });

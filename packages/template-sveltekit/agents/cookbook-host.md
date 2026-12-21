@@ -992,9 +992,21 @@ assistant, an MCP client or a plugin-delegated token.
 - **Catalog.** `host/host-owned.ts` lists packages the host registers itself.
   `@happyvertical/smrt-ingestion` is one: installing it adds no `ingestion.*`
   recipe or generic surface (`cookbookHostOwned.integration.test.ts`).
-  `smrt-assets` and `smrt-tags` were already direct dependencies, so their
-  recipes are unchanged. All three are required peers and are registered as
-  providers (`INTAKE_PACKAGES`); an app without them fails at generate time.
+  `smrt-assets` and `smrt-tags` are host-owned too: the stored originals are
+  `Asset` rows, and an app that lists either package would otherwise offer
+  `assets.library`, `assets.attachments` and `tags.taxonomy`. Driven for real,
+  an MCP client holding the owner's recipe scope enabled `assets.library`
+  without approval and `Asset` opened on REST, CLI, MCP and the assistant
+  (`cookbookIntake.surfaces.integration.test.ts` now pins that every model of
+  the three packages stays closed on every surface, that those recipes cannot
+  be found or enabled, and that the MCP and assistant tool lists name nothing
+  about documents, files or tags). No cookbook, fixture, example or template in
+  this repository names those recipes; an app that wants an asset library of
+  its own needs a different mechanism. All three packages are required peers
+  and are registered as providers (`INTAKE_PACKAGES`); an app without them
+  fails at generate time. `attention_summary` already covers documents (kind
+  `document`, a count), so there is no intake tool; the summary is withheld
+  from the plugin's delegated token.
 - **Schema.** `host/intake-models.ts` lists the 22 models registered for storage
   (13 ingestion, 7 assets, 2 tags) and adds them to the always-on activation
   set, filtered to what the manifest has, so an older build still boots a newer
