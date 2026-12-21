@@ -5,6 +5,10 @@
  */
 import { createLogger } from '@happyvertical/logger';
 import {
+  INFERENCE_PRESETS,
+  isInferencePresetId,
+} from '@happyvertical/smrt-core';
+import {
   createOperationSurface,
   type OperationContext,
   OperationError,
@@ -73,19 +77,23 @@ const invalid = (message: string) => new OperationError('invalid', message);
 /** The wire provider and endpoint a stored binding names. */
 function endpointOf(config: InferenceProviderConfig) {
   if (config.preset) {
-    // A stored binding's own endpoint wins over the preset's, as at use.
-    const own = normalizeInferenceBaseUrl(config.baseUrl);
+    if (!isInferencePresetId(config.preset)) return null;
+    // Match the runtime binding: an explicit endpoint wins, otherwise use
+    // the preset's default. An invalid explicit endpoint must fail closed.
+    const baseUrl = normalizeInferenceBaseUrl(
+      config.baseUrl ?? INFERENCE_PRESETS[config.preset].baseUrl,
+    );
     const vendor = normalizeInferenceBaseUrl(VENDOR_BASE_URLS.openrouter);
-    if (config.preset === 'openrouter' && (!config.baseUrl || own === vendor))
+    if (config.preset === 'openrouter' && baseUrl === vendor)
       return {
         choice: 'openrouter',
         wire: 'openai',
         baseUrl: VENDOR_BASE_URLS.openrouter,
       };
     return {
-      choice: config.baseUrl ? OPENAI_COMPATIBLE_PROVIDER : config.preset,
+      choice: OPENAI_COMPATIBLE_PROVIDER,
       wire: 'openai',
-      baseUrl: own,
+      baseUrl,
     };
   }
   if (!config.provider) return null;

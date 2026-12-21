@@ -569,8 +569,10 @@ const terminal = { db, sessionTtlSeconds: 2592000, maxSessionTtlSeconds: 'never'
 - Renewal (`autoExtend`, `renewOnUse`) and tenant-switch rotation apply the
   resolver's own lifetime, so pass the same `ttl` everywhere. A non-expiring
   session and an approval that chose its lifetime keep theirs.
-- `renewOnUse` drops its cookie from the response when the session was revoked
-  or rotated while the request ran.
+- `renewOnUse` re-sends a live cookie at intervals of at most an hour or a
+  tenth of the shorter handler TTL and session idle limit, whichever is less.
+  Cookie expiry follows the stored session expiry. It drops the cookie from
+  the response when the session was revoked or rotated while the request ran.
 - Revoke with `destroySessionCookie`, the bearer DELETE handler,
   `SessionService.destroySession` or `destroyAllUserSessions`. Sessions are read
   from storage on every load, so revocation applies to the next request.

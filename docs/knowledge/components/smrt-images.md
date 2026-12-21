@@ -5,10 +5,10 @@ description: "Image asset management with AI-powered categorization, search, edi
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-17T18:51:08Z"
+  at: "2026-12-16T10:20:26Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:7c5a570d95cd96f36568bb2e045c19e9e16bbce36935705ea9c35a82f03be6c4"
+source_revision: "sha256:58efda9b542e2c921469c1440c1c30e643144e893f87a54209a34ad2786f3270"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/images/package.json"
@@ -50,6 +50,7 @@ sources:
 ## SDK dependencies
 
 - `@happyvertical/ai`
+- `@happyvertical/animation`
 - `@happyvertical/images`
 - `@happyvertical/sql`
 - `@happyvertical/utils`
@@ -57,6 +58,8 @@ sources:
 ## Exports
 
 - `.`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
 - `./playground`

@@ -454,11 +454,20 @@ export class ProjectQuestionsService {
     try {
       return { question: await this.record(answered), replay };
     } catch (error) {
-      if (replay) throw error;
       logger.error('Committed project question answer could not be reread', {
         questionId: input.questionId,
         error: error instanceof Error ? error.message : String(error),
       });
+      let effect: ProjectQuestionEffectState | null | undefined;
+      try {
+        effect = await this.effectForAnswer(answered);
+      } catch (readError) {
+        logger.error('Project question answer effect could not be reread', {
+          questionId: input.questionId,
+          error:
+            readError instanceof Error ? readError.message : String(readError),
+        });
+      }
       return {
         replay,
         question: {
@@ -469,18 +478,8 @@ export class ProjectQuestionsService {
           answer: answered.answer,
           answerMedia: answered.getAnswerMedia(),
           answeredAt: iso(answered.answeredAt),
-          // Unconfirmed: a later read reports what the effect actually did.
-          effect: effectId
-            ? {
-                id: effectId,
-                status: 'pending',
-                running: false,
-                attempts: 0,
-                selectedOptionId: answered.selectedOptionId,
-                lastError: '',
-                completedAt: null,
-              }
-            : null,
+          // Undefined means the effect could not be confirmed; JSON omits it.
+          effect,
         },
       };
     }
@@ -858,6 +857,25 @@ export class ProjectQuestionsService {
     return (
       Date.now() - claimed < (this.options.effectLeaseMs ?? DEFAULT_LEASE_MS)
     );
+  }
+
+  /** Confirm the effect of the committed revision returned by answer(). */
+  private async effectForAnswer(
+    answer: ProjectQuestion,
+  ): Promise<ProjectQuestionEffectState | null | undefined> {
+    const effect = await withTenant({ tenantId: answer.tenantId }, () =>
+      this.collections.effects.findOne({
+        where: {
+          tenantId: answer.tenantId,
+          questionId: answer.id as string,
+          answerRevision: answer.revision,
+        },
+      }),
+    );
+    if (!effect) return null;
+    // Reopening can cancel an unfinished effect after the answer commits.
+    if (effect.status === 'cancelled') return undefined;
+    return this.effectState(effect);
   }
 
   /** Newest effect of the current answer. */

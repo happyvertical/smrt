@@ -74,6 +74,8 @@ actor come only from the host, and the host owns cookie origin checks.
 - `onAnswer` runs once, after commit, for an authored option (never free text or
   "other"). A replay never runs it. A failed or unfinished effect runs again
   only through `retryEffect`, so the callback must be idempotent on `effectId`.
+  A confirmed answer or replay can return without `effect` if post-commit
+  read-back is unavailable; reload the question to confirm the effect state.
 - `reopen` cancels unfinished effects, refuses one a runner still holds (even
   past its lease; `retryEffect` finishes it) and does not undo a completed one.
   A late success is still recorded, so `previouslyApplied` stays true.
@@ -87,6 +89,8 @@ list. A host calls `setProjectQuestionsHost({ client, resolveMediaUrl })`, with
 Imports from the server side are type-only. Every action is a registry
 operation; media loads only from a URL the host resolver returned, and `can`
 only hides controls (the server authorizes).
+Questions and Waiting defer offset paging during a local write, discarding an
+in-flight page and resuming with the current matching count after it settles.
 
 Recipe `projects.questions` (`src/recipes.ts`): Questions and Waiting entries
 with badge counts, the `question-stepper` widget and `ProjectQuestionList` /

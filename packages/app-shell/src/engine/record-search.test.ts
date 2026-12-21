@@ -117,6 +117,36 @@ it('finds literal, NFC, case-folded matches beyond both browse caps with exact p
   ).toMatchObject({ total: 0, page: 1, rows: [] });
 });
 
+it('searches the literal stored date-named text of readable records', async () => {
+  await run({
+    type: 'defineModel',
+    name: 'DatedNote',
+    fields: { date: { type: 'text' } },
+  });
+  const owner = hostOwner(host);
+  const literal = await host.create(owner, 'DatedNote', {
+    date: '2026-01-15',
+  });
+  const other = await host.create(owner, 'DatedNote', {
+    date: 'Jan 15, 2026',
+  });
+  const browse = await host.list(owner, 'DatedNote');
+  const search = (query: string) =>
+    host.searchRecords(owner, 'DatedNote', { field: 'date', query, page: 1 });
+  expect(browse.map(({ id }) => id)).toEqual(
+    expect.arrayContaining([literal.id, other.id]),
+  );
+  expect(await search('2026-01-15')).toMatchObject({
+    rows: browse.filter(({ id }) => id === literal.id),
+    total: 1,
+  });
+  expect(await search('JAN 15')).toMatchObject({
+    rows: browse.filter(({ id }) => id === other.id),
+    total: 1,
+  });
+  expect(await search('T00:00')).toMatchObject({ rows: [], total: 0 });
+});
+
 it('sorts all matches by numeric values, dates and readable target labels', async () => {
   const owner = hostOwner(host);
   const search = { field: 'subject', query: 'café %_batch', page: 1 };

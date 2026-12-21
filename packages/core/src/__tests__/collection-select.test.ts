@@ -37,6 +37,8 @@ class ProjectionOpportunity extends SmrtObject {
   title: string = '';
   status: string = '';
   priority: number = 0;
+  @field({ type: 'text' })
+  date: string = '';
 
   @foreignKey('ProjectionAccount')
   accountId: string = '';
@@ -160,6 +162,22 @@ describe('SmrtCollection.list({ select })', () => {
           await db.close();
         }
         await adapterConfig.cleanup(dbUrl);
+      });
+
+      it('preserves declared date-named text in projections', async () => {
+        const account = await accounts.create({ name: 'Text dates' });
+        if (!account.id) throw new Error('Expected persisted account id');
+        const record = await opportunities.create({
+          title: 'Literal',
+          accountId: account.id,
+          date: 'Jan 15, 2026',
+        });
+        const [projected] = await opportunities.list({
+          select: ['date', 'created_at'],
+          where: { id: record.id },
+        });
+        expect(projected.date).toBe('Jan 15, 2026');
+        expect(projected.created_at).toBeInstanceOf(Date);
       });
 
       async function seedOpportunities() {

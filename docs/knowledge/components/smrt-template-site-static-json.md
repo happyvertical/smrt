@@ -5,10 +5,10 @@ description: "Static community site template with JSON data storage and SMRT fra
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-05T15:48:19Z"
+  at: "2026-12-06T07:20:15Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:49e8c7a724612c2c2a1a8305acd1351e56aacb2c5e4917485aef0e7b1142953d"
+source_revision: "sha256:fbca166059ea2f68b30e09e5b775fc8af0cd06d6c07a54d43e57d3dbaf75c920"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/template-site-static-json/package.json"
@@ -35,8 +35,11 @@ sources:
 
 - [smrt-config](/components/smrt-config.md)
 - [smrt-core](/components/smrt-core.md)
+- [smrt-ui](/components/smrt-ui.md)
 
 ## Exports
 
 - `.`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./template/*`

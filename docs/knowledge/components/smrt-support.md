@@ -5,10 +5,10 @@ description: "AI-first Support Cases: channel-neutral intake, lifecycle, routing
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-21T20:33:21Z"
+  at: "2026-12-06T07:20:15Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:00390b98e4c9a392563b3a05c881f0426250c25a1c3d4977358fe88a42769dd8"
+source_revision: "sha256:8a40acf854eb09ba36e1b89db3533b5a90575f9bbd8e48d89460406822ca442b"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/support/package.json"
@@ -52,6 +52,8 @@ sources:
 ## Exports
 
 - `.`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
 - `./svelte`

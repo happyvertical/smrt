@@ -11,6 +11,8 @@ This module covers bounded collection reads beyond the basic query contract in
 returns plain rows without hydrating objects. It composes with `where`,
 `orderBy`, `limit`, and `offset`, runs normal `beforeList`/tenant interceptors,
 and is limited to column-backed fields; it cannot combine with `include`.
+Declared text fields preserve their stored strings, including date-like values
+in date-named fields. Other values retain the projection's existing formatting.
 
 ## Linked display names
 

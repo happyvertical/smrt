@@ -58,3 +58,36 @@ export function errorCode(error: unknown): string {
       ? (error as { code: string }).code
       : 'internal';
 }
+
+/** Defer offset pagination until local writes have settled, discarding a page
+ * that might have been read after a write committed but before its response.
+ */
+export function createPageWriteGuard(
+  cancelPage: () => boolean,
+  loadPage: () => void,
+) {
+  let writes = 0;
+  let deferred = false;
+  return {
+    deferIfWriting(): boolean {
+      if (!writes) return false;
+      deferred = true;
+      return true;
+    },
+    reset(): void {
+      deferred = false;
+    },
+    writing(active: boolean): void {
+      if (active) {
+        writes += 1;
+        deferred = cancelPage() || deferred;
+      } else {
+        writes -= 1;
+        if (!writes && deferred) {
+          deferred = false;
+          loadPage();
+        }
+      }
+    },
+  };
+}

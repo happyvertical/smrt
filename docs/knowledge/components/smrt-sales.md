@@ -5,10 +5,10 @@ description: "Modular sales for the SMRT framework: agreement execution, CRM, re
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-21T20:33:21Z"
+  at: "2026-12-16T10:20:26Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:d4873ba74d72d43a63b08a775750f76af40ed6994383f23cd3e92cc9115f0dca"
+source_revision: "sha256:385da4b69737ce20df0cab511ad1dbdba49443ffc9cf43ca1b341be3f8d45329"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/sales/package.json"
@@ -61,6 +61,7 @@ sources:
 
 ## SDK dependencies
 
+- `@happyvertical/signatures`
 - `@happyvertical/sql`
 
 ## Exports
@@ -69,6 +70,8 @@ sources:
 - `./agreements`
 - `./commissions`
 - `./crm`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
 - `./referrals`
