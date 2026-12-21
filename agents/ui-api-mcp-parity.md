@@ -25,13 +25,14 @@ a model-driven caller must never make for the owner.
   the engine are UI-only: they run through the same-origin REST POST with a
   one-time offer bound to what the owner was shown, and `invariants.test.ts`
   pins that no MCP tool, `/mcp` route or assistant tool reaches `install`,
-  `acknowledgeLicense`, `activate`, `cancel` or `select`. Cancel is also left
-  out: it needs that offer, and a caller could abort the owner's download.
+  `acknowledgeLicense`, `activate`, `cancel`, `reserveDownload` or
+  `select`. Cancel is also left out: it needs that offer, and a caller could abort the owner's download.
   Same rule as `approval_decide` (`NON_TOOL_METHODS`). `invariants.test.ts`
   derives its file set by scanning which `lib/server/` files import the desktop
   control (or the wrapper around it), so a new importer is checked without
   being listed; only the REST route and the wrapper that builds its owner
   binding are exempt, and bracket access (`control['install']`) fails too.
   `managed_model_status` is intentionally listed for assistant-scoped turns: it
-  is read-only and exposes coarse reason codes only (no byte counts, memory or
-  disk figures), so the assistant can explain why a model is unavailable.
+  is read-only and exposes coarse reason codes only (beyond the download size,
+  no memory or disk figures), so the assistant
+  can explain why a model is unavailable.

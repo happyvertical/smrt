@@ -1147,7 +1147,7 @@ describe('approval gate invariants', () => {
     // (agents/ui-api-mcp-parity.md): they need the same-origin REST POST and
     // its one-time offer. Only these files may name the mutating control.
     const mutating =
-      /\b(?:acknowledgeLicense|install|activate|cancel)\s*\(|\bbinding\.select\b|\.select\(\s*targetId|\[\s*['"`](?:install|activate|cancel|acknowledgeLicense|select)['"`]\s*\]/;
+      /\b(?:acknowledgeLicense|install|activate|cancel|reserveDownload)\s*\(|\bbinding\.select\b|\.select\(\s*targetId|\[\s*['"`](?:install|activate|cancel|acknowledgeLicense|reserveDownload|select)['"`]\s*\]/;
     // The REST route is the one place the owner's one-time offer is checked;
     // the wrapper only builds its owner binding (select) and holds no offer.
     const allowed = new Set([
