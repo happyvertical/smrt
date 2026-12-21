@@ -5,10 +5,10 @@ description: "HR records for the SMRT framework: who works for an organization, 
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-21T20:33:21Z"
+  at: "2026-12-06T07:20:15Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:33d8c264867575ec60ff70470d84cf82e762064fdd69ba7a4c1d10beba2ac3e3"
+source_revision: "sha256:d87c219492947f9c9a9569e12258229adb3593a9a577f3857c6d2b6b1e66144a"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/human-resources/package.json"
@@ -47,6 +47,8 @@ sources:
 ## Exports
 
 - `.`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
 - `./svelte`
