@@ -140,20 +140,23 @@ export function productAccent(light: unknown, dark?: unknown): ProductAccent {
 }
 
 const declarations = (t: AccentTokens) =>
-  [
-    `--smrt-color-primary:${t.primary}`,
-    `--smrt-color-on-primary:${t.onPrimary}`,
+  Object.entries({
+    '--smrt-color-primary': t.primary,
+    '--smrt-color-on-primary': t.onPrimary,
     // The shell's button shade (ui.css) follows the accent in both modes.
-    `--smrt-app-shell-action:${t.primary}`,
+    '--smrt-app-shell-action': t.primary,
     // The accent's selected-item fill and its text. Only the navigation (below)
     // and Help's chapter list read them.
-    `--smrt-app-shell-accent-container:${t.container}`,
-    `--smrt-app-shell-on-accent-container:${t.onContainer}`,
+    '--smrt-app-shell-accent-container': t.container,
+    '--smrt-app-shell-on-accent-container': t.onContainer,
     // Everything else that reads the container pair (chat bubbles, chips,
     // pills, labels) stays on the neutral palette: no tinted panels.
-    '--smrt-color-primary-container:var(--smrt-color-surface-container-high)',
-    '--smrt-color-on-primary-container:var(--smrt-color-on-surface)',
-  ].join(';');
+    '--smrt-color-primary-container':
+      'var(--smrt-color-surface-container-high)',
+    '--smrt-color-on-primary-container': 'var(--smrt-color-on-surface)',
+  })
+    .map(([name, value]) => `${name}:${value}`)
+    .join(';');
 
 // TenantNav selected rows consume the secondary pair; keep this override
 // scoped to navigation so other secondary containers retain the preset.
