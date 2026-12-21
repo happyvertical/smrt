@@ -177,17 +177,23 @@ export async function prepareCookbookHost(
   );
   // Host-owned models: the narrow questions set behind "Waiting on you", never
   // the whole of smrt-projects, and never part of the recipe catalog or the
-  // hosted (REST, MCP) model list. Present only when the app installs it.
-  const hostOwned = ['@happyvertical/smrt-projects/questions'].filter((name) =>
-    existsSync(
-      join(
-        root,
-        'node_modules',
-        ...name.split('/').slice(0, 2),
-        'package.json',
-      ),
-    ),
-  );
+  // hosted (REST, MCP) model list. The host imports it unconditionally, so an
+  // app without it cannot build: say so here rather than fail later.
+  const hostOwned = ['@happyvertical/smrt-projects/questions'];
+  for (const name of hostOwned)
+    if (
+      !existsSync(
+        join(
+          root,
+          'node_modules',
+          ...name.split('/').slice(0, 2),
+          'package.json',
+        ),
+      )
+    )
+      throw new Error(
+        `[smrt] ${name.split('/').slice(0, 2).join('/')} must be installed: the cookbook host imports it for "Waiting on you".`,
+      );
   const providers = [
     ...manifests.map((manifest) => manifest.packageName),
     ...hostOwned,

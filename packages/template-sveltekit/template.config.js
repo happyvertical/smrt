@@ -21,6 +21,7 @@ export default {
   dependencies: {
     '@happyvertical/smrt-app-mcp': '^0.79.8',
     '@happyvertical/smrt-app-runtime': '^0.79.8',
+    '@happyvertical/smrt-attention': '^0.79.8',
     '@happyvertical/smrt-config': '^0.79.8',
     '@happyvertical/smrt-core': '^0.79.8',
     '@happyvertical/smrt-inference': '^0.79.8',
