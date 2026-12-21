@@ -346,7 +346,7 @@ onMount(() => {
 
 {#snippet panel()}
     {#if view}
-      <div id="{id}-panel" class="managed-model__body">
+      <div id="{id}-panel" class="smrt-managed-model__body">
         {#if error}
           <p role="alert">{t(M[error === 'read' ? 'ui.connect_ai.managed_read_failed' : error === 'busy' ? 'ui.connect_ai.managed_busy' : 'ui.connect_ai.managed_action_failed'])}</p>
           {#if error === 'read'}
@@ -357,14 +357,14 @@ onMount(() => {
         {#if packs.length > 1}
           <RadioGroup name="{id}-model" label={t(M['ui.connect_ai.managed_models'])} value={viewedId} onvaluechange={(value) => (chosen = value)} interaction={false}>
             {#each packs as pack (targetOf(pack))}
-              <div class="managed-model__pack">
+              <div class="smrt-managed-model__pack">
                 <Radio value={targetOf(pack)} label="{pack.availability.target.label} · {size(pack.availability.model.expectedBytes)}" aria-describedby="{id}-fact-{targetOf(pack)}" />
-                <p id="{id}-fact-{targetOf(pack)}" class="managed-model__fact">{suitability(pack) ?? ''}</p>
+                <p id="{id}-fact-{targetOf(pack)}" class="smrt-managed-model__fact">{suitability(pack) ?? ''}</p>
               </div>
             {/each}
           </RadioGroup>
         {:else if viewed}
-          <p class="managed-model__fact">{suitability(viewed) ?? ''}</p>
+          <p class="smrt-managed-model__fact">{suitability(viewed) ?? ''}</p>
         {/if}
         {#if viewed}
           {@const readiness = stateOf(viewed)}
@@ -373,7 +373,7 @@ onMount(() => {
           {@const href = licenseHref(viewed)}
           {@const interrupted = readiness === 'not-installed' && viewed.availability.readiness.reason === 'interrupted'}
           {@const elsewhere = packs.some((pack) => targetOf(pack) !== target && stateOf(pack) === 'installing')}
-          <div class="managed-model__selected" data-target={target}>
+          <div class="smrt-managed-model__selected" data-target={target}>
             <h4 bind:this={heading} tabindex="-1">{viewed.availability.target.label}</h4>
             {#if viewed.blockedReason && readiness !== 'installing' && readiness !== 'ready'}
               <p role="status">{suitability(viewed)}</p>
@@ -418,11 +418,39 @@ onMount(() => {
 {/snippet}
 
 <style>
-  .managed-model__body, .managed-model__selected { display: grid; justify-items: start; gap: var(--smrt-spacing-2); }
-  .managed-model__body { gap: var(--smrt-spacing-3); }
-  .managed-model__body p, .managed-model__selected p, h4 { margin: 0; }
-  .managed-model__pack { display: grid; gap: var(--smrt-spacing-1); }
-  .managed-model__fact { color: var(--smrt-color-on-surface-variant); font-size: var(--smrt-typography-body-small-size, 0.875rem); margin-inline-start: var(--smrt-spacing-6, 1.5rem); }
-  progress { inline-size: min(100%, 18rem); }
-  [role='alert'] { color: var(--smrt-color-error); }
+@layer smrt.reset, smrt.structure, smrt.theme;
+@layer smrt.structure {
+  .smrt-managed-model__body, .smrt-managed-model__selected {
+    display: grid;
+    justify-items: start;
+    gap: var(--smrt-spacing-2);
+  }
+  .smrt-managed-model__body {
+    gap: var(--smrt-spacing-3);
+  }
+  .smrt-managed-model__body p, .smrt-managed-model__selected p, h4 {
+    margin: 0;
+  }
+  .smrt-managed-model__pack {
+    display: grid;
+    gap: var(--smrt-spacing-1);
+  }
+  .smrt-managed-model__fact {
+    margin-inline-start: var(--smrt-spacing-6, 1.5rem);
+  }
+  progress {
+    inline-size: min(100%, 18rem);
+  }
+}
+
+@layer smrt.theme {
+  .smrt-managed-model__fact {
+    color: var(--smrt-color-on-surface-variant);
+    font-size: var(--smrt-typography-body-small-size, 0.875rem);
+  }
+  [role='alert'] {
+    color: var(--smrt-color-error);
+  }
+}
+
 </style>

@@ -101,11 +101,16 @@ const { t } = useI18n();
     gap: var(--smrt-spacing-3);
     margin-block-start: var(--smrt-spacing-3);
     padding-block-start: var(--smrt-spacing-3);
-    border-block-start: var(--smrt-hairline);
+  }
+  .smrt-connect-ai__choice-unavailable :global(button[aria-disabled='true']) {
+    cursor: not-allowed;
   }
 }
 
 @layer smrt.theme {
+  .smrt-connect-ai__detail {
+    border-block-start: var(--smrt-hairline);
+  }
   .smrt-connect-ai__choice-title {
     font-size: var(--smrt-typography-body-large-size, 1rem);
     font-weight: var(--smrt-typography-weight-semibold, 600);
@@ -121,7 +126,6 @@ const { t } = useI18n();
   /* A control that cannot act here reads as disabled but stays focusable and described. */
   .smrt-connect-ai__choice-unavailable :global(button[aria-disabled='true']) {
     opacity: 0.55;
-    cursor: not-allowed;
   }
   /* Not choosable here: a dashed edge and muted text, still fully readable. */
   .smrt-connect-ai__choice-unavailable > :global([data-smrt-component='Card']) {
