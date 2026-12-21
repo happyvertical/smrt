@@ -164,8 +164,10 @@ fields hidden from the current table view.
 
 Record search accepts a literal substring for text, matched after NFC normalization
 and lowercasing. Accents remain significant, and `%` and `_` are ordinary
-characters. Choices match the selected value exactly. Integer queries match a
-signed JavaScript-safe whole number. Queries may contain up to 400 characters.
+characters. Choices match the selected value exactly, including whitespace and
+values longer than 400 characters when declared in the field. Integer queries
+match a signed JavaScript-safe whole number. Text and integer queries may
+contain up to 400 characters.
 Sort applies to the full result, with the model's main date and creation time
 as tie-breakers, followed by record ID. Reference columns sort by labels the
 caller can read and use the ID when there is no readable target. When search

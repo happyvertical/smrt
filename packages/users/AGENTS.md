@@ -22,6 +22,7 @@ are not prerequisites for unrelated user-package work.
 | `src/services/ServicePrincipalService.ts` | non-login service principals (#5245): tenant-bound, idempotent per key, permanent retire | [agents/service-principals.md](agents/service-principals.md) |
 | `src/consent/` | append-only consent records (#6006) | README |
 | Credential delegation | issuer appointments/lineage | [contract](agents/credential-delegation.md) |
+| `src/services/RecipientActionLinkService.ts` | existing-recipient action capabilities; digest-only ledger, host share checks, single-use receipt | [agents/recipient-action-links.md](agents/recipient-action-links.md) |
 | `AccountSessionService` (own sessions) | no session ids in or out | README |
 | `src/retention.ts` | expired session/token/CLI-auth reaping and retention sweep wiring | [agents/retention.md](agents/retention.md) |
 

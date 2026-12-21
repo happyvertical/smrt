@@ -1,5 +1,46 @@
 # @happyvertical/smrt-core
 
+## 0.79.8
+
+### Patch Changes
+
+- ### Features
+  
+  - preserve procurement response revisions and scoped recipient action links (#6379)
+  
+  ### Bug Fixes
+  
+  - replaceParent subclass inherits its ancestor's parentId declaration (#6374) (core)
+  - harden session, projection, and workflow follow-ups (#6401) (smrt)
+  - harden onboarding session and request transitions (#6397) (users)
+  - refresh core stock catalog provenance (#6393) (planner)
+- @happyvertical/smrt-config@0.79.8
+  - @happyvertical/smrt-scanner@0.79.8
+  - @happyvertical/smrt-types@0.79.8
+
+## 0.79.7
+
+### Patch Changes
+
+- ### Features
+  
+  - work item lane move operation and lane control (#6380) (projects)
+  - add first-class dictation support to Input and Textarea (#6083) (smrt-ui)
+- @happyvertical/smrt-config@0.79.7
+  - @happyvertical/smrt-scanner@0.79.7
+  - @happyvertical/smrt-types@0.79.7
+
+## 0.79.6
+
+### Patch Changes
+
+- ### Features
+  
+  - work item command service and claim replay (#6370) (smrt-projects)
+- @happyvertical/smrt-config@0.79.6
+  - @happyvertical/smrt-scanner@0.79.6
+  - @happyvertical/smrt-types@0.79.6
+
 ## 0.79.5
 
 ### Patch Changes

@@ -3,18 +3,23 @@ import type { DatabaseInterface } from '@happyvertical/smrt-core/migrations';
 import { withTenant } from '@happyvertical/smrt-tenancy';
 import { expect, vi } from 'vitest';
 import { ContractCollection } from '../../collections/ContractCollection.js';
+import { TaxCodeCollection } from '../../collections/TaxCodeCollection.js';
+import { TaxComponentCollection } from '../../collections/TaxComponentCollection.js';
 import { VendorCollection } from '../../collections/VendorCollection.js';
 import {
   awardProcurementRfq,
   compareProcurementRfq,
   createProcurementRfq,
+  declineProcurementRfqInvitation,
   getProcurementRfq,
   getProcurementRfqInvitation,
   getReceivedPurchaseMoney,
   issueProcurementRfq,
+  markProcurementRfqInvitationViewed,
   PROCUREMENT_RFQ_MANAGE,
   type ProcurementRfqDraftInput,
   type ProcurementRfqSupplierScope,
+  reviseProcurementRfqResponse,
   revokeProcurementRfqInvitation,
   type SubmitProcurementRfqResponseInput,
   submitProcurementRfqResponse,
@@ -246,6 +251,11 @@ export async function proveProcurementRfq(db: DatabaseInterface) {
     draft: two.draft,
     status: 'pending',
     acceptingResponse: true,
+    acceptingRevision: false,
+    responseRevision: null,
+    viewedAt: null,
+    declinedAt: null,
+    declineReason: null,
     expiresAt,
   });
   const forgedVendor = { ...ownRead, vendorId: other };
@@ -300,6 +310,8 @@ export async function proveProcurementRfq(db: DatabaseInterface) {
     ...view,
     status: 'submitted',
     acceptingResponse: false,
+    acceptingRevision: true,
+    responseRevision: 1,
   });
 
   const inexact = await submit(other, {
@@ -387,6 +399,27 @@ export async function proveProcurementRfq(db: DatabaseInterface) {
       code: 'NOT_FOUND',
     });
     await expect(submit(pending)).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(
+      asSupplier(ownRead, () =>
+        markProcurementRfqInvitationViewed({ db, scope: ownRead }),
+      ),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(
+      asSupplier(ownSubmit, () =>
+        declineProcurementRfqInvitation({ db, scope: ownSubmit }),
+      ),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+    await expect(
+      asSupplier(ownSubmit, () =>
+        reviseProcurementRfqResponse({
+          db,
+          scope: ownSubmit,
+          requestId: 'expired-revision',
+          expectedResponseRevision: 1,
+          response: quote,
+        }),
+      ),
+    ).rejects.toMatchObject({ code: 'NOT_FOUND' });
   } finally {
     clock.mockRestore();
   }
@@ -602,4 +635,457 @@ export async function proveProcurementRfqConcurrentRetries(
   const rows = await asBuyer(() => contracts.list({ where: { tenantId } }));
   expect(rows.filter((row) => row instanceof SupplierQuote)).toHaveLength(1);
   expect(rows.filter((row) => row instanceof PurchaseOrder)).toHaveLength(1);
+}
+
+function present<T>(value: T | null | undefined): T {
+  if (value == null) throw new Error('RFQ test fixture missing');
+  return value;
+}
+
+/** Recipient state, pre-ledger migration, revision history and tax drift recovery. */
+export async function proveProcurementRfqResponseRevisions(
+  db: DatabaseInterface,
+) {
+  const { tenantId, asBuyer, addVendor, asSupplier } = await context(db);
+  const vendorId = await addVendor('Revision vendor');
+  const declineVendor = await addVendor('Declining vendor');
+  const rfq = await asBuyer(() =>
+    createProcurementRfq({
+      db,
+      requestId: 'draft',
+      draft,
+    }),
+  );
+  const issued = await asBuyer(() =>
+    issueProcurementRfq({
+      db,
+      rfqId: rfq.id,
+      expectedRevision: 1,
+      requestId: 'issue',
+      vendorIds: [vendorId, declineVendor],
+    }),
+  );
+  const scope = (
+    vendor: string,
+    action: ProcurementRfqSupplierScope['action'],
+  ): ProcurementRfqSupplierScope => ({
+    tenantId,
+    vendorId: vendor,
+    subject: `supplier-${vendor}`,
+    action,
+    invitationId: present(
+      issued.invitations.find((item) => item.vendorId === vendor),
+    ).id,
+  });
+  const read = scope(vendorId, 'read');
+  const submit = scope(vendorId, 'submit');
+  const get = () =>
+    asSupplier(read, () => getProcurementRfqInvitation({ db, scope: read }));
+  const view = () =>
+    asSupplier(read, () =>
+      markProcurementRfqInvitationViewed({ db, scope: read }),
+    );
+  expect(await get()).toMatchObject({ status: 'pending', viewedAt: null });
+  expect(await get()).toMatchObject({ status: 'pending', viewedAt: null });
+  await expect(
+    asSupplier(submit, () =>
+      markProcurementRfqInvitationViewed({ db, scope: submit }),
+    ),
+  ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  const viewed = await view();
+  expect(viewed).toMatchObject({
+    status: 'viewed',
+    viewedAt: expect.any(String),
+  });
+  expect(await view()).toEqual(viewed);
+  const declined = scope(declineVendor, 'submit');
+  const declinedRead = scope(declineVendor, 'read');
+  const decline = (reason?: string) =>
+    asSupplier(declined, () =>
+      declineProcurementRfqInvitation({ db, scope: declined, reason }),
+    );
+  await expect(
+    asSupplier(declinedRead, () =>
+      declineProcurementRfqInvitation({ db, scope: declinedRead }),
+    ),
+  ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  await expect(decline('x'.repeat(501))).rejects.toMatchObject({
+    code: 'INVALID_INPUT',
+  });
+  const declinedView = await decline('No capacity');
+  expect(declinedView).toMatchObject({
+    status: 'declined',
+    declineReason: 'No capacity',
+    acceptingResponse: false,
+  });
+  expect(await decline('No capacity')).toEqual(declinedView);
+  await expect(decline('Different')).rejects.toMatchObject({
+    code: 'CONFLICT',
+  });
+  await expect(
+    asSupplier(declined, () =>
+      submitProcurementRfqResponse({
+        db,
+        scope: declined,
+        requestId: 'seal',
+        response: quote,
+      }),
+    ),
+  ).rejects.toMatchObject({ code: 'CONFLICT' });
+
+  const { code, component, nextTax } = await asBuyer(async () => {
+    const components = await TaxComponentCollection.create({ db });
+    const component = await components.create({
+      name: 'Original tax',
+      percent: '5.3',
+      recoverable: false,
+    });
+    const nextTax = await components.create({
+      name: 'Revised tax',
+      percent: '5.3',
+      recoverable: false,
+    });
+    const code = await (await TaxCodeCollection.create({ db })).create({
+      code: 'rfq-tax',
+      name: 'RFQ tax',
+      components: [{ taxComponentId: present(component.id), compound: false }],
+    });
+    return { code, component, nextTax };
+  });
+  const tax = {
+    sourceKey: 'tax',
+    label: 'Quoted tax',
+    amountMinor: 53,
+    classification: 'taxable' as const,
+    taxCodeId: present(code.id),
+    taxComponentId: present(component.id),
+    taxableMinor: 1000,
+    recoverableMinor: 0,
+  };
+  const originalResponse = {
+    ...quote,
+    facts: { ...quote.facts, taxComponents: [tax] },
+  };
+  const origin = {
+    db,
+    scope: submit,
+    requestId: 'original',
+    response: originalResponse,
+  };
+  const first = await asSupplier(submit, () =>
+    submitProcurementRfqResponse(origin),
+  );
+  expect(first.responseRevision).toBe(1);
+  // Simulate the predecessor persistence shape: invitation points directly to
+  // its original sealed quote; no history row or revision counter existed.
+  await db.query(
+    'DELETE FROM procurement_rfq_response_revisions WHERE invitation_id = $1',
+    [submit.invitationId],
+  );
+  await db.query(
+    'UPDATE procurement_rfq_invitations SET response_revision = 0 WHERE id = $1',
+    [submit.invitationId],
+  );
+  expect(await get()).toMatchObject({
+    status: 'submitted',
+    responseRevision: 1,
+    acceptingRevision: true,
+  });
+  expect(
+    await asSupplier(submit, () => submitProcurementRfqResponse(origin)),
+  ).toEqual(first);
+  const compare = () =>
+    asBuyer(() => compareProcurementRfq({ db, rfqId: rfq.id }));
+  const row = async () =>
+    (await compare()).suppliers.find(
+      (item) => item.invitation.vendorId === vendorId,
+    );
+  expect(await row()).toMatchObject({
+    awardable: true,
+    response: { responseRevision: 1 },
+  });
+  await asBuyer(async () => {
+    code.components = [
+      { taxComponentId: present(nextTax.id), compound: false },
+    ];
+    await code.save();
+  });
+  expect(await row()).toMatchObject({
+    awardable: false,
+    taxValidationError: expect.stringContaining('Tax component'),
+  });
+  const award = {
+    db,
+    rfqId: rfq.id,
+    expectedRevision: 1,
+    requestId: 'award',
+    responseId: first.responseId,
+    expectedResponseRevision: 1,
+  };
+  await expect(asBuyer(() => awardProcurementRfq(award))).rejects.toMatchObject(
+    { code: 'NOT_AWARDABLE' },
+  );
+  const revise = {
+    db,
+    scope: submit,
+    requestId: 'update',
+    expectedResponseRevision: 1,
+    response: {
+      ...originalResponse,
+      evidenceRef: 'supplier:new-proof',
+      facts: {
+        ...originalResponse.facts,
+        taxComponents: [{ ...tax, taxComponentId: present(nextTax.id) }],
+      },
+    },
+  };
+  const expiredScope = { ...submit, expiresAt: '2020-01-01T00:00:00.000Z' };
+  await expect(
+    asSupplier(expiredScope, () =>
+      reviseProcurementRfqResponse({ ...revise, scope: expiredScope }),
+    ),
+  ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  await expect(
+    asSupplier(read, () =>
+      reviseProcurementRfqResponse({ ...revise, scope: read }),
+    ),
+  ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  await expect(
+    asSupplier({ ...submit, subject: 'other' }, () =>
+      reviseProcurementRfqResponse(revise),
+    ),
+  ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+  const transaction = db.transaction?.bind(db);
+  if (!transaction) throw new Error('Test requires transaction support');
+  await expect(
+    asSupplier(submit, () =>
+      transaction(async (tx) => {
+        await reviseProcurementRfqResponse({ ...revise, db: tx });
+        throw new Error('host rejected revision');
+      }),
+    ),
+  ).rejects.toThrow('host rejected revision');
+  expect(await row()).toMatchObject({
+    awardable: false,
+    response: { responseId: first.responseId },
+  });
+  const [second, duplicate] = await Promise.all([
+    asSupplier(submit, () => reviseProcurementRfqResponse(revise)),
+    asSupplier(submit, () => reviseProcurementRfqResponse(revise)),
+  ]);
+  expect(duplicate).toEqual(second);
+  expect(second.responseId).not.toBe(first.responseId);
+  expect(await row()).toMatchObject({
+    awardable: true,
+    response: { responseId: second.responseId, responseRevision: 2 },
+  });
+  expect(
+    await asSupplier(submit, () => submitProcurementRfqResponse(origin)),
+  ).toEqual(first);
+  await expect(
+    asSupplier(submit, () =>
+      reviseProcurementRfqResponse({ ...revise, requestId: 'stale' }),
+    ),
+  ).rejects.toMatchObject({ code: 'STALE_REVISION' });
+  await expect(
+    asSupplier(submit, () =>
+      reviseProcurementRfqResponse({
+        ...revise,
+        response: { ...revise.response, evidenceRef: 'changed' },
+      }),
+    ),
+  ).rejects.toMatchObject({ code: 'CONFLICT' });
+  await expect(asBuyer(() => awardProcurementRfq(award))).rejects.toMatchObject(
+    { code: 'NOT_FOUND' },
+  );
+  await expect(
+    asBuyer(() =>
+      awardProcurementRfq({ ...award, responseId: second.responseId }),
+    ),
+  ).rejects.toMatchObject({ code: 'STALE_REVISION' });
+  const exactAward = {
+    ...award,
+    responseId: second.responseId,
+    expectedResponseRevision: 2,
+  };
+  const committed = await asBuyer(() => awardProcurementRfq(exactAward));
+  expect(committed).toMatchObject({
+    responseId: second.responseId,
+    responseRevision: 2,
+  });
+  expect(await asBuyer(() => awardProcurementRfq(exactAward))).toEqual(
+    committed,
+  );
+  expect(
+    await asSupplier(submit, () => reviseProcurementRfqResponse(revise)),
+  ).toEqual(second);
+  await expect(
+    asSupplier(submit, () =>
+      reviseProcurementRfqResponse({
+        ...revise,
+        requestId: 'late',
+        expectedResponseRevision: 2,
+      }),
+    ),
+  ).rejects.toMatchObject({ code: 'CONFLICT' });
+  await expect(
+    asSupplier(submit, () =>
+      declineProcurementRfqInvitation({ db, scope: submit }),
+    ),
+  ).rejects.toMatchObject({ code: 'CONFLICT' });
+  const rows = await asBuyer(async () =>
+    (await ContractCollection.create({ db })).list({ where: { tenantId } }),
+  );
+  expect(rows.filter((row) => row instanceof SupplierQuote)).toHaveLength(2);
+  expect(rows.filter((row) => row instanceof PurchaseOrder)).toHaveLength(1);
+  const old = present(rows.find((row) => row.id === first.responseId));
+  expect(old.status).toBe(ContractStatus.DRAFT);
+  expect(getReceivedPurchaseMoney(old)?.facts).toEqual(originalResponse.facts);
+  const po = present(rows.find((row) => row.id === committed.purchaseOrderId));
+  expect(getReceivedPurchaseMoney(po)).toMatchObject({
+    facts: revise.response.facts,
+    sourceQuote: { contractId: second.responseId, relationship: 'copy' },
+  });
+}
+
+/** A competing terminal action and replacement must observe the same pointer. */
+export async function proveProcurementRfqRecipientRaces(db: DatabaseInterface) {
+  const { tenantId, asBuyer, addVendor, asSupplier } = await context(db);
+  const vendorId = await addVendor('Race vendor');
+  const setup = async (key: string) => {
+    const rfq = await asBuyer(() =>
+      createProcurementRfq({ db, requestId: key, draft }),
+    );
+    const issued = await asBuyer(() =>
+      issueProcurementRfq({
+        db,
+        rfqId: rfq.id,
+        expectedRevision: 1,
+        requestId: 'issue',
+        vendorIds: [vendorId],
+      }),
+    );
+    const scope: ProcurementRfqSupplierScope = {
+      tenantId,
+      vendorId,
+      subject: 'supplier',
+      action: 'submit',
+      invitationId: issued.invitations[0].id,
+    };
+    const initial = await asSupplier(scope, () =>
+      submitProcurementRfqResponse({
+        db,
+        scope,
+        requestId: 'submit',
+        response: quote,
+      }),
+    );
+    const revision = {
+      db,
+      scope,
+      requestId: 'revise',
+      expectedResponseRevision: 1,
+      response: { ...quote, evidenceRef: 'supplier:replacement' },
+    };
+    const award = {
+      db,
+      rfqId: rfq.id,
+      expectedRevision: 1,
+      requestId: 'award',
+      responseId: initial.responseId,
+      expectedResponseRevision: 1,
+    };
+    return {
+      rfq,
+      scope,
+      initial,
+      award,
+      revise: () =>
+        asSupplier(scope, () => reviseProcurementRfqResponse(revision)),
+      decline: () =>
+        asSupplier(scope, () => declineProcurementRfqInvitation({ db, scope })),
+      compare: () =>
+        asBuyer(() => compareProcurementRfq({ db, rfqId: rfq.id })),
+    };
+  };
+  const first = await setup('award-vs-revise');
+  const [revised, awarded] = await Promise.allSettled([
+    first.revise(),
+    asBuyer(() => awardProcurementRfq(first.award)),
+  ]);
+  expect(
+    [revised, awarded].filter((result) => result.status === 'fulfilled'),
+  ).toHaveLength(1);
+  const comparison = await first.compare();
+  if (awarded.status === 'fulfilled') {
+    expect(comparison.award).toEqual(awarded.value);
+  } else {
+    expect(comparison.award).toBeNull();
+    expect(comparison.suppliers[0].response?.responseRevision).toBe(2);
+  }
+
+  const second = await setup('decline-vs-revise');
+  const [declined, replacement] = await Promise.allSettled([
+    second.decline(),
+    second.revise(),
+  ]);
+  expect(declined.status).toBe('fulfilled');
+  if (replacement.status === 'rejected') {
+    expect(replacement.reason).toMatchObject({ code: 'CONFLICT' });
+  }
+  const closed = (await second.compare()).suppliers[0];
+  expect(closed).toMatchObject({
+    invitation: { status: 'declined' },
+    awardable: false,
+  });
+  expect(closed.response?.responseRevision).toBe(
+    replacement.status === 'fulfilled' ? 2 : 1,
+  );
+  expect(await second.decline()).toMatchObject({
+    status: 'declined',
+    declineReason: null,
+  });
+  const historicalResponse = present(closed.response);
+  await expect(
+    asBuyer(() =>
+      awardProcurementRfq({
+        ...second.award,
+        responseId: historicalResponse.responseId,
+        expectedResponseRevision: historicalResponse.responseRevision,
+      }),
+    ),
+  ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+
+  await asBuyer(() =>
+    revokeProcurementRfqInvitation({
+      db,
+      invitationId: second.scope.invitationId,
+      expectedRevision: 1,
+    }),
+  );
+  await expect(second.revise()).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  await expect(second.decline()).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  const revokedRead = { ...second.scope, action: 'read' as const };
+  await expect(
+    asSupplier(revokedRead, () =>
+      markProcurementRfqInvitationViewed({ db, scope: revokedRead }),
+    ),
+  ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+
+  const third = await setup('decline-vs-award');
+  const terminal = await Promise.allSettled([
+    third.decline(),
+    asBuyer(() => awardProcurementRfq(third.award)),
+  ]);
+  expect(
+    terminal.filter((result) => result.status === 'fulfilled'),
+  ).toHaveLength(1);
+  const final = await third.compare();
+  expect(final.suppliers[0].awardable).toBe(false);
+  if (terminal[1].status === 'fulfilled') {
+    expect(final.award).toEqual(terminal[1].value);
+  } else {
+    expect(final.award).toBeNull();
+    expect(final.suppliers[0].invitation.status).toBe('declined');
+  }
 }

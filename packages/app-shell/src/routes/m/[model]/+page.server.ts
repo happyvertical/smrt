@@ -22,6 +22,8 @@ import { isTransactionLineModel } from '#lib/ui/transaction-lines.js';
 import { sortListRows } from '#lib/ui/transaction-list.js';
 import {
   defaultRecordSearchField,
+  hasRecordSearchQuery,
+  isRecordSearchQuery,
   RECORD_SEARCH_PAGE_SIZE,
   RECORD_SEARCH_QUERY_LENGTH,
   type RecordSearchInput,
@@ -114,11 +116,12 @@ export const load: PageServerLoad = async (event) => {
       ? defaultField
       : options.find((option) => option.name === searchField);
   const query = url.searchParams.get('q') ?? '';
+  const searching = hasRecordSearchQuery(selected?.def, query);
   const rawPage = Number(url.searchParams.get('page') ?? '1');
   const requestedPage =
     Number.isSafeInteger(rawPage) && rawPage > 0 ? rawPage : 1;
   const browseField =
-    !query.trim() &&
+    !searching &&
     options.find(({ name }) => name === transaction?.header.counterparty);
   const pageHost = await hostFor(description.mode);
   // A presentation can omit a binding. The active definition owns the rule,
@@ -128,7 +131,7 @@ export const load: PageServerLoad = async (event) => {
     info,
     url.searchParams.get('sort'),
     transaction,
-    !query.trim(),
+    !searching,
   );
   const persistent = Object.fromEntries(
     ['where', 'lang', 'embed'].flatMap((key) => {
@@ -151,15 +154,19 @@ export const load: PageServerLoad = async (event) => {
           searchField === null && browseField
             ? browseField.name
             : (selected?.name ?? defaultField.name),
-        query: query.slice(0, RECORD_SEARCH_QUERY_LENGTH),
+        query:
+          selected?.def.type === 'choice' &&
+          selected.def.choices?.includes(query)
+            ? query
+            : query.slice(0, RECORD_SEARCH_QUERY_LENGTH),
         sort: sort ? `${sort.field}:${sort.direction}` : '',
       }
     : null;
 
-  if (query.trim()) {
+  if (searching) {
     const invalid =
       !selected ||
-      query.length > RECORD_SEARCH_QUERY_LENGTH ||
+      !isRecordSearchQuery(selected.def, query) ||
       (selected.def.type === 'integer' &&
         (!/^[+-]?\d+$/.test(query) || !Number.isSafeInteger(Number(query)))) ||
       (selected.def.type === 'choice' &&

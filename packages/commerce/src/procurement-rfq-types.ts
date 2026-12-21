@@ -53,6 +53,8 @@ export interface ProcurementRfqDraft {
 export type ProcurementRfqStatus = 'draft' | 'issued' | 'awarded';
 export type ProcurementRfqInvitationStatus =
   | 'pending'
+  | 'viewed'
+  | 'declined'
   | 'submitted'
   | 'revoked';
 
@@ -63,6 +65,10 @@ export interface ProcurementRfqInvitation {
   /** A UTC ISO timestamp, when the solicitation has a deadline. */
   expiresAt: string | null;
   responseId: string | null;
+  responseRevision: number | null;
+  viewedAt: string | null;
+  declinedAt: string | null;
+  declineReason: string | null;
 }
 
 export interface ProcurementRfq {
@@ -85,6 +91,7 @@ export interface ProcurementRfqAward {
   rfqId: string;
   revision: number;
   responseId: string;
+  responseRevision: number;
   supplierQuoteId: string;
   purchaseOrderId: string;
   /** Exact awarded quantity, unit, and received minor units per requested line. */
@@ -147,8 +154,14 @@ export interface ProcurementRfqSupplierInvitation {
   rfqId: string;
   revision: number;
   draft: ProcurementRfqDraft;
-  status: 'pending' | 'submitted';
+  status: Exclude<ProcurementRfqInvitationStatus, 'revoked'>;
+  /** Whether a first response can be submitted. */
   acceptingResponse: boolean;
+  acceptingRevision: boolean;
+  responseRevision: number | null;
+  viewedAt: string | null;
+  declinedAt: string | null;
+  declineReason: string | null;
   expiresAt: string | null;
 }
 
@@ -163,9 +176,20 @@ export interface SubmitProcurementRfqResponseInput
   };
 }
 
+export interface DeclineProcurementRfqInvitationInput
+  extends GetProcurementRfqInvitationInput {
+  reason?: string;
+}
+
+export interface ReviseProcurementRfqResponseInput
+  extends SubmitProcurementRfqResponseInput {
+  expectedResponseRevision: number;
+}
+
 export interface ProcurementRfqResponseReceipt {
   invitationId: string;
   responseId: string;
+  responseRevision: number;
   supplierQuoteId: string;
 }
 
@@ -194,6 +218,7 @@ export interface ProcurementRfqComparison {
     invitation: ProcurementRfqInvitation;
     response: {
       responseId: string;
+      responseRevision: number;
       supplierQuoteId: string;
       currency: string;
       netMinor: number;
@@ -202,12 +227,16 @@ export interface ProcurementRfqComparison {
     } | null;
     cells: readonly { lineId: string; cell: ProcurementRfqComparisonCell }[];
     awardable: boolean;
+    /** Invalid current tax reporting configuration requires a reviewed replacement response. */
+    taxValidationError?: string;
   }[];
   award: ProcurementRfqAward | null;
 }
 
 export interface AwardProcurementRfqInput extends GetProcurementRfqInput {
   expectedRevision: number;
+  /** Optional for older callers; responseId still selects the exact current quote. */
+  expectedResponseRevision?: number;
   responseId: string;
   requestId: string;
 }

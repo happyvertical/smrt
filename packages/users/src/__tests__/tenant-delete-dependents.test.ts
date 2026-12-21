@@ -3,6 +3,12 @@ import { existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { GlobalInterceptors } from '@happyvertical/smrt-core';
+import {
+  backfillProfileEmailKeys,
+  Person,
+  ProfileTypeCollection,
+} from '@happyvertical/smrt-profiles';
+import { withSystemContext } from '@happyvertical/smrt-tenancy';
 import { getDatabase } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import '../models/index.js';
@@ -21,7 +27,12 @@ import { TenantCollection } from '../collections/TenantCollection.js';
 import { TenantGuestGrantCollection } from '../collections/TenantGuestGrantCollection.js';
 import { TenantPermissionOverrideCollection } from '../collections/TenantPermissionOverrideCollection.js';
 import { UserCollection } from '../collections/UserCollection.js';
-import { syncPermissionCatalog, TenantService } from '../services/index.js';
+import { backfillUserEmailKeys } from '../migrations/backfillUserEmailKeys.js';
+import {
+  RecipientActionLinkService,
+  syncPermissionCatalog,
+  TenantService,
+} from '../services/index.js';
 
 /**
  * deleteTenant removes everything referencing the tenant in one transaction
@@ -39,6 +50,7 @@ const HANDLED_TENANT_REFERENCES = [
   'tenant_permission_overrides',
   'tenants', // parent_tenant_id: refused while children exist
   'users_cli_auth_requests',
+  'users_recipient_action_links',
 ];
 
 describe('TenantService.deleteTenant dependents (#5196)', () => {
@@ -56,6 +68,9 @@ describe('TenantService.deleteTenant dependents (#5196)', () => {
       defaultName: 'x',
     });
     await service.initialize();
+    const db = await getDatabase(options.db);
+    await backfillProfileEmailKeys(db);
+    await backfillUserEmailKeys(db);
   });
 
   afterEach(() => {
@@ -65,9 +80,25 @@ describe('TenantService.deleteTenant dependents (#5196)', () => {
 
   async function ownedTenant(name: string) {
     const users = await UserCollection.create(options);
-    const user = await users.create({
-      email: `owner-${randomUUID()}@example.com`,
+    const db = await getDatabase(options.db);
+    const email = `owner-${randomUUID()}@example.com`;
+    const profileType = await withSystemContext(async () =>
+      (await ProfileTypeCollection.create({ db })).getOrCreateGlobalBySlug(
+        'person',
+        { name: 'Person' },
+      ),
+    );
+    const profile = new Person({
+      db,
+      tenantId: null,
+      typeId: profileType.id as string,
+      email,
+      name: email,
+      slug: randomUUID(),
     });
+    await profile.initialize();
+    await profile.save();
+    const user = await users.create({ email, profileId: profile.id as string });
     await user.save();
     const { tenant } = await service.createTenantWithOwnership(
       user.id as string,
@@ -79,6 +110,33 @@ describe('TenantService.deleteTenant dependents (#5196)', () => {
 
   /** Every kind of row that references the tenant. */
   async function populate(userId: string, tenantId: string) {
+    const user = await (await UserCollection.create(options)).get(userId);
+    if (!user?.profileId)
+      throw new Error('Owner fixture lacks its canonical profile');
+    const db = await getDatabase(options.db);
+    await db.transaction(async (tx) => {
+      const links = new RecipientActionLinkService({
+        db: tx,
+        authorizeIssuer: async (input) =>
+          input.actorId === userId && input.scope.tenantId === tenantId,
+        authorizeRecipient: async () => false,
+      });
+      await links.issue({
+        actorId: userId,
+        scope: {
+          tenantId,
+          userId,
+          profileId: user.profileId,
+          email: user.email,
+          resourceType: 'invitation',
+          resourceId: 'i1',
+          contextKey: 'share',
+          version: 'v1',
+        },
+        actions: [{ action: 'view', mode: 'read' }],
+        expiresInSeconds: 60,
+      });
+    });
     const sessions = await SessionCollection.create(options);
     const session = await sessions.createSession({ userId, tenantId });
     const cli = await CliAuthRequestCollection.create(options);
@@ -198,6 +256,10 @@ describe('TenantService.deleteTenant dependents (#5196)', () => {
     };
     await q('sessions', 'SELECT COUNT(*) n FROM sessions WHERE tenant_id = ?');
     await q(
+      'recipientLinks',
+      'SELECT COUNT(*) n FROM users_recipient_action_links WHERE tenant_id = ?',
+    );
+    await q(
       'cli',
       'SELECT COUNT(*) n FROM users_cli_auth_requests WHERE tenant_id = ?',
     );
@@ -262,7 +324,7 @@ describe('TenantService.deleteTenant dependents (#5196)', () => {
     expect(referencing.size).toBeGreaterThan(0);
   });
 
-  it('removes sessions, invitations, groups, roles, grants and the tenant together', async () => {
+  it('removes sessions, invitations, groups, roles, grants, recipient links and the tenant together', async () => {
     const { userId, tenantId } = await ownedTenant('doomed');
     await populate(userId, tenantId);
     const kept = await ownedTenant('kept');

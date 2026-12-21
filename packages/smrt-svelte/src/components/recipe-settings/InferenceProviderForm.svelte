@@ -20,7 +20,7 @@ export interface Props {
   current: InferenceProviderView | null;
   busy: boolean;
   tested: InferenceProviderTestResult | null;
-  onsave: (input: Record<string, unknown>) => void;
+  onsave?: (input: Record<string, unknown>) => void;
   ontest?: () => void;
   onremove?: () => void;
 }
@@ -66,6 +66,7 @@ $effect(() => {
 });
 
 function submit() {
+  if (!onsave || busy || current?.managed) return;
   const input: Record<string, unknown> = { provider, model: model.trim() };
   if (choice?.baseUrls) input.baseUrl = baseUrl || choice.baseUrls[0];
   if (apiKey) input.apiKey = apiKey.trim();
@@ -86,14 +87,34 @@ function submit() {
           {current.hasApiKey
             ? t(M['ui.recipe_settings.key_stored'])
             : t(M['ui.recipe_settings.no_key'])}
-          {#if current.managed}{t(M['ui.recipe_settings.managed'])}{/if}
-          {#if !current.usable}{t(M['ui.recipe_settings.unusable'])}{/if}
-          {#if current.off}{t(M['ui.recipe_settings.off'])}{/if}
         {:else}
           {t(M['ui.recipe_settings.not_set'])}
         {/if}
+        {#if current?.managed}{t(M['ui.recipe_settings.managed'])}{/if}
+        {#if current?.provider && !current.usable}{t(M['ui.recipe_settings.unusable'])}{/if}
+        {#if current?.off}{t(M['ui.recipe_settings.off'])}{/if}
       </p>
-      {#if !current?.managed}
+      {#if !onsave}
+        <p>{t(M['ui.recipe_settings.read_only'])}</p>
+      {/if}
+      {#if !onsave || current?.managed}
+        {#if current?.provider}
+          <dl class="smrt-inference-provider-form__values">
+            <dt>{t(M['ui.recipe_settings.provider'])}</dt>
+            <dd>
+              {providers.find((entry) => entry.id === current.provider)?.label ?? current.provider}
+            </dd>
+            {#if current.baseUrl}
+              <dt>{t(M['ui.recipe_settings.base_url'])}</dt>
+              <dd>{current.baseUrl}</dd>
+            {/if}
+            {#if current.model}
+              <dt>{t(M['ui.recipe_settings.model'])}</dt>
+              <dd>{current.model}</dd>
+            {/if}
+          </dl>
+        {/if}
+      {:else}
         <label for="{uid}-provider">{t(M['ui.recipe_settings.provider'])}</label>
         <Select id="{uid}-provider" bind:value={provider} disabled={busy}>
           {#each providers as entry (entry.id)}
@@ -132,7 +153,7 @@ function submit() {
         />
       {/if}
       <div class="smrt-inference-provider-form__actions">
-        {#if !current?.managed}
+        {#if onsave && !current?.managed}
           <Button type="submit" disabled={busy || !model.trim()}>
             {t(M['ui.recipe_settings.save'])}
           </Button>
@@ -166,6 +187,15 @@ function submit() {
   .smrt-inference-provider-form__root {
     display: grid;
     gap: var(--smrt-spacing-2);
+  }
+  .smrt-inference-provider-form__values {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: var(--smrt-spacing-2);
+    overflow-wrap: anywhere;
+  }
+  .smrt-inference-provider-form__values dd {
+    margin: 0;
   }
   .smrt-inference-provider-form__actions {
     display: flex;

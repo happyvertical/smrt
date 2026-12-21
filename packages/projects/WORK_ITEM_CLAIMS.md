@@ -10,7 +10,10 @@ because the one active membership in the item tenant is what admits them; the
 same user without that membership is refused, as is a retired or inactive user.
 A person assignment also requires the profile to resolve to exactly the acting user.
 A service principal still needs a profile in the item tenant. Group membership joins on the authenticated user's ID. Credential custody and
-runtime scheduling live in the host.
+runtime scheduling live in the host. For an `acquire` or `heartbeat` that
+requests a lease, the authorizer also receives `leaseMs`, already checked to be
+1 ms to 24 hours, so a host can refuse a lease longer than the credential
+allows. Other calls, and the advisory queue check, carry no `leaseMs`.
 
 An assignment can target one active person profile, one same-tenant group, or
 nobody. The latter permits any eligible tenant principal whose host authorizer
@@ -32,6 +35,30 @@ expired lease in one transaction. Administrative revocation recovers a live
 claim, including a durable claim left by an inactive holder. A live claim
 blocks reassignment until release or revocation. The event type distinguishes
 holder release, administrative revocation, and lease expiry.
+
+## Reading and replaying a claim
+
+`current(actor, workItemId)` returns the actor's own live claim, or `null` when
+the item has no live claim or another principal holds it. The host authorizer
+sees it as the `current` operation. `acquire` takes an optional `requestKey`;
+the receipt is a `WorkItemRequest` row scoped to the tenant, the acting user
+and the key. A repeat with the same input returns the current row of the claim
+it acquired while that claim is live and held by the actor, without advancing
+the item version. `readLiveWorkItemClaim(tx, tenantId, workItemId)` gives host
+code the same liveness test (active and unexpired under the executor clock).
+
+## Composing with a caller transaction
+
+Construct the service with a transaction handle (`{ db: tx }`) to run a claim
+verb inside a larger write, as `WorkItemCreateService` and
+`WorkItemWorkflowService` do. The service then reuses that transaction instead
+of opening its own, so the caller owns commit and rollback and must propagate
+service errors for its transaction to roll back. A host can, for example, move
+an item into a terminal lane with the claim fence and release the same claim in
+one transaction; a later failure rolls back both. Never construct a service on
+the root database while holding a transaction: on PostgreSQL that uses a
+second connection that cannot see the uncommitted rows and can wait on the
+caller's own locks.
 
 ## Attribution
 

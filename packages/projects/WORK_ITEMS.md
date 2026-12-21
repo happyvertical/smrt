@@ -37,12 +37,26 @@ CSRF checks in the host when the route accepts cookies.
 | List claimable work | `POST /work-items/list` | `list` | `work_items_list` |
 | Find by key | `POST /work-items/get` | `get` | `work_items_get` |
 | Claim | `POST /work-items/claim` | `claim` | `work_items_claim` |
+| Read own claim | `POST /work-items/current` | `current` | `work_items_current` |
 | Renew agent lease | `POST /work-items/heartbeat` | `heartbeat` | `work_items_heartbeat` |
 | Release | `POST /work-items/release` | `release` | `work_items_release` |
+| Read lanes | `POST /work-items/lanes` | `lanes` | `work_items_lanes` |
+| Move lane | `POST /work-items/move` | `move` | `work_items_move` |
 
 The queue sends its displayed item version with a claim. Renewing or releasing
 a claim requires the returned generation and current claim version. A human
 claim has no lease TTL.
+
+A claimed item leaves the queue, so a holder that loses a response reads its
+fence back with `current`: it returns the caller's own live claim (generation,
+version, `expiresAtMs` and attribution), or `null` when the caller holds none.
+Another holder's claim is never revealed. A claim can also carry a
+caller-owned `requestKey` (up to 256 characters). Repeating the claim with the
+same key, item, expected version and lease returns the claim it acquired,
+without a new version or event, while that claim is live and held by the
+caller; once it has ended, the replay fails with `conflict`. Reusing a key for
+different input also fails with `conflict`. Hosts grant
+`projects.work-items.current` like the other operation permissions.
 
 Register `surface.mcpTools(resolveActor)` using the host's
 `toMcpWorkflowTool`, apply `surface.toolScopes()`, and configure the host MCP
@@ -51,6 +65,75 @@ authenticated MCP client using `runWorkItemCommand` from
 `@happyvertical/smrt-projects/work-items/cli`. Arguments start after the
 `work-items` command, for example `claim --work-item-id <uuid> --expected-version 3`.
 The CLI and registry exports are safe to use without loading server models.
+
+### Lanes and moves
+
+`lanes` takes `{ workItemId }` and returns `{ version, lane, moves }`: the
+item's version, its current placement lane (`null` when it has none) and the
+lanes its lane's `allowedTransitionLaneIds` permit, each as `{ id, name,
+claimable, terminal }`. An actor who may read the item but may not list
+workflows gets `moves: []`. `move` takes `{ workItemId, expectedVersion,
+laneId, claimGeneration?, claimVersion? }` and returns
+`{ item: { id, version, lane } }` with the item's new version. It calls
+`WorkItemWorkflowService.move`, so the claim fence applies: a live-claimed item
+moves only for its holder, who presents the claim's `claimGeneration` and
+`claimVersion`.
+
+Both operations need the host to pass
+`workflows: new WorkItemWorkflowService(db, authorize, assertWorkItemClaimAllowsMove)`
+to `createWorkItemSurface`; without it they answer `not_found`, so existing
+hosts keep working. Workflow errors map to operation errors: `denied` to
+`forbidden`, `missing` to `not_found`, `invalid` to `invalid`, and `stale`,
+`in-use` and `capacity` to `conflict`. Hosts grant
+`projects.work-items.lanes` and `projects.work-items.move` like the other
+permissions. `WorkItemClaimableService.getById` supplies the read-checked item
+version.
+
+## Change a native item
+
+`WorkItemCommandService` owns the versioned verbs on a native item. Construct it
+with the database and a host `authorize({ caller, operation, workItem, db })`
+callback, where `operation` is `update`, `comment`, `assign`, `close` or
+`reopen`, and call it under the authenticated tenant with a `WorkItemCaller`.
+
+| Verb | Input beyond `workItemId` | Event |
+| --- | --- | --- |
+| `update` | `expectedVersion`; any of `title`, `body`, `priority`, `neededBy` (or `null`), `addLabels`, `removeLabels` | `updated`, with the changed fields (a body change is flagged, not copied) |
+| `comment` | `body`; optional `expectedVersion` | `commented`, with the comment ID |
+| `assign` | `expectedVersion`, `target` (person, group or `null`) | `assignment_changed`, written by `WorkItemClaimsService.assign` |
+| `close`, `reopen` | `expectedVersion`; claim fence and `reason` optional | `closed` or `reopened` |
+
+Each verb checks `expectedVersion` with `WorkItemCollection.getForMutation`,
+advances the version once, calls the host authorizer on the same transaction
+after the item lock, and appends one event. A stale version or missing item
+fails with `WorkItemCommandError` code `conflict`, a refusal with
+`WorkItemAccessDenied`, and malformed input with `TypeError`, before anything
+is written. An optional `requestKey` makes a verb idempotent like `create`: a
+repeat with the same input returns the first result without writing, and the
+key reused for other input fails with `WorkItemRequestConflict`. A
+repository-backed item fails with code `unavailable`, because its provider owns
+its content. `assign` needs the caller ID to be the acting user's UUID and,
+like the claims service, refuses while a claim is live; its version conflicts,
+refusals and invalid targets are that service's `WorkItemClaimError`
+(`conflict`, `forbidden`, `invalid_input`).
+
+`close` and `reopen` set `state` only; they do not move the workflow lane or end
+a claim. While a claim is live, only its holder can close with the current
+`claimGeneration` and `claimVersion`. An ended or expired claim needs no fence,
+so an agent can release and then close. To finish an item atomically, run the
+steps on one transaction, constructing every service on that transaction
+handle. The holder runs `WorkItemWorkflowService.move` to a terminal lane with
+the fence, then `close` with the same fence, then
+`WorkItemClaimsService.release` with it. The fence stays valid across those
+steps because they change the item version, not the claim. An administrator
+who does not hold the claim cannot present the fence, so it runs
+`WorkItemClaimsService.revoke` first and then moves and closes without one.
+Pass each step the version the previous one returned. The services reuse the caller's
+transaction, so any failure rolls back all three when the caller propagates
+the error.
+
+The service mounts no REST, MCP or CLI routes, like the create and workflow
+services. Hosts expose the verbs through their authenticated surfaces.
 
 ## Human-readable keys
 
@@ -110,6 +193,17 @@ Pass a `projectId` to narrow the queue, or mount `WorkItemClaimButton` with an
 authorized work item UUID and current version on another screen. The touch
 controls have a 44px minimum target and announce claim failure. Pass `labels`
 for localized copy. Serve item links on the same origin.
+
+Mount `WorkItemLaneControl` on an item's own page with `client` (the REST client
+needs `lanes` and `move`) and `workItemId`. It loads the allowed lanes and
+renders nothing when there are none. By default it shows one large button,
+"Move to <lane>", for the best next lane (a lane named `ready`, else the first
+claimable lane, else the first nonterminal lane; never a terminal lane), and
+puts the other lanes in an "Other lanes" disclosure. Set `emphasize={false}` to
+list every lane equally, `fence={{ generation, version }}` to move an item the
+caller has claimed, `expectedVersion` to use the page's version instead of the
+one it loads, `onmoved(laneId)` to refresh the page, and `labels` (`moveTo` with
+a `{lane}` placeholder, `moving`, `others`, `another`, `denied`) to localize.
 
 A host can mount `WorkItemTools` once on a page with the same REST client. It
 registers reads immediately when WebMCP is available and offers writes when

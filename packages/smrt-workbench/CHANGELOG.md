@@ -1,5 +1,35 @@
 # @happyvertical/smrt-workbench
 
+## 0.79.8
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.79.8
+  - @happyvertical/smrt-svelte@0.79.8
+  - @happyvertical/smrt-playground@0.79.8
+  - @happyvertical/smrt-ui@0.79.8
+
+## 0.79.7
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.79.7
+  - @happyvertical/smrt-svelte@0.79.7
+  - @happyvertical/smrt-playground@0.79.7
+  - @happyvertical/smrt-ui@0.79.7
+
+## 0.79.6
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.79.6
+  - @happyvertical/smrt-svelte@0.79.6
+  - @happyvertical/smrt-playground@0.79.6
+  - @happyvertical/smrt-ui@0.79.6
+
 ## 0.79.5
 
 ### Patch Changes

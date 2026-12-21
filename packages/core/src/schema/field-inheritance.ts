@@ -40,6 +40,10 @@
  *   own-table class, the family root (the first concrete class in the chain)
  *   for a shared-table one. In an own-table class a concrete ancestor's own
  *   `parentId` never replaces that binding; the class's own declaration does.
+ *   The exception is the ancestor a `replaceParent` subclass replaces (the
+ *   one with the subclass's own simple name, sharing its table): its `parentId`
+ *   declaration (constraint engines, description) is inherited like any other
+ *   field (#6373).
  *
  * The one limit on loosening: a field that is required and carries
  * `requiredFor` (smrt's own code is wrong without it) may not become
@@ -470,6 +474,7 @@ export function resolveInheritedFields<F extends InheritableField>(
         // binding to this class's table.
         if (
           !link.frameworkBase &&
+          link.name !== className &&
           name === 'parentId' &&
           owner.name === HIERARCHICAL_BASE
         ) {

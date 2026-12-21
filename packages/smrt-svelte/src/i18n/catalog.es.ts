@@ -37,6 +37,7 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.recipe_settings.new_api_key': 'Clave de API',
   'ui.recipe_settings.key_stored': 'Hay una clave guardada.',
   'ui.recipe_settings.no_key': 'No hay ninguna clave guardada.',
+  'ui.recipe_settings.read_only': 'Ajustes de solo lectura.',
   'ui.recipe_settings.not_set': 'No hay ningún proveedor guardado aquí.',
   'ui.recipe_settings.managed': 'Administrado por la plataforma.',
   'ui.recipe_settings.unusable':

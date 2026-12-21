@@ -114,6 +114,7 @@ export {
   type SeedRolePermissionsResult,
   type SeedSystemRolesOptions,
   SessionCollection,
+  SessionMembershipError,
   TenantCollection,
   TenantGuestGrantCollection,
   TenantHierarchyError,
@@ -245,6 +246,7 @@ export {
   UsersPasswordCredential,
   UsersPinCredential,
 } from './models/index.js';
+export { UsersRecipientActionLink } from './models/RecipientActionLink.js';
 export {
   planTenantHierarchy,
   type TenantHierarchyChange,
@@ -602,6 +604,7 @@ export {
   MailboxEnrollmentService,
   type MailboxEnrollmentServiceOptions,
 } from './services/MailboxEnrollmentService.js';
+export * from './services/RecipientActionLinkService.js';
 export {
   type CreatedServicePrincipal,
   type CreateServicePrincipalInput,

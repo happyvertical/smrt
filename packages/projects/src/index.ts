@@ -57,6 +57,7 @@ export {
 export {
   assertWorkItemClaimAllowsMove,
   claimAttribution,
+  readLiveWorkItemClaim,
   WORK_ITEM_CLAIM_ATTRIBUTION_LIMITS,
   type WorkItemAssignmentTarget,
   type WorkItemClaimActor,
@@ -321,6 +322,17 @@ export {
   type WorkItemSurfaceOptions,
 } from './work-item-surface/surface.js';
 export * from './work-items/attention.js';
+export {
+  type AssignWorkItemInput,
+  type ChangeWorkItemStateInput,
+  type CommentOnWorkItemInput,
+  type UpdateWorkItemInput,
+  WorkItemCommandError,
+  type WorkItemCommandOperation,
+  type WorkItemCommandOptions,
+  type WorkItemCommandResult,
+  WorkItemCommandService,
+} from './work-items/commands.js';
 export {
   type CreateWorkItemInput,
   type WorkItemCreateOptions,

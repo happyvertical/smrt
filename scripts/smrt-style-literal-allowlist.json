@@ -165,6 +165,7 @@
     "packages/projects/src/svelte/components/DevelopmentRequestList.svelte": 2,
     "packages/projects/src/svelte/components/RejectDialog.svelte": 2,
     "packages/projects/src/svelte/work-items/WorkItemClaimButton.svelte": 1,
+    "packages/projects/src/svelte/work-items/WorkItemLaneControl.svelte": 1,
     "packages/prompts/src/svelte/components/PromptSettingsPanel.svelte": 1,
     "packages/reports/src/svelte/ReportDetail.svelte": 2,
     "packages/reports/src/svelte/ReportResult.svelte": 2,

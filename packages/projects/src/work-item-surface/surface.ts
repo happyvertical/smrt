@@ -10,10 +10,15 @@ import {
   type WorkItemClaimsService,
 } from '../claims/service.js';
 import type { WorkItemClaimableService } from '../work-items/queue.js';
+import { inWorkItemTenant } from '../work-items/requests.js';
+import type { WorkItemLane } from '../workflows/locking.js';
+import { WorkItemWorkflowError } from '../workflows/locking.js';
+import type { WorkItemWorkflowService } from '../workflows/service.js';
 import {
   validateWorkItemInput,
   WORK_ITEM_OPERATIONS,
   type WorkItemClaimReceipt,
+  type WorkItemLaneSummary,
   type WorkItemOperation,
   type WorkItemOperationInputs,
   type WorkItemOperationName,
@@ -23,6 +28,11 @@ import {
 export interface WorkItemSurfaceOptions {
   claims: WorkItemClaimsService;
   claimable: WorkItemClaimableService;
+  /**
+   * Lane reads and moves. Compose it with `assertWorkItemClaimAllowsMove` as
+   * its move guard. Without it `lanes` and `move` answer `not_found`.
+   */
+  workflows?: WorkItemWorkflowService;
   /** Resolve the exact application route for a row the service already authorized. */
   itemHref: (workItemId: string) => string;
   /** Host capability check. The service also checks access to each item. */
@@ -87,6 +97,22 @@ function withAttribution<T extends Record<string, unknown>>(input: T) {
   };
 }
 
+const laneSummary = ({
+  id,
+  name,
+  claimable,
+  terminal,
+}: WorkItemLane): WorkItemLaneSummary => ({ id, name, claimable, terminal });
+
+const WORKFLOW_CODES = {
+  denied: 'forbidden',
+  missing: 'not_found',
+  invalid: 'invalid',
+  stale: 'conflict',
+  'in-use': 'conflict',
+  capacity: 'conflict',
+} as const;
+
 type Run = {
   [Name in WorkItemOperationName]: (
     actor: WorkItemClaimActor,
@@ -98,6 +124,15 @@ type Principal = { tenantId?: string | null };
 
 /** Explicit host mount for the queue and claim lifecycle. Cookie hosts own origin/CSRF checks. */
 export function createWorkItemSurface(options: WorkItemSurfaceOptions) {
+  const workflows = () => {
+    if (!options.workflows)
+      throw new OperationError('not_found', 'Lane moves are not available.');
+    return options.workflows;
+  };
+  const workflowActor = (actor: WorkItemClaimActor) => ({
+    tenantId: actor.tenantId,
+    actorId: actor.userId,
+  });
   const actions: Run = {
     list: async (actor, input) => {
       const { items } = await options.claimable.list(actor, input);
@@ -131,6 +166,10 @@ export function createWorkItemSurface(options: WorkItemSurfaceOptions) {
         await options.claims.acquire(actor, withAttribution(input)),
       ),
     }),
+    current: async (actor, { workItemId }) => {
+      const claim = await options.claims.current(actor, workItemId);
+      return { claim: claim && receipt(claim) };
+    },
     heartbeat: async (actor, input) => ({
       claim: receipt(
         await options.claims.heartbeat(actor, withAttribution(input)),
@@ -141,6 +180,68 @@ export function createWorkItemSurface(options: WorkItemSurfaceOptions) {
         await options.claims.release(actor, withAttribution(input)),
       ),
     }),
+    lanes: async (actor, { workItemId }) => {
+      const service = workflows();
+      const item = await options.claimable.getById(actor, workItemId);
+      if (!item) throw new OperationError('not_found', 'Work item not found.');
+      const locked = await inWorkItemTenant(
+        { tenantId: actor.tenantId, callerId: actor.userId },
+        async () => {
+          const placement = await service.getPlacement(
+            workflowActor(actor),
+            workItemId,
+          );
+          if (!placement?.lane) return { lane: null, moves: [] };
+          const { lane } = placement;
+          let moves: WorkItemLaneSummary[] = [];
+          try {
+            const graph = (
+              await service.listWorkflows(workflowActor(actor))
+            ).find(({ id }) => id === lane.workflowId);
+            // Keep the order the workflow declares its transitions in.
+            const byId = new Map(
+              (graph?.lanes ?? []).map((candidate) => [
+                candidate.id,
+                candidate,
+              ]),
+            );
+            moves = lane.allowedTransitionLaneIds
+              .filter((id) => id !== lane.id)
+              .flatMap((id) => byId.get(id) ?? [])
+              .map(laneSummary);
+          } catch (error) {
+            // An actor who may move an item but not read every workflow
+            // still gets its placement, with no move to offer.
+            if (
+              !(
+                error instanceof WorkItemWorkflowError &&
+                error.code === 'denied'
+              )
+            )
+              throw error;
+          }
+          return { lane: laneSummary(lane), moves };
+        },
+      );
+      return { version: item.version, ...locked };
+    },
+    move: async (actor, input) => {
+      const service = workflows();
+      const { lane } = await inWorkItemTenant(
+        { tenantId: actor.tenantId, callerId: actor.userId },
+        () => service.move(workflowActor(actor), input),
+      );
+      if (!lane) throw new OperationError('internal', 'The move failed.');
+      // A successful move bumps the item version; read the new one back.
+      const item = await options.claimable.getById(actor, input.workItemId);
+      return {
+        item: {
+          id: input.workItemId,
+          version: item?.version ?? input.expectedVersion + 1,
+          lane: laneSummary(lane),
+        },
+      };
+    },
   };
   const surface = createOperationSurface<WorkItemOperationName>({
     operations: Object.values(WORK_ITEM_OPERATIONS),
@@ -152,6 +253,8 @@ export function createWorkItemSurface(options: WorkItemSurfaceOptions) {
       try {
         return await actions[name](claimActor(context), input as never);
       } catch (error) {
+        if (error instanceof WorkItemWorkflowError)
+          throw new OperationError(WORKFLOW_CODES[error.code], error.message);
         if (!(error instanceof WorkItemClaimError)) throw error;
         const code =
           error.code === 'invalid_input'

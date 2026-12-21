@@ -30,7 +30,10 @@ import {
   encodeEnrollmentIntent,
   UsersCliAuthRequestCollection,
 } from '../collections/CliAuthRequestCollection.js';
-import { SessionCollection } from '../collections/SessionCollection.js';
+import {
+  SessionCollection,
+  SessionMembershipError,
+} from '../collections/SessionCollection.js';
 import type {
   CliAuthRequestStatus,
   UsersCliAuthRequest,
@@ -555,7 +558,15 @@ export class TerminalAuthService {
   async approveRequest(
     input: ApproveCliAuthRequestInput,
   ): Promise<UsersCliAuthRequest> {
-    return (await this.approve(input)).request;
+    try {
+      return (await this.approve(input)).request;
+    } catch (error) {
+      if (error instanceof SessionMembershipError)
+        throw new TerminalAuthError(
+          'An active membership in the current tenant is required.',
+        );
+      throw error;
+    }
   }
 
   /**
@@ -593,7 +604,10 @@ export class TerminalAuthService {
         throw new Error('Missing approved device binding.');
       return result.deviceEnrollment;
     } catch (error) {
-      if (error instanceof CliAuthEnrollmentAuthorityError)
+      if (
+        error instanceof CliAuthEnrollmentAuthorityError ||
+        error instanceof SessionMembershipError
+      )
         throw new TerminalAuthError(
           'An active membership in the current tenant is required.',
         );

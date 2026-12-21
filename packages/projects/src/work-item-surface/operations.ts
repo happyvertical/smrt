@@ -39,6 +39,14 @@ export interface WorkItemClaimReceipt {
   attribution?: WorkItemClaimAttributionFields;
 }
 
+/** A workflow lane as the surface describes it. */
+export interface WorkItemLaneSummary {
+  id: string;
+  name: string;
+  claimable: boolean;
+  terminal: boolean;
+}
+
 export interface WorkItemOperationInputs {
   list: {
     projectId?: string;
@@ -51,7 +59,10 @@ export interface WorkItemOperationInputs {
     workItemId: string;
     expectedVersion: number;
     leaseMs?: number;
+    /** Repeat it after a lost response to get the same live claim back. */
+    requestKey?: string;
   } & WorkItemClaimAttributionFields;
+  current: { workItemId: string };
   heartbeat: {
     workItemId: string;
     generation: number;
@@ -63,14 +74,34 @@ export interface WorkItemOperationInputs {
     generation: number;
     version: number;
   } & WorkItemClaimAttributionFields;
+  lanes: { workItemId: string };
+  move: {
+    workItemId: string;
+    expectedVersion: number;
+    laneId: string;
+    /** Required when the item is claimed: the holder's current fence. */
+    claimGeneration?: number;
+    claimVersion?: number;
+  };
 }
 
 export interface WorkItemOperationResults {
   list: { items: WorkItemQueueEntry[] };
   get: { item: WorkItemQueueEntry };
   claim: { claim: WorkItemClaimReceipt };
+  /** The actor's own live claim, or null when it holds none. */
+  current: { claim: WorkItemClaimReceipt | null };
   heartbeat: { claim: WorkItemClaimReceipt };
   release: { claim: WorkItemClaimReceipt };
+  /** The item's version and lane, and the lanes its workflow lets it move to. */
+  lanes: {
+    version: number;
+    lane: WorkItemLaneSummary | null;
+    moves: WorkItemLaneSummary[];
+  };
+  move: {
+    item: { id: string; version: number; lane: WorkItemLaneSummary };
+  };
 }
 
 export type WorkItemOperationName = keyof WorkItemOperationInputs;
@@ -164,9 +195,17 @@ export const WORK_ITEM_OPERATIONS = {
       workItemId: uuid,
       expectedVersion: { ...integer, minimum: 0 },
       leaseMs,
+      requestKey: { type: 'string', minLength: 1, maxLength: 256 },
       ...attribution,
     },
     ['workItemId', 'expectedVersion'],
+  ),
+  current: operation(
+    'current',
+    "Read the caller's own live claim on a work item.",
+    'read',
+    { workItemId: uuid },
+    ['workItemId'],
   ),
   heartbeat: operation(
     'heartbeat',
@@ -185,6 +224,26 @@ export const WORK_ITEM_OPERATIONS = {
     'write',
     { ...fence, ...attribution },
     Object.keys(fence),
+  ),
+  lanes: operation(
+    'lanes',
+    "Read a work item's current lane and the lanes it may move to.",
+    'read',
+    { workItemId: uuid },
+    ['workItemId'],
+  ),
+  move: operation(
+    'move',
+    'Move a work item to another lane of its workflow.',
+    'write',
+    {
+      workItemId: uuid,
+      expectedVersion: { ...integer, minimum: 0 },
+      laneId: uuid,
+      claimGeneration: integer,
+      claimVersion: integer,
+    },
+    ['workItemId', 'expectedVersion', 'laneId'],
   ),
 };
 

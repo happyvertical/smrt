@@ -16,7 +16,12 @@ import { randomUUID } from 'node:crypto';
 import { existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import {
+  getTestDatabase,
+  isDatabaseTransactionActive,
+} from '@happyvertical/smrt-core';
+import { type DatabaseInterface, getDatabase } from '@happyvertical/sql';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MembershipCollection } from '../collections/MembershipCollection.js';
 import { RoleCollection } from '../collections/RoleCollection.js';
 import { TenantCollection } from '../collections/TenantCollection.js';
@@ -27,6 +32,7 @@ import {
   AccessRequestError,
   type AccessRequestEvent,
   AccessRequestService,
+  type GraduateAccessRequestResult,
 } from '../services/AccessRequestService.js';
 import {
   AccessRequestStatus,
@@ -618,5 +624,333 @@ describe('AccessRequest', () => {
         .catch((e) => e);
       expect(error).toBeInstanceOf(AccessRequestError);
     });
+  });
+});
+
+const graduationDialects =
+  process.env.TEST_DB_ADAPTER === 'postgres'
+    ? (['postgres'] as const)
+    : process.env.SMRT_TEST_PGLITE_MODULE
+      ? (['pglite'] as const)
+      : (['sqlite', 'duckdb'] as const);
+
+describe.each(graduationDialects)('atomic keyed graduation (%s)', (type) => {
+  let db: DatabaseInterface;
+  let admin: DatabaseInterface | undefined;
+  let schema: string | undefined;
+  let service: AccessRequestService;
+  let id: string;
+  let events: AccessRequestEvent[];
+  const key = 'host-operation-1';
+  const tenant = { create: { name: 'Host workspace' } };
+
+  beforeEach(async () => {
+    if (type === 'postgres') {
+      if (!process.env.DATABASE_URL)
+        throw new Error('Explicit isolated DATABASE_URL required');
+      admin = await getDatabase({
+        type: 'postgres',
+        url: process.env.DATABASE_URL,
+        dbid: randomUUID(),
+      });
+      schema = `access_request_${randomUUID().replaceAll('-', '')}`;
+      await admin.query(`CREATE SCHEMA "${schema}"`);
+      const url = new URL(process.env.DATABASE_URL);
+      url.searchParams.set('options', `-c search_path=${schema},public`);
+      db = await getDatabase({
+        type: 'postgres',
+        url: url.toString(),
+        dbid: randomUUID(),
+      });
+      await getTestDatabase({ db });
+    } else {
+      db = await getTestDatabase({
+        type,
+        // This fixture measures transaction affinity, not FK enforcement. DuckDB
+        // cannot materialize the unrelated API-key cascading foreign key.
+        omitForeignKeyConstraints: type === 'duckdb',
+      });
+    }
+    await db.query(
+      'CREATE TABLE test_graduation_receipts (request_id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL)',
+    );
+    events = [];
+    service = await AccessRequestService.create({
+      db,
+      onEvent: (event) => {
+        events.push(event);
+      },
+    });
+    const request = await service.createAccessRequest({
+      email: 'atomic@example.com',
+      context: { graduationReceipt: key },
+    });
+    id = request.id as string;
+    await service.approveAccessRequest(id);
+  });
+
+  afterEach(async () => {
+    await db?.close?.();
+    if (admin && schema) await admin.query(`DROP SCHEMA "${schema}" CASCADE`);
+    await admin?.close?.();
+    admin = undefined;
+    schema = undefined;
+  });
+
+  it('rolls back authority and host receipt, then resumes and replays the exact result', async () => {
+    const writeReceipt = async (
+      result: { tenant?: { id?: string | null } },
+      tx: DatabaseInterface,
+    ) => {
+      await tx.query(
+        'INSERT INTO test_graduation_receipts (request_id, tenant_id) VALUES (?, ?)',
+        id,
+        result.tenant?.id,
+      );
+    };
+    await expect(
+      service.graduateAccessRequest(id, {
+        tenant,
+        idempotencyKey: key,
+        onGraduate: async (result, tx) => {
+          await writeReceipt(result, tx);
+          throw new Error('host failed');
+        },
+      }),
+    ).rejects.toThrow('host failed');
+    expect((await service.getAccessRequest(id))?.status).toBe(
+      AccessRequestStatus.APPROVED,
+    );
+    expect((await service.getAccessRequest(id))?.graduationReceipt).toBeNull();
+    expect(
+      await (await UserCollection.create({ db })).findByEmail(
+        'atomic@example.com',
+      ),
+    ).toBeNull();
+    expect(
+      await (await TenantCollection.create({ db })).findBySlug(
+        'host-workspace',
+      ),
+    ).toBeNull();
+    expect(
+      await db.get('test_graduation_receipts', { request_id: id }),
+    ).toBeNull();
+    expect(
+      events.filter(({ type }) => type === 'access-request.graduated'),
+    ).toHaveLength(0);
+
+    const first = await service.graduateAccessRequest(id, {
+      tenant,
+      idempotencyKey: key,
+      onGraduate: writeReceipt,
+    });
+    const restarted = await AccessRequestService.create({ db });
+    const replay = await restarted.graduateAccessRequest(id, {
+      idempotencyKey: key,
+      onGraduate: () => {
+        throw new Error('unexpected replay');
+      },
+    });
+    expect(replay.user.id).toBe(first.user.id);
+    expect(replay.tenant?.id).toBe(first.tenant?.id);
+    expect(replay.membership?.id).toBe(first.membership?.id);
+    expect(replay.created).toBe(false);
+    expect(
+      await db.get('test_graduation_receipts', { request_id: id }),
+    ).toMatchObject({ tenant_id: first.tenant?.id });
+    expect(
+      events.filter(({ type }) => type === 'access-request.graduated'),
+    ).toHaveLength(1);
+    await expect(
+      restarted.graduateAccessRequest(id, { idempotencyKey: 'other' }),
+    ).rejects.toMatchObject({ code: 'GRADUATION_CONFLICT' });
+    // Returned objects use the live root executor, even after graduation exits.
+    first.accessRequest.note = 'reviewed';
+    await first.accessRequest.save();
+  });
+
+  it('serializes duplicate deliveries and authorizes replay', async () => {
+    let callbacks = 0;
+    const other = await AccessRequestService.create({ db });
+    const options = {
+      tenant,
+      idempotencyKey: key,
+      onGraduate: () => {
+        callbacks++;
+      },
+    };
+    const [first, second] = await Promise.all([
+      service.graduateAccessRequest(id, options),
+      other.graduateAccessRequest(id, options),
+    ]);
+    expect(callbacks).toBe(1);
+    expect(first.tenant?.id).toBe(second.tenant?.id);
+    expect(first.membership?.id).toBe(second.membership?.id);
+    const denied = await AccessRequestService.create({
+      db,
+      authorize: () => {
+        throw new Error('denied');
+      },
+    });
+    await expect(denied.graduateAccessRequest(id, options)).rejects.toThrow(
+      'denied',
+    );
+    expect(callbacks).toBe(1);
+  });
+
+  it('allows only one competing operation to graduate the request', async () => {
+    const other = await AccessRequestService.create({ db });
+    const callbacks: string[] = [];
+    const outcomes = await Promise.allSettled([
+      service.graduateAccessRequest(id, {
+        tenant,
+        idempotencyKey: key,
+        onGraduate: () => {
+          callbacks.push(key);
+        },
+      }),
+      other.graduateAccessRequest(id, {
+        tenant: { create: { name: 'Other workspace' } },
+        idempotencyKey: 'other',
+        onGraduate: () => {
+          callbacks.push('other');
+        },
+      }),
+    ]);
+    expect(callbacks).toHaveLength(1);
+    expect(
+      outcomes.filter(({ status }) => status === 'fulfilled'),
+    ).toHaveLength(1);
+    expect(outcomes.find(({ status }) => status === 'rejected')).toMatchObject({
+      reason: { code: 'GRADUATION_CONFLICT' },
+    });
+    const replay = await service.graduateAccessRequest(id, {
+      idempotencyKey: callbacks[0],
+    });
+    expect(
+      await (await MembershipCollection.create({ db })).findByUser(
+        replay.user.id as string,
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('fails closed for a missing graduation result and for a nested keyed operation', async () => {
+    if (!db.transaction)
+      throw new Error('Test requires a transactional executor');
+    await db.transaction(async (tx) => {
+      const nested = await AccessRequestService.create({ db: tx });
+      await expect(
+        nested.graduateAccessRequest(id, { idempotencyKey: key }),
+      ).rejects.toMatchObject({ code: 'GRADUATION_CONFLICT' });
+    });
+    expect((await service.getAccessRequest(id))?.status).toBe(
+      AccessRequestStatus.APPROVED,
+    );
+    const result = await service.graduateAccessRequest(id, {
+      idempotencyKey: key,
+      tenant,
+    });
+    // Simulate a missing historical result without exercising membership
+    // revocation (a separate mutation contract).
+    await db.query(
+      'DELETE FROM memberships WHERE id = ?',
+      result.membership?.id,
+    );
+    await expect(
+      service.graduateAccessRequest(id, { idempotencyKey: key }),
+    ).rejects.toMatchObject({ code: 'GRADUATION_CONFLICT' });
+    expect(
+      await (await MembershipCollection.create({ db })).findByUser(
+        result.user.id as string,
+      ),
+    ).toHaveLength(0);
+  });
+
+  it.each([
+    { field: 'userId', replay: false },
+    { field: 'tenantId', replay: false },
+    { field: 'userId', replay: true },
+    { field: 'tenantId', replay: true },
+  ] as const)('refuses a mismatched root membership $field (replay: $replay)', async ({
+    field,
+    replay,
+  }) => {
+    const onGraduate = vi.fn(
+      async (result: GraduateAccessRequestResult, tx: DatabaseInterface) => {
+        await tx.query(
+          'INSERT INTO test_graduation_receipts (request_id, tenant_id) VALUES (?, ?)',
+          id,
+          result.tenant?.id,
+        );
+      },
+    );
+    const options = { tenant, idempotencyKey: key, onGraduate };
+    if (replay) await service.graduateAccessRequest(id, options);
+    const eventCount = events.length;
+
+    // Inject only a synthetic association on the root readback. The
+    // transaction, stored receipt, and real membership stay intact.
+    const mismatchedId = randomUUID();
+    let injected = false;
+    const get = MembershipCollection.prototype.get;
+    const rootRead = vi
+      .spyOn(MembershipCollection.prototype, 'get')
+      .mockImplementation(async function (this: MembershipCollection, ...args) {
+        const membership = await get.apply(this, args);
+        if (
+          membership &&
+          this.db === db &&
+          !isDatabaseTransactionActive(this.db)
+        ) {
+          membership[field] = mismatchedId;
+          injected = true;
+        }
+        return membership;
+      });
+    const outcome = await service
+      .graduateAccessRequest(id, replay ? {} : options)
+      .then(
+        (value) => ({ value }),
+        (error: unknown) => ({ error }),
+      )
+      .finally(() => rootRead.mockRestore());
+    expect(injected).toBe(true);
+    expect(outcome).toEqual({
+      error: expect.objectContaining({
+        code: 'GRADUATION_CONFLICT',
+        message: 'Graduation result is no longer available.',
+      }),
+    });
+    expect(JSON.stringify(outcome)).not.toContain(mismatchedId);
+    expect(events).toHaveLength(eventCount);
+
+    const stored = await service.getAccessRequest(id);
+    expect(stored?.status).toBe(AccessRequestStatus.GRADUATED);
+    const receipt = stored?.getGraduationReceipt();
+    expect(receipt?.key).toBe(key);
+    expect(
+      await db.get('test_graduation_receipts', { request_id: id }),
+    ).toMatchObject({ tenant_id: receipt?.tenantId });
+
+    const result = await service.graduateAccessRequest(id, options);
+    expect(result.created).toBe(false);
+    expect(result.membership?.id).toBe(receipt?.membershipId);
+    expect(result.membership?.tenantId).toBe(result.tenant?.id);
+    expect(result.membership?.userId).toBe(result.user.id);
+    expect(onGraduate).toHaveBeenCalledTimes(1);
+    expect(events).toHaveLength(eventCount);
+  });
+
+  it('rejects invalid keys and does not claim a legacy graduation', async () => {
+    await expect(
+      service.graduateAccessRequest(id, { idempotencyKey: '' }),
+    ).rejects.toMatchObject({ code: 'INVALID_IDEMPOTENCY_KEY' });
+    await expect(
+      service.graduateAccessRequest(id, { onGraduate: () => {} }),
+    ).rejects.toMatchObject({ code: 'INVALID_IDEMPOTENCY_KEY' });
+    await service.graduateAccessRequest(id);
+    await expect(
+      service.graduateAccessRequest(id, { idempotencyKey: key }),
+    ).rejects.toMatchObject({ code: 'GRADUATION_CONFLICT' });
   });
 });

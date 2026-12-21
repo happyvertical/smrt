@@ -8,6 +8,17 @@ Multi-tenant user management with RBAC, hierarchical tenants, session handling, 
 pnpm add @happyvertical/smrt-users
 ```
 
+## Existing-recipient action links
+
+`RecipientActionLinkService` delivers scoped read and one-time mutation
+capabilities to existing active canonical users. The host authorizes the issuer
+and rechecks its current share and resource authority on every use. Following a
+link is read-only, and a deliberate submission can be recovered by querying its
+committed receipt. These links convey no session or membership authority. Before
+enabling the integration, run the normal `smrt db:migrate` for the additive
+`users_recipient_action_links` table and complete the existing User/Profile
+email-key backfills. See [the host integration and transaction contract](agents/recipient-action-links.md).
+
 ## Audience-bound device enrollment
 
 Set `deviceEnrollmentAudience` on the host's `TerminalAuthService` to enable
@@ -445,6 +456,41 @@ const { user, tenant, membership } = await accessRequests.graduateAccessRequest(
 // Graduation is idempotent and reuses the existing User/Membership paths.
 ```
 
+For hosts that need a workspace, audit receipt, or invite outbox entry to
+commit with graduation, provide a stable idempotency key and an optional
+transaction hook:
+
+```typescript
+const result = await accessRequests.graduateAccessRequest(request.id, {
+  by: operatorId,
+  tenant: { create: { name: 'Acme Inc' } },
+  idempotencyKey: operationId,
+  onGraduate: async ({ accessRequest, user, tenant }, tx) => {
+    await recordWorkspaceAndInviteIntent(tx, accessRequest.id, user.id, tenant?.id);
+  },
+});
+```
+
+Construct the service on a root database executor and use the supplied
+transaction executor for all host record writes. A thrown hook rolls back
+the graduation and host records together. The same key returns the original
+user, tenant and membership on retry without running the hook or emitting a
+second graduation event. If the membership has moved to another user or
+tenant by the time the service reads the committed result, graduation returns
+`GRADUATION_CONFLICT` before emitting an event. The committed graduation and
+host receipts remain available for reconciliation. A different key, or a key
+supplied for an already unkeyed graduation, also fails with
+`GRADUATION_CONFLICT`. The request's stored receipt is server-owned; public
+form metadata cannot set it. Keys are scoped to individual requests and must
+be 1–200 printable ASCII characters without surrounding whitespace. Use
+opaque identifiers, never credentials.
+
+The hook is for transactional writes only. Persist an invite intent in your
+host outbox, and send it after commit using the request ID plus operation ID as
+a durable delivery identity. External delivery and its retry/deduplication
+remain host responsibilities. Upgrade existing application databases using
+the normal smrt schema migration to add the nullable `graduationReceipt` field.
+
 ### SvelteKit hooks
 
 ```typescript
@@ -483,9 +529,13 @@ permissions alone do not carry a session tenant.
 Removing or suspending a `Membership` (deleting it, saving any status but
 active, or moving it) also revokes that person's sessions for that tenant,
 non-expiring and layered ones included, so a re-invite or reactivation never
-revives them. Their other tenants' sessions are untouched. Loss that does not
-write that membership (raw SQL, an inheriting ancestor role's descendant
-sessions) keeps the row and cookie: it loads again if access returns,
+revives them. Tenant-bound session creation requires a current direct or
+inherited membership. Session minting and tenant switching serialize their
+authority check and session write with membership removal, so an overlapping
+operation is either included in the revocation or refused. Their other tenants'
+sessions are untouched. Loss that does not
+write a membership (raw SQL, or changing an ancestor role's inheritance flag)
+keeps the row and cookie: it loads again if access returns,
 `switchSessionTenant` can still move it to a tenant the user belongs to, and
 sign-out still revokes it.
 
@@ -519,8 +569,10 @@ const terminal = { db, sessionTtlSeconds: 2592000, maxSessionTtlSeconds: 'never'
 - Renewal (`autoExtend`, `renewOnUse`) and tenant-switch rotation apply the
   resolver's own lifetime, so pass the same `ttl` everywhere. A non-expiring
   session and an approval that chose its lifetime keep theirs.
-- `renewOnUse` drops its cookie from the response when the session was revoked
-  or rotated while the request ran.
+- `renewOnUse` re-sends a live cookie at intervals of at most an hour or a
+  tenth of the shorter handler TTL and session idle limit, whichever is less.
+  Cookie expiry follows the stored session expiry. It drops the cookie from
+  the response when the session was revoked or rotated while the request ran.
 - Revoke with `destroySessionCookie`, the bearer DELETE handler,
   `SessionService.destroySession` or `destroyAllUserSessions`. Sessions are read
   from storage on every load, so revocation applies to the next request.

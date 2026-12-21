@@ -228,8 +228,8 @@ report eligibility is unchanged.
 #### Requests for quotation
 
 The [procurement RFQ commands](agents/procurement-rfq.md) handle draft revisions,
-addressed invitations, sealed supplier responses, exact line comparison, and
-award into a separate PurchaseOrder. The host supplies authorization and
+addressed invitations, explicit supplier views and declines, sealed response
+revisions, exact line comparison, and award into a separate PurchaseOrder. The host supplies authorization and
 delivers the issued invitations.
 
 #### Upgrading contract parties (#3898)
