@@ -44,6 +44,7 @@
   }
 
   function raisedBy(item: Item): string {
+    if (item.raisedBy.kind === 'earlier') return t(M['cookbook.waiting.raised_by_earlier']);
     if (item.raisedBy.kind === 'client') return t(M['cookbook.waiting.raised_by_client'], { name: item.raisedBy.name });
     return item.raisedBy.task
       ? t(M['cookbook.waiting.raised_by_task'], { task: item.raisedBy.task })
@@ -171,6 +172,12 @@
         </li>
       {/each}
     </ul>
+  {/if}
+
+  {#if !data.unavailable && data.pendingTotal > data.items.length}
+    <p class="cookbook-waiting__note" role="status" data-testid="waiting-more">
+      {t(M['cookbook.waiting.more'], { shown: data.items.length, total: data.pendingTotal })}
+    </p>
   {/if}
 
   {#if data.resolved.length > 0}

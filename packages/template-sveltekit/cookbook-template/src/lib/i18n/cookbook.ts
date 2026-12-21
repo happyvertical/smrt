@@ -345,6 +345,8 @@ export const M = defineMessages({
   "cookbook.waiting.raised_by_assistant": "Raised by the assistant",
   "cookbook.waiting.raised_by_task": "Raised by the assistant · task named by the requester: {task}",
   "cookbook.waiting.raised_by_client": "Raised by {name}",
+  "cookbook.waiting.raised_by_earlier": "Raised in an earlier conversation",
+  "cookbook.waiting.more": "Showing {shown} of {total} waiting decisions. Decide some to see the rest.",
   "cookbook.waiting.raised_on": "{date}",
   "cookbook.waiting.recommendation": "Recommendation",
   "cookbook.waiting.spend": "Spend",

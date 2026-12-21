@@ -131,3 +131,22 @@ it('renders in Spanish', async () => {
   expect(text('h1')).toBe('Esperan tu respuesta');
   expect(text('[data-testid="waiting-empty"]')).toContain('Nada espera tu respuesta.');
 });
+
+it('says how many are waiting when the page cannot show them all', async () => {
+  await render({ items: [item()], pendingTotal: 3, resolved: [], unavailable: false });
+  expect(text('[data-testid="waiting-more"]')).toBe('Showing 1 of 3 waiting decisions. Decide some to see the rest.');
+  await unmount(instance!);
+  instance = undefined;
+  await render({ items: [item()], pendingTotal: 3, resolved: [], unavailable: false }, undefined, 'es');
+  expect(text('[data-testid="waiting-more"]')).toContain('1 de 3');
+  await unmount(instance!);
+  instance = undefined;
+  await render({ items: [item()], pendingTotal: 1, resolved: [], unavailable: false });
+  expect(target.querySelector('[data-testid="waiting-more"]')).toBeNull();
+});
+
+it('labels an item raised before per-conversation roots as an earlier conversation', async () => {
+  await render({ items: [item({ raisedBy: { kind: 'earlier', name: '', task: '' } })], resolved: [], unavailable: false });
+  expect(text('[data-question-id="q1"]')).toContain('Raised in an earlier conversation');
+  expect(text('[data-question-id="q1"]')).not.toContain('Raised by the assistant');
+});

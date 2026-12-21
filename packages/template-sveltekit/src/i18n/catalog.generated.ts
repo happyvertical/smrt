@@ -278,6 +278,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Decisions waiting on you',
     },
     {
+      key: 'cookbook.waiting.more',
+      locale: 'en',
+      template:
+        'Showing {shown} of {total} waiting decisions. Decide some to see the rest.',
+    },
+    {
       key: 'cookbook.waiting.nav',
       locale: 'en',
       template: 'Waiting on you',
@@ -296,6 +302,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'cookbook.waiting.raised_by_client',
       locale: 'en',
       template: 'Raised by {name}',
+    },
+    {
+      key: 'cookbook.waiting.raised_by_earlier',
+      locale: 'en',
+      template: 'Raised in an earlier conversation',
     },
     {
       key: 'cookbook.waiting.raised_by_task',

@@ -29,3 +29,13 @@ export function externalHost(link: string): string {
     return '';
   }
 }
+
+/**
+ * Items raised before per-conversation roots carry a bare `assistant` or a
+ * `client:<label>` with no credential id; they are labelled neutrally.
+ */
+export function raiserKind(root: string | undefined) {
+  if (root?.startsWith('assistant:') && root.length > 'assistant:'.length) return 'assistant' as const;
+  if (root?.startsWith('client:') && root.includes('#')) return 'client' as const;
+  return 'earlier' as const;
+}

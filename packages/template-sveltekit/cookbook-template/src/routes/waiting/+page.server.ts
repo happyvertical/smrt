@@ -1,5 +1,5 @@
 import { error, fail, redirect } from '@sveltejs/kit';
-import { byUrgencyThenAge, externalHost } from '#lib/waiting.js';
+import { byUrgencyThenAge, externalHost, raiserKind } from '#lib/waiting.js';
 import { host } from '#lib/server/smrt.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -28,8 +28,8 @@ function shape(question: Awaited<ReturnType<typeof host.waiting.list>>['items'][
     linkHost: externalHost(waiting?.link ?? ''),
     spend: waiting?.spend ?? null,
     raisedBy: {
-      kind: root?.startsWith('assistant:') ? ('assistant' as const) : root?.startsWith('client:') ? ('client' as const) : ('other' as const),
-      name: root?.startsWith('client:') ? root.slice('client:'.length).split('#')[0] : '',
+      kind: raiserKind(root),
+      name: raiserKind(root) === 'client' ? root.slice('client:'.length).split('#')[0] : '',
       task: task.join('/'),
     },
     askedAt: question.askedAt,
@@ -65,6 +65,8 @@ export const load: PageServerLoad = async (event) => {
     ]);
     return {
       items: waiting.items.map(shape).sort(byUrgencyThenAge),
+      // More waiting than one page holds: the page says so rather than hiding it.
+      pendingTotal: waiting.total,
       resolved: [...answered.items, ...dismissed.items]
         .map(shape)
         .sort((a, b) => String(b.answeredAt ?? '').localeCompare(String(a.answeredAt ?? '')))
@@ -75,7 +77,7 @@ export const load: PageServerLoad = async (event) => {
     const code = (cause as { code?: unknown } | null)?.code;
     if (code === 'forbidden') error(403);
     // Never an empty list: the page says it could not read the queue.
-    return { items: [], resolved: [], unavailable: true };
+    return { items: [], resolved: [], pendingTotal: 0, unavailable: true };
   }
 };
 

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   byUrgencyThenAge,
   externalHost,
+  raiserKind,
 } from '../cookbook-template/src/lib/waiting.js';
 
 const row = (id: string, urgency: string, askedAt: string | null) => ({
@@ -44,5 +45,19 @@ describe('the waiting page order and links', () => {
       'https://',
     ])
       expect(externalHost(link), link).toBe('');
+  });
+
+  it('labels an item from before per-conversation roots neutrally', () => {
+    expect(raiserKind('assistant:thread-1')).toBe('assistant');
+    expect(raiserKind('client:Claude Desktop#tok-1')).toBe('client');
+    for (const root of [
+      'assistant',
+      'assistant:',
+      'client:Claude Desktop',
+      'client:',
+      '',
+      undefined,
+    ])
+      expect(raiserKind(root), String(root)).toBe('earlier');
   });
 });

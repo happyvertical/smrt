@@ -139,6 +139,10 @@ export const spanishMessages = {
   'cookbook.waiting.raised_by_task':
     'Planteado por el asistente · tarea indicada por quien lo planteó: {task}',
   'cookbook.waiting.raised_by_client': 'Planteado por {name}',
+  'cookbook.waiting.raised_by_earlier':
+    'Planteado en una conversación anterior',
+  'cookbook.waiting.more':
+    'Se muestran {shown} de {total} decisiones en espera. Decide algunas para ver el resto.',
   'cookbook.waiting.raised_on': '{date}',
   'cookbook.waiting.recommendation': 'Recomendación',
   'cookbook.waiting.spend': 'Gasto',
