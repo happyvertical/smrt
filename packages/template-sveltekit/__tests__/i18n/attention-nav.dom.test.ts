@@ -71,3 +71,16 @@ it('is translated', async () => {
   expect(link!.textContent).toContain('Atención');
   expect(link!.textContent).toContain('(2 esperan tu respuesta)');
 });
+
+it('puts Documents beside Waiting on you and Attention, for the owner only', async () => {
+  await render({ ok: true, count: 0, unavailable: [] });
+  expect(target.querySelector('a[href="/intake"]')?.textContent).toContain('Documents');
+  const order = [...target.querySelectorAll('a')].map((a) => a.getAttribute('href'));
+  expect(order.indexOf('/intake')).toBeGreaterThan(order.indexOf('/waiting'));
+  expect(order.indexOf('/intake')).toBeLessThan(order.indexOf('/attention'));
+});
+
+it('offers no Documents entry to anyone who is not the owner', async () => {
+  await render(null);
+  expect(target.querySelector('a[href="/intake"]')).toBeNull();
+});

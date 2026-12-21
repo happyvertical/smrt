@@ -191,6 +191,86 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'Tell your assistant about your work to add your first lists, or review app setup from a workbook in Settings.',
     },
     {
+      key: 'cookbook.intake.back',
+      locale: 'en',
+      template: 'All documents',
+    },
+    {
+      key: 'cookbook.intake.document',
+      locale: 'en',
+      template: 'Document',
+    },
+    {
+      key: 'cookbook.intake.intro',
+      locale: 'en',
+      template:
+        'Add a PDF and read what is in it. Each document waits here until you close it.',
+    },
+    {
+      key: 'cookbook.intake.limits',
+      locale: 'en',
+      template:
+        'PDF files only, up to {size} MB. Scanned documents are not supported yet.',
+    },
+    {
+      key: 'cookbook.intake.nav',
+      locale: 'en',
+      template: 'Documents',
+    },
+    {
+      key: 'cookbook.intake.pick_help',
+      locale: 'en',
+      template: 'Choose a PDF file from this computer.',
+    },
+    {
+      key: 'cookbook.intake.privacy',
+      locale: 'en',
+      template:
+        'The file stays on this computer. Its text is read here, without OCR, and is never sent anywhere.',
+    },
+    {
+      key: 'cookbook.intake.processing',
+      locale: 'en',
+      template: 'Reading the text on this computer…',
+    },
+    {
+      key: 'cookbook.intake.reason_failed',
+      locale: 'en',
+      template: 'Needs attention: this document could not be read.',
+    },
+    {
+      key: 'cookbook.intake.reason_no_text',
+      locale: 'en',
+      template:
+        'Needs attention: this PDF has no text to read. Scanned documents are not supported yet.',
+    },
+    {
+      key: 'cookbook.intake.reason_some_pages',
+      locale: 'en',
+      template:
+        'Some pages have no text to read. Scanned pages are not supported yet.',
+    },
+    {
+      key: 'cookbook.intake.refuse_invalid',
+      locale: 'en',
+      template: 'Choose one PDF file.',
+    },
+    {
+      key: 'cookbook.intake.refuse_too_large',
+      locale: 'en',
+      template: 'That file is larger than {size} MB.',
+    },
+    {
+      key: 'cookbook.intake.refuse_unsupported',
+      locale: 'en',
+      template: 'Choose a PDF file.',
+    },
+    {
+      key: 'cookbook.intake.title',
+      locale: 'en',
+      template: 'Documents',
+    },
+    {
       key: 'cookbook.onboarding.description',
       locale: 'en',
       template: 'Your own app for the work and people that matter to you.',

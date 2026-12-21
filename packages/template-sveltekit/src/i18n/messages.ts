@@ -168,6 +168,27 @@ export const M = defineMessages({
   'cookbook.attention.kind_question': 'Waiting for your decision',
   'cookbook.attention.kind_approval': 'Waiting for your approval',
   'cookbook.attention.kind_change': 'Workbook import waiting to apply',
+  'cookbook.intake.nav': 'Documents',
+  'cookbook.intake.title': 'Documents',
+  'cookbook.intake.intro':
+    'Add a PDF and read what is in it. Each document waits here until you close it.',
+  'cookbook.intake.privacy':
+    'The file stays on this computer. Its text is read here, without OCR, and is never sent anywhere.',
+  'cookbook.intake.limits':
+    'PDF files only, up to {size} MB. Scanned documents are not supported yet.',
+  'cookbook.intake.refuse_too_large': 'That file is larger than {size} MB.',
+  'cookbook.intake.refuse_unsupported': 'Choose a PDF file.',
+  'cookbook.intake.refuse_invalid': 'Choose one PDF file.',
+  'cookbook.intake.processing': 'Reading the text on this computer…',
+  'cookbook.intake.reason_no_text':
+    'Needs attention: this PDF has no text to read. Scanned documents are not supported yet.',
+  'cookbook.intake.reason_some_pages':
+    'Some pages have no text to read. Scanned pages are not supported yet.',
+  'cookbook.intake.reason_failed':
+    'Needs attention: this document could not be read.',
+  'cookbook.intake.back': 'All documents',
+  'cookbook.intake.document': 'Document',
+  'cookbook.intake.pick_help': 'Choose a PDF file from this computer.',
   'cookbook.approvals.title': 'Approvals',
   'cookbook.approvals.intro':
     'Actions that need your OK before they run. Nothing happens until you decide.',

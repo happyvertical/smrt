@@ -154,7 +154,10 @@ export function createIntakeClient(options: IntakeClientOptions): IntakeReviewHo
       await request(`${BASE}/${encodeURIComponent(input.itemId)}/resolve`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', 'if-match': etag },
-        body: JSON.stringify({ requestId: input.requestId }),
+        body: JSON.stringify({
+          requestId: input.requestId,
+          ...(input.reason ? { reason: input.reason } : {}),
+        }),
       });
       // Whatever it was, the item has moved on; the next read sets a new one.
       etags.delete(input.itemId);

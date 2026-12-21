@@ -3,8 +3,8 @@
   "packageCount": 92,
   "catalogCount": 64,
   "aggregateCount": 68,
-  "english": 20515,
-  "spanish": 20515,
+  "english": 20532,
+  "spanish": 20532,
   "packages": {
     "ads": {
       "kind": "interface",
@@ -413,8 +413,8 @@
     },
     "template-sveltekit": {
       "kind": "interface",
-      "english": 144,
-      "spanish": 144
+      "english": 161,
+      "spanish": 161
     },
     "tenancy": {
       "kind": "interface",

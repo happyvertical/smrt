@@ -28,6 +28,12 @@
             icon: 'clock',
           },
           {
+            id: 'intake',
+            href: '/intake',
+            label: t(M['cookbook.intake.nav']),
+            icon: 'folder',
+          },
+          {
             id: 'attention',
             href: '/attention',
             label: t(M['cookbook.attention.nav']),

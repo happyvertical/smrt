@@ -176,6 +176,27 @@ export const spanishMessages = {
   'cookbook.attention.kind_approval': 'Esperando tu aprobación',
   'cookbook.attention.kind_change':
     'Importación de libro de Excel pendiente de aplicar',
+  'cookbook.intake.nav': 'Documentos',
+  'cookbook.intake.title': 'Documentos',
+  'cookbook.intake.intro':
+    'Añade un PDF y lee lo que contiene. Cada documento espera aquí hasta que lo cierres.',
+  'cookbook.intake.privacy':
+    'El archivo se queda en este equipo. Su texto se lee aquí, sin OCR, y nunca se envía a ningún sitio.',
+  'cookbook.intake.limits':
+    'Solo archivos PDF, de hasta {size} MB. Los documentos escaneados aún no son compatibles.',
+  'cookbook.intake.refuse_too_large': 'Ese archivo pesa más de {size} MB.',
+  'cookbook.intake.refuse_unsupported': 'Elige un archivo PDF.',
+  'cookbook.intake.refuse_invalid': 'Elige un solo archivo PDF.',
+  'cookbook.intake.processing': 'Leyendo el texto en este equipo…',
+  'cookbook.intake.reason_no_text':
+    'Requiere atención: este PDF no tiene texto que leer. Los documentos escaneados aún no son compatibles.',
+  'cookbook.intake.reason_some_pages':
+    'Algunas páginas no tienen texto que leer. Las páginas escaneadas aún no son compatibles.',
+  'cookbook.intake.reason_failed':
+    'Requiere atención: no se pudo leer este documento.',
+  'cookbook.intake.back': 'Todos los documentos',
+  'cookbook.intake.document': 'Documento',
+  'cookbook.intake.pick_help': 'Elige un archivo PDF de este equipo.',
   'cookbook.approvals.title': 'Aprobaciones',
   'cookbook.approvals.intro':
     'Acciones que necesitan tu visto bueno antes de ejecutarse. No pasa nada hasta que decidas.',

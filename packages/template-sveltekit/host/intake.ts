@@ -317,6 +317,8 @@ const INBOX_STATE_NAMES: readonly string[] = [
   'completed',
   'resolved',
 ];
+/** The owner's own words on closing a document, in characters. */
+export const MAX_RESOLVE_REASON = 500;
 const DEFAULT_LIST_LIMIT = 20;
 const MAX_LIST_LIMIT = 50;
 
@@ -752,6 +754,9 @@ export function createCookbookIntake(options: CookbookIntakeOptions) {
         const view = await reviewHostOf(svc).load(itemId, cursor);
         // The review-only handler is not something to offer.
         delete view.catalog;
+        // The closing actor id is internal; the owner is the only one who can close.
+        if (view.disposition)
+          view.disposition = { ...view.disposition, reviewer: 'Owner' };
         // Same-origin URL the viewer shows; the bytes route re-checks the owner.
         for (const evidence of view.evidence)
           evidence.viewUrl = `/api/intake/items/${encodeURIComponent(itemId)}/evidence/${encodeURIComponent(evidence.evidence.id)}`;
@@ -781,7 +786,12 @@ export function createCookbookIntake(options: CookbookIntakeOptions) {
      */
     async resolve(
       verified: OwnerSession,
-      input: { itemId: string; etag: unknown; requestId: unknown },
+      input: {
+        itemId: string;
+        etag: unknown;
+        requestId: unknown;
+        reason?: unknown;
+      },
     ): Promise<void> {
       const principal = require(verified);
       try {
@@ -795,6 +805,12 @@ export function createCookbookIntake(options: CookbookIntakeOptions) {
           !/^[A-Za-z0-9_.:-]{1,128}$/.test(input.requestId)
         )
           throw new IntakeError('invalid', 'Bad request id.');
+        if (
+          input.reason !== undefined &&
+          (typeof input.reason !== 'string' ||
+            input.reason.length > MAX_RESOLVE_REASON)
+        )
+          throw new IntakeError('invalid', 'That reason is too long.');
         const svc = await ownerService(principal);
         const item = await svc.getItem(input.itemId);
         if (itemEtag(item) !== input.etag)
@@ -803,6 +819,7 @@ export function createCookbookIntake(options: CookbookIntakeOptions) {
           itemId: input.itemId,
           disposition: 'resolve_no_action',
           requestId: input.requestId,
+          ...(input.reason?.trim() ? { reason: input.reason.trim() } : {}),
         });
       } catch (error) {
         throw failure(error);

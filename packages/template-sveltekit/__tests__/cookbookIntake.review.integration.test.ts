@@ -52,6 +52,7 @@ interface Loaded {
         output: { results: Array<{ segments: Array<{ text: string }> }> };
       };
     };
+    disposition?: { reviewer: string; reason: string };
   };
   etag: string;
   reason?: string;
@@ -140,11 +141,32 @@ it('an owner uploads a text PDF, finds it, reads its text, closes it, and it lea
       "default-src 'none'",
     );
 
-    const done = await resolve(app, id, open.etag);
+    // Too long a reason is refused before anything is closed.
+    const long = await intakeApi(
+      app,
+      `/api/intake/items/${id}/resolve`,
+      'POST',
+      { headers: { ...J, 'if-match': open.etag } },
+      JSON.stringify({ requestId: 'long', reason: 'x'.repeat(501) }),
+    );
+    expect(long.status).toBe(400);
+    expect((await load(app, id)).view.entry.state).toBe('unresolved');
+
+    const done = await intakeApi(
+      app,
+      `/api/intake/items/${id}/resolve`,
+      'POST',
+      { headers: { ...J, 'if-match': open.etag } },
+      JSON.stringify({ requestId: 'request-1', reason: 'Filed on paper' }),
+    );
     expect(done.status, await done.clone().text()).toBe(200);
-    // The same request again is a replay, not an error.
     const after = await load(app, id);
     expect(after.view.entry.state).toBe('resolved');
+    // The owner's own words, and no internal actor id, are what the page shows.
+    expect(after.view.disposition).toMatchObject({
+      reviewer: 'Owner',
+      reason: 'Filed on paper',
+    });
     expect(after.etag).not.toBe(open.etag);
     expect((await list(app, '?state=resolved')).items).toHaveLength(1);
     expect((await list(app, '?state=unresolved')).items).toHaveLength(0);

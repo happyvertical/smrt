@@ -23,8 +23,8 @@ import {
   readPdfUpload,
 } from './intake.js';
 
-/** Resolve bodies are `{"requestId": "..."}`; anything near this size is not one. */
-export const MAX_INTAKE_JSON_BYTES = 2048;
+/** Resolve bodies are `{"requestId": "...", "reason": "..."}`; anything near this size is not one. */
+export const MAX_INTAKE_JSON_BYTES = 4096;
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -189,6 +189,7 @@ export function createIntakeApi(options: IntakeApiOptions) {
       itemId: id,
       etag: event.request.headers.get('if-match') ?? undefined,
       requestId: (body as { requestId?: unknown }).requestId,
+      reason: (body as { reason?: unknown }).reason,
     });
     return intakeJson({ resolved: true });
   }

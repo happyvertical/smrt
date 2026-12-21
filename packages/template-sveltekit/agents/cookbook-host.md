@@ -1050,7 +1050,7 @@ assistant, an MCP client or a plugin-delegated token.
   | `GET /api/intake/items?state&cursor&limit` | the inbox page (`IntakeReviewHost.list`), with each row's `ETag` and why failed rows failed |
   | `POST /api/intake/items` | one PDF in a multipart `file` (8 MiB; the body is checked before it is read) |
   | `GET /api/intake/items/:id?cursor` | `IntakeReviewHost.load` plus an `ETag` header and body field |
-  | `POST /api/intake/items/:id/resolve` | "handled, no action"; JSON `{ "requestId" }` (at most 2 KiB, counted as read) and `If-Match` |
+  | `POST /api/intake/items/:id/resolve` | "handled, no action"; JSON `{ "requestId", "reason"? }` (at most 4 KiB, counted as read; the reason at most 500 characters) and `If-Match` |
   | `GET /api/intake/items/:id/evidence/:evidenceId` | the stored original |
 
   The `ETag` covers the item id, its extraction revision, its processing state
@@ -1074,8 +1074,22 @@ assistant, an MCP client or a plugin-delegated token.
   request, and the optional calls are left out so the components draw no
   control for them. The published `IntakeInbox`/`IntakeReview` are used as
   they are. File names are the owner's own and appear only on these pages and
-  routes (never in attention, MCP or logs).
-- **Tests.** `cookbookIntake.test.ts` (authorize, upload checks, source
+  routes (never in attention, MCP or logs). The closing actor id is never
+  sent: a closed item reads as closed by "Owner".
+- **Pages.** `/intake` (inbox: PDF-only picker, the plain statement that the
+  file stays on this computer and its text is read without OCR, the 8 MB limit,
+  rows for processing, needs attention and failed) and `/intake/:id` (the
+  published `IntakeReview`, with a banner when no text could be read:
+  "Scanned documents are not supported yet"). Both `load` functions only check
+  the owner; everything else is read through the routes above. The nav entry
+  "Documents" sits between Waiting on you and Attention and, like them, shows
+  only for the owner. `IntakeScope.svelte` replaces the one published help line
+  that offers "documents, images, email, or audio" with "Choose a PDF file";
+  no other published string is overridden. `@happyvertical/smrt-ingestion` is a
+  production dependency of the template so its catalog is composed
+  (`generate-application-catalogs`).
+- **Tests.** `__tests__/i18n/intake-pages.dom.test.ts` (page states, hostile
+  filename, close sends the shown ETag), `attention-nav.dom.test.ts`, `cookbookIntake.test.ts` (authorize, upload checks, source
   invariants), `cookbookIntakeApi.test.ts` (every route's auth, origin, size
   and revision rules; evidence headers; the browser client),
   `cookbookIntake.integration.test.ts` and
