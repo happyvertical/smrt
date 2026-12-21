@@ -8766,5 +8766,24 @@
       "@happyvertical/smrt-core#./runtime"
     ],
     "reason": "The app-shell app worker needs 16 runtime names (registry, SmrtObject, runtime-model, embedded write queue, guest create, db-error classifier, managed-database declaration). The package root loads every subsystem including manifest generation, the REST/MCP generators and migration planners, which an app worker never uses (about 130 files, 9 MiB heap per worker). ./runtime is the unrelated process-runtime utilities. This leaf re-exports the same bindings from their defining modules and adds no logic."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-desktop#./managed-local-model",
+    "issue": 6404,
+    "nearest": [
+      "@happyvertical/smrt-desktop#./model-bank",
+      "@happyvertical/smrt-desktop#./local-llama"
+    ],
+    "reason": "Share the owner-scoped managed model download and activation control between the packaged desktop launcher and both app hosts, and mount its routes. ./model-bank is the Node-side catalog and verified installation primitive and ./local-llama launches the runtime; neither knows the app's owner context, the pack's blocked reasons or the planned state shown in browser previews. Opt-in, so products that do not offer local models never load it."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-svelte#./onboarding/product-accent",
+    "issue": 6405,
+    "nearest": [
+      "@happyvertical/smrt-svelte#./onboarding"
+    ],
+    "reason": "Server layouts render the product accent's CSS and swatch from pure functions, with no DOM. The ./onboarding barrel loads Svelte components, which a server layout and the app-shell accent module must not import. This leaf holds the contrast-checked colour derivation that app-shell previously carried and re-exports through its accent module."
   }
 ]
