@@ -325,6 +325,7 @@ export function mountManagedLocalModelRoutes<E extends RouteEvent>(options: {
       if (event.request.headers.get('origin') !== event.url.origin)
         return failure(403, 'not_allowed');
       let lock: string | undefined;
+      let release: (() => void) | undefined;
       try {
         const binding = await options.authorize(event);
         if (!binding?.sessionId || binding.canManage === false)
@@ -363,11 +364,16 @@ export function mountManagedLocalModelRoutes<E extends RouteEvent>(options: {
           return failure(409, 'stale_offer');
         const { targetId, revision } = input;
         if (input.action === 'download') {
-          // Check before the acceptance is written: a refused download must
-          // not leave this pack's license acknowledged.
-          const busy = control.activeDownload?.();
-          if (busy && busy !== targetId)
-            return failure(409, 'download_in_progress');
+          // Claim the slot synchronously, before any await: a refused
+          // download must not leave this pack's license acknowledged, and two
+          // sessions racing for different packs cannot both pass.
+          if (control.reserveDownload)
+            release = control.reserveDownload(targetId);
+          else {
+            const busy = control.activeDownload?.();
+            if (busy && busy !== targetId)
+              return failure(409, 'download_in_progress');
+          }
         }
         offers.delete(input.offer);
         if (input.action === 'download') {
@@ -395,6 +401,7 @@ export function mountManagedLocalModelRoutes<E extends RouteEvent>(options: {
           return failure(409, error.code);
         return failure(503, 'operation_failed');
       } finally {
+        release?.();
         if (lock) active.delete(lock);
       }
     },

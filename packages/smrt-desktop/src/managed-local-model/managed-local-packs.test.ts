@@ -527,6 +527,37 @@ it('rejects a second concurrent download with a clear reason and leaves its lice
   );
 });
 
+it('lets exactly one of two racing sessions claim the download slot and records no license for the loser', async () => {
+  const f = await fixture();
+  const { read, post, bank, control } = await f.assemble();
+  // A second owner session on the same control, so neither is per-owner locked.
+  const second = current.mountManagedLocalModelRoutes({
+    authorize: async () => ({ ...f.binding, sessionId: 'second-session' }),
+    control: () => control,
+  });
+  const envelope = await read();
+  const other = (await (await second.GET(event())).json()) as Envelope;
+  const acknowledge = vi.spyOn(control, 'acknowledgeLicense');
+
+  const [a, b] = await Promise.all([
+    post(action('download', small, view(envelope, small).offer)),
+    second.POST(event(action('download', medium, view(other, medium).offer))),
+  ]);
+  expect([a.status, b.status].sort()).toEqual([200, 409]);
+  const [won, lost] = a.status === 200 ? [small, medium] : [medium, small];
+  const refused = a.status === 200 ? b : a;
+  expect(await refused.json()).toEqual({ code: 'download_in_progress' });
+  expect(acknowledge).toHaveBeenCalledTimes(1);
+  expect(acknowledge.mock.calls[0][0]).toBe(won.target.id);
+  expect((await bank.status(lost.target.id)).readiness.state).toBe(
+    'license-required',
+  );
+  await vi.waitFor(async () =>
+    expect((await bank.status(won.target.id)).readiness.state).toBe('ready'),
+  );
+  expect(f.download).toHaveBeenCalledTimes(won.files.length);
+});
+
 it('shows verification distinctly and cancels during it', async () => {
   const f = await fixture();
   const { read, post, bank } = await f.assemble();

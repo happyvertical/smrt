@@ -46,6 +46,13 @@ export interface DesktopManagedLocalModel {
   list?(): Promise<ManagedLocalModelPackStatus[]>;
   /** The pack currently transferring, if any. At most one at a time. */
   activeDownload?(): string | undefined;
+  /**
+   * Synchronously claims the single download slot for a pack, before any
+   * await, so two requests cannot both pass a busy check. Throws
+   * `ManagedModelBusyError` when another pack holds it. Returns a release
+   * that frees the claim; `install` converts it into the running transfer.
+   */
+  reserveDownload?(targetId: string): () => void;
   acknowledgeLicense(
     targetId: string,
     revision: string,
@@ -100,6 +107,8 @@ export function managedLocalModelControl(options: {
   >();
   // At most one transfer at a time; keyed by the pack that owns it.
   const installs = new Map<string, Promise<unknown>>();
+  // A pack that has claimed the slot but not yet started its transfer.
+  const reserved = new Set<string>();
   const bound = new Map<string, LocalTextProvider>();
   let running: string | undefined;
   let stopping: Promise<void> | undefined;
@@ -186,7 +195,16 @@ export function managedLocalModelControl(options: {
         })),
       );
     },
-    activeDownload: () => installs.keys().next().value,
+    activeDownload: () =>
+      installs.keys().next().value ?? reserved.values().next().value,
+    reserveDownload(targetId) {
+      if (installs.has(targetId) || reserved.has(targetId)) return () => {};
+      if (installs.size || reserved.size) throw new ManagedModelBusyError();
+      reserved.add(targetId);
+      return () => {
+        reserved.delete(targetId);
+      };
+    },
     async acknowledgeLicense(targetId, revision, licenseId) {
       const bank = await options.bank();
       requirePack(targetId, revision, licenseId);
@@ -196,7 +214,8 @@ export function managedLocalModelControl(options: {
       const bank = await options.bank();
       requirePack(targetId, revision, licenseId);
       if (!installs.has(targetId)) {
-        if (installs.size) throw new ManagedModelBusyError();
+        if (installs.size || [...reserved].some((id) => id !== targetId))
+          throw new ManagedModelBusyError();
         const started = bank.install(targetId).finally(() => {
           installs.delete(targetId);
         });
