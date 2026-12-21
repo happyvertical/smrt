@@ -2197,7 +2197,7 @@ export const stockCatalogProvenance = [
       'packages/smrt-svelte/src/i18n/strings.browser-ai.ts':
         '2d4d5cc45140f109375501cc10120db6e730fe4941f25acddd8a58d7718b94c5',
       'packages/smrt-svelte/src/i18n/strings.connect-ai.ts':
-        '6188b4dfe7e4424b8016c6e009b4a21962dba2b2a5573a5ccfae04d578117d54',
+        'da12201e61b26e21cfbd224c14254ea1150937ac5c4b2fee01650d7b82be9925',
       'packages/smrt-svelte/src/i18n/strings.forms.ts':
         '16cf336acd7e306e5e102dfed35415715633407015e868b7fc45ac69d96e9e0d',
       'packages/smrt-svelte/src/i18n/strings.import-export.ts':
