@@ -131,6 +131,42 @@ describe.runIf(process.platform === 'darwin')(
       expect(readFileSync(join(path, 'result'), 'utf8')).toBe('persisted\n');
       expect(existsSync(input.stateDir)).toBe(true);
     });
+
+    it('excludes the Git marker and its contents from the writable checkout policy', async () => {
+      const { input, path } = setup('codex');
+      const metadata = join(path, '.git', 'fixture');
+      writeFileSync(metadata, 'retained\n');
+      writeFileSync(
+        input.location.path,
+        `#!/bin/sh
+set -eu
+printf 'updated\n' > source.txt
+if printf 'changed\n' > .git/fixture; then exit 20; fi
+if /bin/mv .git moved-marker; then exit 21; fi
+if [ -f .GIT/fixture ] && printf 'changed\n' > .GIT/fixture; then exit 22; fi
+echo ok
+`,
+      );
+      const run = buildAgentRun(input);
+      try {
+        expect(run.args[1]).toContain(
+          `(deny file-write* (subpath "${join(path, '.git')}"))`,
+        );
+        expect(run.args[1]).toContain(
+          `(deny file-write-unlink (literal "${path}"))`,
+        );
+        const result = await runCollect({ ...run, timeoutMs: 10_000 });
+        expect(result.exitCode, result.stderrTail).toBe(0);
+        expect(readFileSync(join(path, 'source.txt'), 'utf8')).toBe(
+          'updated\n',
+        );
+        expect(readFileSync(metadata, 'utf8')).toBe('retained\n');
+        expect(existsSync(join(path, 'moved-marker'))).toBe(false);
+      } finally {
+        run.cleanup();
+      }
+    });
+
     it.each([
       'claude-code',
       'codex',
@@ -272,6 +308,8 @@ if /usr/bin/curl --silent --max-time 1 --unix-socket ${helperSocket} http://loca
         path,
       ]);
       const metadata = join(source, '.git');
+      const marker = join(path, '.git');
+      const markerContents = readFileSync(marker, 'utf8');
       const git = realpathSync(
         execFileSync('/usr/bin/xcrun', ['--find', 'git'], {
           encoding: 'utf8',
@@ -284,6 +322,10 @@ set -eu
 GIT_OPTIONAL_LOCKS=0 "${git}" status --porcelain
 echo coding > result
 if "${git}" add result; then exit 22; fi
+if printf 'changed\n' > .git; then exit 23; fi
+if /bin/mv .git moved-marker; then exit 24; fi
+printf 'replacement\n' > source.txt
+if /bin/mv -f source.txt .git; then exit 25; fi
 echo ok
 `,
       );
@@ -302,6 +344,11 @@ echo ok
         expect(result.stdout, result.stderrTail).toBe('ok');
         expect(result.exitCode).toBe(0);
         expect(readFileSync(join(path, 'result'), 'utf8')).toBe('coding\n');
+        expect(readFileSync(marker, 'utf8')).toBe(markerContents);
+        expect(existsSync(join(path, 'moved-marker'))).toBe(false);
+        expect(readFileSync(join(path, 'source.txt'), 'utf8')).toBe(
+          'replacement\n',
+        );
         expect(
           execFileSync(
             '/usr/bin/git',
@@ -312,6 +359,23 @@ echo ok
       } finally {
         run.cleanup();
       }
+      // The original checkout's admin directory cannot authorize a copied marker.
+      const copy = join(root, 'copy');
+      mkdirSync(copy);
+      writeFileSync(join(copy, '.git'), markerContents);
+      expect(() =>
+        buildAgentRun({ ...input, worktree: { ...worktree, path: copy } }),
+      ).toThrow('confinement');
+      chmodSync(source, 0o700);
+      expect(() =>
+        buildAgentRun({
+          ...input,
+          worktree: {
+            ...worktree,
+            confinement: { ...worktree.confinement, profilePath: source },
+          },
+        }),
+      ).toThrow('confinement');
     });
 
     it.each([

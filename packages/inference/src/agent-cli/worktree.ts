@@ -4,11 +4,12 @@ import {
   lstatSync,
   mkdirSync,
   readdirSync,
+  readFileSync,
   realpathSync,
   statSync,
 } from 'node:fs';
 import { homedir } from 'node:os';
-import { isAbsolute, relative, resolve, sep } from 'node:path';
+import { basename, isAbsolute, relative, resolve, sep } from 'node:path';
 import type { AgentRunSpec } from './session.js';
 import type { AgentTool } from './tools.js';
 
@@ -51,13 +52,17 @@ function requireValid(value: unknown): asserts value {
   if (!value) throw new AgentWorktreeError();
 }
 
-function canonical(value: string): string {
+function requirePathString(value: string): void {
   requireValid(
     typeof value === 'string' &&
-      isAbsolute(value) &&
+      value.length > 0 &&
       Array.from(value).every((character) => character.charCodeAt(0) >= 32),
   );
-  requireValid(realpathSync(value) === value);
+}
+
+function canonical(value: string): string {
+  requirePathString(value);
+  requireValid(isAbsolute(value) && realpathSync.native(value) === value);
   return value;
 }
 
@@ -71,6 +76,68 @@ function within(path: string, root: string): boolean {
 
 function separate(a: string, b: string): boolean {
   return !within(a, b) && !within(b, a);
+}
+
+function readGitPointer(path: string, prefix = ''): string {
+  const stat = lstatSync(canonical(path));
+  requireValid(
+    stat.isFile() &&
+      stat.uid === process.getuid?.() &&
+      stat.nlink === 1 &&
+      stat.size <= 4096,
+  );
+  const line = readFileSync(path, 'utf8').replace(/\r?\n$/, '');
+  requireValid(line.startsWith(prefix));
+  const pointer = line.slice(prefix.length);
+  requirePathString(pointer);
+  return pointer;
+}
+
+function resolveGitPointer(root: string, pointer: string): string {
+  const path = isAbsolute(pointer) ? pointer : `${root}${sep}${pointer}`;
+  // Resolve relative Git paths without normalizing away symlink traversals.
+  const resolved = resolve(path);
+  requireValid(realpathSync.native(path) === resolved);
+  return resolved;
+}
+
+function requireGitLayout(
+  checkout: string,
+  profile: string,
+  stateDir: string,
+): string {
+  const markerPath = canonical(resolve(checkout, '.git'));
+  const marker = lstatSync(markerPath);
+  requireValid(marker.uid === process.getuid?.());
+  if (marker.isDirectory()) {
+    requireValid(
+      !lstatSync(resolve(markerPath, 'commondir'), { throwIfNoEntry: false }),
+    );
+    return markerPath;
+  }
+  const gitDir = resolveGitPointer(
+    checkout,
+    readGitPointer(markerPath, 'gitdir: '),
+  );
+  const common = resolveGitPointer(
+    gitDir,
+    readGitPointer(resolve(gitDir, 'commondir')),
+  );
+  requireValid(gitDir === resolve(common, 'worktrees', basename(gitDir)));
+  for (const path of [gitDir, common]) {
+    const stat = lstatSync(path);
+    requireValid(stat.isDirectory() && stat.uid === process.getuid?.());
+    requireValid(
+      [checkout, profile, stateDir].every((writable) =>
+        separate(path, writable),
+      ),
+    );
+  }
+  requireValid(
+    resolveGitPointer(gitDir, readGitPointer(resolve(gitDir, 'gitdir'))) ===
+      markerPath,
+  );
+  return markerPath;
 }
 
 export function worktreeSession(
@@ -104,20 +171,17 @@ export function validateWorktree(
     requireValid(lstatSync('/usr/bin/sandbox-exec').isFile());
     const path = canonical(mode.path);
     const profile = canonical(mode.confinement.profilePath);
-    const home = realpathSync(homedir());
-    requireValid(
-      separate(path, profile) && separate(path, realpathSync(stateDir)),
-    );
-    requireValid(separate(profile, realpathSync(stateDir)));
+    const home = realpathSync.native(homedir());
+    const state = realpathSync.native(stateDir);
+    requireValid(separate(path, profile) && separate(path, state));
+    requireValid(separate(profile, state));
     requireValid(!within(home, path) && !within(home, profile));
     const workspaceOwner = statSync(path);
     requireValid(
       workspaceOwner.isDirectory() && workspaceOwner.uid === process.getuid?.(),
     );
-    requireSafeTree(path);
+    requireSafeTree(path, requireGitLayout(path, profile, state));
     requireSafeTree(profile);
-    const marker = lstatSync(resolve(path, '.git'));
-    requireValid(marker.isDirectory() || marker.isFile());
     const owner = statSync(profile);
     requireValid(
       owner.isDirectory() &&
@@ -155,14 +219,16 @@ export function validateWorktree(
 // Seatbelt is path based. A pre-existing hard link would let an approved
 // path name modify an outside inode; reject those links (and device nodes).
 // The trusted host must maintain exclusive provisioning while a turn runs.
-function requireSafeTree(root: string): void {
+function requireSafeTree(root: string, gitDirectory?: string): void {
   for (const entry of readdirSync(root)) {
     const path = resolve(root, entry);
     const stat = lstatSync(path);
-    if (stat.isDirectory()) requireSafeTree(path);
+    if (stat.isDirectory()) requireSafeTree(path, gitDirectory);
     else
       requireValid(
-        stat.isSymbolicLink() || (stat.isFile() && stat.nlink === 1),
+        (stat.isSymbolicLink() &&
+          (!gitDirectory || !within(path, gitDirectory))) ||
+          (stat.isFile() && stat.nlink === 1),
       );
   }
 }
@@ -180,7 +246,8 @@ export function confineWorktree(
   mcpUrl: URL,
 ): AgentRunSpec {
   const profile = mode.confinement.profilePath;
-  const temp = resolve(realpathSync(runDir), 'tmp');
+  const attempt = realpathSync.native(runDir);
+  const temp = resolve(attempt, 'tmp');
   mkdirSync(temp, { mode: 0o700 });
   // Executable only; hosts explicitly supply any additional package/runtime roots.
   const executable = realpathSync(spec.command);
@@ -208,7 +275,7 @@ export function confineWorktree(
     executable,
     mode.path,
     profile,
-    realpathSync(runDir),
+    attempt,
     ...(mode.confinement.readOnlyPaths ?? []),
   ];
   const mcpPort = mcpUrl.port || '80';
@@ -220,6 +287,9 @@ export function confineWorktree(
     '(allow file-read-metadata)',
     `(allow file-read* file-map-executable (literal "/") ${readPaths.map(pathRule).join(' ')})`,
     `(allow file-write* ${[mode.path, profile, temp, '/dev/null'].map(pathRule).join(' ')})`,
+    // Preserve the marker at its authorized path, including its parent.
+    `(deny file-write-unlink (literal ${JSON.stringify(mode.path)}))`,
+    `(deny file-write* ${pathRule(resolve(mode.path, '.git'))})`,
     // Vendor HTTPS and system DNS; no credential-helper or keychain IPC.
     '(allow network-outbound (remote tcp "*:443"))',
     '(allow network-outbound (remote unix-socket (path "/private/var/run/mDNSResponder")))',

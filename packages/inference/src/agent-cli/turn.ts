@@ -80,18 +80,55 @@ export interface AgentEngineDeps {
   limits?: Partial<AgentTurnLimits>;
 }
 
-/** Whole buffered answer, including native action/message boundaries. */
-function redactWorktreeText(text: string, token: string): string {
-  if (token.length < 4) return redactInferenceSecret(text, token);
-  // Codex inserts paragraph breaks between whole message items. A CLI may emit
-  // two halves on either side of an otherwise ignored native action.
-  const separated = new RegExp(
-    Array.from(token, (character) =>
-      character.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
-    ).join('\\s*'),
-    'g',
+/** Keep a possible credential match across assistant transcript entries. */
+function worktreeTextRedactor(token: string) {
+  if (token.length < 4) return (text: string) => redactInferenceSecret(text);
+  // Codex can insert paragraph breaks between whole message items.
+  const parts = Array.from(token, (character) =>
+    character.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'),
   );
-  return redactInferenceSecret(text.replace(separated, '[redacted]'), token);
+  const complete = new RegExp(parts.join('\\s*'), 'gu');
+  const optional = (tail: string, character: string) =>
+    `(?:\\s*${character}${tail})?`;
+  const partial = new RegExp(
+    `${parts[0]}${parts.slice(1, -1).reduceRight(optional, '')}\\s*$`,
+    'u',
+  );
+  const length = (value: string) => Array.from(value.replace(/\s/g, '')).length;
+  let matched = 0;
+
+  return (text: string, toolBoundary = false): string => {
+    let start = 0;
+    if (matched && text) {
+      const continuation = new RegExp(
+        `^${parts.slice(matched).reduceRight(optional, '')}`,
+        'u',
+      );
+      const consumed = continuation.exec(text)?.[0] ?? '';
+      start = consumed.length;
+      matched += length(consumed);
+      if (matched === parts.length || /\S/.test(text.slice(start))) matched = 0;
+
+      // A fresh full match may overlap the consumed continuation.
+      for (const match of text.matchAll(complete)) {
+        if (match.index >= start) break;
+        start = Math.max(start, match.index + match[0].length);
+      }
+    }
+
+    const safe = redactInferenceSecret(
+      text.slice(start).replace(complete, '[redacted]'),
+      token,
+    );
+    if (!toolBoundary) return safe;
+
+    // Publish the tool call promptly. Mask a possible prefix before writing
+    // its assistant entry and consume any continuation in later entries.
+    const prefix = partial.exec(safe);
+    if (!prefix) return safe;
+    matched = length(prefix[0]);
+    return `${safe.slice(0, prefix.index)}[redacted]`;
+  };
 }
 
 function cut(text: string, max: number): string {
@@ -469,6 +506,7 @@ async function runAgentTurnImpl(
   const controller = new AbortController();
   const onAbort = () => controller.abort();
   try {
+    const redactWorktreeText = worktree ? worktreeTextRedactor(token) : null;
     // The host supplies only approval events for this authenticated turn.
     const raised: { approvalId: string; attached: boolean }[] = [];
     const toolIdOf = new Map<string, string>();
@@ -629,8 +667,8 @@ async function runAgentTurnImpl(
             function: { name: event.name, arguments: event.args },
           };
           if (buffered) {
-            pendingText = worktree
-              ? redactWorktreeText(pendingText, token)
+            pendingText = redactWorktreeText
+              ? redactWorktreeText(pendingText, true)
               : redactInferenceSecret(pendingText, token);
             if (pendingText) emit({ type: 'text', delta: pendingText });
             call.function.arguments = redactInferenceSecret(
@@ -944,11 +982,11 @@ async function runAgentTurnImpl(
           }
         : {}),
     };
-    // Native commands can see their process environment. Buffer this mode's
-    // answer until a tool/message boundary so split credentials cannot escape.
+    // Native commands can see their process environment. Redact buffered text
+    // and finish any match carried across an MCP call before publishing it.
     if (buffered) {
-      pendingText = worktree
-        ? redactWorktreeText(pendingText, token)
+      pendingText = redactWorktreeText
+        ? redactWorktreeText(pendingText)
         : redactInferenceSecret(pendingText, token);
       if (pendingText) emit({ type: 'text', delta: pendingText });
     }

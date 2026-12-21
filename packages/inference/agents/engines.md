@@ -500,9 +500,13 @@ trees does not enlarge the write or read boundary. The host may supply narrow,
 canonical, read-only paths for trusted runtime dependencies and Git metadata;
 these paths must contain no credentials. Git linked-worktree metadata lives
 outside the checkout; permit reads explicitly only after checking it for
-secret-bearing Git config. The worker can edit files and inspect Git status;
-Git index/ref writes to the external metadata are denied. The host owns those
-operations.
+secret-bearing Git config. Use an owner-controlled checkout with an ordinary
+`.git` directory or a standard linked worktree whose external admin directory
+points back to that exact checkout marker. The folder, profile, and run-state
+trees must be disjoint from linked Git metadata. A local `.git` directory
+requires a self-contained layout with no symlinks. Workers can edit source
+files and inspect Git status. Git metadata and the `.git` marker are
+read-only, so the host owns Git index and ref updates.
 
 The CLI receives an isolated HOME and its own CODEX_HOME or CLAUDE_CONFIG_DIR.
 No inherited provider/Work/forge keys, SSH agent sockets, proxies, XDG credential
