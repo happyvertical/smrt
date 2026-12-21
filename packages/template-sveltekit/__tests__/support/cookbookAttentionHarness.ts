@@ -193,6 +193,8 @@ export async function createAttentionHarness(
     host = createCookbookHost({
       runtime,
       app: { cookbook, catalog },
+      // This database has no document tables, so that source is left out.
+      intake: { attention: false },
       ...(options.hostOptions ?? {}),
     } as Parameters<typeof createCookbookHost>[0]);
     await host.init();

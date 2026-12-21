@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { disableTenancy } from '@happyvertical/smrt-tenancy';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import {
+  attentionOf,
   type IntakeRequestOptions,
   intakeApi,
   uploadFile,
@@ -120,6 +121,17 @@ it('an owner uploads a text PDF, finds it, reads its text, closes it, and it lea
     expect(inbox.items[0].label).toBe('invoice.pdf');
 
     const open = await settled(app, id, ['unresolved']);
+    // It waits on the owner now: one row in the queue, counted in the nav,
+    // worded the same whatever the file is called, linking to its own page.
+    const waiting = await attentionOf(app);
+    expect(waiting.state).toMatchObject({ ok: true, count: 1 });
+    expect(waiting.list?.items).toHaveLength(1);
+    expect(waiting.list?.items[0]).toMatchObject({
+      title: 'A document needs your review',
+      href: `/intake/${id}`,
+      data: { kind: 'document', itemId: id, failed: false },
+    });
+    expect(JSON.stringify(waiting)).not.toMatch(/invoice|4417/i);
     const text = open.view
       .analysis!.result.output.results.flatMap((result) =>
         result.segments.map((segment) => segment.text),
@@ -168,6 +180,11 @@ it('an owner uploads a text PDF, finds it, reads its text, closes it, and it lea
       reason: 'Filed on paper',
     });
     expect(after.etag).not.toBe(open.etag);
+    // Closing it takes it out of the count.
+    expect((await attentionOf(app)).state).toMatchObject({
+      ok: true,
+      count: 0,
+    });
     expect((await list(app, '?state=resolved')).items).toHaveLength(1);
     expect((await list(app, '?state=unresolved')).items).toHaveLength(0);
     // What was read is still there to read.
@@ -184,7 +201,19 @@ it('a PDF with no text is shown as failed with its reason, and can still be clos
     const view = await settled(app, id, ['failed']);
     expect(view.reason).toBe('no_text');
     expect((await list(app)).reasons[id]).toBe('no_text');
+    // A document that could not be read waits on the owner too.
+    const waiting = await attentionOf(app);
+    expect(waiting.state).toMatchObject({ ok: true, count: 1 });
+    expect(waiting.list?.items[0].data).toMatchObject({
+      kind: 'document',
+      failed: true,
+    });
+    expect(JSON.stringify(waiting)).not.toMatch(/scan\.pdf/);
     expect((await resolve(app, id, view.etag)).status).toBe(200);
+    expect((await attentionOf(app)).state).toMatchObject({
+      ok: true,
+      count: 0,
+    });
     expect((await load(app, id)).view.entry.state).toBe('resolved');
   } finally {
     await app.close();
@@ -327,6 +356,12 @@ it('refuses every route to anyone but the owner own browser session', async () =
     }
     expect((await load(app, id)).view.entry.state).toBe('unresolved');
     expect((await list(app)).items).toHaveLength(1);
+    // No one but the owner is told a document is waiting.
+    for (const session of ['none', 'forged'] as const)
+      expect(await attentionOf(app, { session })).toEqual({
+        state: null,
+        list: null,
+      });
   } finally {
     await app.close();
   }

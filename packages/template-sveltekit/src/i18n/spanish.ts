@@ -176,6 +176,8 @@ export const spanishMessages = {
   'cookbook.attention.kind_approval': 'Esperando tu aprobación',
   'cookbook.attention.kind_change':
     'Importación de libro de Excel pendiente de aplicar',
+  'cookbook.attention.kind_document': 'Documento pendiente de tu revisión',
+  'cookbook.attention.document_title': 'Un documento necesita tu revisión',
   'cookbook.intake.nav': 'Documentos',
   'cookbook.intake.title': 'Documentos',
   'cookbook.intake.intro':

@@ -1088,6 +1088,18 @@ assistant, an MCP client or a plugin-delegated token.
   no other published string is overridden. `@happyvertical/smrt-ingestion` is a
   production dependency of the template so its catalog is composed
   (`generate-application-catalogs`).
+- **Attention.** A `documents` source (`createCookbookAttention` in
+  `server.ts`) lists the items in inbox state `unresolved` or `failed` through
+  `intake.owner.pending`, which returns ids and states only, from a session
+  minted for the verified owner. Each row's title is the one fixed phrase
+  `DOCUMENT_ATTENTION_TITLE`, its data is `{ kind: 'document', itemId, failed }`
+  and its link is `/intake/:id`: no file name or extracted text reaches the nav
+  count, the attention page's data or the coarse `attention_summary`
+  (kind `document`, count; no new MCP tool is needed). The `/attention` page
+  shows its own translated title and kind. Processing items are not counted. At
+  most 1,000 items are read; beyond that the source is `unavailable`, never a
+  low count. `intake.attention: false` leaves the source out for a unit host
+  whose database has no document tables.
 - **Tests.** `__tests__/i18n/intake-pages.dom.test.ts` (page states, hostile
   filename, close sends the shown ETag), `attention-nav.dom.test.ts`, `cookbookIntake.test.ts` (authorize, upload checks, source
   invariants), `cookbookIntakeApi.test.ts` (every route's auth, origin, size

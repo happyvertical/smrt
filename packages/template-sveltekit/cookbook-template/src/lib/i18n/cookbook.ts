@@ -375,6 +375,8 @@ export const M = defineMessages({
   "cookbook.attention.kind_question": "Waiting for your decision",
   "cookbook.attention.kind_approval": "Waiting for your approval",
   "cookbook.attention.kind_change": "Workbook import waiting to apply",
+  "cookbook.attention.kind_document": "Document waiting for your review",
+  "cookbook.attention.document_title": "A document needs your review",
   "cookbook.intake.nav": "Documents",
   "cookbook.intake.title": "Documents",
   "cookbook.intake.intro": "Add a PDF and read what is in it. Each document waits here until you close it.",

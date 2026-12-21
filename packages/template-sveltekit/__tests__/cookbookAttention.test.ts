@@ -3,6 +3,7 @@ import {
   AttentionAccessError,
   coarseAttention,
   createCookbookAttention,
+  DOCUMENT_ATTENTION_TITLE,
   ownedAttentionSource,
 } from '../host/attention.js';
 import {
@@ -162,5 +163,36 @@ describe('attention service', () => {
       unavailable: false,
     });
     expect(JSON.stringify(coarse)).not.toContain('CANARY');
+  });
+
+  it('a document row is counted as its own kind in the coarse summary, with no name', async () => {
+    const service = createCookbookAttention({
+      isOwner,
+      sources: [
+        {
+          id: 'documents',
+          load: async () => [
+            {
+              id: 'document-1',
+              title: DOCUMENT_ATTENTION_TITLE,
+              href: '/intake/1',
+              data: { kind: 'document', itemId: '1', failed: false },
+            },
+            {
+              id: 'document-2',
+              title: DOCUMENT_ATTENTION_TITLE,
+              href: '/intake/2',
+              data: { kind: 'document', itemId: '2', failed: true },
+            },
+          ],
+        },
+      ],
+    });
+    const coarse = coarseAttention(await service.list(owner));
+    expect(coarse).toEqual({
+      count: 2,
+      kinds: [{ kind: 'document', count: 2 }],
+      unavailable: false,
+    });
   });
 });

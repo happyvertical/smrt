@@ -122,6 +122,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Working…',
     },
     {
+      key: 'cookbook.attention.document_title',
+      locale: 'en',
+      template: 'A document needs your review',
+    },
+    {
       key: 'cookbook.attention.empty',
       locale: 'en',
       template: 'Nothing needs you right now.',
@@ -135,6 +140,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'cookbook.attention.kind_change',
       locale: 'en',
       template: 'Workbook import waiting to apply',
+    },
+    {
+      key: 'cookbook.attention.kind_document',
+      locale: 'en',
+      template: 'Document waiting for your review',
     },
     {
       key: 'cookbook.attention.kind_question',

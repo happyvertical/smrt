@@ -35,13 +35,19 @@
     <AttentionQueue items={data.items} label={t(M['cookbook.attention.list_label'])}>
       {#snippet item(entry)}
         <div class="cookbook-attention__card">
-          <AttentionItemCard item={entry}>
+          <AttentionItemCard
+            item={entry.data.kind === 'document'
+              ? { ...entry, title: t(M['cookbook.attention.document_title']) }
+              : entry}
+          >
             <p class="cookbook-attention__kind">
               {entry.data.kind === 'approval'
                 ? t(M['cookbook.attention.kind_approval'])
                 : entry.data.kind === 'question'
                   ? t(M['cookbook.attention.kind_question'])
-                  : t(M['cookbook.attention.kind_change'])}
+                  : entry.data.kind === 'document'
+                    ? t(M['cookbook.attention.kind_document'])
+                    : t(M['cookbook.attention.kind_change'])}
             </p>
           </AttentionItemCard>
         </div>

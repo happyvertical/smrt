@@ -43,13 +43,22 @@ export type CookbookAttentionData =
       expiresAt: number;
     }
   | { kind: 'change'; proposalId: string; filename: string }
-  | { kind: 'question'; questionId: string; urgency?: string };
+  | { kind: 'question'; questionId: string; urgency?: string }
+  /** A document waiting on the owner; the id only, never a name or text. */
+  | { kind: 'document'; itemId: string; failed: boolean };
 
 export interface ApprovalRequester {
   kind: 'assistant' | 'client' | 'tool';
   /** The connected client's own label, when it has one. */
   name?: string;
 }
+
+/**
+ * The one phrase every document row carries. A file name or any extracted text
+ * would reach the nav count and the coarse MCP summary; the page shows its own
+ * translation of this.
+ */
+export const DOCUMENT_ATTENTION_TITLE = 'A document needs your review';
 
 export type CookbookAttentionKind = CookbookAttentionData['kind'];
 export type CookbookAttentionItem = AttentionItem<CookbookAttentionData>;

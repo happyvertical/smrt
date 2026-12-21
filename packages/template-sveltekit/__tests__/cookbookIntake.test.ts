@@ -352,7 +352,12 @@ describe('invariants: nothing but the owner session reaches a document', () => {
     const uses = [...server.matchAll(/intake\.owner\.(\w+)\(/g)].map(
       (m) => m[1],
     );
-    expect(uses.sort()).toEqual(['get', 'remove', 'upload']);
+    expect(uses.sort()).toEqual(['get', 'pending', 'remove', 'upload']);
+    // `pending` (ids and states, no names) is read only by the attention
+    // source, and only with a session the helper minted for the verified owner.
+    expect(server).toMatch(
+      /const verified = await intake\.session\(owner\);\s*return \(await intake\.owner\.pending\(verified\)\)\.map\(/,
+    );
     // The one other reach is the JSON transport, built once from the same
     // session helper and living in its own module.
     expect(server.match(/\bintake\.owner\b(?!\.)/g)?.length).toBe(1);
@@ -365,7 +370,9 @@ describe('invariants: nothing but the owner session reaches a document', () => {
     );
     for (const method of ['upload', 'get', 'remove'])
       expect(block).toContain(`intake.owner.${method}(`);
-    expect(server.replace(block, '')).not.toMatch(/intake\.owner\./);
+    expect(
+      server.replace(block, '').replace(/intake\.owner\.pending\(/, ''),
+    ).not.toMatch(/intake\.owner\./);
     // Every owner call takes a session from the helper, and the helper refuses a bearer.
     expect(block.match(/intakeSession\(event, (?:true|false)\)/g)?.length).toBe(
       3,

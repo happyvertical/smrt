@@ -161,6 +161,7 @@ import {
   approvalAttentionSource,
   approvalRevision,
   createCookbookAttention,
+  DOCUMENT_ATTENTION_TITLE,
   workbookAttentionSource,
 } from './attention.js';
 import {
@@ -348,6 +349,12 @@ export interface CookbookHostOptions {
     now?: () => Date;
     adapter?: import('@happyvertical/smrt-ingestion/server').ExtractionAdapter;
     maintenanceMs?: number;
+    /**
+     * Whether documents waiting on the owner join the attention queue
+     * (default true). Off only for a unit host with no intake tables, where
+     * the source could only ever read as unavailable.
+     */
+    attention?: boolean;
   };
 }
 
@@ -3975,6 +3982,29 @@ export function createCookbookHost(options: CookbookHostOptions) {
         : []),
       // Decisions the assistant raised for the owner, each in /waiting.
       questions.attentionSource(),
+      // Documents waiting on the owner. The title is one fixed phrase and the
+      // data is the item id: never a file name or any extracted text, because
+      // these rows feed the nav count and the coarse MCP summary.
+      ...(options.intake?.attention === false
+        ? []
+        : [
+            {
+              id: 'documents',
+              load: async (owner: AttentionPrincipal) => {
+                const verified = await intake.session(owner);
+                return (await intake.owner.pending(verified)).map((row) => ({
+                  id: `document-${row.id}`,
+                  title: DOCUMENT_ATTENTION_TITLE,
+                  href: `/intake/${row.id}`,
+                  data: {
+                    kind: 'document' as const,
+                    itemId: row.id,
+                    failed: row.state === 'failed',
+                  },
+                }));
+              },
+            },
+          ]),
     ],
     onSourceError: (sourceId, cause) => {
       // Name the source and the failure class only: never a record's content.

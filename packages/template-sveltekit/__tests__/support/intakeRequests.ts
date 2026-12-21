@@ -109,3 +109,31 @@ export async function intakeApi(
     resolve: async (owned) => host.intake.api(owned),
   });
 }
+
+/** The nav's attention state and the owner's full queue, read through the host as the page loads would. */
+export async function attentionOf(app: App, options: IntakeRequestOptions = {}) {
+  const host = app.host();
+  const event = intakeEvent(app, '/fixture/attention', 'GET', options);
+  return host.handle({
+    event,
+    resolve: async (owned) =>
+      Response.json({
+        state: await host.attention.state(owned),
+        list: await host.attention.list(owned).catch(() => null),
+      }),
+  }).then(
+    (response) =>
+      response.json() as Promise<{
+        state: { ok: boolean; count?: number } | null;
+        list: {
+          items: Array<{
+            id: string;
+            title: string;
+            href: string;
+            data: Record<string, unknown>;
+          }>;
+          unavailable: string[];
+        } | null;
+      }>,
+  );
+}

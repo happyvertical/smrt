@@ -155,3 +155,27 @@ it('approvals and attention are translated', async () => {
   expect([...target.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual(['Aprobar', 'Rechazar']);
   expect(target.textContent).toContain('Solicitado por');
 });
+
+it('attention: a document row has its own translated title and kind, and links to the document', async () => {
+  const row = {
+    sourceId: 'documents',
+    key: 'k-doc',
+    id: 'document-1',
+    tenantId: 't',
+    recipient: { type: 'human', id: 'u' },
+    title: 'A document needs your review',
+    status: 'pending',
+    href: '/intake/1',
+    data: { kind: 'document' },
+  };
+  await render('attention', { items: [row], unavailable: [] });
+  expect(target.textContent).toContain('A document needs your review');
+  expect(target.textContent).toContain('Document waiting for your review');
+  expect(target.querySelector('a[href="/intake/1"]')).not.toBeNull();
+  if (instance) await unmount(instance);
+  target.replaceChildren();
+  await render('attention', { items: [row], unavailable: [] }, 'es');
+  expect(target.textContent).toContain('Un documento necesita tu revisión');
+  expect(target.textContent).toContain('Documento pendiente de tu revisión');
+  expect(target.textContent).not.toContain('Unknown');
+});

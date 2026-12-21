@@ -320,6 +320,8 @@ const INBOX_STATE_NAMES: readonly string[] = [
 /** The owner's own words on closing a document, in characters. */
 export const MAX_RESOLVE_REASON = 500;
 const DEFAULT_LIST_LIMIT = 20;
+/** At most this many 100-row pages are read for the attention count. */
+const MAX_PENDING_PAGES = 10;
 const MAX_LIST_LIMIT = 50;
 
 /**
@@ -773,6 +775,40 @@ export function createCookbookIntake(options: CookbookIntakeOptions) {
           etag: itemEtag(view.entry.item),
           ...(reason ? { reason } : {}),
         };
+      } catch (error) {
+        throw failure(error);
+      }
+    },
+
+    /**
+     * Item ids and inbox states of everything waiting on the owner
+     * (`unresolved`, `failed`). Nothing else: no file name, no text. This is
+     * what the attention source reads, so it feeds the nav count and the
+     * coarse MCP summary.
+     */
+    async pending(
+      verified: OwnerSession,
+    ): Promise<Array<{ id: string; state: 'unresolved' | 'failed' }>> {
+      const principal = require(verified);
+      try {
+        const svc = await ownerService(principal);
+        const out: Array<{ id: string; state: 'unresolved' | 'failed' }> = [];
+        for (const state of ['unresolved', 'failed'] as const) {
+          let cursor: string | undefined;
+          for (let pages = 0; ; pages++) {
+            if (pages >= MAX_PENDING_PAGES)
+              throw new IntakeError('unavailable', 'Too many documents.');
+            const page = await svc.listItemsPage({
+              state,
+              cursor,
+              limit: 100,
+            });
+            for (const row of page.items) out.push({ id: row.item.id, state });
+            cursor = page.nextCursor;
+            if (!cursor) break;
+          }
+        }
+        return out;
       } catch (error) {
         throw failure(error);
       }
