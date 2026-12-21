@@ -8,10 +8,11 @@ export {
   visibleTools,
 } from '@happyvertical/smrt-svelte/connect-ai/client';
 
-import {
-  type ConnectAiState,
-  createConnectAiClient,
-} from '@happyvertical/smrt-svelte/connect-ai';
+import type { ConnectAiState } from '@happyvertical/smrt-svelte/connect-ai';
+// Value imports come from the `/client` subpath: the package root re-exports
+// the ConnectAi `.svelte` component, which node (non-Svelte) test and server
+// graphs cannot transform. Types only come from the barrel.
+import { createConnectAiClient } from '@happyvertical/smrt-svelte/connect-ai/client';
 import type { AssistantEngineId } from '../assistant/events.ts';
 import { targetPath } from './target.ts';
 export type ToolInfo = ConnectAiState['tools'][number] & {

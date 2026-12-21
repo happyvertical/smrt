@@ -16,6 +16,7 @@ import {
   privilegedDesktopOrigin,
   sameManagedLocalChoice,
 } from '#lib/server/managed-local-model.js';
+import { PolicyError, principalFromLocals } from '#lib/server/owner.js';
 import { runtime } from '#lib/server/smrt.js';
 import type { RequestEvent, RequestHandler } from './$types';
 
@@ -107,5 +108,15 @@ const routes = mountManagedLocalModelRoutes<RequestEvent>({
   },
 });
 
-export const GET: RequestHandler = guarded(routes.GET);
-export const POST: RequestHandler = guarded(routes.POST);
+// The mount collapses every refusal to 403 not_allowed; nobody signed in is a
+// 401, as for every other builder route.
+const signedIn =
+  (handler: (event: RequestEvent) => Promise<Response>) =>
+  (event: RequestEvent) => {
+    if (!principalFromLocals(event.locals))
+      throw new PolicyError(401, 'sign in first', 'sign_in');
+    return handler(event);
+  };
+
+export const GET: RequestHandler = guarded(signedIn(routes.GET));
+export const POST: RequestHandler = guarded(signedIn(routes.POST));

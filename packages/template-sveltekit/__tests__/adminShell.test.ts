@@ -68,7 +68,7 @@ describe('application shell', () => {
     const setup = read('setup/+page.svelte');
     expect(setup).toContain('<OwnerSetupForm {data} {form} {enhance}');
     expect(setup).toMatch(
-      /title=\{shellT\(ShellM\[['"]template_sveltekit\.brand\.application_title['"]\]\)\}/,
+      /title=\{data\.productName \?\? shellT\(ShellM\[['"]template_sveltekit\.brand\.application_title['"]\]\)\}/,
     );
     for (const [locale, template] of [['en', 's-m-r-t app'], ['es', 'Aplicación s-m-r-t']]) {
       expect(messageCatalog.messages).toContainEqual(expect.objectContaining({
