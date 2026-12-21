@@ -9490,6 +9490,22 @@
         ],
         "reviewStatus": "Current author contextual audit only; independent targeted coverage remains pending."
       }
+    },
+    {
+      "package": "template-sveltekit",
+      "key": "cookbook.waiting.raised_on",
+      "en": "{date}",
+      "es": "{date}",
+      "classification": "locale-neutral",
+      "rationale": "The raised-on cell of the waiting-on-you queue is the date placeholder alone. The date is formatted for the active locale before it is passed in, so the template has no authored English words to translate and Spanish reads the same."
+    },
+    {
+      "package": "template-sveltekit",
+      "key": "cookbook.waiting.urgency_normal",
+      "en": "Normal",
+      "es": "Normal",
+      "classification": "valid-same-word",
+      "rationale": "Normal is the default urgency level label on a waiting-on-you question. Spanish uses the same word with the same meaning for ordinary priority, so the equal translation is correct and not an untranslated string."
     }
   ]
 }
