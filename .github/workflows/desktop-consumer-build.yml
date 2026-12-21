@@ -353,8 +353,20 @@ jobs:
           test -f "$pkg/src/bundler/node-pins.ts" || { echo "The installed smrt-desktop does not ship the Node pin table." >&2; exit 1; }
           cp "$pkg/src/bundler/node-pins.ts" "$out/src/bundler/node-pins.ts"
 
-      # Only a release that targets Windows reads these, so a macOS or Linux
-      # consumer on an older smrt-desktop keeps working.
+      - name: Check the packaged release feed guard
+        env:
+          RELEASE_FEED_TOOL: ${{ runner.temp }}/release-tools/wrapper/scripts/release-feed.mjs
+        run: |
+          if ! node --input-type=module -e '
+            import { pathToFileURL } from "node:url";
+            const feed = await import(pathToFileURL(process.env.RELEASE_FEED_TOOL).href);
+            if (typeof feed.guardPublication !== "function") process.exitCode = 1;
+          '; then
+            echo "The installed smrt-desktop does not support the rolling release version guard; pin a version that does." >&2
+            exit 1
+          fi
+
+      # Only a release that targets Windows needs these additional tools.
       - name: Collect the Windows release tools
         if: needs.plan.outputs.windows == 'true'
         env:

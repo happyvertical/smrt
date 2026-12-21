@@ -164,6 +164,39 @@ describe('consumer app build selection', () => {
 });
 
 describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
+  it('rejects a legacy feed tool before handing off any signing tools', () => {
+    const tools = job('tools');
+    const guard = tools.steps.find(
+      (step) => step.name === 'Check the packaged release feed guard',
+    );
+    if (!guard) throw new Error('no release feed guard step');
+    const script =
+      /if ! node --input-type=module -e '\n([\s\S]*?)\n {10}'/.exec(
+        guard.body,
+      )?.[1];
+    if (!script) throw new Error('no inline feed guard capability check');
+    expect(tools.body.indexOf(guard.body)).toBeLessThan(
+      tools.body.indexOf('- name: Compute the release tools digest'),
+    );
+    expect(guard.body).toContain('pin a version that does.');
+    expect(guard.body).toMatch(/exit 1\s+fi/);
+
+    const scripts = join(packageDir, 'wrapper', 'scripts');
+    const dir = mkdtempSync(join(tmpdir(), 'release-feed-compat-'));
+    try {
+      const legacy = join(dir, 'release-feed.mjs');
+      writeFileSync(legacy, 'export function assembleFeed() {}\n');
+      const check = (feed: string) =>
+        spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+          env: { ...process.env, RELEASE_FEED_TOOL: feed },
+        });
+      expect(check(legacy).status).toBe(1);
+      expect(check(join(scripts, 'release-feed.mjs')).status).toBe(0);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  });
+
   it('has the jobs plan, release-preflight, build, sign, the Windows legs and publish', () => {
     expect(jobs.map((j) => j.id)).toEqual([
       'plan',

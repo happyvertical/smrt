@@ -1177,6 +1177,10 @@ publishes, in these jobs:
 | `sign` | `desktop-release` | three named steps (macOS and Linux) | re-verifies the bundle against the packaged Node pin table, signs and notarizes the macOS app and dmg, signs the updater archive, verifies it against the committed key; no cargo, no `smrt`, no app build |
 | `publish` | `desktop-release` | none (`contents: write`) | serialized by a `desktop-release-publish-<repo>` concurrency group (`cancel-in-progress: false`); needs every leg; verifies every updater signature against the committed key, writes the `desktop-latest` prerelease and `latest.json` in the CALLER's repository |
 
+Signed releases require a `smrt-desktop` pin that ships the rolling release
+version guard. The tools job checks the pin before the release builds or signs
+anything. Unsigned consumer builds do not use the packaged release tools.
+
 The eight macOS secrets are `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`,
 `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`,
 `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. All are
