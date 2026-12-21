@@ -515,11 +515,23 @@ async function proveBakeryHydration(root: string, temp: string) {
     });
     const context = await browser.newContext({ baseURL: origin });
     await context.addInitScript(installModelContext);
+    // Headless Chromium exposes SpeechRecognition without the on-device speech
+    // service behind it. The layout's dictation probe constructs one, and the
+    // browser then terminates the renderer ("No binder found for interface
+    // media.mojom.OnDeviceSpeechRecognition"), aborting the next navigation.
+    // With no recogniser the app takes its real "no microphone" path.
+    await context.addInitScript(() => {
+      delete (window as unknown as Record<string, unknown>).SpeechRecognition;
+      delete (window as unknown as Record<string, unknown>).webkitSpeechRecognition;
+    });
     const page = await context.newPage();
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
     page.on('console', message => { if (message.type() === 'error' || message.text().includes('hydration_mismatch')) errors.push(message.text()); });
-    await page.goto('/api/_runtime/owner-link?launch=fixture-launch-secret-never-published');
+    // The owner link lands on the app; let it finish hydrating (SvelteKit's
+    // start-up replaceState is a same-document navigation that would cancel
+    // the next cross-document goto) before leaving it, as the e2e fixtures do.
+    await page.goto('/api/_runtime/owner-link?launch=fixture-launch-secret-never-published', { waitUntil: 'networkidle' });
     const response = await page.goto('/settings?lang=es');
     expect(response?.status()).toBe(200);
     expect(await response!.text()).toContain('<html lang="es" dir="ltr">');
