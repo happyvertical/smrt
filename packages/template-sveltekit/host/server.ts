@@ -196,6 +196,14 @@ import {
   type PluginModeState,
 } from './plugin-mode.js';
 import { createCookbookQa, QA_PERMISSION } from './qa.js';
+import {
+  createCookbookQuestions,
+  QUESTION_MODEL_IDS,
+  QuestionsError,
+  type QuestionsRaiser,
+  runWaitingTool,
+  WAITING_TOOLS,
+} from './questions.js';
 import { requireSettingsSession } from './settings.js';
 import {
   type CookbookManagedTarget,
@@ -412,13 +420,19 @@ export function createCookbookApplication(
         provisionsDatabase: true,
         manifest: graph.manifest,
         loaders: graph.loaders,
-        alwaysOn:
-          graph.alwaysOn ??
-          Object.keys(graph.manifest.models).filter((id) =>
-            /^@happyvertical\/smrt-(users|profiles|tenancy|chat|approvals|preferences|inference|secrets|jobs|languages):/.test(
-              id,
-            ),
+        alwaysOn: [
+          ...(graph.alwaysOn ??
+            Object.keys(graph.manifest.models).filter((id) =>
+              /^@happyvertical\/smrt-(users|profiles|tenancy|chat|approvals|preferences|inference|secrets|jobs|languages):/.test(
+                id,
+              ),
+            )),
+          // The narrow questions set behind "Waiting on you": five models, no
+          // other part of smrt-projects. Additive; boot creates what is missing.
+          ...QUESTION_MODEL_IDS.filter((id) =>
+            Object.hasOwn(graph.manifest.models, id),
           ),
+        ],
         readEnabled: () =>
           state.enabledModelUnion(
             async (tenantId) =>
@@ -483,6 +497,13 @@ export function createCookbookHost(options: CookbookHostOptions) {
       name: 'Read your tool approval outcomes',
       description:
         'Read the existing owner continuation outcome under the original tool scope',
+    },
+    {
+      slug: 'app.waiting',
+      category: 'app',
+      name: 'Raise decisions for the owner',
+      description:
+        'Raise a decision for the owner, and read the outcome of the ones you raised. Answering stays with the owner in the app',
     },
     {
       slug: PLUGIN_PERMISSION,
@@ -2074,6 +2095,41 @@ export function createCookbookHost(options: CookbookHostOptions) {
           );
         },
       });
+    }
+    // Raise, list and read decisions for the owner. Answering is not a tool.
+    if (await isOwner(context.principal.tenantId, context.principal.userId)) {
+      for (const spec of WAITING_TOOLS) {
+        const name = spec.name;
+        const tool: PrincipalTool = {
+          slug: 'app.waiting',
+          aiTool: {
+            type: 'function',
+            function: {
+              name,
+              description: spec.description,
+              parameters: spec.inputSchema,
+            },
+          },
+          execute: async ({ run, args }) => {
+            run.assertToolAllowed('app.waiting');
+            if (
+              !run.context.userId ||
+              !run.context.tenantId ||
+              run.context.userId !== context.principal.userId ||
+              run.context.tenantId !== context.principal.tenantId
+            )
+              throw new Error('Waiting principal changed');
+            return runWaitingTool(
+              questions,
+              name,
+              { tenantId: run.context.tenantId, userId: run.context.userId },
+              { surface: 'assistant' },
+              args as Record<string, unknown>,
+            );
+          },
+        };
+        tools.push(spec.effect === 'read' ? readOnlyExtra(tool) : tool);
+      }
     }
     return tools;
   };
@@ -3779,6 +3835,28 @@ export function createCookbookHost(options: CookbookHostOptions) {
       return null;
     }
   };
+  /**
+   * The owner's browser session, for a waiting read or resolve. The principal
+   * comes from the session locals only; a resolving call must also carry an
+   * Origin header equal to this server's (a missing one is refused, stricter
+   * than the approvals route: no form or fetch from another site resolves).
+   */
+  const ownerSession = async (
+    event: RequestEvent,
+    resolving: boolean,
+  ): Promise<AttentionPrincipal> => {
+    const principal = attentionPrincipal(event);
+    if (!principal) throw new QuestionsError('forbidden', 'Sign in first.');
+    if (resolving && event.request.headers.get('origin') !== event.url.origin)
+      throw new QuestionsError('forbidden', 'Cross-origin request refused.');
+    if (!(await isOwner(principal.tenantId, principal.userId)))
+      throw new QuestionsError('forbidden', 'Only the owner can do this.');
+    return principal;
+  };
+  const questions = createCookbookQuestions({
+    database: () => runtime.database(),
+    isOwner,
+  });
   const attention = createCookbookAttention({
     isOwner,
     sources: [
@@ -3792,6 +3870,8 @@ export function createCookbookHost(options: CookbookHostOptions) {
       ...(options.nativeRecipes?.workbook
         ? [workbookAttentionSource(() => runtime.database())]
         : []),
+      // Decisions the assistant raised for the owner, each in /waiting.
+      questions.attentionSource(),
     ],
     onSourceError: (sourceId, cause) => {
       // Name the source and the failure class only: never a record's content.
@@ -3820,6 +3900,42 @@ export function createCookbookHost(options: CookbookHostOptions) {
     qaAvailable: qa.available,
     inferenceSettings,
     assistantSettings,
+    /**
+     * "Waiting on you", for the owner's own browser session only. Every call
+     * takes the verified session principal (never a token or a field) and
+     * resolving also requires a same-origin request. No tool or MCP route
+     * reaches these methods; see agents/ui-api-mcp-parity.md.
+     */
+    waiting: {
+      async list(
+        event: RequestEvent,
+        input: { status?: 'pending' | 'answered' | 'dismissed' | 'all' } = {},
+      ) {
+        await ready();
+        return questions.owner.list(await ownerSession(event, false), input);
+      },
+      async answer(
+        event: RequestEvent,
+        input: Parameters<typeof questions.owner.answer>[1],
+      ) {
+        await ready();
+        return questions.owner.answer(await ownerSession(event, true), input);
+      },
+      async dismiss(
+        event: RequestEvent,
+        input: Parameters<typeof questions.owner.dismiss>[1],
+      ) {
+        await ready();
+        return questions.owner.dismiss(await ownerSession(event, true), input);
+      },
+      async reopen(
+        event: RequestEvent,
+        input: Parameters<typeof questions.owner.reopen>[1],
+      ) {
+        await ready();
+        return questions.owner.reopen(await ownerSession(event, true), input);
+      },
+    },
     attention: {
       /** The owner's full queue. Throws `AttentionAccessError` for anyone else. */
       async list(event: RequestEvent) {
@@ -4431,6 +4547,58 @@ export function createCookbookHost(options: CookbookHostOptions) {
                   ))
               )
                 workflows.push(toMcpWorkflowTool(levels.tool));
+            }
+            // Raise, list and read decisions for the owner: the only waiting
+            // tools. No tool answers, dismisses or reopens (owner UI only).
+            if (
+              principal.id &&
+              principal.tenantId &&
+              (!pluginDelegated || scope.has('app.waiting')) &&
+              (!binding ||
+                binding.turn.extraTools.some(
+                  (tool) => tool.slug === 'app.waiting',
+                )) &&
+              (await isOwner(principal.tenantId, principal.id))
+            ) {
+              const raiser: QuestionsRaiser = binding
+                ? { surface: 'assistant' }
+                : { surface: 'mcp', client: clientName };
+              for (const spec of WAITING_TOOLS) {
+                const name = spec.name;
+                workflows.push({
+                  name,
+                  description: spec.description,
+                  inputSchema: spec.inputSchema,
+                  outputSchema: { type: 'object', additionalProperties: true },
+                  effect: spec.effect,
+                  idempotent: spec.effect === 'read',
+                  openWorld: false,
+                  mapError: (error) =>
+                    error instanceof QuestionsError
+                      ? { code: error.code, message: error.message }
+                      : undefined,
+                  execute: async ({ arguments: args, principal: caller }) => {
+                    if (
+                      !caller?.id ||
+                      !caller.tenantId ||
+                      caller.id !== principal.id ||
+                      caller.tenantId !== principal.tenantId
+                    )
+                      throw new Error('Principal changed');
+                    const result = await runWaitingTool(
+                      questions,
+                      name,
+                      { tenantId: caller.tenantId, userId: caller.id },
+                      raiser,
+                      args as Record<string, unknown>,
+                    );
+                    return {
+                      content: [{ type: 'text', text: JSON.stringify(result) }],
+                      structuredContent: result,
+                    };
+                  },
+                });
+              }
             }
             if (
               (!pluginDelegated || scope.has('app.approvals')) &&

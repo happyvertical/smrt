@@ -137,6 +137,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Workbook import waiting to apply',
     },
     {
+      key: 'cookbook.attention.kind_question',
+      locale: 'en',
+      template: 'Waiting for your decision',
+    },
+    {
       key: 'cookbook.attention.list_label',
       locale: 'en',
       template: 'Waiting for you',
@@ -204,6 +209,200 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'cookbook.settings.template',
       locale: 'en',
       template: 'Review app setup again',
+    },
+    {
+      key: 'cookbook.waiting.answer',
+      locale: 'en',
+      template: 'Answer',
+    },
+    {
+      key: 'cookbook.waiting.choose',
+      locale: 'en',
+      template: 'Your answer',
+    },
+    {
+      key: 'cookbook.waiting.dismiss',
+      locale: 'en',
+      template: 'Dismiss',
+    },
+    {
+      key: 'cookbook.waiting.done_answered',
+      locale: 'en',
+      template: 'Answered. The assistant can carry on from your answer.',
+    },
+    {
+      key: 'cookbook.waiting.done_dismissed',
+      locale: 'en',
+      template: 'Dismissed.',
+    },
+    {
+      key: 'cookbook.waiting.done_reopened',
+      locale: 'en',
+      template: 'Reopened. It is waiting on you again.',
+    },
+    {
+      key: 'cookbook.waiting.empty',
+      locale: 'en',
+      template: 'Nothing is waiting on you.',
+    },
+    {
+      key: 'cookbook.waiting.empty_hint',
+      locale: 'en',
+      template:
+        'When the assistant needs a decision from you, it appears here with its recommendation.',
+    },
+    {
+      key: 'cookbook.waiting.failed',
+      locale: 'en',
+      template: 'That did not go through. Try again in a moment.',
+    },
+    {
+      key: 'cookbook.waiting.intro',
+      locale: 'en',
+      template:
+        'Decisions the assistant needs from you. It recommends; you decide.',
+    },
+    {
+      key: 'cookbook.waiting.invalid',
+      locale: 'en',
+      template: 'Choose an option or write an answer first.',
+    },
+    {
+      key: 'cookbook.waiting.list_label',
+      locale: 'en',
+      template: 'Decisions waiting on you',
+    },
+    {
+      key: 'cookbook.waiting.nav',
+      locale: 'en',
+      template: 'Waiting on you',
+    },
+    {
+      key: 'cookbook.waiting.open_link',
+      locale: 'en',
+      template: 'Open the related record',
+    },
+    {
+      key: 'cookbook.waiting.raised_by_assistant',
+      locale: 'en',
+      template: 'Raised by the assistant',
+    },
+    {
+      key: 'cookbook.waiting.raised_by_client',
+      locale: 'en',
+      template: 'Raised by {name}',
+    },
+    {
+      key: 'cookbook.waiting.raised_by_task',
+      locale: 'en',
+      template: 'Raised by the assistant · {task}',
+    },
+    {
+      key: 'cookbook.waiting.raised_on',
+      locale: 'en',
+      template: '{date}',
+    },
+    {
+      key: 'cookbook.waiting.recommendation',
+      locale: 'en',
+      template: 'Recommendation',
+    },
+    {
+      key: 'cookbook.waiting.recommended',
+      locale: 'en',
+      template: 'Recommended',
+    },
+    {
+      key: 'cookbook.waiting.reopen',
+      locale: 'en',
+      template: 'Reopen',
+    },
+    {
+      key: 'cookbook.waiting.resolved_title',
+      locale: 'en',
+      template: 'Recently decided',
+    },
+    {
+      key: 'cookbook.waiting.spend',
+      locale: 'en',
+      template: 'Spend',
+    },
+    {
+      key: 'cookbook.waiting.spend_one_time',
+      locale: 'en',
+      template: '{amount} one time',
+    },
+    {
+      key: 'cookbook.waiting.spend_recurring',
+      locale: 'en',
+      template: '{amount} recurring',
+    },
+    {
+      key: 'cookbook.waiting.stale',
+      locale: 'en',
+      template:
+        'This changed or was already decided. Reload the page to review it again.',
+    },
+    {
+      key: 'cookbook.waiting.status_dismissed',
+      locale: 'en',
+      template: 'Dismissed',
+    },
+    {
+      key: 'cookbook.waiting.title',
+      locale: 'en',
+      template: 'Waiting on you',
+    },
+    {
+      key: 'cookbook.waiting.unavailable',
+      locale: 'en',
+      template:
+        'Your decisions could not be loaded, so this list may be incomplete. Try again in a moment.',
+    },
+    {
+      key: 'cookbook.waiting.unblocks',
+      locale: 'en',
+      template: 'Unblocks',
+    },
+    {
+      key: 'cookbook.waiting.urgency_high',
+      locale: 'en',
+      template: 'High',
+    },
+    {
+      key: 'cookbook.waiting.urgency_low',
+      locale: 'en',
+      template: 'Low',
+    },
+    {
+      key: 'cookbook.waiting.urgency_normal',
+      locale: 'en',
+      template: 'Normal',
+    },
+    {
+      key: 'cookbook.waiting.urgency_urgent',
+      locale: 'en',
+      template: 'Urgent',
+    },
+    {
+      key: 'cookbook.waiting.working',
+      locale: 'en',
+      template: 'Saving…',
+    },
+    {
+      key: 'cookbook.waiting.write',
+      locale: 'en',
+      template: 'Write your answer',
+    },
+    {
+      key: 'cookbook.waiting.write_other',
+      locale: 'en',
+      template: 'Or write your own answer',
+    },
+    {
+      key: 'cookbook.waiting.your_answer',
+      locale: 'en',
+      template: 'Your answer: {answer}',
     },
     {
       key: 'template_sveltekit.brand.application_title',

@@ -22,6 +22,12 @@
       ? [
           ...(shell.nav ?? []),
           {
+            id: 'waiting',
+            href: '/waiting',
+            label: t(M['cookbook.waiting.nav']),
+            icon: 'clock',
+          },
+          {
             id: 'attention',
             href: '/attention',
             label: t(M['cookbook.attention.nav']),

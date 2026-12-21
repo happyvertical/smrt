@@ -42,7 +42,8 @@ export type CookbookAttentionData =
       args: Record<string, unknown>;
       expiresAt: number;
     }
-  | { kind: 'change'; proposalId: string; filename: string };
+  | { kind: 'change'; proposalId: string; filename: string }
+  | { kind: 'question'; questionId: string; urgency?: string };
 
 export interface ApprovalRequester {
   kind: 'assistant' | 'client' | 'tool';

@@ -39,7 +39,9 @@
             <p class="cookbook-attention__kind">
               {entry.data.kind === 'approval'
                 ? t(M['cookbook.attention.kind_approval'])
-                : t(M['cookbook.attention.kind_change'])}
+                : entry.data.kind === 'question'
+                  ? t(M['cookbook.attention.kind_question'])
+                  : t(M['cookbook.attention.kind_change'])}
             </p>
           </AttentionItemCard>
         </div>

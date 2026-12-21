@@ -155,7 +155,11 @@ export async function prepareCookbookHost(
   const objectsDir = options.objectsDir ?? 'src/lib/objects';
   const source = await readComposition(root);
   const manifests = (await readInstalledManifests(root)).filter(
-    (manifest) => manifest.packageName !== '@happyvertical/smrt-core',
+    // smrt-projects contributes only its narrow questions set, below: its
+    // full manifest would add recipes and models this host must not migrate.
+    (manifest) =>
+      manifest.packageName !== '@happyvertical/smrt-core' &&
+      manifest.packageName !== '@happyvertical/smrt-projects',
   );
   const packageJson = JSON.parse(
     await readFile(join(root, 'package.json'), 'utf8'),
@@ -171,7 +175,23 @@ export async function prepareCookbookHost(
     packageJson.smrtNativeProfile,
     manifests,
   );
-  const providers = manifests.map((manifest) => manifest.packageName).sort();
+  // Host-owned models: the narrow questions set behind "Waiting on you", never
+  // the whole of smrt-projects, and never part of the recipe catalog or the
+  // hosted (REST, MCP) model list. Present only when the app installs it.
+  const hostOwned = ['@happyvertical/smrt-projects/questions'].filter((name) =>
+    existsSync(
+      join(
+        root,
+        'node_modules',
+        ...name.split('/').slice(0, 2),
+        'package.json',
+      ),
+    ),
+  );
+  const providers = [
+    ...manifests.map((manifest) => manifest.packageName),
+    ...hostOwned,
+  ].sort();
   const catalog = catalogFromManifests(manifests, true);
   const checked = validateCookbook(source.document, {
     recipes: catalog.recipes.map((r) => r.id),

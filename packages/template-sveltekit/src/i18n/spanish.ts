@@ -121,6 +121,52 @@ export const spanishMessages = {
   'cookbook.attention.unavailable':
     'No se pudieron cargar algunos elementos, así que esta lista puede estar incompleta. Inténtalo de nuevo en un momento.',
   'cookbook.attention.list_label': 'Esperan tu respuesta',
+  'cookbook.waiting.nav': 'Esperan tu respuesta',
+  'cookbook.waiting.title': 'Esperan tu respuesta',
+  'cookbook.waiting.intro':
+    'Decisiones que el asistente necesita de ti. Él recomienda; tú decides.',
+  'cookbook.waiting.empty': 'Nada espera tu respuesta.',
+  'cookbook.waiting.empty_hint':
+    'Cuando el asistente necesite una decisión tuya, aparecerá aquí con su recomendación.',
+  'cookbook.waiting.unavailable':
+    'No se pudieron cargar tus decisiones, así que esta lista puede estar incompleta. Inténtalo de nuevo en un momento.',
+  'cookbook.waiting.list_label': 'Decisiones que esperan tu respuesta',
+  'cookbook.waiting.urgency_urgent': 'Urgente',
+  'cookbook.waiting.urgency_high': 'Alta',
+  'cookbook.waiting.urgency_normal': 'Normal',
+  'cookbook.waiting.urgency_low': 'Baja',
+  'cookbook.waiting.raised_by_assistant': 'Planteado por el asistente',
+  'cookbook.waiting.raised_by_task': 'Planteado por el asistente · {task}',
+  'cookbook.waiting.raised_by_client': 'Planteado por {name}',
+  'cookbook.waiting.raised_on': '{date}',
+  'cookbook.waiting.recommendation': 'Recomendación',
+  'cookbook.waiting.spend': 'Gasto',
+  'cookbook.waiting.spend_one_time': '{amount} una vez',
+  'cookbook.waiting.spend_recurring': '{amount} recurrente',
+  'cookbook.waiting.unblocks': 'Permite avanzar con',
+  'cookbook.waiting.open_link': 'Abrir el registro relacionado',
+  'cookbook.waiting.choose': 'Tu respuesta',
+  'cookbook.waiting.recommended': 'Recomendada',
+  'cookbook.waiting.write': 'Escribe tu respuesta',
+  'cookbook.waiting.write_other': 'O escribe tu propia respuesta',
+  'cookbook.waiting.answer': 'Responder',
+  'cookbook.waiting.dismiss': 'Descartar',
+  'cookbook.waiting.reopen': 'Reabrir',
+  'cookbook.waiting.working': 'Guardando…',
+  'cookbook.waiting.done_answered':
+    'Respondido. El asistente puede continuar con tu respuesta.',
+  'cookbook.waiting.done_dismissed': 'Descartado.',
+  'cookbook.waiting.done_reopened': 'Reabierto. Vuelve a esperar tu respuesta.',
+  'cookbook.waiting.stale':
+    'Esto cambió o ya se decidió. Recarga la página para revisarlo de nuevo.',
+  'cookbook.waiting.invalid':
+    'Elige una opción o escribe una respuesta primero.',
+  'cookbook.waiting.failed':
+    'No se pudo completar. Inténtalo de nuevo en un momento.',
+  'cookbook.waiting.resolved_title': 'Decididas recientemente',
+  'cookbook.waiting.status_dismissed': 'Descartada',
+  'cookbook.waiting.your_answer': 'Tu respuesta: {answer}',
+  'cookbook.attention.kind_question': 'Esperan tu decisión',
   'cookbook.attention.kind_approval': 'Esperando tu aprobación',
   'cookbook.attention.kind_change':
     'Importación de libro de Excel pendiente de aplicar',

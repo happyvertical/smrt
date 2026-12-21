@@ -1051,7 +1051,7 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       ).status,
     ).toBe(200);
     // Disabling domain recipes leaves the owner's independent settings reads
-    // and the coarse attention count (it is not a recipe).
+    // and the coarse attention count and decision tools (not recipes).
     expect(
       (await mcp()).body.result.tools
         .map((tool: { name: string }) => tool.name)
@@ -1061,6 +1061,9 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       'inference_prompt_compare',
       'inference_prompt_history',
       'inference_prompt_transcripts',
+      'waiting_list',
+      'waiting_raise',
+      'waiting_read',
     ]);
     expect(
       (await request(event('/'), async (e) => json(await host.load(e)))).status,

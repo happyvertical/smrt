@@ -28,6 +28,7 @@ export default {
     '@happyvertical/smrt-languages': '^0.79.8',
     '@happyvertical/smrt-preferences': '^0.79.8',
     '@happyvertical/smrt-profiles': '^0.79.8',
+    '@happyvertical/smrt-projects': '^0.79.8',
     '@happyvertical/smrt-prompts': '^0.79.8',
     '@happyvertical/smrt-reports': '^0.79.8',
     '@happyvertical/smrt-secrets': '^0.79.8',
