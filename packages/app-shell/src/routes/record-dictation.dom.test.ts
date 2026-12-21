@@ -100,6 +100,7 @@ async function route(
       data: {
         description: app,
         model: 'Customer',
+        canCreate: true,
         recordDictationScope:
           options.authorized === false
             ? null
