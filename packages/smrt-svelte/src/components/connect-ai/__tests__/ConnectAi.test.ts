@@ -1513,6 +1513,45 @@ describe('onboarding: ChatGPT, a local model or an API key', () => {
     expect(api.choose).toHaveBeenCalledWith('api', expect.any(AbortSignal));
   });
 
+  it('keeps the plain onboarding step free of the Other tools group and the extra Use my API key button when the host names no group', async () => {
+    const info = state();
+    info.apiReady = true;
+    Object.assign(info.tools[0], {
+      installed: true,
+      signedIn: true,
+      ready: true,
+    });
+    const { container } = show(simpleClient(info));
+    await screen.findByRole('button', { name: 'Continue with ChatGPT' });
+    expect(container.querySelector('details')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Use my API key' })).toBeNull();
+    // The way to the key form stays.
+    expect(screen.getByRole('link', { name: 'Use an API key' })).toBeVisible();
+  });
+
+  it('keeps the settings variant on the full tool list, whether or not a group label is passed', async () => {
+    for (const additionalProvidersLabel of [undefined, 'Other tools']) {
+      const info = state();
+      info.apiReady = true;
+      Object.assign(info.tools[0], {
+        installed: true,
+        signedIn: true,
+        ready: true,
+      });
+      const { container, unmount } = render(ConnectAi, {
+        client: simpleClient(info),
+        apiKeyHref: '/settings/inference',
+        presentation: 'compact',
+        variant: 'settings',
+        additionalProvidersLabel,
+      });
+      await screen.findByRole('button', { name: /Use Claude Code/ });
+      expect(container.querySelector('details')).toBeNull();
+      expect(container.querySelector('.smrt-connect-ai__simple')).toBeNull();
+      unmount();
+    }
+  });
+
   it('groups the choices under real headings in order, as cards with consistent status', async () => {
     const info = state();
     info.apiReady = true;

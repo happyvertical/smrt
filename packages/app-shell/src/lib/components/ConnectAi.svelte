@@ -42,4 +42,4 @@ const client = $derived(
 );
 </script>
 
-<ConnectAi {client} apiKeyHref={advancedHref} variant={variant === 'welcome' ? 'onboarding' : 'settings'} presentation="compact" additionalProvidersLabel={i18n.t(ShellM['app_shell.welcome.other_tools'])} {onUseApiKey} />
+<ConnectAi {client} apiKeyHref={advancedHref} variant={variant === 'welcome' ? 'onboarding' : 'settings'} presentation="compact" additionalProvidersLabel={variant === 'settings' ? i18n.t(ShellM['app_shell.welcome.other_tools']) : undefined} {onUseApiKey} />

@@ -440,7 +440,7 @@ onMount(() => {
           <ChoiceCard title={t(M['ui.connect_ai.api'])} titleId="{titleId}-api" wide connected={keyRow === 'in-use' && !compactInfo.apiLocalProvider}>
             {#snippet description()}<p>{t(M['ui.connect_ai.key_card_note'])}</p>{/snippet}
             {#snippet actions()}
-              {#if keyRow === 'available' && !compactInfo.apiLocalProvider}
+              {#if additionalProvidersLabel && keyRow === 'available' && !compactInfo.apiLocalProvider}
                 <Button variant="secondary" disabled={busy} onclick={useApi}>{t(M['ui.connect_ai.use_key'])}</Button>
               {/if}
               <Button
