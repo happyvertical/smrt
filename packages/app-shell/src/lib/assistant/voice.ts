@@ -173,7 +173,9 @@ export function createAssistantVoice(
   }
 
   async function probeDictation() {
-    if (!Recognition?.available) {
+    // Headless Chromium's available() has no on-device service behind it and
+    // terminates the renderer, so an automated browser is never probed.
+    if (!Recognition?.available || navigator.webdriver === true) {
       dictationReason = 'browser';
       publish();
       return;

@@ -65,6 +65,29 @@ describe('browser-speech-source', () => {
     expect(start).not.toHaveBeenCalled();
   });
 
+  it('never constructs or queries a recogniser in an automated browser', async () => {
+    const constructed = vi.fn();
+    class Recognition {
+      static available = vi.fn(async () => 'available');
+      static install = vi.fn(async () => true);
+      processLocally = false;
+      constructor() {
+        constructed();
+      }
+    }
+    (window as { SpeechRecognition?: unknown }).SpeechRecognition = Recognition;
+    vi.stubGlobal('navigator', { webdriver: true });
+    try {
+      expect(await browserLocalSpeechStatus('en-US')).toBe('unavailable');
+      const source = await createBrowserSpeechSource({ localOnly: true })();
+      await expect(source.start()).rejects.toBeInstanceOf(DictationError);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(Recognition.available).not.toHaveBeenCalled();
+    expect(constructed).toHaveBeenCalledTimes(1); // the source's own, unused
+  });
+
   it('cannot open the mic when release or cancellation wins the availability check', async () => {
     const start = vi.fn();
     let ready!: (status: string) => void;

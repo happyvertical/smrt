@@ -143,6 +143,21 @@ describe('assistant voice', () => {
     expect(voice.beginReply()).toBeUndefined();
   });
 
+  it('never queries on-device speech in an automated browser', async () => {
+    const h = harness();
+    vi.stubGlobal('navigator', { webdriver: true });
+    try {
+      h.create();
+      await Promise.resolve();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(h.Recognition.available).not.toHaveBeenCalled();
+    expect(h.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({ dictation: 'unavailable' }),
+    );
+  });
+
   it('shows microphone denial without a retry or remote fallback', async () => {
     const h = harness();
     const voice = h.create();

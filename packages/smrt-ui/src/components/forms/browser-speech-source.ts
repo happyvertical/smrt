@@ -95,10 +95,23 @@ function localOptions(language: string): LocalSpeechOptions {
   return { langs: [language], processLocally: true };
 }
 
+/**
+ * Automated browsers (`navigator.webdriver`) are never asked about on-device
+ * speech. Headless Chromium advertises `SpeechRecognition.available()` but has
+ * no on-device speech service behind it: the call itself terminates the
+ * renderer ("No binder found for interface
+ * media.mojom.OnDeviceSpeechRecognition"). Nothing feature-detectable
+ * distinguishes that build, and an automated browser has no owner to dictate.
+ */
+function automatedBrowser(): boolean {
+  return typeof navigator !== 'undefined' && navigator.webdriver === true;
+}
+
 async function localStatus(
   Ctor: BrowserSpeechRecognitionCtor | null,
   language: string,
 ): Promise<BrowserLocalSpeechStatus> {
+  if (automatedBrowser()) return 'unavailable';
   try {
     switch (await Ctor?.available?.(localOptions(language))) {
       case 'available':
@@ -120,7 +133,7 @@ export async function browserLocalSpeechStatus(
   language: string,
 ): Promise<BrowserLocalSpeechStatus> {
   const Ctor = getSpeechRecognitionCtor();
-  if (!Ctor?.available) return 'unavailable';
+  if (!Ctor?.available || automatedBrowser()) return 'unavailable';
   try {
     const recognition = new Ctor();
     if (!enableLocalProcessing(recognition)) return 'unavailable';
