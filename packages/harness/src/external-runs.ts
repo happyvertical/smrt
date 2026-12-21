@@ -11,6 +11,7 @@ import type {
 } from './contracts.js';
 
 export type ExternalRunOptions = Pick<ExternalCodingAgentRunsOptions, 'db'> & {
+  mode?: never;
   /** Durable AI runs require usage tracking. */
   usageTracking: true;
   supervisorId: string;
@@ -20,8 +21,32 @@ export type ExternalRunOptions = Pick<ExternalCodingAgentRunsOptions, 'db'> & {
   ) => ReturnType<ExternalCodingAgentRunsOptions['authorize']>;
 };
 
+/** Host-owned lifecycle for a single admitted job. Rejected or uncertain writes must throw. */
+export interface HarnessRunAuthority {
+  open(): Promise<string>;
+  start(
+    sessionId: string,
+    runnerId: string,
+  ): Promise<{ attemptId: string; revision: number }>;
+  report(
+    context: AttemptContext,
+    report: AttemptReport,
+    reference: ArtifactReference,
+    revision: number,
+  ): Promise<void>;
+  close(sessionId: string): Promise<void>;
+}
+
+/** A host with an existing canonical session and single attempt. */
+export interface HostRunOptions {
+  mode: 'host';
+  supervisorId: string;
+  /** Bind the exact admitted job to its existing authoritative run. */
+  create(job: Job): HarnessRunAuthority;
+}
+
 /** Internal adapter over the authoritative smrt-agents run store. */
-export class HarnessRuns {
+export class HarnessRuns implements HarnessRunAuthority {
   private readonly session: ExternalCodingAgentRuns;
   private sessionId?: string;
   private previous: string | null = null;

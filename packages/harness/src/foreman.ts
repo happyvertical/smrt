@@ -4,7 +4,7 @@ import {
   runHeadlessToolTurn,
 } from '@happyvertical/smrt-chat/headless';
 import type { ArtifactReference, Job, JobLimits } from './contracts.js';
-import { exactKeys } from './validation.js';
+import { exactKeys, identifier } from './validation.js';
 
 /** Host-resolved model and explicitly approved read-only tool definitions. */
 export interface ForemanOptions
@@ -30,6 +30,21 @@ export interface ForemanInput {
 export interface ForemanDecision {
   worker: string;
   instruction: string;
+}
+
+/** A host-selected worker receives the admitted job instruction without a model turn. */
+export class FixedWorkerForeman {
+  constructor(private readonly workerId: string) {
+    if (!identifier(workerId)) throw new TypeError('Invalid fixed worker');
+  }
+
+  async decide(input: ForemanInput): Promise<ForemanDecision> {
+    input.signal.throwIfAborted();
+    if (!input.workers.includes(this.workerId)) {
+      throw new Error('Unknown fixed worker');
+    }
+    return { worker: this.workerId, instruction: input.job.instruction };
+  }
 }
 
 /** Plans the next bounded worker step. It cannot dispatch, check, publish or edit. */
