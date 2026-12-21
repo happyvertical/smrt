@@ -73,7 +73,7 @@ it('pins the Qwen3.5 pack to one upstream revision and exact file digests', () =
   ).toBe(3_413_361_504);
 });
 
-it('judges each pack against its own memory floor and never qualifies an unmeasured host', () => {
+it('judges each pack against its own memory floor and never qualifies Qwen4 on a real host', () => {
   const none = new Map();
   // 16 GiB clears the compact floor but not Qwen4's, and neither is measured.
   expect(checkHost('darwin', 'arm64', 16 * GiB, 16 * GiB, key, none)).toBe(
@@ -91,7 +91,8 @@ it('judges each pack against its own memory floor and never qualifies an unmeasu
   expect(
     checkHost('linux', 'x64', 64 * GiB, 64 * GiB, key, none, compact),
   ).toBe('unsupported-platform');
-  // The shipped host table stays empty: no real host is ever qualified.
+  // The shipped table admits one Mac for Qwen3.5 only (qualification.test.ts),
+  // so Qwen4 is never qualified on any real host, this one included.
   expect(typeof qualifiedLlamaSettings()).toBe('string');
   expect(typeof qualifiedLlamaSettings(QWEN4_MODEL_PACK)).toBe('string');
   expect(typeof configuredLlamaRuntime({}).qualify()).toBe('string');

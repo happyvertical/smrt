@@ -12,8 +12,40 @@ export interface QualifiedLlamaSettings {
 }
 
 // Add profiles only after genuine offline qualification of these exact pins.
-// The key scopes evidence to the hardware identifier and Darwin kernel release.
-const QUALIFIED_HOSTS = new Map<string, QualifiedLlamaSettings>();
+// The key scopes evidence to the hardware identifier and Darwin kernel release:
+// `<llama revision>:<pack revision>:<hw.model>:<Darwin release>`. No wildcards.
+// `qualification.test.ts` pins this table entry by entry.
+export const QUALIFIED_HOSTS: ReadonlyMap<string, QualifiedLlamaSettings> =
+  new Map<string, QualifiedLlamaSettings>([
+    // Owner-authorized admission of ONE machine on the Tricia MVP release
+    // branch only (Refs #6404); not a general Qwen3.5 qualification.
+    // Measured 2026-12-21 on real hardware from smrt f23339058b (llama.cpp
+    // b13016 fac2b156 + Qwen3.5-4B Q4_K_M pack e87f1764, the pins on this
+    // branch). Evidence: ~/.local/state/tricia-dev/d5b1be9ef88740f9/evidence/
+    // managed-model-qualification/mac16-9-darwin-25.6.0/ (summary.md,
+    // measurements.json, proposed-host-profile.json).
+    // Host: Mac16,9 (M4 Max) with 64 GiB, macOS 26.6.2, Darwin 25.6.0, Metal.
+    // Passed: pinned runtime and pack verification, licence gate, cancel,
+    // interrupted and resumed download, tamper and truncation rejection,
+    // offline text through LlamaRuntime with egress denied, generation
+    // cancel, 5-minute sustained run (~110 tok/s, peak RSS 4.23 GB), restart
+    // and recovery after the server was killed, all 33 layers on MTL0.
+    // NOT run: system sleep/resume, and a truly cold (uncached) load.
+    // Unsigned development build only; signed installer not qualified.
+    // Context is 8192 as measured: token-dense input over ~8 KiB exceeds it
+    // and is refused cleanly. The 2 GiB available-memory floor is below the
+    // lowest free reading before a measured start (2.37 GiB); it is taken
+    // as proposed, and only 64 GiB was measured.
+    [
+      'fac2b1567e5ad734819fb2d30287d7e64721255d:e87f176479d0855a907a41277aca2f8ee7a09523:Mac16,9:25.6.0',
+      Object.freeze({
+        device: 'MTL0',
+        contextTokens: 8192,
+        minimumMemoryBytes: 68_719_476_736,
+        minimumAvailableMemoryBytes: 2_147_483_648,
+      }),
+    ],
+  ]);
 
 export function checkHost(
   platform: NodeJS.Platform,
