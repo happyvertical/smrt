@@ -195,3 +195,91 @@ describe('Tricia shared component adapters', () => {
     expect(signal?.aborted).toBe(true);
   });
 });
+
+describe('Settings → Assistant offers the managed local model', () => {
+  const info = {
+    onboarding: null,
+    engine: 'api',
+    apiReady: true,
+    chatgpt: { signedIn: false, signingIn: false },
+    tools: [],
+  };
+  const managed = {
+    availability: {
+      target: { id: 'fixture-local', label: 'Fixture 4B', kind: 'managed' },
+      model: {
+        revision: 'r1',
+        license: { id: 'Fixture', notice: 'https://example.test/l' },
+        expectedBytes: 3_413_000_000,
+      },
+      readiness: { state: 'license-required' },
+    },
+    offer: 'offer-1',
+    selected: false,
+  };
+  const route = (state: unknown, hosted = false) =>
+    vi.fn(async (url: string, _init?: RequestInit) =>
+      Response.json(
+        url.startsWith('/api/connect-ai/managed-local-model')
+          ? state
+          : { ...info, ...(hosted ? { hosted: true } : {}) },
+      ),
+    );
+
+  it('renders the same card, gated by the same offer and licence acknowledgement', async () => {
+    const fetcher = route(managed);
+    vi.stubGlobal('fetch', fetcher);
+    component = mount(ConnectAi, {
+      target: target(),
+      props: { variant: 'settings' },
+    });
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain('Download a local model'),
+    );
+    expect(fetcher.mock.calls.map(([url]) => url)).toContain(
+      '/api/connect-ai/managed-local-model',
+    );
+    expect(container.querySelector('details')).toBeNull();
+    expect(container.textContent).toContain('Fixture 4B');
+    const open = [...container.querySelectorAll('button')].find((button) =>
+      button.textContent?.includes('Set up local model'),
+    ) as HTMLButtonElement;
+    expect(open.getAttribute('aria-expanded')).toBe('false');
+    open.click();
+    await vi.waitFor(() =>
+      expect(container.querySelector('input[type="checkbox"]')).toBeTruthy(),
+    );
+    const download = [...container.querySelectorAll('button')].find(
+      (button) => button.textContent?.trim() === 'Download model',
+    ) as HTMLButtonElement;
+    expect(download.disabled).toBe(true);
+    // No POST happened: opening and reading never change anything.
+    expect(
+      fetcher.mock.calls.filter(([, init]) => init?.method === 'POST'),
+    ).toHaveLength(0);
+  });
+
+  it('hosted: no local-model card is offered and the managed route is never read', async () => {
+    const fetcher = route(managed, true);
+    vi.stubGlobal('fetch', fetcher);
+    component = mount(ConnectAi, {
+      target: target(),
+      props: { variant: 'settings' },
+    });
+    await vi.waitFor(() =>
+      expect(
+        container.querySelector('[data-smrt-component="ConnectAi"]'),
+      ).toBeTruthy(),
+    );
+    await vi.waitFor(() => expect(fetcher).toHaveBeenCalled());
+    expect(container.textContent).not.toMatch(/local model/i);
+    expect(
+      [...container.querySelectorAll('h2')].map(
+        (heading) => heading.textContent,
+      ),
+    ).not.toContain('On this computer');
+    expect(fetcher.mock.calls.map(([url]) => url)).not.toContain(
+      '/api/connect-ai/managed-local-model',
+    );
+  });
+});

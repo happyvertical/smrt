@@ -643,7 +643,7 @@ onMount(() => {
 
 
 {#snippet managedGroup()}
-  {#if variant === 'onboarding' && client.managedLocalModel && info && !info.hosted}
+  {#if client.managedLocalModel && info && !info.hosted}
     <section class="smrt-connect-ai__section smrt-connect-ai__managed" aria-labelledby="{titleId}-local">
       <h2 class="smrt-connect-ai__group" id="{titleId}-local">{t(M['ui.connect_ai.simple_local'])}</h2>
       <ul class="smrt-connect-ai__choices">

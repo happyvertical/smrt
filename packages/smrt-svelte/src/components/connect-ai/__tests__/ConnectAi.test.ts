@@ -793,6 +793,104 @@ describe('managed model onboarding', () => {
     expect(document.querySelector('details')).toBeNull();
   });
 
+  it.each([
+    [undefined, 'full'],
+    ['compact', 'compact'],
+  ] as const)('offers the same card, gating and behaviour in the settings variant (%s presentation)', async (presentation) => {
+    const user = userEvent.setup();
+    let current = catalog([small(), large()]);
+    const managed = {
+      state: vi.fn(async () => current),
+      change: vi.fn(async () => {
+        current = catalog([
+          small('installing', { phase: 'downloading' }),
+          large(),
+        ]);
+        return current;
+      }),
+    };
+    const { api, container } = mount(managed, state(), {
+      variant: 'settings',
+      ...(presentation ? { presentation } : {}),
+    });
+    expect(
+      await screen.findByRole('heading', {
+        name: 'On this computer',
+        level: 2,
+      }),
+    ).toBeVisible();
+    // Read on mount, shown without opening anything, never a disclosure.
+    expect(managed.state).toHaveBeenCalled();
+    expect(await screen.findByText('Choose from 2 models.')).toBeVisible();
+    expect(container.querySelector('details')).toBeNull();
+    await open(user);
+    const download = screen.getByRole('button', { name: 'Download model' });
+    expect(download).toBeDisabled();
+    await user.click(
+      screen.getByRole('checkbox', { name: 'I accept the model license' }),
+    );
+    await user.click(download);
+    expect(managed.change).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        action: 'download',
+        targetId: 'fixture-small',
+        acceptLicense: true,
+      }),
+      expect.any(AbortSignal),
+    );
+    expect(
+      await screen.findByRole('progressbar', {
+        name: 'Model download progress',
+      }),
+    ).toBeVisible();
+    expect(api.choose).not.toHaveBeenCalled();
+    await expectNoA11yViolations(container);
+  });
+
+  it.each([
+    'desktop-required',
+    'qualification-required',
+  ] as const)('settings shows a disabled %s card, never a way to proceed', async (blockedReason) => {
+    const managed = {
+      state: vi.fn(async () => ({
+        availability: null,
+        blockedReason,
+        selected: false,
+      })),
+      change: vi.fn(),
+    };
+    mount(managed, state(), { variant: 'settings', presentation: 'compact' });
+    const toggle = await screen.findByRole('button', {
+      name: 'Set up local model',
+    });
+    expect(toggle).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(toggle);
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: /Download|Use this local model/ }),
+    ).toBeNull();
+    expect(managed.change).not.toHaveBeenCalled();
+  });
+
+  it('settings on a hosted deployment shows nothing about a local model and never reads it', async () => {
+    const info = state();
+    info.hosted = true;
+    const managed = {
+      state: vi.fn(async () => qualified('ready')),
+      change: vi.fn(),
+    };
+    const view = mount(managed, info, {
+      variant: 'settings',
+      presentation: 'compact',
+    });
+    await screen.findByText('Nothing connected yet.');
+    expect(managed.state).not.toHaveBeenCalled();
+    expect(view.container.textContent).not.toMatch(/local model/i);
+    expect(
+      screen.queryByRole('heading', { name: 'On this computer' }),
+    ).toBeNull();
+  });
+
   it('offers no managed card on a hosted deployment, and never reads it', async () => {
     const info = state();
     info.hosted = true;

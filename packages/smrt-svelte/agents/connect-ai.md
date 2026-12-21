@@ -153,8 +153,9 @@ simple compact step is four groups with real headings: **Sign in** (ChatGPT),
 `additionalProvidersLabel`, that label's collapsed list of installed CLIs: the
 only collapsed part. Cards share one look and one status ("Connected" badge,
 never colour alone); two columns from a 40rem viewport, one column
-in the same order below. The other presentations render the same card under
-the same heading after their list. A hosted deployment shows no card (a server
+in the same order below. The other presentations, and the `settings` variant (Settings, Assistant), render
+the same card with the same gating and behaviour under the same heading after
+their list. A hosted deployment shows no card (a server
 cannot run a local model) and never reads the route.
 
 The card face shows the model's name, download size and a short "stays on this
