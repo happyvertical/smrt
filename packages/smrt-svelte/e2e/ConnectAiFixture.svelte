@@ -2,10 +2,13 @@
   The onboarding "Connect your AI" step as the app shell's welcome page lays it
   out (heading, step card, footer), over a fake client. `?managed=` picks the
   local-model state: `closed` (qualification-required), `multi` (several
-  models, one too large) or `none` (no managed route). `?scheme=dark`,
+  models, one too large) or `none` (no managed route). `?variant=settings`
+  renders the Settings panel (full list) instead; `?servers=one` detects only
+  Ollama. `?scheme=dark`,
   `?theme=` and `?plain` (no app-shell stylesheet) mirror the shell fixtures.
 -->
 <script lang="ts">
+import { Stepper } from '@happyvertical/smrt-ui';
 import { ThemeProvider } from '@happyvertical/smrt-ui/themes';
 import ConnectAi from '../src/components/connect-ai/ConnectAi.svelte';
 import type {
@@ -20,6 +23,8 @@ const query = new URLSearchParams(window.location.search);
 const theme = query.get('theme') ?? 'smrt';
 const scheme = query.get('scheme') === 'dark' ? 'dark' : 'light';
 const mode = query.get('managed') ?? 'closed';
+const settings = query.get('variant') === 'settings';
+const lone = query.get('servers') === 'one';
 const info: ConnectAiState = {
   engine: null,
   configured: false,
@@ -100,12 +105,16 @@ const client: ConnectAiClient = {
         address: 'localhost:11434',
         available: true,
       },
-      {
-        id: 'lemonade',
-        label: 'Lemonade',
-        address: 'localhost:13305',
-        available: true,
-      },
+      ...(lone
+        ? []
+        : [
+            {
+              id: 'lemonade',
+              label: 'Lemonade',
+              address: 'localhost:13305',
+              available: true,
+            },
+          ]),
     ],
     active: null,
   }),
@@ -122,13 +131,19 @@ const client: ConnectAiClient = {
 </script>
 
 <ThemeProvider preset={theme as 'smrt'} colorScheme={scheme} persist={false}>
+  {#if settings}
+    <main class="smrt-app-shell__page welcome">
+      <h1>Settings</h1>
+      <ConnectAi {client} apiKeyHref="/settings/inference" variant="settings" />
+    </main>
+  {:else}
   <main class="smrt-app-shell__page welcome">
     <header>
-      <ol class="steps" aria-label="Welcome steps">
-        <li>1 Choose a look</li>
-        <li aria-current="step"><strong>2 Connect your AI</strong></li>
-        <li>3 How do you start</li>
-      </ol>
+      <Stepper label="Welcome steps" current="2" steps={[
+        { id: '1', label: 'Choose a look' },
+        { id: '2', label: 'Connect your AI', disabled: true },
+        { id: '3', label: 'How do you start', disabled: true },
+      ]} onselect={() => {}} />
       <h1>Connect your AI</h1>
     </header>
     <section class="smrt-app-shell__card" aria-labelledby="connect-intro">
@@ -140,13 +155,13 @@ const client: ConnectAiClient = {
       <button type="button" class="smrt-app-shell__btn">Skip for now</button>
     </div>
   </main>
+  {/if}
 </ThemeProvider>
 
 <style>
   .welcome { max-inline-size: 40rem; }
   header { display: grid; gap: 1.5rem; margin-block-end: 1.5rem; }
   h1 { margin: 0; }
-  .steps { display: flex; flex-wrap: wrap; gap: 1rem; list-style: none; margin: 0; padding: 0; }
   .footer { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 0.5rem; margin-block-start: 0.75rem; }
   .back { margin-inline-end: auto; }
 </style>

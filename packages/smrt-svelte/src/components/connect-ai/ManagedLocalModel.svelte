@@ -23,10 +23,13 @@ let {
   client,
   onUsed,
   pollMs,
+  headingLevel = 3,
 }: {
   client: ConnectAiManagedModelClient;
   onUsed: () => Promise<void>;
   pollMs: number;
+  /** Heading level of the card title; the open panel's model heading is one deeper. */
+  headingLevel?: 2 | 3 | 4 | 5;
 } = $props();
 const id = $props.id();
 const i18n = useI18n();
@@ -38,7 +41,7 @@ let error = $state<'read' | 'action' | 'busy'>();
 // Per model: the offer whose licence the owner accepted. A new offer clears it.
 let accepted = $state<Record<string, string>>({});
 let chosen = $state<string>();
-let heading = $state<HTMLHeadingElement>();
+let heading = $state<HTMLElement>();
 let autoOpened = false;
 let refreshing: Promise<void> | undefined;
 const active = new AbortController();
@@ -306,7 +309,7 @@ onMount(() => {
 });
 </script>
 
-<ChoiceCard title={t(M['ui.connect_ai.managed_title'])} titleId="{id}-title" {connected} unavailable={!!closedReason} wide panel={expanded && !closedReason && view ? panel : undefined}>
+<ChoiceCard {headingLevel} title={t(M['ui.connect_ai.managed_title'])} titleId="{id}-title" {connected} unavailable={!!closedReason} wide panel={expanded && !closedReason && view ? panel : undefined}>
   {#snippet description()}
     {#if !view && !error}
       <p role="status">{t(M['ui.connect_ai.managed_checking'])}</p>
@@ -374,7 +377,7 @@ onMount(() => {
           {@const interrupted = readiness === 'not-installed' && viewed.availability.readiness.reason === 'interrupted'}
           {@const elsewhere = packs.some((pack) => targetOf(pack) !== target && stateOf(pack) === 'installing')}
           <div class="smrt-managed-model__selected" data-target={target}>
-            <h4 bind:this={heading} tabindex="-1">{viewed.availability.target.label}</h4>
+            <svelte:element this={`h${headingLevel + 1}`} class="smrt-managed-model__heading" bind:this={heading} tabindex="-1">{viewed.availability.target.label}</svelte:element>
             {#if viewed.blockedReason && readiness !== 'installing' && readiness !== 'ready'}
               <p role="status">{suitability(viewed)}</p>
               {#if readiness === 'insufficient-disk'}
@@ -428,7 +431,7 @@ onMount(() => {
   .smrt-managed-model__body {
     gap: var(--smrt-spacing-3);
   }
-  .smrt-managed-model__body p, .smrt-managed-model__selected p, h4 {
+  .smrt-managed-model__body p, .smrt-managed-model__selected p, .smrt-managed-model__heading {
     margin: 0;
   }
   .smrt-managed-model__pack {

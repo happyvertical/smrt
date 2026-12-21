@@ -153,10 +153,19 @@ simple compact step is four groups with real headings: **Sign in** (ChatGPT),
 `additionalProvidersLabel`, that label's collapsed list of installed CLIs: the
 only collapsed part. Cards share one look and one status ("Connected" badge,
 never colour alone); two columns from a 40rem viewport, one column
-in the same order below. The other presentations, and the `settings` variant (Settings, Assistant), render
-the same card with the same gating and behaviour under the same heading after
-their list. A hosted deployment shows no card (a server
-cannot run a local model) and never reads the route.
+in the same order below. A lone last server card spans the row; a status
+badge ("Connected", "Not available") sits beside the card's name, never
+between its text and its button. The full list (no `presentation`) and the
+`settings` variant (Settings, Assistant) use the same cards: each choice is a
+card, then the **On this computer** group (the managed card plus every detected
+local server such as Ollama, read when the host's client enables
+`localServers`), then the key card; the compact `settings` list adds the same
+group after its rows. A hosted deployment shows no card (a server cannot run a
+local model) and never reads the routes.
+
+`headingLevel` (default 2) is the level of the first heading the component
+renders (the groups, or the title in the full list); cards sit one level below
+and the open model panel two, so a host under an `h2` passes `3`.
 
 The card face shows the model's name, download size and a short "stays on this
 computer" line. **Set up local model** (`aria-expanded`) opens the chooser in

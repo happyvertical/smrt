@@ -66,7 +66,9 @@ describe.each([
       ),
     ).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: /How to install/ })).toBeNull();
+    // compact rows say "In use"; the card layout says "Connected"
     expect(screen.queryByText('In use')).toBeNull();
+    expect(screen.queryByText(/Connected/)).toBeNull();
   });
 
   it('does not trust a configured snapshot without a successful per-engine preflight', async () => {
@@ -85,7 +87,9 @@ describe.each([
     expect(
       await screen.findByText('Installed, but not usable in this app.'),
     ).toBeInTheDocument();
+    // compact rows say "In use"; the card layout says "Connected"
     expect(screen.queryByText('In use')).toBeNull();
+    expect(screen.queryByText(/Connected/)).toBeNull();
     expect(screen.queryByText('The assistant is ready.')).toBeNull();
     expect(
       await screen.findByRole('button', { name: 'Check again' }),
@@ -119,7 +123,9 @@ describe.each([
     );
     expect(screen.queryByText('The assistant is ready.')).toBeNull();
     expect(screen.getByRole('button', { name: 'Check again' })).toBeEnabled();
+    // compact rows say "In use"; the card layout says "Connected"
     expect(screen.queryByText('In use')).toBeNull();
+    expect(screen.queryByText(/Connected/)).toBeNull();
     await expectNoA11yViolations(container);
   });
 });
@@ -1038,7 +1044,7 @@ it('starts the installed CLI vendor login and polls, then lets the user select t
       true,
     ),
   );
-  expect(await screen.findByText('In use')).toBeInTheDocument();
+  expect(await screen.findByText(/Connected/)).toBeInTheDocument();
 });
 
 it('selects a saved API key without handling it in the component', async () => {
@@ -1705,5 +1711,192 @@ describe('onboarding: ChatGPT, a local model or an API key', () => {
     const { container } = show(api);
     expect(await screen.findByText('Claude Code')).toBeInTheDocument();
     expect(container.querySelector('[data-oai-siwc-button]')).toBeNull();
+  });
+});
+
+describe('settings variant uses the same card system as onboarding', () => {
+  const server = (id: string, label: string) => ({
+    id,
+    label,
+    address: `localhost:${id}`,
+    available: true,
+  });
+  const withLocal = (
+    found: ReturnType<typeof server>[],
+    extra: Partial<ConnectAiClient> = {},
+  ): ConnectAiClient => ({
+    ...client(state()),
+    localServers: vi.fn(async () => ({ servers: found, active: null })),
+    useLocalServer: vi.fn(async () => {}),
+    managedLocalModel: {
+      state: vi.fn(async () => ({
+        availability: null,
+        blockedReason: 'desktop-required' as const,
+        selected: false,
+      })),
+      change: vi.fn(),
+    },
+    ...extra,
+  });
+  const settings = (api: ConnectAiClient, props = {}) =>
+    render(ConnectAi, {
+      client: api,
+      apiKeyHref: '/settings/inference',
+      variant: 'settings',
+      ...props,
+    });
+
+  it.each([
+    [undefined, 'full list'],
+    ['compact', 'compact list'],
+  ] as const)('lists detected local servers beside the managed card (%s)', async (presentation) => {
+    const api = withLocal([server('ollama', 'Ollama')]);
+    settings(api, presentation ? { presentation } : {});
+    expect(
+      await screen.findByRole('button', { name: 'Use Ollama' }),
+    ).toBeEnabled();
+    expect(
+      screen.getByRole('button', { name: 'Set up local model' }),
+    ).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Use Ollama' }));
+    expect(api.useLocalServer).toHaveBeenCalled();
+  });
+
+  it('does not ask for local servers on a hosted deployment', async () => {
+    const api = withLocal([server('ollama', 'Ollama')]);
+    vi.mocked(api.state).mockResolvedValue({ ...state(), hosted: true });
+    settings(api);
+    await screen.findByRole('link', { name: 'Save an API key' });
+    expect(api.localServers).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Use Ollama' })).toBeNull();
+  });
+
+  it('shows every choice as a card with the Connected status in the card heading row', async () => {
+    const info = { ...state(), engine: 'api' as const, apiReady: true };
+    const api = withLocal([server('ollama', 'Ollama')], {
+      state: vi.fn(async () => info),
+    });
+    const { container } = settings(api);
+    await screen.findByRole('button', { name: 'Use Ollama' });
+    const names = screen
+      .getAllByRole('heading', { level: 3 })
+      .map((heading) => heading.textContent);
+    expect(names).toEqual([
+      'Claude Code',
+      'ChatGPT',
+      'Codex',
+      'Download a local model',
+      'Ollama',
+      'API key',
+    ]);
+    const key = screen
+      .getByRole('heading', { name: 'API key' })
+      .closest('[role="group"]') as HTMLElement;
+    expect(within(key).getByText('Connected')).toBeVisible();
+    await expectNoA11yViolations(container);
+  });
+
+  it('a lone detected server takes the whole row; an odd last one does too', async () => {
+    const wideOf = (label: string) =>
+      screen
+        .getByRole('heading', { name: label })
+        .closest('li')!
+        .classList.contains('smrt-connect-ai__choice-wide');
+    const first = settings(withLocal([server('ollama', 'Ollama')]));
+    await screen.findByRole('button', { name: 'Use Ollama' });
+    expect(wideOf('Ollama')).toBe(true);
+    first.unmount();
+    settings(
+      withLocal([
+        server('ollama', 'Ollama'),
+        server('lemonade', 'Lemonade'),
+        server('llamacpp', 'llama.cpp'),
+      ]),
+    );
+    await screen.findByRole('button', { name: 'Use Lemonade' });
+    expect(wideOf('Ollama')).toBe(false);
+    expect(wideOf('Lemonade')).toBe(false);
+    expect(wideOf('llama.cpp')).toBe(true);
+  });
+
+  it('puts the Not available status with the title, never between the text and the button', async () => {
+    settings(withLocal([]));
+    const toggle = await screen.findByRole('button', {
+      name: 'Set up local model',
+    });
+    const badge = screen.getByText('Not available');
+    const card = toggle.closest('[role="group"]') as HTMLElement;
+    const title = within(card).getByRole('heading', {
+      name: 'Download a local model',
+    });
+    expect(title.parentElement).toContainElement(badge);
+    expect(toggle.parentElement).not.toContainElement(badge);
+  });
+});
+
+describe('headingLevel nests the groups under a host heading', () => {
+  const info = () => ({ ...state(), apiReady: true });
+  const managedClient = (): ConnectAiClient => ({
+    ...client(info()),
+    localServers: vi.fn(async () => ({
+      servers: [
+        {
+          id: 'ollama',
+          label: 'Ollama',
+          address: 'localhost',
+          available: true,
+        },
+      ],
+      active: null,
+    })),
+    managedLocalModel: {
+      state: vi.fn(async () => ({
+        availability: null,
+        blockedReason: 'desktop-required' as const,
+        selected: false,
+      })),
+      change: vi.fn(),
+    },
+  });
+  const levels = () =>
+    screen
+      .getAllByRole('heading')
+      .map(
+        (heading) => `${heading.tagName.toLowerCase()} ${heading.textContent}`,
+      );
+
+  it('keeps h2 groups over h3 cards by default and moves both with the prop', async () => {
+    const first = render(ConnectAi, {
+      client: managedClient(),
+      apiKeyHref: '/settings',
+      presentation: 'compact',
+    });
+    await screen.findByRole('button', { name: 'Use Ollama' });
+    expect(levels()).toEqual([
+      'h2 Sign in',
+      'h3 ChatGPT',
+      'h2 On this computer',
+      'h3 Download a local model',
+      'h3 Ollama',
+      'h2 Your own key',
+      'h3 API key',
+    ]);
+    first.unmount();
+    render(ConnectAi, {
+      client: managedClient(),
+      apiKeyHref: '/settings',
+      presentation: 'compact',
+      headingLevel: 3,
+    });
+    await screen.findByRole('button', { name: 'Use Ollama' });
+    expect(levels()).toEqual([
+      'h3 Sign in',
+      'h4 ChatGPT',
+      'h3 On this computer',
+      'h4 Download a local model',
+      'h4 Ollama',
+      'h3 Your own key',
+      'h4 API key',
+    ]);
   });
 });

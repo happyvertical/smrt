@@ -57,6 +57,12 @@ interface Props {
   onUseApiKey?: () => void;
   /** Parent step heading. Reuses its name instead of rendering a second heading. */
   headingId?: string;
+  /**
+   * Level of the first heading this component renders (groups, or the title in
+   * the full list); cards sit one level below and the open model panel two.
+   * Defaults to 2; pass the host's heading level plus one to nest correctly.
+   */
+  headingLevel?: 1 | 2 | 3 | 4;
 }
 
 let {
@@ -69,8 +75,11 @@ let {
   presentation,
   additionalProvidersLabel,
   headingId,
+  headingLevel = 2,
   onUseApiKey,
 }: Props = $props();
+const level = $derived(headingLevel);
+const cardLevel = $derived((headingLevel + 1) as 2 | 3 | 4 | 5);
 let info = $state<ConnectAiState | undefined>(untrack(() => initialState));
 let busy = $state(false);
 let failed = $state(false);
@@ -157,6 +166,15 @@ async function refresh(): Promise<void> {
       if (presentation !== 'compact' && !actionFailed) failed = false;
       if (!next.chatgpt.signingIn && !awaitingChatGPT) signInUrl = undefined;
       onchange?.(next, engineReady(next));
+      // Detected local servers: the plain onboarding step and Settings list them.
+      if (
+        client.localServers &&
+        !next.hosted &&
+        (simple || variant === 'settings')
+      )
+        localInfo = await client
+          .localServers(active.signal)
+          .catch(() => localInfo);
       if (presentation === 'compact') {
         if (!busy) {
           for (const tool of next.tools) {
@@ -204,10 +222,6 @@ async function refresh(): Promise<void> {
             }
           }
         }
-        if (simple && client.localServers)
-          localInfo = await client
-            .localServers(active.signal)
-            .catch(() => localInfo);
         chatgptState =
           variant === 'settings' && info?.chatgpt.signedIn
             ? await client.modelState?.(active.signal).catch(() => undefined)
@@ -399,45 +413,21 @@ onMount(() => {
     <p class="smrt-app-shell__muted" role="status">{t(M['ui.connect_ai.compact_loading'])}</p>
   {:else if simple}
     {@const gpt = chatgptAction(compactInfo, t)}
-    {@const servers = (localInfo?.servers ?? []).filter((server) => server.available)}
     {@const keyRow = apiRow(compactInfo)}
-    {@const showManaged = !!client.managedLocalModel && !compactInfo.hosted}
     <div class="smrt-connect-ai__simple">
       <section class="smrt-connect-ai__section" aria-labelledby="{titleId}-account">
-        <h2 class="smrt-connect-ai__group" id="{titleId}-account">{t(M['ui.connect_ai.simple_account'])}</h2>
+        <svelte:element this={`h${level}`} class="smrt-connect-ai__group" id="{titleId}-account">{t(M['ui.connect_ai.simple_account'])}</svelte:element>
         <ul class="smrt-connect-ai__choices">
-          <ChoiceCard title={t(M['ui.connect_ai.chatgpt'])} titleId="{titleId}-chatgpt" connected={gpt.kind === 'in-use'} wide description={chatgptNote} actions={chatgptActions} panel={compactInfo.chatgpt.signingIn || signInUrl ? pendingSignIn : undefined} />
+          <ChoiceCard headingLevel={cardLevel} title={t(M['ui.connect_ai.chatgpt'])} titleId="{titleId}-chatgpt" connected={gpt.kind === 'in-use'} wide description={chatgptNote} actions={chatgptActions} panel={compactInfo.chatgpt.signingIn || signInUrl ? pendingSignIn : undefined} />
         </ul>
       </section>
 
-      {#if showManaged || servers.length > 0}
-      <section class="smrt-connect-ai__section" aria-labelledby="{titleId}-local">
-        <h2 class="smrt-connect-ai__group" id="{titleId}-local">{t(M['ui.connect_ai.simple_local'])}</h2>
-        <!-- The download card comes first and is never collapsed. Ollama and Lemonade show their own marks (nominative use); others a generic icon. -->
-        <ul class="smrt-connect-ai__choices">
-          {#if showManaged && client.managedLocalModel}
-            <ManagedLocalModel client={client.managedLocalModel} onUsed={refresh} {pollMs} />
-          {/if}
-          {#each servers as server (server.id)}
-            {@const inUse = compactInfo.engine === 'api' && localInfo?.active === server.id}
-            <ChoiceCard title={server.label} titleId="{titleId}-server-{server.id}" connected={inUse}>
-              {#snippet mark()}<LocalServerMark id={server.id} />{/snippet}
-              {#snippet description()}<p>{t(M['ui.connect_ai.local_server_note'], { address: server.address })}</p>{/snippet}
-              {#snippet actions()}
-                {#if !inUse}
-                  <Button type="button" variant="secondary" class="smrt-app-shell__btn" disabled={busy} aria-describedby="{titleId}-server-{server.id}" onclick={() => useLocal(server)}>{t(M['ui.connect_ai.compact_use'], { tool: server.label })}</Button>
-                {/if}
-              {/snippet}
-            </ChoiceCard>
-          {/each}
-        </ul>
-      </section>
-      {/if}
+      {@render localGroup()}
 
       <section class="smrt-connect-ai__section" aria-labelledby="{titleId}-key">
-        <h2 class="smrt-connect-ai__group" id="{titleId}-key">{t(M['ui.connect_ai.group_key'])}</h2>
+        <svelte:element this={`h${level}`} class="smrt-connect-ai__group" id="{titleId}-key">{t(M['ui.connect_ai.group_key'])}</svelte:element>
         <ul class="smrt-connect-ai__choices">
-          <ChoiceCard title={t(M['ui.connect_ai.api'])} titleId="{titleId}-api" wide connected={keyRow === 'in-use' && !compactInfo.apiLocalProvider}>
+          <ChoiceCard headingLevel={cardLevel} title={t(M['ui.connect_ai.api'])} titleId="{titleId}-api" wide connected={keyRow === 'in-use' && !compactInfo.apiLocalProvider}>
             {#snippet description()}<p>{t(M['ui.connect_ai.key_card_note'])}</p>{/snippet}
             {#snippet actions()}
               {#if additionalProvidersLabel && keyRow === 'available' && !compactInfo.apiLocalProvider}
@@ -518,7 +508,7 @@ onMount(() => {
       {/each}
     </ul>
 
-    {@render managedGroup()}
+    {@render localGroup()}
 
     {@const api = apiRow(compactInfo)}
     {#if api === 'in-use'}
@@ -552,81 +542,70 @@ onMount(() => {
 
 {:else}
 <section class="smrt-connect-ai__root" data-smrt-component="ConnectAi" data-variant={variant} aria-labelledby={headingId ?? titleId} aria-busy={busy}>
-  {#if !headingId}<h2 id={titleId}>{t(M['ui.connect_ai.title'])}</h2>{/if}
+  {#if !headingId}<svelte:element this={`h${level}`} id={titleId} class="smrt-connect-ai__title">{t(M['ui.connect_ai.title'])}</svelte:element>{/if}
   {#if !info}
     <p role="status">{t(M['ui.connect_ai.loading'])}</p>
   {:else}
-    <ul aria-label={t(M['ui.connect_ai.options'])}>
+    {@const data = info}
+    <ul class="smrt-connect-ai__choices smrt-connect-ai__full" aria-label={t(M['ui.connect_ai.options'])}>
       {#each tools as option (option.tool)}
         {#if option.tool === 'chatgpt'}
-      <li id="chatgpt">
-        <Card>
-          <div class="smrt-connect-ai__row">
-            <div>
-              <h3>{t(M['ui.connect_ai.chatgpt'])}</h3>
-              <p>{t(M['ui.connect_ai.chatgpt_recommended'])}</p>
-              <p>{t(info.chatgpt.signedIn ? M['ui.connect_ai.chatgpt_signed_in'] : info.chatgpt.signingIn ? M['ui.connect_ai.waiting'] : M['ui.connect_ai.chatgpt_description'])}</p>
-              {#if info.chatgpt.error}<p role="alert">{t(M['ui.connect_ai.sign_in_error'])}</p>{/if}
-            </div>
-            <div class="smrt-connect-ai__actions">
-              {#if info.chatgpt.signedIn && info.engine === 'chatgpt'}
-                <Badge>{t(M['ui.connect_ai.in_use'])}</Badge>
-              {:else}
-                <Button disabled={busy || info.chatgpt.signingIn} onclick={() => act(() => info?.chatgpt.signedIn ? client.choose('chatgpt', active.signal) : startChatGPT())}>
-                  {t(info.chatgpt.signingIn ? M['ui.connect_ai.waiting'] : info.chatgpt.signedIn ? M['ui.connect_ai.use'] : M['ui.connect_ai.sign_in'], { tool: t(M['ui.connect_ai.chatgpt']) })}
-                </Button>
-              {/if}
-              {#if info.chatgpt.signingIn || signInUrl}{@render pendingSignIn()}{/if}
-              {#if info.chatgpt.signedIn}
-                <Button variant="secondary" disabled={busy} onclick={() => act(() => client.signOutChatGPT(active.signal))}>{t(M['ui.connect_ai.sign_out'])}</Button>
-              {/if}
-            </div>
-          </div>
-        </Card>
-      </li>
+      <ChoiceCard id="chatgpt" headingLevel={cardLevel} wide title={t(M['ui.connect_ai.chatgpt'])} titleId="{titleId}-chatgpt" connected={data.chatgpt.signedIn && data.engine === 'chatgpt'}>
+        {#snippet description()}
+          <p>{t(M['ui.connect_ai.chatgpt_recommended'])}</p>
+          <p>{t(data.chatgpt.signedIn ? M['ui.connect_ai.chatgpt_signed_in'] : data.chatgpt.signingIn ? M['ui.connect_ai.waiting'] : M['ui.connect_ai.chatgpt_description'])}</p>
+          {#if data.chatgpt.error}<p role="alert">{t(M['ui.connect_ai.sign_in_error'])}</p>{/if}
+        {/snippet}
+        {#snippet actions()}
+          {#if !(data.chatgpt.signedIn && data.engine === 'chatgpt')}
+            <Button disabled={busy || data.chatgpt.signingIn} onclick={() => act(() => data.chatgpt.signedIn ? client.choose('chatgpt', active.signal) : startChatGPT())}>
+              {t(data.chatgpt.signingIn ? M['ui.connect_ai.waiting'] : data.chatgpt.signedIn ? M['ui.connect_ai.use'] : M['ui.connect_ai.sign_in'], { tool: t(M['ui.connect_ai.chatgpt']) })}
+            </Button>
+          {/if}
+          {#if data.chatgpt.signingIn || signInUrl}{@render pendingSignIn()}{/if}
+          {#if data.chatgpt.signedIn}
+            <Button variant="secondary" disabled={busy} onclick={() => act(() => client.signOutChatGPT(active.signal))}>{t(M['ui.connect_ai.sign_out'])}</Button>
+          {/if}
+        {/snippet}
+      </ChoiceCard>
         {:else}
-        {@const found = info.tools.find((tool) => tool.tool === option.tool)}
+        {@const found = data.tools.find((tool) => tool.tool === option.tool)}
         {@const label = t(option.key)}
-        <li>
-          <Card>
-            <div class="smrt-connect-ai__row">
-              <div>
-                <h3>{label}</h3>
-                {#if option.tool === 'codex'}<p>{t(M['ui.connect_ai.codex_description'])}</p>{/if}
-                <p>{t(!found?.installed ? M['ui.connect_ai.missing'] : found.signedIn === null ? M['ui.connect_ai.unknown'] : found.signedIn && found.ready !== true ? M['ui.connect_ai.unusable'] : found.signedIn ? M['ui.connect_ai.signed_in'] : M['ui.connect_ai.signed_out'])}</p>
-                {#if found?.startError}<p role="alert">{t(M[`ui.connect_ai.${found.startError}`])}</p>{/if}
-                {#if found?.login === 'failed'}<p role="alert">{t(M['ui.connect_ai.sign_in_error'])}</p>{/if}
-              </div>
-              {#if !found?.installed}
-                <Button href={safeHref(found?.installUrl ?? '') ?? undefined} target="_blank" rel="noopener noreferrer" variant="secondary">{t(M['ui.connect_ai.install'], { tool: label })} {t(M['ui.connect_ai.new_tab'])}</Button>
-              {:else if found.signedIn && found.ready === true && info.engine === option.tool}
-                <Badge>{t(M['ui.connect_ai.in_use'])}</Badge>
-              {:else}
-                <Button disabled={busy || found.login === 'running'} onclick={() => act(() => found.signedIn === null || (found.signedIn && found.ready !== true) ? refresh() : client.connect(option.tool, active.signal))}>
-                  {t(found.login === 'running' ? M['ui.connect_ai.waiting'] : found.signedIn === null || (found.signedIn && found.ready !== true) ? M['ui.connect_ai.retry'] : found.signedIn ? M['ui.connect_ai.use'] : M['ui.connect_ai.sign_in'], { tool: label })}
-                </Button>
-              {/if}
-            </div>
-          </Card>
-        </li>
+      <ChoiceCard headingLevel={cardLevel} wide title={label} titleId="{titleId}-{option.tool}" connected={!!found?.installed && found.signedIn === true && found.ready === true && data.engine === option.tool}>
+        {#snippet description()}
+          {#if option.tool === 'codex'}<p>{t(M['ui.connect_ai.codex_description'])}</p>{/if}
+          <p>{t(!found?.installed ? M['ui.connect_ai.missing'] : found.signedIn === null ? M['ui.connect_ai.unknown'] : found.signedIn && found.ready !== true ? M['ui.connect_ai.unusable'] : found.signedIn ? M['ui.connect_ai.signed_in'] : M['ui.connect_ai.signed_out'])}</p>
+          {#if found?.startError}<p role="alert">{t(M[`ui.connect_ai.${found.startError}`])}</p>{/if}
+          {#if found?.login === 'failed'}<p role="alert">{t(M['ui.connect_ai.sign_in_error'])}</p>{/if}
+        {/snippet}
+        {#snippet actions()}
+          {#if !found?.installed}
+            <Button href={safeHref(found?.installUrl ?? '') ?? undefined} target="_blank" rel="noopener noreferrer" variant="secondary">{t(M['ui.connect_ai.install'], { tool: label })} {t(M['ui.connect_ai.new_tab'])}</Button>
+          {:else if !(found.signedIn && found.ready === true && data.engine === option.tool)}
+            <Button disabled={busy || found.login === 'running'} onclick={() => act(() => found.signedIn === null || (found.signedIn && found.ready !== true) ? refresh() : client.connect(option.tool, active.signal))}>
+              {t(found.login === 'running' ? M['ui.connect_ai.waiting'] : found.signedIn === null || (found.signedIn && found.ready !== true) ? M['ui.connect_ai.retry'] : found.signedIn ? M['ui.connect_ai.use'] : M['ui.connect_ai.sign_in'], { tool: label })}
+            </Button>
+          {/if}
+        {/snippet}
+      </ChoiceCard>
         {/if}
       {/each}
-      <li>
-        <Card>
-          <div class="smrt-connect-ai__row">
-            <div><h3>{info.apiLocalProvider === 'ollama' ? 'Ollama' : t(M['ui.connect_ai.api'])}</h3><p>{t(info.apiLocalProvider === 'ollama' ? M['ui.connect_ai.ollama_saved'] : info.apiReady ? M['ui.connect_ai.api_saved'] : M['ui.connect_ai.api_missing'])}</p></div>
-            {#if info.apiReady && info.engine === 'api'}
-              <Badge>{t(M['ui.connect_ai.in_use'])}</Badge>
-            {:else if info.apiReady}
-              <Button disabled={busy} onclick={useApi}>{t(M[info.apiLocalProvider === 'ollama' ? 'ui.connect_ai.use_ollama' : 'ui.connect_ai.use_key'])}</Button>
-            {:else}
-              <Button href={safeHref(apiKeyHref) ?? undefined} variant="secondary">{t(M['ui.connect_ai.save_key'])}</Button>
-            {/if}
-          </div>
-        </Card>
-      </li>
     </ul>
-    {@render managedGroup()}
+    {@render localGroup()}
+    <ul class="smrt-connect-ai__choices smrt-connect-ai__full" aria-label={t(M['ui.connect_ai.group_key'])}>
+      <ChoiceCard headingLevel={cardLevel} wide title={data.apiLocalProvider === 'ollama' ? 'Ollama' : t(M['ui.connect_ai.api'])} titleId="{titleId}-api" connected={data.apiReady && data.engine === 'api'}>
+        {#snippet description()}<p>{t(data.apiLocalProvider === 'ollama' ? M['ui.connect_ai.ollama_saved'] : data.apiReady ? M['ui.connect_ai.api_saved'] : M['ui.connect_ai.api_missing'])}</p>{/snippet}
+        {#snippet actions()}
+          {#if data.apiReady && data.engine === 'api'}
+            <!-- in use: the card's Connected badge says so -->
+          {:else if data.apiReady}
+            <Button disabled={busy} onclick={useApi}>{t(M[data.apiLocalProvider === 'ollama' ? 'ui.connect_ai.use_ollama' : 'ui.connect_ai.use_key'])}</Button>
+          {:else}
+            <Button href={safeHref(apiKeyHref) ?? undefined} variant="secondary">{t(M['ui.connect_ai.save_key'])}</Button>
+          {/if}
+        {/snippet}
+      </ChoiceCard>
+    </ul>
     <p role="status">{t(engineReady(info) ? M['ui.connect_ai.ready'] : M['ui.connect_ai.not_ready'])}</p>
     {#if !info.hosted}
     <p>{t(M['ui.connect_ai.legal'])}</p>
@@ -642,12 +621,30 @@ onMount(() => {
 {/if}
 
 
-{#snippet managedGroup()}
-  {#if client.managedLocalModel && info && !info.hosted}
-    <section class="smrt-connect-ai__section smrt-connect-ai__managed" aria-labelledby="{titleId}-local">
-      <h2 class="smrt-connect-ai__group" id="{titleId}-local">{t(M['ui.connect_ai.simple_local'])}</h2>
+{#snippet localGroup()}
+  {@const servers = (localInfo?.servers ?? []).filter((server) => server.available)}
+  {@const showManaged = !!client.managedLocalModel && !!info && !info.hosted}
+  {#if info && !info.hosted && (showManaged || servers.length > 0)}
+    <section class="smrt-connect-ai__section {simple ? '' : 'smrt-connect-ai__managed'}" aria-labelledby="{titleId}-local">
+      <svelte:element this={`h${level}`} class="smrt-connect-ai__group" id="{titleId}-local">{t(M['ui.connect_ai.simple_local'])}</svelte:element>
+      <!-- The download card comes first and is never collapsed. Ollama and Lemonade show their own marks (nominative use); others a generic icon. -->
       <ul class="smrt-connect-ai__choices">
-        <ManagedLocalModel client={client.managedLocalModel} onUsed={refresh} {pollMs} />
+        {#if showManaged && client.managedLocalModel}
+          <ManagedLocalModel client={client.managedLocalModel} onUsed={refresh} {pollMs} headingLevel={cardLevel as 2 | 3 | 4 | 5} />
+        {/if}
+        {#each servers as server, index (server.id)}
+          {@const inUse = info.engine === 'api' && localInfo?.active === server.id}
+          <!-- A lone last card takes the whole row instead of leaving half of it empty. -->
+          <ChoiceCard headingLevel={cardLevel} wide={index === servers.length - 1 && servers.length % 2 === 1} title={server.label} titleId="{titleId}-server-{server.id}" connected={inUse}>
+            {#snippet mark()}<LocalServerMark id={server.id} />{/snippet}
+            {#snippet description()}<p>{t(M['ui.connect_ai.local_server_note'], { address: server.address })}</p>{/snippet}
+            {#snippet actions()}
+              {#if !inUse}
+                <Button type="button" variant="secondary" class="smrt-app-shell__btn" disabled={busy} aria-describedby="{titleId}-server-{server.id}" onclick={() => useLocal(server)}>{t(M['ui.connect_ai.compact_use'], { tool: server.label })}</Button>
+              {/if}
+            {/snippet}
+          </ChoiceCard>
+        {/each}
       </ul>
     </section>
   {/if}
@@ -719,7 +716,7 @@ onMount(() => {
 @layer smrt.reset, smrt.structure, smrt.theme;
 
 @layer smrt.structure {
-  .smrt-app-shell__sr-only { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .smrt-app-shell__sr-only { position: absolute; inline-size: 0.0625rem; block-size: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .smrt-connect-ai__tools {
     list-style: none;
     margin: 0;
@@ -816,11 +813,15 @@ onMount(() => {
     margin: 0;
     padding: 0;
   }
-  .smrt-connect-ai__root h2, .smrt-connect-ai__root h3, .smrt-connect-ai__root p {
+  .smrt-connect-ai__title {
     margin: 0;
   }
-  .smrt-connect-ai__root p {
-    margin-block-start: var(--smrt-spacing-2);
+  .smrt-connect-ai__root > p {
+    margin: 0;
+  }
+  /* The root's own gap spaces the groups. */
+  .smrt-connect-ai__root .smrt-connect-ai__managed {
+    margin: 0;
   }
   .smrt-connect-ai__row, .smrt-connect-ai__actions {
     display: flex;
@@ -844,6 +845,8 @@ onMount(() => {
     color: white;
     font: inherit;
     font-weight: var(--smrt-typography-weight-semibold, 600);
+    /* A theme-edge ring outside the button, so black stays distinct on a dark page; the artwork is untouched. */
+    box-shadow: 0 0 0 0.125rem var(--smrt-color-surface), 0 0 0 0.1875rem var(--smrt-color-outline);
   }
   .smrt-connect-ai__siwc:disabled {
     opacity: 0.6;

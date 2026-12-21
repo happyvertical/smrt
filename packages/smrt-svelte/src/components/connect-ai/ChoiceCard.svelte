@@ -13,6 +13,10 @@ import { M } from '../../i18n/strings.connect-ai.js';
 interface Props {
   /** Visible name; the card is labelled by it. */
   title: string;
+  /** Heading level of the title, so the card nests under its host's headings. */
+  headingLevel?: 2 | 3 | 4 | 5 | 6;
+  /** Optional `id` of the list item, for a host that links to the choice. */
+  id?: string;
   /** Id for the title, so a host can point `aria-describedby` at it. */
   titleId: string;
   /** This is the choice currently in use. */
@@ -33,6 +37,8 @@ interface Props {
 
 const {
   title,
+  headingLevel = 3,
+  id,
   titleId,
   connected = false,
   unavailable = false,
@@ -45,20 +51,22 @@ const {
 const { t } = useI18n();
 </script>
 
-<li class="smrt-connect-ai__choice" class:smrt-connect-ai__choice-wide={wide} class:smrt-connect-ai__choice-connected={connected} class:smrt-connect-ai__choice-unavailable={unavailable}>
+<li {id} class="smrt-connect-ai__choice" class:smrt-connect-ai__choice-wide={wide} class:smrt-connect-ai__choice-connected={connected} class:smrt-connect-ai__choice-unavailable={unavailable}>
   <Card padding="sm" role="group" aria-labelledby={titleId} aria-disabled={unavailable ? 'true' : undefined} data-connected={connected ? 'true' : undefined}>
     <div class="smrt-connect-ai__face">
       {#if mark}<span class="smrt-connect-ai__mark" aria-hidden="true">{@render mark()}</span>{/if}
       <div class="smrt-connect-ai__facts">
-        <h3 id={titleId} class="smrt-connect-ai__choice-title">{title}</h3>
+        <div class="smrt-connect-ai__heading">
+          <svelte:element this={`h${headingLevel}`} id={titleId} class="smrt-connect-ai__choice-title">{title}</svelte:element>
+          {#if connected}
+            <Badge variant="success" size="sm"><span aria-hidden="true">✓</span>&nbsp;{t(M['ui.connect_ai.simple_connected'])}</Badge>
+          {:else if unavailable}
+            <Badge variant="neutral" size="sm">{t(M['ui.connect_ai.managed_badge_unavailable'])}</Badge>
+          {/if}
+        </div>
         {@render description?.()}
       </div>
       <div class="smrt-connect-ai__aside">
-        {#if connected}
-          <Badge variant="success" size="sm"><span aria-hidden="true">✓</span>&nbsp;{t(M['ui.connect_ai.simple_connected'])}</Badge>
-        {:else if unavailable}
-          <Badge variant="neutral" size="sm">{t(M['ui.connect_ai.managed_badge_unavailable'])}</Badge>
-        {/if}
         {@render actions?.()}
       </div>
     </div>
@@ -88,6 +96,13 @@ const { t } = useI18n();
   }
   .smrt-connect-ai__facts :global(p),
   .smrt-connect-ai__choice-title { margin: 0; }
+  /* The status badge sits by the name, never between the text and the button. */
+  .smrt-connect-ai__heading {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--smrt-spacing-1) var(--smrt-spacing-2);
+  }
   .smrt-connect-ai__aside {
     display: flex;
     flex-wrap: wrap;
