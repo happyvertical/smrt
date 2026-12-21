@@ -181,3 +181,23 @@ it('checks the available-memory floor only in the start scope', () => {
   // Not qualified at all is not a memory shortfall.
   expect(llamaAvailableMemoryShort(QWEN35_MODEL_PACK)).toBe(false);
 });
+
+it('names low total memory, an unqualified host and a missing runtime apart for the bank', async () => {
+  const { checkManagedLlamaRuntime } = await import('./index.js');
+  const check = () =>
+    checkManagedLlamaRuntime('/does/not/exist', {
+      modelId: QWEN35_MODEL_PACK.target.id,
+    });
+  // Qualified host, runtime files absent; a low available reading is not
+  // consulted here (it gates offers and start, not status).
+  host.free = 1;
+  expect(await check()).toBe('runtime-unavailable');
+  host.free = FREE;
+  host.total = TOTAL - 1;
+  expect(await check()).toBe('insufficient-memory');
+  host.total = TOTAL;
+  host.model = 'Mac16,8';
+  expect(await check()).toBe('runtime-unavailable');
+  setProcess('linux', 'arm64');
+  expect(await check()).toBe('unsupported-backend');
+});

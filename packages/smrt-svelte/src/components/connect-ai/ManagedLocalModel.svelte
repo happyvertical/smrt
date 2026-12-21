@@ -113,6 +113,25 @@ const noneFit = $derived(
     packs.length > 0 &&
     packs.every((pack) => pack.blockedReason && !pack.selected),
 );
+/** Low free memory right now, as opposed to too little memory in total. */
+const memoryBusy = (pack: ConnectAiManagedPack) =>
+  pack.blockedReason === 'insufficient-memory' &&
+  pack.availability.readiness.state === 'unavailable';
+const FIT_REASONS: readonly (
+  | ConnectAiManagedPack['blockedReason']
+  | undefined
+)[] = ['insufficient-memory', 'insufficient-disk', 'unsupported-platform'];
+// The card face names the most actionable reason nothing can be used.
+const noneReason = $derived.by(() => {
+  if (!noneFit) return undefined;
+  if (packs.some((pack) => pack.blockedReason === 'runtime-unavailable'))
+    return 'ui.connect_ai.managed_reason_runtime' as const;
+  if (packs.some(memoryBusy))
+    return 'ui.connect_ai.managed_reason_memory_busy' as const;
+  return packs.every((pack) => FIT_REASONS.includes(pack.blockedReason))
+    ? ('ui.connect_ai.managed_none_fit' as const)
+    : ('ui.connect_ai.managed_none_usable' as const);
+});
 
 function fixed(bytes: number, base: number) {
   const [scale, unit] =
@@ -135,6 +154,8 @@ const memorySize = (bytes: number) => fixed(bytes, 1024);
 function suitability(pack: ConnectAiManagedPack): string | undefined {
   switch (pack.blockedReason) {
     case 'insufficient-memory':
+      if (memoryBusy(pack))
+        return t(M['ui.connect_ai.managed_reason_memory_busy']);
       return pack.memory
         ? t(M['ui.connect_ai.managed_reason_memory'], {
             memory: memorySize(pack.memory.requiredBytes),
@@ -152,6 +173,8 @@ function suitability(pack: ConnectAiManagedPack): string | undefined {
       return t(M['ui.connect_ai.managed_reason_platform']);
     case 'qualification-required':
       return t(M['ui.connect_ai.managed_qualification_required']);
+    case 'runtime-unavailable':
+      return t(M['ui.connect_ai.managed_reason_runtime']);
     case 'unavailable':
       return t(M['ui.connect_ai.managed_reason_unavailable']);
   }
@@ -321,8 +344,8 @@ onMount(() => {
     {:else if facePack}
       <p><strong>{facePack.availability.target.label}</strong> · {size(facePack.availability.model.expectedBytes)}</p>
       {#if packs.length > 1}<p>{t(M['ui.connect_ai.managed_pack_count'], { count: packs.length })}</p>{/if}
-      {#if noneFit}
-        <p id="{id}-reason">{t(M['ui.connect_ai.managed_none_fit'])}</p>
+      {#if noneReason}
+        <p id="{id}-reason">{t(M[noneReason])}</p>
       {:else}
         <p>{t(M['ui.connect_ai.managed_stays_local'])}</p>
       {/if}
@@ -380,7 +403,7 @@ onMount(() => {
             <svelte:element this={`h${headingLevel + 1}`} class="smrt-managed-model__heading" bind:this={heading} tabindex="-1">{viewed.availability.target.label}</svelte:element>
             {#if viewed.blockedReason && readiness !== 'installing' && readiness !== 'ready'}
               <p role="status">{suitability(viewed)}</p>
-              {#if readiness === 'insufficient-disk'}
+              {#if readiness === 'insufficient-disk' || memoryBusy(viewed)}
                 <Button variant="secondary" disabled={busy} onclick={refresh}>{t(M['ui.connect_ai.retry'])}</Button>
               {/if}
             {:else if readiness === 'installing'}

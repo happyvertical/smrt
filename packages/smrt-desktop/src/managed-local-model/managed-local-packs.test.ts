@@ -7,6 +7,7 @@ import type { ManagedLocalInferenceAvailability } from '../local-inference/index
 import {
   createModelBank,
   type ModelBankDownload,
+  type ModelBankOptions,
   type ModelPackManifest,
 } from '../model-bank/index.js';
 import { managedLocalModelControl } from './control.js';
@@ -220,12 +221,22 @@ async function fixture(options: { memoryBytes?: number } = {}) {
       return true;
     }),
   };
-  async function assemble(mods: Mods = current, catalog = packs) {
+  async function assemble(
+    mods: Mods = current,
+    catalog = packs,
+    extra: {
+      runtime?: (
+        targetId: string,
+      ) => Awaited<ReturnType<ModelBankOptions['checkRuntime']>> | undefined;
+      memoryShort?: (targetId: string) => boolean;
+    } = {},
+  ) {
     const bank = await mods.createModelBank({
       dataRoot,
       catalog: { version: 1, packs: catalog },
       checkRuntime: async ({ target }) =>
-        target.id === unqualified.target.id ? 'runtime-unavailable' : 'ready',
+        extra.runtime?.(target.id) ??
+        (target.id === unqualified.target.id ? 'runtime-unavailable' : 'ready'),
       downloadFile: download,
       hardware,
       availableBytes: async () => disk.free,
@@ -237,6 +248,7 @@ async function fixture(options: { memoryBytes?: number } = {}) {
       })),
       bank: async () => bank,
       qualificationBlocked: (targetId) => targetId === unqualified.target.id,
+      ...(extra.memoryShort ? { availableMemoryShort: extra.memoryShort } : {}),
       planned: { label: 'Planned compact model', expectedBytes: 1_000 },
     });
     const routes = mods.mountManagedLocalModelRoutes({
@@ -374,6 +386,61 @@ it('describes every pack with its own suitability, reason, numbers and offer', a
   f.choose(unqualified);
   expect(await read()).toMatchObject({
     blockedReason: 'qualification-required',
+  });
+});
+
+it('names a missing runtime, a memory shortage and a small machine distinctly', async () => {
+  const f = await fixture();
+  const short = new Set([medium.target.id]);
+  const { read } = await f.assemble(current, packs, {
+    runtime: (id) =>
+      id === small.target.id ? 'runtime-unavailable' : undefined,
+    memoryShort: (id) => short.has(id),
+  });
+  const envelope = await read();
+  // Qualified host, runtime files missing: not a qualification or fit issue.
+  expect(view(envelope, small)).toMatchObject({
+    availability: {
+      readiness: { state: 'unavailable', reason: 'runtime-unavailable' },
+    },
+    blockedReason: 'runtime-unavailable',
+  });
+  expect(view(envelope, small)).not.toHaveProperty('offer');
+  // Qualified, but short of available memory right now: transient.
+  expect(view(envelope, medium)).toMatchObject({
+    availability: {
+      readiness: { state: 'unavailable', reason: 'insufficient-memory' },
+    },
+    blockedReason: 'insufficient-memory',
+  });
+  expect(view(envelope, medium)).not.toHaveProperty('offer');
+  // Below the total-memory floor: permanent, same reason, other state.
+  expect(view(envelope, large)).toMatchObject({
+    availability: {
+      readiness: { state: 'incompatible', reason: 'insufficient-memory' },
+    },
+    blockedReason: 'insufficient-memory',
+  });
+  expect(view(envelope, unqualified).blockedReason).toBe(
+    'qualification-required',
+  );
+  // The legacy top level keeps its three reasons.
+  expect(envelope).toMatchObject({ blockedReason: 'unavailable' });
+  short.clear();
+  expect(view(await read(), medium).blockedReason).toBeUndefined();
+});
+
+it('maps a total-memory refusal from checkRuntime to insufficient-memory', async () => {
+  const f = await fixture();
+  const { read } = await f.assemble(current, packs, {
+    runtime: (id) =>
+      id === small.target.id ? 'insufficient-memory' : undefined,
+  });
+  expect(view(await read(), small)).toMatchObject({
+    availability: {
+      readiness: { state: 'incompatible', reason: 'insufficient-memory' },
+    },
+    blockedReason: 'insufficient-memory',
   });
 });
 

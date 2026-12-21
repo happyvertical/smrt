@@ -34,7 +34,12 @@ export function createManagedLlamaProvider(
 export async function checkManagedLlamaRuntime(
   binaryDirectory: string,
   selection: ManagedLlamaSelection = {},
-): Promise<'ready' | 'unsupported-backend' | 'runtime-unavailable'> {
+): Promise<
+  | 'ready'
+  | 'unsupported-backend'
+  | 'insufficient-memory'
+  | 'runtime-unavailable'
+> {
   try {
     const config = configuredLlamaRuntime(selection);
     // Static host check only: status and the bank's offer path must not flip
@@ -42,6 +47,8 @@ export async function checkManagedLlamaRuntime(
     // floor is applied when offering a download and when starting the model.
     const qualification = config.qualify('host');
     if (qualification === 'unsupported-platform') return 'unsupported-backend';
+    // Below a total-memory floor is a hardware fact, not a missing runtime.
+    if (qualification === 'insufficient-memory') return 'insufficient-memory';
     if (typeof qualification === 'string') return 'runtime-unavailable';
     await verifyRuntimeFiles(
       binaryDirectory,
@@ -64,10 +71,13 @@ export function createOnDemandLlamaProvider(
 ): OnDemandLlamaProvider {
   const config = configuredLlamaRuntime(options);
   return withOnDemandStart(new LlamaRuntime(options, config), async () => {
-    if (
-      (await checkManagedLlamaRuntime(options.binaryDirectory, options)) !==
-      'ready'
-    ) {
+    const runtime = await checkManagedLlamaRuntime(
+      options.binaryDirectory,
+      options,
+    );
+    if (runtime === 'insufficient-memory' || runtime === 'unsupported-backend')
+      return { state: 'incompatible', reason: runtime };
+    if (runtime !== 'ready') {
       return { state: 'unavailable', reason: 'runtime-unavailable' };
     }
     try {

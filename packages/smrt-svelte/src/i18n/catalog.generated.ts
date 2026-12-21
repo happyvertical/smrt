@@ -1056,6 +1056,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'No model fits this computer right now.',
     },
     {
+      key: 'ui.connect_ai.managed_none_usable',
+      locale: 'en',
+      template: 'No local model can run on this computer right now.',
+    },
+    {
       key: 'ui.connect_ai.managed_open',
       locale: 'en',
       template: 'Set up local model',
@@ -1114,9 +1119,20 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Needs {memory} of memory; this computer has {total}.',
     },
     {
+      key: 'ui.connect_ai.managed_reason_memory_busy',
+      locale: 'en',
+      template:
+        'Not enough free memory right now. Close some apps, then check again.',
+    },
+    {
       key: 'ui.connect_ai.managed_reason_platform',
       locale: 'en',
       template: "This computer's hardware or system is not supported.",
+    },
+    {
+      key: 'ui.connect_ai.managed_reason_runtime',
+      locale: 'en',
+      template: 'The local model runtime is missing or could not be verified.',
     },
     {
       key: 'ui.connect_ai.managed_reason_unavailable',

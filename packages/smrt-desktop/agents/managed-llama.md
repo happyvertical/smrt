@@ -53,7 +53,14 @@ the original three blocked reasons. The privileged response also carries
 `expectedBytes`, readiness with `progress.phase` of `downloading` or
 `verifying`), `selected`, its own `offer`, a specific `blockedReason`
 (`insufficient-memory`, `unsupported-platform`, `insufficient-disk`,
-`qualification-required`, `unavailable`), and `memory`/`disk` numbers. The
+`qualification-required`, `runtime-unavailable`, `unavailable`), and
+`memory`/`disk` numbers. `insufficient-memory` with readiness state
+`unavailable` is a momentary shortage of available memory on a qualified
+host; with `incompatible` the machine is below a total-memory floor.
+`qualification-required` is a host not in `QUALIFIED_HOSTS`;
+`runtime-unavailable` is a qualified host whose pinned runtime files are
+missing or fail verification. The app-shell MCP status reports the same
+codes, and the Connect AI card words each one differently. The
 numbers are read-only and are never part of an offer, so a change in free
 memory or disk does not stale it. An offer is bound to its pack. One download
 runs at a time (`download_in_progress`), a license is accepted per pack, and

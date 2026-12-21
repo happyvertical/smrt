@@ -85,10 +85,16 @@ export interface ConnectAiManagedAvailability {
   };
 }
 
-/** Why one pack cannot be offered on this computer. */
+/**
+ * Why one pack cannot be offered on this computer. `insufficient-memory`
+ * with readiness state `unavailable` is a transient shortage of free memory;
+ * with `incompatible` the computer has too little memory in total.
+ * `runtime-unavailable` is a missing or unverified local model runtime.
+ */
 export type ConnectAiManagedPackBlockedReason =
   | 'qualification-required'
   | 'insufficient-memory'
+  | 'runtime-unavailable'
   | 'unsupported-platform'
   | 'insufficient-disk'
   | 'unavailable';

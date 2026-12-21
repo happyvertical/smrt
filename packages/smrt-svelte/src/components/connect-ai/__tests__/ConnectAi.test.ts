@@ -574,6 +574,75 @@ describe('managed model onboarding', () => {
     expect(screen.queryByText(/stays here/)).toBeNull();
   });
 
+  it('names a missing runtime instead of saying no model fits', async () => {
+    const managed = {
+      state: vi.fn(async () =>
+        catalog([
+          pack(
+            'fixture-small',
+            'Fixture small 2B',
+            1_500_000_000,
+            'unavailable',
+            {
+              blockedReason: 'runtime-unavailable',
+              reason: 'runtime-unavailable',
+              offer: undefined,
+            },
+          ),
+          pack('fixture-xl', 'Fixture xl 32B', 20_000_000_000, 'incompatible', {
+            blockedReason: 'insufficient-memory',
+            offer: undefined,
+          }),
+        ]),
+      ),
+      change: vi.fn(),
+    };
+    mount(managed, state(), { presentation: 'compact' });
+    expect(
+      await screen.findByText(
+        'The local model runtime is missing or could not be verified.',
+      ),
+    ).toBeVisible();
+    expect(
+      screen.queryByText('No model fits this computer right now.'),
+    ).toBeNull();
+  });
+
+  it('calls a momentary memory shortage what it is and lets the owner check again', async () => {
+    const user = userEvent.setup();
+    let current = catalog([
+      small('unavailable', {
+        blockedReason: 'insufficient-memory',
+        reason: 'insufficient-memory',
+        offer: undefined,
+      }),
+    ]);
+    const managed = { state: vi.fn(async () => current), change: vi.fn() };
+    const { container } = mount(managed, state(), { presentation: 'compact' });
+    const busy =
+      'Not enough free memory right now. Close some apps, then check again.';
+    expect(await screen.findByText(busy)).toBeVisible();
+    expect(screen.queryByText(/this computer has/)).toBeNull();
+    await open(user);
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Fixture small 2B',
+        level: 4,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Download model' })).toBeNull();
+    current = catalog([small()]);
+    const calls = managed.state.mock.calls.length;
+    await user.click(screen.getByRole('button', { name: 'Check again' }));
+    await vi.waitFor(() =>
+      expect(managed.state.mock.calls.length).toBeGreaterThan(calls),
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Download model' }),
+    ).toBeInTheDocument();
+    await expectNoA11yViolations(container);
+  });
+
   it('gates the download on the licence of the model being viewed, per model', async () => {
     const user = userEvent.setup();
     let current = catalog([small(), large()]);

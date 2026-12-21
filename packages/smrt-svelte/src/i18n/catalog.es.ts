@@ -368,8 +368,14 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     'El hardware o el sistema de este equipo no es compatible.',
   'ui.connect_ai.managed_reason_unavailable':
     'No está disponible en este equipo por ahora.',
+  'ui.connect_ai.managed_reason_memory_busy':
+    'No hay suficiente memoria libre en este momento. Cierra algunas aplicaciones y comprueba de nuevo.',
+  'ui.connect_ai.managed_reason_runtime':
+    'Falta el entorno de ejecución del modelo local o no se pudo verificar.',
   'ui.connect_ai.managed_none_fit':
     'Ningún modelo es adecuado para este equipo por ahora.',
+  'ui.connect_ai.managed_none_usable':
+    'Ningún modelo local puede ejecutarse en este equipo por ahora.',
   'ui.connect_ai.managed_verifying':
     'Comprobando los archivos descargados. Puede tardar un minuto.',
   'ui.connect_ai.managed_verify_progress':

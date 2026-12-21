@@ -39,7 +39,12 @@ export interface ModelBankOptions {
   checkRuntime(input: {
     target: LocalInferenceTarget;
     backend: string;
-  }): Promise<'ready' | 'unsupported-backend' | 'runtime-unavailable'>;
+  }): Promise<
+    | 'ready'
+    | 'unsupported-backend'
+    | 'insufficient-memory'
+    | 'runtime-unavailable'
+  >;
   downloadFile(input: ModelBankDownload): Promise<unknown>;
   /** Lets the host map its SDK's verified-download integrity error. */
   isDownloadIntegrityError?(error: unknown): boolean;
@@ -188,7 +193,7 @@ export async function createModelBank(
       backend,
     }).catch(() => 'runtime-unavailable');
     if (runtime === 'ready') return null;
-    if (runtime === 'unsupported-backend')
+    if (runtime === 'unsupported-backend' || runtime === 'insufficient-memory')
       return { state: 'incompatible', reason: runtime };
     return { state: 'unavailable', reason: 'runtime-unavailable' };
   }

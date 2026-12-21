@@ -50,10 +50,17 @@ type BlockedReason =
   | 'desktop-required'
   | 'qualification-required'
   | 'unavailable';
-/** Per-pack suitability. Distinguishes why one pack cannot be offered. */
+/**
+ * Per-pack suitability. Distinguishes why one pack cannot be offered.
+ * `insufficient-memory` with readiness state `unavailable` is a transient
+ * shortage of available memory; with `incompatible` the machine is below a
+ * total-memory floor. `runtime-unavailable` is a missing or unverified
+ * runtime on a qualified host.
+ */
 export type PackBlockedReason =
   | 'qualification-required'
   | 'insufficient-memory'
+  | 'runtime-unavailable'
   | 'unsupported-platform'
   | 'insufficient-disk'
   | 'unavailable';
@@ -112,8 +119,11 @@ export function packBlockedFor(
   const { state, reason } = availability.readiness;
   if (state === 'insufficient-disk') return 'insufficient-disk';
   if (state === 'unavailable') {
-    return control.qualificationBlocked?.(availability.target.id)
-      ? 'qualification-required'
+    if (reason === 'insufficient-memory') return 'insufficient-memory';
+    if (control.qualificationBlocked?.(availability.target.id))
+      return 'qualification-required';
+    return reason === 'runtime-unavailable'
+      ? 'runtime-unavailable'
       : 'unavailable';
   }
   if (state !== 'incompatible') return undefined;
