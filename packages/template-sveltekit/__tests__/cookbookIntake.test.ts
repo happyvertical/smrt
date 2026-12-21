@@ -8,9 +8,11 @@ import {
   displayFilename,
   INTAKE_CONFIDENTIAL_SCOPE,
   INTAKE_RETENTION_MS,
+  INTAKE_REVIEW_HANDLER,
   intakeAuthorize,
   MAX_INTAKE_UPLOAD_BYTES,
   readPdfUpload,
+  reviewOnlyHandler,
 } from '../host/intake.js';
 import { pdf } from './support/pdf.js';
 
@@ -293,8 +295,30 @@ describe('invariants: nothing but the owner session reaches a document', () => {
     const named = sources
       .filter((s) => imports.test(s.text))
       .map((s) => s.file);
-    // server.ts only names the extraction adapter's type for a test seam.
-    expect(named.sort()).toEqual(['host/intake.ts', 'host/server.ts']);
+    // server.ts only names the extraction adapter's type for a test seam; the
+    // browser client and the intake pages use the published components'
+    // `/svelte` entry (types and views), never the service.
+    expect(named.sort()).toEqual(
+      [
+        'cookbook-template/src/lib/intake-client.ts',
+        'cookbook-template/src/routes/intake/+page.svelte',
+        'cookbook-template/src/routes/intake/[id]/+page.svelte',
+        'host/intake.ts',
+        'host/server.ts',
+      ].filter((file) => named.includes(file)),
+    );
+    for (const s of sources) {
+      if (['host/intake.ts', 'host/server.ts'].includes(s.file)) continue;
+      if (!imports.test(s.text)) continue;
+      const specifiers = [
+        ...s.text.matchAll(
+          /(?:from\s+|import\()\s*['"](@happyvertical\/smrt-(?:ingestion|assets)[^'"]*)['"]/g,
+        ),
+      ].map((m) => m[1]);
+      expect(new Set(specifiers), s.file).toEqual(
+        new Set(['@happyvertical/smrt-ingestion/svelte']),
+      );
+    }
     expect(read('host/server.ts')).not.toMatch(
       /new\s+IngestionService|createAssetRuntime/,
     );
@@ -309,9 +333,12 @@ describe('invariants: nothing but the owner session reaches a document', () => {
   it('no cookbook route, tool or MCP definition names the intake service', () => {
     for (const s of sources) {
       if (
-        ['host/intake.ts', 'host/server.ts', 'host/intake-models.ts'].includes(
-          s.file,
-        )
+        [
+          'host/intake.ts',
+          'host/intake-api.ts',
+          'host/server.ts',
+          'host/intake-models.ts',
+        ].includes(s.file)
       )
         continue;
       expect(s.text, s.file).not.toMatch(
@@ -326,6 +353,12 @@ describe('invariants: nothing but the owner session reaches a document', () => {
       (m) => m[1],
     );
     expect(uses.sort()).toEqual(['get', 'remove', 'upload']);
+    // The one other reach is the JSON transport, built once from the same
+    // session helper and living in its own module.
+    expect(server.match(/\bintake\.owner\b(?!\.)/g)?.length).toBe(1);
+    expect(server).toMatch(
+      /createIntakeApi\(\{\s*session: intakeSession,\s*owner: intake\.owner,\s*\}\)/,
+    );
     const block = server.slice(
       server.indexOf('    intake: {'),
       server.indexOf('    attention: {'),
@@ -342,6 +375,9 @@ describe('invariants: nothing but the owner session reaches a document', () => {
       server.indexOf('const intakeFailure'),
     );
     expect(helper).toMatch(/headers\.has\('authorization'\)/);
+    expect(helper).toMatch(
+      /!principal\) throw new IntakeError\('unauthenticated'/,
+    );
     expect(helper).toMatch(/principalKind !== 'human'/);
     expect(helper).toMatch(/headers\.get\('origin'\) !== event\.url\.origin/);
   });
@@ -353,7 +389,55 @@ describe('invariants: nothing but the owner session reaches a document', () => {
     );
     expect(intake).not.toMatch(/\bocr\s*:/);
     expect(intake).toMatch(/provider:\s*'unpdf'/);
-    expect(intake).toMatch(/handlers:\s*\[\]/);
+    // The only handler is the review-only one, which can act on nothing.
+    expect(intake).toMatch(/handlers:\s*\[reviewOnlyHandler\]/);
+    expect(intake).not.toMatch(
+      /\bhandlers:\s*\[[^\]]*(?:Operation|operation:)/,
+    );
+  });
+
+  it('the JSON transport asks for the owner session before every service call, and offers no more than the review needs', () => {
+    const api = read('host/intake-api.ts');
+    const sessions = api.match(/options\.session\(event, (?:true|false)\)/g);
+    const calls = [...api.matchAll(/options\.owner\.(\w+)\(/g)].map(
+      (m) => m[1],
+    );
+    expect(calls.sort()).toEqual([
+      'evidence',
+      'list',
+      'load',
+      'resolve',
+      'upload',
+    ]);
+    expect(sessions?.length).toBe(calls.length);
+    // Every changing call demands this server's Origin.
+    expect(api).toMatch(
+      /options\.session\(event, true\);\s*const file = await readPdfUpload/,
+    );
+    expect(api).toMatch(
+      /async function resolve[\s\S]*?options\.session\(event, true\)/,
+    );
+    expect(api).not.toMatch(/DELETE|owner\.remove|owner\.get\(/);
+  });
+
+  it('the review-only handler can preview, validate, expand or apply nothing', async () => {
+    expect(reviewOnlyHandler.id).toBe(INTAKE_REVIEW_HANDLER);
+    expect('execution' in reviewOnlyHandler).toBe(false);
+    await expect(reviewOnlyHandler.preview({}, {} as never)).rejects.toThrow();
+    expect(await reviewOnlyHandler.validate({}, {} as never)).toEqual({
+      ok: false,
+    });
+    await expect(
+      (
+        reviewOnlyHandler as {
+          expand(a: unknown, d: unknown): Promise<unknown>;
+        }
+      ).expand({}, {}),
+    ).rejects.toThrow();
+    expect(reviewOnlyHandler.argsSchema).toMatchObject({
+      additionalProperties: false,
+      properties: {},
+    });
   });
 
   it('keeps intake out of the catalog, the hosted model list and the generic surfaces', () => {

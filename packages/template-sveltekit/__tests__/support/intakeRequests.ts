@@ -93,3 +93,19 @@ export async function readItem(app: App, id: string) {
     },
   });
 }
+
+/** One request to the owner's JSON transport (`/api/intake/**`), as the host's real handler sees it. */
+export async function intakeApi(
+  app: App,
+  path: string,
+  method: 'GET' | 'POST' = 'GET',
+  options: IntakeRequestOptions = {},
+  body?: BodyInit,
+) {
+  const host = app.host();
+  const event = intakeEvent(app, path, method, options, body ?? options.body);
+  return host.handle({
+    event,
+    resolve: async (owned) => host.intake.api(owned),
+  });
+}

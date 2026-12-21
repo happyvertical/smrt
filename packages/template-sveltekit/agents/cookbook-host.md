@@ -984,9 +984,10 @@ governance events) is the recorded decision: answering does not also write a
 ## Document intake (#6405)
 
 `host.intake` takes one PDF from the signed-in owner, keeps it on this machine
-and extracts its embedded text. There is no UI, MCP tool or generic REST route
-for it yet; nothing here may be reached by the assistant, an MCP client or a
-plugin-delegated token.
+and extracts its embedded text. The owner reaches it through the same-origin
+JSON routes below (and the `/intake` pages built on them); there is no MCP tool
+or generic REST route for it, and nothing here may be reached by the
+assistant, an MCP client or a plugin-delegated token.
 
 - **Catalog.** `host/host-owned.ts` lists packages the host registers itself.
   `@happyvertical/smrt-ingestion` is one: installing it adds no `ingestion.*`
@@ -1005,7 +1006,15 @@ plugin-delegated token.
   the host's `worker:intake` actor for read, process and delete. A bare user
   id, assistant, MCP client or plugin principal is refused for every operation.
   The service is reached only through `intake.session(principal)`, minted after
-  an owner check. `execution` has no handlers and a policy of three layers.
+  an owner check. `execution` has one handler, `tricia.intake.review`
+  (`reviewOnlyHandler`), and a policy of three layers that offers it to the
+  asking owner session only. The handler is a playbook with no operation: it
+  cannot be previewed, validated, expanded or applied, nothing proposes it (no
+  proposals provider is configured) and the transport has no start-action
+  route. It exists because ingestion 0.79.8 authorizes `resolveItem`
+  ("handled, no action") only under a handler the item's captured ceiling
+  offers (`IntakeExecutionService.reviewerAccess`). Items uploaded before this
+  handler existed carry an empty ceiling and cannot be closed.
 - **Upload.** `POST` one multipart `file`; same origin required, session cookie
   only (any `authorization` header is refused), `%PDF-` signature and `.pdf`
   extension, at most `MAX_INTAKE_UPLOAD_BYTES` (8 MiB, under the 9 MB body
@@ -1024,5 +1033,51 @@ plugin-delegated token.
   no cap; deadlines are ISO text, so the year must stay four digits). It is an
   owner-decision placeholder: the sweep never expires earlier.
 - **No network.** The extraction test runs under the Tricia network guard.
+- **JSON transport for the review components.** `host/intake-api.ts`, reached
+  as `host.intake.api` from the one route `routes/api/intake/[...path]`. Each
+  route asks `intakeSession` for the owner session first: any `Authorization`
+  header (MCP, plugin and every other bearer) is 403, no session is 401, a
+  non-human principal or a non-owner is 403, and a changing request must carry
+  this server's `Origin` (a missing one is refused). Any request a browser
+  labels `Sec-Fetch-Site: cross-site` is 403, reads included. Failures answer
+  `{ "code": ... }` only (401 unauthenticated, 403 forbidden, 404, 405, 412
+  stale, 413 too large, 415 unsupported, 428 precondition required, 400
+  invalid, 503 unavailable), never a message from below. Everything is
+  `Cache-Control: private, no-store` and `nosniff`.
+
+  | Route | |
+  | --- | --- |
+  | `GET /api/intake/items?state&cursor&limit` | the inbox page (`IntakeReviewHost.list`), with each row's `ETag` and why failed rows failed |
+  | `POST /api/intake/items` | one PDF in a multipart `file` (8 MiB; the body is checked before it is read) |
+  | `GET /api/intake/items/:id?cursor` | `IntakeReviewHost.load` plus an `ETag` header and body field |
+  | `POST /api/intake/items/:id/resolve` | "handled, no action"; JSON `{ "requestId" }` (at most 2 KiB, counted as read) and `If-Match` |
+  | `GET /api/intake/items/:id/evidence/:evidenceId` | the stored original |
+
+  The `ETag` covers the item id, its extraction revision, its processing state
+  and whether it is closed. Ingestion's `ResolveItemInput` has no revision of
+  its own, so the host compares `If-Match` with the item's current ETag first
+  (missing is 428, different is 412) and then calls `resolveItem`; an item
+  that changes between the two steps is the one remaining window (upstream:
+  `expectedRevision` on `ResolveItemInput`). The original is served inline
+  only when it is a verified PDF; anything else is an opaque attachment with a
+  fixed file name (the client's name never reaches a header). It carries
+  `X-Content-Type-Options: nosniff`, `Content-Security-Policy: default-src
+  'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'self'`,
+  `Cross-Origin-Resource-Policy: same-origin`, `Referrer-Policy: no-referrer`
+  and `no-store`. CSP `sandbox` is left out on purpose: it stops the browsers'
+  built-in PDF viewers from drawing the file.
+
+  `cookbook-template/src/lib/intake-client.ts` is the browser `IntakeReviewHost`
+  over those routes. It implements `list`, `load`, `upload` and `resolve`
+  (sending the ETag it last saw; none is a 412 before any request); `preview`,
+  `decide`, `apply`, `candidates`, `assign` and `split` reject without a
+  request, and the optional calls are left out so the components draw no
+  control for them. The published `IntakeInbox`/`IntakeReview` are used as
+  they are. File names are the owner's own and appear only on these pages and
+  routes (never in attention, MCP or logs).
 - **Tests.** `cookbookIntake.test.ts` (authorize, upload checks, source
-  invariants) and `cookbookIntake.integration.test.ts` (real boot).
+  invariants), `cookbookIntakeApi.test.ts` (every route's auth, origin, size
+  and revision rules; evidence headers; the browser client),
+  `cookbookIntake.integration.test.ts` and
+  `cookbookIntake.review.integration.test.ts` (real boot: upload, list, load,
+  close, stale decisions, every non-owner principal refused).

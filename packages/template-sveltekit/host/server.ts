@@ -175,6 +175,7 @@ import {
 } from './cookbook-library.js';
 import { withoutHostOwned } from './host-owned.js';
 import { createCookbookIntake, IntakeError, readPdfUpload } from './intake.js';
+import { createIntakeApi, intakeFailureResponse } from './intake-api.js';
 import { INTAKE_MODEL_IDS } from './intake-models.js';
 import {
   COOKBOOK_OLLAMA_URL,
@@ -3938,29 +3939,23 @@ export function createCookbookHost(options: CookbookHostOptions) {
   const intakeSession = async (event: RequestEvent, changing: boolean) => {
     const principal = attentionPrincipal(event);
     const locals = event.locals as SmrtRuntimeLocals;
+    // A bearer credential is never the owner's browser: refuse it before
+    // anything else, then nobody at all (401), then every other principal.
+    if (event.request.headers.has('authorization'))
+      throw new IntakeError('forbidden', 'Only the owner can do this.');
+    if (!principal) throw new IntakeError('unauthenticated', 'Sign in first.');
     if (
-      !principal ||
-      event.request.headers.has('authorization') ||
       locals.principalKind !== 'human' ||
       (changing && event.request.headers.get('origin') !== event.url.origin)
     )
       throw new IntakeError('forbidden', 'Only the owner can do this.');
     return intake.session(principal);
   };
-  const intakeFailure = (error: unknown) => {
-    const code = error instanceof IntakeError ? error.code : 'unavailable';
-    const status =
-      (
-        {
-          forbidden: 403,
-          invalid: 400,
-          unsupported: 415,
-          unavailable: 503,
-        } as Record<string, number>
-      )[code] ??
-      (code === 'too_large' ? 413 : code === 'not_found' ? 404 : 503);
-    return json({ code }, status);
-  };
+  const intakeFailure = intakeFailureResponse;
+  const intakeApi = createIntakeApi({
+    session: intakeSession,
+    owner: intake.owner,
+  });
   const questions = createCookbookQuestions({
     database: () => runtime.database(),
     isOwner,
@@ -4068,6 +4063,18 @@ export function createCookbookHost(options: CookbookHostOptions) {
         } catch (error) {
           return intakeFailure(error);
         }
+      },
+      /**
+       * The owner's JSON transport for the review components (list, load,
+       * upload, resolve, original); one entry point behind `/api/intake/**`.
+       */
+      async api(event: RequestEvent): Promise<Response> {
+        try {
+          await ready();
+        } catch (error) {
+          return intakeFailure(error);
+        }
+        return intakeApi.handle(event);
       },
       /** State and extracted text of one item, for the owner. */
       async get(event: RequestEvent, id: string) {

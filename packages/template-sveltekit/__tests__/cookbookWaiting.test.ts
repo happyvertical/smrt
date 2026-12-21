@@ -1019,8 +1019,11 @@ describe('invariants: nothing but the owner session can resolve', () => {
     // The principal is the session's: ownerSession never reads a bearer token.
     const helper = server.slice(
       server.indexOf('const ownerSession'),
-      server.indexOf('const questions ='),
+      // Document intake's own (stricter) helper follows; it is pinned in
+      // cookbookIntake.test.ts.
+      server.indexOf("The owner's browser session for document intake"),
     );
+    expect(helper.length).toBeGreaterThan(100);
     expect(helper).not.toMatch(/authorization|bearer/i);
   });
 

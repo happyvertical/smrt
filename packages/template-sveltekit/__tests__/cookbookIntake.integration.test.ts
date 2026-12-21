@@ -245,10 +245,10 @@ it('refuses everything but one PDF from the owner own session, and keeps nothing
     );
     expect(
       await status({ bytes: real, name: 'a.pdf' }, { session: 'none' }),
-    ).toBe(403);
+    ).toBe(401);
     expect(
       await status({ bytes: real, name: 'a.pdf' }, { session: 'forged' }),
-    ).toBe(403);
+    ).toBe(401);
     expect(
       await status(
         { bytes: real, name: 'a.pdf' },

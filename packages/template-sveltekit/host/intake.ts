@@ -17,6 +17,7 @@
 //   or applied through it in this slice.
 // - Bytes live under the profile's assets directory, nowhere else.
 
+import { createHash } from 'node:crypto';
 import { mkdir, realpath } from 'node:fs/promises';
 import { isAbsolute, join, relative, sep } from 'node:path';
 import {
@@ -26,6 +27,7 @@ import {
 import type { IntakeLimits } from '@happyvertical/smrt-ingestion/dto';
 import {
   type AnalysisLease,
+  createIntakeReviewHost,
   createSDKExtractionAdapter,
   type ExtractionAdapter,
   type ExtractionLimits,
@@ -33,6 +35,11 @@ import {
   type IngestionOptions,
   IngestionService,
 } from '@happyvertical/smrt-ingestion/server';
+import type {
+  InboxEntry,
+  InboxState,
+  ItemReviewView,
+} from '@happyvertical/smrt-ingestion/svelte';
 import {
   jobHandlerTarget,
   registerJobHandler,
@@ -62,8 +69,11 @@ export interface IntakePrincipal {
 export class IntakeError extends Error {
   constructor(
     readonly code:
+      | 'unauthenticated'
       | 'forbidden'
       | 'invalid'
+      | 'precondition_required'
+      | 'stale'
       | 'too_large'
       | 'unsupported'
       | 'not_found'
@@ -142,6 +152,43 @@ const RECEIPT_LIMITS: IntakeLimits = Object.freeze({
   maxOutputBytes: MAX_INTAKE_OUTPUT_BYTES,
 });
 
+/**
+ * ingestion lets a reviewer close an item ("handled, no action") only under a
+ * handler the item's captured ceiling offers, and 0.79.8 has no handler-free
+ * way to review. This is that handler, and it can do nothing: it has no
+ * operation to run, nothing proposes it (no proposals provider is
+ * configured), it cannot be previewed, validated, expanded or applied, and
+ * the host's transport offers no start-action call. It exists only so
+ * `resolveItem` has a reviewer to authorize. Upstream need: handler-free
+ * resolve (see cookbook-host.md).
+ */
+export const INTAKE_REVIEW_HANDLER = 'tricia.intake.review';
+const INTAKE_REVIEW_OPERATION = 'tricia.intake.review';
+const refuse = async (): Promise<never> => {
+  throw new IntakeError('unavailable', 'This slice has no targets.');
+};
+export const reviewOnlyHandler: NonNullable<
+  IngestionOptions['execution']
+>['handlers'][number] = {
+  id: INTAKE_REVIEW_HANDLER,
+  version: '1',
+  description: 'Review only. Closes a document as handled; changes nothing.',
+  argsSchema: { type: 'object', properties: {}, additionalProperties: false },
+  resultSchema: {
+    type: 'object',
+    properties: {},
+    additionalProperties: false,
+  },
+  resultModels: {},
+  operation: {
+    playbookKey: INTAKE_REVIEW_OPERATION,
+    definitionHash: '0'.repeat(64),
+  },
+  preview: refuse,
+  validate: async () => ({ ok: false }),
+  expand: refuse,
+};
+
 // ---------------------------------------------------------------------------
 // Principals and authorization.
 
@@ -184,22 +231,22 @@ export function intakeAuthorize(isOwner: IntakeOwnerCheck): Authorize {
   };
 }
 
-/** Policy layers (application, tenant, source): nothing is offered, retention is kept. */
-function policyLayers(): [
-  Record<string, unknown>,
-  Record<string, unknown>,
-  Record<string, unknown>,
-] {
+/**
+ * Policy layers (application, tenant, source). The one review-only handler is
+ * offered, so the owner can read and close an item; retention is kept.
+ */
+function policyLayers(
+  reviewer: string,
+): [Record<string, unknown>, Record<string, unknown>, Record<string, unknown>] {
   const layer = (version: string) => ({
     version,
     enabled: true,
-    // No handler or operation: a document can be read and extracted here,
-    // never resolved, decided or applied.
-    handlers: [],
-    operations: [],
-    reviewers: [],
+    handlers: [INTAKE_REVIEW_HANDLER],
+    operations: [INTAKE_REVIEW_OPERATION],
+    // Only the owner session that is asking; never a worker or a bare id.
+    reviewers: [reviewer],
     providers: [],
-    access: [],
+    access: [INTAKE_CONFIDENTIAL_SCOPE],
     requireReview: true,
     retentionMs: INTAKE_RETENTION_MS,
   });
@@ -214,7 +261,7 @@ function executionOptions(
   isOwner: IntakeOwnerCheck,
 ): NonNullable<IngestionOptions['execution']> {
   return {
-    handlers: [],
+    handlers: [reviewOnlyHandler],
     authorize: async ({ scope, capturedCeiling, db }) => {
       const userId = scope.actorId.startsWith(OWNER_ACTOR)
         ? scope.actorId.slice(OWNER_ACTOR.length)
@@ -229,7 +276,7 @@ function executionOptions(
         submitter: false,
         principalId: allowed ? userId : '',
         permissions: [],
-        policy: policyLayers() as never,
+        policy: policyLayers(scope.actorId) as never,
         mutationBoundary: 'serialized' as const,
       };
     },
@@ -237,6 +284,58 @@ function executionOptions(
       throw new IntakeError('unavailable', 'This slice has no targets.');
     },
   };
+}
+
+// ---------------------------------------------------------------------------
+// What the owner's inbox pages read.
+
+/** Why an item needs the owner's eyes, in words the page can translate. */
+export type IntakeReason = 'no_text' | 'some_pages_no_text' | 'failed';
+
+export interface IntakeListView {
+  items: InboxEntry[];
+  nextCursor?: string;
+  /** `ETag` of each listed item: what a decision on it must send back. */
+  etags: Record<string, string>;
+  /** Why each failed row failed (never text). */
+  reasons: Record<string, IntakeReason>;
+}
+
+export interface IntakeLoadView {
+  view: ItemReviewView;
+  etag: string;
+  reason?: IntakeReason;
+}
+
+const INBOX_STATE_NAMES: readonly string[] = [
+  'processing',
+  'unresolved',
+  'waiting',
+  'failed',
+  'deferred',
+  'partially_completed',
+  'completed',
+  'resolved',
+];
+const DEFAULT_LIST_LIMIT = 20;
+const MAX_LIST_LIMIT = 50;
+
+/**
+ * What the owner saw of an item: its extraction revision, processing state and
+ * whether it is closed. A decision is refused when any of them has moved.
+ */
+export function itemEtag(item: {
+  id: string;
+  analysisRevision: number;
+  processingState: string;
+  disposition?: { at: string };
+}): string {
+  return `"${createHash('sha256')
+    .update(
+      `${item.id}\n${item.analysisRevision}\n${item.processingState}\n${item.disposition?.at ?? ''}`,
+    )
+    .digest('hex')
+    .slice(0, 32)}"`;
 }
 
 // ---------------------------------------------------------------------------
@@ -432,6 +531,35 @@ export function createCookbookIntake(options: CookbookIntakeOptions) {
     return minted;
   }
 
+  /** Review callbacks over this service: list and load only; nothing is offered to decide on. */
+  const reviewHostOf = (svc: IngestionService) =>
+    createIntakeReviewHost(svc, {
+      upload: async () => {
+        // Uploads take the host's own PDF route, never this callback.
+        throw new IntakeError('unavailable', 'Upload from the app.');
+      },
+      assignment: async () => ({ assigneeId: null, version: 0 }),
+      assign: async () => {
+        throw new IntakeError('unavailable', 'Nothing can be assigned.');
+      },
+      evidence: async (part) => ({
+        label: displayFilename(part.filename) ?? 'Document',
+      }),
+    });
+
+  /** Why a failed item failed, from its own attempt row: categories and pages only. */
+  async function failureOf(
+    principal: OwnerSession,
+    itemId: string,
+  ): Promise<IntakeReason | undefined> {
+    const view = await owner.get(principal, itemId);
+    if (view.unsupportedPages.length)
+      return view.pages.length ? 'some_pages_no_text' : 'no_text';
+    return view.state === 'failed' || view.state === 'needs_attention'
+      ? 'failed'
+      : undefined;
+  }
+
   const owner = {
     /** Keep one uploaded PDF and queue its text extraction. */
     async upload(
@@ -460,12 +588,12 @@ export function createCookbookIntake(options: CookbookIntakeOptions) {
           capturedCeiling: {
             kind: CEILING_KIND,
             ownerId: principal.userId,
-            // What review and execution read. No handler is offered here.
+            // What review reads: the review-only handler, which can act on nothing.
             execution: {
               principalId: principal.userId,
               permissions: [],
-              handlers: [],
-              operations: [],
+              handlers: [INTAKE_REVIEW_HANDLER],
+              operations: [INTAKE_REVIEW_OPERATION],
             },
           },
           retention: {
@@ -560,6 +688,144 @@ export function createCookbookIntake(options: CookbookIntakeOptions) {
           }
         }
         return view;
+      } catch (error) {
+        throw failure(error);
+      }
+    },
+
+    /**
+     * The inbox page, newest first. Labels are the owner's own file names:
+     * this is the owner's page only, never an attention or tool projection.
+     */
+    async list(
+      verified: OwnerSession,
+      input: { state?: unknown; cursor?: unknown; limit?: unknown },
+    ): Promise<IntakeListView> {
+      const principal = require(verified);
+      try {
+        const state = input.state === undefined ? undefined : input.state;
+        if (
+          state !== undefined &&
+          !INBOX_STATE_NAMES.includes(state as InboxState)
+        )
+          throw new IntakeError('invalid', 'Unknown state.');
+        const cursor = input.cursor === undefined ? undefined : input.cursor;
+        if (
+          cursor !== undefined &&
+          (typeof cursor !== 'string' || !cursor || cursor.length > 512)
+        )
+          throw new IntakeError('invalid', 'Bad page.');
+        const limit =
+          input.limit === undefined
+            ? DEFAULT_LIST_LIMIT
+            : Math.min(MAX_LIST_LIMIT, Math.max(1, Number(input.limit) | 0));
+        const svc = await ownerService(principal);
+        const page = await reviewHostOf(svc).list({
+          ...(state ? { state: state as InboxState } : {}),
+          ...(cursor ? { cursor: cursor as string } : {}),
+          limit,
+        });
+        const etags: Record<string, string> = {};
+        const reasons: Record<string, IntakeReason> = {};
+        for (const entry of page.items) {
+          etags[entry.item.id] = itemEtag(entry.item);
+          if (entry.state === 'failed') {
+            const found = await failureOf(principal, entry.item.id);
+            if (found) reasons[entry.item.id] = found;
+          }
+        }
+        return { ...page, etags, reasons };
+      } catch (error) {
+        throw failure(error);
+      }
+    },
+
+    /** One item for the review components, with the `ETag` a decision must send back. */
+    async load(
+      verified: OwnerSession,
+      itemId: string,
+      cursor?: string,
+    ): Promise<IntakeLoadView> {
+      const principal = require(verified);
+      try {
+        const svc = await ownerService(principal);
+        const view = await reviewHostOf(svc).load(itemId, cursor);
+        // The review-only handler is not something to offer.
+        delete view.catalog;
+        // Same-origin URL the viewer shows; the bytes route re-checks the owner.
+        for (const evidence of view.evidence)
+          evidence.viewUrl = `/api/intake/items/${encodeURIComponent(itemId)}/evidence/${encodeURIComponent(evidence.evidence.id)}`;
+        const reason = [
+          'needs_attention',
+          'failed',
+          'partial',
+          'completed',
+        ].includes(view.entry.item.processingState)
+          ? await failureOf(principal, itemId)
+          : undefined;
+        return {
+          view,
+          etag: itemEtag(view.entry.item),
+          ...(reason ? { reason } : {}),
+        };
+      } catch (error) {
+        throw failure(error);
+      }
+    },
+
+    /**
+     * Close an item as handled, with no action. Bound to the `etag` the owner
+     * last saw: a changed item (re-extracted, already resolved) is refused.
+     * Ingestion's resolve call carries no revision of its own, so the check
+     * and the call are two steps; see cookbook-host.md.
+     */
+    async resolve(
+      verified: OwnerSession,
+      input: { itemId: string; etag: unknown; requestId: unknown },
+    ): Promise<void> {
+      const principal = require(verified);
+      try {
+        if (typeof input.etag !== 'string' || !input.etag)
+          throw new IntakeError(
+            'precondition_required',
+            'Reload the document first.',
+          );
+        if (
+          typeof input.requestId !== 'string' ||
+          !/^[A-Za-z0-9_.:-]{1,128}$/.test(input.requestId)
+        )
+          throw new IntakeError('invalid', 'Bad request id.');
+        const svc = await ownerService(principal);
+        const item = await svc.getItem(input.itemId);
+        if (itemEtag(item) !== input.etag)
+          throw new IntakeError('stale', 'This document changed.');
+        await svc.resolveItem({
+          itemId: input.itemId,
+          disposition: 'resolve_no_action',
+          requestId: input.requestId,
+        });
+      } catch (error) {
+        throw failure(error);
+      }
+    },
+
+    /** The stored original of one item, for the owner's viewer. */
+    async evidence(
+      verified: OwnerSession,
+      itemId: string,
+      evidenceId: string,
+    ): Promise<{ bytes: Uint8Array; mediaType: string }> {
+      const principal = require(verified);
+      try {
+        const svc = await ownerService(principal);
+        const part = (await svc.getEvidence(itemId)).find(
+          (candidate) => candidate.id === evidenceId,
+        );
+        if (!part) throw new IntakeError('not_found', 'Not found.');
+        return {
+          bytes: await svc.readEvidence(itemId, evidenceId),
+          mediaType: part.mediaType,
+        };
       } catch (error) {
         throw failure(error);
       }
