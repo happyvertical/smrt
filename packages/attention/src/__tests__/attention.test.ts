@@ -3,6 +3,7 @@ import {
   type AttentionScope,
   type AttentionSource,
   type AttentionSourceItem,
+  applyAttentionRecipientStates,
   listAttentionItems,
 } from '../index.js';
 
@@ -252,5 +253,59 @@ describe('listAttentionItems', () => {
     await expect(
       listAttentionItems(human, [source('work', { ...row(), href })]),
     ).rejects.toThrow('Invalid attention source item');
+  });
+});
+
+describe('typed subject reference', () => {
+  const list = (r: Record<string, unknown>) =>
+    listAttentionItems(human, [source('s', { ...row(), ...r } as never)]);
+
+  it('copies kind, projectId and subjectId, including colons', async () => {
+    const [item] = await list({
+      kind: 'planning-interview',
+      projectId: 'proj 1',
+      subjectId: 'planning:0b9c',
+    });
+    expect(item).toMatchObject({
+      kind: 'planning-interview',
+      projectId: 'proj 1',
+      subjectId: 'planning:0b9c',
+    });
+  });
+
+  it('omits the fields when absent', async () => {
+    const [item] = await list({});
+    expect(item).not.toHaveProperty('kind');
+    expect(item).not.toHaveProperty('subjectId');
+  });
+
+  it.each([
+    { kind: 'Bad Kind' },
+    { kind: '' },
+    { kind: 'work-item', projectId: ' ' },
+    { kind: 'work-item', subjectId: '  ' },
+    { subjectId: 'x' },
+  ])('rejects %j', async (extra) => {
+    await expect(list(extra)).rejects.toThrow('Invalid attention source item');
+  });
+});
+
+describe('applyAttentionRecipientStates', () => {
+  it('marks matching items and leaves the rest and the input alone', async () => {
+    const items = await listAttentionItems(human, [
+      source('a', row(human, 'q1'), row(human, 'q2')),
+      source('b', row(human, 'q1')),
+    ]);
+    const out = applyAttentionRecipientStates(items, [
+      { sourceId: 'a', itemId: 'q1', state: 'skipped' },
+      { sourceId: 'zzz', itemId: 'q2', state: 'skipped' },
+    ]);
+    expect(out.map((i) => i.recipientState)).toEqual([
+      'skipped',
+      undefined,
+      undefined,
+    ]);
+    expect(items[0]).not.toHaveProperty('recipientState');
+    expect(out[0].status).toBe('pending');
   });
 });
