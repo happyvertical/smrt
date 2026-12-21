@@ -20,12 +20,15 @@ import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { invalidateAll } from '$app/navigation';
 import LanguageSwitcher from '#lib/i18n/LanguageSwitcher.svelte';
+import { untrack } from 'svelte';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();
 
 const { t } = useI18n();
-const client = createConnectAiClient({ endpoint: '/api/connect-ai' });
+// The same gating as onboarding: the managed local model route is always
+// mounted; detected local servers need the desktop host (workbook services).
+const client = createConnectAiClient({ endpoint: '/api/connect-ai', localServers: untrack(() => data.workbookAvailable), managedLocalModel: true });
 let busy = $state(false);
 let saveFailed = $state(false);
 const transport = createAssistantHttpTransport({ endpoint: '/api/assistant' });

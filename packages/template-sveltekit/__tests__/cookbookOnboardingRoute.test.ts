@@ -108,3 +108,18 @@ it('same-page inference writes require the native active owner AI step', async (
   expect(fixture.host.inferenceSettings.saveKey).not.toHaveBeenCalled();
   expect(await actions.saveKey(input())).toEqual({ ok: true });
 });
+
+it('sends /settings/assistant to the Connect AI section of Settings instead of a 404', async () => {
+  const { load } = await import(
+    '../cookbook-template/src/routes/settings/assistant/+page.server.js'
+  );
+  expect.assertions(1);
+  try {
+    load({} as never);
+  } catch (thrown) {
+    expect(thrown).toMatchObject({
+      status: 307,
+      location: '/settings#connect-ai',
+    });
+  }
+});
