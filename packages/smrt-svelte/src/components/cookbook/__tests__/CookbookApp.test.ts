@@ -70,6 +70,32 @@ describe('CookbookApp', () => {
     await waitFor(() => expect(dock.dataset.visible).not.toBe(before));
   });
 
+  it('forwards the host speech source to the dock, and none when the host has none', async () => {
+    const dictation = vi.fn();
+    const props = {
+      cookbook,
+      catalog,
+      sectionId: 'custom:shop',
+    };
+    const assistant = {
+      component: AssistantFixture,
+      registry: createDataSurfaceRegistry(),
+      transport: {} as AssistantTransport,
+    };
+    const { unmount } = render(Harness, {
+      ...props,
+      assistant: { ...assistant, dictation },
+    });
+    expect(
+      (await screen.findByTestId('assistant-dock')).dataset.dictation,
+    ).toBe('source');
+    unmount();
+    render(Harness, { ...props, assistant: { ...assistant, dictation: null } });
+    expect(
+      (await screen.findByTestId('assistant-dock')).dataset.dictation,
+    ).toBe('none');
+  });
+
   it('renders the assistant recipe only through the authenticated host panel', async () => {
     const resolveExport = vi.fn(() => AssistantFixture);
     render(Harness, {

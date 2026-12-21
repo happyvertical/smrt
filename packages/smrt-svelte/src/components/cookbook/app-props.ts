@@ -2,6 +2,7 @@
 import type { AssistantTransport } from '@happyvertical/smrt-chat/svelte';
 import type { Cookbook } from '@happyvertical/smrt-types';
 import type { DataSurfaceRegistry } from '@happyvertical/smrt-ui/data-surface';
+import type { DictationSourceProvider } from '@happyvertical/smrt-ui/forms';
 import type { Component, ComponentProps, Snippet } from 'svelte';
 import type AppShell from '../app/AppShell.svelte';
 import type { RecipeExportResolver } from '../overview/recipe-widgets.js';
@@ -52,6 +53,7 @@ export interface CookbookAppProps
         actions: string[];
         configured: boolean;
       };
+      dictation?: DictationSourceProvider | null;
     }>;
     transport: AssistantTransport;
     registry: DataSurfaceRegistry;
@@ -59,6 +61,12 @@ export interface CookbookAppProps
     /** Host-owned person-facing tool copy; raw provider history stays private. */
     toolPresentation?: 'generic';
     introduction?: { lists: string[]; actions: string[]; configured: boolean };
+    /**
+     * Speech source for the dock's microphone. The host supplies one only when
+     * recognition is on-device; `null`/absent leaves the composer without a
+     * microphone. Audio never has a cloud fallback here.
+     */
+    dictation?: DictationSourceProvider | null;
   };
   /** Embedded/plugin hosts keep their content and navigation without in-app chat. */
   embed?: boolean;

@@ -155,6 +155,13 @@ The shell owns sidebar, assistant panel, content and phone opener. The supplied
 registry is also its Provider's registry; `embed` omits the assistant component
 entirely. Host-selected labels remain supported.
 
+`assistant.dictation` (a smrt-ui `DictationSourceProvider`) gives the dock its
+microphone. The cookbook layout supplies one only while the browser reports
+on-device recognition ready (`browserLocalSpeechStatus`, source built with
+`localOnly`); otherwise it is `null` and the composer shows no microphone.
+There is no cloud fallback and no transcription route; see
+`cookbook-template/src/lib/local-dictation.ts`.
+
 ## Test design
 
 All persistence cases are Node 26/in-process SQLite; external providers and

@@ -12,6 +12,7 @@ import {
   type AssistantTransport,
 } from '@happyvertical/smrt-chat/svelte';
 import type { DataSurfaceRegistry } from '@happyvertical/smrt-ui/data-surface';
+import type { DictationSourceProvider } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { M } from '../../i18n/strings.onboarding.js';
 
@@ -23,6 +24,7 @@ let {
   messageFormat,
   toolPresentation,
   introduction,
+  dictation = null,
 }: {
   /** Thread and message backend for the assistant dock. */
   transport: AssistantTransport;
@@ -44,6 +46,8 @@ let {
    * for no introduction.
    */
   introduction?: { lists: string[]; actions: string[]; configured: boolean };
+  /** On-device speech source for the composer's microphone; none shows no microphone. */
+  dictation?: DictationSourceProvider | null;
 } = $props();
 const { t } = useI18n();
 let controller = $state<AssistantDockController>();
@@ -71,7 +75,7 @@ const help = $derived(
     {#if help}<p>{t(help)}</p>{/if}
   </div>
 {/if}
-<div class="smrt-onboarding-assistant__dock"><AssistantDock {transport} {registry} {visible} {contextMode} {messageFormat} {toolPresentation} aiSettingsHref="/settings" oncontroller={next => { controller = next; }} /></div>
+<div class="smrt-onboarding-assistant__dock"><AssistantDock {transport} {registry} {visible} {contextMode} {messageFormat} {toolPresentation} {dictation} aiSettingsHref="/settings" oncontroller={next => { controller = next; }} /></div>
 {/if}
 </div>
 <style>

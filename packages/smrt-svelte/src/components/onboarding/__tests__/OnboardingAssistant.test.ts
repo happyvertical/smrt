@@ -94,4 +94,23 @@ describe('tool-derived assistant introduction', () => {
     expect(sendMessage).not.toHaveBeenCalled();
     expect(listThreads).not.toHaveBeenCalled();
   });
+  it('passes a host speech source to the dock and defaults to none', () => {
+    const props = {
+      transport: { sendMessage: vi.fn() },
+      registry: createDataSurfaceRegistry(),
+    };
+    const first = render(OnboardingAssistant, {
+      props: { ...props, dictation: vi.fn() },
+    });
+    expect(screen.getByTestId('assistant-dock')).toHaveAttribute(
+      'data-dictation',
+      'source',
+    );
+    first.unmount();
+    render(OnboardingAssistant, { props });
+    expect(screen.getByTestId('assistant-dock')).toHaveAttribute(
+      'data-dictation',
+      'none',
+    );
+  });
 });
