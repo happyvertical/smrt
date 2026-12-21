@@ -1,7 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { freemem, release, totalmem } from 'node:os';
+import { release, totalmem } from 'node:os';
 import type { LocalInferenceReason } from '../local-inference/index.js';
 import type { ModelPackManifest } from '../model-bank/index.js';
+import {
+  type AvailableMemoryReading,
+  readAvailableMemory,
+} from './available-memory.js';
 import { LLAMA_DARWIN_ARM64_RELEASE, QWEN4_MODEL_PACK } from './pins.js';
 
 export interface QualifiedLlamaSettings {
@@ -51,7 +55,8 @@ export function checkHost(
   platform: NodeJS.Platform,
   arch: string,
   memoryBytes: number,
-  availableMemoryBytes: number,
+  /** `'unreadable'` fails closed as insufficient memory. */
+  availableMemoryBytes: AvailableMemoryReading,
   getHostKey: () => string,
   profiles: ReadonlyMap<string, QualifiedLlamaSettings>,
   pack: ModelPackManifest = QWEN4_MODEL_PACK,
@@ -65,7 +70,8 @@ export function checkHost(
   if (!profile) return 'runtime-unavailable';
   if (
     memoryBytes < profile.minimumMemoryBytes ||
-    availableMemoryBytes < profile.minimumAvailableMemoryBytes
+    availableMemoryBytes === 'unreadable' ||
+    !(availableMemoryBytes >= profile.minimumAvailableMemoryBytes)
   ) {
     return 'insufficient-memory';
   }
@@ -79,7 +85,7 @@ export function qualifiedLlamaSettings(
     process.platform,
     process.arch,
     totalmem(),
-    freemem(),
+    readAvailableMemory(),
     () => {
       const model = execFileSync('/usr/sbin/sysctl', ['-n', 'hw.model'], {
         encoding: 'utf8',

@@ -6,13 +6,17 @@ const host = vi.hoisted(() => ({
   model: 'Mac16,9',
   release: '25.6.0',
   total: 0,
-  free: 0,
+  free: 0 as number | 'unreadable',
 }));
 vi.mock('node:os', async (importOriginal) => ({
   ...(await importOriginal<typeof import('node:os')>()),
   release: () => host.release,
   totalmem: () => host.total,
-  freemem: () => host.free,
+}));
+// The available-memory reader has its own parser tests; here it is the
+// host fact, so qualification never depends on this machine's vm_stat.
+vi.mock('./available-memory.js', () => ({
+  readAvailableMemory: () => host.free,
 }));
 vi.mock('node:child_process', async (importOriginal) => ({
   ...(await importOriginal<typeof import('node:child_process')>()),
@@ -97,6 +101,8 @@ it('refuses every near miss of the admitted host', () => {
   host.total = TOTAL;
 
   host.free = PROFILE.minimumAvailableMemoryBytes - 1;
+  expect(check()).toBe('insufficient-memory');
+  host.free = 'unreadable';
   expect(check()).toBe('insufficient-memory');
   host.free = FREE;
 
