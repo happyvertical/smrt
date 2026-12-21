@@ -165,13 +165,19 @@ it also retains the package addition/pin preview. A host marked
 `smrt.cookbookHost: true` rebuilds after apply so newly installed providers get
 AOT routes. Custom templates without that marker keep their prior lifecycle.
 
-`SMRT_ROOT` is the only checkout switch. The shipped pnpm hook delegates to
+`SMRT_ROOT` is the only checkout switch. Set it when scaffolding a new
+bundled cookbook host to include the checkout-only pnpm hook. That hook delegates to
 `@happyvertical/smrt-cli/source-checkout` (bootstrapped from the selected checkout
 before dependencies exist). It links every framework package through a stable,
 ignored `.smrt-local` path. The app also links the SQL SDK already installed for
 checkout core, preserving SDK identity and avoiding starter-range registry lookups;
-an uninstalled checkout is refused. Without the variable it returns pnpm's published
-configuration unchanged. `smrt source build` forwards the app/workspace framework
+an uninstalled checkout is refused. A normal published cookbook scaffold omits
+this hook so pnpm creates an ordinary registry lockfile that the desktop bundler
+can install with `--ignore-pnpmfile` and `--frozen-lockfile`. Existing checkout
+hosts retain their hook and source-linked lockfile. To convert an older published
+host with the unmodified checkout-only hook to a registry desktop build, remove
+that hook and regenerate the lock with `pnpm install --ignore-pnpmfile`; use a
+registry-only dependency tree. `smrt source build` forwards the app/workspace framework
 closure to Turbo using the existing active-Node package-manager runner. It is a
 no-op without a checkout. No machine path belongs in a committed lockfile.
 

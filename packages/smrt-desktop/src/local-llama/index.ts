@@ -1,16 +1,40 @@
 import { type OnDemandLlamaProvider, withOnDemandStart } from './on-demand.js';
-import { LLAMA_DARWIN_ARM64_RELEASE, QWEN4_MODEL_PACK } from './pins.js';
 import { verifiedFirstShard, verifyRuntimeFiles } from './process.js';
-import { qualifiedLlamaSettings } from './qualification.js';
 import {
+  configuredLlamaRuntime,
   LlamaRuntime,
   type ManagedLlamaOptions,
   type ManagedLlamaProvider,
+  type ManagedLlamaSelection,
 } from './runtime.js';
 
+export {
+  type AcquireIdleSleepInhibition,
+  withIdleSleepInhibition,
+} from './idle-sleep.js';
 export type { OnDemandLlamaProvider } from './on-demand.js';
-export { LLAMA_DARWIN_ARM64_RELEASE, QWEN4_MODEL_PACK } from './pins.js';
-export type { ManagedLlamaOptions, ManagedLlamaProvider } from './runtime.js';
+export {
+  DEFAULT_LLAMA_MODEL_PACK,
+  LLAMA_DARWIN_ARM64_RELEASE,
+  LLAMA_LINUX_X64_CUDA_RELEASE,
+  LLAMA_LINUX_X64_VULKAN_RELEASE,
+  LLAMA_MODEL_CATALOG,
+  type LlamaModelId,
+  QWEN4_MODEL_PACK,
+  QWEN35_MODEL_PACK,
+} from './pins.js';
+export type {
+  ManagedLlamaOptions,
+  ManagedLlamaProvider,
+  ManagedLlamaSelection,
+} from './runtime.js';
+export {
+  createLlamaRuntimeArchiveBank,
+  LLAMA_RUNTIME_ARCHIVE_CATALOG,
+  type LlamaAccelerator,
+  selectLlamaRuntimeArchive,
+} from './runtime-archives.js';
+export { prepareWindowsLlamaRuntime } from './windows-archive-cache.js';
 
 /** Create an opt-in provider in the trusted desktop sidecar. */
 export function createManagedLlamaProvider(
@@ -22,15 +46,18 @@ export function createManagedLlamaProvider(
 /** Pre-download check for a ModelBank host's checkRuntime callback. */
 export async function checkManagedLlamaRuntime(
   binaryDirectory: string,
+  selection: ManagedLlamaSelection = {},
 ): Promise<'ready' | 'unsupported-backend' | 'runtime-unavailable'> {
   try {
-    const qualification = qualifiedLlamaSettings();
+    const config = configuredLlamaRuntime(selection);
+    const qualification = config.qualify();
     if (qualification === 'unsupported-platform') return 'unsupported-backend';
-    if (typeof qualification === 'string') return 'runtime-unavailable';
+    if (typeof qualification === 'string' || !config.release)
+      return 'runtime-unavailable';
     await verifyRuntimeFiles(
       binaryDirectory,
-      LLAMA_DARWIN_ARM64_RELEASE,
-      AbortSignal.timeout(3000),
+      config.release,
+      AbortSignal.timeout(config.release.verificationTimeoutMs ?? 3000),
     );
     return 'ready';
   } catch {
@@ -46,12 +73,16 @@ export async function checkManagedLlamaRuntime(
 export function createOnDemandLlamaProvider(
   options: ManagedLlamaOptions,
 ): OnDemandLlamaProvider {
-  return withOnDemandStart(createManagedLlamaProvider(options), async () => {
-    if ((await checkManagedLlamaRuntime(options.binaryDirectory)) !== 'ready') {
+  const config = configuredLlamaRuntime(options);
+  return withOnDemandStart(new LlamaRuntime(options, config), async () => {
+    if (
+      (await checkManagedLlamaRuntime(options.binaryDirectory, options)) !==
+      'ready'
+    ) {
       return { state: 'unavailable', reason: 'runtime-unavailable' };
     }
     try {
-      const pack = QWEN4_MODEL_PACK;
+      const pack = config.pack;
       const paths = await options.bank.resolveInstalled(pack.target.id, {
         expected: pack,
         signal: AbortSignal.timeout(180_000),

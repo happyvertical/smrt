@@ -471,9 +471,10 @@ succeeded; it assembles one `latest.json` and the asset set
 (`release-feed.mjs feed`: refuses a missing leg, a version or product-name
 mismatch, a symlink, a missing signature or a signature that does not verify),
 uploads the new assets to `desktop-latest` first and `latest.json` last, so the
-feed never names an asset that is not there yet. Linux ships a `.deb` only; the
-Tauri updater cannot update a `.deb`, so the feed has no Linux entry (AppImage
-is not built in v1). Assets are named `<product>_<version>_<target>.<ext>` so a
+feed never names an asset that is not there yet. Linux ships a signed
+`.deb` under a Debian-specific feed key (AppImage is not built in v1).
+Linux installation remains OS-managed by default; the consumer may opt in
+to an in-app check. Assets are named `<product>_<version>_<target>.<ext>` so a
 rebuild of the same version replaces the same names and a new version never
 overwrites the previous feed's targets.
 
@@ -616,16 +617,30 @@ run. Known gaps for the first real run:
   every version's assets until pruned.
 - The macOS and Linux sidecar binary is not proved to be the one in the pinned
   archive (see above).
-- Windows installers and Linux packages carry the updater signature (Windows)
-  but no platform code-signing certificate: the Windows NSIS installer has no
-  Authenticode signature. None was requested. AppImage is not built (the
+- Windows installers and Linux packages carry the updater signature. The
+  internal Windows NSIS installer has no Authenticode signature. None was requested. AppImage is not built (the
   launcher does not support it in v1).
-- **There is no updater client and no endpoint in the wrapper yet.** The wrapper
-  has no `tauri-plugin-updater` and `tauri.conf.json` declares no `endpoints`;
-  `latest.json` and the signatures are produced and verified, but nothing reads
-  them. The feed does not compare against the live feed either: nothing checks
-  that the new version is greater than the one `latest.json` currently
-  advertises.
+- Product wrappers configured with their own HTTPS endpoint and committed
+  updater public key expose a native check on macOS and Windows. Opted-in
+  Debian package installs expose the same native check; the default Linux
+  configuration keeps OS-managed .deb behavior. Publication checks that the
+  candidate version is strictly greater in SemVer precedence than the live feed. An existing
+  rolling release with an unavailable or malformed feed requires operator
+  recovery before publication. Disposable fixture checks exercise the verification
+  boundary. A clean-account installation and upgrade of two distinct,
+  product-signed versions with retained app data is still required on macOS
+  and Windows.
+- Signed in-app Linux updates require explicit consumer opt-in and native
+  qualification. The wrapper verifies the product key, signed filename and
+  exact Debian package/version/architecture metadata, and the running
+  executable's installed package ownership. The verified package is sealed
+  before installation. An explicitly consented update invokes only
+  `pkexec --disable-internal-agent /usr/bin/dpkg --refuse-downgrade --skip-same-version --install`;
+  it never collects credentials or falls back to sudo. Debian version ordering
+  must also consider the candidate newer. Missing tools or denied elevation refuse the update and the
+  wrapper requires package repair after an installation failure. A clean
+  Debian account upgrade of two signed product versions, with preserved
+  local data, remains required on x64 and arm64.
 - The `desktop-latest` tag is created on the first commit that publishes and
   stays there, so the release carries no build provenance (commit, run).
 
@@ -651,6 +666,13 @@ cargo test --locked
   because that switch is process-global.
 - Node-dependent tests print `skipping: node is not on PATH` and pass when
   `node` is absent. No test starts containers or leaves loopback.
+- On Windows MSVC, `cargo test --locked --lib` exercises the native loader as
+  well as the tests. The build script embeds the Common Controls v6 manifest
+  in both the app and test executables so the loader can resolve
+  `TaskDialogIndirect`. The locked `tauri-build` 2.7 embeds its manifest only
+  in the app. Restore the default Tauri build path when the wrapper can adopt
+  `tauri-build` 2.8 or later, which supplies the resource to test executables
+  and requires Rust 1.92 or later.
 - The unsigned macOS verification jobs run the installed updater fixture on
   arm64 and Intel. With Node and the pinned Tauri CLI on PATH, run
   `SMRT_NATIVE_UPDATER_PROOF=1 cargo test --locked --test native-updater`.

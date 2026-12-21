@@ -60,3 +60,12 @@ That mode runs the installed sidecar twice against one isolated data directory.
 The second start verifies the persisted pack, removes it and records completion.
 Both smoke paths use a fixture transport and require no model download or
 native inference runtime.
+
+### Cookbook smoke
+
+Use `--app cookbook` to create a real cookbook-template app through
+`smrt cookbook apply` with `desktop-smoke.cookbook.json`. The generated
+application uses the same desktop owner-link mount and placeholder product
+configuration as the generic app. The macOS ARM64 and Linux x64 CI legs
+require the signed-out `/` response to redirect to the checked `/setup` page,
+then verify the wrapper log and clean quit.

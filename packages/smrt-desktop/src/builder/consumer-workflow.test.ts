@@ -164,6 +164,39 @@ describe('consumer app build selection', () => {
 });
 
 describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
+  it('rejects a legacy feed tool before handing off any signing tools', () => {
+    const tools = job('tools');
+    const guard = tools.steps.find(
+      (step) => step.name === 'Check the packaged release feed guard',
+    );
+    if (!guard) throw new Error('no release feed guard step');
+    const script =
+      /if ! node --input-type=module -e '\n([\s\S]*?)\n {10}'/.exec(
+        guard.body,
+      )?.[1];
+    if (!script) throw new Error('no inline feed guard capability check');
+    expect(tools.body.indexOf(guard.body)).toBeLessThan(
+      tools.body.indexOf('- name: Compute the release tools digest'),
+    );
+    expect(guard.body).toContain('pin a version that does.');
+    expect(guard.body).toMatch(/exit 1\s+fi/);
+
+    const scripts = join(packageDir, 'wrapper', 'scripts');
+    const dir = mkdtempSync(join(tmpdir(), 'release-feed-compat-'));
+    try {
+      const legacy = join(dir, 'release-feed.mjs');
+      writeFileSync(legacy, 'export function assembleFeed() {}\n');
+      const check = (feed: string) =>
+        spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+          env: { ...process.env, RELEASE_FEED_TOOL: feed },
+        });
+      expect(check(legacy).status).toBe(1);
+      expect(check(join(scripts, 'release-feed.mjs')).status).toBe(0);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  });
+
   it('has the jobs plan, release-preflight, build, sign, the Windows legs and publish', () => {
     expect(jobs.map((j) => j.id)).toEqual([
       'plan',
@@ -471,7 +504,9 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
       for (const call of code.matchAll(/\bnpm\s+ci\b[^\n]*/g)) {
         expect(['sign', 'sign-windows']).toContain(j.id);
         expect(call[0]).toContain('--ignore-scripts');
-        expect(call[0]).toContain('--prefix "$SIGNING_TOOLS"');
+        expect(code).toContain(
+          '(cd "$SIGNING_TOOLS" && npm ci --ignore-scripts',
+        );
       }
     }
     // the caller's install happens only in the environment-free tools job
@@ -584,7 +619,29 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
       ],
     });
     expect(result.outputs.get('sign_matrix')).toBe('{"include":[]}');
-    expect(plan({ TARGETS: 'aarch64-pc-windows-msvc' }).status).toBe(1);
+    const arm = plan({
+      TARGETS: 'aarch64-unknown-linux-gnu,aarch64-pc-windows-msvc',
+    });
+    expect(arm.status, arm.stderr).toBe(0);
+    expect(JSON.parse(arm.outputs.get('matrix') ?? '')).toEqual({
+      include: [
+        {
+          target: 'aarch64-unknown-linux-gnu',
+          runner: 'ubuntu-24.04-arm',
+          smoke: true,
+        },
+        {
+          target: 'aarch64-pc-windows-msvc',
+          runner: 'windows-11-arm',
+          smoke: true,
+        },
+      ],
+    });
+    expect(plan({ TARGETS: 'unsupported' }).status).toBe(1);
+    expect(
+      plan({ TARGETS: 'aarch64-pc-windows-msvc,aarch64-pc-windows-msvc' })
+        .status,
+    ).toBe(1);
   });
 
   it('plans a Windows release only alongside a macOS or Linux target', () => {
@@ -619,6 +676,67 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
         'windows',
       ),
     ).toBe('false');
+  });
+
+  it('isolates both Windows release targets and uses matching architecture runners for repacking', () => {
+    const result = plan({
+      TARGETS:
+        'aarch64-unknown-linux-gnu,x86_64-pc-windows-msvc,aarch64-pc-windows-msvc',
+      RELEASE: 'true',
+    });
+    expect(result.status, result.stderr).toBe(0);
+    expect(JSON.parse(result.outputs.get('windows_matrix') ?? '')).toEqual({
+      include: [
+        { target: 'x86_64-pc-windows-msvc', runner: 'windows-latest' },
+        { target: 'aarch64-pc-windows-msvc', runner: 'windows-11-arm' },
+      ],
+    });
+    expect(JSON.parse(result.outputs.get('sign_matrix') ?? '')).toEqual({
+      include: [
+        {
+          target: 'aarch64-unknown-linux-gnu',
+          runner: 'ubuntu-24.04-arm',
+          installer_dir: 'deb',
+        },
+      ],
+    });
+    for (const id of [
+      'sign-windows-binaries',
+      'repack-windows',
+      'sign-windows',
+    ]) {
+      expect(job(id).body).toContain(
+        'fromJSON(needs.plan.outputs.windows_matrix)',
+      );
+    }
+    const suffix = '-${{ matrix.target }}';
+    expect(job('build').body).toContain('desktop-pe-record' + suffix);
+    expect(job('sign-windows-binaries').body).toContain(
+      'desktop-pe-record' + suffix,
+    );
+    expect(job('sign-windows-binaries').body).toContain(
+      'desktop-pe-signed' + suffix,
+    );
+    expect(job('repack-windows').body).toContain('desktop-pe-signed' + suffix);
+    expect(job('repack-windows').body).toContain('desktop-repacked' + suffix);
+    expect(job('sign-windows').body).toContain('desktop-repacked' + suffix);
+    expect(
+      plan({
+        TARGETS: 'x86_64-pc-windows-msvc,aarch64-pc-windows-msvc',
+        RELEASE: 'true',
+      }).status,
+    ).toBe(1);
+  });
+
+  it('limits the hardened runtime JIT entitlement to the verified macOS Node sidecar', () => {
+    const sign = job('sign').body;
+    expect(sign).toContain('o.bundle.externalBin[0].split("/").pop()');
+    expect(sign).toContain('node="$app/Contents/MacOS/$NODE_SIDECAR"');
+    expect(sign).toContain('test -f "$node"');
+    expect(sign).toContain('<key>com.apple.security.cs.allow-jit</key>');
+    expect(sign).toContain('if [ "$file" = "$node" ]; then');
+    expect(sign).toContain('sign "$file" --entitlements "$entitlements"');
+    expect(sign).toContain('elif file -b "$file" | grep -q \'Mach-O\'; then');
   });
 
   it('keeps the macOS and Linux signing matrix for release requests', () => {
@@ -873,7 +991,9 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
         'macos-15',
         'macos-15-intel',
         'ubuntu-latest',
+        'ubuntu-24.04-arm',
         'windows-latest',
+        'windows-11-arm',
       ]).toContain(m[1]);
     }
   });

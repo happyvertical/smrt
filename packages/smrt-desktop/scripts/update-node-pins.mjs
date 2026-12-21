@@ -65,6 +65,10 @@
  *      (it should change nothing), review the diff and commit it, quoting the
  *      release-keys commit. A pin is never edited by hand.
  *
+ * Distribution sizes are measured against their trusted digests before the
+ * generated block is written. Use `--dist-dir <directory>` to read local
+ * copies of the six release files instead of downloading them.
+ *
  * `--unverified` skips the signature check and records
  * `verification: 'unverified'` (no fingerprints) so the gap is visible in
  * review and a release bundle refuses the pin. Use it only to stage a pin
@@ -77,6 +81,7 @@
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
+  createReadStream,
   mkdtempSync,
   readFileSync,
   renameSync,
@@ -100,6 +105,7 @@ const VERSION = /^(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)$/;
 const SHA256 = /^[0-9a-f]{64}$/;
 export const DIST_BASE = 'https://nodejs.org/dist';
 const MAX_FETCH_BYTES = 1024 * 1024;
+export const MAX_DIST_BYTES = 128 * 1024 * 1024;
 /** Overall time one download (headers and body) may take. */
 export const FETCH_TIMEOUT_MS = 30_000;
 
@@ -107,6 +113,7 @@ export const BEGIN_MARKER =
   '// BEGIN GENERATED PINS (scripts/update-node-pins.mjs)';
 export const END_MARKER = '// END GENERATED PINS';
 const PINS_OPEN = 'const NODE_PINS_DATA: NodePinTable = {';
+const SIZES_OPEN = 'const NODE_PIN_BYTES_DATA = {';
 const PROVENANCE_OPEN =
   'const NODE_PIN_PROVENANCE_DATA: NodePinProvenanceTable = {';
 
@@ -260,6 +267,7 @@ export function isTrustedSignature(parsed, trusted) {
  * @typedef {object} PinRecord
  * @property {string} version
  * @property {Array<[string, string]>} pins
+ * @property {Record<string, number>} sizes
  * @property {Provenance} provenance
  */
 
@@ -316,8 +324,8 @@ export function provenanceProblems(value) {
 }
 
 /**
- * Render the generated block (markers included): the pin table, then the
- * provenance table, in the exact form the formatter leaves alone.
+ * Render the generated block (markers included): the pin, size and
+ * provenance tables, in the exact form the formatter leaves alone.
  * @param {PinRecord[]} records  rendered in the order given
  * @returns {string}
  */
@@ -332,6 +340,21 @@ export function renderPinsBlock(records) {
       }
       // A 64-char hash always forces the formatter's two-line form.
       lines.push(`    '${file}':`, `      '${hash}',`);
+    }
+    lines.push('  },');
+  }
+  lines.push('};', SIZES_OPEN);
+  for (const { version, pins, sizes } of records) {
+    if (Object.keys(sizes ?? {}).length !== pins.length) {
+      throw new Error('refusing to render incomplete sizes');
+    }
+    lines.push(`  '${version}': {`);
+    for (const [file] of pins) {
+      const size = sizes[file];
+      if (!validDistSize(size)) {
+        throw new Error('refusing to render malformed size');
+      }
+      lines.push(`    '${file}': ${size},`);
     }
     lines.push('  },');
   }
@@ -416,6 +439,28 @@ export function parsePinsBlock(source) {
     pinsByVersion.set(version, pins);
   }
   expect('};');
+  expect(SIZES_OPEN);
+  /** @type {Map<string, Record<string, number>>} */
+  const sizesByVersion = new Map();
+  while (!peekIs('};')) {
+    const version = /** @type {string} */ (
+      take(/^ {2}'(\d+\.\d+\.\d+)': \{$/)[1]
+    );
+    const pins = pinsByVersion.get(version);
+    if (!pins || sizesByVersion.has(version)) throw bad();
+    /** @type {Record<string, number>} */
+    const sizes = {};
+    for (const [file] of pins) {
+      const match = take(/^ {4}'([^'\n]+)': (\d+),$/);
+      const size = Number(match[2]);
+      if (match[1] !== file || !validDistSize(size)) throw bad();
+      sizes[file] = size;
+    }
+    expect('  },');
+    sizesByVersion.set(version, sizes);
+  }
+  if (sizesByVersion.size !== pinsByVersion.size) throw bad();
+  expect('};');
   expect(PROVENANCE_OPEN);
   /** @type {PinRecord[]} */
   const records = [];
@@ -466,7 +511,9 @@ export function parsePinsBlock(source) {
       signerFingerprints,
     };
     if (provenanceProblems(provenance).length > 0) throw bad();
-    records.push({ version, pins, provenance });
+    const sizes = sizesByVersion.get(version);
+    if (!sizes) throw bad();
+    records.push({ version, pins, sizes, provenance });
   }
   expect('};');
   // Every version must have both halves, and only the closing blank remains.
@@ -559,6 +606,58 @@ export async function download(url, options = {}) {
 }
 
 /**
+ * Count the whole artifact while hashing against its pin, without retaining it.
+ * @param {AsyncIterable<Uint8Array>} stream
+ * @param {string} digest
+ */
+export async function measureDist(stream, digest) {
+  const hash = createHash('sha256');
+  let size = 0;
+  for await (const chunk of stream) {
+    size += chunk.length;
+    if (size > MAX_DIST_BYTES) throw new Error('distribution too large');
+    hash.update(chunk);
+  }
+  if (!validDistSize(size) || hash.digest('hex') !== digest) {
+    throw new Error('distribution size or digest mismatch');
+  }
+  return size;
+}
+
+/** @param {unknown} size */
+function validDistSize(size) {
+  return (
+    typeof size === 'number' && Number.isSafeInteger(size) &&
+    size > 0 && size <= MAX_DIST_BYTES
+  );
+}
+
+/**
+ * @param {string} base
+ * @param {Array<[string, string]>} pins
+ * @param {string | true | undefined} distDir
+ */
+export async function measurePins(base, pins, distDir) {
+  /** @type {Record<string, number>} */
+  const sizes = {};
+  for (const [file, digest] of pins) {
+    if (typeof distDir === 'string') {
+      sizes[file] = await measureDist(createReadStream(join(distDir, file)), digest);
+      continue;
+    }
+    const response = await fetch(`${base}/${file}`, {
+      redirect: 'error',
+      signal: AbortSignal.timeout(5 * 60 * 1000),
+    });
+    if (response.status !== 200 || response.body === null) {
+      throw new Error(`distribution download failed with HTTP ${response.status}`);
+    }
+    sizes[file] = await measureDist(response.body, digest);
+  }
+  return sizes;
+}
+
+/**
  * @param {string[]} argv
  * @returns {{ version: string; options: Map<string, string | true> }}
  */
@@ -575,6 +674,7 @@ export function parseArgs(argv) {
     '--gnupghome',
     '--fingerprints',
     '--shasums',
+    '--dist-dir',
     '--sig',
     '--out',
   ]);
@@ -661,6 +761,7 @@ async function main() {
   const record = {
     version,
     pins,
+    sizes: await measurePins(base, pins, options.get('--dist-dir')),
     provenance: buildProvenance({
       version,
       retrieved: new Date().toISOString().replace(/\.\d{3}Z$/, 'Z'),

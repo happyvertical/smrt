@@ -16,7 +16,7 @@ import { dirname, join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 
 import { makeKey, signBytes } from './minisign-fixture.mjs';
-import { assembleFeed, main, stageLeg } from './release-feed.mjs';
+import { assembleFeed, guardPublication, main, stageLeg } from './release-feed.mjs';
 
 const ALL = [
   'aarch64-apple-darwin',
@@ -28,8 +28,10 @@ const ALL = [
 // the key the fake signing step signs with.
 const KEY = makeKey();
 const OTHER_KEY = makeKey();
-const SIG = signBytes(KEY, 'tar');
-const WIN_SIG = signBytes(KEY, 'exe');
+const TAR_COMMENT = 'timestamp:1\tfile:Acme Notes.app.tar.gz\tversion:1.2.3';
+const WIN_COMMENT = 'timestamp:1\tfile:Acme Notes_1.2.3_x64-setup.exe\tversion:1.2.3';
+const SIG = signBytes(KEY, 'tar', { trustedComment: TAR_COMMENT });
+const WIN_SIG = signBytes(KEY, 'exe', { trustedComment: WIN_COMMENT });
 const OVERLAY = { productName: 'Acme Notes', version: '1.2.3' };
 
 const dirs = [];
@@ -48,17 +50,22 @@ const put = (root, path, text) => {
 };
 
 /** A fake `target/<triple>/release/bundle` for one target. */
-function fakeBundle(target, key = KEY) {
+function fakeBundle(target, key = KEY, overlay = OVERLAY) {
   const dir = tmp('bundle-');
   if (target.includes('apple')) {
     put(dir, 'dmg/Acme Notes_1.2.3_aarch64.dmg', 'dmg');
     put(dir, 'macos/Acme Notes.app.tar.gz', 'tar');
-    put(dir, 'macos/Acme Notes.app.tar.gz.sig', `${signBytes(key, 'tar')}\n`);
+    put(dir, 'macos/Acme Notes.app.tar.gz.sig', `${signBytes(key, 'tar', { trustedComment: TAR_COMMENT })}\n`);
   } else if (target.includes('windows')) {
-    put(dir, 'nsis/Acme Notes_1.2.3_x64-setup.exe', 'exe');
-    put(dir, 'nsis/Acme Notes_1.2.3_x64-setup.exe.sig', signBytes(key, 'exe'));
+    const arch = target.startsWith('aarch64-') ? 'arm64' : 'x64';
+    const name = `Acme Notes_1.2.3_${arch}-setup.exe`;
+    put(dir, `nsis/${name}`, 'exe');
+    put(dir, `nsis/${name}.sig`, signBytes(key, 'exe', { trustedComment: `timestamp:1\tfile:${name}\tversion:1.2.3` }));
   } else {
-    put(dir, 'deb/Acme Notes_1.2.3_amd64.deb', 'deb');
+    const arch = target.startsWith('aarch64-') ? 'arm64' : 'amd64';
+    const name = `${overlay.productName}_${overlay.version}_${arch}.deb`;
+    put(dir, `deb/${name}`, 'deb');
+    put(dir, `deb/${name}.sig`, signBytes(key, 'deb', { trustedComment: `timestamp:1\tfile:${name}\tversion:${overlay.version}` }));
   }
   return dir;
 }
@@ -108,7 +115,7 @@ describe('stageLeg', () => {
     assert.ok(existsSync(join(out, 'leg.json')));
   });
 
-  it('stages a Windows installer once and a Linux deb without an updater', () => {
+  it('stages a Windows or Linux installer once with the updater signature', () => {
     const win = stageLeg({
       target: 'x86_64-pc-windows-msvc',
       bundleDir: fakeBundle('x86_64-pc-windows-msvc'),
@@ -124,7 +131,8 @@ describe('stageLeg', () => {
       pubkey: KEY.pubkey,
       outDir: tmp('leg-'),
     });
-    assert.equal(linux.updater, undefined);
+    assert.equal(linux.assets.length, 2);
+    assert.equal(linux.updater.asset, linux.assets[0]);
   });
 
   it('refuses a missing signature, a duplicate artifact and a symlink', () => {
@@ -307,7 +315,7 @@ describe('updater signatures against the committed public key', () => {
     const dir = join(legs, 'desktop-release-x86_64-unknown-linux-gnu');
     stageLeg({
       target: 'x86_64-unknown-linux-gnu',
-      bundleDir: fakeBundle('x86_64-unknown-linux-gnu'),
+      bundleDir: fakeBundle('x86_64-unknown-linux-gnu', KEY, { ...OVERLAY, productName: 'Other Product' }),
       overlay: { ...OVERLAY, productName: 'Other Product' },
       pubkey: KEY.pubkey,
       outDir: dir,
@@ -326,6 +334,7 @@ describe('assembleFeed', () => {
       'darwin-aarch64-app',
       'darwin-x86_64',
       'darwin-x86_64-app',
+      'linux-x86_64-deb',
       'windows-x86_64',
       'windows-x86_64-nsis',
     ]);
@@ -356,7 +365,7 @@ describe('assembleFeed', () => {
     const legs = stagedLegs(ALL.slice(0, 3));
     stageLeg({
       target: 'x86_64-unknown-linux-gnu',
-      bundleDir: fakeBundle('x86_64-unknown-linux-gnu'),
+      bundleDir: fakeBundle('x86_64-unknown-linux-gnu', KEY, { ...OVERLAY, version: '9.9.9' }),
       overlay: { ...OVERLAY, version: '9.9.9' },
       pubkey: KEY.pubkey,
       outDir: join(legs, 'desktop-release-x86_64-unknown-linux-gnu'),
@@ -530,5 +539,92 @@ describe('main', () => {
     assert.equal(code, 1);
     assert.match(text, /FAILED/);
     assert.equal(existsSync(join(outDir, 'latest.json')), false);
+  });
+});
+
+describe('guardPublication', () => {
+  function candidate(version) {
+    const dir = tmp('candidate-');
+    put(dir, 'latest.json', JSON.stringify({ version, platforms: {} }));
+    return join(dir, 'latest.json');
+  }
+  function lookup(version, { status = '200', download = 0, body } = {}) {
+    return (args) => {
+      if (args[0] === 'api') return {
+        stdout: `HTTP/2.0 ${status} status\r\n\r\n`,
+        status: status === '200' ? 0 : 1,
+      };
+      assert.deepEqual(args, ['release', 'download', 'desktop-latest', '--repo', 'owner/product', '--pattern', 'latest.json', '--output', '-']);
+      return { status: download, stdout: body ?? JSON.stringify({ version, platforms: {} }) };
+    };
+  }
+  const guard = (next, gh) => guardPublication({ candidate: candidate(next), repo: 'owner/product', tag: 'desktop-latest' }, gh);
+
+  it('permits a confirmed first release and strictly greater versions', () => {
+    assert.doesNotThrow(() => guard('1.0.0', lookup('', { status: '404' })));
+    for (const [next, live] of [
+      ['1.10.0', '1.9.999'], ['2.0.0', '1.99.99'],
+      ['1.0.0', '1.0.0-rc.5'], ['1.0.0-rc.10', '1.0.0-rc.9'],
+      ['1.0.0-beta', '1.0.0-123'], ['1.0.0-rc.1', '1.0.0-rc'],
+    ]) assert.doesNotThrow(() => guard(next, lookup(live)));
+  });
+
+  it('refuses equal, stale, build-metadata-only and malformed versions', () => {
+    for (const [next, live] of [
+      ['1.0.0', '1.0.0'], ['1.9.0', '1.10.0'], ['1.0.0+next', '1.0.0+old'],
+      ['1.0.0-rc.1', '1.0.0'], ['1.0.0-rc.9', '1.0.0-rc.10'],
+      ['1.0.0-rc.01', '1.0.0-rc.0'], ['2.0.0', 'nonsense'],
+    ]) assert.throws(() => guard(next, lookup(live)));
+  });
+
+  it('fails closed if the release or live feed cannot be read and parsed', () => {
+    for (const gh of [
+      lookup('1.0.0', { status: '403' }), lookup('1.0.0', { status: '500' }),
+      lookup('1.0.0', { download: 1 }), lookup('1.0.0', { body: '{' }),
+      lookup('1.0.0', { body: '{"version":"1.0.0"}' }),
+      lookup('1.0.0', { body: JSON.stringify({
+        version: '1.0.0',
+        platforms: { 'windows-x86_64': { signature: WIN_SIG, url: 'http://example.com/installer.exe' } },
+      }) }),
+      () => ({ error: new Error('offline') }),
+    ]) assert.throws(() => guard('2.0.0', gh));
+  });
+});
+
+describe('signed release metadata', () => {
+  it('refuses a Linux installer with a missing, wrong target or tampered signature', () => {
+    for (const target of ['x86_64-unknown-linux-gnu', 'aarch64-unknown-linux-gnu']) {
+      const arch = target.startsWith('aarch64-') ? 'arm64' : 'amd64';
+      const foreign = arch === 'arm64' ? 'amd64' : 'arm64';
+      const bundleDir = fakeBundle(target);
+      const name = `deb/Acme Notes_1.2.3_${arch}.deb`;
+      const stage = () => stageLeg({ target, bundleDir, overlay: OVERLAY, pubkey: KEY.pubkey, outDir: tmp('leg-') });
+      rmSync(join(bundleDir, name + '.sig'));
+      assert.throws(stage);
+      put(bundleDir, name + '.sig', signBytes(KEY, 'deb', { trustedComment: `timestamp:1\tfile:Acme Notes_1.2.3_${foreign}.deb\tversion:1.2.3` }));
+      assert.throws(stage, /native installer target/);
+      put(bundleDir, name + '.sig', signBytes(KEY, 'modified', { trustedComment: `timestamp:1\tfile:Acme Notes_1.2.3_${arch}.deb\tversion:1.2.3` }));
+      assert.throws(stage, /does not match/);
+    }
+  });
+
+  it('refuses valid signatures without the correct signed version or Windows target', () => {
+    const target = 'x86_64-pc-windows-msvc';
+    for (const comment of [
+      'timestamp:1\tfile:Acme Notes_1.2.3_x64-setup.exe',
+      'timestamp:1\tfile:Acme Notes_1.2.3_x64-setup.exe\tversion:1.2.2',
+      'timestamp:1\tfile:Acme Notes_1.2.3_arm64-setup.exe\tversion:1.2.3',
+      'timestamp:1\tfile:Other Product_1.2.3_x64-setup.exe\tversion:1.2.3',
+    ]) {
+      const bundle = fakeBundle(target);
+      put(bundle, 'nsis/Acme Notes_1.2.3_x64-setup.exe.sig', signBytes(KEY, 'exe', { trustedComment: comment }));
+      assert.throws(() => stageLeg({ target, bundleDir: bundle, overlay: OVERLAY, pubkey: KEY.pubkey, outDir: tmp('leg-') }), /updater signature/);
+    }
+  });
+
+  it('assembles Windows arm64 and Linux arm64 with a Debian-specific feed entry', () => {
+    const targets = ['aarch64-pc-windows-msvc', 'aarch64-unknown-linux-gnu'];
+    const assembled = feed(stagedLegs(targets), { targets });
+    assert.deepEqual(Object.keys(assembled.platforms), ['windows-aarch64', 'windows-aarch64-nsis', 'linux-aarch64-deb']);
   });
 });

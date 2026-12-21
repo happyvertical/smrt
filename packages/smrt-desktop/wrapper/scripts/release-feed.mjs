@@ -17,6 +17,9 @@
 //        refuses anything missing or inconsistent, verifies every updater
 //        signature again against the committed public key, and writes
 //        <out>/assets/* and <out>/latest.json.
+//   guard --repo <owner/name> --tag <tag> --candidate <latest.json>
+//        Requires a confirmed first release or a version strictly greater than
+//        the existing rolling feed, immediately before publication.
 //
 // The updater signature (minisign) is produced by `tauri signer sign` in the
 // signing leg. Both commands verify it with minisign.mjs against the public key
@@ -25,6 +28,7 @@
 // public key, stops the leg and the publish. Node built-ins only. Exit 0 ok,
 // 1 refused, 2 usage.
 
+import { spawnSync } from 'node:child_process';
 import {
   copyFileSync,
   lstatSync,
@@ -45,8 +49,8 @@ import {
 
 /**
  * Per target: the Tauri bundle sub-directories and file suffixes to expect,
- * and the updater platform keys. Linux ships a .deb only (AppImage is not
- * built in v1) and the updater cannot update a .deb, so it has no feed entry.
+ * and the updater platform keys. Linux signs the exact .deb, advertised only
+ * under the Debian-specific key so an AppImage client cannot select it.
  */
 const TARGETS = Object.freeze({
   'aarch64-apple-darwin': {
@@ -64,9 +68,20 @@ const TARGETS = Object.freeze({
     updater: { dir: 'nsis', suffix: '-setup.exe' },
     platforms: ['windows-x86_64', 'windows-x86_64-nsis'],
   },
+  'aarch64-pc-windows-msvc': {
+    installer: { dir: 'nsis', suffix: '-setup.exe' },
+    updater: { dir: 'nsis', suffix: '-setup.exe' },
+    platforms: ['windows-aarch64', 'windows-aarch64-nsis'],
+  },
+  'aarch64-unknown-linux-gnu': {
+    installer: { dir: 'deb', suffix: '.deb' },
+    updater: { dir: 'deb', suffix: '.deb' },
+    platforms: ['linux-aarch64-deb'],
+  },
   'x86_64-unknown-linux-gnu': {
     installer: { dir: 'deb', suffix: '.deb' },
-    platforms: [],
+    updater: { dir: 'deb', suffix: '.deb' },
+    platforms: ['linux-x86_64-deb'],
   },
 });
 
@@ -105,6 +120,28 @@ function assetName(productName, version, target, suffix) {
   return `${product || 'app'}_${version}_${target}${suffix}`;
 }
 
+/** Verify metadata bound to the exact signed bytes, as the installed client does. */
+function verifyReleaseSignature({ pubkey, signature, file, target, version, productName }) {
+  const comment = verifyUpdaterSignature({ pubkey, signature, file });
+  const fields = comment.split('\t');
+  const versions = fields.filter((field) => field.startsWith('version:'));
+  if (versions.length !== 1 || versions[0] !== `version:${version}`) {
+    throw new Error('the updater signature does not bind the advertised version');
+  }
+  if (target.endsWith('-windows-msvc') || target.endsWith('-linux-gnu')) {
+    const files = fields.filter((field) => field.startsWith('file:'));
+    const linux = target.endsWith('-linux-gnu');
+    const arch = target.startsWith('aarch64-') ? 'arm64' : linux ? 'amd64' : 'x64';
+    const suffix = linux ? '.deb' : '-setup.exe';
+    if (
+      files.length !== 1 ||
+      files[0] !== `file:${productName}_${version}_${arch}${suffix}`
+    ) {
+      throw new Error('the updater signature does not bind the native installer target');
+    }
+  }
+}
+
 /** Stage one leg. Returns the leg descriptor it wrote. */
 export function stageLeg({ target, bundleDir, overlay, outDir, pubkey }) {
   if (!Object.hasOwn(TARGETS, target)) throw new Error('unsupported target');
@@ -137,14 +174,14 @@ export function stageLeg({ target, bundleDir, overlay, outDir, pubkey }) {
   );
   if (spec.updater) {
     const dir = join(bundleDir, spec.updater.dir);
-    // On Windows the installer IS the updater artifact; staged once.
+    // Windows and Linux use the same installer bytes for the updater.
     const archive = onlyFile(dir, spec.updater.suffix, '.sig');
     const signature = readFileSync(
       onlyFile(dir, `${spec.updater.suffix}.sig`),
       'utf8',
     ).trim();
     if (!SIGNATURE.test(signature)) throw new Error('no usable signature');
-    verifyUpdaterSignature({ pubkey, signature, file: archive });
+    verifyReleaseSignature({ pubkey, signature, file: archive, target, version, productName });
     const name = assetName(productName, version, target, spec.updater.suffix);
     if (!assets.includes(name)) put(archive, spec.updater.suffix);
     put(`${archive}.sig`, `${spec.updater.suffix}.sig`);
@@ -231,10 +268,13 @@ export function assembleFeed({
   for (const { leg, dir } of legs) {
     if (!leg.updater) continue;
     try {
-      verifyUpdaterSignature({
+      verifyReleaseSignature({
         pubkey,
         signature: leg.updater.signature,
         file: join(dir, leg.updater.asset),
+        target: leg.target,
+        version: leg.version,
+        productName: leg.productName,
       });
       const sigAsset = readFileSync(
         join(dir, `${leg.updater.asset}.sig`),
@@ -276,6 +316,107 @@ export function assembleFeed({
     `${JSON.stringify(feed, null, 2)}\n`,
   );
   return feed;
+}
+
+/** SemVer precedence, excluding build metadata and rejecting leading-zero
+ * numeric prerelease identifiers. BigInt avoids rounding large components. */
+function versionParts(version) {
+  if (!isSemver(version)) throw new Error('invalid feed version');
+  const [core, ...prereleaseParts] = version.split('+')[0].split('-');
+  const release = prereleaseParts.length ? prereleaseParts.join('-').split('.') : [];
+  if (release.some((part) => /^0[0-9]+$/.test(part))) {
+    throw new Error('invalid feed version');
+  }
+  return { core: core.split('.').map(BigInt), release };
+}
+
+function compareVersions(left, right) {
+  const a = versionParts(left);
+  const b = versionParts(right);
+  for (let i = 0; i < a.core.length; i++) {
+    if (a.core[i] !== b.core[i]) return a.core[i] > b.core[i] ? 1 : -1;
+  }
+  if (a.release.length === 0 || b.release.length === 0) {
+    return Number(b.release.length > 0) - Number(a.release.length > 0);
+  }
+  for (let i = 0; i < Math.min(a.release.length, b.release.length); i++) {
+    const x = a.release[i];
+    const y = b.release[i];
+    if (x === y) continue;
+    const numericX = /^[0-9]+$/.test(x);
+    const numericY = /^[0-9]+$/.test(y);
+    if (numericX && numericY) return BigInt(x) > BigInt(y) ? 1 : -1;
+    if (numericX !== numericY) return numericX ? -1 : 1;
+    return x > y ? 1 : -1;
+  }
+  return Math.sign(a.release.length - b.release.length);
+}
+
+function feedVersion(text) {
+  const feed = JSON.parse(text);
+  if (!isPlainObject(feed) || !isPlainObject(feed.platforms)) {
+    throw new Error('invalid rolling feed');
+  }
+  for (const entry of Object.values(feed.platforms)) {
+    if (
+      !isPlainObject(entry) ||
+      typeof entry.signature !== 'string' ||
+      !SIGNATURE.test(entry.signature) ||
+      typeof entry.url !== 'string'
+    ) {
+      throw new Error('invalid rolling feed platform');
+    }
+    const url = URL.parse(entry.url);
+    if (!url || url.protocol !== 'https:' || url.username || url.password || url.hash) {
+      throw new Error('invalid rolling feed platform');
+    }
+  }
+  versionParts(feed.version);
+  return feed.version;
+}
+
+function runGh(args) {
+  return spawnSync('gh', args, {
+    encoding: 'utf8',
+    maxBuffer: MAX_JSON_BYTES,
+    timeout: 60_000,
+  });
+}
+
+/** Consult the caller repository's actual release immediately before upload.
+ * Only a confirmed 404 from release lookup authorizes first publication.
+ * Missing/unreadable feeds on an existing release require owner recovery. */
+export function guardPublication({ repo, tag, candidate }, gh = runGh) {
+  if (!OWNER_REPO.test(repo) || !TAG.test(tag)) {
+    throw new Error('repo or tag is not a plain name');
+  }
+  if (regularFile(candidate).size > MAX_JSON_BYTES) throw new Error('too large');
+  const next = feedVersion(readFileSync(candidate, 'utf8'));
+  const release = gh([
+    'api',
+    '--include',
+    '--silent',
+    `repos/${repo}/releases/tags/${tag}`,
+  ]);
+  if (release.error) throw new Error('could not read rolling release');
+  const status = /^HTTP\/[^ ]+ (\d{3})(?: |\r?$)/m.exec(release.stdout ?? '')?.[1];
+  if (status === '404' && release.status === 1) return;
+  if (status !== '200' || release.status !== 0) {
+    throw new Error('could not read rolling release');
+  }
+  const current = gh([
+    'release', 'download', tag,
+    '--repo', repo,
+    '--pattern', 'latest.json',
+    '--output', '-',
+  ]);
+  if (current.error || current.status !== 0) {
+    throw new Error('could not read live updater feed');
+  }
+  const live = feedVersion(current.stdout);
+  if (compareVersions(next, live) <= 0) {
+    throw new Error('candidate version must be strictly greater than live updater feed');
+  }
 }
 
 /** The committed updater key (`plugins.updater.pubkey` or a product's
@@ -338,6 +479,8 @@ export function main(argv, io = {}) {
         date: options.date,
         pubkey: committedPubkey(options['pubkey-config']),
       });
+    } else if (command === 'guard' && need('repo', 'tag', 'candidate')) {
+      guardPublication({ repo: options.repo, tag: options.tag, candidate: options.candidate });
     } else {
       out('release feed: usage error: unknown command or missing option\n');
       return 2;

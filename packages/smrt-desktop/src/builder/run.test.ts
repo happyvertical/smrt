@@ -270,6 +270,32 @@ describe('runBuild', () => {
     expect(result.signed).toBe(false);
   });
 
+  it.each([
+    'x86_64-unknown-linux-gnu',
+    'aarch64-unknown-linux-gnu',
+  ] as const)('enables the consumer Linux updater only by explicit opt-in for %s', async (target) => {
+    const updaterEndpoint =
+      'https://releases.consumer.example/desktop/latest.json';
+    const { pubkey: updaterPublicKey } = makeKey();
+    const fixture = createFixture({
+      target,
+      config: {
+        updaterEndpoint,
+        updaterPublicKey,
+        linuxUpdater: true,
+      },
+    });
+    const { overlay, result } = await configuredBuild(fixture, target);
+    expect(overlay.plugins).toMatchObject({
+      updater: {
+        pubkey: updaterPublicKey,
+        endpoints: [updaterEndpoint],
+      },
+    });
+    expect(overlay.bundle).toMatchObject({ createUpdaterArtifacts: false });
+    expect(result.installers).toEqual(['demo.deb']);
+  });
+
   it('refuses an active endpoint with no usable key before attempting the build', async () => {
     const fixture = createFixture({
       config: {

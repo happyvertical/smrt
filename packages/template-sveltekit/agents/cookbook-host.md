@@ -356,7 +356,7 @@ standalone component/recipe/intent search endpoints.
 | `host/CookbookModelPage.svelte` | Extracted the existing product route's composition of RecipeScreens, createRecipeScreenEntry and createRecipeScreenReferences. No replacement screens or data source. |
 | `cookbook-template/src/**` (route and server mounts) | Existing D1 product mounts, createCookbookApplication, preference/settings controllers, CookbookApp/SectionPage, ConnectAi and approval card. The model route mounts the extracted component/loader. |
 | `cookbook-template/vite.config.ts` | New public cookbookHostVite over the existing core preset. |
-| `cookbook-template/.pnpmfile.cjs` | The CLI-owned checkout hook; returns config unchanged for published installation. |
+| `cookbook-template/.pnpmfile.cjs` | The CLI-owned checkout hook, included by `cookbook apply` when the new host selects `SMRT_ROOT`. Published scaffolds omit it so the registry lock is compatible with inert desktop installation. |
 | `cli/scripts/source-checkout.cjs` | Moved the existing product checkout integration intact except enabling the published-config path. `rg SMRT_ROOT/local checkout/npm_execpath` found no existing source-link service; build forwarding reuses createPackageManagerRunner. |
 
 New tests `template-sveltekit/__tests__/cookbookApply.<name>.test.ts` use the existing
