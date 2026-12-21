@@ -20,7 +20,7 @@ import {
 } from './index.js';
 import { withOnDemandStart } from './on-demand.js';
 import { LLAMA_DARWIN_ARM64_RELEASE, QWEN4_MODEL_PACK } from './pins.js';
-import { checkHost } from './qualification.js';
+import { checkHost, type QualificationScope } from './qualification.js';
 import { LlamaRuntime } from './runtime.js';
 
 const profile = {
@@ -89,7 +89,13 @@ if (behavior === 'stalled' || behavior === 'ignores-stop') {
 }
 `;
 
-async function fixture(behavior = 'normal', startupMs = 5_000) {
+async function fixture(
+  behavior = 'normal',
+  startupMs = 5_000,
+  qualify: (
+    scope?: QualificationScope,
+  ) => typeof profile | 'insufficient-memory' = () => profile,
+) {
   const root = await realpath(await mkdtemp('/tmp/smrt-llama-fixture-'));
   const binary = join(root, 'test-server');
   const source = `#!${process.execPath}\n${fakeServer}`;
@@ -111,7 +117,7 @@ async function fixture(behavior = 'normal', startupMs = 5_000) {
           'test-server': createHash('sha256').update(source).digest('hex'),
         },
       },
-      qualify: () => profile,
+      qualify,
       startupMs,
     },
   );
@@ -189,6 +195,51 @@ describe('pinned managed llama.cpp', () => {
     expect(checkHost('darwin', 'arm64', 70e9, 50e9, host, profiles)).toBe(
       profile,
     );
+  });
+
+  it('applies the available-memory floor at start, never to a loaded model', async () => {
+    let low = false;
+    const { provider, resolveInstalled } = await fixture(
+      'normal',
+      5_000,
+      (scope) => (scope !== 'host' && low ? 'insufficient-memory' : profile),
+    );
+    low = true;
+    // Not running and short of memory: status does not flip, start refuses
+    // with the distinct transient reason and never touches the bank.
+    expect((await provider.status()).readiness).toEqual({
+      state: 'unavailable',
+      reason: 'runtime-unavailable',
+    });
+    expect((await provider.start()).readiness).toEqual({
+      state: 'unavailable',
+      reason: 'insufficient-memory',
+    });
+    expect(resolveInstalled).not.toHaveBeenCalled();
+    await expect(provider.complete(input)).rejects.toThrow('unavailable');
+    low = false;
+    expect((await provider.start()).readiness.state).toBe('ready');
+    // Loaded: the model holds the memory now, so a low reading changes
+    // nothing for status, a repeated start or a completion.
+    low = true;
+    expect((await provider.status()).readiness.state).toBe('ready');
+    expect((await provider.start()).readiness.state).toBe('ready');
+    await expect(provider.complete(input)).resolves.toEqual({
+      text: 'Open Settings.',
+    });
+    expect(resolveInstalled).toHaveBeenCalledOnce();
+  });
+
+  it('keeps the total-memory floor on status and start', async () => {
+    const { provider, resolveInstalled } = await fixture(
+      'normal',
+      5_000,
+      () => 'insufficient-memory',
+    );
+    const refused = { state: 'incompatible', reason: 'insufficient-memory' };
+    expect((await provider.status()).readiness).toEqual(refused);
+    expect((await provider.start()).readiness).toEqual(refused);
+    expect(resolveInstalled).not.toHaveBeenCalled();
   });
 
   it('never accesses the bank on unqualified on-demand status or completion', async () => {

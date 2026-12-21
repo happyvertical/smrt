@@ -51,12 +51,19 @@ export const QUALIFIED_HOSTS: ReadonlyMap<string, QualifiedLlamaSettings> =
     ],
   ]);
 
-export function checkHost(
+/**
+ * Where a qualification is asked. `host` is the static check (platform, total
+ * memory, the exact qualified host key) that status, offers and the model
+ * bank use. `start` adds the profile's available-memory floor and is used
+ * when deciding to offer a download and when starting the model.
+ */
+export type QualificationScope = 'host' | 'start';
+
+/** Static host qualification: everything except the available-memory floor. */
+export function checkHostProfile(
   platform: NodeJS.Platform,
   arch: string,
   memoryBytes: number,
-  /** `'unreadable'` fails closed as insufficient memory. */
-  availableMemoryBytes: AvailableMemoryReading,
   getHostKey: () => string,
   profiles: ReadonlyMap<string, QualifiedLlamaSettings>,
   pack: ModelPackManifest = QWEN4_MODEL_PACK,
@@ -68,38 +75,95 @@ export function checkHost(
   if (!profiles.size) return 'runtime-unavailable';
   const profile = profiles.get(getHostKey());
   if (!profile) return 'runtime-unavailable';
-  if (
-    memoryBytes < profile.minimumMemoryBytes ||
-    availableMemoryBytes === 'unreadable' ||
-    !(availableMemoryBytes >= profile.minimumAvailableMemoryBytes)
-  ) {
-    return 'insufficient-memory';
-  }
+  if (memoryBytes < profile.minimumMemoryBytes) return 'insufficient-memory';
   return profile;
 }
 
-export function qualifiedLlamaSettings(
+/** The profile's available-memory floor. `'unreadable'` fails closed. */
+export function hasAvailableMemory(
+  profile: QualifiedLlamaSettings,
+  availableMemoryBytes: AvailableMemoryReading,
+): boolean {
+  return (
+    availableMemoryBytes !== 'unreadable' &&
+    availableMemoryBytes >= profile.minimumAvailableMemoryBytes
+  );
+}
+
+/** The full check used to start a model: host qualification and the floor. */
+export function checkHost(
+  platform: NodeJS.Platform,
+  arch: string,
+  memoryBytes: number,
+  /** `'unreadable'` fails closed as insufficient memory. */
+  availableMemoryBytes: AvailableMemoryReading,
+  getHostKey: () => string,
+  profiles: ReadonlyMap<string, QualifiedLlamaSettings>,
   pack: ModelPackManifest = QWEN4_MODEL_PACK,
 ): QualifiedLlamaSettings | LocalInferenceReason {
-  return checkHost(
+  const profile = checkHostProfile(
+    platform,
+    arch,
+    memoryBytes,
+    getHostKey,
+    profiles,
+    pack,
+  );
+  if (typeof profile === 'string') return profile;
+  return hasAvailableMemory(profile, availableMemoryBytes)
+    ? profile
+    : 'insufficient-memory';
+}
+
+function hostKey(pack: ModelPackManifest): string {
+  const model = execFileSync('/usr/sbin/sysctl', ['-n', 'hw.model'], {
+    encoding: 'utf8',
+    timeout: 1000,
+    env: {},
+  }).trim();
+  return [
+    LLAMA_DARWIN_ARM64_RELEASE.revision,
+    pack.revision,
+    model,
+    release(),
+  ].join(':');
+}
+
+/**
+ * Qualification on this machine. The default `start` scope is the strict one
+ * and includes the available-memory floor; pass `host` only where a reading
+ * must not flip an installed or running model (status polls).
+ */
+export function qualifiedLlamaSettings(
+  pack: ModelPackManifest = QWEN4_MODEL_PACK,
+  scope: QualificationScope = 'start',
+): QualifiedLlamaSettings | LocalInferenceReason {
+  const profile = checkHostProfile(
     process.platform,
     process.arch,
     totalmem(),
-    readAvailableMemory(),
-    () => {
-      const model = execFileSync('/usr/sbin/sysctl', ['-n', 'hw.model'], {
-        encoding: 'utf8',
-        timeout: 1000,
-        env: {},
-      }).trim();
-      return [
-        LLAMA_DARWIN_ARM64_RELEASE.revision,
-        pack.revision,
-        model,
-        release(),
-      ].join(':');
-    },
+    () => hostKey(pack),
     QUALIFIED_HOSTS,
     pack,
   );
+  if (typeof profile === 'string' || scope === 'host') return profile;
+  return hasAvailableMemory(profile, readAvailableMemory())
+    ? profile
+    : 'insufficient-memory';
+}
+
+/**
+ * True when this host is qualified for the pack but is short of available
+ * memory right now (or the reading failed). Used to withhold a download offer.
+ */
+export function llamaAvailableMemoryShort(pack: ModelPackManifest): boolean {
+  try {
+    const profile = qualifiedLlamaSettings(pack, 'host');
+    return (
+      typeof profile !== 'string' &&
+      !hasAvailableMemory(profile, readAvailableMemory())
+    );
+  } catch {
+    return true;
+  }
 }

@@ -93,6 +93,29 @@ transport. Consumer calls reject incomplete output and allow one active
 generation per runtime. The sidecar admits one managed runtime allocation. Lifecycle status and errors omit logs, filesystem
 paths, keys, prompts and raw responses.
 
+### Memory floors and where they apply
+
+Qualification has two scopes (`QualificationScope` in `qualification.ts`).
+`host` checks the platform, the pack's and profile's total-memory floors and
+the exact qualified host key; status, `checkManagedLlamaRuntime`, the bank's
+`checkRuntime`/`resolveInstalled` path and `qualificationBlocked` use it, so
+the total-memory floor is always enforced. `start` (the default) adds the
+profile's `minimumAvailableMemoryBytes`. It is applied when the control
+decides to offer a download (`availableMemoryShort` turns an offer state into
+`unavailable` / `insufficient-memory`, and `install` refuses the same way) and
+when `LlamaRuntime.start` launches the model. It never flips an installed or
+running pack on a status poll: the floor is an early rejection check, and a
+loaded model itself consumes that memory.
+
+On macOS, available memory is `(free + inactive + speculative + purgeable)`
+pages from `/usr/bin/vm_stat` times its page size (`available-memory.ts`),
+cached for five seconds. `os.freemem()` counts only free pages there and
+swings by gigabytes on an idle Mac. Output that does not parse, a spawn error
+or timeout, or a value above physical memory reads as `'unreadable'`, which
+fails closed as insufficient memory. Other platforms keep `os.freemem()`. The
+2 GiB floor of the admitted host was calibrated against `os.freemem()`; the
+new reading is never lower, so re-measure it before admitting another host.
+
 ## Pins and qualification
 
 - [Unsloth Qwen4-35B-A3B UD-Q4_K_M](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-Q4_K_M)

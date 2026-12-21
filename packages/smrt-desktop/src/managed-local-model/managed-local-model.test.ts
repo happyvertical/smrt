@@ -71,7 +71,11 @@ interface Envelope {
 }
 
 async function fixture(
-  options: { qualify?: boolean; holdFirstTransfer?: boolean } = {},
+  options: {
+    qualify?: boolean;
+    holdFirstTransfer?: boolean;
+    memory?: { short: boolean };
+  } = {},
 ) {
   const dataRoot = await mkdtemp(join(tmpdir(), 'smrt-managed-route-'));
   roots.push(dataRoot);
@@ -114,6 +118,9 @@ async function fixture(
     bank: async () => bank,
     provider,
     qualificationBlocked: () => options.qualify === false,
+    ...(options.memory
+      ? { availableMemoryShort: () => options.memory?.short === true }
+      : {}),
     planned: { label: 'Planned compact model', expectedBytes: 1_000 },
   });
   let selected = false;
@@ -238,6 +245,49 @@ it('projects a qualified offer only at the privileged local owner boundary', asy
     ).status,
   ).toBe(403);
   expect(download).not.toHaveBeenCalled();
+});
+
+it('withholds the download offer while memory is short, never an installed model', async () => {
+  const memory = { short: true };
+  const { routes, readState, control, download, action, binding } =
+    await fixture({ memory });
+  const short = await readState();
+  expect(short.availability?.readiness).toEqual({
+    state: 'unavailable',
+    reason: 'insufficient-memory',
+  });
+  expect(short).not.toHaveProperty('offer');
+  expect(
+    await control.install(pack.target.id, pack.revision, pack.license.id),
+  ).toMatchObject({
+    readiness: { state: 'unavailable', reason: 'insufficient-memory' },
+  });
+  // An offer made while memory was available goes stale once it is short.
+  memory.short = false;
+  const offered = await readState();
+  expect(offered.availability?.readiness.state).toBe('license-required');
+  memory.short = true;
+  expect(
+    (await routes.POST(event(action('download', offered.offer)))).status,
+  ).toBe(409);
+  expect(download).not.toHaveBeenCalled();
+  memory.short = false;
+  const again = await readState();
+  expect(
+    (await routes.POST(event(action('download', again.offer)))).status,
+  ).toBe(200);
+  await vi.waitFor(async () =>
+    expect((await readState()).availability?.readiness.state).toBe('ready'),
+  );
+  // Installed: a short reading neither flips status nor blocks selection.
+  memory.short = true;
+  const installed = await readState();
+  expect(installed.availability?.readiness).toEqual({ state: 'ready' });
+  expect(
+    (await routes.POST(event(action('use', installed.offer)))).status,
+  ).toBe(200);
+  expect(binding.select).toHaveBeenCalledOnce();
+  expect(await control.selected(pack.target.id, pack.revision)).not.toBeNull();
 });
 
 it('rejects edited, expired, cross-owner and revoked disclosures before writing acceptance or transferring', async () => {

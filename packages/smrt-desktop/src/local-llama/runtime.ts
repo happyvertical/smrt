@@ -23,6 +23,7 @@ import {
   verifyRuntimeFiles,
 } from './process.js';
 import {
+  type QualificationScope,
   type QualifiedLlamaSettings,
   qualifiedLlamaSettings,
 } from './qualification.js';
@@ -51,7 +52,10 @@ export interface ManagedLlamaProvider extends LocalTextProvider {
 interface RuntimeConfig {
   pack: ModelPackManifest;
   release: RuntimeRelease;
-  qualify: () => QualifiedLlamaSettings | LocalInferenceReason;
+  /** Without a scope, the strict `start` check (available-memory floor). */
+  qualify: (
+    scope?: QualificationScope,
+  ) => QualifiedLlamaSettings | LocalInferenceReason;
   startupMs: number;
 }
 
@@ -72,7 +76,7 @@ export function configuredLlamaRuntime(
   return {
     pack,
     release: LLAMA_DARWIN_ARM64_RELEASE,
-    qualify: () => qualifiedLlamaSettings(pack),
+    qualify: (scope = 'start') => qualifiedLlamaSettings(pack, scope),
     startupMs: 180_000,
   };
 }
@@ -85,6 +89,20 @@ const FAILED = {
   state: 'failed',
   reason: 'runtime-unavailable',
 } as const;
+
+/**
+ * A refused qualification. Low available memory on a qualified host is
+ * transient (`unavailable`); a platform or total-memory refusal is permanent
+ * (`incompatible`); an unqualified host keeps `runtime-unavailable`.
+ */
+export function blockedReadiness(
+  reason: LocalInferenceReason,
+  transient = false,
+): LocalInferenceReadiness {
+  if (reason === 'runtime-unavailable' || transient)
+    return { state: 'unavailable', reason };
+  return { state: 'incompatible', reason };
+}
 
 // One Metal model allocation per sidecar, even if a host creates two handles.
 let activeRuntime: LlamaRuntime | undefined;
@@ -107,27 +125,26 @@ export class LlamaRuntime implements ManagedLlamaProvider {
     return { target: this.target, readiness: { ...readiness } };
   }
 
-  private qualification(): QualifiedLlamaSettings | LocalInferenceReason {
+  private qualification(
+    scope: QualificationScope,
+  ): QualifiedLlamaSettings | LocalInferenceReason {
     try {
-      return this.config.qualify();
+      return this.config.qualify(scope);
     } catch {
       return 'runtime-unavailable';
     }
   }
 
+  // Status uses the static host check only: the available-memory floor is a
+  // start-time gate, and a loaded model itself consumes that memory, so a
+  // status poll must never turn an installed or running model unavailable.
   async status(): Promise<LocalInferenceAvailability> {
     if (this.run?.endpoint && !this.run.stopping) {
       return this.availability(this.readiness);
     }
-    const qualification = this.qualification();
+    const qualification = this.qualification('host');
     if (typeof qualification === 'string') {
-      return this.availability({
-        state:
-          qualification === 'runtime-unavailable'
-            ? 'unavailable'
-            : 'incompatible',
-        reason: qualification,
-      });
+      return this.availability(blockedReadiness(qualification));
     }
     return this.availability(this.readiness);
   }
@@ -141,8 +158,16 @@ export class LlamaRuntime implements ManagedLlamaProvider {
       await this.stop();
       return this.start(signal);
     }
-    const qualification = this.qualification();
-    if (typeof qualification === 'string') return this.status();
+    const host = this.qualification('host');
+    if (typeof host === 'string') {
+      return this.availability(blockedReadiness(host));
+    }
+    // Starting allocates the model, so the available-memory floor applies
+    // here; on a qualified host it is the only check that can still refuse.
+    const qualification = this.qualification('start');
+    if (typeof qualification === 'string') {
+      return this.availability(blockedReadiness(qualification, true));
+    }
     if (activeRuntime) return this.availability(UNAVAILABLE);
 
     const active: Run = {

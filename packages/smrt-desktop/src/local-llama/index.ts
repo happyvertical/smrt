@@ -37,7 +37,10 @@ export async function checkManagedLlamaRuntime(
 ): Promise<'ready' | 'unsupported-backend' | 'runtime-unavailable'> {
   try {
     const config = configuredLlamaRuntime(selection);
-    const qualification = config.qualify();
+    // Static host check only: status and the bank's offer path must not flip
+    // an installed model on a momentary memory reading. The available-memory
+    // floor is applied when offering a download and when starting the model.
+    const qualification = config.qualify('host');
     if (qualification === 'unsupported-platform') return 'unsupported-backend';
     if (typeof qualification === 'string') return 'runtime-unavailable';
     await verifyRuntimeFiles(

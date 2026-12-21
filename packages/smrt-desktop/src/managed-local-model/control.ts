@@ -9,7 +9,10 @@ import {
   LLAMA_MODEL_CATALOG,
   type OnDemandLlamaProvider,
 } from '../local-llama/index.js';
-import { qualifiedLlamaSettings } from '../local-llama/qualification.js';
+import {
+  llamaAvailableMemoryShort,
+  qualifiedLlamaSettings,
+} from '../local-llama/qualification.js';
 import {
   createModelBank,
   type ModelBank,
@@ -75,6 +78,14 @@ export interface DesktopManagedLocalModel {
   stop(): Promise<void>;
 }
 
+// States in which the owner is offered a download (or its retry).
+const OFFER_STATES = new Set<string>([
+  'license-required',
+  'not-installed',
+  'cancelled',
+  'failed',
+]);
+
 export interface ManagedLocalModelPackBinding {
   pack: ModelPackManifest;
   provider: OnDemandLlamaProvider;
@@ -90,6 +101,12 @@ export function managedLocalModelControl(options: {
   bank(): Promise<ModelBank>;
   planned?: ManagedLocalModelPlan;
   qualificationBlocked?(targetId?: string): boolean;
+  /**
+   * True when the host is qualified for the pack but is short of available
+   * memory right now. Withholds a download offer; an installed or running
+   * pack is never flipped by it (the runtime applies it again at start).
+   */
+  availableMemoryShort?(targetId: string): boolean;
 }): DesktopManagedLocalModel {
   const entries =
     options.packs ??
@@ -119,6 +136,24 @@ export function managedLocalModelControl(options: {
     if (!found) throw new Error('Managed model selection changed.');
     return found;
   };
+  const offerGate = (
+    current: ManagedLocalInferenceAvailability,
+  ): ManagedLocalInferenceAvailability => {
+    if (!options.availableMemoryShort) return current;
+    if (!OFFER_STATES.has(current.readiness.state)) return current;
+    let short: boolean;
+    try {
+      short = options.availableMemoryShort(current.target.id);
+    } catch {
+      short = true;
+    }
+    return short
+      ? {
+          ...current,
+          readiness: { state: 'unavailable', reason: 'insufficient-memory' },
+        }
+      : current;
+  };
   const status = (targetId: string = defaultId) => {
     if (stopping)
       return Promise.reject(new Error('Managed model unavailable.'));
@@ -127,7 +162,7 @@ export function managedLocalModelControl(options: {
     if (!pending) {
       pending = options
         .bank()
-        .then((bank) => bank.status(targetId))
+        .then(async (bank) => offerGate(await bank.status(targetId)))
         .finally(() => {
           checking.delete(targetId);
         });
@@ -224,6 +259,17 @@ export function managedLocalModelControl(options: {
     async install(targetId, revision, licenseId) {
       const bank = await options.bank();
       requirePack(targetId, revision, licenseId);
+      if (!installs.has(targetId)) {
+        // The route already refuses a stale offer; this keeps the floor for
+        // any other caller of install.
+        const current = await status(targetId);
+        if (
+          current.readiness.state === 'unavailable' &&
+          current.readiness.reason === 'insufficient-memory'
+        )
+          return current;
+        requirePack(targetId, revision, licenseId);
+      }
       if (!installs.has(targetId)) {
         if (installs.size || [...reserved.keys()].some((id) => id !== targetId))
           throw new ManagedModelBusyError();
@@ -378,7 +424,11 @@ export function registerPackagedDesktopManagedLocalModel(
     planned: options.planned,
     qualificationBlocked: (targetId) => {
       const pack = packs.find((item) => item.pack.target.id === targetId)?.pack;
-      return qualifiedLlamaSettings(pack) === 'runtime-unavailable';
+      return qualifiedLlamaSettings(pack, 'host') === 'runtime-unavailable';
+    },
+    availableMemoryShort: (targetId) => {
+      const pack = packs.find((item) => item.pack.target.id === targetId)?.pack;
+      return !pack || llamaAvailableMemoryShort(pack);
     },
   });
   const control: DesktopManagedLocalModel = {

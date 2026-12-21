@@ -25,9 +25,12 @@ vi.mock('node:child_process', async (importOriginal) => ({
 
 const { LLAMA_DARWIN_ARM64_RELEASE, QWEN4_MODEL_PACK, QWEN35_MODEL_PACK } =
   await import('./pins.js');
-const { checkHost, QUALIFIED_HOSTS, qualifiedLlamaSettings } = await import(
-  './qualification.js'
-);
+const {
+  checkHost,
+  llamaAvailableMemoryShort,
+  QUALIFIED_HOSTS,
+  qualifiedLlamaSettings,
+} = await import('./qualification.js');
 
 const LLAMA = 'fac2b1567e5ad734819fb2d30287d7e64721255d';
 const PACK = 'e87f176479d0855a907a41277aca2f8ee7a09523';
@@ -148,4 +151,33 @@ it('refuses a different llama runtime or pack revision for the same host', () =>
       ),
     ).toBe('runtime-unavailable');
   }
+});
+
+it('checks the available-memory floor only in the start scope', () => {
+  host.free = 1;
+  expect(qualifiedLlamaSettings(QWEN35_MODEL_PACK, 'host')).toEqual(PROFILE);
+  expect(qualifiedLlamaSettings(QWEN35_MODEL_PACK, 'start')).toBe(
+    'insufficient-memory',
+  );
+  expect(qualifiedLlamaSettings(QWEN35_MODEL_PACK)).toBe('insufficient-memory');
+  expect(llamaAvailableMemoryShort(QWEN35_MODEL_PACK)).toBe(true);
+  host.free = 'unreadable';
+  expect(qualifiedLlamaSettings(QWEN35_MODEL_PACK, 'host')).toEqual(PROFILE);
+  expect(llamaAvailableMemoryShort(QWEN35_MODEL_PACK)).toBe(true);
+  host.free = FREE;
+  expect(llamaAvailableMemoryShort(QWEN35_MODEL_PACK)).toBe(false);
+  // The total-memory floor and the host key hold in both scopes.
+  host.total = TOTAL - 1;
+  expect(qualifiedLlamaSettings(QWEN35_MODEL_PACK, 'host')).toBe(
+    'insufficient-memory',
+  );
+  expect(llamaAvailableMemoryShort(QWEN35_MODEL_PACK)).toBe(false);
+  host.total = TOTAL;
+  host.model = 'Mac16,8';
+  host.free = 1;
+  expect(qualifiedLlamaSettings(QWEN35_MODEL_PACK, 'host')).toBe(
+    'runtime-unavailable',
+  );
+  // Not qualified at all is not a memory shortfall.
+  expect(llamaAvailableMemoryShort(QWEN35_MODEL_PACK)).toBe(false);
 });
