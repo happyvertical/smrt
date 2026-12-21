@@ -3,10 +3,10 @@
 `@happyvertical/smrt-desktop/local-llama` is opt-in in the trusted Node
 sidecar. It exports the curated two-shard `QWEN4_MODEL_PACK`, the Darwin
 arm64 `LLAMA_DARWIN_ARM64_RELEASE` pins, and `createManagedLlamaProvider`.
-Acquire the b13016 Darwin arm64 archive named by `LLAMA_DARWIN_ARM64_RELEASE`.
-Compare its byte length and SHA-256 with the committed pins before extracting
-it into a private directory. Pass the absolute directory containing
-`llama-server` and its release dylibs as `binaryDirectory`. Initialize the
+The packaged control fetches the b13016 Darwin arm64 archive named by
+`LLAMA_DARWIN_ARM64_RELEASE` on first install (below). Other hosts pass the
+absolute directory containing `llama-server` and its release dylibs as
+`binaryDirectory`. Initialize the
 app's data ownership before creating the bank under `SMRT_DATA_DIR`, and
 register the exact `QWEN4_MODEL_PACK`. From the bank's `checkRuntime`
 callback, call `checkManagedLlamaRuntime(binaryDirectory)` to check the
@@ -26,7 +26,42 @@ The installed product can register the shared managed model control from
 `registerPackagedDesktopManagedLocalModel` before importing the web host.
 Registration requires the reserved privileged wrapper signals and fixes the
 binary directory to `llama-runtime` under the selected profile. It performs no
-transfer, opens no model bank and starts no model. On an unprivileged browser
+transfer, opens no model bank and starts no model.
+
+### Runtime on first use
+
+A missing or unverified runtime does not withhold the offer on a supported
+platform: `checkManagedLlamaRuntime(..., { acquirable: true })` reports
+`runtime-missing`, and the bank's `prerequisite` fetches the runtime inside
+the owner's install, after the same licence acceptance and offer. The
+availability then carries `runtime` (label, licence `MIT` with the LICENSE
+link at the pinned commit, and download size), which the offer binds and the
+UI shows beside the model's licence and adds to the total. Progress reports
+phase `runtime` first, then `downloading`/`verifying`, with one byte count
+for both. Cancel, retry and the one-download slot are the install's own.
+
+`installLlamaRuntime` (`runtime-install.ts`) downloads through the host's
+verified adapter into `<SMRT_DATA_DIR>/llama-runtime.staging/download`,
+checks the exact length and archive SHA-256 itself, then reads the archive
+in-process with the bundler's tar reader: no shell and no external `tar`.
+Decompressed bytes (256 MiB) and members (4,096) are capped. Any absolute or
+`..` member refuses the archive. Pinned names are taken from the directory
+holding `llama-server`, as the qualification harness did with
+`--strip-components=1`. A symlink alias resolves only to a bare sibling name
+and a hardlink only into that directory; anything else, a device, or a
+duplicate pinned name refuses it. Unpinned members are never read. Each
+pinned file's bytes must match its SHA-256 before exactly those files are
+written as regular files (`llama-server` 0500, the rest 0400) into a
+private stage, read back through `verifyRuntimeFiles`, and renamed into
+`llama-runtime`. A damaged previous directory is moved aside first and
+restored if the rename fails. Every failure and cancellation removes the
+stage; the partial download is kept for the adapter to resume, except after
+an integrity failure. A second install for the same data root is refused.
+Failures map to `integrity-failure`, `transfer-failed` or, when the runtime
+still does not verify after install, `runtime-unavailable`; the pack and the
+owner's AI settings are untouched. An installed pack whose runtime later
+goes missing shows `not-installed` with reason `runtime-unavailable`, and
+its install fetches only the runtime. On an unprivileged browser
 sidecar the product can register informational planned model metadata with
 `registerDesktopManagedLocalModelPlan`. It supplies no management capability.
 
@@ -50,8 +85,8 @@ a runtime to it. The routes' top-level `availability`, `offer` and
 `blockedReason` still describe the owner's selected pack, else the first, with
 the original three blocked reasons. The privileged response also carries
 `availabilities[]`, one entry per pack: `availability` (target, license,
-`expectedBytes`, readiness with `progress.phase` of `downloading` or
-`verifying`), `selected`, its own `offer`, a specific `blockedReason`
+`expectedBytes`, an optional `runtime`, readiness with `progress.phase` of
+`runtime`, `downloading` or `verifying`), `selected`, its own `offer`, a specific `blockedReason`
 (`insufficient-memory`, `unsupported-platform`, `insufficient-disk`,
 `memory-unreadable`, `runtime-unavailable`, `unavailable`), `memory`/`disk`
 numbers and, on a supported platform, `fit` (below). `insufficient-memory`

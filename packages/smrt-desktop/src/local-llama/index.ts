@@ -30,26 +30,39 @@ export function createManagedLlamaProvider(
   return new LlamaRuntime(options);
 }
 
-/** Pre-download check for a ModelBank host's checkRuntime callback. */
+/**
+ * Pre-download check for a ModelBank host's checkRuntime callback. With
+ * `acquirable`, a supported host whose pack fits but whose runtime files are
+ * missing or fail verification reports `runtime-missing`, which a bank with
+ * a runtime `prerequisite` fetches during install; without it the same host
+ * reports `runtime-unavailable`.
+ */
 export async function checkManagedLlamaRuntime(
   binaryDirectory: string,
   selection: ManagedLlamaSelection = {},
+  options: { acquirable?: boolean } = {},
 ): Promise<
   | 'ready'
   | 'unsupported-backend'
   | 'insufficient-memory'
   | 'runtime-unavailable'
+  | 'runtime-missing'
 > {
+  let config: ReturnType<typeof configuredLlamaRuntime>;
   try {
-    const config = configuredLlamaRuntime(selection);
+    config = configuredLlamaRuntime(selection);
     // Static host check only: status and the bank's offer path must not flip
     // an installed model on a momentary memory reading. The available-memory
     // floor is applied when offering a download and when starting the model.
     const qualification = config.qualify('host');
     if (qualification === 'unsupported-platform') return 'unsupported-backend';
-    // Below a total-memory floor is a hardware fact, not a missing runtime.
+    // Too large for this machine's memory is a hardware fact.
     if (qualification === 'insufficient-memory') return 'insufficient-memory';
     if (typeof qualification === 'string') return 'runtime-unavailable';
+  } catch {
+    return 'runtime-unavailable';
+  }
+  try {
     await verifyRuntimeFiles(
       binaryDirectory,
       config.release,
@@ -57,7 +70,7 @@ export async function checkManagedLlamaRuntime(
     );
     return 'ready';
   } catch {
-    return 'runtime-unavailable';
+    return options.acquirable ? 'runtime-missing' : 'runtime-unavailable';
   }
 }
 
@@ -78,6 +91,7 @@ export function createOnDemandLlamaProvider(
     if (runtime === 'insufficient-memory' || runtime === 'unsupported-backend')
       return { state: 'incompatible', reason: runtime };
     if (runtime !== 'ready') {
+      // Includes `runtime-missing`: nothing runs until it is installed.
       return { state: 'unavailable', reason: 'runtime-unavailable' };
     }
     try {

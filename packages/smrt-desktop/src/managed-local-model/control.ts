@@ -10,11 +10,16 @@ import {
   LLAMA_MODEL_CATALOG,
   type OnDemandLlamaProvider,
 } from '../local-llama/index.js';
+import { LLAMA_DARWIN_ARM64_RELEASE } from '../local-llama/pins.js';
 import {
   type AvailableMemoryShortfall,
   llamaAvailableMemoryShortfall,
   llamaPackFit,
 } from '../local-llama/qualification.js';
+import {
+  installLlamaRuntime,
+  LLAMA_RUNTIME_DIRECTORY,
+} from '../local-llama/runtime-install.js';
 import {
   createModelBank,
   type ModelBank,
@@ -414,14 +419,37 @@ export function registerPackagedDesktopManagedLocalModel(
     return null;
   if (registry[slot])
     throw new Error('Managed model control is already registered.');
-  const binaryDirectory = join(dataRoot, 'llama-runtime');
+  const binaryDirectory = join(dataRoot, LLAMA_RUNTIME_DIRECTORY);
+  const release = LLAMA_DARWIN_ARM64_RELEASE;
   let opening: Promise<ModelBank> | undefined;
   const bank = () => {
     opening ??= createModelBank({
       dataRoot,
       catalog: LLAMA_MODEL_CATALOG,
+      // A missing runtime does not withhold the offer: the install fetches
+      // the pinned archive first, through the same verified adapter.
       checkRuntime: ({ target }) =>
-        checkManagedLlamaRuntime(binaryDirectory, { modelId: target.id }),
+        checkManagedLlamaRuntime(
+          binaryDirectory,
+          { modelId: target.id },
+          { acquirable: true },
+        ),
+      prerequisite: {
+        label: release.label,
+        license: release.license,
+        expectedBytes: release.bytes,
+        // The archive, then the pinned files staged beside the runtime.
+        requiredDiskBytes: release.bytes + release.maxExtractedBytes,
+        install: ({ signal, onProgress }) =>
+          installLlamaRuntime({
+            dataRoot,
+            pin: release,
+            downloadFile: options.downloadFile,
+            isDownloadIntegrityError: options.isDownloadIntegrityError,
+            signal,
+            onProgress,
+          }),
+      },
       downloadFile: options.downloadFile,
       isDownloadIntegrityError: options.isDownloadIntegrityError,
     }).catch((error: unknown) => {

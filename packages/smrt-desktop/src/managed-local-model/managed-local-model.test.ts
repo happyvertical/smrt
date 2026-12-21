@@ -74,6 +74,8 @@ async function fixture(
   options: {
     /** `false`: the runtime is missing or fails verification. */
     runtime?: boolean;
+    /** The runtime is missing until a prerequisite step fetches it. */
+    fetchRuntime?: { installed: boolean; step: () => Promise<void> };
     holdFirstTransfer?: boolean;
     memory?: { short: boolean };
   } = {},
@@ -102,7 +104,26 @@ async function fixture(
     dataRoot,
     catalog: { version: 1, packs: [pack] },
     checkRuntime: async () =>
-      options.runtime === false ? 'runtime-unavailable' : 'ready',
+      options.runtime === false
+        ? 'runtime-unavailable'
+        : options.fetchRuntime && !options.fetchRuntime.installed
+          ? 'runtime-missing'
+          : 'ready',
+    ...(options.fetchRuntime
+      ? {
+          prerequisite: {
+            label: 'Fixture runtime',
+            license: { id: 'MIT', notice: 'https://runtime.invalid/LICENSE' },
+            expectedBytes: 40,
+            requiredDiskBytes: 80,
+            install: async ({ onProgress }) => {
+              await options.fetchRuntime?.step();
+              onProgress({ bytesWritten: 40 });
+              if (options.fetchRuntime) options.fetchRuntime.installed = true;
+            },
+          },
+        }
+      : {}),
     downloadFile: download,
   });
   const provider = {
@@ -411,4 +432,36 @@ it('installs only after explicit acceptance, reports progress, cancels and retri
     }),
   ).rejects.toThrow('selection changed');
   expect(provider.complete).not.toHaveBeenCalled();
+});
+
+it('offers a pack with a missing runtime, binds the runtime licence and fetches it first', async () => {
+  const fetchRuntime = { installed: false, step: vi.fn(async () => {}) };
+  const { routes, readState, action, download, bank } = await fixture({
+    fetchRuntime,
+  });
+  const offered = await readState();
+  expect(offered.blockedReason).toBeUndefined();
+  expect(offered.availability?.runtime).toEqual({
+    label: 'Fixture runtime',
+    license: { id: 'MIT', notice: 'https://runtime.invalid/LICENSE' },
+    expectedBytes: 40,
+  });
+  expect(offered.offer).toBeTruthy();
+  // The runtime licence is part of what the offer binds: once the runtime is
+  // present the old offer is stale.
+  fetchRuntime.installed = true;
+  const response = await routes.POST(event(action('download', offered.offer)));
+  expect(response.status).toBe(409);
+  expect(await response.json()).toEqual({ code: 'stale_offer' });
+  fetchRuntime.installed = false;
+  const fresh = await readState();
+  expect(
+    (await routes.POST(event(action('download', fresh.offer)))).status,
+  ).toBe(200);
+  await vi.waitFor(async () =>
+    expect((await bank.status(pack.target.id)).readiness.state).toBe('ready'),
+  );
+  expect(fetchRuntime.step).toHaveBeenCalledOnce();
+  expect(download).toHaveBeenCalledOnce();
+  expect((await readState()).availability).not.toHaveProperty('runtime');
 });

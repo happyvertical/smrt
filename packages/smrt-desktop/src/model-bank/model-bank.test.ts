@@ -7,6 +7,7 @@ import {
   createModelBank,
   type ModelBankDownload,
   type ModelBankOptions,
+  ModelBankPrerequisiteError,
   type ModelPackManifest,
 } from './index.js';
 
@@ -536,4 +537,201 @@ describe('curated model bank', () => {
       expect(await readFile(external)).toEqual(first);
     },
   );
+});
+
+describe('runtime prerequisite', () => {
+  const runtimeLicense = { id: 'MIT', notice: 'Runtime notice.' };
+  /** A runtime that is missing until its prerequisite step succeeds. */
+  function runtimeFixture(
+    install: (input: {
+      signal: AbortSignal;
+      onProgress(progress: { bytesWritten: number }): void;
+    }) => Promise<void> = async ({ onProgress }) =>
+      onProgress({ bytesWritten: 50 }),
+  ) {
+    const state = { installed: false };
+    const step = vi.fn(async (input: Parameters<typeof install>[0]) => {
+      await install(input);
+      state.installed = true;
+    });
+    const options = {
+      checkRuntime: async () =>
+        state.installed ? ('ready' as const) : ('runtime-missing' as const),
+      prerequisite: {
+        label: 'Fixture runtime',
+        license: runtimeLicense,
+        expectedBytes: 50,
+        requiredDiskBytes: 100,
+        install: step,
+      },
+    } satisfies Partial<ModelBankOptions>;
+    return { state, step, options };
+  }
+  const packBytes = first.length + second.length;
+
+  it('offers a pack whose runtime is missing, with the runtime licence and size', async () => {
+    const { options } = runtimeFixture();
+    const { bank } = await fixture(options);
+    const status = await bank.status(targetId);
+    expect(status.readiness.state).toBe('license-required');
+    expect(status.runtime).toEqual({
+      label: 'Fixture runtime',
+      license: runtimeLicense,
+      expectedBytes: 50,
+    });
+    expect((await bank.disclose(targetId)).disk.requiredBytes).toBe(
+      packBytes + 100,
+    );
+    // Without a prerequisite the same report blocks as before.
+    const { bank: plain } = await fixture({
+      checkRuntime: async () => 'runtime-missing',
+    });
+    expect((await plain.status(targetId)).readiness).toEqual({
+      state: 'unavailable',
+      reason: 'runtime-unavailable',
+    });
+  });
+
+  it('fetches the runtime as its own first phase, then the pack', async () => {
+    const phases: unknown[] = [];
+    let bank: Awaited<ReturnType<typeof createModelBank>>;
+    const { options, step } = runtimeFixture(async ({ onProgress }) => {
+      onProgress({ bytesWritten: 20 });
+      phases.push((await bank.status(targetId)).readiness.progress);
+      onProgress({ bytesWritten: 50 });
+    });
+    const downloadFile = vi.fn(async (input: ModelBankDownload) => {
+      phases.push((await bank.status(targetId)).readiness.progress);
+      const contents = sources.get(input.destination) as Buffer;
+      await writeFile(join(input.storageRoot, input.destination), contents);
+    });
+    ({ bank } = await fixture({ ...options, downloadFile }));
+    await bank.acknowledgeLicense(targetId, revision);
+    expect((await bank.install(targetId)).readiness.state).toBe('ready');
+    expect(step).toHaveBeenCalledOnce();
+    expect(phases[0]).toEqual({
+      phase: 'runtime',
+      bytesWritten: 20,
+      expectedBytes: packBytes + 50,
+    });
+    expect(phases[1]).toEqual({
+      phase: 'downloading',
+      bytesWritten: 50,
+      expectedBytes: packBytes + 50,
+    });
+    const status = await bank.status(targetId);
+    expect(status.readiness).toEqual({ state: 'ready' });
+    expect(status).not.toHaveProperty('runtime');
+  });
+
+  it('does nothing for a runtime that is already installed', async () => {
+    const { options, state, step } = runtimeFixture();
+    state.installed = true;
+    const { bank } = await fixture(options);
+    expect(await bank.status(targetId)).not.toHaveProperty('runtime');
+    await bank.acknowledgeLicense(targetId, revision);
+    expect((await bank.install(targetId)).readiness.state).toBe('ready');
+    expect(step).not.toHaveBeenCalled();
+  });
+
+  it('fetches only the runtime for an installed pack whose runtime went missing', async () => {
+    const { options, state, step } = runtimeFixture();
+    const downloadFile = vi.fn(async (input: ModelBankDownload) => {
+      const contents = sources.get(input.destination) as Buffer;
+      await writeFile(join(input.storageRoot, input.destination), contents);
+    });
+    state.installed = true;
+    const { bank } = await fixture({ ...options, downloadFile });
+    await bank.acknowledgeLicense(targetId, revision);
+    await bank.install(targetId);
+    expect(downloadFile).toHaveBeenCalledTimes(2);
+    state.installed = false;
+    expect((await bank.status(targetId)).readiness).toEqual({
+      state: 'not-installed',
+      reason: 'runtime-unavailable',
+    });
+    expect(await bank.resolveInstalled(targetId)).toBeNull();
+    expect((await bank.install(targetId)).readiness.state).toBe('ready');
+    expect(step).toHaveBeenCalledOnce();
+    expect(downloadFile).toHaveBeenCalledTimes(2);
+  });
+
+  it('cancels during the runtime phase and retries from the offer', async () => {
+    const entered = Promise.withResolvers<void>();
+    let hold = true;
+    const { options } = runtimeFixture(async ({ signal }) => {
+      if (!hold) return;
+      hold = false;
+      entered.resolve();
+      await new Promise<never>((_resolve, reject) =>
+        signal.addEventListener('abort', () => reject(signal.reason), {
+          once: true,
+        }),
+      );
+    });
+    const downloadFile = vi.fn();
+    const { bank } = await fixture({ ...options, downloadFile });
+    await bank.acknowledgeLicense(targetId, revision);
+    const pending = bank.install(targetId);
+    await entered.promise;
+    expect((await bank.status(targetId)).readiness.progress?.phase).toBe(
+      'runtime',
+    );
+    expect(await bank.cancel(targetId)).toBe(true);
+    expect((await pending).readiness).toEqual({ state: 'cancelled' });
+    const cancelled = await bank.status(targetId);
+    expect(cancelled.readiness).toEqual({ state: 'cancelled' });
+    expect(cancelled.runtime?.expectedBytes).toBe(50);
+    expect(downloadFile).not.toHaveBeenCalled();
+    expect(await bank.resolveInstalled(targetId)).toBeNull();
+  });
+
+  it.each([
+    ['integrity-failure', 'integrity-failure'],
+    ['transfer-failed', 'transfer-failed'],
+    ['runtime-unavailable', 'runtime-unavailable'],
+    [undefined, 'runtime-unavailable'],
+  ] as const)('reports a %s runtime step as failed (%s), leaving the pack alone', async (thrown, reason) => {
+    const { options } = runtimeFixture(async () => {
+      throw thrown ? new ModelBankPrerequisiteError(thrown) : new Error('x');
+    });
+    const downloadFile = vi.fn();
+    const { bank } = await fixture({ ...options, downloadFile });
+    await bank.acknowledgeLicense(targetId, revision);
+    expect((await bank.install(targetId)).readiness).toEqual({
+      state: 'failed',
+      reason,
+    });
+    expect(downloadFile).not.toHaveBeenCalled();
+    expect((await bank.status(targetId)).readiness.state).toBe('failed');
+  });
+
+  it('fails as runtime-unavailable when the runtime still does not verify', async () => {
+    const { options } = runtimeFixture();
+    const { bank } = await fixture({
+      ...options,
+      checkRuntime: async () => 'runtime-missing',
+    });
+    await bank.acknowledgeLicense(targetId, revision);
+    expect((await bank.install(targetId)).readiness).toEqual({
+      state: 'failed',
+      reason: 'runtime-unavailable',
+    });
+  });
+
+  it('requires disk for the runtime as well as the pack', async () => {
+    const { options, step } = runtimeFixture();
+    const { bank } = await fixture({
+      ...options,
+      availableBytes: async () => BigInt(packBytes + 99),
+    });
+    await bank.acknowledgeLicense(targetId, revision);
+    expect((await bank.status(targetId)).readiness.state).toBe(
+      'insufficient-disk',
+    );
+    expect((await bank.install(targetId)).readiness.state).toBe(
+      'insufficient-disk',
+    );
+    expect(step).not.toHaveBeenCalled();
+  });
 });

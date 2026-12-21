@@ -39,8 +39,12 @@ export interface LocalInferenceReadiness {
   progress?: {
     bytesWritten: number;
     expectedBytes: number;
-    /** Distinguishes transfer from the integrity check that follows it. */
-    phase?: 'downloading' | 'verifying';
+    /**
+     * `runtime` fetches and verifies the inference runtime before the
+     * model; `downloading` and `verifying` are the model's own transfer and
+     * integrity check. Byte counts cover the runtime and the model together.
+     */
+    phase?: 'runtime' | 'downloading' | 'verifying';
   };
 }
 
@@ -69,6 +73,16 @@ export interface ManagedLocalInferenceAvailability
   extends LocalInferenceAvailability {
   model: {
     revision: string;
+    license: { id: string; notice: string };
+    expectedBytes: number;
+  };
+  /**
+   * Present while the inference runtime is missing and the install will
+   * fetch it first: its own licence, shown and accepted with the model's,
+   * and its download size, which the total includes.
+   */
+  runtime?: {
+    label: string;
     license: { id: string; notice: string };
     expectedBytes: number;
   };

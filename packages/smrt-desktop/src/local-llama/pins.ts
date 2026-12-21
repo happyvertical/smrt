@@ -72,6 +72,17 @@ export const LLAMA_DARWIN_ARM64_RELEASE = deepFreeze({
   bytes: 17_088_263,
   sha256: '72cba52eea8609a22963531291d621fe136d505eeef8309a544bad8703255a2d',
   executable: 'llama-server',
+  // The repository recorded no licence for the runtime before this pin; MIT
+  // per the LICENSE file at the pinned source commit (not re-checked offline).
+  label: 'llama.cpp b13016',
+  license: {
+    id: 'MIT',
+    notice:
+      'https://github.com/ggml-org/llama.cpp/blob/fac2b1567e5ad734819fb2d30287d7e64721255d/LICENSE',
+  },
+  // Extraction caps for the archive (ESTIMATES with generous headroom).
+  maxExtractedBytes: 256 * 1024 ** 2,
+  maxEntries: 4096,
   // Use the loader names from the Mach-O dependency table. Official aliases
   // resolve inside the release directory and are copied as regular files.
   files: {

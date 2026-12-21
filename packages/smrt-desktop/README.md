@@ -1469,8 +1469,14 @@ integrity failures, pass `isDownloadIntegrityError` and check for
 `VerifiedDownloadError` with its `digest-mismatch` or `size-mismatch` code.
 `checkRuntime` reports whether the host can run the pack's backend: `ready`,
 `unsupported-backend`, `insufficient-memory` (below a memory floor the backend
-requires; the bank reports it as `incompatible`) or `runtime-unavailable`. The
-bank also checks platform, installed memory and available disk space.
+requires; the bank reports it as `incompatible`), `runtime-unavailable`, or
+`runtime-missing`. With a `prerequisite` (label, licence, download size,
+required disk and an `install` step), `runtime-missing` keeps the offer and
+the install runs the step first as progress phase `runtime`; the status
+carries `runtime` so its licence and size are shown with the pack's. A step
+names its failure with `ModelBankPrerequisiteError`. Without one,
+`runtime-missing` is `runtime-unavailable`. The bank also checks platform,
+installed memory and available disk space, including the step's disk.
 
 Use the existing local owner context for any interface that invokes the bank.
 The browser-safe `@happyvertical/smrt-desktop/local-inference` entry defines

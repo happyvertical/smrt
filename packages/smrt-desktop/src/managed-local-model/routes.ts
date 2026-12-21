@@ -97,9 +97,16 @@ function ownerKey(binding: OwnerBinding) {
 
 function catalogKey(availability: ManagedLocalInferenceAvailability) {
   // Progress moves between polls. The eligible state and all disclosed pack
-  // metadata, including the exact notice, must still match the owner's offer.
-  const { target, model, readiness } = availability;
-  return JSON.stringify([target, model, readiness.state, readiness.reason]);
+  // metadata, including the exact notices of the model and of a runtime the
+  // install will fetch, must still match the owner's offer.
+  const { target, model, runtime, readiness } = availability;
+  return JSON.stringify([
+    target,
+    model,
+    runtime ?? null,
+    readiness.state,
+    readiness.reason,
+  ]);
 }
 
 function availableAction(
