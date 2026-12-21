@@ -1,4 +1,5 @@
 import { error, fail, redirect } from '@sveltejs/kit';
+import { byUrgencyThenAge, externalHost } from '#lib/waiting.js';
 import { host } from '#lib/server/smrt.js';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -24,6 +25,7 @@ function shape(question: Awaited<ReturnType<typeof host.waiting.list>>['items'][
     brief: waiting?.brief ?? '',
     recommendation: waiting?.recommendation ?? '',
     link: waiting?.link ?? '',
+    linkHost: externalHost(waiting?.link ?? ''),
     spend: waiting?.spend ?? null,
     raisedBy: {
       kind: root?.startsWith('assistant:') ? ('assistant' as const) : root?.startsWith('client:') ? ('client' as const) : ('other' as const),
@@ -62,7 +64,7 @@ export const load: PageServerLoad = async (event) => {
       host.waiting.list(event, { status: 'dismissed', limit: 50 }),
     ]);
     return {
-      items: waiting.items.map(shape),
+      items: waiting.items.map(shape).sort(byUrgencyThenAge),
       resolved: [...answered.items, ...dismissed.items]
         .map(shape)
         .sort((a, b) => String(b.answeredAt ?? '').localeCompare(String(a.answeredAt ?? '')))

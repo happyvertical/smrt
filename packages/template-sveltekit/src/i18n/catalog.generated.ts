@@ -268,6 +268,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Choose an option or write an answer first.',
     },
     {
+      key: 'cookbook.waiting.link_host',
+      locale: 'en',
+      template: '({host})',
+    },
+    {
       key: 'cookbook.waiting.list_label',
       locale: 'en',
       template: 'Decisions waiting on you',
@@ -295,7 +300,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'cookbook.waiting.raised_by_task',
       locale: 'en',
-      template: 'Raised by the assistant · {task}',
+      template: 'Raised by the assistant · task named by the requester: {task}',
     },
     {
       key: 'cookbook.waiting.raised_on',

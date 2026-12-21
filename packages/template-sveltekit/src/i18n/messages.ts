@@ -132,7 +132,8 @@ export const M = defineMessages({
   'cookbook.waiting.urgency_normal': 'Normal',
   'cookbook.waiting.urgency_low': 'Low',
   'cookbook.waiting.raised_by_assistant': 'Raised by the assistant',
-  'cookbook.waiting.raised_by_task': 'Raised by the assistant · {task}',
+  'cookbook.waiting.raised_by_task':
+    'Raised by the assistant · task named by the requester: {task}',
   'cookbook.waiting.raised_by_client': 'Raised by {name}',
   'cookbook.waiting.raised_on': '{date}',
   'cookbook.waiting.recommendation': 'Recommendation',
@@ -141,6 +142,7 @@ export const M = defineMessages({
   'cookbook.waiting.spend_recurring': '{amount} recurring',
   'cookbook.waiting.unblocks': 'Unblocks',
   'cookbook.waiting.open_link': 'Open the related record',
+  'cookbook.waiting.link_host': '({host})',
   'cookbook.waiting.choose': 'Your answer',
   'cookbook.waiting.recommended': 'Recommended',
   'cookbook.waiting.write': 'Write your answer',

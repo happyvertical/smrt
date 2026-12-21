@@ -9493,6 +9493,14 @@
     },
     {
       "package": "template-sveltekit",
+      "key": "cookbook.waiting.link_host",
+      "en": "({host})",
+      "es": "({host})",
+      "classification": "locale-neutral",
+      "rationale": "The host shown beside an external link on the waiting-on-you queue is the host placeholder in parentheses alone. The host is a domain name that is the same in every language, so the template has no authored English words to translate and Spanish reads the same."
+    },
+    {
+      "package": "template-sveltekit",
       "key": "cookbook.waiting.raised_on",
       "en": "{date}",
       "es": "{date}",

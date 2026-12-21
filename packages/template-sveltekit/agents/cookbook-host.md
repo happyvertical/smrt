@@ -917,8 +917,11 @@ of the `CookbookAttentionData` union and an `href` to the page that resolves it.
 
 `/approvals` decides through `POST /api/assistant/approvals/:id/decide` with
 `{ approve, expectedRevision }`; `approvalRevision` is a digest of the record,
-checked in the host's assistant handler only when supplied (the dock and
-Settings cards omit it). MCP gets `attention_summary` (kind and count) only;
+checked in the host's assistant handler. The owner's own same-origin session
+must send it (`400 revision_required` when absent, `409 stale_revision` when
+changed); the approvals the route lists carry it as `revision`, and the
+assistant dock card, Settings cards and `/approvals` send it back. Other
+callers reach the route's own refusals unchanged. MCP gets `attention_summary` (kind and count) only;
 see `agents/ui-api-mcp-parity.md`. No schema is added: the sources read the
 approval store and `_smrt_cookbook_workbook_imports`.
 
@@ -950,9 +953,18 @@ table (`cookbookWaiting.boot.integration.test.ts`).
   conflict, nothing changes) and a request key derived from it (a repeat is a
   replay with no second event).
 
+A raiser is one conversation or one credential, never a shared label: the
+assistant's actor root is `assistant:<threadId>` (the chat turn's server-set
+thread id, or the bound CLI turn's thread) and an MCP caller's is
+`client:<label>#<tokenId>`. A caller with neither id (an MCP session with no
+token, a turn with no thread) can raise but its `list` and `read` fail closed.
+`raise` checks its arguments against `RAISE_INPUT_SCHEMA` and refuses a raiser's
+26th open item. The owner page reads pending and resolved items separately so
+resolved ones never push a waiting one off the page.
+
 What the assistant sees: `raise` returns id, revision and status; `list` and
-`read` return id, status and urgency, and only for items that assistant (or MCP
-client) raised. Question text, brief, recommendation, link and spend are never
+`read` return id, status and urgency, and only for items that conversation (or
+token) raised. Question text, brief, recommendation, link and spend are never
 returned to a tool. The one deliberate exception is the owner's answer: once
 decided, `waiting_read(id)` returns the chosen option and answer to the raiser,
 so blocked work can continue on its next turn. Nothing is done on the owner's

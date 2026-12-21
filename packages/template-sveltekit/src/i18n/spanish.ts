@@ -136,7 +136,8 @@ export const spanishMessages = {
   'cookbook.waiting.urgency_normal': 'Normal',
   'cookbook.waiting.urgency_low': 'Baja',
   'cookbook.waiting.raised_by_assistant': 'Planteado por el asistente',
-  'cookbook.waiting.raised_by_task': 'Planteado por el asistente · {task}',
+  'cookbook.waiting.raised_by_task':
+    'Planteado por el asistente · tarea indicada por quien lo planteó: {task}',
   'cookbook.waiting.raised_by_client': 'Planteado por {name}',
   'cookbook.waiting.raised_on': '{date}',
   'cookbook.waiting.recommendation': 'Recomendación',
@@ -145,6 +146,7 @@ export const spanishMessages = {
   'cookbook.waiting.spend_recurring': '{amount} recurrente',
   'cookbook.waiting.unblocks': 'Permite avanzar con',
   'cookbook.waiting.open_link': 'Abrir el registro relacionado',
+  'cookbook.waiting.link_host': '({host})',
   'cookbook.waiting.choose': 'Tu respuesta',
   'cookbook.waiting.recommended': 'Recomendada',
   'cookbook.waiting.write': 'Escribe tu respuesta',

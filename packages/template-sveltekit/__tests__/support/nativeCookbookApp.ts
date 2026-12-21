@@ -130,7 +130,15 @@ export async function compileFixture(
 export async function application(
   root: string,
   data: Fixture,
-  options: { configuredAssistant?: boolean; chatgpt?: ChatGPTPlanConnection } = {},
+  options: {
+    configuredAssistant?: boolean;
+    chatgpt?: ChatGPTPlanConnection;
+    /**
+     * Models a build does not know about, read on every open: an older build
+     * booting a profile written by a newer one.
+     */
+    unknownModels?: () => readonly string[];
+  } = {},
 ) {
   const { sourceRoot, packageName, activationManifest, activationLoaders } =
     data;
@@ -147,21 +155,32 @@ export async function application(
       return surfaces.bindingSettings(tenantId, recipeId, bindingId, tx);
     },
   );
-  const lazyActivation = {
-    manifest: activationManifest,
-    loaders: activationLoaders,
-    alwaysOn: [
-      ...Object.keys(activationManifest.models).filter((id) =>
-        /^@happyvertical\/smrt-(users|profiles|tenancy|chat|approvals|preferences|inference|secrets|jobs|languages):/.test(
-          id,
+  const lazyActivation = () => {
+    const unknown = new Set(options.unknownModels?.() ?? []);
+    const manifest = {
+      ...activationManifest,
+      models: Object.fromEntries(
+        Object.entries(activationManifest.models).filter(
+          ([id]) => !unknown.has(id),
         ),
       ),
-      ...data.nativeStorageModels,
-    ],
+    };
+    return {
+      manifest,
+      loaders: activationLoaders,
+      alwaysOn: [
+        ...Object.keys(manifest.models).filter((id) =>
+          /^@happyvertical\/smrt-(users|profiles|tenancy|chat|approvals|preferences|inference|secrets|jobs|languages):/.test(
+            id,
+          ),
+        ),
+        ...data.nativeStorageModels,
+      ],
+    };
   };
   async function open() {
     host = createCookbookApplication({
-      lazyActivation: { ...lazyActivation, scope: randomUUID() },
+      lazyActivation: { ...lazyActivation(), scope: randomUUID() },
       runtimeOptions: {
         appId,
         sourceRoot,

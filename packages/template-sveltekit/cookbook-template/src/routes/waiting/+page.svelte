@@ -123,6 +123,7 @@
                 <a href={item.link}>{t(M['cookbook.waiting.open_link'])}</a>
               {:else}
                 <a href={item.link} rel="noopener noreferrer" target="_blank">{t(M['cookbook.waiting.open_link'])}</a>
+                {#if item.linkHost}<span class="cookbook-waiting__muted" data-testid="waiting-link-host">{t(M['cookbook.waiting.link_host'], { host: item.linkHost })}</span>{/if}
               {/if}
             </p>
           {/if}

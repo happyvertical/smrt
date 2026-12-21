@@ -48,6 +48,7 @@ const item = (over: Record<string, unknown> = {}) => ({
   brief: 'Two quotes.',
   recommendation: 'Use Northfield.',
   link: '/m/customers',
+  linkHost: '',
   spend: { amountMinor: 18650, currency: 'CAD', recurring: false, unblocks: 'The Friday bake' },
   raisedBy: { kind: 'assistant', name: '', task: 'Weekly reorder' },
   askedAt: '2026-12-20T10:00:00.000Z',
@@ -80,7 +81,9 @@ it('shows the question, brief, labelled recommendation, spend, link and the revi
   expect(first.querySelector('[data-testid="waiting-spend"]')?.textContent).toContain('one time');
   expect(first.querySelector('[data-testid="waiting-spend"]')?.textContent).toContain('The Friday bake');
   expect(first.querySelector('a')?.getAttribute('href')).toBe('/m/customers');
-  expect(first.textContent).toContain('Raised by the assistant · Weekly reorder');
+  // The task is the requester's own wording, labelled as such, never as verified.
+  expect(first.textContent).toContain('Raised by the assistant · task named by the requester: Weekly reorder');
+  expect(first.querySelector('[data-testid="waiting-link-host"]')).toBeNull();
   expect(first.textContent).toContain('Recommended');
   expect(first.querySelector<HTMLInputElement>('input[name="revision"]')?.value).toBe('3');
   expect(first.querySelector<HTMLInputElement>('input[name="id"]')?.value).toBe('q1');
@@ -94,10 +97,11 @@ it('shows the question, brief, labelled recommendation, spend, link and the revi
   expect([...target.querySelectorAll('[data-testid="waiting-item"]')].map((n) => n.getAttribute('data-urgency'))).toEqual(['urgent', 'low']);
 });
 
-it('an external link opens safely; the answer form posts to the answer action', async () => {
-  await render({ items: [item({ link: 'https://example.com/x' })], resolved: [], unavailable: false });
+it('an external link opens safely and shows the host it goes to; the answer form posts to the answer action', async () => {
+  await render({ items: [item({ link: 'https://example.com/x', linkHost: 'example.com' })], resolved: [], unavailable: false });
   const a = target.querySelector('[data-question-id="q1"] a')!;
   expect(a.getAttribute('rel')).toBe('noopener noreferrer');
+  expect(text('[data-question-id="q1"] [data-testid="waiting-link-host"]')).toBe('(example.com)');
   expect(target.querySelector('form')?.getAttribute('action')).toBe('?/answer');
   expect(target.querySelector('button[formaction="?/dismiss"]')).not.toBeNull();
 });
@@ -115,6 +119,11 @@ it('after an answer: the item is gone, the outcome is announced, and it is in "r
 it('a stale answer is explained on its own item', async () => {
   await render({ items: [item()], resolved: [], unavailable: false }, { code: 'stale', id: 'q1' });
   expect(text('[data-question-id="q1"] [role="alert"]')).toContain('already decided');
+});
+
+it('labels the task as the requester’s own in Spanish too', async () => {
+  await render({ items: [item()], resolved: [], unavailable: false }, undefined, 'es');
+  expect(text('[data-question-id="q1"]')).toContain('tarea indicada por quien lo planteó: Weekly reorder');
 });
 
 it('renders in Spanish', async () => {
