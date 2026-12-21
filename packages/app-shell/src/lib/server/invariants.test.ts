@@ -1147,18 +1147,46 @@ describe('approval gate invariants', () => {
     // (agents/ui-api-mcp-parity.md): they need the same-origin REST POST and
     // its one-time offer. Only these files may name the mutating control.
     const mutating =
-      /\b(?:acknowledgeLicense|install|activate|cancel)\s*\(|\bbinding\.select\b|\.select\(\s*targetId/;
+      /\b(?:acknowledgeLicense|install|activate|cancel)\s*\(|\bbinding\.select\b|\.select\(\s*targetId|\[\s*['"`](?:install|activate|cancel|acknowledgeLicense|select)['"`]\s*\]/;
+    // The REST route is the one place the owner's one-time offer is checked;
+    // the wrapper only builds its owner binding (select) and holds no offer.
     const allowed = new Set([
       'routes/api/connect-ai/managed-local-model/+server.ts',
+      'lib/server/managed-local-model.ts',
     ]);
     const code = (text: string) =>
       text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+    // Derived, not listed: every server file that imports the desktop control
+    // or the wrapper around it is checked, so a new importer cannot slip by.
+    const importsControl = (t: string) =>
+      /from\s+['"](?:@happyvertical\/smrt-desktop\/managed-local-model|(?:\.{1,2}\/)+(?:lib\/server\/)?managed-local-model(?:\.[jt]s)?|#lib\/server\/managed-local-model(?:\.[jt]s)?)['"]/.test(
+        t,
+      );
+    const importers = files.filter(
+      ([f, raw]) =>
+        f.startsWith('lib/server/') &&
+        !allowed.has(f) &&
+        importsControl(code(raw)),
+    );
+    // The check must keep seeing the files it exists to guard.
+    for (const guarded of [
+      'lib/server/managed-model-tools.ts',
+      'lib/server/assistant/config.ts',
+    ])
+      expect(
+        importers.map(([f]) => f),
+        guarded,
+      ).toContain(guarded);
+    for (const [f, raw] of importers) {
+      const t = code(raw);
+      expect(t.match(/\backnowledgeLicense\b/), f).toBeNull();
+      expect(t, f).not.toMatch(mutating);
+    }
     for (const [f, raw] of files) {
       const t = code(raw);
       if (!/managed/i.test(t) || allowed.has(f)) continue;
       expect(t.match(/\backnowledgeLicense\b/), f).toBeNull();
       if (
-        f === 'lib/server/managed-model-tools.ts' ||
         f === 'lib/server/catalog.ts' ||
         f === 'lib/server/engine-tools.ts' ||
         f === 'lib/server/mcp-server.ts' ||
