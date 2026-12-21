@@ -6,14 +6,15 @@ import type {
 import {
   checkManagedLlamaRuntime,
   createOnDemandLlamaProvider,
+  LLAMA_MODEL_CATALOG,
   type OnDemandLlamaProvider,
-  QWEN4_MODEL_PACK,
 } from '../local-llama/index.js';
 import { qualifiedLlamaSettings } from '../local-llama/qualification.js';
 import {
   createModelBank,
   type ModelBank,
   type ModelBankOptions,
+  type ModelPackDisclosure,
   type ModelPackManifest,
 } from '../model-bank/index.js';
 
@@ -22,10 +23,29 @@ export interface ManagedLocalModelPlan {
   expectedBytes: number;
 }
 
+/** One pack's bank view plus the hardware numbers disclosed beside it. */
+export interface ManagedLocalModelPackStatus {
+  availability: ManagedLocalInferenceAvailability;
+  disclosure: ModelPackDisclosure;
+}
+
+/** A second download was requested while another pack is transferring. */
+export class ManagedModelBusyError extends Error {
+  readonly code = 'download_in_progress';
+  constructor() {
+    super('Another managed model is already downloading.');
+  }
+}
+
 export interface DesktopManagedLocalModel {
   readonly planned?: ManagedLocalModelPlan;
-  qualificationBlocked?(): boolean;
-  status(): Promise<ManagedLocalInferenceAvailability>;
+  qualificationBlocked?(targetId?: string): boolean;
+  /** Without a target, the default (first) pack. */
+  status(targetId?: string): Promise<ManagedLocalInferenceAvailability>;
+  /** Every curated pack. Absent on single-pack controls. */
+  list?(): Promise<ManagedLocalModelPackStatus[]>;
+  /** The pack currently transferring, if any. At most one at a time. */
+  activeDownload?(): string | undefined;
   acknowledgeLicense(
     targetId: string,
     revision: string,
@@ -48,65 +68,125 @@ export interface DesktopManagedLocalModel {
   stop(): Promise<void>;
 }
 
+export interface ManagedLocalModelPackBinding {
+  pack: ModelPackManifest;
+  provider: OnDemandLlamaProvider;
+}
+
 /** Internal composition seam for the packaged bank and disposable transport fixtures. */
 export function managedLocalModelControl(options: {
-  pack: ModelPackManifest;
+  /** Single-pack form. Equivalent to `packs: [{ pack, provider }]`. */
+  pack?: ModelPackManifest;
+  provider?: OnDemandLlamaProvider;
+  /** Every curated pack with its own runtime. The first is the default. */
+  packs?: readonly ManagedLocalModelPackBinding[];
   bank(): Promise<ModelBank>;
-  provider: OnDemandLlamaProvider;
   planned?: ManagedLocalModelPlan;
-  qualificationBlocked?(): boolean;
+  qualificationBlocked?(targetId?: string): boolean;
 }): DesktopManagedLocalModel {
-  const { pack, provider } = options;
-  let checking: Promise<ManagedLocalInferenceAvailability> | undefined;
-  let installing: Promise<ManagedLocalInferenceAvailability> | undefined;
+  const entries =
+    options.packs ??
+    (options.pack && options.provider
+      ? [{ pack: options.pack, provider: options.provider }]
+      : []);
+  if (!entries.length) throw new Error('No managed model packs.');
+  const bindings = new Map(
+    entries.map((entry) => [entry.pack.target.id, entry]),
+  );
+  const defaultId = entries[0].pack.target.id;
+  const checking = new Map<
+    string,
+    Promise<ManagedLocalInferenceAvailability>
+  >();
+  // At most one transfer at a time; keyed by the pack that owns it.
+  const installs = new Map<string, Promise<unknown>>();
+  const bound = new Map<string, LocalTextProvider>();
+  let running: string | undefined;
   let stopping: Promise<void> | undefined;
-  const status = () => {
+  const entry = (targetId: string) => {
+    const found = bindings.get(targetId);
+    if (!found) throw new Error('Managed model selection changed.');
+    return found;
+  };
+  const status = (targetId: string = defaultId) => {
     if (stopping)
       return Promise.reject(new Error('Managed model unavailable.'));
-    checking ??= options
-      .bank()
-      .then((bank) => bank.status(pack.target.id))
-      .finally(() => {
-        checking = undefined;
-      });
-    return checking;
+    entry(targetId);
+    let pending = checking.get(targetId);
+    if (!pending) {
+      pending = options
+        .bank()
+        .then((bank) => bank.status(targetId))
+        .finally(() => {
+          checking.delete(targetId);
+        });
+      checking.set(targetId, pending);
+    }
+    return pending;
   };
   const requirePack = (
     targetId: string,
     revision: string,
     licenseId?: string,
   ) => {
+    const { pack } = entry(targetId);
     if (
       stopping ||
-      targetId !== pack.target.id ||
       revision !== pack.revision ||
       (licenseId !== undefined && licenseId !== pack.license.id)
     ) {
       throw new Error('Managed model selection changed.');
     }
+    return pack;
+  };
+  // One model allocation per sidecar: leaving a pack stops its worker.
+  const claim = async (targetId: string) => {
+    const prior = running;
+    running = targetId;
+    if (prior && prior !== targetId) await entry(prior).provider.stop();
   };
   const activate = async (targetId: string, revision: string) => {
     requirePack(targetId, revision);
-    const current = await status();
+    const current = await status(targetId);
     if (current.readiness.state !== 'ready') return current;
-    const runtime = await provider.status();
+    const runtime = await entry(targetId).provider.status();
     requirePack(targetId, revision);
     return runtime.readiness.state === 'ready'
       ? current
       : { ...current, readiness: runtime.readiness };
   };
-  const boundProvider: LocalTextProvider = {
-    target: provider.target,
-    status: () => provider.status(),
-    async complete(input) {
-      requirePack(pack.target.id, pack.revision);
-      return provider.complete(input);
-    },
+  const boundProvider = (targetId: string): LocalTextProvider => {
+    let provider = bound.get(targetId);
+    if (!provider) {
+      const { pack, provider: runtime } = entry(targetId);
+      provider = {
+        target: runtime.target,
+        status: () => runtime.status(),
+        async complete(input) {
+          requirePack(targetId, pack.revision);
+          await claim(targetId);
+          requirePack(targetId, pack.revision);
+          return runtime.complete(input);
+        },
+      };
+      bound.set(targetId, provider);
+    }
+    return provider;
   };
   return {
     planned: options.planned,
     qualificationBlocked: options.qualificationBlocked,
     status,
+    async list() {
+      const bank = await options.bank();
+      return Promise.all(
+        [...bindings.keys()].map(async (targetId) => ({
+          availability: await status(targetId),
+          disclosure: await bank.disclose(targetId),
+        })),
+      );
+    },
+    activeDownload: () => installs.keys().next().value,
     async acknowledgeLicense(targetId, revision, licenseId) {
       const bank = await options.bank();
       requirePack(targetId, revision, licenseId);
@@ -115,13 +195,17 @@ export function managedLocalModelControl(options: {
     async install(targetId, revision, licenseId) {
       const bank = await options.bank();
       requirePack(targetId, revision, licenseId);
-      installing ??= bank.install(targetId).finally(() => {
-        installing = undefined;
-      });
-      // The bank owns transfer lifetime and reports failures through status.
-      // A disconnected browser never aborts an explicitly authorized download.
-      void installing.catch(() => {});
-      return status();
+      if (!installs.has(targetId)) {
+        if (installs.size) throw new ManagedModelBusyError();
+        const started = bank.install(targetId).finally(() => {
+          installs.delete(targetId);
+        });
+        installs.set(targetId, started);
+        // The bank owns transfer lifetime and reports failures through status.
+        // A disconnected browser never aborts an explicitly authorized download.
+        void started.catch(() => {});
+      }
+      return status(targetId);
     },
     async cancel(targetId, revision) {
       const bank = await options.bank();
@@ -131,24 +215,34 @@ export function managedLocalModelControl(options: {
     activate,
     async selected(targetId, revision) {
       try {
-        return (await activate(targetId, revision)).readiness.state === 'ready'
-          ? boundProvider
-          : null;
+        if ((await activate(targetId, revision)).readiness.state !== 'ready')
+          return null;
+        await claim(targetId);
+        return boundProvider(targetId);
       } catch {
         return null;
       }
     },
     stop() {
       stopping ??= Promise.resolve().then(async () => {
+        const errors: unknown[] = [];
         try {
-          if (installing) {
+          if (installs.size) {
             const bank = await options.bank();
-            await bank.cancel(pack.target.id);
-            await installing;
+            await Promise.allSettled(
+              [...installs.keys()].map((targetId) => bank.cancel(targetId)),
+            );
+            await Promise.allSettled([...installs.values()]);
           }
-        } finally {
-          await provider.stop();
+        } catch (error) {
+          errors.push(error);
         }
+        const stops = await Promise.allSettled(
+          entries.map((item) => item.provider.stop()),
+        );
+        for (const result of stops)
+          if (result.status === 'rejected') errors.push(result.reason);
+        if (errors.length) throw errors[0];
       });
       return stopping;
     },
@@ -221,8 +315,9 @@ export function registerPackagedDesktopManagedLocalModel(
   const bank = () => {
     opening ??= createModelBank({
       dataRoot,
-      catalog: { version: 1, packs: [QWEN4_MODEL_PACK] },
-      checkRuntime: () => checkManagedLlamaRuntime(binaryDirectory),
+      catalog: LLAMA_MODEL_CATALOG,
+      checkRuntime: ({ target }) =>
+        checkManagedLlamaRuntime(binaryDirectory, { modelId: target.id }),
       downloadFile: options.downloadFile,
       isDownloadIntegrityError: options.isDownloadIntegrityError,
     }).catch((error: unknown) => {
@@ -231,20 +326,25 @@ export function registerPackagedDesktopManagedLocalModel(
     });
     return opening;
   };
-  const provider = createOnDemandLlamaProvider({
-    binaryDirectory,
-    bank: {
-      resolveInstalled: async (...args) =>
-        (await bank()).resolveInstalled(...args),
-    },
-  });
+  const packs = LLAMA_MODEL_CATALOG.packs.map((pack) => ({
+    pack,
+    provider: createOnDemandLlamaProvider({
+      binaryDirectory,
+      modelId: pack.target.id,
+      bank: {
+        resolveInstalled: async (...args) =>
+          (await bank()).resolveInstalled(...args),
+      },
+    }),
+  }));
   const model = managedLocalModelControl({
-    pack: QWEN4_MODEL_PACK,
+    packs,
     bank,
-    provider,
     planned: options.planned,
-    qualificationBlocked: () =>
-      qualifiedLlamaSettings() === 'runtime-unavailable',
+    qualificationBlocked: (targetId) => {
+      const pack = packs.find((item) => item.pack.target.id === targetId)?.pack;
+      return qualifiedLlamaSettings(pack) === 'runtime-unavailable';
+    },
   });
   const control: DesktopManagedLocalModel = {
     ...model,

@@ -9,7 +9,7 @@ const modelName = 'Qwen4-35B-A3B-UD-Q4_K_M';
 
 export const QWEN4_MODEL_PACK = deepFreeze({
   target: {
-    id: 'qwen4-35b-a3b-ud-q4-k-m',
+    id: 'qwen4-35b-a3b-ud-q4-k-m' as const,
     label: 'Qwen4-35B-A3B (UD-Q4_K_M)',
     kind: 'managed',
   },
@@ -44,6 +44,24 @@ export const QWEN4_MODEL_PACK = deepFreeze({
     },
   ],
 } satisfies ModelPackManifest);
+
+/** Managed-model catalog order. Hosts show the first pack by default. */
+export const DEFAULT_LLAMA_MODEL_PACK = QWEN4_MODEL_PACK;
+export const LLAMA_MODEL_CATALOG = deepFreeze({
+  version: 1 as const,
+  packs: [DEFAULT_LLAMA_MODEL_PACK],
+});
+
+export type LlamaModelId =
+  (typeof LLAMA_MODEL_CATALOG.packs)[number]['target']['id'];
+
+export function llamaModelPack(modelId: string): ModelPackManifest {
+  const pack = LLAMA_MODEL_CATALOG.packs.find(
+    (entry) => entry.target.id === modelId,
+  );
+  if (!pack) throw new Error('Unknown managed llama model.');
+  return pack;
+}
 
 export const LLAMA_DARWIN_ARM64_RELEASE = deepFreeze({
   revision: 'fac2b1567e5ad734819fb2d30287d7e64721255d',

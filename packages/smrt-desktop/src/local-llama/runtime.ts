@@ -11,7 +11,11 @@ import type {
   LocalTextRequest,
 } from '../local-inference/index.js';
 import type { ModelBank, ModelPackManifest } from '../model-bank/index.js';
-import { LLAMA_DARWIN_ARM64_RELEASE, QWEN4_MODEL_PACK } from './pins.js';
+import {
+  LLAMA_DARWIN_ARM64_RELEASE,
+  llamaModelPack,
+  QWEN4_MODEL_PACK,
+} from './pins.js';
 import {
   type RuntimeRelease,
   supervise,
@@ -24,7 +28,14 @@ import {
 } from './qualification.js';
 import { chat, type LlamaEndpoint, proveReadiness } from './transport.js';
 
-export interface ManagedLlamaOptions {
+export interface ManagedLlamaSelection {
+  /** Existing callers without a model keep their Qwen4 binding. */
+  modelId?: string;
+  /** Explicit accelerator choice; the managed runtime here uses Metal. */
+  accelerator?: 'metal';
+}
+
+export interface ManagedLlamaOptions extends ManagedLlamaSelection {
   /** Sidecar-owned model bank with this exact compiled pack registered. */
   bank: Pick<ModelBank, 'resolveInstalled'>;
   /** Trusted, absolute path to the extracted pinned release directory. */
@@ -53,12 +64,17 @@ interface Run {
   completing: boolean;
 }
 
-const DEFAULT_CONFIG: RuntimeConfig = {
-  pack: QWEN4_MODEL_PACK,
-  release: LLAMA_DARWIN_ARM64_RELEASE,
-  qualify: qualifiedLlamaSettings,
-  startupMs: 180_000,
-};
+export function configuredLlamaRuntime(
+  selection: ManagedLlamaSelection,
+): RuntimeConfig {
+  const pack = llamaModelPack(selection.modelId ?? QWEN4_MODEL_PACK.target.id);
+  return {
+    pack,
+    release: LLAMA_DARWIN_ARM64_RELEASE,
+    qualify: () => qualifiedLlamaSettings(pack),
+    startupMs: 180_000,
+  };
+}
 
 const UNAVAILABLE = {
   state: 'unavailable',
@@ -79,7 +95,7 @@ export class LlamaRuntime implements ManagedLlamaProvider {
 
   constructor(
     private readonly options: ManagedLlamaOptions,
-    private readonly config: RuntimeConfig = DEFAULT_CONFIG,
+    private readonly config: RuntimeConfig = configuredLlamaRuntime(options),
   ) {
     this.target = config.pack.target;
   }

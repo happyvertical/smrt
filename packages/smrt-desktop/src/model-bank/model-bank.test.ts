@@ -254,6 +254,7 @@ describe('curated model bank', () => {
       progress: {
         bytesWritten: first.length,
         expectedBytes: first.length + second.length,
+        phase: 'downloading',
       },
     });
     expect(await handle.resolveInstalled(targetId)).toBeNull();

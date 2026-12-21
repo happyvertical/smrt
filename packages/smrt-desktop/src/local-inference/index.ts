@@ -34,7 +34,12 @@ export interface LocalInferenceReadiness {
     | 'cancelled'
     | 'failed';
   reason?: LocalInferenceReason;
-  progress?: { bytesWritten: number; expectedBytes: number };
+  progress?: {
+    bytesWritten: number;
+    expectedBytes: number;
+    /** Distinguishes transfer from the integrity check that follows it. */
+    phase?: 'downloading' | 'verifying';
+  };
 }
 
 export interface LocalInferenceAvailability {

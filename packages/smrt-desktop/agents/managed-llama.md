@@ -42,6 +42,23 @@ pack and runtime before the host persists the choice. Only a separate explicit
 text request can launch the provider. Call the control's `stop` during host
 shutdown to cancel pending transfers and stop the worker.
 
+### Several packs and hardware disclosure
+
+`LLAMA_MODEL_CATALOG` lists every curated pack (today only Qwen4);
+`llamaModelPack(id)` resolves one and `ManagedLlamaSelection { modelId }` binds
+a runtime to it. The routes' top-level `availability`, `offer` and
+`blockedReason` still describe the owner's selected pack, else the first, with
+the original three blocked reasons. The privileged response also carries
+`availabilities[]`, one entry per pack: `availability` (target, license,
+`expectedBytes`, readiness with `progress.phase` of `downloading` or
+`verifying`), `selected`, its own `offer`, a specific `blockedReason`
+(`insufficient-memory`, `unsupported-platform`, `insufficient-disk`,
+`qualification-required`, `unavailable`), and `memory`/`disk` numbers. The
+numbers are read-only and are never part of an offer, so a change in free
+memory or disk does not stale it. An offer is bound to its pack. One download
+runs at a time (`download_in_progress`), a license is accepted per pack, and
+selecting another pack stops the running model.
+
 Model status does not qualify a new profile. A previously verified 35 GB pack
 must be rehashed after a sidecar restart before it is ready. Concurrent reads
 share a verification in progress. A planned pack label and estimated size

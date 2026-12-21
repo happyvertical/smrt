@@ -310,7 +310,11 @@ it('installs only after explicit acceptance, reports progress, cancels and retri
   const running = await readState();
   expect(running.availability?.readiness).toEqual({
     state: 'installing',
-    progress: { bytesWritten: 1, expectedBytes: model.byteLength },
+    progress: {
+      bytesWritten: 1,
+      expectedBytes: model.byteLength,
+      phase: 'downloading',
+    },
   });
   expect(await bank.resolveInstalled(pack.target.id)).toBeNull();
   expect(

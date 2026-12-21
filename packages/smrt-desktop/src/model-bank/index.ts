@@ -49,9 +49,21 @@ export interface ModelBankOptions {
   availableBytes?(root: string): Promise<bigint>;
 }
 
+/**
+ * Read-only suitability numbers for one pack. These move with the machine
+ * and must never be part of an offer binding. `disk.freeBytes` is the free
+ * space now; staged bytes from an earlier attempt are not scanned here.
+ */
+export interface ModelPackDisclosure {
+  memory: { requiredBytes: number; totalBytes: number };
+  disk: { requiredBytes: number; freeBytes: number };
+}
+
 export interface ModelBank {
   list(): Promise<ManagedLocalInferenceAvailability[]>;
   status(targetId: string): Promise<ManagedLocalInferenceAvailability>;
+  /** Hardware numbers for the pack, available before the license is accepted. */
+  disclose(targetId: string): Promise<ModelPackDisclosure>;
   acknowledgeLicense(targetId: string, revision: string): Promise<void>;
   /** Joins an already-running install. A new call explicitly retries a failure. */
   install(targetId: string): Promise<ManagedLocalInferenceAvailability>;
@@ -124,6 +136,8 @@ function availability(
     },
   };
 }
+
+const MAX_SAFE = BigInt(Number.MAX_SAFE_INTEGER);
 
 class IntegrityFailure extends Error {}
 class TransferFailure extends Error {}
@@ -269,7 +283,7 @@ export async function createModelBank(
       active?.kind === 'install' &&
       active.binding === pack.binding
     ) {
-      return { state: 'installing', progress: active.progress };
+      return { state: 'installing', progress: { ...active.progress } };
     }
     if (active?.kind === 'remove') return { state: 'unavailable' };
 
@@ -312,6 +326,25 @@ export async function createModelBank(
     return availability(pack, await readiness(pack, true));
   }
 
+  async function disclose(targetId: string): Promise<ModelPackDisclosure> {
+    const pack = find(targetId);
+    let free = 0n;
+    try {
+      free = await availableBytes(root);
+    } catch {
+      // Unknown free space is disclosed as none rather than failing the list.
+    }
+    const clamp = (value: bigint) =>
+      Number(value < 0n ? 0n : value > MAX_SAFE ? MAX_SAFE : value);
+    return {
+      memory: {
+        requiredBytes: pack.requirements.minimumMemoryBytes,
+        totalBytes: hardware.memoryBytes,
+      },
+      disk: { requiredBytes: pack.expectedBytes, freeBytes: clamp(free) },
+    };
+  }
+
   async function installPack(
     pack: CuratedPack,
     operation: ActiveInstall,
@@ -337,9 +370,11 @@ export async function createModelBank(
     const stage = await requireDirectory(root, ...packParts(pack, 'staged'));
     const payload = await requireDirectory(stage, 'payload');
     let verifiedBytes = 0;
+    const { progress } = operation;
     for (const file of pack.files) {
       signal.throwIfAborted();
       const stagedPath = join(payload, file.name);
+      progress.phase = 'verifying';
       if (!(await verifyFile(stagedPath, file, verified, signal))) {
         const storageRoot = await requireDirectory(
           stage,
@@ -348,6 +383,7 @@ export async function createModelBank(
         );
         const downloaded = join(storageRoot, file.name);
         if (!(await verifyFile(downloaded, file, verified, signal))) {
+          progress.phase = 'downloading';
           try {
             await downloadFile({
               url: file.url,
@@ -377,6 +413,7 @@ export async function createModelBank(
             throw new TransferFailure();
           }
           signal.throwIfAborted();
+          progress.phase = 'verifying';
           if (!(await verifyFile(downloaded, file, verified, signal))) {
             await rm(storageRoot, { force: true, recursive: true });
             throw new IntegrityFailure();
@@ -422,7 +459,11 @@ export async function createModelBank(
       binding: pack.binding,
       controller,
       committing: false,
-      progress: { bytesWritten: 0, expectedBytes: pack.expectedBytes },
+      progress: {
+        bytesWritten: 0,
+        expectedBytes: pack.expectedBytes,
+        phase: 'verifying',
+      },
       // Start on the next microtask, after the guard is registered.
       done: Promise.resolve().then(async () => {
         try {
@@ -456,6 +497,7 @@ export async function createModelBank(
   return {
     list: () => Promise.all([...packs.keys()].map(status)),
     status,
+    disclose,
     async acknowledgeLicense(targetId, revision) {
       const pack = find(targetId);
       if (revision !== pack.revision)

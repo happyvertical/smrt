@@ -5,6 +5,7 @@ import {
   desktopManagedLocalModel,
   desktopManagedLocalModelPlan,
   type ManagedLocalModelPlan,
+  ManagedModelBusyError,
 } from './control.js';
 
 interface OwnerBinding {
@@ -38,14 +39,23 @@ type Action =
 
 interface Offer {
   owner: string;
+  targetId: string;
   control: DesktopManagedLocalModel;
   catalog: string;
   expires: number;
 }
 
+/** Top-level reasons, unchanged for hosts that predate the pack chooser. */
 type BlockedReason =
   | 'desktop-required'
   | 'qualification-required'
+  | 'unavailable';
+/** Per-pack suitability. Distinguishes why one pack cannot be offered. */
+type PackBlockedReason =
+  | 'qualification-required'
+  | 'insufficient-memory'
+  | 'unsupported-platform'
+  | 'insufficient-disk'
   | 'unavailable';
 const OFFER_MS = 5 * 60_000;
 const MAX_OFFERS = 128;
@@ -91,13 +101,38 @@ function availableAction(
   );
 }
 
+function packBlockedFor(
+  availability: ManagedLocalInferenceAvailability,
+  control: DesktopManagedLocalModel,
+): PackBlockedReason | undefined {
+  const { state, reason } = availability.readiness;
+  if (state === 'insufficient-disk') return 'insufficient-disk';
+  if (state === 'unavailable') {
+    return control.qualificationBlocked?.(availability.target.id)
+      ? 'qualification-required'
+      : 'unavailable';
+  }
+  if (state !== 'incompatible') return undefined;
+  if (reason === 'insufficient-memory') return 'insufficient-memory';
+  if (
+    reason === 'unsupported-platform' ||
+    reason === 'unsupported-hardware' ||
+    reason === 'unsupported-os' ||
+    reason === 'unsupported-backend'
+  )
+    return 'unsupported-platform';
+  return control.qualificationBlocked?.(availability.target.id)
+    ? 'qualification-required'
+    : 'unavailable';
+}
+
 function blockedFor(
   availability: ManagedLocalInferenceAvailability,
   control: DesktopManagedLocalModel,
 ): BlockedReason | undefined {
   const state = availability.readiness.state;
   if (state !== 'unavailable' && state !== 'incompatible') return undefined;
-  return control.qualificationBlocked?.()
+  return control.qualificationBlocked?.(availability.target.id)
     ? 'qualification-required'
     : 'unavailable';
 }
@@ -187,38 +222,75 @@ export function mountManagedLocalModelRoutes<E extends RouteEvent>(options: {
         selected: false,
         ...(planned ? { planned } : {}),
       };
-    const availability = await control.status();
-    const blockedReason = blockedFor(availability, control);
-    const selected = await binding.selected(
-      availability.target.id,
-      availability.model.revision,
-    );
-    if (blockedReason)
-      return {
-        availability,
-        blockedReason,
-        selected,
-        ...(planned ? { planned } : {}),
-      };
     const time = now();
     for (const [id, previous] of offers) {
       if (previous.expires <= time) offers.delete(id);
     }
     const owner = ownerKey(binding);
-    const catalog = catalogKey(availability);
-    // Reuse a read-only offer while the projected state remains the same.
-    // Repeated polling does not evict receipts the owner is reviewing.
-    let offer = [...offers].find(
-      ([, previous]) =>
-        previous.owner === owner &&
-        previous.control === control &&
-        previous.catalog === catalog,
-    )?.[0];
-    if (!offer && offers.size < MAX_OFFERS) {
-      offer = randomUUID();
-      offers.set(offer, { owner, control, catalog, expires: time + OFFER_MS });
+    const packs = control.list
+      ? await control.list()
+      : [{ availability: await control.status(), disclosure: undefined }];
+    const views = [];
+    for (const { availability, disclosure } of packs) {
+      const blockedReason = blockedFor(availability, control);
+      const selected = await binding.selected(
+        availability.target.id,
+        availability.model.revision,
+      );
+      const catalog = catalogKey(availability);
+      // Reuse a read-only offer while the projected state remains the same.
+      // Repeated polling does not evict receipts the owner is reviewing.
+      let offer: string | undefined;
+      if (!blockedReason) {
+        offer = [...offers].find(
+          ([, previous]) =>
+            previous.owner === owner &&
+            previous.control === control &&
+            previous.targetId === availability.target.id &&
+            previous.catalog === catalog,
+        )?.[0];
+        if (!offer && offers.size < MAX_OFFERS) {
+          offer = randomUUID();
+          offers.set(offer, {
+            owner,
+            targetId: availability.target.id,
+            control,
+            catalog,
+            expires: time + OFFER_MS,
+          });
+        }
+      }
+      const packBlocked = packBlockedFor(availability, control);
+      views.push({
+        blockedReason,
+        offer,
+        selected,
+        view: {
+          availability,
+          selected,
+          ...(packBlocked ? { blockedReason: packBlocked } : {}),
+          ...(offer ? { offer } : {}),
+          ...(disclosure ?? {}),
+        },
+      });
     }
-    return { availability, selected, ...(offer ? { offer } : {}) };
+    // The pack the owner chose, else the default, keeps the legacy fields.
+    const top = views.find((item) => item.selected) ?? views[0];
+    const availabilities = views.map((item) => item.view);
+    if (top.blockedReason)
+      return {
+        availability: top.view.availability,
+        blockedReason: top.blockedReason,
+        selected: top.selected,
+        ...(planned ? { planned } : {}),
+        availabilities,
+      };
+    return {
+      availability: top.view.availability,
+      selected: top.selected,
+      ...(top.offer ? { offer: top.offer } : {}),
+      availabilities,
+    };
   }
 
   const stillOwner = async (event: E, key: string) => {
@@ -266,10 +338,11 @@ export function mountManagedLocalModelRoutes<E extends RouteEvent>(options: {
           !receipt ||
           receipt.owner !== key ||
           receipt.control !== control ||
+          receipt.targetId !== input.targetId ||
           receipt.expires <= now()
         )
           return failure(409, 'stale_offer');
-        const availability = await control.status();
+        const availability = await control.status(input.targetId);
         if (
           input.targetId !== availability.target.id ||
           input.revision !== availability.model.revision ||
@@ -284,8 +357,15 @@ export function mountManagedLocalModelRoutes<E extends RouteEvent>(options: {
         if (!current) return failure(403, 'not_allowed');
         if (currentControl() !== control || receipt.expires <= now())
           return failure(409, 'stale_offer');
-        offers.delete(input.offer);
         const { targetId, revision } = input;
+        if (input.action === 'download') {
+          // Check before the acceptance is written: a refused download must
+          // not leave this pack's license acknowledged.
+          const busy = control.activeDownload?.();
+          if (busy && busy !== targetId)
+            return failure(409, 'download_in_progress');
+        }
+        offers.delete(input.offer);
         if (input.action === 'download') {
           await control.acknowledgeLicense(targetId, revision, input.licenseId);
           current = await stillOwner(event, key);
@@ -306,7 +386,9 @@ export function mountManagedLocalModelRoutes<E extends RouteEvent>(options: {
             return failure(403, 'not_allowed');
         }
         return json(await envelope(current, control));
-      } catch {
+      } catch (error) {
+        if (error instanceof ManagedModelBusyError)
+          return failure(409, error.code);
         return failure(503, 'operation_failed');
       } finally {
         if (lock) active.delete(lock);
