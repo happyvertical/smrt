@@ -22,6 +22,7 @@
 import {
   createProjectQuestionsAttentionSource,
   PROJECT_QUESTION_OPERATIONS,
+  PROJECT_WAITING_URGENCIES,
   type ProjectQuestionAuthorizationRequest,
   type ProjectQuestionJsonSchema,
   type ProjectQuestionListScope,
@@ -253,20 +254,69 @@ export function createCookbookQuestions(options: {
   const toolService = async () => (await build()).tool;
   const ownerService = async () => (await build()).owner;
 
+  const raiserFrom = (root: string) => {
+    const escaped = root.replace(/[\\%_]/g, (c) => `\\${c}`);
+    return {
+      clause: `w.raised_by_type = 'agent' AND (w.raised_by_id = ? OR w.raised_by_id LIKE ? ESCAPE '\\')`,
+      params: [root, `${escaped}/%`],
+    };
+  };
+  const FromRaiser =
+    'FROM project_questions q JOIN project_waiting_items w ON w.question_id = q.id AND w.tenant_id = ?';
+
   /** Open or deferred items raised under one root (conversation or credential). */
   const openFromRaiser = async (tenantId: string, root: string) => {
     const db = (await build()).db;
-    const escaped = root.replace(/[\\%_]/g, (c) => `\\${c}`);
+    const from = raiserFrom(root);
     const { rows } = await withTenant({ tenantId }, () =>
       db.query(
-        `SELECT COUNT(*) AS total FROM project_questions q JOIN project_waiting_items w ON w.question_id = q.id AND w.tenant_id = ? WHERE q.tenant_id = ? AND q.status IN ('open', 'deferred') AND w.raised_by_type = 'agent' AND (w.raised_by_id = ? OR w.raised_by_id LIKE ? ESCAPE '\\')`,
+        `SELECT COUNT(*) AS total ${FromRaiser} WHERE q.tenant_id = ? AND q.status IN ('open', 'deferred') AND ${from.clause}`,
         tenantId,
         tenantId,
-        root,
-        `${escaped}/%`,
+        ...from.params,
       ),
     );
     return Number((rows[0] as { total?: unknown } | undefined)?.total ?? 0);
+  };
+
+  /** Ids and total of one root's items, filtered in the query (not after a page). */
+  const idsFromRaiser = async (
+    tenantId: string,
+    root: string,
+    status: QuestionsStatusFilter,
+    limit: number,
+  ) => {
+    const db = (await build()).db;
+    const from = raiserFrom(root);
+    const statusClause =
+      status === 'pending'
+        ? "AND q.status IN ('open', 'deferred')"
+        : status === 'answered'
+          ? "AND q.status = 'answered'"
+          : '';
+    const order = PROJECT_WAITING_URGENCIES.map(
+      (urgency, index) => `WHEN '${urgency}' THEN ${index}`,
+    ).join(' ');
+    const normal = PROJECT_WAITING_URGENCIES.indexOf('normal');
+    const where = `WHERE q.tenant_id = ? ${statusClause} AND ${from.clause}`;
+    return withTenant({ tenantId }, async () => {
+      const page = await db.query(
+        `SELECT q.id AS id ${FromRaiser} ${where} ORDER BY CASE w.urgency ${order} ELSE ${normal} END, q.created_at, q.id LIMIT ${limit}`,
+        tenantId,
+        tenantId,
+        ...from.params,
+      );
+      const count = await db.query(
+        `SELECT COUNT(*) AS total ${FromRaiser} ${where}`,
+        tenantId,
+        tenantId,
+        ...from.params,
+      );
+      return {
+        ids: page.rows.map((row) => String((row as { id: unknown }).id)),
+        total: Number((count.rows[0] as { total?: unknown })?.total ?? 0),
+      };
+    });
   };
 
   const ownerContext = (principal: QuestionsPrincipal) => ({
@@ -355,16 +405,26 @@ export function createCookbookQuestions(options: {
           input.status === 'answered' || input.status === 'all'
             ? input.status
             : 'pending';
-        const { items } = await (await toolService()).list(
-          { tenantId: principal.tenantId, actor },
-          { status, waitingOnly: true, limit: 200 },
+        const { ids, total } = await idsFromRaiser(
+          principal.tenantId,
+          actorRoot(actor.id),
+          status,
+          200,
         );
-        const mine = items.filter(
-          (item) =>
-            item.askedBy?.type === 'agent' &&
-            actorRoot(item.askedBy.id) === actorRoot(actor.id),
-        );
-        return { total: mine.length, items: mine.map(coarse) };
+        const service = await toolService();
+        const items: ProjectQuestionRecord[] = [];
+        for (const id of ids) {
+          // The authorizer re-checks the root for every read.
+          const item = await service
+            .get({ tenantId: principal.tenantId, actor }, id)
+            .catch(() => null);
+          if (
+            item?.askedBy?.type === 'agent' &&
+            actorRoot(item.askedBy.id) === actorRoot(actor.id)
+          )
+            items.push(item);
+        }
+        return { total, items: items.map(coarse) };
       } catch (error) {
         throw questionsFailure(error);
       }

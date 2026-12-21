@@ -743,6 +743,40 @@ describe('raise input, caps and paging', () => {
     ).resolves.toMatchObject({ status: 'open' });
   });
 
+  it("a caller's own list is filtered in the query, past 200 items from other roots", async () => {
+    const q = questions();
+    // 9 other conversations x 25 = 225 higher-urgency items ahead of ours.
+    for (let c = 0; c < 9; c++)
+      for (let i = 0; i < MAX_OPEN_PER_RAISER; i++)
+        await q.tools.raise(principal(), thread(`t-other-${c}`), {
+          ...RAISE,
+          requestKey: `o${c}-${i}`,
+        });
+    const mine = thread('t-mine-list');
+    const own = [];
+    for (let i = 0; i < 3; i++)
+      own.push(
+        await q.tools.raise(principal(), mine, {
+          ...RAISE,
+          requestKey: `m${i}`,
+          waiting: { ...RAISE.waiting, urgency: 'low' },
+        }),
+      );
+    const listed = await q.tools.list(principal(), mine, { status: 'pending' });
+    expect(listed.total).toBe(3);
+    expect(listed.items.map((i) => i.id).sort()).toEqual(
+      own.map((i) => i.id).sort(),
+    );
+    // A sibling task label under the same root counts; a prefix lookalike does not.
+    await q.tools.raise(principal(), thread('t-mine-list2'), {
+      ...RAISE,
+      requestKey: 'lookalike',
+    });
+    expect(
+      (await q.tools.list(principal(), mine, { status: 'all' })).total,
+    ).toBe(3);
+  }, 120_000);
+
   it('pending items are never pushed out by resolved ones', async () => {
     const q = questions();
     const a = thread('t-page');
