@@ -170,10 +170,12 @@ and the open model panel two, so a host under an `h2` passes `3`.
 The card face shows the model's name, download size and a short "stays on this
 computer" line. **Set up local model** (`aria-expanded`) opens the chooser in
 place; it never selects an engine. With `availabilities[]` every model is a
-radio with its size and a plain sentence from the hardware numbers
-(`memory`, `disk`) and per-model `blockedReason`: `insufficient-memory`,
-`insufficient-disk`, `unsupported-platform`, `qualification-required`,
-`unavailable`. Without `availabilities` the top-level `availability`, `offer`
+radio with its download size (including a runtime it still needs) and one plain
+sentence: the estimated `fit` (`comfortable` or `tight`, plus a line when
+`verified`), or the per-model `blockedReason`: `insufficient-memory` ("Too large
+for this computer"), `insufficient-disk`, `unsupported-platform`,
+`memory-unreadable`, `runtime-unavailable`, `unavailable`. Hosts that send no
+`fit` still get the sentence built from `memory` and `disk`. Without `availabilities` the top-level `availability`, `offer`
 and `blockedReason` are one model. The privacy line sits above the per-model
 licence checkbox; Download (or Resume after `reason: 'interrupted'`, or Retry)
 stays disabled until that model's current `offer` is acknowledged, and only one
@@ -183,12 +185,17 @@ download runs at a time (another model's Download waits, and a 409
 separate explicit action after verification. A failed, cancelled or refused
 download changes nothing about which AI is shown as connected.
 
-`desktop-required`, a pack list that is entirely `qualification-required`, and
-an empty list keep the card visible but `aria-disabled`, with the one-line
-reason and the planned model if the product supplied one. Nothing here offers a
-way past the qualification gate.
+When `availability.runtime` is present the install fetches the local model
+runtime first. The panel then names its size and licence with a link, the one
+checkbox accepts both licences, and progress starts with `phase: 'runtime'`;
+`progress.expectedBytes` covers the runtime and the model.
 
-Qualified devices show the exact model, size, and license. The controls show
+`desktop-required`, a pack list that is entirely `qualification-required` (older
+hosts only; current ones never send it), and an empty list keep the card visible
+but `aria-disabled`, with the one-line reason and the planned model if the
+product supplied one. The fit is an estimate, not a hardware allowlist.
+
+Offered models show the exact model, size, and license. The controls show
 reported download bytes, allow cancellation, and require a fresh acceptance
 before retrying a cancelled, failed or interrupted download. Connect AI
 refreshes engine readiness only once the host confirms that the selected model
@@ -198,7 +205,7 @@ polling.
 
 | Invariant | Trigger | Allow | Failure/deny | Actor, executor and runtime | Edge and validation |
 | --- | --- | --- | --- | --- | --- |
-| Fail closed | Card read on mount | Eligible offer exposes exact model, bytes and license | Browser/unqualified or absent offer exposes no download or use | Browser receiving a key-free owner-scoped projection; Node/jsdom, no SQL in UI | Connect AI DOM and same-origin Fetch fixtures |
+| Fail closed | Card read on mount | Eligible offer exposes exact model, bytes and license | Browser, too-large or absent offer exposes no download or use | Browser receiving a key-free owner-scoped projection; Node/jsdom, no SQL in UI | Connect AI DOM and same-origin Fetch fixtures |
 | Explicit download and retry | Accept license and click Download | Current offer sent once; reported progress and Cancel work | Unchecked or changed offer, interruption, failed request and cancel never select | Browser dispatches; desktop model bank owns download and integrity, no UI persistence | Connect AI DOM fixtures (single and multi-model); isolated Node model-bank proofs belong to its package |
 | Explicit activation | Click Use after verification | Host confirms selected and ready; refresh reports readiness | No Use while downloading; rejected Use preserves prior connection | Browser dispatches; host owns saved binding and its transaction | Connect AI DOM qualified fixture and installed host readback |
 

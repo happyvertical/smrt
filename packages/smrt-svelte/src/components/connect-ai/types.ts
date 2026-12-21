@@ -63,6 +63,15 @@ export interface ConnectAiManagedAvailability {
     license: { id: string; notice: string };
     expectedBytes: number;
   };
+  /**
+   * The local model runtime the download fetches first, when it is missing:
+   * its licence is accepted with the model's and its size adds to the total.
+   */
+  runtime?: {
+    label: string;
+    license: { id: string; notice: string };
+    expectedBytes: number;
+  };
   readiness: {
     state:
       | 'ready'
@@ -79,8 +88,8 @@ export interface ConnectAiManagedAvailability {
     progress?: {
       bytesWritten: number;
       expectedBytes: number;
-      /** Transfer, then the integrity check that follows it. */
-      phase?: 'downloading' | 'verifying';
+      /** The runtime (when fetched), the model transfer, then its check. */
+      phase?: 'runtime' | 'downloading' | 'verifying';
     };
   };
 }
@@ -90,7 +99,9 @@ export interface ConnectAiManagedAvailability {
  * with readiness state `unavailable` is a transient shortage of free memory;
  * with `incompatible` the computer has too little memory in total.
  * `memory-unreadable` means free memory could not be checked.
- * `runtime-unavailable` is a missing or unverified local model runtime.
+ * `runtime-unavailable` is a local model runtime that could not be fetched
+ * or verified. `qualification-required` is kept for older hosts; current
+ * hosts never send it.
  */
 export type ConnectAiManagedPackBlockedReason =
   | 'qualification-required'
@@ -109,6 +120,20 @@ export interface ConnectAiManagedPack {
   blockedReason?: ConnectAiManagedPackBlockedReason;
   memory?: { requiredBytes: number; totalBytes: number };
   disk?: { requiredBytes: number; freeBytes: number };
+  /** Estimated fit on this computer, shown before download. */
+  fit?: {
+    verdict: 'comfortable' | 'tight' | 'too-large';
+    estimatedBytes: number;
+    requiredBytes: number;
+    availableFloorBytes: number;
+    contextTokens: number;
+    totalMemoryBytes: number;
+    availableMemoryBytes: number | null;
+    freeDiskBytes: number;
+    requiredDiskBytes: number;
+    /** This computer matches a configuration tested end to end. */
+    verified?: true;
+  };
 }
 
 /**

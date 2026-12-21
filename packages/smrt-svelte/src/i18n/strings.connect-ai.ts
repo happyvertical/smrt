@@ -54,7 +54,19 @@ export const M = defineMessages({
   'ui.connect_ai.managed_fits':
     'Runs on this computer: needs {memory} of memory (you have {total}) and {disk} of disk space ({free} free).',
   'ui.connect_ai.managed_reason_memory':
-    'Needs {memory} of memory; this computer has {total}.',
+    'Too large for this computer: needs about {memory} of memory; it has {total}.',
+  'ui.connect_ai.managed_fit_comfortable':
+    'Fits comfortably: needs about {memory} of memory (this computer has {total}) and {disk} of disk space ({free} free).',
+  'ui.connect_ai.managed_fit_tight':
+    'Will be tight: needs about {memory} of memory and this computer has {total}. Other apps may slow down while it runs.',
+  'ui.connect_ai.managed_fit_verified': 'Tested on this kind of computer.',
+  'ui.connect_ai.managed_runtime_license':
+    'Also downloads {runtime} ({size}) to run it. License: {license}.',
+  'ui.connect_ai.managed_runtime_terms': 'Read runtime license terms',
+  'ui.connect_ai.managed_accept_both':
+    'I accept the model and runtime licenses',
+  'ui.connect_ai.managed_runtime_downloading':
+    'Downloading the local model runtime first.',
   'ui.connect_ai.managed_reason_disk':
     'Needs {disk} of free disk space; {free} is free.',
   'ui.connect_ai.managed_reason_platform':

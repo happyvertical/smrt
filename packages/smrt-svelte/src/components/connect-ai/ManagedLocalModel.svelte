@@ -151,6 +151,10 @@ function fixed(bytes: number, base: number) {
 /** Download and disk sizes use decimal units; memory uses the binary ones computers report. */
 const size = (bytes: number) => fixed(bytes, 1000);
 const memorySize = (bytes: number) => fixed(bytes, 1024);
+/** What the download fetches: the model plus a runtime it still needs. */
+const totalBytes = (pack: ConnectAiManagedPack) =>
+  pack.availability.model.expectedBytes +
+  (pack.availability.runtime?.expectedBytes ?? 0);
 
 /** The honest sentence for one model on this computer. */
 function suitability(pack: ConnectAiManagedPack): string | undefined {
@@ -182,6 +186,24 @@ function suitability(pack: ConnectAiManagedPack): string | undefined {
     case 'unavailable':
       return t(M['ui.connect_ai.managed_reason_unavailable']);
   }
+  const fit = pack.fit;
+  if (fit && fit.verdict !== 'too-large') {
+    const line =
+      fit.verdict === 'tight'
+        ? t(M['ui.connect_ai.managed_fit_tight'], {
+            memory: memorySize(fit.requiredBytes),
+            total: memorySize(fit.totalMemoryBytes),
+          })
+        : t(M['ui.connect_ai.managed_fit_comfortable'], {
+            memory: memorySize(fit.requiredBytes),
+            total: memorySize(fit.totalMemoryBytes),
+            disk: size(fit.requiredDiskBytes),
+            free: size(fit.freeDiskBytes),
+          });
+    return fit.verified
+      ? `${line} ${t(M['ui.connect_ai.managed_fit_verified'])}`
+      : line;
+  }
   return pack.memory && pack.disk
     ? t(M['ui.connect_ai.managed_fits'], {
         memory: memorySize(pack.memory.requiredBytes),
@@ -194,8 +216,9 @@ function suitability(pack: ConnectAiManagedPack): string | undefined {
 
 function reported(pack: ConnectAiManagedPack) {
   const progress = pack.availability.readiness.progress;
+  // The total includes a runtime fetched first, so it can exceed the model.
   return progress &&
-    progress.expectedBytes === pack.availability.model.expectedBytes &&
+    progress.expectedBytes >= pack.availability.model.expectedBytes &&
     Number.isSafeInteger(progress.bytesWritten) &&
     progress.bytesWritten >= 0 &&
     progress.expectedBytes > 0 &&
@@ -203,9 +226,12 @@ function reported(pack: ConnectAiManagedPack) {
     ? progress
     : undefined;
 }
-function licenseHref(pack: ConnectAiManagedPack) {
+function licenseHref(
+  pack: ConnectAiManagedPack,
+  notice = pack.availability.model.license.notice,
+) {
   try {
-    const url = new URL(pack.availability.model.license.notice);
+    const url = new URL(notice);
     return url.protocol === 'https:' && !url.username && !url.password
       ? url.href
       : undefined;
@@ -346,7 +372,7 @@ onMount(() => {
         <p>{t(M['ui.connect_ai.managed_planned'], { model: view.planned.label, size: size(view.planned.expectedBytes) })}</p>
       {/if}
     {:else if facePack}
-      <p><strong>{facePack.availability.target.label}</strong> · {size(facePack.availability.model.expectedBytes)}</p>
+      <p><strong>{facePack.availability.target.label}</strong> · {size(totalBytes(facePack))}</p>
       {#if packs.length > 1}<p>{t(M['ui.connect_ai.managed_pack_count'], { count: packs.length })}</p>{/if}
       {#if noneReason}
         <p id="{id}-reason">{t(M[noneReason])}</p>
@@ -388,7 +414,7 @@ onMount(() => {
           <RadioGroup name="{id}-model" label={t(M['ui.connect_ai.managed_models'])} value={viewedId} onvaluechange={(value) => (chosen = value)} interaction={false}>
             {#each packs as pack (targetOf(pack))}
               <div class="smrt-managed-model__pack">
-                <Radio value={targetOf(pack)} label="{pack.availability.target.label} · {size(pack.availability.model.expectedBytes)}" aria-describedby="{id}-fact-{targetOf(pack)}" />
+                <Radio value={targetOf(pack)} label="{pack.availability.target.label} · {size(totalBytes(pack))}" aria-describedby="{id}-fact-{targetOf(pack)}" />
                 <p id="{id}-fact-{targetOf(pack)}" class="smrt-managed-model__fact">{suitability(pack) ?? ''}</p>
               </div>
             {/each}
@@ -401,6 +427,8 @@ onMount(() => {
           {@const target = targetOf(viewed)}
           {@const progress = reported(viewed)}
           {@const href = licenseHref(viewed)}
+          {@const runtime = viewed.availability.runtime}
+          {@const runtimeHref = runtime ? licenseHref(viewed, runtime.license.notice) : undefined}
           {@const interrupted = readiness === 'not-installed' && viewed.availability.readiness.reason === 'interrupted'}
           {@const elsewhere = packs.some((pack) => targetOf(pack) !== target && stateOf(pack) === 'installing')}
           <div class="smrt-managed-model__selected" data-target={target}>
@@ -411,8 +439,9 @@ onMount(() => {
                 <Button variant="secondary" disabled={busy} onclick={refresh}>{t(M['ui.connect_ai.retry'])}</Button>
               {/if}
             {:else if readiness === 'installing'}
-              {@const verifying = viewed.availability.readiness.progress?.phase === 'verifying'}
-              <p role="status">{t(M[verifying ? 'ui.connect_ai.managed_verifying' : 'ui.connect_ai.managed_downloading'])}</p>
+              {@const phase = viewed.availability.readiness.progress?.phase}
+              {@const verifying = phase === 'verifying'}
+              <p role="status">{t(M[phase === 'runtime' ? 'ui.connect_ai.managed_runtime_downloading' : verifying ? 'ui.connect_ai.managed_verifying' : 'ui.connect_ai.managed_downloading'])}</p>
               <progress aria-label={t(M[verifying ? 'ui.connect_ai.managed_verify_progress' : 'ui.connect_ai.managed_progress'])} max={progress?.expectedBytes ?? 1} value={progress?.bytesWritten}></progress>
               {#if progress}
                 <p>{t(M['ui.connect_ai.managed_bytes'], { downloaded: size(progress.bytesWritten), total: size(progress.expectedBytes) })}</p>
@@ -431,7 +460,14 @@ onMount(() => {
                   {#if href}<a href={href} target="_blank" rel="noopener noreferrer">{t(M['ui.connect_ai.managed_terms'])} {t(M['ui.connect_ai.new_tab'])}</a>
                   {:else}{viewed.availability.model.license.notice}{/if}
                 </p>
-                <Checkbox label={t(M['ui.connect_ai.managed_accept'])} aria-describedby="{id}-terms-{target}" interaction={false} checked={accepted[target] === viewed.offer} disabled={busy} onchange={(event) => { if (event.currentTarget.checked && viewed.offer) accepted[target] = viewed.offer; else delete accepted[target]; }} />
+                {#if runtime}
+                  <p id="{id}-runtime-terms-{target}">
+                    {t(M['ui.connect_ai.managed_runtime_license'], { runtime: runtime.label, size: size(runtime.expectedBytes), license: runtime.license.id })}
+                    {#if runtimeHref}<a href={runtimeHref} target="_blank" rel="noopener noreferrer">{t(M['ui.connect_ai.managed_runtime_terms'])} {t(M['ui.connect_ai.new_tab'])}</a>
+                    {:else}{runtime.license.notice}{/if}
+                  </p>
+                {/if}
+                <Checkbox label={t(M[runtime ? 'ui.connect_ai.managed_accept_both' : 'ui.connect_ai.managed_accept'])} aria-describedby={runtime ? `${id}-terms-${target} ${id}-runtime-terms-${target}` : `${id}-terms-${target}`} interaction={false} checked={accepted[target] === viewed.offer} disabled={busy} onchange={(event) => { if (event.currentTarget.checked && viewed.offer) accepted[target] = viewed.offer; else delete accepted[target]; }} />
                 {#if elsewhere}<p role="status">{t(M['ui.connect_ai.managed_other_downloading'])}</p>{/if}
                 <div>
                   <Button disabled={busy || elsewhere || accepted[target] !== viewed.offer} onclick={() => change(viewed, 'download')}>{t(M[interrupted ? 'ui.connect_ai.managed_resume' : readiness === 'cancelled' || readiness === 'failed' ? 'ui.connect_ai.managed_retry' : 'ui.connect_ai.managed_download'])}</Button>

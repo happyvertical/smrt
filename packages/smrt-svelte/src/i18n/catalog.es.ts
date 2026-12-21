@@ -361,7 +361,20 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.connect_ai.managed_fits':
     'Se puede ejecutar en este equipo: necesita {memory} de memoria (tienes {total}) y {disk} de espacio en disco ({free} libres).',
   'ui.connect_ai.managed_reason_memory':
-    'Necesita {memory} de memoria; este equipo tiene {total}.',
+    'Demasiado grande para este equipo: necesita unos {memory} de memoria; tiene {total}.',
+  'ui.connect_ai.managed_fit_comfortable':
+    'Cabe con holgura: necesita unos {memory} de memoria (este equipo tiene {total}) y {disk} de espacio en disco ({free} libres).',
+  'ui.connect_ai.managed_fit_tight':
+    'Irá justo: necesita unos {memory} de memoria y este equipo tiene {total}. Otras aplicaciones pueden ir más lentas mientras se ejecuta.',
+  'ui.connect_ai.managed_fit_verified': 'Probado en este tipo de equipo.',
+  'ui.connect_ai.managed_runtime_license':
+    'También descarga {runtime} ({size}) para ejecutarlo. Licencia: {license}.',
+  'ui.connect_ai.managed_runtime_terms':
+    'Leer los términos de la licencia del entorno de ejecución',
+  'ui.connect_ai.managed_accept_both':
+    'Acepto las licencias del modelo y del entorno de ejecución',
+  'ui.connect_ai.managed_runtime_downloading':
+    'Descargando primero el entorno de ejecución del modelo local.',
   'ui.connect_ai.managed_reason_disk':
     'Necesita {disk} de espacio libre en disco; hay {free} libres.',
   'ui.connect_ai.managed_reason_platform':

@@ -144,7 +144,7 @@ describe('managed model onboarding', () => {
       label?: string;
       bytes?: number;
       reason?: string;
-      phase?: 'downloading' | 'verifying';
+      phase?: 'runtime' | 'downloading' | 'verifying';
     } = {},
   ): Availability => ({
     target: {
@@ -190,7 +190,10 @@ describe('managed model onboarding', () => {
     state: State,
     extra: Partial<
       NonNullable<ConnectAiManagedModelState['availabilities']>[number]
-    > & { reason?: string; phase?: 'downloading' | 'verifying' } = {},
+    > & {
+      reason?: string;
+      phase?: 'runtime' | 'downloading' | 'verifying';
+    } = {},
   ): NonNullable<ConnectAiManagedModelState['availabilities']>[number] => {
     const { reason, phase, ...rest } = extra;
     return {
@@ -498,7 +501,7 @@ describe('managed model onboarding', () => {
     const sentence = (name: RegExp) =>
       document.getElementById(reason(name) ?? '')?.textContent;
     expect(sentence(/Fixture xl/)).toBe(
-      'Needs 48 GB of memory; this computer has 16 GB.',
+      'Too large for this computer: needs about 48 GB of memory; it has 16 GB.',
     );
     expect(sentence(/Fixture big/)).toBe(
       'Needs 40 GB of free disk space; 12.5 GB is free.',
@@ -520,6 +523,77 @@ describe('managed model onboarding', () => {
     expect(screen.queryByRole('button', { name: 'Download model' })).toBeNull();
     expect(screen.queryByRole('checkbox')).toBeNull();
     expect(managed.change).not.toHaveBeenCalled();
+    await expectNoA11yViolations(container);
+  });
+
+  it('says how well each model fits and names the runtime the download fetches first', async () => {
+    const user = userEvent.setup();
+    const GiB = 1024 ** 3;
+    const fit = (
+      verdict: 'comfortable' | 'tight',
+      extra: Record<string, unknown> = {},
+    ) => ({
+      verdict,
+      estimatedBytes: 5 * GiB,
+      requiredBytes: 8 * GiB,
+      availableFloorBytes: 2 * GiB,
+      contextTokens: 8192,
+      totalMemoryBytes: 16 * GiB,
+      availableMemoryBytes: 10 * GiB,
+      freeDiskBytes: 200_000_000_000,
+      requiredDiskBytes: 1_500_000_000,
+      ...extra,
+    });
+    const runtime = {
+      label: 'Fixture runtime b1',
+      license: { id: 'MIT', notice: 'https://example.test/runtime-license' },
+      expectedBytes: 17_000_000,
+    };
+    const first = small('license-required', {
+      fit: fit('comfortable', { verified: true }),
+    });
+    first.availability = { ...first.availability, runtime };
+    const managed = {
+      state: vi.fn(async () =>
+        catalog([
+          first,
+          large('license-required', {
+            fit: fit('tight', { requiredBytes: 12 * GiB }),
+          }),
+        ]),
+      ),
+      change: vi.fn(),
+    };
+    const { container } = mount(managed, state(), {
+      presentation: 'compact',
+    });
+    await screen.findByText('Choose from 2 models.');
+    await open(user);
+    const group = await screen.findByRole('group', { name: 'Models' });
+    // The size includes the runtime fetched first.
+    expect(
+      within(group).getByRole('radio', { name: /Fixture small 2B · 1.52 GB/ }),
+    ).toHaveAccessibleDescription(
+      'Fits comfortably: needs about 8 GB of memory (this computer has 16 GB) and 1.5 GB of disk space (200 GB free). Tested on this kind of computer.',
+    );
+    expect(
+      within(group).getByRole('radio', { name: /Fixture large 8B/ }),
+    ).toHaveAccessibleDescription(
+      'Will be tight: needs about 12 GB of memory and this computer has 16 GB. Other apps may slow down while it runs.',
+    );
+    expect(
+      screen.getByText(
+        /Also downloads Fixture runtime b1 \(17 MB\) to run it. License: MIT./,
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: /Read runtime license terms/ }),
+    ).toHaveAttribute('href', 'https://example.test/runtime-license');
+    expect(
+      screen.getByRole('checkbox', {
+        name: 'I accept the model and runtime licenses',
+      }),
+    ).toBeEnabled();
     await expectNoA11yViolations(container);
   });
 
@@ -739,6 +813,11 @@ describe('managed model onboarding', () => {
   });
 
   it.each([
+    [
+      'runtime',
+      'Model download progress',
+      /Downloading the local model runtime first/,
+    ],
     ['downloading', 'Model download progress', /Downloading model files/],
     [
       'verifying',

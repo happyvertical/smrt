@@ -959,6 +959,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'I accept the model license',
     },
     {
+      key: 'ui.connect_ai.managed_accept_both',
+      locale: 'en',
+      template: 'I accept the model and runtime licenses',
+    },
+    {
       key: 'ui.connect_ai.managed_action_failed',
       locale: 'en',
       template:
@@ -1027,6 +1032,23 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template:
         'The download or verification failed. You can retry the download.',
+    },
+    {
+      key: 'ui.connect_ai.managed_fit_comfortable',
+      locale: 'en',
+      template:
+        'Fits comfortably: needs about {memory} of memory (this computer has {total}) and {disk} of disk space ({free} free).',
+    },
+    {
+      key: 'ui.connect_ai.managed_fit_tight',
+      locale: 'en',
+      template:
+        'Will be tight: needs about {memory} of memory and this computer has {total}. Other apps may slow down while it runs.',
+    },
+    {
+      key: 'ui.connect_ai.managed_fit_verified',
+      locale: 'en',
+      template: 'Tested on this kind of computer.',
     },
     {
       key: 'ui.connect_ai.managed_fits',
@@ -1116,7 +1138,8 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ui.connect_ai.managed_reason_memory',
       locale: 'en',
-      template: 'Needs {memory} of memory; this computer has {total}.',
+      template:
+        'Too large for this computer: needs about {memory} of memory; it has {total}.',
     },
     {
       key: 'ui.connect_ai.managed_reason_memory_busy',
@@ -1154,6 +1177,22 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.managed_retry',
       locale: 'en',
       template: 'Retry download',
+    },
+    {
+      key: 'ui.connect_ai.managed_runtime_downloading',
+      locale: 'en',
+      template: 'Downloading the local model runtime first.',
+    },
+    {
+      key: 'ui.connect_ai.managed_runtime_license',
+      locale: 'en',
+      template:
+        'Also downloads {runtime} ({size}) to run it. License: {license}.',
+    },
+    {
+      key: 'ui.connect_ai.managed_runtime_terms',
+      locale: 'en',
+      template: 'Read runtime license terms',
     },
     {
       key: 'ui.connect_ai.managed_stays_local',
@@ -6647,6 +6686,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Acepto la licencia del modelo',
     },
     {
+      key: 'ui.connect_ai.managed_accept_both',
+      locale: 'es',
+      template: 'Acepto las licencias del modelo y del entorno de ejecución',
+    },
+    {
       key: 'ui.connect_ai.managed_action_failed',
       locale: 'es',
       template:
@@ -6716,6 +6760,23 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'es',
       template:
         'La descarga o la verificación falló. Puedes reintentar la descarga.',
+    },
+    {
+      key: 'ui.connect_ai.managed_fit_comfortable',
+      locale: 'es',
+      template:
+        'Cabe con holgura: necesita unos {memory} de memoria (este equipo tiene {total}) y {disk} de espacio en disco ({free} libres).',
+    },
+    {
+      key: 'ui.connect_ai.managed_fit_tight',
+      locale: 'es',
+      template:
+        'Irá justo: necesita unos {memory} de memoria y este equipo tiene {total}. Otras aplicaciones pueden ir más lentas mientras se ejecuta.',
+    },
+    {
+      key: 'ui.connect_ai.managed_fit_verified',
+      locale: 'es',
+      template: 'Probado en este tipo de equipo.',
     },
     {
       key: 'ui.connect_ai.managed_fits',
@@ -6806,7 +6867,8 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ui.connect_ai.managed_reason_memory',
       locale: 'es',
-      template: 'Necesita {memory} de memoria; este equipo tiene {total}.',
+      template:
+        'Demasiado grande para este equipo: necesita unos {memory} de memoria; tiene {total}.',
     },
     {
       key: 'ui.connect_ai.managed_reason_memory_busy',
@@ -6845,6 +6907,22 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.managed_retry',
       locale: 'es',
       template: 'Reintentar la descarga',
+    },
+    {
+      key: 'ui.connect_ai.managed_runtime_downloading',
+      locale: 'es',
+      template: 'Descargando primero el entorno de ejecución del modelo local.',
+    },
+    {
+      key: 'ui.connect_ai.managed_runtime_license',
+      locale: 'es',
+      template:
+        'También descarga {runtime} ({size}) para ejecutarlo. Licencia: {license}.',
+    },
+    {
+      key: 'ui.connect_ai.managed_runtime_terms',
+      locale: 'es',
+      template: 'Leer los términos de la licencia del entorno de ejecución',
     },
     {
       key: 'ui.connect_ai.managed_stays_local',
