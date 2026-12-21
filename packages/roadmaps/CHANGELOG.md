@@ -1,5 +1,15 @@
 # @happyvertical/smrt-roadmaps
 
+## 0.79.8
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.79.8
+  - @happyvertical/smrt-profiles@0.79.8
+  - @happyvertical/smrt-tenancy@0.79.8
+  - @happyvertical/smrt-users@0.79.8
+
 ## 0.79.7
 
 ### Patch Changes
