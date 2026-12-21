@@ -7083,6 +7083,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Ways to start',
     },
     {
+      key: 'app_shell.welcome.other_tools',
+      locale: 'en',
+      template: 'Other tools',
+    },
+    {
       key: 'app_shell.welcome.progress',
       locale: 'en',
       template: 'Step {current} of {total}',

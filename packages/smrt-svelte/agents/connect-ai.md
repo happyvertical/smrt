@@ -140,29 +140,56 @@ ready/login/missing DTO and `errorMessage` to project fixed key-free errors. The
 ordinary `connect(): Promise<void>` contract and default error policy stay
 unchanged. Tricia uses these hooks for a CLI removed between status and click.
 
-## Managed local model in onboarding
+## Managed local model: a choice card, not a disclosure
 
 Hosts with the authenticated `/api/connect-ai/managed-local-model` subroute
 can opt in with `createConnectAiClient({ endpoint, managedLocalModel: true })`.
-Expanding the wizard disclosure reads the model bank's current offer. Browser
-and unqualified desktop contexts show the reason and any distinct planned
-model metadata supplied by the product. Existing connection and Skip controls
-stay available. The browser imports no Desktop runtime and owns only temporary
-display and checkbox state.
+The "Download a local model" card (`ManagedLocalModel.svelte`, built on the
+shared `ChoiceCard.svelte`) is never collapsed. It sits first under the **On
+this computer** heading (before detected Ollama or Lemonade servers), inside the
+host's step card and above its footer, and its state is read on mount. The
+simple compact step is four groups with real headings: **Sign in** (ChatGPT),
+**On this computer**, **Your own key**, and, when the host passes
+`additionalProvidersLabel`, that label's collapsed list of installed CLIs: the
+only collapsed part. Cards share one look and one status ("Connected" badge,
+never colour alone); two columns from a 40rem viewport, one column
+in the same order below. The other presentations render the same card under
+the same heading after their list. A hosted deployment shows no card (a server
+cannot run a local model) and never reads the route.
 
-Qualified devices show the exact model, size, and license. The owner accepts
-the license and clicks Download using the current offer. The controls show
+The card face shows the model's name, download size and a short "stays on this
+computer" line. **Set up local model** (`aria-expanded`) opens the chooser in
+place; it never selects an engine. With `availabilities[]` every model is a
+radio with its size and a plain sentence from the hardware numbers
+(`memory`, `disk`) and per-model `blockedReason`: `insufficient-memory`,
+`insufficient-disk`, `unsupported-platform`, `qualification-required`,
+`unavailable`. Without `availabilities` the top-level `availability`, `offer`
+and `blockedReason` are one model. The privacy line sits above the per-model
+licence checkbox; Download (or Resume after `reason: 'interrupted'`, or Retry)
+stays disabled until that model's current `offer` is acknowledged, and only one
+download runs at a time (another model's Download waits, and a 409
+`download_in_progress` is shown as such). Progress distinguishes
+`phase: 'downloading'` from `'verifying'`. **Use this local model** is a
+separate explicit action after verification. A failed, cancelled or refused
+download changes nothing about which AI is shown as connected.
+
+`desktop-required`, a pack list that is entirely `qualification-required`, and
+an empty list keep the card visible but `aria-disabled`, with the one-line
+reason and the planned model if the product supplied one. Nothing here offers a
+way past the qualification gate.
+
+Qualified devices show the exact model, size, and license. The controls show
 reported download bytes, allow cancellation, and require a fresh acceptance
-before retrying a cancelled or failed download. A separate Use action appears
-after verification. Connect AI refreshes engine readiness only once the host
-confirms that the selected model is ready. The host authorizes the principal,
-binds offers, and owns download and selection state. Switching steps or
-unmounting aborts browser requests and polling.
+before retrying a cancelled, failed or interrupted download. Connect AI
+refreshes engine readiness only once the host confirms that the selected model
+is ready. The host authorizes the principal, binds offers, and owns download and
+selection state. Switching steps or unmounting aborts browser requests and
+polling.
 
 | Invariant | Trigger | Allow | Failure/deny | Actor, executor and runtime | Edge and validation |
 | --- | --- | --- | --- | --- | --- |
-| Fail closed | Open disclosure | Eligible offer exposes exact model, bytes and license | Browser/unqualified or absent offer exposes no download or use | Browser receiving a key-free owner-scoped projection; Node/jsdom, no SQL in UI | Connect AI DOM and same-origin Fetch fixtures |
-| Explicit download and retry | Accept license and click Download | Current offer sent once; reported progress and Cancel work | Unchecked or changed offer, interruption, failed request and cancel never select | Browser dispatches; desktop model bank owns download and integrity, no UI persistence | Connect AI DOM qualified fixture; isolated Node model-bank proofs belong to its package |
+| Fail closed | Card read on mount | Eligible offer exposes exact model, bytes and license | Browser/unqualified or absent offer exposes no download or use | Browser receiving a key-free owner-scoped projection; Node/jsdom, no SQL in UI | Connect AI DOM and same-origin Fetch fixtures |
+| Explicit download and retry | Accept license and click Download | Current offer sent once; reported progress and Cancel work | Unchecked or changed offer, interruption, failed request and cancel never select | Browser dispatches; desktop model bank owns download and integrity, no UI persistence | Connect AI DOM fixtures (single and multi-model); isolated Node model-bank proofs belong to its package |
 | Explicit activation | Click Use after verification | Host confirms selected and ready; refresh reports readiness | No Use while downloading; rejected Use preserves prior connection | Browser dispatches; host owns saved binding and its transaction | Connect AI DOM qualified fixture and installed host readback |
 
 Run `pnpm --dir packages/smrt-svelte exec vitest run src/components/connect-ai/__tests__/ConnectAi.test.ts` for the browser fixture rows.

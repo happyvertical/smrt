@@ -557,6 +557,7 @@ export const spanishMessages = {
   'app_shell.appearance.density_compact': 'Compacta',
   'app_shell.page.choose_a_look': 'Elige un aspecto',
   'app_shell.welcome.continue': 'Continuar',
+  'app_shell.welcome.other_tools': 'Otras herramientas',
   'app_shell.welcome.steps': 'Pasos de bienvenida',
   'app_shell.welcome.drop_zone_label': 'Zona para soltar hojas de cálculo',
   'app_shell.welcome.drop_a_spreadsheet':

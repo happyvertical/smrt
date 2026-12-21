@@ -11,6 +11,7 @@ export default defineConfig({
       input: [
         'index',
         'localization',
+        'connect-ai',
         'notifications',
         'tools-dock',
         'mcp-apps-binding',

@@ -13,3 +13,10 @@ their iframe children, and one page per focused fixture (notifications,
 `e2e/vite.config.ts`, or preview serves nothing for it. Bundled assets avoid hundreds of development-module
 requests during repeated browser navigations. All maintained browser assertions
 run against these compiled fixtures without retries.
+
+`connect-ai.html` renders the onboarding "Connect your AI" step as the app shell
+lays it out (over a fake client) for `connect-ai.spec.ts`: the local-model card
+is above the fold at 1280x800 and nothing overflows at 360px, in light and dark.
+For a quick run without the build, use
+`pnpm exec playwright test -c e2e/connect-ai.playwright.config.ts`; set
+`CONNECT_AI_SHOTS=<existing dir>` to also write review screenshots.

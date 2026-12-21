@@ -55,34 +55,69 @@ export interface ConnectAiLocalServer {
   available: boolean;
 }
 
-/** Safe projection of the host's managed-model bank. Browser code imports no runtime. */
-export interface ConnectAiManagedModelState {
-  availability: {
-    target: { id: string; label: string; kind: 'managed' };
-    model: {
-      revision: string;
-      license: { id: string; notice: string };
+/** One model pack's bank view. Mirrors the host's managed-model route. */
+export interface ConnectAiManagedAvailability {
+  target: { id: string; label: string; kind: 'managed' };
+  model: {
+    revision: string;
+    license: { id: string; notice: string };
+    expectedBytes: number;
+  };
+  readiness: {
+    state:
+      | 'ready'
+      | 'unavailable'
+      | 'not-installed'
+      | 'installing'
+      | 'license-required'
+      | 'incompatible'
+      | 'insufficient-disk'
+      | 'cancelled'
+      | 'failed';
+    /** For example `interrupted` on a not-installed pack that can resume. */
+    reason?: string;
+    progress?: {
+      bytesWritten: number;
       expectedBytes: number;
+      /** Transfer, then the integrity check that follows it. */
+      phase?: 'downloading' | 'verifying';
     };
-    readiness: {
-      state:
-        | 'ready'
-        | 'unavailable'
-        | 'not-installed'
-        | 'installing'
-        | 'license-required'
-        | 'incompatible'
-        | 'insufficient-disk'
-        | 'cancelled'
-        | 'failed';
-      reason?: string;
-      progress?: { bytesWritten: number; expectedBytes: number };
-    };
-  } | null;
+  };
+}
+
+/** Why one pack cannot be offered on this computer. */
+export type ConnectAiManagedPackBlockedReason =
+  | 'qualification-required'
+  | 'insufficient-memory'
+  | 'unsupported-platform'
+  | 'insufficient-disk'
+  | 'unavailable';
+
+/** One entry of the privileged `availabilities` list. */
+export interface ConnectAiManagedPack {
+  availability: ConnectAiManagedAvailability;
+  selected: boolean;
+  offer?: string;
+  blockedReason?: ConnectAiManagedPackBlockedReason;
+  memory?: { requiredBytes: number; totalBytes: number };
+  disk?: { requiredBytes: number; freeBytes: number };
+}
+
+/**
+ * Safe projection of the host's managed-model bank. Browser code imports no
+ * runtime. The top-level `availability`, `offer`, `blockedReason` and
+ * `selected` describe one pack (the selected one, else the default) for hosts
+ * that predate the chooser; `availabilities` lists every pack. A
+ * `desktop-required` response carries neither `availabilities` nor hardware
+ * numbers.
+ */
+export interface ConnectAiManagedModelState {
+  availability: ConnectAiManagedAvailability | null;
   blockedReason?: 'desktop-required' | 'qualification-required' | 'unavailable';
   planned?: { label: string; expectedBytes: number };
   offer?: string;
   selected: boolean;
+  availabilities?: ConnectAiManagedPack[];
 }
 
 export type ConnectAiManagedModelAction = {

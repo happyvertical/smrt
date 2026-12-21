@@ -730,3 +730,79 @@ it('step 2 Back returns to Choose a look', async () => {
     document.querySelector('[aria-current="step"]')?.textContent,
   ).toContain('Choose a look');
 });
+
+it('step 2 shows the local-model choice inside the step card, above the footer, read on mount without opening anything', async () => {
+  page.url = new URL('http://localhost/welcome?step=2');
+  const base = stub(false);
+  const send = vi.fn(async (url: string) => {
+    if (url.startsWith('/api/connect-ai/managed-local-model'))
+      return new Response(
+        JSON.stringify({
+          availability: {
+            target: {
+              id: 'fixture-local',
+              label: 'Fixture 4B',
+              kind: 'managed',
+            },
+            model: {
+              revision: 'r1',
+              license: { id: 'Fixture', notice: 'https://example.test/l' },
+              expectedBytes: 3_413_000_000,
+            },
+            readiness: { state: 'license-required' },
+          },
+          offer: 'offer-1',
+          selected: false,
+        }),
+      );
+    if (url.startsWith('/api/shell/onboarding/local'))
+      return new Response(
+        JSON.stringify({
+          servers: [
+            {
+              id: 'ollama',
+              label: 'Ollama',
+              address: 'localhost:11434',
+              available: true,
+            },
+          ],
+          active: null,
+        }),
+      );
+    return base(url);
+  });
+  vi.stubGlobal('fetch', send);
+  vi.stubGlobal('matchMedia', () => ({
+    matches: false,
+    addEventListener() {},
+    removeEventListener() {},
+    addListener() {},
+    removeListener() {},
+  }));
+  component = mount(WelcomeHarness, { target: document.body });
+  await settle(80);
+  expect(send.mock.calls.map(([url]) => url)).toContain(
+    '/api/connect-ai/managed-local-model',
+  );
+  const card = document.querySelector('.smrt-app-shell__card');
+  const local = [...document.querySelectorAll('h3')].find(
+    (heading) => heading.textContent === 'Download a local model',
+  );
+  expect(local).toBeTruthy();
+  expect(card?.contains(local ?? null)).toBe(true);
+  expect(local?.closest('details')).toBeNull();
+  expect(card?.textContent).toContain('Fixture 4B');
+  expect(card?.textContent).toContain('Runs on this computer');
+  const footer = document.querySelector('.smrt-app-shell-welcome__footer');
+  expect(
+    (card?.compareDocumentPosition(footer as Node) ?? 0) &
+      Node.DOCUMENT_POSITION_FOLLOWING,
+  ).toBeTruthy();
+  const headings = [...(card?.querySelectorAll('h2') ?? [])].map(
+    (heading) => heading.textContent,
+  );
+  expect(headings).toEqual(['Sign in', 'On this computer', 'Your own key']);
+  expect(
+    card?.querySelector('button[aria-expanded="false"]')?.textContent,
+  ).toContain('Set up local model');
+});

@@ -2,15 +2,14 @@ import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 
 export const M = defineMessages({
   'ui.connect_ai.simple_chatgpt': 'Continue with ChatGPT',
-  'ui.connect_ai.simple_account': 'Existing Account',
-  'ui.connect_ai.simple_local': 'Local Models',
+  'ui.connect_ai.simple_account': 'Sign in',
+  'ui.connect_ai.simple_local': 'On this computer',
   'ui.connect_ai.managed_title': 'Download a local model',
-  'ui.connect_ai.managed_heading': 'Managed local model',
   'ui.connect_ai.managed_checking': 'Checking local model availability…',
   'ui.connect_ai.managed_desktop_required':
     'Managed downloads require the desktop app.',
   'ui.connect_ai.managed_qualification_required':
-    'Managed downloads are unavailable until this desktop runtime is qualified.',
+    'Not available on this computer yet.',
   'ui.connect_ai.managed_unavailable':
     'A managed model is unavailable on this device. You can choose another AI or skip this step.',
   'ui.connect_ai.managed_planned':
@@ -40,6 +39,40 @@ export const M = defineMessages({
     'Could not check the local model. Try again.',
   'ui.connect_ai.managed_action_failed':
     'Could not complete the local model action. Check its current status and try again.',
+  'ui.connect_ai.group_key': 'Your own key',
+  'ui.connect_ai.chatgpt_card_note':
+    'Uses your own ChatGPT plan. Your requests are sent to OpenAI.',
+  'ui.connect_ai.key_card_note':
+    'Use a key from an AI provider you pay yourself. Your requests are sent to that provider.',
+  'ui.connect_ai.local_server_note':
+    'Running at {address}. Stays on this computer.',
+  'ui.connect_ai.managed_stays_local':
+    'Runs on this computer. Your data stays here.',
+  'ui.connect_ai.managed_open': 'Set up local model',
+  'ui.connect_ai.managed_models': 'Models',
+  'ui.connect_ai.managed_pack_count': 'Choose from {count} models.',
+  'ui.connect_ai.managed_fits':
+    'Runs on this computer: needs {memory} of memory (you have {total}) and {disk} of disk space ({free} free).',
+  'ui.connect_ai.managed_reason_memory':
+    'Needs {memory} of memory; this computer has {total}.',
+  'ui.connect_ai.managed_reason_disk':
+    'Needs {disk} of free disk space; {free} is free.',
+  'ui.connect_ai.managed_reason_platform':
+    "This computer's hardware or system is not supported.",
+  'ui.connect_ai.managed_reason_unavailable':
+    'Not available on this computer right now.',
+  'ui.connect_ai.managed_none_fit': 'No model fits this computer right now.',
+  'ui.connect_ai.managed_verifying':
+    'Checking the downloaded files. This can take a minute.',
+  'ui.connect_ai.managed_verify_progress': 'Model verification progress',
+  'ui.connect_ai.managed_interrupted':
+    'The download was interrupted. Resume to continue where it stopped.',
+  'ui.connect_ai.managed_resume': 'Resume download',
+  'ui.connect_ai.managed_busy':
+    'Another model is already downloading. Wait for it to finish or cancel it, then try again.',
+  'ui.connect_ai.managed_other_downloading':
+    'Another model is downloading. Wait for it to finish or cancel it first.',
+  'ui.connect_ai.managed_badge_unavailable': 'Not available',
   'ui.connect_ai.simple_use_key': 'Use an API key',
   'ui.connect_ai.simple_using': 'Using {server}.',
   'ui.connect_ai.simple_connected': 'Connected',

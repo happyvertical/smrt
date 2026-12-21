@@ -531,6 +531,7 @@ export const M = defineMessages({
   'app_shell.appearance.density_compact': 'Compact',
   'app_shell.page.choose_a_look': 'Choose a look',
   'app_shell.welcome.continue': 'Continue',
+  'app_shell.welcome.other_tools': 'Other tools',
   'app_shell.welcome.steps': 'Welcome steps',
   'app_shell.welcome.drop_zone_label': 'Spreadsheet drop zone',
   'app_shell.welcome.drop_a_spreadsheet':

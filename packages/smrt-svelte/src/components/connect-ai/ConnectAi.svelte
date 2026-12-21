@@ -16,6 +16,7 @@ import { onMount, untrack } from 'svelte';
 import { M } from '../../i18n/strings.connect-ai.js';
 import { safeHref } from '../overview/markdown.js';
 import ChatGptLogo from './ChatGptLogo.svelte';
+import ChoiceCard from './ChoiceCard.svelte';
 import {
   apiRow,
   chatgptAction,
@@ -399,82 +400,75 @@ onMount(() => {
   {:else if simple}
     {@const gpt = chatgptAction(compactInfo, t)}
     {@const servers = (localInfo?.servers ?? []).filter((server) => server.available)}
+    {@const keyRow = apiRow(compactInfo)}
+    {@const showManaged = !!client.managedLocalModel && !compactInfo.hosted}
     <div class="smrt-connect-ai__simple">
-      <div class="smrt-connect-ai__section" role="group" aria-labelledby="{titleId}-account">
-        <p class="smrt-connect-ai__group" id="{titleId}-account">{t(M['ui.connect_ai.simple_account'])}</p>
-      <div class="smrt-connect-ai__simple-gpt">
-        {#if gpt.kind === 'in-use'}
-          <span class="smrt-connect-ai__connected"><span aria-hidden="true">✓</span> {t(M['ui.connect_ai.simple_connected_to'], { tool: t(M['ui.connect_ai.chatgpt']) })}</span>
-          <Button type="button" variant="secondary" class="smrt-app-shell__btn" disabled={busy} onclick={signOutOfChatGPT}>{t(M['ui.connect_ai.simple_change'])}</Button>
-        {:else}
-          <!-- OpenAI's approved Continue with ChatGPT button (black variant, white logo). -->
-          <!-- raw-primitive-allow: OpenAI's approved sign-in button markup (data-oai-siwc-button, black variant, official logo) -->
-          <button
-            type="button"
-            class="smrt-connect-ai__siwc"
-            data-oai-siwc-button
-            disabled={busy || gpt.kind === 'waiting'}
-            onclick={() => (gpt.kind === 'use' ? useChatGPT() : signInChatGPT())}
-          ><span class="smrt-connect-ai__siwc-logo" aria-hidden="true"><ChatGptLogo /></span><span>{t(M['ui.connect_ai.simple_chatgpt'])}</span></button>
-        {/if}
-        {#if compactInfo.chatgpt.signingIn || signInUrl}{@render pendingSignIn()}{/if}
-      </div>
+      <section class="smrt-connect-ai__section" aria-labelledby="{titleId}-account">
+        <h2 class="smrt-connect-ai__group" id="{titleId}-account">{t(M['ui.connect_ai.simple_account'])}</h2>
+        <ul class="smrt-connect-ai__choices">
+          <ChoiceCard title={t(M['ui.connect_ai.chatgpt'])} titleId="{titleId}-chatgpt" connected={gpt.kind === 'in-use'} wide description={chatgptNote} actions={chatgptActions} panel={compactInfo.chatgpt.signingIn || signInUrl ? pendingSignIn : undefined} />
+        </ul>
+      </section>
 
-      </div>
-
-      {#if servers.length > 0}
-      <div class="smrt-connect-ai__section smrt-connect-ai__simple-local" role="group" aria-labelledby="{titleId}-local">
-        <p class="smrt-connect-ai__group" id="{titleId}-local">{t(M['ui.connect_ai.simple_local'])}</p>
-        <!-- Ollama and Lemonade show their own marks (nominative use); others a generic icon. -->
-        <ul class="smrt-connect-ai__local">
+      {#if showManaged || servers.length > 0}
+      <section class="smrt-connect-ai__section" aria-labelledby="{titleId}-local">
+        <h2 class="smrt-connect-ai__group" id="{titleId}-local">{t(M['ui.connect_ai.simple_local'])}</h2>
+        <!-- The download card comes first and is never collapsed. Ollama and Lemonade show their own marks (nominative use); others a generic icon. -->
+        <ul class="smrt-connect-ai__choices">
+          {#if showManaged && client.managedLocalModel}
+            <ManagedLocalModel client={client.managedLocalModel} onUsed={refresh} {pollMs} />
+          {/if}
           {#each servers as server (server.id)}
             {@const inUse = compactInfo.engine === 'api' && localInfo?.active === server.id}
-            <li>
-              <Button
-                type="button"
-                variant="secondary"
-                class="smrt-app-shell__btn smrt-connect-ai__local-btn {inUse ? 'smrt-app-shell__btn-primary' : ''}"
-                disabled={busy}
-                aria-pressed={inUse}
-                                onclick={() => useLocal(server)}
-              >
-                <span class="smrt-connect-ai__local-mark" aria-hidden="true"><LocalServerMark id={server.id} /></span>
-                <span class="smrt-connect-ai__local-text">
-                  <span class="smrt-connect-ai__local-name">{server.label}</span>
-                  <span class="smrt-connect-ai__local-addr">{server.address}</span>
-                </span>
-                {#if inUse}<span class="smrt-connect-ai__local-state"><span aria-hidden="true">✓</span> {t(M['ui.connect_ai.simple_connected'])}</span>{/if}
-              </Button>
-            </li>
+            <ChoiceCard title={server.label} titleId="{titleId}-server-{server.id}" connected={inUse}>
+              {#snippet mark()}<LocalServerMark id={server.id} />{/snippet}
+              {#snippet description()}<p>{t(M['ui.connect_ai.local_server_note'], { address: server.address })}</p>{/snippet}
+              {#snippet actions()}
+                {#if !inUse}
+                  <Button type="button" variant="secondary" class="smrt-app-shell__btn" disabled={busy} aria-describedby="{titleId}-server-{server.id}" onclick={() => useLocal(server)}>{t(M['ui.connect_ai.compact_use'], { tool: server.label })}</Button>
+                {/if}
+              {/snippet}
+            </ChoiceCard>
           {/each}
         </ul>
-      </div>
+      </section>
       {/if}
 
-      {#if additionalProvidersLabel && apiRow(compactInfo) === 'available' && !compactInfo.apiLocalProvider}
-        <div><Button variant="secondary" disabled={busy} onclick={useApi}>{t(M['ui.connect_ai.use_key'])}</Button></div>
-      {/if}
-      <p class="smrt-connect-ai__simple-more">
-        <a
-          class="smrt-app-shell__link"
-          href={safeHref(apiKeyHref) ?? undefined}
-          onclick={onUseApiKey
-            ? (event) => {
-                event.preventDefault();
-                onUseApiKey();
-              }
-            : undefined}
-        >{t(M['ui.connect_ai.simple_use_key'])}</a>
-      </p>
+      <section class="smrt-connect-ai__section" aria-labelledby="{titleId}-key">
+        <h2 class="smrt-connect-ai__group" id="{titleId}-key">{t(M['ui.connect_ai.group_key'])}</h2>
+        <ul class="smrt-connect-ai__choices">
+          <ChoiceCard title={t(M['ui.connect_ai.api'])} titleId="{titleId}-api" wide connected={keyRow === 'in-use' && !compactInfo.apiLocalProvider}>
+            {#snippet description()}<p>{t(M['ui.connect_ai.key_card_note'])}</p>{/snippet}
+            {#snippet actions()}
+              {#if keyRow === 'available' && !compactInfo.apiLocalProvider}
+                <Button variant="secondary" disabled={busy} onclick={useApi}>{t(M['ui.connect_ai.use_key'])}</Button>
+              {/if}
+              <Button
+                variant="secondary"
+                href={safeHref(apiKeyHref) ?? undefined}
+                onclick={onUseApiKey
+                  ? (event) => {
+                      event.preventDefault();
+                      onUseApiKey();
+                    }
+                  : undefined}
+              >{t(M['ui.connect_ai.simple_use_key'])}</Button>
+            {/snippet}
+          </ChoiceCard>
+        </ul>
+      </section>
+
       {#if additionalProvidersLabel && compactInfo.tools.some((tool) => tool.installed || tool.tool === compactInfo.engine)}
-        <details open={compactInfo.tools.some((tool) => tool.tool === compactInfo.engine)}>
-          <summary>{additionalProvidersLabel}</summary>
-          <ul class="smrt-connect-ai__tools" aria-label={additionalProvidersLabel}>
-            {#each compactInfo.tools.filter((tool) => tool.installed || tool.tool === compactInfo.engine) as tool (tool.tool)}
-              {@render toolRow(tool, compactInfo)}
-            {/each}
-          </ul>
-        </details>
+        <section class="smrt-connect-ai__section smrt-connect-ai__other">
+          <details open={compactInfo.tools.some((tool) => tool.tool === compactInfo.engine)}>
+            <summary class="smrt-connect-ai__group">{additionalProvidersLabel}</summary>
+            <ul class="smrt-connect-ai__tools" aria-label={additionalProvidersLabel}>
+              {#each compactInfo.tools.filter((tool) => tool.installed || tool.tool === compactInfo.engine) as tool (tool.tool)}
+                {@render toolRow(tool, compactInfo)}
+              {/each}
+            </ul>
+          </details>
+        </section>
       {/if}
     </div>
   {:else}
@@ -523,6 +517,8 @@ onMount(() => {
         {@render toolRow(tool, compactInfo)}
       {/each}
     </ul>
+
+    {@render managedGroup()}
 
     {@const api = apiRow(compactInfo)}
     {#if api === 'in-use'}
@@ -630,6 +626,7 @@ onMount(() => {
         </Card>
       </li>
     </ul>
+    {@render managedGroup()}
     <p role="status">{t(engineReady(info) ? M['ui.connect_ai.ready'] : M['ui.connect_ai.not_ready'])}</p>
     {#if !info.hosted}
     <p>{t(M['ui.connect_ai.legal'])}</p>
@@ -644,9 +641,38 @@ onMount(() => {
 
 {/if}
 
-{#if variant === 'onboarding' && client.managedLocalModel}
-  <ManagedLocalModel client={client.managedLocalModel} onUsed={refresh} {pollMs} />
-{/if}
+
+{#snippet managedGroup()}
+  {#if variant === 'onboarding' && client.managedLocalModel && info && !info.hosted}
+    <section class="smrt-connect-ai__section smrt-connect-ai__managed" aria-labelledby="{titleId}-local">
+      <h2 class="smrt-connect-ai__group" id="{titleId}-local">{t(M['ui.connect_ai.simple_local'])}</h2>
+      <ul class="smrt-connect-ai__choices">
+        <ManagedLocalModel client={client.managedLocalModel} onUsed={refresh} {pollMs} />
+      </ul>
+    </section>
+  {/if}
+{/snippet}
+
+{#snippet chatgptNote()}
+  <p>{t(M['ui.connect_ai.chatgpt_card_note'])}</p>
+{/snippet}
+
+{#snippet chatgptActions()}
+  {@const gpt = chatgptAction(compactInfo!, t)}
+  {#if gpt.kind === 'in-use'}
+    <Button type="button" variant="secondary" class="smrt-app-shell__btn" disabled={busy} onclick={signOutOfChatGPT}>{t(M['ui.connect_ai.simple_change'])}</Button>
+  {:else}
+    <!-- OpenAI's approved Continue with ChatGPT button (black variant, white logo). -->
+    <!-- raw-primitive-allow: OpenAI's approved sign-in button markup (data-oai-siwc-button, black variant, official logo) -->
+    <button
+      type="button"
+      class="smrt-connect-ai__siwc"
+      data-oai-siwc-button
+      disabled={busy || gpt.kind === 'waiting'}
+      onclick={() => (gpt.kind === 'use' ? useChatGPT() : signInChatGPT())}
+    ><span class="smrt-connect-ai__siwc-logo" aria-hidden="true"><ChatGptLogo /></span><span>{t(M['ui.connect_ai.simple_chatgpt'])}</span></button>
+  {/if}
+{/snippet}
 
 {#snippet toolRow(tool: ConnectAiState['tools'][number], current: ConnectAiState)}
   {@const action = toolAction(tool, current, t)}
@@ -736,39 +762,34 @@ onMount(() => {
   .smrt-connect-ai__simple {
     display: grid;
     gap: var(--smrt-spacing-4);
-  }
-  .smrt-connect-ai__simple-gpt {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--smrt-spacing-2) var(--smrt-spacing-3);
+    margin-block-start: var(--smrt-spacing-3);
   }
   .smrt-connect-ai__simple p,
   .smrt-connect-ai__simple ul {
     margin: 0;
   }
-  .smrt-connect-ai__simple-more a { color: var(--smrt-color-primary); }
-  .smrt-connect-ai__simple details summary { cursor: pointer; color: var(--smrt-color-on-surface-variant); }
   .smrt-connect-ai__group {
-    margin-block-end: var(--smrt-spacing-2);
+    margin: 0 0 var(--smrt-spacing-2);
+    font-size: var(--smrt-typography-body-medium-size, 1rem);
   }
-  .smrt-connect-ai__local {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--smrt-spacing-2);
+  .smrt-connect-ai__managed {
+    margin-block-start: var(--smrt-spacing-4);
+  }
+  /* One column in the order given; two from 40rem. */
+  .smrt-connect-ai__choices {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--smrt-spacing-3);
     list-style: none;
+    margin: 0;
     padding: 0;
   }
-  .smrt-connect-ai__simple :global(.smrt-connect-ai__local-btn) {
-    display: inline-flex;
-    align-items: center;
-    gap: var(--smrt-spacing-2);
+  @media (min-width: 40rem) {
+    .smrt-connect-ai__choices {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
-  .smrt-connect-ai__local-text {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-  }
+  .smrt-connect-ai__other details > summary { cursor: pointer; }
   /* OpenAI's approved Continue with ChatGPT button: logo at the start, label beside it (colors: theme layer). */
   .smrt-connect-ai__siwc {
     display: inline-flex;
@@ -830,12 +851,6 @@ onMount(() => {
   .smrt-connect-ai__siwc:focus-visible {
     outline: medium solid white;
     outline-offset: 0.125rem;
-  }
-  .smrt-connect-ai__local-addr {
-    font-size: 0.85em;
-  }
-  .smrt-connect-ai__simple :global(.smrt-connect-ai__local-btn[data-available='false']) {
-    opacity: 0.8;
   }
   .smrt-connect-ai__root {
     color: var(--smrt-color-on-surface);

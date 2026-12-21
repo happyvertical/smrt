@@ -770,6 +770,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'ChatGPT',
     },
     {
+      key: 'ui.connect_ai.chatgpt_card_note',
+      locale: 'en',
+      template: 'Uses your own ChatGPT plan. Your requests are sent to OpenAI.',
+    },
+    {
       key: 'ui.connect_ai.chatgpt_description',
       locale: 'en',
       template:
@@ -912,6 +917,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'Finish signing in to {label} in your browser. This page updates when you are done.',
     },
     {
+      key: 'ui.connect_ai.group_key',
+      locale: 'en',
+      template: 'Your own key',
+    },
+    {
       key: 'ui.connect_ai.in_use',
       locale: 'en',
       template: 'In use',
@@ -920,6 +930,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.install',
       locale: 'en',
       template: 'How to install {tool}',
+    },
+    {
+      key: 'ui.connect_ai.key_card_note',
+      locale: 'en',
+      template:
+        'Use a key from an AI provider you pay yourself. Your requests are sent to that provider.',
     },
     {
       key: 'ui.connect_ai.legal',
@@ -933,6 +949,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Checking the AI available on this computer…',
     },
     {
+      key: 'ui.connect_ai.local_server_note',
+      locale: 'en',
+      template: 'Running at {address}. Stays on this computer.',
+    },
+    {
       key: 'ui.connect_ai.managed_accept',
       locale: 'en',
       template: 'I accept the model license',
@@ -942,6 +963,17 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template:
         'Could not complete the local model action. Check its current status and try again.',
+    },
+    {
+      key: 'ui.connect_ai.managed_badge_unavailable',
+      locale: 'en',
+      template: 'Not available',
+    },
+    {
+      key: 'ui.connect_ai.managed_busy',
+      locale: 'en',
+      template:
+        'Another model is already downloading. Wait for it to finish or cancel it, then try again.',
     },
     {
       key: 'ui.connect_ai.managed_bytes',
@@ -997,14 +1029,47 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'The download or verification failed. You can retry the download.',
     },
     {
-      key: 'ui.connect_ai.managed_heading',
+      key: 'ui.connect_ai.managed_fits',
       locale: 'en',
-      template: 'Managed local model',
+      template:
+        'Runs on this computer: needs {memory} of memory (you have {total}) and {disk} of disk space ({free} free).',
+    },
+    {
+      key: 'ui.connect_ai.managed_interrupted',
+      locale: 'en',
+      template:
+        'The download was interrupted. Resume to continue where it stopped.',
     },
     {
       key: 'ui.connect_ai.managed_license',
       locale: 'en',
       template: 'License: {license}.',
+    },
+    {
+      key: 'ui.connect_ai.managed_models',
+      locale: 'en',
+      template: 'Models',
+    },
+    {
+      key: 'ui.connect_ai.managed_none_fit',
+      locale: 'en',
+      template: 'No model fits this computer right now.',
+    },
+    {
+      key: 'ui.connect_ai.managed_open',
+      locale: 'en',
+      template: 'Set up local model',
+    },
+    {
+      key: 'ui.connect_ai.managed_other_downloading',
+      locale: 'en',
+      template:
+        'Another model is downloading. Wait for it to finish or cancel it first.',
+    },
+    {
+      key: 'ui.connect_ai.managed_pack_count',
+      locale: 'en',
+      template: 'Choose from {count} models.',
     },
     {
       key: 'ui.connect_ai.managed_planned',
@@ -1026,8 +1091,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ui.connect_ai.managed_qualification_required',
       locale: 'en',
-      template:
-        'Managed downloads are unavailable until this desktop runtime is qualified.',
+      template: 'Not available on this computer yet.',
     },
     {
       key: 'ui.connect_ai.managed_read_failed',
@@ -1040,9 +1104,39 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Download verified. The model is ready to use.',
     },
     {
+      key: 'ui.connect_ai.managed_reason_disk',
+      locale: 'en',
+      template: 'Needs {disk} of free disk space; {free} is free.',
+    },
+    {
+      key: 'ui.connect_ai.managed_reason_memory',
+      locale: 'en',
+      template: 'Needs {memory} of memory; this computer has {total}.',
+    },
+    {
+      key: 'ui.connect_ai.managed_reason_platform',
+      locale: 'en',
+      template: "This computer's hardware or system is not supported.",
+    },
+    {
+      key: 'ui.connect_ai.managed_reason_unavailable',
+      locale: 'en',
+      template: 'Not available on this computer right now.',
+    },
+    {
+      key: 'ui.connect_ai.managed_resume',
+      locale: 'en',
+      template: 'Resume download',
+    },
+    {
       key: 'ui.connect_ai.managed_retry',
       locale: 'en',
       template: 'Retry download',
+    },
+    {
+      key: 'ui.connect_ai.managed_stays_local',
+      locale: 'en',
+      template: 'Runs on this computer. Your data stays here.',
     },
     {
       key: 'ui.connect_ai.managed_terms',
@@ -1064,6 +1158,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.managed_use',
       locale: 'en',
       template: 'Use this local model',
+    },
+    {
+      key: 'ui.connect_ai.managed_verify_progress',
+      locale: 'en',
+      template: 'Model verification progress',
+    },
+    {
+      key: 'ui.connect_ai.managed_verifying',
+      locale: 'en',
+      template: 'Checking the downloaded files. This can take a minute.',
     },
     {
       key: 'ui.connect_ai.missing',
@@ -1170,7 +1274,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ui.connect_ai.simple_account',
       locale: 'en',
-      template: 'Existing Account',
+      template: 'Sign in',
     },
     {
       key: 'ui.connect_ai.simple_change',
@@ -1195,7 +1299,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ui.connect_ai.simple_local',
       locale: 'en',
-      template: 'Local Models',
+      template: 'On this computer',
     },
     {
       key: 'ui.connect_ai.simple_use_key',

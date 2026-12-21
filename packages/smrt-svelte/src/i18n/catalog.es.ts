@@ -307,16 +307,15 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.localized.connect_ai.model_saved': 'Modelo guardado.',
   'ui.connect_ai.new_tab': '(se abre en una pestaña nueva)',
   'ui.connect_ai.simple_chatgpt': 'Continuar con ChatGPT',
-  'ui.connect_ai.simple_account': 'Cuenta existente',
-  'ui.connect_ai.simple_local': 'Modelos locales',
+  'ui.connect_ai.simple_account': 'Iniciar sesión',
+  'ui.connect_ai.simple_local': 'En este equipo',
   'ui.connect_ai.managed_title': 'Descargar un modelo local',
-  'ui.connect_ai.managed_heading': 'Modelo local gestionado',
   'ui.connect_ai.managed_checking':
     'Comprobando la disponibilidad del modelo local…',
   'ui.connect_ai.managed_desktop_required':
     'Las descargas gestionadas requieren la aplicación de escritorio.',
   'ui.connect_ai.managed_qualification_required':
-    'Las descargas gestionadas aún no están disponibles para este entorno de escritorio.',
+    'Aún no está disponible en este equipo.',
   'ui.connect_ai.managed_unavailable':
     'No hay un modelo gestionado disponible en este dispositivo. Puedes elegir otra IA u omitir este paso.',
   'ui.connect_ai.managed_planned':
@@ -346,6 +345,42 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     'No se pudo comprobar el modelo local. Inténtalo de nuevo.',
   'ui.connect_ai.managed_action_failed':
     'No se pudo completar la acción. Comprueba el estado del modelo local y vuelve a intentarlo.',
+  'ui.connect_ai.group_key': 'Tu propia clave',
+  'ui.connect_ai.chatgpt_card_note':
+    'Usa tu propio plan de ChatGPT. Tus solicitudes se envían a OpenAI.',
+  'ui.connect_ai.key_card_note':
+    'Usa una clave de un proveedor de IA que pagas tú. Tus solicitudes se envían a ese proveedor.',
+  'ui.connect_ai.local_server_note':
+    'En ejecución en {address}. Se queda en este equipo.',
+  'ui.connect_ai.managed_stays_local':
+    'Se ejecuta en este equipo. Tus datos se quedan aquí.',
+  'ui.connect_ai.managed_open': 'Configurar el modelo local',
+  'ui.connect_ai.managed_models': 'Modelos',
+  'ui.connect_ai.managed_pack_count': 'Elige entre {count} modelos.',
+  'ui.connect_ai.managed_fits':
+    'Se puede ejecutar en este equipo: necesita {memory} de memoria (tienes {total}) y {disk} de espacio en disco ({free} libres).',
+  'ui.connect_ai.managed_reason_memory':
+    'Necesita {memory} de memoria; este equipo tiene {total}.',
+  'ui.connect_ai.managed_reason_disk':
+    'Necesita {disk} de espacio libre en disco; hay {free} libres.',
+  'ui.connect_ai.managed_reason_platform':
+    'El hardware o el sistema de este equipo no es compatible.',
+  'ui.connect_ai.managed_reason_unavailable':
+    'No está disponible en este equipo por ahora.',
+  'ui.connect_ai.managed_none_fit':
+    'Ningún modelo es adecuado para este equipo por ahora.',
+  'ui.connect_ai.managed_verifying':
+    'Comprobando los archivos descargados. Puede tardar un minuto.',
+  'ui.connect_ai.managed_verify_progress':
+    'Progreso de la verificación del modelo',
+  'ui.connect_ai.managed_interrupted':
+    'La descarga se interrumpió. Reanúdala para continuar donde se detuvo.',
+  'ui.connect_ai.managed_resume': 'Reanudar la descarga',
+  'ui.connect_ai.managed_busy':
+    'Ya se está descargando otro modelo. Espera a que termine o cancélalo y vuelve a intentarlo.',
+  'ui.connect_ai.managed_other_downloading':
+    'Se está descargando otro modelo. Espera a que termine o cancélalo antes.',
+  'ui.connect_ai.managed_badge_unavailable': 'No disponible',
   'ui.connect_ai.simple_use_key': 'Usar una clave de API',
   'ui.connect_ai.simple_using': 'Usando {server}.',
   'ui.connect_ai.simple_connected': 'Conectado',

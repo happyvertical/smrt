@@ -12,6 +12,7 @@ import {
   createLocalizedOnboardingClient,
   type OnboardingInfo,
 } from '#lib/ui/onboarding-client.js';
+import { M as ShellM } from '../../i18n/messages.js';
 
 interface Props {
   variant?: 'welcome' | 'settings';
@@ -41,4 +42,4 @@ const client = $derived(
 );
 </script>
 
-<ConnectAi {client} apiKeyHref={advancedHref} variant={variant === 'welcome' ? 'onboarding' : 'settings'} presentation="compact" {onUseApiKey} />
+<ConnectAi {client} apiKeyHref={advancedHref} variant={variant === 'welcome' ? 'onboarding' : 'settings'} presentation="compact" additionalProvidersLabel={i18n.t(ShellM['app_shell.welcome.other_tools'])} {onUseApiKey} />

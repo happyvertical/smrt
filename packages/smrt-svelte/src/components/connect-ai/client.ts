@@ -54,10 +54,12 @@ export function createConnectAiClient(options: {
     });
     if (!response.ok) {
       const detail = await response.json().catch(() => null);
+      // Only fixed, known codes cross; server text never does.
       throw Object.assign(
         new Error('Connect AI request failed.'),
-        detail?.code === 'chatgpt_cancel_unavailable'
-          ? { code: 'chatgpt_cancel_unavailable' }
+        detail?.code === 'chatgpt_cancel_unavailable' ||
+          detail?.code === 'download_in_progress'
+          ? { code: detail.code }
           : {},
       );
     }
