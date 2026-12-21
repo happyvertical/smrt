@@ -7,14 +7,15 @@ import { packageCatalogs as group4 } from '@happyvertical/smrt-jobs/i18n/catalog
 import { packageCatalogs as group5 } from '@happyvertical/smrt-languages/i18n/catalogs';
 import { packageCatalogs as group6 } from '@happyvertical/smrt-preferences/i18n/catalogs';
 import { packageCatalogs as group7 } from '@happyvertical/smrt-profiles/i18n/catalogs';
-import { packageCatalogs as group8 } from '@happyvertical/smrt-prompts/i18n/catalogs';
-import { packageCatalogs as group9 } from '@happyvertical/smrt-reports/i18n/catalogs';
-import { packageCatalogs as group10 } from '@happyvertical/smrt-secrets/i18n/catalogs';
-import { packageCatalogs as group11 } from '@happyvertical/smrt-svelte/i18n/catalogs';
-import { packageCatalogs as group12 } from '@happyvertical/smrt-template-sveltekit/i18n/catalogs';
-import { packageCatalogs as group13 } from '@happyvertical/smrt-tenancy/i18n/catalogs';
-import { packageCatalogs as group14 } from '@happyvertical/smrt-ui/i18n/catalogs';
-import { packageCatalogs as group15 } from '@happyvertical/smrt-users/i18n/catalogs';
+import { packageCatalogs as group8 } from '@happyvertical/smrt-projects/i18n/catalogs';
+import { packageCatalogs as group9 } from '@happyvertical/smrt-prompts/i18n/catalogs';
+import { packageCatalogs as group10 } from '@happyvertical/smrt-reports/i18n/catalogs';
+import { packageCatalogs as group11 } from '@happyvertical/smrt-secrets/i18n/catalogs';
+import { packageCatalogs as group12 } from '@happyvertical/smrt-svelte/i18n/catalogs';
+import { packageCatalogs as group13 } from '@happyvertical/smrt-template-sveltekit/i18n/catalogs';
+import { packageCatalogs as group14 } from '@happyvertical/smrt-tenancy/i18n/catalogs';
+import { packageCatalogs as group15 } from '@happyvertical/smrt-ui/i18n/catalogs';
+import { packageCatalogs as group16 } from '@happyvertical/smrt-users/i18n/catalogs';
 
 function mergeCatalogInventories(catalogs: readonly { packageName: string; messages: readonly { key: string; locale: string; template: string }[] }[]) {
   const result = new Map<string, (typeof catalogs)[number]>(); const signatures = new Map<string, string>();
@@ -28,4 +29,4 @@ function mergeCatalogInventories(catalogs: readonly { packageName: string; messa
 }
 
 /** Required production defaults; optional capabilities need explicit host composition. */
-export const packageCatalogs = mergeCatalogInventories([...group0, ...group1, ...group2, ...group3, ...group4, ...group5, ...group6, ...group7, ...group8, ...group9, ...group10, ...group11, ...group12, ...group13, ...group14, ...group15]);
+export const packageCatalogs = mergeCatalogInventories([...group0, ...group1, ...group2, ...group3, ...group4, ...group5, ...group6, ...group7, ...group8, ...group9, ...group10, ...group11, ...group12, ...group13, ...group14, ...group15, ...group16]);
