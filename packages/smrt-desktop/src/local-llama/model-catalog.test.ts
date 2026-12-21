@@ -7,7 +7,7 @@ import {
   QWEN4_MODEL_PACK,
   QWEN35_MODEL_PACK,
 } from './pins.js';
-import { checkHost, qualifiedLlamaSettings } from './qualification.js';
+import { checkHost } from './qualification.js';
 import { configuredLlamaRuntime } from './runtime.js';
 
 const GiB = 1024 ** 3;
@@ -73,28 +73,33 @@ it('pins the Qwen3.5 pack to one upstream revision and exact file digests', () =
   ).toBe(3_413_361_504);
 });
 
-it('judges each pack against its own memory floor and never qualifies Qwen4 on a real host', () => {
+// Replaces "judges each pack against its own memory floor and never
+// qualifies Qwen4 on a real host": no host allowlist remains, so the real
+// machine is no longer asserted; each pack is judged by its own estimate.
+it('judges each pack by its own estimate, with no host allowlist', () => {
   const none = new Map();
-  // 16 GiB clears the compact floor but not Qwen4's, and neither is measured.
-  expect(checkHost('darwin', 'arm64', 16 * GiB, 16 * GiB, key, none)).toBe(
-    'insufficient-memory',
-  );
-  expect(
-    checkHost('darwin', 'arm64', 16 * GiB, 16 * GiB, key, none, compact),
-  ).toBe('runtime-unavailable');
-  expect(
-    checkHost('darwin', 'arm64', 4 * GiB, 4 * GiB, key, none, compact),
-  ).toBe('insufficient-memory');
-  expect(checkHost('darwin', 'arm64', 64 * GiB, 64 * GiB, key, none)).toBe(
-    'runtime-unavailable',
-  );
+  const fits = (total: number, pack?: ModelPackManifest) =>
+    checkHost('darwin', 'arm64', total, total, key, none, pack);
+  // 32 GiB is too small for Qwen4-35B but comfortable for Qwen3.5.
+  expect(fits(32 * GiB)).toBe('insufficient-memory');
+  expect(fits(32 * GiB, QWEN35_MODEL_PACK)).toMatchObject({
+    verdict: 'comfortable',
+    verified: false,
+  });
+  expect(fits(64 * GiB)).toMatchObject({ verdict: 'tight' });
+  // A pack's own declared floor still applies above the estimate.
+  const floor = {
+    ...QWEN35_MODEL_PACK,
+    requirements: {
+      ...QWEN35_MODEL_PACK.requirements,
+      minimumMemoryBytes: 48 * GiB,
+    },
+  };
+  expect(fits(32 * GiB, floor)).toBe('insufficient-memory');
+  // The compact fixture carries Qwen4's 35 GB of weights: its low declared
+  // floor does not make it fit.
+  expect(fits(16 * GiB, compact)).toBe('insufficient-memory');
   expect(
     checkHost('linux', 'x64', 64 * GiB, 64 * GiB, key, none, compact),
   ).toBe('unsupported-platform');
-  // The shipped table admits one Mac for Qwen3.5 only (qualification.test.ts),
-  // so Qwen4 is never qualified on any real host, this one included.
-  expect(typeof qualifiedLlamaSettings()).toBe('string');
-  expect(typeof qualifiedLlamaSettings(QWEN4_MODEL_PACK)).toBe('string');
-  expect(typeof configuredLlamaRuntime({}).qualify()).toBe('string');
-  expect(qualifiedLlamaSettings()).not.toBe('ready');
 });

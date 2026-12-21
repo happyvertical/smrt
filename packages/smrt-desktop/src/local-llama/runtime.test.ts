@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { curateCatalog } from '../model-bank/catalog.js';
 import type { ModelBank } from '../model-bank/index.js';
+import { estimateLocalModelMemory } from './fit.js';
 import {
   checkManagedLlamaRuntime,
   createManagedLlamaProvider,
@@ -28,6 +29,8 @@ const profile = {
   contextTokens: 4096,
   minimumMemoryBytes: 64 * 1024 ** 3,
   minimumAvailableMemoryBytes: 40 * 1024 ** 3,
+  verdict: 'comfortable' as const,
+  verified: true,
 };
 
 const input = {
@@ -46,7 +49,7 @@ const behavior = readFileSync(model, 'utf8');
 const alias = value('--alias');
 const secret = readFileSync(value('--api-key-file'), 'utf8');
 const socket = value('--host');
-writeFileSync(model + '.state', JSON.stringify({ pid: process.pid, socket }));
+writeFileSync(model + '.state', JSON.stringify({ pid: process.pid, socket, args }));
 if (behavior === 'stalled' || behavior === 'ignores-stop') {
   if (behavior === 'ignores-stop') process.on('SIGTERM', () => {});
   setInterval(() => {}, 1000);
@@ -94,8 +97,10 @@ async function fixture(
   startupMs = 5_000,
   qualify: (
     scope?: QualificationScope,
-  ) => typeof profile | 'insufficient-memory' | 'memory-unreadable' = () =>
-    profile,
+  ) =>
+    | Omit<typeof profile, 'device'>
+    | 'insufficient-memory'
+    | 'memory-unreadable' = () => profile,
 ) {
   const root = await realpath(await mkdtemp('/tmp/smrt-llama-fixture-'));
   const binary = join(root, 'test-server');
@@ -131,7 +136,11 @@ async function fixture(
     binary,
     resolveInstalled,
     provider,
-    async workerState(): Promise<{ pid: number; socket: string }> {
+    async workerState(): Promise<{
+      pid: number;
+      socket: string;
+      args: string[];
+    }> {
       return JSON.parse(await readFile(`${paths[0]}.state`, 'utf8'));
     },
   };
@@ -162,7 +171,9 @@ describe('pinned managed llama.cpp', () => {
     expect(Object.keys(LLAMA_DARWIN_ARM64_RELEASE.files)).toHaveLength(11);
   });
 
-  it('refuses all public activation without qualification and blocks low-resource hosts', async () => {
+  // Was "refuses all public activation without qualification": no allowlist
+  // remains, so activation is refused by the missing runtime and the fit.
+  it('refuses all public activation without a runtime and blocks too-large packs', async () => {
     const resolveInstalled = vi.fn();
     const provider = createManagedLlamaProvider({
       bank: { resolveInstalled },
@@ -172,30 +183,71 @@ describe('pinned managed llama.cpp', () => {
     await expect(provider.complete(input)).rejects.toThrow('unavailable');
     expect(resolveInstalled).not.toHaveBeenCalled();
     expect(await checkManagedLlamaRuntime('/does/not/exist')).not.toBe('ready');
-    const profiles = new Map([['measured-host', profile]]);
+    const measured = new Map([
+      [
+        'measured-host',
+        { device: 'MTL0', contextTokens: 4096, memoryBytes: 64e9 },
+      ],
+    ]);
     const host = () => 'measured-host';
-    expect(checkHost('linux', 'arm64', 100e9, 100e9, host, profiles)).toBe(
+    const { requiredBytes, availableFloorBytes } = estimateLocalModelMemory(
+      35_184_587_040,
+      4096,
+    );
+    expect(checkHost('linux', 'arm64', 100e9, 100e9, host, measured)).toBe(
       'unsupported-platform',
     );
-    expect(checkHost('darwin', 'arm64', 24e9, 20e9, host, profiles)).toBe(
-      'insufficient-memory',
-    );
-    expect(checkHost('darwin', 'arm64', 70e9, 20e9, host, profiles)).toBe(
+    // Too large for 24 GB in total; short of free memory on 64 GB.
+    expect(checkHost('darwin', 'arm64', 24e9, 20e9, host, measured)).toBe(
       'insufficient-memory',
     );
     expect(
       checkHost(
         'darwin',
         'arm64',
-        70e9,
+        64e9,
+        availableFloorBytes - 1,
+        host,
+        measured,
+      ),
+    ).toBe('insufficient-memory');
+    expect(
+      checkHost(
+        'darwin',
+        'arm64',
+        64e9,
         50e9,
         () => 'different-host',
-        profiles,
+        measured,
       ),
-    ).toBe('runtime-unavailable');
-    expect(checkHost('darwin', 'arm64', 70e9, 50e9, host, profiles)).toBe(
-      profile,
-    );
+    ).toMatchObject({ verified: false, contextTokens: 8192 });
+    expect(checkHost('darwin', 'arm64', 64e9, 50e9, host, measured)).toEqual({
+      device: 'MTL0',
+      contextTokens: 4096,
+      minimumMemoryBytes: requiredBytes,
+      minimumAvailableMemoryBytes: availableFloorBytes,
+      verdict: 'tight',
+      verified: true,
+    });
+  });
+
+  it('passes a measured device only; otherwise llama.cpp picks one', async () => {
+    const measured = await fixture();
+    expect((await measured.provider.start()).readiness.state).toBe('ready');
+    const { args } = await measured.workerState();
+    expect(
+      args.slice(args.indexOf('--device'), args.indexOf('--device') + 2),
+    ).toEqual(['--device', 'MTL0']);
+    await measured.provider.stop();
+    const { device: _device, ...general } = profile;
+    const { provider, workerState } = await fixture('normal', 5_000, () => ({
+      ...general,
+      verified: false,
+    }));
+    expect((await provider.start()).readiness.state).toBe('ready');
+    const state = await workerState();
+    expect(state.args).not.toContain('--device');
+    expect(state.args).toContain('--n-gpu-layers');
   });
 
   it('applies the available-memory floor at start, never to a loaded model', async () => {
@@ -256,7 +308,7 @@ describe('pinned managed llama.cpp', () => {
     expect(resolveInstalled).not.toHaveBeenCalled();
   });
 
-  it('never accesses the bank on unqualified on-demand status or completion', async () => {
+  it('never accesses the bank on on-demand status or completion without a runtime', async () => {
     const resolveInstalled = vi.fn();
     const provider = createOnDemandLlamaProvider({
       bank: { resolveInstalled },
@@ -368,7 +420,10 @@ describe('pinned managed llama.cpp', () => {
   it('cancels verification, cleans up after a crash, and can start again', async () => {
     const { provider, paths, resolveInstalled, workerState } = await fixture();
     const cancel = new AbortController();
+    // The runtime files verify first, so cancel once pack verification runs.
+    const verifying = Promise.withResolvers<void>();
     resolveInstalled.mockImplementationOnce(async (_targetId, options) => {
+      verifying.resolve();
       await new Promise<void>((resolve) =>
         options?.signal?.addEventListener('abort', () => resolve(), {
           once: true,
@@ -377,6 +432,7 @@ describe('pinned managed llama.cpp', () => {
       return paths;
     });
     const start = provider.start(cancel.signal);
+    await verifying.promise;
     cancel.abort();
     expect((await start).readiness.state).toBe('cancelled');
     expect((await provider.start()).readiness.state).toBe('ready');

@@ -3,6 +3,7 @@ import type {
   LocalTextProvider,
   ManagedLocalInferenceAvailability,
 } from '../local-inference/index.js';
+import type { LocalModelFitView } from '../local-llama/fit.js';
 import {
   checkManagedLlamaRuntime,
   createOnDemandLlamaProvider,
@@ -12,7 +13,7 @@ import {
 import {
   type AvailableMemoryShortfall,
   llamaAvailableMemoryShortfall,
-  qualifiedLlamaSettings,
+  llamaPackFit,
 } from '../local-llama/qualification.js';
 import {
   createModelBank,
@@ -27,10 +28,12 @@ export interface ManagedLocalModelPlan {
   expectedBytes: number;
 }
 
+export type { LocalModelFitView } from '../local-llama/fit.js';
+
 /** One pack's bank view plus the hardware numbers disclosed beside it. */
 export interface ManagedLocalModelPackStatus {
   availability: ManagedLocalInferenceAvailability;
-  disclosure: ModelPackDisclosure;
+  disclosure: ModelPackDisclosure & { fit?: LocalModelFitView };
 }
 
 /** A second download was requested while another pack is transferring. */
@@ -43,6 +46,10 @@ export class ManagedModelBusyError extends Error {
 
 export interface DesktopManagedLocalModel {
   readonly planned?: ManagedLocalModelPlan;
+  /**
+   * @deprecated Ignored. No allowlist gates the offer any more; the fit
+   * estimate does, and `qualification-required` is never emitted.
+   */
   qualificationBlocked?(targetId?: string): boolean;
   /** Without a target, the default (first) pack. */
   status(targetId?: string): Promise<ManagedLocalInferenceAvailability>;
@@ -101,9 +108,13 @@ export function managedLocalModelControl(options: {
   packs?: readonly ManagedLocalModelPackBinding[];
   bank(): Promise<ModelBank>;
   planned?: ManagedLocalModelPlan;
-  qualificationBlocked?(targetId?: string): boolean;
+  /** Read-only fit figures disclosed beside a pack; never part of an offer. */
+  fit?(
+    targetId: string,
+    disk: ModelPackDisclosure['disk'],
+  ): LocalModelFitView | undefined;
   /**
-   * Why a host qualified for the pack cannot take it on right now
+   * Why a machine that fits the pack cannot take it on right now
    * (`insufficient-memory` or `memory-unreadable`), else `undefined`.
    * Withholds a download offer; an installed or running pack is never
    * flipped by it (the runtime applies the floor again at start).
@@ -220,17 +231,27 @@ export function managedLocalModelControl(options: {
     }
     return provider;
   };
+  const fitFor = (targetId: string, disk: ModelPackDisclosure['disk']) => {
+    try {
+      return options.fit?.(targetId, disk);
+    } catch {
+      return undefined;
+    }
+  };
   return {
     planned: options.planned,
-    qualificationBlocked: options.qualificationBlocked,
     status,
     async list() {
       const bank = await options.bank();
       return Promise.all(
-        [...bindings.keys()].map(async (targetId) => ({
-          availability: await status(targetId),
-          disclosure: await bank.disclose(targetId),
-        })),
+        [...bindings.keys()].map(async (targetId) => {
+          const disclosure = await bank.disclose(targetId);
+          const fit = fitFor(targetId, disclosure.disk);
+          return {
+            availability: await status(targetId),
+            disclosure: fit ? { ...disclosure, fit } : disclosure,
+          };
+        }),
       );
     },
     activeDownload: () =>
@@ -424,9 +445,9 @@ export function registerPackagedDesktopManagedLocalModel(
     packs,
     bank,
     planned: options.planned,
-    qualificationBlocked: (targetId) => {
+    fit: (targetId, disk) => {
       const pack = packs.find((item) => item.pack.target.id === targetId)?.pack;
-      return qualifiedLlamaSettings(pack, 'host') === 'runtime-unavailable';
+      return pack ? llamaPackFit(pack, disk) : undefined;
     },
     availableMemoryShortfall: (targetId) => {
       const pack = packs.find((item) => item.pack.target.id === targetId)?.pack;

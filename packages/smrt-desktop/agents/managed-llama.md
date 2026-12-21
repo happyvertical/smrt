@@ -9,11 +9,11 @@ it into a private directory. Pass the absolute directory containing
 `llama-server` and its release dylibs as `binaryDirectory`. Initialize the
 app's data ownership before creating the bank under `SMRT_DATA_DIR`, and
 register the exact `QWEN4_MODEL_PACK`. From the bank's `checkRuntime`
-callback, call `checkManagedLlamaRuntime(binaryDirectory)` to check hardware
-qualification and runtime files before offering an install.
+callback, call `checkManagedLlamaRuntime(binaryDirectory)` to check the
+platform, the pack's fit and the runtime files before offering an install.
 
-On a qualified host, expose named model-bank operations through the app's
-existing owner context. The owner reviews and acknowledges the exact revision's
+On a supported platform where the pack fits, expose named model-bank
+operations through the app's existing owner context. The owner reviews and acknowledges the exact revision's
 license before installing the pack, and can check progress, cancel, or retry.
 Offer the provider for use once both pinned files verify.
 [Model bank operations](../README.md#opt-in-local-inference-and-model-bank)
@@ -44,7 +44,7 @@ shutdown to cancel pending transfers and stop the worker.
 
 ### Several packs and hardware disclosure
 
-`LLAMA_MODEL_CATALOG` lists every curated pack (today only Qwen4);
+`LLAMA_MODEL_CATALOG` lists every curated pack (Qwen3.5-4B, then Qwen4);
 `llamaModelPack(id)` resolves one and `ManagedLlamaSelection { modelId }` binds
 a runtime to it. The routes' top-level `availability`, `offer` and
 `blockedReason` still describe the owner's selected pack, else the first, with
@@ -53,15 +53,15 @@ the original three blocked reasons. The privileged response also carries
 `expectedBytes`, readiness with `progress.phase` of `downloading` or
 `verifying`), `selected`, its own `offer`, a specific `blockedReason`
 (`insufficient-memory`, `unsupported-platform`, `insufficient-disk`,
-`qualification-required`, `memory-unreadable`, `runtime-unavailable`,
-`unavailable`), and `memory`/`disk` numbers. `insufficient-memory` with
-readiness state `unavailable` is a momentary shortage of available memory on
-a qualified host; with `incompatible` the machine is below a total-memory
-floor. `memory-unreadable` is a qualified host whose available memory could
-not be read; it is refused like a shortage.
-`qualification-required` is a host not in `QUALIFIED_HOSTS`;
-`runtime-unavailable` is a qualified host whose pinned runtime files are
-missing or fail verification. The app-shell MCP status reports the same
+`memory-unreadable`, `runtime-unavailable`, `unavailable`), `memory`/`disk`
+numbers and, on a supported platform, `fit` (below). `insufficient-memory`
+with readiness state `unavailable` is a momentary shortage of available
+memory; with `incompatible` the pack is estimated too large for the machine.
+`memory-unreadable` is an available-memory reading that failed; it is
+refused like a shortage. `runtime-unavailable` is a pinned runtime that is
+missing or fails verification. `qualification-required` remains in the
+types for published consumers and is never emitted: no allowlist gates the
+offer. The app-shell MCP status reports the same
 codes, and the Connect AI card words each one differently. The
 numbers are read-only and are never part of an offer, so a change in the
 disclosed numbers alone does not stale it. A pack in a download state whose
@@ -87,7 +87,7 @@ shutdown.
 
 For a text feature that starts the model on the first explicit request,
 use `createOnDemandLlamaProvider` with the same options. Its read-only
-`status()` checks whether the qualified host, pinned runtime, and verified
+`status()` checks whether the supported host, pinned runtime, and verified
 pack can start. `complete()` starts the worker if needed and checks actual
 readiness before submitting the user's request. Passing the selected
 provider into a text feature does not start the model. A separate watchdog reaps llama.cpp when the host pipe closes,
@@ -105,14 +105,50 @@ transport. Consumer calls reject incomplete output and allow one active
 generation per runtime. The sidecar admits one managed runtime allocation. Lifecycle status and errors omit logs, filesystem
 paths, keys, prompts and raw responses.
 
-### Memory floors and where they apply
+### Fit estimate
 
-Qualification has two scopes (`QualificationScope` in `qualification.ts`).
-`host` checks the platform, the pack's and profile's total-memory floors and
-the exact qualified host key; status, `checkManagedLlamaRuntime`, the bank's
-`checkRuntime`/`resolveInstalled` path and `qualificationBlocked` use it, so
-the total-memory floor is always enforced. `start` (the default) adds the
-profile's `minimumAvailableMemoryBytes`. It is applied when the control
+Any supported platform (one with a runtime pin: today Darwin arm64) gets the
+offer. `fit.ts` is a pure estimator that takes only weight bytes and a
+context, so it also serves a future user-supplied GGUF:
+
+```
+model    = weightBytes x 1.2 + contextTokens x 128 KiB + 512 MiB
+required = model + 3 GiB system reserve
+floor    = model / 2   (free memory needed at offer and start)
+verdict  = too-large    if required > total memory
+           comfortable  if required <= 2/3 of total memory
+           tight        otherwise
+```
+
+Every constant is an estimate. It is calibrated against the one measured
+configuration (Qwen3.5-4B Q4_K_M, context 8192, peak RSS 3.43 GB text-only;
+the estimate is 4.90 GB) and against Qwen4-35B, which sat at warning memory
+pressure on 64 GiB and comes out `tight` there. Weight bytes exclude a
+`mmproj-*` projector because the runtime passes `--no-mmproj`. Each pin's
+`minimumMemoryBytes` is the pack's `required` at the default context of
+8192, so the bank refuses a too-large pack as `incompatible` /
+`insufficient-memory`. Only `too-large` and insufficient disk block an
+offer; `tight` is offered with a warning. The privileged route discloses
+`fit` per pack: `verdict`, `estimatedBytes`, `requiredBytes`,
+`availableFloorBytes`, `contextTokens`, `totalMemoryBytes`,
+`availableMemoryBytes` (`null` when unreadable), `freeDiskBytes`,
+`requiredDiskBytes` and, on a machine matching a measured configuration,
+`verified: true`. These figures are never part of an offer.
+
+`VERIFIED_CONFIGURATIONS` in `qualification.ts` is data, not a gate. Keyed
+`<llama revision>:<pack revision>:<hw.model>:<Darwin release>` and matching
+the exact total memory, it adds the `verified` badge and the measured launch
+settings (device `MTL0`, context 8192). Elsewhere the runtime omits
+`--device`, so llama.cpp picks the Metal device, and uses context 8192.
+
+### Memory checks and where they apply
+
+The host check has two scopes (`QualificationScope` in `qualification.ts`).
+`host` checks the platform and the pack's estimated total-memory
+requirement; status, `checkManagedLlamaRuntime` and the bank's
+`checkRuntime`/`resolveInstalled` path use it, so a too-large pack is always
+refused. `start` (the default) adds the estimate's available-memory floor
+(`minimumAvailableMemoryBytes`). It is applied when the control
 decides to offer a download (`availableMemoryShortfall` turns an offer state
 into `unavailable` / `insufficient-memory` or `memory-unreadable`, and
 `install` refuses the same way) and
@@ -126,11 +162,9 @@ cached for five seconds. `os.freemem()` counts only free pages there and
 swings by gigabytes on an idle Mac. Output that does not parse, a spawn error
 or timeout, or a value above physical memory reads as `'unreadable'`, which
 fails closed with its own reason, `memory-unreadable`. Other platforms keep
-`os.freemem()`. The
-2 GiB floor of the admitted host was calibrated against `os.freemem()`; the
-new reading is never lower, so re-measure it before admitting another host.
+`os.freemem()`.
 
-## Pins and qualification
+## Pins and measurements
 
 - [Unsloth Qwen4-35B-A3B UD-Q4_K_M](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/3260a77d6f04ad2a5b227b1915b6a1d148140fad/UD-Q4_K_M)
   is Apache-2.0 and totals **35,184,587,040 bytes**. The pinned Hugging Face
@@ -165,21 +199,20 @@ checks.
 
 Every sample during a 16-second idle observation showed warning memory
 pressure while the worker remained resident. Pressure returned to normal
-after shutdown. Keep this configuration unqualified and unavailable for
-production. The manifest's memory floor is an early rejection check.
-Admitting another configuration requires measuring its loaded and idle
-pressure with the actual pack.
+after shutdown. The fit estimate therefore rates this pack `tight` on
+64 GiB.
 [Qualification handoff](https://github.com/happyvertical/smrt/issues/6136#issuecomment-7634967022)
 
-For Qwen4 qualification, use an authorized Apple silicon host with private
+To add a verified configuration, use an authorized Apple silicon host with private
 local storage for the entire pack and headroom. Record interrupted/resumed
 installation, rejection before both pinned shards verify, and completion
 of the offline Help fixture with outbound network traffic blocked. Record
 precise host and OS, the runtime and model revisions, backend, context
 length, concurrency, disk bytes, loaded memory and pressure, cold/warm
 latencies and output tokens/sec across repeated runs and sleep/restart.
-Add a measured host profile in `qualification.ts` only after those checks
-pass. The narrow suite also exercises a simulated insufficient-memory host.
+Add an entry to `VERIFIED_CONFIGURATIONS` only after those checks pass; it
+adds a badge and launch settings and never gates the offer. The narrow suite
+also exercises a simulated insufficient-memory host.
 
 ## Reproducing the small native smoke
 

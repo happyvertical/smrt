@@ -45,7 +45,11 @@ interface Offer {
   expires: number;
 }
 
-/** Top-level reasons, unchanged for hosts that predate the pack chooser. */
+/**
+ * Top-level reasons, unchanged for hosts that predate the pack chooser.
+ * `qualification-required` stays in the type for published consumers and is
+ * never emitted: no allowlist gates the offer any more.
+ */
 type BlockedReason =
   | 'desktop-required'
   | 'qualification-required'
@@ -53,11 +57,12 @@ type BlockedReason =
 /**
  * Per-pack suitability. Distinguishes why one pack cannot be offered.
  * `insufficient-memory` with readiness state `unavailable` is a transient
- * shortage of available memory; with `incompatible` the machine is below a
- * total-memory floor. `memory-unreadable` is a qualified host whose
- * available memory could not be read (refused like a shortage).
- * `runtime-unavailable` is a missing or unverified runtime on a qualified
- * host.
+ * shortage of available memory; with `incompatible` the pack is estimated
+ * too large for the machine's total memory. `memory-unreadable` is an
+ * available-memory reading that failed (refused like a shortage).
+ * `runtime-unavailable` is a runtime that is missing or failed verification
+ * and cannot be fetched by the install. `qualification-required` is kept for
+ * published consumers and never emitted.
  */
 export type PackBlockedReason =
   | 'qualification-required'
@@ -117,15 +122,13 @@ function availableAction(
  */
 export function packBlockedFor(
   availability: ManagedLocalInferenceAvailability,
-  control: DesktopManagedLocalModel,
+  _control?: DesktopManagedLocalModel,
 ): PackBlockedReason | undefined {
   const { state, reason } = availability.readiness;
   if (state === 'insufficient-disk') return 'insufficient-disk';
   if (state === 'unavailable') {
     if (reason === 'insufficient-memory' || reason === 'memory-unreadable')
       return reason;
-    if (control.qualificationBlocked?.(availability.target.id))
-      return 'qualification-required';
     return reason === 'runtime-unavailable'
       ? 'runtime-unavailable'
       : 'unavailable';
@@ -139,20 +142,15 @@ export function packBlockedFor(
     reason === 'unsupported-backend'
   )
     return 'unsupported-platform';
-  return control.qualificationBlocked?.(availability.target.id)
-    ? 'qualification-required'
-    : 'unavailable';
+  return 'unavailable';
 }
 
 function blockedFor(
   availability: ManagedLocalInferenceAvailability,
-  control: DesktopManagedLocalModel,
 ): BlockedReason | undefined {
   const state = availability.readiness.state;
   if (state !== 'unavailable' && state !== 'incompatible') return undefined;
-  return control.qualificationBlocked?.(availability.target.id)
-    ? 'qualification-required'
-    : 'unavailable';
+  return 'unavailable';
 }
 
 async function readAction(request: Request): Promise<Action | null> {
@@ -250,7 +248,7 @@ export function mountManagedLocalModelRoutes<E extends RouteEvent>(options: {
       : [{ availability: await control.status(), disclosure: undefined }];
     const views = [];
     for (const { availability, disclosure } of packs) {
-      const blockedReason = blockedFor(availability, control);
+      const blockedReason = blockedFor(availability);
       const selected = await binding.selected(
         availability.target.id,
         availability.model.revision,
@@ -366,7 +364,7 @@ export function mountManagedLocalModelRoutes<E extends RouteEvent>(options: {
           input.targetId !== availability.target.id ||
           input.revision !== availability.model.revision ||
           catalogKey(availability) !== receipt.catalog ||
-          blockedFor(availability, control) ||
+          blockedFor(availability) ||
           !availableAction(availability.readiness.state, input.action) ||
           (input.action === 'download' &&
             input.licenseId !== availability.model.license.id)

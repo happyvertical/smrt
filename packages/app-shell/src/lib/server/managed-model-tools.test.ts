@@ -65,6 +65,7 @@ const control = {
   ...mutators,
   status: vi.fn(async () => packs[0].availability),
   list: vi.fn(async () => packs),
+  // Deprecated and ignored: no allowlist gates a pack any more.
   qualificationBlocked: (id?: string) => id === 'gated',
 } as unknown as DesktopManagedLocalModel;
 
@@ -137,7 +138,8 @@ it('lists every pack with reason codes and the selection, and nothing else', asy
         downloadBytes: 7_000,
         state: 'unavailable',
         selected: false,
-        blockedReason: 'qualification-required',
+        // Was `qualification-required`, which is never emitted now.
+        blockedReason: 'unavailable',
       },
     ],
   });

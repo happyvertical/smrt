@@ -89,8 +89,9 @@ const large = fixturePack(
 const linuxOnly = fixturePack('linux-pack', ['linux fixture'], 'MIT', {
   platforms: ['linux'],
 });
-const unqualified = fixturePack('unqualified-pack', ['unqualified'], 'MIT');
-const packs = [small, medium, large, linuxOnly, unqualified];
+// Its runtime is missing and cannot be fetched (was the noRuntime pack).
+const noRuntime = fixturePack('no-runtime-pack', ['no runtime'], 'MIT');
+const packs = [small, medium, large, linuxOnly, noRuntime];
 const size = (pack: ModelPackManifest) =>
   pack.files.reduce((total, file) => total + file.bytes, 0);
 
@@ -131,6 +132,7 @@ interface PackView {
   selected: boolean;
   memory?: { requiredBytes: number; totalBytes: number };
   disk?: { requiredBytes: number; freeBytes: number };
+  fit?: Record<string, unknown> & { verdict: string };
 }
 interface Envelope {
   availability: ManagedLocalInferenceAvailability | null;
@@ -231,6 +233,7 @@ async function fixture(options: { memoryBytes?: number } = {}) {
       memoryShort?: (
         targetId: string,
       ) => 'insufficient-memory' | 'memory-unreadable' | undefined;
+      fit?: Parameters<typeof mods.managedLocalModelControl>[0]['fit'];
     } = {},
   ) {
     const bank = await mods.createModelBank({
@@ -238,7 +241,7 @@ async function fixture(options: { memoryBytes?: number } = {}) {
       catalog: { version: 1, packs: catalog },
       checkRuntime: async ({ target }) =>
         extra.runtime?.(target.id) ??
-        (target.id === unqualified.target.id ? 'runtime-unavailable' : 'ready'),
+        (target.id === noRuntime.target.id ? 'runtime-unavailable' : 'ready'),
       downloadFile: download,
       hardware,
       availableBytes: async () => disk.free,
@@ -249,7 +252,7 @@ async function fixture(options: { memoryBytes?: number } = {}) {
         provider: providers.get(pack.target.id) as never,
       })),
       bank: async () => bank,
-      qualificationBlocked: (targetId) => targetId === unqualified.target.id,
+      ...(extra.fit ? { fit: extra.fit } : {}),
       ...(extra.memoryShort
         ? { availableMemoryShortfall: extra.memoryShort }
         : {}),
@@ -331,13 +334,9 @@ it('describes every pack with its own suitability, reason, numbers and offer', a
   const f = await fixture();
   const { read } = await f.assemble();
   const envelope = await read();
-  const [s, m, l, lin, unq] = [
-    small,
-    medium,
-    large,
-    linuxOnly,
-    unqualified,
-  ].map((pack) => view(envelope, pack));
+  const [s, m, l, lin, unq] = [small, medium, large, linuxOnly, noRuntime].map(
+    (pack) => view(envelope, pack),
+  );
 
   expect(s.availability.readiness).toEqual({
     state: 'license-required',
@@ -365,7 +364,9 @@ it('describes every pack with its own suitability, reason, numbers and offer', a
   });
   expect(l).not.toHaveProperty('offer');
   expect(lin.blockedReason).toBe('unsupported-platform');
-  expect(unq.blockedReason).toBe('qualification-required');
+  // Was `qualification-required`: no allowlist remains, so a pack whose
+  // runtime cannot be used names the runtime.
+  expect(unq.blockedReason).toBe('runtime-unavailable');
   expect(unq.availability.readiness.state).toBe('unavailable');
   expect(unq).not.toHaveProperty('offer');
   expect(JSON.stringify(envelope)).not.toContain(origin);
@@ -387,10 +388,9 @@ it('describes every pack with its own suitability, reason, numbers and offer', a
   expect(blocked.availability?.target.id).toBe(large.target.id);
   expect(blocked).not.toHaveProperty('offer');
   expect(view(blocked, large).blockedReason).toBe('insufficient-memory');
-  f.choose(unqualified);
-  expect(await read()).toMatchObject({
-    blockedReason: 'qualification-required',
-  });
+  f.choose(noRuntime);
+  expect(await read()).toMatchObject({ blockedReason: 'unavailable' });
+  expect(JSON.stringify(await read())).not.toContain('qualification-required');
 });
 
 it('names a missing runtime, a memory shortage and a small machine distinctly', async () => {
@@ -408,7 +408,7 @@ it('names a missing runtime, a memory shortage and a small machine distinctly', 
           : undefined,
   });
   const envelope = await read();
-  // Qualified host, runtime files missing: not a qualification or fit issue.
+  // Runtime files missing: not a fit issue.
   expect(view(envelope, small)).toMatchObject({
     availability: {
       readiness: { state: 'unavailable', reason: 'runtime-unavailable' },
@@ -416,7 +416,7 @@ it('names a missing runtime, a memory shortage and a small machine distinctly', 
     blockedReason: 'runtime-unavailable',
   });
   expect(view(envelope, small)).not.toHaveProperty('offer');
-  // Qualified, but short of available memory right now: transient.
+  // Fits, but short of available memory right now: transient.
   expect(view(envelope, medium)).toMatchObject({
     availability: {
       readiness: { state: 'unavailable', reason: 'insufficient-memory' },
@@ -424,16 +424,14 @@ it('names a missing runtime, a memory shortage and a small machine distinctly', 
     blockedReason: 'insufficient-memory',
   });
   expect(view(envelope, medium)).not.toHaveProperty('offer');
-  // Below the total-memory floor: permanent, same reason, other state.
+  // Too large for total memory: permanent, same reason, other state.
   expect(view(envelope, large)).toMatchObject({
     availability: {
       readiness: { state: 'incompatible', reason: 'insufficient-memory' },
     },
     blockedReason: 'insufficient-memory',
   });
-  expect(view(envelope, unqualified).blockedReason).toBe(
-    'qualification-required',
-  );
+  expect(view(envelope, noRuntime).blockedReason).toBe('runtime-unavailable');
   // The legacy top level keeps its three reasons.
   expect(envelope).toMatchObject({ blockedReason: 'unavailable' });
   short.clear();
@@ -530,6 +528,56 @@ it('does not stale an offer when free memory or disk changes', async () => {
   await vi.waitFor(async () =>
     expect((await bank.status(small.target.id)).readiness.state).toBe('ready'),
   );
+});
+
+it('discloses the fit verdict and figures beside each pack, outside the offer', async () => {
+  const f = await fixture();
+  let verdict: 'comfortable' | 'tight' | 'too-large' = 'comfortable';
+  const fit = vi.fn(
+    (targetId: string, disk: { freeBytes: number; requiredBytes: number }) =>
+      targetId === linuxOnly.target.id
+        ? undefined
+        : {
+            verdict,
+            estimatedBytes: 10,
+            requiredBytes: 20,
+            availableFloorBytes: 5,
+            contextTokens: 8192,
+            totalMemoryBytes: 32,
+            availableMemoryBytes: null,
+            freeDiskBytes: disk.freeBytes,
+            requiredDiskBytes: disk.requiredBytes,
+            ...(targetId === small.target.id
+              ? { verified: true as const }
+              : {}),
+          },
+  );
+  const { read } = await f.assemble(current, packs, { fit });
+  const first = await read();
+  expect(view(first, small).fit).toEqual({
+    verdict: 'comfortable',
+    estimatedBytes: 10,
+    requiredBytes: 20,
+    availableFloorBytes: 5,
+    contextTokens: 8192,
+    totalMemoryBytes: 32,
+    availableMemoryBytes: null,
+    freeDiskBytes: 10_000,
+    requiredDiskBytes: size(small),
+    verified: true,
+  });
+  expect(view(first, medium).fit).not.toHaveProperty('verified');
+  expect(view(first, linuxOnly)).not.toHaveProperty('fit');
+  // A tight fit is offered with its warning; the verdict never stales it.
+  verdict = 'tight';
+  const second = await read();
+  expect(view(second, small).fit?.verdict).toBe('tight');
+  expect(view(second, small).offer).toBe(view(first, small).offer);
+  // A failing fit reader drops the figures, never the list.
+  fit.mockImplementation(() => {
+    throw new Error('unreadable');
+  });
+  expect(view(await read(), small)).not.toHaveProperty('fit');
 });
 
 it('accepts a license per pack and requires acceptance again when a pack binding changes', async () => {

@@ -72,7 +72,8 @@ interface Envelope {
 
 async function fixture(
   options: {
-    qualify?: boolean;
+    /** `false`: the runtime is missing or fails verification. */
+    runtime?: boolean;
     holdFirstTransfer?: boolean;
     memory?: { short: boolean };
   } = {},
@@ -101,7 +102,7 @@ async function fixture(
     dataRoot,
     catalog: { version: 1, packs: [pack] },
     checkRuntime: async () =>
-      options.qualify === false ? 'runtime-unavailable' : 'ready',
+      options.runtime === false ? 'runtime-unavailable' : 'ready',
     downloadFile: download,
   });
   const provider = {
@@ -117,7 +118,6 @@ async function fixture(
     pack,
     bank: async () => bank,
     provider,
-    qualificationBlocked: () => options.qualify === false,
     ...(options.memory
       ? {
           availableMemoryShortfall: () =>
@@ -225,14 +225,17 @@ it('registers the curated native control lazily behind reserved wrapper signals'
   expect(downloadFile).not.toHaveBeenCalled();
 });
 
-it('projects a qualified offer only at the privileged local owner boundary', async () => {
+// Was "projects a qualified offer only...": with no allowlist the blocked
+// case is an unusable runtime, reported as `unavailable`, never
+// `qualification-required`.
+it('projects an offer only at the privileged local owner boundary', async () => {
   const { routes, readState, binding, action, download } = await fixture({
-    qualify: false,
+    runtime: false,
   });
   const unavailable = await readState();
   expect(unavailable).toMatchObject({
     availability: { readiness: { state: 'unavailable' } },
-    blockedReason: 'qualification-required',
+    blockedReason: 'unavailable',
     planned: { label: 'Planned compact model', expectedBytes: 1_000 },
     selected: false,
   });

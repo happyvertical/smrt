@@ -23,8 +23,8 @@ import {
   verifyRuntimeFiles,
 } from './process.js';
 import {
+  type LlamaHostSettings,
   type QualificationScope,
-  type QualifiedLlamaSettings,
   qualifiedLlamaSettings,
 } from './qualification.js';
 import { chat, type LlamaEndpoint, proveReadiness } from './transport.js';
@@ -55,7 +55,7 @@ interface RuntimeConfig {
   /** Without a scope, the strict `start` check (available-memory floor). */
   qualify: (
     scope?: QualificationScope,
-  ) => QualifiedLlamaSettings | LocalInferenceReason;
+  ) => LlamaHostSettings | LocalInferenceReason;
   startupMs: number;
 }
 
@@ -91,9 +91,9 @@ const FAILED = {
 } as const;
 
 /**
- * A refused qualification. Low available memory on a qualified host is
- * transient (`unavailable`); a platform or total-memory refusal is permanent
- * (`incompatible`); an unqualified host keeps `runtime-unavailable`.
+ * A refused check. Low available memory is transient (`unavailable`); a
+ * platform or total-memory refusal is permanent (`incompatible`); a missing
+ * runtime keeps `runtime-unavailable`.
  */
 export function blockedReadiness(
   reason: LocalInferenceReason,
@@ -127,7 +127,7 @@ export class LlamaRuntime implements ManagedLlamaProvider {
 
   private qualification(
     scope: QualificationScope,
-  ): QualifiedLlamaSettings | LocalInferenceReason {
+  ): LlamaHostSettings | LocalInferenceReason {
     try {
       return this.config.qualify(scope);
     } catch {
@@ -163,7 +163,7 @@ export class LlamaRuntime implements ManagedLlamaProvider {
       return this.availability(blockedReadiness(host));
     }
     // Starting allocates the model, so the available-memory floor applies
-    // here; on a qualified host it is the only check that can still refuse.
+    // here; past the static check it is the only one that can still refuse.
     const qualification = this.qualification('start');
     if (typeof qualification === 'string') {
       return this.availability(blockedReadiness(qualification, true));
@@ -185,7 +185,7 @@ export class LlamaRuntime implements ManagedLlamaProvider {
 
   private async launch(
     run: Run,
-    qualification: QualifiedLlamaSettings,
+    qualification: LlamaHostSettings,
     caller?: AbortSignal,
   ): Promise<LocalInferenceAvailability> {
     const signal = AbortSignal.any([
@@ -197,6 +197,9 @@ export class LlamaRuntime implements ManagedLlamaProvider {
     let readiness: LocalInferenceReadiness;
     try {
       const { pack, release } = this.config;
+      // A missing or altered runtime refuses before the pack is touched;
+      // the files are verified again as they are staged below.
+      await verifyRuntimeFiles(this.options.binaryDirectory, release, signal);
       const installed = await this.options.bank.resolveInstalled(
         pack.target.id,
         {
@@ -243,8 +246,8 @@ export class LlamaRuntime implements ManagedLlamaProvider {
         '--no-ui-mcp-proxy',
         '--no-mmproj',
         '--no-slots',
-        '--device',
-        qualification.device,
+        // Without a measured device, llama.cpp picks one (Metal on Apple silicon).
+        ...(qualification.device ? ['--device', qualification.device] : []),
         '--n-gpu-layers',
         'all',
         '--fit',
