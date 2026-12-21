@@ -1147,7 +1147,7 @@ describe('approval gate invariants', () => {
     // (agents/ui-api-mcp-parity.md): they need the same-origin REST POST and
     // its one-time offer. Only these files may name the mutating control.
     const mutating =
-      /\b(?:acknowledgeLicense|install|activate|cancel|reserveDownload)\s*\(|\bbinding\.select\b|\.select\(\s*targetId|\[\s*['"`](?:install|activate|cancel|acknowledgeLicense|reserveDownload|select)['"`]\s*\]/;
+      /\b(?:acknowledgeLicense|install|activate|cancel|reserveDownload)\s*\(|\bbinding\.select\b|\.select\(\s*targetId|\[\s*['"`](?:install|activate|cancel|acknowledgeLicense|reserveDownload|select)['"`]\s*\]|\.(?:install|activate|cancel|acknowledgeLicense|reserveDownload)\.(?:call|apply|bind)\b/;
     // The REST route is the one place the owner's one-time offer is checked;
     // the wrapper only builds its owner binding (select) and holds no offer.
     const allowed = new Set([
@@ -1156,18 +1156,88 @@ describe('approval gate invariants', () => {
     ]);
     const code = (text: string) =>
       text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
-    // Derived, not listed: every server file that imports the desktop control
-    // or the wrapper around it is checked, so a new importer cannot slip by.
-    const importsControl = (t: string) =>
-      /from\s+['"](?:@happyvertical\/smrt-desktop\/managed-local-model|(?:\.{1,2}\/)+(?:lib\/server\/)?managed-local-model(?:\.[jt]s)?|#lib\/server\/managed-local-model(?:\.[jt]s)?)['"]/.test(
-        t,
+    // Derived, not listed: every server file under lib/server/ or routes/ that
+    // reaches the desktop control or the wrapper around it is checked, by a
+    // static import, a dynamic import() or one level of re-export, so a new
+    // importer cannot slip by.
+    const control =
+      /(?:@happyvertical\/smrt-desktop\/managed-local-model|(?:\.{1,2}\/|#lib\/server\/|\$lib\/server\/)(?:[\w.-]+\/)*managed-local-model(?:\.[jt]s)?)/;
+    const quoted = (re: RegExp) => `['"]${re.source}['"]`;
+    const reaches = (t: string, target: RegExp = control) =>
+      new RegExp(`from\\s+${quoted(target)}`).test(t) ||
+      new RegExp(`\\bimport\\s*\\(\\s*${quoted(target)}\\s*\\)`).test(t) ||
+      new RegExp(`\\bimport\\s+${quoted(target)}`).test(t);
+    const reExports = (t: string) =>
+      new RegExp(`\\bexport\\b[^;]*?\\bfrom\\s+${quoted(control)}`).test(t);
+    const importersOf = (
+      list: readonly (readonly [string, string])[],
+    ): (readonly [string, string])[] => {
+      const scanned = list.filter(
+        ([f]) =>
+          (f.startsWith('lib/server/') || f.startsWith('routes/')) &&
+          !allowed.has(f),
       );
-    const importers = files.filter(
-      ([f, raw]) =>
-        f.startsWith('lib/server/') &&
-        !allowed.has(f) &&
-        importsControl(code(raw)),
-    );
+      const direct = scanned.filter(([, raw]) => reaches(code(raw)));
+      // One level: a file that re-exports the control hands it to whoever
+      // imports that file by name.
+      const hubs = direct
+        .filter(([, raw]) => reExports(code(raw)))
+        .map(([f]) => f.replace(/^.*\//, '').replace(/\.[jt]s$/, ''));
+      const viaHub = scanned.filter(
+        ([f, raw]) =>
+          !direct.some(([d]) => d === f) &&
+          hubs.some((hub) =>
+            reaches(
+              code(raw),
+              new RegExp(
+                `(?:\\.{1,2}/|#lib/server/|\\$lib/server/)(?:[\\w.-]+/)*${hub.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:\\.[jt]s)?`,
+              ),
+            ),
+          ),
+      );
+      return [...direct, ...viaHub];
+    };
+    // Positive controls: each new pattern bites on a minimal fixture, so a
+    // regex that silently stops matching cannot pass this test.
+    for (const call of [
+      'await control.install.call(control, id, rev, lic);',
+      'control.activate.apply(control, args);',
+      'const go = control.cancel.bind(control);',
+      'control.acknowledgeLicense.call(control, a, b, c);',
+      'control.reserveDownload.bind(control)(id);',
+    ])
+      expect(call, call).toMatch(mutating);
+    expect('control.status(id)').not.toMatch(mutating);
+    const fixture = (name: string, text: string) => [name, text] as const;
+    const planted = importersOf([
+      fixture(
+        'lib/server/a.ts',
+        "const m = await import('./managed-local-model.js');",
+      ),
+      fixture(
+        'routes/api/b/+server.ts',
+        "import { desktopManagedLocalModel } from '#lib/server/managed-local-model';",
+      ),
+      fixture(
+        'lib/server/hub.ts',
+        "export * from '@happyvertical/smrt-desktop/managed-local-model';",
+      ),
+      fixture(
+        'routes/api/c/+server.ts',
+        "import { x } from '../../lib/server/hub.js';",
+      ),
+      fixture(
+        'lib/server/unrelated.ts',
+        "import { y } from './managed-model-tools.js';",
+      ),
+    ]).map(([f]) => f);
+    expect(planted.sort()).toEqual([
+      'lib/server/a.ts',
+      'lib/server/hub.ts',
+      'routes/api/b/+server.ts',
+      'routes/api/c/+server.ts',
+    ]);
+    const importers = importersOf(files);
     // The check must keep seeing the files it exists to guard.
     for (const guarded of [
       'lib/server/managed-model-tools.ts',
