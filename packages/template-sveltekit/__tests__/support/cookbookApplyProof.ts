@@ -515,23 +515,40 @@ async function proveBakeryHydration(root: string, temp: string) {
     });
     const context = await browser.newContext({ baseURL: origin });
     await context.addInitScript(installModelContext);
-    // Headless Chromium exposes SpeechRecognition without the on-device speech
-    // service behind it. The layout's dictation probe constructs one, and the
-    // browser then terminates the renderer ("No binder found for interface
-    // media.mojom.OnDeviceSpeechRecognition"), aborting the next navigation.
-    // With no recogniser the app takes its real "no microphone" path.
+    // Keep the browser's native SpeechRecognition and spy on it. Headless
+    // Chromium advertises it with no on-device service behind it, so any
+    // available() call kills the renderer; a page must not touch it on load.
     await context.addInitScript(() => {
-      delete (window as unknown as Record<string, unknown>).SpeechRecognition;
-      delete (window as unknown as Record<string, unknown>).webkitSpeechRecognition;
+      const win = window as unknown as Record<string, any>;
+      const calls: string[] = [];
+      win.__speechCalls = calls;
+      const Native = win.SpeechRecognition ?? win.webkitSpeechRecognition;
+      if (!Native) return;
+      const available = Native.available;
+      Native.available = function (...args: unknown[]) {
+        calls.push('available');
+        return available.apply(this, args);
+      };
+      const Spy = new Proxy(Native, {
+        construct(target, args, newTarget) {
+          calls.push('construct');
+          return Reflect.construct(target, args, newTarget);
+        },
+      });
+      win.SpeechRecognition = Spy;
+      if (win.webkitSpeechRecognition) win.webkitSpeechRecognition = Spy;
     });
     const page = await context.newPage();
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
+    page.on('crash', () => errors.push('renderer crashed'));
     page.on('console', message => { if (message.type() === 'error' || message.text().includes('hydration_mismatch')) errors.push(message.text()); });
     // The owner link lands on the app; let it finish hydrating (SvelteKit's
     // start-up replaceState is a same-document navigation that would cancel
     // the next cross-document goto) before leaving it, as the e2e fixtures do.
     await page.goto('/api/_runtime/owner-link?launch=fixture-launch-secret-never-published', { waitUntil: 'networkidle' });
+    expect(await page.evaluate(() => typeof (window as any).SpeechRecognition?.available)).toBe('function');
+    expect(await page.evaluate(() => (window as any).__speechCalls)).toEqual([]);
     const response = await page.goto('/settings?lang=es');
     expect(response?.status()).toBe(200);
     expect(await response!.text()).toContain('<html lang="es" dir="ltr">');
@@ -549,6 +566,7 @@ async function proveBakeryHydration(root: string, temp: string) {
     await page.waitForFunction(() => document.documentElement.lang === 'es');
     expect(await page.evaluate(original => original === document, documentHandle)).toBe(true);
     expect(await page.getByRole('combobox', { name: 'Idioma', exact: true }).inputValue()).toBe('es');
+    expect(await page.evaluate(() => (window as any).__speechCalls)).toEqual([]);
     expect(errors).toEqual([]);
     await context.close();
   } finally {

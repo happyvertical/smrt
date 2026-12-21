@@ -13,7 +13,7 @@ import type { Cookbook } from '@happyvertical/smrt-types';
 import { invalidateAll } from '$app/navigation';
 import { page } from '$app/state';
 import LanguageLayout from '#lib/i18n/LanguageLayout.svelte';
-import { localDictationSource } from '#lib/local-dictation.js';
+import { type localDictationSource, watchLocalDictation } from '#lib/local-dictation.js';
 import type { LayoutProps } from './$types';
 
 let { data, children }: LayoutProps = $props();
@@ -28,21 +28,8 @@ const presentationCookbook = $derived(data.cookbookApp ? {
 const assistantBase = createCookbookAssistant({ onchange: invalidateAll });
 // The microphone exists only while recognition is on-device; see local-dictation.ts.
 let dictation = $state.raw<Awaited<ReturnType<typeof localDictationSource>>>(null);
-$effect(() => {
-  const locale = data.i18n.locale;
-  let current = true;
-  const refresh = async () => {
-    const next = await localDictationSource(locale);
-    if (current) dictation = next;
-  };
-  void refresh();
-  window.addEventListener('focus', refresh);
-  return () => {
-    current = false;
-    dictation = null;
-    window.removeEventListener('focus', refresh);
-  };
-});
+// Probed on first use of the composer, never on load; see watchLocalDictation.
+$effect(() => watchLocalDictation(data.i18n.locale, (next) => (dictation = next)));
 const assistant = $derived({ ...assistantBase, introduction: data.assistantIntroduction, dictation });
 async function saveEdits(next: Cookbook) {
   const response = await fetch('/api/cookbook/preferences', {

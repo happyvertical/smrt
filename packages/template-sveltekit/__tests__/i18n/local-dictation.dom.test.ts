@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   dictationLanguage,
   localDictationSource,
+  watchLocalDictation,
 } from '../../cookbook-template/src/lib/local-dictation.js';
 
 type Available = 'available' | 'downloadable' | 'downloading' | 'unavailable';
@@ -89,5 +90,69 @@ describe('cookbook assistant dictation is on-device only', () => {
   it('derives a region-qualified language tag', () => {
     expect(dictationLanguage('es')).toBe('es-ES');
     expect(dictationLanguage('en-CA')).toBe('en-CA');
+  });
+});
+
+describe('the dictation probe is lazy', () => {
+  function composer() {
+    document.body.innerHTML = `<div data-smrt-component="AssistantComposer"><textarea></textarea></div><button id="other"></button>`;
+    return document.querySelector('textarea')!;
+  }
+
+  it('makes no speech API call until the composer is first used', async () => {
+    const { Recognition } = stubRecognition({ available: 'available' });
+    const constructed = vi.fn();
+    const Spy = new Proxy(Recognition, {
+      construct(target, args) {
+        constructed();
+        return Reflect.construct(target, args);
+      },
+    });
+    vi.stubGlobal('SpeechRecognition', Spy);
+    vi.stubGlobal('webkitSpeechRecognition', Spy);
+    const field = composer();
+    const onchange = vi.fn();
+    const dispose = watchLocalDictation('en', onchange);
+    window.dispatchEvent(new Event('focus'));
+    document.getElementById('other')!.dispatchEvent(
+      new FocusEvent('focusin', { bubbles: true }),
+    );
+    await Promise.resolve();
+    expect(Recognition.available).not.toHaveBeenCalled();
+    expect(constructed).not.toHaveBeenCalled();
+    expect(onchange).not.toHaveBeenCalled();
+
+    field.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    field.dispatchEvent(new Event('pointerdown', { bubbles: true }));
+    await vi.waitFor(() => expect(onchange).toHaveBeenCalledTimes(1));
+    expect(typeof onchange.mock.calls[0][0]).toBe('function');
+    expect(Recognition.available).toHaveBeenCalledTimes(1);
+
+    dispose();
+    expect(onchange).toHaveBeenLastCalledWith(null);
+  });
+
+  it('keeps the microphone hidden when the probe fails or the API is missing', async () => {
+    const field = composer();
+    const onchange = vi.fn();
+    const throwing = vi.fn().mockRejectedValue(new Error('crash'));
+    const dispose = watchLocalDictation('en', onchange, throwing);
+    field.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true }));
+    await vi.waitFor(() => expect(throwing).toHaveBeenCalledOnce());
+    await Promise.resolve();
+    expect(onchange.mock.calls.every(([next]) => next === null)).toBe(true);
+    dispose();
+  });
+
+  it('re-probes on window focus only after first use', async () => {
+    const field = composer();
+    const probe = vi.fn().mockResolvedValue('unavailable');
+    const dispose = watchLocalDictation('en', () => {}, probe);
+    window.dispatchEvent(new Event('focus'));
+    expect(probe).not.toHaveBeenCalled();
+    field.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
+    window.dispatchEvent(new Event('focus'));
+    await vi.waitFor(() => expect(probe).toHaveBeenCalledTimes(2));
+    dispose();
   });
 });

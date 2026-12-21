@@ -156,10 +156,14 @@ registry is also its Provider's registry; `embed` omits the assistant component
 entirely. Host-selected labels remain supported.
 
 `assistant.dictation` (a smrt-ui `DictationSourceProvider`) gives the dock its
-microphone. The cookbook layout supplies one only while the browser reports
+microphone. Page load never touches the speech API. The cookbook layout probes
+once, when the owner first focuses or presses the assistant composer
+(`watchLocalDictation`), and supplies a source only if the browser reports
 on-device recognition ready (`browserLocalSpeechStatus`, source built with
-`localOnly`); otherwise it is `null` and the composer shows no microphone.
-There is no cloud fallback and no transcription route; see
+`localOnly`); until then, or otherwise, it is `null` and the composer shows no
+microphone, so hold-to-dictate is gated the same way. Automated browsers
+(`navigator.webdriver`) are never probed: headless Chromium's `available()`
+kills the renderer. There is no cloud fallback and no transcription route; see
 `cookbook-template/src/lib/local-dictation.ts`.
 
 ## Test design
