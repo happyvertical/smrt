@@ -1,7 +1,15 @@
 // Ported subprocess lifecycle/security cases. No real CLI or provider is used.
 // Shell tests additionally exercise these engines through its real owner policy.
 import { randomBytes } from 'node:crypto';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -924,3 +932,100 @@ it.each([
   expect(JSON.stringify(result.thread.messages)).not.toContain(minted.at(-1));
   expect(textOf(result.events)).toContain('[redacted]');
 });
+
+it.runIf(process.platform === 'darwin').each([undefined, 1, 12])(
+  'preserves worktree MCP event and transcript order with credential split at %s',
+  async (splitAt) => {
+    const root = realpathSync(tempDir('turn-redaction-'));
+    try {
+      const workspace = join(root, 'workspace');
+      const profilePath = join(root, 'profile');
+      const stateDir = join(root, 'state');
+      for (const path of [workspace, profilePath, stateDir])
+        mkdirSync(path, { mode: 0o700 });
+      mkdirSync(join(workspace, '.git'));
+      const path = join(root, 'codex-fixture');
+      const credential = 'synthetic_credential_fixture';
+      const before = splitAt
+        ? `Before ${credential.slice(0, splitAt)}`
+        : 'Before';
+      const after = splitAt ? `${credential.slice(splitAt)} after` : 'After';
+      const message = (text: string) => ({
+        type: 'item.completed',
+        item: { type: 'agent_message', text },
+      });
+      const call = {
+        type: 'mcp_tool_call',
+        id: 'call-1',
+        server: 'smrt',
+        tool: 'notes_find',
+      };
+      const records = [
+        message(before),
+        { type: 'item.started', item: call },
+        {
+          type: 'item.completed',
+          item: {
+            ...call,
+            result: { content: [{ type: 'text', text: 'Tool result' }] },
+          },
+        },
+        message(after),
+        { type: 'turn.completed', usage: {} },
+      ];
+      writeFileSync(
+        path,
+        `#!/bin/sh\nprintf '%s\\n' ${records.map((record) => `'${JSON.stringify(record)}'`).join(' ')}\n`,
+        { mode: 0o700 },
+      );
+      const events: TurnEvent[] = [];
+      const messages: AgentTurnMessage[] = [];
+      const stop = await runAgentTurn({
+        tool: 'codex',
+        text: 'Fixture prompt',
+        deps: {
+          locate: async () => ({ path, extraPath: [] }),
+          stateDir: async () => stateDir,
+          credentials: { mint: async () => credential, revoke: async () => {} },
+        },
+        worktree: {
+          path: workspace,
+          confinement: {
+            taskId: 'task',
+            runId: 'run',
+            principalId: 'owner',
+            profilePath,
+          },
+        },
+        mcpUrl: 'http://127.0.0.1:4801/mcp',
+        signal: new AbortController().signal,
+        host: threadHost('Fixture prompt', messages),
+        emit: (event) => events.push(event),
+      });
+      expect(stop).toBe('complete');
+      const safeBefore = splitAt ? 'Before [redacted]' : before;
+      const safeAfter = splitAt ? ' after' : after;
+      expect(events).toEqual([
+        { type: 'text', delta: safeBefore },
+        { type: 'tool_call', id: 'call-1', name: 'notes_find', args: '{}' },
+        {
+          type: 'tool_result',
+          id: 'call-1',
+          name: 'notes_find',
+          ok: true,
+          summary: 'Tool result',
+        },
+        { type: 'text', delta: safeAfter },
+        { type: 'done', stop: 'complete' },
+      ]);
+      expect(messages.map(({ role, content }) => [role, content])).toEqual([
+        ['user', 'Fixture prompt'],
+        ['assistant', safeBefore],
+        ['tool', 'Tool result'],
+        ['assistant', safeAfter],
+      ]);
+    } finally {
+      rmSync(root, { recursive: true, force: true });
+    }
+  },
+);

@@ -649,6 +649,9 @@
       "@happyvertical/smrt-gnode": [
         "./packages/gnode/src/index.ts"
       ],
+      "@happyvertical/smrt-harness": [
+        "./packages/harness/src/index.ts"
+      ],
       "@happyvertical/smrt-human-resources": [
         "./packages/human-resources/src/index.ts"
       ],

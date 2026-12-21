@@ -3,14 +3,14 @@ import { join } from 'node:path';
 
 /**
  * The runtime target an export condition object resolves to for a Node test
- * run: `import`, then `default`, then `svelte` (nested condition objects are
+ * run: `import`, then `node`, `default`, and `svelte` (nested condition objects are
  * followed). `types` and `browser` are never runtime targets here.
  */
 function exportRuntimeTarget(value: unknown): string | null {
   if (typeof value === 'string') return value;
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
   const conditions = value as Record<string, unknown>;
-  for (const condition of ['import', 'default', 'svelte']) {
+  for (const condition of ['import', 'node', 'default', 'svelte']) {
     const target = exportRuntimeTarget(conditions[condition]);
     if (target) return target;
   }
