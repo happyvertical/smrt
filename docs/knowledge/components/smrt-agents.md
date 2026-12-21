@@ -5,10 +5,10 @@ description: "Agent framework for building autonomous actors in the SMRT ecosyst
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-20T00:35:42Z"
+  at: "2026-12-06T07:20:15Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:4237702881c12f769b5d4195a67e2c4e476df7c743e9cb9f8ac3cf39fbe54b2e"
+source_revision: "sha256:afb90c54b2b80991879d4b31c98a1dcecb1392099db9dd7c165a61654722d6fb"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/agents/package.json"
@@ -26,6 +26,9 @@ sources:
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/agents/agents/lazy-config.md"
     title: "@happyvertical/smrt-agents packages/agents/agents/lazy-config.md"
   - id: "agents-5"
+    resource: "https://github.com/happyvertical/smrt/blob/main/packages/agents/agents/localization.md"
+    title: "@happyvertical/smrt-agents packages/agents/agents/localization.md"
+  - id: "agents-6"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/agents/agents/principal-binding.md"
     title: "@happyvertical/smrt-agents packages/agents/agents/principal-binding.md"
 ---
@@ -45,6 +48,7 @@ sources:
 - `packages/agents/agents/data-surface-denials.md`
 - `packages/agents/agents/data-surface-discovery.md`
 - `packages/agents/agents/lazy-config.md`
+- `packages/agents/agents/localization.md`
 - `packages/agents/agents/principal-binding.md`
 
 ## Framework dependencies
@@ -72,6 +76,8 @@ sources:
 ## Exports
 
 - `.`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
 - `./playground`

@@ -5,10 +5,10 @@ description: "Social media account management for multi-platform publishing in t
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-21T20:33:21Z"
+  at: "2026-12-06T07:20:15Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:20f45496945676b6e75b0a13b9a665e252bf0d0f59126b40e33165fc84585b68"
+source_revision: "sha256:3d8e94a5ce201875d338c90120b4959d55f279ac6bb2786f9da66c2109d26612"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/social/package.json"
@@ -52,6 +52,8 @@ sources:
 
 - `.`
 - `./connect`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
 - `./server`

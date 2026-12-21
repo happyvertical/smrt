@@ -5,10 +5,10 @@ description: "Operator-managed service reservations for SMRT"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-21T20:33:21Z"
+  at: "2026-12-14T17:16:02Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:0b1e39c4d934202cb361f08c25a153e4ff601669de312d1868672669d0f0e659"
+source_revision: "sha256:5001f3bb1b542f63701090aa0178a63b5d24d142aa4bc23b14d1ca65551ef476"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/bookings/package.json"

@@ -5,10 +5,10 @@ description: "Bills of materials, cost rollup, and production-order operations f
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-21T20:33:21Z"
+  at: "2026-12-06T07:20:15Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:009a2c3092f06d4543853b3774161c934d436463b81dcfa0cb708abecf74b643"
+source_revision: "sha256:bfa693b6258e5f7c4c28ab2085db8ddd04d2b2d28617ee53ac2f76c12199fb9d"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/manufacturing/package.json"
@@ -53,6 +53,8 @@ sources:
 ## Exports
 
 - `.`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
 - `./svelte`

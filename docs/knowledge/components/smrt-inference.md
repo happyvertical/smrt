@@ -5,10 +5,10 @@ description: "Inference alias chains with classified failures, recorded fallback
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-26T19:55:18Z"
+  at: "2026-12-21T00:15:33Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:04e82fc83baec4d9abe1d6732cbb0db0793fb59f8024a91002561291276afd9a"
+source_revision: "sha256:d244764eacc8c8c477b5d1cc707fc721c5f7a5e6cc01940ec93c0d710e0365d4"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/inference/package.json"
@@ -58,22 +58,30 @@ sources:
 - [smrt-prompts](/components/smrt-prompts.md)
 - [smrt-secrets](/components/smrt-secrets.md)
 - [smrt-tenancy](/components/smrt-tenancy.md)
+- [smrt-ui](/components/smrt-ui.md)
 - [smrt-users](/components/smrt-users.md)
 - [smrt-vitest](/components/smrt-vitest.md)
 
 ## SDK dependencies
 
 - `@happyvertical/ai`
+- `@happyvertical/auth`
+- `@happyvertical/logger`
 - `@happyvertical/sql`
 
 ## Exports
 
 - `.`
 - `./gate`
+- `./i18n/catalog`
+- `./i18n/catalogs`
+- `./local-apple`
 - `./manifest`
 - `./manifest.json`
 - `./models`
 - `./node`
+- `./provider-settings`
+- `./provider-settings/operations`
 - `./resolver`
 - `./server`
 - `./svelte`

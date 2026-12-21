@@ -5,10 +5,10 @@ description: "Digital property and zone management models for SMRT framework"
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-21T20:33:21Z"
+  at: "2026-12-06T07:20:15Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:94a16946748aba9c645a34208782cfa21d7912e655df9574806a21b5f546626b"
+source_revision: "sha256:45fea7eca1bf4d23e20892a3b8a67b310f1ab8c5a572c5f8df4de9759bf3aa43"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/properties/package.json"
@@ -46,6 +46,8 @@ sources:
 ## Exports
 
 - `.`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
 

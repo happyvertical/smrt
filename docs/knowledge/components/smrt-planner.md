@@ -5,10 +5,10 @@ description: "The smrt planner as a mountable Svelte component with a typed comm
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-27T18:39:56Z"
+  at: "2026-12-17T00:45:30Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:c7c6f10ca1592fb7a40386cb7930cb10a1b81581110059ab42e5a2cda1e9d6a3"
+source_revision: "sha256:7c423fd4438e8d6ffd91e4395618679f6f6b820c9ce642946e0ef91e7bf50397"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/planner/package.json"
@@ -60,6 +60,7 @@ sources:
 - [smrt-app-mcp](/components/smrt-app-mcp.md)
 - [smrt-approvals](/components/smrt-approvals.md)
 - [smrt-assets](/components/smrt-assets.md)
+- [smrt-budgets](/components/smrt-budgets.md)
 - [smrt-chat](/components/smrt-chat.md)
 - [smrt-comments](/components/smrt-comments.md)
 - [smrt-commerce](/components/smrt-commerce.md)
@@ -83,6 +84,7 @@ sources:
 - [smrt-manufacturing](/components/smrt-manufacturing.md)
 - [smrt-marketing](/components/smrt-marketing.md)
 - [smrt-messages](/components/smrt-messages.md)
+- [smrt-mobile-contract](/components/smrt-mobile-contract.md)
 - [smrt-personas](/components/smrt-personas.md)
 - [smrt-places](/components/smrt-places.md)
 - [smrt-playbooks](/components/smrt-playbooks.md)
@@ -94,6 +96,7 @@ sources:
 - [smrt-properties](/components/smrt-properties.md)
 - [smrt-reactions](/components/smrt-reactions.md)
 - [smrt-reports](/components/smrt-reports.md)
+- [smrt-roadmaps](/components/smrt-roadmaps.md)
 - [smrt-sales](/components/smrt-sales.md)
 - [smrt-secrets](/components/smrt-secrets.md)
 - [smrt-sites](/components/smrt-sites.md)
@@ -113,6 +116,7 @@ sources:
 ## SDK dependencies
 
 - `@happyvertical/ai`
+- `@happyvertical/speech`
 
 ## Exports
 
@@ -121,4 +125,7 @@ sources:
 - `./app/*`
 - `./commands`
 - `./core`
+- `./i18n/catalog`
+- `./i18n/catalogs`
+- `./i18n/compressed-catalogs`
 - `./package.json`
