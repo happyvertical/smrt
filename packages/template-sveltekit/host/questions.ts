@@ -319,6 +319,36 @@ export function createCookbookQuestions(options: {
     });
   };
 
+  /**
+   * Whether this raise would only replay an item the same root already
+   * raised under this request key (so the cap must not refuse a retry). The
+   * stock `ask` derives the item from tenant, target and key; a match on the
+   * root's own item for that target and prompt is the same request.
+   */
+  const isReplay = async (
+    tenantId: string,
+    actor: { type: 'agent'; id: string },
+    target: { type: string; id: string },
+    prompt: string,
+    requestKey: unknown,
+  ) => {
+    if (typeof requestKey !== 'string' || !requestKey) return false;
+    try {
+      const { items } = await (await toolService()).list(
+        { tenantId, actor },
+        { status: 'all', waitingOnly: true, target, limit: 200 },
+      );
+      return items.some(
+        (item) =>
+          item.prompt === prompt &&
+          item.askedBy?.type === 'agent' &&
+          actorRoot(item.askedBy.id) === actorRoot(actor.id),
+      );
+    } catch {
+      return false;
+    }
+  };
+
   const ownerContext = (principal: QuestionsPrincipal) => ({
     tenantId: principal.tenantId,
     actor: { type: 'user' as const, id: principal.userId },
@@ -355,18 +385,27 @@ export function createCookbookQuestions(options: {
         const waiting = input.waiting as Record<string, unknown> | undefined;
         if (!waiting || typeof waiting !== 'object')
           throw new QuestionsError('invalid', 'waiting details are required.');
+        const target = (input.target as { type: string; id: string }) ?? {
+          type: DEFAULT_TARGET_TYPE,
+          id: String(input.requestKey ?? actor.id),
+        };
+        // The cap is best-effort: the count and the insert are separate
+        // statements, so concurrent raises can overshoot it by a few.
         if (
           (await openFromRaiser(principal.tenantId, actorRoot(actor.id))) >=
-          MAX_OPEN_PER_RAISER
+            MAX_OPEN_PER_RAISER &&
+          !(await isReplay(
+            principal.tenantId,
+            actor,
+            target,
+            String(input.prompt ?? '').trim(),
+            input.requestKey,
+          ))
         )
           throw new QuestionsError(
             'invalid',
             `You already have ${MAX_OPEN_PER_RAISER} decisions waiting on the owner. Wait for some to be answered before raising more.`,
           );
-        const target = (input.target as { type: string; id: string }) ?? {
-          type: DEFAULT_TARGET_TYPE,
-          id: String(input.requestKey ?? actor.id),
-        };
         const { question, replay } = await (await toolService()).ask(
           { tenantId: principal.tenantId, actor },
           {

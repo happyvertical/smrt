@@ -721,6 +721,22 @@ describe('raise input, caps and paging', () => {
       );
     expect(over).toMatchObject({ code: 'invalid' });
     expect(over?.message).toMatch(/25 decisions waiting/);
+    // A retry of an already-created request is a replay, not a refusal.
+    await expect(
+      q.tools.raise(principal(), a, { ...RAISE, requestKey: 'k0' }),
+    ).resolves.toMatchObject({ id: raised[0], replay: true });
+    // The same key with a different question is not a replay: still refused.
+    await expect(
+      q.tools.raise(principal(), a, {
+        ...RAISE,
+        prompt: 'A different question entirely?',
+        requestKey: 'k0',
+      }),
+    ).rejects.toBeTruthy();
+    // Neither created anything: still exactly at the cap.
+    expect(
+      (await q.tools.list(principal(), a, { status: 'pending' })).total,
+    ).toBe(MAX_OPEN_PER_RAISER);
     // The task label does not dodge the cap; the root is what counts.
     await expect(
       q.tools.raise(principal(), a, {
