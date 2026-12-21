@@ -1125,6 +1125,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'Not enough free memory right now. Close some apps, then check again.',
     },
     {
+      key: 'ui.connect_ai.managed_reason_memory_unreadable',
+      locale: 'en',
+      template:
+        "Could not check this computer's free memory. Check again in a moment.",
+    },
+    {
       key: 'ui.connect_ai.managed_reason_platform',
       locale: 'en',
       template: "This computer's hardware or system is not supported.",

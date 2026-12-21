@@ -608,6 +608,28 @@ describe('managed model onboarding', () => {
     ).toBeNull();
   });
 
+  it('says when free memory could not be checked, not that memory is short', async () => {
+    const managed = {
+      state: vi.fn(async () =>
+        catalog([
+          small('unavailable', {
+            blockedReason: 'memory-unreadable',
+            reason: 'memory-unreadable',
+            offer: undefined,
+          }),
+        ]),
+      ),
+      change: vi.fn(),
+    };
+    mount(managed, state(), { presentation: 'compact' });
+    expect(
+      await screen.findByText(
+        "Could not check this computer's free memory. Check again in a moment.",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/Close some apps/)).toBeNull();
+  });
+
   it('calls a momentary memory shortage what it is and lets the owner check again', async () => {
     const user = userEvent.setup();
     let current = catalog([

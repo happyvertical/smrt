@@ -14,6 +14,8 @@ export type LocalInferenceReason =
   | 'os-refusal'
   | 'unsupported-backend'
   | 'insufficient-memory'
+  /** Available memory could not be read; treated as insufficient. */
+  | 'memory-unreadable'
   | 'insufficient-disk'
   | 'license-required'
   | 'runtime-unavailable'

@@ -63,6 +63,8 @@ export const M = defineMessages({
     'Not available on this computer right now.',
   'ui.connect_ai.managed_reason_memory_busy':
     'Not enough free memory right now. Close some apps, then check again.',
+  'ui.connect_ai.managed_reason_memory_unreadable':
+    "Could not check this computer's free memory. Check again in a moment.",
   'ui.connect_ai.managed_reason_runtime':
     'The local model runtime is missing or could not be verified.',
   'ui.connect_ai.managed_none_fit': 'No model fits this computer right now.',

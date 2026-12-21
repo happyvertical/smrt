@@ -119,7 +119,12 @@ async function fixture(
     provider,
     qualificationBlocked: () => options.qualify === false,
     ...(options.memory
-      ? { availableMemoryShort: () => options.memory?.short === true }
+      ? {
+          availableMemoryShortfall: () =>
+            options.memory?.short
+              ? ('insufficient-memory' as const)
+              : undefined,
+        }
       : {}),
     planned: { label: 'Planned compact model', expectedBytes: 1_000 },
   });

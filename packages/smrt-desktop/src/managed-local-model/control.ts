@@ -10,7 +10,8 @@ import {
   type OnDemandLlamaProvider,
 } from '../local-llama/index.js';
 import {
-  llamaAvailableMemoryShort,
+  type AvailableMemoryShortfall,
+  llamaAvailableMemoryShortfall,
   qualifiedLlamaSettings,
 } from '../local-llama/qualification.js';
 import {
@@ -102,11 +103,14 @@ export function managedLocalModelControl(options: {
   planned?: ManagedLocalModelPlan;
   qualificationBlocked?(targetId?: string): boolean;
   /**
-   * True when the host is qualified for the pack but is short of available
-   * memory right now. Withholds a download offer; an installed or running
-   * pack is never flipped by it (the runtime applies it again at start).
+   * Why a host qualified for the pack cannot take it on right now
+   * (`insufficient-memory` or `memory-unreadable`), else `undefined`.
+   * Withholds a download offer; an installed or running pack is never
+   * flipped by it (the runtime applies the floor again at start).
    */
-  availableMemoryShort?(targetId: string): boolean;
+  availableMemoryShortfall?(
+    targetId: string,
+  ): AvailableMemoryShortfall | undefined;
 }): DesktopManagedLocalModel {
   const entries =
     options.packs ??
@@ -139,19 +143,16 @@ export function managedLocalModelControl(options: {
   const offerGate = (
     current: ManagedLocalInferenceAvailability,
   ): ManagedLocalInferenceAvailability => {
-    if (!options.availableMemoryShort) return current;
+    if (!options.availableMemoryShortfall) return current;
     if (!OFFER_STATES.has(current.readiness.state)) return current;
-    let short: boolean;
+    let reason: AvailableMemoryShortfall | undefined;
     try {
-      short = options.availableMemoryShort(current.target.id);
+      reason = options.availableMemoryShortfall(current.target.id);
     } catch {
-      short = true;
+      reason = 'memory-unreadable';
     }
-    return short
-      ? {
-          ...current,
-          readiness: { state: 'unavailable', reason: 'insufficient-memory' },
-        }
+    return reason
+      ? { ...current, readiness: { state: 'unavailable', reason } }
       : current;
   };
   const status = (targetId: string = defaultId) => {
@@ -265,7 +266,8 @@ export function managedLocalModelControl(options: {
         const current = await status(targetId);
         if (
           current.readiness.state === 'unavailable' &&
-          current.readiness.reason === 'insufficient-memory'
+          (current.readiness.reason === 'insufficient-memory' ||
+            current.readiness.reason === 'memory-unreadable')
         )
           return current;
         requirePack(targetId, revision, licenseId);
@@ -426,9 +428,9 @@ export function registerPackagedDesktopManagedLocalModel(
       const pack = packs.find((item) => item.pack.target.id === targetId)?.pack;
       return qualifiedLlamaSettings(pack, 'host') === 'runtime-unavailable';
     },
-    availableMemoryShort: (targetId) => {
+    availableMemoryShortfall: (targetId) => {
       const pack = packs.find((item) => item.pack.target.id === targetId)?.pack;
-      return !pack || llamaAvailableMemoryShort(pack);
+      return pack ? llamaAvailableMemoryShortfall(pack) : 'memory-unreadable';
     },
   });
   const control: DesktopManagedLocalModel = {

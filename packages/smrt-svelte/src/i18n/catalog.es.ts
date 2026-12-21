@@ -370,6 +370,8 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     'No está disponible en este equipo por ahora.',
   'ui.connect_ai.managed_reason_memory_busy':
     'No hay suficiente memoria libre en este momento. Cierra algunas aplicaciones y comprueba de nuevo.',
+  'ui.connect_ai.managed_reason_memory_unreadable':
+    'No se pudo comprobar la memoria libre de este equipo. Vuelve a comprobarlo en un momento.',
   'ui.connect_ai.managed_reason_runtime':
     'Falta el entorno de ejecución del modelo local o no se pudo verificar.',
   'ui.connect_ai.managed_none_fit':

@@ -1467,8 +1467,10 @@ declares an SDK version exporting `@happyvertical/files/download` can pass
 `downloadVerifiedFile` as `downloadFile`. To display accurately classified
 integrity failures, pass `isDownloadIntegrityError` and check for
 `VerifiedDownloadError` with its `digest-mismatch` or `size-mismatch` code.
-`checkRuntime` reports whether the host can run the pack's backend. The bank
-also checks platform, installed memory and available disk space.
+`checkRuntime` reports whether the host can run the pack's backend: `ready`,
+`unsupported-backend`, `insufficient-memory` (below a memory floor the backend
+requires; the bank reports it as `incompatible`) or `runtime-unavailable`. The
+bank also checks platform, installed memory and available disk space.
 
 Use the existing local owner context for any interface that invokes the bank.
 The browser-safe `@happyvertical/smrt-desktop/local-inference` entry defines

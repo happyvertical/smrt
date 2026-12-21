@@ -27,7 +27,7 @@ const { LLAMA_DARWIN_ARM64_RELEASE, QWEN4_MODEL_PACK, QWEN35_MODEL_PACK } =
   await import('./pins.js');
 const {
   checkHost,
-  llamaAvailableMemoryShort,
+  llamaAvailableMemoryShortfall,
   QUALIFIED_HOSTS,
   qualifiedLlamaSettings,
 } = await import('./qualification.js');
@@ -106,7 +106,7 @@ it('refuses every near miss of the admitted host', () => {
   host.free = PROFILE.minimumAvailableMemoryBytes - 1;
   expect(check()).toBe('insufficient-memory');
   host.free = 'unreadable';
-  expect(check()).toBe('insufficient-memory');
+  expect(check()).toBe('memory-unreadable');
   host.free = FREE;
 
   setProcess('darwin', 'x64');
@@ -160,18 +160,22 @@ it('checks the available-memory floor only in the start scope', () => {
     'insufficient-memory',
   );
   expect(qualifiedLlamaSettings(QWEN35_MODEL_PACK)).toBe('insufficient-memory');
-  expect(llamaAvailableMemoryShort(QWEN35_MODEL_PACK)).toBe(true);
+  expect(llamaAvailableMemoryShortfall(QWEN35_MODEL_PACK)).toBe(
+    'insufficient-memory',
+  );
   host.free = 'unreadable';
   expect(qualifiedLlamaSettings(QWEN35_MODEL_PACK, 'host')).toEqual(PROFILE);
-  expect(llamaAvailableMemoryShort(QWEN35_MODEL_PACK)).toBe(true);
+  expect(llamaAvailableMemoryShortfall(QWEN35_MODEL_PACK)).toBe(
+    'memory-unreadable',
+  );
   host.free = FREE;
-  expect(llamaAvailableMemoryShort(QWEN35_MODEL_PACK)).toBe(false);
+  expect(llamaAvailableMemoryShortfall(QWEN35_MODEL_PACK)).toBe(undefined);
   // The total-memory floor and the host key hold in both scopes.
   host.total = TOTAL - 1;
   expect(qualifiedLlamaSettings(QWEN35_MODEL_PACK, 'host')).toBe(
     'insufficient-memory',
   );
-  expect(llamaAvailableMemoryShort(QWEN35_MODEL_PACK)).toBe(false);
+  expect(llamaAvailableMemoryShortfall(QWEN35_MODEL_PACK)).toBe(undefined);
   host.total = TOTAL;
   host.model = 'Mac16,8';
   host.free = 1;
@@ -179,7 +183,7 @@ it('checks the available-memory floor only in the start scope', () => {
     'runtime-unavailable',
   );
   // Not qualified at all is not a memory shortfall.
-  expect(llamaAvailableMemoryShort(QWEN35_MODEL_PACK)).toBe(false);
+  expect(llamaAvailableMemoryShortfall(QWEN35_MODEL_PACK)).toBe(undefined);
 });
 
 it('names low total memory, an unqualified host and a missing runtime apart for the bank', async () => {

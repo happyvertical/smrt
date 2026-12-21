@@ -228,7 +228,9 @@ async function fixture(options: { memoryBytes?: number } = {}) {
       runtime?: (
         targetId: string,
       ) => Awaited<ReturnType<ModelBankOptions['checkRuntime']>> | undefined;
-      memoryShort?: (targetId: string) => boolean;
+      memoryShort?: (
+        targetId: string,
+      ) => 'insufficient-memory' | 'memory-unreadable' | undefined;
     } = {},
   ) {
     const bank = await mods.createModelBank({
@@ -248,7 +250,9 @@ async function fixture(options: { memoryBytes?: number } = {}) {
       })),
       bank: async () => bank,
       qualificationBlocked: (targetId) => targetId === unqualified.target.id,
-      ...(extra.memoryShort ? { availableMemoryShort: extra.memoryShort } : {}),
+      ...(extra.memoryShort
+        ? { availableMemoryShortfall: extra.memoryShort }
+        : {}),
       planned: { label: 'Planned compact model', expectedBytes: 1_000 },
     });
     const routes = mods.mountManagedLocalModelRoutes({
@@ -392,10 +396,16 @@ it('describes every pack with its own suitability, reason, numbers and offer', a
 it('names a missing runtime, a memory shortage and a small machine distinctly', async () => {
   const f = await fixture();
   const short = new Set([medium.target.id]);
+  let unreadable = false;
   const { read } = await f.assemble(current, packs, {
     runtime: (id) =>
       id === small.target.id ? 'runtime-unavailable' : undefined,
-    memoryShort: (id) => short.has(id),
+    memoryShort: (id) =>
+      short.has(id)
+        ? 'insufficient-memory'
+        : unreadable && id !== small.target.id
+          ? 'memory-unreadable'
+          : undefined,
   });
   const envelope = await read();
   // Qualified host, runtime files missing: not a qualification or fit issue.
@@ -428,6 +438,15 @@ it('names a missing runtime, a memory shortage and a small machine distinctly', 
   expect(envelope).toMatchObject({ blockedReason: 'unavailable' });
   short.clear();
   expect(view(await read(), medium).blockedReason).toBeUndefined();
+  // A reading that failed is refused like a shortage, under its own name.
+  unreadable = true;
+  expect(view(await read(), medium)).toMatchObject({
+    availability: {
+      readiness: { state: 'unavailable', reason: 'memory-unreadable' },
+    },
+    blockedReason: 'memory-unreadable',
+  });
+  expect(view(await read(), medium)).not.toHaveProperty('offer');
 });
 
 it('maps a total-memory refusal from checkRuntime to insufficient-memory', async () => {

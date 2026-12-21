@@ -53,16 +53,21 @@ the original three blocked reasons. The privileged response also carries
 `expectedBytes`, readiness with `progress.phase` of `downloading` or
 `verifying`), `selected`, its own `offer`, a specific `blockedReason`
 (`insufficient-memory`, `unsupported-platform`, `insufficient-disk`,
-`qualification-required`, `runtime-unavailable`, `unavailable`), and
-`memory`/`disk` numbers. `insufficient-memory` with readiness state
-`unavailable` is a momentary shortage of available memory on a qualified
-host; with `incompatible` the machine is below a total-memory floor.
+`qualification-required`, `memory-unreadable`, `runtime-unavailable`,
+`unavailable`), and `memory`/`disk` numbers. `insufficient-memory` with
+readiness state `unavailable` is a momentary shortage of available memory on
+a qualified host; with `incompatible` the machine is below a total-memory
+floor. `memory-unreadable` is a qualified host whose available memory could
+not be read; it is refused like a shortage.
 `qualification-required` is a host not in `QUALIFIED_HOSTS`;
 `runtime-unavailable` is a qualified host whose pinned runtime files are
 missing or fail verification. The app-shell MCP status reports the same
 codes, and the Connect AI card words each one differently. The
-numbers are read-only and are never part of an offer, so a change in free
-memory or disk does not stale it. An offer is bound to its pack. One download
+numbers are read-only and are never part of an offer, so a change in the
+disclosed numbers alone does not stale it. A pack in a download state whose
+available memory falls below its floor (or cannot be read) changes readiness
+to `unavailable`, so its offer goes stale and a pending download is refused;
+an installed or running pack is not affected. An offer is bound to its pack. One download
 runs at a time (`download_in_progress`), a license is accepted per pack, and
 selecting another pack stops the running model.
 
@@ -108,8 +113,9 @@ the exact qualified host key; status, `checkManagedLlamaRuntime`, the bank's
 `checkRuntime`/`resolveInstalled` path and `qualificationBlocked` use it, so
 the total-memory floor is always enforced. `start` (the default) adds the
 profile's `minimumAvailableMemoryBytes`. It is applied when the control
-decides to offer a download (`availableMemoryShort` turns an offer state into
-`unavailable` / `insufficient-memory`, and `install` refuses the same way) and
+decides to offer a download (`availableMemoryShortfall` turns an offer state
+into `unavailable` / `insufficient-memory` or `memory-unreadable`, and
+`install` refuses the same way) and
 when `LlamaRuntime.start` launches the model. It never flips an installed or
 running pack on a status poll: the floor is an early rejection check, and a
 loaded model itself consumes that memory.
@@ -119,7 +125,8 @@ pages from `/usr/bin/vm_stat` times its page size (`available-memory.ts`),
 cached for five seconds. `os.freemem()` counts only free pages there and
 swings by gigabytes on an idle Mac. Output that does not parse, a spawn error
 or timeout, or a value above physical memory reads as `'unreadable'`, which
-fails closed as insufficient memory. Other platforms keep `os.freemem()`. The
+fails closed with its own reason, `memory-unreadable`. Other platforms keep
+`os.freemem()`. The
 2 GiB floor of the admitted host was calibrated against `os.freemem()`; the
 new reading is never lower, so re-measure it before admitting another host.
 

@@ -79,15 +79,22 @@ export function checkHostProfile(
   return profile;
 }
 
-/** The profile's available-memory floor. `'unreadable'` fails closed. */
-export function hasAvailableMemory(
+export type AvailableMemoryShortfall =
+  | 'insufficient-memory'
+  | 'memory-unreadable';
+
+/**
+ * The profile's available-memory floor: `undefined` when it is met. A reading
+ * that failed is `memory-unreadable`, which callers refuse like a shortage.
+ */
+export function availableMemoryShortfall(
   profile: QualifiedLlamaSettings,
   availableMemoryBytes: AvailableMemoryReading,
-): boolean {
-  return (
-    availableMemoryBytes !== 'unreadable' &&
-    availableMemoryBytes >= profile.minimumAvailableMemoryBytes
-  );
+): AvailableMemoryShortfall | undefined {
+  if (availableMemoryBytes === 'unreadable') return 'memory-unreadable';
+  return availableMemoryBytes >= profile.minimumAvailableMemoryBytes
+    ? undefined
+    : 'insufficient-memory';
 }
 
 /** The full check used to start a model: host qualification and the floor. */
@@ -95,7 +102,7 @@ export function checkHost(
   platform: NodeJS.Platform,
   arch: string,
   memoryBytes: number,
-  /** `'unreadable'` fails closed as insufficient memory. */
+  /** `'unreadable'` fails closed as `memory-unreadable`. */
   availableMemoryBytes: AvailableMemoryReading,
   getHostKey: () => string,
   profiles: ReadonlyMap<string, QualifiedLlamaSettings>,
@@ -110,9 +117,7 @@ export function checkHost(
     pack,
   );
   if (typeof profile === 'string') return profile;
-  return hasAvailableMemory(profile, availableMemoryBytes)
-    ? profile
-    : 'insufficient-memory';
+  return availableMemoryShortfall(profile, availableMemoryBytes) ?? profile;
 }
 
 function hostKey(pack: ModelPackManifest): string {
@@ -147,23 +152,23 @@ export function qualifiedLlamaSettings(
     pack,
   );
   if (typeof profile === 'string' || scope === 'host') return profile;
-  return hasAvailableMemory(profile, readAvailableMemory())
-    ? profile
-    : 'insufficient-memory';
+  return availableMemoryShortfall(profile, readAvailableMemory()) ?? profile;
 }
 
 /**
- * True when this host is qualified for the pack but is short of available
- * memory right now (or the reading failed). Used to withhold a download offer.
+ * Why this host, qualified for the pack, cannot take it on right now:
+ * `insufficient-memory`, `memory-unreadable`, or `undefined` when the floor
+ * is met or the host is not qualified at all. Used to withhold a download
+ * offer. A failure while checking fails closed as `memory-unreadable`.
  */
-export function llamaAvailableMemoryShort(pack: ModelPackManifest): boolean {
+export function llamaAvailableMemoryShortfall(
+  pack: ModelPackManifest,
+): AvailableMemoryShortfall | undefined {
   try {
     const profile = qualifiedLlamaSettings(pack, 'host');
-    return (
-      typeof profile !== 'string' &&
-      !hasAvailableMemory(profile, readAvailableMemory())
-    );
+    if (typeof profile === 'string') return undefined;
+    return availableMemoryShortfall(profile, readAvailableMemory());
   } catch {
-    return true;
+    return 'memory-unreadable';
   }
 }

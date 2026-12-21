@@ -94,7 +94,8 @@ async function fixture(
   startupMs = 5_000,
   qualify: (
     scope?: QualificationScope,
-  ) => typeof profile | 'insufficient-memory' = () => profile,
+  ) => typeof profile | 'insufficient-memory' | 'memory-unreadable' = () =>
+    profile,
 ) {
   const root = await realpath(await mkdtemp('/tmp/smrt-llama-fixture-'));
   const binary = join(root, 'test-server');
@@ -228,6 +229,19 @@ describe('pinned managed llama.cpp', () => {
       text: 'Open Settings.',
     });
     expect(resolveInstalled).toHaveBeenCalledOnce();
+  });
+
+  it('refuses to start when available memory cannot be read, naming why', async () => {
+    const { provider, resolveInstalled } = await fixture(
+      'normal',
+      5_000,
+      (scope) => (scope === 'host' ? profile : 'memory-unreadable'),
+    );
+    expect((await provider.start()).readiness).toEqual({
+      state: 'unavailable',
+      reason: 'memory-unreadable',
+    });
+    expect(resolveInstalled).not.toHaveBeenCalled();
   });
 
   it('keeps the total-memory floor on status and start', async () => {

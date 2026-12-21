@@ -128,6 +128,8 @@ const noneReason = $derived.by(() => {
     return 'ui.connect_ai.managed_reason_runtime' as const;
   if (packs.some(memoryBusy))
     return 'ui.connect_ai.managed_reason_memory_busy' as const;
+  if (packs.some((pack) => pack.blockedReason === 'memory-unreadable'))
+    return 'ui.connect_ai.managed_reason_memory_unreadable' as const;
   return packs.every((pack) => FIT_REASONS.includes(pack.blockedReason))
     ? ('ui.connect_ai.managed_none_fit' as const)
     : ('ui.connect_ai.managed_none_usable' as const);
@@ -175,6 +177,8 @@ function suitability(pack: ConnectAiManagedPack): string | undefined {
       return t(M['ui.connect_ai.managed_qualification_required']);
     case 'runtime-unavailable':
       return t(M['ui.connect_ai.managed_reason_runtime']);
+    case 'memory-unreadable':
+      return t(M['ui.connect_ai.managed_reason_memory_unreadable']);
     case 'unavailable':
       return t(M['ui.connect_ai.managed_reason_unavailable']);
   }
@@ -403,7 +407,7 @@ onMount(() => {
             <svelte:element this={`h${headingLevel + 1}`} class="smrt-managed-model__heading" bind:this={heading} tabindex="-1">{viewed.availability.target.label}</svelte:element>
             {#if viewed.blockedReason && readiness !== 'installing' && readiness !== 'ready'}
               <p role="status">{suitability(viewed)}</p>
-              {#if readiness === 'insufficient-disk' || memoryBusy(viewed)}
+              {#if readiness === 'insufficient-disk' || memoryBusy(viewed) || viewed.blockedReason === 'memory-unreadable'}
                 <Button variant="secondary" disabled={busy} onclick={refresh}>{t(M['ui.connect_ai.retry'])}</Button>
               {/if}
             {:else if readiness === 'installing'}
