@@ -49,3 +49,28 @@ a model-driven caller must never make for the owner.
   Titles, tools, arguments and workbook file names stay in the owner UI.
   `cookbookAttentionApprovals.test.ts` pins the tool list, the canary and the
   absence of a second `decide` caller.
+
+- **Cookbook Waiting on you** (`template-sveltekit` `/waiting`, #6405): the
+  assistant (and an owner-token MCP client) can RAISE a decision and read the
+  outcome; only the owner's browser session resolves it. Mounted on MCP and the
+  assistant: `waiting_raise`, `waiting_list`, `waiting_read`, nothing else. The
+  stock `project_questions_*` tools (generated for every verb, answer and
+  dismiss included) and the stock REST surface are never mounted: an MCP call
+  runs as the owner's own user id, so actor type cannot tell the assistant from
+  the owner, and the question service marks any authorized actor a manager.
+  Answer, dismiss, reopen, assign, supersede and retry are therefore
+  deliberately UI-only: they live on a second service whose authorizer accepts
+  only the human owner, reachable only through `host.waiting` (verified session
+  principal, never a bearer token; a resolving call needs `Origin` equal to the
+  server's, a missing one is refused) from `routes/waiting` form actions. The
+  tool-side authorizer allows raise/list/read for an `agent` actor only, and
+  `raise` forces the owner to the human owner whatever the caller passes.
+  On every surface list/read are coarse (id, status, urgency, the caller's own
+  items only); question text, recommendation, link and spend are never returned
+  to a tool. The one exception: the owner's answer goes back to the item's
+  raiser through `waiting_read`, so blocked work can continue; nothing is done
+  on the owner's behalf. A plugin-delegated client needs the explicit
+  `app.waiting` scope (owners seeded before it existed do not hold it).
+  `cookbookWaiting.test.ts` pins the tool list, the actor x action matrix with
+  database readback, the canary and an allowlist scan of every file that may
+  name a resolving call.

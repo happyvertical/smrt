@@ -921,3 +921,43 @@ checked in the host's assistant handler only when supplied (the dock and
 Settings cards omit it). MCP gets `attention_summary` (kind and count) only;
 see `agents/ui-api-mcp-parity.md`. No schema is added: the sources read the
 approval store and `_smrt_cookbook_workbook_imports`.
+
+## Waiting on you (#6405)
+
+`/waiting` is the owner's decision queue, on smrt-projects' questions and
+waiting records (`ProjectQuestion`, `ProjectWaitingItem`, `ProjectDecision`,
+`ProjectGovernanceEvent`, `ProjectQuestionEffect`): no model of its own. Boot
+activates exactly those five models (`QUESTION_MODEL_IDS`, added to `alwaysOn`
+when the generated activation manifest has them). `host/generate.ts` adds the
+`@happyvertical/smrt-projects/questions` subpath to the generated consumer
+packages and leaves the full `smrt-projects` manifest out of the catalog, so
+no other projects model or recipe is installed. Boot is additive and
+forward-only: it creates the five tables when missing and never alters another
+table (`cookbookWaiting.boot.integration.test.ts`).
+
+`host/questions.ts` builds two `ProjectQuestionsService` instances:
+
+- the tool side (assistant `extra()` and the `/mcp` workflows) can only
+  `waiting_raise`, `waiting_list` and `waiting_read`. Its authorizer allows only
+  an `agent` actor, only those three actions, and only a question owned by the
+  tenant's human owner; `raise` overwrites any caller-passed owner. The service
+  marks every authorized actor a manager, so the authorizer is the whole gate:
+  the stock `project_questions_*` tools and REST surface are never mounted.
+- the owner side (`host.waiting.list/answer/dismiss/reopen`) takes the verified
+  session principal, requires a same-origin `Origin` for a resolving call (a
+  missing one is refused), and is reached only from `routes/waiting`'s form
+  actions. Each resolve names the revision the page showed (stale is a
+  conflict, nothing changes) and a request key derived from it (a repeat is a
+  replay with no second event).
+
+What the assistant sees: `raise` returns id, revision and status; `list` and
+`read` return id, status and urgency, and only for items that assistant (or MCP
+client) raised. Question text, brief, recommendation, link and spend are never
+returned to a tool. The one deliberate exception is the owner's answer: once
+decided, `waiting_read(id)` returns the chosen option and answer to the raiser,
+so blocked work can continue on its next turn. Nothing is done on the owner's
+behalf. The answered `ProjectQuestion` (status, selected option, answer,
+governance events) is the recorded decision: answering does not also write a
+`ProjectDecision` row (that model is activated but unused by this page).
+`/attention` gets a third source, `questions` (kind `question`, each linking to
+`/waiting`); a source that fails reads "unavailable", never empty.
