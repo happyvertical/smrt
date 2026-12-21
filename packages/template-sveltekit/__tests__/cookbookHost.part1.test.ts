@@ -439,6 +439,22 @@ afterEach(async () => {
   restoreRegistry = undefined;
 });
 
+// The host owns two runners: `default` and the `ingestion` queue's. Shutdown
+// must stop each exactly once, as distinct instances, and await both (neither
+// still running once shutdown resolved).
+function expectBothRunnersStoppedOnce(stop: {
+  mock: { contexts: unknown[] };
+  (...a: never[]): unknown;
+}) {
+  expect(stop).toHaveBeenCalledTimes(2);
+  const [first, second] = stop.mock.contexts as TaskRunner[];
+  expect(first).toBeInstanceOf(TaskRunner);
+  expect(second).toBeInstanceOf(TaskRunner);
+  expect(first).not.toBe(second);
+  expect(first.isRunning()).toBe(false);
+  expect(second.isRunning()).toBe(false);
+}
+
 describe('local cookbook host composition (SQLite, fake model, no providers)', () => {
   it('serves the conventional favicon request from the shipped SVG without owner authorization', async () => {
     const response = await request(
@@ -455,12 +471,10 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     expect(before).toBeGreaterThan(0);
     (process as EventEmitter).emit('sveltekit:shutdown', 'SIGTERM');
     await host.shutdown();
-    expect(stop).toHaveBeenCalledTimes(1);
-    expect(stop.mock.contexts[0]).toBeInstanceOf(TaskRunner);
-    expect((stop.mock.contexts[0] as TaskRunner).isRunning()).toBe(false);
+    expectBothRunnersStoppedOnce(stop);
     expect(process.listenerCount('sveltekit:shutdown')).toBe(before - 1);
     await host.shutdown();
-    expect(stop).toHaveBeenCalledTimes(1);
+    expect(stop).toHaveBeenCalledTimes(2);
     await expect(host.init()).rejects.toThrow('shutting down');
     host.dispose();
     expect(process.listenerCount('sveltekit:shutdown')).toBe(before - 1);
@@ -499,10 +513,9 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     }
     await Promise.all([initializing, inFlightAccess]);
     await host.shutdown();
-    expect(start).toHaveBeenCalledTimes(1);
-    expect(stop).toHaveBeenCalledTimes(1);
-    expect(stop.mock.contexts[0]).toBeInstanceOf(TaskRunner);
-    expect((stop.mock.contexts[0] as TaskRunner).isRunning()).toBe(false);
+    // default and ingestion runners, each started exactly once
+    expect(start).toHaveBeenCalledTimes(2);
+    expectBothRunnersStoppedOnce(stop);
     host.dispose();
     expect(process.listenerCount('sveltekit:shutdown')).toBe(0);
   });
