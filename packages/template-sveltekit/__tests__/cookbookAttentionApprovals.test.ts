@@ -21,6 +21,7 @@ import {
   type Actor,
   type AttentionHarness,
   createAttentionHarness,
+  ORIGIN,
   OTHER_TOKEN,
   OWNER_TOKEN,
 } from './support/cookbookAttentionHarness.js';
@@ -310,6 +311,43 @@ describe('actor × action matrix for the approval decision', () => {
       expect(missing.status).toBe(400);
       expect((await missing.json()).code).toBe('revision_required');
     }
+    expect((await readApproval(id))!.status).toBe('pending');
+    expect(await recipes()).toContain('host.customers');
+  });
+
+  it('an owner decision whose body is unparseable or too large is refused, never decided', async () => {
+    const id = await hold();
+    const raw = (body: string, headers: Record<string, string> = {}) => {
+      const e = h.event(`/api/assistant/approvals/${id}/decide`, {
+        method: 'POST',
+      });
+      e.request = new Request(e.url, {
+        method: 'POST',
+        headers: {
+          origin: ORIGIN,
+          host: e.url.host,
+          'content-type': 'application/json',
+          ...headers,
+        },
+        body,
+      });
+      return h.through(e, (inner) =>
+        h.host.assistant.handle(inner),
+      ) as unknown as Promise<Response>;
+    };
+    const bad = await raw('{"approve": true,');
+    expect(bad.status).toBe(400);
+    expect((await bad.json()).code).toBe('invalid_json');
+    const big = await raw(
+      JSON.stringify({ approve: true, pad: 'x'.repeat(70 * 1024) }),
+    );
+    expect(big.status).toBe(413);
+    expect((await big.json()).code).toBe('payload_too_large');
+    // A body that only claims to be large through its header is refused too.
+    const claimed = await raw(JSON.stringify({ approve: true }), {
+      'content-length': String(70 * 1024),
+    });
+    expect(claimed.status).toBe(413);
     expect((await readApproval(id))!.status).toBe('pending');
     expect(await recipes()).toContain('host.customers');
   });

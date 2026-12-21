@@ -3055,17 +3055,35 @@ export function createCookbookHost(options: CookbookHostOptions) {
     }
     if (!principal || !(await isOwner(principal.tenantId, principal.userId)))
       return null;
+    // An owner's decision that cannot be read for its revision is refused:
+    // it never falls through without the revision check.
+    const tooLarge = () =>
+      json(
+        {
+          code: 'payload_too_large',
+          error: 'This request is too large to decide.',
+        },
+        413,
+      );
     if (Number(event.request.headers.get('content-length')) > 64 * 1024)
-      return null;
+      return tooLarge();
     let expected: unknown;
     try {
-      const body: unknown = JSON.parse(await event.request.clone().text());
+      const text = await event.request.clone().text();
+      if (text.length > 64 * 1024) return tooLarge();
+      const body: unknown = JSON.parse(text);
       expected =
         body && typeof body === 'object'
           ? (body as Record<string, unknown>).expectedRevision
           : undefined;
     } catch {
-      return null;
+      return json(
+        {
+          code: 'invalid_json',
+          error: 'This request could not be read. Review it again.',
+        },
+        400,
+      );
     }
     // The owner's own session always names what it was shown.
     if (expected === undefined)
