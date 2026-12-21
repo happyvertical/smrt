@@ -513,7 +513,7 @@ onMount(() => {
     {@const api = apiRow(compactInfo)}
     {#if api === 'in-use'}
       <p class="smrt-connect-ai__api">
-        <span class="smrt-app-shell__badge smrt-app-shell__badge-ok">{t(M['ui.connect_ai.in_use'])}</span> {t(M[compactInfo.apiLocalProvider === 'ollama' ? 'ui.connect_ai.ollama_saved' : 'ui.connect_ai.compact_api_saved'])}
+        <span class="smrt-app-shell__badge smrt-app-shell__badge-ok">{t(M['ui.connect_ai.simple_connected'])}</span> {t(M[compactInfo.apiLocalProvider === 'ollama' ? 'ui.connect_ai.ollama_saved' : 'ui.connect_ai.compact_api_saved'])}
       </p>
     {:else if api === 'available'}
       <p class="smrt-connect-ai__api">

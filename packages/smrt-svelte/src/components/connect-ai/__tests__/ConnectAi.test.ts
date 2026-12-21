@@ -1061,6 +1061,20 @@ it('selects a saved API key without handling it in the component', async () => {
   expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
 });
 
+it('says "Connected", not "In use", on the compact settings API row', async () => {
+  const info = { ...state(), apiReady: true, engine: 'api' as const };
+  render(ConnectAi, {
+    props: {
+      client: client(info),
+      apiKeyHref: '/settings',
+      presentation: 'compact',
+      variant: 'settings',
+    },
+  });
+  expect(await screen.findByText('Connected')).toBeInTheDocument();
+  expect(screen.queryByText('In use')).toBeNull();
+});
+
 it.each([
   undefined,
   'compact',
