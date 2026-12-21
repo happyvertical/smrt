@@ -15,6 +15,7 @@ import {
   hostCompositionIdentity,
   hostCookbookLibrary,
 } from './cookbook-library.js';
+import { withoutHostOwned } from './host-owned.js';
 import { compileCookbookNativeProfile } from './native-profile.js';
 
 const cookbookFile = 'smrt.cookbook.json';
@@ -68,7 +69,7 @@ export async function generateCookbookSubclasses(
   const path = relative(root, directory);
   if (path.startsWith('..') || isAbsolute(path))
     throw new Error('objectsDir must be inside the app');
-  const manifests = await readInstalledManifests(root);
+  const manifests = withoutHostOwned(await readInstalledManifests(root));
   const catalog = catalogFromManifests(manifests);
   const checked = validateCookbook(
     options.composition ?? (await readComposition(root)).document,
@@ -154,12 +155,10 @@ export async function prepareCookbookHost(
   const root = await realpath(resolve(options.root ?? process.cwd()));
   const objectsDir = options.objectsDir ?? 'src/lib/objects';
   const source = await readComposition(root);
-  const manifests = (await readInstalledManifests(root)).filter(
-    // smrt-projects contributes only its narrow questions set, below: its
-    // full manifest would add recipes and models this host must not migrate.
-    (manifest) =>
-      manifest.packageName !== '@happyvertical/smrt-core' &&
-      manifest.packageName !== '@happyvertical/smrt-projects',
+  const manifests = withoutHostOwned(await readInstalledManifests(root)).filter(
+    // Host-owned packages (host-owned.ts) are left out of the catalog: the
+    // host registers the models it needs below, never their recipes.
+    (manifest) => manifest.packageName !== '@happyvertical/smrt-core',
   );
   const packageJson = JSON.parse(
     await readFile(join(root, 'package.json'), 'utf8'),

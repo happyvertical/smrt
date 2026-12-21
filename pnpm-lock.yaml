@@ -4769,6 +4769,9 @@ importers:
       '@happyvertical/smrt-inference':
         specifier: workspace:*
         version: link:../inference
+      '@happyvertical/smrt-ingestion':
+        specifier: workspace:*
+        version: link:../ingestion
       '@happyvertical/smrt-inventory':
         specifier: workspace:*
         version: link:../inventory

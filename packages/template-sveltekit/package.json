@@ -111,6 +111,7 @@
     "@happyvertical/smrt-attention": "workspace:*",
     "@happyvertical/smrt-chat": "workspace:*",
     "@happyvertical/smrt-inference": "workspace:*",
+    "@happyvertical/smrt-ingestion": "workspace:*",
     "@happyvertical/smrt-preferences": "workspace:*",
     "@happyvertical/smrt-projects": "workspace:*",
     "@happyvertical/smrt-svelte": "workspace:*",
@@ -124,6 +125,11 @@
     "@happyvertical/smrt-jobs": "workspace:*",
     "@happyvertical/smrt-prompts": "workspace:*",
     "@happyvertical/smrt-workflows": "workspace:*"
+  },
+  "peerDependenciesMeta": {
+    "@happyvertical/smrt-ingestion": {
+      "optional": true
+    }
   },
   "scripts": {
     "prepack": "node ../../scripts/prepack-package.js",
@@ -147,6 +153,7 @@
     "@happyvertical/smrt-cli": "workspace:*",
     "@happyvertical/smrt-config": "workspace:*",
     "@happyvertical/smrt-inference": "workspace:*",
+    "@happyvertical/smrt-ingestion": "workspace:*",
     "@happyvertical/smrt-jobs": "workspace:*",
     "@happyvertical/smrt-mcp-openai": "workspace:*",
     "@happyvertical/smrt-playbooks": "workspace:*",

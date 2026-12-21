@@ -173,6 +173,7 @@ import {
   hostCompositionIdentity,
   hostCookbookLibrary,
 } from './cookbook-library.js';
+import { withoutHostOwned } from './host-owned.js';
 import {
   COOKBOOK_OLLAMA_URL,
   cookbookOllamaModels,
@@ -344,7 +345,7 @@ async function readHostApp(
   return (
     options.app ??
     (await (async () => {
-      const manifests = await readInstalledManifests(root);
+      const manifests = withoutHostOwned(await readInstalledManifests(root));
       const catalog = catalogFromManifests(manifests, true);
       const packageJson = JSON.parse(
         await readFile(join(root, 'package.json'), 'utf8'),
