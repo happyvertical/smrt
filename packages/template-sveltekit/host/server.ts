@@ -174,6 +174,8 @@ import {
   hostCookbookLibrary,
 } from './cookbook-library.js';
 import { withoutHostOwned } from './host-owned.js';
+import { createCookbookIntake, IntakeError, readPdfUpload } from './intake.js';
+import { INTAKE_MODEL_IDS } from './intake-models.js';
 import {
   COOKBOOK_OLLAMA_URL,
   cookbookOllamaModels,
@@ -336,6 +338,16 @@ export interface CookbookHostOptions {
    * definition's step count.
    */
   workflowBudget?: Partial<WorkflowRunBudget>;
+  /**
+   * Test seams for document intake. Server-side construction only: the clock
+   * its deadlines read, an extraction adapter standing in for the default
+   * (unpdf, text only), and how often repair and retention maintenance runs.
+   */
+  intake?: {
+    now?: () => Date;
+    adapter?: import('@happyvertical/smrt-ingestion/server').ExtractionAdapter;
+    maintenanceMs?: number;
+  };
 }
 
 async function readHostApp(
@@ -431,6 +443,11 @@ export function createCookbookApplication(
           // The narrow questions set behind "Waiting on you": five models, no
           // other part of smrt-projects. Additive; boot creates what is missing.
           ...QUESTION_MODEL_IDS.filter((id) =>
+            Object.hasOwn(graph.manifest.models, id),
+          ),
+          // Document intake's records and the stored originals behind them:
+          // host-owned, never recipes, REST or MCP. Additive like the above.
+          ...INTAKE_MODEL_IDS.filter((id) =>
             Object.hasOwn(graph.manifest.models, id),
           ),
         ],
@@ -725,6 +742,19 @@ export function createCookbookHost(options: CookbookHostOptions) {
     !!tenantId &&
     !!id &&
     isApprovalOwner(await runtime.database(), { tenantId, id });
+  // Document intake: PDF text, kept on this machine. Owner session only.
+  const intake = createCookbookIntake({
+    database: () => runtime.database(),
+    // Ingestion authorizes inside its own transactions, where only the handed
+    // executor may be read.
+    isOwner: async (tenantId, id, tx) =>
+      !!tenantId &&
+      !!id &&
+      isApprovalOwner(tx ?? (await runtime.database()), { tenantId, id }),
+    assetsDirectory: async () => (await runtime.localRuntime()).paths.assets,
+    ...(options.intake?.now ? { now: options.intake.now } : {}),
+    ...(options.intake?.adapter ? { adapter: options.intake.adapter } : {}),
+  });
   const currentModelOwner = async (principal: {
     userId: string;
     tenantId: string;
@@ -1519,6 +1549,8 @@ export function createCookbookHost(options: CookbookHostOptions) {
     disposeWorkflowRuns = workflowRuns.dispose;
     // Claim fencing: a workflow step's every save and reservation proves the
     // worker still holds its job (smrt-workflows).
+    // Registered before any runner starts (smrt-jobs closes registration then).
+    intake.registerHandler();
     taskRunner = new TaskRunner({
       concurrency: 1,
       queues: ['default'],
@@ -1527,6 +1559,9 @@ export function createCookbookHost(options: CookbookHostOptions) {
     });
     await taskRunner.initialize(db);
     await taskRunner.start();
+    // The `ingestion` queue has a runner of its own: a long extraction must
+    // not hold up the default queue, nor the default queue an extraction.
+    await intake.start(db, options.intake?.maintenanceMs);
     return {
       ...app,
       admitComposition,
@@ -1556,9 +1591,15 @@ export function createCookbookHost(options: CookbookHostOptions) {
         // partially-started resources without reporting the same error twice.
       }
       try {
+        await intake.stop();
         await taskRunner?.stop();
       } finally {
         stopped = true;
+        try {
+          intake.release();
+        } catch {
+          // A runner is still draining; the process is shutting down anyway.
+        }
         disposeWorkflowRuns?.();
         await managedControl()?.stop();
       }
@@ -3887,6 +3928,39 @@ export function createCookbookHost(options: CookbookHostOptions) {
       throw new QuestionsError('forbidden', 'Only the owner can do this.');
     return principal;
   };
+  /**
+   * The owner's browser session for document intake. Stricter than a waiting
+   * read: a bearer credential is refused outright and the session must be a
+   * human one, because an assistant or MCP client runs under the owner's own
+   * user id and the id alone proves nothing. Changing calls need this
+   * server's Origin (a missing one is refused).
+   */
+  const intakeSession = async (event: RequestEvent, changing: boolean) => {
+    const principal = attentionPrincipal(event);
+    const locals = event.locals as SmrtRuntimeLocals;
+    if (
+      !principal ||
+      event.request.headers.has('authorization') ||
+      locals.principalKind !== 'human' ||
+      (changing && event.request.headers.get('origin') !== event.url.origin)
+    )
+      throw new IntakeError('forbidden', 'Only the owner can do this.');
+    return intake.session(principal);
+  };
+  const intakeFailure = (error: unknown) => {
+    const code = error instanceof IntakeError ? error.code : 'unavailable';
+    const status =
+      (
+        {
+          forbidden: 403,
+          invalid: 400,
+          unsupported: 415,
+          unavailable: 503,
+        } as Record<string, number>
+      )[code] ??
+      (code === 'too_large' ? 413 : code === 'not_found' ? 404 : 503);
+    return json({ code }, status);
+  };
   const questions = createCookbookQuestions({
     database: () => runtime.database(),
     isOwner,
@@ -3971,6 +4045,39 @@ export function createCookbookHost(options: CookbookHostOptions) {
       ) {
         await ready();
         return questions.owner.reopen(await ownerSession(event, true), input);
+      },
+    },
+    /**
+     * Document intake (PDF text, kept on this machine), for the owner's own
+     * browser session only: the principal comes from the session locals, never
+     * a token, header or field, and an upload must carry this server's origin.
+     * No tool, MCP route or generic REST surface reaches these methods; see
+     * agents/ui-api-mcp-parity.md. Routes arrive in a later slice.
+     */
+    intake: {
+      /** One PDF in a multipart `file` field. Answers JSON; never echoes content. */
+      async upload(event: RequestEvent): Promise<Response> {
+        try {
+          await ready();
+          const session = await intakeSession(event, true);
+          if (event.request.method !== 'POST')
+            throw new IntakeError('forbidden', 'Upload from the app.');
+          const file = await readPdfUpload(event.request);
+          const kept = await intake.owner.upload(session, file);
+          return json({ id: kept.id, duplicate: kept.duplicate }, 202);
+        } catch (error) {
+          return intakeFailure(error);
+        }
+      },
+      /** State and extracted text of one item, for the owner. */
+      async get(event: RequestEvent, id: string) {
+        await ready();
+        return intake.owner.get(await intakeSession(event, false), id);
+      },
+      /** Remove an item and its stored original. */
+      async remove(event: RequestEvent, id: string) {
+        await ready();
+        return intake.owner.remove(await intakeSession(event, true), id);
       },
     },
     attention: {

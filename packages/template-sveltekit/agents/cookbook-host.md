@@ -980,3 +980,49 @@ governance events) is the recorded decision: answering does not also write a
 `ProjectDecision` row (that model is activated but unused by this page).
 `/attention` gets a third source, `questions` (kind `question`, each linking to
 `/waiting`); a source that fails reads "unavailable", never empty.
+
+## Document intake (#6405)
+
+`host.intake` takes one PDF from the signed-in owner, keeps it on this machine
+and extracts its embedded text. There is no UI, MCP tool or generic REST route
+for it yet; nothing here may be reached by the assistant, an MCP client or a
+plugin-delegated token.
+
+- **Catalog.** `host/host-owned.ts` lists packages the host registers itself.
+  `@happyvertical/smrt-ingestion` is one: installing it adds no `ingestion.*`
+  recipe or generic surface (`cookbookHostOwned.integration.test.ts`).
+  `smrt-assets` and `smrt-tags` were already direct dependencies, so their
+  recipes are unchanged. All three are required peers and are registered as
+  providers (`INTAKE_PACKAGES`); an app without them fails at generate time.
+- **Schema.** `host/intake-models.ts` lists the 22 models registered for storage
+  (13 ingestion, 7 assets, 2 tags) and adds them to the always-on activation
+  set, filtered to what the manifest has, so an older build still boots a newer
+  profile. Boot creates missing tables additively
+  (`cookbookIntake.boot.integration.test.ts`).
+- **Authority.** `host/intake.ts` builds the `IngestionService`. `authorize`
+  allows only an `owner:<id>` actor on a receipt the same owner made (checked
+  live against the tenant owner, through the executor ingestion hands in), and
+  the host's `worker:intake` actor for read, process and delete. A bare user
+  id, assistant, MCP client or plugin principal is refused for every operation.
+  The service is reached only through `intake.session(principal)`, minted after
+  an owner check. `execution` has no handlers and a policy of three layers.
+- **Upload.** `POST` one multipart `file`; same origin required, session cookie
+  only (any `authorization` header is refused), `%PDF-` signature and `.pdf`
+  extension, at most `MAX_INTAKE_UPLOAD_BYTES` (8 MiB, under the 9 MB body
+  limit). The client file name is display text only; bytes go to
+  `<profile>/assets/intake` under generated names (`AssetRuntime`, real-path
+  contained).
+- **Jobs.** A named handler on the `ingestion` queue, run by a second
+  `TaskRunner` (concurrency 1) so `default` is never starved. It claims,
+  extracts with unpdf (embedded text only; no OCR, vision or speech; pages
+  without text are `unsupported_type`) and completes. Limits: 100 pages, 120 s,
+  512 MB worker heap, 2 MiB output. A crash or timeout fails the analysis, so
+  the item shows `needs_attention`, never a stuck state. A timer runs
+  `repairDispatches`, `repairDeletions` and `sweepRetention` every minute.
+  The child process has no OS native-memory cap (the host promises it).
+- **Retention.** `INTAKE_RETENTION_MS` is the longest ingestion permits (it has
+  no cap; deadlines are ISO text, so the year must stay four digits). It is an
+  owner-decision placeholder: the sweep never expires earlier.
+- **No network.** The extraction test runs under the Tricia network guard.
+- **Tests.** `cookbookIntake.test.ts` (authorize, upload checks, source
+  invariants) and `cookbookIntake.integration.test.ts` (real boot).

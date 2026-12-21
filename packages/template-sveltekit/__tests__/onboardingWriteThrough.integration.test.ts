@@ -33,6 +33,7 @@ import {
 } from '@happyvertical/smrt-core';
 import { resolveManifestPath } from '@happyvertical/smrt-core/manifest/discover-smrt-packages';
 import { createActivationCoordinator } from '@happyvertical/smrt-core/activation';
+import { INTAKE_MODEL_IDS } from '../host/intake-models.js';
 import { QUESTION_MODEL_IDS } from '../host/questions.js';
 import { generateActivationRegistration } from '@happyvertical/smrt-core/activation/generate';
 import { BUNDLED_COOKBOOK_TEMPLATES } from '@happyvertical/smrt-core/cookbook/tools';
@@ -671,7 +672,7 @@ import {${name} as Base} from '@happyvertical/smrt-${pkg}';
           // questions models behind "Waiting on you".
           alwaysOn: [
             ...(hostOptions.lazyActivation!.alwaysOn ?? []),
-            ...QUESTION_MODEL_IDS.filter((id) =>
+            ...[...QUESTION_MODEL_IDS, ...INTAKE_MODEL_IDS].filter((id) =>
               Object.hasOwn(hostOptions.lazyActivation!.manifest.models, id),
             ),
           ],

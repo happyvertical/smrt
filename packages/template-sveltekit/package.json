@@ -108,6 +108,7 @@
     "@happyvertical/smrt-agents": "workspace:*",
     "@happyvertical/smrt-app-runtime": "workspace:*",
     "@happyvertical/smrt-app-mcp": "workspace:*",
+    "@happyvertical/smrt-assets": "workspace:*",
     "@happyvertical/smrt-attention": "workspace:*",
     "@happyvertical/smrt-chat": "workspace:*",
     "@happyvertical/smrt-inference": "workspace:*",
@@ -115,6 +116,7 @@
     "@happyvertical/smrt-preferences": "workspace:*",
     "@happyvertical/smrt-projects": "workspace:*",
     "@happyvertical/smrt-svelte": "workspace:*",
+    "@happyvertical/smrt-tags": "workspace:*",
     "@happyvertical/smrt-tenancy": "workspace:*",
     "@happyvertical/smrt-types": "workspace:*",
     "@happyvertical/smrt-ui": "workspace:*",
@@ -125,11 +127,6 @@
     "@happyvertical/smrt-jobs": "workspace:*",
     "@happyvertical/smrt-prompts": "workspace:*",
     "@happyvertical/smrt-workflows": "workspace:*"
-  },
-  "peerDependenciesMeta": {
-    "@happyvertical/smrt-ingestion": {
-      "optional": true
-    }
   },
   "scripts": {
     "prepack": "node ../../scripts/prepack-package.js",
@@ -165,6 +162,7 @@
     "@happyvertical/smrt-scanner": "workspace:*",
     "@happyvertical/smrt-secrets": "workspace:*",
     "@happyvertical/smrt-svelte": "workspace:*",
+    "@happyvertical/smrt-tags": "workspace:*",
     "@happyvertical/smrt-tenancy": "workspace:*",
     "@happyvertical/smrt-ui": "workspace:*",
     "@happyvertical/smrt-users": "workspace:*",

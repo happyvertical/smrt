@@ -138,6 +138,8 @@ export async function application(
      * booting a profile written by a newer one.
      */
     unknownModels?: () => readonly string[];
+    /** Document intake seams: clock, extraction adapter, maintenance interval. */
+    intake?: Parameters<typeof createCookbookApplication>[0]['intake'];
   } = {},
 ) {
   const { sourceRoot, packageName, activationManifest, activationLoaders } =
@@ -205,6 +207,7 @@ export async function application(
       ...(options.chatgpt ? { chatgpt: options.chatgpt } : {}),
       nativeRecipes,
       workflowBudget: { steps: 3 },
+      ...(options.intake ? { intake: options.intake } : {}),
       ...(options.configuredAssistant ? {} : { assistant: {
         ai: {
           chat: async () => ({

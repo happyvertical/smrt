@@ -48,14 +48,21 @@ import {
 } from '../host/generate.js';
 
 let root: string;
-/** The host imports smrt-projects unconditionally, so an app has it installed. */
+/** The host imports these unconditionally, so an app has them installed. */
 const installProjects = async () => {
-  const dir = join(root, 'node_modules/@happyvertical/smrt-projects');
-  await mkdir(dir, { recursive: true });
-  await writeFile(
-    join(dir, 'package.json'),
-    JSON.stringify({ name: '@happyvertical/smrt-projects', version: '0.0.0' }),
-  );
+  for (const name of [
+    'smrt-projects',
+    'smrt-assets',
+    'smrt-ingestion',
+    'smrt-tags',
+  ]) {
+    const dir = join(root, 'node_modules/@happyvertical', name);
+    await mkdir(dir, { recursive: true });
+    await writeFile(
+      join(dir, 'package.json'),
+      JSON.stringify({ name: `@happyvertical/${name}`, version: '0.0.0' }),
+    );
+  }
 };
 beforeEach(async () => {
   root = await realpath(await mkdtemp(join(tmpdir(), 'smrt-subclasses-')));

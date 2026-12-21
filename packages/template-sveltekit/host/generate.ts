@@ -16,6 +16,7 @@ import {
   hostCookbookLibrary,
 } from './cookbook-library.js';
 import { withoutHostOwned } from './host-owned.js';
+import { INTAKE_PACKAGES } from './intake-models.js';
 import { compileCookbookNativeProfile } from './native-profile.js';
 
 const cookbookFile = 'smrt.cookbook.json';
@@ -193,9 +194,24 @@ export async function prepareCookbookHost(
       throw new Error(
         `[smrt] ${name.split('/').slice(0, 2).join('/')} must be installed: the cookbook host imports it for "Waiting on you".`,
       );
+  // Document intake: the host registers smrt-ingestion's models and the assets
+  // and tags behind them (never their recipes: `withoutHostOwned` above). The
+  // host imports ingestion unconditionally, like smrt-projects.
+  for (const name of INTAKE_PACKAGES)
+    if (
+      !existsSync(
+        join(root, 'node_modules', ...name.split('/'), 'package.json'),
+      )
+    )
+      throw new Error(
+        `[smrt] ${name} must be installed: the cookbook host imports it for document intake.`,
+      );
   const providers = [
-    ...manifests.map((manifest) => manifest.packageName),
-    ...hostOwned,
+    ...new Set([
+      ...manifests.map((manifest) => manifest.packageName),
+      ...hostOwned,
+      ...INTAKE_PACKAGES,
+    ]),
   ].sort();
   const catalog = catalogFromManifests(manifests, true);
   const checked = validateCookbook(source.document, {

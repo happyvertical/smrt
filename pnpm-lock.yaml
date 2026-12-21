@@ -4814,6 +4814,9 @@ importers:
       '@happyvertical/smrt-svelte':
         specifier: workspace:*
         version: link:../smrt-svelte
+      '@happyvertical/smrt-tags':
+        specifier: workspace:*
+        version: link:../tags
       '@happyvertical/smrt-tenancy':
         specifier: workspace:*
         version: link:../tenancy

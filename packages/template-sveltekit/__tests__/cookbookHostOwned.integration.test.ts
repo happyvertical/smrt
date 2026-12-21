@@ -1,6 +1,6 @@
-// Installing smrt-ingestion must not change what the cookbook offers: the
-// catalog (recipes, models, search) is the one an app without it gets, because
-// the host owns document intake and never mounts the package's own recipes.
+// smrt-ingestion is installed in every cookbook app (the host imports it for
+// document intake) but must add no recipe or generic surface: the host owns it
+// and never mounts the package's own recipes.
 import {
   mkdir,
   mkdtemp,
@@ -28,8 +28,8 @@ const INGESTION = '@happyvertical/smrt-ingestion';
 const fixture = new URL('../fixtures/native-stock-market/', import.meta.url);
 let root: string;
 
-/** An app whose dependencies are the workspace closure, with or without intake. */
-async function prepare(name: string, withIngestion: boolean) {
+/** An app whose dependencies are the workspace closure. */
+async function prepare(name: string) {
   const sourceRoot = join(root, name);
   const workspace = readWorkspacePackages(
     resolve(import.meta.dirname, '../../..'),
@@ -37,9 +37,8 @@ async function prepare(name: string, withIngestion: boolean) {
   const project = JSON.parse(
     await readFile(new URL('../package.json', import.meta.url), 'utf8'),
   );
-  const packages = workspaceClosure(workspace, project).filter(
-    (pkg) => withIngestion || pkg !== INGESTION,
-  );
+  const packages = workspaceClosure(workspace, project);
+  expect(packages).toContain(INGESTION);
   expect(workspace.has(INGESTION)).toBe(true);
   await mkdir(join(sourceRoot, 'node_modules/@happyvertical'), {
     recursive: true,
@@ -88,20 +87,17 @@ it('lists smrt-ingestion among the packages the host owns', () => {
   ).toEqual([{ packageName: '@x/y' }]);
 });
 
-it('adds no ingestion recipe to the catalog and changes nothing else', async () => {
-  const without = await prepare('without', false);
-  const withPackage = await prepare('with', true);
-  const ids = (app: typeof without.prepared.app) =>
+it('adds no ingestion recipe to the catalog', async () => {
+  const withPackage = await prepare('with');
+  const ids = (app: typeof withPackage.prepared.app) =>
     app.catalog.recipes.map((recipe: { id: string }) => recipe.id);
   expect(
     ids(withPackage.prepared.app).filter((id: string) =>
       id.startsWith('ingestion.'),
     ),
   ).toEqual([]);
-  expect(withPackage.prepared.app).toEqual(without.prepared.app);
-  expect(withPackage.prepared.nativeProfile).toEqual(
-    without.prepared.nativeProfile,
-  );
+  // The catalog is still the host's own: recipes from packages it does not own remain.
+  expect(ids(withPackage.prepared.app).length).toBeGreaterThan(0);
   // A cookbook that names an ingestion recipe is refused, as for any unknown one.
   await writeFile(
     join(withPackage.sourceRoot, 'smrt.cookbook.json'),
