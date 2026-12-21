@@ -171,6 +171,7 @@ overrides:
   'vite@>=8.0.0 <8.1.6': 8.1.6
   'vite@>=8.3.0 <8.3.3': 8.3.3
   'launch-editor@<2.14.2': 2.14.2
+  'http-cache-semantics@<4.3.0': 4.3.0 # GHSA-f27v-pv5m-c5g6
 
 auditConfig:
   # Every entry here suppresses an advisory for the WHOLE tree, including future
