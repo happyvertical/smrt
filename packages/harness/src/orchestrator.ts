@@ -12,7 +12,12 @@ import type {
   JobStatus,
   JobTransport,
 } from './contracts.js';
-import { type ExternalRunOptions, HarnessRuns } from './external-runs.js';
+import {
+  type ExternalRunOptions,
+  type HarnessRunAuthority,
+  HarnessRuns,
+  type HostRunOptions,
+} from './external-runs.js';
 import type { HeadlessForeman } from './foreman.js';
 import type { HarnessRegistry } from './registry.js';
 import {
@@ -39,10 +44,12 @@ export type AuthorizationPhase =
   | 'publish'
   | 'message';
 
-export interface OrchestratorOptions {
+export interface OrchestratorOptions<
+  Runs extends ExternalRunOptions | HostRunOptions = ExternalRunOptions,
+> {
   registry: HarnessRegistry;
-  foreman: HeadlessForeman;
-  runs: ExternalRunOptions;
+  foreman: Pick<HeadlessForeman, 'decide'>;
+  runs: Runs;
   artifacts: ArtifactStore;
   transport: JobTransport;
   /** Resolve live permissions and the current claim for this exact job. */
@@ -66,7 +73,11 @@ export class HarnessOrchestrator {
   private active?: ActiveJob;
   private readonly started = new Set<string>();
 
-  constructor(private readonly options: OrchestratorOptions) {}
+  constructor(
+    private readonly options: OrchestratorOptions<
+      ExternalRunOptions | HostRunOptions
+    >,
+  ) {}
 
   private async principal(job: Job, phase: AuthorizationPhase) {
     const authority = await this.options.authorize(structuredClone(job), phase);
@@ -174,7 +185,7 @@ export class HarnessOrchestrator {
   }
 
   private async record(
-    runs: HarnessRuns,
+    runs: HarnessRunAuthority,
     context: AttemptContext,
     report: AttemptReport,
     revision: number,
@@ -227,6 +238,21 @@ export class HarnessOrchestrator {
       )) !== true
     )
       throw new Error('Wrong workspace kind');
+    const runOptions = this.options.runs;
+    if (runOptions.mode !== undefined && runOptions.mode !== 'host') {
+      throw new TypeError('Unknown run authority mode');
+    }
+    const hostOwned = runOptions.mode === 'host';
+    if (
+      hostOwned &&
+      (kind.limits.maxRetries !== 0 ||
+        !identifier(runOptions.supervisorId) ||
+        workers.has(runOptions.supervisorId))
+    ) {
+      throw new TypeError(
+        'Host run authority requires one worker attempt and a distinct supervisor',
+      );
+    }
     const key = JSON.stringify([
       job.scope.tenantId,
       job.scope.projectId,
@@ -235,10 +261,15 @@ export class HarnessOrchestrator {
     ]);
     if (this.started.has(key)) throw new Error('Claimed job already started');
     this.started.add(key);
-    const runs = new HarnessRuns(this.options.runs, job);
+    const runs = hostOwned
+      ? runOptions.create(structuredClone(job))
+      : new HarnessRuns(runOptions, job);
     const signal = AbortSignal.timeout(kind.limits.timeoutMs);
     const deadline = Date.now() + kind.limits.timeoutMs;
     const sessionId = await runs.open();
+    if (hostOwned && !identifier(sessionId)) {
+      throw new Error('Invalid host run session');
+    }
     const active: ActiveJob = {
       job,
       sessionId,
@@ -253,6 +284,9 @@ export class HarnessOrchestrator {
     let feedback: readonly ArtifactReference[] = [];
     let artifacts: readonly ArtifactReference[] = [];
     let checked = false;
+    let workerTarget:
+      | Awaited<ReturnType<HarnessRunAuthority['start']>>
+      | undefined;
     const attempts = Math.min(kind.limits.maxSteps, kind.limits.maxRetries + 1);
     for (let step = 0; step < attempts; step++) {
       let decision: Awaited<ReturnType<HeadlessForeman['decide']>>;
@@ -285,7 +319,15 @@ export class HarnessOrchestrator {
           deadline,
           signal,
         });
-        if (!workers.has(decision.worker)) throw new Error('Unknown worker');
+        if (
+          !exactKeys(decision, ['worker', 'instruction']) ||
+          !workers.has(decision.worker) ||
+          typeof decision.instruction !== 'string' ||
+          !decision.instruction.trim() ||
+          decision.instruction.length > 16_384
+        ) {
+          throw new Error('Invalid foreman decision');
+        }
         await this.principal(job, 'dispatch');
         this.assertActive(active);
       } catch {
@@ -294,6 +336,13 @@ export class HarnessOrchestrator {
       const worker = workers.get(decision.worker);
       if (!worker) break;
       const target = await runs.start(sessionId, worker.id);
+      if (hostOwned) {
+        this.validateHostTarget(target);
+        workerTarget = {
+          attemptId: target.attemptId,
+          revision: target.revision,
+        };
+      }
       active.attemptId = target.attemptId;
       const context = this.context(active, target.attemptId);
       let report: AttemptReport = {
@@ -366,10 +415,20 @@ export class HarnessOrchestrator {
       if (checked) break;
     }
 
-    // Record the terminal decision with its own attempt. A publication whose
-    // response was lost must be reconciled by the host before any new run.
-    const terminalId = this.options.runs.supervisorId;
+    // Local runs allocate a terminal attempt; host runs advance their existing
+    // canonical attempt. Uncertain publication requires host reconciliation.
+    const terminalId = runOptions.supervisorId;
     const terminal = await runs.start(sessionId, terminalId);
+    if (hostOwned) {
+      this.validateHostTarget(terminal);
+      if (
+        workerTarget &&
+        (terminal.attemptId !== workerTarget.attemptId ||
+          terminal.revision <= workerTarget.revision)
+      ) {
+        throw new Error('Host terminal must advance the canonical attempt');
+      }
+    }
     active.attemptId = terminal.attemptId;
     const context = this.context(active, terminal.attemptId);
     let status: JobStatus = 'failed';
@@ -451,5 +510,17 @@ export class HarnessOrchestrator {
       artifact: reference,
     });
     return { sessionId, status, artifacts: output };
+  }
+
+  private validateHostTarget(
+    target: Awaited<ReturnType<HarnessRunAuthority['start']>>,
+  ) {
+    if (
+      !identifier(target?.attemptId) ||
+      !Number.isSafeInteger(target.revision) ||
+      target.revision < 0
+    ) {
+      throw new Error('Invalid host run attempt');
+    }
   }
 }
