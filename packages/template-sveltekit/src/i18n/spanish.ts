@@ -112,4 +112,13 @@ export const spanishMessages = {
     'Registros que contribuyen al informe',
   'template_sveltekit.prompts.workspace': 'Este espacio de trabajo',
   'template_sveltekit.prompts.all_workspaces': 'Todos los espacios de trabajo',
+  'cookbook.attention.nav': 'Atención',
+  'cookbook.attention.nav_count': '{count} esperan tu respuesta',
+  'cookbook.attention.title': 'Necesita tu atención',
+  'cookbook.attention.summary':
+    'Todo lo que espera una decisión tuya, en un solo lugar.',
+  'cookbook.attention.empty': 'Nada necesita tu atención ahora.',
+  'cookbook.attention.unavailable':
+    'No se pudieron cargar algunos elementos, así que esta lista puede estar incompleta. Inténtalo de nuevo en un momento.',
+  'cookbook.attention.list_label': 'Esperan tu respuesta',
 };

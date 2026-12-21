@@ -11,6 +11,7 @@ const fixture = vi.hoisted(() => ({
     },
     onboarding: vi.fn(async () => Response.json({ step: 'ai' })),
     qaAvailable: vi.fn(async () => false),
+    attention: { state: vi.fn(async () => null) },
   },
 }));
 vi.mock('#lib/server/smrt.js', () => ({ host: fixture.host }));

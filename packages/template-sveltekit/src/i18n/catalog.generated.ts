@@ -4,6 +4,43 @@ export const messageCatalog: ApplicationMessageCatalog = {
   packageName: '@happyvertical/smrt-template-sveltekit',
   messages: [
     {
+      key: 'cookbook.attention.empty',
+      locale: 'en',
+      template: 'Nothing needs you right now.',
+    },
+    {
+      key: 'cookbook.attention.list_label',
+      locale: 'en',
+      template: 'Waiting for you',
+    },
+    {
+      key: 'cookbook.attention.nav',
+      locale: 'en',
+      template: 'Attention',
+    },
+    {
+      key: 'cookbook.attention.nav_count',
+      locale: 'en',
+      template: '{count} waiting for you',
+    },
+    {
+      key: 'cookbook.attention.summary',
+      locale: 'en',
+      template:
+        'Everything that is waiting for a decision from you, in one place.',
+    },
+    {
+      key: 'cookbook.attention.title',
+      locale: 'en',
+      template: 'Needs your attention',
+    },
+    {
+      key: 'cookbook.attention.unavailable',
+      locale: 'en',
+      template:
+        'Some items could not be loaded, so this list may be incomplete. Try again in a moment.',
+    },
+    {
       key: 'cookbook.fresh.description',
       locale: 'en',
       template:

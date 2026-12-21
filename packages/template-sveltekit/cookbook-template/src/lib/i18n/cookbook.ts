@@ -324,4 +324,11 @@ export const M = defineMessages({
   "cookbook.history.empty": "No historical sales in this period.",
   "cookbook.history.open_date": "Open historical sale on {date} {buyer}",
   "cookbook.history.next": "More sales",
+  "cookbook.attention.nav": "Attention",
+  "cookbook.attention.nav_count": "{count} waiting for you",
+  "cookbook.attention.title": "Needs your attention",
+  "cookbook.attention.summary": "Everything that is waiting for a decision from you, in one place.",
+  "cookbook.attention.empty": "Nothing needs you right now.",
+  "cookbook.attention.unavailable": "Some items could not be loaded, so this list may be incomplete. Try again in a moment.",
+  "cookbook.attention.list_label": "Waiting for you",
 });

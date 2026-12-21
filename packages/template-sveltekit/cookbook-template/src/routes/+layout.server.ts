@@ -26,6 +26,8 @@ export const load: LayoutServerLoad = async (event) => {
     accent: accentSwatch(),
     productTheme: process.env.SMRT_APP_SHELL_THEME && isValidPreset(process.env.SMRT_APP_SHELL_THEME) ? process.env.SMRT_APP_SHELL_THEME : null,
     embed: event.url.searchParams.get('embed') === '1',
+    /** The owner's attention count; `null` for anyone else (no badge). */
+    attention: await host.attention.state(event),
     /** The project's cookbook and recipe catalog; `null` without a cookbook. */
     cookbookApp: data.session.authenticated
       ? await loadCookbook({

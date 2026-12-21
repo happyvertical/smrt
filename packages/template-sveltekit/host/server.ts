@@ -156,6 +156,11 @@ import type { RequestEvent, ServerLoad } from '@sveltejs/kit';
 import { error, redirect } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
 import {
+  AttentionAccessError,
+  type AttentionPrincipal,
+  createCookbookAttention,
+} from './attention.js';
+import {
   type CookbookCollectionDefinition,
   compiledCookbookCollectionModels,
   createCompositionAdmission,
@@ -3701,6 +3706,32 @@ export function createCookbookHost(options: CookbookHostOptions) {
     },
   });
 
+  // The owner's attention queue. The principal is the verified session, never
+  // a request field; every source re-checks it as this tenant's owner.
+  const attentionPrincipal = (
+    event: RequestEvent,
+  ): AttentionPrincipal | null => {
+    try {
+      const principal = resolveAssistantPrincipalFromLocals(event.locals);
+      return principal
+        ? { tenantId: principal.tenantId, userId: principal.userId }
+        : null;
+    } catch {
+      return null;
+    }
+  };
+  const attention = createCookbookAttention({
+    isOwner,
+    sources: [],
+    onSourceError: (sourceId, cause) => {
+      // Name the source and the failure class only: never a record's content.
+      // biome-ignore lint/suspicious/noConsole: fixed diagnostic, no request or record data
+      console.error(
+        `Attention source "${sourceId}" is unavailable (${cause instanceof Error ? cause.name : 'unknown'})`,
+      );
+    },
+  });
+
   return {
     runtime,
     handle,
@@ -3719,6 +3750,33 @@ export function createCookbookHost(options: CookbookHostOptions) {
     qaAvailable: qa.available,
     inferenceSettings,
     assistantSettings,
+    attention: {
+      /** The owner's full queue. Throws `AttentionAccessError` for anyone else. */
+      async list(event: RequestEvent) {
+        await ready();
+        return attention.list(attentionPrincipal(event));
+      },
+      /**
+       * The layout badge: `null` for anyone who is not the owner (no badge, no
+       * error), `{ ok: false }` when the read itself failed.
+       */
+      async state(event: RequestEvent) {
+        await ready();
+        try {
+          return {
+            ok: true as const,
+            ...(await attention.state(attentionPrincipal(event))),
+          };
+        } catch (error) {
+          if (error instanceof AttentionAccessError) return null;
+          // biome-ignore lint/suspicious/noConsole: fixed diagnostic, no request or record data
+          console.error(
+            `Attention is unavailable (${error instanceof Error ? error.name : 'unknown'})`,
+          );
+          return { ok: false as const };
+        }
+      },
+    },
     async history(event: RequestEvent) {
       if (event.request.method !== 'GET')
         return json({ code: 'method_not_allowed' }, 405);

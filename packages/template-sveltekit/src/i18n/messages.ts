@@ -108,4 +108,13 @@ export const M = defineMessages({
   'template_sveltekit.drilldown.caption': 'Report contributors',
   'template_sveltekit.prompts.workspace': 'This workspace',
   'template_sveltekit.prompts.all_workspaces': 'All workspaces',
+  'cookbook.attention.nav': 'Attention',
+  'cookbook.attention.nav_count': '{count} waiting for you',
+  'cookbook.attention.title': 'Needs your attention',
+  'cookbook.attention.summary':
+    'Everything that is waiting for a decision from you, in one place.',
+  'cookbook.attention.empty': 'Nothing needs you right now.',
+  'cookbook.attention.unavailable':
+    'Some items could not be loaded, so this list may be incomplete. Try again in a moment.',
+  'cookbook.attention.list_label': 'Waiting for you',
 });
