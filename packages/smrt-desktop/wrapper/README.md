@@ -666,6 +666,13 @@ cargo test --locked
   because that switch is process-global.
 - Node-dependent tests print `skipping: node is not on PATH` and pass when
   `node` is absent. No test starts containers or leaves loopback.
+- On Windows MSVC, `cargo test --locked --lib` exercises the native loader as
+  well as the tests. The build script embeds the Common Controls v6 manifest
+  in both the app and test executables so the loader can resolve
+  `TaskDialogIndirect`. The locked `tauri-build` 2.7 embeds its manifest only
+  in the app. Restore the default Tauri build path when the wrapper can adopt
+  `tauri-build` 2.8 or later, which supplies the resource to test executables
+  and requires Rust 1.92 or later.
 - The unsigned macOS verification jobs run the installed updater fixture on
   arm64 and Intel. With Node and the pinned Tauri CLI on PATH, run
   `SMRT_NATIVE_UPDATER_PROOF=1 cargo test --locked --test native-updater`.
