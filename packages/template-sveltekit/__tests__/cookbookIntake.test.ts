@@ -1,12 +1,14 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { listJobHandlers } from '@happyvertical/smrt-jobs';
 import type { DatabaseInterface } from '@happyvertical/sql';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   assertPdfUpload,
   createCookbookIntake,
   displayFilename,
   INTAKE_CONFIDENTIAL_SCOPE,
+  INTAKE_JOB_HANDLER,
   INTAKE_RETENTION_MS,
   INTAKE_REVIEW_HANDLER,
   intakeAuthorize,
@@ -15,6 +17,19 @@ import {
   reviewOnlyHandler,
 } from '../host/intake.js';
 import { pdf } from './support/pdf.js';
+
+const jobsFault = vi.hoisted(() => ({ unregisterFails: false }));
+vi.mock('@happyvertical/smrt-jobs', async (importOriginal) => {
+  const real =
+    await importOriginal<typeof import('@happyvertical/smrt-jobs')>();
+  return {
+    ...real,
+    unregisterJobHandler: (name: string) => {
+      if (jobsFault.unregisterFails) throw new Error('runner still running');
+      return real.unregisterJobHandler(name);
+    },
+  };
+});
 
 const TENANT = '11111111-1111-4111-8111-111111111111';
 const OWNER = 'owner-user';
@@ -455,5 +470,44 @@ describe('invariants: nothing but the owner session reaches a document', () => {
     expect(read('host/host-owned.ts')).toContain(
       '@happyvertical/smrt-ingestion',
     );
+  });
+});
+
+describe('intake job handler registration', () => {
+  const make = () =>
+    createCookbookIntake({
+      database: async () => {
+        throw new Error('no database in this test');
+      },
+      isOwner: async () => true,
+      assetsDirectory: async () => '/nonexistent',
+    });
+  const registered = () => listJobHandlers().includes(INTAKE_JOB_HANDLER);
+  afterEach(() => {
+    jobsFault.unregisterFails = false;
+    const left = make();
+    left.registerHandler();
+    left.release();
+  });
+
+  it('lets a second host in one process replace the first host entry', () => {
+    const first = make();
+    first.registerHandler();
+    const second = make();
+    expect(() => second.registerHandler()).not.toThrow();
+    expect(registered()).toBe(true);
+    second.release();
+    expect(registered()).toBe(false);
+  });
+
+  it('keeps the flag when unregistering fails, so release retries', () => {
+    const intake = make();
+    intake.registerHandler();
+    jobsFault.unregisterFails = true;
+    intake.release();
+    expect(registered()).toBe(true);
+    jobsFault.unregisterFails = false;
+    intake.release();
+    expect(registered()).toBe(false);
   });
 });

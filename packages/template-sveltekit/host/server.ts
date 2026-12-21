@@ -1559,17 +1559,32 @@ export function createCookbookHost(options: CookbookHostOptions) {
     // worker still holds its job (smrt-workflows).
     // Registered before any runner starts (smrt-jobs closes registration then).
     intake.registerHandler();
-    taskRunner = new TaskRunner({
-      concurrency: 1,
-      queues: ['default'],
-      retention: false,
-      claimFencing: true,
-    });
-    await taskRunner.initialize(db);
-    await taskRunner.start();
-    // The `ingestion` queue has a runner of its own: a long extraction must
-    // not hold up the default queue, nor the default queue an extraction.
-    await intake.start(db, options.intake?.maintenanceMs);
+    try {
+      taskRunner = new TaskRunner({
+        concurrency: 1,
+        queues: ['default'],
+        retention: false,
+        claimFencing: true,
+      });
+      await taskRunner.initialize(db);
+      await taskRunner.start();
+      // The `ingestion` queue has a runner of its own: a long extraction must
+      // not hold up the default queue, nor the default queue an extraction.
+      await intake.start(db, options.intake?.maintenanceMs);
+    } catch (error) {
+      // The registry is process-wide: a failed init must not leave a handler
+      // that points at this host's database.
+      try {
+        await intake.stop();
+        await taskRunner?.stop();
+        // Stopped here; shutdown has nothing left to stop.
+        taskRunner = undefined;
+      } catch {
+        // Keep the original failure; release below retries what it can.
+      }
+      intake.release();
+      throw error;
+    }
     return {
       ...app,
       admitComposition,

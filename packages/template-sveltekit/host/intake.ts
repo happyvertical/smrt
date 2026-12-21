@@ -42,6 +42,7 @@ import type {
 } from '@happyvertical/smrt-ingestion/svelte';
 import {
   jobHandlerTarget,
+  listJobHandlers,
   registerJobHandler,
   TaskRunner,
   unregisterJobHandler,
@@ -994,6 +995,10 @@ export function createCookbookIntake(options: CookbookIntakeOptions) {
    */
   function registerHandler(): void {
     if (handlerRegistered) return;
+    // smrt-jobs keeps one process-wide registry: replace an entry a previous
+    // host left. Unregistering throws while a runner runs, before any change.
+    if (listJobHandlers().includes(INTAKE_JOB_HANDLER))
+      unregisterJobHandler(INTAKE_JOB_HANDLER);
     registerJobHandler(INTAKE_JOB_HANDLER, (payload) => run(payload));
     handlerRegistered = true;
   }
@@ -1027,14 +1032,14 @@ export function createCookbookIntake(options: CookbookIntakeOptions) {
   }
   /** Unregister the handler; smrt-jobs refuses while any runner still runs. */
   function release(): void {
-    if (handlerRegistered) {
-      try {
-        unregisterJobHandler(INTAKE_JOB_HANDLER);
-      } catch {
-        // A runner is still draining; the process is shutting down anyway.
-      }
-      handlerRegistered = false;
+    if (!handlerRegistered) return;
+    try {
+      unregisterJobHandler(INTAKE_JOB_HANDLER);
+    } catch {
+      // A runner is still draining; keep the flag so a later release retries.
+      return;
     }
+    handlerRegistered = false;
   }
 
   return {

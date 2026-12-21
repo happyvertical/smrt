@@ -29,7 +29,7 @@ import {
 } from '@happyvertical/smrt-core/testing';
 import type { ManagedLocalInferenceAvailability } from '@happyvertical/smrt-desktop/local-inference';
 import { createAgentCliService } from '@happyvertical/smrt-inference/server';
-import { TaskRunner } from '@happyvertical/smrt-jobs';
+import { listJobHandlers, TaskRunner } from '@happyvertical/smrt-jobs';
 import { ProfileTypeCollection } from '@happyvertical/smrt-profiles';
 import {
   disableTenancy,
@@ -53,6 +53,7 @@ import {
 import type { RequestEvent } from '@sveltejs/kit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testHomeEnvironment } from '../../vitest/src/test-home.js';
+import { INTAKE_JOB_HANDLER } from '../host/intake.js';
 import { createCookbookHost } from '../host/server.js';
 import { createInferenceSettingsPage } from '../host/settings.js';
 import {
@@ -516,6 +517,20 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     await expect(host.init()).rejects.toThrow('shutting down');
     await host.shutdown();
     expect(start).not.toHaveBeenCalled();
+  });
+
+  it('leaves no intake job handler behind when initialization fails after registering it', async () => {
+    const runtime = host.runtime;
+    await host.shutdown();
+    host.dispose();
+    vi.spyOn(TaskRunner.prototype, 'start').mockRejectedValueOnce(
+      new Error('Fixture initialization failed before runner start'),
+    );
+    host = createCookbookHost({ runtime, app: { cookbook, catalog } });
+    await expect(host.init()).rejects.toThrow(
+      'Fixture initialization failed before runner start',
+    );
+    expect(listJobHandlers()).not.toContain(INTAKE_JOB_HANDLER);
   });
 
   it('cleans a partially-started runner after failed initialization on adapter-node shutdown', async () => {
