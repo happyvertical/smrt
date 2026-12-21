@@ -13,6 +13,11 @@
 // a model or an MCP client can read gets `coarseAttention`: kinds and counts
 // only, never a title, summary or record content.
 
+import { createHash } from 'node:crypto';
+import type {
+  OwnerApproval,
+  OwnerApprovalAuthority,
+} from '@happyvertical/smrt-app-runtime';
 import {
   type AttentionItem,
   type AttentionScope,
@@ -20,6 +25,8 @@ import {
   type AttentionSourceItem,
   listAttentionItems,
 } from '@happyvertical/smrt-attention';
+import type { DatabaseInterface } from '@happyvertical/sql';
+import { workbookApplyStore } from './workbook-apply-store.js';
 
 /** What each kind of item carries for the owner's own page. */
 export type CookbookAttentionData =
@@ -28,14 +35,20 @@ export type CookbookAttentionData =
       /** Approval id and the revision the owner saw: the decision is bound to both. */
       approvalId: string;
       revision: string;
-      /** The assistant or tool that asked, as a label. */
-      requestedBy: string;
+      /** What asked: the in-app assistant, a connected AI client (named), or a tool. */
+      requester: ApprovalRequester;
       tool: string;
       summary: string;
       args: Record<string, unknown>;
       expiresAt: number;
     }
   | { kind: 'change'; proposalId: string; filename: string };
+
+export interface ApprovalRequester {
+  kind: 'assistant' | 'client' | 'tool';
+  /** The connected client's own label, when it has one. */
+  name?: string;
+}
 
 export type CookbookAttentionKind = CookbookAttentionData['kind'];
 export type CookbookAttentionItem = AttentionItem<CookbookAttentionData>;
@@ -199,3 +212,109 @@ export function createCookbookAttention(options: {
 }
 
 export type CookbookAttention = ReturnType<typeof createCookbookAttention>;
+
+function canonical(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
+  if (value && typeof value === 'object')
+    return `{${Object.entries(value as Record<string, unknown>)
+      .filter(([, v]) => v !== undefined)
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`)
+      .join(',')}}`;
+  return JSON.stringify(value) ?? 'null';
+}
+
+/**
+ * What the owner saw when they were asked. It covers the identity, the exact
+ * action (tool and arguments), the wording shown and the state, so a decision
+ * that carries it is refused when any of those has since changed, including
+ * when someone else already decided it.
+ */
+export function approvalRevision(record: OwnerApproval): string {
+  return createHash('sha256')
+    .update(
+      canonical({
+        id: record.id,
+        tenantId: record.tenantId,
+        requestedBy: record.requestedBy,
+        tool: record.tool,
+        callId: record.callId,
+        summary: record.summary,
+        args: record.args,
+        status: record.status,
+        expiresAt: record.expiresAt,
+      }),
+    )
+    .digest('hex');
+}
+
+export function approvalRequester(record: OwnerApproval): ApprovalRequester {
+  const clientName = record.continuation?.principal.clientName;
+  if (typeof clientName === 'string' && clientName.trim())
+    return { kind: 'client', name: clientName };
+  if (typeof record.context.threadId === 'string') return { kind: 'assistant' };
+  return { kind: 'tool' };
+}
+
+/**
+ * Pending owner approvals: the assistant's, connected AI clients' and tools'
+ * all hold in the one runtime authority. `authority.list` authorizes the actor
+ * as the tenant's owner itself, a second check on top of the source's own.
+ */
+export function approvalAttentionSource(
+  authority: Pick<OwnerApprovalAuthority, 'list'>,
+): CookbookAttentionSourceDefinition {
+  return {
+    id: 'approvals',
+    load: async (owner) =>
+      (
+        await authority.list(
+          { id: owner.userId, tenantId: owner.tenantId },
+          true,
+        )
+      ).map((record) => ({
+        id: record.id,
+        title: record.summary.trim() || record.tool,
+        href: '/approvals',
+        data: {
+          kind: 'approval' as const,
+          approvalId: record.id,
+          revision: approvalRevision(record),
+          requester: approvalRequester(record),
+          tool: record.tool,
+          summary: record.summary,
+          args: record.args,
+          expiresAt: record.expiresAt,
+        },
+      })),
+  };
+}
+
+/**
+ * Workbook imports reviewed but not yet applied (`receipt IS NULL`). Register
+ * it only on a host whose workbook import table exists.
+ */
+export function workbookAttentionSource(
+  database: () => Promise<DatabaseInterface>,
+): CookbookAttentionSourceDefinition {
+  return {
+    id: 'changes',
+    load: async (owner) =>
+      (
+        await workbookApplyStore(
+          await database(),
+          owner.tenantId,
+          owner.userId,
+        ).listPending()
+      ).map((entry) => ({
+        id: entry.proposalId,
+        title: entry.plan.filename,
+        href: `/workbook?proposal=${encodeURIComponent(entry.proposalId)}`,
+        data: {
+          kind: 'change' as const,
+          proposalId: entry.proposalId,
+          filename: entry.plan.filename,
+        },
+      })),
+  };
+}

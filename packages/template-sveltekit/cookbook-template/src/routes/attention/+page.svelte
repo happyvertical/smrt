@@ -35,7 +35,13 @@
     <AttentionQueue items={data.items} label={t(M['cookbook.attention.list_label'])}>
       {#snippet item(entry)}
         <div class="cookbook-attention__card">
-          <AttentionItemCard item={entry} />
+          <AttentionItemCard item={entry}>
+            <p class="cookbook-attention__kind">
+              {entry.data.kind === 'approval'
+                ? t(M['cookbook.attention.kind_approval'])
+                : t(M['cookbook.attention.kind_change'])}
+            </p>
+          </AttentionItemCard>
         </div>
       {/snippet}
       {#snippet empty()}
@@ -56,6 +62,7 @@
       padding: var(--smrt-spacing-xl, 1.5rem);
     }
     .cookbook-attention__head h1,
+    .cookbook-attention__kind,
     .cookbook-attention__summary {
       margin: 0;
     }
@@ -86,6 +93,7 @@
   }
 
   @layer smrt.theme {
+    .cookbook-attention__kind,
     .cookbook-attention__summary {
       color: var(--smrt-color-on-surface-variant);
     }

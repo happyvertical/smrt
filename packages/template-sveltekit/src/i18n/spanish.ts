@@ -121,4 +121,37 @@ export const spanishMessages = {
   'cookbook.attention.unavailable':
     'No se pudieron cargar algunos elementos, así que esta lista puede estar incompleta. Inténtalo de nuevo en un momento.',
   'cookbook.attention.list_label': 'Esperan tu respuesta',
+  'cookbook.attention.kind_approval': 'Esperando tu aprobación',
+  'cookbook.attention.kind_change':
+    'Importación de libro de Excel pendiente de aplicar',
+  'cookbook.approvals.title': 'Aprobaciones',
+  'cookbook.approvals.intro':
+    'Acciones que necesitan tu visto bueno antes de ejecutarse. No pasa nada hasta que decidas.',
+  'cookbook.approvals.list_label': 'Esperan tu aprobación',
+  'cookbook.approvals.empty': 'No hay aprobaciones pendientes.',
+  'cookbook.approvals.unavailable':
+    'No se pudieron cargar las aprobaciones. Inténtalo de nuevo en un momento.',
+  'cookbook.approvals.asked_by': 'Solicitado por',
+  'cookbook.approvals.requester_assistant': 'Tu asistente',
+  'cookbook.approvals.requester_client': '{name} (IA conectada)',
+  'cookbook.approvals.requester_tool': 'Una herramienta conectada',
+  'cookbook.approvals.action': 'Acción',
+  'cookbook.approvals.details': 'Detalles',
+  'cookbook.approvals.no_details': 'Sin más detalles.',
+  'cookbook.approvals.if_approved':
+    'Si apruebas, se ejecuta una sola vez, como tú.',
+  'cookbook.approvals.risky':
+    'Puede eliminar o desactivar partes de tu aplicación.',
+  'cookbook.approvals.if_rejected': 'Si rechazas, se cancela y no cambia nada.',
+  'cookbook.approvals.approve': 'Aprobar',
+  'cookbook.approvals.reject': 'Rechazar',
+  'cookbook.approvals.working': 'Procesando…',
+  'cookbook.approvals.approved_done': 'Aprobado y hecho.',
+  'cookbook.approvals.approved_failed':
+    'Aprobado, pero no se pudo completar. Revisa tu aplicación.',
+  'cookbook.approvals.rejected_done': 'Rechazado. No cambió nada.',
+  'cookbook.approvals.stale':
+    'Esta solicitud cambió o ya se decidió. La lista ya está actualizada.',
+  'cookbook.approvals.send_failed':
+    'No se pudo enviar tu decisión. No se cambió nada. Inténtalo de nuevo.',
 };

@@ -36,3 +36,16 @@ a model-driven caller must never make for the owner.
   is read-only and exposes coarse reason codes only (beyond the download size,
   no memory or disk figures), so the assistant
   can explain why a model is unavailable.
+
+- **Cookbook owner approvals** (`template-sveltekit` `/approvals`, #6405):
+  resolving an owner approval is UI-only. The decision goes through the one
+  existing same-origin route `POST /api/assistant/approvals/:id/decide`
+  (owner session, origin checked, single-use: the status compare-and-set
+  refuses a replay). The `/approvals` page also sends the `expectedRevision` it
+  rendered; the host answers `409 stale_revision` and changes nothing when the
+  approval no longer matches. No MCP tool or assistant tool approves, rejects
+  or resolves. The one MCP read is `attention_summary`: coarse kind and count
+  only, for the owner's own MCP client, never inside an assistant-bound turn.
+  Titles, tools, arguments and workbook file names stay in the owner UI.
+  `cookbookAttentionApprovals.test.ts` pins the tool list, the canary and the
+  absence of a second `decide` caller.

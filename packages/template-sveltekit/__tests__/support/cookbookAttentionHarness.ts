@@ -34,6 +34,7 @@ import { createCookbookHost } from '../../host/server.js';
 import { catalog, cookbook, PROFILE } from './cookbookHostFixtures.js';
 
 export const OWNER_TOKEN = 'owner-token-fixture-123456789';
+export const OTHER_TOKEN = 'other-token-fixture-123456789';
 export const ORIGIN = 'http://127.0.0.1:4999';
 
 export type Actor = 'owner' | 'other' | 'anonymous';
@@ -45,11 +46,15 @@ interface Person {
 }
 
 export async function createAttentionHarness(
-  options: { hostOptions?: Record<string, unknown> } = {},
+  options: {
+    hostOptions?: Record<string, unknown>;
+    /** A file database, so the host can be rebooted against the same profile. */
+    database?: { type: 'sqlite'; url: string };
+  } = {},
 ) {
   const restoreRegistry = snapshotObjectRegistryState();
   enableTenancy();
-  const db = await getTestDatabase({});
+  let db = await getTestDatabase(options.database ?? {});
   const tenant = await (await TenantCollection.create({ db })).create({
     name: 'Host business',
   });
@@ -98,82 +103,95 @@ export async function createAttentionHarness(
     };
   }
 
-  // The runtime's tenant context follows whoever the request is for.
   let current: Person = people.owner;
-  const runtime = {
-    init: async () => {},
-    resolvedRuntime: async () => ({ profile: 'local' }),
-    database: async () => db,
-    databaseConfig: () => db,
-    classOptions: () => ({ db }),
-    secretMasterKey: async () => null,
-    signInLocalOwner: async () => {
-      throw new Error('Not used by these tests');
-    },
-    handle: async ({
-      event: e,
-      resolve,
-    }: {
-      event: RequestEvent;
-      resolve(e: RequestEvent): Promise<Response>;
-    }) => {
-      const who = (e.locals as { user?: { id: string } | null }).user?.id;
-      const person =
-        Object.values(people).find((p) => p.id === who) ?? current;
-      return withTenant(
-        {
-          tenantId,
-          userId: person.id,
-          permissions: new Set(person.permissions),
-        },
-        () => resolve(e),
-      );
-    },
-    runAsPrincipal: async (
-      p: { id: string; tenantId: string; scopes?: string[] },
-      run: (p: unknown) => Promise<unknown>,
-    ) => {
-      const live = (
-        await (
-          await PermissionResolver.create({ db })
-        ).resolvePermissions(p.id, p.tenantId)
-      ).permissions;
-      const scopes = [...live].filter((s) => !p.scopes || p.scopes.includes(s));
-      return withTenant(
-        { tenantId: p.tenantId, userId: p.id, permissions: new Set(scopes) },
-        () => run({ ...p, scopes }),
-      );
-    },
-    verifyLocalMcpToken: async (token: string) =>
-      token === OWNER_TOKEN
-        ? Object.freeze({
-            id: people.owner.id,
-            tenantId,
-            scopes: Object.freeze([...people.owner.permissions]),
-            kind: 'human',
-            tenantBinding: 'direct',
-            [LOCAL_MCP_TOKEN_PRINCIPAL]: true as const,
-          })
-        : null,
-    resolveMcpPrincipal: async () => null,
-    localRuntime: async () => ({
-      paths: { root: '/nonexistent' },
-      mcpTokens: {
-        issue: async () => {
-          throw new Error('Not used by these tests');
-        },
-        revokeHolder: async () => 'revoked',
+  let host!: ReturnType<typeof createCookbookHost>;
+  async function boot() {
+    // The runtime's tenant context follows whoever the request is for.
+    const runtime = {
+      init: async () => {},
+      resolvedRuntime: async () => ({ profile: 'local' }),
+      database: async () => db,
+      databaseConfig: () => db,
+      classOptions: () => ({ db }),
+      secretMasterKey: async () => null,
+      signInLocalOwner: async () => {
+        throw new Error('Not used by these tests');
       },
-    }),
-    sessionCookie: { name: 'session' },
-  } as unknown as SmrtSvelteKitRuntime;
+      handle: async ({
+        event: e,
+        resolve,
+      }: {
+        event: RequestEvent;
+        resolve(e: RequestEvent): Promise<Response>;
+      }) => {
+        const who = (e.locals as { user?: { id: string } | null }).user?.id;
+        const person =
+          Object.values(people).find((p) => p.id === who) ?? current;
+        return withTenant(
+          {
+            tenantId,
+            userId: person.id,
+            permissions: new Set(person.permissions),
+          },
+          () => resolve(e),
+        );
+      },
+      runAsPrincipal: async (
+        p: { id: string; tenantId: string; scopes?: string[] },
+        run: (p: unknown) => Promise<unknown>,
+      ) => {
+        const live = (
+          await (
+            await PermissionResolver.create({ db })
+          ).resolvePermissions(p.id, p.tenantId)
+        ).permissions;
+        const scopes = [...live].filter((s) => !p.scopes || p.scopes.includes(s));
+        return withTenant(
+          { tenantId: p.tenantId, userId: p.id, permissions: new Set(scopes) },
+          () => run({ ...p, scopes }),
+        );
+      },
+      verifyLocalMcpToken: async (token: string) => {
+        const person =
+          token === OWNER_TOKEN
+            ? people.owner
+            : token === OTHER_TOKEN
+              ? people.other
+              : null;
+        return person
+          ? Object.freeze({
+              id: person.id,
+              tenantId,
+              scopes: Object.freeze([...person.permissions]),
+              kind: 'human',
+              tenantBinding: 'direct',
+              [LOCAL_MCP_TOKEN_PRINCIPAL]: true as const,
+            })
+          : null;
+      },
+      resolveMcpPrincipal: async () => null,
+      localRuntime: async () => ({
+        paths: { root: '/nonexistent' },
+        mcpTokens: {
+          issue: async () => {
+            throw new Error('Not used by these tests');
+          },
+          revokeHolder: async () => 'revoked',
+        },
+      }),
+      sessionCookie: { name: 'session' },
+    } as unknown as SmrtSvelteKitRuntime;
 
-  const host = createCookbookHost({
-    runtime,
-    app: { cookbook, catalog },
-    ...(options.hostOptions ?? {}),
-  } as Parameters<typeof createCookbookHost>[0]);
-  await host.init();
+    host = createCookbookHost({
+      runtime,
+      app: { cookbook, catalog },
+      ...(options.hostOptions ?? {}),
+    } as Parameters<typeof createCookbookHost>[0]);
+    await host.init();
+
+
+  }
+  await boot();
 
   function event(
     path: string,
@@ -270,8 +288,12 @@ export async function createAttentionHarness(
   }
 
   return {
-    host,
-    db,
+    get host() {
+      return host;
+    },
+    get db() {
+      return db;
+    },
     tenantId,
     people,
     event,
@@ -280,6 +302,18 @@ export async function createAttentionHarness(
     mcp,
     setCurrent(person: Person) {
       current = person;
+    },
+    /** Stop the host (its background work included); the database stays open to read. */
+    async stop() {
+      await host.shutdown();
+      host.dispose();
+    },
+    /**
+     * Start a fresh host on the same profile database (a restart, as the other
+     * host tests do it: the open file connection stays). Call after `stop`.
+     */
+    async start() {
+      await boot();
     },
     async dispose() {
       await host.shutdown();

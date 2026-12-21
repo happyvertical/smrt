@@ -158,7 +158,10 @@ import type { Handle } from '@sveltejs/kit/hooks';
 import {
   AttentionAccessError,
   type AttentionPrincipal,
+  approvalAttentionSource,
+  approvalRevision,
   createCookbookAttention,
+  workbookAttentionSource,
 } from './attention.js';
 import {
   type CookbookCollectionDefinition,
@@ -2968,13 +2971,69 @@ export function createCookbookHost(options: CookbookHostOptions) {
     },
   });
 
+  /**
+   * `409 stale_revision` when a decision carries an `expectedRevision` that is
+   * not the approval's current one. Only a same-origin owner session is told
+   * anything: every other caller falls through to the assistant route's own
+   * authentication, origin and ownership refusals, unchanged. The request body
+   * is read from a clone, so the route still reads its own.
+   */
+  const staleApprovalRevision = async (
+    event: Parameters<typeof assistantRoutes.handle>[0],
+    approvalId: string,
+  ): Promise<Response | null> => {
+    const origin = event.request.headers.get('origin');
+    if (origin && origin !== event.url.origin) return null;
+    let principal: ReturnType<typeof resolveAssistantPrincipalFromLocals>;
+    try {
+      principal = resolveAssistantPrincipalFromLocals(event.locals);
+    } catch {
+      return null;
+    }
+    if (!principal || !(await isOwner(principal.tenantId, principal.userId)))
+      return null;
+    if (Number(event.request.headers.get('content-length')) > 64 * 1024)
+      return null;
+    let expected: unknown;
+    try {
+      const body: unknown = JSON.parse(await event.request.clone().text());
+      expected =
+        body && typeof body === 'object'
+          ? (body as Record<string, unknown>).expectedRevision
+          : undefined;
+    } catch {
+      return null;
+    }
+    if (expected === undefined) return null;
+    const record = await (await ready()).authority.get(
+      principal.tenantId,
+      approvalId,
+    );
+    if (!record) return null;
+    if (typeof expected === 'string' && expected === approvalRevision(record))
+      return null;
+    return json(
+      {
+        code: 'stale_revision',
+        error: 'This request changed or was already decided. Review it again.',
+      },
+      409,
+    );
+  };
+
   const assistantHandler = async (
     event: Parameters<typeof assistantRoutes.handle>[0],
   ) => {
     const path = event.params?.path ?? '';
     if (!path.startsWith('runs')) {
-      const response = await assistantRoutes.handle(event);
       const decision = /^approvals\/([^/]+)\/decide$/.exec(path);
+      // A decision that names what the owner saw (the /approvals page always
+      // does) is refused, and nothing changes, when that has since changed.
+      if (decision && event.request.method === 'POST') {
+        const stale = await staleApprovalRevision(event, decision[1]);
+        if (stale) return stale;
+      }
+      const response = await assistantRoutes.handle(event);
       const actor = resolveAssistantPrincipalFromLocals(event.locals);
       if (response.ok && decision && event.request.method === 'POST' && actor) {
         const host = await ready();
@@ -3722,7 +3781,18 @@ export function createCookbookHost(options: CookbookHostOptions) {
   };
   const attention = createCookbookAttention({
     isOwner,
-    sources: [],
+    sources: [
+      // Decisions first, then workbook imports reviewed but not yet applied
+      // (that table exists only on a native host with the workbook import).
+      {
+        id: 'approvals',
+        load: async (owner) =>
+          approvalAttentionSource((await ready()).authority).load(owner),
+      },
+      ...(options.nativeRecipes?.workbook
+        ? [workbookAttentionSource(() => runtime.database())]
+        : []),
+    ],
     onSourceError: (sourceId, cause) => {
       // Name the source and the failure class only: never a record's content.
       // biome-ignore lint/suspicious/noConsole: fixed diagnostic, no request or record data
@@ -4393,6 +4463,42 @@ export function createCookbookHost(options: CookbookHostOptions) {
                   if (!caller?.id || !caller.tenantId)
                     throw new Error('Authentication required');
                   const result = await approvalOutcome(caller, String(args.id));
+                  return {
+                    content: [{ type: 'text', text: JSON.stringify(result) }],
+                    structuredContent: result,
+                  };
+                },
+              });
+            // What waits for the owner, as counts by kind only: never a title,
+            // a summary or a record. Deciding is the owner's, in the app; no tool
+            // here approves, rejects or answers anything.
+            if (
+              !binding &&
+              principal.id &&
+              principal.tenantId &&
+              !pluginDelegated &&
+              (await isOwner(principal.tenantId, principal.id))
+            )
+              workflows.push({
+                name: 'attention_summary',
+                description:
+                  'How many things are waiting for the owner, by kind. Counts only, with no titles or contents. The owner decides in the app.',
+                inputSchema: {
+                  type: 'object',
+                  properties: {},
+                  additionalProperties: false,
+                },
+                outputSchema: { type: 'object', additionalProperties: true },
+                effect: 'read',
+                idempotent: true,
+                openWorld: false,
+                execute: async ({ principal: caller }) => {
+                  if (!caller?.id || !caller.tenantId)
+                    throw new Error('Authentication required');
+                  const result = await attention.coarse({
+                    tenantId: caller.tenantId,
+                    userId: caller.id,
+                  });
                   return {
                     content: [{ type: 'text', text: JSON.stringify(result) }],
                     structuredContent: result,

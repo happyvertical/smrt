@@ -900,3 +900,24 @@ returns null unless the principal holds all required permissions and Inventory's
 stock recipe is approved and active for the tenant. An installed Inventory
 without the exports leaves `stockLevels` undefined. The cookbook-template wiring
 is `cookbook-template/src/lib/server/native-recipes.ts`.
+
+## Attention queue and owner approvals (#6405)
+
+`createCookbookHost` returns `attention`: `list(event)` (owner only, throws
+`AttentionAccessError` `unauthenticated` or `forbidden`) and `state(event)`
+(null for a non-owner, else `{ ok, count, unavailable }` for the nav badge). It
+is built by `host/attention.ts` on `@happyvertical/smrt-attention`: one
+`listAttentionItems` call per source, so a failing source is reported in
+`unavailable` while the others still list. Each source re-checks that the caller
+is the human owner of the tenant. Sources: `approvals` (pending owner approvals,
+`approvalAttentionSource`) and `changes` (workbook imports with no receipt,
+`workbookAttentionSource`, only when `nativeRecipes.workbook`). A new source is
+one more `{ id, load }` entry in the host's source list; its items carry `data`
+of the `CookbookAttentionData` union and an `href` to the page that resolves it.
+
+`/approvals` decides through `POST /api/assistant/approvals/:id/decide` with
+`{ approve, expectedRevision }`; `approvalRevision` is a digest of the record,
+checked in the host's assistant handler only when supplied (the dock and
+Settings cards omit it). MCP gets `attention_summary` (kind and count) only;
+see `agents/ui-api-mcp-parity.md`. No schema is added: the sources read the
+approval store and `_smrt_cookbook_workbook_imports`.

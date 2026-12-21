@@ -4,9 +4,137 @@ export const messageCatalog: ApplicationMessageCatalog = {
   packageName: '@happyvertical/smrt-template-sveltekit',
   messages: [
     {
+      key: 'cookbook.approvals.action',
+      locale: 'en',
+      template: 'Action',
+    },
+    {
+      key: 'cookbook.approvals.approve',
+      locale: 'en',
+      template: 'Approve',
+    },
+    {
+      key: 'cookbook.approvals.approved_done',
+      locale: 'en',
+      template: 'Approved and done.',
+    },
+    {
+      key: 'cookbook.approvals.approved_failed',
+      locale: 'en',
+      template: 'Approved, but it could not be completed. Check your app.',
+    },
+    {
+      key: 'cookbook.approvals.asked_by',
+      locale: 'en',
+      template: 'Asked by',
+    },
+    {
+      key: 'cookbook.approvals.details',
+      locale: 'en',
+      template: 'Details',
+    },
+    {
+      key: 'cookbook.approvals.empty',
+      locale: 'en',
+      template: 'No approvals are waiting.',
+    },
+    {
+      key: 'cookbook.approvals.if_approved',
+      locale: 'en',
+      template: 'If you approve, this runs once, as you.',
+    },
+    {
+      key: 'cookbook.approvals.if_rejected',
+      locale: 'en',
+      template: 'If you reject, it is cancelled and nothing changes.',
+    },
+    {
+      key: 'cookbook.approvals.intro',
+      locale: 'en',
+      template:
+        'Actions that need your OK before they run. Nothing happens until you decide.',
+    },
+    {
+      key: 'cookbook.approvals.list_label',
+      locale: 'en',
+      template: 'Waiting for your approval',
+    },
+    {
+      key: 'cookbook.approvals.no_details',
+      locale: 'en',
+      template: 'No further details.',
+    },
+    {
+      key: 'cookbook.approvals.reject',
+      locale: 'en',
+      template: 'Reject',
+    },
+    {
+      key: 'cookbook.approvals.rejected_done',
+      locale: 'en',
+      template: 'Rejected. Nothing changed.',
+    },
+    {
+      key: 'cookbook.approvals.requester_assistant',
+      locale: 'en',
+      template: 'Your assistant',
+    },
+    {
+      key: 'cookbook.approvals.requester_client',
+      locale: 'en',
+      template: '{name} (connected AI)',
+    },
+    {
+      key: 'cookbook.approvals.requester_tool',
+      locale: 'en',
+      template: 'A connected tool',
+    },
+    {
+      key: 'cookbook.approvals.risky',
+      locale: 'en',
+      template: 'It can remove or turn off parts of your app.',
+    },
+    {
+      key: 'cookbook.approvals.send_failed',
+      locale: 'en',
+      template:
+        'Your decision could not be sent. Nothing was changed. Try again.',
+    },
+    {
+      key: 'cookbook.approvals.stale',
+      locale: 'en',
+      template:
+        'This request changed or was already decided. The list is up to date now.',
+    },
+    {
+      key: 'cookbook.approvals.title',
+      locale: 'en',
+      template: 'Approvals',
+    },
+    {
+      key: 'cookbook.approvals.unavailable',
+      locale: 'en',
+      template: 'Approvals could not be loaded. Try again in a moment.',
+    },
+    {
+      key: 'cookbook.approvals.working',
+      locale: 'en',
+      template: 'Working…',
+    },
+    {
       key: 'cookbook.attention.empty',
       locale: 'en',
       template: 'Nothing needs you right now.',
+    },
+    {
+      key: 'cookbook.attention.kind_approval',
+      locale: 'en',
+      template: 'Waiting for your approval',
+    },
+    {
+      key: 'cookbook.attention.kind_change',
+      locale: 'en',
+      template: 'Workbook import waiting to apply',
     },
     {
       key: 'cookbook.attention.list_label',
