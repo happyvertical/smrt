@@ -2123,7 +2123,13 @@ export function createCookbookHost(options: CookbookHostOptions) {
               questions,
               name,
               { tenantId: run.context.tenantId, userId: run.context.userId },
-              { surface: 'assistant' },
+              {
+                surface: 'assistant',
+                // Server-set by the chat turn; absent means no read-back.
+                ...(typeof run.bindingMetadata?.threadId === 'string'
+                  ? { threadId: run.bindingMetadata.threadId }
+                  : {}),
+              },
               args as Record<string, unknown>,
             );
           },
@@ -4560,9 +4566,20 @@ export function createCookbookHost(options: CookbookHostOptions) {
                 )) &&
               (await isOwner(principal.tenantId, principal.id))
             ) {
+              // Rooted on the conversation or the credential, never a shared
+              // label; with neither, the caller can raise but not read back.
               const raiser: QuestionsRaiser = binding
-                ? { surface: 'assistant' }
-                : { surface: 'mcp', client: clientName };
+                ? {
+                    surface: 'assistant',
+                    ...(binding.turn.thread?.id
+                      ? { threadId: binding.turn.thread.id }
+                      : {}),
+                  }
+                : {
+                    surface: 'mcp',
+                    client: clientName,
+                    ...(verified?.tokenId ? { tokenId: verified.tokenId } : {}),
+                  };
               for (const spec of WAITING_TOOLS) {
                 const name = spec.name;
                 workflows.push({

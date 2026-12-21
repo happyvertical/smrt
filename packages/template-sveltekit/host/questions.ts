@@ -42,10 +42,15 @@ export interface QuestionsPrincipal {
   userId: string;
 }
 
-/** Where a tool call came from: the app's own assistant, or an MCP client. */
+/**
+ * Where a tool call came from. Each carries the identity that scopes what it
+ * may read back: the assistant's conversation (`threadId`), or an MCP caller's
+ * credential (`tokenId`). Without one the caller can raise but never list or
+ * read: there is no shared fallback root.
+ */
 export type QuestionsRaiser =
-  | { surface: 'assistant'; task?: string }
-  | { surface: 'mcp'; client?: string; task?: string };
+  | { surface: 'assistant'; threadId?: string; task?: string }
+  | { surface: 'mcp'; tokenId?: string; client?: string; task?: string };
 
 export class QuestionsError extends Error {
   constructor(
@@ -84,27 +89,37 @@ export function questionsFailure(error: unknown): QuestionsError {
 }
 
 /**
- * The actor identity an agent raises under. A stable root (`assistant`, or
- * `client:<name>`) plus an optional short task label: the root is what a later
- * read matches on, the label is what the owner sees as "which task".
+ * The actor identity an agent raises under. A stable root plus an optional
+ * short task label. The root is what a later read matches on, so it names the
+ * one conversation (`assistant:<threadId>`) or credential
+ * (`client:<label>#<tokenId>`) that raised the item, never a shared label. The
+ * task label is caller-chosen text, shown to the owner as such.
  */
 const SAFE = /[^\p{L}\p{N} ._:-]/gu;
 const clean = (value: string | undefined, max: number) =>
   (value ?? '').replace(SAFE, '').trim().slice(0, max);
 
+/** A root that cannot be matched later: no thread or token id was available. */
+const UNSCOPED = '*';
+
 export function raiserActorId(raiser: QuestionsRaiser): string {
   const root =
     raiser.surface === 'assistant'
-      ? 'assistant'
-      : `client:${clean(raiser.client, 60) || 'unnamed'}`;
+      ? `assistant:${clean(raiser.threadId, 100) || UNSCOPED}`
+      : `client:${clean(raiser.client, 60) || 'unnamed'}#${
+          clean(raiser.tokenId, 100) || UNSCOPED
+        }`;
   const task = clean(raiser.task, 60);
   return task ? `${root}/${task}` : root;
 }
 
 /** The part of an actor id before the task label. */
 export const actorRoot = (id: string) => id.split('/')[0];
-const ROOT = /^(assistant|client:[^/]{1,60})$/;
+const ROOT =
+  /^(assistant:[^/#*]{1,100}|client:[^/#*]{0,60}#[^/#*]{1,100}|assistant:\*|client:[^/#*]{0,60}#\*)$/;
 const validAgent = (id: string) => ROOT.test(actorRoot(id));
+/** Whether a root names one conversation or credential (so it can read back). */
+const scoped = (id: string) => validAgent(id) && !actorRoot(id).endsWith('*');
 
 /** The tool side: raise, list and read; nothing else, for any caller. */
 export function toolAuthorizer(isOwner: IsQuestionsOwner) {
@@ -123,9 +138,10 @@ export function toolAuthorizer(isOwner: IsQuestionsOwner) {
           (await isOwner(request.tenantId, request.owner.id))
         );
       case 'list':
-        return { visibility: ['internal'] };
+        return scoped(request.actor.id) ? { visibility: ['internal'] } : false;
       case 'read':
         return (
+          scoped(request.actor.id) &&
           request.question?.askedBy?.type === 'agent' &&
           actorRoot(request.question.askedBy.id) === actorRoot(request.actor.id)
         );
@@ -297,6 +313,8 @@ export function createCookbookQuestions(options: {
         if (!(await options.isOwner(principal.tenantId, principal.userId)))
           throw new QuestionsError('forbidden', 'This is not allowed.');
         const actor = { type: 'agent' as const, id: raiserActorId(raiser) };
+        if (!scoped(actor.id))
+          throw new QuestionsError('forbidden', 'This is not allowed.');
         const status =
           input.status === 'answered' || input.status === 'all'
             ? input.status
@@ -329,6 +347,8 @@ export function createCookbookQuestions(options: {
         if (!(await options.isOwner(principal.tenantId, principal.userId)))
           throw new QuestionsError('forbidden', 'This is not allowed.');
         const actor = { type: 'agent' as const, id: raiserActorId(raiser) };
+        if (!scoped(actor.id))
+          throw new QuestionsError('forbidden', 'This is not allowed.');
         const question = await (await toolService()).get(
           { tenantId: principal.tenantId, actor },
           questionId,

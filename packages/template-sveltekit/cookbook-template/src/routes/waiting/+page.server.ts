@@ -26,8 +26,8 @@ function shape(question: Awaited<ReturnType<typeof host.waiting.list>>['items'][
     link: waiting?.link ?? '',
     spend: waiting?.spend ?? null,
     raisedBy: {
-      kind: root === 'assistant' ? ('assistant' as const) : root?.startsWith('client:') ? ('client' as const) : ('other' as const),
-      name: root?.startsWith('client:') ? root.slice('client:'.length) : '',
+      kind: root?.startsWith('assistant:') ? ('assistant' as const) : root?.startsWith('client:') ? ('client' as const) : ('other' as const),
+      name: root?.startsWith('client:') ? root.slice('client:'.length).split('#')[0] : '',
       task: task.join('/'),
     },
     askedAt: question.askedAt,

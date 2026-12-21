@@ -35,6 +35,8 @@ import { catalog, cookbook, PROFILE } from './cookbookHostFixtures.js';
 
 export const OWNER_TOKEN = 'owner-token-fixture-123456789';
 export const OTHER_TOKEN = 'other-token-fixture-123456789';
+/** A second, distinct credential issued to the same owner. */
+export const OWNER_TOKEN_2 = 'owner-token-two-fixture-123456789';
 export const ORIGIN = 'http://127.0.0.1:4999';
 
 export type Actor = 'owner' | 'other' | 'anonymous';
@@ -153,7 +155,7 @@ export async function createAttentionHarness(
       },
       verifyLocalMcpToken: async (token: string) => {
         const person =
-          token === OWNER_TOKEN
+          token === OWNER_TOKEN || token === OWNER_TOKEN_2
             ? people.owner
             : token === OTHER_TOKEN
               ? people.other
@@ -165,6 +167,7 @@ export async function createAttentionHarness(
               scopes: Object.freeze([...person.permissions]),
               kind: 'human',
               tenantBinding: 'direct',
+              tokenId: `id-${token.replace(/[^a-z0-9]/g, '').slice(0, 20)}`,
               [LOCAL_MCP_TOKEN_PRINCIPAL]: true as const,
             })
           : null;
@@ -173,6 +176,7 @@ export async function createAttentionHarness(
       localRuntime: async () => ({
         paths: { root: '/nonexistent' },
         mcpTokens: {
+          list: async () => [],
           issue: async () => {
             throw new Error('Not used by these tests');
           },

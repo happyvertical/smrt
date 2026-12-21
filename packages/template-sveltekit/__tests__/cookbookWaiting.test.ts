@@ -21,6 +21,7 @@ import {
   ORIGIN,
   OTHER_TOKEN,
   OWNER_TOKEN,
+  OWNER_TOKEN_2,
 } from './support/cookbookAttentionHarness.js';
 
 let h: AttentionHarness;
@@ -164,7 +165,7 @@ describe('raising: what the assistant can do', () => {
       ownerType: 'user',
       ownerId: h.people.owner.id,
       raisedByType: 'agent',
-      raisedById: 'client:unnamed',
+      raisedById: 'client:unnamed#id-ownertokenfixture123',
     });
     expect(await events(out.id)).toEqual(['created']);
   });
@@ -188,19 +189,19 @@ describe('raising: what the assistant can do', () => {
     const ask = (owner: unknown) =>
       authorize({
         tenantId: h.tenantId,
-        actor: { type: 'agent', id: 'assistant' },
+        actor: { type: 'agent', id: 'assistant:thread-1' },
         action: 'ask',
         owner,
         visibility: 'internal',
       } as never);
-    expect(await ask({ type: 'agent', id: 'assistant' })).toBe(false);
+    expect(await ask({ type: 'agent', id: 'assistant:thread-1' })).toBe(false);
     expect(await ask(null)).toBe(false);
     expect(await ask({ type: 'user', id: h.people.owner.id })).toBe(true); // positive control
     // And a non-owner user is not accepted as the owner.
     expect(
       await toolAuthorizer(async () => false)({
         tenantId: h.tenantId,
-        actor: { type: 'agent', id: 'assistant' },
+        actor: { type: 'agent', id: 'assistant:thread-1' },
         action: 'ask',
         owner: { type: 'user', id: h.people.other.id },
       } as never),
@@ -345,9 +346,9 @@ describe('actor × action matrix with state readback', () => {
   it('the tool side authorizer allows raise/list/read and denies everything else, for any agent', async () => {
     const authorize = toolAuthorizer(async () => true);
     for (const id of [
-      'assistant',
-      'assistant/some task',
-      'client:Claude Desktop',
+      'assistant:thread-1',
+      'assistant:thread-1/some task',
+      'client:Claude Desktop#tok-1',
     ]) {
       const base = { tenantId: h.tenantId, actor: { type: 'agent', id } };
       const decided = async (action: string, question?: unknown) =>
@@ -372,7 +373,7 @@ describe('actor × action matrix with state readback', () => {
       // Someone else's question is not readable.
       expect(
         await decided('read', {
-          askedBy: { type: 'agent', id: 'client:other' },
+          askedBy: { type: 'agent', id: 'client:other#tok-2' },
         }),
       ).toBe(false);
     }
@@ -405,7 +406,7 @@ describe('actor × action matrix with state readback', () => {
     expect(
       await owner({
         ...o,
-        actor: { type: 'agent', id: 'assistant' },
+        actor: { type: 'agent', id: 'assistant:thread-1' },
         action: 'answer',
       } as never),
     ).toBe(false);
@@ -423,7 +424,10 @@ describe('actor × action matrix with state readback', () => {
       { db: h.db },
       { authorize: toolAuthorizer(async () => true) },
     );
-    const actor = { type: 'agent' as const, id: 'client:unnamed' };
+    const actor = {
+      type: 'agent' as const,
+      id: 'client:unnamed#id-ownertokenfixture123',
+    };
     await expect(
       service.answer(
         { tenantId: h.tenantId, actor },
@@ -519,31 +523,137 @@ describe('the answer comes back to the raiser, nothing else does', () => {
       isOwner: async () => true,
     });
     const principal = { tenantId: h.tenantId, userId: h.people.owner.id };
+    const same = {
+      surface: 'mcp',
+      tokenId: 'id-ownertokenfixture123',
+    } as const;
     await expect(
-      questions.tools.read(principal, { surface: 'assistant' }, a.id),
+      questions.tools.read(
+        principal,
+        { surface: 'assistant', threadId: 't-1' },
+        a.id,
+      ),
     ).rejects.toMatchObject({ code: 'forbidden' });
     await expect(
-      questions.tools.read(principal, { surface: 'mcp' }, a.id),
+      questions.tools.read(principal, same, a.id),
     ).resolves.toMatchObject({ id: a.id });
     await expect(
-      questions.tools.read(principal, { surface: 'mcp' }, 'nope'),
+      questions.tools.read(principal, same, 'nope'),
     ).rejects.toMatchObject({ code: 'not_found' });
     expect(
-      (await questions.tools.list(principal, { surface: 'assistant' })).items,
+      (
+        await questions.tools.list(principal, {
+          surface: 'assistant',
+          threadId: 't-1',
+        })
+      ).items,
     ).toEqual([]);
   });
 
-  it('the assistant and an MCP client are different raisers; a task label keeps the root', () => {
-    expect(raiserActorId({ surface: 'assistant' })).toBe('assistant');
-    expect(
-      raiserActorId({ surface: 'assistant', task: 'Review the import' }),
-    ).toBe('assistant/Review the import');
-    expect(
-      actorRoot(raiserActorId({ surface: 'assistant', task: 'x/y' })),
-    ).toBe('assistant');
-    expect(raiserActorId({ surface: 'mcp', client: 'Claude <b>' })).toBe(
-      'client:Claude b',
+  it('actor roots name one conversation or credential; a task label keeps the root', () => {
+    expect(raiserActorId({ surface: 'assistant', threadId: 'th-1' })).toBe(
+      'assistant:th-1',
     );
+    expect(
+      raiserActorId({
+        surface: 'assistant',
+        threadId: 'th-1',
+        task: 'Review the import',
+      }),
+    ).toBe('assistant:th-1/Review the import');
+    expect(
+      actorRoot(
+        raiserActorId({ surface: 'assistant', threadId: 'th-1', task: 'x/y' }),
+      ),
+    ).toBe('assistant:th-1');
+    expect(
+      raiserActorId({ surface: 'mcp', client: 'Claude <b>', tokenId: 'tk-9' }),
+    ).toBe('client:Claude b#tk-9');
+  });
+
+  it('one assistant conversation never sees another conversation’s questions or answers', async () => {
+    const questions = createCookbookQuestions({
+      database: async () => h.db,
+      isOwner: async () => true,
+    });
+    const principal = { tenantId: h.tenantId, userId: h.people.owner.id };
+    const a = { surface: 'assistant', threadId: 'thread-a' } as const;
+    const b = { surface: 'assistant', threadId: 'thread-b' } as const;
+    const raised = await questions.tools.raise(principal, a, { ...RAISE });
+    await answer(raised.id, 1, { selectedOptionId: 'fast' });
+    // Thread A reads its own answer.
+    await expect(
+      questions.tools.read(principal, a, raised.id),
+    ).resolves.toMatchObject({ decided: true, selectedOptionId: 'fast' });
+    expect(
+      (await questions.tools.list(principal, a, { status: 'all' })).items,
+    ).toHaveLength(1);
+    // Thread B sees neither the item nor its answer.
+    expect(
+      (await questions.tools.list(principal, b, { status: 'all' })).items,
+    ).toEqual([]);
+    const read = await questions.tools.read(principal, b, raised.id).then(
+      (value) => ({ value }),
+      (error: { code?: string }) => ({ code: error.code }),
+    );
+    expect(read).toEqual({ code: 'forbidden' });
+  });
+
+  it('two MCP credentials of the same owner cannot read each other’s items', async () => {
+    const first = await raise(RAISE, OWNER_TOKEN);
+    const second = await raise(RAISE, OWNER_TOKEN_2);
+    await answer(first.id, 1, { selectedOptionId: 'cheap' });
+    const own = await call('waiting_read', { id: first.id }, OWNER_TOKEN);
+    expect(own.result).toMatchObject({
+      decided: true,
+      selectedOptionId: 'cheap',
+    });
+    const other = await call('waiting_read', { id: first.id }, OWNER_TOKEN_2);
+    expect(other.result).toEqual({
+      error: { code: 'forbidden', message: 'This is not allowed.' },
+    });
+    expect(other.raw).not.toContain('cheap');
+    expect(other.raw).not.toContain('Cheaper supplier');
+    const listed = await call('waiting_list', { status: 'all' }, OWNER_TOKEN_2);
+    expect(listed.result!.items.map((i: any) => i.id)).toEqual([second.id]);
+    const back = await call('waiting_list', { status: 'all' }, OWNER_TOKEN);
+    expect(back.result!.items.map((i: any) => i.id)).toEqual([first.id]);
+  });
+
+  it('a caller with no thread or token id can raise but never list or read', async () => {
+    const questions = createCookbookQuestions({
+      database: async () => h.db,
+      isOwner: async () => true,
+    });
+    const principal = { tenantId: h.tenantId, userId: h.people.owner.id };
+    for (const raiser of [
+      { surface: 'assistant' },
+      { surface: 'mcp', client: 'Claude' },
+    ] as const) {
+      const raised = await questions.tools.raise(principal, raiser, {
+        ...RAISE,
+        requestKey: `unscoped-${raiser.surface}`,
+      });
+      await answer(raised.id, 1, { selectedOptionId: 'fast' });
+      await expect(
+        questions.tools.read(principal, raiser, raised.id),
+      ).rejects.toMatchObject({ code: 'forbidden' });
+      await expect(
+        questions.tools.list(principal, raiser),
+      ).rejects.toMatchObject({ code: 'forbidden' });
+    }
+    // The authorizer itself refuses a read or list for an unscoped root.
+    const authorize = toolAuthorizer(async () => true);
+    for (const id of ['assistant:*', 'client:x#*'])
+      for (const action of ['list', 'read'])
+        expect(
+          await authorize({
+            tenantId: h.tenantId,
+            actor: { type: 'agent', id },
+            action,
+            question: { askedBy: { type: 'agent', id } },
+          } as never),
+        ).toBe(false);
   });
 });
 

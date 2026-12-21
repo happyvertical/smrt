@@ -3417,6 +3417,7 @@ export function mountAssistantRoutes(
               runAsUserId: original.userId,
               tenantId: original.tenantId,
               allowedTools: allowed,
+              bindingMetadata: { threadId },
             },
             ...(db ? { db } : {}),
             permissions,

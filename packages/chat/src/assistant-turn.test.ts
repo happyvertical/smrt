@@ -254,6 +254,35 @@ describe('assistant turn', () => {
     );
   });
 
+  it('gives its tools the server-selected thread id, and none when there is no thread', async () => {
+    for (const thread of [
+      { id: 'thread-7', roomId: 'room-1', agentSessionId: 'session-1' },
+      undefined,
+    ]) {
+      const seen: unknown[] = [];
+      const tool = readTool([]);
+      const probe: PrincipalTool = {
+        ...tool,
+        async execute(context) {
+          seen.push(context.run.bindingMetadata?.threadId ?? null);
+          return tool.execute(context);
+        },
+      };
+      await collect(
+        runAssistantTurn({
+          ai: scriptedAI([calls(['data-discover', {}]), text('Done')]),
+          db,
+          principal: principal(),
+          userMessage: 'Look around',
+          extraTools: [probe],
+          ...(thread ? { thread } : {}),
+          audit: () => {},
+        }),
+      );
+      expect(seen).toEqual([thread ? 'thread-7' : null]);
+    }
+  });
+
   it('ends the turn as a budget stop when its run stops at a limit', async () => {
     const events = await collect(
       runAssistantTurn({

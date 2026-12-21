@@ -1216,7 +1216,16 @@ async function runTurn<M>(
         return request;
       },
       initialSteps,
-      principal,
+      // The server-selected thread, for tools that must scope to one conversation.
+      principal: options.thread?.id
+        ? {
+            ...principal,
+            bindingMetadata: {
+              ...principal.bindingMetadata,
+              threadId: options.thread.id,
+            },
+          }
+        : principal,
       db: options.db,
       maxSteps: options.maxSteps ?? DEFAULT_MAX_STEPS,
       ...(options.maxRepeatedCalls !== undefined
