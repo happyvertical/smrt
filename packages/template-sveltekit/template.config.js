@@ -21,6 +21,7 @@ export default {
   dependencies: {
     '@happyvertical/smrt-app-mcp': '^0.79.8',
     '@happyvertical/smrt-app-runtime': '^0.79.8',
+    '@happyvertical/smrt-assets': '^0.79.8',
     '@happyvertical/smrt-attention': '^0.79.8',
     '@happyvertical/smrt-config': '^0.79.8',
     '@happyvertical/smrt-core': '^0.79.8',
@@ -36,6 +37,7 @@ export default {
     '@happyvertical/smrt-secrets': '^0.79.8',
     '@happyvertical/smrt-svelte': '^0.79.8',
     '@happyvertical/smrt-template-sveltekit': '^0.79.8',
+    '@happyvertical/smrt-tags': '^0.79.8',
     '@happyvertical/smrt-tenancy': '^0.79.8',
     '@happyvertical/smrt-ui': '^0.79.8',
     '@happyvertical/smrt-users': '^0.79.8',
