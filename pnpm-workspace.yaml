@@ -188,6 +188,9 @@ overrides:
   # patched. css-select 5 and cheerio-select 2 (cheerio) load it with require(),
   # which Node 26 supports for this ESM release.
   'css-what@>=2.0.0 <8.1.0': 8.1.0
+  # GHSA-wx4j-mvgx-mqwp: @happyvertical/images still declares satori ^0.26.0.
+  'satori@>=0.0.27 <0.33.5': 0.33.5
+  'fflate@>=0.7.0 <0.7.5': 0.7.5 # satori 0.33 pins fflate 0.7.3 exactly
 
 auditConfig:
   # Every entry here suppresses an advisory for the WHOLE tree, including future
