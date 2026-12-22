@@ -2767,6 +2767,48 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'An attachment could not be found.',
     },
     {
+      key: 'chat.route_feedback.built_in_ai_busy',
+      locale: 'en',
+      template:
+        "This Mac's built-in AI didn't finish its answer. Try again in a moment.",
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_conversation_too_long',
+      locale: 'en',
+      template:
+        "This conversation is now too long for this Mac's built-in AI. Start a new conversation, or choose another AI in Settings.",
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_message_too_long',
+      locale: 'en',
+      template:
+        "That message is too long for this Mac's built-in AI. Send a shorter one, or choose another AI in Settings.",
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_off',
+      locale: 'en',
+      template:
+        "This Mac's built-in AI is turned off. Turn on Apple Intelligence in System Settings, or choose another AI in Settings.",
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_preparing',
+      locale: 'en',
+      template:
+        'This Mac is still getting its built-in AI ready. Try again later, or choose another AI in Settings.',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_refused',
+      locale: 'en',
+      template:
+        "This Mac's built-in AI can't answer that. Ask another way, or choose another AI in Settings.",
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_unavailable',
+      locale: 'en',
+      template:
+        "This Mac's built-in AI isn't available right now. Try again, or choose another AI in Settings.",
+    },
+    {
       key: 'chat.route_feedback.choose_approve_or_deny',
       locale: 'en',
       template: 'Choose approve or deny.',

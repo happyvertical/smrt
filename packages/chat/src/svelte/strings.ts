@@ -481,6 +481,20 @@ export const L = defineMessages({
     'Select an organization to use the assistant.',
   'chat.route_feedback.conversation_not_found': 'Conversation not found.',
   'chat.route_feedback.the_request_is_too_large': 'The request is too large.',
+  'chat.route_feedback.built_in_ai_off':
+    "This Mac's built-in AI is turned off. Turn on Apple Intelligence in System Settings, or choose another AI in Settings.",
+  'chat.route_feedback.built_in_ai_preparing':
+    'This Mac is still getting its built-in AI ready. Try again later, or choose another AI in Settings.',
+  'chat.route_feedback.built_in_ai_unavailable':
+    "This Mac's built-in AI isn't available right now. Try again, or choose another AI in Settings.",
+  'chat.route_feedback.built_in_ai_message_too_long':
+    "That message is too long for this Mac's built-in AI. Send a shorter one, or choose another AI in Settings.",
+  'chat.route_feedback.built_in_ai_conversation_too_long':
+    "This conversation is now too long for this Mac's built-in AI. Start a new conversation, or choose another AI in Settings.",
+  'chat.route_feedback.built_in_ai_refused':
+    "This Mac's built-in AI can't answer that. Ask another way, or choose another AI in Settings.",
+  'chat.route_feedback.built_in_ai_busy':
+    "This Mac's built-in AI didn't finish its answer. Try again in a moment.",
   'chat.route_feedback.the_model_is_invalid': 'The model is invalid.',
   'chat.route_feedback.that_model_is_not_available':
     'That model is not available.',

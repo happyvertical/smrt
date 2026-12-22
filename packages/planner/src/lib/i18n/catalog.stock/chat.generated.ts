@@ -4491,6 +4491,55 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-chat',
     },
     {
+      key: 'chat.route_feedback.built_in_ai_busy',
+      locale: 'en',
+      template:
+        "This Mac's built-in AI didn't finish its answer. Try again in a moment.",
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_conversation_too_long',
+      locale: 'en',
+      template:
+        "This conversation is now too long for this Mac's built-in AI. Start a new conversation, or choose another AI in Settings.",
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_message_too_long',
+      locale: 'en',
+      template:
+        "That message is too long for this Mac's built-in AI. Send a shorter one, or choose another AI in Settings.",
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_off',
+      locale: 'en',
+      template:
+        "This Mac's built-in AI is turned off. Turn on Apple Intelligence in System Settings, or choose another AI in Settings.",
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_preparing',
+      locale: 'en',
+      template:
+        'This Mac is still getting its built-in AI ready. Try again later, or choose another AI in Settings.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_refused',
+      locale: 'en',
+      template:
+        "This Mac's built-in AI can't answer that. Ask another way, or choose another AI in Settings.",
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_unavailable',
+      locale: 'en',
+      template:
+        "This Mac's built-in AI isn't available right now. Try again, or choose another AI in Settings.",
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
       key: 'chat.route_feedback.choose_approve_or_deny',
       locale: 'en',
       template: 'Choose approve or deny.',
@@ -9593,6 +9642,55 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.route_feedback.an_attachment_could_not_be_found',
       locale: 'es',
       template: 'No se encontró un archivo adjunto.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_busy',
+      locale: 'es',
+      template:
+        'La IA integrada en este Mac no terminó su respuesta. Inténtalo de nuevo en un momento.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_conversation_too_long',
+      locale: 'es',
+      template:
+        'Esta conversación ya es demasiado larga para la IA integrada en este Mac. Empieza una conversación nueva o elige otra IA en Configuración.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_message_too_long',
+      locale: 'es',
+      template:
+        'Ese mensaje es demasiado largo para la IA integrada en este Mac. Envía uno más corto o elige otra IA en Configuración.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_off',
+      locale: 'es',
+      template:
+        'La IA integrada en este Mac está desactivada. Activa Apple Intelligence en Ajustes del Sistema o elige otra IA en Configuración.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_preparing',
+      locale: 'es',
+      template:
+        'Este Mac todavía está preparando su IA integrada. Inténtalo más tarde o elige otra IA en Configuración.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_refused',
+      locale: 'es',
+      template:
+        'La IA integrada en este Mac no puede responder a eso. Pregunta de otra forma o elige otra IA en Configuración.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_unavailable',
+      locale: 'es',
+      template:
+        'La IA integrada en este Mac no está disponible ahora mismo. Inténtalo de nuevo o elige otra IA en Configuración.',
       packageName: '@happyvertical/smrt-chat',
     },
     {

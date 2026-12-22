@@ -280,6 +280,8 @@ references. The dock also suppresses raw browser-tool name/description/argument
 fallbacks while retaining destructive warnings and the existing decision controls.
 Public generic streams omit provisional model tokens; the final formatted answer
 remains visible. Trusted internal handoff streams retain their original tokens.
+A turn error becomes one fixed sentence, except the codes a host lists in
+`publicTurnErrors`: those keep the sentence the host wrote for people.
 Default clients and private provider history keep their existing contracts.
 
 For meaningful approval previews under generic presentation, the trusted async

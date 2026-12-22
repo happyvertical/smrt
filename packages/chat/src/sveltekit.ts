@@ -527,6 +527,11 @@ export interface MountAssistantRoutesOptions {
   /** Trusted host presentation. Tool payloads stay in storage/provider history, not public messages. */
   toolPresentation?: 'generic';
   /**
+   * With `generic` presentation, the turn error codes whose fixed sentence this
+   * host wrote for people. Any other failure keeps the generic one.
+   */
+  publicTurnErrors?: readonly string[];
+  /**
    * A stable digest of what the owner is shown for a hold, published on each
    * approval view so the client can send it back as `expectedRevision`.
    */
@@ -2159,7 +2164,10 @@ export function mountAssistantRoutes(
                 summary: 'Review this change',
               },
             };
-          } else if (event.type === 'error') {
+          } else if (
+            event.type === 'error' &&
+            !options.publicTurnErrors?.includes(event.code ?? '')
+          ) {
             yield { ...event, error: 'Could not complete this request.' };
           } else yield event;
         }

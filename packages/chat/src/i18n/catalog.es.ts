@@ -2931,6 +2931,48 @@ export const spanishCatalog: ApplicationMessageCatalog = {
         'Es posible que se haya aplicado el cambio. Compruébalo de nuevo.',
     },
     {
+      key: 'chat.route_feedback.built_in_ai_busy',
+      locale: 'es',
+      template:
+        'La IA integrada en este Mac no terminó su respuesta. Inténtalo de nuevo en un momento.',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_conversation_too_long',
+      locale: 'es',
+      template:
+        'Esta conversación ya es demasiado larga para la IA integrada en este Mac. Empieza una conversación nueva o elige otra IA en Configuración.',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_message_too_long',
+      locale: 'es',
+      template:
+        'Ese mensaje es demasiado largo para la IA integrada en este Mac. Envía uno más corto o elige otra IA en Configuración.',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_off',
+      locale: 'es',
+      template:
+        'La IA integrada en este Mac está desactivada. Activa Apple Intelligence en Ajustes del Sistema o elige otra IA en Configuración.',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_preparing',
+      locale: 'es',
+      template:
+        'Este Mac todavía está preparando su IA integrada. Inténtalo más tarde o elige otra IA en Configuración.',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_refused',
+      locale: 'es',
+      template:
+        'La IA integrada en este Mac no puede responder a eso. Pregunta de otra forma o elige otra IA en Configuración.',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_unavailable',
+      locale: 'es',
+      template:
+        'La IA integrada en este Mac no está disponible ahora mismo. Inténtalo de nuevo o elige otra IA en Configuración.',
+    },
+    {
       key: 'chat.route_feedback.the_file_is_too_large',
       locale: 'es',
       template: 'El archivo es demasiado grande.',
