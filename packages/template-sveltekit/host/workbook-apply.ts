@@ -8,6 +8,7 @@ import type {
   NativeWorkbookMapping,
   NativeWorkbookPreview,
 } from './workbook.js';
+import type { WorkbookMappingHint } from './workbook-advisor.js';
 import {
   type StoredWorkbook,
   type WorkbookPlan,
@@ -373,6 +374,10 @@ export function createWorkbookApply(
     owner: WorkbookOwner,
     tx: DatabaseInterface,
   ) => Promise<boolean>,
+  /** Which columns look like stock or sales. A suggestion the person reviews. */
+  suggest?: (
+    inspection: Upload['inspection'],
+  ) => Promise<readonly WorkbookMappingHint[]>,
 ) {
   const uploads = new Map<string, Upload>();
   const store = (owner: WorkbookOwner, db = owner.database) =>
@@ -743,7 +748,11 @@ export function createWorkbookApply(
     }: ScopedRequest & { uploadId: string }) {
       const owner = await access(event);
       const upload = readUpload(owner, uploadId);
-      return upload ? publicUpload(owner, upload) : null;
+      if (!upload) return null;
+      return {
+        ...(await publicUpload(owner, upload)),
+        mappingHints: (await suggest?.(upload.inspection)) ?? [],
+      };
     },
     async buyers({
       event,

@@ -247,6 +247,7 @@ import {
   createCookbookHostState,
   readCookbookEngineBinding,
 } from './state.js';
+import { adviseWorkbook } from './workbook-advisor.js';
 import { createWorkbookApply } from './workbook-apply.js';
 import { initializeWorkbookApplyStore } from './workbook-apply-store.js';
 import {
@@ -1887,15 +1888,20 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
     : undefined;
   const workbookImport: ReturnType<typeof createWorkbookApply> | undefined =
     recipeSurfaces?.workbookOwner
-      ? createWorkbookApply(recipeSurfaces.workbookOwner, async (owner, tx) => {
-          const { onboarding } = await ready();
-          return (
-            (await onboarding?.isFinished(
-              { tenantId: owner.tenantId, userId: owner.actorId },
-              tx,
-            )) === true
-          );
-        })
+      ? createWorkbookApply(
+          recipeSurfaces.workbookOwner,
+          async (owner, tx) => {
+            const { onboarding } = await ready();
+            return (
+              (await onboarding?.isFinished(
+                { tenantId: owner.tenantId, userId: owner.actorId },
+                tx,
+              )) === true
+            );
+          },
+          async (inspection) =>
+            adviseWorkbook(inspection, (await ready()).catalog).mappingHints,
+        )
       : undefined;
   const publishedDefinitions = new Map<
     string,

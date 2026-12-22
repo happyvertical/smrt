@@ -1434,10 +1434,8 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
     expect((await ok('reconfirm', previous)).receipt).toEqual(applied.receipt);
     const again = await ok('inspect', { bytes, filename: 'renamed.xlsx' });
     expect(again.priorAppliedProposalId).toBe(confirmed.proposalId);
-    expect(
-      (await ok('loadUpload', { uploadId: again.uploadId }))
-        ?.priorAppliedProposalId,
-    ).toBe(confirmed.proposalId);
+    const reopened = await ok('loadUpload', { uploadId: again.uploadId });
+    expect(reopened?.priorAppliedProposalId).toBe(confirmed.proposalId);
     expect(
       (await active.workbook('loadUpload', { uploadId: again.uploadId }, false))
         .status,
@@ -1851,6 +1849,27 @@ it('applies a saved owner workbook atomically and reopens exact opening and hist
     ]);
     expect(await tally('inventory_stock_movements')).toBe(3);
     expect(await tally('historical_sales')).toBe(3);
+    // Outside the first setup too, known columns come back already matched.
+    const known = createSheet('Stock');
+    write(known, [
+      ['Product', 'Unit', 'On hand', 'Location'],
+      ['Mugs', 'each', 4, 'Shop'],
+    ]);
+    const suggested = await ok('inspect', {
+      bytes: await (await getSpreadsheets({ type: 'xlsx' })).write(
+        createWorkbook([known]),
+      ),
+      filename: 'known.xlsx',
+    });
+    expect(
+      (await ok('loadUpload', { uploadId: suggested.uploadId }))?.mappingHints,
+    ).toContainEqual(
+      expect.objectContaining({
+        role: 'stock',
+        sheet: 'Stock',
+        fields: { product: 1, unit: 2, quantity: 3, location: 4 },
+      }),
+    );
   } finally {
     await app?.close();
     disableTenancy();

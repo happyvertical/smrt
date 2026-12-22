@@ -349,7 +349,7 @@ export const M = defineMessages({
   "cookbook.workbook.back_operations": "Back to operations",
   "cookbook.workbook.applied": "Workbook import applied.",
   "cookbook.workbook.replayed": "This workbook version was already applied.",
-  "cookbook.workbook.upload_invalid": "Choose a non-empty Excel workbook ending in .xlsx.",
+  "cookbook.workbook.upload_invalid": "Choose an Excel workbook (.xlsx). For a CSV, Numbers or Google Sheets file, save or export it as .xlsx first.",
   "cookbook.workbook.select_roles": "Choose at least one worksheet for opening stock or historical sales.",
   "cookbook.workbook.region_empty": "There are no worksheets with usable headers.",
   "cookbook.workbook.review_failed": "Check the worksheet and columns, then preview the import again.",

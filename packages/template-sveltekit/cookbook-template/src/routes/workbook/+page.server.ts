@@ -182,14 +182,16 @@ function valuesFor(mapping: NativeWorkbookMapping) {
   return result;
 }
 
+/** Columns matched for this upload: as reviewed in setup, else as read from the workbook. */
 function advisedValues(state: OnboardingState | null, upload: Uploaded | null) {
-  const proposal = state?.proposal;
-  if (!proposal || !upload || proposal.uploadId !== upload.uploadId) return {};
-  const selected = new Set(proposal.recipes.filter((recipe) => recipe.selected).map(({id}) => id));
-  if (!selected.has('commerce.market-stock')) return {};
+  if (!upload) return {};
+  const proposal = state?.proposal?.uploadId === upload.uploadId ? state.proposal : null;
+  const selected = proposal && new Set(proposal.recipes.filter((recipe) => recipe.selected).map(({id}) => id));
+  if (selected && !selected.has('commerce.market-stock')) return {};
+  const hints = proposal?.mappingHints ?? upload.mappingHints;
   const result: Record<string, string> = {};
   for (const role of ['stock', 'sales'] as const) {
-    const candidates = proposal.mappingHints.filter((hint) => hint.role === role && selected.has(hint.recipeId));
+    const candidates = hints.filter((hint) => hint.role === role && (!selected || selected.has(hint.recipeId)));
     if (candidates.length !== 1) continue;
     const hint = candidates[0];
     const target = role === 'stock' ? 'opening' : role;

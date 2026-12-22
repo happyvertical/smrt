@@ -200,7 +200,7 @@ async function readWorkbook(input: Uint8Array) {
     if (error.code === 'LIMIT_EXCEEDED')
       throw new NativeWorkbookError(
         'limit',
-        'This workbook is too large or complex to review.',
+        'This workbook is too big to import: use one with up to 1,000 rows of stock and 1,000 sales. Split a longer one into parts.',
       );
     throw new NativeWorkbookError(
       'invalid_workbook',
