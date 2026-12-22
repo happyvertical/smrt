@@ -223,8 +223,7 @@ describe('runBuild', () => {
   it.each([
     ['aarch64-apple-darwin', 'app', 'Demo App.app'],
     ['x86_64-apple-darwin', 'app', 'Demo App.app'],
-    ['aarch64-pc-windows-msvc', 'nsis', 'Demo App-setup.exe'],
-    ['x86_64-pc-windows-msvc', 'nsis', 'Demo App-setup.exe'],
+    ['x86_64-pc-windows-gnu', 'nsis', 'Demo App-setup.exe'],
     ['aarch64-unknown-linux-gnu', 'deb', 'demo.deb'],
     ['x86_64-unknown-linux-gnu', 'deb', 'demo.deb'],
   ] as const)('uses only the consumer updater config for %s', async (target, bundleKind, installer) => {
@@ -659,7 +658,7 @@ describe('cloud window build', () => {
 });
 
 describe('the Windows sign relay (smrt#5954)', () => {
-  const WIN = 'x86_64-pc-windows-msvc' as TargetTriple;
+  const WIN = 'x86_64-pc-windows-gnu' as TargetTriple;
   const RELAY = '/work/relay';
   const relayPlan = (mode: 'record' | 'apply', extra = {}) =>
     plan({ target: WIN, signRelay: mode, signRelayDir: RELAY, ...extra });

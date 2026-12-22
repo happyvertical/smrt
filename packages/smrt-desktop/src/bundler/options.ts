@@ -31,6 +31,11 @@ import {
 } from './product-config.js';
 import type { SecretContentPolicy } from './prune.js';
 import type { AcknowledgedImport } from './scan-imports.js';
+import {
+  hostTargetTriple,
+  isSupportedTarget,
+  parseTargetTriple as targetSpec,
+} from './targets.js';
 import { BundleTreeError, toTreeError } from './tree-errors.js';
 
 /**
@@ -43,9 +48,6 @@ import { BundleTreeError, toTreeError } from './tree-errors.js';
  * offending option in `field`.
  */
 
-/** The target triples v1 can describe; `targets.ts` is the authority. */
-const SUPPORTED_TRIPLE =
-  /^(aarch64|x86_64)-(apple-darwin|unknown-linux-gnu|pc-windows-msvc)$/;
 const NODE_VERSION = /^\d+\.\d+\.\d+$/;
 
 /**
@@ -63,17 +65,9 @@ export interface PlanTarget {
 
 /** Parse a supported triple, or `undefined`. */
 export function parseTargetTriple(triple: string): PlanTarget | undefined {
-  const match = SUPPORTED_TRIPLE.exec(triple);
-  if (match === null) return undefined;
-  const arch = match[1] === 'aarch64' ? 'arm64' : 'x64';
-  switch (match[2]) {
-    case 'apple-darwin':
-      return { triple, os: 'darwin', arch };
-    case 'unknown-linux-gnu':
-      return { triple, os: 'linux', arch, libc: 'glibc' };
-    default:
-      return { triple, os: 'win32', arch };
-  }
+  if (!isSupportedTarget(triple)) return undefined;
+  const { os, cpu: arch, libc } = targetSpec(triple).pnpm;
+  return { triple, os, arch, ...(libc === undefined ? {} : { libc }) };
 }
 
 /** The triple for the machine running the bundler, or `undefined`. */
@@ -81,18 +75,7 @@ export function hostTriple(
   platform: NodeJS.Platform,
   arch: string,
 ): string | undefined {
-  const cpu = arch === 'arm64' ? 'aarch64' : arch === 'x64' ? 'x86_64' : '';
-  if (cpu === '') return undefined;
-  switch (platform) {
-    case 'darwin':
-      return `${cpu}-apple-darwin`;
-    case 'linux':
-      return `${cpu}-unknown-linux-gnu`;
-    case 'win32':
-      return `${cpu}-pc-windows-msvc`;
-    default:
-      return undefined;
-  }
+  return hostTargetTriple(platform, arch);
 }
 
 export interface BundleOptionsInput {

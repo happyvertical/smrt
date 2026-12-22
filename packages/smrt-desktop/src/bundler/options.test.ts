@@ -38,8 +38,7 @@ describe('target triples', () => {
     ['x86_64-apple-darwin', 'darwin', 'x64', undefined],
     ['aarch64-unknown-linux-gnu', 'linux', 'arm64', 'glibc'],
     ['x86_64-unknown-linux-gnu', 'linux', 'x64', 'glibc'],
-    ['x86_64-pc-windows-msvc', 'win32', 'x64', undefined],
-    ['aarch64-pc-windows-msvc', 'win32', 'arm64', undefined],
+    ['x86_64-pc-windows-gnu', 'win32', 'x64', undefined],
   ])('parses %s', (triple, os, arch, libc) => {
     const target = parseTargetTriple(triple);
     expect(target).toMatchObject({ triple, os, arch });
@@ -51,7 +50,9 @@ describe('target triples', () => {
     'x86_64-unknown-linux-musl',
     'aarch64-unknown-linux-musl',
     'i686-pc-windows-msvc',
-    'x86_64-pc-windows-gnu',
+    'x86_64-pc-windows-msvc',
+    'aarch64-pc-windows-msvc',
+    'aarch64-pc-windows-gnullvm',
     'armv7-unknown-linux-gnueabihf',
     'x86_64-apple-darwin; rm -rf /',
     '',
@@ -64,8 +65,8 @@ describe('target triples', () => {
     expect(hostTriple('darwin', 'x64')).toBe('x86_64-apple-darwin');
     expect(hostTriple('linux', 'x64')).toBe('x86_64-unknown-linux-gnu');
     expect(hostTriple('linux', 'arm64')).toBe('aarch64-unknown-linux-gnu');
-    expect(hostTriple('win32', 'x64')).toBe('x86_64-pc-windows-msvc');
-    expect(hostTriple('win32', 'arm64')).toBe('aarch64-pc-windows-msvc');
+    expect(hostTriple('win32', 'x64')).toBe('x86_64-pc-windows-gnu');
+    expect(hostTriple('win32', 'arm64')).toBeUndefined();
     expect(hostTriple('freebsd', 'x64')).toBeUndefined();
     expect(hostTriple('linux', 'ia32')).toBeUndefined();
   });
@@ -168,7 +169,7 @@ posixOnly('createBundlePlan', () => {
       productVersion: '9.9.9-beta.1',
       channel: 'beta',
       maxSizeMB: 100,
-      target: 'x86_64-pc-windows-msvc',
+      target: 'x86_64-pc-windows-gnu',
       nodeVersion: '26.8.1',
       features: ['images'],
       keepSourceMaps: true,
@@ -268,7 +269,8 @@ posixOnly('createBundlePlan', () => {
       for (const target of [
         'universal-apple-darwin',
         'x86_64-unknown-linux-musl',
-        'i686-pc-windows-msvc',
+        'x86_64-pc-windows-msvc',
+        'aarch64-pc-windows-msvc',
       ]) {
         expect(await code({ target })).toBe('unsupported_target');
       }

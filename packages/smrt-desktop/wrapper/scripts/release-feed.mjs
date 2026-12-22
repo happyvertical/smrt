@@ -64,15 +64,12 @@ const TARGETS = Object.freeze({
     updater: { dir: 'macos', suffix: '.app.tar.gz' },
     platforms: ['darwin-x86_64', 'darwin-x86_64-app'],
   },
-  'x86_64-pc-windows-msvc': {
+  // The updater keys name the OS and CPU, never the compiler, so an install
+  // built with MSVC takes the MinGW installer as its next update.
+  'x86_64-pc-windows-gnu': {
     installer: { dir: 'nsis', suffix: '-setup.exe' },
     updater: { dir: 'nsis', suffix: '-setup.exe' },
     platforms: ['windows-x86_64', 'windows-x86_64-nsis'],
-  },
-  'aarch64-pc-windows-msvc': {
-    installer: { dir: 'nsis', suffix: '-setup.exe' },
-    updater: { dir: 'nsis', suffix: '-setup.exe' },
-    platforms: ['windows-aarch64', 'windows-aarch64-nsis'],
   },
   'aarch64-unknown-linux-gnu': {
     installer: { dir: 'deb', suffix: '.deb' },
@@ -129,7 +126,7 @@ function verifyReleaseSignature({ pubkey, signature, file, target, version, prod
   if (versions.length !== 1 || versions[0] !== `version:${version}`) {
     throw new Error('the updater signature does not bind the advertised version');
   }
-  if (target.endsWith('-windows-msvc') || target.endsWith('-linux-gnu')) {
+  if (target.endsWith('-windows-gnu') || target.endsWith('-linux-gnu')) {
     const files = fields.filter((field) => field.startsWith('file:'));
     const linux = target.endsWith('-linux-gnu');
     const arch = target.startsWith('aarch64-') ? 'arm64' : linux ? 'amd64' : 'x64';

@@ -803,15 +803,14 @@ test('Windows custody installs every package scheduled by its build and manifest
   }
 });
 
-// The extra ARM64 hosted runners belong only to the reusable consumer
+// The extra ARM64 hosted runner belongs only to the reusable consumer
 // workflow. Do not widen the internal release or launch runner allowlists.
 const CONSUMER_TARGET_RUNNERS = Object.freeze({
   'aarch64-apple-darwin': 'macos-15',
   'x86_64-apple-darwin': 'macos-15-intel',
   'x86_64-unknown-linux-gnu': 'ubuntu-latest',
   'aarch64-unknown-linux-gnu': 'ubuntu-24.04-arm',
-  'x86_64-pc-windows-msvc': 'windows-latest',
-  'aarch64-pc-windows-msvc': 'windows-11-arm',
+  'x86_64-pc-windows-gnu': 'windows-latest',
 });
 
 function assertConsumerRunnerPlan(text, workflow) {
@@ -921,8 +920,8 @@ test('the consumer runner policy refuses arbitrary matrix expressions and unknow
   const text = readFileSync(path.join(workflowsDir, 'desktop-consumer-build.yml'), 'utf8');
   const mutations = [
     ['runner: "ubuntu-24.04-arm"', 'runner: "ubuntu-custom-arm"'],
-    ['runner: "windows-11-arm"', 'runner: "windows-latest"'],
-    ['runner: "windows-11-arm"', 'runner: process.env.TARGETS'],
+    ['runner: "windows-latest"', 'runner: "windows-11-arm"'],
+    ['runner: "windows-latest"', 'runner: process.env.TARGETS'],
     ['runner: table[target].runner', 'runner: process.env.TARGETS'],
     ['matrix: ${{ fromJSON(needs.plan.outputs.windows_matrix) }}', 'matrix: ${{ fromJSON(inputs.targets) }}'],
     ['windows_matrix: ${{ steps.plan.outputs.windows_matrix }}', 'windows_matrix: ${{ steps.other.outputs.matrix }}'],

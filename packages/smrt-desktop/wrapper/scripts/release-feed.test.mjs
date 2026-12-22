@@ -21,7 +21,7 @@ import { assembleFeed, guardPublication, main, stageLeg } from './release-feed.m
 const ALL = [
   'aarch64-apple-darwin',
   'x86_64-apple-darwin',
-  'x86_64-pc-windows-msvc',
+  'x86_64-pc-windows-gnu',
   'x86_64-unknown-linux-gnu',
 ];
 // A throwaway key pair generated for this run: the "committed" public key and
@@ -117,8 +117,8 @@ describe('stageLeg', () => {
 
   it('stages a Windows or Linux installer once with the updater signature', () => {
     const win = stageLeg({
-      target: 'x86_64-pc-windows-msvc',
-      bundleDir: fakeBundle('x86_64-pc-windows-msvc'),
+      target: 'x86_64-pc-windows-gnu',
+      bundleDir: fakeBundle('x86_64-pc-windows-gnu'),
       overlay: OVERLAY,
       pubkey: KEY.pubkey,
       outDir: tmp('leg-'),
@@ -136,11 +136,11 @@ describe('stageLeg', () => {
   });
 
   it('refuses a missing signature, a duplicate artifact and a symlink', () => {
-    const noSig = fakeBundle('x86_64-pc-windows-msvc');
+    const noSig = fakeBundle('x86_64-pc-windows-gnu');
     rmSync(join(noSig, 'nsis/Acme Notes_1.2.3_x64-setup.exe.sig'));
     assert.throws(() =>
       stageLeg({
-        target: 'x86_64-pc-windows-msvc',
+        target: 'x86_64-pc-windows-gnu',
         bundleDir: noSig,
         overlay: OVERLAY,
         pubkey: KEY.pubkey,
@@ -175,11 +175,11 @@ describe('stageLeg', () => {
   });
 
   it('refuses an unsafe signature, product name or version', () => {
-    const bad = fakeBundle('x86_64-pc-windows-msvc');
+    const bad = fakeBundle('x86_64-pc-windows-gnu');
     put(bad, 'nsis/Acme Notes_1.2.3_x64-setup.exe.sig', 'not base64 !!\n');
     assert.throws(() =>
       stageLeg({
-        target: 'x86_64-pc-windows-msvc',
+        target: 'x86_64-pc-windows-gnu',
         bundleDir: bad,
         overlay: OVERLAY,
         pubkey: KEY.pubkey,
@@ -220,7 +220,7 @@ describe('updater signatures against the committed public key', () => {
       /different key id/,
     );
     assert.throws(
-      () => stage('x86_64-pc-windows-msvc', OTHER_KEY),
+      () => stage('x86_64-pc-windows-gnu', OTHER_KEY),
       /different key id/,
     );
   });
@@ -228,18 +228,18 @@ describe('updater signatures against the committed public key', () => {
   it('refuses a same-key-id signature made with another private key', () => {
     const impostor = makeKey(KEY.keyId);
     assert.throws(
-      () => stage('x86_64-pc-windows-msvc', impostor),
+      () => stage('x86_64-pc-windows-gnu', impostor),
       /does not match/,
     );
   });
 
   it('refuses a signature over other bytes than the archive', () => {
-    const bundle = fakeBundle('x86_64-pc-windows-msvc');
+    const bundle = fakeBundle('x86_64-pc-windows-gnu');
     put(bundle, 'nsis/Acme Notes_1.2.3_x64-setup.exe', 'tampered');
     assert.throws(
       () =>
         stageLeg({
-          target: 'x86_64-pc-windows-msvc',
+          target: 'x86_64-pc-windows-gnu',
           bundleDir: bundle,
           overlay: OVERLAY,
           pubkey: KEY.pubkey,
@@ -259,11 +259,11 @@ describe('updater signatures against the committed public key', () => {
     const legs = stagedLegs();
     // Replace the Windows leg with one signed by a different key pair; it was
     // staged without the pubkey check, as a compromised leg would be.
-    const dir = join(legs, 'desktop-release-x86_64-pc-windows-msvc');
-    const other = fakeBundle('x86_64-pc-windows-msvc', OTHER_KEY);
+    const dir = join(legs, 'desktop-release-x86_64-pc-windows-gnu');
+    const other = fakeBundle('x86_64-pc-windows-gnu', OTHER_KEY);
     rmSync(dir, { recursive: true });
     stageLeg({
-      target: 'x86_64-pc-windows-msvc',
+      target: 'x86_64-pc-windows-gnu',
       bundleDir: other,
       overlay: OVERLAY,
       pubkey: OTHER_KEY.pubkey,
@@ -297,7 +297,7 @@ describe('updater signatures against the committed public key', () => {
 
   it('refuses a feed signature edited in the descriptor', () => {
     const legs = stagedLegs();
-    const path = join(legs, 'desktop-release-x86_64-pc-windows-msvc/leg.json');
+    const path = join(legs, 'desktop-release-x86_64-pc-windows-gnu/leg.json');
     const leg = JSON.parse(readFileSync(path, 'utf8'));
     leg.updater.signature = SIG;
     writeFileSync(path, JSON.stringify(leg));
@@ -375,7 +375,7 @@ describe('assembleFeed', () => {
 
   it('refuses a descriptor that was edited after staging', () => {
     const legs = stagedLegs();
-    const path = join(legs, 'desktop-release-x86_64-pc-windows-msvc/leg.json');
+    const path = join(legs, 'desktop-release-x86_64-pc-windows-gnu/leg.json');
     const leg = JSON.parse(readFileSync(path, 'utf8'));
     leg.assets.push('../../etc/passwd');
     writeFileSync(path, JSON.stringify(leg));
@@ -503,9 +503,9 @@ describe('main', () => {
     const args = (key) => [
       'leg',
       '--target',
-      'x86_64-pc-windows-msvc',
+      'x86_64-pc-windows-gnu',
       '--bundle-dir',
-      fakeBundle('x86_64-pc-windows-msvc', key),
+      fakeBundle('x86_64-pc-windows-gnu', key),
       '--overlay',
       overlay,
       '--pubkey-config',
@@ -609,7 +609,7 @@ describe('signed release metadata', () => {
   });
 
   it('refuses valid signatures without the correct signed version or Windows target', () => {
-    const target = 'x86_64-pc-windows-msvc';
+    const target = 'x86_64-pc-windows-gnu';
     for (const comment of [
       'timestamp:1\tfile:Acme Notes_1.2.3_x64-setup.exe',
       'timestamp:1\tfile:Acme Notes_1.2.3_x64-setup.exe\tversion:1.2.2',
@@ -622,9 +622,9 @@ describe('signed release metadata', () => {
     }
   });
 
-  it('assembles Windows arm64 and Linux arm64 with a Debian-specific feed entry', () => {
-    const targets = ['aarch64-pc-windows-msvc', 'aarch64-unknown-linux-gnu'];
+  it('assembles Windows x64 and Linux arm64 with a Debian-specific feed entry', () => {
+    const targets = ['x86_64-pc-windows-gnu', 'aarch64-unknown-linux-gnu'];
     const assembled = feed(stagedLegs(targets), { targets });
-    assert.deepEqual(Object.keys(assembled.platforms), ['windows-aarch64', 'windows-aarch64-nsis', 'linux-aarch64-deb']);
+    assert.deepEqual(Object.keys(assembled.platforms), ['windows-x86_64', 'windows-x86_64-nsis', 'linux-aarch64-deb']);
   });
 });

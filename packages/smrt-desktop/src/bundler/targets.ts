@@ -2,11 +2,11 @@
  * The closed table of bundle targets (design section 2.1, v1).
  *
  * Supported: macOS arm64 and x64, Linux x64 and arm64 on glibc, Windows x64
- * and arm64. Not supported, by design: musl (Node publishes no official musl
- * build), `universal-apple-darwin` (Node ships no universal binary), 32-bit
- * anything. `aarch64-pc-windows-msvc` is in the table but a product only
- * bundles when every native dependency publishes win32-arm64 prebuilds; the
- * native verifier is what reports that.
+ * built with MinGW. Not supported, by design: musl (Node publishes no official
+ * musl build), `universal-apple-darwin` (Node ships no universal binary),
+ * 32-bit anything, MSVC, and Windows on arm64 (Rust has no GCC-based target
+ * for it; smrt#6423). The triple says how the wrapper is compiled: `node.exe`
+ * and npm's prebuilt addons ship as their publishers built them.
  *
  * Everything here is pure data plus string builders. User strings never reach
  * a URL or path unvalidated: the version must be `MAJOR.MINOR.PATCH`, the
@@ -23,8 +23,7 @@ export const SUPPORTED_TARGET_TRIPLES = [
   'x86_64-apple-darwin',
   'x86_64-unknown-linux-gnu',
   'aarch64-unknown-linux-gnu',
-  'x86_64-pc-windows-msvc',
-  'aarch64-pc-windows-msvc',
+  'x86_64-pc-windows-gnu',
 ] as const;
 
 export type TargetTriple = (typeof SUPPORTED_TARGET_TRIPLES)[number];
@@ -108,23 +107,14 @@ const TABLE: Readonly<Record<TargetTriple, TargetSpec>> = Object.freeze({
     exeSuffix: '',
     native: { format: 'elf', machine: 'arm64', libc: 'glibc' },
   }),
-  'x86_64-pc-windows-msvc': row({
-    triple: 'x86_64-pc-windows-msvc',
+  'x86_64-pc-windows-gnu': row({
+    triple: 'x86_64-pc-windows-gnu',
     nodePlatform: 'win32',
     nodeArch: 'x64',
     pnpm: { os: 'win32', cpu: 'x64' },
     nodeDist: { format: 'exe', platformDir: 'win-x64' },
     exeSuffix: '.exe',
     native: { format: 'pe', machine: 'x86_64' },
-  }),
-  'aarch64-pc-windows-msvc': row({
-    triple: 'aarch64-pc-windows-msvc',
-    nodePlatform: 'win32',
-    nodeArch: 'arm64',
-    pnpm: { os: 'win32', cpu: 'arm64' },
-    nodeDist: { format: 'exe', platformDir: 'win-arm64' },
-    exeSuffix: '.exe',
-    native: { format: 'pe', machine: 'arm64' },
   }),
 });
 

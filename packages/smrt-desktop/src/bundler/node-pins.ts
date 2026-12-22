@@ -74,8 +74,6 @@ const NODE_PINS_DATA: NodePinTable = {
       'a6c01af459dd8972ab3fb08ee5da81244d26ba8c4944a62d5bbba8c597ae154f',
     'node-v26.12.1-linux-x64.tar.gz':
       '0fd1eb7770598f52a21995edf6ed35fc690400fa437c2386af329519e9143132',
-    'win-arm64/node.exe':
-      '7384299eeb99f419acaa4142771689fbca72e1c942f8da02b7928ffe1744e3ff',
     'win-x64/node.exe':
       '1c63f1417e2e26d83ca9a9ec1d548524ab1305bc7209d90ebca56257ff0d84ed',
   },
@@ -88,8 +86,6 @@ const NODE_PINS_DATA: NodePinTable = {
       'd5f973ce975e4bd03e6c2038260f7e9201615aa8e1ee293c72f8dcc2a6d9fddb',
     'node-v26.8.1-linux-x64.tar.gz':
       'b2b76660fa4ded4e0b2a41ee3c0c651cd52ea8170ead91ebac1e147ac3d55643',
-    'win-arm64/node.exe':
-      '8f359458741eaccce126ce45b1754e164b28849d05f7dfc2fdd1567054f47afc',
     'win-x64/node.exe':
       '5cba0ea928508c65ddadefc0681d2fb6d95f1f3beea4428f04397631140ee8e5',
   },
@@ -100,7 +96,6 @@ const NODE_PIN_BYTES_DATA = {
     'node-v26.12.1-darwin-x64.tar.gz': 59800211,
     'node-v26.12.1-linux-arm64.tar.gz': 62602144,
     'node-v26.12.1-linux-x64.tar.gz': 62907493,
-    'win-arm64/node.exe': 91382600,
     'win-x64/node.exe': 105319752,
   },
   '26.8.1': {
@@ -108,7 +103,6 @@ const NODE_PIN_BYTES_DATA = {
     'node-v26.8.1-darwin-x64.tar.gz': 59214465,
     'node-v26.8.1-linux-arm64.tar.gz': 62035643,
     'node-v26.8.1-linux-x64.tar.gz': 62281031,
-    'win-arm64/node.exe': 90328392,
     'win-x64/node.exe': 103747400,
   },
 };

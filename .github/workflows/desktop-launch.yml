@@ -91,7 +91,7 @@ jobs:
         app: [generic]
         target:
           - aarch64-apple-darwin
-          - x86_64-pc-windows-msvc
+          - x86_64-pc-windows-gnu
           - x86_64-unknown-linux-gnu
         include:
           - app: cookbook
@@ -101,7 +101,7 @@ jobs:
           - app: tricia
             target: aarch64-apple-darwin
           - app: tricia
-            target: x86_64-pc-windows-msvc
+            target: x86_64-pc-windows-gnu
           - app: tricia
             target: x86_64-unknown-linux-gnu
     steps:
@@ -223,14 +223,14 @@ jobs:
           - app: generic
             label: windows
             runner: windows-latest
-            target: x86_64-pc-windows-msvc
+            target: x86_64-pc-windows-gnu
             binary: smrt-desktop-wrapper.exe
             experimental: true
           # Tricia on Windows: same checks.
           - app: tricia
             label: windows
             runner: windows-latest
-            target: x86_64-pc-windows-msvc
+            target: x86_64-pc-windows-gnu
             binary: smrt-desktop-wrapper.exe
             experimental: false
           # Not run by the author (written on macOS): needs xvfb-run and the
@@ -270,9 +270,18 @@ jobs:
 
       - name: Set up Rust
         run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
-          rustup default "$RUST_TOOLCHAIN"
-          rustc --version
+          toolchain="$RUST_TOOLCHAIN"
+          # Windows builds use MinGW, build scripts included (windres embeds
+          # the manifest). gcc and windres come with the runner image.
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            toolchain="$RUST_TOOLCHAIN-x86_64-pc-windows-gnu"
+            printf '%s\n' 'C:\mingw64\bin' >> "$GITHUB_PATH"
+            /c/mingw64/bin/gcc --version
+            /c/mingw64/bin/windres --version
+          fi
+          rustup toolchain install "$toolchain" --profile minimal
+          rustup default "$toolchain"
+          rustc --version --verbose
           cargo --version
 
       - name: Cache cargo
@@ -319,3 +328,40 @@ jobs:
           if [ "$APP" = "cookbook" ]; then
             grep -Fq 'home page: redirects to /setup, which was checked above' "$RUNNER_TEMP/desktop-launch.log"
           fi
+
+      # The smoke above runs the cargo build. This one runs what a user gets:
+      # an unsigned NSIS installer with the same bundle, installed silently,
+      # and the installed wrapper started without the runner's MinGW on PATH,
+      # so a DLL that the installer does not ship stops it from starting.
+      # Placeholder identity, never uploaded. One app is enough.
+      - name: Install the Windows installer and launch the installed wrapper
+        if: runner.os == 'Windows' && matrix.app == 'tricia'
+        env:
+          TARGET: ${{ matrix.target }}
+          TAURI_CLI_VERSION: 2.12.4
+        run: |
+          npm install --global --ignore-scripts "@tauri-apps/cli@${TAURI_CLI_VERSION}"
+          cp -R "$RUNNER_TEMP/app-bundle/binaries" "$RUNNER_TEMP/app-bundle/resources" "$WRAPPER_DIR/"
+          (
+            cd "$WRAPPER_DIR"
+            tauri build --no-sign --target "$TARGET" --bundles nsis \
+              --config "$RUNNER_TEMP/app-bundle/tauri.bundle.json" -- --locked
+          )
+          installers=("$WRAPPER_DIR/target/$TARGET/release/bundle/nsis/"*-setup.exe)
+          test "${#installers[@]}" -eq 1
+          installed="$RUNNER_TEMP/installed"
+          # shellcheck disable=SC2016 # PowerShell expands these.
+          INSTALLER="$(cygpath -w "${installers[0]}")" INSTALL_DIR="$(cygpath -w "$installed")" \
+            powershell -NoProfile -Command '
+              $p = Start-Process -FilePath $env:INSTALLER -ArgumentList "/S", "/D=$env:INSTALL_DIR" -PassThru -Wait
+              exit $p.ExitCode
+            '
+          ls -l "$installed"
+          test -f "$installed/WebView2Loader.dll"
+          test -f "$installed/sidecar-manifest.json"
+          PATH="$(tr ':' '\n' <<< "$PATH" | grep -viE 'mingw|strawberry|msys|llvm' | paste -sd: -)"
+          if command -v gcc; then exit 1; fi
+          node "$WRAPPER_DIR/scripts/launch-smoke.mjs" --installed \
+            --wrapper "$installed/smrt-desktop-wrapper.exe" \
+            --bundle "$RUNNER_TEMP/app-bundle" \
+            --triple "$TARGET"

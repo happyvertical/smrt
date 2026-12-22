@@ -476,10 +476,11 @@ build output.
 | --- | --- | --- | --- |
 | `aarch64-apple-darwin`, `x86_64-apple-darwin` | `node-vX-darwin-{arm64,x64}.tar.gz` | `--os darwin --cpu {arm64,x64}` | Mach-O (thin or fat with the target slice) |
 | `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu` | `node-vX-linux-{x64,arm64}.tar.gz` | `--os linux --cpu … --libc glibc` | ELF64 LE, machine, glibc (musl is refused) |
-| `x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc` | `win-{x64,arm64}/node.exe` | `--os win32 --cpu …` | PE32+ (`aarch64` is best effort: it works only when every native dependency ships win32-arm64 prebuilds) |
+| `x86_64-pc-windows-gnu` | `win-x64/node.exe` | `--os win32 --cpu x64` | PE32+ |
 
 Not supported: musl, `universal-apple-darwin` (Node ships no universal
-binary), 32-bit anything. Cross bundling works: the install is
+binary), 32-bit anything, MSVC, and Windows on ARM64 (see "Windows and MinGW").
+Cross bundling works: the install is
 `--frozen-lockfile --prod --ignore-scripts --ignore-pnpmfile` with
 `--os/--cpu/--libc`, `--config.node-linker=hoisted` and
 `--config.pm-on-fail=ignore`, and natives come from prebuilt optional
@@ -941,7 +942,37 @@ Prerequisites on the build host: the app's locked tree installed (it provides
 `tauri_version_mismatch`): `npm install --global --ignore-scripts
 @tauri-apps/cli@2.12.4`. Linux also needs the Tauri system libraries
 (`libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, `libayatana-appindicator3-dev`,
-`librsvg2-dev`, `libssl-dev`, `libxdo-dev`, `patchelf`).
+`librsvg2-dev`, `libssl-dev`, `libxdo-dev`, `patchelf`). Windows needs MinGW,
+as described next.
+
+#### Windows and MinGW
+
+Windows builds use MinGW, not MSVC (smrt#6423). On the build machine:
+
+- a MinGW-w64 GCC with `gcc` and `windres` on `PATH`;
+- a Rust toolchain that itself runs on MinGW: `rustup default
+  <version>-x86_64-pc-windows-gnu`. Adding only the target to an MSVC toolchain
+  fails, because its build scripts call `rc.exe`, whose output the MinGW linker
+  cannot read.
+
+This covers what we compile, the wrapper. The official `node.exe` and npm's
+prebuilt addons ship as their publishers built them.
+
+The wrapper loads `WebView2Loader.dll` at start (MSVC linked it statically).
+The build puts it next to the executable and the installer ships it; the build
+fails if it is missing. GCC's own runtime is linked statically.
+
+**Updating from an MSVC build.** The updater feed names the operating system and
+CPU (`windows-x86_64-nsis`), not the compiler, and the product identity is
+unchanged, so an installed x64 MSVC app should take the next MinGW release like
+any other update. No one has run that update on a real computer yet. The
+published file is now named `…_x86_64-pc-windows-gnu-setup.exe`; change any
+link to the old name.
+
+**Windows on ARM64 is not supported.** `aarch64-pc-windows-gnullvm`, which uses
+LLVM, is the only such target in Rust that does not need MSVC. An app already
+installed from `aarch64-pc-windows-msvc` gets no more updates: the feed has no
+`windows-aarch64` entry.
 
 The app is a standalone pnpm project: its own `package.json` and
 `pnpm-lock.yaml`, not a member of a workspace (the bundler installs production
@@ -1238,8 +1269,8 @@ resolves the desktop scripts from the caller's installed
 Without `release` (pull requests, the default) it checks out the caller,
 installs the caller's locked tree (`pnpm install --frozen-lockfile
 --ignore-scripts`), builds the app, runs `smrt desktop bundle` and `smrt desktop
-build --smoke` per target on a hosted runner (macOS, Linux and Windows, each
-x64 and ARM64) and, outside pull requests, uploads the unsigned installer (one
+build --smoke` per target on a hosted runner (macOS and Linux, each x64 and
+ARM64, and Windows x64) and, outside pull requests, uploads the unsigned installer (one
 `installer.tar` per target, so macOS `.app` modes survive). `contents: read`,
 no secret, no environment.
 
@@ -1277,15 +1308,14 @@ keys on either architecture. The default installed Linux app continues to use
 the system package manager without an updater endpoint.
 The macOS signing step grants the hardened-runtime `allow-jit` entitlement only
 to the verified Node sidecar, which needs it to execute V8-generated code.
-Choose `x86_64-pc-windows-msvc` or `aarch64-pc-windows-msvc` with
-`release: false` to build and smoke-test an unsigned NSIS installer. Windows
-ARM64 requires ARM64 prebuilds for every native dependency; bundling fails
-closed if any are missing. The default targets remain macOS ARM64 and Linux x64.
+Choose `x86_64-pc-windows-gnu` with `release: false` to build and smoke-test an
+unsigned NSIS installer. It needs a `@happyvertical/smrt-desktop` that knows the
+target; earlier versions know only the MSVC targets, which this workflow
+refuses. The default targets remain macOS ARM64 and Linux x64.
 
 #### Windows releases (Authenticode through Azure Artifact Signing)
 
-Adding `x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc`, or both to a
-`release: true` call signs each Windows leg. It needs at least one macOS or Linux target alongside it, and a
+Adding `x86_64-pc-windows-gnu` to a `release: true` call signs the Windows leg. It needs at least one macOS or Linux target alongside it, and a
 `@happyvertical/smrt-desktop` that ships `sign-relay.mjs` and
 `release-windows.mjs` (the `tools` job fails with "pin a version that signs
 Windows releases" otherwise; macOS and Linux releases never read them).
@@ -1323,14 +1353,11 @@ put back; `sign-windows` signs the installer, extracts it and requires `Valid`
 and timestamped on every executable inside (the Node sidecar keeps its own
 publisher signature) and a single signer for everything else, then signs the
 updater payload over those exact bytes. `publish` takes the Windows entry
-(`windows-x86_64`, `windows-x86_64-nsis` or `windows-aarch64`,
-`windows-aarch64-nsis`) into `latest.json` like the macOS one
+(`windows-x86_64`, `windows-x86_64-nsis`) into `latest.json` like the macOS one
 and still needs every target. The launch smoke runs on the unsigned pull
 request build; the release pass cannot combine it with the relay.
 
-Each hop exchanges target-qualified artifacts. The ARM64 installer builds and
-repackages on the native Windows ARM64 hosted runner; Authenticode signing
-runs on Windows x64, which signs binaries of either architecture.
+Each hop exchanges target-qualified artifacts.
 
 The relay also carries what Tauri's `signCommand` never sees on its own: the
 `*.node` addons and DLLs shipped as resources (relayed before Tauri builds, in
@@ -1420,8 +1447,9 @@ preflight refuses until each exists (nothing is defaulted or generated):
 Proven from a repository outside this one (smrt#4965): the unsigned build and
 launch smoke on macOS arm64 and Linux x64, on a pull request with no secrets,
 and the release jobs skipped when `release` is off. Tricia’s unsigned
-consumer workflow also passes on Windows x64 with smrt 0.79.5. The ARM64
-Windows and Linux release legs still need hosted-runner qualification.
+consumer workflow also passed on Windows x64 with smrt 0.79.5, built with MSVC;
+this workflow has not run with MinGW. The ARM64 Linux release leg still needs
+hosted-runner qualification.
 
 Not proven by a real run: that environment secrets reach the called jobs as
 written, the environment check's `actions: read` token permission (it fails
