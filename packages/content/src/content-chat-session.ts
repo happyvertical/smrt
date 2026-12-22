@@ -156,14 +156,41 @@ function displayValue(value: unknown, fallback = '(empty)'): string {
   return String(value);
 }
 
+/**
+ * Where the `<<<SMRT_` / `<<<END_SMRT_` opener ending at the last character
+ * starts, or -1.
+ */
+function markerStart(chars: string[]): number {
+  if (!/^smrt_$/i.test(chars.slice(-5).join(''))) return -1;
+  let at = chars.length - 5;
+  if (/^end_$/i.test(chars.slice(at - 4, at).join(''))) at -= 4;
+  while (at > 0 && /\s/.test(chars[at - 1])) at--;
+  return chars.slice(at - 3, at).join('') === '<<<' ? at - 3 : -1;
+}
+
+/**
+ * Remove every `<<<…SMRT_…>>>` marker in one pass, including markers that only
+ * form once an inner one is gone, so the result contains none.
+ */
+function removeDelimiterMarkers(value: string): string {
+  const out: string[] = [];
+  // The earliest unclosed opener; its marker runs to the next `>>>`.
+  let open = -1;
+  for (const char of value) {
+    out.push(char);
+    if (open === -1) {
+      if (char === '_') open = markerStart(out);
+    } else if (char === '>' && out.at(-2) === '>' && out.at(-3) === '>') {
+      out.length = open;
+      open = -1;
+    }
+  }
+  return out.join('');
+}
+
 function delimitPromptValue(name: string, value: string): string {
-  // Strip any forged SMRT_ delimiter markers from the user value so it can't
-  // close the wrapper early or open a fake field. The previous `[^>]*` stopped
-  // at the first `>` (so `<<<SMRT_X>injected>>>` slipped through) and was
-  // case-sensitive (so `<<<smrt_...>>>` slipped through). `[\s\S]*?` is
-  // non-greedy and `>`-tolerant, and the `i` flag closes the case bypass
-  // (#1387 minor).
-  const sanitizedValue = value.replace(/<<<\s*(?:END_)?SMRT_[\s\S]*?>>>/gi, '');
+  // Forged markers must not close the wrapper early or open a fake field.
+  const sanitizedValue = removeDelimiterMarkers(value);
   return `<<<${CONTENT_PROMPT_DELIMITER} name=${name}>>>\n${sanitizedValue}\n<<<END_${CONTENT_PROMPT_DELIMITER}>>>`;
 }
 
