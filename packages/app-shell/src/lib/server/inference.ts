@@ -8,6 +8,7 @@
 //
 // Owner only: every helper runs through `asOwner` (the same shell.db lookup as
 // every other route) before a body is read; a member or a stranger is refused.
+import { AsyncLocalStorage } from 'node:async_hooks';
 import {
   tryResolveAIProviderConfig,
   tryResolveConfiguredAIProvider,
@@ -101,15 +102,39 @@ function originOf(connection: AiConnection): string | null {
   }
 }
 
-/** The loaded smrt.config.ts `ai` block plus the environment. Server only. */
+/**
+ * The loaded smrt.config.ts `ai` block plus the environment. Server only. When
+ * that is another service than the one `named`, the named service's own key
+ * variable answers instead, where there is one.
+ */
 export function configuredConnection(
   env: Readonly<Record<string, string | undefined>> = process.env,
+  named?: InferencePreferences,
 ) {
+  let configured: ReturnType<typeof tryResolveAIProviderConfig>;
   try {
-    return tryResolveConfiguredAIProvider({ env });
+    configured = tryResolveConfiguredAIProvider({ env });
   } catch {
-    return tryResolveAIProviderConfig({ env, config: null });
+    configured = tryResolveAIProviderConfig({ env, config: null });
   }
+  if (!named?.provider || !configured) return configured;
+  if (connectionMatchesService(configured, named)) return configured;
+  // Its key belongs to the address configured with it.
+  if (configured.provider?.toLowerCase() === named.provider.toLowerCase())
+    return configured;
+  // The SDK would redirect or replace the key with these.
+  if (env.HAVE_AI_BASE_URL?.trim() || env.HAVE_AI_API_KEY?.trim())
+    return configured;
+  // No prefixes: a key that names no service is not known to be this one's.
+  const chosen = tryResolveAIProviderConfig({
+    explicit: { provider: named.provider },
+    env,
+    config: null,
+    prefixes: [],
+  });
+  return chosen?.apiKey && connectionMatchesService(chosen, named)
+    ? chosen
+    : configured;
 }
 
 /** The saved choices when this principal is the app's owner. */
@@ -125,15 +150,36 @@ async function ownerDefaults(principal: { tenantId: string; userId?: string }) {
   return readShellInferenceDefaults();
 }
 
-/** Refuse a configured connection that the owner's saved choices rule out. */
-export async function configuredConnectionAllowed(
+/**
+ * The configured connection for a principal. `allowed` is false when the
+ * owner's saved choices rule it out; `chosen` is true when those choices, and
+ * not the configuration, picked it.
+ */
+export async function configuredConnectionFor(
   principal: Principal,
-  connection: AiConnection,
-): Promise<boolean> {
+  env: Readonly<Record<string, string | undefined>>,
+) {
   const defaults = await runAs(principal, () =>
     ownerDefaults({ tenantId: principal.tenantId, userId: principal.id }),
   );
-  return !defaults || connectionMatchesService(connection, defaults);
+  const connection = configuredConnection(env, defaults);
+  if (!connection) return undefined;
+  return {
+    connection,
+    allowed: !defaults || connectionMatchesService(connection, defaults),
+    chosen: connection.sources.provider === 'explicit',
+  };
+}
+
+/** Set while the caller brings the chosen service's own connection. */
+const broughtConnection = new AsyncLocalStorage<true>();
+
+/**
+ * Resolve with the chosen service's own connection as the base. Every other
+ * AI call runs on the process's connection, which stays refused.
+ */
+export function withChosenConnection<T>(work: () => Promise<T>): Promise<T> {
+  return broughtConnection.run(true, work);
 }
 
 const readLocalSelection: NonNullable<
@@ -167,7 +213,10 @@ const readLocalSelection: NonNullable<
         ? undefined
         : { mode: 'local' };
     // Without a saved key, AI calls run on the process's own connection.
-    const configured = local ? configuredConnection() : undefined;
+    const configured =
+      local && !broughtConnection.getStore()
+        ? configuredConnection()
+        : undefined;
     return !configured || connectionMatchesService(configured, defaults)
       ? undefined
       : { mode: 'local' };
@@ -397,7 +446,8 @@ function withoutServerProbesInCloud(
               .resolveBindings();
             return user ?? tenant;
           },
-          configured: () => (local ? configuredConnection() : undefined),
+          configured: () =>
+            local ? configuredConnection(process.env, change) : undefined,
           translate: session.translate,
         })) ?? inner.saveDefaults(session, change)
       );

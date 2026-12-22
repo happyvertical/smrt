@@ -782,5 +782,92 @@ describe('an API key and the choice to use it', () => {
       });
       expect(own.other.unavailable).toBeUndefined();
     });
+
+    it('answers with the chosen service’s environment key beside another one', async () => {
+      const both = { ...OPENAI_ENV, ...ANTHROPIC_ENV };
+      const Anthropic = { mode: 'byo' as const, provider: 'anthropic' };
+      await removeKey();
+      await choose({ mode: 'off' });
+      for (const [name, value] of Object.entries(both)) vi.stubEnv(name, value);
+      await choose(Anthropic);
+      // `best` has no binding of its own, so only a key can answer it.
+      const best = { tier: 'best' as const };
+      expect(await resolveAssistantOptions(h.owner, best)).toMatchObject({
+        provider: 'anthropic',
+        apiKey: ENV_KEY,
+      });
+      expect(await assistantStatus(h.owner, best)).toEqual({
+        configured: true,
+      });
+      // A whole turn, which picks its connection once more.
+      getAI.mockReset().mockResolvedValue({
+        chat: async () => ({ content: 'hi there', finishReason: 'stop' }),
+      });
+      const model = await createAiModelFactory(best)({ principal: h.owner });
+      await model.complete({
+        messages: [],
+        tools: [],
+        maxTokens: 10,
+        signal: new AbortController().signal,
+        onText: () => {},
+      });
+      expect(getAI).toHaveBeenCalled();
+      for (const [options] of getAI.mock.calls)
+        expect(options).toMatchObject({ apiKey: ENV_KEY });
+      vi.unstubAllEnvs();
+
+      // Leaving a local AI for it needs no key typed either.
+      await choose({ ...Elsewhere });
+      for (const [name, value] of Object.entries(both)) vi.stubEnv(name, value);
+      await choose(Anthropic);
+      vi.unstubAllEnvs();
+    });
+
+    it('never answers for the chosen service with a key that is not its own', async () => {
+      await removeKey();
+      await choose({ mode: 'off' });
+      await choose({ mode: 'byo', provider: 'anthropic' });
+      for (const env of [
+        { ...OPENAI_ENV, GEMINI_API_KEY: 'env-gemini-0123456789' },
+        // A key with no service named is not known to be Anthropic's.
+        { ...OPENAI_ENV, SMRT_AI_API_KEY: 'sk-env-unnamed-0123456789' },
+        // The SDK would send Anthropic's key to this address.
+        {
+          ...OPENAI_ENV,
+          ...ANTHROPIC_ENV,
+          HAVE_AI_BASE_URL: 'https://elsewhere.example/v1',
+        },
+      ])
+        expect((await answer(env)).assistant).toBeNull();
+      // Named at an address of its own, the service's usual key stays home.
+      await choose({ mode: 'off' });
+      await choose({
+        mode: 'byo',
+        provider: 'anthropic',
+        baseUrl: 'https://elsewhere.example/v1',
+      });
+      expect(
+        (await answer({ ...OPENAI_ENV, ...ANTHROPIC_ENV })).assistant,
+      ).toBeNull();
+    });
+
+    it('keeps a tier bound to another service from using that service’s key', async () => {
+      const both = { ...OPENAI_ENV, ...ANTHROPIC_ENV };
+      await removeKey();
+      await choose({ mode: 'off' });
+      await choose({ mode: 'byo', provider: 'anthropic' });
+      const resolver = {
+        resolve: async () => ({
+          tierResolved: 'good' as const,
+          target: { provider: 'openai', model: 'm', source: 'app' as const },
+          via: 'resolver' as const,
+        }),
+      };
+      for (const [name, value] of Object.entries(both)) vi.stubEnv(name, value);
+      await expect(
+        resolveAssistantOptions(h.owner, { resolver, tier: 'good' }),
+      ).rejects.toMatchObject({ name: 'AssistantNotConfiguredError' });
+      vi.unstubAllEnvs();
+    });
   });
 });

@@ -34,10 +34,7 @@ import type { AssistantStatus } from '../../assistant/events.ts';
 import { CHATGPT_ASSISTANT_CLASS, CHATGPT_SETTINGS_HREF } from '../chatgpt.ts';
 import { shellProfile } from '../host.ts';
 import { assertHostedInferenceEntitled } from '../hosted-inference.ts';
-import {
-  configuredConnection,
-  configuredConnectionAllowed,
-} from '../inference.ts';
+import { configuredConnectionFor, withChosenConnection } from '../inference.ts';
 import {
   managedLocalBinding,
   managedLocalChoice,
@@ -123,13 +120,19 @@ function tierOf(options: AssistantConfigOptions): InferenceTierRequest {
   return assistantSystemPrompt.ai.profile as InferenceTierRequest;
 }
 
-function baseOptions(
+async function baseOptions(
+  principal: Principal,
   env: Readonly<Record<string, string | undefined>>,
-): AIProviderClientOptions | undefined {
-  const resolved = configuredConnection(env);
-  if (!resolved) return undefined;
-  assertApiKeyProvider(resolved.provider);
-  return toAIClientOptions(resolved);
+): Promise<{ options: AIProviderClientOptions; chosen: boolean } | undefined> {
+  const configured = await configuredConnectionFor(principal, env);
+  if (!configured) return undefined;
+  assertApiKeyProvider(configured.connection.provider);
+  return configured.allowed
+    ? {
+        options: toAIClientOptions(configured.connection),
+        chosen: configured.chosen,
+      }
+    : undefined;
 }
 
 /**
@@ -164,13 +167,14 @@ export async function resolveTrackedAssistantOptions(
         await selectManagedLocalProvider(principal, managed),
       ),
     };
-  const { options, source, bound } = await resolveApiTarget(
+  const { options, source, bound, chosen } = await resolveApiTarget(
     principal,
     config,
     usage,
   );
   // The configured base is still eligible for prompt-specific tier routing.
-  if (!bound) return { ai: options as AIClientOptions };
+  // The chosen service's own connection is not: a tier could name another.
+  if (!bound && !chosen) return { ai: options as AIClientOptions };
   return { binding: await bindAssistantTarget({ options, source }) };
 }
 
@@ -212,35 +216,39 @@ export async function resolveApiTarget(
   // An app tier binding could still fill credentials from the environment
   // without `base`, so check the resolved target before returning options.
   const hosted = (await shellProfile()) === 'cloud';
-  const configured = hosted
+  const base = hosted
     ? undefined
-    : baseOptions(config.env ?? process.env);
-  const base =
-    configured && (await configuredConnectionAllowed(principal, configured))
-      ? configured
-      : undefined;
-  const resolved = await runAs(principal, () =>
-    resolveInferenceTarget({
-      tier: tierOf(config),
-      ...(base ? { base: base as Record<string, unknown> } : {}),
-      tenantId: principal.tenantId,
-      className: 'AppShellAssistant',
-      ...(config.resolver ? { resolver: config.resolver } : {}),
-      // The SDK callback joins the tracked call by ID on the same database.
-      // Standalone calls are recorded directly.
-      usage: {
-        className: 'AppShellAssistant',
-        ...usage,
+    : await baseOptions(principal, config.env ?? process.env);
+  const resolve = () =>
+    runAs(principal, () =>
+      resolveInferenceTarget({
+        tier: tierOf(config),
+        ...(base ? { base: base.options as Record<string, unknown> } : {}),
         tenantId: principal.tenantId,
-      },
-      // The thread is stored in shell.db: no second transcript copy.
-      transcript: false,
-    }),
-  );
+        className: 'AppShellAssistant',
+        ...(config.resolver ? { resolver: config.resolver } : {}),
+        // The SDK callback joins the tracked call by ID on the same database.
+        // Standalone calls are recorded directly.
+        usage: {
+          className: 'AppShellAssistant',
+          ...usage,
+          tenantId: principal.tenantId,
+        },
+        // The thread is stored in shell.db: no second transcript copy.
+        transcript: false,
+      }),
+    );
+  const resolved = await (base?.chosen
+    ? withChosenConnection(resolve)
+    : resolve());
+  // A tier bound to another service would run on that service's key.
+  const chosen = base?.chosen === true && resolved.source === 'app';
+  if (chosen && resolved.options?.apiKey !== base.options.apiKey)
+    throw new AssistantNotConfiguredError();
   assertApiKeyOptions(resolved.options);
   if (!resolved.options) throw new AssistantNotConfiguredError();
   if (hosted) await assertCloudTarget(resolved, principal.tenantId);
-  return { ...resolved, options: resolved.options };
+  return { ...resolved, options: resolved.options, chosen };
 }
 
 /**
