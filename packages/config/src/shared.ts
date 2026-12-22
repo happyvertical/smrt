@@ -60,11 +60,17 @@ export {
   exportConfig,
   mergeExportedConfig,
   parseExportedConfig,
+  redactUrlUserinfo,
   redactValueSecrets as redactSecretValues,
   SECRET_VALUE_RULES_VERSION,
   sanitizeConfig,
 } from './export.js';
 export { clearRuntimeConfig, getRuntimeConfig, mergeConfigs } from './merge.js';
+export {
+  redactSecretPairs,
+  redactSecretValuesByName,
+  redactUrlPassword,
+} from './redact-text.js';
 export type {
   ApplicationRuntimeConfig,
   ApplicationRuntimeProfile,

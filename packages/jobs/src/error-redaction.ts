@@ -15,16 +15,17 @@
  * cosmetic loss, while leaking a credential is a security incident. Patterns are
  * intentionally conservative and order-independent — each is applied globally so
  * multiple secrets in one message are all masked.
+ *
+ * Limit: a `,` or `;` followed by whitespace ends an unquoted value, so
+ * `password=a, b` still shows `b`.
  */
+
+import {
+  redactSecretPairs,
+  redactUrlUserinfo,
+} from '@happyvertical/smrt-config';
 
 const REDACTED = '***REDACTED***';
-
-/**
- * Credentials embedded in a URL userinfo segment:
- * `scheme://user:pass@host` → `scheme://***REDACTED***@host`.
- * The host is preserved so the message stays diagnosable.
- */
-const CREDENTIAL_URL_RE = /([a-z][a-z0-9+.-]*:\/\/)[^/?#@\s]+@/gi;
 
 /**
  * `Bearer <token>` / `token <token>` style authorization values.
@@ -34,28 +35,11 @@ const BEARER_TOKEN_RE = /\b(bearer|token)\s+[A-Za-z0-9._\-+/=]{8,}/gi;
 /**
  * An `Authorization:` header value (covers Basic/Bearer/etc.). Captures the
  * scheme word plus the credential token that follows it so the whole value is
- * masked, not just the scheme.
+ * masked, not just the scheme. A directly quoted value is left to
+ * {@link redactSecretPairs}, which consumes the whole quoted string.
  */
 const AUTHORIZATION_HEADER_RE =
-  /\bauthorization\s*[:=]\s*(?:[A-Za-z]+\s+)?[^\s,;)]+/gi;
-
-/**
- * Common secret-bearing `key=value` / `key: value` pairs. The key portion is
- * preserved so the shape of the failure remains legible; only the value is
- * masked. Matches camelCase / snake_case / kebab / UPPER variants.
- */
-const SECRET_KEY_VALUE_RE =
-  /\b([A-Za-z0-9_-]*(?:password|passwd|pwd|secret|api[_-]?key|access[_-]?key|secret[_-]?key|private[_-]?key|client[_-]?secret|token|credential|auth)[A-Za-z0-9_-]*)\s*([:=])\s*("[^"]*"|'[^']*'|[^\s,;)]+)/gi;
-
-/**
- * Secret-bearing keys written as JSON object members, e.g.
- * `{"password":"x"}` or `{ "apiKey" : "y" }`. The generic key=value rule above
- * cannot see these because the key is wrapped in quotes (so the separator does
- * not immediately follow the key word). The quoted key is preserved; only the
- * quoted value is masked (S5 audit #1402).
- */
-const JSON_SECRET_KEY_VALUE_RE =
-  /("(?:[A-Za-z0-9_-]*(?:password|passwd|pwd|secret|api[_-]?key|access[_-]?key|secret[_-]?key|private[_-]?key|client[_-]?secret|token|credential|auth)[A-Za-z0-9_-]*)")\s*:\s*"[^"]*"/gi;
+  /\bauthorization\s*[:=]\s*(?![\s\\"'])(?:[A-Za-z]+\s+)?[^\s,;)]+/gi;
 
 /**
  * Provider-recognizable standalone secrets that may appear without a key:
@@ -99,18 +83,16 @@ export function redactErrorMessage(message: string): string {
     return message;
   }
 
-  return (
-    message
-      .replace(CREDENTIAL_URL_RE, `$1${REDACTED}@`)
-      // Authorization headers run before the generic key=value rule so the
-      // full `<scheme> <token>` value is masked rather than just the scheme.
-      .replace(AUTHORIZATION_HEADER_RE, `authorization=${REDACTED}`)
-      .replace(BEARER_TOKEN_RE, `$1 ${REDACTED}`)
-      // JSON-shaped secrets run before the generic key=value rule (which cannot
-      // match a quoted key) so `{"password":"x"}` is masked to a valid shape.
-      .replace(JSON_SECRET_KEY_VALUE_RE, `$1:"${REDACTED}"`)
-      .replace(SECRET_KEY_VALUE_RE, `$1$2${REDACTED}`)
-      .replace(STANDALONE_SECRET_RE, REDACTED)
+  // URL userinfo first: `scheme://user:pass@host` keeps only scheme and host.
+  const headersMasked = redactUrlUserinfo(message, REDACTED)
+    // Authorization headers run before the generic key=value rule so the
+    // full `<scheme> <token>` value is masked rather than just the scheme.
+    .replace(AUTHORIZATION_HEADER_RE, `authorization=${REDACTED}`)
+    .replace(BEARER_TOKEN_RE, `$1 ${REDACTED}`);
+
+  return redactSecretPairs(headersMasked, REDACTED).replace(
+    STANDALONE_SECRET_RE,
+    REDACTED,
   );
 }
 

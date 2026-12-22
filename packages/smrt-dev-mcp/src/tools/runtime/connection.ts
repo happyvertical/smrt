@@ -24,6 +24,7 @@
 
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { redactUrlPassword } from '@happyvertical/smrt-config';
 import {
   importProjectRuntimeModule,
   loadProjectRuntime,
@@ -136,10 +137,7 @@ export function redactConnectionString(value: string): string {
   // through the LAST `@` on the line, like smrt-core: a malformed password
   // (literal `@`, raw whitespace, scheme-like text) has no reliable end short
   // of that, and over-redaction is the safe failure.
-  redacted = redacted.replace(
-    /([a-z][a-z0-9+.-]*:\/\/[^:\s/@]*:)[^\n]*@/gi,
-    '$1***@',
-  );
+  redacted = redactUrlPassword(redacted, '***');
 
   // Local database files: a `file:` URL or a driver error quoting the path
   // (POSIX or Windows separators) reveals the filesystem layout. Keep only
