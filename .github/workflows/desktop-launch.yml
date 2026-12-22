@@ -327,9 +327,6 @@ jobs:
 
       # Without the runner's MinGW or LLVM on PATH, so a DLL that the installer
       # does not ship stops the app from starting.
-      # The time limit leaves room for one restart: on this runner the Windows
-      # file-access check starts PowerShell cold, at 18 to 29 s a time, and the
-      # wrapper restarts a sidecar that is not ready after 60 s.
       - name: Launch the installed app
         run: |
           installed="$RUNNER_TEMP/installed"
@@ -337,7 +334,6 @@ jobs:
           test -f "$installed/WebView2Loader.dll"
           PATH="$(tr ':' '\n' <<< "$PATH" | grep -viE 'mingw|strawberry|msys|llvm' | paste -sd: -)"
           node "$WRAPPER_DIR/scripts/launch-smoke.mjs" --installed --probe-shell \
-            --timeout-ms 240000 \
             --wrapper "$installed/smrt-desktop-wrapper.exe" \
             --bundle "$RUNNER_TEMP/app-bundle" \
             --triple "$TARGET"
