@@ -532,7 +532,7 @@ export const desktopCommands: Record<string, CLICommand> = {
       target: {
         type: 'string',
         description:
-          'Rust target triple: aarch64-apple-darwin, x86_64-apple-darwin, x86_64-unknown-linux-gnu, aarch64-unknown-linux-gnu, x86_64-pc-windows-msvc or aarch64-pc-windows-msvc (default: this machine)',
+          'Rust target triple: aarch64-apple-darwin, x86_64-apple-darwin, x86_64-unknown-linux-gnu, aarch64-unknown-linux-gnu or x86_64-pc-windows-gnu (default: this machine)',
       },
       out: {
         type: 'string',

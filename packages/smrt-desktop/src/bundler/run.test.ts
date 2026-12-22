@@ -286,12 +286,12 @@ describe('runBundle layout', () => {
   it('names the Node binary with the .exe suffix and no license for a Windows target', async () => {
     const item = fixture();
     await runBundle(
-      await item.plan({ target: 'x86_64-pc-windows-msvc' }),
+      await item.plan({ target: 'x86_64-pc-windows-gnu' }),
       item.seams({ arch: 'x64' }),
     );
     const files = [...readTree(item.outDir).keys()];
     expect(files).toContain(
-      'binaries/smrt-start-node-x86_64-pc-windows-msvc.exe',
+      'binaries/smrt-start-node-x86_64-pc-windows-gnu.exe',
     );
     expect(files).not.toContain('resources/licenses/node-LICENSE');
   });
@@ -299,11 +299,11 @@ describe('runBundle layout', () => {
   it('prunes foreign prebuild directories for the target', async () => {
     const item = fixture();
     const { report } = await runBundle(
-      await item.plan({ target: 'x86_64-pc-windows-msvc' }),
+      await item.plan({ target: 'x86_64-pc-windows-gnu' }),
       item.seams({ arch: 'x64' }),
     );
     expect(report.natives.map((n) => n.path)).toEqual([
-      'binaries/smrt-start-node-x86_64-pc-windows-msvc.exe',
+      'binaries/smrt-start-node-x86_64-pc-windows-gnu.exe',
     ]);
   });
 
@@ -450,7 +450,7 @@ describe('runBundle layout', () => {
     });
     const error = await failure(
       runBundle(
-        await item.plan({ target: 'x86_64-pc-windows-msvc' }),
+        await item.plan({ target: 'x86_64-pc-windows-gnu' }),
         item.seams({ arch: 'x64' }),
       ),
     );

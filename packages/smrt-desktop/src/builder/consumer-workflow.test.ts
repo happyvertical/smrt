@@ -599,7 +599,7 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
 
   it('plans native Windows x64 smoke alongside macOS and Linux for unsigned builds', () => {
     const targets =
-      'aarch64-apple-darwin,x86_64-unknown-linux-gnu,x86_64-pc-windows-msvc';
+      'aarch64-apple-darwin,x86_64-unknown-linux-gnu,x86_64-pc-windows-gnu';
     const result = plan({ TARGETS: targets });
     expect(result.status, result.stderr).toBe(0);
     expect(result.outputs.get('targets')).toBe(targets);
@@ -612,7 +612,7 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
           smoke: true,
         },
         {
-          target: 'x86_64-pc-windows-msvc',
+          target: 'x86_64-pc-windows-gnu',
           runner: 'windows-latest',
           smoke: true,
         },
@@ -620,7 +620,7 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
     });
     expect(result.outputs.get('sign_matrix')).toBe('{"include":[]}');
     const arm = plan({
-      TARGETS: 'aarch64-unknown-linux-gnu,aarch64-pc-windows-msvc',
+      TARGETS: 'aarch64-unknown-linux-gnu',
     });
     expect(arm.status, arm.stderr).toBe(0);
     expect(JSON.parse(arm.outputs.get('matrix') ?? '')).toEqual({
@@ -630,23 +630,26 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
           runner: 'ubuntu-24.04-arm',
           smoke: true,
         },
-        {
-          target: 'aarch64-pc-windows-msvc',
-          runner: 'windows-11-arm',
-          smoke: true,
-        },
       ],
     });
     expect(plan({ TARGETS: 'unsupported' }).status).toBe(1);
     expect(
-      plan({ TARGETS: 'aarch64-pc-windows-msvc,aarch64-pc-windows-msvc' })
-        .status,
+      plan({ TARGETS: 'x86_64-pc-windows-gnu,x86_64-pc-windows-gnu' }).status,
     ).toBe(1);
+    for (const TARGETS of [
+      'x86_64-pc-windows-msvc',
+      'aarch64-pc-windows-msvc',
+      'aarch64-pc-windows-gnullvm',
+    ]) {
+      const refused = plan({ TARGETS });
+      expect(refused.status, TARGETS).toBe(1);
+      expect(refused.stderr).toContain('only x86_64-pc-windows-gnu');
+    }
   });
 
   it('plans a Windows release only alongside a macOS or Linux target', () => {
     const windowsOnly = plan({
-      TARGETS: 'x86_64-pc-windows-msvc',
+      TARGETS: 'x86_64-pc-windows-gnu',
       RELEASE: 'true',
     });
     expect(windowsOnly.status).toBe(1);
@@ -655,7 +658,7 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
     );
     expect([...windowsOnly.outputs]).toEqual([]);
     const mixed = plan({
-      TARGETS: 'aarch64-apple-darwin,x86_64-pc-windows-msvc',
+      TARGETS: 'aarch64-apple-darwin,x86_64-pc-windows-gnu',
       RELEASE: 'true',
     });
     expect(mixed.status, mixed.stderr).toBe(0);
@@ -665,11 +668,11 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
       include: [{ target: 'aarch64-apple-darwin', runner: 'macos-15' }],
     });
     expect(mixed.outputs.get('targets')).toBe(
-      'aarch64-apple-darwin,x86_64-pc-windows-msvc',
+      'aarch64-apple-darwin,x86_64-pc-windows-gnu',
     );
     // unsigned builds and Windows-free releases never plan a Windows leg
     expect(
-      plan({ TARGETS: 'x86_64-pc-windows-msvc' }).outputs.get('windows'),
+      plan({ TARGETS: 'x86_64-pc-windows-gnu' }).outputs.get('windows'),
     ).toBe('false');
     expect(
       plan({ TARGETS: 'aarch64-apple-darwin', RELEASE: 'true' }).outputs.get(
@@ -678,18 +681,14 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
     ).toBe('false');
   });
 
-  it('isolates both Windows release targets and uses matching architecture runners for repacking', () => {
+  it('isolates the Windows release target and repacks it on its own runner', () => {
     const result = plan({
-      TARGETS:
-        'aarch64-unknown-linux-gnu,x86_64-pc-windows-msvc,aarch64-pc-windows-msvc',
+      TARGETS: 'aarch64-unknown-linux-gnu,x86_64-pc-windows-gnu',
       RELEASE: 'true',
     });
     expect(result.status, result.stderr).toBe(0);
     expect(JSON.parse(result.outputs.get('windows_matrix') ?? '')).toEqual({
-      include: [
-        { target: 'x86_64-pc-windows-msvc', runner: 'windows-latest' },
-        { target: 'aarch64-pc-windows-msvc', runner: 'windows-11-arm' },
-      ],
+      include: [{ target: 'x86_64-pc-windows-gnu', runner: 'windows-latest' }],
     });
     expect(JSON.parse(result.outputs.get('sign_matrix') ?? '')).toEqual({
       include: [
@@ -720,12 +719,6 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
     expect(job('repack-windows').body).toContain('desktop-pe-signed' + suffix);
     expect(job('repack-windows').body).toContain('desktop-repacked' + suffix);
     expect(job('sign-windows').body).toContain('desktop-repacked' + suffix);
-    expect(
-      plan({
-        TARGETS: 'x86_64-pc-windows-msvc,aarch64-pc-windows-msvc',
-        RELEASE: 'true',
-      }).status,
-    ).toBe(1);
   });
 
   it('limits the hardened runtime JIT entitlement to the verified macOS Node sidecar', () => {

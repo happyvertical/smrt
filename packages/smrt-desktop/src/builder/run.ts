@@ -41,7 +41,11 @@ import {
   type BundleReportV1,
   parseBundleReport,
 } from '../bundler/report.js';
-import { isSupportedTarget, type TargetTriple } from '../bundler/targets.js';
+import {
+  hostTargetTriple,
+  isSupportedTarget,
+  type TargetTriple,
+} from '../bundler/targets.js';
 import { parseStrictJson } from '../internal/strict-json.js';
 import {
   APPLE_FOUNDATION_MODELS_BIN,
@@ -139,19 +143,6 @@ export interface BuildPlan {
   };
 }
 
-/** Same mapping as the bundler's `hostTriple`, restricted to supported ones. */
-function hostTarget(
-  platform: NodeJS.Platform,
-  arch: string,
-): string | undefined {
-  const cpu = arch === 'arm64' ? 'aarch64' : arch === 'x64' ? 'x86_64' : '';
-  if (cpu === '') return undefined;
-  if (platform === 'darwin') return `${cpu}-apple-darwin`;
-  if (platform === 'linux') return `${cpu}-unknown-linux-gnu`;
-  if (platform === 'win32') return `${cpu}-pc-windows-msvc`;
-  return undefined;
-}
-
 export function createBuildPlan(
   input: BuildOptionsInput,
   host: { platform: NodeJS.Platform; arch: string; cwd: string },
@@ -165,7 +156,7 @@ export function createBuildPlan(
       throw new BuildError('invalid_option', { field });
     }
   }
-  const hostTriple = hostTarget(host.platform, host.arch);
+  const hostTriple = hostTargetTriple(host.platform, host.arch);
   const target = input.target ?? hostTriple;
   if (target === undefined || !isSupportedTarget(target)) {
     throw new BuildError('unsupported_target', { field: 'target' });
@@ -183,7 +174,7 @@ export function createBuildPlan(
     ) {
       throw new BuildError('invalid_option', { field: 'signRelay' });
     }
-    if (!target.endsWith('-pc-windows-msvc') || smoke) {
+    if (installerKindFor(target) !== INSTALLER_KINDS.win32 || smoke) {
       throw new BuildError('invalid_option', { field: 'signRelay' });
     }
     signRelay = {
@@ -206,7 +197,7 @@ export function createBuildPlan(
 /** The OS family a triple builds on. */
 export function installerKindFor(target: string) {
   if (target.endsWith('-apple-darwin')) return INSTALLER_KINDS.darwin;
-  if (target.endsWith('-pc-windows-msvc')) return INSTALLER_KINDS.win32;
+  if (target.endsWith('-pc-windows-gnu')) return INSTALLER_KINDS.win32;
   return INSTALLER_KINDS.linux;
 }
 

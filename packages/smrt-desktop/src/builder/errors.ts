@@ -28,7 +28,7 @@ const TABLE = {
   invalid_option: ['usage', 'A command-line option is missing or invalid'],
   unsupported_target: [
     'usage',
-    'The target is not one this command builds an installer for',
+    'The target is not one this command builds an installer for (Windows: only x86_64-pc-windows-gnu, not MSVC or ARM64)',
   ],
   smoke_needs_host_target: [
     'usage',

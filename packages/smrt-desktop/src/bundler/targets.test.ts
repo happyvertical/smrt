@@ -14,14 +14,13 @@ import {
 } from './targets.js';
 
 describe('target table', () => {
-  it('lists exactly the six v1 triples', () => {
+  it('lists exactly the five supported triples', () => {
     expect([...SUPPORTED_TARGET_TRIPLES]).toEqual([
       'aarch64-apple-darwin',
       'x86_64-apple-darwin',
       'x86_64-unknown-linux-gnu',
       'aarch64-unknown-linux-gnu',
-      'x86_64-pc-windows-msvc',
-      'aarch64-pc-windows-msvc',
+      'x86_64-pc-windows-gnu',
     ]);
     expect(TARGETS.map((t) => t.triple)).toEqual([...SUPPORTED_TARGET_TRIPLES]);
   });
@@ -89,7 +88,7 @@ describe('target table', () => {
         '',
       ],
       [
-        'x86_64-pc-windows-msvc',
+        'x86_64-pc-windows-gnu',
         'win32',
         'x64',
         'win32',
@@ -97,18 +96,6 @@ describe('target table', () => {
         null,
         'pe',
         'x86_64',
-        null,
-        '.exe',
-      ],
-      [
-        'aarch64-pc-windows-msvc',
-        'win32',
-        'arm64',
-        'win32',
-        'arm64',
-        null,
-        'pe',
-        'arm64',
         null,
         '.exe',
       ],
@@ -133,7 +120,9 @@ describe('target table', () => {
       'x86_64-unknown-linux-musl',
       'aarch64-unknown-linux-musl',
       'i686-pc-windows-msvc',
-      'x86_64-pc-windows-gnu',
+      'x86_64-pc-windows-msvc',
+      'aarch64-pc-windows-msvc',
+      'aarch64-pc-windows-gnullvm',
       'x86_64-apple-ios',
       'riscv64gc-unknown-linux-gnu',
       '',
@@ -159,7 +148,8 @@ describe('target table', () => {
     expect(hostTargetTriple('darwin', 'arm64')).toBe('aarch64-apple-darwin');
     expect(hostTargetTriple('darwin', 'x64')).toBe('x86_64-apple-darwin');
     expect(hostTargetTriple('linux', 'x64')).toBe('x86_64-unknown-linux-gnu');
-    expect(hostTargetTriple('win32', 'arm64')).toBe('aarch64-pc-windows-msvc');
+    expect(hostTargetTriple('win32', 'x64')).toBe('x86_64-pc-windows-gnu');
+    expect(hostTargetTriple('win32', 'arm64')).toBeUndefined();
     expect(hostTargetTriple('linux', 'ia32')).toBeUndefined();
     expect(hostTargetTriple('freebsd', 'x64')).toBeUndefined();
   });
@@ -179,13 +169,10 @@ describe('node distribution names', () => {
     );
     const linux = parseTargetTriple('x86_64-unknown-linux-gnu');
     expect(nodeDistFile(linux, '26.8.1')).toBe('node-v26.8.1-linux-x64.tar.gz');
-    const win = parseTargetTriple('x86_64-pc-windows-msvc');
+    const win = parseTargetTriple('x86_64-pc-windows-gnu');
     expect(nodeDistFile(win, '26.8.1')).toBe('win-x64/node.exe');
     expect(nodeDistBinaryMember(win, '26.8.1')).toBeUndefined();
     expect(nodeDistLicenseMember(win, '26.8.1')).toBeUndefined();
-    expect(
-      nodeDistFile(parseTargetTriple('aarch64-pc-windows-msvc'), '26.8.1'),
-    ).toBe('win-arm64/node.exe');
   });
 
   it('rejects versions that are not plain MAJOR.MINOR.PATCH', () => {
@@ -216,8 +203,8 @@ describe('Tauri externalBin names', () => {
     expect(externalBinName('smrt-start-node', 'aarch64-apple-darwin')).toBe(
       'smrt-start-node-aarch64-apple-darwin',
     );
-    expect(externalBinName('smrt-start-node', 'x86_64-pc-windows-msvc')).toBe(
-      'smrt-start-node-x86_64-pc-windows-msvc.exe',
+    expect(externalBinName('smrt-start-node', 'x86_64-pc-windows-gnu')).toBe(
+      'smrt-start-node-x86_64-pc-windows-gnu.exe',
     );
     expect(externalBinPath('smrt-start-node', 'x86_64-unknown-linux-gnu')).toBe(
       'binaries/smrt-start-node-x86_64-unknown-linux-gnu',

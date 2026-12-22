@@ -20,7 +20,8 @@
 const TREE_ERROR_MESSAGES = {
   // usage
   invalid_option: 'A bundle option is missing or invalid',
-  unsupported_target: 'The bundle target is not supported',
+  unsupported_target:
+    'The bundle target is not supported (Windows: only x86_64-pc-windows-gnu, not MSVC or ARM64)',
   // invalid_input
   invalid_product_config:
     'Product desktop configuration must be a JSON object with exactly the documented fields',

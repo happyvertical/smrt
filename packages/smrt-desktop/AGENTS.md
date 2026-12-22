@@ -94,6 +94,11 @@ repo forbids inter-smrt peers) used by the Node-only `./launcher` and `./profile
 entries. The profile selector must reuse read-only runtime custody inspection.
 Keep its marker format and the standalone launch smoke reader in sync.
 
+Windows builds use MinGW only (`x86_64-pc-windows-gnu`); do not add an MSVC or
+ARM64 Windows target back without the owner's decision. `wrapper/build.rs`
+embeds the manifest and refuses a build without `WebView2Loader.dll`. See
+README "Windows and MinGW".
+
 The LAN listener lives in `src/lan` behind the Node-only `./lan` entry. Its
 pin comes from `@happyvertical/smrt-connection-ticket` (a regular dependency),
 so it is the pin tickets carry. It runs the app's handler for allowlisted path

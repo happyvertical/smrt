@@ -115,9 +115,9 @@ on:
         description: >-
           Comma-separated Rust targets: aarch64-apple-darwin,
           x86_64-apple-darwin, x86_64-unknown-linux-gnu,
-          aarch64-unknown-linux-gnu, x86_64-pc-windows-msvc,
-          and aarch64-pc-windows-msvc (a release needs the six Azure Artifact
-          Signing secrets and `id-token: write` on the calling job).
+          aarch64-unknown-linux-gnu and x86_64-pc-windows-gnu (a release needs
+          the six Azure Artifact Signing secrets and `id-token: write` on the
+          calling job). MSVC and ARM64 Windows targets are not supported.
         type: string
         default: 'aarch64-apple-darwin,x86_64-unknown-linux-gnu'
       release:
@@ -239,14 +239,13 @@ jobs:
             if (BRIDGE_PATH === "") fail("bridge_path is required: smrt desktop bundle needs the pre-bundled MCP bridge file");
             if (!safe.test(BRIDGE_PATH)) fail("bridge_path must be a relative path of plain segments");
             if (DESKTOP_VERSION !== "" && !/^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$/.test(DESKTOP_VERSION)) fail("smrt_desktop_version must be an exact version");
-            const isWindows = (target) => target.endsWith("-pc-windows-msvc");
+            const isWindows = (target) => target.endsWith("-pc-windows-gnu");
             const table = {
               "aarch64-apple-darwin": { runner: "macos-15", smoke: true },
               "x86_64-apple-darwin": { runner: "macos-15-intel", smoke: true },
               "x86_64-unknown-linux-gnu": { runner: "ubuntu-latest", smoke: true },
               "aarch64-unknown-linux-gnu": { runner: "ubuntu-24.04-arm", smoke: true },
-              "x86_64-pc-windows-msvc": { runner: "windows-latest", smoke: true },
-              "aarch64-pc-windows-msvc": { runner: "windows-11-arm", smoke: true },
+              "x86_64-pc-windows-gnu": { runner: "windows-latest", smoke: true },
             };
             const targets = TARGETS.split(",").map((value) => value.trim());
             if (targets.length === 0 || new Set(targets).size !== targets.length) fail("targets must be a non-empty list without duplicates");
@@ -255,6 +254,7 @@ jobs:
               fail("A Windows release needs a macOS or Linux target alongside it");
             }
             const include = targets.map((target) => {
+              if (/-pc-windows-/.test(target) && !Object.hasOwn(table, target)) fail("unsupported target: " + target + " (Windows builds use MinGW: only x86_64-pc-windows-gnu)");
               if (!Object.hasOwn(table, target)) fail("unsupported target: " + target);
               return { target, ...table[target] };
             });
@@ -608,10 +608,19 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
         run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
-          rustup default "$RUST_TOOLCHAIN"
+          toolchain="$RUST_TOOLCHAIN"
+          # Windows builds use MinGW, build scripts included (windres embeds
+          # the manifest). gcc and windres come with the runner image.
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            toolchain="$RUST_TOOLCHAIN-x86_64-pc-windows-gnu"
+            printf '%s\n' 'C:\mingw64\bin' >> "$GITHUB_PATH"
+            /c/mingw64/bin/gcc --version
+            /c/mingw64/bin/windres --version
+          fi
+          rustup toolchain install "$toolchain" --profile minimal
+          rustup default "$toolchain"
           rustup target add "$TARGET"
-          rustc --version
+          rustc --version --verbose
           cargo --version
 
       - name: Install pnpm and the pinned Tauri CLI (scripts disabled)
@@ -705,7 +714,7 @@ jobs:
           fi
           rm -rf "$RUNNER_TEMP/installer" "$RUNNER_TEMP/pe-record"
           args=(desktop build --app "$GITHUB_WORKSPACE/$APP_DIR" --bundle "$RUNNER_TEMP/bundle" --target "$TARGET" --out "$RUNNER_TEMP/installer")
-          if [ "$RELEASE" = "true" ] && [[ "$TARGET" == *-pc-windows-msvc ]]; then
+          if [ "$RELEASE" = "true" ] && [[ "$TARGET" == *-pc-windows-gnu ]]; then
             # The Windows release is built twice around the signing job: this
             # pass records every binary Tauri would sign (and signs none); the
             # repack job puts the signed ones back. The smoke runs on the
@@ -754,7 +763,7 @@ jobs:
 
       # Windows release only: the binaries Tauri asked to sign, as a directory.
       - name: Upload the Windows binaries for signing
-        if: inputs.release && endsWith(matrix.target, '-pc-windows-msvc')
+        if: inputs.release && endsWith(matrix.target, '-pc-windows-gnu')
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: desktop-pe-record-${{ matrix.target }}
@@ -1288,8 +1297,17 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
         run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
-          rustup default "$RUST_TOOLCHAIN"
+          toolchain="$RUST_TOOLCHAIN"
+          # Windows builds use MinGW, build scripts included (windres embeds
+          # the manifest). gcc and windres come with the runner image.
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            toolchain="$RUST_TOOLCHAIN-x86_64-pc-windows-gnu"
+            printf '%s\n' 'C:\mingw64\bin' >> "$GITHUB_PATH"
+            /c/mingw64/bin/gcc --version
+            /c/mingw64/bin/windres --version
+          fi
+          rustup toolchain install "$toolchain" --profile minimal
+          rustup default "$toolchain"
           rustup target add "$TARGET"
 
       - name: Install pnpm and the pinned Tauri CLI (scripts disabled)

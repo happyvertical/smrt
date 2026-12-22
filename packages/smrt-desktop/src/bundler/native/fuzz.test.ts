@@ -9,7 +9,7 @@ const LIN_X64: TargetSpec = parseTargetTriple('x86_64-unknown-linux-gnu');
 const ALL: TargetSpec[] = [
   MAC_ARM,
   LIN_X64,
-  parseTargetTriple('x86_64-pc-windows-msvc'),
+  parseTargetTriple('x86_64-pc-windows-gnu'),
 ];
 
 /** Deterministic xorshift32 so a failure is reproducible. */

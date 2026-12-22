@@ -332,6 +332,9 @@ export function assertDesktopPage(html, { setup = false } = {}) {
   return evidence;
 }
 
+/** The DLL a MinGW wrapper loads at start; it sits next to the executable. */
+const WEBVIEW2_LOADER = 'WebView2Loader.dll';
+
 /** Where each bundle part goes next to the copied wrapper. */
 export function stagePlan({ productId, triple, windows }) {
   const suffix = windows ? '.exe' : '';
@@ -957,6 +960,9 @@ async function main() {
     mkdirSync(runDir, { recursive: true });
     writeFileSync(join(runDir, CARGO_LOCK), '');
     copyFileSync(resolve(options.wrapper), wrapperExe);
+    if (windows) {
+      copyFileSync(join(dirname(resolve(options.wrapper)), WEBVIEW2_LOADER), join(runDir, WEBVIEW2_LOADER));
+    }
     cpSync(join(bundle, plan.resourcesFrom), runDir, { recursive: true });
     copyFileSync(join(bundle, plan.sidecarFrom), join(runDir, plan.sidecarTo));
     if (!windows) {

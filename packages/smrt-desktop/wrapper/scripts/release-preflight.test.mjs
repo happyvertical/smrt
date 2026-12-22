@@ -656,13 +656,13 @@ describe('bundle: the Node sidecar against the committed pin', () => {
 
   it('proves the binary itself on Windows, where node.exe is the pinned file', () => {
     const files = {
-      'binaries/acme-node-x86_64-pc-windows-msvc.exe': NODE_BINARY,
+      'binaries/acme-node-x86_64-pc-windows-gnu.exe': NODE_BINARY,
       'resources/sidecar-manifest.json': '{}',
     };
     const win = (binary) => {
       const dir = writeBundle({
         report: {
-          target: 'x86_64-pc-windows-msvc',
+          target: 'x86_64-pc-windows-gnu',
           node: {
             version: '26.8.1',
             distFile: 'win-x64/node.exe',
@@ -678,14 +678,14 @@ describe('bundle: the Node sidecar against the committed pin', () => {
       rmSync(join(dir, 'binaries'), { recursive: true });
       mkdirSync(join(dir, 'binaries'));
       writeFileSync(
-        join(dir, 'binaries/acme-node-x86_64-pc-windows-msvc.exe'),
+        join(dir, 'binaries/acme-node-x86_64-pc-windows-gnu.exe'),
         binary,
       );
       writeFileSync(
         join(dir, 'bundle-files.sha256'),
-        `${sha(binary)}  binaries/acme-node-x86_64-pc-windows-msvc.exe\n${sha(files['resources/sidecar-manifest.json'])}  resources/sidecar-manifest.json\n`,
+        `${sha(binary)}  binaries/acme-node-x86_64-pc-windows-gnu.exe\n${sha(files['resources/sidecar-manifest.json'])}  resources/sidecar-manifest.json\n`,
       );
-      return check(dir, trustedPins(), 'x86_64-pc-windows-msvc');
+      return check(dir, trustedPins(), 'x86_64-pc-windows-gnu');
     };
     assert.deepEqual(win(NODE_BINARY).problems, []);
     assert.ok(win('evil').problems.some((p) => p.includes('pinned node.exe')));
