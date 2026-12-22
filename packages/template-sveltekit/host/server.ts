@@ -502,12 +502,21 @@ export function createCookbookApplication(
       await activation.boot();
     },
   });
-  return createCookbookHost({
-    ...options,
-    runtime,
-    activation: () => activation,
-  });
+  // `vite dev` evaluates the app's server module again after an edit, in the
+  // same process. Job handlers are process-wide, so the application it replaces
+  // has to stop first; until then the new one only waits.
+  const running = globalThis as { [APPLICATION]?: () => Promise<void> };
+  const replaced = running[APPLICATION]?.().catch(() => {});
+  const { retire, ...host } = createHost(
+    { ...options, runtime, activation: () => activation },
+    replaced,
+  );
+  running[APPLICATION] = retire;
+  return host;
 }
+const APPLICATION = Symbol.for(
+  '@happyvertical/smrt-template-sveltekit/cookbook-application',
+);
 
 function isNativeReadOnly(
   model: RuntimeExposureModel | undefined,
@@ -524,6 +533,11 @@ function isNativeReadOnly(
 
 /** One local owner host per process. Construct before runtime.init seeds permissions. */
 export function createCookbookHost(options: CookbookHostOptions) {
+  const { retire: _, ...host } = createHost(options);
+  return host;
+}
+
+function createHost(options: CookbookHostOptions, after?: Promise<void>) {
   const { runtime } = options;
   const managedControl = () =>
     options.nativeRecipes && !options.assistant?.ai
@@ -1744,6 +1758,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
   }
   let shutdownPromise: Promise<void> | undefined;
   let stopped = false;
+  let retired = false;
   const shutdown = () =>
     (shutdownPromise ??= (async () => {
       // Adapter-node emits its lifecycle event after HTTP connections close.
@@ -1766,7 +1781,8 @@ export function createCookbookHost(options: CookbookHostOptions) {
           // A runner is still draining; the process is shutting down anyway.
         }
         disposeWorkflowRuns?.();
-        await managedControl()?.stop();
+        // The desktop's model control outlives a host that is only replaced.
+        if (!retired) await managedControl()?.stop();
       }
     })());
   const onShutdown = () => {
@@ -1780,7 +1796,9 @@ export function createCookbookHost(options: CookbookHostOptions) {
   const ready = () => {
     if (stopped || (!starting && shutdownPromise))
       return Promise.reject(new Error('Cookbook host is shutting down'));
-    starting ??= initialize().then((value) => (current = value));
+    starting ??= Promise.resolve(after)
+      .then(initialize)
+      .then((value) => (current = value));
     return starting;
   };
   const recipeSurfaces = options.nativeRecipes
@@ -4259,6 +4277,23 @@ export function createCookbookHost(options: CookbookHostOptions) {
     },
   });
 
+  const dispose = () => {
+    process.removeListener('sveltekit:shutdown', onShutdown);
+    // Release this host's workflow definition now so a replacement host can
+    // register its own. While the task runner still runs, the handler stays
+    // registered (smrt-jobs refuses the change) and the shared shutdown
+    // releases it after the runner stopped.
+    try {
+      disposeWorkflowRuns?.();
+    } catch {
+      /* released by shutdown once the runner stopped */
+    }
+    void shutdown().catch(() => {});
+    current?.gate.dispose?.();
+    setRuntimeExposureGate(undefined);
+    setCookbookToolService(undefined);
+    turns.clear();
+  };
   return {
     runtime,
     handle,
@@ -4268,6 +4303,12 @@ export function createCookbookHost(options: CookbookHostOptions) {
       await ready();
     },
     shutdown,
+    /** Stop for good because another host takes over in this process. */
+    retire() {
+      retired = true;
+      dispose();
+      return shutdown();
+    },
     load,
     assistant,
     connectAi,
@@ -5145,23 +5186,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
         toolListCache: { ttlMs: 0, cacheScope: 'private' },
       })({ ...event, locals: { ...event.locals } });
     },
-    dispose() {
-      process.removeListener('sveltekit:shutdown', onShutdown);
-      // Release this host's workflow definition now so a replacement host can
-      // register its own. While the task runner still runs, the handler stays
-      // registered (smrt-jobs refuses the change) and the shared shutdown
-      // releases it after the runner stopped.
-      try {
-        disposeWorkflowRuns?.();
-      } catch {
-        /* released by shutdown once the runner stopped */
-      }
-      void shutdown().catch(() => {});
-      current?.gate.dispose?.();
-      setRuntimeExposureGate(undefined);
-      setCookbookToolService(undefined);
-      turns.clear();
-    },
+    dispose,
   };
 }
 

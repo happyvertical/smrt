@@ -483,6 +483,46 @@ function proveGraduationRollback(root: string, env: NodeJS.ProcessEnv) {
 }
 
 /** Actual shipped adapter-node plus Chromium; only the browser WebMCP host is deterministic. */
+/** `vite dev` keeps serving after a server file is edited: the app starts again in the same process. */
+export async function proveDevReload(root: string, temp: string) {
+  const reservation = createServer();
+  reservation.listen(0, '127.0.0.1');
+  await once(reservation, 'listening');
+  const { port } = reservation.address() as { port: number };
+  await new Promise(resolve => reservation.close(resolve));
+  const serverFile = join(root, 'src/lib/server/smrt.ts');
+  const original = readFileSync(serverFile, 'utf8');
+  const child = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'dev', '--host', '127.0.0.1', '--port', String(port), '--strictPort'], {
+    cwd: root,
+    env: { ...process.env, NODE_ENV: 'development', SMRT_RUNTIME_PROFILE: 'local', SMRT_DATA_DIR: join(temp, 'dev-data'), SMRT_DESKTOP_OWNER_LINK_SECRET: 'fixture-launch-secret-never-published' },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let output = '';
+  child.stdout.on('data', chunk => { output += chunk; });
+  child.stderr.on('data', chunk => { output += chunk; });
+  const health = async () => {
+    if (child.exitCode !== null) throw new Error(`The dev server exited ${child.exitCode}`);
+    try { return (await fetch(`http://127.0.0.1:${port}/api/_runtime/health`)).status; } catch { return 0; }
+  };
+  try {
+    await expect.poll(health, { timeout: 60_000 }).toBe(200);
+    for (const edit of ['first edit', 'second edit']) {
+      writeFileSync(serverFile, `${original}\nprocess.stdout.write('${edit} running\\n');\n`);
+      await expect.poll(async () => { await health(); return output; }, { timeout: 30_000 }).toContain(`${edit} running`);
+      expect(await health(), output.slice(-2000)).toBe(200);
+    }
+  } catch (error) {
+    process.stderr.write(output.slice(-6000));
+    throw error;
+  } finally {
+    writeFileSync(serverFile, original);
+    if (child.exitCode === null) {
+      child.kill('SIGTERM');
+      await once(child, 'exit');
+    }
+  }
+}
+
 async function proveBakeryHydration(root: string, temp: string) {
   const reservation = createServer();
   reservation.listen(0, '127.0.0.1');
@@ -833,6 +873,7 @@ async function proveAppliedHost(name: string, production: boolean) {
       proveGraduationRollback(root, env);
       process.stdout.write('Bakery graduation and rollback preserved routes, preferences and REST/MCP access\n');
       await proveBakeryHydration(root, temp);
+      await proveDevReload(root, temp);
       const modelFile = join(root, 'src/lib/objects/profiles/Profile.ts');
       const edited = readFileSync(modelFile, 'utf8')
         .replace('import { smrt }', 'import { field, smrt }')

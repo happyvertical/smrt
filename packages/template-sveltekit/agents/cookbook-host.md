@@ -702,6 +702,11 @@ owner assistant settings or start host workflow runs. Native decisions use `Owne
 its canonical adapters; the host carries the recorded native outcome into the
 workflow run as its approval decision.
 
+Under `vite dev`, editing a server file evaluates the app's `smrt.ts` again in the
+same process. `createCookbookApplication` then retires the application it
+replaces, and the new one starts only once that one's runners have stopped: job
+handlers are process-wide. The desktop's model control keeps running.
+
 Adapter-node emits `sveltekit:shutdown` after closing HTTP connections. The host
 registers one listener for that lifecycle event and drains its existing TaskRunner
 through the same idempotent `shutdown()` used by tests. Shutdown waits for any
