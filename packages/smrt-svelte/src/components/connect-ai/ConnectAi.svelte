@@ -358,7 +358,10 @@ function probe(): Promise<void> {
   if (stopped || !info || info.hosted) return Promise.resolve();
   probing ??= Promise.all([
     client.localServers?.(active.signal).then(
-      (next) => (localInfo = next),
+      // Another host's answer to this address may name no servers at all.
+      (next) => {
+        if (Array.isArray(next?.servers)) localInfo = next;
+      },
       () => undefined,
     ),
     client.managedLocalModel?.state(active.signal).then(

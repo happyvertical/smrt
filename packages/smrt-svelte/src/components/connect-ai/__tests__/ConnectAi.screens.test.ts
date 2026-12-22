@@ -951,6 +951,27 @@ describe('the other tools screen', () => {
   });
 });
 
+it('keeps working when a host answers the server check with something else', async () => {
+  const thrown: unknown[] = [];
+  const keep = (error: unknown) => thrown.push(error);
+  process.on('unhandledRejection', keep);
+  process.on('uncaughtException', keep);
+  try {
+    const localServers = vi.fn(async () => state() as never);
+    render(ConnectAi, {
+      client: client(state({ engine: 'api', apiReady: true }), {
+        localServers,
+      }),
+    });
+    await waitFor(() => expect(localServers).toHaveBeenCalled());
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(thrown).toEqual([]);
+  } finally {
+    process.off('unhandledRejection', keep);
+    process.off('uncaughtException', keep);
+  }
+});
+
 describe('stop using the connected AI', () => {
   const selection = 'a'.repeat(64);
   const tool = {
