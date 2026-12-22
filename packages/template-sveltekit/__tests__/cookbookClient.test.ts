@@ -147,3 +147,7 @@ describe('cookbook assistant canonical completion observation', () => {
     expect(onchange).toHaveBeenCalledTimes(3);
   });
 });
+
+it('offers no file button, because the cookbook host stores no chat files', () => {
+  expect(createCookbookAssistant().transport.uploadAttachment).toBeUndefined();
+});

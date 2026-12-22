@@ -52,6 +52,8 @@ export function createCookbookAssistant(
     speakReplies: true,
     transport: {
       ...transport,
+      // The cookbook host stores no chat files, so the composer offers none.
+      uploadAttachment: undefined,
       sendMessage: (input) => refresh(transport.sendMessage(input)),
       ...(transport.resumeTurn
         ? { resumeTurn: (input) => refresh(transport.resumeTurn!(input)) }
