@@ -8,6 +8,10 @@
 //
 // Owner only: every helper runs through `asOwner` (the same shell.db lookup as
 // every other route) before a body is read; a member or a stranger is refused.
+import {
+  tryResolveAIProviderConfig,
+  tryResolveConfiguredAIProvider,
+} from '@happyvertical/smrt-config';
 import { withEmbeddedWriteTransaction } from '@happyvertical/smrt-core';
 import {
   CUSTOMIZE_INFERENCE_PERMISSION,
@@ -85,25 +89,106 @@ export function selectedKeylessLocalServer(defaults: InferencePreferences) {
   );
 }
 
-const readLocalSelection: NonNullable<
-  Parameters<typeof createInferenceSettingsHost>[0]['readLocalSelection']
-> = async ({ tenantId, userId }) => {
+type AiConnection = { provider?: string; baseUrl?: string };
+
+function originOf(connection: AiConnection): string | null {
+  try {
+    return inferenceKeyOrigin(connection);
+  } catch {
+    return null;
+  }
+}
+
+/** The loaded smrt.config.ts `ai` block plus the environment. Server only. */
+export function configuredConnection(
+  env: Readonly<Record<string, string | undefined>> = process.env,
+) {
+  try {
+    return tryResolveConfiguredAIProvider({ env });
+  } catch {
+    return tryResolveAIProviderConfig({ env, config: null });
+  }
+}
+
+/**
+ * Whether the connection in the environment or `smrt.config.ts` may answer for
+ * the saved choices: only for the service they name, and never for a local
+ * address. With nothing named, it may.
+ */
+function configuredConnectionMatches(
+  connection: AiConnection,
+  named: InferencePreferences,
+): boolean {
+  if (named.mode === 'local') return false;
+  if (!named.provider || (named.mode && named.mode !== 'byo')) return true;
+  const service = originOf(named);
+  if (service) return service === originOf(connection);
+  // A gateway or cloud without one public address is known by its name alone.
+  return (
+    !named.baseUrl &&
+    named.provider.toLowerCase() === connection.provider?.toLowerCase()
+  );
+}
+
+/** The saved choices when this principal is the app's owner. */
+async function ownerDefaults(principal: { tenantId: string; userId?: string }) {
   const owner = currentPrincipal();
   if (
     !owner ||
-    owner.id !== userId ||
-    owner.tenantId !== tenantId ||
+    owner.id !== principal.userId ||
+    owner.tenantId !== principal.tenantId ||
     !(await isOwner(owner))
   )
     return undefined;
-  const defaults = await readShellInferenceDefaults();
+  return readShellInferenceDefaults();
+}
+
+/** Refuse a configured connection that the owner's saved choices rule out. */
+export async function configuredConnectionAllowed(
+  principal: Principal,
+  connection: AiConnection,
+): Promise<boolean> {
+  const defaults = await runAs(principal, () =>
+    ownerDefaults({ tenantId: principal.tenantId, userId: principal.id }),
+  );
+  return !defaults || configuredConnectionMatches(connection, defaults);
+}
+
+const readLocalSelection: NonNullable<
+  Parameters<typeof createInferenceSettingsHost>[0]['readLocalSelection']
+> = async (principal) => {
+  const defaults = await ownerDefaults(principal);
+  if (!defaults) return undefined;
   const local = (await shellProfile()) === 'local';
   if (local && defaults.mode === 'off') return { mode: 'off' };
   const server = local ? selectedKeylessLocalServer(defaults) : undefined;
   if (!server) {
-    // A stored key answers only for the service the owner sees named.
-    const { user } = await shellInference().userResolver().resolveBindings();
-    return apiKeyMatchesService(user, defaults) ? undefined : { mode: 'local' };
+    // A key answers only for the service or address the owner sees named.
+    const { user, tenant } = await shellInference()
+      .userResolver()
+      .resolveBindings();
+    const stored = [user, tenant].find(
+      (config) => (config as { hasApiKey?: boolean } | undefined)?.hasApiKey,
+    ) as (AiConnection & { source?: string }) | undefined;
+    if (stored?.source === 'hosted') return undefined;
+    if (defaults.mode === 'local') {
+      const address = defaults.baseUrl ? originOf(defaults) : null;
+      return stored && address && address === originOf(stored)
+        ? undefined
+        : { mode: 'local' };
+    }
+    if (stored)
+      return apiKeyMatchesService(
+        stored as Parameters<typeof apiKeyMatchesService>[0],
+        defaults,
+      )
+        ? undefined
+        : { mode: 'local' };
+    // Without a saved key, AI calls run on the process's own connection.
+    const configured = local ? configuredConnection() : undefined;
+    return !configured || configuredConnectionMatches(configured, defaults)
+      ? undefined
+      : { mode: 'local' };
   }
   if (!defaults.model || !LOCAL_MODEL_ID.test(defaults.model))
     return { mode: 'local' };

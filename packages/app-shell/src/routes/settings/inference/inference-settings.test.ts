@@ -17,6 +17,7 @@ import { POST as readHistory } from '../../api/inference/history/+server.ts';
 const getAI = vi.fn();
 vi.mock('@happyvertical/ai', () => ({ getAI }));
 
+import { resolveInference } from '@happyvertical/smrt-core';
 import { CUSTOMIZE_INFERENCE_PERMISSION } from '@happyvertical/smrt-inference/server';
 import {
   asSettingsOwner,
@@ -558,6 +559,109 @@ describe('an API key and the choice to use it', () => {
     expect(await everything()).toMatchObject({
       defaults: { provider: 'gemini', keySet: false },
       options: null,
+    });
+  });
+
+  describe('which connection may answer for the saved choice', () => {
+    const OPENAI_ENV = { OPENAI_API_KEY: 'sk-env-openai-0123456789' };
+    const ANTHROPIC_ENV = { ANTHROPIC_API_KEY: ENV_KEY };
+    const Elsewhere = {
+      mode: 'local' as const,
+      provider: 'openai',
+      baseUrl: 'http://127.0.0.1:8123/v1',
+      model: 'my-model',
+    };
+    const choose = async (
+      choices: Parameters<
+        ReturnType<typeof shellInferenceController>['saveDefaults']
+      >[1],
+    ) => {
+      const owner = { ...h.owner, scopes: [CUSTOMIZE_INFERENCE_PERMISSION] };
+      expect(
+        await runAs(owner, () =>
+          shellInferenceController().saveDefaults(ownerSession(owner), choices),
+        ),
+      ).toMatchObject({ ok: true });
+    };
+    /** What answers the assistant, and what answers every other AI call. */
+    const answer = async (env: Record<string, string> = {}) => {
+      // `best` has no binding of its own, so only a key can answer it.
+      const assistant = await resolveAssistantOptions(h.owner, {
+        env,
+        tier: 'best',
+      }).catch(() => null);
+      for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
+      const other = await runAs(h.owner, () =>
+        resolveInference(
+          { tier: 'great', tenantId: h.owner.tenantId, className: 'Other' },
+          { resolver: shellInference().userResolver() },
+        ),
+      );
+      vi.unstubAllEnvs();
+      return { assistant, other };
+    };
+    const refused = {
+      assistant: null,
+      other: { target: {}, unavailable: 'unconfigured' },
+    };
+    const removeKey = () =>
+      runAs(h.owner, () => shellInference().userResolver().remove('user'));
+
+    it('sends nothing for a local address to an older cloud key', async () => {
+      await act('connectKey', { provider: 'openai', key: API_KEY });
+      await choose(Elsewhere);
+      expect(await answer()).toMatchObject(refused);
+      expect(await answer(OPENAI_ENV)).toMatchObject(refused);
+    });
+
+    it('uses the key that was saved for that local address', async () => {
+      await act('connectKey', {
+        provider: 'openai',
+        key: NEW_KEY,
+        baseUrl: Elsewhere.baseUrl,
+        model: Elsewhere.model,
+      });
+      await choose(Elsewhere);
+      expect(await answer(ANTHROPIC_ENV)).toMatchObject({
+        assistant: { apiKey: NEW_KEY, baseUrl: Elsewhere.baseUrl },
+        other: { target: { apiKey: NEW_KEY, baseUrl: Elsewhere.baseUrl } },
+      });
+    });
+
+    it('never lets an environment key answer for a local address', async () => {
+      await removeKey();
+      await choose(Elsewhere);
+      expect(await answer()).toMatchObject(refused);
+      expect(await answer(OPENAI_ENV)).toMatchObject(refused);
+      expect(
+        await answer({
+          ...OPENAI_ENV,
+          SMRT_AI_PROVIDER: 'openai',
+          SMRT_AI_BASE_URL: Elsewhere.baseUrl,
+        }),
+      ).toMatchObject(refused);
+    });
+
+    it('lets only the named service’s environment key answer without a saved key', async () => {
+      await removeKey();
+      await choose({ mode: 'byo', provider: 'openai' });
+      const wrong = await answer(ANTHROPIC_ENV);
+      expect(wrong).toMatchObject(refused);
+      expect(JSON.stringify(wrong)).not.toContain(ENV_KEY);
+      // The same company at an address the owner did not name.
+      expect(
+        await answer({
+          ...OPENAI_ENV,
+          SMRT_AI_PROVIDER: 'openai',
+          SMRT_AI_BASE_URL: 'https://elsewhere.example/v1',
+        }),
+      ).toMatchObject(refused);
+      const own = await answer(OPENAI_ENV);
+      expect(own.assistant).toMatchObject({
+        provider: 'openai',
+        apiKey: OPENAI_ENV.OPENAI_API_KEY,
+      });
+      expect(own.other.unavailable).toBeUndefined();
     });
   });
 });

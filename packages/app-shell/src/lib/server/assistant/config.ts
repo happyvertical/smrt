@@ -12,8 +12,6 @@ import type { AIClientOptions } from '@happyvertical/ai';
 import {
   type AIProviderClientOptions,
   toAIClientOptions,
-  tryResolveAIProviderConfig,
-  tryResolveConfiguredAIProvider,
 } from '@happyvertical/smrt-config';
 import {
   INFERENCE_PRESETS,
@@ -36,6 +34,10 @@ import type { AssistantStatus } from '../../assistant/events.ts';
 import { CHATGPT_ASSISTANT_CLASS, CHATGPT_SETTINGS_HREF } from '../chatgpt.ts';
 import { shellProfile } from '../host.ts';
 import { assertHostedInferenceEntitled } from '../hosted-inference.ts';
+import {
+  configuredConnection,
+  configuredConnectionAllowed,
+} from '../inference.ts';
 import {
   managedLocalBinding,
   managedLocalChoice,
@@ -124,13 +126,7 @@ function tierOf(options: AssistantConfigOptions): InferenceTierRequest {
 function baseOptions(
   env: Readonly<Record<string, string | undefined>>,
 ): AIProviderClientOptions | undefined {
-  let resolved: ReturnType<typeof tryResolveAIProviderConfig>;
-  try {
-    // The loaded smrt.config.ts `ai` block plus the environment.
-    resolved = tryResolveConfiguredAIProvider({ env });
-  } catch {
-    resolved = tryResolveAIProviderConfig({ env, config: null });
-  }
+  const resolved = configuredConnection(env);
   if (!resolved) return undefined;
   assertApiKeyProvider(resolved.provider);
   return toAIClientOptions(resolved);
@@ -216,7 +212,13 @@ export async function resolveApiTarget(
   // An app tier binding could still fill credentials from the environment
   // without `base`, so check the resolved target before returning options.
   const hosted = (await shellProfile()) === 'cloud';
-  const base = hosted ? undefined : baseOptions(config.env ?? process.env);
+  const configured = hosted
+    ? undefined
+    : baseOptions(config.env ?? process.env);
+  const base =
+    configured && (await configuredConnectionAllowed(principal, configured))
+      ? configured
+      : undefined;
   const resolved = await runAs(principal, () =>
     resolveInferenceTarget({
       tier: tierOf(config),
