@@ -559,6 +559,30 @@ fn status_text(text: &str) -> String {
     text
 }
 
+/// The wrapper's own bundled page, shown until the product is ready.
+fn is_starting_page(url: &Url) -> bool {
+    url.scheme() == "tauri" || (url.scheme() == "http" && url.host_str() == Some("tauri.localhost"))
+}
+
+/// WKWebView goes back a page when Backspace is pressed outside a text field,
+/// which silently discards a half-filled form. Only text editing may use it.
+/// The window listener runs after the page's own handlers, so a page that
+/// gives Backspace a meaning still gets the key first.
+const KEEP_PAGE_ON_BACKSPACE: &str = r#"
+(() => {
+  const untyped = new Set(['button', 'checkbox', 'color', 'file', 'image', 'radio', 'range', 'reset', 'submit']);
+  window.addEventListener('keydown', (event) => {
+    if (event.key !== 'Backspace' || event.defaultPrevented) return;
+    const field = event.composedPath()[0];
+    if (!(field instanceof Element)) return event.preventDefault();
+    if (field instanceof HTMLElement && field.isContentEditable) return;
+    if (field instanceof HTMLTextAreaElement && !field.readOnly && !field.disabled) return;
+    if (field instanceof HTMLInputElement && !field.readOnly && !field.disabled && !untyped.has(field.type)) return;
+    event.preventDefault();
+  });
+})();
+"#;
+
 /// Update tray text and (on first ready) point the window at the sidecar.
 /// `ready_url` is the origin plus the manifest's owner route and the launch
 /// secret query; the route answers with a redirect that carries the one-time owner link to the
@@ -827,7 +851,16 @@ fn build_local_window(
                 PageLoadEvent::Finished => preview.finished(_payload.url()),
             });
             crate::appearance::schedule_refresh(window.app_handle());
+            // Going back past the product's first page returns here, and
+            // nothing would lead out again: the product is already running.
+            if matches!(_payload.event(), PageLoadEvent::Finished)
+                && is_starting_page(_payload.url())
+                && window.state::<Wrapper>().shown_once.load(Ordering::SeqCst)
+            {
+                let _ = window.eval("history.forward()");
+            }
         });
+    let main = main.initialization_script(KEEP_PAGE_ON_BACKSPACE);
     let main = if documents_enabled {
         main.initialization_script(
             crate::document_ui::ANCHOR_SCRIPT
@@ -850,8 +883,7 @@ fn build_local_window(
         }
         // Opt-out products retain the original navigation and popup behavior.
         let allowed = !documents_enabled
-            || url.scheme() == "tauri"
-            || (url.scheme() == "http" && url.host_str() == Some("tauri.localhost"))
+            || is_starting_page(url)
             || nav_app
                 .state::<crate::document_ui::Documents>()
                 .origin
@@ -914,6 +946,7 @@ fn setup(
         main_config.label = CLOUD_WINDOW.into();
         main_config.url = origin.window_url();
         tauri::WebviewWindowBuilder::from_config(app, &main_config)?
+            .initialization_script(KEEP_PAGE_ON_BACKSPACE)
             .on_page_load(|window, _| crate::appearance::schedule_refresh(window.app_handle()))
             // A named store keeps cloud cookies across launches without
             // sharing the default profile used by the loopback window.
@@ -1311,6 +1344,16 @@ mod tests {
             "app.rs must resolve the data directory with app_local_data_dir"
         );
         assert!(production.contains(".app_local_data_dir()"));
+    }
+
+    #[test]
+    fn only_the_bundled_page_counts_as_the_starting_page() {
+        for own in ["tauri://localhost/", "http://tauri.localhost/index.html"] {
+            assert!(is_starting_page(&Url::parse(own).unwrap()));
+        }
+        for product in ["http://127.0.0.1:4797/", "https://example.test/"] {
+            assert!(!is_starting_page(&Url::parse(product).unwrap()));
+        }
     }
 
     #[test]
