@@ -8,6 +8,7 @@ import {
   smrt,
 } from '@happyvertical/smrt-core';
 import {
+  backgroundEligible,
   type JobExecutionContext,
   McpTaskStore,
   TaskRunner,
@@ -23,6 +24,7 @@ let executions = 0;
 @smrt({ mcp: { include: ['perform'], tasks: ['perform'] } })
 class AuthenticatedTaskProbe extends SmrtObject {
   name = '';
+  @backgroundEligible()
   async perform(options: { wait?: boolean }, context?: JobExecutionContext) {
     if (options.wait) {
       await context?.task?.requestContinuation(

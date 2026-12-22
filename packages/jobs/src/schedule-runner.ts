@@ -6,6 +6,7 @@ import {
 } from '@happyvertical/smrt-core';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { createId } from '@happyvertical/utils';
+import { findBackgroundRefusal } from './background-policy.js';
 import type { DurableJobPayloadSigner } from './durable-payload-integrity.js';
 import {
   redactErrorForPersistence,
@@ -678,6 +679,26 @@ export class ScheduleRunner extends EventEmitter {
         error,
       });
       return { schedule: scheduleInfo, error: error as Error };
+    }
+    // An unmarked method can only be fixed in code, so park the row in
+    // 'error' with the reason rather than rolling back and retrying each poll.
+    const refusal = findBackgroundRefusal(
+      canonicalAgentType,
+      (schedule.method as string) || 'run',
+    );
+    if (refusal) {
+      await db.query(
+        `UPDATE _smrt_agent_schedules
+           SET status = 'error', last_error = ?
+           WHERE id = ?`,
+        redactErrorForPersistence(refusal),
+        schedule.id,
+      );
+      this.logger.error('Schedule targets a method not marked for background', {
+        scheduleId: schedule.id,
+        error: refusal,
+      });
+      return { schedule: scheduleInfo, error: refusal };
     }
     const nextRun = getNextCronDate(schedule.cron as string, timezone);
 

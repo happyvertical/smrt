@@ -72,6 +72,9 @@ be enqueued through `@happyvertical/smrt-jobs`, but they should remain distinct
 from the normal scheduled loop so it stays obvious which work is automatic and
 which work is an intentional intervention.
 
+Scheduled methods must be background-eligible: `Agent` marks `run()`; mark any
+other with `@backgroundEligible()` from `@happyvertical/smrt-jobs`.
+
 ## Schema-driven settings
 
 Agent packages can declare portable, non-secret settings without shipping a

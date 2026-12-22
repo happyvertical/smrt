@@ -50,6 +50,7 @@ registerJobRetentionTasks();
 export {
   assertWithinTenantCreationCap,
   type BackgroundEligibleClass,
+  BackgroundMethodNotEligibleError,
   backgroundEligible,
   clampRetries,
   DEFAULT_TENANT_JOB_CAP,

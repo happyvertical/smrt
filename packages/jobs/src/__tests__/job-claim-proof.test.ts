@@ -26,6 +26,8 @@ import {
 let captured: Readonly<JobClaim> | undefined;
 @smrt()
 class ClaimContextProbe extends SmrtObject {
+  static backgroundEligibleMethods = ['execute'];
+
   async execute(_args: unknown, context: unknown) {
     captured = getJobClaim(context);
     return 'done';

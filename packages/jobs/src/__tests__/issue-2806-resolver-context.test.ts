@@ -30,6 +30,8 @@ const DEPLOYMENT_DEFAULT = { provider: 'deployment', apiKey: 'shared-key' };
 
 @smrt()
 class Issue2806Agent extends SmrtObject {
+  static backgroundEligibleMethods = ['ping'];
+
   static contexts: ConfigResolverContext[] = [];
   static constructed = new Map<string, Record<string, unknown>>();
 

@@ -150,6 +150,53 @@ row race keeps its existing lifecycle. Existing local schedule dispatch
 continues through `ScheduleRunner`; a device-aware host explicitly calls
 this API from its locked admission path.
 
+## Background methods are default-deny
+
+A job, schedule or MCP task may invoke only a method marked for background use.
+`bg()`, `background()`, `enqueueJob()` and `McpTaskStore.createTask()` throw
+`BackgroundMethodNotEligibleError` for an unmarked method, and `TaskRunner`
+refuses it again before constructing the target.
+
+```typescript
+import { backgroundEligible } from '@happyvertical/smrt-jobs';
+
+class Document extends SmrtObject {
+  @backgroundEligible()
+  async generateSummary(args: { format: string }) {}
+}
+```
+
+- A class that should not import this package can declare
+  `static backgroundEligibleMethods = ['generateSummary']` instead.
+- Subclasses inherit marks, including for overrides of a marked method. A
+  subclass that declares its own static list replaces the inherited one.
+- `Agent` marks `run()`, the `AgentSchedule` default. Mark any other method an
+  agent schedules.
+- Inherited `save()`, `delete()` and other framework methods are not marked.
+- A process that cannot see the class (a producer without the worker's models)
+  queues the job; the worker refuses it.
+
+### Upgrade note: mark your background methods
+
+Before upgrading, list what your app queues or schedules and mark each method:
+
+```sql
+SELECT DISTINCT object_type, method FROM _smrt_jobs
+  WHERE object_type NOT LIKE 'handler:%';
+SELECT DISTINCT agent_type, COALESCE(method, 'run') FROM _smrt_agent_schedules;
+```
+
+Job rows only show what has run recently, so also search your code for `.bg(`,
+`.background(`, `enqueueJob(`, `createTask(`, `jobTarget`, schedule definitions
+and `mcp: { tasks: [...] }` (every listed task action needs the mark). Named
+job handlers (`registerJobHandler`) need none.
+
+After the upgrade, a queued job with an unmarked method fails on its first
+claim without retrying, and a due schedule moves to `status = 'error'`. Both
+record `Method not background-eligible: <Class>.<method>` in `last_error`. Mark
+the method and deploy to every producer and worker, then retry the failed jobs
+and re-enable the schedules (`AgentSchedule.enable()`).
+
 ## Usage
 
 ### Add background capabilities to a SmrtObject

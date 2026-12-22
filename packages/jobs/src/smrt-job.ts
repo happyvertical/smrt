@@ -23,6 +23,7 @@ import {
   assertWithinTenantCreationCap,
   clampRetries,
   DEFAULT_TENANT_JOB_CAP,
+  findBackgroundRefusal,
 } from './background-policy.js';
 import {
   assertJobHandlerName,
@@ -867,6 +868,10 @@ export class SmrtJobCollection extends SmrtCollection<SmrtJob> {
   ): Promise<SmrtJob> {
     const cap = options.tenantJobCap ?? DEFAULT_TENANT_JOB_CAP;
     if (isJobHandlerTarget(data.objectType)) assertHandlerJobData(data);
+    else {
+      const refusal = findBackgroundRefusal(data.objectType, data.method);
+      if (refusal) throw refusal;
+    }
 
     // Effective tenant: an explicitly provided tenantId wins (ScheduleRunner
     // passes the schedule's tenant even when no ambient context exists);
