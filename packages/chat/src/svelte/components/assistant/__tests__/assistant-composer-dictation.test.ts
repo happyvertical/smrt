@@ -186,6 +186,40 @@ describe('AssistantComposer dictation', () => {
     );
   });
 
+  it('keeps the draft and says so when the last words cannot be written down', async () => {
+    const errors = new Set<(error: Error) => void>();
+    const { source } = mockSpeech();
+    const onsend = vi.fn(async () => {});
+    render(AssistantComposer, {
+      props: {
+        onsend,
+        value: 'Find',
+        dictation: () => ({
+          ...source,
+          stop: async () => {
+            for (const cb of errors)
+              cb(new DictationError('unavailable', 'model crashed'));
+          },
+          onError: (cb: (error: Error) => void) => {
+            errors.add(cb);
+            return () => errors.delete(cb);
+          },
+        }),
+      },
+    });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Speak instead of typing' }),
+    );
+    await screen.findByRole('button', { name: 'Stop listening' });
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(await screen.findByRole('alert')).toBeVisible();
+    expect(onsend).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Message')).toHaveValue('Find');
+    // They have seen it: the next Send sends what is there.
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    expect(onsend).toHaveBeenCalledExactlyOnceWith('Find', []);
+  });
+
   it('retires an interrupted source through the host provider and retries on a fresh one after no-speech', async () => {
     const makeSource = () => {
       const errors = new Set<(error: Error) => void>();

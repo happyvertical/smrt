@@ -433,6 +433,9 @@ async function handleSend(keepListening = false) {
     await dictation.whenSettled();
     // They left meanwhile: this is no longer the message they were sending.
     if (cancellations !== before) return;
+    // The last words are lost, or are being recorded instead: keep the draft
+    // so half of the message does not go out alone.
+    if (dictation.state === 'error' || dictation.active) return;
     // A recording's words were never on screen: show them first. The next
     // Send (or Enter) sends them.
     if (recording) return;
