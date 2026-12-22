@@ -1385,6 +1385,30 @@ content; normal density keeps existing component sizing. `CameraCapture` and
 capture is a touch flow. TenantNav sizing is
 tracked separately in [#3246](https://github.com/happyvertical/smrt/issues/3246).
 
+### Classic comfortable controls
+
+Apps retaining approved comfortable control dimensions can opt in at the theme
+provider. The setting reaches Buttons rendered inside shared components.
+
+```svelte
+<ThemeProvider preset="happyvertical" comfortableControls="classic">
+  <App />
+</ThemeProvider>
+```
+
+On fine-pointer devices in comfortable density, a medium Button uses the
+body-large text size, inherits line height, and uses the spacing-3 block
+padding. At widths up to 48rem, its minimum block size uses
+`--smrt-coarse-control-target-min` (44px in the built-in themes). A host can
+still set a larger minimum. The expanded TenantNav from smrt-svelte uses
+smaller top-level glyphs and the classic active icon colors.
+
+The default is `"current"`. The setting is a host choice, independent of
+saved density, and nested providers inherit it. Set
+`comfortableControls="current"` on a nested provider to opt out. Compact and
+touch density, coarse pointers, and small and large Buttons keep their
+current behavior.
+
 ### Narrow DataTable
 
 Set `responsiveMode="hide-columns"` to adapt to the table's container width.

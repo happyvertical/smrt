@@ -10,6 +10,7 @@ export default defineConfig({
     rolldownOptions: {
       input: [
         'index',
+        'comfortable-controls',
         'localization',
         'notifications',
         'tools-dock',

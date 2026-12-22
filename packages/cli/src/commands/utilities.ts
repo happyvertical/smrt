@@ -2172,7 +2172,7 @@ export default testManifest;
         const plannedTableDDL = new Map(
           tablePlan.schemas.map((schema) => [
             schema.tableName,
-            generateDDLForEngine(schema, engine),
+            generateDDLForEngine(schema, engine, { newTable: true }),
           ]),
         );
         const deferredForeignKeyMigrations = tablePlan.deferredStatements.map(

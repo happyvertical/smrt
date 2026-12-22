@@ -6,7 +6,11 @@
  */
 
 import { createLogger } from '@happyvertical/logger';
-import { getDDLStrategy } from '../schema/ddl/index.js';
+import {
+  type EngineSpecificDDL,
+  generateDDLForEngine,
+  getDDLStrategy,
+} from '../schema/ddl/index.js';
 import { materializeManifestDDLForEngine } from '../schema/ddl/materialize-manifest.js';
 import { renderNullEqualConflictIndex } from '../schema/ddl/null-equal-index.js';
 import {
@@ -121,9 +125,8 @@ export class MigrationGenerator {
     // there is no double emission against `diff.changes`.
     const tablePlan = planForeignKeyCreation(diff.added_tables, this.engine);
     for (const schema of tablePlan.schemas) {
-      upStatements.push(this.generateCreateTable(schema));
-      upStatements.push(...this.generateTableIndexes(schema));
-      upStatements.push(...this.generateTableTriggers(schema));
+      const ddl = this.generateNewTableDDL(schema);
+      upStatements.push(ddl.createTable, ...ddl.indexes, ...ddl.triggers);
     }
     upStatements.push(...tablePlan.deferredStatements);
     if (this.includeDown || options.includeDown) {
@@ -328,18 +331,21 @@ ${downStatementsStr}
   /**
    * Generate CREATE TABLE SQL from schema definition
    */
-  private generateCreateTable(schema: SchemaDefinition): string {
-    if (Object.keys(schema.columns).length === 0 && schema.ddl?.trim()) {
+  private generateNewTableDDL(schema: SchemaDefinition): EngineSpecificDDL {
+    if (
+      schema.ddl?.trim() &&
+      (Object.keys(schema.columns).length === 0 ||
+        !this.materializeStructuredSchema)
+    ) {
       // Structured materialization cannot preserve constraints or vendor SQL
       // when an older/custom manifest exposes only executable DDL. Retain the
       // only valid representation even when materialization was requested.
-      return materializeManifestDDLForEngine(schema.ddl, this.engine);
-    }
-
-    if (!this.materializeStructuredSchema && schema.ddl?.trim()) {
-      // Deprecated opt-out (#2358): the cached string is engine-neutral and
-      // index-less; only bare PostgreSQL TIMESTAMP is rewritten.
-      return materializeManifestDDLForEngine(schema.ddl, this.engine);
+      const strategy = getDDLStrategy(this.engine);
+      return {
+        createTable: materializeManifestDDLForEngine(schema.ddl, this.engine),
+        indexes: strategy.generateIndexes(schema),
+        triggers: strategy.generateTriggers(schema),
+      };
     }
 
     // The manifest's pre-generated `ddl` is deliberately engine-neutral and
@@ -363,23 +369,7 @@ ${downStatementsStr}
         );
       }
     }
-    return getDDLStrategy(this.engine).generateCreateTable(schema);
-  }
-
-  /**
-   * Generate the CREATE INDEX statements for a new table through the engine
-   * strategy (partial `WHERE`, JSON-path targets, inline-UNIQUE engines).
-   */
-  private generateTableIndexes(schema: SchemaDefinition): string[] {
-    return getDDLStrategy(this.engine).generateIndexes(schema);
-  }
-
-  /**
-   * Generate the CREATE TRIGGER statements for a new table (engines without
-   * trigger support return none).
-   */
-  private generateTableTriggers(schema: SchemaDefinition): string[] {
-    return getDDLStrategy(this.engine).generateTriggers(schema);
+    return generateDDLForEngine(schema, this.engine, { newTable: true });
   }
 
   /**

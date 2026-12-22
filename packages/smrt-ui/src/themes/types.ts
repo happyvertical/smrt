@@ -25,6 +25,9 @@ export type ResolvedScheme = 'light' | 'dark';
 /** Control target density */
 export type ThemeDensity = 'comfortable' | 'compact' | 'touch';
 
+/** Host appearance choice for comfortable, fine-pointer controls. */
+export type ComfortableControlStyle = 'current' | 'classic';
+
 /** Contrast preference accepted by ThemeProvider (`auto` follows the OS) */
 export type ContrastPreference = 'auto' | 'standard' | 'more';
 
@@ -468,6 +471,8 @@ export const defaultThemeConfig: ThemeConfig = {
  * Theme state exposed via context
  */
 export interface ThemeState {
+  /** Effective host choice. This is separate from user density preferences. */
+  comfortableControls?: ComfortableControlStyle;
   /** Current theme preset */
   preset: ThemePreset;
   /** Current color scheme */

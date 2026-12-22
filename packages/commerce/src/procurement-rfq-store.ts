@@ -22,6 +22,7 @@ import {
   ProcurementRfqError,
   type ProcurementRfqInvitation,
   type ProcurementRfqLineTerms,
+  type ProcurementRfqSupplierAppendix,
   type ProcurementRfqSupplierScope,
 } from './procurement-rfq-types.js';
 import { optionalExpiry, validId } from './procurement-rfq-validation.js';
@@ -48,6 +49,7 @@ export interface SealedSubmission {
   subject: string;
   submittedAt: string;
   lineTerms: ProcurementRfqLineTerms[];
+  supplierAppendix?: Pick<ProcurementRfqSupplierAppendix, 'currency' | 'lines'>;
 }
 
 export interface AwardSnapshot
@@ -318,6 +320,10 @@ export function currentResponseRevision(
 export function invitationView(
   invitation: ProcurementRfqInvitationRecord,
 ): ProcurementRfqInvitation {
+  const submission = invitation.supplierQuoteId
+    ? readSnapshot<SealedSubmission>(invitation.submissionJson)
+    : undefined;
+  const appendix = submission?.supplierAppendix;
   return {
     id: recordId(invitation),
     vendorId: invitation.vendorId,
@@ -336,6 +342,16 @@ export function invitationView(
     viewedAt: invitation.viewedAt?.toISOString() ?? null,
     declinedAt: invitation.declinedAt?.toISOString() ?? null,
     declineReason: invitation.declineReason || null,
+    ...(submission && appendix
+      ? {
+          supplierAppendix: {
+            currency: appendix.currency,
+            lines: appendix.lines,
+            subject: submission.subject,
+            submittedAt: submission.submittedAt,
+          },
+        }
+      : {}),
   };
 }
 
