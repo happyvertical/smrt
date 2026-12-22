@@ -176,6 +176,9 @@ overrides:
   # GHSA-w5hq-g745-h8pq: bull, gaxios 6 and googleapis-common 7 call only v4()
   # through require('uuid'), which 11.x still publishes for CommonJS.
   'uuid@<11.1.1': 11.1.1
+  # GHSA-3g3m-2fjr-6pw4: only rimraf 5 (declared by gaxios 7.1.3 and google-gax 5)
+  # still pulls glob 10. rimraf uses the glob and globSync exports, kept in 13.
+  'glob@>=9.0.0 <13.0.7': 13.0.7
 
 auditConfig:
   # Every entry here suppresses an advisory for the WHOLE tree, including future
