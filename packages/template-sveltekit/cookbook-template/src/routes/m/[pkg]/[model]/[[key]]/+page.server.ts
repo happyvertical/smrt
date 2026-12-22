@@ -49,7 +49,12 @@ export const load: PageServerLoad = async (event) => {
   const model = Object.hasOwn(projections, routeModel) ? routeModel : page.entry.model;
   const isOrder = model === scopeModels.order || model === scopeModels.purchaseOrder;
   const backHref = event.url.pathname;
-  const historyLink = model === scopeModels.order && ((await event.parent()).cookbookApp?.cookbook.recipes ?? []).includes('commerce.historical-sales');
+  // Past sales can be imported before recording is turned on, so ask for them
+  // instead of relying on the feature being listed as active.
+  const historyLink = model === scopeModels.order && (
+    ((await event.parent()).cookbookApp?.cookbook.recipes ?? []).includes('commerce.historical-sales') ||
+    !!(await host.workbookImport?.historyList({ event }).catch(() => null))?.sales.length
+  );
   if (isOrder && page.recordId) {
     const record = await surface.modelRecord(model, page.recordId, event.locals);
     if (!record) error(404, 'Order not found.');

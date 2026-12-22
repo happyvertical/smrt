@@ -67,6 +67,7 @@ const regions = $derived((data.upload?.regions ?? []).map((region) => ({
   label: t(M['cookbook.workbook.region'], { sheet: region.sheet, row: region.headerRow }),
   columns: region.columns.map(({ column, header }) => ({
     value: String(column),
+    header,
     label: [t(M['cookbook.workbook.column'], { column }), header].filter(Boolean).join(' · '),
   })),
 })));
@@ -272,7 +273,7 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
             <li>{t(M['cookbook.workbook.stock_total'], { location: row.location, quantity: number.format(row.quantity), unit: row.unit })}</li>
           {/each}
         </ul>{/if}
-        <details open>
+        <details open={!receipt}>
           <summary>{t(M['cookbook.workbook.sample_stock'])}</summary>
           <div class="tablewrap"><table aria-label={t(M['cookbook.workbook.sample_stock'])}>
             <thead><tr>
@@ -295,17 +296,17 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
         {/if}
         <ul>
           {#each review.sales as sale (sale.currency)}
-            <li>{sale.currency} · <CurrencyDisplay amount={sale.amountMinor} currency={sale.currency} unit="cents" /> · {t(M['cookbook.workbook.sale_count'], { count: sale.saleCount })}</li>
+            <li><CurrencyDisplay amount={sale.amountMinor} currency={sale.currency} unit="cents" /> · {t(M['cookbook.workbook.sale_count'], { count: sale.saleCount })}</li>
           {/each}
         </ul>
-        <details open>
+        <details open={!receipt}>
           <summary>{t(M['cookbook.workbook.sample_sales'])}</summary>
           <div class="tablewrap"><table aria-label={t(M['cookbook.workbook.sample_sales'])}>
             <thead><tr>
-              <th scope="col">{t(M['cookbook.designer.rows'])}</th><th scope="col">{t(M['cookbook.workbook.date'])}</th><th scope="col">{t(M['cookbook.workbook.product'])}</th><th scope="col">{t(M['cookbook.workbook.quantity'])}</th><th scope="col">{t(M['cookbook.workbook.unit'])}</th><th scope="col">{t(M['cookbook.workbook.lineTotal'])}</th>
+              <th scope="col">{t(M['cookbook.designer.rows'])}</th><th scope="col">{t(M['cookbook.workbook.date'])}</th><th scope="col">{t(M['cookbook.workbook.product'])}</th><th scope="col">{t(M['cookbook.workbook.quantity'])}</th><th scope="col">{t(M['cookbook.workbook.unit'])}</th><th scope="col">{t(M['cookbook.workbook.line_total'])}</th>
             </tr></thead>
             <tbody>{#each review.salesSample as row (row.row)}
-              <tr><td>{row.row}</td><td>{day(row.date)}</td><td>{row.product}</td><td>{number.format(row.quantity)}</td><td>{row.unit}</td><td>{row.currency} <CurrencyDisplay amount={row.amountMinor} currency={row.currency} unit="cents" /></td></tr>
+              <tr><td>{row.row}</td><td>{day(row.date)}</td><td>{row.product}</td><td>{number.format(row.quantity)}</td><td>{row.unit}</td><td><CurrencyDisplay amount={row.amountMinor} currency={row.currency} unit="cents" /></td></tr>
             {/each}</tbody>
           </table></div>
         </details>
@@ -322,7 +323,7 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
             </ul>
             {#if receipt.salesTotals.length}
               <h4>{t(M['cookbook.designer.receipt_totals'])}</h4>
-              <ul>{#each receipt.salesTotals as sale (sale.currency)}<li>{sale.currency} · <CurrencyDisplay amount={sale.amountMinor} currency={sale.currency} unit="cents" /></li>{/each}</ul>
+              <ul>{#each receipt.salesTotals as sale (sale.currency)}<li><CurrencyDisplay amount={sale.amountMinor} currency={sale.currency} unit="cents" /></li>{/each}</ul>
             {/if}
           </section>
         {/if}
@@ -353,7 +354,7 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
       {#if data.previous.length}
         <ul>
           {#each data.previous as item (item.href)}
-            <li><a href={item.href}>{item.label}</a> · {t(M[item.applied ? 'cookbook.workbook.applied' : 'cookbook.workbook.saved'])}</li>
+            <li><a href={item.href}>{item.label}</a> · {t(M[item.applied ? 'cookbook.workbook.list_imported' : 'cookbook.workbook.list_waiting'])}</li>
           {/each}
         </ul>
         {#if data.olderHref}<a href={data.olderHref}>{t(M['cookbook.workbook.older'])}</a>{/if}

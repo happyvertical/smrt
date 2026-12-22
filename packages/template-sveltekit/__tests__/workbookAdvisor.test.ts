@@ -76,7 +76,7 @@ describe('local workbook recipe advice', () => {
     const advice = adviseWorkbook(inspection, catalog);
     expect(advice.recipeIds).toEqual(['commerce.customers', 'commerce.historical-sales', 'commerce.market-stock', 'commerce.sales', 'inventory.stock', 'products.simple', 'profiles.identity']);
     expect(advice.mappingHints.find((hint) => hint.role === 'stock')?.missing).toContain('unit');
-    expect(advice.evidence.find((item) => item.recipeId === 'inventory.stock')?.reason).toContain('Matching identifiers');
+    expect(advice.evidence.find((item) => item.recipeId === 'inventory.stock')?.reason).toContain('The same items');
     expect(advice.mapping).toBeUndefined();
     expect(advice).toEqual(adviseWorkbook(inspection, { ...catalog, recipes: [...catalog.recipes].reverse() }));
     expect(JSON.stringify(advice)).not.toContain('Product A');
@@ -144,7 +144,7 @@ describe('local workbook recipe advice', () => {
   });
   it('uses cross-sheet identifier overlap with explicit stock headings, without mistaking purchase or sales locations for inventory', async () => {
     const related = await advise(['Sheet1', [['Product ID', 'Stock on Hand'], ['K1', 4], ['K2', 7]]], sales);
-    expect(related.evidence.find((item) => item.sheet === 'Sheet1' && item.recipeId === 'inventory.stock')?.reason).toContain('Matching identifiers');
+    expect(related.evidence.find((item) => item.sheet === 'Sheet1' && item.recipeId === 'inventory.stock')?.reason).toContain('The same items');
     const purchase = await advise(['Purchase Orders', [
       ['Vendor', 'Product', 'Quantity', 'Unit Price', 'Location', 'Transaction ID'],
       ['V1', 'P1', 7, 2, 'Store', 'R1'], ['V2', 'P2', 5, 3, 'Store', 'R2'],

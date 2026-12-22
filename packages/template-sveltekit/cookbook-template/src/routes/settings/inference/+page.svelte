@@ -205,6 +205,13 @@ function guard(event: SubmitEvent) {
       max-width: none;
       padding: 0;
     }
+    /* One choice per line: the shared form runs them together. */
+    .ai-settings__more :global(label:has(> input:is([type='checkbox'], [type='radio']))) {
+      display: flex;
+      align-items: baseline;
+      gap: var(--smrt-spacing-sm, 0.75rem);
+      padding-block: var(--smrt-spacing-xs, 0.25rem);
+    }
     .ai-settings__more :global([data-smrt-component='ShellSettingsPage'] > header) {
       display: none;
     }

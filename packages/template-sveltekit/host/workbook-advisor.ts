@@ -122,8 +122,7 @@ const rules: Rule[] = [
       'balance quantity',
     ],
     requiredMapping: ['product', 'quantity', 'unit', 'location'],
-    reason:
-      'Product or item identifiers and observed stock quantities suggest inventory.',
+    reason: 'Your workbook lists items and how many you have.',
   },
   {
     id: 'commerce.sales',
@@ -166,7 +165,7 @@ const rules: Rule[] = [
       'currency',
       'transaction',
     ],
-    reason: 'Item quantities and prices suggest sales records.',
+    reason: 'Your workbook lists what was sold, and for how much.',
   },
   {
     id: 'products.simple',
@@ -175,8 +174,7 @@ const rules: Rule[] = [
     fields: { product, productKey, sku, unit, price, quantity },
     groups: [['product'], ['productKey', 'sku', 'price', 'unit']],
     strong: [['product'], ['productKey', 'sku'], ['price', 'unit']],
-    reason:
-      'Product names and distinct product identifiers or commercial fields suggest a product list.',
+    reason: 'Your workbook lists products.',
   },
   {
     id: 'products.ingredients',
@@ -196,8 +194,7 @@ const rules: Rule[] = [
     },
     groups: [['ingredient'], ['quantity'], ['product', 'unit']],
     strong: [['ingredient'], ['quantity'], ['product'], ['unit']],
-    reason:
-      'Ingredient quantities alongside recipe, product or measure headings suggest ingredient tracking.',
+    reason: 'Your workbook lists ingredients and amounts.',
   },
   {
     id: 'events.calendar',
@@ -221,8 +218,7 @@ const rules: Rule[] = [
     },
     groups: [['title'], ['start'], ['end', 'location', 'attendee']],
     strong: [['title'], ['start'], ['end'], ['location', 'attendee']],
-    reason:
-      'Named events with start and scheduling or attendance fields suggest a calendar.',
+    reason: 'Your workbook lists events with dates.',
   },
   {
     id: 'projects.tracker',
@@ -244,8 +240,7 @@ const rules: Rule[] = [
       ['assignee', 'dueDate', 'project', 'priority'],
     ],
     strong: [['title'], ['project'], ['status'], ['assignee', 'dueDate']],
-    reason:
-      'Work titles, status and responsibility or deadlines suggest project tracking.',
+    reason: 'Your workbook lists work with a status or a deadline.',
   },
   {
     id: 'ledgers.bookkeeping',
@@ -266,8 +261,7 @@ const rules: Rule[] = [
     },
     groups: [['account'], ['debit', 'accountType'], ['credit', 'date']],
     strong: [['account'], ['debit'], ['credit']],
-    reason:
-      'Account and debit/credit or classification headings suggest bookkeeping.',
+    reason: 'Your workbook lists accounts and amounts.',
   },
   {
     id: 'commerce.invoicing',
@@ -281,8 +275,7 @@ const rules: Rule[] = [
     },
     groups: [['invoice'], ['customer'], ['amount', 'date']],
     strong: [['invoice'], ['customer'], ['amount'], ['date', 'due']],
-    reason:
-      'Invoice identifiers, customers and amounts or dates suggest invoicing.',
+    reason: 'Your workbook lists invoices.',
   },
   {
     id: 'commerce.customers',
@@ -300,8 +293,7 @@ const rules: Rule[] = [
       address: field('address|billing address', 'text'),
     },
     groups: [['customer'], ['contact', 'id', 'address']],
-    reason:
-      'Customer identity and contact headings suggest a customer directory.',
+    reason: 'Your workbook lists customers and how to reach them.',
   },
   {
     id: 'commerce.vendors',
@@ -316,8 +308,7 @@ const rules: Rule[] = [
       address: field('address|billing address', 'text'),
     },
     groups: [['vendor'], ['contact', 'id', 'address']],
-    reason:
-      'Supplier identity and contact headings suggest a vendor directory.',
+    reason: 'Your workbook lists suppliers and how to reach them.',
   },
   {
     id: 'commerce.purchases',
@@ -328,8 +319,7 @@ const rules: Rule[] = [
       ['product', 'productKey'],
       ['quantity', 'amount', 'price'],
     ],
-    reason:
-      'Vendor, item and purchase quantity or price headings suggest purchasing.',
+    reason: 'Your workbook lists what you buy and from whom.',
   },
   {
     id: 'timesheets.time-entries',
@@ -342,7 +332,7 @@ const rules: Rule[] = [
     },
     groups: [['person'], ['hours'], ['date', 'project']],
     strong: [['person'], ['hours'], ['date'], ['project']],
-    reason: 'People, hours and work dates or projects suggest time entries.',
+    reason: 'Your workbook lists hours worked.',
   },
   {
     id: 'expenses.tracking',
@@ -354,8 +344,7 @@ const rules: Rule[] = [
       category: field('category|expense category|expense type', 'text'),
     },
     groups: [['purpose'], ['amount'], ['date', 'category']],
-    reason:
-      'Expense descriptions and dated or categorized amounts suggest expense tracking.',
+    reason: 'Your workbook lists expenses.',
   },
 ];
 
@@ -680,7 +669,7 @@ export function adviseWorkbook(
             ),
           ],
           reason: linked
-            ? `${rule.reason} Matching identifiers also appear in another visible sheet.`
+            ? `${rule.reason} The same items appear in another sheet.`
             : rule.reason,
         });
         mappingHints.push({
