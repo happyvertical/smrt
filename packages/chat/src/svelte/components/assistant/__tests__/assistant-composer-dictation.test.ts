@@ -220,6 +220,31 @@ describe('AssistantComposer dictation', () => {
     expect(onsend).toHaveBeenCalledExactlyOnceWith('Find', []);
   });
 
+  it('sends the draft at once while the recogniser is still loading', async () => {
+    const { source } = mockSpeech();
+    const onsend = vi.fn(async () => {});
+    render(AssistantComposer, {
+      props: {
+        onsend,
+        value: 'Find',
+        dictation: () => ({
+          ...source,
+          stopTimeoutMs: 90_000,
+          start: () => new Promise<void>(() => {}),
+          stop: () => new Promise<void>(() => {}),
+          abort: () => {},
+        }),
+      },
+    });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Speak instead of typing' }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await vi.waitFor(() =>
+      expect(onsend).toHaveBeenCalledExactlyOnceWith('Find', []),
+    );
+  });
+
   it('retires an interrupted source through the host provider and retries on a fresh one after no-speech', async () => {
     const makeSource = () => {
       const errors = new Set<(error: Error) => void>();

@@ -88,6 +88,33 @@ describe('Dictation.cancel', () => {
     expect(dictation.state).toBe('idle');
   });
 
+  it('is what stop() does while the recogniser is still loading', async () => {
+    const onCancel = vi.fn();
+    const source = {
+      stopTimeoutMs: 90_000,
+      start: vi.fn(() => new Promise<void>(() => {})),
+      stop: vi.fn(() => new Promise<void>(() => {})),
+      abort: vi.fn(),
+      onResult: () => () => {},
+      onError: () => () => {},
+      onEnd: () => () => {},
+    } satisfies DictationSpeechSource;
+    const dictation = new Dictation({
+      source: () => source,
+      onText: () => {},
+      onCancel,
+      beep: false,
+    });
+    void dictation.start();
+    await vi.waitFor(() => expect(source.start).toHaveBeenCalled());
+    expect(dictation.state).toBe('starting');
+    await dictation.stop();
+    expect(dictation.state).toBe('idle');
+    expect(source.abort).toHaveBeenCalled();
+    expect(onCancel).toHaveBeenCalledOnce();
+    expect(dictation.cutOff).toBe(false);
+  });
+
   it('aborts writing down and drops an answer that still arrives', async () => {
     const { dictation, onText, signals, answers } = recorder();
     await dictation.start();

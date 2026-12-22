@@ -609,6 +609,11 @@ export class Dictation {
       this.#stopHandsFree();
       return;
     }
+    if (this.state === 'starting') {
+      // Not listening yet, so there are no last words to wait for.
+      this.cancel();
+      return;
+    }
     this.state = 'stopping';
     const session = this.#session;
     this.#clearStopTimer();

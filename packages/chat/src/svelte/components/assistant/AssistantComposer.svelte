@@ -428,8 +428,11 @@ async function handleSend(keepListening = false) {
   // End dictation and wait for its last words before the draft is read.
   if (dictation.active && !keepListening) {
     const { recording } = dictation;
+    const stopping = dictation.stop();
+    // Counted from here: stopping one that was still loading cancels it at
+    // once, and then the draft is the whole message.
     const before = cancellations;
-    await dictation.stop();
+    await stopping;
     await dictation.whenSettled();
     // They left meanwhile: this is no longer the message they were sending.
     if (cancellations !== before) return;
