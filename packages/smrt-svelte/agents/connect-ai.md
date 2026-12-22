@@ -240,7 +240,9 @@ reported download bytes, allow cancellation, and require a fresh acceptance
 before retrying a cancelled, failed or interrupted download. Connect AI
 refreshes engine readiness only once the host confirms that the selected model
 is ready. The host authorizes the principal, binds offers, and owns download and
-selection state. Switching steps or unmounting aborts browser requests and
+selection state. An offer that expired while the screen stayed open is read again
+and sent once more, only if the model, licences and state shown are unchanged.
+Switching steps or unmounting aborts browser requests and
 polling.
 
 | Invariant | Trigger | Allow | Failure/deny | Actor, executor and runtime | Edge and validation |

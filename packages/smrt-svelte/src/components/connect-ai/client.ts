@@ -2,11 +2,28 @@ import type {
   ConnectAiBuiltInModelState,
   ConnectAiClient,
   ConnectAiLocalServer,
+  ConnectAiManagedModelAction,
   ConnectAiManagedModelState,
   ConnectAiManagedPack,
   ConnectAiScreen,
   ConnectAiState,
 } from './types.js';
+
+/** What the owner was shown about one model, apart from download progress. */
+function termsOf(
+  state: ConnectAiManagedModelState | undefined,
+  targetId: string,
+): { terms: string; offer?: string } | undefined {
+  const pack = (state?.availabilities ?? (state ? [state] : [])).find(
+    (item) => item.availability?.target.id === targetId,
+  );
+  if (!pack?.availability) return undefined;
+  const { target, model, runtime, readiness } = pack.availability;
+  return {
+    terms: JSON.stringify([target, model, runtime ?? null, readiness.state]),
+    offer: pack.offer,
+  };
+}
 
 /** Same-origin JSON transport for mountConnectAiRoutes. It never exposes server error text. */
 export function createConnectAiClient(options: {
@@ -63,48 +80,75 @@ export function createConnectAiClient(options: {
       throw Object.assign(
         new Error('Connect AI request failed.'),
         detail?.code === 'chatgpt_cancel_unavailable' ||
-          detail?.code === 'download_in_progress'
+          detail?.code === 'download_in_progress' ||
+          detail?.code === 'stale_offer'
           ? { code: detail.code }
           : {},
       );
     }
     return response.json() as Promise<T>;
   };
-  // The one-time offer from the last state read of the Mac's own AI.
-  let shown: ConnectAiManagedModelState | undefined;
-  const builtIn = async (
-    signal?: AbortSignal,
-    body?: Record<string, unknown>,
-  ): Promise<ConnectAiManagedModelState> => {
-    shown = undefined;
-    const next = await call<ConnectAiManagedModelState>(
-      body,
-      signal,
-      `${endpoint}/built-in-model`,
-    );
-    shown = next;
-    return next;
+  /**
+   * One on-device model route. An offer lasts minutes, and a screen can stay
+   * open far longer (a finished download, a licence being read). A refused
+   * offer is read again and sent once more, but only while the model, its
+   * runtime, their licences and its state are exactly those last shown.
+   */
+  const onDevice = (path: string) => {
+    let shown: ConnectAiManagedModelState | undefined;
+    const send = async (
+      signal?: AbortSignal,
+      body?: Record<string, unknown>,
+    ): Promise<ConnectAiManagedModelState> => {
+      shown = await call<ConnectAiManagedModelState>(body, signal, path);
+      return shown;
+    };
+    const change = async (
+      action: ConnectAiManagedModelAction,
+      signal?: AbortSignal,
+    ): Promise<ConnectAiManagedModelState> => {
+      const before = termsOf(shown, action.targetId);
+      try {
+        return await send(signal, action);
+      } catch (error) {
+        if ((error as { code?: unknown }).code !== 'stale_offer') throw error;
+        const now = termsOf(await send(signal), action.targetId);
+        if (!before || !now?.offer || now.terms !== before.terms) throw error;
+        return send(signal, { ...action, offer: now.offer });
+      }
+    };
+    return {
+      state: (signal?: AbortSignal) => send(signal),
+      last: () => shown,
+      change,
+    };
   };
+  const builtIn = onDevice(`${endpoint}/built-in-model`);
+  const managed = onDevice(`${endpoint}/managed-local-model`);
   return {
     state: (signal) => call<ConnectAiState>(undefined, signal),
     ...(options.builtInModel
       ? {
           builtInModel: {
-            state: async (signal) => builtInModelState(await builtIn(signal)),
+            state: async (signal) =>
+              builtInModelState(await builtIn.state(signal)),
             use: async (signal) => {
-              // A refused offer is spent, so the next try reads a new one.
-              const { availability, offer } = shown?.offer
-                ? shown
-                : await builtIn(signal);
+              const last = builtIn.last();
+              const { availability, offer } = last?.offer
+                ? last
+                : await builtIn.state(signal);
               if (!availability || !offer)
                 throw new Error('Connect AI has no offer to accept.');
               return builtInModelState(
-                await builtIn(signal, {
-                  action: 'use',
-                  targetId: availability.target.id,
-                  revision: availability.model.revision,
-                  offer,
-                }),
+                await builtIn.change(
+                  {
+                    action: 'use',
+                    targetId: availability.target.id,
+                    revision: availability.model.revision,
+                    offer,
+                  },
+                  signal,
+                ),
               );
             },
           } satisfies NonNullable<ConnectAiClient['builtInModel']>,
@@ -113,18 +157,8 @@ export function createConnectAiClient(options: {
     ...(options.managedLocalModel
       ? {
           managedLocalModel: {
-            state: (signal) =>
-              call<ConnectAiManagedModelState>(
-                undefined,
-                signal,
-                `${endpoint}/managed-local-model`,
-              ),
-            change: (action, signal) =>
-              call<ConnectAiManagedModelState>(
-                action,
-                signal,
-                `${endpoint}/managed-local-model`,
-              ),
+            state: managed.state,
+            change: managed.change,
           } satisfies NonNullable<ConnectAiClient['managedLocalModel']>,
         }
       : {}),

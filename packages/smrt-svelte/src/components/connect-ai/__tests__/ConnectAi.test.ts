@@ -946,7 +946,87 @@ describe('managed model onboarding', () => {
     expect((failure as Error).message).toBe('Connect AI request failed.');
   });
 
-  it('reads the Mac’s own AI and accepts its one-time offer, reading a new one after a refusal', async () => {
+  it('sends an expired offer again once, only while the model shown is unchanged', async () => {
+    const stale = () => Response.json({ code: 'stale_offer' }, { status: 409 });
+    const run = async (
+      action: 'use' | 'download',
+      renewed: ConnectAiManagedModelState,
+      ...after: Response[]
+    ) => {
+      const shown = action === 'use' ? small('ready') : small();
+      const replies = [
+        Response.json(catalog([shown])),
+        stale(),
+        Response.json(renewed),
+        ...after,
+      ];
+      const fetcher = vi.fn<typeof fetch>(
+        async () => replies.shift() as Response,
+      );
+      const transport = createConnectAiClient({
+        endpoint: '/api/connect-ai',
+        managedLocalModel: true,
+        fetch: fetcher,
+      }).managedLocalModel;
+      await transport?.state();
+      const { target, model } = shown.availability;
+      const binding = {
+        targetId: target.id,
+        revision: model.revision,
+        offer: 'expired',
+      };
+      const result = await transport
+        ?.change(
+          action === 'use'
+            ? { ...binding, action }
+            : {
+                ...binding,
+                action,
+                licenseId: model.license.id,
+                acceptLicense: true,
+              },
+        )
+        .then(
+          () => 'done',
+          () => 'refused',
+        );
+      return {
+        result,
+        sent: fetcher.mock.calls.map(([, init]) =>
+          init?.body ? JSON.parse(String(init.body)).offer : init?.method,
+        ),
+      };
+    };
+    for (const [action, state] of [
+      ['use', 'ready'],
+      ['download', 'license-required'],
+    ] as const) {
+      const renewed = catalog([small(state, { offer: 'new' })]);
+      expect(await run(action, renewed, Response.json(renewed))).toEqual({
+        result: 'done',
+        sent: ['GET', 'expired', 'GET', 'new'],
+      });
+      // Never a loop.
+      expect(await run(action, renewed, stale())).toEqual({
+        result: 'refused',
+        sent: ['GET', 'expired', 'GET', 'new'],
+      });
+      // Another licence, state or model needs the owner's own press.
+      const other = small(state, { offer: 'new' });
+      other.availability.model.license = { id: 'Other', notice: 'Other' };
+      for (const changed of [
+        other,
+        small('failed', { offer: 'new' }),
+        small(state, { offer: undefined }),
+      ])
+        expect(await run(action, catalog([changed]))).toEqual({
+          result: 'refused',
+          sent: ['GET', 'expired', 'GET'],
+        });
+    }
+  });
+
+  it('reads the Mac’s own AI and accepts its one-time offer, renewing one that expired', async () => {
     const envelope = (offer: string | undefined, readiness: object) => ({
       availability: {
         target: { id: 'mac', label: 'Mac', kind: 'system' },
@@ -978,7 +1058,6 @@ describe('managed model onboarding', () => {
       fetch: fetcher,
     }).builtInModel;
     expect(await mac?.state()).toEqual({ state: 'ready', selected: false });
-    await expect(mac?.use()).rejects.toThrow('Connect AI request failed.');
     expect(await mac?.use()).toEqual({ state: 'ready', selected: true });
     const sent = fetcher.mock.calls.map(([path, init]) => [
       path,
