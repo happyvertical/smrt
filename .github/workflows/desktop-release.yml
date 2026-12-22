@@ -186,6 +186,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           node --test \
+            "$WRAPPER_DIR/scripts/entry-point.test.mjs" \
             "$WRAPPER_DIR/scripts/minisign.test.mjs" \
             "$WRAPPER_DIR/scripts/release-environment.test.mjs" \
             "$WRAPPER_DIR/scripts/release-preflight.test.mjs" \
