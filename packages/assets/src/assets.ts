@@ -24,6 +24,26 @@ export interface AssetTagInput {
   context?: string;
 }
 
+/**
+ * Case-insensitive match (as SQLite LIKE) where only `*` is a wildcard.
+ * Scans left to right without backtracking.
+ */
+function matchesMimePattern(mimeType: string, pattern: string): boolean {
+  const value = mimeType.toLowerCase();
+  const parts = pattern.toLowerCase().split('*');
+  const first = parts.shift() ?? '';
+  const last = parts.pop();
+  if (last === undefined) return value === first;
+  if (!value.startsWith(first)) return false;
+  let from = first.length;
+  for (const part of parts) {
+    const at = value.indexOf(part, from);
+    if (at < 0) return false;
+    from = at + part.length;
+  }
+  return value.length - last.length >= from && value.endsWith(last);
+}
+
 /** The slug a tag label is stored under: `Town hall` → `town-hall`. */
 export function assetTagSlug(label: string): string {
   return String(label ?? '')
@@ -434,16 +454,23 @@ export class AssetCollection extends SmrtCollection<Asset> {
   /**
    * Get assets by MIME type pattern
    *
-   * @param mimePattern - MIME type pattern (e.g., 'image/*', 'video/mp4')
+   * @param mimePattern - MIME type pattern (e.g., 'image/*', 'video/mp4').
+   *   Every `*` matches any run of characters; all other characters, including
+   *   `%` and `_`, are literal.
    * @returns Array of matching assets
    */
   async getByMimeType(mimePattern: string): Promise<Asset[]> {
-    const pattern = mimePattern.replace('*', '%');
+    const pattern = mimePattern.replaceAll('*', '%');
     // Collection `list` (not raw `db.list`) so the rows hydrate into proper
     // `Asset` instances; the `<field> like` operator key is mapped to the column.
-    return (await this.list({
+    const candidates = (await this.list({
       where: { 'mimeType like': pattern },
     })) as Asset[];
+    // `%` and `_` in the input still act as LIKE wildcards above (SQLite and
+    // DuckDB have no default escape character), so confirm each row here.
+    return candidates.filter((asset) =>
+      matchesMimePattern(asset.mimeType ?? '', mimePattern),
+    );
   }
 
   /**
