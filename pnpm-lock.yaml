@@ -70,7 +70,7 @@ overrides:
   linkify-it@<=5.0.1: 5.0.2
   shell-quote@>=1.1.0 <1.11.0: 1.12.0
   hono@>=4.0.0 <4.13.16: 4.13.16
-  '@hono/node-server@>=1.0.0 <1.19.15': 1.19.15
+  '@hono/node-server@>=1.0.0 <2.1.3': 2.1.10
   cookie@<0.7.0: 0.7.2
   express-rate-limit@>=8.2.0 <8.2.2: 8.5.2
   adm-zip@<0.6.1: 0.6.1
@@ -6636,9 +6636,9 @@ packages:
   '@hexagon/base64@1.1.28':
     resolution: {integrity: sha512-lhqDEAvWixy3bZ+UOYbPwUbBkwBq5C1LAJ/xPC8Oi+lL54oyakv/npbA0aU2hgCsx/1NUd4IBvV03+aUBWxerw==}
 
-  '@hono/node-server@1.19.15':
-    resolution: {integrity: sha512-Za2ai6TLdKjUvnur+eenO6nuYYipVAEhyCAdaV8IRvmU9kK8crOZUSYvIXn72E4f8fJqyAbpcJuTsYYmZp9Deg==}
-    engines: {node: '>=18.14.1'}
+  '@hono/node-server@2.1.10':
+    resolution: {integrity: sha512-rEdjdRArcFWSAAy5K4NBbo4rXfJTnuAOxyHuGqnCSQVdpWh/DWN9H/7nIoqiteZxPL2t21PLYi8cSte+wxS4aw==}
+    engines: {node: '>=20'}
     peerDependencies:
       hono: 4.13.16
 
@@ -14113,7 +14113,7 @@ snapshots:
 
   '@hexagon/base64@1.1.28': {}
 
-  '@hono/node-server@1.19.15(hono@4.13.16)':
+  '@hono/node-server@2.1.10(hono@4.13.16)':
     dependencies:
       hono: 4.13.16
 
@@ -14470,13 +14470,13 @@ snapshots:
 
   '@modelcontextprotocol/node@2.1.2(@modelcontextprotocol/server@2.4.0)':
     dependencies:
-      '@hono/node-server': 1.19.15(hono@4.13.16)
+      '@hono/node-server': 2.1.10(hono@4.13.16)
       '@modelcontextprotocol/server': 2.4.0
       hono: 4.13.16
 
   '@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7)':
     dependencies:
-      '@hono/node-server': 1.19.15(hono@4.13.16)
+      '@hono/node-server': 2.1.10(hono@4.13.16)
       ajv: 8.20.0
       ajv-formats: 3.0.1(ajv@8.20.0)
       content-type: 1.0.5
