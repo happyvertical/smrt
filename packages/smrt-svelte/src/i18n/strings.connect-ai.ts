@@ -12,13 +12,7 @@ export const M = defineMessages({
     'No model can be downloaded on this computer right now. You can choose another AI.',
   'ui.connect_ai.managed_planned':
     '{model} ({size}) is planned and is not available to download yet.',
-  'ui.connect_ai.managed_license': 'License: {license}.',
-  'ui.connect_ai.managed_reason_disk':
-    'Needs {disk} of free disk space; {free} is free.',
-  'ui.connect_ai.managed_privacy':
-    'The download retrieves model files. Workbook contents and prompts stay on this device when you use the local model.',
-  'ui.connect_ai.managed_terms': 'Read license terms',
-  'ui.connect_ai.managed_runtime_terms': 'Read runtime license terms',
+  'ui.connect_ai.managed_license': 'License for the model: {license}.',
   'ui.connect_ai.managed_accept': 'I accept the model license',
   'ui.connect_ai.managed_download': 'Download model',
   'ui.connect_ai.managed_retry': 'Retry download',
@@ -48,18 +42,28 @@ export const M = defineMessages({
     'Running at {address}. Stays on this computer.',
   'ui.connect_ai.managed_stays_local':
     'Runs on this computer. Your data stays here.',
+  'ui.connect_ai.managed_download_size': 'Download: {download}.',
+  'ui.connect_ai.managed_space': 'Download: {download}. You have {free} free.',
+  'ui.connect_ai.managed_space_unpacked':
+    'Download: {download}. Needs {disk} free to unpack it; you have {free}.',
+  'ui.connect_ai.managed_smaller': 'Smaller model',
+  'ui.connect_ai.managed_larger': 'Larger model',
+  'ui.connect_ai.managed_contents': 'This downloads the model files.',
+  'ui.connect_ai.managed_contents_runtime':
+    'This downloads the model and the program that runs it, {runtime} ({size}). The download size includes both.',
+  'ui.connect_ai.managed_read_license': 'Read the {license} license',
+  'ui.connect_ai.managed_read_page': 'Open the page that states the license',
   'ui.connect_ai.managed_models': 'Models',
   'ui.connect_ai.managed_fits':
-    'Runs on this computer: needs {memory} of memory (you have {total}) and {disk} of disk space ({free} free).',
+    'Runs on this computer: needs {memory} of memory; it has {total}.',
   'ui.connect_ai.managed_reason_memory':
     'Too large for this computer: needs about {memory} of memory; it has {total}.',
   'ui.connect_ai.managed_fit_comfortable':
-    'Fits comfortably: needs about {memory} of memory (this computer has {total}) and {disk} of disk space ({free} free).',
+    'Fits comfortably: needs about {memory} of memory; this computer has {total}.',
   'ui.connect_ai.managed_fit_tight':
-    'Will be tight: needs about {memory} of memory and this computer has {total}. Other apps may slow down while it runs.',
+    'Will be tight: needs about {memory} of memory; this computer has {total}. Other apps may slow down while it runs.',
   'ui.connect_ai.managed_fit_verified': 'Tested on this kind of computer.',
-  'ui.connect_ai.managed_runtime_license':
-    'Also downloads {runtime} ({size}) to run it. License: {license}.',
+  'ui.connect_ai.managed_runtime_license': 'License for {runtime}: {license}.',
   'ui.connect_ai.managed_accept_both': 'I accept both licenses',
   'ui.connect_ai.managed_runtime_downloading':
     'Downloading the software that runs the model first.',

@@ -301,14 +301,7 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     'Ahora mismo no se puede descargar un modelo en este equipo. Puedes elegir otra IA.',
   'ui.connect_ai.managed_planned':
     'Está previsto ofrecer {model} ({size}), pero aún no se puede descargar.',
-  'ui.connect_ai.managed_license': 'Licencia: {license}.',
-  'ui.connect_ai.managed_reason_disk':
-    'Necesita {disk} de espacio libre en disco; hay {free} libres.',
-  'ui.connect_ai.managed_privacy':
-    'La descarga obtiene los archivos del modelo. Al usar el modelo local, los datos de los libros y las instrucciones permanecen en este dispositivo.',
-  'ui.connect_ai.managed_terms': 'Leer los términos de la licencia',
-  'ui.connect_ai.managed_runtime_terms':
-    'Leer los términos de la licencia del entorno de ejecución',
+  'ui.connect_ai.managed_license': 'Licencia del modelo: {license}.',
   'ui.connect_ai.managed_accept': 'Acepto la licencia del modelo',
   'ui.connect_ai.managed_download': 'Descargar modelo',
   'ui.connect_ai.managed_retry': 'Reintentar la descarga',
@@ -338,18 +331,28 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     'En ejecución en {address}. Se queda en este equipo.',
   'ui.connect_ai.managed_stays_local':
     'Se ejecuta en este equipo. Tus datos se quedan aquí.',
+  'ui.connect_ai.managed_download_size': 'Descarga: {download}.',
+  'ui.connect_ai.managed_space': 'Descarga: {download}. Tienes {free} libres.',
+  'ui.connect_ai.managed_space_unpacked':
+    'Descarga: {download}. Necesita {disk} libres para descomprimirla; tienes {free}.',
+  'ui.connect_ai.managed_smaller': 'Modelo más pequeño',
+  'ui.connect_ai.managed_larger': 'Modelo más grande',
+  'ui.connect_ai.managed_contents': 'Se descargan los archivos del modelo.',
+  'ui.connect_ai.managed_contents_runtime':
+    'Se descargan el modelo y el programa que lo ejecuta, {runtime} ({size}). El tamaño de la descarga incluye ambos.',
+  'ui.connect_ai.managed_read_license': 'Leer la licencia {license}',
+  'ui.connect_ai.managed_read_page': 'Abrir la página que indica la licencia',
   'ui.connect_ai.managed_models': 'Modelos',
   'ui.connect_ai.managed_fits':
-    'Se puede ejecutar en este equipo: necesita {memory} de memoria (tienes {total}) y {disk} de espacio en disco ({free} libres).',
+    'Se puede ejecutar en este equipo: necesita {memory} de memoria; tiene {total}.',
   'ui.connect_ai.managed_reason_memory':
     'Demasiado grande para este equipo: necesita unos {memory} de memoria; tiene {total}.',
   'ui.connect_ai.managed_fit_comfortable':
-    'Cabe con holgura: necesita unos {memory} de memoria (este equipo tiene {total}) y {disk} de espacio en disco ({free} libres).',
+    'Cabe con holgura: necesita unos {memory} de memoria; este equipo tiene {total}.',
   'ui.connect_ai.managed_fit_tight':
-    'Irá justo: necesita unos {memory} de memoria y este equipo tiene {total}. Otras aplicaciones pueden ir más lentas mientras se ejecuta.',
+    'Irá justo: necesita unos {memory} de memoria; este equipo tiene {total}. Otras aplicaciones pueden ir más lentas mientras se ejecuta.',
   'ui.connect_ai.managed_fit_verified': 'Probado en este tipo de equipo.',
-  'ui.connect_ai.managed_runtime_license':
-    'También descarga {runtime} ({size}) para ejecutarlo. Licencia: {license}.',
+  'ui.connect_ai.managed_runtime_license': 'Licencia de {runtime}: {license}.',
   'ui.connect_ai.managed_accept_both': 'Acepto ambas licencias',
   'ui.connect_ai.managed_runtime_downloading':
     'Primero se descarga el software que ejecuta el modelo.',

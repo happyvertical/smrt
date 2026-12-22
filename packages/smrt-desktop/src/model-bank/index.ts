@@ -103,6 +103,8 @@ export interface ModelBankOptions {
 export interface ModelPackDisclosure {
   memory: { requiredBytes: number; totalBytes: number };
   disk: { requiredBytes: number; freeBytes: number };
+  /** Page with the full text of the model's licence, when the pack names one. */
+  licenseTextUrl?: string;
 }
 
 export interface ModelBank {
@@ -174,7 +176,7 @@ function availability(
     target: { ...pack.target },
     model: {
       revision: pack.revision,
-      license: { ...pack.license },
+      license: { id: pack.license.id, notice: pack.license.notice },
       expectedBytes: pack.expectedBytes,
     },
     ...(runtime
@@ -461,6 +463,7 @@ export async function createModelBank(
         requiredBytes: pack.expectedBytes + runtimeBytes,
         freeBytes: clamp(free),
       },
+      ...(pack.license.textUrl ? { licenseTextUrl: pack.license.textUrl } : {}),
     };
   }
 

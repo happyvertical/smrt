@@ -13,7 +13,16 @@ export interface ModelPackManifest {
   target: LocalInferenceTarget & { kind: 'managed' };
   origin: string;
   revision: string;
-  license: { id: string; notice: string };
+  license: {
+    id: string;
+    notice: string;
+    /**
+     * Page with the licence's full text, for the owner to read. Display only:
+     * unlike `notice` it is not part of the installed pack's identity, so
+     * correcting it never asks for a new download.
+     */
+    textUrl?: string;
+  };
   requirements: {
     backend: string;
     minimumMemoryBytes: number;
@@ -110,6 +119,7 @@ function curatePack(manifest: ModelPackManifest): CuratedPack {
   };
   // Correcting any file pin or license text changes the acknowledgment identity,
   // even when the publisher revision text remains unchanged.
+  // `textUrl` stays out of it: it is a link to the same licence.
   const binding = createHash('sha256')
     .update(JSON.stringify([revision, publicLicense, pinnedFiles]))
     .digest('hex');
@@ -121,7 +131,10 @@ function curatePack(manifest: ModelPackManifest): CuratedPack {
     },
     origin,
     revision,
-    license: publicLicense,
+    license: {
+      ...publicLicense,
+      ...(license.textUrl ? { textUrl: pinnedUrl(license.textUrl).href } : {}),
+    },
     requirements: {
       backend: requirements.backend,
       minimumMemoryBytes: requirements.minimumMemoryBytes,

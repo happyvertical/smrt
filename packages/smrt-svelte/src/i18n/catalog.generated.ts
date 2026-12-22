@@ -1046,6 +1046,17 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Local model connected.',
     },
     {
+      key: 'ui.connect_ai.managed_contents',
+      locale: 'en',
+      template: 'This downloads the model files.',
+    },
+    {
+      key: 'ui.connect_ai.managed_contents_runtime',
+      locale: 'en',
+      template:
+        'This downloads the model and the program that runs it, {runtime} ({size}). The download size includes both.',
+    },
+    {
       key: 'ui.connect_ai.managed_desktop_required',
       locale: 'en',
       template: 'Open the desktop app to download a model.',
@@ -1060,6 +1071,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.managed_download',
       locale: 'en',
       template: 'Download model',
+    },
+    {
+      key: 'ui.connect_ai.managed_download_size',
+      locale: 'en',
+      template: 'Download: {download}.',
     },
     {
       key: 'ui.connect_ai.managed_downloading',
@@ -1077,13 +1093,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.managed_fit_comfortable',
       locale: 'en',
       template:
-        'Fits comfortably: needs about {memory} of memory (this computer has {total}) and {disk} of disk space ({free} free).',
+        'Fits comfortably: needs about {memory} of memory; this computer has {total}.',
     },
     {
       key: 'ui.connect_ai.managed_fit_tight',
       locale: 'en',
       template:
-        'Will be tight: needs about {memory} of memory and this computer has {total}. Other apps may slow down while it runs.',
+        'Will be tight: needs about {memory} of memory; this computer has {total}. Other apps may slow down while it runs.',
     },
     {
       key: 'ui.connect_ai.managed_fit_verified',
@@ -1094,7 +1110,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.managed_fits',
       locale: 'en',
       template:
-        'Runs on this computer: needs {memory} of memory (you have {total}) and {disk} of disk space ({free} free).',
+        'Runs on this computer: needs {memory} of memory; it has {total}.',
     },
     {
       key: 'ui.connect_ai.managed_interrupted',
@@ -1103,9 +1119,14 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'The download was interrupted. Resume to continue where it stopped.',
     },
     {
+      key: 'ui.connect_ai.managed_larger',
+      locale: 'en',
+      template: 'Larger model',
+    },
+    {
       key: 'ui.connect_ai.managed_license',
       locale: 'en',
-      template: 'License: {license}.',
+      template: 'License for the model: {license}.',
     },
     {
       key: 'ui.connect_ai.managed_models',
@@ -1135,12 +1156,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
         '{model} ({size}) is planned and is not available to download yet.',
     },
     {
-      key: 'ui.connect_ai.managed_privacy',
-      locale: 'en',
-      template:
-        'The download retrieves model files. Workbook contents and prompts stay on this device when you use the local model.',
-    },
-    {
       key: 'ui.connect_ai.managed_progress',
       locale: 'en',
       template: 'Model download progress',
@@ -1156,14 +1171,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Could not check the local model. Try again.',
     },
     {
+      key: 'ui.connect_ai.managed_read_license',
+      locale: 'en',
+      template: 'Read the {license} license',
+    },
+    {
+      key: 'ui.connect_ai.managed_read_page',
+      locale: 'en',
+      template: 'Open the page that states the license',
+    },
+    {
       key: 'ui.connect_ai.managed_ready',
       locale: 'en',
       template: 'Download verified. The model is ready to use.',
-    },
-    {
-      key: 'ui.connect_ai.managed_reason_disk',
-      locale: 'en',
-      template: 'Needs {disk} of free disk space; {free} is free.',
     },
     {
       key: 'ui.connect_ai.managed_reason_memory',
@@ -1217,23 +1237,28 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ui.connect_ai.managed_runtime_license',
       locale: 'en',
-      template:
-        'Also downloads {runtime} ({size}) to run it. License: {license}.',
+      template: 'License for {runtime}: {license}.',
     },
     {
-      key: 'ui.connect_ai.managed_runtime_terms',
+      key: 'ui.connect_ai.managed_smaller',
       locale: 'en',
-      template: 'Read runtime license terms',
+      template: 'Smaller model',
+    },
+    {
+      key: 'ui.connect_ai.managed_space',
+      locale: 'en',
+      template: 'Download: {download}. You have {free} free.',
+    },
+    {
+      key: 'ui.connect_ai.managed_space_unpacked',
+      locale: 'en',
+      template:
+        'Download: {download}. Needs {disk} free to unpack it; you have {free}.',
     },
     {
       key: 'ui.connect_ai.managed_stays_local',
       locale: 'en',
       template: 'Runs on this computer. Your data stays here.',
-    },
-    {
-      key: 'ui.connect_ai.managed_terms',
-      locale: 'en',
-      template: 'Read license terms',
     },
     {
       key: 'ui.connect_ai.managed_title',

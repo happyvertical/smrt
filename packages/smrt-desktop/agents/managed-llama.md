@@ -89,7 +89,9 @@ the original three blocked reasons. The privileged response also carries
 `runtime`, `downloading` or `verifying`), `selected`, its own `offer`, a specific `blockedReason`
 (`insufficient-memory`, `unsupported-platform`, `insufficient-disk`,
 `memory-unreadable`, `runtime-unavailable`, `unavailable`), `memory`/`disk`
-numbers and, on a supported platform, `fit` (below). `insufficient-memory`
+numbers, an optional `licenseTextUrl` (the licence text's page, outside the
+offer and the installed pack's identity, so correcting it asks nothing of the
+owner) and, on a supported platform, `fit` (below). `insufficient-memory`
 with readiness state `unavailable` is a momentary shortage of available
 memory; with `incompatible` the pack is estimated too large for the machine.
 `memory-unreadable` is an available-memory reading that failed; it is

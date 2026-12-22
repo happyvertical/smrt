@@ -242,7 +242,7 @@ describe('the first screen', () => {
       'local',
       state({ managedModelActive: true }),
       managed(managedState({ selected: true }, 'ready')),
-      'Fixture 4B',
+      'A model on this computer',
       [CHATGPT, KEY],
     ],
   ] as const)('shows what is connected first, with Change opening its screen (%s)', async (target, info, extra, label, rest) => {
@@ -358,7 +358,7 @@ describe('moving between screens', () => {
     expect(levels()).toEqual([
       'h3 Run a model on this computer',
       'h4 Download a local model',
-      'h5 Fixture 4B',
+      'h5 A model on this computer',
       'h4 Already running on this computer',
       'h5 Ollama',
     ]);

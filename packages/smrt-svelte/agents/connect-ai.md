@@ -212,7 +212,13 @@ checkbox accepts both licences, and progress starts with `phase: 'runtime'`;
 
 The fit is an estimate, not a hardware allowlist.
 
-Offered models show the exact model, size, and license. The controls show
+Offered models lead with a plain name ("Smaller model", "Larger model", by
+download size) and show the exact model beneath it; no quality claim is made.
+Each shows the same facts: one download size (runtime included), the free space
+it needs when that is larger, and memory. Downloads and disk use decimal GB and
+memory uses the binary GB macOS shows, to at most one decimal; needs round up,
+free space rounds down. The licence link opens `licenseTextUrl` when the host
+sends one, otherwise the pack's `notice`, and names what it opens. The controls show
 reported download bytes, allow cancellation, and require a fresh acceptance
 before retrying a cancelled, failed or interrupted download. Connect AI
 refreshes engine readiness only once the host confirms that the selected model

@@ -182,7 +182,9 @@ const apiServer = $derived(
 
 /** What runs the assistant now, and the screen that changes it. */
 const connected = $derived.by(
-  (): { screen: ConnectAiScreen; label: string } | undefined => {
+  ():
+    | { screen: ConnectAiScreen; label: string; exact?: string }
+    | undefined => {
     if (!info) return undefined;
     if (builtInInfo?.selected && builtInInfo.state === 'ready')
       return { screen: 'built-in', label: t(M['ui.connect_ai.builtin_name']) };
@@ -195,7 +197,8 @@ const connected = $derived.by(
     )
       return {
         screen: 'local',
-        label: pack?.target.label ?? t(M['ui.connect_ai.local_name']),
+        label: t(M['ui.connect_ai.local_name']),
+        exact: pack?.target.label,
       };
     if (!ready) return undefined;
     if (info.engine === 'chatgpt')
@@ -615,7 +618,7 @@ onMount(() => {
       {@const target = connected.screen}
       <Card padding="sm" role="group" aria-labelledby="{titleId}-connected">
         <div class="smrt-connect-ai__row">
-          <div class="smrt-connect-ai__row"><strong id="{titleId}-connected">{connected.label}</strong>{@render connectedBadge()}</div>
+          <div class="smrt-connect-ai__row"><span class="smrt-connect-ai__option-text"><strong id="{titleId}-connected">{connected.label}</strong>{#if connected.exact}<span class="smrt-connect-ai__fine">{connected.exact}</span>{/if}</span>{@render connectedBadge()}</div>
           <Button variant="secondary" size="sm" data-screen={target} aria-describedby="{titleId}-connected" onclick={() => (screen = target)}>{t(M['ui.connect_ai.simple_change'])}</Button>
         </div>
       </Card>

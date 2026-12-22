@@ -87,6 +87,7 @@ const pack = (
   },
   selected: false,
   offer: `${id}-offer`,
+  licenseTextUrl: 'https://example.test/LICENSE',
   memory: { requiredBytes: memory, totalBytes: 64 * GB },
   disk: {
     requiredBytes: bytes + runtime.expectedBytes + 256 * 1024 ** 2,

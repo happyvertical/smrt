@@ -81,6 +81,27 @@ async function restart(config: ModelBankOptions) {
 }
 
 describe('curated model bank', () => {
+  it('discloses the licence text page without changing the installed pack', async () => {
+    const { bank, config } = await fixture();
+    expect(await bank.disclose(targetId)).not.toHaveProperty('licenseTextUrl');
+    await bank.acknowledgeLicense(targetId, revision);
+    expect((await bank.install(targetId)).readiness.state).toBe('ready');
+
+    const textUrl = 'https://licenses.example.invalid/LICENSE';
+    const linked = await restart({
+      ...config,
+      catalog: {
+        version: 1,
+        packs: [{ ...manifest, license: { ...manifest.license, textUrl } }],
+      },
+    });
+    expect((await linked.disclose(targetId)).licenseTextUrl).toBe(textUrl);
+    const status = await linked.status(targetId);
+    // Same bytes, same acceptance: a better link never asks again.
+    expect(status.readiness.state).toBe('ready');
+    expect(status.model.license).toEqual(manifest.license);
+  });
+
   it('uses a safe, isolated public view and requires acknowledgment for the exact pack pins', async () => {
     const { bank, config } = await fixture();
     const [profile] = await bank.list();

@@ -120,6 +120,8 @@ export interface ConnectAiManagedPack {
   blockedReason?: ConnectAiManagedPackBlockedReason;
   memory?: { requiredBytes: number; totalBytes: number };
   disk?: { requiredBytes: number; freeBytes: number };
+  /** Page with the licence's full text; without it the notice is linked. */
+  licenseTextUrl?: string;
   /** Estimated fit on this computer, shown before download. */
   fit?: {
     verdict: 'comfortable' | 'tight' | 'too-large';

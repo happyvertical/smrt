@@ -114,21 +114,27 @@ const FIT_REASONS: readonly (
   | ConnectAiManagedPack['blockedReason']
   | undefined
 )[] = ['insufficient-memory', 'insufficient-disk', 'unsupported-platform'];
-// The card face names the most actionable reason nothing can be used.
+// Each model states its own reason; this line only sums up several of them.
 const noneReason = $derived.by(() => {
-  if (!noneFit) return undefined;
-  if (packs.some((pack) => pack.blockedReason === 'runtime-unavailable'))
-    return 'ui.connect_ai.managed_reason_runtime' as const;
-  if (packs.some(memoryBusy))
-    return 'ui.connect_ai.managed_reason_memory_busy' as const;
-  if (packs.some((pack) => pack.blockedReason === 'memory-unreadable'))
-    return 'ui.connect_ai.managed_reason_memory_unreadable' as const;
-  return packs.every((pack) => FIT_REASONS.includes(pack.blockedReason))
-    ? ('ui.connect_ai.managed_none_fit' as const)
+  if (!noneFit || packs.length < 2) return undefined;
+  if (packs.every((pack) => FIT_REASONS.includes(pack.blockedReason)))
+    return packs.some(memoryBusy)
+      ? undefined
+      : ('ui.connect_ai.managed_none_fit' as const);
+  return packs.some((pack) =>
+    ['runtime-unavailable', 'memory-unreadable'].includes(
+      pack.blockedReason ?? '',
+    ),
+  )
+    ? undefined
     : ('ui.connect_ai.managed_none_usable' as const);
 });
 
-function fixed(bytes: number, base: number) {
+function fixed(
+  bytes: number,
+  base: number,
+  roundingMode: 'halfExpand' | 'ceil' | 'floor' = 'halfExpand',
+) {
   const [scale, unit] =
     bytes >= base ** 3
       ? ([base ** 3, 'gigabyte'] as const)
@@ -138,12 +144,21 @@ function fixed(bytes: number, base: number) {
   return new Intl.NumberFormat(i18n.locale, {
     style: 'unit',
     unit,
-    maximumFractionDigits: 2,
-  }).format(bytes / scale);
+    maximumFractionDigits: unit === 'gigabyte' ? 1 : 0,
+    roundingMode,
+  } as Intl.NumberFormatOptions).format(bytes / scale);
 }
-/** Download and disk sizes use decimal units; memory uses the binary ones computers report. */
+/**
+ * Downloads and disk use decimal units, as macOS shows files and free space;
+ * memory uses the binary ones it shows for memory (a 64 GB Mac reads 64 GB).
+ * What is needed rounds up and what is free rounds down, so a shortage never
+ * reads as enough.
+ */
 const size = (bytes: number) => fixed(bytes, 1000);
-const memorySize = (bytes: number) => fixed(bytes, 1024);
+const needed = (bytes: number) => fixed(bytes, 1000, 'ceil');
+const free = (bytes: number) => fixed(bytes, 1000, 'floor');
+const neededMemory = (bytes: number) => fixed(bytes, 1024, 'ceil');
+const totalMemory = (bytes: number) => fixed(bytes, 1024);
 /** What the download fetches: the model plus a runtime it still needs. */
 const totalBytes = (pack: ConnectAiManagedPack) =>
   pack.availability.model.expectedBytes +
@@ -157,17 +172,12 @@ function suitability(pack: ConnectAiManagedPack): string | undefined {
         return t(M['ui.connect_ai.managed_reason_memory_busy']);
       return pack.memory
         ? t(M['ui.connect_ai.managed_reason_memory'], {
-            memory: memorySize(pack.memory.requiredBytes),
-            total: memorySize(pack.memory.totalBytes),
+            memory: neededMemory(pack.memory.requiredBytes),
+            total: totalMemory(pack.memory.totalBytes),
           })
         : t(M['ui.connect_ai.managed_reason_unavailable']);
     case 'insufficient-disk':
-      return pack.disk
-        ? t(M['ui.connect_ai.managed_reason_disk'], {
-            disk: size(pack.disk.requiredBytes),
-            free: size(pack.disk.freeBytes),
-          })
-        : t(M['ui.connect_ai.managed_disk']);
+      return t(M['ui.connect_ai.managed_disk']);
     case 'unsupported-platform':
       return t(M['ui.connect_ai.managed_reason_platform']);
     case 'qualification-required':
@@ -184,27 +194,52 @@ function suitability(pack: ConnectAiManagedPack): string | undefined {
     const line =
       fit.verdict === 'tight'
         ? t(M['ui.connect_ai.managed_fit_tight'], {
-            memory: memorySize(fit.requiredBytes),
-            total: memorySize(fit.totalMemoryBytes),
+            memory: neededMemory(fit.requiredBytes),
+            total: totalMemory(fit.totalMemoryBytes),
           })
         : t(M['ui.connect_ai.managed_fit_comfortable'], {
-            memory: memorySize(fit.requiredBytes),
-            total: memorySize(fit.totalMemoryBytes),
-            disk: size(fit.requiredDiskBytes),
-            free: size(fit.freeDiskBytes),
+            memory: neededMemory(fit.requiredBytes),
+            total: totalMemory(fit.totalMemoryBytes),
           });
     return fit.verified
       ? `${line} ${t(M['ui.connect_ai.managed_fit_verified'])}`
       : line;
   }
-  return pack.memory && pack.disk
+  return pack.memory
     ? t(M['ui.connect_ai.managed_fits'], {
-        memory: memorySize(pack.memory.requiredBytes),
-        total: memorySize(pack.memory.totalBytes),
-        disk: size(pack.disk.requiredBytes),
-        free: size(pack.disk.freeBytes),
+        memory: neededMemory(pack.memory.requiredBytes),
+        total: totalMemory(pack.memory.totalBytes),
       })
     : undefined;
+}
+
+/** One download size and the free space it needs, saying why if that is more. */
+function space(pack: ConnectAiManagedPack): string | undefined {
+  if (stateOf(pack) === 'ready') return undefined;
+  const download = totalBytes(pack);
+  const values = { download: size(download) };
+  if (!pack.disk) return t(M['ui.connect_ai.managed_download_size'], values);
+  return t(
+    M[
+      pack.disk.requiredBytes > download
+        ? 'ui.connect_ai.managed_space_unpacked'
+        : 'ui.connect_ai.managed_space'
+    ],
+    {
+      ...values,
+      disk: needed(pack.disk.requiredBytes),
+      free: free(pack.disk.freeBytes),
+    },
+  );
+}
+/** A plain name: only sizes are compared, since nothing else was measured. */
+function plainName(pack: ConnectAiManagedPack): string {
+  if (packs.length < 2) return t(M['ui.connect_ai.local_name']);
+  const sizes = packs.map((item) => item.availability.model.expectedBytes);
+  const own = pack.availability.model.expectedBytes;
+  if (own === Math.min(...sizes)) return t(M['ui.connect_ai.managed_smaller']);
+  if (own === Math.max(...sizes)) return t(M['ui.connect_ai.managed_larger']);
+  return pack.availability.target.label;
 }
 
 function reported(pack: ConnectAiManagedPack) {
@@ -219,10 +254,12 @@ function reported(pack: ConnectAiManagedPack) {
     ? progress
     : undefined;
 }
-function licenseHref(
-  pack: ConnectAiManagedPack,
-  notice = pack.availability.model.license.notice,
-) {
+/** Name the page a licence link opens: the licence itself, or a page about it. */
+const linkText = (href: string, license: string) =>
+  /\/licen[cs]e[^/]*$/i.test(new URL(href).pathname)
+    ? t(M['ui.connect_ai.managed_read_license'], { license })
+    : t(M['ui.connect_ai.managed_read_page']);
+function licenseHref(notice: string) {
   try {
     const url = new URL(notice);
     return url.protocol === 'https:' && !url.username && !url.password
@@ -375,13 +412,12 @@ onMount(() => {
             <Button variant="secondary" disabled={busy} onclick={refresh}>{t(M['ui.connect_ai.retry'])}</Button>
           {/if}
         {/if}
-        <p>{t(M['ui.connect_ai.managed_privacy'])}</p>
         {#if packs.length > 1}
           <RadioGroup name="{id}-model" label={t(M['ui.connect_ai.managed_models'])} value={viewedId} onvaluechange={(value) => (chosen = value)} interaction={false}>
             {#each packs as pack (targetOf(pack))}
               <div class="smrt-managed-model__pack">
-                <Radio value={targetOf(pack)} label="{pack.availability.target.label} · {size(totalBytes(pack))}" aria-describedby="{id}-fact-{targetOf(pack)}" />
-                <p id="{id}-fact-{targetOf(pack)}" class="smrt-managed-model__fact">{suitability(pack) ?? ''}</p>
+                <Radio value={targetOf(pack)} label={plainName(pack)} aria-describedby="{id}-fact-{targetOf(pack)}" />
+                <div id="{id}-fact-{targetOf(pack)}" class="smrt-managed-model__fact">{@render facts(pack)}</div>
               </div>
             {/each}
           </RadioGroup>
@@ -390,19 +426,15 @@ onMount(() => {
           {@const readiness = stateOf(viewed)}
           {@const target = targetOf(viewed)}
           {@const progress = reported(viewed)}
-          {@const href = licenseHref(viewed)}
+          {@const href = licenseHref(viewed.licenseTextUrl ?? viewed.availability.model.license.notice)}
           {@const runtime = viewed.availability.runtime}
-          {@const runtimeHref = runtime ? licenseHref(viewed, runtime.license.notice) : undefined}
+          {@const runtimeHref = runtime ? licenseHref(runtime.license.notice) : undefined}
           {@const interrupted = readiness === 'not-installed' && viewed.availability.readiness.reason === 'interrupted'}
           {@const elsewhere = packs.some((pack) => targetOf(pack) !== target && stateOf(pack) === 'installing')}
           <div class="smrt-managed-model__selected" data-target={target}>
-            <svelte:element this={`h${headingLevel + 1}`} class="smrt-managed-model__heading" bind:this={heading} tabindex="-1">{viewed.availability.target.label}</svelte:element>
-            {#if packs.length === 1}
-              <p>{size(totalBytes(viewed))}</p>
-              {#if !viewed.blockedReason && suitability(viewed)}<p>{suitability(viewed)}</p>{/if}
-            {/if}
+            <svelte:element this={`h${headingLevel + 1}`} class="smrt-managed-model__heading" bind:this={heading} tabindex="-1">{plainName(viewed)}</svelte:element>
+            {#if packs.length === 1}{@render facts(viewed)}{/if}
             {#if viewed.blockedReason && readiness !== 'installing' && readiness !== 'ready'}
-              <p role="status">{suitability(viewed)}</p>
               {#if readiness === 'insufficient-disk' || memoryBusy(viewed) || viewed.blockedReason === 'memory-unreadable'}
                 <Button variant="secondary" disabled={busy} onclick={refresh}>{t(M['ui.connect_ai.retry'])}</Button>
               {/if}
@@ -423,15 +455,16 @@ onMount(() => {
               {#if readiness === 'failed'}<p role="alert">{t(M['ui.connect_ai.managed_failed'])}</p>{/if}
               {#if interrupted}<p role="status">{t(M['ui.connect_ai.managed_interrupted'])}</p>{/if}
               {#if canAct(viewed)}
+                <p>{runtime ? t(M['ui.connect_ai.managed_contents_runtime'], { runtime: runtime.label, size: size(runtime.expectedBytes) }) : t(M['ui.connect_ai.managed_contents'])}</p>
                 <p id="{id}-terms-{target}">
                   {t(M['ui.connect_ai.managed_license'], { license: viewed.availability.model.license.id })}
-                  {#if href}<a href={href} target="_blank" rel="noopener noreferrer">{t(M['ui.connect_ai.managed_terms'])} {t(M['ui.connect_ai.new_tab'])}</a>
+                  {#if href}<a href={href} target="_blank" rel="noopener noreferrer">{linkText(href, viewed.availability.model.license.id)}<span class="smrt-managed-model__sr-only"> {t(M['ui.connect_ai.new_tab'])}</span></a>
                   {:else}{viewed.availability.model.license.notice}{/if}
                 </p>
                 {#if runtime}
                   <p id="{id}-runtime-terms-{target}">
-                    {t(M['ui.connect_ai.managed_runtime_license'], { runtime: runtime.label, size: size(runtime.expectedBytes), license: runtime.license.id })}
-                    {#if runtimeHref}<a href={runtimeHref} target="_blank" rel="noopener noreferrer">{t(M['ui.connect_ai.managed_runtime_terms'])} {t(M['ui.connect_ai.new_tab'])}</a>
+                    {t(M['ui.connect_ai.managed_runtime_license'], { runtime: runtime.label, license: runtime.license.id })}
+                    {#if runtimeHref}<a href={runtimeHref} target="_blank" rel="noopener noreferrer">{linkText(runtimeHref, runtime.license.id)}<span class="smrt-managed-model__sr-only"> {t(M['ui.connect_ai.new_tab'])}</span></a>
                     {:else}{runtime.license.notice}{/if}
                   </p>
                 {/if}
@@ -451,6 +484,12 @@ onMount(() => {
     {/if}
 {/snippet}
 
+{#snippet facts(pack: ConnectAiManagedPack)}
+  {#if plainName(pack) !== pack.availability.target.label}<p class="smrt-managed-model__exact">{pack.availability.target.label}</p>{/if}
+  {#if suitability(pack)}<p>{suitability(pack)}</p>{/if}
+  {#if space(pack)}<p>{space(pack)}</p>{/if}
+{/snippet}
+
 <style>
 @layer smrt.reset, smrt.structure, smrt.theme;
 @layer smrt.structure {
@@ -460,7 +499,7 @@ onMount(() => {
     gap: var(--smrt-spacing-2);
   }
   .smrt-managed-model__body {
-    gap: var(--smrt-spacing-3);
+    gap: var(--smrt-spacing-4);
   }
   .smrt-managed-model__body p, .smrt-managed-model__selected p, .smrt-managed-model__heading {
     margin: 0;
@@ -470,17 +509,24 @@ onMount(() => {
     gap: var(--smrt-spacing-1);
   }
   .smrt-managed-model__fact {
+    display: grid;
+    gap: var(--smrt-spacing-1);
     margin-inline-start: var(--smrt-spacing-6, 1.5rem);
   }
+  .smrt-managed-model__sr-only { position: absolute; inline-size: 0.0625rem; block-size: 0.0625rem; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   progress {
     inline-size: min(100%, 18rem);
   }
 }
 
 @layer smrt.theme {
-  .smrt-managed-model__fact {
+  .smrt-managed-model__fact,
+  .smrt-managed-model__exact {
     color: var(--smrt-color-on-surface-variant);
     font-size: var(--smrt-typography-body-small-size, 0.875rem);
+  }
+  a {
+    color: var(--smrt-color-primary);
   }
   [role='alert'] {
     color: var(--smrt-color-error);

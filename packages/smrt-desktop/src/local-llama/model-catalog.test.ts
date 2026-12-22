@@ -44,7 +44,12 @@ it('curates Qwen3.5 first, then Qwen4, and resolves packs by id', () => {
 it('pins the Qwen3.5 pack to one upstream revision and exact file digests', () => {
   const revision = 'e87f176479d0855a907a41277aca2f8ee7a09523';
   expect(QWEN35_MODEL_PACK.revision).toBe(revision);
-  expect(QWEN35_MODEL_PACK.license.id).toBe('Apache-2.0');
+  expect(QWEN35_MODEL_PACK.license).toEqual({
+    id: 'Apache-2.0',
+    notice: `https://huggingface.co/unsloth/Qwen3.5-4B-GGUF/blob/${revision}/README.md`,
+    // The pinned repository has no LICENSE; its README names this one.
+    textUrl: 'https://huggingface.co/Qwen/Qwen3.5-4B/blob/main/LICENSE',
+  });
   expect(
     QWEN35_MODEL_PACK.files.map(({ name, bytes, sha256, url }) => ({
       name,

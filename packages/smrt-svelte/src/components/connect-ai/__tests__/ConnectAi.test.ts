@@ -199,6 +199,508 @@ describe('managed model onboarding', () => {
     await expectNoA11yViolations(view.container);
   });
 
+  it('is open at once: name, one download size, licence and a gated download', async () => {
+    const managed = {
+      state: vi.fn(async () => qualified('license-required')),
+      change: vi.fn(),
+    };
+    mount(managed);
+    expect(await screen.findByText('Fixture qualified 4B')).toBeVisible();
+    expect(screen.getByText('Download: 3.4 GB.')).toBeVisible();
+    expect(
+      screen.getByText('Runs on this computer. Your data stays here.'),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: 'Download model' }),
+    ).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /Set up/ })).toBeNull();
+    expect(managed.change).not.toHaveBeenCalled();
+  });
+
+  it('requires explicit license acceptance, reports progress, and only selects after a separate verified-use action', async () => {
+    const user = userEvent.setup();
+    const info = state();
+    let current = qualified('license-required');
+    let rejectUse = true;
+    const managed = {
+      state: vi.fn(async () => current),
+      change: vi.fn(async (request: ConnectAiManagedModelAction) => {
+        if (request.action === 'download') current = qualified('installing');
+        else if (request.action === 'cancel') current = qualified('cancelled');
+        else {
+          if (rejectUse) throw new Error('private error');
+          current = { ...qualified('ready'), selected: true };
+          info.managedModelActive = true;
+        }
+        return current;
+      }),
+    };
+    const onchange = vi.fn();
+    const { api, container } = mount(managed, info, { onchange });
+    await screen.findByText('Fixture qualified 4B');
+    const download = await screen.findByRole('button', {
+      name: 'Download model',
+    });
+    expect(download).toBeDisabled();
+    expect(managed.change).not.toHaveBeenCalled();
+    // What is downloaded and the licence sit above the acknowledgement.
+    const contents = screen.getByText('This downloads the model files.');
+    const accept = screen.getByRole('checkbox', {
+      name: 'I accept the model license',
+    });
+    expect(
+      contents.compareDocumentPosition(accept) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: /Read the Fixture license license/ }),
+    ).toHaveAttribute('href', 'https://example.test/license');
+    await user.click(accept);
+    await user.click(download);
+    expect(
+      await screen.findByRole('progressbar', {
+        name: 'Model download progress',
+      }),
+    ).toHaveAttribute('value', '1000000000');
+    expect(
+      screen.getByRole('heading', {
+        name: 'A model on this computer',
+        level: 5,
+      }),
+    ).toHaveFocus();
+    expect(managed.change).toHaveBeenCalledExactlyOnceWith(
+      {
+        action: 'download',
+        targetId: 'fixture-local',
+        revision: 'fixture-r1',
+        offer: 'fixture-license-required',
+        licenseId: 'Fixture license',
+        acceptLicense: true,
+      },
+      expect.any(AbortSignal),
+    );
+    expect(
+      screen.queryByRole('button', { name: 'Use this local model' }),
+    ).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Cancel download' }));
+    expect(await screen.findByText('Download cancelled.')).toBeInTheDocument();
+    const retry = screen.getByRole('button', { name: 'Retry download' });
+    expect(retry).toBeDisabled();
+    await user.click(
+      screen.getByRole('checkbox', { name: 'I accept the model license' }),
+    );
+    await user.click(retry);
+    expect(await screen.findByRole('progressbar')).toBeInTheDocument();
+    current = qualified('ready');
+    const use = await screen.findByRole('button', {
+      name: 'Use this local model',
+    });
+    expect(
+      screen.getByText('Download verified. The model is ready to use.'),
+    ).toBeInTheDocument();
+    expect(managed.change).toHaveBeenCalledTimes(3);
+    expect(onchange).toHaveBeenLastCalledWith(info, false);
+    await user.click(use);
+    expect(await screen.findByRole('alert')).not.toHaveTextContent(
+      'private error',
+    );
+    expect(screen.queryByText('Local model connected.')).toBeNull();
+    rejectUse = false;
+    await user.click(
+      screen.getByRole('button', { name: 'Use this local model' }),
+    );
+    expect(
+      await screen.findByText('Local model connected.'),
+    ).toBeInTheDocument();
+    await waitFor(() => expect(onchange).toHaveBeenLastCalledWith(info, true));
+    expect(api.choose).not.toHaveBeenCalled();
+    await expectNoA11yViolations(container);
+  });
+
+  it('lists every model from availabilities with its size and a plain-language suitability', async () => {
+    const user = userEvent.setup();
+    const managed = {
+      state: vi.fn(async () =>
+        catalog([
+          small(),
+          pack('fixture-xl', 'Fixture xl 32B', 20_000_000_000, 'incompatible', {
+            blockedReason: 'insufficient-memory',
+            memory: {
+              requiredBytes: 48 * 1024 ** 3,
+              totalBytes: 16 * 1024 ** 3,
+            },
+            offer: undefined,
+          }),
+          pack(
+            'fixture-big',
+            'Fixture big 70B',
+            40_000_000_000,
+            'insufficient-disk',
+            {
+              blockedReason: 'insufficient-disk',
+              disk: {
+                requiredBytes: 40_000_000_000,
+                freeBytes: 12_500_000_000,
+              },
+              offer: undefined,
+            },
+          ),
+          pack(
+            'fixture-os',
+            'Fixture legacy 3B',
+            2_000_000_000,
+            'incompatible',
+            {
+              blockedReason: 'unsupported-platform',
+              offer: undefined,
+            },
+          ),
+          pack(
+            'fixture-q',
+            'Fixture pending 4B',
+            3_000_000_000,
+            'unavailable',
+            {
+              blockedReason: 'qualification-required',
+              offer: undefined,
+            },
+          ),
+          pack('fixture-u', 'Fixture odd 1B', 1_000_000_000, 'unavailable', {
+            blockedReason: 'unavailable',
+            offer: undefined,
+          }),
+        ]),
+      ),
+      change: vi.fn(),
+    };
+    const { container } = mount(managed, state());
+    const group = await screen.findByRole('group', { name: 'Models' });
+    const radios = within(group).getAllByRole('radio');
+    expect(radios.map((radio) => radio.getAttribute('value'))).toEqual([
+      'fixture-small',
+      'fixture-xl',
+      'fixture-big',
+      'fixture-os',
+      'fixture-q',
+      'fixture-u',
+    ]);
+    expect(radios[0]).toBeChecked();
+    expect(radios[0]).toHaveAccessibleDescription(
+      'Runs on this computer: needs 8 GB of memory; it has 32 GB. Download: 1.5 GB. You have 200 GB free.',
+    );
+    const sentence = (name: RegExp) =>
+      radios
+        .map((radio) =>
+          document.getElementById(radio.getAttribute('aria-describedby') ?? ''),
+        )
+        .map((facts) => `${facts?.parentElement?.textContent}`)
+        .find((text) => name.test(text));
+    expect(sentence(/Fixture xl/)).toContain(
+      'Too large for this computer: needs about 48 GB of memory; it has 16 GB.',
+    );
+    expect(sentence(/Fixture big/)).toContain(
+      'There is not enough disk space for this model.',
+    );
+    expect(sentence(/Fixture big/)).toContain('You have 12.5 GB free.');
+    expect(sentence(/Fixture legacy/)).toContain(
+      "This computer's hardware or system is not supported.",
+    );
+    expect(sentence(/Fixture pending/)).toContain(
+      'Not available on this computer yet.',
+    );
+    expect(sentence(/Fixture odd/)).toContain(
+      'Not available on this computer right now.',
+    );
+    // Only the ends of the range get a plain name.
+    expect(sentence(/Fixture odd/)).toContain('Smaller model');
+    expect(sentence(/Fixture big/)).toContain('Larger model');
+    // A blocked model offers no way to download, and says why in the panel too.
+    await user.click(radios[1]);
+    expect(
+      await screen.findByRole('heading', { name: 'Fixture xl 32B', level: 5 }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Download model' })).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(managed.change).not.toHaveBeenCalled();
+    await expectNoA11yViolations(container);
+  });
+
+  it('says how well each model fits and names the runtime the download fetches first', async () => {
+    const user = userEvent.setup();
+    const GiB = 1024 ** 3;
+    const fit = (
+      verdict: 'comfortable' | 'tight',
+      extra: Record<string, unknown> = {},
+    ) => ({
+      verdict,
+      estimatedBytes: 5 * GiB,
+      requiredBytes: 8 * GiB,
+      availableFloorBytes: 2 * GiB,
+      contextTokens: 8192,
+      totalMemoryBytes: 16 * GiB,
+      availableMemoryBytes: 10 * GiB,
+      freeDiskBytes: 200_000_000_000,
+      requiredDiskBytes: 1_500_000_000,
+      ...extra,
+    });
+    const runtime = {
+      label: 'Fixture runtime b1',
+      license: { id: 'MIT', notice: 'https://example.test/runtime-license' },
+      expectedBytes: 17_000_000,
+    };
+    const first = small('license-required', {
+      disk: { requiredBytes: 1_785_000_000, freeBytes: 200_000_000_000 },
+      licenseTextUrl: 'https://example.test/LICENSE',
+      fit: fit('comfortable', { verified: true }),
+    });
+    first.availability = { ...first.availability, runtime };
+    const managed = {
+      state: vi.fn(async () =>
+        catalog([
+          first,
+          large('license-required', {
+            fit: fit('tight', { requiredBytes: 12 * GiB }),
+          }),
+        ]),
+      ),
+      change: vi.fn(),
+    };
+    const { container } = mount(managed, state(), {});
+    const group = await screen.findByRole('group', { name: 'Models' });
+    // Both state the same facts, in the same units.
+    expect(
+      within(group).getByRole('radio', { name: 'Smaller model' }),
+    ).toHaveAccessibleDescription(
+      'Fixture small 2B Fits comfortably: needs about 8 GB of memory; this computer has 16 GB. Tested on this kind of computer. Download: 1.5 GB. Needs 1.8 GB free to unpack it; you have 200 GB.',
+    );
+    expect(
+      within(group).getByRole('radio', { name: 'Larger model' }),
+    ).toHaveAccessibleDescription(
+      'Fixture large 8B Will be tight: needs about 12 GB of memory; this computer has 16 GB. Other apps may slow down while it runs. Download: 5.2 GB. You have 200 GB free.',
+    );
+    expect(
+      screen.getByText(
+        'This downloads the model and the program that runs it, Fixture runtime b1 (17 MB). The download size includes both.',
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: /Read the Fixture license license/ }),
+    ).toHaveAttribute('href', 'https://example.test/LICENSE');
+    // A page that is not the licence itself is not called one.
+    expect(
+      screen.getByRole('link', { name: /Open the page that states/ }),
+    ).toHaveAttribute('href', 'https://example.test/runtime-license');
+    expect(
+      screen.getByRole('checkbox', {
+        name: 'I accept both licenses',
+      }),
+    ).toBeEnabled();
+    await expectNoA11yViolations(container);
+  });
+
+  it('shows the model that fits when the default one does not', async () => {
+    const managed = {
+      state: vi.fn(async () =>
+        catalog([
+          pack('fixture-xl', 'Fixture xl 32B', 20_000_000_000, 'incompatible', {
+            blockedReason: 'insufficient-memory',
+            offer: undefined,
+          }),
+          small(),
+        ]),
+      ),
+      change: vi.fn(),
+    };
+    mount(managed, state());
+    expect(
+      await screen.findByRole('heading', { name: 'Smaller model', level: 5 }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Download model' }),
+    ).toBeDisabled();
+  });
+
+  it('says plainly that nothing here can run when no model can ever fit', async () => {
+    const managed = {
+      state: vi.fn(async () =>
+        catalog([
+          pack('fixture-xl', 'Fixture xl 32B', 20_000_000_000, 'incompatible', {
+            blockedReason: 'insufficient-memory',
+            offer: undefined,
+          }),
+        ]),
+      ),
+      change: vi.fn(),
+    };
+    mount(managed, state());
+    expect(
+      await screen.findByText(
+        'No local model can run on this computer right now.',
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  it('names a missing runtime instead of saying no model fits', async () => {
+    const managed = {
+      state: vi.fn(async () =>
+        catalog([
+          pack(
+            'fixture-small',
+            'Fixture small 2B',
+            1_500_000_000,
+            'unavailable',
+            {
+              blockedReason: 'runtime-unavailable',
+              reason: 'runtime-unavailable',
+              offer: undefined,
+            },
+          ),
+          pack('fixture-xl', 'Fixture xl 32B', 20_000_000_000, 'incompatible', {
+            blockedReason: 'insufficient-memory',
+            offer: undefined,
+          }),
+        ]),
+      ),
+      change: vi.fn(),
+    };
+    mount(managed, state());
+    expect(
+      await screen.findByText(
+        'The software that runs the model is missing or could not be verified.',
+      ),
+    ).toBeVisible();
+    expect(
+      screen.queryByText('No model fits this computer right now.'),
+    ).toBeNull();
+  });
+
+  it('says when free memory could not be checked, not that memory is short', async () => {
+    const managed = {
+      state: vi.fn(async () =>
+        catalog([
+          small('unavailable', {
+            blockedReason: 'memory-unreadable',
+            reason: 'memory-unreadable',
+            offer: undefined,
+          }),
+        ]),
+      ),
+      change: vi.fn(),
+    };
+    mount(managed, state());
+    expect(
+      await screen.findByText(
+        "Could not check this computer's free memory. Check again in a moment.",
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/Close some apps/)).toBeNull();
+  });
+
+  it('calls a momentary memory shortage what it is and lets the owner check again', async () => {
+    const user = userEvent.setup();
+    let current = catalog([
+      small('unavailable', {
+        blockedReason: 'insufficient-memory',
+        reason: 'insufficient-memory',
+        offer: undefined,
+      }),
+    ]);
+    const managed = { state: vi.fn(async () => current), change: vi.fn() };
+    const { container } = mount(managed, state());
+    const busy =
+      'Not enough free memory right now. Close some apps, then check again.';
+    expect(await screen.findByText(busy)).toBeVisible();
+    expect(screen.queryByText(/this computer has/)).toBeNull();
+    expect(
+      await screen.findByRole('heading', {
+        name: 'A model on this computer',
+        level: 5,
+      }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Download model' })).toBeNull();
+    current = catalog([small()]);
+    const calls = managed.state.mock.calls.length;
+    await user.click(screen.getByRole('button', { name: 'Check again' }));
+    await vi.waitFor(() =>
+      expect(managed.state.mock.calls.length).toBeGreaterThan(calls),
+    );
+    expect(
+      await screen.findByRole('button', { name: 'Download model' }),
+    ).toBeInTheDocument();
+    await expectNoA11yViolations(container);
+  });
+
+  it('gates the download on the licence of the model being viewed, per model', async () => {
+    const user = userEvent.setup();
+    let current = catalog([small(), large()]);
+    const managed = {
+      state: vi.fn(async () => current),
+      change: vi.fn(async (request: ConnectAiManagedModelAction) => {
+        current = catalog([small(), large('installing')]);
+        return current;
+      }),
+    };
+    mount(managed, state());
+    await user.click(
+      await screen.findByRole('checkbox', {
+        name: 'I accept the model license',
+      }),
+    );
+    expect(
+      screen.getByRole('button', { name: 'Download model' }),
+    ).toBeEnabled();
+    // The other model is a different offer and a different licence decision.
+    await user.click(screen.getByRole('radio', { name: 'Larger model' }));
+    expect(
+      screen.getByRole('checkbox', { name: 'I accept the model license' }),
+    ).not.toBeChecked();
+    expect(
+      screen.getByRole('button', { name: 'Download model' }),
+    ).toBeDisabled();
+    await user.click(
+      screen.getByRole('checkbox', { name: 'I accept the model license' }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Download model' }));
+    expect(managed.change).toHaveBeenCalledExactlyOnceWith(
+      {
+        action: 'download',
+        targetId: 'fixture-large',
+        revision: 'fixture-r1',
+        offer: 'fixture-large-license-required',
+        licenseId: 'Fixture license',
+        acceptLicense: true,
+      },
+      expect.any(AbortSignal),
+    );
+  });
+
+  it('allows one download at a time: other models wait while one transfers', async () => {
+    const user = userEvent.setup();
+    const managed = {
+      state: vi.fn(async () => catalog([small(), large('installing')])),
+      change: vi.fn(),
+    };
+    mount(managed, state());
+    expect(
+      await screen.findByRole('progressbar', {
+        name: 'Model download progress',
+      }),
+    ).toBeVisible();
+    await user.click(screen.getByRole('radio', { name: 'Smaller model' }));
+    await user.click(
+      screen.getByRole('checkbox', { name: 'I accept the model license' }),
+    );
+    expect(
+      screen.getByRole('button', { name: 'Download model' }),
+    ).toBeDisabled();
+    expect(
+      screen.getByText(
+        'Another model is downloading. Wait for it to finish or cancel it first.',
+      ),
+    ).toBeVisible();
+  });
+
   it.each([
     [
       'runtime',

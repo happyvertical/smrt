@@ -53,6 +53,7 @@ export const QWEN4_MODEL_PACK = deepFreeze({
   license: {
     id: 'Apache-2.0',
     notice: `${repository}/blob/${modelRevision}/README.md`,
+    textUrl: `${repository}/blob/${modelRevision}/LICENSE`,
   },
   requirements: {
     backend: 'llama.cpp-metal',
@@ -72,8 +73,7 @@ export const LLAMA_DARWIN_ARM64_RELEASE = deepFreeze({
   bytes: 17_088_263,
   sha256: '72cba52eea8609a22963531291d621fe136d505eeef8309a544bad8703255a2d',
   executable: 'llama-server',
-  // The repository recorded no licence for the runtime before this pin; MIT
-  // per the LICENSE file at the pinned source commit (not re-checked offline).
+  // MIT, confirmed from the LICENSE file at tag b13016.
   label: 'llama.cpp b13016',
   license: {
     id: 'MIT',
@@ -140,6 +140,8 @@ export const QWEN35_MODEL_PACK = deepFreeze({
   license: {
     id: 'Apache-2.0',
     notice: `${lightRepository}/blob/${lightRevision}/README.md`,
+    // The pinned repository has no LICENSE file; its README names this one.
+    textUrl: `${modelOrigin}/Qwen/Qwen3.5-4B/blob/main/LICENSE`,
   },
   requirements: {
     backend: 'llama.cpp',
