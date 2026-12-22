@@ -25,7 +25,7 @@ import { goto, invalidateAll } from '$app/navigation';
 import { page } from '$app/state';
 import ApiKeyForm from '../../lib/components/ApiKeyForm.svelte';
 import LanguageSwitcher from '#lib/i18n/LanguageSwitcher.svelte';
-import { untrack } from 'svelte';
+import { onMount, tick, untrack } from 'svelte';
 import type { PageProps } from './$types';
 
 let { data }: PageProps = $props();
@@ -43,11 +43,22 @@ function reportConnection(info: ConnectAiState, ready: boolean) {
   if (connection !== undefined && connection !== next) void invalidateAll();
   connection = next;
 }
+// "/settings#connect-ai" opens at Connect AI. Its choices load after the page
+// has scrolled, so keep room for it to stay at the top.
+let connectAi = $state<HTMLElement>();
+let aimed = $state(false);
+async function aim() {
+  aimed = location.hash === '#connect-ai';
+  await tick();
+  if (aimed) connectAi?.scrollIntoView();
+}
+onMount(aim);
 let busy = $state(false);
 let saveFailed = $state(false);
 const transport = createAssistantHttpTransport({ endpoint: '/api/assistant' });
 </script>
 
+<svelte:window onhashchange={aim} />
 <svelte:head>
   <title>{shellT(ShellM["template_sveltekit.page.settings_my_app"], { application: appTitle(data, shellT(ShellM["template_sveltekit.layout.my_app"])) })}</title>
 </svelte:head>
@@ -63,7 +74,7 @@ const transport = createAssistantHttpTransport({ endpoint: '/api/assistant' });
   {#if data.canImportWorkbook}<Button href="/workbook">{t(M['cookbook.workbook.title'])}</Button>{/if}
   <OwnerApprovalsSettings approvals={data.approvals} {transport} ondecided={invalidateAll} onsettled={invalidateAll} />
   <Button href="/onboarding?restart=1">{t(M['cookbook.settings.template'])}</Button>
-  <div id="connect-ai"><ConnectAi {client} variant="settings" apiKeyHref="/settings/inference" {apiKeyForm} bind:screen={ai.screen} onchange={reportConnection} /></div>
+  <div id="connect-ai" bind:this={connectAi} style:min-block-size={aimed ? '100dvh' : undefined}><ConnectAi {client} variant="settings" apiKeyHref="/settings/inference" {apiKeyForm} bind:screen={ai.screen} onchange={reportConnection} /></div>
   <Toggle label={shellT(ShellM["template_sveltekit.page.prebuilt_components"])} checked={data.prebuilt.enabled} disabled={busy} onchange={async enabled => {
     busy = true;
     saveFailed = false;
