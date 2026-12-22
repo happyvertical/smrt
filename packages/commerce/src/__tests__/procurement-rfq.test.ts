@@ -7,6 +7,7 @@ import {
   proveProcurementRfqConcurrentRetries,
   proveProcurementRfqRecipientRaces,
   proveProcurementRfqResponseRevisions,
+  proveProcurementRfqSupplierAppendix,
 } from './helpers/procurement-rfq-suite.js';
 
 describe('procurement RFQ on SQLite', () => {
@@ -26,6 +27,10 @@ describe('procurement RFQ on SQLite', () => {
     [
       'recipient lifecycle, legacy response history and tax recoverability',
       proveProcurementRfqResponseRevisions,
+    ],
+    [
+      'supplemental supplier pricing remains separate from the sealed award',
+      proveProcurementRfqSupplierAppendix,
     ],
     [
       'terminal supplier mutations serialize with revisions and awards',

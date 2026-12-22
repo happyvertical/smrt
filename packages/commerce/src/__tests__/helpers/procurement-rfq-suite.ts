@@ -643,6 +643,227 @@ function present<T>(value: T | null | undefined): T {
 }
 
 /** Recipient state, pre-ledger migration, revision history and tax drift recovery. */
+export async function proveProcurementRfqSupplierAppendix(
+  db: DatabaseInterface,
+) {
+  const { tenantId, foreignTenant, asBuyer, addVendor, asSupplier } =
+    await context(db);
+  const vendorId = await addVendor('Appendix supplier');
+  const otherVendorId = await addVendor('Other supplier');
+  const rfq = await asBuyer(() =>
+    createProcurementRfq({ db, requestId: 'draft', draft }),
+  );
+  const issued = await asBuyer(() =>
+    issueProcurementRfq({
+      db,
+      rfqId: rfq.id,
+      expectedRevision: 1,
+      requestId: 'issue',
+      vendorIds: [vendorId, otherVendorId],
+    }),
+  );
+  const invitationId = present(
+    issued.invitations.find((item) => item.vendorId === vendorId),
+  ).id;
+  const scope = {
+    tenantId,
+    vendorId,
+    invitationId,
+    subject: 'supplier-reviewer',
+    action: 'submit',
+  } as const;
+  const read = { ...scope, action: 'read' } as const;
+  const get = (readScope: ProcurementRfqSupplierScope = read) =>
+    asSupplier(readScope, () =>
+      getProcurementRfqInvitation({ db, scope: readScope }),
+    );
+  const zero = {
+    lineId: 'cover',
+    description: 'Protect floor',
+    quantity: '1',
+    unit: 'job',
+    netMinor: 0,
+    taxMinor: 0,
+    grossMinor: 0,
+  };
+  const disposal = {
+    lineId: 'disposal',
+    description: 'Dispose of removed material',
+    quantity: '2.00',
+    unit: 'bag',
+    netMinor: 400,
+    taxMinor: 52,
+    grossMinor: 452,
+  };
+  const response = { ...quote, supplementalLines: [disposal, zero] };
+  const submit = (
+    input: SubmitProcurementRfqResponseInput['response'] = response,
+  ) =>
+    asSupplier(scope, () =>
+      submitProcurementRfqResponse({
+        db,
+        scope,
+        requestId: 'first',
+        response: input,
+      }),
+    );
+  expect(await get()).not.toHaveProperty('supplierAppendix');
+  await expect(
+    asSupplier(read, () =>
+      submitProcurementRfqResponse({
+        db,
+        scope: read,
+        requestId: 'first',
+        response,
+      }),
+    ),
+  ).rejects.toMatchObject({ code: 'FORBIDDEN' });
+
+  for (const supplementalLines of [
+    [{ ...disposal, lineId: 'panels' }],
+    [disposal, disposal],
+    new Array<typeof disposal>(1),
+    [{ ...disposal, grossMinor: 451 }],
+    [{ ...disposal, taxMinor: -1 }],
+    [{ ...disposal, netMinor: 1.2 }],
+    [
+      {
+        ...zero,
+        netMinor: Number.MAX_SAFE_INTEGER,
+        grossMinor: Number.MAX_SAFE_INTEGER,
+      },
+      disposal,
+    ],
+    Array.from({ length: 101 }, (_, i) => ({
+      ...disposal,
+      lineId: `extra-${i}`,
+    })),
+  ]) {
+    await expect(submit({ ...quote, supplementalLines })).rejects.toMatchObject(
+      { code: 'INVALID_INPUT' },
+    );
+  }
+
+  const spoofed = { ...disposal, subject: 'spoofed-author' };
+  const first = await submit({
+    ...response,
+    supplementalLines: [spoofed, zero],
+  });
+  expect(first.responseRevision).toBe(1);
+  const original = {
+    subject: scope.subject,
+    submittedAt: expect.any(String),
+    currency: 'CAD',
+    lines: [{ ...disposal, quantity: '2' }, zero],
+  };
+  expect((await get()).supplierAppendix).toEqual(original);
+  expect(
+    await submit({
+      ...response,
+      supplementalLines: [{ ...disposal, quantity: '2' }, zero],
+    }),
+  ).toEqual(first);
+  await expect(submit()).resolves.toEqual(first);
+  await expect(submit(quote)).rejects.toMatchObject({ code: 'CONFLICT' });
+  await expect(
+    submit({ ...response, supplementalLines: [zero, disposal] }),
+  ).rejects.toMatchObject({ code: 'CONFLICT' });
+  await expect(get({ ...read, vendorId: otherVendorId })).rejects.toMatchObject(
+    { code: 'NOT_FOUND' },
+  );
+  await expect(get({ ...read, tenantId: foreignTenant })).rejects.toMatchObject(
+    { code: 'NOT_FOUND' },
+  );
+  await expect(
+    get({ ...read, expiresAt: '2000-01-01T00:00:00.000Z' }),
+  ).rejects.toMatchObject({ code: 'NOT_FOUND' });
+
+  const clear = (
+    clearResponse: SubmitProcurementRfqResponseInput['response'],
+  ) =>
+    asSupplier(scope, () =>
+      reviseProcurementRfqResponse({
+        db,
+        scope,
+        requestId: 'clear',
+        expectedResponseRevision: 1,
+        response: clearResponse,
+      }),
+    );
+  const cleared = await clear({ ...quote, supplementalLines: [] });
+  expect(cleared.responseRevision).toBe(2);
+  expect(await clear(quote)).toEqual(cleared);
+  expect(await get()).not.toHaveProperty('supplierAppendix');
+
+  const replacement = { ...disposal, description: 'Revised disposal scope' };
+  const revise = (supplementalLines = [replacement]) =>
+    asSupplier(scope, () =>
+      reviseProcurementRfqResponse({
+        db,
+        scope,
+        requestId: 'revision',
+        expectedResponseRevision: 2,
+        response: { ...quote, supplementalLines },
+      }),
+    );
+  const third = await revise();
+  expect(third.responseRevision).toBe(3);
+  expect(await revise()).toEqual(third);
+  await expect(
+    revise([{ ...replacement, description: 'Other work' }]),
+  ).rejects.toMatchObject({ code: 'CONFLICT' });
+  expect(await submit()).toEqual(first);
+
+  const latest = { ...original, lines: [{ ...replacement, quantity: '2' }] };
+  expect((await get()).supplierAppendix).toEqual(latest);
+  const comparison = await asBuyer(() =>
+    compareProcurementRfq({ db, rfqId: rfq.id }),
+  );
+  const supplier = present(
+    comparison.suppliers.find((item) => item.invitation.id === invitationId),
+  );
+  expect(supplier.invitation.supplierAppendix).toEqual(latest);
+  expect(supplier.cells.map(({ lineId }) => lineId)).toEqual([
+    'panels',
+    'delivery',
+  ]);
+  expect(supplier.response).toMatchObject({
+    netMinor: 1000,
+    taxMinor: 53,
+    grossMinor: 1053,
+  });
+  expect(supplier.awardable).toBe(true);
+
+  const awarded = await asBuyer(() =>
+    awardProcurementRfq({
+      db,
+      rfqId: rfq.id,
+      expectedRevision: 1,
+      responseId: third.responseId,
+      expectedResponseRevision: 3,
+      requestId: 'award',
+    }),
+  );
+  const order = await asBuyer(async () =>
+    present(
+      await (await ContractCollection.create({ db })).get({
+        id: awarded.purchaseOrderId,
+      }),
+    ),
+  );
+  expect(awarded.lines.map(({ lineId }) => lineId)).toEqual([
+    'panels',
+    'delivery',
+  ]);
+  expect(getReceivedPurchaseMoney(order)?.facts).toEqual(quote.facts);
+
+  await asBuyer(() =>
+    revokeProcurementRfqInvitation({ db, invitationId, expectedRevision: 1 }),
+  );
+  await expect(get()).rejects.toMatchObject({ code: 'NOT_FOUND' });
+  await expect(submit()).rejects.toMatchObject({ code: 'NOT_FOUND' });
+}
+
 export async function proveProcurementRfqResponseRevisions(
   db: DatabaseInterface,
 ) {
@@ -776,6 +997,7 @@ export async function proveProcurementRfqResponseRevisions(
     submitProcurementRfqResponse(origin),
   );
   expect(first.responseRevision).toBe(1);
+  expect(await get()).not.toHaveProperty('supplierAppendix');
   // Simulate the predecessor persistence shape: invitation points directly to
   // its original sealed quote; no history row or revision counter existed.
   await db.query(

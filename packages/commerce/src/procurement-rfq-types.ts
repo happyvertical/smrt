@@ -1,5 +1,8 @@
 import type { DatabaseInterface } from '@happyvertical/smrt-core/migrations';
-import type { ReceivedPurchaseMoneyFacts } from './received-purchase-money.js';
+import type {
+  ReceivedPurchaseMoneyFacts,
+  ReceivedPurchaseMoneyLine,
+} from './received-purchase-money.js';
 
 /** Permission granted by the host to a buyer for its already-authorized procurement scope. */
 export const PROCUREMENT_RFQ_MANAGE = 'commerce.procurement.manage';
@@ -50,6 +53,23 @@ export interface ProcurementRfqDraft {
   lines: readonly ProcurementRfqLine[];
 }
 
+/** Supplier-originated optional work, separate from solicitation line offers. */
+export interface ProcurementRfqSupplementalLine
+  extends ProcurementRfqLineTerms,
+    Pick<
+      ReceivedPurchaseMoneyLine,
+      'description' | 'netMinor' | 'taxMinor' | 'grossMinor'
+    > {}
+
+/** Immutable optional pricing retained with the currently visible response revision. */
+export interface ProcurementRfqSupplierAppendix {
+  /** Subject supplied by the server-authorized supplier principal. */
+  subject: string;
+  submittedAt: string;
+  currency: string;
+  lines: readonly ProcurementRfqSupplementalLine[];
+}
+
 export type ProcurementRfqStatus = 'draft' | 'issued' | 'awarded';
 export type ProcurementRfqInvitationStatus =
   | 'pending'
@@ -69,6 +89,7 @@ export interface ProcurementRfqInvitation {
   viewedAt: string | null;
   declinedAt: string | null;
   declineReason: string | null;
+  supplierAppendix?: ProcurementRfqSupplierAppendix;
 }
 
 export interface ProcurementRfq {
@@ -163,6 +184,7 @@ export interface ProcurementRfqSupplierInvitation {
   declinedAt: string | null;
   declineReason: string | null;
   expiresAt: string | null;
+  supplierAppendix?: ProcurementRfqSupplierAppendix;
 }
 
 export interface SubmitProcurementRfqResponseInput
@@ -173,6 +195,8 @@ export interface SubmitProcurementRfqResponseInput
     facts: ReceivedPurchaseMoneyFacts;
     /** Complete quote lines refer to solicitation line IDs via their sourceKey. */
     lineTerms: readonly ProcurementRfqLineTerms[];
+    /** Optional work in facts.currency that will not enter requested-line money or award. */
+    supplementalLines?: readonly ProcurementRfqSupplementalLine[];
   };
 }
 

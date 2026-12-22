@@ -10,6 +10,7 @@ import {
   proveProcurementRfqConcurrentRetries,
   proveProcurementRfqRecipientRaces,
   proveProcurementRfqResponseRevisions,
+  proveProcurementRfqSupplierAppendix,
 } from './helpers/procurement-rfq-suite.js';
 
 const describePostgres = isPostgresAvailable() ? describe : describe.skip;
@@ -41,6 +42,7 @@ describePostgres('procurement RFQ on PostgreSQL', () => {
       await proveProcurementRfqCallerRollback(database.baseDb);
       await proveProcurementRfqConcurrentRetries(database.baseDb);
       await proveProcurementRfqResponseRevisions(database.baseDb);
+      await proveProcurementRfqSupplierAppendix(database.baseDb);
       await proveProcurementRfqRecipientRaces(database.baseDb);
     } finally {
       disableTenancy();

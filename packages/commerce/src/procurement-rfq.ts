@@ -308,6 +308,9 @@ function supplierView({
     viewedAt: view.viewedAt,
     declinedAt: view.declinedAt,
     declineReason: view.declineReason,
+    ...(view.supplierAppendix
+      ? { supplierAppendix: view.supplierAppendix }
+      : {}),
   };
 }
 
@@ -411,10 +414,11 @@ async function sealResponse(
     );
     const id = recordId(invitation);
     const tenantId = principal.tenantId;
-    const { evidenceRef, facts, lineTerms } = normalizeResponse(
-      input.response,
-      draft,
-    );
+    const { evidenceRef, facts, lineTerms, supplementalLines } =
+      normalizeResponse(input.response, draft);
+    const supplierAppendix = supplementalLines.length
+      ? { currency: facts.currency, lines: supplementalLines }
+      : undefined;
     const revisions = await ProcurementRfqResponseRevisionCollection.create({
       db,
     });
@@ -439,7 +443,8 @@ async function sealResponse(
         replay.submission.requestId !== requestId ||
         replay.money.evidenceRef !== evidenceRef ||
         !same(replay.money.facts, facts) ||
-        !same(replay.submission.lineTerms, lineTerms)
+        !same(replay.submission.lineTerms, lineTerms) ||
+        !same(replay.submission.supplierAppendix, supplierAppendix)
       )
         conflict('Response request identity already used');
       return receipt(id, recordId(replay.quote), responseRevision);
@@ -488,6 +493,7 @@ async function sealResponse(
       subject: principal.subject,
       submittedAt: new Date().toISOString(),
       lineTerms,
+      ...(supplierAppendix ? { supplierAppendix } : {}),
     };
     const submissionJson = JSON.stringify(submission);
     await revisions.insert({
