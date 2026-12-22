@@ -17,23 +17,6 @@
   ],
   "accepted": [
     {
-      "ghsa": "GHSA-w5hq-g745-h8pq",
-      "package": "uuid",
-      "severity": "moderate",
-      "presentVersions": [
-        "8.3.2",
-        "9.0.1"
-      ],
-      "firstPatchedVersion": "11.1.1",
-      "reachability": "prod",
-      "introducedVia": "Runtime parents bull@4.16.5 -> uuid@8.3.2; gaxios@6.7.1 and googleapis-common@7.2.0 -> uuid@9.0.1 (rechecked 2026-11-23: bull latest is still 4.16.5 requiring uuid ^8.3.0).",
-      "exploitability": "Only v3/v5/v6 with caller-provided undersized output buffers or large offsets are affected. All installed vulnerable parent calls are zero-argument v4(): bull queue/timer-manager, gaxios request IDs, and googleapis-common multipart boundaries. No affected function or caller buffer/offset is constructed on these edges. Advisory: https://github.com/uuidjs/uuid/security/advisories/GHSA-w5hq-g745-h8pq",
-      "decision": "Retain non-suppressed acceptance for verified v4-only usage instead of crossing several owning packages' declared major ranges without validating their contracts. Patched uuid 11.1.1 does support named v4 through CommonJS; an override is plausible, not inherently incompatible. Bull latest still requires ^8.3.0, so newer Google packages alone do not clear the graph. Recheck in 30 days (renewed 2026-11-23; no owner release clears the graph).",
-      "remediation": "Prefer owner dependency updates, then adopt them here; otherwise validate a targeted uuid >=11.1.1 override across all three parents. Modern gaxios 8/google-auth-library 11 remove their uuid edges but cross additional parent majors. Metadata: https://registry.npmjs.org/uuid/11.1.1 and https://registry.npmjs.org/bull/latest . Reassess by 2026-12-23.",
-      "suppressed": false,
-      "recheckBy": "2026-12-23"
-    },
-    {
       "ghsa": "GHSA-fc5q-39xc-vjpf",
       "package": "picomatch",
       "severity": "high",

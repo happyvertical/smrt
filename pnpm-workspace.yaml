@@ -177,6 +177,9 @@ overrides:
   # GHSA-p7fg-763f-g4gf: @happyvertical/ai pins @anthropic-ai/sdk 0.90.0; 0.91.1
   # only adds memory-store beta resources and the memory-tool file-mode fix.
   '@anthropic-ai/sdk@>=0.79.0 <0.91.1': 0.91.1
+  # GHSA-w5hq-g745-h8pq: bull, gaxios 6 and googleapis-common 7 call only v4()
+  # through require('uuid'), which 11.x still publishes for CommonJS.
+  'uuid@<11.1.1': 11.1.1
 
 auditConfig:
   # Every entry here suppresses an advisory for the WHOLE tree, including future
