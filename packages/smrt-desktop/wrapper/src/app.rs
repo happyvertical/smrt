@@ -802,8 +802,24 @@ fn build_local_window(
     *locked(&app.state::<crate::document_ui::Documents>().action_key) = action_key.clone();
     let popup_app = app.handle().clone();
     let nav_app = app.handle().clone();
-    let main = tauri::WebviewWindowBuilder::from_config(app, &main_config)?.on_page_load(
-        |window, _payload| {
+    let page = Arc::new(Mutex::new(None::<Url>));
+    let loaded_page = page.clone();
+    let permission_app = app.handle().clone();
+    let main = tauri::WebviewWindowBuilder::from_config(app, &main_config)?
+        .on_permission_request(move |_, kind| {
+            crate::permissions::respond(
+                kind,
+                locked(&page).as_ref(),
+                locked(
+                    &permission_app
+                        .state::<crate::document_ui::Documents>()
+                        .origin,
+                )
+                .as_ref(),
+            )
+        })
+        .on_page_load(move |window, _payload| {
+            *locked(&loaded_page) = Some(_payload.url().clone());
             #[cfg(target_os = "macos")]
             TransactionPrint::update(window.app_handle(), |preview| match _payload.event() {
                 // On WKWebView, Started is emitted at navigation commit.
@@ -811,8 +827,7 @@ fn build_local_window(
                 PageLoadEvent::Finished => preview.finished(_payload.url()),
             });
             crate::appearance::schedule_refresh(window.app_handle());
-        },
-    );
+        });
     let main = if documents_enabled {
         main.initialization_script(
             crate::document_ui::ANCHOR_SCRIPT
@@ -907,6 +922,8 @@ fn setup(
             .devtools(false)
             .on_navigation(move |url| origin.permits(url))
             .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
+            // A hosted page is not the companion: no microphone or camera.
+            .on_permission_request(|_, kind| crate::permissions::respond(kind, None, None))
             .build()?;
         logger.info(&log_line);
         show_product_window(&handle);

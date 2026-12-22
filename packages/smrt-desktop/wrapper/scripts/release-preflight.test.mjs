@@ -864,6 +864,54 @@ const NODE_PIN_PROVENANCE_DATA: NodePinProvenanceTable = {
     return path;
   };
 
+  const macosApp = (infoPlist) => {
+    const dir = mkdtempSync(join(tmpdir(), 'macos-app-'));
+    dirs.push(dir);
+    mkdirSync(join(dir, 'Contents'));
+    if (infoPlist !== undefined) {
+      writeFileSync(join(dir, 'Contents', 'Info.plist'), infoPlist);
+    }
+    return dir;
+  };
+
+  it('writes the microphone entitlement for an app that says why it asks', () => {
+    const app = macosApp(
+      readFileSync(join(here, '..', 'src', 'macos', 'Info.plist'), 'utf8'),
+    );
+    const file = join(app, 'app.entitlements');
+    const { code } = run([
+      '--macos-app',
+      app,
+      '--write-entitlements',
+      file,
+    ]);
+    assert.equal(code, 0);
+    const keys = readFileSync(file, 'utf8').match(/<key>[^<]*<\/key>/g);
+    assert.deepEqual(keys, [
+      '<key>com.apple.security.device.audio-input</key>',
+    ]);
+  });
+
+  it('writes no entitlement for an app that does not, or that asks for more', () => {
+    const usage = (key, text) => `<key>${key}</key>\n\t<string>${text}</string>`;
+    for (const plist of [
+      undefined,
+      '<dict/>',
+      usage('NSMicrophoneUsageDescription', ' '),
+      usage('NSMicrophoneUsageDescription', 'To listen.') +
+        usage('NSCameraUsageDescription', 'To look.'),
+    ]) {
+      const app = macosApp(plist);
+      const file = join(app, 'app.entitlements');
+      assert.equal(
+        run(['--macos-app', app, '--write-entitlements', file]).code,
+        1,
+      );
+      assert.equal(existsSync(file), false);
+    }
+    assert.equal(run(['--write-entitlements', 'x']).code, 2);
+  });
+
   it('needs the committed pin table with a bundle', () => {
     assert.equal(run(['--bundle', 'x', '--target', TARGET]).code, 2);
     assert.equal(run(['--stage', 'x']).code, 2);

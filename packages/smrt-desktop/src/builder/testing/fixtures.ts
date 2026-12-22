@@ -194,6 +194,10 @@ export function createFixture(
   fs.put(`${pkg}/wrapper/icons/icon.png`, 'x');
   fs.put(`${pkg}/wrapper/src/main.rs`, 'fn main() {}');
   fs.put(
+    `${pkg}/wrapper/src/macos/Info.plist`,
+    '<key>NSMicrophoneUsageDescription</key><string>This app listens.</string>',
+  );
+  fs.put(
     `${pkg}/wrapper/native/apple-foundation-models.swift`,
     'import FoundationModels',
   );

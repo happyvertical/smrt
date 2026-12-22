@@ -18,6 +18,7 @@ mod app;
 mod appearance;
 mod cloud;
 mod document_ui;
+mod permissions;
 #[cfg(target_os = "macos")]
 mod updater;
 

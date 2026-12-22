@@ -33,6 +33,9 @@ mod log;
 #[path = "../../src/manifest.rs"]
 mod manifest;
 #[cfg(target_os = "macos")]
+#[path = "../../src/permissions.rs"]
+mod permissions;
+#[cfg(target_os = "macos")]
 #[path = "../../src/port.rs"]
 mod port;
 #[cfg(target_os = "macos")]

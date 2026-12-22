@@ -23,6 +23,10 @@
 //                             (built from an allowlist, never copied)
 //   --stage <dir>             with --bundle: copy exactly the verified files
 //                             into <dir>/binaries and <dir>/resources
+//   --macos-app <app>         an unsigned macOS .app says why it asks for the
+//                             microphone, and asks for no other device
+//   --write-entitlements <f>  with --macos-app: write the entitlements the app
+//                             (not the Node sidecar) is signed with
 //
 // Node built-ins only. Exit 0 = every check passed, 1 = at least one failed,
 // 2 = usage error.
@@ -110,6 +114,45 @@ export function checkUpdaterPubkey(config) {
     return bad;
   }
   return [];
+}
+
+/**
+ * The hardened runtime blocks the microphone without this entitlement. Written
+ * from here, never taken from the unsigned build, like the config overlay.
+ */
+export const MACOS_ENTITLEMENTS = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.device.audio-input</key>
+  <true/>
+</dict>
+</plist>
+`;
+
+/**
+ * macOS ends an app that opens the microphone without a usage text. Any other
+ * usage text means the build asks for something the wrapper never does.
+ */
+export function checkMacosUsage(infoPlist) {
+  const usage = [
+    ...infoPlist.matchAll(
+      /<key>(\w+UsageDescription)<\/key>\s*<string>([^<]*)<\/string>/g,
+    ),
+  ];
+  const problems = [];
+  if (
+    !usage.some(
+      ([, key, text]) =>
+        key === 'NSMicrophoneUsageDescription' && text.trim() !== '',
+    )
+  ) {
+    problems.push('the app does not say why it uses the microphone');
+  }
+  if (usage.some(([, key]) => key !== 'NSMicrophoneUsageDescription')) {
+    problems.push('the app asks for a device other than the microphone');
+  }
+  return problems;
 }
 
 function safeRelativePath(value) {
@@ -635,6 +678,12 @@ function parseArgs(argv) {
       case '--stage':
         options.stage = value();
         break;
+      case '--macos-app':
+        options.macosApp = value();
+        break;
+      case '--write-entitlements':
+        options.writeEntitlements = value();
+        break;
       default:
         throw new Error(`unknown option ${arg}`);
     }
@@ -657,7 +706,8 @@ export function main(argv, env, io = {}) {
       options.secrets ||
       options.config ||
       options.productDir !== undefined ||
-      options.bundle
+      options.bundle ||
+      options.macosApp
     )
   ) {
     out('release preflight: usage error: no check selected\n');
@@ -672,6 +722,12 @@ export function main(argv, env, io = {}) {
   if ((options.writeOverlay || options.stage) && !options.bundle) {
     out(
       'release preflight: usage error: --write-overlay and --stage need --bundle\n',
+    );
+    return 2;
+  }
+  if (options.writeEntitlements && !options.macosApp) {
+    out(
+      'release preflight: usage error: --write-entitlements needs --macos-app\n',
     );
     return 2;
   }
@@ -707,6 +763,17 @@ export function main(argv, env, io = {}) {
     overlay = result.overlay;
     verified = result.verified;
   }
+  if (options.macosApp) {
+    try {
+      problems.push(
+        ...checkMacosUsage(
+          readFileSync(join(options.macosApp, 'Contents', 'Info.plist'), 'utf8'),
+        ),
+      );
+    } catch {
+      problems.push('the macOS app has no readable Info.plist');
+    }
+  }
 
   if (problems.length > 0) {
     out('release preflight FAILED: the signed release path was not started.\n');
@@ -721,6 +788,9 @@ export function main(argv, env, io = {}) {
       options.writeOverlay,
       `${JSON.stringify(overlay, null, 2)}\n`,
     );
+  }
+  if (options.writeEntitlements) {
+    writeFileSync(options.writeEntitlements, MACOS_ENTITLEMENTS);
   }
   if (options.stage) {
     try {
