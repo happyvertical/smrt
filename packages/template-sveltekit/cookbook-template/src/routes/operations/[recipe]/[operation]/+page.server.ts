@@ -109,7 +109,7 @@ export const actions: Actions = {
     });
     const parsed = parseOperationForm(result, view, formData);
     const operationId = String(parsed.input.operationId ?? randomUUID());
-    if (parsed.invalidField) return fail(400, { values: parsed.values, selected, operationId, message: `Check ${parsed.invalidField}.` });
+    if (parsed.invalidField) return fail(400, { values: parsed.values, selected, operationId, message: `Check ${parsed.invalidField}.`, insufficientStock: false });
     try {
       await surface.invoke(view.recipeId, view.operation, event.locals, parsed.input);
       return { success: view.success };

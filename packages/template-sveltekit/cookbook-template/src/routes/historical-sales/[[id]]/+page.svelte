@@ -40,19 +40,6 @@ const lineColumns = $derived<DataTableColumn<Line>[]>([
 ]);
 </script>
 
-{#snippet saleCell({ row, column }: { row: Sale; column: DataTableColumn<Sale> })}
-  {#if column.id === 'soldOn'}
-    <a class="record-link" href={saleHref(row.id)} onclick={(event) => event.stopPropagation()} aria-label={t(M['cookbook.history.open_date'], { date: day(row.soldOn), buyer: row.counterparty ?? row.reference ?? '' })}>{day(row.soldOn)}</a>
-  {:else if column.id === 'total'}
-    <CurrencyDisplay amount={row.amountMinor} currency={row.currency} unit="cents" />
-  {:else}{column.id === 'counterparty' ? row.counterparty ?? '' : row.reference ?? ''}{/if}
-{/snippet}
-{#snippet lineCell({ row, column }: { row: Line; column: DataTableColumn<Line> })}
-  {#if column.id === 'description'}{row.description}
-  {:else if column.id === 'quantity'}{[row.quantity, row.unit].filter(Boolean).join(' ')}
-  {:else if column.id === 'price'}{#if row.unitPriceMinor !== null}<CurrencyDisplay amount={row.unitPriceMinor} currency={data.sale!.currency} unit="cents" />{/if}
-  {:else}<CurrencyDisplay amount={row.amountMinor} currency={data.sale!.currency} unit="cents" />{/if}
-{/snippet}
 
 <svelte:head><title>{t(M['cookbook.history.title'])}</title></svelte:head>
 
@@ -69,7 +56,14 @@ const lineColumns = $derived<DataTableColumn<Line>[]>([
       {#if sale.reference}<div><dt>{t(M['cookbook.history.reference'])}</dt><dd>{sale.reference}</dd></div>{/if}
       <div><dt>{t(M['cookbook.history.total'])}</dt><dd class="total"><CurrencyDisplay amount={sale.amountMinor} currency={sale.currency} unit="cents" /> <small>{sale.currency}</small></dd></div>
     </dl>
-    <DataTable data={sale.lines} columns={lineColumns} rowKey={(row: Line) => row.rowKey} caption={t(M['cookbook.history.lines'])} phoneLayout="cards" cell={lineCell} />
+    <DataTable data={sale.lines} columns={lineColumns} rowKey={(row: Line) => row.rowKey} caption={t(M['cookbook.history.lines'])} phoneLayout="cards">
+      {#snippet cell({ row, column }: { row: Line; column: DataTableColumn<Line> })}
+        {#if column.id === 'description'}{row.description}
+        {:else if column.id === 'quantity'}{[row.quantity, row.unit].filter(Boolean).join(' ')}
+        {:else if column.id === 'price'}{#if row.unitPriceMinor !== null}<CurrencyDisplay amount={row.unitPriceMinor} currency={data.sale!.currency} unit="cents" />{/if}
+        {:else}<CurrencyDisplay amount={row.amountMinor} currency={data.sale!.currency} unit="cents" />{/if}
+      {/snippet}
+    </DataTable>
   {:else if data.listing}
     {@const listing = data.listing}
     {@const filtered = !!(listing.from || listing.to)}
@@ -94,7 +88,15 @@ const lineColumns = $derived<DataTableColumn<Line>[]>([
       </section>
     {/if}
     {#if listing.sales.length}
-      <DataTable data={listing.sales} columns={saleColumns} rowKey={(row: Sale) => row.id} caption={t(M['cookbook.history.title'])} phoneLayout="cards" hoverable onRowClick={(row: Sale) => { void goto(saleHref(row.id)); }} cell={saleCell} />
+      <DataTable data={listing.sales} columns={saleColumns} rowKey={(row: Sale) => row.id} caption={t(M['cookbook.history.title'])} phoneLayout="cards" hoverable onRowClick={(row: Sale) => { void goto(saleHref(row.id)); }}>
+        {#snippet cell({ row, column }: { row: Sale; column: DataTableColumn<Sale> })}
+          {#if column.id === 'soldOn'}
+            <a class="record-link" href={saleHref(row.id)} onclick={(event) => event.stopPropagation()} aria-label={t(M['cookbook.history.open_date'], { date: day(row.soldOn), buyer: row.counterparty ?? row.reference ?? '' })}>{day(row.soldOn)}</a>
+          {:else if column.id === 'total'}
+            <CurrencyDisplay amount={row.amountMinor} currency={row.currency} unit="cents" />
+          {:else}{column.id === 'counterparty' ? row.counterparty ?? '' : row.reference ?? ''}{/if}
+        {/snippet}
+      </DataTable>
     {:else}
       <EmptyState title={t(M[filtered ? 'cookbook.history.empty' : 'cookbook.history.none'])} description={filtered ? undefined : t(M['cookbook.history.none_help'])} actionLabel={filtered ? undefined : t(M['cookbook.history.import'])} actionHref={filtered ? undefined : '/workbook'} />
     {/if}

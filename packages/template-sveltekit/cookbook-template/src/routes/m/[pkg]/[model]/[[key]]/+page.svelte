@@ -59,18 +59,6 @@ function written(id: string, cell: ListCell | undefined) {
 }
 </script>
 
-{#snippet cell({ row, column }: { row: Row; column: DataTableColumn<Row> })}
-  {@const entry = row.cells[column.id]}
-  {@const kind = kinds.get(column.id)}
-  {#if view?.isOrder && column.id === 'reference'}
-    <a class="record-link" href={recordHref(row.id)} onclick={(event) => event.stopPropagation()}>{entry?.text}</a>
-  {:else if entry?.amount !== undefined && entry.currency}
-    <CurrencyDisplay amount={entry.amount} currency={entry.currency} unit="cents" />
-  {:else if (kind === 'status' || kind === 'state') && entry?.text}
-    <StatusBadge status={entry.text} label={word(kind, entry.text)} case="as-is" size="sm" />
-  {:else}{written(column.id, entry)}{/if}
-{/snippet}
-
 <svelte:head>{#if view}<title>{title}</title>{/if}</svelte:head>
 
 {#if 'orderDetail' in data && data.orderDetail}
@@ -97,8 +85,19 @@ function written(id: string, cell: ListCell | undefined) {
         phoneLayout="cards"
         hoverable
         onRowClick={view.isOrder ? (row: Row) => { void goto(recordHref(row.id)); } : undefined}
-        {cell}
-      />
+      >
+        {#snippet cell({ row, column }: { row: Row; column: DataTableColumn<Row> })}
+          {@const entry = row.cells[column.id]}
+          {@const kind = kinds.get(column.id)}
+          {#if view?.isOrder && column.id === 'reference'}
+            <a class="record-link" href={recordHref(row.id)} onclick={(event) => event.stopPropagation()}>{entry?.text}</a>
+          {:else if entry?.amount !== undefined && entry.currency}
+            <CurrencyDisplay amount={entry.amount} currency={entry.currency} unit="cents" />
+          {:else if (kind === 'status' || kind === 'state') && entry?.text}
+            <StatusBadge status={entry.text} label={word(kind, entry.text)} case="as-is" size="sm" />
+          {:else}{written(column.id, entry)}{/if}
+        {/snippet}
+      </DataTable>
       <NativeRecordPager part="pages" label={title} state={view.paging} />
     {:else if view.paging.search}
       <EmptyState icon="search" title={t(M['cookbook.list.no_match'], { search: view.paging.search })} />

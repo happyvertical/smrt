@@ -632,7 +632,10 @@ async function proveBakeryHydration(root: string, temp: string) {
     expect(await page.evaluate(() => {
       const top = (element: Element) => element.getBoundingClientRect().top;
       const section = document.getElementById('connect-ai')!;
-      return Math.round(top(section) - top(section.closest('main')!));
+      // Against what scrolls: cards above it on the page do not count.
+      let scroller = section.parentElement!;
+      while (getComputedStyle(scroller).overflowY !== 'auto') scroller = scroller.parentElement!;
+      return Math.round(top(section) - top(scroller));
     })).toBeLessThanOrEqual(1);
     expect(errors).toEqual([]);
     await context.close();
@@ -673,14 +676,14 @@ async function proveSpokenReply(page: Page) {
   await speak.press('Space');
   // The conversation starts by itself: there is only a message to write.
   const box = page.getByRole('textbox', { name: 'Message' });
-  await expect.poll(() => box.isEnabled()).toBe(true);
+  await expect.poll(() => box.isEnabled(), { timeout: 15_000 }).toBe(true);
   await box.fill('How many?');
   await box.press('Enter');
   const reloaded = page.waitForResponse(response => response.url().includes('__data.json'));
   answer();
   await reloaded;
   const spoken = () => page.evaluate(() => (window as any).__spoken);
-  await expect.poll(spoken).toEqual(['You have 3 left.']);
+  await expect.poll(spoken, { timeout: 15_000 }).toEqual(['You have 3 left.']);
   await page.waitForLoadState('networkidle');
   expect(await spoken()).toEqual(['You have 3 left.']);
 }

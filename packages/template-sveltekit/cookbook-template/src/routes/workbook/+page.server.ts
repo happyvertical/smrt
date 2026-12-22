@@ -335,7 +335,7 @@ export const actions: Actions = {
     if (!(file instanceof File) || !file.size || !file.name.toLowerCase().endsWith('.xlsx')) return fail(400, { invalidFile: true });
     if (file.size > NATIVE_WORKBOOK_MAX_BYTES) return fail(413, { tooLarge: true });
     const proposalId = event.url.searchParams.get('proposal');
-    let upload: Uploaded;
+    let upload: Awaited<ReturnType<typeof workbook.inspect>>;
     try {
       upload = await workbook.inspect({ event, filename: file.name, bytes: new Uint8Array(await file.arrayBuffer()) });
     } catch (cause) {
