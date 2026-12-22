@@ -607,8 +607,6 @@ run. Known gaps for the first real run:
   (`com.apple.security.cs.allow-jit`); no entitlements file is committed
   because it cannot be tested without the certificate, so the signing step
   passes none.
-- The microphone entitlement is written by the preflight but the signing steps
-  do not pass it yet, so a signed app cannot record (see "Microphone").
 - The dmg is built with `hdiutil create` from the stapled app and is plain (no
   background or icon layout); Tauri's own dmg bundler is not used because it
   would need the signing identity in the compile job.
@@ -797,11 +795,14 @@ the assistant does only after the person presses the button.
 - `src/macos/Info.plist` holds the text macOS shows. `smrt desktop build` puts
   the product's `displayName` in it. Without the text macOS ends the app.
 - The hardened runtime also needs `com.apple.security.device.audio-input` on the
-  `.app` (not on the Node sidecar). After the unsigned build is verified, run
-  `release-preflight.mjs --macos-app "$app" --write-entitlements "$file"`, then
-  sign the `.app` itself with `--entitlements "$file"`. The preflight writes the
-  file from its own constant and refuses an app that has no usage text or asks
-  for another device. The release workflows do not call it yet.
+  `.app`, and on nothing it carries (the Node sidecar, the Swift helpers, the
+  llama files). Both release workflows run
+  `release-preflight.mjs --macos-app "$app" --write-entitlements "$file"` before
+  any secret is in reach, sign the nested files without it, and sign the `.app`
+  last with `--entitlements "$file"`. The preflight writes the file from its own
+  constant and refuses an app that has no usage text or asks for another device.
+  After signing, `--signed-macos-app "$app"` stops the release when the app lacks
+  the entitlement or a file inside it has it.
 
 A bare WKWebView on macOS 26 treats `http://127.0.0.1` as a secure context and
 offers `getUserMedia` and `MediaRecorder`. Not verified: an actual recording,

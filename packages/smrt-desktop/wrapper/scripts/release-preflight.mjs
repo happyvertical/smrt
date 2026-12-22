@@ -27,16 +27,22 @@
 //                             microphone, and asks for no other device
 //   --write-entitlements <f>  with --macos-app: write the entitlements the app
 //                             (not the Node sidecar) is signed with
+//   --signed-macos-app <app>  a signed macOS .app may use the microphone, and
+//                             nothing inside it may (needs codesign)
 //
 // Node built-ins only. Exit 0 = every check passed, 1 = at least one failed,
 // 2 = usage error.
 
+import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
+  closeSync,
   lstatSync,
   mkdirSync,
+  openSync,
   readdirSync,
   readFileSync,
+  readSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
@@ -151,6 +157,84 @@ export function checkMacosUsage(infoPlist) {
   }
   if (usage.some(([, key]) => key !== 'NSMicrophoneUsageDescription')) {
     problems.push('the app asks for a device other than the microphone');
+  }
+  return problems;
+}
+
+const MACH_O = new Set([
+  'feedface',
+  'feedfacf',
+  'cefaedfe',
+  'cffaedfe',
+  'cafebabe',
+  'cafebabf',
+]);
+
+function isMachO(path) {
+  const file = openSync(path, 'r');
+  try {
+    const magic = Buffer.alloc(4);
+    readSync(file, magic, 0, 4, 0);
+    return MACH_O.has(magic.toString('hex'));
+  } finally {
+    closeSync(file);
+  }
+}
+
+/** The entitlements a file is signed with, or undefined when it is not signed. */
+function signedEntitlements(path) {
+  const { status, stdout } = spawnSync(
+    'codesign',
+    ['-d', '--entitlements', '-', '--xml', path],
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+  );
+  return status === 0 ? stdout : undefined;
+}
+
+/**
+ * The microphone belongs to the app's own executable. A signed app without the
+ * entitlement cannot record, and nothing the app carries (the Node sidecar, the
+ * Swift helpers, the llama files) may.
+ */
+export function checkSignedMacosApp(app) {
+  const contents = join(app, 'Contents');
+  const main = /<key>CFBundleExecutable<\/key>\s*<string>([^<]+)<\/string>/.exec(
+    readFileSync(join(contents, 'Info.plist'), 'utf8'),
+  )?.[1];
+  if (!main || main.includes('/')) {
+    return ['the macOS app does not name its executable'];
+  }
+  if (main.endsWith('-node')) return ['the macOS app starts the Node sidecar'];
+  const executable = join(contents, 'MacOS', main);
+  const problems = [];
+  let found = false;
+  for (const entry of readdirSync(contents, {
+    recursive: true,
+    withFileTypes: true,
+  })) {
+    const path = join(entry.parentPath, entry.name);
+    if (!entry.isFile() || !isMachO(path)) continue;
+    const name = path.slice(contents.length + 1);
+    const entitlements = signedEntitlements(path);
+    if (entitlements === undefined) {
+      problems.push(`${name} is not signed`);
+      continue;
+    }
+    const microphone =
+      /<key>com\.apple\.security\.device\.audio-input<\/key>\s*<true\/>/.test(
+        entitlements,
+      );
+    if (path === executable) {
+      found = true;
+      if (!microphone) {
+        problems.push('the app is signed without the microphone entitlement');
+      }
+    } else if (microphone) {
+      problems.push(`${name} is signed with the microphone entitlement`);
+    }
+  }
+  if (!found && problems.length === 0) {
+    problems.push('the macOS app has no executable');
   }
   return problems;
 }
@@ -681,6 +765,9 @@ function parseArgs(argv) {
       case '--macos-app':
         options.macosApp = value();
         break;
+      case '--signed-macos-app':
+        options.signedMacosApp = value();
+        break;
       case '--write-entitlements':
         options.writeEntitlements = value();
         break;
@@ -707,7 +794,8 @@ export function main(argv, env, io = {}) {
       options.config ||
       options.productDir !== undefined ||
       options.bundle ||
-      options.macosApp
+      options.macosApp ||
+      options.signedMacosApp
     )
   ) {
     out('release preflight: usage error: no check selected\n');
@@ -772,6 +860,13 @@ export function main(argv, env, io = {}) {
       );
     } catch {
       problems.push('the macOS app has no readable Info.plist');
+    }
+  }
+  if (options.signedMacosApp) {
+    try {
+      problems.push(...checkSignedMacosApp(options.signedMacosApp));
+    } catch {
+      problems.push('the signed macOS app cannot be read');
     }
   }
 

@@ -613,6 +613,16 @@ jobs:
         if: runner.os != 'Linux'
         run: npm ci --ignore-scripts --no-audit --no-fund --registry https://registry.npmjs.org/ --prefix "$WRAPPER_DIR/signing-tools"
 
+      # The hardened runtime blocks the microphone without this entitlement. The
+      # file comes from the preflight's own constant, never from the unsigned
+      # build, and before any secret is in reach.
+      - name: Write the app entitlements (macOS)
+        if: runner.os == 'macOS'
+        run: |
+          node "$WRAPPER_DIR/scripts/release-preflight.mjs" \
+            --macos-app "$UNSIGNED_DIR/$PRODUCT_NAME.app" \
+            --write-entitlements "$RUNNER_TEMP/desktop-entitlements.plist"
+
       # SECRET STEP 1 of 3 (macOS): the certificate and its password only.
       # Imports the .p12 into a temporary keychain that the always() step
       # deletes. The certificate file is removed as soon as it is imported.
@@ -642,8 +652,9 @@ jobs:
           security list-keychains -d user -s "$keychain" $existing
 
       # SECRET STEP 2 of 3 (macOS): the signing identity and notarization
-      # credentials only. Signs every Mach-O file and the app with the hardened
-      # runtime, notarizes and staples the app, builds the dmg from the stapled
+      # credentials only. Signs every Mach-O file and then the app with the
+      # hardened runtime (only the app itself, whose signature is its main
+      # executable's, may use the microphone), notarizes and staples the app, builds the dmg from the stapled
       # app, signs, notarizes and staples the dmg, and archives the stapled app
       # for the updater. The artifact hop dropped the executable bit and
       # flattened links, so the executable files are marked first.
@@ -665,7 +676,7 @@ jobs:
 
           sign() {
             codesign --force --timestamp --options runtime \
-              --keychain "$keychain" --sign "$APPLE_SIGNING_IDENTITY" "$1"
+              --keychain "$keychain" --sign "$APPLE_SIGNING_IDENTITY" "$@"
           }
           notarize() {
             result="$(xcrun notarytool submit "$1" \
@@ -676,10 +687,17 @@ jobs:
               || { echo "Notarization was not accepted." >&2; exit 1; }
           }
 
+          entitlements="$RUNNER_TEMP/desktop-entitlements.plist"
+          test -s "$entitlements" || { echo "The app entitlements were not written." >&2; exit 1; }
+          main="$app/Contents/MacOS/$(plutil -extract CFBundleExecutable raw "$app/Contents/Info.plist")"
+          test -f "$main" || { echo "The app has no main executable." >&2; exit 1; }
+
+          # Inside out. The main executable is signed with the app, last.
           while IFS= read -r -d '' file; do
+            if [ "$file" = "$main" ]; then continue; fi
             if file -b "$file" | grep -q 'Mach-O'; then sign "$file"; fi
           done < <(find "$app/Contents" -type f -print0)
-          sign "$app"
+          sign --entitlements "$entitlements" "$app"
           codesign --verify --deep --strict --verbose=2 "$app"
 
           zip="$RUNNER_TEMP/desktop-notarize-app.zip"
@@ -744,6 +762,7 @@ jobs:
           set -euo pipefail
           app="$UNSIGNED_DIR/$PRODUCT_NAME.app"
           codesign --verify --deep --strict --verbose=2 "$app"
+          node "$WRAPPER_DIR/scripts/release-preflight.mjs" --signed-macos-app "$app"
           xcrun stapler validate "$app"
           dmg="$(find "$SIGNED_DIR/dmg" -maxdepth 1 -name '*.dmg')"
           test -n "$dmg"
