@@ -557,7 +557,7 @@ function flushOnHide() {
   {#snippet dock(registry)}
     <ShellDockTool id="assistant" label={i18n.t(M["planner.copy.assistant_391e40"])}>
       {#snippet render()}
-        <BrowserAssistant {registry} />
+        <BrowserAssistant {registry} currentHref={page.url.pathname} />
       {/snippet}
     </ShellDockTool>
   {/snippet}
