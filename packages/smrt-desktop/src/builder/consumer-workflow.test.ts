@@ -203,6 +203,7 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
       'tools',
       'release-preflight',
       'build',
+      'smoke-windows-arm',
       'sign',
       'sign-windows-binaries',
       'repack-windows',
@@ -639,12 +640,54 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
     for (const TARGETS of [
       'x86_64-pc-windows-msvc',
       'aarch64-pc-windows-msvc',
-      'aarch64-pc-windows-gnullvm',
+      'aarch64-pc-windows-gnu',
     ]) {
       const refused = plan({ TARGETS });
       expect(refused.status, TARGETS).toBe(1);
-      expect(refused.stderr).toContain('only x86_64-pc-windows-gnu');
+      expect(refused.stderr).toContain(
+        'only x86_64-pc-windows-gnu and aarch64-pc-windows-gnullvm',
+      );
     }
+  });
+
+  it('builds Windows ARM64 on Linux and launches it in its own job', () => {
+    const TARGETS = 'aarch64-pc-windows-gnullvm';
+    const unsigned = plan({ TARGETS });
+    expect(unsigned.status, unsigned.stderr).toBe(0);
+    expect(JSON.parse(unsigned.outputs.get('matrix') ?? '')).toEqual({
+      include: [{ target: TARGETS, runner: 'ubuntu-latest', smoke: false }],
+    });
+    expect(unsigned.outputs.get('windows_arm64_smoke')).toBe('true');
+    expect(
+      plan({ TARGETS: 'x86_64-pc-windows-gnu' }).outputs.get(
+        'windows_arm64_smoke',
+      ),
+    ).toBe('false');
+    const release = plan({
+      TARGETS: `aarch64-apple-darwin,x86_64-pc-windows-gnu,${TARGETS}`,
+      RELEASE: 'true',
+    });
+    expect(release.status, release.stderr).toBe(0);
+    expect(release.outputs.get('windows_arm64_smoke')).toBe('false');
+    expect(JSON.parse(release.outputs.get('windows_matrix') ?? '')).toEqual({
+      include: [
+        { target: 'x86_64-pc-windows-gnu', runner: 'windows-latest' },
+        { target: TARGETS, runner: 'ubuntu-latest' },
+      ],
+    });
+
+    // Both jobs that compile it get the same pinned toolchain.
+    const toolchain = (id: string) =>
+      job(id).steps.find((step) => step.name === 'Set up LLVM MinGW and NSIS')
+        ?.body;
+    expect(toolchain('build')).toContain('sha256sum --check');
+    expect(toolchain('repack-windows')).toBe(toolchain('build'));
+    // The smoke gets everything as one artifact and builds nothing.
+    const smoke = job('smoke-windows-arm').body.replace(/^ *#.*$/gm, '');
+    expect(smoke).toContain('runs-on: windows-11-arm');
+    expect(smoke).toContain('--installed');
+    expect(smoke).toContain("'/S'");
+    expect(smoke).not.toMatch(/checkout|cargo|rustup|pnpm|secrets\./);
   });
 
   it('plans a Windows release only alongside a macOS or Linux target', () => {

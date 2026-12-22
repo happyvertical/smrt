@@ -104,6 +104,8 @@ jobs:
             target: x86_64-pc-windows-gnu
           - app: tricia
             target: x86_64-unknown-linux-gnu
+          - app: tricia
+            target: aarch64-pc-windows-gnullvm
     steps:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -164,6 +166,116 @@ jobs:
           name: ${{ matrix.app }}-bundle-${{ matrix.target }}
           path: ${{ runner.temp }}/app/bundle/${{ matrix.target }}
           include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
+
+  # Windows ARM64 (smrt#6429) is cross-compiled: the unsigned NSIS installer is
+  # built here, on Linux, with LLVM MinGW and the distribution's NSIS. Unlike the
+  # legs below this is the release build. Placeholder identity, like the Windows
+  # x64 installer there.
+  installer-windows-arm64:
+    name: Build the Windows ARM64 installer (Linux)
+    needs: bundle
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: bash
+    env:
+      TARGET: aarch64-pc-windows-gnullvm
+      TAURI_CLI_VERSION: 2.12.4
+      # Same pins as desktop-consumer-build.yml.
+      LLVM_MINGW_VERSION: '20261215'
+      LLVM_MINGW_SHA256: 7f4e94c4c3a22644d55d161c15c3c0cb4aae2373a83af87e460bb8c0af7058be
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      # tauri build wants the appindicator library of its host, whatever the
+      # target is.
+      - name: Install NSIS and the Tauri host dependency
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            nsis pkg-config libayatana-appindicator3-dev
+          makensis -VERSION
+
+      - name: Set up Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Set up Rust and LLVM MinGW
+        run: |
+          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
+          rustup default "$RUST_TOOLCHAIN"
+          rustup component add clippy
+          rustup target add "$TARGET"
+          archive="llvm-mingw-${LLVM_MINGW_VERSION}-ucrt-ubuntu-22.04-x86_64.tar.xz"
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/$archive" \
+            "https://github.com/mstorsjo/llvm-mingw/releases/download/${LLVM_MINGW_VERSION}/$archive"
+          echo "$LLVM_MINGW_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check
+          mkdir "$RUNNER_TEMP/llvm-mingw"
+          tar -xJf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/llvm-mingw" --strip-components=1
+          echo "$RUNNER_TEMP/llvm-mingw/bin" >> "$GITHUB_PATH"
+
+      - name: Cache cargo
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: packages/smrt-desktop/wrapper
+
+      # The tests cannot run here, but they must compile and link.
+      - name: Lint the wrapper and link its tests
+        working-directory: packages/smrt-desktop/wrapper
+        run: |
+          cargo clippy --locked --target "$TARGET" --all-targets -- -D warnings
+          cargo test --locked --target "$TARGET" --no-run
+
+      - name: Download the bundle
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: tricia-bundle-aarch64-pc-windows-gnullvm
+          path: ${{ runner.temp }}/app-bundle
+
+      # The same resource list `smrt desktop build` writes: Tauri itself ships
+      # the WebView2 loader only for targets named `*-gnu`.
+      - name: Build the installer
+        run: |
+          npm install --global --ignore-scripts "@tauri-apps/cli@${TAURI_CLI_VERSION}"
+          cp -R "$RUNNER_TEMP/app-bundle/binaries" "$RUNNER_TEMP/app-bundle/resources" "$WRAPPER_DIR/"
+          cd "$WRAPPER_DIR"
+          # shellcheck disable=SC2016 # JavaScript, not shell.
+          node -e '
+            const target = process.env.TARGET;
+            const resources = { [`target/${target}/WebView2Loader.dll`]: "WebView2Loader.dll" };
+            require("node:fs").writeFileSync(process.argv[1], JSON.stringify({ bundle: { resources } }));
+          ' "$RUNNER_TEMP/loader.json"
+          tauri build --no-sign --target "$TARGET" --bundles nsis \
+            --config "$RUNNER_TEMP/app-bundle/tauri.bundle.json" \
+            --config "$RUNNER_TEMP/loader.json" -- --locked
+
+      # Nothing else would notice a missing DLL before a user does.
+      - name: Check the installer
+        run: |
+          installers=("$WRAPPER_DIR/target/$TARGET/release/bundle/nsis/"*-setup.exe)
+          test "${#installers[@]}" -eq 1
+          7z x -y -o"$RUNNER_TEMP/extracted" "${installers[0]}" > /dev/null
+          for file in smrt-desktop-wrapper.exe WebView2Loader.dll tricia-node.exe; do
+            llvm-readobj --file-headers "$RUNNER_TEMP/extracted/$file" | grep -F 'Machine: IMAGE_FILE_MACHINE_ARM64'
+          done
+          imports="$(llvm-readobj --coff-imports "$RUNNER_TEMP/extracted/smrt-desktop-wrapper.exe" | sed -n 's/^  Name: //p')"
+          printf '%s\n' "$imports"
+          if grep -iE '^lib(unwind|c\+\+|winpthread|gcc)' <<< "$imports"; then exit 1; fi
+
+      - name: Upload the installer
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: tricia-installer-aarch64-pc-windows-gnullvm
+          path: packages/smrt-desktop/wrapper/target/aarch64-pc-windows-gnullvm/release/bundle/nsis/*-setup.exe
           if-no-files-found: error
           retention-days: 1
 

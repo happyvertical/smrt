@@ -3468,7 +3468,6 @@ dependencies = [
  "tauri-plugin-updater",
  "tempfile",
  "ureq",
- "webview2-com-sys",
  "window-vibrancy",
  "windows",
  "windows-version",

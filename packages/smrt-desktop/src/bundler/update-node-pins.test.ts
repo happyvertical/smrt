@@ -51,8 +51,8 @@ describe('update-node-pins (offline parts)', () => {
 
   it('parses SHASUMS256.txt and rejects malformed or duplicate lines', () => {
     const parsed = script.parseShasums(shasumsFor('1.2.3'));
-    expect(parsed.get('win-x64/node.exe')).toBe(H('e'));
-    expect(parsed.size).toBe(6);
+    expect(parsed.get('win-x64/node.exe')).toBe(H('f'));
+    expect(parsed.size).toBe(7);
     for (const bad of [
       `${H('a')} one-space-only\n`,
       `${'A'.repeat(64)}  UPPER\n`,
@@ -65,14 +65,14 @@ describe('update-node-pins (offline parts)', () => {
     expect(script.parseShasums(`${H('a')}  x\r\n`).get('x')).toBe(H('a'));
   });
 
-  it('selects the five pins sorted, and refuses a partial table', () => {
+  it('selects the six pins sorted, and refuses a partial table', () => {
     const entries = script.parseShasums(shasumsFor('1.2.3'));
     const pins = script.selectPins('1.2.3', entries);
-    expect(pins).toHaveLength(5);
+    expect(pins).toHaveLength(6);
     expect(pins.map(([file]: [string]) => file)).toEqual(
       [...pins.map(([file]: [string]) => file)].sort(),
     );
-    entries.delete('win-x64/node.exe');
+    entries.delete('win-arm64/node.exe');
     expect(() => script.selectPins('1.2.3', entries)).toThrow(
       /lacks a required/,
     );
@@ -441,7 +441,7 @@ describe('update-node-pins (offline parts)', () => {
         ],
         { encoding: 'utf8' },
       );
-      expect(stdout).toContain('recorded 5 pins for Node 26.9.0 (unverified)');
+      expect(stdout).toContain('recorded 6 pins for Node 26.9.0 (unverified)');
       const written = readFileSync(out, 'utf8');
       const records = script.parsePinsBlock(written);
       expect(records.map((r: { version: string }) => r.version)).toEqual([

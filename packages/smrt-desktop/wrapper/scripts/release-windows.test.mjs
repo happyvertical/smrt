@@ -1,6 +1,6 @@
 // Run with: node --test scripts/release-windows.test.mjs
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
@@ -35,7 +35,7 @@ describe('Windows secrets', () => {
 });
 
 describe('the sign relay', () => {
-  it('records, then applies signed bytes in call order', () => {
+  it('records, then applies signed bytes by name, in any order', () => {
     const work = tmp();
     const relay = join(work, 'relay');
     const a = join(work, 'app.exe');
@@ -49,15 +49,48 @@ describe('the sign relay', () => {
     writeFileSync(join(relay, 'files', '001-setup.exe'), pe('B-signed'));
     assert.equal(checkRecord(relay, { signed: true }), 2);
     assert.throws(() => checkRecord(relay), /changed after/);
-    const x = join(work, 'x.exe');
-    const y = join(work, 'y.exe');
+    // The second build makes its own files, so the bytes differ.
+    mkdirSync(join(work, 'second'));
+    const x = join(work, 'second', 'app.exe');
+    const y = join(work, 'second', 'setup.exe');
     writeFileSync(x, pe('new-a'));
     writeFileSync(y, pe('new-b'));
-    apply(relay, x);
     apply(relay, y);
+    apply(relay, x);
     assert.equal(readFileSync(x).toString().endsWith('A-signed'), true);
     assert.equal(readFileSync(y).toString().endsWith('B-signed'), true);
-    assert.throws(() => apply(relay, x), /more files/);
+    assert.throws(() => apply(relay, x), /matches no recorded file/);
+  });
+
+  it('finds a resource by content when the order changes between builds', () => {
+    const work = tmp();
+    const relay = join(work, 'relay');
+    const first = join(work, 'a.dll');
+    const second = join(work, 'b.dll');
+    writeFileSync(first, pe('a'));
+    writeFileSync(second, pe('b'));
+    // Each resource is relayed before Tauri builds, then by Tauri itself.
+    for (const file of [first, second, first, second]) record(relay, file);
+    ['a1', 'b1', 'a2', 'b2'].forEach((tail, index) => {
+      const name = `00${index}-${tail[0]}.dll`;
+      writeFileSync(join(relay, 'files', name), pe(`${tail}-signed`));
+    });
+    for (const file of [first, second, second, first]) apply(relay, file);
+    assert.ok(readFileSync(first).toString().endsWith('a2-signed'));
+    assert.ok(readFileSync(second).toString().endsWith('b2-signed'));
+    assert.equal(JSON.parse(readFileSync(join(relay, 'applied.json'))).applied, 4);
+  });
+
+  it('refuses to guess between two recorded files of one name', () => {
+    const work = tmp();
+    const relay = join(work, 'relay');
+    const file = join(work, 'a.dll');
+    for (const tail of ['one', 'two']) {
+      writeFileSync(file, pe(tail));
+      record(relay, file);
+    }
+    writeFileSync(file, pe('three'));
+    assert.throws(() => apply(relay, file), /more than one recorded file/);
   });
 
   it('leaves the finished installer alone in both modes', () => {
@@ -95,7 +128,8 @@ describe('the sign relay', () => {
     writeFileSync(join(relay, 'files', '000-app.exe'), pe('A-signed'));
     writeFileSync(join(relay, 'files', '001-nsh1A2B.exe'), pe('U-signed'));
     assert.equal(checkRecord(relay, { signed: true }), 2);
-    const app2 = join(work, 'app2.exe');
+    mkdirSync(join(work, 'second'));
+    const app2 = join(work, 'second', 'app.exe');
     const tmp2 = join(work, 'nsh9.tmp');
     writeFileSync(app2, pe('x'));
     writeFileSync(tmp2, pe('y'));
@@ -116,7 +150,24 @@ describe('the sign relay', () => {
     assert.equal(readFileSync(addon).toString().endsWith('N-signed'), true);
     const dll = join(work, 'x.dll');
     writeFileSync(dll, pe('d'));
-    assert.throws(() => apply(relay, dll), /more files|differs in kind/);
+    assert.throws(() => apply(relay, dll), /matches no recorded file/);
+  });
+
+  it('relays the uninstaller that makensis on Linux names without extension', () => {
+    const work = tmp();
+    const relay = join(work, 'relay');
+    const recorded = join(work, 'makensisZrC77p');
+    writeFileSync(recorded, pe('u'));
+    record(relay, recorded);
+    assert.equal(checkRecord(relay), 1);
+    assert.deepEqual(readdirSync(join(relay, 'files')), ['000-makensisZrC77p.exe']);
+    writeFileSync(join(relay, 'files', '000-makensisZrC77p.exe'), pe('U-signed'));
+    const rebuilt = join(work, 'makensisQq1x2y');
+    writeFileSync(rebuilt, pe('u2'));
+    apply(relay, rebuilt);
+    assert.ok(readFileSync(rebuilt).toString().endsWith('U-signed'));
+    writeFileSync(join(work, 'LICENSE'), 'text'.repeat(40));
+    assert.throws(() => record(relay, join(work, 'LICENSE')), /not a PE/);
   });
 
   it('refuses a .tmp that is not a PE or does not match the record', () => {
@@ -127,7 +178,7 @@ describe('the sign relay', () => {
     writeFileSync(join(work, 'a.exe'), pe('a'));
     record(relay, join(work, 'a.exe'));
     writeFileSync(join(work, 'ok.tmp'), pe('u'));
-    assert.throws(() => apply(relay, join(work, 'ok.tmp')), /differs in kind/);
+    assert.throws(() => apply(relay, join(work, 'ok.tmp')), /matches no recorded file/);
   });
 
   it('refuses another file kind and a changed kind on apply', () => {
@@ -138,7 +189,7 @@ describe('the sign relay', () => {
     writeFileSync(join(work, 'a.exe'), pe('a'));
     record(relay, join(work, 'a.exe'));
     writeFileSync(join(work, 'b.dll'), pe('b'));
-    assert.throws(() => apply(relay, join(work, 'b.dll')), /differs in kind/);
+    assert.throws(() => apply(relay, join(work, 'b.dll')), /matches no recorded file/);
   });
 
   it('refuses a record with a non-PE, an extra or a missing file', () => {

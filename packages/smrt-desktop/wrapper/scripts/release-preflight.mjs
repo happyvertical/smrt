@@ -177,6 +177,7 @@ const NODE_DIST = Object.freeze({
   'x86_64-unknown-linux-gnu': { dir: 'linux-x64', exe: false },
   'aarch64-unknown-linux-gnu': { dir: 'linux-arm64', exe: false },
   'x86_64-pc-windows-gnu': { dir: 'win-x64', exe: true },
+  'aarch64-pc-windows-gnullvm': { dir: 'win-arm64', exe: true },
 });
 
 /**

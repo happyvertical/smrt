@@ -39,6 +39,7 @@ describe('target triples', () => {
     ['aarch64-unknown-linux-gnu', 'linux', 'arm64', 'glibc'],
     ['x86_64-unknown-linux-gnu', 'linux', 'x64', 'glibc'],
     ['x86_64-pc-windows-gnu', 'win32', 'x64', undefined],
+    ['aarch64-pc-windows-gnullvm', 'win32', 'arm64', undefined],
   ])('parses %s', (triple, os, arch, libc) => {
     const target = parseTargetTriple(triple);
     expect(target).toMatchObject({ triple, os, arch });
@@ -52,7 +53,7 @@ describe('target triples', () => {
     'i686-pc-windows-msvc',
     'x86_64-pc-windows-msvc',
     'aarch64-pc-windows-msvc',
-    'aarch64-pc-windows-gnullvm',
+    'x86_64-pc-windows-gnullvm',
     'armv7-unknown-linux-gnueabihf',
     'x86_64-apple-darwin; rm -rf /',
     '',
@@ -66,7 +67,7 @@ describe('target triples', () => {
     expect(hostTriple('linux', 'x64')).toBe('x86_64-unknown-linux-gnu');
     expect(hostTriple('linux', 'arm64')).toBe('aarch64-unknown-linux-gnu');
     expect(hostTriple('win32', 'x64')).toBe('x86_64-pc-windows-gnu');
-    expect(hostTriple('win32', 'arm64')).toBeUndefined();
+    expect(hostTriple('win32', 'arm64')).toBe('aarch64-pc-windows-gnullvm');
     expect(hostTriple('freebsd', 'x64')).toBeUndefined();
     expect(hostTriple('linux', 'ia32')).toBeUndefined();
   });

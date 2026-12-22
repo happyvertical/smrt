@@ -71,6 +71,11 @@ const TARGETS = Object.freeze({
     updater: { dir: 'nsis', suffix: '-setup.exe' },
     platforms: ['windows-x86_64', 'windows-x86_64-nsis'],
   },
+  'aarch64-pc-windows-gnullvm': {
+    installer: { dir: 'nsis', suffix: '-setup.exe' },
+    updater: { dir: 'nsis', suffix: '-setup.exe' },
+    platforms: ['windows-aarch64', 'windows-aarch64-nsis'],
+  },
   'aarch64-unknown-linux-gnu': {
     installer: { dir: 'deb', suffix: '.deb' },
     updater: { dir: 'deb', suffix: '.deb' },
@@ -126,9 +131,10 @@ function verifyReleaseSignature({ pubkey, signature, file, target, version, prod
   if (versions.length !== 1 || versions[0] !== `version:${version}`) {
     throw new Error('the updater signature does not bind the advertised version');
   }
-  if (target.endsWith('-windows-gnu') || target.endsWith('-linux-gnu')) {
+  // macOS has no installer here: its updater payload is the .app archive.
+  const linux = target.includes('-linux-');
+  if (linux || target.includes('-windows-')) {
     const files = fields.filter((field) => field.startsWith('file:'));
-    const linux = target.endsWith('-linux-gnu');
     const arch = target.startsWith('aarch64-') ? 'arm64' : linux ? 'amd64' : 'x64';
     const suffix = linux ? '.deb' : '-setup.exe';
     if (

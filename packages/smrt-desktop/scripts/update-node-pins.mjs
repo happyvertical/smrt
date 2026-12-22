@@ -49,7 +49,7 @@
  *        gpg --homedir "$GNUPGHOME" --status-fd=1 --verify \
  *            SHASUMS256.txt.sig SHASUMS256.txt
  *      requires a VALIDSIG whose primary-key fingerprint is in the file and
- *      no BADSIG/ERRSIG/EXPSIG/EXPKEYSIG/REVKEYSIG, extracts the five lines
+ *      no BADSIG/ERRSIG/EXPSIG/EXPKEYSIG/REVKEYSIG, extracts the six lines
  *      this repo needs (the macOS/Linux tarballs and the Windows `node.exe`
  *      files, as listed by `requiredDistFiles`) and rewrites ONLY the
  *      generated block of `src/bundler/node-pins.ts`, with
@@ -67,7 +67,7 @@
  *
  * Distribution sizes are measured against their trusted digests before the
  * generated block is written. Use `--dist-dir <directory>` to read local
- * copies of the five release files instead of downloading them.
+ * copies of the six release files instead of downloading them.
  *
  * `--unverified` skips the signature check and records
  * `verification: 'unverified'` (no fingerprints) so the gap is visible in
@@ -130,6 +130,7 @@ export function requiredDistFiles(version) {
     `node-v${version}-darwin-x64.tar.gz`,
     `node-v${version}-linux-arm64.tar.gz`,
     `node-v${version}-linux-x64.tar.gz`,
+    'win-arm64/node.exe',
     'win-x64/node.exe',
   ];
 }

@@ -609,22 +609,28 @@ describe('signed release metadata', () => {
   });
 
   it('refuses valid signatures without the correct signed version or Windows target', () => {
-    const target = 'x86_64-pc-windows-gnu';
-    for (const comment of [
-      'timestamp:1\tfile:Acme Notes_1.2.3_x64-setup.exe',
-      'timestamp:1\tfile:Acme Notes_1.2.3_x64-setup.exe\tversion:1.2.2',
-      'timestamp:1\tfile:Acme Notes_1.2.3_arm64-setup.exe\tversion:1.2.3',
-      'timestamp:1\tfile:Other Product_1.2.3_x64-setup.exe\tversion:1.2.3',
+    for (const [target, arch, foreign] of [
+      ['x86_64-pc-windows-gnu', 'x64', 'arm64'],
+      ['aarch64-pc-windows-gnullvm', 'arm64', 'x64'],
     ]) {
-      const bundle = fakeBundle(target);
-      put(bundle, 'nsis/Acme Notes_1.2.3_x64-setup.exe.sig', signBytes(KEY, 'exe', { trustedComment: comment }));
-      assert.throws(() => stageLeg({ target, bundleDir: bundle, overlay: OVERLAY, pubkey: KEY.pubkey, outDir: tmp('leg-') }), /updater signature/);
+      for (const comment of [
+        `timestamp:1\tfile:Acme Notes_1.2.3_${arch}-setup.exe`,
+        `timestamp:1\tfile:Acme Notes_1.2.3_${arch}-setup.exe\tversion:1.2.2`,
+        `timestamp:1\tfile:Acme Notes_1.2.3_${foreign}-setup.exe\tversion:1.2.3`,
+        `timestamp:1\tfile:Other Product_1.2.3_${arch}-setup.exe\tversion:1.2.3`,
+      ]) {
+        const bundle = fakeBundle(target);
+        put(bundle, `nsis/Acme Notes_1.2.3_${arch}-setup.exe.sig`, signBytes(KEY, 'exe', { trustedComment: comment }));
+        assert.throws(() => stageLeg({ target, bundleDir: bundle, overlay: OVERLAY, pubkey: KEY.pubkey, outDir: tmp('leg-') }), /updater signature/);
+      }
     }
   });
 
-  it('assembles Windows x64 and Linux arm64 with a Debian-specific feed entry', () => {
-    const targets = ['x86_64-pc-windows-gnu', 'aarch64-unknown-linux-gnu'];
+  it('assembles Windows on both CPUs and Linux arm64 with a Debian-specific feed entry', () => {
+    const targets = ['x86_64-pc-windows-gnu', 'aarch64-pc-windows-gnullvm', 'aarch64-unknown-linux-gnu'];
     const assembled = feed(stagedLegs(targets), { targets });
-    assert.deepEqual(Object.keys(assembled.platforms), ['windows-x86_64', 'windows-x86_64-nsis', 'linux-aarch64-deb']);
+    assert.deepEqual(Object.keys(assembled.platforms), [
+      'windows-x86_64', 'windows-x86_64-nsis', 'windows-aarch64', 'windows-aarch64-nsis', 'linux-aarch64-deb',
+    ]);
   });
 });
