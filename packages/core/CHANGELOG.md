@@ -1,5 +1,29 @@
 # @happyvertical/smrt-core
 
+## 0.80.0
+
+### Minor Changes
+
+- ### Breaking Changes
+  
+  - build Windows ARM64 apps on Linux with LLVM MinGW (#6430) (smrt-desktop)
+  - build Windows apps with MinGW instead of MSVC (#6426) (smrt-desktop)
+  
+  ### Features
+  
+  - typed subject reference and recipient state overlay (#6408) (attention)
+  - add idle-sleep leases, a folder picker and a wrapper-exit watch (#6424) (smrt-desktop)
+  
+  ### Bug Fixes
+  
+  - support RFQ appendices, classic controls and new-table indexes (#6435) (smrt)
+
+### Patch Changes
+
+- @happyvertical/smrt-config@0.80.0
+  - @happyvertical/smrt-scanner@0.80.0
+  - @happyvertical/smrt-types@0.80.0
+
 ## 0.79.9
 
 ### Patch Changes
