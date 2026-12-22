@@ -297,12 +297,12 @@ export function apiKeyServices({ defaults, providers }: KeyPage): KeyPage {
     !policy.allows(defaults.baseUrl, 'openai')
       ? OTHER_KEY_SERVICE
       : defaults.provider;
-  const listed = services.some(({ id }) => id === provider);
+  const { defaultTier, keySet } = defaults;
   return {
     providers: services,
-    defaults: listed
+    defaults: services.some(({ id }) => id === provider)
       ? { ...defaults, provider }
-      : { mode: 'byo', defaultTier: defaults.defaultTier, keySet: listed },
+      : { mode: 'byo', defaultTier, keySet },
   };
 }
 

@@ -438,14 +438,16 @@ it('keeps a consented API call on its exact configured provider, endpoint and mo
       configuredAssistant: true,
     });
     const active = app;
-    const { createInferenceSettingsPage } = await import('../host/settings.js');
+    const { apiKeyServices, createInferenceSettingsPage } = await import(
+      '../host/settings.js'
+    );
     const configure = async ({ provider, baseUrl, model }: typeof openai) => {
       const response = await active.request(
         '/settings/inference',
         {},
         true,
         async (event) => {
-          const { actions } = createInferenceSettingsPage(
+          const { actions, load } = createInferenceSettingsPage(
             active.host().inferenceSettings,
           );
           const form = (payload: unknown) => {
@@ -469,6 +471,17 @@ it('keeps a consented API call on its exact configured provider, endpoint and mo
               form({ provider, baseUrl, key: 'synthetic-api-key' }),
             ),
           ).toMatchObject({ ok: true });
+          // The API key screen reopens on what was saved: OpenAI's API at
+          // another address is its "Other" service.
+          expect(
+            apiKeyServices(
+              (await load({ ...event, depends: () => {} } as never)) as never,
+            ).defaults,
+          ).toMatchObject({
+            provider: provider === 'openai' ? 'other' : provider,
+            baseUrl,
+            keySet: true,
+          });
           return new Response();
         },
       );

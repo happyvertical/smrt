@@ -40,5 +40,5 @@ it('keeps a listed choice, and opens with nothing chosen for any other', () => {
   });
   expect(
     open({ provider: 'huggingface', baseUrl: 'https://x.test', keySet: true }),
-  ).toEqual({ mode: 'byo', defaultTier: undefined, keySet: false });
+  ).toEqual({ mode: 'byo', defaultTier: undefined, keySet: true });
 });
