@@ -771,10 +771,8 @@ it('paginates and approves a full native stock catalog without bypassing authori
       },
     );
     const skuModel = '@happyvertical/smrt-products:Sku';
-    const later = entries
-      .slice()
-      .sort((a, b) => a.skuId.localeCompare(b.skuId))
-      .at(-1);
+    // Products list by name, so the last one is on the last page.
+    const later = entries.at(-1);
     assert(later);
     const result = await app.request(
       '/fixture/catalog',
@@ -802,6 +800,10 @@ it('paginates and approves a full native stock catalog without bypassing authori
     expect(pages.first).toMatchObject({ more: true, searchable: true });
     expect(pages.first.rows).toHaveLength(50);
     expect(pages.second.rows).toHaveLength(50);
+    const names = [...pages.first.rows, ...pages.second.rows].map(
+      (row: { name: string }) => row.name,
+    );
+    expect(names).toEqual([...names].sort());
     expect(
       pages.first.rows.some((row: { id: string }) =>
         pages.second.rows.some(({ id }: { id: string }) => id === row.id),

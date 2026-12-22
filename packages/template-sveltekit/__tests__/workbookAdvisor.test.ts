@@ -81,6 +81,20 @@ describe('local workbook recipe advice', () => {
     expect(advice).toEqual(adviseWorkbook(inspection, { ...catalog, recipes: [...catalog.recipes].reverse() }));
     expect(JSON.stringify(advice)).not.toContain('Product A');
   });
+  it('recognizes a plain sales log and says what the person still has to choose', async () => {
+    const result = await advise(stock, ['Sales log', [
+      ['Date', 'Product', 'Qty sold', 'Unit', 'Price each', 'Revenue', 'Buyer'],
+      ['2026-06-02', 'Eggs', 4, 'dozen', 6, 24, 'Farm stand'],
+      ['2026-06-09', 'Honey', 2, 'jar', 12, 24, 'Cafe'],
+    ]]);
+    const hint = result.mappingHints.find(({ role }) => role === 'sales');
+    expect(hint?.fields).toEqual({
+      date: 1, product: 2, quantity: 3, unit: 4, unitPrice: 5, lineTotal: 6, counterparty: 7,
+    });
+    expect(hint?.missing).toEqual(['currency', 'transaction']);
+    expect(result.recipeIds).toContain('commerce.historical-sales');
+    expect(result.mapping?.sales).toBeUndefined();
+  });
   it('unions stock, sales, ingredients, events, projects, time and bookkeeping into a single deduplicated plan', async () => {
     const result = await advise(stock, sales, ingredients, events, projects, time, ledger);
     expect(result.recipeIds).toEqual([

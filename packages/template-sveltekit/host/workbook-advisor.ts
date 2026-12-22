@@ -53,7 +53,7 @@ const productKey = field(
 );
 const sku = field('sku|sku code|stock keeping unit');
 const quantity = field(
-  'quantity|qty|units|count|sold|quantity sold|stock on hand|on hand|opening count|opening quantity|stock quantity|quantity on hand|balance quantity',
+  'quantity|qty|units|count|sold|quantity sold|qty sold|units sold|stock on hand|on hand|opening count|opening quantity|stock quantity|quantity on hand|balance quantity',
   'number',
 );
 const unit = field('unit|uom|unit of measure|measurement unit', 'text');
@@ -66,11 +66,11 @@ const date = field(
   'date',
 );
 const price = field(
-  'unit price|price|selling price|sale price|price per unit',
+  'unit price|price|selling price|sale price|price per unit|price each|each price',
   'number',
 );
 const amount = field(
-  'amount|line total|total|total amount|extended price|invoice total',
+  'amount|line total|total|total amount|extended price|invoice total|revenue|sale total|sales total',
   'number',
 );
 const customer = field(
@@ -141,7 +141,7 @@ const rules: Rule[] = [
       lineTotal: amount,
       currency: field('currency|currency code', 'text'),
       transaction: field(
-        'order id|order number|receipt id|receipt number|sale id|transaction id|transaction number|reference',
+        'order|order id|order number|order no|receipt|receipt id|receipt number|sale id|transaction id|transaction number|reference',
       ),
       rowKey: field('line id|line item id|line|row id'),
       counterparty: customer,
