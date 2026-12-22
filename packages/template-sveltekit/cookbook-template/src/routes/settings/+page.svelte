@@ -122,7 +122,9 @@ const actions = $derived([
     <Card padding="sm">
       {@render heading('settings-ai', t(M['cookbook.settings.ai']), t(M['cookbook.settings.ai_line']))}
       <ConnectAi {client} variant="settings" headingId="settings-ai" headingLevel={3} apiKeyHref="/settings/inference" {apiKeyForm} bind:screen={ai.screen} onchange={reportConnection} />
-      <div class="settings__foot"><Button href="/settings/inference" variant="secondary" size="sm">{t('ui.connect_ai.compact_advanced')}</Button></div>
+      {#if ai.screen !== 'api-key'}
+        <div class="settings__foot"><Button href="/settings/inference" variant="secondary" size="sm">{t('ui.connect_ai.compact_advanced')}</Button></div>
+      {/if}
     </Card>
   </div>
 

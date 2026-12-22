@@ -90,7 +90,7 @@ function written(id: string, cell: ListCell | undefined) {
           {@const entry = row.cells[column.id]}
           {@const kind = kinds.get(column.id)}
           {#if view?.isOrder && column.id === 'reference'}
-            <a class="record-link" href={recordHref(row.id)} onclick={(event) => event.stopPropagation()}>{entry?.text}</a>
+            <a class="record-link" href={recordHref(row.id)}>{entry?.text}</a>
           {:else if entry?.amount !== undefined && entry.currency}
             <CurrencyDisplay amount={entry.amount} currency={entry.currency} unit="cents" />
           {:else if (kind === 'status' || kind === 'state') && entry?.text}

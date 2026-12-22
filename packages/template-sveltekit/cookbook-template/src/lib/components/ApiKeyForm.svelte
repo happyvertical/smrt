@@ -154,6 +154,7 @@ onMount(() => () => { active.abort(); waiting = undefined; });
 <style>
   .model { display: grid; gap: 16px; }
   .model h4, .model p { margin: 0; }
+  .model h4 { font-size: 1rem; }
   .actions { display: flex; flex-wrap: wrap; gap: 8px; }
   [role='alert'] { color: var(--smrt-color-error); }
 </style>

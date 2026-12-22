@@ -91,7 +91,7 @@ const lineColumns = $derived<DataTableColumn<Line>[]>([
       <DataTable data={listing.sales} columns={saleColumns} rowKey={(row: Sale) => row.id} caption={t(M['cookbook.history.title'])} phoneLayout="cards" hoverable onRowClick={(row: Sale) => { void goto(saleHref(row.id)); }}>
         {#snippet cell({ row, column }: { row: Sale; column: DataTableColumn<Sale> })}
           {#if column.id === 'soldOn'}
-            <a class="record-link" href={saleHref(row.id)} onclick={(event) => event.stopPropagation()} aria-label={t(M['cookbook.history.open_date'], { date: day(row.soldOn), buyer: row.counterparty ?? row.reference ?? '' })}>{day(row.soldOn)}</a>
+            <a class="record-link" href={saleHref(row.id)} aria-label={t(M['cookbook.history.open_date'], { date: day(row.soldOn), buyer: row.counterparty ?? row.reference ?? '' })}>{day(row.soldOn)}</a>
           {:else if column.id === 'total'}
             <CurrencyDisplay amount={row.amountMinor} currency={row.currency} unit="cents" />
           {:else}{column.id === 'counterparty' ? row.counterparty ?? '' : row.reference ?? ''}{/if}
