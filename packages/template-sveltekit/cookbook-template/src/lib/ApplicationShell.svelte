@@ -49,7 +49,16 @@
         ]
       : shell.nav,
   );
+
+  // The desktop window can keep its opening size in `svh` after it is resized,
+  // which leaves the frame short. The measured height is always the real one.
+  let height = $state<number>();
 </script>
 
+<svelte:window bind:innerHeight={height} />
+
+
 <!-- The app owns this navigation and chrome. Recipe entries supply the starting sections. -->
-<AppShell {...shell} {nav} navMode="sections-with-items" />
+<div style:display="contents" style:--smrt-admin-shell-block-size={height ? `${height}px` : undefined}>
+  <AppShell {...shell} {nav} navMode="sections-with-items" />
+</div>
