@@ -93,7 +93,7 @@ overrides:
   'lodash@>=4.0.0 <4.18.0': 4.18.1
   'path-to-regexp@>=8.0.0 <8.4.0': 8.4.2
   'fast-uri@>=3.0.0 <3.1.8': 3.1.8
-  'ip-address@<=10.3.0': 10.3.1
+  'ip-address@<=10.7.3': 10.7.5 # GHSA-rxp7-6hxx-x8q5 and earlier
   'fast-xml-builder@>=1.0.0 <1.1.7': 1.2.1
   'js-yaml@>=4.0.0 <4.3.2': 4.3.2
   'svelte@>=5.0.0 <5.54.0': 5.57.1

@@ -77,7 +77,7 @@ overrides:
   lodash@>=4.0.0 <4.18.0: 4.18.1
   path-to-regexp@>=8.0.0 <8.4.0: 8.4.2
   fast-uri@>=3.0.0 <3.1.8: 3.1.8
-  ip-address@<=10.3.0: 10.3.1
+  ip-address@<=10.7.3: 10.7.5
   fast-xml-builder@>=1.0.0 <1.1.7: 1.2.1
   js-yaml@>=4.0.0 <4.3.2: 4.3.2
   svelte@>=5.0.0 <5.54.0: 5.57.1
@@ -10140,8 +10140,8 @@ packages:
     resolution: {integrity: sha512-Hd9es69/0dpx9XMZww5t5XKNElIk2Uo4h8bkthz5CG53nvuYz32IUu3vvx9NcRpDGTzZnD4FddSHloXKY/wzXA==}
     engines: {node: '>=10'}
 
-  ip-address@10.3.1:
-    resolution: {integrity: sha512-1e9d3kb97NHJTIJDZW9rKqW2h6+dFa50Dy0fpPSMQp2ADje5gvKsXmdiK6dwY5t76TaTt5+P5N1Y/LoToIxP6g==}
+  ip-address@10.7.5:
+    resolution: {integrity: sha512-t2v0rkILYv9WXmSL7TpAaU3HXgaFYOPUcH3QHgwQ++gpJuH3bqyMy4Fvt/DJCTKwzH3Cf+bAp5W/mFL39KPLzA==}
     engines: {node: '>= 12'}
 
   ipaddr.js@1.9.1:
@@ -16939,7 +16939,7 @@ snapshots:
   express-rate-limit@8.5.2(express@5.2.1(supports-color@10.2.2)):
     dependencies:
       express: 5.2.1(supports-color@10.2.2)
-      ip-address: 10.3.1
+      ip-address: 10.7.5
 
   express@5.2.1(supports-color@10.2.2):
     dependencies:
@@ -17616,7 +17616,7 @@ snapshots:
       - debug
       - supports-color
 
-  ip-address@10.3.1: {}
+  ip-address@10.7.5: {}
 
   ipaddr.js@1.9.1: {}
 
@@ -19120,7 +19120,7 @@ snapshots:
 
   socks@2.8.9:
     dependencies:
-      ip-address: 10.3.1
+      ip-address: 10.7.5
       smart-buffer: 4.2.0
 
   sonic-boom@4.2.1:
