@@ -702,7 +702,7 @@ export function adviseWorkbook(
   }
   if (!evidence.length)
     uncertainties.add(
-      'Nothing in this workbook matched a feature of the app. Choose the features yourself, or try another workbook.',
+      'This kind of workbook cannot be imported yet. The app reads stock counts and past sales. You can still add tasks yourself, or import a different workbook.',
     );
   if (mappingHints.some((hint) => hint.role === 'advisory'))
     uncertainties.add(

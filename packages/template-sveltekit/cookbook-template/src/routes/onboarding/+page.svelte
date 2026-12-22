@@ -65,6 +65,8 @@ const step = $derived(progress?.step === 'welcome' ? 1 : progress?.step === 'ai'
 const ai = connectAiNavigation(() => page.url, goto);
 let savingKey = $state(false);
 let ready = $state(false);
+/** The connected AI answers in the chat but has none of the app's tools. */
+let answersOnly = $state(false);
 let connectionSeen: string | null | undefined;
 let startView = $state<'options' | 'import'>(untrack(() => data.uploadId ? 'import' : 'options'));
 let dragging = $state(false);
@@ -75,12 +77,14 @@ const wizardTitle = $derived(step === 1 ? t(M['cookbook.wizard.look']) : step ==
 
 function reportConnection(info: ConnectAiState, configured: boolean) {
   ready = configured;
+  answersOnly = info.managedModelActive === true;
   const key = configured ? info.engine : null;
   if (connectionSeen !== undefined && key && key !== connectionSeen && step === 2 && !busy) void run({ action: 'continue' });
   connectionSeen = key;
 }
 async function keyReady() {
   ready = true;
+  answersOnly = false;
   await run({ action: 'continue' });
 }
 function onUpload(event: SubmitEvent) {
@@ -108,6 +112,11 @@ async function navigateStep(id: string) {
 }
 
 
+/** Whether creating this app leads on to importing the workbook's rows. */
+function importsRows(from: OnboardingProposal | null | undefined): boolean {
+  return !!from?.uploadId && recipeIds.includes('commerce.market-stock') &&
+    from.mappingHints.some((hint) => hint.role !== 'advisory' && recipeIds.includes(hint.recipeId));
+}
 async function accept(next: OnboardingState, cancelled = false) {
   requestedUploadId = next.proposal ? next.proposal.uploadId : progress?.proposal ? null : requestedUploadId;
   progress = next;
@@ -116,9 +125,8 @@ async function accept(next: OnboardingState, cancelled = false) {
   hints = structuredClone(next.proposal?.mappingHints ?? []);
   dirty = false;
   if (next.completed && !next.rerunning) {
-    const typed = recipeIds.includes('commerce.market-stock') && next.proposal?.mappingHints.some((hint) => hint.role !== 'advisory' && recipeIds.includes(hint.recipeId));
     // Cancelling puts the earlier setup back; it does not start its next step.
-    const href = cancelled ? '/' : next.proposal?.uploadId && typed ? '/workbook?' + new URLSearchParams({ upload: next.proposal.uploadId }) : next.proposal?.uploadId === null && ready ? '/?assistant=1' : '/';
+    const href = cancelled ? '/' : next.proposal?.uploadId && importsRows(next.proposal) ? '/workbook?' + new URLSearchParams({ upload: next.proposal.uploadId }) : next.proposal?.uploadId === null && ready && !answersOnly ? '/?assistant=1' : '/';
     await goto(data.returnToWorkbook?.includes('proposal=') ? data.returnToWorkbook : href, { invalidateAll: true });
     return;
   }
@@ -203,7 +211,7 @@ function mapField(index: number, field: string, value: string) {
   hint.missing = value ? hint.missing.filter((entry) => entry !== field) : [...new Set([...hint.missing, field])];
   dirty = true;
 }
-onMount(() => { heading?.focus(); if (data.workbookAvailable) void connectAi.state(active.signal).then((state) => { ready = engineReady(state); }).catch(() => {}); return () => active.abort(); });
+onMount(() => { heading?.focus(); if (data.workbookAvailable) void connectAi.state(active.signal).then((state) => { ready = engineReady(state); answersOnly = state.managedModelActive === true; }).catch(() => {}); return () => active.abort(); });
 </script>
 
 <svelte:head><title>{t(M['cookbook.onboarding.title'])} {data.productName ?? t(M['template_sveltekit.onboarding.app_name'])}</title></svelte:head>
@@ -252,7 +260,7 @@ onMount(() => { heading?.focus(); if (data.workbookAvailable) void connectAi.sta
   {:else}
     <section class="options" aria-label={t(M['cookbook.wizard.start'])}>
       <button type="button" class="option" disabled={busy} onclick={() => (startView = 'import')}><strong>{t(M['cookbook.wizard.import'])}</strong><span>{t(M['cookbook.wizard.import_line'])}</span></button>
-      <button type="button" class="option" disabled={busy} onclick={() => run({action: 'blank'})}><strong>{ready ? t(M['cookbook.wizard.blank']) : t(M['cookbook.onboarding.start_blank'])}</strong><span>{ready ? t(M['cookbook.wizard.blank_line']) : t(M['cookbook.onboarding.empty_proposal'])}</span></button>
+      <button type="button" class="option" disabled={busy} onclick={() => run({action: 'blank'})}><strong>{ready && !answersOnly ? t(M['cookbook.wizard.blank']) : t(M['cookbook.onboarding.start_blank'])}</strong><span>{t(M[!ready ? 'cookbook.onboarding.empty_proposal' : answersOnly ? 'cookbook.wizard.blank_answers_only_line' : 'cookbook.wizard.blank_line'])}</span></button>
     </section>
   {/if}
   <footer class="wizard-footer">
@@ -299,7 +307,7 @@ onMount(() => { heading?.focus(); if (data.workbookAvailable) void connectAi.sta
         <p>{t(M[progress.revisionUnavailableReason === 'cli_unsupported' ? 'cookbook.designer.ai_cli_unsupported' : 'cookbook.designer.ai_unavailable'])}</p>
         <Button href="/settings/inference" variant="ghost">{t(M['cookbook.designer.ai_settings'])}</Button>
       {/if}
-      <p>{t(M['cookbook.onboarding.approval_help'])}</p>
+      <p>{t(M[importsRows(proposal) ? 'cookbook.onboarding.approval_help' : 'cookbook.onboarding.approval_help_no_rows'])}</p>
       {#if progress?.preview && !dirty}
         <section>
           <h2 bind:this={reviewHeading} tabindex="-1">{t(M['cookbook.onboarding.review_title'])}</h2>
@@ -320,7 +328,7 @@ onMount(() => { heading?.focus(); if (data.workbookAvailable) void connectAi.sta
       {#if proposal}<WorkbookDesigner {proposal} {recipeIds} {hints} filename={data.filename} {pending} {busy} onToggle={toggle} onMapField={mapField} canRevise={progress?.revisionAvailable && !dirty} onRevise={(note) => prepareAi('revise', note)} onInterpret={proposal.uploadId ? () => prepareAi('interpret') : undefined} bind:revisionNote>{@render decision()}</WorkbookDesigner>{:else}{@render decision()}{/if}
       {#if !pending && data.workbookAvailable}
         <details class="another">
-        <summary>{t(M['cookbook.workbook.upload_another'])}</summary>
+        <summary>{t(M[proposal && !proposal.uploadId ? 'cookbook.onboarding.import_instead' : 'cookbook.workbook.upload_another'])}</summary>
         <form method="POST" enctype="multipart/form-data" action="/workbook?/inspect" class="upload" onsubmit={(event) => { if (busy) event.preventDefault(); else busy = true; }}>
           <FormGroup label={t(M['cookbook.workbook.file'])}>
             <Input type="file" name="workbook" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required interaction={false} />

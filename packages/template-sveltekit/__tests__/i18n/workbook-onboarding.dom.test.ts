@@ -160,13 +160,27 @@ it('walks a setup rerun back through step 2 to step 1, and Cancel returns to the
   } finally { await unmount(page); target.remove(); change.mockReset(); goto.mockClear(); }
 });
 
+it('promises to import rows only when the app can', async () => {
+  const sells = { ...proposal.proposal!, recipes: [{ id: 'commerce.market-stock', label: 'Market', reason: '', selected: true }],
+    mappingHints: proposal.proposal!.mappingHints.map((hint) => ({ ...hint, recipeId: 'commerce.market-stock' })) };
+  for (const [next, rows] of [[sells, true], [{ ...sells, uploadId: null }, false]] as const) {
+    const { target, page } = render({ ...proposal, proposal: next });
+    try {
+      await tick();
+      expect(target.textContent!.includes('Your rows are not added yet')).toBe(rows);
+      expect(target.textContent!.includes('Import a workbook instead')).toBe(!rows);
+    } finally { await unmount(page); target.remove(); }
+  }
+});
+
 it('shows evidence, supports destination remapping and requires a second explicit app approval', async () => {
   const { target, page } = render(proposal);
   try {
     await tick();
     expect(target.textContent).toContain('Warehouse (headers at row 3)');
     expect(target.textContent).toContain('Verify the unit of measurement.');
-    expect(target.textContent).toContain('Your rows are not added yet');
+    expect(target.textContent).toContain('This sets up the app only.');
+    expect(target.textContent).not.toContain('Your rows');
     const quantity = [...target.querySelectorAll('select')].find((select) => select.value === '2')!;
     expect(quantity).toBeTruthy();
     expect([...quantity.options].map((option) => option.textContent?.trim())).toContain('Skip');
