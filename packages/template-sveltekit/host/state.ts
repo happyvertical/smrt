@@ -474,7 +474,7 @@ export async function createCookbookHostState(
         await readCookbookEngineBinding(db, tenantId, userId),
       );
     },
-    /** Use no AI. Only the choice alone goes; false when it has changed. */
+    /** Use no AI. Only the choice goes; false when it has changed. */
     async stop(tenantId: string, userId: string, selection: string) {
       const row = (
         await db.query(
