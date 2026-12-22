@@ -6,7 +6,7 @@
 /** Longest issuer identifier accepted. */
 export const MAX_OIDC_ISSUER_LENGTH = 2048;
 
-/** Largest discovery (or readiness key set) response body read. */
+/** Largest discovery or key set response body read. */
 export const MAX_OIDC_RESPONSE_BYTES = 1024 * 1024;
 
 export function isOidcIssuerTooLong(issuer: string): boolean {

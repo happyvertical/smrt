@@ -1514,13 +1514,29 @@ export class OidcLoginService {
     );
   }
 
+  /** The key-set fetch `jose` performs, read within the response size limit. */
+  private async fetchKeySet(url: string, init: RequestInit): Promise<Response> {
+    const response = await this.fetchImpl(url, init);
+    // `jose` rejects any other status without reading the body.
+    if (response.status !== 200) return response;
+    try {
+      return Response.json(await readBoundedJson(response));
+    } catch (error) {
+      throw new OidcLoginError(
+        error instanceof OidcResponseTooLargeError
+          ? 'OIDC key set response is too large.'
+          : 'OIDC key set returned invalid JSON.',
+      );
+    }
+  }
+
   private async verifyIdToken(
     idToken: string,
     expectedNonce: string,
   ): Promise<{ claims: OidcClaims; authTime?: number }> {
     const metadata = await this.getMetadata();
     this.remoteJwks ??= createRemoteJWKSet(new URL(metadata.jwks_uri), {
-      [customFetch]: this.fetchImpl,
+      [customFetch]: (url, init) => this.fetchKeySet(url, init),
     });
 
     const { payload } = await jwtVerify(idToken, this.remoteJwks, {

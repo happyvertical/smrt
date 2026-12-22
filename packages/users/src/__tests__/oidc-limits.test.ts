@@ -33,14 +33,14 @@ const readiness = (configured: string, fetchImpl: typeof fetch) =>
     },
   );
 
-/** A valid discovery document padded far past the limit, in 64 KiB chunks. */
-function oversized() {
+/** A valid JSON document padded far past the limit, in 64 KiB chunks. */
+function oversized(document: unknown = discovery) {
   const state = { sent: 0, cancelled: false };
   const padding = new TextEncoder().encode(' '.repeat(64 * 1024));
   const body = new ReadableStream<Uint8Array>({
     pull(controller) {
       if (state.sent === 0) {
-        controller.enqueue(new TextEncoder().encode(JSON.stringify(discovery)));
+        controller.enqueue(new TextEncoder().encode(JSON.stringify(document)));
       } else if (state.sent <= 256) {
         controller.enqueue(padding);
       } else {
@@ -104,6 +104,32 @@ describe('OIDC issuer and discovery limits', () => {
     );
     expect(state.cancelled).toBe(true);
     expect(state.sent).toBeLessThan(32);
+  });
+
+  it('stops reading an oversized key set response at sign-in', async () => {
+    const keySet = oversized({ keys: [] });
+    const segment = (value: unknown) =>
+      Buffer.from(JSON.stringify(value)).toString('base64url');
+    const idToken = `${segment({ alg: 'RS256', kid: 'k' })}.${segment({})}.sig`;
+    const fetchImpl = (async (input: string | URL | Request) => {
+      const url = String(input);
+      if (url === discovery.jwks_uri) return keySet.fetchImpl(url);
+      if (url === discovery.token_endpoint) {
+        return Response.json({ access_token: 'a', id_token: idToken });
+      }
+      return Response.json(discovery);
+    }) as typeof fetch;
+    const service = login(issuer, fetchImpl);
+    const transaction = service.createTransaction();
+    const callback = new URL('https://app.example.test/callback');
+    callback.searchParams.set('code', 'code');
+    callback.searchParams.set('state', transaction.state);
+
+    await expect(service.completeLogin(callback, transaction)).rejects.toThrow(
+      'OIDC key set response is too large',
+    );
+    expect(keySet.state.cancelled).toBe(true);
+    expect(keySet.state.sent).toBeLessThan(32);
   });
 
   it('stops reading an oversized discovery response at readiness', async () => {
