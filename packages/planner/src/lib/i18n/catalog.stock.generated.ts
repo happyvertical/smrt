@@ -446,14 +446,14 @@ export const stockCatalogProvenance = [
     publicExport: './i18n/catalog',
     publicFile: 'packages/chat/dist/i18n/catalog.js',
     publicSha256:
-      '456500ae4ba825e5b153af9824fb02d68c23f4c8a974418675c5fae4f282097b',
+      '919b7be8c72f194a748aed3bf0dc3fc1493ad7f0f0448a03ec687008e77a3e66',
     payloadSha256:
-      'd5f547b855fdf1e976c2ea2a735015dc2d9c9f5195a8674b0d0ccf919f62a975',
+      'd3e2d16f94255b2dcfd8edaf7221770849d7b80b2af01b2cbfb6005c2c83b414',
     sourceFiles: {
       'packages/chat/src/i18n/catalog.es.ts':
-        '62b554952018f58e0fd1a8c5f49111e7eaf79e8cb4a7d7171ef0358ceccad065',
+        'a206a1ab1e0761f97b27d15f026d2b9b9d3de39f04b9b67ee5b49ba6e551d7f4',
       'packages/chat/src/i18n/catalog.generated.ts':
-        '960315516e0b0fdff2ad72ae4e96b1b2d9557d25a77ea189514c48744aff479f',
+        '34ca883142c7ed0ec269215f9c563dabff5395cde52c4789862531c33391f446',
       'packages/chat/src/i18n/catalog.ts':
         '235bdf5d518055076452871162f8e7f21592e7318fd1b180259e74872f3db227',
       'packages/chat/src/i18n/enum-catalog.es.ts':
@@ -483,7 +483,7 @@ export const stockCatalogProvenance = [
       'packages/chat/src/svelte/i18n.messages.ts':
         '043c5f7cb1a0aed0e4b326015bbf48c5835a0e2d53cb050d692ea5e3c72c8b9d',
       'packages/chat/src/svelte/i18n.ts':
-        '5243944004bbaa170c74fab5837b06658b0e773aea749c366a85eed038e97d26',
+        '6f01cbf1b8d4da398b872faf0964835ac2151374e30af1ec830abc5c8535096d',
       'packages/chat/src/svelte/strings.ts':
         '996ef1b9386a5c4b5ca17316b807682e50db9e10b35bf4e2ba70d93d4c9bf0aa',
     },

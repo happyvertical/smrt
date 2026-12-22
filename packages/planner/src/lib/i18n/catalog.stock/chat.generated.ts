@@ -280,10 +280,22 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-chat',
     },
     {
+      key: 'chat.assistant_composer.awaiting_words',
+      locale: 'en',
+      template: 'You can send once your words are written down.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
       key: 'chat.assistant_composer.dictation_language',
       locale: 'en',
       template:
         "Speaking isn't available in this language here. Please type instead.",
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.assistant_composer.discard_recording',
+      locale: 'en',
+      template: 'Discard recording',
       packageName: '@happyvertical/smrt-chat',
     },
     {
@@ -5438,9 +5450,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-chat',
     },
     {
+      key: 'chat.assistant_composer.awaiting_words',
+      locale: 'es',
+      template: 'Podrás enviar cuando tus palabras estén escritas.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
       key: 'chat.assistant_composer.dictation_language',
       locale: 'es',
       template: 'Aquí no se puede dictar en este idioma. Escribe, por favor.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.assistant_composer.discard_recording',
+      locale: 'es',
+      template: 'Descartar grabación',
       packageName: '@happyvertical/smrt-chat',
     },
     {

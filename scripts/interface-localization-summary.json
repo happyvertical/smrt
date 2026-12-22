@@ -3,8 +3,8 @@
   "packageCount": 92,
   "catalogCount": 64,
   "aggregateCount": 68,
-  "english": 20595,
-  "spanish": 20595,
+  "english": 20597,
+  "spanish": 20597,
   "packages": {
     "ads": {
       "kind": "interface",
@@ -78,8 +78,8 @@
     },
     "chat": {
       "kind": "interface",
-      "english": 850,
-      "spanish": 850
+      "english": 852,
+      "spanish": 852
     },
     "cli": {
       "kind": "interface",

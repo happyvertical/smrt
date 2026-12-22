@@ -323,6 +323,16 @@ export const spanishCatalog: ApplicationMessageCatalog = {
       template: 'Eliminar {name}',
     },
     {
+      key: 'chat.assistant_composer.awaiting_words',
+      locale: 'es',
+      template: 'Podrás enviar cuando tus palabras estén escritas.',
+    },
+    {
+      key: 'chat.assistant_composer.discard_recording',
+      locale: 'es',
+      template: 'Descartar grabación',
+    },
+    {
       key: 'chat.assistant_composer.send',
       locale: 'es',
       template: 'Enviar',

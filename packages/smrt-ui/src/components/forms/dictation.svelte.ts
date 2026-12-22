@@ -460,6 +460,8 @@ export class Dictation {
   #handsFreeCapture: HandsFreeCapture | null = null;
   /** Hands-free utterances are written down one at a time, in order. */
   #utteranceQueue: Promise<void> = Promise.resolve();
+  /** Waiting in `whenSettled` for `stopping` to be over. */
+  #onStopped: Array<() => void> = [];
   /** Stops watching for the page being hidden or closed. */
   #pageOff: (() => void) | null = null;
   /**
@@ -696,8 +698,7 @@ export class Dictation {
   dispose(): void {
     this.#disposed = true;
     this.#abandon();
-    this.#pageOff?.();
-    this.#pageOff = null;
+    this.#ended();
     for (const off of this.#unsubscribe) off();
     this.#unsubscribe = [];
     this.state = 'idle';
@@ -1052,11 +1053,15 @@ export class Dictation {
   }
 
   /**
-   * Resolves once every hands-free utterance heard so far has been written
-   * down (and handed to `onText`). A caller that reads the field right after
-   * `stop()` (a send) awaits this to see the last sentence.
+   * Resolves once what was heard so far has been handed to `onText`: a
+   * recogniser that is `stopping` has ended (or given up), and every
+   * hands-free utterance is written down. A caller that reads the field right
+   * after `stop()` (a send) awaits this to see the last words.
    */
   async whenSettled(): Promise<void> {
+    if (this.state === 'stopping') {
+      await new Promise<void>((resolve) => this.#onStopped.push(resolve));
+    }
     await this.#utteranceQueue;
   }
 
@@ -1283,10 +1288,16 @@ export class Dictation {
     }
   }
 
-  #idle(): void {
+  /** This session is over, one way or another. */
+  #ended(): void {
     this.#clearStopTimer();
     this.#pageOff?.();
     this.#pageOff = null;
+    for (const resolve of this.#onStopped.splice(0)) resolve();
+  }
+
+  #idle(): void {
+    this.#ended();
     this.state = 'idle';
     this.interim = '';
     this.beepPending = false;
@@ -1330,9 +1341,7 @@ export class Dictation {
     message: string,
     stage: DictationLogEvent['stage'],
   ): void {
-    this.#clearStopTimer();
-    this.#pageOff?.();
-    this.#pageOff = null;
+    this.#ended();
     this.#dropCapture(true);
     if (this.handsFree) {
       // Whatever was queued dies with the session.

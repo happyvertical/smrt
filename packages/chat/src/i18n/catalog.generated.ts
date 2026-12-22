@@ -234,10 +234,20 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Attach files',
     },
     {
+      key: 'chat.assistant_composer.awaiting_words',
+      locale: 'en',
+      template: 'You can send once your words are written down.',
+    },
+    {
       key: 'chat.assistant_composer.dictation_language',
       locale: 'en',
       template:
         "Speaking isn't available in this language here. Please type instead.",
+    },
+    {
+      key: 'chat.assistant_composer.discard_recording',
+      locale: 'en',
+      template: 'Discard recording',
     },
     {
       key: 'chat.assistant_composer.message_label',

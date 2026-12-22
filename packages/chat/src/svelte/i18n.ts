@@ -83,6 +83,9 @@ export const M = defineMessages({
   'chat.assistant_composer.message_label': 'Message',
   'chat.assistant_composer.microphone_blocked':
     "The microphone is blocked. Allow it in your computer's privacy settings, or for this site in your browser settings, then try again.",
+  'chat.assistant_composer.awaiting_words':
+    'You can send once your words are written down.',
+  'chat.assistant_composer.discard_recording': 'Discard recording',
   'chat.assistant_composer.send': 'Send',
   'chat.assistant_composer.remove_attachment': 'Remove {name}',
   'chat.assistant_composer.send_error': 'Could not send: {message}',

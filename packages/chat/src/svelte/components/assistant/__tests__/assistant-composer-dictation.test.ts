@@ -157,6 +157,35 @@ describe('AssistantComposer dictation', () => {
     expect(field).toHaveValue('Find the arena and its car park');
   });
 
+  it('Send waits for last words that come after the recogniser is told to stop', async () => {
+    const speech = mockSpeech();
+    const ends = new Set<() => void>();
+    const source: DictationSpeechSource = {
+      ...speech.source,
+      stop: async () => {},
+      onEnd: (cb) => {
+        ends.add(cb);
+        return () => ends.delete(cb);
+      },
+    };
+    const onsend = vi.fn(async () => {});
+    render(AssistantComposer, {
+      props: { onsend, dictation: () => source, value: 'Find' },
+    });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Speak instead of typing' }),
+    );
+    await screen.findByRole('button', { name: 'Stop listening' });
+    screen.getByLabelText('Message').focus();
+    await userEvent.keyboard('{Enter}{Enter}');
+    expect(onsend).not.toHaveBeenCalled();
+    speech.say('the arena');
+    for (const cb of ends) cb();
+    await vi.waitFor(() =>
+      expect(onsend).toHaveBeenCalledExactlyOnceWith('Find the arena', []),
+    );
+  });
+
   it('retires an interrupted source through the host provider and retries on a fresh one after no-speech', async () => {
     const makeSource = () => {
       const errors = new Set<(error: Error) => void>();
@@ -404,6 +433,88 @@ describe('AssistantComposer recording fallback', () => {
     expect(onsend).not.toHaveBeenCalled();
     await userEvent.keyboard('{Enter}');
     expect(onsend).toHaveBeenCalledExactlyOnceWith('Add three jars', []);
+  });
+
+  describe('while the words are being written down', () => {
+    async function writing(
+      show: (props: Record<string, unknown>) => unknown = (props) =>
+        render(AssistantComposer, { props }),
+    ) {
+      stubRecorder();
+      const onsend = vi.fn(async () => {});
+      let finish!: (text: string) => void;
+      let signal: AbortSignal | undefined;
+      show({
+        onsend,
+        value: 'Add',
+        transcribe: (_audio: Blob, options: { signal?: AbortSignal }) => {
+          signal = options.signal;
+          return new Promise<string>((resolve) => (finish = resolve));
+        },
+      });
+      const box = screen.getByRole('textbox') as HTMLTextAreaElement;
+      await userEvent.click(
+        document.querySelector('[data-dictation-state]') as Element,
+      );
+      await vi.waitFor(() =>
+        expect(
+          document.querySelector('[data-dictation-state="listening"]'),
+        ).not.toBeNull(),
+      );
+      box.focus();
+      await userEvent.keyboard('{Enter}');
+      await vi.waitFor(() => expect(finish).toBeTypeOf('function'));
+      return { onsend, box, finish, aborted: () => signal?.aborted };
+    }
+
+    it('a second Enter waits, and says why', async () => {
+      const { onsend, box, finish } = await writing();
+      await userEvent.keyboard('{Enter}');
+      expect(onsend).not.toHaveBeenCalled();
+      expect(box).toHaveValue('Add');
+      const send = screen.getByRole('button', { name: 'Send' });
+      expect(send).toBeDisabled();
+      expect(send).toHaveAccessibleDescription(
+        'You can send once your words are written down.',
+      );
+      finish('three jars');
+      await vi.waitFor(() => expect(box).toHaveValue('Add three jars'));
+      expect(screen.queryByText(/You can send once/)).toBeNull();
+      await userEvent.keyboard('{Enter}');
+      expect(onsend).toHaveBeenCalledExactlyOnceWith('Add three jars', []);
+    });
+
+    it.each([
+      [
+        'the button',
+        () =>
+          userEvent.click(
+            screen.getByRole('button', { name: 'Discard recording' }),
+          ),
+      ],
+      ['Escape', () => userEvent.keyboard('{Escape}')],
+    ])('%s gives up waiting and lets the typed text go', async (_, cancel) => {
+      const { onsend, box, finish, aborted } = await writing();
+      await cancel();
+      expect(aborted()).toBe(true);
+      expect(onsend).not.toHaveBeenCalled();
+      expect(box).toHaveFocus();
+      await userEvent.keyboard('{Enter}');
+      expect(onsend).toHaveBeenCalledExactlyOnceWith('Add', []);
+      finish('too late');
+      await new Promise((resolve) => setTimeout(resolve));
+      expect(box).toHaveValue('');
+    });
+
+    it('says why in Spanish', async () => {
+      await writing((props) => renderIn('es', props));
+      expect(
+        screen.getByText('Podrás enviar cuando tus palabras estén escritas.'),
+      ).toBeVisible();
+      expect(
+        screen.getByRole('button', { name: 'Descartar grabación' }),
+      ).toBeEnabled();
+    });
   });
 
   it('stops when a host hides it without saying so', async () => {

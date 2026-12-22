@@ -261,6 +261,19 @@ $effect.pre(() => {
 
 onDestroy(() => dictation.dispose());
 
+// Heard, but not in the box yet: sending now would leave the words behind.
+const awaitingWords = $derived(
+  dictation.state === 'transcribing' || dictation.state === 'stopping',
+);
+const uid = $props.id();
+const awaitingWordsId = `smrt-assistant-composer-wait-${uid}`;
+
+/** Give up on words that are still being written down; what was typed stays. */
+function discardDictation() {
+  dictation.cancel();
+  messageField()?.focus();
+}
+
 let lastScope = untrack(() => dictationScope);
 $effect.pre(() => {
   if (dictationScope === lastScope) return;
@@ -410,7 +423,7 @@ async function handleDrop(event: DragEvent) {
  * conversation can go on; pressing Send or Enter ends dictation. While a
  * message is being recorded it only ends the recording. */
 async function handleSend(keepListening = false) {
-  if (disabled || sending) return;
+  if (disabled || sending || awaitingWords) return;
   cancelAutoSend();
   // End dictation and wait for its last words before the draft is read.
   if (dictation.active && !keepListening) {
@@ -453,10 +466,14 @@ async function handleSend(keepListening = false) {
 }
 
 function handleKeydown(event: KeyboardEvent) {
-  if (event.key === 'Escape' && (dictation.active || sendDictated)) {
+  if (
+    event.key === 'Escape' &&
+    (dictation.active || awaitingWords || sendDictated)
+  ) {
     event.preventDefault();
     cancelAutoSend();
-    if (dictation.active) void dictation.stop();
+    if (awaitingWords) discardDictation();
+    else if (dictation.active) void dictation.stop();
     return;
   }
   // Typing means the person has taken over: no automatic send.
@@ -529,6 +546,14 @@ function removeAttachment(id: string) {
       }}
     />
   {/if}
+  {#if awaitingWords}
+    <div class="smrt-assistant-composer__waiting" data-smrt-part="status">
+      <span id={awaitingWordsId}>{t(M['chat.assistant_composer.awaiting_words'])}</span>
+      <Button type="button" variant="ghost" size="sm" onclick={discardDictation}>
+        {t(M['chat.assistant_composer.discard_recording'])}
+      </Button>
+    </div>
+  {/if}
   <div class="smrt-assistant-composer__row" data-smrt-part="panel">
     {#if onupload}
       <!-- raw-primitive-allow: compact icon-only attach control backed by a hidden native file input; opens the OS picker, matching MessageInput's icon-button send control pattern -->
@@ -593,7 +618,8 @@ function removeAttachment(id: string) {
       type="button"
       class="smrt-assistant-composer__send"
       onclick={() => handleSend()}
-      disabled={disabled || uploading || sending || !content.trim()}
+      disabled={disabled || uploading || sending || awaitingWords || !content.trim()}
+      aria-describedby={awaitingWords ? awaitingWordsId : undefined}
     >
       {t(M['chat.assistant_composer.send'])}
     </Button>
@@ -626,6 +652,13 @@ function removeAttachment(id: string) {
   }
   :global(.smrt-assistant-composer__attach:disabled) {
     cursor: not-allowed;
+  }
+  .smrt-assistant-composer__waiting {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--smrt-spacing-2);
   }
   .smrt-assistant-composer__file-input {
     position: absolute;
@@ -700,6 +733,10 @@ function removeAttachment(id: string) {
   .smrt-assistant-composer__root {
     border-top: var(--smrt-hairline);
     background: var(--smrt-color-surface);
+  }
+  .smrt-assistant-composer__waiting {
+    font: var(--smrt-typography-body-small-font, 0.8125rem / 1.4 sans-serif);
+    color: var(--smrt-color-on-surface-variant);
   }
   :global(.smrt-assistant-composer__attach) {
     border: var(--smrt-hairline);
