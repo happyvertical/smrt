@@ -70,7 +70,7 @@ export function watchLocalDictation(
     const next = await localDictationSource(locale, probe);
     if (!disposed && check === pending) onchange(next);
   };
-  const arm = (event: Event) => {
+  const arm = (event: Pick<Event, 'target'>) => {
     const target = event.target;
     if (armed || !(target instanceof Element) || !target.closest(COMPOSER))
       return;
@@ -83,7 +83,7 @@ export function watchLocalDictation(
   const events = ['focusin', 'pointerdown', 'keydown'] as const;
   for (const name of events) document.addEventListener(name, arm, true);
   window.addEventListener('focus', regained);
-  if (document.activeElement) arm({ target: document.activeElement } as Event);
+  if (document.activeElement) arm({ target: document.activeElement });
   return () => {
     disposed = true;
     for (const name of events) document.removeEventListener(name, arm, true);
