@@ -41,7 +41,7 @@
 
 <svelte:head><title>{t(M['cookbook.intake.document'])}</title></svelte:head>
 
-<main class="cookbook-intake" data-testid="intake-item-page">
+<main class="cookbook-intake" data-testid="intake-item-page" style:--intake-close-note={JSON.stringify(t(M['cookbook.intake.close_note']))}>
   <nav><a href="/intake">{t(M['cookbook.intake.back'])}</a></nav>
 
   {#if reason}
@@ -79,6 +79,48 @@
     .cookbook-intake :global([data-testid='intake-review'] p:empty) {
       display: none;
     }
+    /* The file name is the title: the generic heading stays for screen readers,
+       and the name is not repeated over the preview. */
+    .cookbook-intake :global([data-testid='intake-review'] > header:has(~ h2)) {
+      position: absolute;
+      inline-size: 1px;
+      block-size: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+    }
+    /* The page follows the document by itself; Refresh is for a failed read. */
+    .cookbook-intake :global([data-testid='intake-review'] > header:has(~ h2) button),
+    .cookbook-intake :global([data-testid='evidence-viewer'] h3) {
+      display: none;
+    }
+    .cookbook-intake :global([data-testid='intake-review'] h2) {
+      margin: 0;
+    }
+    .cookbook-intake :global([data-testid='intake-review'] > h2 + p) {
+      margin-block: var(--smrt-spacing-1, 0.25rem) var(--smrt-spacing-6, 1.5rem);
+    }
+    .cookbook-intake :global([data-testid='intake-review'] article) {
+      margin-block: 0;
+      padding-block: var(--smrt-spacing-3, 0.75rem);
+    }
+    .cookbook-intake :global([data-testid='intake-review'] article > p),
+    .cookbook-intake :global([data-testid='intake-review'] pre) {
+      margin-block: 0 var(--smrt-spacing-3, 0.75rem);
+    }
+    .cookbook-intake :global([data-testid='intake-review'] fieldset) {
+      justify-items: start;
+      margin-block: var(--smrt-spacing-4, 1rem);
+      padding: 0;
+    }
+    .cookbook-intake :global([data-testid='intake-review'] fieldset > legend) {
+      margin-block-end: var(--smrt-spacing-2, 0.5rem);
+      padding: 0;
+    }
+    /* The note is labelled for screen readers only; say it for everyone. */
+    .cookbook-intake :global(.smrt-review-view__resolve)::after {
+      content: var(--intake-close-note) / '';
+      order: -1;
+    }
     .cookbook-intake__warn {
       padding: var(--smrt-spacing-sm, 0.75rem) var(--smrt-spacing-md, 1rem);
     }
@@ -92,6 +134,37 @@
   @layer smrt.theme {
     .cookbook-intake a {
       color: var(--smrt-color-primary);
+    }
+    .cookbook-intake :global([data-testid='intake-review'] > h2) {
+      font-size: var(--smrt-typography-headline-small-size, 1.5rem);
+    }
+    .cookbook-intake :global([data-testid='intake-review'] > h2 + p) {
+      color: var(--smrt-color-on-surface-variant);
+    }
+    .cookbook-intake :global([data-testid='evidence-viewer'] > h2),
+    .cookbook-intake :global(.smrt-review-view__details > h2),
+    .cookbook-intake :global([data-testid='intake-review'] fieldset > legend) {
+      font-size: var(--smrt-typography-title-medium-size, 1rem);
+      font-weight: 600;
+    }
+    .cookbook-intake :global([data-testid='intake-review'] article) {
+      border: 0;
+    }
+    .cookbook-intake :global([data-testid='intake-review'] pre) {
+      font: inherit;
+    }
+    .cookbook-intake :global([data-testid='intake-review'] fieldset) {
+      border: 0;
+    }
+    /* Reading is the point of this page; no button here leads. */
+    .cookbook-intake :global([data-testid='intake-review'] .smrt-button__root) {
+      border: 1px solid var(--smrt-color-outline);
+      background: transparent;
+      color: var(--smrt-color-on-surface);
+    }
+    .cookbook-intake :global(.smrt-review-view__resolve)::after {
+      color: var(--smrt-color-on-surface-variant);
+      font-size: var(--smrt-typography-body-small-size, 0.875rem);
     }
     .cookbook-intake__muted {
       color: var(--smrt-color-on-surface-variant);
