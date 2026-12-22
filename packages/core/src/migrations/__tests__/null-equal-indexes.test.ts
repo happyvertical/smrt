@@ -1,7 +1,10 @@
 import { randomUUID } from 'node:crypto';
 import { type DatabaseInterface, getDatabase } from '@happyvertical/sql';
 import { describe, expect, it } from 'vitest';
-import { getDDLStrategy } from '../../schema/ddl/index.js';
+import {
+  generateDDLForEngine,
+  getDDLStrategy,
+} from '../../schema/ddl/index.js';
 import { renderNullEqualConflictIndex } from '../../schema/ddl/null-equal-index.js';
 import type { SchemaDefinition } from '../../schema/types.js';
 import { MigrationGenerator } from '../generator.js';
@@ -184,6 +187,91 @@ describe('framework NULL-equal index migration (#2834)', () => {
     expect(() => planPostgresStatements([sql], true)).toThrow(
       'retry without --postgres-safe',
     );
+  });
+
+  it('plans a generated new table and its NULL-equal index as one regular statement', () => {
+    const { createTable, indexes } = generateDDLForEngine(
+      nullEqualSchema,
+      'postgres',
+      { newTable: true },
+    );
+    const plan = planPostgresStatements([createTable, ...indexes], true);
+    expect(plan.regular).toEqual([createTable]);
+    expect(createTable).toContain('NULLS NOT DISTINCT');
+    expect(createTable).not.toContain('IF NOT EXISTS');
+    expect(plan.concurrent).toEqual([
+      expect.stringContaining(
+        'CONCURRENTLY IF NOT EXISTS "optional_business_code"',
+      ),
+    ]);
+  });
+
+  it('refuses standalone index DDL even after arbitrary table creation or validation', () => {
+    const { createTable, indexes } = generateDDLForEngine(
+      nullEqualSchema,
+      'postgres',
+    );
+    for (const earlier of [
+      [],
+      [createTable],
+      [createTable.replace('IF NOT EXISTS ', '')],
+    ]) {
+      expect(() =>
+        planPostgresStatements([...earlier, indexes[0]], true),
+      ).toThrow('retry without --postgres-safe');
+    }
+    const combined = generateDDLForEngine(nullEqualSchema, 'postgres', {
+      newTable: true,
+    });
+    expect(() =>
+      planPostgresStatements(
+        [
+          'ALTER TABLE old_table VALIDATE CONSTRAINT existing_key',
+          combined.createTable,
+        ],
+        true,
+      ),
+    ).toThrow('cannot follow deferred constraint validation');
+  });
+
+  it('keeps the maintenance guard for cached, partial, or multi-statement definitions', () => {
+    const generator = new MigrationGenerator({ engine: 'postgres' });
+    for (const schema of [
+      {
+        ...nullEqualSchema,
+        columns: {},
+        ddl: 'CREATE TABLE arbitrary (id TEXT)',
+      },
+      {
+        ...nullEqualSchema,
+        indexes: [
+          { ...nullEqualSchema.indexes[0], where: 'tenant_id IS NULL' },
+        ],
+      },
+      {
+        ...nullEqualSchema,
+        checks: [
+          {
+            name: 'multiple',
+            columns: [],
+            expression: 'true); SELECT true; --',
+          },
+        ],
+      },
+    ]) {
+      const { up } = generator.generateFromDiff(
+        {
+          has_changes: true,
+          added_tables: [schema],
+          dropped_tables: [],
+          changes: [],
+        },
+        { name: 'ambiguous_table' },
+      );
+      expect(() => planPostgresStatements(up, true)).toThrow(
+        'retry without --postgres-safe',
+      );
+    }
   });
 
   it('rejects conditional DDL before opening the tracker transaction or writing history', async () => {

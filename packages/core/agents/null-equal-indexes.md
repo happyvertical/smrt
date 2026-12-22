@@ -18,8 +18,18 @@ executes NND, while older servers execute ordinary UNIQUE without parsing the
 unsupported syntax. SQLite/DuckDB DDL and their existing upsert paths do not
 change. The PostgreSQL statement planner preserves the complete block and
 **rejects `--postgres-safe`** when such a block is present, before executing the
-plan. Schedule an atomic maintenance window and retry ordinary `db:migrate`
-without that flag. No conditional blocking index build runs in concurrent mode.
+plan when the index targets an existing or unproven relation. Schedule an
+atomic maintenance window and retry ordinary `db:migrate` without that flag.
+
+For a structured table the differ found absent, PostgreSQL safe migration
+creates the table and its full framework conflict indexes in one regular-phase
+statement. The statement qualifies the relation in the transaction's current
+schema and uses strict creation for both the table and the index. A relation
+created after planning or an unrelated object occupying the index name aborts
+the migration. Re-run the differ before retrying. The block cannot follow
+deferred constraint validation. Cached SQL and partial indexes still use the
+maintenance guard. PostgreSQL below 15 creates the ordinary unique index in
+the same statement.
 
 ## Existing deployment procedure
 

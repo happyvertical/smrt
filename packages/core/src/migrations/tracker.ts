@@ -9,7 +9,10 @@ import { randomUUID } from 'node:crypto';
 import { hostname } from 'node:os';
 import { createLogger } from '@happyvertical/logger';
 import { parsePostgresTimeoutMs } from '../postgres-timeouts.js';
-import { NULL_EQUAL_INDEX_MARKER } from '../schema/ddl/null-equal-index.js';
+import {
+  NEW_TABLE_NULL_EQUAL_MARKER,
+  NULL_EQUAL_INDEX_MARKER,
+} from '../schema/ddl/null-equal-index.js';
 // DatabaseEngine comes from the DDL layer (the json-inclusive type that
 // `detectEngine` actually returns), matching `SchemaComparer` in differ.ts.
 // The migration stack supports the JSON adapter post-R11, so the tracker's
@@ -2832,6 +2835,8 @@ export function planPostgresStatements(
   let deferRest = false;
 
   for (const [at, sql] of statements.entries()) {
+    const trimmed = sql.trimStart();
+    const newTable = trimmed.startsWith(NEW_TABLE_NULL_EQUAL_MARKER);
     if (
       useConcurrentIndexes &&
       !deferRest &&
@@ -2854,17 +2859,22 @@ export function planPostgresStatements(
         undefined,
         statementAt(authored[at] ?? { index: at }).ordinal,
       );
-    if (deferRest && !sql.trimStart().startsWith(NULL_EQUAL_INDEX_MARKER)) {
-      pushConcurrent(withConcurrently(sql, kind), at);
-      continue;
-    }
-    if (sql.trimStart().startsWith(NULL_EQUAL_INDEX_MARKER)) {
+    if (trimmed.startsWith(NULL_EQUAL_INDEX_MARKER)) {
       if (useConcurrentIndexes) {
         throw frameworkError(
           'NULL-equal conflict index DDL requires an atomic maintenance-window migration; retry without --postgres-safe. Existing indexes require db:migrate-null-equal-indexes.',
         );
       }
       pushRegular(sql, at);
+      continue;
+    }
+    if (deferRest) {
+      if (newTable) {
+        throw frameworkError(
+          'A new table with NULL-equal conflict indexes cannot follow deferred constraint validation under --postgres-safe.',
+        );
+      }
+      pushConcurrent(withConcurrently(sql, kind), at);
       continue;
     }
     if (isConcurrentIndexStatement(kind)) {
