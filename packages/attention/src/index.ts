@@ -1,3 +1,4 @@
+import { isDurableAttentionSourceId } from './durable-wire-values.js';
 import { isLocalHref } from './local-href.js';
 
 export type { ExternalProjectRef } from '@happyvertical/smrt-types';
@@ -47,6 +48,12 @@ export interface AttentionSourceItem<T = unknown> {
   title: string;
   status: AttentionStatus;
   href?: string;
+  /** Kind of the thing this item is about, a lowercase token such as `work-item`. */
+  kind?: string;
+  /** Owning project, when the subject belongs to one. Any non-blank string. */
+  projectId?: string;
+  /** Id of the subject within its kind. Requires `kind`; may contain `:`. */
+  subjectId?: string;
   data: T;
 }
 
@@ -56,10 +63,46 @@ export interface AttentionSource<T = unknown> {
   list(scope: AttentionScope): Promise<readonly AttentionSourceItem<T>[]>;
 }
 
+/** Per-recipient state that overlays an item; sources never report it. */
+export type AttentionRecipientState = 'skipped';
+
 export interface AttentionItem<T = unknown> extends AttentionSourceItem<T> {
   sourceId: string;
   /** Opaque identity of the item within its tenant, recipient and source. */
   key: string;
+  /** Set by `applyAttentionRecipientStates`. */
+  recipientState?: AttentionRecipientState;
+}
+
+/** One stored state for the current recipient, as read from the host's store. */
+export interface AttentionRecipientStateEntry {
+  sourceId: string;
+  /** The item's `id` within its source. */
+  itemId: string;
+  state: AttentionRecipientState;
+}
+
+/**
+ * Annotate items with the recipient's stored states. Pure and DB-free: the
+ * host loads `states` for the same tenant and recipient as `items`. Entries
+ * match on source and item id; unmatched entries and unknown states are
+ * ignored, and the input items are not mutated.
+ */
+export function applyAttentionRecipientStates<T>(
+  items: readonly AttentionItem<T>[],
+  states: readonly AttentionRecipientStateEntry[],
+): AttentionItem<T>[] {
+  const skipped = new Set<string>();
+  for (const entry of states) {
+    if (entry?.state === 'skipped') {
+      skipped.add(JSON.stringify([entry.sourceId, entry.itemId]));
+    }
+  }
+  return items.map((item) =>
+    skipped.has(JSON.stringify([item.sourceId, item.id]))
+      ? { ...item, recipientState: 'skipped' }
+      : item,
+  );
 }
 
 function isNonBlank(value: unknown): value is string {
@@ -86,13 +129,28 @@ function normalizeItem<T>(
     throw new Error('Invalid attention source item');
   }
 
-  const { id, tenantId, recipient, title, status, href, data } = item;
+  const {
+    id,
+    tenantId,
+    recipient,
+    title,
+    status,
+    href,
+    kind,
+    projectId,
+    subjectId,
+    data,
+  } = item;
   if (
     !isNonBlank(id) ||
     !isRecipient(recipient) ||
     !isNonBlank(title) ||
     (status !== 'pending' && status !== 'resolved') ||
     (href !== undefined && !isLocalHref(href)) ||
+    (kind !== undefined && !isDurableAttentionSourceId(kind)) ||
+    (projectId !== undefined && !isNonBlank(projectId)) ||
+    (subjectId !== undefined &&
+      (kind === undefined || !isNonBlank(subjectId))) ||
     !Object.hasOwn(item, 'data')
   ) {
     throw new Error('Invalid attention source item');
@@ -113,6 +171,9 @@ function normalizeItem<T>(
     title,
     status,
     ...(href !== undefined && { href }),
+    ...(kind !== undefined && { kind }),
+    ...(projectId !== undefined && { projectId }),
+    ...(subjectId !== undefined && { subjectId }),
     data,
     sourceId,
     key: JSON.stringify([
