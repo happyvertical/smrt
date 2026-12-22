@@ -563,6 +563,20 @@ checkout) and `apps/dashboard/src/lib/server/site-assistant.ts`.
   hidden), and stops entirely via `controller.dispose()`/`AssistantDock`'s
   `$effect` cleanup.
 
+## Dictation ends when the person leaves
+
+The dock usually stays mounted while its panel is closed, so it turns the
+microphone off itself and drops whatever is not written down yet when:
+
+- `visible` becomes `false`, or the composer is no longer rendered at all;
+- another conversation is opened or started;
+- `currentHref` (the page shown beside the dock) changes. Pass it from a shell
+  that keeps the dock mounted across pages, unless listening should go on;
+- the page is hidden or closed.
+
+The composer then says that recording was stopped. Send waits while words are
+being written down; "Discard recording" or Escape gives up on them.
+
 ## Tenant scoping
 
 The dock only ever sees `DataSurfaceDescriptor`s that are (a) registered in

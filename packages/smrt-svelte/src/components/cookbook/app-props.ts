@@ -50,6 +50,7 @@ export interface CookbookAppProps
       registry: DataSurfaceRegistry;
       contextMode?: 'data-surfaces' | 'server';
       visible?: boolean;
+      currentHref?: string;
       messageFormat?: 'text' | 'markdown';
       toolPresentation?: 'generic';
       introduction?: {
