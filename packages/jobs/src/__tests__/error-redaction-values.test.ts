@@ -33,10 +33,10 @@ describe('redactErrorMessage quoted and multi-word values', () => {
 
   it('keeps the shape of quoted pairs', () => {
     expect(redactErrorMessage(`{'password': 'a b', 'user': 'bob'}`)).toBe(
-      `{'password':'${R}', 'user': 'bob'}`,
+      `{'password': '${R}', 'user': 'bob'}`,
     );
     expect(redactErrorMessage('{"apiKey" : "a b","n":1}')).toBe(
-      `{"apiKey":"${R}","n":1}`,
+      `{"apiKey" : "${R}","n":1}`,
     );
   });
 
@@ -44,12 +44,18 @@ describe('redactErrorMessage quoted and multi-word values', () => {
     [`password=a b c user=bob`, `password=${R} user=bob`],
     [`password=a b, user=bob`, `password=${R}, user=bob`],
     [`password=a b; host: db1`, `password=${R}; host: db1`],
-    [`?password=a&user=bob`, `?password=${R}&user=bob`],
     [`(password=a b) failed`, `(password=${R}) failed`],
     [`password=a b\nnext line`, `password=${R}\nnext line`],
-    [`password=\nuser=bob`, `password=\nuser=bob`],
     [`password='a b\nnext line`, `password=${R}\nnext line`],
   ])('keeps readable context after %j', (input, expected) => {
+    expect(redactErrorMessage(input)).toBe(expected);
+  });
+
+  // A value may itself hold `&` or `=`, or sit on the next line.
+  it.each([
+    [`?password=a&user=bob`, `?password=${R}`],
+    [`password=\nuser=bob`, `password=\n${R}`],
+  ])('masks through what could be part of the value in %j', (input, expected) => {
     expect(redactErrorMessage(input)).toBe(expected);
   });
 

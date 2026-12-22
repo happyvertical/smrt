@@ -21,7 +21,7 @@
  */
 
 import {
-  redactSecretPairs,
+  redactSecretValuesByName,
   redactUrlUserinfo,
 } from '@happyvertical/smrt-config';
 
@@ -30,16 +30,31 @@ const REDACTED = '***REDACTED***';
 /**
  * `Bearer <token>` / `token <token>` style authorization values.
  */
-const BEARER_TOKEN_RE = /\b(bearer|token)\s+[A-Za-z0-9._\-+/=]{8,}/gi;
+const BEARER_TOKEN_RE = /(\b(?:bearer|token)\s+)[A-Za-z0-9._\-+/=]{8,}/gi;
 
 /**
- * An `Authorization:` header value (covers Basic/Bearer/etc.). Captures the
- * scheme word plus the credential token that follows it so the whole value is
- * masked, not just the scheme. A directly quoted value is left to
- * {@link redactSecretPairs}, which consumes the whole quoted string.
+ * An `Authorization:` header value (covers Basic/Bearer/etc.). The scheme word
+ * and the credential token that follows it are masked together.
  */
 const AUTHORIZATION_HEADER_RE =
-  /\bauthorization\s*[:=]\s*(?![\s\\"'])(?:[A-Za-z]+\s+)?[^\s,;)]+/gi;
+  /(\bauthorization\s*[:=]\s*)(?:[A-Za-z]+\s+)?[^\s,;)]+/gi;
+
+/** A key containing one of these words holds a secret. */
+const SECRET_NAME_RE =
+  /password|passwd|pwd|secret|api[_-]?key|access[_-]?key|private[_-]?key|token|credential|auth/i;
+
+/**
+ * The least a secret-named `key=value` pair masks: a quoted value, or the text
+ * up to the next whitespace, `,`, `;` or `)`. The pair scan widens this; it
+ * never narrows it. A key is matched only from the start of its run, which
+ * keeps a long run of word characters from being rescanned.
+ */
+const SECRET_KEY_VALUE_RE =
+  /((?<![A-Za-z0-9_-])(?=[A-Za-z0-9_-]*?(?:password|passwd|pwd|secret|api[_-]?key|access[_-]?key|private[_-]?key|token|credential|auth))[A-Za-z0-9_-]+\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;)]+)/gi;
+
+/** The same minimum for a quoted JSON member, masking inside the quotes. */
+const JSON_SECRET_VALUE_RE =
+  /("(?=[A-Za-z0-9_-]*?(?:password|passwd|pwd|secret|api[_-]?key|access[_-]?key|private[_-]?key|token|credential|auth))[A-Za-z0-9_-]+"\s*:\s*")[^"]*(?=")/gi;
 
 /**
  * Provider-recognizable standalone secrets that may appear without a key:
@@ -84,16 +99,19 @@ export function redactErrorMessage(message: string): string {
   }
 
   // URL userinfo first: `scheme://user:pass@host` keeps only scheme and host.
-  const headersMasked = redactUrlUserinfo(message, REDACTED)
-    // Authorization headers run before the generic key=value rule so the
-    // full `<scheme> <token>` value is masked rather than just the scheme.
-    .replace(AUTHORIZATION_HEADER_RE, `authorization=${REDACTED}`)
-    .replace(BEARER_TOKEN_RE, `$1 ${REDACTED}`);
-
-  return redactSecretPairs(headersMasked, REDACTED).replace(
-    STANDALONE_SECRET_RE,
+  // The rest are all located on the same text and masked together, so no one
+  // rule's mask can hide a key from another.
+  return redactSecretValuesByName(
+    redactUrlUserinfo(message, REDACTED),
     REDACTED,
-  );
+    SECRET_NAME_RE,
+    [
+      AUTHORIZATION_HEADER_RE,
+      BEARER_TOKEN_RE,
+      JSON_SECRET_VALUE_RE,
+      SECRET_KEY_VALUE_RE,
+    ],
+  ).replace(STANDALONE_SECRET_RE, REDACTED);
 }
 
 /**

@@ -24,7 +24,6 @@
 
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { redactUrlPassword } from '@happyvertical/smrt-config';
 import {
   importProjectRuntimeModule,
   loadProjectRuntime,
@@ -100,6 +99,29 @@ const DEFAULT_CLI_DATABASE = {
   database: { type: 'sqlite', url: ':memory:' },
 };
 
+// Userinfo through a password: `scheme://user:PASSWORD@`. The lookbehind starts
+// a match only at the beginning of a run of scheme characters.
+const URL_PASSWORD_RE =
+  /((?<![a-z0-9+.-])[0-9+.-]*[a-z][a-z0-9+.-]*:\/\/[^:\s/@]*:)[^\n]*@/gi;
+
+/**
+ * Mask URL passwords in free text, one line at a time and only as far as the
+ * line's last `@`, so a line without one is not rescanned from every prefix.
+ * Mirrors smrt-config's `redactUrlPassword`: a standalone install of this
+ * package has no smrt-config to import at startup.
+ */
+function redactUrlPassword(text: string): string {
+  return text
+    .split('\n')
+    .map((line) => {
+      const end = line.lastIndexOf('@') + 1;
+      return (
+        line.slice(0, end).replace(URL_PASSWORD_RE, '$1***@') + line.slice(end)
+      );
+    })
+    .join('\n');
+}
+
 /** A maximal run of `/segment` parts, with an optional drive letter. */
 const PATH_RUN = /(?:[A-Za-z]:)?(?:[\\/][^\s\\/'"`]+)+/g;
 
@@ -167,7 +189,7 @@ export function redactConnectionString(value: string): string {
   // through the LAST `@` on the line, like smrt-core: a malformed password
   // (literal `@`, raw whitespace, scheme-like text) has no reliable end short
   // of that, and over-redaction is the safe failure.
-  redacted = redactUrlPassword(redacted, '***');
+  redacted = redactUrlPassword(redacted);
 
   // Local database files: a `file:` URL or a driver error quoting the path
   // (POSIX or Windows separators) reveals the filesystem layout. Keep only

@@ -834,8 +834,9 @@ export function stripHtml(value: string): string {
   return decodeBasicEntities(stripTags(value, ''));
 }
 
+/** Tidies extracted text; both extraction paths have already decoded it. */
 function normalizeMarkdownWhitespace(value: string): string {
-  return decodeBasicEntities(value)
+  return value
     .replace(/\r\n?/g, '\n')
     .replace(/(?<![ \t])[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')

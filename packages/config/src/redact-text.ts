@@ -121,15 +121,10 @@ function closingQuote(
   return -1;
 }
 
+/** The part of a secret pair's value to mask. */
 interface SecretPair {
-  /** End of the key name. */
-  keyEnd: number;
-  /** The part of the value to mask when the text around it is left as is. */
   start: number;
   stop: number;
-  /** End of everything consumed, and the rewrite of `keyEnd..end`. */
-  end: number;
-  replacement: string;
 }
 
 function findSecretPairs(
@@ -137,7 +132,6 @@ function findSecretPairs(
   mask: string,
   names: RegExp,
   quotedOnly: boolean,
-  extendMasked: boolean,
 ): SecretPair[] {
   const pairs: SecretPair[] = [];
   // Quote styles already known to have no closer further on.
@@ -149,14 +143,13 @@ function findSecretPairs(
     const keyEnd = key.index + name.length;
     const separator = matchAt(SEPARATOR_RE, text, keyEnd);
     if (!separator) continue;
-    const [matched, keyQuote = '', sign] = separator;
+    const [matched, keyQuote] = separator;
     const valueStart = keyEnd + matched.length;
     const machine = MACHINE_KEY_RE.test(name) && !PASSPHRASE_KEY_RE.test(name);
     const opening = matchAt(OPENING_QUOTE_RE, text, valueStart);
     let start = valueStart;
     let stop: number;
     let end: number;
-    let replacement = `${keyQuote}${sign}`;
 
     if (opening) {
       const [open, escapes, quote] = opening;
@@ -180,13 +173,9 @@ function findSecretPairs(
       }
       // A quoted key keeps its quoted shape so JSON-like text stays legible.
       if (keyQuote) start = bodyStart;
-      replacement += keyQuote
-        ? `${open}${mask}${close === -1 ? '' : open}`
-        : mask;
     } else {
       if (quotedOnly) continue;
       const masked = text.startsWith(mask, valueStart);
-      if (masked && !extendMasked) continue;
       if (matchAt(OBJECT_VALUE_RE, text, valueStart)) continue;
       // An empty value followed by a pair on a later line is not a value.
       if (/[\r\n]/.test(matched) && matchAt(NEXT_PAIR_RE, text, valueStart)) {
@@ -195,50 +184,24 @@ function findSecretPairs(
       end = unquotedEnd(text, valueStart, machine && !masked);
       if (end === valueStart) continue;
       stop = end;
-      replacement += mask;
     }
 
-    pairs.push({ keyEnd, start, stop, end, replacement });
+    pairs.push({ start, stop });
     identifiers.lastIndex = end;
   }
   return pairs;
 }
 
-function rewritePairs(text: string, mask: string, quotedOnly: boolean): string {
-  let out = '';
-  let copied = 0;
-  for (const pair of findSecretPairs(
-    text,
-    mask,
-    SECRET_NAME_RE,
-    quotedOnly,
-    false,
-  )) {
-    out += text.slice(copied, pair.keyEnd) + pair.replacement;
-    copied = pair.end;
-  }
-  return out + text.slice(copied);
-}
-
 /**
- * Mask the values of secret-named `key=value` / `key: value` pairs, with bare
- * or quoted keys and values, rewriting each pair to `key<sign>mask`.
+ * Mask the values of `key=value` / `key: value` pairs, with bare or quoted
+ * keys and values, for a redactor that has its own patterns: the union of what
+ * they match and what the pair scan finds is masked, all located on the same
+ * text, so nothing the patterns mask can be exposed. Each pattern is global,
+ * its first group is the prefix to keep and the rest of the match is masked.
+ * `names` selects the keys the scan treats as secret.
  *
- * Limit: a `,` or `;` followed by whitespace ends an unquoted value, so
- * `password=a, b` still shows `b`.
- */
-export function redactSecretPairs(text: string, mask: string): string {
-  // The quoted-only pass runs first so that an unquoted value ending inside a
-  // neighbouring quoted secret cannot expose its tail.
-  return rewritePairs(rewritePairs(text, mask, true), mask, false);
-}
-
-/**
- * For a redactor that already has its own patterns: mask the union of what
- * they match and what {@link redactSecretPairs} would, all located on the same
- * text, so nothing the patterns mask today can be exposed. Each pattern is
- * global, its first group is the prefix to keep and the rest of the match is
- * masked. `names` selects the keys. The same `a, b` limit applies.
+ * Limit: the scan ends an unquoted value at a `,` or `;` followed by
+ * whitespace, so `password=a, b` still shows `b`.
  */
 export function redactSecretValuesByName(
   text: string,
@@ -248,17 +211,28 @@ export function redactSecretValuesByName(
 ): string {
   const spans: Array<[number, number]> = [];
   for (const quotedOnly of [true, false]) {
-    for (const pair of findSecretPairs(text, mask, names, quotedOnly, true)) {
+    for (const pair of findSecretPairs(text, mask, names, quotedOnly)) {
       spans.push([pair.start, pair.stop]);
     }
   }
+  // A redactor that applied its patterns one after another could match what an
+  // earlier mask left behind, so match both the text and a copy of it that
+  // carries the earlier masks. The filler keeps every offset.
+  let seen = text;
   for (const pattern of patterns) {
-    for (const match of text.matchAll(pattern)) {
-      spans.push([
-        match.index + match[1].length,
-        match.index + match[0].length,
-      ]);
+    for (const source of seen === text ? [text] : [text, seen]) {
+      for (const match of source.matchAll(pattern)) {
+        spans.push([
+          match.index + match[1].length,
+          match.index + match[0].length,
+        ]);
+      }
     }
+    seen = seen.replace(
+      pattern,
+      (match, prefix: string) =>
+        prefix + '*'.repeat(match.length - prefix.length),
+    );
   }
   spans.sort((left, right) => left[0] - right[0]);
   let out = '';

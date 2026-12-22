@@ -276,3 +276,11 @@ describe('component-private image widths', () => {
     }
   });
 });
+
+describe('htmlToMarkdown entity decoding', () => {
+  it('decodes each entity exactly once', () => {
+    expect(htmlToMarkdown('<p>&amp;amp; &amp;lt;b&amp;gt;</p>')).toBe(
+      '&amp; &lt;b&gt;',
+    );
+  });
+});
