@@ -119,7 +119,11 @@ async function discover(): Promise<void> {
     {busy}
     hostedModeAvailable={false}
     onSaveDefaults={(change) =>
-      submission.saveDefaults({ ...change, provider: change.provider ?? '' })}
+      submission.saveDefaults({
+        ...change,
+        mode: change.mode === 'byo' ? change.mode : undefined,
+        provider: change.provider ?? '',
+      })}
     onSaveKey={submission.saveKey}
     onTestConnection={(request) => probe('testConnection', request)}
     onDiscoverModels={discover}

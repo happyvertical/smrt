@@ -17,7 +17,8 @@ vi.mock('./title-kit-stubs.ts', () => ({
 vi.mock('@happyvertical/smrt-svelte/app', async () => ({
   ShellSettingsPage: (await import('./AcceptedFeedbackFrame.svelte')).default,
 }));
-vi.mock('@happyvertical/smrt-svelte/connect-ai', async () => ({
+vi.mock('@happyvertical/smrt-svelte/connect-ai', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
   ConnectAi: (await import('./AcceptedFeedbackFrame.svelte')).default,
   connectAiNavigation: () => ({ screen: 'choices' }),
   createConnectAiClient: vi.fn(),
