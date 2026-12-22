@@ -6,8 +6,9 @@
 use std::ffi::OsString;
 use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
 use std::thread;
+use std::time::{Duration, Instant};
 
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
@@ -20,10 +21,12 @@ use tauri_plugin_shell::ShellExt;
 
 use crate::cloud::CloudOrigin;
 use crate::env::{resolve_data_dir, window_log_line, window_url};
+use crate::host::{Host, HostChannel, HOST_CHANNEL_ENV, HOST_CHANNEL_VERSION};
 use crate::log::Logger;
 use crate::manifest::{read_manifest_file, MANIFEST_FILE_NAME};
 use crate::process::{
-    signal_graceful, ExitInfo, ExitLatch, LaunchPlan, Launcher, ManagedChild, OutputTail,
+    signal_graceful, signal_kill, ExitInfo, ExitLatch, LaunchPlan, Launcher, ManagedChild,
+    OutputTail,
 };
 use crate::signals::{block_termination_signals, wait_for_termination_signal};
 use crate::supervisor::{emergency_kill, Phase, Supervisor, SupervisorConfig, SupervisorParams};
@@ -384,6 +387,7 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 /// Launches the sidecar through the Tauri shell plugin (`externalBin`).
 struct TauriLauncher {
     app: AppHandle,
+    host: Arc<Host>,
 }
 
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
@@ -411,7 +415,9 @@ fn apple_bridge_executable(app: &AppHandle) -> Option<String> {
 
 struct TauriChild {
     pid: u32,
-    child: Option<CommandChild>,
+    /// Shared with the host channel, which writes the sidecar's stdin.
+    child: Arc<Mutex<Option<CommandChild>>>,
+    channel: HostChannel,
     latch: ExitLatch,
     tail: OutputTail,
     stderr: OutputTail,
@@ -432,6 +438,7 @@ impl Launcher for TauriLauncher {
             .args(&plan.args)
             .env_clear()
             .envs(plan.env.clone())
+            .env(HOST_CHANNEL_ENV, HOST_CHANNEL_VERSION)
             .current_dir(&plan.cwd)
             // SIGKILL / job-object kill reaches grandchildren, and a dropped
             // handle (panic unwinding) kills the group.
@@ -444,6 +451,16 @@ impl Launcher for TauriLauncher {
             command
         };
         let (mut events, child) = command.spawn().map_err(to_io)?;
+        let pid = child.pid();
+        let child = Arc::new(Mutex::new(Some(child)));
+        let stdin = child.clone();
+        let channel = self
+            .host
+            .open(pid, move |bytes| match locked(&stdin).as_mut() {
+                Some(child) => child.write(bytes).map_err(io::Error::other),
+                None => Err(io::ErrorKind::BrokenPipe.into()),
+            })?;
+        let reader_channel = channel.clone();
         let latch = ExitLatch::default();
         let tail = OutputTail::default();
         let diagnostics = OutputTail::redacted(&plan.env);
@@ -458,8 +475,10 @@ impl Launcher for TauriLauncher {
                     match event {
                         CommandEvent::Stdout(bytes) => {
                             let line = String::from_utf8_lossy(&bytes);
-                            reader_tail.push(&line);
-                            reader_diagnostics.push(&line);
+                            if let Some(line) = reader_channel.accept(&line) {
+                                reader_tail.push(line);
+                                reader_diagnostics.push(line);
+                            }
                         }
                         CommandEvent::Stderr(bytes) => {
                             let line = String::from_utf8_lossy(&bytes);
@@ -469,6 +488,7 @@ impl Launcher for TauriLauncher {
                         }
                         CommandEvent::Error(_) => reader_tail.push("process event error"),
                         CommandEvent::Terminated(payload) => {
+                            reader_channel.close();
                             reader_latch.set(ExitInfo {
                                 code: payload.code,
                                 signal: payload.signal,
@@ -478,19 +498,51 @@ impl Launcher for TauriLauncher {
                     }
                 }
                 // Channel closed without `Terminated`: nothing more will come.
+                reader_channel.close();
                 reader_latch.set(ExitInfo {
                     code: None,
                     signal: None,
                 });
             })?;
         Ok(Box::new(TauriChild {
-            pid: child.pid(),
-            child: Some(child),
+            pid,
+            child,
+            channel,
             latch,
             tail,
             stderr,
             diagnostics,
         }))
+    }
+}
+
+impl TauriChild {
+    /// Take the process handle for a kill. A sidecar that stopped reading can
+    /// block a write that holds the lock; killing it closes the pipe.
+    fn take_child(&self) -> Option<CommandChild> {
+        let deadline = Instant::now() + Duration::from_millis(250);
+        loop {
+            match self.child.try_lock() {
+                Ok(mut child) => return child.take(),
+                Err(TryLockError::Poisoned(child)) => return child.into_inner().take(),
+                Err(TryLockError::WouldBlock) if Instant::now() < deadline => {
+                    thread::sleep(Duration::from_millis(10));
+                }
+                Err(TryLockError::WouldBlock) => break,
+            }
+        }
+        if self.latch.get().is_none() {
+            let _ = signal_kill(self.pid);
+        }
+        locked(&self.child).take()
+    }
+}
+
+impl Drop for TauriChild {
+    fn drop(&mut self) {
+        self.channel.close();
+        // Dropping the handle kills what is left of the process group.
+        drop(self.take_child());
     }
 }
 
@@ -515,7 +567,7 @@ impl ManagedChild for TauriChild {
     }
 
     fn force_kill(&mut self) -> io::Result<()> {
-        match self.child.take() {
+        match self.take_child() {
             Some(child) => child.kill().map_err(io::Error::other),
             None => Ok(()),
         }
@@ -537,11 +589,13 @@ pub(crate) fn product_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
         .or_else(|| app.get_webview_window(CLOUD_WINDOW))
 }
 
-pub(crate) fn show_product_window(app: &AppHandle) {
-    if app
-        .try_state::<Wrapper>()
+pub(crate) fn is_quitting(app: &AppHandle) -> bool {
+    app.try_state::<Wrapper>()
         .is_some_and(|wrapper| wrapper.is_quitting())
-    {
+}
+
+pub(crate) fn show_product_window(app: &AppHandle) {
+    if is_quitting(app) {
         return;
     }
     if let Some(window) = product_window(app) {
@@ -809,6 +863,10 @@ fn build_local_window(
         String::new()
     };
     *locked(&app.state::<crate::document_ui::Documents>().action_key) = action_key.clone();
+    let folder_picker = crate::folder_picker::FolderPicker::new()
+        .map_err(|_| "folder picker capability unavailable")?;
+    let folder_script = folder_picker.script();
+    app.manage(folder_picker);
     let popup_app = app.handle().clone();
     let nav_app = app.handle().clone();
     let main = tauri::WebviewWindowBuilder::from_config(app, &main_config)?.on_page_load(
@@ -822,6 +880,7 @@ fn build_local_window(
             crate::appearance::schedule_refresh(window.app_handle());
         },
     );
+    let main = main.initialization_script(folder_script);
     let main = if documents_enabled {
         main.initialization_script(
             crate::document_ui::ANCHOR_SCRIPT
@@ -838,6 +897,10 @@ fn build_local_window(
     // path bypasses navigation policy before response-time download callbacks.
     // Trusted main-frame anchors use the guarded native retrieval instead.
     main.on_navigation(move |url| {
+        if url.scheme() == crate::folder_picker::SCHEME {
+            crate::folder_picker::action(&nav_app, url);
+            return false;
+        }
         if documents_enabled && url.scheme() == "smrt-private-document" {
             crate::document_ui::action(&nav_app, url);
             return false;
@@ -879,6 +942,18 @@ fn setup(
     let resource_dir = app.path().resource_dir()?;
     let logger = Arc::new(Logger::new(app.path().app_log_dir()?, LOG_FILE));
     logger.info("wrapper starting");
+    let product = app
+        .config()
+        .product_name
+        .clone()
+        .unwrap_or_else(|| app.package_info().name.clone());
+    let inhibitor_name = product.clone();
+    let host = Host::new(
+        Arc::new(move || crate::idle_sleep::acquire(&inhibitor_name)),
+        cloud.is_none(),
+        logger.clone(),
+    );
+    app.manage(host.clone());
 
     app.manage(Wrapper::default());
     let mut main_config = app
@@ -891,11 +966,7 @@ fn setup(
         .clone();
     // Both windows carry the product's own name, not the wrapper's placeholder
     // title: the overlay's `productName`.
-    main_config.title = app
-        .config()
-        .product_name
-        .clone()
-        .unwrap_or_else(|| app.package_info().name.clone());
+    main_config.title = product;
     let cloud_mode = cloud.is_some();
     crate::appearance::install(app, cloud_mode)?;
     if let Some((origin, profile_id)) = cloud {
@@ -975,6 +1046,7 @@ fn setup(
         inherited_env: utf8_env(std::env::vars_os()),
         launcher: Arc::new(TauriLauncher {
             app: handle.clone(),
+            host,
         }),
         logger,
         config,

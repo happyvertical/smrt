@@ -24,8 +24,17 @@ mod documents;
 #[path = "../../src/env.rs"]
 mod env;
 #[cfg(target_os = "macos")]
+#[path = "../../src/folder_picker.rs"]
+mod folder_picker;
+#[cfg(target_os = "macos")]
 #[path = "../../src/health.rs"]
 mod health;
+#[cfg(target_os = "macos")]
+#[path = "../../src/host.rs"]
+mod host;
+#[cfg(target_os = "macos")]
+#[path = "../../src/idle_sleep.rs"]
+mod idle_sleep;
 #[cfg(target_os = "macos")]
 #[path = "../../src/log.rs"]
 mod log;

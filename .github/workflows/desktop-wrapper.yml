@@ -14,11 +14,13 @@ on:
   pull_request:
     paths:
       - 'packages/smrt-desktop/wrapper/**'
+      - 'packages/smrt-desktop/src/host/**'
       - '.github/workflows/desktop-wrapper.yml'
   push:
     branches: [main]
     paths:
       - 'packages/smrt-desktop/wrapper/**'
+      - 'packages/smrt-desktop/src/host/**'
       - '.github/workflows/desktop-wrapper.yml'
   workflow_dispatch:
 

@@ -282,6 +282,7 @@ describe('sidecar manifest v1', () => {
         'SMRT_DESKTOP_OWNER_LINK_SECRET',
         'SMRT_DESKTOP_KEYCHAIN',
         'SMRT_DESKTOP_APPLE_BRIDGE',
+        'SMRT_DESKTOP_HOST_CHANNEL',
       ]);
     });
 
