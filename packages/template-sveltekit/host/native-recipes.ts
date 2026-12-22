@@ -1510,6 +1510,8 @@ export function createNativeCookbookRecipes(options: {
         const approval = await active();
         return json({
           revision,
+          // Every feature chosen for this app, on or not yet approved.
+          recipes: cookbook.recipes,
           active: approval,
           needsReview: !!saved.approval && !approval,
           savedApprovalId: saved.approval?.id ?? null,

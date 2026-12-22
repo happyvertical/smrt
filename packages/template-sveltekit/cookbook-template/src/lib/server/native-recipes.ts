@@ -108,7 +108,11 @@ const reportRun = reports?.operations.find(({ name, effect }) => name === report
 export const nativeReportRun = reports && reportRun ? { recipeId: reports.recipeId, operation: reportRun } : undefined;
 
 /** The curated review selects the actual Inventory offer compatible with each installed Commerce slot. */
-export function nativeStockSelections(): readonly (RecipeRelationshipSelection & { recipeId: StockConsumer })[] {
+/**
+ * The features that share the approved stock location and units. Given an app's
+ * own recipes, only those it has: asking to approve one it lacks is refused.
+ */
+export function nativeStockSelections(recipes?: readonly string[]): readonly (RecipeRelationshipSelection & { recipeId: StockConsumer })[] {
   if (!profile || !nativeSetupOperation) return [];
   const { inventory, commerce } = profile.installed;
   const { recipeId, operation } = nativeSetupOperation;
@@ -116,7 +120,7 @@ export function nativeStockSelections(): readonly (RecipeRelationshipSelection &
   const offer = exactlyOne(candidates.filter(({ operations }) =>
     Object.values(operations).includes(operation),
   ), 'stock offer with the setup operation');
-  return stockConsumers.map((consumer) => {
+  return stockConsumers.filter((id) => !recipes || recipes.includes(id)).map((consumer) => {
     const bindings = recipeIn(commerce, consumer).relationships?.bindings ?? [];
     const binding = exactlyOne(bindings.filter((candidate) =>
       candidate.interface === offer.interface && candidate.versions.includes(offer.version),
