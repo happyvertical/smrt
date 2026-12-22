@@ -206,6 +206,25 @@ describe('framework NULL-equal index migration (#2834)', () => {
     ]);
   });
 
+  it('retains generated new-table DDL when consumers remove advisory comments', () => {
+    const { up } = new MigrationGenerator({
+      engine: 'postgres',
+    }).generateFromDiff(
+      {
+        has_changes: true,
+        added_tables: [nullEqualSchema],
+        dropped_tables: [],
+        changes: [],
+      },
+      { name: 'nullable_identity' },
+    );
+    const executable = up.filter((sql) => !sql.trimStart().startsWith('--'));
+    const plan = planPostgresStatements(executable, true);
+    expect(plan.regular).toEqual([
+      expect.stringMatching(/^DO [\s\S]*NULLS NOT DISTINCT/),
+    ]);
+  });
+
   it('refuses standalone index DDL even after arbitrary table creation or validation', () => {
     const { createTable, indexes } = generateDDLForEngine(
       nullEqualSchema,

@@ -31,6 +31,9 @@ deferred constraint validation. Cached SQL and partial indexes still use the
 maintenance guard. PostgreSQL below 15 creates the ordinary unique index in
 the same statement.
 
+The new-table block starts with the SQL `DO` keyword so callers that remove
+leading line-comment advisory entries still execute the complete statement.
+
 ## Existing deployment procedure
 
 1. Generate current manifests and run ordinary schema migration to establish

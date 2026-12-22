@@ -6,8 +6,8 @@ import type { IndexDefinition } from '../types.js';
 export const NULL_EQUAL_INDEX_MARKER = '-- smrt:null-equal-conflict-index';
 
 /** A newly created table and its framework indexes must stay in the regular phase. */
-export const NEW_TABLE_NULL_EQUAL_MARKER =
-  '-- smrt:new-table-null-equal-indexes';
+export const NEW_TABLE_NULL_EQUAL_PREFIX =
+  'DO /* smrt:new-table-null-equal-indexes */ ';
 
 function indexColumns(index: IndexDefinition): string {
   if (
@@ -32,14 +32,14 @@ export function renderNullEqualConflictIndex(
   const where = predicate ? ` WHERE ${predicate}` : '';
   // Dynamic SQL ensures PostgreSQL <15 never parses the unsupported clause.
   const body = `BEGIN\n  IF current_setting('server_version_num')::integer >= 150000 THEN\n    EXECUTE ${quoteStringLiteral(`${create} NULLS NOT DISTINCT${where}`)};\n  ELSE\n    EXECUTE ${quoteStringLiteral(`${create}${where}`)};\n  END IF;\nEND;`;
-  return renderBlock(NULL_EQUAL_INDEX_MARKER, body);
+  return `${NULL_EQUAL_INDEX_MARKER}\n${renderBlock(body)}`;
 }
 
-function renderBlock(marker: string, body: string): string {
+function renderBlock(body: string, prefix = 'DO '): string {
   let suffix = 0;
   let delimiter = '$smrt_null_equal$';
   while (body.includes(delimiter)) delimiter = `$smrt_null_equal_${++suffix}$`;
-  return `${marker}\nDO ${delimiter}\n${body}\n${delimiter};`;
+  return `${prefix}${delimiter}\n${body}\n${delimiter};`;
 }
 
 /** An escape string preserves SQL bytes regardless of standard_conforming_strings. */
@@ -92,5 +92,5 @@ ${createIndexes(' NULLS NOT DISTINCT')}
 ${createIndexes('')}
   END IF;
 END;`;
-  return renderBlock(NEW_TABLE_NULL_EQUAL_MARKER, body);
+  return renderBlock(body, NEW_TABLE_NULL_EQUAL_PREFIX);
 }

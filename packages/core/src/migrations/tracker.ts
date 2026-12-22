@@ -10,7 +10,7 @@ import { hostname } from 'node:os';
 import { createLogger } from '@happyvertical/logger';
 import { parsePostgresTimeoutMs } from '../postgres-timeouts.js';
 import {
-  NEW_TABLE_NULL_EQUAL_MARKER,
+  NEW_TABLE_NULL_EQUAL_PREFIX,
   NULL_EQUAL_INDEX_MARKER,
 } from '../schema/ddl/null-equal-index.js';
 // DatabaseEngine comes from the DDL layer (the json-inclusive type that
@@ -2836,7 +2836,7 @@ export function planPostgresStatements(
 
   for (const [at, sql] of statements.entries()) {
     const trimmed = sql.trimStart();
-    const newTable = trimmed.startsWith(NEW_TABLE_NULL_EQUAL_MARKER);
+    const newTable = trimmed.startsWith(NEW_TABLE_NULL_EQUAL_PREFIX);
     if (
       useConcurrentIndexes &&
       !deferRest &&
