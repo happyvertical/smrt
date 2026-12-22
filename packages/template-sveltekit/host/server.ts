@@ -224,6 +224,7 @@ import {
   type NativeCookbookRecipeOptions,
 } from './native-recipes.js';
 import { createCookbookOnboarding } from './onboarding.js';
+import { asPageRead } from './page-read.js';
 import {
   createPluginMode,
   PLUGIN_CLIENTS,
@@ -4162,7 +4163,12 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
     event: RequestEvent,
     glance = false,
   ): Promise<Response> => {
-    const response = await connectAiBase.GET(event);
+    // A page drawn in answer to a form is still only reading the status. The
+    // route itself answers GET alone, so asking it with that POST would report
+    // a connected AI as missing.
+    const response = await connectAiBase.GET(
+      glance && event.request.method !== 'GET' ? asPageRead(event) : event,
+    );
     if (!response.ok || !options.nativeRecipes || options.assistant?.ai)
       return response;
     try {
