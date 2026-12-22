@@ -22,6 +22,9 @@ const ACTION: &str = "pick-folder";
 
 const CLICK_SCRIPT: &str = r#"
 (() => {
+  // Strict, so that a replaced built-in cannot reach the click handler through
+  // `caller` or a stack trace and call it with a made-up trusted event.
+  'use strict';
   if (window.top !== window) return;
   const capability = '__SMRT_FOLDER_CAPABILITY__';
   // A page may listen for `navigate`, whose event names the destination. This
