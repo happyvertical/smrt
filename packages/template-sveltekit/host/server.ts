@@ -170,6 +170,7 @@ import {
   BUILT_IN_ERRORS,
   BUILT_IN_LIMITS,
   BUILT_IN_MODEL,
+  BUILT_IN_NO_CHANGES,
   builtInFailure,
   builtInTooLong,
   createBuiltInModel,
@@ -2588,7 +2589,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
         409,
         'managed_workflow_unsupported',
         isBuiltIn(route.managed)
-          ? "This Mac's built-in AI can't make changes in the app for you. Choose another AI in Settings to do that."
+          ? BUILT_IN_NO_CHANGES
           : 'The on-device model supports text and Workbook Designer. Choose another AI to run a workflow.',
       );
     return {

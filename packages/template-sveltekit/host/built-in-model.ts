@@ -156,6 +156,10 @@ function builtInError(state: State): AssistantTurnUserError {
   );
 }
 
+/** Refuses work that needs the app's tools, which this AI does not have. */
+export const BUILT_IN_NO_CHANGES =
+  "This Mac's built-in AI can't make changes in the app for you. Choose another AI in Settings to do that.";
+
 export function builtInTooLong(part: 'message' | 'conversation') {
   return new AssistantTurnUserError(
     part === 'message'

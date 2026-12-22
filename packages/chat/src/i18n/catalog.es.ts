@@ -2949,6 +2949,12 @@ export const spanishCatalog: ApplicationMessageCatalog = {
         'Ese mensaje es demasiado largo para la IA integrada en este Mac. Envía uno más corto o elige otra IA en Configuración.',
     },
     {
+      key: 'chat.route_feedback.built_in_ai_no_changes',
+      locale: 'es',
+      template:
+        'La IA integrada en este Mac no puede hacer cambios en la aplicación por ti. Elige otra IA en Configuración para eso.',
+    },
+    {
       key: 'chat.route_feedback.built_in_ai_off',
       locale: 'es',
       template:

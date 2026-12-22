@@ -2785,6 +2785,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
         "That message is too long for this Mac's built-in AI. Send a shorter one, or choose another AI in Settings.",
     },
     {
+      key: 'chat.route_feedback.built_in_ai_no_changes',
+      locale: 'en',
+      template:
+        "This Mac's built-in AI can't make changes in the app for you. Choose another AI in Settings to do that.",
+    },
+    {
       key: 'chat.route_feedback.built_in_ai_off',
       locale: 'en',
       template:

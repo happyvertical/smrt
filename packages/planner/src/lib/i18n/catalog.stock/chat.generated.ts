@@ -4512,6 +4512,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-chat',
     },
     {
+      key: 'chat.route_feedback.built_in_ai_no_changes',
+      locale: 'en',
+      template:
+        "This Mac's built-in AI can't make changes in the app for you. Choose another AI in Settings to do that.",
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
       key: 'chat.route_feedback.built_in_ai_off',
       locale: 'en',
       template:
@@ -9663,6 +9670,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'es',
       template:
         'Ese mensaje es demasiado largo para la IA integrada en este Mac. Envía uno más corto o elige otra IA en Configuración.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_no_changes',
+      locale: 'es',
+      template:
+        'La IA integrada en este Mac no puede hacer cambios en la aplicación por ti. Elige otra IA en Configuración para eso.',
       packageName: '@happyvertical/smrt-chat',
     },
     {

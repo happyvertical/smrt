@@ -358,7 +358,7 @@ describe('request-owned complete component localization', () => {
       ({ key, locale }) =>
         locale === 'en' && key.startsWith('chat.route_feedback.built_in_ai_'),
     );
-    expect(sentences).toHaveLength(7);
+    expect(sentences).toHaveLength(8);
     for (const { template } of sentences) {
       expect(feedbackText(template, t)).not.toBe(template);
       expect(feedbackText(template, t)).toContain('Mac');

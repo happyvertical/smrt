@@ -102,6 +102,8 @@ const feedbackKeys: Record<string, string> = {
   'Conversation not found.': L['chat.route_feedback.conversation_not_found'],
   'The request is too large.':
     L['chat.route_feedback.the_request_is_too_large'],
+  "This Mac's built-in AI can't make changes in the app for you. Choose another AI in Settings to do that.":
+    L['chat.route_feedback.built_in_ai_no_changes'],
   "This Mac's built-in AI is turned off. Turn on Apple Intelligence in System Settings, or choose another AI in Settings.":
     L['chat.route_feedback.built_in_ai_off'],
   'This Mac is still getting its built-in AI ready. Try again later, or choose another AI in Settings.':

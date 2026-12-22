@@ -5,7 +5,7 @@ import type { LocalTextProvider } from '@happyvertical/smrt-desktop/local-infere
 import { createAppleFoundationModelsProvider } from '@happyvertical/smrt-inference/local-apple';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { messageCatalog } from '../../chat/src/i18n/catalog.js';
-import { BUILT_IN_MODEL, builtInFailure, builtInTooLong, createBuiltInModel } from '../host/built-in-model.js';
+import { BUILT_IN_MODEL, BUILT_IN_NO_CHANGES, builtInFailure, builtInTooLong, createBuiltInModel } from '../host/built-in-model.js';
 
 const { id, revision } = BUILT_IN_MODEL;
 const provider = (status: LocalTextProvider['status']): LocalTextProvider => ({
@@ -108,6 +108,7 @@ it('says only sentences chat can translate', async () => {
     builtInFailure({ code: 'os-refusal' }),
     builtInFailure({ code: 'timeout' }),
   ].map((error) => error?.message);
+  said.push(BUILT_IN_NO_CHANGES);
   const known = messageCatalog.messages
     .filter(({ key, locale }) => locale === 'en' && key.startsWith('chat.route_feedback.built_in_ai_'))
     .map(({ template }) => template);
