@@ -361,7 +361,7 @@ jobs:
           test -f "$installed/sidecar-manifest.json"
           PATH="$(tr ':' '\n' <<< "$PATH" | grep -viE 'mingw|strawberry|msys|llvm' | paste -sd: -)"
           if command -v gcc; then exit 1; fi
-          node "$WRAPPER_DIR/scripts/launch-smoke.mjs" \
+          node "$WRAPPER_DIR/scripts/launch-smoke.mjs" --installed \
             --wrapper "$installed/smrt-desktop-wrapper.exe" \
             --bundle "$RUNNER_TEMP/app-bundle" \
             --triple "$TARGET"

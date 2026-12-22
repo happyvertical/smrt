@@ -18,6 +18,25 @@ const MANIFEST: &str = r#"<assembly xmlns="urn:schemas-microsoft-com:asm.v1" man
 </assembly>
 "#;
 
+/// The x64 loader DLL from a finished webview2-com-sys build script. This
+/// program runs from `<build dir>/smrt-desktop-wrapper-<hash>/`, and cargo
+/// writes `output` into a package's directory when its script has ended.
+fn built_webview2_loader() -> Option<PathBuf> {
+    let exe = std::env::current_exe().ok()?;
+    let build_dir = exe.ancestors().nth(2)?;
+    std::fs::read_dir(build_dir)
+        .ok()?
+        .flatten()
+        .filter(|entry| {
+            let name = entry.file_name();
+            name.to_string_lossy().starts_with("webview2-com-sys-")
+        })
+        .map(|entry| entry.path())
+        .filter(|path| path.join("output").is_file())
+        .map(|path| path.join("out/x64/WebView2Loader.dll"))
+        .find(|loader| loader.is_file())
+}
+
 fn main() {
     if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") {
         tauri_build::build();
@@ -54,10 +73,16 @@ fn main() {
         .manifest_required()
         .expect("windres (MinGW) must be on PATH to embed the manifest");
 
-    // MinGW links the WebView2 loader as a DLL. tauri-build copies it next to
-    // the executable, and Tauri's installer ships it from there, but both say
-    // nothing when it is missing and the app would not start.
+    // MinGW links the WebView2 loader as a DLL, and Tauri's installer ships it
+    // from next to the executable. tauri-build copies it there only if the
+    // target's webview2-com-sys build script happened to run first, and both
+    // say nothing when it is missing. On a Windows host webview2-com-sys is a
+    // build dependency too, so copy the DLL from that finished build.
     let profile = out.ancestors().nth(3).expect("OUT_DIR is in the target");
+    if let Some(loader) = built_webview2_loader() {
+        std::fs::copy(loader, profile.join("WebView2Loader.dll"))
+            .expect("copy WebView2Loader.dll next to the executable");
+    }
     assert!(
         profile.join("WebView2Loader.dll").is_file(),
         "WebView2Loader.dll was not copied next to the executable; run the build again"

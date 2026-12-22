@@ -26,6 +26,11 @@ tauri-build = { version = "2", features = [] }
 # Already locked through tauri-build; embeds the Windows manifest with windres.
 embed-resource = "3.0.12"
 
+[target.'cfg(windows)'.build-dependencies]
+# Not called: a build dependency is finished before build.rs runs, so its
+# WebView2Loader.dll is there to copy. Keep the version Tauri locks.
+webview2-com-sys = "0.39.1"
+
 [dependencies]
 tauri = { version = "2", features = ["tray-icon", "image-png"] }
 tauri-plugin-shell = "2"
