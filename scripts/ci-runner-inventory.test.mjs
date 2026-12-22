@@ -146,6 +146,7 @@ function inventoryViolations(overrides = {}) {
     // each OS; its `bundle` job is a plain ubuntu-latest job. The matrix values
     // are checked in the desktop-launch test below.
     ['desktop-launch.yml:launch', (value) => value === DESKTOP_MATRIX_RUNS_ON],
+    ['desktop-launch.yml:launch-windows-arm64', (value) => value === 'windows-11-arm'],
     // desktop-consumer-build.yml (smrt#4965): the reusable build for a
     // consuming repository; its runner comes from the plan job's closed table,
     // checked in the consumer-build test below.
@@ -334,6 +335,8 @@ const desktopWorkflow = () =>
 const DESKTOP_LAUNCH_JOBS = Object.freeze({
   bundle: 'ubuntu-latest',
   'installer-windows-arm64': 'ubuntu-latest',
+  // Test only (smrt#6429): installs and launches what the Linux job built.
+  'launch-windows-arm64': 'windows-11-arm',
   launch: DESKTOP_MATRIX_RUNS_ON,
 });
 const DESKTOP_LAUNCH_MATRIX_KEYS = ['app', 'label', 'runner', 'target', 'binary', 'experimental'];
@@ -807,7 +810,10 @@ test('Windows custody installs every package scheduled by its build and manifest
 });
 
 // The extra ARM64 hosted runners belong only to the reusable consumer
-// workflow. Do not widen the internal release or launch runner allowlists.
+// workflow. Do not widen the internal release or launch runner allowlists. The
+// one exception is the test-only job `launch-windows-arm64` of
+// desktop-launch.yml (smrt#6429). It is provisional: the owner allowed it "for
+// now". To remove it, delete that job and the two lines that name it here.
 const CONSUMER_TARGET_RUNNERS = Object.freeze({
   'aarch64-apple-darwin': 'macos-15',
   'x86_64-apple-darwin': 'macos-15-intel',

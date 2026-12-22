@@ -279,6 +279,65 @@ jobs:
           if-no-files-found: error
           retention-days: 1
 
+  # The only job here on a Windows ARM64 runner, and a test only: it installs what
+  # the Linux job above built and launches it. It compiles nothing. Provisional
+  # (smrt#6429): see the exception in scripts/ci-runner-inventory.test.mjs.
+  launch-windows-arm64:
+    name: Install and launch tricia app (windows arm64)
+    needs: [bundle, installer-windows-arm64]
+    if: ${{ !cancelled() && needs.installer-windows-arm64.result == 'success' }}
+    runs-on: windows-11-arm
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    env:
+      TARGET: aarch64-pc-windows-gnullvm
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Download the bundle
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: tricia-bundle-aarch64-pc-windows-gnullvm
+          path: ${{ runner.temp }}/app-bundle
+
+      - name: Download the installer
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: tricia-installer-aarch64-pc-windows-gnullvm
+          path: ${{ runner.temp }}/installer
+
+      - name: Install the installer silently
+        shell: pwsh
+        run: |
+          $installers = @(Get-ChildItem -Path (Join-Path $env:RUNNER_TEMP 'installer') -Filter '*-setup.exe' -File)
+          if ($installers.Count -ne 1) { throw 'Expected exactly one installer.' }
+          $target = Join-Path $env:RUNNER_TEMP 'installed'
+          $process = Start-Process -FilePath $installers[0].FullName -ArgumentList '/S', "/D=$target" -PassThru -Wait
+          if ($process.ExitCode -ne 0) { throw "The installer exited with $($process.ExitCode)." }
+
+      # Without the runner's MinGW or LLVM on PATH, so a DLL that the installer
+      # does not ship stops the app from starting.
+      - name: Launch the installed app
+        run: |
+          installed="$RUNNER_TEMP/installed"
+          ls -l "$installed"
+          test -f "$installed/WebView2Loader.dll"
+          PATH="$(tr ':' '\n' <<< "$PATH" | grep -viE 'mingw|strawberry|msys|llvm' | paste -sd: -)"
+          node "$WRAPPER_DIR/scripts/launch-smoke.mjs" --installed --probe-shell \
+            --wrapper "$installed/smrt-desktop-wrapper.exe" \
+            --bundle "$RUNNER_TEMP/app-bundle" \
+            --triple "$TARGET"
+
   launch:
     name: Launch ${{ matrix.app }} app (${{ matrix.label }})
     needs: bundle

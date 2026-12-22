@@ -722,7 +722,8 @@ cargo test --locked
   The Tricia Windows leg also builds an unsigned NSIS installer, installs it
   silently and launches the installed wrapper with MinGW off `PATH`.
   `Build the Windows ARM64 installer (Linux)` cross-compiles the same installer
-  for `aarch64-pc-windows-gnullvm` and checks its CPU and DLL imports.
+  for `aarch64-pc-windows-gnullvm` and checks its CPU and DLL imports;
+  `Install and launch tricia app (windows arm64)` runs it on Windows ARM64.
 - The published tarball carries only what `smrt desktop build` needs: the crate
   sources, `Cargo.lock`, `scripts/launch-smoke.mjs`, `scripts/smoke-support.mjs`
   and `scripts/release-preflight.mjs` (`package.json` `files`; no `target/`, no
