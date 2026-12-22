@@ -126,7 +126,12 @@ inference defaults resolve through the shared keyless-local callback. The local
 cookbook host accepts the standard loopback Ollama endpoint and its default
 port only. Unsupported explicit local targets are unavailable. Connect AI
 may select the ready API engine, and any previously selected engine keeps
-precedence until the owner changes it. The native cookbook assistant requires a
+precedence until the owner changes it. "Stop using this" saves `stopped` in place
+of the choice, only from the owner's browser session (no token) and only for the
+revision shown; then every turn and workflow step is refused, without the `api`
+default. Settings reloads the page data when the connection changes, so the
+assistant follows. An AI without app tools sets `assistantIntroduction.textOnly`,
+which puts one fixed line under the composer. The native cookbook assistant requires a
 fresh owner selection when the local provider or model changes. This path needs
 Ollama 0.40.22 or later and an SDK client with strict Ollama context support.
 Each request names the model with Ollama's local-only qualifier and caps its

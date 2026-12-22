@@ -3293,6 +3293,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Ask me to help make changes.',
     },
     {
+      key: 'ui.onboarding.choose_other_ai',
+      locale: 'en',
+      template: 'Choose another AI',
+    },
+    {
       key: 'ui.onboarding.connect_prompt',
       locale: 'en',
       template: 'Connect an AI to chat',
@@ -3479,6 +3484,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template:
         'Turn on pre-built components in Settings to choose a template.',
+    },
+    {
+      key: 'ui.onboarding.text_only',
+      locale: 'en',
+      template: "This AI can't make changes in the app.",
     },
     {
       key: 'ui.onboarding.tools',

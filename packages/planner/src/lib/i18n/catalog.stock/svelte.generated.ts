@@ -1456,6 +1456,46 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Or use something else:',
     },
     {
+      key: 'ui.connect_ai.stop',
+      locale: 'en',
+      template: 'Stop using this',
+    },
+    {
+      key: 'ui.connect_ai.stop_builtin',
+      locale: 'en',
+      template:
+        'Turns the assistant off until you choose an AI. Nothing is removed from your Mac.',
+    },
+    {
+      key: 'ui.connect_ai.stop_chatgpt',
+      locale: 'en',
+      template:
+        'Turns the assistant off until you choose an AI. You stay signed in to ChatGPT.',
+    },
+    {
+      key: 'ui.connect_ai.stop_key',
+      locale: 'en',
+      template:
+        'Turns the assistant off until you choose an AI. Your saved key stays.',
+    },
+    {
+      key: 'ui.connect_ai.stop_local',
+      locale: 'en',
+      template:
+        'Turns the assistant off until you choose an AI. Downloaded models and other apps on this computer stay as they are.',
+    },
+    {
+      key: 'ui.connect_ai.stop_tools',
+      locale: 'en',
+      template:
+        'Turns the assistant off until you choose an AI. The tool stays installed and signed in.',
+    },
+    {
+      key: 'ui.connect_ai.stopped',
+      locale: 'en',
+      template: 'The assistant is off. Choose an AI to turn it back on.',
+    },
+    {
       key: 'ui.connect_ai.title',
       locale: 'en',
       template: 'Connect AI',
@@ -3253,6 +3293,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Ask me to help make changes.',
     },
     {
+      key: 'ui.onboarding.choose_other_ai',
+      locale: 'en',
+      template: 'Choose another AI',
+    },
+    {
       key: 'ui.onboarding.connect_prompt',
       locale: 'en',
       template: 'Connect an AI to chat',
@@ -3439,6 +3484,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template:
         'Turn on pre-built components in Settings to choose a template.',
+    },
+    {
+      key: 'ui.onboarding.text_only',
+      locale: 'en',
+      template: "This AI can't make changes in the app.",
     },
     {
       key: 'ui.onboarding.tools',
@@ -7274,6 +7324,47 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'O usa otra opción:',
     },
     {
+      key: 'ui.connect_ai.stop',
+      locale: 'es',
+      template: 'Dejar de usar',
+    },
+    {
+      key: 'ui.connect_ai.stop_builtin',
+      locale: 'es',
+      template:
+        'Apaga el asistente hasta que elijas una IA. No se elimina nada de tu Mac.',
+    },
+    {
+      key: 'ui.connect_ai.stop_chatgpt',
+      locale: 'es',
+      template:
+        'Apaga el asistente hasta que elijas una IA. Tu sesión de ChatGPT sigue iniciada.',
+    },
+    {
+      key: 'ui.connect_ai.stop_key',
+      locale: 'es',
+      template:
+        'Apaga el asistente hasta que elijas una IA. Tu clave guardada se conserva.',
+    },
+    {
+      key: 'ui.connect_ai.stop_local',
+      locale: 'es',
+      template:
+        'Apaga el asistente hasta que elijas una IA. Los modelos descargados y las demás aplicaciones de esta computadora quedan como están.',
+    },
+    {
+      key: 'ui.connect_ai.stop_tools',
+      locale: 'es',
+      template:
+        'Apaga el asistente hasta que elijas una IA. La herramienta sigue instalada y con la sesión iniciada.',
+    },
+    {
+      key: 'ui.connect_ai.stopped',
+      locale: 'es',
+      template:
+        'El asistente está apagado. Elige una IA para volver a encenderlo.',
+    },
+    {
       key: 'ui.connect_ai.title',
       locale: 'es',
       template: 'Conectar IA',
@@ -9086,6 +9177,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Pídeme ayuda para hacer cambios.',
     },
     {
+      key: 'ui.onboarding.choose_other_ai',
+      locale: 'es',
+      template: 'Elegir otra IA',
+    },
+    {
       key: 'ui.onboarding.connect_prompt',
       locale: 'es',
       template: 'Conecta una IA para conversar',
@@ -9273,6 +9369,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'es',
       template:
         'Activa los componentes prediseñados en Configuración para elegir una plantilla.',
+    },
+    {
+      key: 'ui.onboarding.text_only',
+      locale: 'es',
+      template: 'Esta IA no puede hacer cambios en la aplicación.',
     },
     {
       key: 'ui.onboarding.tools',

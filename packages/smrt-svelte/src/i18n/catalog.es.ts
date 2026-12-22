@@ -740,6 +740,7 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     'Puedo ayudarte a crear tu aplicación con listas y campos.',
   'ui.onboarding.cancel': 'Conservar mi aplicación actual',
   'ui.onboarding.change': 'Pídeme ayuda para hacer cambios.',
+  'ui.onboarding.choose_other_ai': 'Elegir otra IA',
   'ui.onboarding.connect_prompt': 'Conecta una IA para conversar',
   'ui.onboarding.continue': 'Continuar',
   'ui.onboarding.create': 'crear registros',
@@ -786,6 +787,7 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.onboarding.templates': 'Empezar desde',
   'ui.onboarding.templates_off':
     'Activa los componentes prediseñados en Configuración para elegir una plantilla.',
+  'ui.onboarding.text_only': 'Esta IA no puede hacer cambios en la aplicación.',
   'ui.onboarding.tools': 'Acciones disponibles: {actions}.',
   'ui.onboarding.unavailable':
     'Esta plantilla necesita componentes que no están instalados.',

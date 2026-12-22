@@ -54,13 +54,16 @@ let {
    * `create`, `update`, `customize`) and whether an AI engine is configured;
    * `configured: false` shows a connect-AI notice in place of the dock, or,
    * with `unavailable: 'built-in'`, that the Mac's own AI the owner chose
-   * cannot answer now. Omit for no introduction.
+   * cannot answer now. `textOnly` is an AI without the app's tools: a line
+   * under the composer says so, with a way to choose another. Omit for no
+   * introduction.
    */
   introduction?: {
     lists: string[];
     actions: string[];
     configured: boolean;
     unavailable?: 'built-in';
+    textOnly?: boolean;
   };
   /** On-device speech source for the composer's microphone; none shows no microphone. */
   dictation?: DictationSourceProvider | null;
@@ -214,6 +217,9 @@ const help = $derived(
   </div>
 {/if}
 <div class="smrt-onboarding-assistant__dock"><AssistantDock {transport} {registry} {visible} {contextMode} {messageFormat} {toolPresentation} {dictation} ondictationstart={stopSpeaking} onthreadopen={stopSpeaking} onturnstart={handleTurnStart} onreply={handleReply} aiSettingsHref="/settings" oncontroller={next => { controller = next; }} /></div>
+{#if introduction?.textOnly}
+  <p class="smrt-onboarding-assistant__limit">{t(M['ui.onboarding.text_only'])} <a href="/settings#connect-ai">{t(M['ui.onboarding.choose_other_ai'])}</a></p>
+{/if}
 {/if}
 </div>
 <style>
@@ -232,6 +238,10 @@ const help = $derived(
   }
   .smrt-onboarding-assistant__introduction {
     padding: var(--smrt-spacing-3);
+  }
+  .smrt-onboarding-assistant__limit {
+    margin: 0;
+    padding: var(--smrt-spacing-1) var(--smrt-spacing-3) var(--smrt-spacing-2);
   }
   .smrt-onboarding-assistant__voice {
     display: flex;

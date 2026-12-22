@@ -3718,6 +3718,8 @@ export function createCookbookHost(options: CookbookHostOptions) {
                 : []),
             ],
             configured: connected,
+            // Text only: this AI is offered none of the app's tools.
+            ...(managed ? { textOnly: true } : {}),
             ...(connection?.builtInModelActive === false
               ? { unavailable: 'built-in' as const }
               : {}),
@@ -3800,8 +3802,6 @@ export function createCookbookHost(options: CookbookHostOptions) {
         },
         select: (engine) =>
           host.state.select(principal.tenantId, principal.userId, engine),
-        selectLocal,
-        ...(workbookImport && !options.assistant?.ai
         selection: () =>
           host.state.selection(principal.tenantId, principal.userId),
         // The owner's own browser session only, never a token.
@@ -3820,6 +3820,8 @@ export function createCookbookHost(options: CookbookHostOptions) {
             ? 'stopped'
             : 'changed';
         },
+        selectLocal,
+        ...(workbookImport && !options.assistant?.ai
           ? {
               localServers: async () => {
                 if (!(await canChooseLocal()))

@@ -53,6 +53,7 @@ export interface CookbookAppProps
         actions: string[];
         configured: boolean;
         unavailable?: 'built-in';
+        textOnly?: boolean;
       };
       dictation?: DictationSourceProvider | null;
       speakReplies?: boolean;
@@ -67,6 +68,7 @@ export interface CookbookAppProps
       actions: string[];
       configured: boolean;
       unavailable?: 'built-in';
+      textOnly?: boolean;
     };
     /**
      * Speech source for the dock's microphone. The host supplies one only when

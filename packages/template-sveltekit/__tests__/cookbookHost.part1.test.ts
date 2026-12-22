@@ -1187,6 +1187,7 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       managedModelActive: true,
       builtInModelActive: true,
     });
+    expect(await page()).toMatchObject({ configured: true, textOnly: true });
 
     const send = async (id: string, content: string) => {
       const reply = await request(
@@ -1311,6 +1312,49 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     await vi.waitFor(async () =>
       expect(await page()).toMatchObject({ configured: true }),
     );
+
+    // "Stop using this" is the owner's own act, on the choice they were shown.
+    const { selection } = await connection();
+    const stop = (value: string, headers = {}) =>
+      request(
+        desktopEvent(
+          '/api/connect-ai',
+          'POST',
+          { action: 'stop', selection: value },
+          headers,
+        ),
+        host.connectAi.POST,
+      );
+    expect((await stop(selection, { origin: 'http://evil.test' })).status).toBe(
+      403,
+    );
+    expect(
+      (
+        await stop(selection, {
+          authorization: 'Bearer owner-token-fixture-123456789',
+        })
+      ).status,
+    ).toBe(403);
+    expect((await stop('0'.repeat(64))).status).toBe(409);
+    expect(await binding()).toEqual(pinned);
+    const asked = complete.mock.calls.length;
+    expect((await stop(selection)).status).toBe(200);
+    expect(await binding()).toEqual({ engine: null, stopped: true });
+    const off = await connection();
+    expect(off).toMatchObject({ engine: null, configured: false });
+    for (const key of ['selection', 'managedModelActive', 'builtInModelActive'])
+      expect(off).not.toHaveProperty(key);
+    const pane = await page();
+    expect(pane).toMatchObject({ configured: false });
+    expect(pane).not.toHaveProperty('textOnly');
+    expect(pane).not.toHaveProperty('unavailable');
+    expect((await send(await thread(), 'Hello')).status).toBe(503);
+    expect(complete).toHaveBeenCalledTimes(asked);
+    // Still offered, and choosing it again works.
+    const again = await read();
+    expect(again).toMatchObject({ selected: false });
+    expect((await use(again.offer)).status).toBe(200);
+    expect(await binding()).toEqual(pinned);
 
     // Switching back is the ordinary choice, and leaves nothing pinned.
     const back = await request(

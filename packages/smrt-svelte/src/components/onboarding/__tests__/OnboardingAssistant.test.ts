@@ -64,6 +64,37 @@ describe('tool-derived assistant introduction', () => {
       screen.queryByText(/Accounts|Journals|approval|deletion|records/),
     ).not.toBeInTheDocument();
   });
+  it('says under the composer when the AI cannot change the app, and follows a new choice', async () => {
+    const introduction = { lists: [], actions: [], configured: true };
+    const props = {
+      transport: { sendMessage: vi.fn() } as never,
+      registry: createDataSurfaceRegistry(),
+    };
+    const { rerender } = render(OnboardingAssistant, {
+      props: { ...props, introduction: { ...introduction, textOnly: true } },
+    });
+    const line = screen.getByText(/can't make changes in the app/);
+    expect(
+      screen.getByTestId('assistant-dock').compareDocumentPosition(line) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'Choose another AI' }),
+    ).toHaveAttribute('href', '/settings#connect-ai');
+    await rerender({ ...props, introduction });
+    expect(screen.queryByText(/can't make changes in the app/)).toBeNull();
+    await rerender({
+      ...props,
+      introduction: { ...introduction, configured: false },
+    });
+    expect(screen.queryByTestId('assistant-dock')).toBeNull();
+    expect(screen.getByRole('status')).toHaveAttribute(
+      'data-reason',
+      'unconfigured',
+    );
+    await rerender({ ...props, introduction });
+    expect(screen.getByTestId('assistant-dock')).toBeInTheDocument();
+  });
   it('uses the shared unconfigured notice without a greeting, composer or transport work', () => {
     const sendMessage = vi.fn();
     const listThreads = vi.fn();
