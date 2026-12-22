@@ -31,7 +31,7 @@ export interface NativeOperationFormView extends Omit<NativeOperationForm, 'fiel
   fields: readonly (NativeOperationField & {
     name: string;
     required: boolean;
-    kind: 'text' | 'number' | 'date' | 'select';
+    kind: 'text' | 'number' | 'money' | 'date' | 'select';
     options?: readonly NativeOperationChoice[];
   })[];
 }
@@ -69,6 +69,22 @@ export function approvedOperationForms(
   });
 }
 
+/** Prices are stored in cents; people type them the way they say them. */
+function isPrice(name: string, form: NativeOperationForm) {
+  return name.endsWith('.unitPrice') && !!form.fields.currency;
+}
+
+/** "3.5" in a two-digit currency is 350. Undefined when it is not an exact price. */
+export function priceInMinorUnits(text: string, currency: string): number | undefined {
+  const match = /^(\d+)(?:[.,](\d+))?$/.exec(text.trim());
+  if (!match || !/^[A-Z]{3}$/.test(currency)) return;
+  const digits = new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits ?? 2;
+  const [, whole, fraction = ''] = match;
+  if (fraction.length > digits) return;
+  const amount = Number(whole + fraction.padEnd(digits, '0'));
+  return Number.isSafeInteger(amount) ? amount : undefined;
+}
+
 export type ApprovedOperationForm = ReturnType<typeof approvedOperationForms>[number];
 
 export function operationSetupLink({ recipeId, operation, title }: NativeOperationForm) {
@@ -90,7 +106,9 @@ export async function operationFormView(
       if (schema.enum) {
         return { ...base, kind: 'select', options: schema.enum.map((value) => ({ id: value, label: field.optionLabels?.[value] ?? value })) };
       }
-      return { ...base, kind: field.widget === 'date' ? 'date' : schema.type === 'number' ? 'number' : 'text' };
+      if (isPrice(name, form)) return { ...base, label: 'Price for one', kind: 'money' };
+      if (name === 'currency') return { ...base, label: 'Currency', maxLength: 3, kind: 'text' };
+      return { ...base, label: name === 'effectiveAt' ? 'Date' : field.label, kind: field.widget === 'date' ? 'date' : schema.type === 'number' ? 'number' : 'text' };
     }),
   );
   return { ...form, fields };
@@ -113,7 +131,10 @@ export function parseOperationForm(
     if (formData.getAll(field.name).length > 1 || (!text && field.required)) {
       invalidField ??= field.label;
     } else if (text) {
-      if (field.kind === 'number') {
+      if (field.kind === 'money') {
+        parsed = priceInMinorUnits(text, String(formData.get('currency') ?? '').trim().toUpperCase());
+        if (parsed === undefined) invalidField ??= field.label;
+      } else if (field.kind === 'number') {
         const number = Number(text);
         if (!Number.isFinite(number)) invalidField ??= field.label;
         else parsed = number;
@@ -124,7 +145,7 @@ export function parseOperationForm(
         } else parsed = date.toISOString();
       } else if (field.options && !field.options.some(({ id }) => id === text)) {
         invalidField ??= field.label;
-      } else parsed = text;
+      } else parsed = field.name === 'currency' ? text.toUpperCase() : text;
     }
     if (parsed !== undefined) {
       const [outer, inner] = field.name.split('.');

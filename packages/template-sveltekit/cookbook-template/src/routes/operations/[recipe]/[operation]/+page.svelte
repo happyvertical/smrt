@@ -17,8 +17,17 @@ let pending = $state(false);
 let ready = $state(false);
 $effect(() => { ready = true; });
 let operationId = $state(untrack(() => form?.operationId ?? data.operationId));
-let values = $state<Record<string, string>>(untrack(() => form?.values ?? {}));
+let values = $state<Record<string, string>>(untrack(() => form?.values ?? starting()));
 let selected = $state<Record<string, NativeOperationChoice>>(untrack(() => form?.selected ?? {}));
+/** Today, and the currency used last, both still editable. */
+function starting(): Record<string, string> {
+  const now = new Date();
+  const today = [now.getFullYear(), now.getMonth() + 1, now.getDate()].map((part) => String(part).padStart(2, '0')).join('-');
+  return {
+    ...Object.fromEntries(data.view.fields.filter(({ kind, required }) => kind === 'date' && required).map(({ name }) => [name, today])),
+    ...(data.currency ? { currency: data.currency } : {}),
+  };
+}
 let route = '';
 let lastForm: typeof form;
 $effect(() => {
@@ -26,15 +35,13 @@ $effect(() => {
   if (route !== next || (form && form !== lastForm)) {
     route = next;
     operationId = form?.operationId ?? data.operationId;
-    values = form?.values ?? {};
+    values = form?.values ?? starting();
     selected = form?.selected ?? {};
     pending = false;
   }
   lastForm = form;
 });
-const missingReference = $derived(data.view.fields.some((field) =>
-  field.required && field.options?.length === 0 && !selected[field.name],
-));
+const missing = $derived(data.missing.filter(({ name }) => !selected[name]));
 // Everything on one page needs no search or paging.
 const longLists = $derived(data.view.fields.filter(({ name }) => {
   const state = data.paging[name];
@@ -70,7 +77,14 @@ function submitting(event: SubmitEvent) {
     </div>
   {:else}
     {#if form?.message}<div bind:this={notice} tabindex="-1"><Alert variant="error">{form.message}</Alert></div>{/if}
-    {#if missingReference}<Alert variant="warning">{t(M['cookbook.native.missing_references'])}</Alert>{/if}
+    {#each missing as item (item.name)}
+      <Alert variant="info">
+        <div class="missing">
+          <span>{t(M['cookbook.native.missing_reference'], { field: item.label })}</span>
+          <Button href={item.href} variant="secondary" size="sm">{t(M['cookbook.native.add_missing'], { field: item.label })}</Button>
+        </div>
+      </Alert>
+    {/each}
     {#if ready && longLists.length}
       <Card padding="sm">
         <div class="fields">
@@ -107,11 +121,11 @@ function submitting(event: SubmitEvent) {
                   {/each}
                 </Select>
               {:else}
-                <Input name={field.name} type={field.kind} required={field.required} value={values[field.name] ?? ''} oninput={(event) => { values[field.name] = event.currentTarget.value; }} maxlength={field.maxLength} step={field.kind === 'number' ? 'any' : undefined} />
+                <Input name={field.name} type={field.kind === 'money' ? 'text' : field.kind} inputmode={field.kind === 'money' ? 'decimal' : undefined} required={field.required} value={values[field.name] ?? ''} oninput={(event) => { values[field.name] = event.currentTarget.value; }} maxlength={field.maxLength} step={field.kind === 'number' ? 'any' : undefined} />
               {/if}
             </FormGroup>
           {/each}
-          <div class="actions"><Button type="submit" loading={pending} disabled={missingReference}>{data.view.title}</Button></div>
+          <div class="actions"><Button type="submit" loading={pending} disabled={missing.length > 0}>{data.view.title}</Button></div>
         </div>
       </Form>
     </Card>
@@ -125,6 +139,7 @@ function submitting(event: SubmitEvent) {
   .operation { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); gap: var(--smrt-spacing-4); max-inline-size: 40rem; padding: var(--smrt-spacing-6); }
   .operation > :global([data-smrt-component='PageHeader']) { margin-block-end: 0; }
   .fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--smrt-spacing-4); max-inline-size: 28rem; }
+  .missing { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--smrt-spacing-2) var(--smrt-spacing-4); }
   .find { display: grid; gap: var(--smrt-spacing-1); }
   .actions { display: flex; flex-wrap: wrap; gap: var(--smrt-spacing-2); }
   @media (max-width: 30rem) {

@@ -176,7 +176,7 @@ export const spanishMessages = {
   'cookbook.attention.unavailable':
     'No se pudieron cargar algunos elementos, así que esta lista puede estar incompleta. Inténtalo de nuevo en un momento.',
   'cookbook.attention.list_label': 'Esperan tu respuesta',
-  'cookbook.waiting.nav': 'Esperan tu respuesta',
+  'cookbook.waiting.nav': 'Preguntas',
   'cookbook.waiting.title': 'Preguntas que esperan tu respuesta',
   'cookbook.waiting.intro':
     'Preguntas que el asistente necesita que respondas. Él recomienda; tú decides.',

@@ -171,7 +171,7 @@ export const M = defineMessages({
   'cookbook.attention.unavailable':
     'Some items could not be loaded, so this list may be incomplete. Try again in a moment.',
   'cookbook.attention.list_label': 'Waiting for you',
-  'cookbook.waiting.nav': 'Waiting on you',
+  'cookbook.waiting.nav': 'Questions',
   'cookbook.waiting.title': 'Questions waiting on you',
   'cookbook.waiting.intro':
     'Questions the assistant needs you to answer. It recommends; you decide.',

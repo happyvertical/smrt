@@ -3,9 +3,9 @@ import { host } from '#lib/server/smrt.js';
 import { OperationError } from '@happyvertical/smrt-core/operation-surface';
 import { error, fail } from '@sveltejs/kit';
 import { approvedOperationForms, operationFormView, parseOperationForm } from '../../../../lib/native-operations/forms.js';
-import { nativeOperationForms } from '../../../../lib/server/native-recipes.js';
+import { nativeOperationForms, nativeRecordSetupLink } from '../../../../lib/server/native-recipes.js';
 import { nativePage, type NativePageState } from '../../../../lib/native-operations/paging.js';
-import { referenceLabels } from '../../../../lib/native-operations/profile-models.js';
+import { referenceLabels, scopeModels } from '../../../../lib/native-operations/profile-models.js';
 import type { Actions, PageServerLoad } from './$types';
 
 type Event = Parameters<PageServerLoad>[0];
@@ -59,6 +59,15 @@ async function choices(
   };
 }
 
+/** The currency of the newest order or imported sale, offered as the first answer. */
+async function usualCurrency(surface: NativeSurface, event: Event): Promise<string | undefined> {
+  const { rows } = await surface.modelPage(scopeModels.order, event.locals, 1, '').catch(() => ({ rows: [] as Record<string, unknown>[] }));
+  if (typeof rows[0]?.currency === 'string') return rows[0].currency;
+  // No imported sales, or none this person may read: they type it.
+  const past = await host.workbookImport?.historyList({ event }).catch(() => undefined);
+  return past?.sales[0]?.currency;
+}
+
 export const load: PageServerLoad = async (event) => {
   const { surface, result } = await admitted(event);
   const paging: Record<string, NativePageState> = {};
@@ -68,7 +77,16 @@ export const load: PageServerLoad = async (event) => {
     paging[field] = { ...query, more, searchable };
     return options;
   });
-  return { view, paging, operationId: randomUUID() };
+  const { cookbookApp } = await event.parent();
+  const recipes = cookbookApp?.cookbook.recipes ?? [];
+  // A required list with nothing in it: say which record to add, and where.
+  const missing = view.fields.flatMap(({ name, label, model, required, options }) => {
+    if (!required || !model || options?.length || paging[name]?.search || (paging[name]?.page ?? 1) > 1) return [];
+    const link = nativeRecordSetupLink(model, recipes);
+    return [{ name, label, href: link?.href ?? '/m/' + model.replace(/^@[^/]+\/smrt-/, '').replace(':', '/') }];
+  });
+  const currency = view.fields.some(({ name }) => name === 'currency') ? await usualCurrency(surface, event) : undefined;
+  return { view, paging, missing, currency, operationId: randomUUID() };
 };
 
 export const actions: Actions = {

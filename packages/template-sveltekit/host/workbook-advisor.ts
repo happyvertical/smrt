@@ -285,14 +285,13 @@ const rules: Rule[] = [
         'customer|customer name|client|client name|buyer|name',
         'text',
       ),
-      contact: field(
-        'email|email address|phone|telephone|contact|contact name',
-        'text',
-      ),
+      email: field('email|email address', 'text'),
+      phone: field('phone|phone number|telephone|mobile', 'text'),
+      contact: field('contact|contact name', 'text'),
       id: field('customer id|client id|customer number'),
       address: field('address|billing address', 'text'),
     },
-    groups: [['customer'], ['contact', 'id', 'address']],
+    groups: [['customer'], ['email', 'phone', 'contact', 'id', 'address']],
     reason: 'Your workbook lists customers and how to reach them.',
   },
   {
@@ -300,14 +299,13 @@ const rules: Rule[] = [
     names: /\b(vendors?|suppliers?)\b/,
     fields: {
       vendor: field('vendor|vendor name|supplier|supplier name|name', 'text'),
-      contact: field(
-        'email|email address|phone|telephone|contact|contact name',
-        'text',
-      ),
+      email: field('email|email address', 'text'),
+      phone: field('phone|phone number|telephone|mobile', 'text'),
+      contact: field('contact|contact name', 'text'),
       id: field('vendor id|supplier id|vendor number'),
       address: field('address|billing address', 'text'),
     },
-    groups: [['vendor'], ['contact', 'id', 'address']],
+    groups: [['vendor'], ['email', 'phone', 'contact', 'id', 'address']],
     reason: 'Your workbook lists suppliers and how to reach them.',
   },
   {

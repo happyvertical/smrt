@@ -208,7 +208,7 @@ it('setup: saving is a separate step that sends once', async () => {
 });
 
 it('operation: a refusal is a focused alert and recording sends once', async () => {
-  await render('operation', { view: { ...view, title: 'Post sale' }, paging: {}, operationId: 'op-1' }, { values: { name: 'x' }, selected: {}, operationId: 'op-1', message: 'Not enough stock.' });
+  await render('operation', { view: { ...view, title: 'Post sale' }, paging: {}, missing: [], operationId: 'op-1' }, { values: { name: 'x' }, selected: {}, operationId: 'op-1', message: 'Not enough stock.' });
   expect(document.activeElement?.textContent).toContain('Not enough stock.');
   const posts = sent();
   const form = target.querySelector('form')!;

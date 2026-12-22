@@ -698,7 +698,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'cookbook.waiting.nav',
       locale: 'en',
-      template: 'Waiting on you',
+      template: 'Questions',
     },
     {
       key: 'cookbook.waiting.open_link',
