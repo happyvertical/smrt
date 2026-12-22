@@ -8,6 +8,7 @@ import {
 
 afterEach(() => {
   vi.restoreAllMocks();
+  vi.unstubAllEnvs();
   process.exitCode = undefined;
 });
 
@@ -38,6 +39,34 @@ describe('operator password input', () => {
     expect(error.mock.calls.flat().join(' ')).not.toContain('do-not-log-this');
     expect(error).toHaveBeenCalledWith(
       'Owner provisioning refused. Check the operator input and private database configuration.',
+    );
+  });
+
+  it.each([
+    ['neither', undefined, {}],
+    ['a blank pepper', ' ', {}],
+    ['both', 'private-pepper', { 'allow-unpeppered-password': true }],
+  ])('names the pepper setting when given %s', async (_label, pepper, options) => {
+    vi.stubEnv('SMRT_PASSWORD_PEPPER', pepper);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await requireCommandHandler(usersProvisionOwnerCommand)([], options);
+    expect(process.exitCode).toBe(1);
+    const output = error.mock.calls.flat().join(' ');
+    expect(output).toContain('SMRT_PASSWORD_PEPPER');
+    expect(output).toContain('--allow-unpeppered-password');
+    expect(output).not.toContain('private-pepper');
+  });
+
+  it.each([
+    ['private-pepper', {}],
+    [undefined, { 'allow-unpeppered-password': true }],
+  ])('accepts pepper %s with %j', async (pepper, options) => {
+    vi.stubEnv('SMRT_PASSWORD_PEPPER', pepper);
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    await requireCommandHandler(usersProvisionOwnerCommand)([], options);
+    // Past the pepper check: refused for the missing password source instead.
+    expect(error.mock.calls.flat().join(' ')).not.toContain(
+      'SMRT_PASSWORD_PEPPER',
     );
   });
 });

@@ -94,8 +94,12 @@ are not prerequisites for unrelated user-package work.
   first-class session whose `authMethod` is a device-enrollment method
   (`terminal` by default) and that the host's `assertEnrolledDevice` confirms.
   A layered or PIN session can never administer PINs regardless of
-  permissions. PIN hashes carry a per-row salt and the configured pepper;
-  treat an unset pepper as a production misconfiguration.
+  permissions. PIN hashes carry a per-row salt and the configured pepper.
+- Password and PIN services refuse to start without a pepper or an explicit
+  `allowUnpeppered*`; never generate one. Verify through
+  `verifyPepperedSecret()`: with a pepper it always derives twice (peppered,
+  then the pre-pepper form) under one limiter reservation, so do not
+  short-circuit it.
 - A person session carries the PERSON's authority (resolved from their own
   membership on every load), never the device account's. `Session.data` keys
   in `SESSION_DATA_KEYS` are server-set controls enforced by the model:

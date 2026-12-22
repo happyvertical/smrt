@@ -586,6 +586,7 @@ describe('local application runtime', () => {
     const initialized = await initializeLocalApplicationRuntime({
       appId: 'owner-password',
       ...(await localDirectories('owner-password')),
+      passwordPolicy: { allowUnpepperedPasswords: true },
     });
     const input = {
       token: initialized.bootstrap?.token as string,
@@ -619,6 +620,7 @@ describe('local application runtime', () => {
     expect(profile.rows[0]?.tenant_id).toBe(claim.tenantId);
     const passwords = await PasswordCredentialService.create({
       db: initialized.runtime.db,
+      password: { allowUnpepperedPasswords: true },
     });
     const result = await passwords.signIn({
       identifier: input.email,

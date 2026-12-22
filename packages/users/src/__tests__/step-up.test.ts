@@ -118,7 +118,7 @@ describe('step-up', () => {
     sessionService = await SessionService.create(options);
     service = await PasswordCredentialService.create({
       ...options,
-      password: { scrypt: SCRYPT },
+      password: { pepper: 'test-pepper', scrypt: SCRYPT },
       limiter: { maxAttempts: 10, windowSeconds: 60 },
     });
     for (const id of [ownerId, otherId]) {

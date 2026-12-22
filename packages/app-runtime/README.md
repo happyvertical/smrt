@@ -1075,13 +1075,20 @@ Use one server-only `PasswordPolicyOptions` value for bootstrap and sign-in,
 including any pepper, length constraints, or custom rejection hook:
 
 ```typescript
-const passwordPolicy = { pepper: serverSecrets.passwordPepper, minLength: 16 };
+const passwordPolicy = { pepper: env.SMRT_PASSWORD_PEPPER, minLength: 16 };
 const runtime = createSmrtSvelteKitRuntime({ passwordPolicy });
 const passwords = await PasswordCredentialService.create({
   ...runtime.classOptions('User'),
   password: passwordPolicy,
 });
 ```
+
+The pepper is required: a policy with neither `pepper` nor
+`allowUnpepperedPasswords: true` fails startup, and claiming an owner with a
+password when no policy is configured fails with `password_pepper_required`
+without spending the setup token. Applications that never take a password need
+no policy. The runtime never generates a pepper; keep yours with the
+application's persistent secrets ([Peppers](../users/README.md#peppers)).
 
 `initializeLocalApplicationRuntime` accepts the same `passwordPolicy` option.
 It is never taken from form data or included in diagnostics. Bootstrap uses the

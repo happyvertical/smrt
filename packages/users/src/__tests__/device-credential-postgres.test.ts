@@ -144,18 +144,18 @@ describePostgres('DeviceCredentialService on PostgreSQL', () => {
       parent: null,
     } satisfies SessionContext;
     for (const userId of [ids.welder, ids.foreman]) {
-      await service.setPin({ actor: admin, userId, pin: '2580' });
+      await service.setPin({ actor: admin, userId, pin: '258046' });
     }
 
     const welder = await service.signInWithPin({
       deviceToken,
       userId: ids.welder,
-      pin: '2580',
+      pin: '258046',
     });
     const foreman = await service.signInWithPin({
       deviceToken,
       userId: ids.foreman,
-      pin: '2580',
+      pin: '258046',
     });
 
     // Hand-over: the welder's session ended, the device session did not.
@@ -185,7 +185,7 @@ describePostgres('DeviceCredentialService on PostgreSQL', () => {
     // credential failure as an unknown user, not a 22P02 database error.
     for (const userId of ['not-a-uuid', "'; --", randomUUID()]) {
       await expect(
-        service.signInWithPin({ deviceToken, userId, pin: '2580' }),
+        service.signInWithPin({ deviceToken, userId, pin: '258046' }),
       ).rejects.toBeInstanceOf(DeviceCredentialError);
     }
 
@@ -196,12 +196,12 @@ describePostgres('DeviceCredentialService on PostgreSQL', () => {
         service.signInWithPin({
           deviceToken,
           userId: ids.welder,
-          pin: '1111',
+          pin: '111111',
         }),
       ).rejects.toBeInstanceOf(DeviceCredentialError);
     }
     await expect(
-      service.signInWithPin({ deviceToken, userId: ids.welder, pin: '2580' }),
+      service.signInWithPin({ deviceToken, userId: ids.welder, pin: '258046' }),
     ).rejects.toBeInstanceOf(LoginRateLimitError);
     // The source decay's compare-and-set matches on the stored last-failure
     // timestamp, so it must round-trip exactly on PostgreSQL: two concurrent

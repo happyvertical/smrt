@@ -266,6 +266,8 @@ export function createPasswordCredentialHandlers(
     cookieSameSite = 'lax',
     ...serviceOptions
   } = options;
+  // The service is created on first use; a missing pepper must stop startup.
+  PasswordCredentialService.assertPepperConfigured(serviceOptions.password);
   let servicePromise: Promise<PasswordCredentialService> | null = null;
   const service = () => {
     servicePromise ??= PasswordCredentialService.create(serviceOptions);

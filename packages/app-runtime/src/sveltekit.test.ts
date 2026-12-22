@@ -1110,6 +1110,25 @@ describe('local SvelteKit runtime', () => {
     expect(await ownerCount(local.db)).toBe(0);
   });
 
+  it('reports a missing password pepper as a server error, not bad input', async () => {
+    const { runtime } = await localRuntime('no-pepper');
+    await runtime.init();
+    const token = await bootstrapToken(runtime);
+    await expect(
+      runAction(
+        createOwnerSetupPage(runtime, { requirePassword: true }),
+        testEvent(SETUP_URL, {
+          form: {
+            token,
+            name: 'Owner',
+            email: 'owner@example.com',
+            password: 'correct horse battery staple',
+          },
+        }),
+      ),
+    ).rejects.toMatchObject({ code: 'password_pepper_required' });
+  });
+
   it('reports an owner tenant slug conflict as setup_conflict', async () => {
     const { runtime } = await localRuntime('conflict');
     await runtime.init();

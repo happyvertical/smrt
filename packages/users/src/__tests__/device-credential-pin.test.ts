@@ -128,7 +128,7 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
     await service.setPin({
       actor: adminActor(),
       userId: personId,
-      pin: '2580',
+      pin: '258046',
     });
   });
 
@@ -155,7 +155,7 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
       service.setPin({
         actor: adminActor(),
         userId: principal.userId,
-        pin: '2580',
+        pin: '258046',
       }),
     ).rejects.toBeInstanceOf(DeviceCredentialForbiddenError);
     // A credential written around setPin still never signs in: the stock
@@ -173,14 +173,14 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
         service.signInWithPin({
           deviceToken,
           userId: principal.userId,
-          pin: '2580',
+          pin: '258046',
         }),
       ).rejects.toBeInstanceOf(DeviceCredentialError);
     await expect(
       service.signInWithPin({
         deviceToken,
         userId: principal.userId,
-        pin: '2580',
+        pin: '258046',
       }),
     ).rejects.toBeInstanceOf(LoginRateLimitError);
     expect(
@@ -198,7 +198,7 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
     const credentials = await UsersPinCredentialCollection.create(options);
     const stored = await credentials.findByUserId(personId);
     expect(stored?.pinHash.startsWith('scrypt$')).toBe(true);
-    expect(stored?.pinHash).not.toContain('2580');
+    expect(stored?.pinHash).not.toContain('258046');
     expect(stored?.rotatedBy).toBe(adminId);
   });
 
@@ -206,7 +206,7 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
     const result = await service.signInWithPin({
       deviceToken,
       userId: personId,
-      pin: '2580',
+      pin: '258046',
       ipAddress: '10.0.0.5',
     });
     expect(result.userId).toBe(personId);
@@ -239,14 +239,14 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
       service.signInWithPin({
         deviceToken,
         userId: 'no-such-user',
-        pin: '2580',
+        pin: '258046',
       }),
     ).rejects.toBeInstanceOf(DeviceCredentialError);
     await expect(
       service.signInWithPin({
         deviceToken,
         userId: crypto.randomUUID(),
-        pin: '2580',
+        pin: '258046',
       }),
     ).rejects.toBeInstanceOf(DeviceCredentialError);
     expect(await sessions.findByUser(personId)).toHaveLength(0);
@@ -276,7 +276,7 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
         service.signInWithPin({
           deviceToken: token,
           userId: personId,
-          pin: '2580',
+          pin: '258046',
         }),
       ).rejects.toBeInstanceOf(DeviceCredentialError);
     }
@@ -284,13 +284,13 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
     const first = await service.signInWithPin({
       deviceToken,
       userId: personId,
-      pin: '2580',
+      pin: '258046',
     });
     await expect(
       service.signInWithPin({
         deviceToken: first.sessionToken,
         userId: personId,
-        pin: '2580',
+        pin: '258046',
       }),
     ).rejects.toBeInstanceOf(DeviceCredentialError);
   });
@@ -298,7 +298,7 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
   it('refuses a device the host no longer considers enrolled', async () => {
     activeDevices.clear();
     await expect(
-      service.signInWithPin({ deviceToken, userId: personId, pin: '2580' }),
+      service.signInWithPin({ deviceToken, userId: personId, pin: '258046' }),
     ).rejects.toBeInstanceOf(DeviceCredentialError);
   });
 
@@ -319,7 +319,7 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
       service.signInWithPin({
         deviceToken: otherDevice.token,
         userId: personId,
-        pin: '2580',
+        pin: '258046',
       }),
     ).rejects.toBeInstanceOf(DeviceCredentialError);
   });
@@ -327,11 +327,11 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
   it('locks the person out after repeated wrong PINs, then refuses even the right one', async () => {
     for (let i = 0; i < 3; i++) {
       await expect(
-        service.signInWithPin({ deviceToken, userId: personId, pin: '1111' }),
+        service.signInWithPin({ deviceToken, userId: personId, pin: '111111' }),
       ).rejects.toBeInstanceOf(DeviceCredentialError);
     }
     await expect(
-      service.signInWithPin({ deviceToken, userId: personId, pin: '2580' }),
+      service.signInWithPin({ deviceToken, userId: personId, pin: '258046' }),
     ).rejects.toBeInstanceOf(LoginRateLimitError);
   });
 
@@ -341,7 +341,7 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
         service.signInWithPin({
           deviceToken,
           userId: `guess-${i}`,
-          pin: '1111',
+          pin: '111111',
         }),
       ).rejects.toBeInstanceOf(DeviceCredentialError);
     }
@@ -349,7 +349,7 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
       await service.signInWithPin({
         deviceToken,
         userId: personId,
-        pin: '2580',
+        pin: '258046',
       });
       throw new Error('expected a rate limit');
     } catch (error) {
@@ -364,7 +364,7 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
     const result = await service.signInWithPin({
       deviceToken,
       userId: personId,
-      pin: '2580',
+      pin: '258046',
     });
     expect(
       await sessionService.loadSessionContextById(result.sessionId),
@@ -382,9 +382,13 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
     const before = await sessions.get(deviceSessionId);
     const expiresBefore = new Date(before?.expiresAt as Date).getTime();
     await expect(
-      service.signInWithPin({ deviceToken, userId: personId, pin: '1111' }),
+      service.signInWithPin({ deviceToken, userId: personId, pin: '111111' }),
     ).rejects.toBeInstanceOf(DeviceCredentialError);
-    await service.signInWithPin({ deviceToken, userId: personId, pin: '2580' });
+    await service.signInWithPin({
+      deviceToken,
+      userId: personId,
+      pin: '258046',
+    });
     const after = await sessions.get(deviceSessionId);
     // The device was enrolled with a one-hour TTL; the person TTL is ten
     // minutes. Neither a failed nor a successful PIN attempt may move it.
@@ -395,7 +399,7 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
     const result = await service.signInWithPin({
       deviceToken,
       userId: personId,
-      pin: '2580',
+      pin: '258046',
     });
     expect(await service.signOut(result.sessionToken)).toBe(true);
     expect(
@@ -446,7 +450,7 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
     const result = await service.signInWithPin({
       deviceToken,
       userId: personId,
-      pin: '2580',
+      pin: '258046',
     });
     const switched = await sessionService.switchTenant(
       result.sessionId,
@@ -459,7 +463,15 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
   });
 
   it('enforces PIN policy', async () => {
-    for (const pin of ['12', '123456789', 'abcd', '0000', '1234', '9876']) {
+    for (const pin of [
+      '12',
+      '25804',
+      '123456789',
+      'abcdef',
+      '000000',
+      '123456',
+      '987654',
+    ]) {
       await expect(
         service.setPin({ actor: adminActor(), userId: personId, pin }),
       ).rejects.toBeInstanceOf(DeviceCredentialPolicyError);
@@ -470,36 +482,36 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
     const signedIn = await service.signInWithPin({
       deviceToken,
       userId: personId,
-      pin: '2580',
+      pin: '258046',
     });
     const actor = (await sessionService.loadSessionContextById(
       signedIn.sessionId,
     )) as SessionContext;
 
     await expect(
-      service.setPin({ actor, userId: personId, pin: '1357' }),
+      service.setPin({ actor, userId: personId, pin: '135790' }),
     ).rejects.toBeInstanceOf(DeviceCredentialForbiddenError);
     await expect(
       service.setPin({
         actor,
         userId: personId,
-        pin: '1357',
-        currentPin: '9999',
+        pin: '135790',
+        currentPin: '999999',
       }),
     ).rejects.toBeInstanceOf(DeviceCredentialError);
     await service.setPin({
       actor,
       userId: personId,
-      pin: '1357',
-      currentPin: '2580',
+      pin: '135790',
+      currentPin: '258046',
     });
     await expect(
-      service.signInWithPin({ deviceToken, userId: personId, pin: '2580' }),
+      service.signInWithPin({ deviceToken, userId: personId, pin: '258046' }),
     ).rejects.toBeInstanceOf(DeviceCredentialError);
     const again = await service.signInWithPin({
       deviceToken,
       userId: personId,
-      pin: '1357',
+      pin: '135790',
     });
     expect(again.userId).toBe(personId);
   });
@@ -508,7 +520,7 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
     const signedIn = await service.signInWithPin({
       deviceToken,
       userId: personId,
-      pin: '2580',
+      pin: '258046',
     });
     const actor = {
       ...((await sessionService.loadSessionContextById(
@@ -517,10 +529,10 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
       permissions: [DEFAULT_PIN_MANAGE_PERMISSION],
     };
     await expect(
-      service.setPin({ actor, userId: adminId, pin: '1357' }),
+      service.setPin({ actor, userId: adminId, pin: '135790' }),
     ).rejects.toBeInstanceOf(DeviceCredentialForbiddenError);
     await expect(
-      service.resetPin({ actor, userId: adminId, pin: '1357' }),
+      service.resetPin({ actor, userId: adminId, pin: '135790' }),
     ).rejects.toBeInstanceOf(DeviceCredentialForbiddenError);
     await expect(
       service.clearPin({ actor, userId: personId }),
@@ -530,7 +542,7 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
   it('requires the manage permission to touch someone else’s PIN', async () => {
     const actor = { ...adminActor(), permissions: [] };
     await expect(
-      service.setPin({ actor, userId: personId, pin: '1357' }),
+      service.setPin({ actor, userId: personId, pin: '135790' }),
     ).rejects.toBeInstanceOf(DeviceCredentialForbiddenError);
   });
 
@@ -538,12 +550,12 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
     const live = await service.signInWithPin({
       deviceToken,
       userId: personId,
-      pin: '2580',
+      pin: '258046',
     });
     const { revokedSessions } = await service.resetPin({
       actor: adminActor(),
       userId: personId,
-      pin: '8642',
+      pin: '864219',
     });
     expect(revokedSessions).toBe(1);
     expect(
@@ -556,7 +568,7 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
     const next = await service.signInWithPin({
       deviceToken,
       userId: personId,
-      pin: '8642',
+      pin: '864219',
     });
     expect(next.mustReset).toBe(true);
     await service.setPin({
@@ -564,13 +576,13 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
         next.sessionId,
       )) as SessionContext,
       userId: personId,
-      pin: '7531',
-      currentPin: '8642',
+      pin: '753108',
+      currentPin: '864219',
     });
     const after = await service.signInWithPin({
       deviceToken,
       userId: personId,
-      pin: '7531',
+      pin: '753108',
     });
     expect(after.mustReset).toBe(false);
   });
@@ -579,7 +591,7 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
     const live = await service.signInWithPin({
       deviceToken,
       userId: personId,
-      pin: '2580',
+      pin: '258046',
     });
     await service.clearPin({ actor: adminActor(), userId: personId });
     expect(await service.hasPin(personId)).toBe(false);
@@ -587,7 +599,7 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
       await sessionService.loadSessionContextById(live.sessionId),
     ).toBeNull();
     await expect(
-      service.signInWithPin({ deviceToken, userId: personId, pin: '2580' }),
+      service.signInWithPin({ deviceToken, userId: personId, pin: '258046' }),
     ).rejects.toBeInstanceOf(DeviceCredentialError);
   });
 
@@ -609,7 +621,7 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
       });
 
     const signIn = (svc: DeviceCredentialService, userId: string) =>
-      svc.signInWithPin({ deviceToken, userId, pin: '2580' });
+      svc.signInWithPin({ deviceToken, userId, pin: '258046' });
 
     const permissionsOf = async (sessionId: string): Promise<string[]> =>
       [
@@ -674,7 +686,7 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
           roleId: roleId as string,
         });
         await membership.save();
-        await service.setPin({ actor: adminActor(), userId, pin: '2580' });
+        await service.setPin({ actor: adminActor(), userId, pin: '258046' });
       }
     });
 
@@ -867,7 +879,11 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
     it('does not sign the current person out when the next sign-in fails', async () => {
       const welder = await signIn(service, welderId);
       await expect(
-        service.signInWithPin({ deviceToken, userId: foremanId, pin: '1111' }),
+        service.signInWithPin({
+          deviceToken,
+          userId: foremanId,
+          pin: '111111',
+        }),
       ).rejects.toBeInstanceOf(DeviceCredentialError);
       expect(
         await sessionService.loadSessionContextById(welder.sessionId),
@@ -961,12 +977,12 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
       await service.resetPin({
         actor: adminActor(),
         userId: foremanId,
-        pin: '8642',
+        pin: '864219',
       });
       const temporary = await service.signInWithPin({
         deviceToken,
         userId: foremanId,
-        pin: '8642',
+        pin: '864219',
       });
       expect(temporary.mustReset).toBe(true);
       const restricted = (await sessionService.loadSessionContextById(
@@ -988,8 +1004,8 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
       await service.setPin({
         actor: restricted,
         userId: foremanId,
-        pin: '7531',
-        currentPin: '8642',
+        pin: '753108',
+        currentPin: '864219',
       });
       // Changing the PIN ends the restricted session...
       expect(
@@ -999,7 +1015,7 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
       const signedIn = await service.signInWithPin({
         deviceToken,
         userId: foremanId,
-        pin: '7531',
+        pin: '753108',
       });
       expect(signedIn.mustReset).toBe(false);
       expect(await permissionsOf(signedIn.sessionId)).toEqual([
@@ -1081,12 +1097,16 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
       await svc.setPin({
         actor,
         userId: welderId,
-        pin: '1357',
-        currentPin: '2580',
+        pin: '135790',
+        currentPin: '258046',
       });
       const selfBrowser = { ...adminActor(), user: { id: welderId } as never };
       await svc.clearPin({ actor: selfBrowser, userId: welderId });
-      await svc.setPin({ actor: adminActor(), userId: welderId, pin: '2468' });
+      await svc.setPin({
+        actor: adminActor(),
+        userId: welderId,
+        pin: '246813',
+      });
 
       const managed = record.mock.calls
         .map(([entry]) => entry as { outcome: string; metadata?: object })
@@ -1195,17 +1215,17 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
       await service.setPin({
         actor: otherAdmin,
         userId: outsiderId,
-        pin: '2580',
+        pin: '258046',
       });
 
       // A tenant-A admin holding users.pin.manage has no say over a
       // tenant-B-only user, an unknown user, or a malformed id.
       for (const userId of [outsiderId, crypto.randomUUID(), 'not-a-uuid']) {
         await expect(
-          service.setPin({ actor: adminActor(), userId, pin: '1357' }),
+          service.setPin({ actor: adminActor(), userId, pin: '135790' }),
         ).rejects.toBeInstanceOf(DeviceCredentialForbiddenError);
         await expect(
-          service.resetPin({ actor: adminActor(), userId, pin: '1357' }),
+          service.resetPin({ actor: adminActor(), userId, pin: '135790' }),
         ).rejects.toBeInstanceOf(DeviceCredentialForbiddenError);
         await expect(
           service.clearPin({ actor: adminActor(), userId }),
@@ -1225,13 +1245,17 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
       await shared.save();
       const live = await signIn(service, welderId);
       await expect(
-        service.setPin({ actor: adminActor(), userId: welderId, pin: '1357' }),
+        service.setPin({
+          actor: adminActor(),
+          userId: welderId,
+          pin: '135790',
+        }),
       ).rejects.toBeInstanceOf(DeviceCredentialForbiddenError);
       await expect(
         service.resetPin({
           actor: adminActor(),
           userId: welderId,
-          pin: '1357',
+          pin: '135790',
         }),
       ).rejects.toBeInstanceOf(DeviceCredentialForbiddenError);
       await expect(
@@ -1245,7 +1269,7 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
         service.resetPin({
           actor: { ...adminActor(), tenantId: null },
           userId: welderId,
-          pin: '1357',
+          pin: '135790',
         }),
       ).rejects.toBeInstanceOf(DeviceCredentialForbiddenError);
     });
@@ -1263,7 +1287,7 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
             await svc.resetPin({
               actor: adminActor(),
               userId: welderId,
-              pin: '8642',
+              pin: '864219',
             });
           } else {
             await svc.clearPin({ actor: adminActor(), userId: welderId });
@@ -1288,7 +1312,7 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
           await multi.resetPin({
             actor: adminActor(),
             userId: welderId,
-            pin: '8642',
+            pin: '864219',
           })
         ).revokedSessions,
       ).toBe(2);
@@ -1367,8 +1391,8 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
       await multi.setPin({
         actor,
         userId: welderId,
-        pin: '1357',
-        currentPin: '2580',
+        pin: '135790',
+        currentPin: '258046',
       });
       expect(
         await sessionService.loadSessionContextById(stale.sessionId),
@@ -1381,7 +1405,7 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
       await multi.setPin({
         actor: adminActor(),
         userId: welderId,
-        pin: '2468',
+        pin: '246813',
       });
       expect(
         await sessionService.loadSessionContextById(current.sessionId),
@@ -1417,7 +1441,7 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
       await service.resetPin({
         actor: adminActor(),
         userId: welderId,
-        pin: '8642',
+        pin: '864219',
       });
       expect(
         await sessionService.loadSessionContextById(signedIn.sessionId),
@@ -1495,6 +1519,7 @@ describe('DeviceCredentialService (PIN on an enrolled device)', () => {
           () =>
             new DeviceCredentialService({
               ...options,
+              pin: { pepper: 'test-pepper' },
               assertEnrolledDevice: async () => true,
               ...extra,
             }),

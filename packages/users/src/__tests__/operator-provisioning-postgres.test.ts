@@ -18,7 +18,7 @@ import { SessionService } from '../services/SessionService.js';
 
 const postgres = isPostgresAvailable() ? describe : describe.skip;
 const password = 'a durable operator password';
-const policy = { scrypt: { N: 1024 } };
+const policy = { pepper: 'test-pepper', scrypt: { N: 1024 } };
 const input = () => ({
   tenantId: randomUUID(),
   tenantName: 'Operator test',

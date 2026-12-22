@@ -76,5 +76,5 @@ Refresh is not implemented: `issue()` mints a token with a fixed lifetime that n
 [^s2]: `packages/app-runtime/src/index.ts` at `7843feb08e`: openLocalMcpTokenStore, claimOwner, issueBootstrapInvitation.
 [^s3]: `packages/cli/src/app/operations.ts` at `7843feb08e`: loopback /setup onboarding URL.
 [^s4]: `packages/app-runtime/src/sveltekit/local-mcp-credentials.ts` at `7843feb08e`: createLocalMcpCredentialHandler.
-[^s5]: `packages/users/src/services/SessionService.ts` at `7843feb08e`: SessionService.createSession, loadSessionContextByToken.
+[^s5]: `packages/users/src/services/SessionService.ts` at `7843feb08e`: SessionService.createSession, loadSessionContext.
 [^s6]: `packages/app-runtime/AGENTS.md` at `7843feb08e`: local profile, owner bootstrap, local MCP tokens.

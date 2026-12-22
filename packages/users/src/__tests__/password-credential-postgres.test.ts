@@ -112,7 +112,7 @@ describePostgres('PasswordCredentialService on PostgreSQL', () => {
     // the guarded raw UPDATE.
     const weak = await PasswordCredentialService.create({
       ...options,
-      password: { scrypt: { N: 2 ** 8 } },
+      password: { pepper: 'test-pepper', scrypt: { N: 2 ** 8 } },
       limiter: { audit: false },
     });
     await weak.setPassword({
@@ -122,7 +122,7 @@ describePostgres('PasswordCredentialService on PostgreSQL', () => {
     });
     const service = await PasswordCredentialService.create({
       ...options,
-      password: { scrypt: { N: 2 ** 10 } },
+      password: { pepper: 'test-pepper', scrypt: { N: 2 ** 10 } },
       limiter: { maxAttempts: 4, windowSeconds: 60 },
     });
     const first = await service.signIn({
@@ -275,7 +275,7 @@ describePostgres('PasswordCredentialService on PostgreSQL', () => {
     });
     const service = await PasswordCredentialService.create({
       ...options,
-      password: { scrypt: { N: 2 ** 10 } },
+      password: { pepper: 'test-pepper', scrypt: { N: 2 ** 10 } },
       limiter: { audit: false },
     });
     const sessions = await SessionService.create(options);
@@ -337,7 +337,7 @@ describePostgres('PasswordCredentialService on PostgreSQL', () => {
     });
     const service = await PasswordCredentialService.create({
       ...options,
-      password: { scrypt: { N: 2 ** 10 } },
+      password: { pepper: 'test-pepper', scrypt: { N: 2 ** 10 } },
       limiter: { audit: false },
       recovery: { authMethods: ['owner-recovery'] },
     });
@@ -392,7 +392,7 @@ describePostgres('PasswordCredentialService on PostgreSQL', () => {
     });
     const racing = await PasswordCredentialService.create({
       ...options,
-      password: { scrypt: { N: 2 ** 10 } },
+      password: { pepper: 'test-pepper', scrypt: { N: 2 ** 10 } },
       limiter: { audit: false },
       recovery: {
         authMethods: ['owner-recovery'],

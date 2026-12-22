@@ -7,8 +7,9 @@
  * own parameters and is rehashed under the new ones on the next successful
  * sign-in ({@link scryptHashNeedsUpgrade}).
  *
- * The secret is hashed as `pepper || 0x00 || secret`; an empty pepper is
- * allowed. Comparison uses `timingSafeEqual`.
+ * The secret is hashed as `pepper || 0x00 || secret`. The encoding does not say
+ * whether a pepper was used, so {@link verifyPepperedSecret} tries both.
+ * Comparison uses `timingSafeEqual`.
  *
  * Internal module: not exported from the package index.
  *
@@ -181,6 +182,50 @@ export async function padScryptWork(
   for (const params of scryptPaddingParams(encoded, policy)) {
     await derive('', '', params, randomBytes(SCRYPT_SALT_BYTES));
   }
+}
+
+/**
+ * The configured pepper, or `''` when the host explicitly opted out. Throws
+ * `message` when there is neither, so a missing setting stops the service
+ * instead of quietly storing weaker hashes. A blank pepper counts as missing.
+ */
+export function resolvePepper(
+  pepper: unknown,
+  allowUnpeppered: unknown,
+  message: string,
+): string {
+  if (typeof pepper === 'string' && pepper.trim()) return pepper;
+  const missing = pepper === undefined || pepper === null || pepper === '';
+  if (missing && allowUnpeppered === true) return '';
+  throw new Error(message);
+}
+
+/** Outcome of {@link verifyPepperedSecret}. */
+export interface PepperedVerification {
+  ok: boolean;
+  /** Matched only without the pepper: rehash it with the pepper. */
+  unpeppered: boolean;
+}
+
+/**
+ * Verify `secret` against a hash made with `pepper`, or made before a pepper
+ * was configured. With a pepper both derivations always run, whatever the
+ * first one says and also for a dummy hash, so neither the time taken nor the
+ * answer to a wrong secret shows which accounts still hold an unpeppered
+ * hash. Each derivation is padded to the policy's cost ({@link padScryptWork}).
+ */
+export async function verifyPepperedSecret(
+  secret: string,
+  pepper: string,
+  encoded: string,
+  policy: ScryptParams,
+): Promise<PepperedVerification> {
+  const peppered = await verifySecretHash(secret, pepper, encoded);
+  await padScryptWork(encoded, policy);
+  if (!pepper) return { ok: peppered, unpeppered: false };
+  const plain = await verifySecretHash(secret, '', encoded);
+  await padScryptWork(encoded, policy);
+  return { ok: peppered || plain, unpeppered: plain && !peppered };
 }
 
 /** Relative scrypt work: ROMix runs `2·N` BlockMix rounds of cost `r`, `p` times. */

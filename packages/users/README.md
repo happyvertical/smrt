@@ -1123,6 +1123,42 @@ across many people's short PINs on one tablet, so if PIN and password share an
 instance, prefer option 2 or give `PasswordCredentialService` its own
 `limiter` options rather than disabling the source budget for both.
 
+### Peppers
+
+Every password and PIN hash includes a pepper: a secret kept outside the
+database, so a leaked table alone cannot be guessed offline. A short PIN has no
+other protection there.
+
+- `PasswordCredentialService` needs `password.pepper` and
+  `DeviceCredentialService` needs `pin.pepper`. Without one the services, and
+  the SvelteKit handler factories at import, throw. To run without one, say so:
+  `password: { allowUnpepperedPasswords: true }`,
+  `pin: { allowUnpepperedPins: true }`.
+- Generate each once (`openssl rand -base64 32`), store it with your other
+  persistent secrets and give every process the same value. Nothing generates
+  one for you: **a pepper that is lost or changed invalidates every password or
+  PIN hashed with it**, and each person then needs a reset.
+- A hash stored before a pepper was configured still signs in, and that sign-in
+  rehashes it. Until then it is as weak as before; reset credentials that must
+  not wait. Never remove a pepper once it is in use.
+- With a pepper every attempt derives twice, whether or not the account exists
+  or was upgraded, so timing does not show which accounts are old. It still
+  counts as one attempt. Expect about double the CPU time per sign-in.
+- `vite build` imports server modules. If the secret is absent at build time,
+  use SvelteKit's `building` flag, which is false in the running server:
+
+```ts
+import { building } from '$app/environment';
+import { env } from '$env/dynamic/private';
+
+const password = building
+  ? { allowUnpepperedPasswords: true }
+  : { pepper: env.SMRT_PASSWORD_PEPPER };
+```
+
+New PINs need 6 to 8 digits by default (`pin.minLength`, `pin.maxLength`).
+Shorter PINs that already exist keep signing in.
+
 ### Per-person PIN on an enrolled device
 
 A shared tablet enrolled through the terminal device-code grant holds a
@@ -1137,7 +1173,7 @@ import { createDeviceCredentialHandlers } from '@happyvertical/smrt-users/svelte
 
 export const deviceAuth = createDeviceCredentialHandlers({
   db,
-  pin: { pepper: process.env.PIN_PEPPER },      // required in production
+  pin: { pepper: env.SMRT_PIN_PEPPER },         // required, see "Peppers"
   personIdleSeconds: 15 * 60,                   // sliding; default 8 hours
   personMaxSeconds: 10 * 60 * 60,               // absolute; default none
   // Optional: the most anyone may do on this device. Default: no ceiling.
@@ -1367,6 +1403,7 @@ const sessions = await SessionService.create({ db });
 
 const passwords = await PasswordCredentialService.create({
   db,
+  password: { pepper: env.SMRT_PASSWORD_PEPPER },
   recovery: {
     authMethods: ['owner-recovery'], // channels minted ONLY after an out-of-band proof
     maxAgeSeconds: 600,              // default 10 minutes, at most 1 hour
@@ -1411,7 +1448,11 @@ export const passwordAuth = createPasswordCredentialHandlers({
   cookieName: 'sid',                // the same cookie createSessionHandler reads
   sessionTtl: 12 * 60 * 60,         // default 7 days
   loginLimiter,                     // optional: share one limiter with PIN/terminal
-  password: { minLength: 12, denylist: ['teamworks fabrication'] },
+  password: {
+    pepper: env.SMRT_PASSWORD_PEPPER, // required, see "Peppers"
+    minLength: 12,
+    denylist: ['teamworks fabrication'],
+  },
 });
 // POST   /auth/password            → passwordAuth.signIn          ({ email, password }, JSON or form)
 // PUT    /account/password         → passwordAuth.changePassword  ({ currentPassword, newPassword })
@@ -1656,8 +1697,11 @@ mounted secret symlinks. Password arguments and environment inputs are unsupport
 
 The Node-only `@happyvertical/smrt-users/operator` export provides
 `provisionPasswordOwner(db, input, passwordPolicy?)` for operator tools that use
-the application's custom password policy or pepper. The CLI uses the ordinary
-default policy. Never expose this function through browser, REST, MCP, or
+the application's custom password policy. The CLI uses the ordinary default
+policy with the pepper from `SMRT_PASSWORD_PEPPER`, which must be the value the
+application signs people in with. An application that uses no pepper passes
+`--allow-unpeppered-password` instead; with neither, or both, the command
+refuses. Never expose this function through browser, REST, MCP, or
 session handlers: possession of the database connection is its authority.
 
 Provisioning supports PostgreSQL only. It creates the tenant, User, owner
@@ -2398,6 +2442,18 @@ Code changes:
 
 A tablet using the PIN endpoints must send the response's `sessionToken`, not
 `sessionId`, as its bearer.
+
+### Upgrade to mandatory peppers (breaking)
+
+1. Generate the peppers and add them to every process that signs people in
+   (see "Peppers"), or pass the opt-out. A service that already had a pepper
+   needs no change.
+2. Stop old processes before starting new ones. A process still running without
+   the pepper cannot verify a hash the new one has upgraded.
+3. Pass the same policy to app-runtime's `passwordPolicy`. Set
+   `SMRT_PASSWORD_PEPPER` for `smrt users:provision-owner`.
+4. New PINs need 6 digits. To keep 4, set `pin.minLength: 4`; a
+   `pin.maxLength` below 6 needs its own `minLength`.
 
 ## Hosted OAuth authorization
 

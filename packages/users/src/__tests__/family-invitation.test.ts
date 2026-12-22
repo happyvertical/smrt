@@ -258,7 +258,12 @@ describe('family invitation exact role and preserved identity', () => {
     );
     const initialActor = await sessions.loadSessionContextById(initialSession);
     if (!initialActor) throw new Error('No fixture actor');
-    await (await PasswordCredentialService.create({ db })).setPassword({
+    await (
+      await PasswordCredentialService.create({
+        db,
+        password: { pepper: 'test-pepper' },
+      })
+    ).setPassword({
       actor: initialActor,
       userId,
       password: 'Fixture-only-password-7834!',

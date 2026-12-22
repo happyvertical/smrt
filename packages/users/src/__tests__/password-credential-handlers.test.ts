@@ -168,7 +168,7 @@ describe('createPasswordCredentialHandlers', () => {
     handlers = createPasswordCredentialHandlers({
       ...options,
       tenantId: () => tenantId,
-      password: { scrypt: { N: 2 ** 10 } },
+      password: { pepper: 'test-pepper', scrypt: { N: 2 ** 10 } },
       limiter: { maxAttempts: 3, windowSeconds: 60, audit: false },
     });
     const service = await handlers.service();
@@ -403,7 +403,7 @@ describe('createPasswordCredentialHandlers', () => {
     const recovering = createPasswordCredentialHandlers({
       ...options,
       tenantId: () => tenantId,
-      password: { scrypt: { N: 2 ** 10 } },
+      password: { pepper: 'test-pepper', scrypt: { N: 2 ** 10 } },
       limiter: { maxAttempts: 3, windowSeconds: 60, audit: false },
       recovery: { authMethods: ['owner-recovery'] },
     });

@@ -184,6 +184,8 @@ export interface DeviceCredentialHandlers {
 export function createDeviceCredentialHandlers(
   options: DeviceCredentialServiceOptions,
 ): DeviceCredentialHandlers {
+  // The service is created on first use; a missing pepper must stop startup.
+  DeviceCredentialService.assertPepperConfigured(options.pin);
   let servicePromise: Promise<DeviceCredentialService> | null = null;
   const service = () => {
     servicePromise ??= DeviceCredentialService.create(options);

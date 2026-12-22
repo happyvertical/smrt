@@ -531,7 +531,12 @@ describe('session lifetimes (#6027)', () => {
         'ttl',
       );
       expect(
-        () => new PasswordCredentialService({ ...options, sessionTtl: value }),
+        () =>
+          new PasswordCredentialService({
+            ...options,
+            password: { pepper: 'test-pepper' },
+            sessionTtl: value,
+          }),
       ).toThrow('sessionTtl');
       expect(
         () =>

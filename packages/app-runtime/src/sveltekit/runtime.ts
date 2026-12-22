@@ -310,7 +310,11 @@ export interface SmrtSvelteKitRuntimeOptions {
    * with the slug fails the claim closed unless adoption is enabled.
    */
   readonly ownerTenant?: LocalOwnerTenantOptions;
-  /** Server-only policy shared with the application password sign-in service. */
+  /**
+   * Server-only policy shared with the application password sign-in service.
+   * Needs a `pepper` or `allowUnpepperedPasswords`; required before an owner
+   * can be claimed with a password.
+   */
   readonly passwordPolicy?: PasswordPolicyOptions;
   /**
    * Custody for the local secrets master key ({@link

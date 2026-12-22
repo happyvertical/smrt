@@ -256,7 +256,12 @@ export interface LocalApplicationRuntimeOptions
    * new tenant with slug `default`; see {@link LocalOwnerTenantOptions}.
    */
   ownerTenant?: LocalOwnerTenantOptions;
-  /** Server-only policy shared with the application password sign-in service. */
+  /**
+   * Server-only policy shared with the application password sign-in service.
+   * When given it needs a `pepper` or `allowUnpepperedPasswords`, or
+   * initialization fails. Without it an owner cannot be claimed with a
+   * password.
+   */
   passwordPolicy?: PasswordPolicyOptions;
   /**
    * Custody for the secrets master key (see
@@ -821,6 +826,9 @@ export async function initializeLocalApplicationRuntime(
     options.sessionTtlSeconds ?? DEFAULT_SESSION_TTL_SECONDS,
   );
   const ownerTenant = resolveOwnerTenant(options.ownerTenant);
+  if (options.passwordPolicy !== undefined) {
+    assertPasswordPolicyConfigured(options.passwordPolicy);
+  }
   const resolvedRuntime = resolveApplicationRuntime({
     profile: 'local',
     providers: options.providers,
@@ -1239,6 +1247,9 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
       );
     }
 
+    // Before the token is touched, so it stays usable once this is configured.
+    if (input.password) assertPasswordPolicyConfigured(this.passwordPolicy);
+
     const tokenHash = await this.hashBootstrapToken(input.token);
     const now = this.now();
     const nowIso = now.toISOString();
@@ -1450,6 +1461,19 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
       this.canonicalSourceRoot,
     );
     return createHmac('sha256', secret.trim()).update(token).digest('hex');
+  }
+}
+
+function assertPasswordPolicyConfigured(
+  policy: PasswordPolicyOptions | undefined,
+): void {
+  try {
+    PasswordCredentialService.assertPepperConfigured(policy);
+  } catch {
+    throw new LocalRuntimeError(
+      'password_pepper_required',
+      'Owner passwords need passwordPolicy.pepper: a persistent server-side secret. To store them without one, set passwordPolicy.allowUnpepperedPasswords to true.',
+    );
   }
 }
 

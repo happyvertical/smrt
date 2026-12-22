@@ -70,20 +70,12 @@ vi.mock('../services/credential-hash.js', async (importOriginal) => {
     await importOriginal<typeof import('../services/credential-hash.js')>();
   return {
     ...actual,
-    verifySecretHash: async (
-      secret: string,
-      pepper: string,
-      encoded: string,
+    verifyPepperedSecret: async (
+      ...args: Parameters<typeof actual.verifyPepperedSecret>
     ) => {
-      verified.encodings.push(encoded);
-      return actual.verifySecretHash(secret, pepper, encoded);
-    },
-    padScryptWork: async (
-      encoded: string,
-      policy: import('../services/credential-hash.js').ScryptParams,
-    ) => {
-      verified.padded.push(encoded);
-      return actual.padScryptWork(encoded, policy);
+      verified.encodings.push(args[2]);
+      verified.padded.push(args[2]);
+      return actual.verifyPepperedSecret(...args);
     },
   };
 });
@@ -111,7 +103,7 @@ describe('PasswordCredentialService', () => {
   const make = (extra: Partial<PasswordCredentialServiceOptions> = {}) =>
     PasswordCredentialService.create({
       ...options,
-      password: { scrypt: SCRYPT },
+      password: { pepper: 'test-pepper', scrypt: SCRYPT },
       limiter: {
         maxAttempts: 3,
         windowSeconds: 60,
@@ -528,7 +520,9 @@ describe('PasswordCredentialService', () => {
   });
 
   it('pads a wrong-password check against a weaker stored hash to the work an unknown account costs', async () => {
-    const weak = await make({ password: { scrypt: { N: 2 ** 8 } } });
+    const weak = await make({
+      password: { pepper: 'test-pepper', scrypt: { N: 2 ** 8 } },
+    });
     await weak.resetPassword({
       actor: adminActor(),
       userId: personId,
@@ -743,7 +737,9 @@ describe('PasswordCredentialService', () => {
   });
 
   it('rehashes on sign-in when the stored parameters are below policy, keeping the generation', async () => {
-    const weak = await make({ password: { scrypt: { N: 2 ** 8 } } });
+    const weak = await make({
+      password: { pepper: 'test-pepper', scrypt: { N: 2 ** 8 } },
+    });
     await weak.resetPassword({
       actor: adminActor(),
       userId: personId,
@@ -829,6 +825,7 @@ describe('PasswordCredentialService', () => {
   it('enforces length bounds, the denylist, the email rule, and the host hook', async () => {
     const custom = await make({
       password: {
+        pepper: 'test-pepper',
         scrypt: SCRYPT,
         denylist: ['Fabrication Shop'],
         reject: (password) =>
@@ -882,21 +879,21 @@ describe('PasswordCredentialService', () => {
       () =>
         new PasswordCredentialService({
           ...options,
-          password: { maxLength: 100_000 },
+          password: { pepper: 'test-pepper', maxLength: 100_000 },
         }),
     ).toThrow(/maxLength/u);
     expect(
       () =>
         new PasswordCredentialService({
           ...options,
-          password: { minLength: 20, maxLength: 10 },
+          password: { pepper: 'test-pepper', minLength: 20, maxLength: 10 },
         }),
     ).toThrow(/minLength/u);
     expect(
       () =>
         new PasswordCredentialService({
           ...options,
-          password: { scrypt: { N: 1000 } },
+          password: { pepper: 'test-pepper', scrypt: { N: 1000 } },
         }),
     ).toThrow(/scrypt/u);
   });
@@ -1692,7 +1689,7 @@ describe('password credentials and the change feed', () => {
     await user.save();
     const service = await PasswordCredentialService.create({
       ...options,
-      password: { scrypt: SCRYPT },
+      password: { pepper: 'test-pepper', scrypt: SCRYPT },
       limiter: { audit: false },
     });
     await service.setPassword({
