@@ -19,10 +19,11 @@ import {
   TenantCollection,
   UserCollection,
 } from '@happyvertical/smrt-users';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   CHAT_STREAM_TIMEOUT_ERROR,
   type ChatStreamContext,
+  ChatStreamError,
   type ChatStreamEvent,
   type ChatStreamMessage,
   ChatStreamUnauthorizedError,
@@ -193,7 +194,8 @@ describe('runChatConversationStream — plain path', () => {
     );
     expect(events.at(-1)).toEqual({
       type: 'error',
-      error: 'provider exploded',
+      error: 'Internal server error',
+      requestId: expect.any(String),
     });
   });
 
@@ -569,6 +571,89 @@ describe('createChatStreamHandler', () => {
     const body = (await res.json()) as { error: string; code: string };
     expect(body.error).toBe('nope');
     expect(body.code).toBe('chat_stream_unauthorized');
+  });
+
+  describe('unexpected errors', () => {
+    const post = () =>
+      new Request('http://local/api/chat/stream', {
+        method: 'POST',
+        body: JSON.stringify({ messages: [{ role: 'user', content: 'x' }] }),
+      });
+    const secret = 'relation "chat_messages" does not exist';
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
+    function captureConsole() {
+      const lines: string[] = [];
+      vi.spyOn(console, 'error').mockImplementation((...args) => {
+        lines.push(JSON.stringify(args));
+      });
+      return lines;
+    }
+
+    function failingStream(error: Error) {
+      return {
+        // biome-ignore lint/correctness/useYield: the stub throws before yielding.
+        async *stream() {
+          throw error;
+        },
+      } as unknown as AIInterface;
+    }
+
+    it('hides an authorize failure from the JSON response and logs it', async () => {
+      const logged = captureConsole();
+      const handler = createChatStreamHandler({
+        authorize: () => {
+          throw new Error(secret);
+        },
+      });
+
+      const res = await handler(post());
+      const text = await res.text();
+
+      expect(res.status).toBe(500);
+      expect(text).not.toContain('chat_messages');
+      expect(JSON.parse(text)).toEqual({
+        error: 'Internal server error',
+        code: 'chat_stream_error',
+        requestId: expect.any(String),
+      });
+      expect(logged.join('\n')).toContain('does not exist');
+      expect(logged.join('\n')).toContain(JSON.parse(text).requestId);
+    });
+
+    it('hides a mid-stream failure from the SSE event and logs it', async () => {
+      const logged = captureConsole();
+      const handler = createChatStreamHandler({
+        authorize: () => ({ ai: failingStream(new Error(secret)) }),
+      });
+
+      const text = await (await handler(post())).text();
+
+      expect(text).not.toContain('chat_messages');
+      expect(parseSse(text).at(-1)).toMatchObject({
+        type: 'error',
+        error: 'Internal server error',
+      });
+      expect(logged.join('\n')).toContain('does not exist');
+    });
+
+    it('keeps a deliberate ChatStreamError message in the SSE event', async () => {
+      const handler = createChatStreamHandler({
+        authorize: () => ({
+          ai: failingStream(new ChatStreamError('Room is closed', 409, 'x')),
+        }),
+      });
+
+      const text = await (await handler(post())).text();
+
+      expect(parseSse(text).at(-1)).toEqual({
+        type: 'error',
+        error: 'Room is closed',
+      });
+    });
   });
 
   describe('cross-origin CORS (#1861 posture)', () => {
