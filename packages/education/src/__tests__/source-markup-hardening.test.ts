@@ -51,7 +51,7 @@ describe('source markup stripping', () => {
 
 describe('source parsers on hostile markup', () => {
   it('stays linear on unclosed comments and scripts in a lesson page', () => {
-    for (const run of ['<!--'.repeat(100_000), '<script '.repeat(50_000)]) {
+    for (const run of ['<!--'.repeat(200_000), '<script '.repeat(100_000)]) {
       const html = `<h1>Math</h1><h2>Lesson 1</h2>${run}`;
       expect(
         elapsed(() =>
@@ -64,7 +64,7 @@ describe('source parsers on hostile markup', () => {
   it('stays linear on unclosed comments in a first-edition page', () => {
     expect(
       elapsed(() =>
-        parseImFirstEditionPage('<!--'.repeat(100_000), '/k5/curriculum.html'),
+        parseImFirstEditionPage('<!--'.repeat(200_000), '/k5/curriculum.html'),
       ),
     ).toBeLessThan(boundMs);
   });
@@ -77,7 +77,7 @@ describe('source parsers on hostile markup', () => {
   });
 
   it('stays linear on unclosed CDATA and tags in a feed', () => {
-    for (const run of ['<![CDATA['.repeat(50_000), '<'.repeat(300_000)]) {
+    for (const run of ['<![CDATA['.repeat(100_000), '<'.repeat(300_000)]) {
       const xml = `<item><link>https://example.org/a</link><title>T</title><description>${run}</description></item>`;
       expect(
         elapsed(() => parseOerCommonsRssFeed(xml, '2026-01-01')),
