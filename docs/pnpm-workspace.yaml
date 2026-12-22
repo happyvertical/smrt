@@ -14,7 +14,10 @@ allowBuilds:
 # GHSA-pgmr-8h6h-x8vv. SockJS still declares ^0.7.4, so override the
 # affected range in the docs workspace.
 #
-# mermaid <11.16.1 (GHSA-rhh3-jpg6-66xh, GHSA-87f9-hvmw-gh4p and related).
+# mermaid <11.16.1 (GHSA-rhh3-jpg6-66xh, GHSA-c4c3-pg64-4m4v,
+# GHSA-6x64-9x62-f2gx, GHSA-3rrr-jr9j-h3q3, GHSA-2v8p-3f2j-5mp7,
+# GHSA-87f9-hvmw-gh4p, GHSA-6m6c-36f7-fhxh, GHSA-ghcm-xqfw-q4vr,
+# GHSA-xcj9-5m2h-648r).
 # theme-mermaid declares >=11.6.0, which also admits mermaid 12 and 13; keep
 # the resolution on the patched 11.x line.
 #
