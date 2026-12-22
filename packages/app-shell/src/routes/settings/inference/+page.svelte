@@ -11,6 +11,10 @@ const { postSetting } = $derived(
 
 import { InferenceSettingsPanel } from '@happyvertical/smrt-inference/svelte';
 import { ShellSettingsPage } from '@happyvertical/smrt-svelte/app';
+import {
+  ownAddress,
+  serviceAwaitingKey,
+} from '@happyvertical/smrt-svelte/connect-ai';
 import ModelReview from '#lib/assistant/ModelReview.svelte';
 import { createLocalizedSettingsClient } from '#lib/ui/settings-client.js';
 import { goto } from '$app/navigation';
@@ -30,14 +34,17 @@ let discovered = $state<
 >([]);
 
 // Run one save: busy while pending, then the outcome as a flash.
-async function save(action: string, payload: unknown): Promise<void> {
+async function save(action: string, payload: unknown) {
   busy = true;
   message = error = null;
   const outcome = await postSetting(action, payload);
   busy = false;
   if (outcome.ok) message = ShellM['app_shell.page.saved'];
   else error = outcome.error ?? ShellM['app_shell.page.the_change_was_refused'];
+  return outcome;
 }
+
+const service = serviceAwaitingKey<{ provider?: string; baseUrl?: string }>();
 
 // A probe returns a result instead of saving anything.
 async function probe(action: string, payload: unknown) {
@@ -105,8 +112,16 @@ async function discover(): Promise<void> {
     {busy}
     message={localizeStoredMessage(message,shellT)}
     error={localizeStoredMessage(error,shellT)}
-    onSaveDefaults={(change) => save('saveDefaults', change)}
-    onSaveKey={(change) => save('saveKey', change)}
+    onSaveDefaults={async (chosen) => {
+      const change = chosen.mode === 'byo' ? ownAddress(chosen, data.defaults) : chosen;
+      service.saved(change, (await save('saveDefaults', change)).errorKey);
+    }}
+    onSaveKey={async (change) => {
+      const { ok } = await save('saveKey', service.withKey(ownAddress(change, data.defaults)));
+      // A refusal has to throw: only then does the panel not call the key saved.
+      if (!ok) throw new Error('The key was not saved.');
+      service.done();
+    }}
     onTestConnection={(request) => probe('testConnection', request)}
     onDiscoverModels={discover}
     onSaveTier={(change) => save('saveTier', change)}

@@ -775,7 +775,10 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     const write = vi.spyOn(db, 'query').mockImplementation(async (...args) => {
       if (args[0].includes('$.localRevision')) {
         write.mockRestore();
+        // The app's own connection answers for this service without a saved key.
+        vi.stubEnv('SMRT_AI_PROVIDER', 'openai');
         await save({ mode: 'byo', provider: 'openai', model: 'cloud-model' });
+        vi.stubEnv('SMRT_AI_PROVIDER', undefined);
       }
       return originalQuery(...args);
     });

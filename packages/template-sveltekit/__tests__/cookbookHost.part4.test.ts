@@ -1580,6 +1580,46 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       expect((await status()).apiReady).toBe(true);
     });
 
+    it('keeps a working local AI until its replacement has a key', async () => {
+      const state = await createCookbookHostState(db, catalog, cookbook);
+      await act('saveDefaults', Local);
+      const { apiLocalRevision } = await status();
+      await state.select(tenantId, owner.id, 'api', apiLocalRevision);
+      const before = await everything();
+      expect(before.ready).toBe(true);
+      const Service = { mode: 'byo', provider: 'openai', model: 'gpt-fixture' };
+      const refused = (key: string) => ({
+        status: 400,
+        data: { errorPresentation: { key } },
+      });
+      expect(await act('saveDefaults', Service)).toMatchObject(
+        refused('ui.connect_ai.key_needed'),
+      );
+      expect(
+        await act('saveKey', {
+          ...Service,
+          ...Openai,
+          baseUrl: 'http://192.168.1.20:8000/v1',
+        }),
+      ).toMatchObject(refused('ui.connect_ai.key_address_insecure'));
+      expect(await everything()).toEqual(before);
+      // Saved together, it answers where the local AI did.
+      expect(await act('saveKey', { ...Service, ...Openai })).toEqual({
+        ok: true,
+      });
+      expect(await everything()).toMatchObject({
+        binding: { engine: 'api' },
+        defaults: { ...Service, keySet: true },
+        ready: true,
+      });
+      expect((await status()).configured).toBe(true);
+      // Another AI in use stays the one in use.
+      await act('saveDefaults', Local);
+      await state.select(tenantId, owner.id, 'codex');
+      await act('saveKey', { ...Service, ...Openai });
+      expect((await everything()).binding).toEqual({ engine: 'codex' });
+    });
+
     it('answers no caller with the saved key after "Stop using this"', async () => {
       // What a record's own AI action, an import or a job asks, as the owner.
       const target = () =>

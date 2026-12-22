@@ -15,6 +15,8 @@ export interface ApiKeyChange {
   baseUrl?: string;
   model?: string;
   defaultTier?: 'cheap' | 'good' | 'great' | 'best';
+  /** The service was chosen together with this key, and is saved with it. */
+  mode?: 'byo';
 }
 
 export interface ConnectAiState {

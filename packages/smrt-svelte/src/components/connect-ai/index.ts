@@ -1,6 +1,7 @@
 export {
   apiKeySubmission,
   ownAddress,
+  serviceAwaitingKey,
   showApiKeyProblem,
 } from './api-key.js';
 export { default as ConnectAi } from './ConnectAi.svelte';

@@ -31,6 +31,8 @@ import {
   type ApiKeyOutcome,
   apiKeyMatchesService,
   apiKeyWithService,
+  connectionMatchesService,
+  refuseServiceWithoutKey,
   saveApiKeyChoice,
 } from '@happyvertical/smrt-svelte/connect-ai/server';
 import './inference-registry.ts';
@@ -110,26 +112,6 @@ export function configuredConnection(
   }
 }
 
-/**
- * Whether the connection in the environment or `smrt.config.ts` may answer for
- * the saved choices: only for the service they name, and never for a local
- * address. With nothing named, it may.
- */
-function configuredConnectionMatches(
-  connection: AiConnection,
-  named: InferencePreferences,
-): boolean {
-  if (named.mode === 'local') return false;
-  if (!named.provider || (named.mode && named.mode !== 'byo')) return true;
-  const service = originOf(named);
-  if (service) return service === originOf(connection);
-  // A gateway or cloud without one public address is known by its name alone.
-  return (
-    !named.baseUrl &&
-    named.provider.toLowerCase() === connection.provider?.toLowerCase()
-  );
-}
-
 /** The saved choices when this principal is the app's owner. */
 async function ownerDefaults(principal: { tenantId: string; userId?: string }) {
   const owner = currentPrincipal();
@@ -151,7 +133,7 @@ export async function configuredConnectionAllowed(
   const defaults = await runAs(principal, () =>
     ownerDefaults({ tenantId: principal.tenantId, userId: principal.id }),
   );
-  return !defaults || configuredConnectionMatches(connection, defaults);
+  return !defaults || connectionMatchesService(connection, defaults);
 }
 
 const readLocalSelection: NonNullable<
@@ -186,7 +168,7 @@ const readLocalSelection: NonNullable<
         : { mode: 'local' };
     // Without a saved key, AI calls run on the process's own connection.
     const configured = local ? configuredConnection() : undefined;
-    return !configured || configuredConnectionMatches(configured, defaults)
+    return !configured || connectionMatchesService(configured, defaults)
       ? undefined
       : { mode: 'local' };
   }
@@ -401,6 +383,23 @@ function withoutServerProbesInCloud(
       return (
         (await hostedEndpointRefusal(change)) ??
         saveApiKey(session, change, true)
+      );
+    },
+    async saveDefaults(session, change) {
+      const local = (await shellProfile()) === 'local';
+      return (
+        (await refuseServiceWithoutKey({
+          change,
+          saved: await readShellInferenceDefaults(),
+          stored: async () => {
+            const { user, tenant } = await shellInference()
+              .userResolver()
+              .resolveBindings();
+            return user ?? tenant;
+          },
+          configured: () => (local ? configuredConnection() : undefined),
+          translate: session.translate,
+        })) ?? inner.saveDefaults(session, change)
       );
     },
     // The service named on screen follows the key: there is one stored key. A

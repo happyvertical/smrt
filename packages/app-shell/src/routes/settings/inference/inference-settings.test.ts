@@ -623,6 +623,63 @@ describe('an API key and the choice to use it', () => {
     });
   });
 
+  it('keeps a working local AI until its replacement has a key', async () => {
+    const choose = (payload: unknown) =>
+      (actions.saveDefaults as (e: unknown) => Promise<unknown>)({
+        ...nativeContext(),
+        request: form(payload),
+        locals: {
+          ...localsOf(h.owner),
+          permissions: [CUSTOMIZE_INFERENCE_PERMISSION],
+        },
+      });
+    const Ollama = {
+      mode: 'local',
+      provider: 'ollama',
+      baseUrl: 'http://127.0.0.1:11434',
+      model: 'qwen3:4b',
+    };
+    const Router = {
+      mode: 'byo',
+      provider: 'openrouter',
+      model: 'vendor/model',
+      defaultTier: 'great',
+    };
+    await runAs(h.owner, () => shellInference().userResolver().remove('user'));
+    expect(await choose(Ollama)).toMatchObject({ ok: true });
+    const before = await everything();
+    expect(before).toMatchObject({ options: 'smrt-local' });
+    const refused = (key: string) => ({
+      status: 400,
+      data: { errorPresentation: { key: `ui.connect_ai.${key}` } },
+    });
+    expect(await choose(Router)).toMatchObject(refused('key_needed'));
+    const key = { provider: 'openrouter', preset: 'openrouter', key: NEW_KEY };
+    expect(
+      await act('saveKey', { ...Router, ...key, model: undefined }),
+    ).toMatchObject(refused('key_model_needed'));
+    expect(await everything()).toEqual(before);
+    // The service waits for its key, and both are saved together.
+    expect(await act('saveKey', { ...Router, ...key })).toEqual({ ok: true });
+    expect(await everything()).toMatchObject({
+      settings: before.settings,
+      defaults: { ...Router, keySet: true },
+      options: NEW_KEY,
+    });
+    // A service that has its key, or the app's own connection, needs no other.
+    await choose(Ollama);
+    expect(await choose(Router)).toMatchObject({ ok: true });
+    await choose(Ollama);
+    vi.stubEnv('OPENAI_API_KEY', 'sk-env-openai-0123456789');
+    expect(await choose({ mode: 'byo', provider: 'anthropic' })).toMatchObject(
+      refused('key_needed'),
+    );
+    expect(await choose({ mode: 'byo', provider: 'openai' })).toMatchObject({
+      ok: true,
+    });
+    vi.unstubAllEnvs();
+  });
+
   describe('which connection may answer for the saved choice', () => {
     const OPENAI_ENV = { OPENAI_API_KEY: 'sk-env-openai-0123456789' };
     const ANTHROPIC_ENV = { ANTHROPIC_API_KEY: ENV_KEY };
@@ -705,6 +762,7 @@ describe('an API key and the choice to use it', () => {
 
     it('lets only the named service’s environment key answer without a saved key', async () => {
       await removeKey();
+      await choose({ mode: 'off' });
       await choose({ mode: 'byo', provider: 'openai' });
       const wrong = await answer(ANTHROPIC_ENV);
       expect(wrong).toMatchObject(refused);

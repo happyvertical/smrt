@@ -90,6 +90,67 @@ export function apiKeyMatchesService(
   return service !== null && service === originOf(stored as object);
 }
 
+/**
+ * Whether a connection configured outside the settings (the environment, or
+ * `smrt.config.ts`) may answer for the saved choices: only for the service they
+ * name, and never for a local address. With nothing named, it may.
+ */
+export function connectionMatchesService(
+  connection: { provider?: string; baseUrl?: string },
+  named: InferencePreferences,
+): boolean {
+  if (named.mode === 'local') return false;
+  if (!named.provider || (named.mode && named.mode !== 'byo')) return true;
+  const service = originOf(named);
+  if (service) return service === originOf(connection);
+  // A gateway or cloud without one public address is known by its name alone.
+  return (
+    !named.baseUrl &&
+    named.provider.toLowerCase() === connection.provider?.toLowerCase()
+  );
+}
+
+/**
+ * Refuse choices that would replace a local AI by a service nothing can answer
+ * for yet. The screen keeps them until the key is there and saves both at once.
+ */
+export async function refuseServiceWithoutKey(options: {
+  change: InferencePreferences;
+  saved: InferencePreferences;
+  /** Read only when it matters: other saves must work without the key store. */
+  stored(): Promise<Bindings['user'] | null | undefined>;
+  /** The connection of the environment, where the host answers with one. */
+  configured?(): { provider?: string; baseUrl?: string } | undefined;
+  translate?: InferenceControllerSession['translate'];
+}): Promise<Extract<ApiKeyOutcome, { ok: false }> | undefined> {
+  const { change, saved } = options;
+  if (saved.mode !== 'local' || change?.mode !== 'byo') return undefined;
+  const configured = options.configured?.();
+  if (configured && connectionMatchesService(configured, change))
+    return undefined;
+  const stored = await options.stored();
+  if (
+    (stored as { hasApiKey?: boolean } | undefined)?.hasApiKey &&
+    apiKeyMatchesService(stored, change)
+  )
+    return undefined;
+  return refusal('ui.connect_ai.key_needed', options.translate);
+}
+
+function refusal(
+  problem: Problem,
+  translate: InferenceControllerSession['translate'],
+): Extract<ApiKeyOutcome, { ok: false }> {
+  const [status, message] = PROBLEMS[problem];
+  const translated = translate?.(problem);
+  return {
+    ok: false,
+    status,
+    error: translated && translated !== problem ? translated : message,
+    errorPresentation: { key: problem, variables: {} },
+  };
+}
+
 function checkAddress(provider: string, baseUrl: string | undefined) {
   if (!baseUrl) {
     if (!originOf({ provider }))
@@ -236,16 +297,10 @@ export async function saveApiKeyChoice(options: {
     }
     return { ok: true };
   } catch (cause) {
-    const problem =
-      cause instanceof Refused ? cause.problem : 'ui.connect_ai.key_not_saved';
-    const [status, message] = PROBLEMS[problem];
-    const translated = session.translate?.(problem);
-    return {
-      ok: false,
-      status,
-      error: translated && translated !== problem ? translated : message,
-      errorPresentation: { key: problem, variables: {} },
-    };
+    return refusal(
+      cause instanceof Refused ? cause.problem : 'ui.connect_ai.key_not_saved',
+      session.translate,
+    );
   }
 }
 
@@ -259,6 +314,7 @@ export function apiKeyWithService(
   change: ApiKeyChange,
   saved: InferencePreferences,
 ): ApiKeyChange | null {
+  if (change.mode === 'byo') return change;
   if (saved.mode && saved.mode !== 'byo') return null;
   const same = !saved.provider || originOf(saved) === originOf(change);
   return {

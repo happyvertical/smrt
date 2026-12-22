@@ -61,6 +61,7 @@ import {
 import {
   type AiRunBudget,
   type AiRunContext,
+  configuredAiProvider,
   type InferenceTier,
   ObjectRegistry,
   toSnakeCase,
@@ -144,6 +145,7 @@ import {
   apiKeyMatchesService,
   apiKeyWithService,
   mountConnectAiRoutes,
+  refuseServiceWithoutKey,
   saveApiKeyChoice,
 } from '@happyvertical/smrt-svelte/connect-ai/server';
 import {
@@ -804,14 +806,36 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
   const inferenceSettings: ApiKeySettingsController = {
     ...settingsController,
     connectKey: (session, change) => saveApiKey(session, change, true),
+    saveDefaults: async (session, change) =>
+      (await refuseServiceWithoutKey({
+        change,
+        saved: (await readInferenceDefaults()).choices,
+        stored: async () =>
+          (
+            await inference.userResolver().resolveBindings()
+          ).user,
+        // A native host never answers with the process's own connection.
+        configured: () =>
+          options.nativeRecipes ? undefined : configuredAiProvider(),
+        translate: session.translate,
+      })) ?? settingsController.saveDefaults(session, change),
     // The service named on screen follows the key: there is one stored key.
-    saveKey: async (session, change) => {
+    saveKey: async (session, change: ApiKeyChange) => {
       const together = settingsController.canCustomize(session)
         ? apiKeyWithService(change, (await readInferenceDefaults()).choices)
         : null;
-      return together
-        ? saveApiKey(session, together, false)
-        : settingsController.saveKey(session, change);
+      if (!together) return settingsController.saveKey(session, change);
+      // A service chosen with its key answers where the local AI did; another
+      // AI in use stays the one in use.
+      const { engine } =
+        change.mode === 'byo' && session.userId
+          ? await readCookbookEngineBinding(
+              await runtime.database(),
+              session.tenantId,
+              session.userId,
+            )
+          : { engine: null };
+      return saveApiKey(session, together, engine === 'api');
     },
     load: async (session, by) => {
       const page = await settingsController.load(session, by);

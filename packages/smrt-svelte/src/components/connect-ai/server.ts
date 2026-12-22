@@ -16,6 +16,8 @@ export {
   type ApiKeyStores,
   apiKeyMatchesService,
   apiKeyWithService,
+  connectionMatchesService,
+  refuseServiceWithoutKey,
   saveApiKeyChoice,
 } from './save-api-key.js';
 

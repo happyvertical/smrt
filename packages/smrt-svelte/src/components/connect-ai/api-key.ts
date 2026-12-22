@@ -42,6 +42,30 @@ export function apiKeySubmission(
   };
 }
 
+/**
+ * AI settings has one form for the service and one for its key. A service
+ * refused for want of its key waits here, and is saved together with it.
+ */
+export function serviceAwaitingKey<Choices extends Address>() {
+  let waiting: Choices | undefined;
+  return {
+    /** After each save of the choices, with the message key of a refusal. */
+    saved(choices: Choices, refusal?: string) {
+      waiting = refusal === 'ui.connect_ai.key_needed' ? choices : undefined;
+    },
+    /** What to send for a typed key. Its own address wins. */
+    withKey(change: ApiKeyChange): ApiKeyChange & Partial<Choices> {
+      return waiting?.provider === change.provider
+        ? { ...waiting, baseUrl: undefined, ...change }
+        : (change as ApiKeyChange & Partial<Choices>);
+    },
+    /** The key was saved. */
+    done() {
+      waiting = undefined;
+    },
+  };
+}
+
 /** Bring the field a refusal is about into view, and put the cursor there. */
 export async function showApiKeyProblem(
   root: HTMLElement | undefined,
