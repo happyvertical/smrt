@@ -13,14 +13,13 @@ import {
 export function browserCommand(
   url: string,
   platform: NodeJS.Platform = process.platform,
-): { command: string; args: string[]; verbatim?: boolean } {
+): { command: string; args: string[] } {
   if (platform === 'darwin') return { command: 'open', args: [url] };
   if (platform === 'win32')
-    // `&` and `%` need the URL quoted for cmd.exe; `""` is start's title.
+    // No cmd.exe, which would read `"`, `&` and `%` in the address as syntax.
     return {
-      command: 'cmd',
-      args: ['/c', 'start', '""', `"${url}"`],
-      verbatim: true,
+      command: 'rundll32',
+      args: ['url.dll,FileProtocolHandler', new URL(url).href],
     };
   return { command: 'xdg-open', args: [url] };
 }
@@ -31,7 +30,6 @@ export type SpawnLike = (
   options: {
     detached: boolean;
     stdio: 'ignore';
-    windowsVerbatimArguments?: boolean;
   },
 ) => {
   unref(): void;
@@ -66,7 +64,7 @@ export async function openSystemBrowser(
         deps.translate,
       ),
     );
-  const { command, args, verbatim } = browserCommand(url, deps.platform);
+  const { command, args } = browserCommand(url, deps.platform);
   const run = deps.spawn ?? spawn;
   return new Promise<boolean>((resolve) => {
     let timeout: NodeJS.Timeout | undefined;
@@ -76,11 +74,7 @@ export async function openSystemBrowser(
     }
 
     try {
-      const child = run(command, args, {
-        detached: true,
-        stdio: 'ignore',
-        ...(verbatim ? { windowsVerbatimArguments: true } : {}),
-      });
+      const child = run(command, args, { detached: true, stdio: 'ignore' });
       // Some openers run the browser directly. Keep the child detached even
       // after the deadline so a slow launch can still complete.
       timeout = setTimeout(() => finish(false), BROWSER_OPEN_TIMEOUT_MS);
