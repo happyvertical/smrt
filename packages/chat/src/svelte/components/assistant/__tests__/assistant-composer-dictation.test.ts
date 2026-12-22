@@ -406,6 +406,71 @@ describe('AssistantComposer recording fallback', () => {
     expect(onsend).toHaveBeenCalledExactlyOnceWith('Add three jars', []);
   });
 
+  it('stops when a host hides it without saying so', async () => {
+    const track = stubRecorder();
+    let seen!: () => void;
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: () => void) {
+          seen = callback;
+        }
+        observe() {}
+        disconnect() {}
+      },
+    );
+    const transcribe = vi.fn();
+    const { container } = render(AssistantComposer, {
+      props: { onsend: vi.fn(), transcribe },
+    });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Speak instead of typing' }),
+    );
+    await screen.findByText(/Listening/);
+    const root = container.querySelector(
+      '[data-smrt-component="AssistantComposer"]',
+    ) as Element;
+    const boxes = vi.spyOn(root, 'getClientRects');
+    // Scrolled away: it still has a box.
+    boxes.mockReturnValue([{}] as unknown as DOMRectList);
+    seen();
+    expect(track.stop).not.toHaveBeenCalled();
+    boxes.mockReturnValue([] as unknown as DOMRectList);
+    seen();
+    expect(track.stop).toHaveBeenCalled();
+    expect(transcribe).not.toHaveBeenCalled();
+  });
+
+  it('does not send into another conversation when they switch mid-send', async () => {
+    stubRecorder();
+    const onsend = vi.fn();
+    let stopped!: () => void;
+    const source: DictationSpeechSource = {
+      start: async () => {},
+      stop: () => new Promise<void>((resolve) => (stopped = resolve)),
+      onResult: () => () => {},
+      onError: () => () => {},
+      onEnd: () => () => {},
+    };
+    const { rerender } = render(AssistantComposer, {
+      props: {
+        onsend,
+        value: 'For Alpha',
+        dictation: () => source,
+        dictationScope: 'Alpha',
+      },
+    });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Speak instead of typing' }),
+    );
+    await screen.findByText(/Listening/);
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await rerender({ dictationScope: 'Beta' });
+    stopped();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(onsend).not.toHaveBeenCalled();
+  });
+
   it('keeps the stop button while recording, whatever the host offers by then', async () => {
     const track = stubRecorder();
     const props = {

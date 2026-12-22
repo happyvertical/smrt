@@ -72,6 +72,13 @@ export interface Props {
    * cursor, after any selected text. Without one there is no microphone.
    */
   dictation?: DictationSourceProvider | null;
+  /**
+   * What the message box belongs to right now (a conversation, a page, an open
+   * panel), as one value. When it changes, dictation is cancelled: the
+   * microphone goes off and words spoken before are not written into what
+   * comes after.
+   */
+  dictationScope?: string;
   /** Called when the person starts dictating, before the microphone opens, so
    * a host can stop reading a reply aloud. */
   ondictationstart?: () => void;
@@ -130,6 +137,7 @@ let {
   placeholder,
   value: content = $bindable(''),
   dictation: dictationSource = null,
+  dictationScope,
   ondictationstart,
   transcribe = null,
   dictationMode = 'push',
@@ -152,6 +160,7 @@ let sendError = $state<OwnedFeedback | null>(null);
 // unrelated and can occur independently (e.g. staging fails while a
 // previous message is still sending).
 let uploadError = $state<OwnedFeedback | null>(null);
+let rootEl: HTMLElement | undefined = $state();
 let fileInputEl: HTMLInputElement | undefined = $state();
 // Captured from the textarea's input event so auto-resize works without
 // binding to the Textarea primitive's inner DOM node.
@@ -186,6 +195,18 @@ function cancelAutoSend() {
   autoSendWaiting = false;
 }
 
+/** What the box belonged to when the person started speaking. */
+let spokenFor: string | undefined;
+/** Counts cancelled dictations, so a send that waits for words can tell. */
+let cancellations = 0;
+
+/** Turn the microphone off and drop what is not written down yet, because the
+ * person is leaving: the host closes the composer or shows something else. */
+export function cancelDictation(): void {
+  cancelAutoSend();
+  dictation.cancel({ left: true });
+}
+
 // One dictation per composer; the source is read when listening starts.
 const dictation = new Dictation({
   source: Object.assign(
@@ -204,8 +225,16 @@ const dictation = new Dictation({
         dictationSource?.invalidate?.(retired),
     },
   ),
-  onStartRequest: () => ondictationstart?.(),
+  onStartRequest: () => {
+    spokenFor = dictationScope;
+    ondictationstart?.();
+  },
+  onCancel: () => {
+    cancellations++;
+  },
   onText: (text) => {
+    // The scope can change a moment before the effect below cancels.
+    if (spokenFor !== dictationScope) return;
     // A new sentence (re)arms the send-on-pause countdown.
     sendDictated = true;
     const field = messageField();
@@ -217,7 +246,8 @@ const dictation = new Dictation({
 const canDictate = $derived(
   Boolean(dictationSource || transcribe) ||
     dictation.active ||
-    dictation.state === 'transcribing',
+    dictation.state === 'transcribing' ||
+    dictation.cutOff,
 );
 // The recording fallback follows the prop (a host may set it later).
 $effect.pre(() => {
@@ -230,6 +260,27 @@ $effect.pre(() => {
 });
 
 onDestroy(() => dictation.dispose());
+
+let lastScope = untrack(() => dictationScope);
+$effect.pre(() => {
+  if (dictationScope === lastScope) return;
+  lastScope = dictationScope;
+  untrack(cancelDictation);
+});
+
+// A host can hide the composer without saying so (a closed panel that stays
+// mounted). An element that is not rendered at all has no boxes; one that is
+// only scrolled away still has.
+$effect(() => {
+  const root = rootEl;
+  if (!root || !dictation.active || typeof IntersectionObserver === 'undefined')
+    return;
+  const observer = new IntersectionObserver(() => {
+    if (root.getClientRects().length === 0) cancelDictation();
+  });
+  observer.observe(root);
+  return () => observer.disconnect();
+});
 
 // Half-duplex: do not listen while the assistant's reply is played aloud.
 $effect(() => {
@@ -364,8 +415,11 @@ async function handleSend(keepListening = false) {
   // End dictation and wait for its last words before the draft is read.
   if (dictation.active && !keepListening) {
     const { recording } = dictation;
+    const before = cancellations;
     await dictation.stop();
     await dictation.whenSettled();
+    // They left meanwhile: this is no longer the message they were sending.
+    if (cancellations !== before) return;
     // A recording's words were never on screen: show them first. The next
     // Send (or Enter) sends them.
     if (recording) return;
@@ -373,6 +427,7 @@ async function handleSend(keepListening = false) {
   const trimmed = content.trim();
   if (!trimmed || disabled || sending) return;
   sendError = null;
+  if (dictation.cutOff) dictation.clearError();
   sending = true;
   // The sent text leaves the box as soon as the send starts, so a manual or
   // automatic send never leaves it sitting there for the whole reply, and
@@ -428,6 +483,7 @@ function removeAttachment(id: string) {
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div
+  bind:this={rootEl}
   class="smrt-assistant-composer__root"
   ondrop={onupload ? handleDrop : undefined}
   ondragover={onupload ? (event) => event.preventDefault() : undefined} data-smrt-component="AssistantComposer"

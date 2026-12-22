@@ -370,7 +370,7 @@ setCookbookContext({
   {#if assistant && !embed}
     {@const Dock = assistant.component}
     <section class="smrt-cookbook-app__cookbook-assistant" aria-label={assistantLabel} hidden={!open}>
-      <Dock transport={assistantTransport!} registry={assistantRegistry!} contextMode="server" visible={open} messageFormat="markdown" toolPresentation={assistant.toolPresentation} introduction={assistant.introduction} dictation={assistant.dictation ?? null} transcribe={assistant.transcribe ?? null} dictationSetup={assistant.dictationSetup ?? null} speakReplies={assistant.speakReplies} />
+      <Dock transport={assistantTransport!} registry={assistantRegistry!} contextMode="server" visible={open} currentHref={shellProps.currentHref} messageFormat="markdown" toolPresentation={assistant.toolPresentation} introduction={assistant.introduction} dictation={assistant.dictation ?? null} transcribe={assistant.transcribe ?? null} dictationSetup={assistant.dictationSetup ?? null} speakReplies={assistant.speakReplies} />
     </section>
   {/if}
 {/snippet}

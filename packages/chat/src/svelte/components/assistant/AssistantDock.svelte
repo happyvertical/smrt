@@ -118,8 +118,11 @@ export interface Props {
    * previously only reachable by constructing `createAssistantDockController`
    * directly, which this component itself does not expose. */
   surfaces?: DataSurfaceIdentity[];
-  /** Whether the dock is currently visible; polling pauses while false. */
+  /** Whether the dock is currently visible; polling pauses while false, and
+   * dictation is cancelled when it is hidden. */
   visible?: boolean;
+  /** The page shown beside the dock. Dictation is cancelled when it changes. */
+  currentHref?: string;
   /**
    * `controls` keeps live status and required decisions while omitting the
    * transcript, thread list and composer for a host-owned conversation view.
@@ -286,6 +289,7 @@ const {
   actionClient,
   surfaces,
   visible = true,
+  currentHref,
   presentation = 'full',
   conversations = 'multiple',
   threadList = true,
@@ -527,6 +531,7 @@ async function openRequestedThread(
   ) {
     return;
   }
+  if (controller.activeThreadId !== target) composerRef?.cancelDictation();
   await controller.openThread(target);
   if (
     transport === currentTransport &&
@@ -626,7 +631,8 @@ async function openThreads() {
 // per context (transport) after its thread list settles: reuse the most
 // recent thread, else create one silently. Any failure is recorded on
 // `controller.error`, shown inline in the conversation area with a retry.
-let composerRef: { focus(): void } | undefined = $state();
+let composerRef: { focus(): void; cancelDictation(): void } | undefined =
+  $state();
 let bootstrapTransport: AssistantTransport | null = null;
 const SINGLE_THREAD_TITLE = 'Conversation';
 
@@ -759,6 +765,7 @@ $effect(() => {
 
 async function handleClearConversation() {
   closeThreads();
+  composerRef?.cancelDictation();
   controller.setError(null);
   await startConversation(true);
 }
@@ -773,6 +780,8 @@ function resolvedCreateThreadOptions():
 
 async function handleSelectThread(threadId: string) {
   closeThreads();
+  // Now, not once the other conversation has loaded.
+  if (controller.activeThreadId !== threadId) composerRef?.cancelDictation();
   // openThread() catches internally and records any failure on
   // controller.error (cycle-2 second final finding 2) — never rejects.
   await controller.openThread(threadId);
@@ -787,6 +796,7 @@ async function handleCreateThread() {
   // produces an unhandled rejection. The failure is already recorded on
   // controller.error by createThread itself (cycle-2 second final finding 2).
   closeThreads();
+  composerRef?.cancelDictation();
   try {
     const createOpts = resolvedCreateThreadOptions();
     const rawTitle = (
@@ -1353,6 +1363,11 @@ async function handleConfirmAction(requestId: string) {
             disabled={!controller.activeThreadId || composerDisabled}
             placeholder={composerPlaceholder}
             {dictation}
+            dictationScope={JSON.stringify([
+              visible,
+              controller.activeThreadId,
+              currentHref,
+            ])}
             {ondictationstart}
             {transcribe}
             {dictationMode}

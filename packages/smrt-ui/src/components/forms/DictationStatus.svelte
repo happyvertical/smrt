@@ -11,8 +11,9 @@
  * hint that stays visible, since a message is about to leave.
  * "Writing it down…" while a recording is turned into text, and
  * a plain explanation when it cannot listen: the browser cannot turn speech
- * into text, the microphone is blocked, or nothing was heard. Nothing while
- * idle. Listening is announced politely; problems are announced as alerts.
+ * into text, the microphone is blocked, or nothing was heard. After dictation
+ * was cut off because the person left (`Dictation.cutOff`) it says that the
+ * recording was stopped. Otherwise nothing while idle. Listening is announced politely; problems are announced as alerts.
  */
 import { M } from '../../i18n/strings.ui.js';
 import { useI18n } from '../../i18n/use-i18n.js';
@@ -42,7 +43,8 @@ const showLine = $derived(
     dictation.state === 'starting' ||
     dictation.state === 'listening' ||
     dictation.state === 'stopping' ||
-    dictation.state === 'transcribing',
+    dictation.state === 'transcribing' ||
+    dictation.cutOff,
 );
 
 // Hands-free states are announced to screen readers only.
@@ -112,6 +114,8 @@ function errorText(kind: DictationErrorKind | null): string {
     {:else if dictation.state === 'transcribing'}
       <span class="smrt-dictation-status__spinner" data-smrt-part="spinner" aria-hidden="true"></span>
       {t(M['ui.dictation.transcribing'])}
+    {:else if dictation.cutOff}
+      {t(M['ui.dictation.cut_off'])}
     {/if}
   </p>
   <p

@@ -702,6 +702,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-ui',
     },
     {
+      key: 'ui.dictation.cut_off',
+      locale: 'en',
+      template:
+        'Recording was stopped because you left. Anything not written down yet was not kept.',
+      packageName: '@happyvertical/smrt-ui',
+    },
+    {
       key: 'ui.dictation.denied',
       locale: 'en',
       template:
@@ -4774,6 +4781,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.day_view.other',
       locale: 'es',
       template: 'Otros',
+      packageName: '@happyvertical/smrt-ui',
+    },
+    {
+      key: 'ui.dictation.cut_off',
+      locale: 'es',
+      template:
+        'La grabación se detuvo porque saliste. Lo que aún no estaba escrito no se conservó.',
       packageName: '@happyvertical/smrt-ui',
     },
     {

@@ -72,6 +72,8 @@ describe('CookbookApp', () => {
     expect(dock.dataset.toolPresentation).toBe('generic');
     expect(dock.dataset.speakReplies).toBe('true');
     expect(dock.dataset.textOnly).toBe('true');
+    // The dock stops dictation when the page beside it changes.
+    expect(dock.dataset.href).toMatch(/^\/s\//);
     const toggles = screen.getAllByRole('button', { name: 'Assistant' });
     expect(toggles.length).toBeGreaterThan(0);
     const before = dock.dataset.visible;

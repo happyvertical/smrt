@@ -33,6 +33,7 @@ let {
   transport,
   registry,
   visible = true,
+  currentHref,
   contextMode,
   messageFormat,
   toolPresentation,
@@ -48,6 +49,8 @@ let {
   registry: DataSurfaceRegistry;
   /** Whether the dock is currently visible; its polling pauses while false. Default true. */
   visible?: boolean;
+  /** The page shown beside the assistant. Dictation stops when it changes. */
+  currentHref?: string;
   /** Where the assistant gets its working context; see `AssistantDock`. */
   contextMode?: 'server' | 'data-surfaces';
   /** How message text renders: plain `text` (default) or `markdown`. */
@@ -228,7 +231,7 @@ const help = $derived(
     {/if}
   </div>
 {/if}
-<div class="smrt-onboarding-assistant__dock"><AssistantDock {transport} {registry} {visible} {contextMode} {messageFormat} {toolPresentation} {dictation} {transcribe} ondictationstart={stopSpeaking} onthreadopen={stopSpeaking} onturnstart={handleTurnStart} onreply={handleReply} aiSettingsHref="/settings" oncontroller={next => { controller = next; }} /></div>
+<div class="smrt-onboarding-assistant__dock"><AssistantDock {transport} {registry} {visible} {currentHref} {contextMode} {messageFormat} {toolPresentation} {dictation} {transcribe} ondictationstart={stopSpeaking} onthreadopen={stopSpeaking} onturnstart={handleTurnStart} onreply={handleReply} aiSettingsHref="/settings" oncontroller={next => { controller = next; }} /></div>
 <div class="smrt-onboarding-assistant__setup" class:smrt-onboarding-assistant__asking={dictationSetup}>
   <span role="status">
     {#if dictationSetup}
