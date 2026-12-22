@@ -27,7 +27,8 @@ function isManagedTarget(value: unknown): value is CookbookManagedTarget {
   return (
     Object.keys(value).length === 2 &&
     typeof id === 'string' &&
-    /^[a-z0-9-]{1,100}$/.test(id) &&
+    // As smrt-desktop's model catalogue: an ID may hold a version, `qwen3.5-4b`.
+    /^[a-z0-9][a-z0-9._-]{0,95}$/.test(id) &&
     typeof revision === 'string' &&
     /^[a-zA-Z0-9._-]{1,150}$/.test(revision)
   );

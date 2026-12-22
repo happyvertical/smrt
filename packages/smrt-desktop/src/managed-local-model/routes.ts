@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { ManagedLocalInferenceAvailability } from '../local-inference/index.js';
+import { isModelTargetId } from '../model-bank/catalog.js';
 import {
   type DesktopManagedLocalModel,
   desktopManagedLocalModel,
@@ -196,7 +197,7 @@ async function readAction(request: Request): Promise<Action | null> {
     if (
       !['download', 'cancel', 'use'].includes(action) ||
       typeof targetId !== 'string' ||
-      !/^[a-z0-9-]{1,100}$/.test(targetId) ||
+      !isModelTargetId(targetId) ||
       typeof revision !== 'string' ||
       !/^[a-zA-Z0-9._-]{1,150}$/.test(revision) ||
       typeof offer !== 'string' ||

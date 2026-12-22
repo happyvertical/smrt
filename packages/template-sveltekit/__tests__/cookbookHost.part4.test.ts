@@ -28,6 +28,7 @@ import {
   getTestDatabase,
   snapshotObjectRegistryState,
 } from '@happyvertical/smrt-core/testing';
+import { LLAMA_MODEL_CATALOG } from '@happyvertical/smrt-desktop/local-llama';
 import { createAgentCliService } from '@happyvertical/smrt-inference/server';
 import { LanguagesSettingsRecipe } from '@happyvertical/smrt-languages';
 import { languageSettingsRecipeSurface } from '@happyvertical/smrt-languages/switching';
@@ -1358,6 +1359,9 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       ['api', 'a'.repeat(64)],
       ['api', { id: 'apple-foundation-models', revision: 'macos-system-1' }],
       ['api', { id: 'fixture', revision: 'r1' }],
+      ...LLAMA_MODEL_CATALOG.packs.map(
+        ({ target, revision }) => ['api', { id: target.id, revision }] as const,
+      ),
       ['chatgpt'],
       ['claude-code'],
       ['codex'],
@@ -1380,7 +1384,7 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       await state.select(tenantId, owner.id, engine, local);
       expect(await read()).not.toHaveProperty('stopped');
     }
-    expect(seen.size).toBe(7);
+    expect(seen.size).toBe(7 + LLAMA_MODEL_CATALOG.packs.length);
   });
 
   it('lets no AI answer after the owner stops using one, not even the default', async () => {

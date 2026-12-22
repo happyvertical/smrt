@@ -53,6 +53,11 @@ function portableName(value: string, pattern: RegExp): boolean {
   );
 }
 
+/** The rule for a curated pack's target ID. Every reader of one uses this. */
+export function isModelTargetId(value: string): boolean {
+  return portableName(value, identifier);
+}
+
 function pinnedUrl(value: string): URL {
   const url = new URL(value);
   if (
@@ -81,7 +86,7 @@ function publicText(value: string, limit: number): string {
 function curatePack(manifest: ModelPackManifest): CuratedPack {
   const { target, origin, revision, license, requirements, files } = manifest;
   if (
-    !portableName(target.id, identifier) ||
+    !isModelTargetId(target.id) ||
     target.kind !== 'managed' ||
     !portableName(revision, identifier) ||
     !identifier.test(requirements.backend) ||

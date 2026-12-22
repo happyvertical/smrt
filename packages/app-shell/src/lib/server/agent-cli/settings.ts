@@ -65,7 +65,8 @@ function isManagedLocalChoice(value: unknown): value is ManagedLocalChoice {
   return (
     Object.keys(choice).length === 2 &&
     typeof choice.targetId === 'string' &&
-    /^[a-z0-9-]{1,96}$/.test(choice.targetId) &&
+    // As smrt-desktop's model catalogue: an ID may hold a version, `qwen3.5-4b`.
+    /^[a-z0-9][a-z0-9._-]{0,95}$/.test(choice.targetId) &&
     typeof choice.revision === 'string' &&
     /^[a-zA-Z0-9._-]{1,128}$/.test(choice.revision)
   );

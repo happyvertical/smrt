@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, it, vi } from 'vitest';
 import type { ManagedLocalInferenceAvailability } from '../local-inference/index.js';
+import { LLAMA_MODEL_CATALOG } from '../local-llama/index.js';
 import {
   createModelBank,
   type ModelBankDownload,
@@ -74,9 +75,9 @@ function fixturePack(
   };
 }
 
-const small = fixturePack('small-pack', ['small model fixture'], 'MIT');
+const small = fixturePack('small-1.5-pack', ['small model fixture'], 'MIT');
 const medium = fixturePack(
-  'medium-pack',
+  'medium-1.5-pack',
   ['medium model fixture, a larger download'],
   'Apache-2.0',
 );
@@ -348,7 +349,7 @@ it('describes every pack with its own suitability, reason, numbers and offer', a
   expect(m.availability.model.expectedBytes).toBe(size(medium));
   expect(size(small)).not.toBe(size(medium));
   expect(l.availability.model.expectedBytes).toBe(size(large));
-  expect(s.availability.target.label).toBe('Fixture small-pack');
+  expect(s.availability.target.label).toBe('Fixture small-1.5-pack');
   expect(s.memory).toEqual({ requiredBytes: 16, totalBytes: 32 });
   expect(s.disk).toEqual({ requiredBytes: size(small), freeBytes: 10_000 });
   expect(l.memory).toEqual({ requiredBytes: 64, totalBytes: 32 });
@@ -510,6 +511,27 @@ it('rejects an offer for one pack used on another and keeps it valid for its own
   await vi.waitFor(async () =>
     expect((await bank.status(small.target.id)).readiness.state).toBe('ready'),
   );
+});
+
+it('takes every shipped model ID, and refuses one the catalogue would', async () => {
+  const f = await fixture();
+  const { post } = await f.assemble();
+  const offer = '00000000-0000-0000-0000-000000000000';
+  for (const pack of LLAMA_MODEL_CATALOG.packs)
+    for (const type of ['download', 'cancel', 'use'] as const) {
+      // Past the request check: only the made-up offer is refused.
+      const response = await post(action(type, pack, offer));
+      expect(await response.json(), pack.target.id).toEqual({
+        code: 'stale_offer',
+      });
+    }
+  for (const id of ['../small', '.small', 'small.', 'small/1', 'Small', '']) {
+    const response = await post({
+      ...action('cancel', small, offer),
+      targetId: id,
+    });
+    expect(response.status, id).toBe(400);
+  }
 });
 
 it('does not stale an offer when free memory or disk changes', async () => {
