@@ -17,9 +17,10 @@ const app: CookbookAppData = {
   warnings: [],
 };
 
-function loadHome(compositionConfigured: boolean) {
+function loadHome(compositionConfigured: boolean, search = '') {
   return load({
     locals: { user: { id: 'owner' } },
+    url: new URL(`http://127.0.0.1/${search}`),
     parent: async () => ({
       compositionConfigured,
       cookbookApp: projectCookbookCollections(
@@ -42,4 +43,10 @@ it('takes a configured app to Settings when it has no available collection pages
 
 it('keeps the first-run home for an unconfigured app', async () => {
   await expect(loadHome(false)).resolves.toEqual({ fresh: true });
+});
+
+it('keeps the assistant open through the redirect, and nothing else', async () => {
+  await expect(loadHome(true, '?assistant=1&next=/x')).rejects.toMatchObject({
+    location: '/settings?assistant=1',
+  });
 });
