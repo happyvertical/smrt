@@ -11,7 +11,10 @@ import {
   inferenceHistoryResponse,
   inferenceTranscriptResponse,
 } from '@happyvertical/smrt-inference/server';
-import type { ApiKeyChange } from '@happyvertical/smrt-svelte/connect-ai';
+import type {
+  ApiKeyChange,
+  ApiKeyModel,
+} from '@happyvertical/smrt-svelte/connect-ai';
 import type { ApiKeyOutcome } from '@happyvertical/smrt-svelte/connect-ai/server';
 import type { Actions, ServerLoad } from '@sveltejs/kit';
 import { error, fail } from '@sveltejs/kit';
@@ -70,6 +73,13 @@ export interface ApiKeySettingsController extends InferenceSettingsController {
     session: InferenceControllerSession,
     change: ApiKeyChange,
   ): Promise<ApiKeyOutcome>;
+  /** Ask the service which models the key may use. Saves nothing. */
+  listModels?(
+    session: InferenceControllerSession,
+    change: ApiKeyChange,
+  ): Promise<
+    { ok: true; models: ApiKeyModel[] } | Extract<ApiKeyOutcome, { ok: false }>
+  >;
 }
 
 export function createInferenceSettingsPage(
@@ -206,6 +216,18 @@ export function createInferenceSettingsPage(
       const refusal = customizeRefusal(session);
       if (refusal) return refusal;
       const outcome = await controller.connectKey(
+        session,
+        await readPayload<ApiKeyChange>(request),
+      );
+      return outcome.ok ? outcome : result(outcome, outcome.errorPresentation);
+    },
+
+    listModels: async ({ request, locals }) => {
+      if (!controller.listModels) error(404, 'Unavailable');
+      const session = requireSettingsSession(locals);
+      const refusal = customizeRefusal(session);
+      if (refusal) return refusal;
+      const outcome = await controller.listModels(
         session,
         await readPayload<ApiKeyChange>(request),
       );

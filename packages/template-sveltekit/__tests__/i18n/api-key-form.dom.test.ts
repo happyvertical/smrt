@@ -156,3 +156,35 @@ it('saves the service with its key in one request, then moves on', async () => {
   await unmount(view.form);
   view.target.remove();
 });
+
+it('offers the models of the service when it needs one, and saves the chosen one with the key', async () => {
+  const { host, client } = workingHost({ engine: 'chatgpt', defaults: OPENAI }, null);
+  const save = postSetting.getMockImplementation()!;
+  postSetting.mockImplementation(async (action, payload) => {
+    if (action === 'listModels')
+      return { ok: true, data: { models: [{ id: 'model-b', label: 'Model B' }, { id: 'model-a', label: 'model-a' }] } };
+    if (action === 'connectKey' && !(payload as { model?: string }).model)
+      return { ok: false, error: 'Enter a model.', errorPresentation: { key: 'ui.connect_ai.key_model_needed', variables: {} } };
+    return save(action, payload);
+  });
+  const view = render(OPENAI, client);
+  await add(view, 'anthropic');
+  const picker = await vi.waitFor(() => {
+    const field = view.target.querySelector<HTMLSelectElement>('[name="keyModel"]');
+    expect(field).not.toBeNull();
+    return field!;
+  });
+  // Nothing was saved, nothing is preselected and no error is shown.
+  expect(host).toMatchObject({ engine: 'chatgpt', key: 'older-key', defaults: OPENAI });
+  expect(picker.value).toBe('');
+  expect(view.target.querySelector('[role="alert"]')).toBeNull();
+  expect(document.activeElement).toBe(picker);
+  expect(postSetting.mock.calls.at(-1)?.slice(0, 2)).toMatchObject(['listModels', { provider: 'anthropic', key: 'new-key' }]);
+  view.set('keyModel', 'model-b');
+  await tick();
+  picker.form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+  await vi.waitFor(() => expect(view.onready).toHaveBeenCalledOnce());
+  expect(host).toMatchObject({ engine: 'api', key: 'new-key', defaults: { provider: 'anthropic', model: 'model-b' } });
+  await unmount(view.form);
+  view.target.remove();
+});

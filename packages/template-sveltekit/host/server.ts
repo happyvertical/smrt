@@ -147,6 +147,7 @@ import {
   apiKeyMatchesService,
   apiKeyWithService,
   connectionMatchesService,
+  listApiKeyModels,
   mountConnectAiRoutes,
   refuseServiceWithoutKey,
   saveApiKeyChoice,
@@ -822,6 +823,8 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       session: allowed ? session : { ...session, can: () => false },
       change,
       resolver: inference.userResolver(),
+      // Its assistant names the exact model to the person before it answers.
+      needsModel: !!options.nativeRecipes && !options.assistant?.ai,
       transaction: (work) =>
         withEmbeddedWriteTransaction(database, true, (tx) =>
           work({
@@ -846,6 +849,15 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
   const inferenceSettings: ApiKeySettingsController = {
     ...settingsController,
     connectKey: (session, change) => saveApiKey(session, change, true),
+    listModels: async (session, change) =>
+      listApiKeyModels({
+        session:
+          session.userId && (await isOwner(session.tenantId, session.userId))
+            ? session
+            : { ...session, can: () => false },
+        change,
+        resolver: inference.userResolver(),
+      }),
     saveDefaults: async (session, change) =>
       (await refuseServiceWithoutKey({
         change,
@@ -3833,7 +3845,13 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       compositionConfigured: boolean;
       onboarding: OnboardingState | null;
       assistantIntroduction:
-        | { lists: string[]; actions: string[]; configured: boolean }
+        | {
+            lists: string[];
+            actions: string[];
+            configured: boolean;
+            /** An AI without the app's tools: it answers and changes nothing. */
+            textOnly?: boolean;
+          }
         | undefined;
       embed: boolean;
     }

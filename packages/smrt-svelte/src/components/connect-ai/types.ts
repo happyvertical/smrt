@@ -19,6 +19,12 @@ export interface ApiKeyChange {
   mode?: 'byo';
 }
 
+/** A model a service offers for one key. */
+export interface ApiKeyModel {
+  id: string;
+  label: string;
+}
+
 export interface ConnectAiState {
   engine: InferenceEngineId | null;
   configured: boolean;

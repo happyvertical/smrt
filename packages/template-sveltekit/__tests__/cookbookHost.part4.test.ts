@@ -1557,6 +1557,54 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       });
     });
 
+    it('refuses a key without a model where the host needs one, and keeps the AI in use', async () => {
+      const { runtime } = host;
+      await host.shutdown();
+      host.dispose();
+      host = createCookbookHost({
+        runtime,
+        cli,
+        app: { cookbook, catalog },
+        nativeRecipes: { providers: [], installed: [] },
+      });
+      await host.init();
+      const chosen = { ...Openai, model: 'gpt-fixture' };
+      expect(await act('connectKey', chosen)).toEqual({ ok: true });
+      const before = await everything();
+      expect(before.ready).toBe(true);
+      const anthropic = { provider: 'anthropic', key: 'new-key' };
+      expect(await act('connectKey', anthropic)).toMatchObject({
+        status: 400,
+        data: { errorPresentation: { key: 'ui.connect_ai.key_model_needed' } },
+      });
+      expect(await everything()).toEqual(before);
+      // Its models are asked of that service alone, and asking saves nothing.
+      const request = vi.fn(async (_url: unknown, _init?: RequestInit) =>
+        Response.json({ data: [{ id: 'model-a' }] }),
+      );
+      vi.stubGlobal('fetch', request);
+      try {
+        expect(await act('listModels', anthropic)).toEqual({
+          ok: true,
+          models: [{ id: 'model-a', label: 'model-a' }],
+        });
+        request.mockResolvedValueOnce(new Response('', { status: 401 }));
+        expect(await act('listModels', anthropic)).toMatchObject({
+          status: 400,
+          data: { errorPresentation: { key: 'ui.connect_ai.key_refused' } },
+        });
+      } finally {
+        vi.unstubAllGlobals();
+      }
+      for (const [url] of request.mock.calls)
+        expect(new URL(String(url)).origin).toBe('https://api.anthropic.com');
+      expect(await everything()).toEqual(before);
+      expect(
+        await act('connectKey', { ...anthropic, model: 'model-a' }),
+      ).toEqual({ ok: true });
+      expect((await status()).apiReady).toBe(true);
+    });
+
     it('uses a stored key only for the service named on screen', async () => {
       expect(await act('connectKey', Openai)).toEqual({ ok: true });
       expect((await status()).apiReady).toBe(true);

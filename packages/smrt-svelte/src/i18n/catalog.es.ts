@@ -461,6 +461,16 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     'Este servicio necesita un modelo. Escribe su nombre y vuelve a escribir tu clave.',
   'ui.connect_ai.key_model_invalid':
     'Revisa el nombre del modelo. No lleva espacios. Después, vuelve a escribir tu clave.',
+  'ui.connect_ai.key_model_unlisted':
+    'Este servicio no mostró sus modelos. Escribe el nombre de uno y vuelve a escribir tu clave.',
+  'ui.connect_ai.key_refused':
+    'Este servicio no aceptó tu clave, así que nada ha cambiado. Revisa la clave y vuelve a escribirla.',
+  'ui.connect_ai.key_model_title': 'Elige un modelo',
+  'ui.connect_ai.key_model_note':
+    'Estos son los modelos que ofrece este servicio. Tu clave se guarda cuando eliges uno. Puedes elegir otro más adelante.',
+  'ui.connect_ai.key_model_label': '¿Qué modelo debe responder?',
+  'ui.connect_ai.key_model_use': 'Usar este modelo',
+  'ui.connect_ai.key_model_back': 'Volver a tu clave',
   'ui.connect_ai.key_not_saved':
     'Tu clave no se guardó y nada ha cambiado. Vuelve a escribirla para intentarlo otra vez.',
   'ui.connect_ai.key_no_answer':

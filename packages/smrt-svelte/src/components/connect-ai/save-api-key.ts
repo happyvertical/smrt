@@ -12,7 +12,8 @@ import {
   inferenceProviderConfigFromKey,
   validateInferencePreferences,
 } from '@happyvertical/smrt-inference/server';
-import type { ApiKeyChange } from './types.js';
+import { requestApiKeyModels } from './api-key-models.js';
+import type { ApiKeyChange, ApiKeyModel } from './types.js';
 
 type UserResolver = Pick<
   ReturnType<InferenceSettingsHost['userResolver']>,
@@ -50,6 +51,8 @@ const PROBLEMS = {
   ],
   'ui.connect_ai.key_model_needed': [400, 'Enter a model.'],
   'ui.connect_ai.key_model_invalid': [400, 'Check the model.'],
+  'ui.connect_ai.key_model_unlisted': [502, 'The models are not available.'],
+  'ui.connect_ai.key_refused': [400, 'The service did not accept the key.'],
   'ui.connect_ai.key_not_saved': [500, 'The key was not saved.'],
 } as const;
 type Problem = keyof typeof PROBLEMS;
@@ -223,6 +226,8 @@ export async function saveApiKeyChoice(options: {
   resolver: {
     invalidate(scope: { tenantId: string; userId?: string }): void;
   };
+  /** The host answers only with a named model, so refuse to save without one. */
+  needsModel?: boolean;
   /** Run `work` in one transaction that a throw rolls back. */
   transaction<T>(work: (stores: ApiKeyStores) => Promise<T>): Promise<T>;
 }): Promise<ApiKeyOutcome> {
@@ -262,6 +267,8 @@ export async function saveApiKeyChoice(options: {
       await options.transaction(async (stores) => {
         const key = typed ?? (await storedKey(stores.resolver, choices));
         const config = typedConfig || bind(key, choices, preset);
+        if (options.needsModel && !model)
+          throw new Refused('ui.connect_ai.key_model_needed');
         const preferences = createInferencePreferences(stores.preferences);
         const current = await preferences.read();
         // A personal choice covers the shared one, so it has to agree.
@@ -299,6 +306,48 @@ export async function saveApiKeyChoice(options: {
   } catch (cause) {
     return refusal(
       cause instanceof Refused ? cause.problem : 'ui.connect_ai.key_not_saved',
+      session.translate,
+    );
+  }
+}
+
+/**
+ * The models a key may use, asked of its own service: the typed key, else the
+ * one stored for that very service. Saves nothing.
+ */
+export async function listApiKeyModels(options: {
+  session: InferenceControllerSession;
+  change: ApiKeyChange;
+  resolver: UserResolver;
+  fetch?: typeof fetch;
+}): Promise<
+  { ok: true; models: ApiKeyModel[] } | Extract<ApiKeyOutcome, { ok: false }>
+> {
+  const { session } = options;
+  const change = (options.change ?? {}) as Partial<ApiKeyChange>;
+  try {
+    if (!session.can(CUSTOMIZE_INFERENCE_PERMISSION))
+      throw new Refused('ui.connect_ai.key_denied');
+    const provider = text(change.provider);
+    if (!provider) throw new Refused('ui.connect_ai.key_service_needed');
+    const baseUrl = text(change.baseUrl);
+    checkAddress(provider, baseUrl);
+    const service = { provider, ...(baseUrl ? { baseUrl } : {}) };
+    const preset = text(change.preset);
+    const models = await requestApiKeyModels(
+      { ...service, ...(preset ? { preset } : {}) },
+      text(change.key) ?? (await storedKey(options.resolver, service)),
+      options.fetch,
+    );
+    if (models === 'refused') throw new Refused('ui.connect_ai.key_refused');
+    if (models === 'unavailable')
+      throw new Refused('ui.connect_ai.key_model_unlisted');
+    return { ok: true, models };
+  } catch (cause) {
+    return refusal(
+      cause instanceof Refused
+        ? cause.problem
+        : 'ui.connect_ai.key_model_unlisted',
       session.translate,
     );
   }

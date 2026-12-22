@@ -1018,16 +1018,48 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'You cannot change this setting.',
     },
     {
+      key: 'ui.connect_ai.key_model_back',
+      locale: 'en',
+      template: 'Back to your key',
+    },
+    {
       key: 'ui.connect_ai.key_model_invalid',
       locale: 'en',
       template:
         'Check the model name. It has no spaces. Then enter your key again.',
     },
     {
+      key: 'ui.connect_ai.key_model_label',
+      locale: 'en',
+      template: 'Which model should answer?',
+    },
+    {
       key: 'ui.connect_ai.key_model_needed',
       locale: 'en',
       template:
         'This service needs a model. Enter its name, then enter your key again.',
+    },
+    {
+      key: 'ui.connect_ai.key_model_note',
+      locale: 'en',
+      template:
+        'These are the models this service offers. Your key is saved when you choose one. You can choose another later.',
+    },
+    {
+      key: 'ui.connect_ai.key_model_title',
+      locale: 'en',
+      template: 'Choose a model',
+    },
+    {
+      key: 'ui.connect_ai.key_model_unlisted',
+      locale: 'en',
+      template:
+        'This service did not list its models. Enter the name of one, then enter your key again.',
+    },
+    {
+      key: 'ui.connect_ai.key_model_use',
+      locale: 'en',
+      template: 'Use this model',
     },
     {
       key: 'ui.connect_ai.key_name',
@@ -1062,6 +1094,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.key_other',
       locale: 'en',
       template: 'Other (OpenAI-compatible)',
+    },
+    {
+      key: 'ui.connect_ai.key_refused',
+      locale: 'en',
+      template:
+        'This service did not accept your key, so nothing has changed. Check the key, then enter it again.',
     },
     {
       key: 'ui.connect_ai.key_service',

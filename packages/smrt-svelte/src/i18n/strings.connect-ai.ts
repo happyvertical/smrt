@@ -150,6 +150,16 @@ export const M = defineMessages({
     'This service needs a model. Enter its name, then enter your key again.',
   'ui.connect_ai.key_model_invalid':
     'Check the model name. It has no spaces. Then enter your key again.',
+  'ui.connect_ai.key_model_unlisted':
+    'This service did not list its models. Enter the name of one, then enter your key again.',
+  'ui.connect_ai.key_refused':
+    'This service did not accept your key, so nothing has changed. Check the key, then enter it again.',
+  'ui.connect_ai.key_model_title': 'Choose a model',
+  'ui.connect_ai.key_model_note':
+    'These are the models this service offers. Your key is saved when you choose one. You can choose another later.',
+  'ui.connect_ai.key_model_label': 'Which model should answer?',
+  'ui.connect_ai.key_model_use': 'Use this model',
+  'ui.connect_ai.key_model_back': 'Back to your key',
   'ui.connect_ai.key_not_saved':
     'Your key was not saved, and nothing has changed. Enter it again to try once more.',
   'ui.connect_ai.key_no_answer':

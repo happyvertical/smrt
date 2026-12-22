@@ -62,7 +62,7 @@ export const load: PageServerLoad = async (event) => {
 // Reuse the settings action authorization and secret handling. The wizard's
 // same-page form only mounts the inference controls exercised during setup.
 export const actions: Actions = Object.fromEntries(
-  ['connectKey', 'testCandidate', 'discoverModels', 'testConnection'].map((name) => [
+  ['connectKey', 'listModels', 'testCandidate', 'discoverModels', 'testConnection'].map((name) => [
     name,
     async (event: RequestEvent) => {
       if (!host.workbookImport) error(404, 'Unavailable');

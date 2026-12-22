@@ -20,6 +20,7 @@ export {
 export { connectAiNavigation } from './navigation.svelte.js';
 export type {
   ApiKeyChange,
+  ApiKeyModel,
   ConnectAiBuiltInModelClient,
   ConnectAiBuiltInModelState,
   ConnectAiClient,
