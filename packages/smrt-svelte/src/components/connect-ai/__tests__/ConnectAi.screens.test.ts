@@ -508,6 +508,62 @@ describe('the ChatGPT screen', () => {
     expect(api.choose).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['another choice', { engine: 'api' as const, selection: 'b' }],
+    ['the same choice again', { engine: 'api' as const, selection: 'a' }],
+  ])('completes a sign-in without selecting it after %s', async (_name, later) => {
+    const info = state({ engine: 'api', selection: 'a' });
+    const api = client(info, {
+      ...servers([server('ollama', 'Ollama')]),
+      useLocalServer: vi.fn(async () => {
+        Object.assign(info, later);
+      }),
+    });
+    vi.mocked(api.startChatGPT).mockImplementation(async () => {
+      info.chatgpt.signingIn = true;
+      return {};
+    });
+    const { rerender } = open(api);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Continue with ChatGPT' }),
+    );
+    await waitFor(() => expect(api.startChatGPT).toHaveBeenCalled());
+    await rerender({ screen: 'local' });
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Use Ollama' }),
+    );
+    await waitFor(() => expect(api.useLocalServer).toHaveBeenCalledOnce());
+    info.chatgpt = { signedIn: true, signingIn: false };
+    await rerender({ screen: 'chatgpt' });
+    // Signed in, and offered: only the owner's next press uses it.
+    const use = await screen.findByRole('button', { name: 'Use ChatGPT' });
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(api.choose).not.toHaveBeenCalled();
+    await userEvent.click(use);
+    expect(api.choose).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['uses a recovered sign-in when no AI was chosen', {}, 1],
+    [
+      'keeps the AI already chosen over a recovered sign-in',
+      { engine: 'api' as const, apiReady: true, selection: 'a' },
+      0,
+    ],
+  ])('%s', async (_name, chosen, times) => {
+    const info = state({
+      chatgpt: { signedIn: false, signingIn: true },
+      ...chosen,
+    });
+    const api = client(info);
+    open(api);
+    await waitFor(() => expect(api.startChatGPT).toHaveBeenCalled());
+    info.chatgpt = { signedIn: true, signingIn: false };
+    await screen.findByRole('button', { name: 'Use ChatGPT' });
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(api.choose).toHaveBeenCalledTimes(times);
+  });
+
   it('refuses a foreign sign-in link and aborts requests on unmount', async () => {
     const api = client(state());
     vi.mocked(api.startChatGPT).mockResolvedValue({
@@ -809,6 +865,29 @@ describe('the other tools screen', () => {
     );
     expect(api.connect).toHaveBeenCalledTimes(2);
     expect(await screen.findByText('Connected')).toBeVisible();
+  });
+
+  it('completes a tool sign-in without selecting it over a later choice', async () => {
+    const info = installed();
+    const api = client(info);
+    vi.mocked(api.connect).mockImplementation(async () => {
+      info.tools[0].login = 'running';
+    });
+    open(api);
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Sign in with Claude Code' }),
+    );
+    await screen.findByRole('button', { name: 'Waiting for sign-in…' });
+    // Chosen elsewhere, such as the downloaded model's card or another window.
+    Object.assign(info, { engine: 'api', selection: 'b' });
+    Object.assign(info.tools[0], {
+      signedIn: true,
+      ready: true,
+      login: 'finished',
+    });
+    await screen.findByRole('button', { name: 'Use Claude Code' });
+    await new Promise((resolve) => setTimeout(resolve, 600));
+    expect(api.connect).toHaveBeenCalledTimes(1);
   });
 
   it('keeps the host’s safe error and never the upstream exception', async () => {

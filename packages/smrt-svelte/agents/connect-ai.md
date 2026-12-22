@@ -72,7 +72,10 @@ not exist here (hosted, or no such capability) falls back to the choices.
   is chosen (`builtInModelActive: false`).
 
 Opening, leaving or abandoning a screen saves nothing. Only an explicit action
-or the completion of a sign-in started here changes the selected AI.
+or the completion of a sign-in started here changes the selected AI. The latest
+explicit choice wins: after another choice, "Stop using this" or a pressed key
+Save, the sign-in still completes but selects nothing. One recovered after a
+reload selects its AI only where none is chosen.
 
 `apiKeyHref` points to the host's existing inference settings panel/controller
 (`@happyvertical/smrt-inference/svelte`, `createInferenceSettingsController`).

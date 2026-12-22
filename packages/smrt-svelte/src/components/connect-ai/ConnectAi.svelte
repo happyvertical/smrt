@@ -131,6 +131,19 @@ const PROBE_WAIT_MS = 3000;
 const OLLAMA = 'Ollama';
 const awaiting = new Set<string>();
 let awaitingChatGPT = false;
+/**
+ * The sign-in that selects its AI once it completes, and the choice saved when
+ * it started. Any later choice, here or elsewhere, wins: `null` after one.
+ */
+let signInChoice: { ai: string; instead: string } | null | undefined;
+const savedChoice = (next = info) =>
+  next?.selection ??
+  JSON.stringify([next?.engine ?? null, next?.managedModelActive ?? null]);
+const chooseOnSignIn = (ai: string) => {
+  signInChoice = { ai, instead: savedChoice() };
+};
+const stillChosen = (ai: string, next: ConnectAiState) =>
+  signInChoice?.ai === ai && signInChoice.instead === savedChoice(next);
 let root = $state<HTMLElement>();
 let screenHeading = $state<HTMLElement>();
 const ready = $derived(info ? engineReady(info) : false);
@@ -372,7 +385,13 @@ async function refresh(): Promise<void> {
       if (stopped) return;
       info = next;
       void probe();
-      if (next.chatgpt.signingIn && !recoveredPending) await startChatGPT();
+      if (next.chatgpt.signingIn && !recoveredPending) {
+        await startChatGPT();
+        // Started before this page: what was chosen since is not known, so it
+        // is used only where no AI is chosen.
+        if (signInChoice === undefined && !next.selection && !engineReady(next))
+          chooseOnSignIn('chatgpt');
+      }
       if (!next.chatgpt.signingIn) recoveredPending = false;
       if (failed === 'read') {
         failed = undefined;
@@ -401,16 +420,25 @@ async function refresh(): Promise<void> {
   }
 }
 
-/** A sign-in the owner started here selects its AI once it completes. */
+/**
+ * A sign-in the owner started here selects its AI once it completes, unless
+ * they have chosen another since. Then it is only signed in, ready to use.
+ */
 async function finishSignIns(next: ConnectAiState) {
   for (const tool of next.tools) {
     if (!awaiting.has(tool.tool) || tool.login === 'running') continue;
     awaiting.delete(tool.tool);
-    if (tool.signedIn && tool.ready === true && next.engine !== tool.tool) {
+    if (tool.signedIn) {
+      if (
+        tool.ready !== true ||
+        next.engine === tool.tool ||
+        !stillChosen(tool.tool, next)
+      )
+        continue;
       await client.connect(tool.tool, active.signal);
       info = await client.state(active.signal);
       onchange?.(info, engineReady(info));
-    } else if (!tool.signedIn) {
+    } else {
       message = () =>
         t(L['ui.connect_ai.tool_sign_in_failed'], { label: toolLabel(tool) });
       failed = 'action';
@@ -423,6 +451,7 @@ async function finishSignIns(next: ConnectAiState) {
       // Done: the "finish signing in" note no longer applies.
       message = '';
       failed = undefined;
+      if (!stillChosen('chatgpt', next)) return;
       await client.choose('chatgpt', active.signal);
       info = await client.state(active.signal);
       onchange?.(info, engineReady(info));
@@ -497,16 +526,19 @@ async function use(tool: ConnectAiState['tools'][number]) {
     } else if (
       result?.result === 'ready' ||
       (tool.signedIn && tool.ready === true)
-    )
+    ) {
+      signInChoice = null;
       message = () => t(L['ui.connect_ai.connected'], { label });
-    else {
+    } else {
       awaiting.add(tool.tool);
+      chooseOnSignIn(tool.tool);
       message = () => t(L['ui.connect_ai.finish'], { label });
     }
   });
 }
 const useChatGPT = () =>
   act(async () => {
+    signInChoice = null;
     await client.choose('chatgpt', active.signal);
     message = () => t(L['ui.localized.connect_ai.using_chatgpt']);
   });
@@ -515,6 +547,7 @@ const signInChatGPT = () =>
     message = () =>
       t(L['ui.localized.connect_ai.opening_chatgpt_in_your_browser']);
     await startChatGPT();
+    chooseOnSignIn('chatgpt');
     message = () =>
       signInUrl
         ? t(
@@ -536,12 +569,14 @@ const signOutOfChatGPT = () =>
   });
 const useLocal = (server: ConnectAiLocalServer) =>
   act(async () => {
+    signInChoice = null;
     await client.useLocalServer?.(server.id, active.signal);
     message = () =>
       t(M['ui.connect_ai.simple_using'], { server: server.label });
   });
 const useBuiltIn = () =>
   act(async () => {
+    signInChoice = null;
     builtInInfo = await client.builtInModel?.use(active.signal);
     if (!builtInInfo?.selected) throw new Error('Selection was not confirmed');
     message = () =>
@@ -554,6 +589,7 @@ const stopUsing = () => {
   const selection = info?.selection;
   return act(async () => {
     if (!selection) return;
+    signInChoice = null;
     // An older answer must not bring the choice back afterwards.
     await probing;
     try {
@@ -587,6 +623,7 @@ const useApi = () => {
   const local = info?.apiLocalProvider === 'ollama';
   const revision = info?.apiLocalRevision;
   return act(async () => {
+    signInChoice = null;
     if (local) {
       if (!revision) throw new Error('Missing local engine revision');
       await client.choose('api', active.signal, revision);
@@ -780,7 +817,7 @@ onMount(() => {
   {@render stopChoice(t(M['ui.connect_ai.stop_local']))}
   {#if managedWorks && client.managedLocalModel}
     <ul class="smrt-connect-ai__choices">
-      <ManagedLocalModel client={client.managedLocalModel} onUsed={async () => { await refresh(); await probe(); }} {pollMs} headingLevel={cardLevel} />
+      <ManagedLocalModel client={client.managedLocalModel} onUsed={async () => { signInChoice = null; await refresh(); await probe(); }} {pollMs} headingLevel={cardLevel} />
     </ul>
   {:else if !found && probed}
     <p role="status">{t(M['ui.connect_ai.managed_none_usable'])}</p>
@@ -823,7 +860,8 @@ onMount(() => {
   {/if}
   {@render stopChoice(t(M['ui.connect_ai.stop_key']))}
   {#if keyForm}
-    {@render keyForm()}
+    <!-- Saving a key chooses it, so a sign-in still open no longer does. -->
+    <div onsubmitcapture={() => (signInChoice = null)}>{@render keyForm()}</div>
     {#if variant === 'settings'}<div class="smrt-connect-ai__quiet"><Button variant="ghost" size="sm" href={safeHref(apiKeyHref) ?? undefined}>{t(M['ui.connect_ai.compact_advanced'])}</Button></div>{/if}
   {:else}
     <div><Button variant={saved ? 'secondary' : 'primary'} href={onUseApiKey ? undefined : (safeHref(apiKeyHref) ?? undefined)} onclick={onUseApiKey}>{t(M['ui.connect_ai.save_key'])}</Button></div>
