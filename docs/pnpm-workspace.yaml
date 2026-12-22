@@ -1,20 +1,44 @@
 allowBuilds:
   core-js: true
-  sharp: true
 
 # browserslist <=4.28.6 is vulnerable to unbounded query-cache growth and
 # unsafe custom statistics normalization (GHSA-c83g-rgw3-j3cx,
 # GHSA-73wf-gq98-2v4g). Keep the documentation site's independent lockfile
 # on the patched 4.x release as well.
 #
-# fast-uri >=3.0.0 <3.1.6 is vulnerable to host confusion via percent-encoded
-# scheme normalization (GHSA-jqff-g426-hqxp; the advisory also covers a 2.x
-# range this workspace does not resolve). Keep the documentation site's
-# independent lockfile on the patched 3.x release as well.
+# fast-uri >=3.0.0 <3.1.9 is vulnerable to host confusion and related URL
+# parsing flaws (GHSA-jqff-g426-hqxp, GHSA-qw65-cvwx-89v3, GHSA-58mr-gqgx-xq4g,
+# GHSA-hrr3-gc8f-f4qj, GHSA-w74x-v6f9-j3xg, GHSA-xhq7-xmqj-769h,
+# GHSA-wjr9-j795-jxcr, GHSA-333x-w4r6-6crp).
 # websocket-driver <0.8.3 is affected by GHSA-mxfr-rg9v-vp3c and
 # GHSA-pgmr-8h6h-x8vv. SockJS still declares ^0.7.4, so override the
 # affected range in the docs workspace.
+#
+# mermaid <11.16.1 (GHSA-rhh3-jpg6-66xh, GHSA-87f9-hvmw-gh4p and related).
+# theme-mermaid declares >=11.6.0, which also admits mermaid 12 and 13; keep
+# the resolution on the patched 11.x line.
+#
+# The remaining overrides cross a major because no Docusaurus 3.10 parent
+# declares a patched range:
+# - css-what <8.1.0 (GHSA-4x64-245j-54h4, GHSA-2xp8-p559-r942,
+#   GHSA-9j36-46c5-8qff), via css-select.
+# - katex <0.18.2 (GHSA-238p-pmpm-9mq7), via mermaid, which declares ^0.16.
+#   Pinned to 0.18.10: 0.18.11 is deprecated as an accidental breaking release.
+# - parse5 7.x (GHSA-wp8c-jm64-5g84), via cheerio.
+# - serialize-javascript <7.1.3 (GHSA-5c6j-r48x-rmvq, GHSA-qj8w-gfj5-8c6v,
+#   GHSA-m5mm-p8h7-m29v), via copy- and css-minimizer-webpack-plugin.
+# - tinypool <2.1.2 (GHSA-5gmw-xhrv-c9v3, GHSA-85c8-ppgw-ccpr), via
+#   @docusaurus/core.
+# - uuid <11.1.1 (GHSA-w5hq-g745-h8pq), via sockjs. Stay on 11.x: it is the
+#   last line that still ships CommonJS, which sockjs require()s.
 overrides:
   'browserslist@<=4.28.6': 4.28.7
-  'fast-uri@>=3.0.0 <3.1.6': 3.1.6
+  'css-what@<8.1.0': 8.1.0
+  'fast-uri@>=3.0.0 <3.1.9': 3.1.9
+  'katex@>=0.11.0 <0.18.2': 0.18.10
+  'mermaid@>=11.0.0 <11.16.1': ^11.16.1
+  'parse5@>=7.0.0 <8.1.1': 8.1.1
+  'serialize-javascript@<7.1.3': 7.1.5
+  'tinypool@<2.1.2': 2.1.2
+  'uuid@<11.1.1': 11.1.1
   'websocket-driver@<0.8.3': 0.8.3
