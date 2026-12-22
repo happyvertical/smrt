@@ -1637,6 +1637,33 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       expect((await target()).options).toMatchObject({ provider: 'openai' });
     });
 
+    it('answers a named service with its own environment key beside another one', async () => {
+      const state = await createCookbookHostState(db, catalog, cookbook);
+      const answers = async (...env: (readonly [string, string])[]) => {
+        for (const [name, value] of env) vi.stubEnv(name, value);
+        const { configured } = await status();
+        for (const [name] of env) vi.stubEnv(name, undefined);
+        return configured;
+      };
+      const openai = ['OPENAI_API_KEY', 'fixture-env-openai'] as const;
+      const anthropic = ['ANTHROPIC_API_KEY', 'fixture-env-other'] as const;
+      await act('saveDefaults', { mode: 'byo', provider: 'anthropic' });
+      await state.select(tenantId, owner.id, 'api');
+      expect(await answers(openai)).toBe(false);
+      expect(await answers(anthropic)).toBe(true);
+      expect(await answers(openai, anthropic)).toBe(true);
+      expect(
+        await answers(openai, anthropic, ['SMRT_AI_PROVIDER', 'openai']),
+      ).toBe(true);
+      // Leaving a local AI for it needs no key typed either.
+      await act('saveDefaults', Local);
+      vi.stubEnv(...openai);
+      const Service = { mode: 'byo', provider: 'anthropic' };
+      expect(await act('saveDefaults', Service)).toMatchObject({ status: 400 });
+      vi.stubEnv(...anthropic);
+      expect(await act('saveDefaults', Service)).toMatchObject({ ok: true });
+    });
+
     it('answers no caller with the saved key after "Stop using this"', async () => {
       // What a record's own AI action, an import or a job asks, as the owner.
       const target = () =>

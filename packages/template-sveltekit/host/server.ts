@@ -51,7 +51,9 @@ import {
   type AssistantModelSelection,
   type AssistantRequestContext,
   AssistantRouteError,
+  type AssistantService,
   configuredAssistantAI,
+  configuredServiceConnection,
   type MountAssistantRoutesOptions,
   mountAssistantRoutes,
   prepareAssistantApiTarget,
@@ -691,6 +693,34 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       return null;
     return binding;
   };
+  const serviceOf = (
+    choices: Parameters<typeof connectionMatchesService>[1],
+  ): AssistantService => ({
+    provider: choices.provider,
+    accepts: (connection) => connectionMatchesService(connection, choices),
+  });
+  /** Set while the assistant brings the chosen service's own connection. */
+  const broughtConnection = new AsyncLocalStorage<true>();
+  const connectionFor = (
+    choices: Parameters<typeof connectionMatchesService>[1],
+  ) => {
+    try {
+      return configuredServiceConnection(serviceOf(choices))?.connection;
+    } catch {
+      return undefined; // Nothing is configured.
+    }
+  };
+  /** The assistant on the configured connection of the service on screen. */
+  const chosenAssistantAI = (context: AssistantRequestContext) =>
+    broughtConnection.run(true, () =>
+      configuredAssistantAI(context, async () => {
+        const { tenantId, userId } = context.principal;
+        const { choices } = await withTenant({ tenantId, userId }, () =>
+          resolveLocalChoice({ tenantId, userId }),
+        );
+        return choices && serviceOf(choices);
+      }),
+    );
   const readLocalSelection: ReturnType<
     typeof createCookbookLocalSelection
   > = async (principal) => {
@@ -719,10 +749,11 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
     // stored or comes with the process's own connection.
     if (!selection && choices) {
       const { user } = await inference.userResolver().resolveBindings();
-      const configured = (user as { hasApiKey?: boolean } | undefined)
-        ?.hasApiKey
-        ? undefined
-        : configuredAiProvider();
+      const configured =
+        (user as { hasApiKey?: boolean } | undefined)?.hasApiKey ||
+        broughtConnection.getStore()
+          ? undefined
+          : configuredAiProvider();
       if (
         !apiKeyMatchesService(user, choices) ||
         (configured && !connectionMatchesService(configured, choices))
@@ -821,7 +852,7 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
           ).user,
         // A native host never answers with the process's own connection.
         configured: () =>
-          options.nativeRecipes ? undefined : configuredAiProvider(),
+          options.nativeRecipes ? undefined : connectionFor(change),
         translate: session.translate,
       })) ?? settingsController.saveDefaults(session, change),
     // The service named on screen follows the key: there is one stored key.
@@ -1990,7 +2021,7 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
         const api = await prepareAssistantApiTarget(context);
         if (!exactNativeApiTarget(api)) return { configured: false };
         await api.connect();
-      } else await configuredAssistantAI(context);
+      } else await chosenAssistantAI(context);
       return { configured: true };
     } catch {
       return { configured: false };
@@ -2899,7 +2930,7 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
               return route.api.connect();
             },
           }
-        : {}),
+        : { api: chosenAssistantAI }),
     cli: (tool, context) => {
       if (protectedModels.size)
         throw new Error(

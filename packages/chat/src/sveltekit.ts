@@ -113,7 +113,6 @@ import {
   AIProviderNotConfiguredError,
   getConfig,
   loadConfig,
-  resolveConfiguredAIProvider,
   toAIClientOptions,
 } from '@happyvertical/smrt-config';
 import {
@@ -152,10 +151,18 @@ import type {
 } from './assistant-turn-driver.js';
 
 export type * from './assistant-turn-driver.js';
+export {
+  type AssistantService,
+  configuredServiceConnection,
+} from './configured-service.js';
 export { bindAssistantAI } from './turn-tracking.js';
 
 import type { AssistantTurnEvent } from './assistant-turn-events.js';
 import { MAX_CHAT_STREAM_CONTENT_LENGTH } from './chat-stream.js';
+import {
+  type AssistantService,
+  configuredServiceConnection,
+} from './configured-service.js';
 import type { AgentSession } from './models/AgentSession.js';
 import type { ChatMessage } from './models/ChatMessage.js';
 import type { ChatThread } from './models/ChatThread.js';
@@ -824,6 +831,11 @@ const routeConfiguredUsage = new WeakMap<
  */
 export function configuredAssistantAI(
   context: AssistantRequestContext,
+  /**
+   * The service the person chose, read once per request. Only a connection it
+   * accepts may answer then, never another service's configured key.
+   */
+  service?: () => Promise<AssistantService | undefined>,
 ): Promise<AIInterface> {
   const request = context.event.request;
   const existing = configuredClients.get(request);
@@ -833,7 +845,7 @@ export function configuredAssistantAI(
   ) {
     return existing.client;
   }
-  const client = prepareConfiguredAssistantAI(context);
+  const client = prepareConfiguredAssistantAI(context, service);
   configuredClients.set(request, {
     principal: context.principal,
     selection: context.selection,
@@ -844,13 +856,15 @@ export function configuredAssistantAI(
 
 async function prepareConfiguredAssistantAI(
   context: AssistantRequestContext,
+  service?: () => Promise<AssistantService | undefined>,
 ): Promise<AIInterface> {
-  return (await prepareAssistantApiTarget(context)).connect();
+  return (await prepareAssistantApiTarget(context, service)).connect();
 }
 
 /** Prepare one target. The host can verify its identity before creating a client. */
 export async function prepareAssistantApiTarget(
   context: AssistantRequestContext,
+  service?: () => Promise<AssistantService | undefined>,
 ) {
   if (getConfig() === null) {
     configLoad ??= loadConfig().catch((error: unknown) => {
@@ -861,11 +875,18 @@ export async function prepareAssistantApiTarget(
   }
   let base: Record<string, unknown> | undefined;
   let notConfigured: unknown;
+  let chosen = false;
+  let otherService = false;
+  const named = await service?.();
   try {
-    base = toAIClientOptions(resolveConfiguredAIProvider()) as Record<
-      string,
-      unknown
-    >;
+    const configured = configuredServiceConnection(named);
+    chosen = configured?.chosen === true;
+    otherService = !configured;
+    if (configured)
+      base = toAIClientOptions(configured.connection) as Record<
+        string,
+        unknown
+      >;
   } catch (error) {
     if (!(error instanceof AIProviderNotConfiguredError)) throw error;
     notConfigured = error;
@@ -887,6 +908,14 @@ export async function prepareAssistantApiTarget(
         transcript: false,
       }),
   );
+  // A tier bound to another service would run on that service's key.
+  if (
+    resolved.source === 'app' &&
+    (otherService || (chosen && resolved.options?.apiKey !== base?.apiKey))
+  )
+    throw new AIProviderNotConfiguredError(
+      'The configured AI is not the service that was chosen.',
+    );
   if (!resolved.options) throw notConfigured;
   const { provider, model, baseUrl, source } = resolved.resolution.target;
   return {
