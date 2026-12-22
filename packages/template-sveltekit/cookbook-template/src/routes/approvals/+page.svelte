@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { Alert } from '@happyvertical/smrt-ui/feedback';
   import { useI18n } from '@happyvertical/smrt-ui/i18n';
-  import { Button } from '@happyvertical/smrt-ui/ui';
+  import { EmptyState, PageHeader } from '@happyvertical/smrt-ui/layout';
+  import { Button, Card } from '@happyvertical/smrt-ui/ui';
   import { invalidateAll } from '$app/navigation';
   import { M } from '../../lib/i18n/cookbook.js';
   import type { PageProps } from './$types';
@@ -9,6 +11,7 @@
   const { t } = useI18n();
 
   let busy = $state('');
+  let choice = $state<'approve' | 'reject'>('approve');
   let notice = $state<{ id: string; text: string; tone: 'ok' | 'warn' } | null>(null);
 
   const risky = /(?:remove|delete|disable|destroy|purge|clear)/i;
@@ -25,7 +28,9 @@
   }
 
   async function decide(approval: PageProps['data']['approvals'][number], approve: boolean) {
+    if (busy) return;
     busy = approval.id;
+    choice = approve ? 'approve' : 'reject';
     notice = null;
     try {
       // The one decide path: the same-origin assistant route, bound to the id
@@ -64,19 +69,20 @@
 <svelte:head><title>{t(M['cookbook.approvals.title'])}</title></svelte:head>
 
 <main class="cookbook-approvals" data-testid="approvals-page">
-  <header>
-    <h1>{t(M['cookbook.approvals.title'])}</h1>
-    <p class="cookbook-approvals__intro">{t(M['cookbook.approvals.intro'])}</p>
-  </header>
+  <PageHeader title={t(M['cookbook.approvals.title'])} subtitle={t(M['cookbook.approvals.intro'])} />
 
   <p class="cookbook-approvals__status" role="status" aria-live="polite" data-testid="approvals-status">{notice && !data.approvals.some((a) => a.id === notice?.id) ? notice.text : ''}</p>
 
   {#if data.unavailable}
-    <p class="cookbook-approvals__card cookbook-approvals__card--warn" role="alert" data-testid="approvals-unavailable">
-      {t(M['cookbook.approvals.unavailable'])}
-    </p>
+    <div data-testid="approvals-unavailable">
+      <Alert variant="warning">{t(M['cookbook.approvals.unavailable'])}</Alert>
+    </div>
   {:else if data.approvals.length === 0}
-    <p class="cookbook-approvals__card cookbook-approvals__muted" data-testid="approvals-empty">{t(M['cookbook.approvals.empty'])}</p>
+    <div data-testid="approvals-empty">
+      <Card padding="none">
+        <EmptyState size="sm" title={t(M['cookbook.approvals.empty'])} description={t(M['cookbook.approvals.empty_hint'])} />
+      </Card>
+    </div>
   {:else}
     <ul class="cookbook-approvals__list" aria-label={t(M['cookbook.approvals.list_label'])}>
       {#each data.approvals as approval (approval.id)}
@@ -107,12 +113,12 @@
             {t(M['cookbook.approvals.if_rejected'])}
           </p>
           <div class="cookbook-approvals__actions">
-            <Button variant="primary" disabled={busy !== ''} onclick={() => decide(approval, true)}>{t(M['cookbook.approvals.approve'])}</Button>
-            <Button variant="secondary" disabled={busy !== ''} onclick={() => decide(approval, false)}>{t(M['cookbook.approvals.reject'])}</Button>
+            <Button variant="primary" loading={busy === approval.id && choice === 'approve'} disabled={busy !== ''} onclick={() => decide(approval, true)}>{t(M['cookbook.approvals.approve'])}</Button>
+            <Button variant="secondary" loading={busy === approval.id && choice === 'reject'} disabled={busy !== ''} onclick={() => decide(approval, false)}>{t(M['cookbook.approvals.reject'])}</Button>
             {#if busy === approval.id}<span class="cookbook-approvals__muted">{t(M['cookbook.approvals.working'])}</span>{/if}
           </div>
           {#if notice && notice.id === approval.id}
-            <p class="cookbook-approvals__note" class:cookbook-approvals__note--warn={notice.tone === 'warn'} role="alert">{notice.text}</p>
+            <Alert variant={notice.tone === 'warn' ? 'error' : 'success'}>{notice.text}</Alert>
           {/if}
         </li>
       {/each}
@@ -126,13 +132,15 @@
   @layer smrt.structure {
     .cookbook-approvals {
       display: grid;
+      align-content: start;
       gap: var(--smrt-spacing-md, 1rem);
       max-inline-size: 48rem;
       padding: var(--smrt-spacing-xl, 1.5rem);
     }
-    .cookbook-approvals h1,
+    .cookbook-approvals > :global([data-smrt-component='PageHeader']) {
+      margin-block-end: 0;
+    }
     .cookbook-approvals h2,
-    .cookbook-approvals__intro,
     .cookbook-approvals__status {
       margin: 0;
     }
@@ -169,8 +177,11 @@
       overflow-wrap: anywhere;
       font: inherit;
     }
-    .cookbook-approvals__consequence,
-    .cookbook-approvals__note {
+    .cookbook-approvals__status:empty {
+      /* Stays in the tree, so a later outcome is announced. */
+      position: absolute;
+    }
+    .cookbook-approvals__consequence {
       margin: 0;
     }
     .cookbook-approvals__actions {
@@ -178,9 +189,6 @@
       flex-wrap: wrap;
       align-items: center;
       gap: var(--smrt-spacing-sm, 0.75rem);
-    }
-    .cookbook-approvals__note {
-      padding: var(--smrt-spacing-sm, 0.75rem);
     }
     @media (max-width: 30rem) {
       .cookbook-approvals {
@@ -193,7 +201,6 @@
   }
 
   @layer smrt.theme {
-    .cookbook-approvals__intro,
     .cookbook-approvals__muted {
       color: var(--smrt-color-on-surface-variant);
     }
@@ -201,9 +208,6 @@
       border: var(--smrt-hairline);
       border-radius: var(--smrt-radius-lg);
       background: var(--smrt-color-surface-container-low);
-    }
-    .cookbook-approvals__card--warn {
-      border-color: var(--smrt-color-error);
     }
     .cookbook-approvals__args {
       border-radius: var(--smrt-radius-md);
@@ -216,13 +220,6 @@
     .cookbook-approvals h2 {
       font-size: var(--smrt-typography-title-medium-size);
       font-weight: 600;
-    }
-    .cookbook-approvals__note {
-      border: var(--smrt-hairline);
-      border-radius: var(--smrt-radius-md);
-    }
-    .cookbook-approvals__note--warn {
-      border-color: var(--smrt-color-error);
     }
   }
 </style>

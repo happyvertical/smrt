@@ -1,68 +1,122 @@
 <script lang="ts">
+import { Alert } from '@happyvertical/smrt-ui/feedback';
 import { Form, FormGroup, Input, Select } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
-import { Button } from '@happyvertical/smrt-ui/ui';
+import { PageHeader } from '@happyvertical/smrt-ui/layout';
+import { Button, Card } from '@happyvertical/smrt-ui/ui';
 import { M } from '../../../../../lib/i18n/cookbook.js';
 import type { PageProps } from './$types';
 
 const { t } = useI18n();
 let { data, form }: PageProps = $props();
+
+let busy = $state(false);
+let editing = $state(false);
+let notice = $state<HTMLElement>();
+const review = $derived(editing ? undefined : form?.review);
+const problem = $derived(
+  form?.invalidField ? t(M['cookbook.native.setup_invalid'], { field: form.invalidField })
+    : form?.message ? form.message
+      : form?.reviewAgain ? t(M['cookbook.native.setup_review_again'])
+        : form?.unavailable ? t(M['cookbook.native.setup_unavailable'])
+          : '',
+);
+
+// A form post reloads the page, so its answer has to be brought to the reader.
+$effect(() => { notice?.focus(); });
+
+/** The first submit wins; the page is replaced by its answer. */
+function submitting(event: SubmitEvent) {
+  if (busy) event.preventDefault();
+  else busy = true;
+}
 </script>
 
+<svelte:head><title>{data.view.title}</title></svelte:head>
+<svelte:window onpageshow={(event) => { if (event.persisted) busy = false; }} />
+
 <main class="setup">
-  <Button href="/operations/review">{t(M['cookbook.native.setup_back'])}</Button>
-  <h1>{data.view.title}</h1>
-  <p>{data.view.consequence}</p>
+  <PageHeader
+    title={data.view.title}
+    subtitle={data.view.consequence}
+    backHref="/operations/review"
+    backLabel={t(M['cookbook.native.setup_back'])}
+  />
   {#if form?.success}
-    <p role="status">{form.success}</p>
-    <Button href="/operations/review">{t(M['cookbook.native.done'])}</Button>
-  {:else if form?.review}
-    <dl>
-      {#each form.review.fields as field (field.name)}
-        <div><dt>{field.label}</dt><dd>{field.value}</dd></div>
-      {/each}
-    </dl>
-    <Form action="?/approve" method="POST" preventDefault={false} stagedReview={false}>
-      <Input name="revision" type="hidden" value={form.review.revision} interaction={false} />
-      <Input name="digest" type="hidden" value={form.review.digest} interaction={false} />
-      <Input name="input" type="hidden" value={form.review.input} interaction={false} />
-      <Button type="submit">{t(M['cookbook.native.setup_confirm'])}</Button>
-    </Form>
-  {:else}
-    {#if form?.invalidField}
-      <p role="alert">{t(M['cookbook.native.setup_invalid'], { field: form.invalidField })}</p>
-    {:else if form?.message}
-      <p role="alert">{form.message}</p>
-    {:else if form?.reviewAgain}
-      <p role="alert">{t(M['cookbook.native.setup_review_again'])}</p>
-    {:else if form?.unavailable}
-      <p role="alert">{t(M['cookbook.native.setup_unavailable'])}</p>
-    {/if}
-    <Form action="?/preview" method="POST" preventDefault={false} stagedReview={false}>
-      <div class="fields">
-        <Input name="operationId" type="hidden" value={form?.operationId ?? data.operationId} interaction={false} />
-        {#each data.view.fields as field (field.name)}
-          <FormGroup label={field.label} required={field.required}>
-            {#if field.kind === 'select'}
-              <Select name={field.name} required={field.required} value={form?.values?.[field.name] ?? ''}>
-                <option value="">{t(M['cookbook.native.choose_option'])}</option>
-                {#each field.options ?? [] as option (option.id)}
-                  <option value={option.id}>{option.label}</option>
-                {/each}
-              </Select>
-            {:else}
-              <Input name={field.name} type={field.kind} required={field.required} value={form?.values?.[field.name] ?? ''} maxlength={field.maxLength} />
-            {/if}
-          </FormGroup>
-        {/each}
-        <Button type="submit">{t(M['cookbook.native.setup_review'])}</Button>
+    <div bind:this={notice} tabindex="-1"><Alert variant="success">{form.success}</Alert></div>
+    <div class="actions"><Button href="/operations/review">{t(M['cookbook.native.done'])}</Button></div>
+  {:else if review}
+    <Card>
+      <div class="stack">
+        <h2>{t(M['cookbook.native.setup_check'])}</h2>
+        <dl>
+          {#each review.fields as field (field.name)}
+            <div><dt>{field.label}</dt><dd>{field.value}</dd></div>
+          {/each}
+        </dl>
+        <Form action="?/approve" method="POST" preventDefault={false} stagedReview={false} onsubmit={submitting}>
+          <Input name="revision" type="hidden" value={review.revision} interaction={false} />
+          <Input name="digest" type="hidden" value={review.digest} interaction={false} />
+          <Input name="input" type="hidden" value={review.input} interaction={false} />
+          <div class="actions">
+            <Button type="submit" loading={busy}>{t(M['cookbook.native.setup_confirm'])}</Button>
+            <Button variant="ghost" disabled={busy} onclick={() => { editing = true; }}>{t(M['cookbook.native.setup_change'])}</Button>
+          </div>
+        </Form>
       </div>
-    </Form>
+    </Card>
+  {:else}
+    {#if problem}
+      <div bind:this={notice} tabindex="-1"><Alert variant="error">{problem}</Alert></div>
+    {/if}
+    <Card>
+      <Form action="?/preview" method="POST" preventDefault={false} stagedReview={false} onsubmit={submitting}>
+        <div class="stack fields">
+          <Input name="operationId" type="hidden" value={form?.operationId ?? data.operationId} interaction={false} />
+          {#each data.view.fields as field (field.name)}
+            <FormGroup label={field.label} required={field.required}>
+              {#if field.kind === 'select'}
+                <Select name={field.name} required={field.required} value={form?.values?.[field.name] ?? ''}>
+                  <option value="">{t(M['cookbook.native.choose_option'])}</option>
+                  {#each field.options ?? [] as option (option.id)}
+                    <option value={option.id}>{option.label}</option>
+                  {/each}
+                </Select>
+              {:else}
+                <Input name={field.name} type={field.kind} required={field.required} value={form?.values?.[field.name] ?? ''} maxlength={field.maxLength} />
+              {/if}
+            </FormGroup>
+          {/each}
+          <div class="actions">
+            <Button type="submit" loading={busy}>{t(M['cookbook.native.setup_review'])}</Button>
+          </div>
+        </div>
+      </Form>
+    </Card>
   {/if}
 </main>
 
 <style>
-  .setup { display: grid; justify-items: start; gap: var(--smrt-spacing-4); margin: var(--smrt-spacing-4); }
-  .fields, dl { display: grid; gap: var(--smrt-spacing-3); max-inline-size: 32rem; }
-  dd { margin-inline-start: 0; }
+@layer smrt.reset, smrt.structure, smrt.theme;
+
+@layer smrt.structure {
+  .setup { display: grid; align-content: start; grid-template-columns: minmax(0, 1fr); gap: var(--smrt-spacing-4); max-inline-size: 40rem; padding: var(--smrt-spacing-6); }
+  .setup > :global([data-smrt-component='PageHeader']) { margin-block-end: 0; }
+  .stack { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--smrt-spacing-4); }
+  .fields { max-inline-size: 28rem; }
+  .actions { display: flex; flex-wrap: wrap; gap: var(--smrt-spacing-2); }
+  h2, dl, dd { margin: 0; }
+  dl { display: grid; gap: var(--smrt-spacing-2); }
+  dl > div { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--smrt-spacing-3); }
+  dt, dd { overflow-wrap: anywhere; }
+  @media (max-width: 30rem) {
+    .setup { padding: var(--smrt-spacing-4); }
+  }
+}
+
+@layer smrt.theme {
+  h2 { font: var(--smrt-typography-title-medium-font); }
+  dt { color: var(--smrt-color-on-surface-variant); }
+  [tabindex='-1']:focus { outline: none; }
+}
 </style>

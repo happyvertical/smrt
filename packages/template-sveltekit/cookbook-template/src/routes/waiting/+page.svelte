@@ -1,7 +1,9 @@
 <script lang="ts">
+  import { Alert } from '@happyvertical/smrt-ui/feedback';
   import { useI18n } from '@happyvertical/smrt-ui/i18n';
-  import { Button } from '@happyvertical/smrt-ui/ui';
-  import { enhance } from '$app/forms';
+  import { EmptyState, PageHeader } from '@happyvertical/smrt-ui/layout';
+  import { Button, Card } from '@happyvertical/smrt-ui/ui';
+  import { enhance, type SubmitFunction } from '$app/forms';
   import { M } from '../../lib/i18n/cookbook.js';
   import type { PageProps } from './$types';
 
@@ -32,6 +34,24 @@
   );
 
   let busy = $state('');
+  let choice = $state('');
+
+  /** One request at a time: a second press while one is being saved is ignored. */
+  const send = (id: string): SubmitFunction => ({ cancel, submitter }) => {
+    if (busy) {
+      cancel();
+      return;
+    }
+    busy = id;
+    choice = submitter?.getAttribute('formaction') ? 'dismiss' : 'answer';
+    return async ({ update }) => {
+      try {
+        await update();
+      } finally {
+        busy = '';
+      }
+    };
+  };
 
   function money(spend: NonNullable<Item['spend']>): string {
     try {
@@ -69,23 +89,19 @@
 <svelte:head><title>{t(M['cookbook.waiting.title'])}</title></svelte:head>
 
 <main class="cookbook-waiting" data-testid="waiting-page">
-  <header class="cookbook-waiting__head">
-    <h1>{t(M['cookbook.waiting.title'])}</h1>
-    <p class="cookbook-waiting__intro">{t(M['cookbook.waiting.intro'])}</p>
-  </header>
+  <PageHeader title={t(M['cookbook.waiting.title'])} subtitle={t(M['cookbook.waiting.intro'])} />
 
-  <p class="cookbook-waiting__status" role="status" aria-live="polite" data-testid="waiting-status">
-    {outcome && !data.items.some((item) => item.id === outcome.id) ? outcome.text : ''}
-  </p>
+  <p class="cookbook-waiting__status" role="status" aria-live="polite" data-testid="waiting-status">{outcome && !data.items.some((item) => item.id === outcome.id) ? outcome.text : ''}</p>
 
   {#if data.unavailable}
-    <p class="cookbook-waiting__panel cookbook-waiting__panel--warn" role="alert" data-testid="waiting-unavailable">
-      {t(M['cookbook.waiting.unavailable'])}
-    </p>
+    <div data-testid="waiting-unavailable">
+      <Alert variant="warning">{t(M['cookbook.waiting.unavailable'])}</Alert>
+    </div>
   {:else if data.items.length === 0}
-    <div class="cookbook-waiting__panel cookbook-waiting__empty" data-testid="waiting-empty">
-      <p class="cookbook-waiting__empty-title">{t(M['cookbook.waiting.empty'])}</p>
-      <p class="cookbook-waiting__muted">{t(M['cookbook.waiting.empty_hint'])}</p>
+    <div data-testid="waiting-empty">
+      <Card padding="none">
+        <EmptyState size="sm" title={t(M['cookbook.waiting.empty'])} description={t(M['cookbook.waiting.empty_hint'])} />
+      </Card>
     </div>
   {:else}
     <ul class="cookbook-waiting__list" aria-label={t(M['cookbook.waiting.list_label'])}>
@@ -133,13 +149,7 @@
             method="POST"
             action="?/answer"
             class="cookbook-waiting__answer"
-            use:enhance={() => {
-              busy = item.id;
-              return async ({ update }) => {
-                await update();
-                busy = '';
-              };
-            }}
+            use:enhance={send(item.id)}
           >
             <input type="hidden" name="id" value={item.id} />
             <input type="hidden" name="revision" value={item.revision} />
@@ -161,13 +171,13 @@
               </label>
             </fieldset>
             <div class="cookbook-waiting__actions">
-              <Button type="submit" variant="primary" disabled={busy !== ''}>{t(M['cookbook.waiting.answer'])}</Button>
-              <Button type="submit" variant="secondary" formaction="?/dismiss" disabled={busy !== ''}>{t(M['cookbook.waiting.dismiss'])}</Button>
+              <Button type="submit" variant="primary" loading={busy === item.id && choice === 'answer'} disabled={busy !== ''}>{t(M['cookbook.waiting.answer'])}</Button>
+              <Button type="submit" variant="secondary" formaction="?/dismiss" loading={busy === item.id && choice === 'dismiss'} disabled={busy !== ''}>{t(M['cookbook.waiting.dismiss'])}</Button>
               {#if busy === item.id}<span class="cookbook-waiting__muted">{t(M['cookbook.waiting.working'])}</span>{/if}
             </div>
           </form>
           {#if outcome && outcome.id === item.id}
-            <p class="cookbook-waiting__note cookbook-waiting__note--warn" role="alert">{outcome.text}</p>
+            <Alert variant={outcome.tone === 'ok' ? 'success' : 'error'}>{outcome.text}</Alert>
           {/if}
         </li>
       {/each}
@@ -194,10 +204,10 @@
                   : t(M['cookbook.waiting.your_answer'], { answer: item.answer })}
               </p>
             </div>
-            <form method="POST" action="?/reopen" use:enhance>
+            <form method="POST" action="?/reopen" use:enhance={send(item.id)}>
               <input type="hidden" name="id" value={item.id} />
               <input type="hidden" name="revision" value={item.revision} />
-              <Button type="submit" variant="secondary" size="sm">{t(M['cookbook.waiting.reopen'])}</Button>
+              <Button type="submit" variant="secondary" size="sm" loading={busy === item.id} disabled={busy !== ''}>{t(M['cookbook.waiting.reopen'])}</Button>
             </form>
           </li>
         {/each}
@@ -212,11 +222,18 @@
   @layer smrt.structure {
     .cookbook-waiting {
       display: grid;
+      align-content: start;
       gap: var(--smrt-spacing-lg, 1.25rem);
       max-inline-size: 48rem;
       padding: var(--smrt-spacing-xl, 1.5rem);
     }
-    .cookbook-waiting h1,
+    .cookbook-waiting > :global([data-smrt-component='PageHeader']) {
+      margin-block-end: 0;
+    }
+    .cookbook-waiting__status:empty {
+      /* Stays in the tree, so a later outcome is announced. */
+      position: absolute;
+    }
     .cookbook-waiting h2,
     .cookbook-waiting h3,
     .cookbook-waiting p,
@@ -310,13 +327,8 @@
       align-items: center;
       gap: var(--smrt-spacing-sm, 0.75rem);
     }
-    .cookbook-waiting__panel,
     .cookbook-waiting__note {
       padding: var(--smrt-spacing-md, 1rem);
-    }
-    .cookbook-waiting__empty {
-      display: grid;
-      gap: var(--smrt-spacing-xs, 0.25rem);
     }
     .cookbook-waiting__resolved {
       display: grid;
@@ -341,7 +353,6 @@
   }
 
   @layer smrt.theme {
-    .cookbook-waiting__intro,
     .cookbook-waiting__muted,
     .cookbook-waiting__brief,
     .cookbook-waiting__facts dt {
@@ -354,7 +365,6 @@
       background: var(--smrt-color-surface-container-high);
     }
     .cookbook-waiting__item,
-    .cookbook-waiting__panel,
     .cookbook-waiting__done {
       border: var(--smrt-hairline);
       border-radius: var(--smrt-radius-lg);
@@ -363,10 +373,6 @@
     .cookbook-waiting__note {
       border: var(--smrt-hairline);
       border-radius: var(--smrt-radius-md);
-    }
-    .cookbook-waiting__panel--warn,
-    .cookbook-waiting__note--warn {
-      border-color: var(--smrt-color-error);
     }
     .cookbook-waiting__question {
       font-size: var(--smrt-typography-title-large-size);
@@ -408,9 +414,6 @@
       border-radius: var(--smrt-radius-md);
       background: var(--smrt-color-surface);
       color: var(--smrt-color-on-surface);
-    }
-    .cookbook-waiting__empty-title {
-      font-weight: 600;
     }
     .cookbook-waiting__resolved h2 {
       font-size: var(--smrt-typography-title-medium-size);

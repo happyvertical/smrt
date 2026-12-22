@@ -31,7 +31,7 @@
             id: 'intake',
             href: '/intake',
             label: t(M['cookbook.intake.nav']),
-            icon: 'folder',
+            icon: 'fileText',
           },
           {
             id: 'attention',

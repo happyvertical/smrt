@@ -5,13 +5,24 @@
 
   let { children }: { children: Snippet } = $props();
 
-  // The published inbox describes its picker as taking "documents, images,
-  // email, or audio". Documents here are PDFs only, so inside this scope that
-  // one line says so; every other string resolves through the app's catalog.
+  // The published review is worded for a team's intake queue. Here it is one
+  // owner reading a file, so inside this scope its labels are plain; every
+  // other string resolves through the app's catalog.
   const parent = useI18n();
+  const plain: Record<string, string> = {
+    'ingestion.review': M['cookbook.intake.document'],
+    'ingestion.unresolved': M['cookbook.intake.state_unresolved'],
+    'ingestion.failed': M['cookbook.intake.state_failed'],
+    'ingestion.resolved': M['cookbook.intake.state_closed'],
+    'ingestion.evidence': M['cookbook.intake.original'],
+    'ingestion.extracted': M['cookbook.intake.text'],
+    'ingestion.resolveNoAction': M['cookbook.intake.close'],
+    'ingestion.resolveReason': M['cookbook.intake.close_note'],
+  };
   const scoped = new I18nStore(undefined, parent);
+  // There are never saved reviews here, so that line has nothing to say.
   scoped.t = (key, vars) =>
-    parent.t(key === 'ingestion.filesHelp' ? M['cookbook.intake.pick_help'] : key, vars);
+    key === 'ingestion.noReviews' ? '' : parent.t(plain[key] ?? key, vars);
   setI18nContext(scoped);
 </script>
 

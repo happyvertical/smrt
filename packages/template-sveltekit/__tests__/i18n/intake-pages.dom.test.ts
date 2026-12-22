@@ -91,7 +91,9 @@ it('inbox: states the privacy promise, the limits, and PDF-only, with no stray h
   expect(text('[data-testid="intake-limits"]')).toContain('8 MB');
   expect(text('[data-testid="intake-limits"]')).toContain('Scanned documents are not supported yet');
   expect(target.textContent).toContain('Choose a PDF file from this computer.');
-  expect(target.textContent).not.toContain('images, email, or audio');
+  expect([...target.querySelectorAll('h1')].map((title) => title.textContent)).toEqual(['Documents']);
+  // Nothing from the team intake queue: no assignee, state filter or refresh.
+  expect(target.textContent).not.toMatch(/intake|assign|all states|refresh/i);
   expect(target.querySelector<HTMLInputElement>('input[type="file"]')?.accept).toBe(
     'application/pdf,.pdf',
   );
@@ -121,21 +123,79 @@ it('inbox: a failed read of another kind says it could not be read, and a partia
   );
 });
 
+const choose = (...files: File[]) => {
+  const input = target.querySelector<HTMLInputElement>('input[type="file"]')!;
+  Object.defineProperty(input, 'files', { value: files, configurable: true });
+  input.dispatchEvent(new Event('change', { bubbles: true }));
+};
+const posts = () => calls.filter((call) => call.init?.method === 'POST');
+
 it('inbox: a file that is not a PDF is refused here, before anything is sent', async () => {
   answer({ 'GET /api/intake/items': list });
   await render('inbox');
-  const input = target.querySelector<HTMLInputElement>('input[type="file"]')!;
-  const file = new File(['x'], 'photo.png', { type: 'image/png' });
-  Object.defineProperty(input, 'files', { value: [file], configurable: true });
-  input.dispatchEvent(new Event('change', { bubbles: true }));
+  choose(new File(['x'], 'photo.png', { type: 'image/png' }));
   await settle();
-  const upload = [...target.querySelectorAll('button')].find(
-    (button) => button.textContent?.trim() === 'Upload',
-  )!;
-  upload.click();
+  expect(text('[data-testid="upload-refused"] [role="alert"]').trim()).toBe('Choose a PDF file.');
+  expect(posts()).toEqual([]);
+  expect(target.querySelectorAll('li[data-item-id]')).toHaveLength(3);
+});
+
+it('inbox: a chosen PDF is sent once, with the control busy until it is kept', async () => {
+  answer({ 'GET /api/intake/items': list });
+  await render('inbox');
+  let keep!: (response: Response) => void;
+  const fetch = vi.fn(() => new Promise<Response>((resolve) => (keep = resolve)));
+  vi.stubGlobal('fetch', fetch);
+  const file = new File(['%PDF'], 'bill.pdf', { type: 'application/pdf' });
+  choose(file);
+  await tick();
+  choose(file);
+  await tick();
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(target.textContent).toContain('Adding your document');
+  const add = [...target.querySelectorAll('button')].find((b) => b.textContent?.includes('Add document'))!;
+  expect(add.disabled).toBe(true);
+  keep(Response.json({ id: 'kept' }, { status: 202 }));
   await settle();
-  expect(text('[data-testid="upload-refused"]')).toBe('Choose a PDF file.');
-  expect(calls.some((call) => call.init?.method === 'POST')).toBe(false);
+  expect(add.disabled).toBe(false);
+  expect(target.querySelector('[role="alert"]')).toBeNull();
+});
+
+it('inbox: a failed upload says so and keeps the list', async () => {
+  answer({ 'GET /api/intake/items': list });
+  await render('inbox');
+  choose(new File(['%PDF'], 'bill.pdf', { type: 'application/pdf' }));
+  await settle();
+  expect(posts()).toHaveLength(1);
+  expect(text('[data-testid="upload-refused"]')).toContain('may not have been added');
+  expect(target.querySelectorAll('li[data-item-id]')).toHaveLength(3);
+});
+
+it('inbox: the labelled search narrows the list by file name', async () => {
+  answer({ 'GET /api/intake/items': list });
+  await render('inbox');
+  const search = target.querySelector<HTMLInputElement>('input[type="search"]')!;
+  expect(target.querySelector(`label[for="${search.id}"]`)?.textContent).toContain('Search by file name');
+  const type = async (value: string) => {
+    search.value = value;
+    search.dispatchEvent(new Event('input', { bubbles: true }));
+    await tick();
+    return [...target.querySelectorAll('li[data-item-id]')].map((row) => row.getAttribute('data-item-id'));
+  };
+  expect(await type('SCAN')).toEqual(['b']);
+  expect(await type('nothing')).toEqual([]);
+  expect(target.textContent).toContain('No document has “nothing” in its name.');
+});
+
+it('inbox: an empty list invites, and a failed one can be read again', async () => {
+  answer({});
+  await render('inbox');
+  expect(text('[role="alert"]')).toContain('could not be loaded');
+  answer({ 'GET /api/intake/items': () => ({ items: [] }) });
+  [...target.querySelectorAll('button')].find((b) => b.textContent?.includes('Try again'))!.click();
+  await settle();
+  expect(target.querySelector('[role="alert"]')).toBeNull();
+  expect(target.textContent).toContain('No documents yet');
 });
 
 it('inbox: speaks Spanish, and the Spanish differs from the English', async () => {
@@ -167,7 +227,9 @@ it('item: names why it needs the owner, and offers only the close-without-action
   expect(text('[data-testid="intake-privacy"]')).toContain('stays on this computer');
   expect(target.querySelector('a[href="/intake"]')).not.toBeNull();
   const buttons = [...target.querySelectorAll('button')].map((b) => b.textContent?.trim());
-  expect(buttons).toContain('Handled, no action');
+  expect(buttons).toContain('Close this document');
+  expect(text('h1')).toBe('Document');
+  expect(target.textContent).not.toMatch(/intake|no saved reviews/i);
   expect(buttons).not.toContain('Start action');
   expect(target.querySelector('.smrt-review-view__start')).toBeNull();
 });
@@ -182,7 +244,7 @@ it('item: closing sends the shown etag and the owner’s words, and nothing else
   input.value = 'Filed on paper';
   input.dispatchEvent(new Event('input', { bubbles: true }));
   await tick();
-  [...target.querySelectorAll('fieldset button')].find((b) => b.textContent?.includes('Handled'))!.click();
+  [...target.querySelectorAll('fieldset button')].find((b) => b.textContent?.includes('Close'))!.click();
   await settle();
   const post = calls.find((call) => call.init?.method === 'POST')!;
   expect(post.url).toBe(`/api/intake/items/${ID}/resolve`);

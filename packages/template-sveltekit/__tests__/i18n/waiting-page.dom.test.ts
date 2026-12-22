@@ -4,7 +4,14 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { messageCatalog } from '../../src/i18n/catalog.js';
 import Harness from './WaitingPageHarness.svelte';
 
-vi.mock('$app/forms', () => ({ enhance: () => ({ destroy() {} }) }));
+type Submit = (input: { cancel: () => void; submitter: Element | null }) => unknown;
+const enhanced = new Map<HTMLFormElement, Submit>();
+vi.mock('$app/forms', () => ({
+  enhance: (form: HTMLFormElement, submit: Submit) => {
+    enhanced.set(form, submit);
+    return { destroy() {} };
+  },
+}));
 
 const messages = (locale: string) =>
   Object.fromEntries(
@@ -60,7 +67,7 @@ const item = (over: Record<string, unknown> = {}) => ({
 
 it('says so naturally when nothing is waiting', async () => {
   await render({ items: [], resolved: [], unavailable: false });
-  expect(text('[data-testid="waiting-empty"]')).toContain('Nothing is waiting on you.');
+  expect(text('[data-testid="waiting-empty"]')).toContain('No questions waiting on you');
   expect(target.querySelector('[data-testid="waiting-item"]')).toBeNull();
   expect(target.querySelector('[data-testid="waiting-unavailable"]')).toBeNull();
 });
@@ -128,8 +135,8 @@ it('labels the task as the requester’s own in Spanish too', async () => {
 
 it('renders in Spanish', async () => {
   await render({ items: [], resolved: [], unavailable: false }, undefined, 'es');
-  expect(text('h1')).toBe('Esperan tu respuesta');
-  expect(text('[data-testid="waiting-empty"]')).toContain('Nada espera tu respuesta.');
+  expect(text('h1')).toBe('Preguntas que esperan tu respuesta');
+  expect(text('[data-testid="waiting-empty"]')).toContain('Ninguna pregunta espera tu respuesta');
 });
 
 it('says how many are waiting when the page cannot show them all', async () => {
@@ -149,4 +156,21 @@ it('labels an item raised before per-conversation roots as an earlier conversati
   await render({ items: [item({ raisedBy: { kind: 'earlier', name: '', task: '' } })], resolved: [], unavailable: false });
   expect(text('[data-question-id="q1"]')).toContain('Raised in an earlier conversation');
   expect(text('[data-question-id="q1"]')).not.toContain('Raised by the assistant');
+});
+
+it('ignores a second press while the first answer is being saved, then frees the buttons', async () => {
+  await render({ items: [item()], resolved: [], unavailable: false });
+  const form = target.querySelector('form')!;
+  const [answer, dismiss] = [...form.querySelectorAll('button')];
+  const cancel = vi.fn();
+  const finish = enhanced.get(form)!({ cancel, submitter: answer }) as (result: { update: () => Promise<void> }) => Promise<void>;
+  await tick();
+  expect(answer.getAttribute('aria-busy')).toBe('true');
+  expect(dismiss.disabled).toBe(true);
+  expect(cancel).not.toHaveBeenCalled();
+  enhanced.get(form)!({ cancel, submitter: dismiss });
+  expect(cancel).toHaveBeenCalledTimes(1);
+  await finish({ update: async () => {} });
+  await tick();
+  expect(answer.disabled).toBe(false);
 });

@@ -104,6 +104,59 @@ export const spanishMessages = {
     'Tu propia aplicación para el trabajo y las personas que te importan.',
   'cookbook.settings.template':
     'Volver a revisar la configuración de la aplicación',
+  'cookbook.settings.title': 'Configuración',
+  'cookbook.settings.subtitle':
+    'Configura tu aplicación y elige la IA que te ayuda.',
+  'cookbook.settings.app': 'Aplicación',
+  'cookbook.settings.app_line':
+    'Lo que puede hacer tu aplicación y cómo está configurada.',
+  'cookbook.settings.operations_help': 'Registra ventas, compras y entregas.',
+  'cookbook.settings.workbook_help':
+    'Añade listas y registros desde un archivo de Excel.',
+  'cookbook.settings.template_help':
+    'Repasa los pasos de configuración. Tus registros se conservan.',
+  'cookbook.settings.prebuilt_help':
+    'Listas y funciones ya preparadas que tu aplicación puede usar.',
+  'cookbook.settings.saving': 'Guardando…',
+  'cookbook.settings.ai': 'Inteligencia artificial',
+  'cookbook.settings.ai_line':
+    'Elige la IA que responde a tus preguntas, o no uses ninguna.',
+  'cookbook.settings.language': 'Idioma',
+  'cookbook.settings.language_line':
+    'El idioma en que se muestra esta aplicación.',
+  'cookbook.settings.approvals_line':
+    'Cambios que el asistente quiere hacer y que antes necesitan tu visto bueno.',
+  'cookbook.settings.ai_subtitle':
+    'Consulta qué IA está en uso y cambia cómo funciona.',
+  'cookbook.settings.ai_now': 'En uso ahora',
+  'cookbook.settings.ai_checking': 'Comprobando qué IA está en uso…',
+  'cookbook.settings.ai_unknown':
+    'No se pudo comprobar qué IA está en uso. No se cambió nada.',
+  'cookbook.settings.ai_none': 'No hay ninguna IA en uso',
+  'cookbook.settings.ai_none_line':
+    'El asistente está apagado hasta que elijas una.',
+  'cookbook.settings.ai_ready': 'Lista',
+  'cookbook.settings.ai_not_ready': 'No responde',
+  'cookbook.settings.ai_not_ready_line':
+    'Esta es la IA que elegiste, pero ahora mismo no puede responder.',
+  'cookbook.settings.ai_server': 'Un servidor de modelos que configuraste',
+  'cookbook.settings.ai_model': 'Modelo: {model}',
+  'cookbook.settings.ai_online':
+    'Un servicio en línea. Lo que preguntas, y los datos de la aplicación necesarios para responder, salen de este equipo.',
+  'cookbook.settings.ai_more': 'Más ajustes de IA',
+  'cookbook.settings.ai_unselected':
+    'No hay nada seleccionado en «Cómo conectar» porque la IA en uso no se configuró ahí. Déjalo vacío salvo que quieras configurar otra.',
+  'cookbook.settings.ai_choose_first':
+    'Elige primero cómo conectar. No se guardó nada.',
+  'cookbook.settings.ai_connect': 'Cómo conectar',
+  'cookbook.settings.ai_own_key': 'Un servicio en línea, con tu propia clave',
+  'cookbook.settings.ai_local_server': 'Un servidor de modelos en este equipo',
+  'cookbook.settings.ai_service': 'Servicio',
+  'cookbook.settings.ai_quality': 'Calidad de las respuestas',
+  'cookbook.settings.ai_quality_cheap': 'Rápida y sencilla',
+  'cookbook.settings.ai_quality_good': 'Equilibrada',
+  'cookbook.settings.ai_quality_great': 'Más completa',
+  'cookbook.settings.ai_quality_best': 'La más completa',
   'cookbook.onboarding.return': 'Volver a la configuración',
   'template_sveltekit.materialized_report_drilldown.selected_measure_with_colon':
     'Medida seleccionada:',
@@ -116,18 +169,20 @@ export const spanishMessages = {
   'cookbook.attention.nav_count': '{count} esperan tu respuesta',
   'cookbook.attention.title': 'Necesita tu atención',
   'cookbook.attention.summary':
-    'Todo lo que espera una decisión tuya, en un solo lugar.',
-  'cookbook.attention.empty': 'Nada necesita tu atención ahora.',
+    'Un resumen de todo lo que espera tu respuesta. Abre un elemento para ocuparte de él.',
+  'cookbook.attention.empty': 'Estás al día',
+  'cookbook.attention.empty_hint':
+    'Las preguntas, aprobaciones, documentos e importaciones de libros aparecen aquí cuando te necesitan.',
   'cookbook.attention.unavailable':
     'No se pudieron cargar algunos elementos, así que esta lista puede estar incompleta. Inténtalo de nuevo en un momento.',
   'cookbook.attention.list_label': 'Esperan tu respuesta',
   'cookbook.waiting.nav': 'Esperan tu respuesta',
-  'cookbook.waiting.title': 'Esperan tu respuesta',
+  'cookbook.waiting.title': 'Preguntas que esperan tu respuesta',
   'cookbook.waiting.intro':
-    'Decisiones que el asistente necesita de ti. Él recomienda; tú decides.',
-  'cookbook.waiting.empty': 'Nada espera tu respuesta.',
+    'Preguntas que el asistente necesita que respondas. Él recomienda; tú decides.',
+  'cookbook.waiting.empty': 'Ninguna pregunta espera tu respuesta',
   'cookbook.waiting.empty_hint':
-    'Cuando el asistente necesite una decisión tuya, aparecerá aquí con su recomendación.',
+    'Cuando el asistente necesite tu respuesta, la pregunta aparecerá aquí con su recomendación.',
   'cookbook.waiting.unavailable':
     'No se pudieron cargar tus decisiones, así que esta lista puede estar incompleta. Inténtalo de nuevo en un momento.',
   'cookbook.waiting.list_label': 'Decisiones que esperan tu respuesta',
@@ -199,11 +254,40 @@ export const spanishMessages = {
   'cookbook.intake.back': 'Todos los documentos',
   'cookbook.intake.document': 'Documento',
   'cookbook.intake.pick_help': 'Elige un archivo PDF de este equipo.',
-  'cookbook.approvals.title': 'Aprobaciones',
+  'cookbook.intake.add': 'Añadir documento',
+  'cookbook.intake.drop_help': 'O suéltalo aquí.',
+  'cookbook.intake.adding': 'Añadiendo tu documento…',
+  'cookbook.intake.add_failed':
+    'Es posible que tu documento no se haya añadido. Revisa la lista de abajo y vuelve a intentarlo.',
+  'cookbook.intake.search': 'Buscar por nombre de archivo',
+  'cookbook.intake.search_none':
+    'Ningún documento tiene «{query}» en su nombre.',
+  'cookbook.intake.search_partial':
+    'Solo se busca en los documentos mostrados hasta ahora. Muestra más para buscar en los anteriores.',
+  'cookbook.intake.list': 'Tus documentos',
+  'cookbook.intake.loading': 'Cargando tus documentos…',
+  'cookbook.intake.load_failed': 'No se pudieron cargar tus documentos.',
+  'cookbook.intake.retry': 'Volver a intentarlo',
+  'cookbook.intake.empty': 'Aún no hay documentos',
+  'cookbook.intake.empty_help':
+    'Añade un PDF, como una factura o una carta, y su texto aparecerá aquí.',
+  'cookbook.intake.more': 'Mostrar más',
+  'cookbook.intake.open': 'Abrir',
+  'cookbook.intake.unnamed': 'Documento {id}',
+  'cookbook.intake.state_unresolved': 'Listo para leer',
+  'cookbook.intake.state_failed': 'Requiere atención',
+  'cookbook.intake.state_closed': 'Cerrado',
+  'cookbook.intake.close': 'Cerrar este documento',
+  'cookbook.intake.close_note': 'Nota (opcional)',
+  'cookbook.intake.original': 'Tu archivo',
+  'cookbook.intake.text': 'Texto de este documento',
+  'cookbook.approvals.title': 'Acciones por aprobar',
   'cookbook.approvals.intro':
-    'Acciones que necesitan tu visto bueno antes de ejecutarse. No pasa nada hasta que decidas.',
+    'Cambios que el asistente o una herramienta conectada quiere hacer. Nada de esto ocurre hasta que lo apruebes.',
   'cookbook.approvals.list_label': 'Esperan tu aprobación',
-  'cookbook.approvals.empty': 'No hay aprobaciones pendientes.',
+  'cookbook.approvals.empty': 'Nada por aprobar',
+  'cookbook.approvals.empty_hint':
+    'Cuando el asistente o una herramienta conectada pida un cambio que necesite tu visto bueno, esperará aquí.',
   'cookbook.approvals.unavailable':
     'No se pudieron cargar las aprobaciones. Inténtalo de nuevo en un momento.',
   'cookbook.approvals.asked_by': 'Solicitado por',

@@ -116,6 +116,8 @@ function written(id: string, cell: ListCell | undefined) {
 
 <style>
   .protected-view { display: grid; align-content: start; gap: var(--smrt-spacing-4); padding: var(--smrt-spacing-6); min-inline-size: 0; }
+  /* The page title already says it; the table keeps it for screen readers. */
+  .protected-view :global(caption) { position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .record-link { color: inherit; font-weight: 600; text-underline-offset: 0.2em; }
   @media (max-width: 40rem) { .protected-view { padding: var(--smrt-spacing-4); } }
 </style>

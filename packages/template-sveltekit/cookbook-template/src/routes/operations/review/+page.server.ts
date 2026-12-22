@@ -96,13 +96,29 @@ function recoverDraft(scoped: ScopedDraft | null, expectedRevision: number, expe
   });
 }
 
+/**
+ * Units the person already approved while importing a workbook, offered as a
+ * starting point the first time. They are saved only through the same review.
+ */
+async function importedUnits(event: Parameters<PageServerLoad>[0]): Promise<Record<string, string>> {
+  const workbook = host.workbookImport;
+  if (!workbook) return {};
+  const { entries } = await workbook.list({ event }).catch(() => ({ entries: [] }));
+  const latest = entries.find(({ receipt }) => receipt);
+  const saved = latest && await workbook.load({ event, proposalId: latest.proposalId }).catch(() => null);
+  if (!saved?.receipt) return {};
+  const units = new Map([...saved.preview.sales, ...saved.preview.opening].map(({ productKey, unit }) => [productKey, unit]));
+  return Object.fromEntries(saved.receipt.products.flatMap(({ key, skuId }) => units.get(key)?.trim() ? [[skuId, units.get(key)!]] : []));
+}
+
 async function status(fetch: typeof globalThis.fetch): Promise<ApprovalStatus> {
   const response = await fetch(endpoint);
   if (!response.ok) error(response.status);
   return response.json();
 }
 
-export const load: PageServerLoad = async ({ fetch, locals, parent, url }) => {
+export const load: PageServerLoad = async (event) => {
+  const { fetch, locals, parent, url } = event;
   const surface = host.recipeSurfaces;
   if (!surface) error(404);
   const current = await status(fetch);
@@ -110,7 +126,10 @@ export const load: PageServerLoad = async ({ fetch, locals, parent, url }) => {
   const recipes = cookbookApp?.cookbook.recipes ?? [];
   const locationPage = nativePage(url, 'location');
   const productPage = nativePage(url, 'products');
-  const draft = savedDraft(current);
+  const saved = savedDraft(current);
+  const draft = saved && !saved.locationId && !Object.keys(saved.skuUnits).length
+    ? { ...saved, skuUnits: await importedUnits(event) }
+    : saved;
   const [locationRead, productRead, visibleDraft] = await Promise.all([
     surface.modelPage(scopeModels.location, locals, locationPage.page, locationPage.search),
     surface.modelPage(scopeModels.product, locals, productPage.page, productPage.search),
@@ -119,7 +138,7 @@ export const load: PageServerLoad = async ({ fetch, locals, parent, url }) => {
   return {
     setupOperationId: randomUUID(), active: !!current.active, approvalId: current.savedApprovalId, revision: current.revision,
     draft: visibleDraft?.draft ?? null, selectedLocation: visibleDraft?.location,
-    omittedProducts: visibleDraft?.omittedProducts ?? 0, omittedLocation: visibleDraft?.omittedLocation ?? false,
+    omittedProducts: draft === saved ? visibleDraft?.omittedProducts ?? 0 : 0, omittedLocation: visibleDraft?.omittedLocation ?? false,
     locations: labels(locationRead.rows), products: labels(productRead.rows),
     locationPage: { ...locationPage, more: locationRead.more, searchable: locationRead.searchable },
     productPage: { ...productPage, more: productRead.more, searchable: productRead.searchable },

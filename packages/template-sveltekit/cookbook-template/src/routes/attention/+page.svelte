@@ -4,7 +4,10 @@
     AttentionItemCard,
     AttentionQueue,
   } from '@happyvertical/smrt-attention/svelte';
+  import { Alert } from '@happyvertical/smrt-ui/feedback';
   import { useI18n } from '@happyvertical/smrt-ui/i18n';
+  import { EmptyState, PageHeader } from '@happyvertical/smrt-ui/layout';
+  import { Card } from '@happyvertical/smrt-ui/ui';
   import { M } from '../../lib/i18n/cookbook.js';
   import type { PageProps } from './$types';
 
@@ -15,20 +18,18 @@
 <svelte:head><title>{t(M['cookbook.attention.title'])}</title></svelte:head>
 
 <main class="cookbook-attention" data-testid="attention-page">
-  <header class="cookbook-attention__head">
-    <h1>
-      {t(M['cookbook.attention.title'])}
+  <PageHeader title={t(M['cookbook.attention.title'])} subtitle={t(M['cookbook.attention.summary'])}>
+    {#snippet actions()}
       {#if data.items.length > 0}
         <span class="cookbook-attention__count"><AttentionCount count={data.items.length} /></span>
       {/if}
-    </h1>
-    <p class="cookbook-attention__summary">{t(M['cookbook.attention.summary'])}</p>
-  </header>
+    {/snippet}
+  </PageHeader>
 
   {#if data.unavailable.length > 0}
-    <p class="cookbook-attention__alert" role="alert" data-testid="attention-unavailable">
-      {t(M['cookbook.attention.unavailable'])}
-    </p>
+    <div data-testid="attention-unavailable">
+      <Alert variant="warning">{t(M['cookbook.attention.unavailable'])}</Alert>
+    </div>
   {/if}
 
   {#if data.items.length > 0 || data.unavailable.length === 0}
@@ -53,7 +54,11 @@
         </div>
       {/snippet}
       {#snippet empty()}
-        <p class="cookbook-attention__empty" data-testid="attention-empty">{t(M['cookbook.attention.empty'])}</p>
+        <div data-testid="attention-empty">
+          <Card padding="none">
+            <EmptyState size="sm" title={t(M['cookbook.attention.empty'])} description={t(M['cookbook.attention.empty_hint'])} />
+          </Card>
+        </div>
       {/snippet}
     </AttentionQueue>
   {/if}
@@ -65,13 +70,15 @@
   @layer smrt.structure {
     .cookbook-attention {
       display: grid;
+      align-content: start;
       gap: var(--smrt-spacing-md, 1rem);
       max-inline-size: 48rem;
       padding: var(--smrt-spacing-xl, 1.5rem);
     }
-    .cookbook-attention__head h1,
-    .cookbook-attention__kind,
-    .cookbook-attention__summary {
+    .cookbook-attention > :global([data-smrt-component='PageHeader']) {
+      margin-block-end: 0;
+    }
+    .cookbook-attention__kind {
       margin: 0;
     }
     .cookbook-attention__count {
@@ -93,16 +100,15 @@
     .cookbook-attention__card {
       padding: var(--smrt-spacing-md, 1rem);
     }
-    .cookbook-attention__alert,
-    .cookbook-attention__empty {
-      margin: 0;
-      padding: var(--smrt-spacing-md, 1rem);
+    @media (max-width: 30rem) {
+      .cookbook-attention {
+        padding: var(--smrt-spacing-md, 1rem);
+      }
     }
   }
 
   @layer smrt.theme {
-    .cookbook-attention__kind,
-    .cookbook-attention__summary {
+    .cookbook-attention__kind {
       color: var(--smrt-color-on-surface-variant);
     }
     .cookbook-attention__count {
@@ -112,18 +118,10 @@
       font-size: var(--smrt-typography-body-medium-size);
       vertical-align: middle;
     }
-    .cookbook-attention__card,
-    .cookbook-attention__alert,
-    .cookbook-attention__empty {
+    .cookbook-attention__card {
       border: var(--smrt-hairline);
       border-radius: var(--smrt-radius-lg);
       background: var(--smrt-color-surface-container-low);
-    }
-    .cookbook-attention__alert {
-      border-color: var(--smrt-color-error);
-    }
-    .cookbook-attention__empty {
-      color: var(--smrt-color-on-surface-variant);
     }
     .cookbook-attention :global([data-smrt-component='AttentionItemCard'] h3) {
       font-size: var(--smrt-typography-title-medium-size);

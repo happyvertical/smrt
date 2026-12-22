@@ -101,6 +101,58 @@ export const M = defineMessages({
   'cookbook.onboarding.description':
     'Your own app for the work and people that matter to you.',
   'cookbook.settings.template': 'Review app setup again',
+  'cookbook.settings.title': 'Settings',
+  'cookbook.settings.subtitle':
+    'Set up your app and choose the AI that helps you.',
+  'cookbook.settings.app': 'App',
+  'cookbook.settings.app_line': 'What your app can do and how it is set up.',
+  'cookbook.settings.operations_help':
+    'Record sales, purchases and deliveries.',
+  'cookbook.settings.workbook_help':
+    'Add lists and records from an Excel file.',
+  'cookbook.settings.template_help':
+    'Go through the setup steps again. Your records are kept.',
+  'cookbook.settings.prebuilt_help':
+    'Ready-made lists and features your app can use.',
+  'cookbook.settings.saving': 'Saving…',
+  'cookbook.settings.ai': 'Artificial intelligence',
+  'cookbook.settings.ai_line':
+    'Choose the AI that answers your questions, or use none.',
+  'cookbook.settings.language': 'Language',
+  'cookbook.settings.language_line': 'The language this app is shown in.',
+  'cookbook.settings.approvals_line':
+    'Changes the assistant wants to make that need your OK first.',
+  'cookbook.settings.ai_subtitle':
+    'See which AI is in use and change how it works.',
+  'cookbook.settings.ai_now': 'In use now',
+  'cookbook.settings.ai_checking': 'Checking which AI is in use…',
+  'cookbook.settings.ai_unknown':
+    'Could not check which AI is in use. Nothing was changed.',
+  'cookbook.settings.ai_none': 'No AI is in use',
+  'cookbook.settings.ai_none_line':
+    'The assistant is off until you choose one.',
+  'cookbook.settings.ai_ready': 'Ready',
+  'cookbook.settings.ai_not_ready': 'Not answering',
+  'cookbook.settings.ai_not_ready_line':
+    'This is the AI you chose, but it cannot answer right now.',
+  'cookbook.settings.ai_server': 'A model server you set up',
+  'cookbook.settings.ai_model': 'Model: {model}',
+  'cookbook.settings.ai_online':
+    'An online service. What you ask, and the app data needed to answer, leaves this computer.',
+  'cookbook.settings.ai_more': 'More AI settings',
+  'cookbook.settings.ai_unselected':
+    'Nothing is selected under “How to connect” because the AI in use was not set up there. Leave it empty unless you want to set up another one.',
+  'cookbook.settings.ai_choose_first':
+    'Choose how to connect first. Nothing was saved.',
+  'cookbook.settings.ai_connect': 'How to connect',
+  'cookbook.settings.ai_own_key': 'An online service, with your own key',
+  'cookbook.settings.ai_local_server': 'A model server on this computer',
+  'cookbook.settings.ai_service': 'Service',
+  'cookbook.settings.ai_quality': 'Answer quality',
+  'cookbook.settings.ai_quality_cheap': 'Quick and simple',
+  'cookbook.settings.ai_quality_good': 'Balanced',
+  'cookbook.settings.ai_quality_great': 'More thorough',
+  'cookbook.settings.ai_quality_best': 'Most thorough',
   'cookbook.onboarding.return': 'Back to setup',
   'template_sveltekit.materialized_report_drilldown.selected_measure_with_colon':
     'Selected measure:',
@@ -112,18 +164,20 @@ export const M = defineMessages({
   'cookbook.attention.nav_count': '{count} waiting for you',
   'cookbook.attention.title': 'Needs your attention',
   'cookbook.attention.summary':
-    'Everything that is waiting for a decision from you, in one place.',
-  'cookbook.attention.empty': 'Nothing needs you right now.',
+    'An overview of everything waiting for you. Open an item to deal with it.',
+  'cookbook.attention.empty': 'You’re all caught up',
+  'cookbook.attention.empty_hint':
+    'Questions, approvals, documents and workbook imports show up here when they need you.',
   'cookbook.attention.unavailable':
     'Some items could not be loaded, so this list may be incomplete. Try again in a moment.',
   'cookbook.attention.list_label': 'Waiting for you',
   'cookbook.waiting.nav': 'Waiting on you',
-  'cookbook.waiting.title': 'Waiting on you',
+  'cookbook.waiting.title': 'Questions waiting on you',
   'cookbook.waiting.intro':
-    'Decisions the assistant needs from you. It recommends; you decide.',
-  'cookbook.waiting.empty': 'Nothing is waiting on you.',
+    'Questions the assistant needs you to answer. It recommends; you decide.',
+  'cookbook.waiting.empty': 'No questions waiting on you',
   'cookbook.waiting.empty_hint':
-    'When the assistant needs a decision from you, it appears here with its recommendation.',
+    'When the assistant needs an answer from you, the question appears here with its recommendation.',
   'cookbook.waiting.unavailable':
     'Your decisions could not be loaded, so this list may be incomplete. Try again in a moment.',
   'cookbook.waiting.list_label': 'Decisions waiting on you',
@@ -191,11 +245,39 @@ export const M = defineMessages({
   'cookbook.intake.back': 'All documents',
   'cookbook.intake.document': 'Document',
   'cookbook.intake.pick_help': 'Choose a PDF file from this computer.',
-  'cookbook.approvals.title': 'Approvals',
+  'cookbook.intake.add': 'Add document',
+  'cookbook.intake.drop_help': 'Or drop it here.',
+  'cookbook.intake.adding': 'Adding your document…',
+  'cookbook.intake.add_failed':
+    'Your document may not have been added. Check the list below, then try again.',
+  'cookbook.intake.search': 'Search by file name',
+  'cookbook.intake.search_none': 'No document has “{query}” in its name.',
+  'cookbook.intake.search_partial':
+    'Only the documents shown so far are searched. Show more to search older ones.',
+  'cookbook.intake.list': 'Your documents',
+  'cookbook.intake.loading': 'Loading your documents…',
+  'cookbook.intake.load_failed': 'Your documents could not be loaded.',
+  'cookbook.intake.retry': 'Try again',
+  'cookbook.intake.empty': 'No documents yet',
+  'cookbook.intake.empty_help':
+    'Add a PDF, such as a bill or a letter, and its text appears here.',
+  'cookbook.intake.more': 'Show more',
+  'cookbook.intake.open': 'Open',
+  'cookbook.intake.unnamed': 'Document {id}',
+  'cookbook.intake.state_unresolved': 'Ready to read',
+  'cookbook.intake.state_failed': 'Needs attention',
+  'cookbook.intake.state_closed': 'Closed',
+  'cookbook.intake.close': 'Close this document',
+  'cookbook.intake.close_note': 'Note (optional)',
+  'cookbook.intake.original': 'Your file',
+  'cookbook.intake.text': 'Text in this document',
+  'cookbook.approvals.title': 'Actions to approve',
   'cookbook.approvals.intro':
-    'Actions that need your OK before they run. Nothing happens until you decide.',
+    'Changes the assistant or a connected tool wants to make. Nothing here happens until you approve it.',
   'cookbook.approvals.list_label': 'Waiting for your approval',
-  'cookbook.approvals.empty': 'No approvals are waiting.',
+  'cookbook.approvals.empty': 'Nothing to approve',
+  'cookbook.approvals.empty_hint':
+    'When the assistant or a connected tool asks to make a change that needs your OK, it waits here.',
   'cookbook.approvals.unavailable':
     'Approvals could not be loaded. Try again in a moment.',
   'cookbook.approvals.asked_by': 'Asked by',

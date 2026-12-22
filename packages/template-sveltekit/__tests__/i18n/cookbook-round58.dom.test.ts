@@ -86,8 +86,10 @@ it('keeps one real prebuilt settings toggle failure reactive in EN, ES and EN', 
   const { target, store } = await render('prebuilt');
   const input = target.querySelector<HTMLInputElement>('input[type="checkbox"]')!;
   input.click();
-  const alert = () => target.querySelector('[role="alert"]')?.textContent;
+  const alert = () => target.querySelector('[role="alert"]')?.textContent?.trim();
   await vi.waitFor(() => expect(alert()).toBe(snapshot('en').messages[prebuiltKey]));
+  // Nothing was saved, so the switch goes back.
+  await vi.waitFor(() => expect(input.checked).toBe(false));
   expect(fetch).toHaveBeenCalledExactlyOnceWith('/api/cookbook/prebuilt', {
     method: 'POST',
     headers: { 'content-type': 'application/json' },

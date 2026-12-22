@@ -48,8 +48,8 @@ const item = (id: string, title: string, kind: 'approval' | 'change', href: stri
 
 it('attention: says so naturally when nothing needs the owner', async () => {
   await render('attention', { items: [], unavailable: [] });
-  expect(target.querySelector('[data-testid="attention-empty"]')?.textContent).toBe(
-    'Nothing needs you right now.',
+  expect(target.querySelector('[data-testid="attention-empty"]')?.textContent).toContain(
+    'You’re all caught up',
   );
   expect(target.querySelector('[data-testid="attention-unavailable"]')).toBeNull();
   expect(target.querySelector('[data-smrt-component="AttentionCount"]')).toBeNull();
@@ -76,7 +76,7 @@ it('attention: lists each item with its kind and a link to where it is resolved'
 
 it('attention: an unreadable source is a warning, never the empty state', async () => {
   await render('attention', { items: [], unavailable: ['approvals'] });
-  expect(target.querySelector('[data-testid="attention-unavailable"]')?.getAttribute('role')).toBe('alert');
+  expect(target.querySelector('[data-testid="attention-unavailable"] [role="alert"]')).not.toBeNull();
   expect(target.querySelector('[data-testid="attention-empty"]')).toBeNull();
   // The readable items still show beside the warning.
   await unmount(instance!);
@@ -115,7 +115,7 @@ it('approvals: shows what is asked, by what, the exact action and the consequenc
 
 it('approvals: empty and unavailable are different states', async () => {
   await render('approvals', { approvals: [], unavailable: false });
-  expect(target.querySelector('[data-testid="approvals-empty"]')?.textContent).toBe('No approvals are waiting.');
+  expect(target.querySelector('[data-testid="approvals-empty"]')?.textContent).toContain('Nothing to approve');
   await unmount(instance!);
   target.innerHTML = '';
   await render('approvals', { approvals: [], unavailable: true });
@@ -178,4 +178,32 @@ it('attention: a document row has its own translated title and kind, and links t
   expect(target.textContent).toContain('Un documento necesita tu revisión');
   expect(target.textContent).toContain('Documento pendiente de tu revisión');
   expect(target.textContent).not.toContain('Unknown');
+});
+
+it('approvals: a second press while a decision is being sent is ignored, and the button shows it is busy', async () => {
+  let answer: (response: Response) => void = () => {};
+  const fetchMock = vi.fn(() => new Promise<Response>((resolve) => { answer = resolve; }));
+  vi.stubGlobal('fetch', fetchMock);
+  await render('approvals', { approvals: [approval], unavailable: false });
+  const [approve, reject] = [...target.querySelectorAll('button')];
+  approve.click();
+  approve.click();
+  reject.click();
+  await tick();
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(approve.getAttribute('aria-busy')).toBe('true');
+  expect(reject.disabled).toBe(true);
+  answer(Response.json({ approval: { status: 'succeeded' } }));
+  await vi.waitFor(() => expect(approve.disabled).toBe(false));
+});
+
+it('attention and approvals each say what belongs there', async () => {
+  await render('attention', { items: [], unavailable: [] });
+  expect(target.querySelector('h1')?.textContent).toBe('Needs your attention');
+  expect(target.textContent).toContain('An overview of everything waiting for you.');
+  await unmount(instance!);
+  target.innerHTML = '';
+  await render('approvals', { approvals: [], unavailable: false });
+  expect(target.querySelector('h1')?.textContent).toBe('Actions to approve');
+  expect(target.textContent).toContain('Nothing here happens until you approve it.');
 });

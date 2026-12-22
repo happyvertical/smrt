@@ -202,3 +202,20 @@ it.each([
   expect(document.title).toBe(title);
   await unmount(page);
 });
+
+it('groups Settings into titled sections, with one page heading', async () => {
+  const { target, page } = await render(false);
+  try {
+    expect([...target.querySelectorAll('h1')].map((title) => title.textContent)).toEqual(['Settings']);
+    expect([...target.querySelectorAll('h2')].map((title) => title.textContent)).toEqual([
+      'App', 'Artificial intelligence', 'Language', expect.stringMatching(/approv/i),
+    ]);
+    // Connect AI is named by its section; the anchor holds the whole card.
+    expect(target.querySelector('#connect-ai h2')?.id).toBe('settings-ai');
+    expect(target.querySelector('#connect-ai a[href="/settings/inference"]')).toBeTruthy();
+    expect(target.querySelectorAll('a.smrt-button__primary')).toHaveLength(0);
+  } finally {
+    await unmount(page);
+    target.remove();
+  }
+});
