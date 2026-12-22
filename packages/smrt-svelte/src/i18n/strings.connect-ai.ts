@@ -38,14 +38,13 @@ export const M = defineMessages({
     'Uses your own ChatGPT plan. What you ask, and the app data needed to answer, leaves this computer and goes to OpenAI.',
   'ui.connect_ai.key_card_note':
     'Use a key from an AI company you pay yourself. What you ask, and the app data needed to answer, leaves this computer and goes to that company.',
-  'ui.connect_ai.local_server_note':
-    'Running at {address}. Stays on this computer.',
+  'ui.connect_ai.local_server_note': 'Running at {address}.',
   'ui.connect_ai.managed_stays_local':
     'Runs on this computer. Your data stays here.',
   'ui.connect_ai.managed_download_size': 'Download: {download}.',
   'ui.connect_ai.managed_space': 'Download: {download}. You have {free} free.',
   'ui.connect_ai.managed_space_unpacked':
-    'Download: {download}. Needs {disk} free to unpack it; you have {free}.',
+    'Download: {download}. Needs {disk} of free space; you have {free}.',
   'ui.connect_ai.managed_smaller': 'Smaller model',
   'ui.connect_ai.managed_larger': 'Larger model',
   'ui.connect_ai.managed_contents': 'This downloads the model files.',
@@ -131,6 +130,14 @@ export const M = defineMessages({
   'ui.connect_ai.builtin_name': "This Mac's built-in AI",
   'ui.connect_ai.builtin_note':
     'It comes with macOS, so there is nothing to download. What you ask stays on this Mac.',
+  'ui.connect_ai.key_service': 'Whose key is it?',
+  'ui.connect_ai.key_choose': 'Choose a service',
+  'ui.connect_ai.key_other': 'Other (OpenAI-compatible)',
+  'ui.connect_ai.key_stored':
+    'This app stores your key and sends it only to this service.',
+  'ui.connect_ai.key_address': 'Service address (URL)',
+  'ui.connect_ai.key_address_needed':
+    'Open More options and enter the address of your service.',
   'ui.connect_ai.builtin_limits':
     "It's good for short questions. It can't see or change anything in this app for you, and it can't work with long documents.",
   'ui.connect_ai.builtin_use': "Use this Mac's AI",

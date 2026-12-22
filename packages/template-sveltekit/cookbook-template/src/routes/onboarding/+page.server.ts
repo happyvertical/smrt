@@ -1,5 +1,5 @@
 import { host } from '#lib/server/smrt.js';
-import { createInferenceSettingsPage } from '@happyvertical/smrt-template-sveltekit/host/settings';
+import { apiKeyServices, createInferenceSettingsPage } from '@happyvertical/smrt-template-sveltekit/host/settings';
 import { nativeLanguageSnapshot } from '#lib/server/i18n.js';
 import type { Actions, RequestEvent } from '@sveltejs/kit';
 import { NATIVE_WORKBOOK_MAX_BYTES } from '@happyvertical/smrt-template-sveltekit/host/workbook';
@@ -48,7 +48,7 @@ export const load: PageServerLoad = async (event) => {
     ? await inferenceSettings.load(event)
     : null;
   return {
-    inference: inference ? { defaults: inference.defaults, providers: inference.providers } : null,
+    inference: inference ? apiKeyServices(inference) : null,
     onboarding: data.onboarding,
     workbookAvailable: !!workbook,
     maxWorkbookBytes: NATIVE_WORKBOOK_MAX_BYTES,

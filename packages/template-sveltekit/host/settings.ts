@@ -1,6 +1,7 @@
 /** The existing template inference page, exposed as a controller-bound host mount. */
 
 import type { SmrtRuntimeLocals } from '@happyvertical/smrt-app-runtime/sveltekit';
+import { createInferenceEndpointPolicy } from '@happyvertical/smrt-inference/provider-settings';
 import type {
   InferenceControllerSession,
   InferenceSettingsController,
@@ -259,6 +260,50 @@ export function createInferenceSettingsPage(
   };
 
   return { load, actions };
+}
+
+type KeyPage = Pick<
+  Awaited<ReturnType<InferenceSettingsController['load']>>,
+  'defaults' | 'providers'
+>;
+/** The API key screen's id for an OpenAI-compatible service at any address. */
+export const OTHER_KEY_SERVICE = 'other';
+/**
+ * What the API key screen lists: the vendors smrt-inference offers for an API
+ * key and chat, by its names and in its order, then any OpenAI-compatible
+ * address. AI settings still lists, and keeps, every other saved choice, so one
+ * of those opens here with nothing chosen.
+ */
+export function apiKeyServices({ defaults, providers }: KeyPage): KeyPage {
+  const policy = createInferenceEndpointPolicy();
+  const services = policy.choices().flatMap(({ id, label, requiresApiKey }) => {
+    const option = providers.find((candidate) => candidate.id === id);
+    return option && requiresApiKey
+      ? [{ ...option, label, requiresApiKey }]
+      : [];
+  });
+  const openai = services.find(({ id }) => id === 'openai');
+  if (openai)
+    services.push({
+      ...openai,
+      id: OTHER_KEY_SERVICE,
+      label: 'Other (OpenAI-compatible)',
+      baseUrl: 'https://example.com/v1',
+      needsBaseUrl: true,
+    });
+  const provider =
+    defaults.provider === 'openai' &&
+    defaults.baseUrl &&
+    !policy.allows(defaults.baseUrl, 'openai')
+      ? OTHER_KEY_SERVICE
+      : defaults.provider;
+  const listed = services.some(({ id }) => id === provider);
+  return {
+    providers: services,
+    defaults: listed
+      ? { ...defaults, provider }
+      : { mode: 'byo', defaultTier: defaults.defaultTier, keySet: listed },
+  };
 }
 
 /** Both scaffold and cookbook host mount the same session-bound reads. */

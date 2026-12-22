@@ -471,7 +471,7 @@ describe('managed model onboarding', () => {
     expect(
       within(group).getByRole('radio', { name: 'Smaller model' }),
     ).toHaveAccessibleDescription(
-      'Fixture small 2B Fits comfortably: needs about 8 GB of memory; this computer has 16 GB. Tested on this kind of computer. Download: 1.5 GB. Needs 1.8 GB free to unpack it; you have 200 GB.',
+      'Fixture small 2B Fits comfortably: needs about 8 GB of memory; this computer has 16 GB. Tested on this kind of computer. Download: 1.5 GB. Needs 1.8 GB of free space; you have 200 GB.',
     );
     expect(
       within(group).getByRole('radio', { name: 'Larger model' }),

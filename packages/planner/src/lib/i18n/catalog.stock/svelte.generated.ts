@@ -980,15 +980,45 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'In use',
     },
     {
+      key: 'ui.connect_ai.key_address',
+      locale: 'en',
+      template: 'Service address (URL)',
+    },
+    {
+      key: 'ui.connect_ai.key_address_needed',
+      locale: 'en',
+      template: 'Open More options and enter the address of your service.',
+    },
+    {
       key: 'ui.connect_ai.key_card_note',
       locale: 'en',
       template:
         'Use a key from an AI company you pay yourself. What you ask, and the app data needed to answer, leaves this computer and goes to that company.',
     },
     {
+      key: 'ui.connect_ai.key_choose',
+      locale: 'en',
+      template: 'Choose a service',
+    },
+    {
       key: 'ui.connect_ai.key_name',
       locale: 'en',
       template: 'Your API key',
+    },
+    {
+      key: 'ui.connect_ai.key_other',
+      locale: 'en',
+      template: 'Other (OpenAI-compatible)',
+    },
+    {
+      key: 'ui.connect_ai.key_service',
+      locale: 'en',
+      template: 'Whose key is it?',
+    },
+    {
+      key: 'ui.connect_ai.key_stored',
+      locale: 'en',
+      template: 'This app stores your key and sends it only to this service.',
     },
     {
       key: 'ui.connect_ai.legal',
@@ -1004,7 +1034,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ui.connect_ai.local_server_note',
       locale: 'en',
-      template: 'Running at {address}. Stays on this computer.',
+      template: 'Running at {address}.',
     },
     {
       key: 'ui.connect_ai.managed_accept',
@@ -1266,7 +1296,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.managed_space_unpacked',
       locale: 'en',
       template:
-        'Download: {download}. Needs {disk} free to unpack it; you have {free}.',
+        'Download: {download}. Needs {disk} of free space; you have {free}.',
     },
     {
       key: 'ui.connect_ai.managed_stays_local',
@@ -6756,15 +6786,46 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'En uso',
     },
     {
+      key: 'ui.connect_ai.key_address',
+      locale: 'es',
+      template: 'Dirección del servicio (URL)',
+    },
+    {
+      key: 'ui.connect_ai.key_address_needed',
+      locale: 'es',
+      template: 'Abre Más opciones y escribe la dirección de tu servicio.',
+    },
+    {
       key: 'ui.connect_ai.key_card_note',
       locale: 'es',
       template:
         'Usa una clave de una empresa de IA que pagas tú. Lo que preguntes, y los datos de la aplicación necesarios para responder, salen de este equipo y van a esa empresa.',
     },
     {
+      key: 'ui.connect_ai.key_choose',
+      locale: 'es',
+      template: 'Elige un servicio',
+    },
+    {
       key: 'ui.connect_ai.key_name',
       locale: 'es',
       template: 'Tu clave de API',
+    },
+    {
+      key: 'ui.connect_ai.key_other',
+      locale: 'es',
+      template: 'Otro (compatible con OpenAI)',
+    },
+    {
+      key: 'ui.connect_ai.key_service',
+      locale: 'es',
+      template: '¿De quién es la clave?',
+    },
+    {
+      key: 'ui.connect_ai.key_stored',
+      locale: 'es',
+      template:
+        'Esta aplicación guarda tu clave y solo la envía a este servicio.',
     },
     {
       key: 'ui.connect_ai.legal',
@@ -6780,7 +6841,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ui.connect_ai.local_server_note',
       locale: 'es',
-      template: 'En ejecución en {address}. Se queda en este equipo.',
+      template: 'En ejecución en {address}.',
     },
     {
       key: 'ui.connect_ai.managed_accept',
@@ -7043,7 +7104,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.managed_space_unpacked',
       locale: 'es',
       template:
-        'Descarga: {download}. Necesita {disk} libres para descomprimirla; tienes {free}.',
+        'Descarga: {download}. Necesita {disk} de espacio libre; tienes {free}.',
     },
     {
       key: 'ui.connect_ai.managed_stays_local',

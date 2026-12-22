@@ -327,14 +327,13 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     'Usa tu propio plan de ChatGPT. Lo que preguntes, y los datos de la aplicación necesarios para responder, salen de este equipo y van a OpenAI.',
   'ui.connect_ai.key_card_note':
     'Usa una clave de una empresa de IA que pagas tú. Lo que preguntes, y los datos de la aplicación necesarios para responder, salen de este equipo y van a esa empresa.',
-  'ui.connect_ai.local_server_note':
-    'En ejecución en {address}. Se queda en este equipo.',
+  'ui.connect_ai.local_server_note': 'En ejecución en {address}.',
   'ui.connect_ai.managed_stays_local':
     'Se ejecuta en este equipo. Tus datos se quedan aquí.',
   'ui.connect_ai.managed_download_size': 'Descarga: {download}.',
   'ui.connect_ai.managed_space': 'Descarga: {download}. Tienes {free} libres.',
   'ui.connect_ai.managed_space_unpacked':
-    'Descarga: {download}. Necesita {disk} libres para descomprimirla; tienes {free}.',
+    'Descarga: {download}. Necesita {disk} de espacio libre; tienes {free}.',
   'ui.connect_ai.managed_smaller': 'Modelo más pequeño',
   'ui.connect_ai.managed_larger': 'Modelo más grande',
   'ui.connect_ai.managed_contents': 'Se descargan los archivos del modelo.',
@@ -429,6 +428,14 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.connect_ai.builtin_note':
     'Viene con macOS, así que no hay que descargar nada. Lo que preguntes se queda en este Mac.',
   'ui.connect_ai.builtin_use': 'Usar la IA de este Mac',
+  'ui.connect_ai.key_service': '¿De quién es la clave?',
+  'ui.connect_ai.key_choose': 'Elige un servicio',
+  'ui.connect_ai.key_other': 'Otro (compatible con OpenAI)',
+  'ui.connect_ai.key_stored':
+    'Esta aplicación guarda tu clave y solo la envía a este servicio.',
+  'ui.connect_ai.key_address': 'Dirección del servicio (URL)',
+  'ui.connect_ai.key_address_needed':
+    'Abre Más opciones y escribe la dirección de tu servicio.',
   'ui.connect_ai.builtin_limits':
     'Sirve para preguntas cortas. No puede ver ni cambiar nada en esta aplicación por ti, ni trabajar con documentos largos.',
   'ui.connect_ai.builtin_off':

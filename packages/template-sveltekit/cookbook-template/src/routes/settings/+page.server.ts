@@ -1,5 +1,5 @@
 import type { AssistantApprovalView } from '@happyvertical/smrt-chat/assistant-turn';
-import { createInferenceSettingsPage } from '@happyvertical/smrt-template-sveltekit/host/settings';
+import { apiKeyServices, createInferenceSettingsPage } from '@happyvertical/smrt-template-sveltekit/host/settings';
 import { redirect } from '@sveltejs/kit';
 import { nativeLanguageSnapshot } from '#lib/server/i18n.js';
 import { host } from '#lib/server/smrt.js';
@@ -18,9 +18,8 @@ export const load: PageServerLoad = async (event) => {
   });
   if (!approvals.ok) throw new Error('Approvals unavailable');
   if (!event.locals.i18n) await nativeLanguageSnapshot(event);
-  const { defaults, providers } = await inferenceSettings.load(event);
   return {
-    inference: { defaults, providers },
+    inference: apiKeyServices(await inferenceSettings.load(event)),
     hasNativeRecipes: !!host.recipeSurfaces,
     canImportWorkbook: !!host.workbookImport && (await event.fetch('/api/recipes/approval')).ok,
     approvals: (await approvals.json()).approvals as AssistantApprovalView[],
