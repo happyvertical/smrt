@@ -144,6 +144,7 @@ import type { ApiKeyChange } from '@happyvertical/smrt-svelte/connect-ai';
 import {
   apiKeyMatchesService,
   apiKeyWithService,
+  connectionMatchesService,
   mountConnectAiRoutes,
   refuseServiceWithoutKey,
   saveApiKeyChoice,
@@ -714,16 +715,20 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
     if (managedTarget) return { mode: 'local' };
     const { selection, revision, choices } =
       await resolveLocalChoice(principal);
-    // A stored key answers only for the service the person sees named.
-    if (
-      !selection &&
-      choices &&
-      !apiKeyMatchesService(
-        (await inference.userResolver().resolveBindings()).user,
-        choices,
+    // A key answers only for the service the person sees named, whether it is
+    // stored or comes with the process's own connection.
+    if (!selection && choices) {
+      const { user } = await inference.userResolver().resolveBindings();
+      const configured = (user as { hasApiKey?: boolean } | undefined)
+        ?.hasApiKey
+        ? undefined
+        : configuredAiProvider();
+      if (
+        !apiKeyMatchesService(user, choices) ||
+        (configured && !connectionMatchesService(configured, choices))
       )
-    )
-      return { mode: 'local' };
+        return { mode: 'local' };
+    }
     // A configured client can only come from the same accepted local snapshot.
     // This terminal result blocks vault, tier and environment fallbacks.
     if (localRevision && localRevision !== revision) return { mode: 'local' };

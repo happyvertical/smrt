@@ -1620,6 +1620,23 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       expect((await everything()).binding).toEqual({ engine: 'codex' });
     });
 
+    it('answers a named service without a key only with its own connection', async () => {
+      const target = () =>
+        withTenant({ tenantId, userId: owner.id }, () =>
+          resolveInferenceTarget({
+            className: 'Record',
+            tenantId,
+            tier: 'great',
+            base: { provider: 'openai', apiKey: 'fixture-env-key' },
+          }),
+        );
+      vi.stubEnv('SMRT_AI_PROVIDER', 'openai');
+      await act('saveDefaults', { mode: 'byo', provider: 'anthropic' });
+      await expect(target()).rejects.toMatchObject({ reason: 'unconfigured' });
+      await act('saveDefaults', { mode: 'byo', provider: 'openai' });
+      expect((await target()).options).toMatchObject({ provider: 'openai' });
+    });
+
     it('answers no caller with the saved key after "Stop using this"', async () => {
       // What a record's own AI action, an import or a job asks, as the owner.
       const target = () =>
