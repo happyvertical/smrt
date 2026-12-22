@@ -38,6 +38,12 @@ import {
 } from '../collections/UserCollection.js';
 import type { User } from '../models/User.js';
 import {
+  isOidcIssuerTooLong,
+  normalizeIssuer,
+  OidcResponseTooLargeError,
+  readBoundedJson,
+} from '../oidc-limits.js';
+import {
   DEFAULT_STEP_UP_MAX_AGE_SECONDS,
   requireRecentAuthentication,
   STEP_UP_MAX_AGE_CEILING_SECONDS,
@@ -390,10 +396,6 @@ export function getUsersOidcConfig(): UsersOidcConfig {
   return config.auth?.oidc ?? {};
 }
 
-function normalizeIssuer(issuer: string): string {
-  return issuer.replace(/\/+$/u, '');
-}
-
 function resolveDiscoveryUrl(provider: OidcProviderConfig): string {
   if (provider.discoveryUrl) return provider.discoveryUrl;
   return `${normalizeIssuer(provider.issuer)}${WELL_KNOWN_PATH}`;
@@ -723,6 +725,12 @@ export class OidcLoginService {
       );
     }
 
+    if (isOidcIssuerTooLong(provider.issuer)) {
+      throw new OidcLoginError(
+        `OIDC provider "${providerName}" issuer is too long.`,
+      );
+    }
+
     this.classOptions = classOptions;
     this.clockTolerance = clockTolerance ?? DEFAULT_CLOCK_TOLERANCE_SECONDS;
     this.fetchImpl = ensureFetch(fetchOverride);
@@ -801,16 +809,27 @@ export class OidcLoginService {
       );
     }
 
-    const metadata = await readJsonResponse<Partial<OidcProviderMetadata>>(
-      response,
-      'OIDC discovery',
-    );
+    let metadata: Partial<OidcProviderMetadata>;
+    try {
+      metadata = (await readBoundedJson(
+        response,
+      )) as Partial<OidcProviderMetadata>;
+    } catch (error) {
+      throw new OidcLoginError(
+        error instanceof OidcResponseTooLargeError
+          ? 'OIDC discovery response is too large.'
+          : 'OIDC discovery returned invalid JSON.',
+      );
+    }
     const issuer = requireString(
       metadata.issuer ?? this.provider.issuer,
       'issuer',
     );
 
-    if (normalizeIssuer(issuer) !== this.provider.issuer) {
+    if (
+      isOidcIssuerTooLong(issuer) ||
+      normalizeIssuer(issuer) !== this.provider.issuer
+    ) {
       throw new OidcLoginError(
         `OIDC discovery issuer mismatch for "${this.providerName}".`,
       );
