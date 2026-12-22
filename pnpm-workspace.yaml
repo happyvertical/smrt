@@ -184,6 +184,10 @@ overrides:
   'semver@>=7.0.0 <7.8.6': 7.8.6
   # GHSA-px8p-9vwx-vf98: @happyvertical/spreadsheets pins fflate 0.8.2 exactly.
   'fflate@>=0.8.0 <0.8.3': 0.8.3
+  # GHSA-4x64-245j-54h4, GHSA-9j36-46c5-8qff, GHSA-2xp8-p559-r942: only 8.x is
+  # patched. css-select 5 and cheerio-select 2 (cheerio) load it with require(),
+  # which Node 26 supports for this ESM release.
+  'css-what@>=2.0.0 <8.1.0': 8.1.0
 
 auditConfig:
   # Every entry here suppresses an advisory for the WHOLE tree, including future
