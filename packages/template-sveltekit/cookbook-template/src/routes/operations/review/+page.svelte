@@ -267,7 +267,7 @@ const paged = (state: NativePageState) => state.more || state.page > 1 || !!stat
             </div>
           {/if}
           <div class="field">
-            <FormGroup label={t(M['cookbook.native.stock_location'])} required error={missingLocation ? t(M['cookbook.native.recording_missing_location']) : undefined}>
+            <FormGroup label={t(M['cookbook.native.stock_location'])} hint={t(M['cookbook.native.stock_location_hint'])} required error={missingLocation ? t(M['cookbook.native.recording_missing_location']) : undefined}>
               <Select bind:this={locationField} form={formId} name="location" bind:value={locationId} onchange={selectLocation} required>
                 <option value="">{t(M['cookbook.native.choose_location'])}</option>
                 {#if locationId && !data.locations.some(({ id }) => id === locationId)}

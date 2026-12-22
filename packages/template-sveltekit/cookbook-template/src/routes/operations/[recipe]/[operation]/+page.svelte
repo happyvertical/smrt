@@ -76,7 +76,7 @@ function submitting(event: SubmitEvent) {
       <Button href={`/operations/${encodeURIComponent(data.view.recipeId)}/${encodeURIComponent(data.view.operation)}`} variant="secondary" data-sveltekit-reload>{t(M['cookbook.native.record_another'])}</Button>
     </div>
   {:else}
-    {#if form?.message}<div bind:this={notice} tabindex="-1"><Alert variant="error">{form.message}</Alert></div>{/if}
+    {#if form?.message}<div bind:this={notice} tabindex="-1"><Alert variant="error">{form.insufficientStock ? t(M['cookbook.native.insufficient_stock']) : form.message}</Alert></div>{/if}
     {#each missing as item (item.name)}
       <Alert variant="info">
         <div class="missing">

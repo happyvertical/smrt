@@ -108,7 +108,7 @@ export const actions: Actions = {
       await surface.invoke(view.recipeId, view.operation, event.locals, parsed.input);
       return { success: view.success };
     } catch (failure) {
-      if (failure instanceof OperationError) return fail(failure.status, { values: parsed.values, selected, operationId, message: failure.message });
+      if (failure instanceof OperationError) return fail(failure.status, { values: parsed.values, selected, operationId, message: failure.message, insufficientStock: /^Insufficient stock/.test(failure.message) });
       throw failure;
     }
   },
