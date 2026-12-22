@@ -11,6 +11,7 @@ import {
 import { ShellSettingsPage } from '@happyvertical/smrt-svelte/app';
 import {
   ConnectAi,
+  connectAiNavigation,
   createConnectAiClient,
 } from '@happyvertical/smrt-svelte/connect-ai';
 import { OwnerApprovalsSettings } from '@happyvertical/smrt-svelte/settings';
@@ -18,7 +19,9 @@ import { signOut } from '@happyvertical/smrt-template-sveltekit/host/sveltekit-c
 import { Toggle } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
-import { invalidateAll } from '$app/navigation';
+import { goto, invalidateAll } from '$app/navigation';
+import { page } from '$app/state';
+import ApiKeyForm from '../../lib/components/ApiKeyForm.svelte';
 import LanguageSwitcher from '#lib/i18n/LanguageSwitcher.svelte';
 import { untrack } from 'svelte';
 import type { PageProps } from './$types';
@@ -29,6 +32,7 @@ const { t } = useI18n();
 // The same gating as onboarding: the managed local model route is always
 // mounted; detected local servers need the desktop host (workbook services).
 const client = createConnectAiClient({ endpoint: '/api/connect-ai', localServers: untrack(() => data.workbookAvailable), managedLocalModel: true });
+const ai = connectAiNavigation(() => page.url, goto);
 let busy = $state(false);
 let saveFailed = $state(false);
 const transport = createAssistantHttpTransport({ endpoint: '/api/assistant' });
@@ -38,6 +42,10 @@ const transport = createAssistantHttpTransport({ endpoint: '/api/assistant' });
   <title>{shellT(ShellM["template_sveltekit.page.settings_my_app"])}</title>
 </svelte:head>
 
+{#snippet apiKeyForm()}
+  <ApiKeyForm inference={data.inference} {client} path="/settings/inference" onready={async () => { await invalidateAll(); ai.screen = 'choices'; }} />
+{/snippet}
+
 <!-- Appearance, account, and layout; preferences persist through the shell storageKey. -->
 <ShellSettingsPage onSignOut={signOut}>
   <LanguageSwitcher snapshot={data.i18n} enabledLocales={data.languageConfiguration.enabledLocales} />
@@ -45,7 +53,7 @@ const transport = createAssistantHttpTransport({ endpoint: '/api/assistant' });
   {#if data.canImportWorkbook}<Button href="/workbook">{t(M['cookbook.workbook.title'])}</Button>{/if}
   <OwnerApprovalsSettings approvals={data.approvals} {transport} ondecided={invalidateAll} onsettled={invalidateAll} />
   <Button href="/onboarding?restart=1">{t(M['cookbook.settings.template'])}</Button>
-  <div id="connect-ai"><ConnectAi {client} variant="settings" apiKeyHref="/settings/inference" /></div>
+  <div id="connect-ai"><ConnectAi {client} variant="settings" apiKeyHref="/settings/inference" {apiKeyForm} bind:screen={ai.screen} /></div>
   <Toggle label={shellT(ShellM["template_sveltekit.page.prebuilt_components"])} checked={data.prebuilt.enabled} disabled={busy} onchange={async enabled => {
     busy = true;
     saveFailed = false;

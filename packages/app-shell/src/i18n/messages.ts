@@ -531,7 +531,6 @@ export const M = defineMessages({
   'app_shell.appearance.density_compact': 'Compact',
   'app_shell.page.choose_a_look': 'Choose a look',
   'app_shell.welcome.continue': 'Continue',
-  'app_shell.welcome.other_tools': 'Other tools',
   'app_shell.welcome.steps': 'Welcome steps',
   'app_shell.welcome.drop_zone_label': 'Spreadsheet drop zone',
   'app_shell.welcome.drop_a_spreadsheet':
@@ -577,7 +576,6 @@ export const M = defineMessages({
   'app_shell.welcome.step_start': 'How do you want to start',
   'app_shell.welcome.step_connect': 'Connect your AI',
   'app_shell.welcome.step_look': 'Choose a look',
-  'app_shell.welcome.use_key_title': 'Use an API key',
   'app_shell.welcome.progress': 'Step {current} of {total}',
   'app_shell.related_records.empty': 'No {label} yet',
   'app_shell.related_records.empty_for': 'No {label} for {record} yet.',
@@ -805,8 +803,8 @@ export const M = defineMessages({
     'Choose the maximum workbook size in cells.',
   'app_shell.page.choose_what_runs_the_assistant_claude_code_codex_or_an_api_key':
     'Choose what runs the assistant: Claude Code, Codex or an API key.',
-  'app_shell.page.choose_what_runs_the_assistant_the_claude_code_you_already_have_installed_y':
-    'Choose what runs the assistant: the Claude Code you already have installed, your ChatGPT plan, or an API key. Codex is under Advanced.',
+  'app_shell.page.choose_what_runs_the_assistant':
+    'Choose what runs the assistant.',
   'app_shell.page.choose_what_the_people_you_have_added_and_visitors_without_an_account_may_d':
     'Choose what the people you have added and visitors without an account may do with each kind of record. Everything starts closed. Deleting always waits for you.',
   'app_shell.page.choose_what_your_staff_and_public_visitors_may_see_or_submit_and_which_exte':
@@ -963,8 +961,8 @@ export const M = defineMessages({
     'The assistant builds and changes your app for you. It runs on your own Claude Code, or on your ChatGPT plan.',
   'app_shell.page.the_assistant_could_not_work_out_a_plan_for_this_workbook_your_workbook_is_':
     'The assistant could not work out a plan for this workbook. Your workbook is saved.',
-  'app_shell.page.the_assistant_runs_on_your_own_api_key_save_one_under_advanced':
-    'The assistant runs on your own API key. Save one under Advanced.',
+  'app_shell.page.the_assistant_runs_on_your_own_api_key':
+    'The assistant runs on your own API key.',
   'app_shell.page.the_change_was_approved_but_could_not_be_applied':
     'The change was approved but could not be applied.',
   'app_shell.page.the_change_was_not_saved': 'The change was not saved.',

@@ -557,7 +557,6 @@ export const spanishMessages = {
   'app_shell.appearance.density_compact': 'Compacta',
   'app_shell.page.choose_a_look': 'Elige un aspecto',
   'app_shell.welcome.continue': 'Continuar',
-  'app_shell.welcome.other_tools': 'Otras herramientas',
   'app_shell.welcome.steps': 'Pasos de bienvenida',
   'app_shell.welcome.drop_zone_label': 'Zona para soltar hojas de cálculo',
   'app_shell.welcome.drop_a_spreadsheet':
@@ -604,7 +603,6 @@ export const spanishMessages = {
   'app_shell.welcome.step_start': 'Cómo quieres empezar',
   'app_shell.welcome.step_connect': 'Conecta tu IA',
   'app_shell.welcome.step_look': 'Elige un aspecto',
-  'app_shell.welcome.use_key_title': 'Usar una clave de API',
   'app_shell.welcome.progress': 'Paso {current} de {total}',
   'app_shell.related_records.empty': 'No hay {label} todavía',
   'app_shell.related_records.empty_for':
@@ -1118,10 +1116,10 @@ export const spanishMessages = {
   'app_shell.page.see': 'Ver',
   'app_shell.page.run_the_welcome_steps_again':
     'Repetir los pasos de bienvenida',
-  'app_shell.page.choose_what_runs_the_assistant_the_claude_code_you_already_have_installed_y':
-    'Elige qué ejecuta el asistente: el Claude Code que ya tienes instalado, tu plan de ChatGPT o una clave de API. Codex está en Avanzado.',
-  'app_shell.page.the_assistant_runs_on_your_own_api_key_save_one_under_advanced':
-    'El asistente usa tu propia clave de API. Guarda una en Avanzado.',
+  'app_shell.page.choose_what_runs_the_assistant':
+    'Elige qué ejecuta el asistente.',
+  'app_shell.page.the_assistant_runs_on_your_own_api_key':
+    'El asistente usa tu propia clave de API.',
   'app_shell.page.save_import_limit': 'Guardar límite de importación',
   'app_shell.page.a_cell_is_one_box_in_the_spreadsheet_the_default_is_250000_choose_a_whole_n':
     'Una celda es una casilla de la hoja de cálculo. El valor predeterminado es 250.000. Elige un número entero entre 1.000 y 2.000.000. El límite del archivo es de 25 MB.',

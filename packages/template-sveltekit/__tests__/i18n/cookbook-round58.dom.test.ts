@@ -19,6 +19,7 @@ vi.mock('@happyvertical/smrt-svelte/app', async () => ({
 }));
 vi.mock('@happyvertical/smrt-svelte/connect-ai', async () => ({
   ConnectAi: (await import('./AcceptedFeedbackFrame.svelte')).default,
+  connectAiNavigation: () => ({ screen: 'choices' }),
   createConnectAiClient: vi.fn(),
 }));
 vi.mock('@happyvertical/smrt-svelte/settings', async () => ({

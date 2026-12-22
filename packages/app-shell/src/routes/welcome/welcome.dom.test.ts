@@ -731,7 +731,7 @@ it('step 2 Back returns to Choose a look', async () => {
   ).toContain('Choose a look');
 });
 
-it('step 2 shows the local-model choice inside the step card, above the footer, read on mount without opening anything', async () => {
+it('step 2 lists the local model among the choices, read on mount, and opens its screen inside the step', async () => {
   page.url = new URL('http://localhost/welcome?step=2');
   const base = stub(false);
   const send = vi.fn(async (url: string) => {
@@ -785,24 +785,53 @@ it('step 2 shows the local-model choice inside the step card, above the footer, 
     '/api/connect-ai/managed-local-model',
   );
   const card = document.querySelector('.smrt-app-shell__card');
-  const local = [...document.querySelectorAll('h3')].find(
-    (heading) => heading.textContent === 'Download a local model',
+  const choices = [
+    ...(card?.querySelectorAll('button[data-screen] strong') ?? []),
+  ].map((title) => title.textContent);
+  expect(choices).toEqual([
+    'Sign in with ChatGPT',
+    'Run a model on this computer',
+    'I have an API key',
+  ]);
+  // Only choices on this screen: no model details, licence or server address.
+  expect(card?.textContent).not.toMatch(/Fixture 4B|license|localhost/i);
+  await click(/^Run a model/);
+  await settle(80);
+  expect(document.querySelector('h1')?.textContent?.trim()).toBe(
+    'Connect your AI',
   );
-  expect(local).toBeTruthy();
-  expect(card?.contains(local ?? null)).toBe(true);
-  expect(local?.closest('details')).toBeNull();
+  expect(document.activeElement?.textContent).toBe(
+    'Run a model on this computer',
+  );
   expect(card?.textContent).toContain('Fixture 4B');
   expect(card?.textContent).toContain('Runs on this computer');
+  expect(button('Use Ollama')).toBeTruthy();
   const footer = document.querySelector('.smrt-app-shell-welcome__footer');
   expect(
     (card?.compareDocumentPosition(footer as Node) ?? 0) &
       Node.DOCUMENT_POSITION_FOLLOWING,
   ).toBeTruthy();
-  const headings = [...(card?.querySelectorAll('h2') ?? [])].map(
-    (heading) => heading.textContent,
+});
+
+it('step 2 keeps the open screen in the address: one Back to the choices, Skip unchanged, a reload returns to it', async () => {
+  await mountStep2(false);
+  await click(/^Sign in with ChatGPT/);
+  await settle(20);
+  expect(navigation.goto).toHaveBeenLastCalledWith(
+    '/welcome?step=2&ai=chatgpt',
+    { replace: false, reset: false },
   );
-  expect(headings).toEqual(['Sign in', 'On this computer', 'Your own key']);
+  // The screen has its own Back; the footer keeps only Skip.
+  expect(footer()).toEqual(['Skip for now']);
   expect(
-    card?.querySelector('button[aria-expanded="false"]')?.textContent,
-  ).toContain('Set up local model');
+    document.querySelector('[aria-current="step"]')?.textContent,
+  ).toContain('Connect your AI');
+  await click(/Back$/);
+  expect(document.querySelector('button[data-screen="chatgpt"]')).toBeTruthy();
+  expect(footer()).toEqual(['← Back', 'Skip for now']);
+  if (component) await unmount(component);
+  page.url = new URL('http://localhost/welcome?step=2&ai=chatgpt');
+  component = mount(WelcomeHarness, { target: document.body });
+  await settle(60);
+  expect(document.querySelector('[data-oai-siwc-button]')).toBeTruthy();
 });

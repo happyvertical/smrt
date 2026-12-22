@@ -7,7 +7,7 @@ import { messageCatalog } from '../../i18n/catalog.js';
 // Capture what the shell hands the shared component; its own behaviour is
 // pinned in smrt-svelte.
 const seen = vi.hoisted(
-  () => [] as { variant?: string; additionalProvidersLabel?: string }[],
+  () => [] as { variant?: string; presentation?: string; screen?: string }[],
 );
 vi.mock('@happyvertical/smrt-svelte/connect-ai', () => ({
   ConnectAi: (_anchor: unknown, props: (typeof seen)[number]) => {
@@ -47,14 +47,12 @@ const show = async (variant: 'welcome' | 'settings') => {
   return seen.at(-1);
 };
 
-it('keeps the welcome step as QA’d: onboarding variant, no Other tools group', async () => {
-  const props = await show('welcome');
-  expect(props?.variant).toBe('onboarding');
-  expect(props?.additionalProvidersLabel).toBeUndefined();
-});
-
-it('names the Other tools group in the settings variant', async () => {
-  const props = await show('settings');
-  expect(props?.variant).toBe('settings');
-  expect(props?.additionalProvidersLabel).toBe('Other tools');
+it.each([
+  ['welcome', 'onboarding'],
+  ['settings', 'settings'],
+] as const)('%s uses the shared screens under the page’s own title', async (variant, shared) => {
+  const props = await show(variant);
+  expect(props?.variant).toBe(shared);
+  expect(props?.presentation).toBe('compact');
+  expect(props?.screen).toBe('choices');
 });

@@ -195,9 +195,8 @@ the panel enables its choices from it), key state and usage. The panel runs with
 operator's deployment-wide rows are not shown").
 
 **Welcome and Connect AI.** The state route already answers `hosted: true` in
-cloud; `ConnectAiState.hosted` (smrt-svelte) makes the shared component drop the
-ChatGPT row, the CLI rows and the ChatGPT preview note, leaving the owner's own
-API key. The welcome page (and Settings > Assistant) ask the profile (`+page.server.ts`)
+cloud; `ConnectAiState.hosted` (smrt-svelte) makes the shared component offer
+only the owner's own API key: no ChatGPT, local or CLI screens. The welcome page (and Settings > Assistant) ask the profile (`+page.server.ts`)
 and, hosted, say "your own API key" and offer no spreadsheet start (workbook
 import is refused in cloud).
 

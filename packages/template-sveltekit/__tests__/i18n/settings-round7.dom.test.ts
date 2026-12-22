@@ -257,3 +257,13 @@ it.each([
     [...target.searchParams.keys()].filter((key) => key.startsWith('/')),
   ).toEqual(['/saveDefaults']);
 });
+it('posts to another settings page when a wizard step shows its form', async () => {
+  window.history.replaceState({}, '', '/onboarding?ai=api-key&lang=es');
+  const fetch = vi.fn(async (_input: string) => Response.json({ type: 'failure', data: { error: 'Raw failure' } }));
+  vi.stubGlobal('fetch', fetch);
+  await postSetting('saveKey', {}, { reload: false, path: '/settings/inference' });
+  const target = new URL(fetch.mock.calls[0][0], window.location.href);
+  expect(target.pathname).toBe('/settings/inference');
+  expect(target.searchParams.get('lang')).toBe('es');
+  expect([...target.searchParams.keys()].filter((key) => key.startsWith('/'))).toEqual(['/saveKey']);
+});

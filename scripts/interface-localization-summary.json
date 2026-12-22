@@ -38,8 +38,8 @@
     },
     "app-shell": {
       "kind": "interface",
-      "english": 1588,
-      "spanish": 1588
+      "english": 1586,
+      "spanish": 1586
     },
     "approvals": {
       "kind": "interface",
@@ -363,8 +363,8 @@
     },
     "smrt-svelte": {
       "kind": "interface",
-      "english": 1128,
-      "spanish": 1128
+      "english": 1130,
+      "spanish": 1130
     },
     "smrt-ui": {
       "kind": "interface",

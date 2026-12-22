@@ -1,13 +1,13 @@
 <script lang="ts">
 import { goto } from '$app/navigation';
 import { AssistantApprovalCard, createAssistantHttpTransport } from '@happyvertical/smrt-chat/svelte';
-import { ConnectAi, createConnectAiClient, engineReady, type ConnectAiState } from '@happyvertical/smrt-svelte/connect-ai';
+import { ConnectAi, connectAiNavigation, createConnectAiClient, engineReady, type ConnectAiState } from '@happyvertical/smrt-svelte/connect-ai';
 import { AppearancePicker, createOnboardingClient, FirstRunOnboarding, type OnboardingAction, type OnboardingAiDisclosure, type OnboardingAiOperation, type OnboardingProposal, type OnboardingState } from '@happyvertical/smrt-svelte/onboarding';
 import { FormGroup, Input } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Stepper } from '@happyvertical/smrt-ui';
-import { InferenceDefaultView } from '@happyvertical/smrt-inference/svelte';
-import { postSetting } from '@happyvertical/smrt-template-sveltekit/host/sveltekit-client';
+import { page } from '$app/state';
+import ApiKeyForm from '../../lib/components/ApiKeyForm.svelte';
 import WorkbookDesigner from '../../lib/components/WorkbookDesigner.svelte';
 import { Button, Card } from '@happyvertical/smrt-ui/ui';
 import { onMount, tick, untrack } from 'svelte';
@@ -61,7 +61,9 @@ const appearanceLabels = $derived({
   colour_default_help: t(M['cookbook.wizard.colour_default_help']),
  });
 const step = $derived(progress?.step === 'welcome' ? 1 : progress?.step === 'ai' ? 2 : 3);
-let keyForm = $state(false);
+// The open Connect AI screen is `?ai=` in the address; leaving step 2 clears it.
+const ai = connectAiNavigation(() => page.url, goto);
+let savingKey = $state(false);
 let ready = $state(false);
 let connectionSeen: string | null | undefined;
 let startView = $state<'options' | 'import'>(untrack(() => data.uploadId ? 'import' : 'options'));
@@ -69,9 +71,7 @@ let dragging = $state(false);
 let fileInput = $state<HTMLInputElement>();
 let uploadForm = $state<HTMLFormElement>();
 let fileError = $state<'invalid' | 'size' | null>(null);
-let keyError = $state<string | null>(null);
-let discovered = $state<{ service: string; baseUrl: string; models: string[] }[]>([]);
-const wizardTitle = $derived(step === 1 ? t(M['cookbook.wizard.look']) : step === 2 ? t(M[keyForm ? 'cookbook.wizard.use_key' : 'cookbook.wizard.connect']) : t(M[startView === 'import' ? 'cookbook.wizard.import' : 'cookbook.wizard.start_title']));
+const wizardTitle = $derived(step === 1 ? t(M['cookbook.wizard.look']) : step === 2 ? t(M['cookbook.wizard.connect']) : t(M[startView === 'import' ? 'cookbook.wizard.import' : 'cookbook.wizard.start_title']));
 
 function reportConnection(info: ConnectAiState, configured: boolean) {
   ready = configured;
@@ -79,33 +79,9 @@ function reportConnection(info: ConnectAiState, configured: boolean) {
   if (connectionSeen !== undefined && key && key !== connectionSeen && step === 2 && !busy) void run({ action: 'continue' });
   connectionSeen = key;
 }
-async function saveKey(action: string, payload: unknown) {
-  if (busy) return;
-  busy = true;
-  keyError = null;
-  let connected = false;
-  try {
-    const outcome = await postSetting(action, payload, { reload: false });
-    if (!outcome.ok) throw new Error(outcome.error ?? t(M['cookbook.onboarding.error']));
-    const state = await connectAi.state(active.signal);
-    if (state.apiReady) {
-      await connectAi.choose('api', active.signal, state.apiLocalRevision);
-      const next = await connectAi.state(active.signal);
-      ready = engineReady(next);
-      connected = ready;
-    }
-  } catch (error) {
-    keyError = error instanceof Error ? error.message : t(M['cookbook.onboarding.error']);
-  } finally { busy = false; }
-  if (connected) { keyForm = false; await run({ action: 'continue' }); }
-}
-async function probeKey(action: string, payload: unknown) {
-  const outcome = await postSetting(action, payload, { reload: false });
-  return outcome.ok && outcome.data?.result ? outcome.data.result as { reachable: boolean; detail: string } : { reachable: false, detail: outcome.error ?? t(M['cookbook.onboarding.error']) };
-}
-async function discoverModels() {
-  const outcome = await postSetting('discoverModels', {}, { reload: false });
-  discovered = (outcome.data?.discovered as typeof discovered) ?? [];
+async function keyReady() {
+  ready = true;
+  await run({ action: 'continue' });
 }
 function onUpload(event: SubmitEvent) {
   if (busy) { event.preventDefault(); return; }
@@ -125,7 +101,6 @@ function drop(event: DragEvent) {
 async function navigateStep(id: string) {
   if (busy) return;
   if (Number(id) === step - 1) {
-    keyForm = false;
     startView = 'options';
     connectionSeen = undefined;
     await run({ action: 'back' });
@@ -136,6 +111,7 @@ async function navigateStep(id: string) {
 async function accept(next: OnboardingState) {
   requestedUploadId = next.proposal ? next.proposal.uploadId : progress?.proposal ? null : requestedUploadId;
   progress = next;
+  if (next.step !== 'ai') ai.screen = 'choices';
   recipeIds = next.proposal?.recipes.filter(({selected}) => selected).map(({id}) => id) ?? [];
   hints = structuredClone(next.proposal?.mappingHints ?? []);
   dirty = false;
@@ -231,6 +207,10 @@ onMount(() => { heading?.focus(); if (data.workbookAvailable) void connectAi.sta
 
 <svelte:head><title>{t(M['cookbook.onboarding.title'])} {data.productName ?? t(M['template_sveltekit.onboarding.app_name'])}</title></svelte:head>
 
+{#snippet keyForm()}
+  {#if data.inference}<ApiKeyForm inference={data.inference} client={connectAi} bind:busy={savingKey} onready={keyReady} />{/if}
+{/snippet}
+
 {#if !data.workbookAvailable}
   {#if data.onboarding}
     <FirstRunOnboarding {client} {connectAi} {approvalTransport} initialState={data.onboarding} {appName} description={t(M['cookbook.onboarding.description'])} apiKeyHref="/settings/inference?returnTo=onboarding" oncomplete={() => goto('/', { invalidateAll: true })} />
@@ -250,13 +230,8 @@ onMount(() => { heading?.focus(); if (data.workbookAvailable) void connectAi.sta
     <Card padding="md"><p>{t(M['cookbook.wizard.look_intro'])}</p><AppearancePicker labels={appearanceLabels} accent={data.accent} /></Card>
   {:else if step === 2}
     <Card padding="md">
-      {#if keyForm && data.inference}
-        <InferenceDefaultView compact defaults={data.inference.defaults} providers={data.inference.providers} {busy} discoveredModels={discovered} hostedModeAvailable={false} onSaveDefaults={(change) => saveKey('saveDefaults', change)} onSaveKey={(change) => saveKey('saveKey', change)} onTestConnection={(request) => probeKey('testConnection', request)} onDiscoverModels={discoverModels} />
-        {#if keyError}<p role="alert">{keyError}</p>{/if}
-      {:else}
-        <p>{t(M['cookbook.wizard.connect_intro'])}</p>
-        <ConnectAi client={connectAi} variant="onboarding" presentation="compact" additionalProvidersLabel={t(M['cookbook.wizard.other_ai'])} apiKeyHref="/settings/inference?returnTo=onboarding" onUseApiKey={data.inference ? () => (keyForm = true) : undefined} onchange={reportConnection} />
-      {/if}
+      {#if ai.screen === 'choices'}<p>{t(M['cookbook.wizard.connect_intro'])}</p>{/if}
+      <ConnectAi client={connectAi} variant="onboarding" presentation="compact" apiKeyHref="/settings/inference?returnTo=onboarding" apiKeyForm={data.inference ? keyForm : undefined} bind:screen={ai.screen} onchange={reportConnection} />
     </Card>
   {:else if startView === 'import' || hasUnreviewedUpload}
     {#if data.expired || unavailable}<p role="alert">{t(M['cookbook.workbook.expired'])}</p>{/if}
@@ -280,10 +255,10 @@ onMount(() => { heading?.focus(); if (data.workbookAvailable) void connectAi.sta
     </section>
   {/if}
   <footer class="wizard-footer">
-    {#if step > 1}<Button variant="secondary" class="wizard-back" disabled={busy} onclick={() => { if (keyForm) keyForm = false; else if (step === 3 && (startView === 'import' || hasUnreviewedUpload)) { startView = 'options'; requestedUploadId = null; } else void navigateStep(String(step - 1)); }}>← {t('ui.onboarding.back')}</Button>{/if}
+    {#if step > 1 && !(step === 2 && ai.screen !== 'choices')}<Button variant="secondary" class="wizard-back" disabled={busy} onclick={() => { if (step === 3 && (startView === 'import' || hasUnreviewedUpload)) { startView = 'options'; requestedUploadId = null; } else void navigateStep(String(step - 1)); }}>← {t('ui.onboarding.back')}</Button>{/if}
     {#if step === 1}<Button disabled={busy} onclick={() => run({action:'welcome'})}>{t('ui.onboarding.continue')} →</Button>
-    {:else if step === 2 && ready}<Button disabled={busy} onclick={() => run({action:'continue'})}>{t('ui.onboarding.continue')} →</Button>
-    {:else if step === 2}<Button variant="secondary" disabled={busy} onclick={() => run({action:'skip'})}>{t('ui.onboarding.skip')}</Button>{/if}
+    {:else if step === 2 && ready}<Button disabled={busy || savingKey} onclick={() => run({action:'continue'})}>{t('ui.onboarding.continue')} →</Button>
+    {:else if step === 2}<Button variant="secondary" disabled={busy || savingKey} onclick={() => run({action:'skip'})}>{t('ui.onboarding.skip')}</Button>{/if}
   </footer>
   {#if progress?.rerunning && !pending}<Button variant="ghost" disabled={busy} onclick={() => run({action: 'cancel'})}>{t(M['cookbook.onboarding.cancel'])}</Button>{/if}
   {#if failed}<p role="alert" tabindex="-1" bind:this={notice}>{t(M['cookbook.onboarding.error'])}</p><Button variant="secondary" disabled={busy} onclick={() => run()}>{t(M['cookbook.onboarding.reload'])}</Button>{/if}

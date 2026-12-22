@@ -1,7 +1,8 @@
 <!--
-  The API key form inside the welcome card: Settings > Inference's own form
+  The API key form on Connect AI's API key screen (welcome step 2 and
+  Settings > Assistant): Settings > Inference's own form
   (smrt-inference's InferenceDefaultView, saved through that page's actions),
-  so the two never drift (its compact wizard layout). The wizard footer owns
+  so the two never drift (its compact layout). Connect AI owns
   Back; a saved key that makes the assistant ready calls `onready`.
 -->
 <script lang="ts">

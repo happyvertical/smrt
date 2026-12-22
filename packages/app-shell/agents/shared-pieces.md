@@ -62,12 +62,12 @@ component, helper, model, type definition or route file was added.
   the heading, Waiting/Approved wording, timestamps, errors, disabled controls
   and callbacks. Its `detail` snippet carries shell-owned builder/code/draft
   previews and the publish retry link; that policy stays in Tricia.
-- Connection UI: `presentation="compact"` retains Claude Code + ChatGPT on
-  Welcome, Codex under Advanced in Settings, version/account text, existing
-  legal/advanced links, success messages and auto-selection after a login the
-  page started. Optional `modelState`/`chooseModel` use the existing shell
-  model-preference routes. One shared request/poll/abort lifecycle handles both
-  presentations; the browser-safe `./connect-ai/client` exports the pure words.
+- Connection UI: Welcome and Settings > Assistant show the shared screens
+  (smrt-svelte's `agents/connect-ai.md`): choices first, then one screen per
+  method, kept in the address as `?ai=`. The API key screen shows the existing
+  `ApiKeyForm`; `#chatgpt` opens the ChatGPT screen. Installed CLIs sit behind
+  one quiet link. Optional `modelState`/`chooseModel` use the existing shell
+  model-preference routes; `./connect-ai/client` exports the pure words.
 - Connection routes: `allowUnconfiguredApiSelection` preserves choosing API
   without a key; `includeSignOutConfirmation` preserves the old response.
   Both default off. The shell maps its established JSON endpoints to the
@@ -113,10 +113,9 @@ small additional owning-package edit in `smrt-ui` (Button plus its existing
 golden tests); no new component/helper/model file is added.
 
 
-C4 OpenAI follow-up: shared Connect AI now lists Codex after recommended ChatGPT
-in welcome and settings, preserving the same preflight-backed Tricia handler,
-model preference and composer refresh. DOM expectations retain real ready status
-and assert the shared order instead of the superseded settings-only disclosure.
+C4 OpenAI follow-up: shared Connect AI lists Codex beside Claude Code on its
+tools screen, preserving the same preflight-backed Tricia handler, model
+preference and composer refresh.
 Codex containment is owned by inference (`agents/engines.md`), never a shell shim.
 
 The app shell's `src/lib/ui/ui.css` gives its page wrappers and direct

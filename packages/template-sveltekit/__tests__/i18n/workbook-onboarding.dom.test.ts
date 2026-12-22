@@ -6,14 +6,14 @@ import OnboardingPage from './WorkbookOnboardingHarness.svelte';
 beforeEach(() => vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} })));
 afterEach(() => vi.unstubAllGlobals());
 
-const { change } = vi.hoisted(() => ({ change: vi.fn() }));
+const { change, ai } = vi.hoisted(() => ({ change: vi.fn(), ai: { hosted: true } }));
 vi.mock('@happyvertical/smrt-svelte/onboarding', async (importOriginal) => ({
   ...await importOriginal<typeof import('@happyvertical/smrt-svelte/onboarding')>(),
   createOnboardingClient: () => ({ change, state: vi.fn() }),
 }));
 vi.mock('@happyvertical/smrt-svelte/connect-ai', async (importOriginal) => ({
   ...await importOriginal<typeof import('@happyvertical/smrt-svelte/connect-ai')>(),
-  createConnectAiClient: () => ({ state: vi.fn(async () => ({ engine: null, configured: false, tools: [], chatgpt: { signedIn: false, signingIn: false }, apiReady: false, hosted: true })) }),
+  createConnectAiClient: () => ({ state: vi.fn(async () => ({ engine: null, configured: false, tools: [], chatgpt: { signedIn: false, signingIn: false }, apiReady: false, hosted: ai.hosted })) }),
 }));
 
 const start: OnboardingState = {
@@ -81,6 +81,25 @@ it('resumes the saved AI step and returns to Look through Back', async () => {
     await vi.waitFor(() => expect(target.querySelector('h1')?.textContent).toBe('Choose a look'));
     expect(change.mock.calls[0].slice(0, 2)).toEqual([{ action: 'back' }, 'two']);
   } finally { await unmount(page); target.remove(); change.mockReset(); }
+});
+
+it('keeps each AI method inside step 2: its Back returns to the choices and nothing is saved', async () => {
+  ai.hosted = false;
+  const { target, page } = render({ ...start, step: 'ai', revision: 'two' });
+  const button = (label: RegExp) => [...target.querySelectorAll('button')].find((item) => label.test(item.textContent?.trim() ?? ''));
+  try {
+    await vi.waitFor(() => expect(button(/^Sign in with ChatGPT/)).toBeTruthy());
+    button(/^Sign in with ChatGPT/)!.click();
+    await vi.waitFor(() => expect(target.querySelector('[data-oai-siwc-button]')).toBeTruthy());
+    expect(target.querySelector('h1')?.textContent).toBe('Connect your AI');
+    expect(target.querySelector('[aria-current=step]')?.textContent).toContain('Connect your AI');
+    expect(button(/^Skip for now$/)).toBeTruthy();
+    expect([...target.querySelectorAll('button')].filter((item) => /Back$/.test(item.textContent?.trim() ?? ''))).toHaveLength(1);
+    button(/Back$/)!.click();
+    await vi.waitFor(() => expect(button(/^I have an API key/)).toBeTruthy());
+    expect(target.querySelector('[data-oai-siwc-button]')).toBeNull();
+    expect(change).not.toHaveBeenCalled();
+  } finally { await unmount(page); target.remove(); change.mockReset(); ai.hosted = true; }
 });
 
 it('keeps the real generic initial and restart template wizard without workbook capability', async () => {

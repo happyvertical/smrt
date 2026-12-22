@@ -18,8 +18,9 @@ const target = () => {
 };
 
 describe('Tricia shared component adapters', () => {
-  // The welcome step is the simple pick-one view (no CLI rows); Settings lists the tools.
+  // The tools have their own screen, the same in the welcome step and Settings.
   it.each([
+    'welcome',
     'settings',
   ] as const)('keeps a signed-in but unusable CLI unselectable with its preflight reason in %s', async (variant) => {
     vi.stubGlobal(
@@ -52,7 +53,7 @@ describe('Tricia shared component adapters', () => {
     const onchange = vi.fn();
     component = mount(ConnectAi, {
       target: target(),
-      props: { variant, onchange },
+      props: { variant, onchange, screen: 'tools' },
     });
     await vi.waitFor(() =>
       expect(container.textContent).toContain(
@@ -60,7 +61,7 @@ describe('Tricia shared component adapters', () => {
       ),
     );
     expect(container.querySelector('[role="alert"]')?.textContent).toContain(
-      'does not accept the required secure options',
+      'This version of the tool does not',
     );
     expect(container.textContent).not.toContain('Ready in this app');
     expect(
@@ -125,10 +126,11 @@ describe('Tricia shared component adapters', () => {
     expect(ondecide).toHaveBeenCalledExactlyOnceWith(true);
   });
 
-  // The welcome step is the simple pick-one view (no CLI rows); Settings lists the tools.
+  // The tools have their own screen, the same in the welcome step and Settings.
   it.each([
+    'welcome',
     'settings',
-  ] as const)('renders shared ConnectAi with Tricia grouping in %s', async (variant) => {
+  ] as const)('lists the installed tools on their own screen in %s', async (variant) => {
     const fetcher = vi.fn(
       async () =>
         new Response(
@@ -165,7 +167,7 @@ describe('Tricia shared component adapters', () => {
     const onchange = vi.fn();
     component = mount(ConnectAi, {
       target: target(),
-      props: { variant, onchange },
+      props: { variant, onchange, screen: 'tools' },
     });
     await vi.waitFor(() =>
       expect(container.textContent).toContain(
@@ -175,14 +177,13 @@ describe('Tricia shared component adapters', () => {
     expect(
       container.querySelector('[data-smrt-component="ConnectAi"]'),
     ).toBeTruthy();
-    expect(container.textContent).toContain(
-      "An API key (saved here, or found in this computer's settings).",
-    );
+    // Sending content off this computer is stated where the tool is picked.
+    expect(container.textContent).toContain('leaves this computer');
     expect(container.textContent).toContain('Codex');
     expect(container.querySelector('details')).toBeNull();
     const text = container.textContent ?? '';
-    expect(text.indexOf('Claude Code')).toBeLessThan(text.indexOf('ChatGPT'));
-    expect(text.indexOf('ChatGPT')).toBeLessThan(text.indexOf('Codex'));
+    expect(text.indexOf('Claude Code')).toBeLessThan(text.indexOf('Codex'));
+    expect(text).not.toContain('ChatGPT');
     expect(onchange).toHaveBeenLastCalledWith(
       expect.objectContaining({ engine: 'api' }),
       true,
@@ -231,7 +232,7 @@ describe('Settings → Assistant offers the managed local model', () => {
     vi.stubGlobal('fetch', fetcher);
     component = mount(ConnectAi, {
       target: target(),
-      props: { variant: 'settings' },
+      props: { variant: 'settings', screen: 'local' },
     });
     await vi.waitFor(() =>
       expect(container.textContent).toContain('Download a local model'),
@@ -241,11 +242,6 @@ describe('Settings → Assistant offers the managed local model', () => {
     );
     expect(container.querySelector('details')).toBeNull();
     expect(container.textContent).toContain('Fixture 4B');
-    const open = [...container.querySelectorAll('button')].find((button) =>
-      button.textContent?.includes('Set up local model'),
-    ) as HTMLButtonElement;
-    expect(open.getAttribute('aria-expanded')).toBe('false');
-    open.click();
     await vi.waitFor(() =>
       expect(container.querySelector('input[type="checkbox"]')).toBeTruthy(),
     );
@@ -271,13 +267,10 @@ describe('Settings → Assistant offers the managed local model', () => {
         container.querySelector('[data-smrt-component="ConnectAi"]'),
       ).toBeTruthy(),
     );
-    await vi.waitFor(() => expect(fetcher).toHaveBeenCalled());
-    expect(container.textContent).not.toMatch(/local model/i);
-    expect(
-      [...container.querySelectorAll('h2')].map(
-        (heading) => heading.textContent,
-      ),
-    ).not.toContain('On this computer');
+    await vi.waitFor(() =>
+      expect(container.textContent).toContain('Your API key'),
+    );
+    expect(container.textContent).not.toMatch(/local model|on this computer/i);
     expect(fetcher.mock.calls.map(([url]) => url)).not.toContain(
       '/api/connect-ai/managed-local-model',
     );

@@ -32,8 +32,10 @@ that optional replacement is in progress.
 `FirstRunOnboarding` from `smrt-svelte/onboarding` composes ConnectAi and chat's
 existing owner approval card. Supply its authenticated clients and a completion
 navigation callback. It owns no credential, cookbook mutation, or approval store.
-API-key setup stays on the inference settings page; returning to onboarding
-refreshes ConnectAi status. Step headings receive focus; controls use shared
+ConnectAi's screens stay inside its step: Back returns to the choices, and the
+wizard's own Back is hidden meanwhile. In the workbook wizard and Settings the
+open screen is `?ai=` in the address, and the API key screen shows the settings
+page's key form (`ApiKeyForm.svelte`), which posts to `/settings/inference`. Step headings receive focus; controls use shared
 primitives, translated messages and tokens; grids wrap on phones and use no motion.
 
 The optional **Download a local model** card uses the desktop service mounted at
@@ -159,7 +161,7 @@ Workbook-capable hosts use the same revisioned owner/tenant onboarding row.
 The welcome step shows appearance using the persistent AppShell theme context
 (same browser profile and origin). The AI step mounts the inference settings
 controller's key-free defaults and provider inventory and its usual settings
-actions. Compact Connect AI discovers only supported choices from the fixed
+actions. Connect AI discovers only supported choices from the fixed
 loopback model inventory. Selecting Ollama probes the inventory again, preserves
 an already chosen model if present (missing models are refused), or selects the
 first confirmed local model and pins the saved preference revision. The model

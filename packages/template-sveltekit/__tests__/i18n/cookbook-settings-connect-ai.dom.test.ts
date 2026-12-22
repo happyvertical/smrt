@@ -47,7 +47,7 @@ vi.mock('@happyvertical/smrt-svelte/connect-ai', async (importOriginal) => {
           : undefined,
         managedLocalModel: client.managedLocalModel
           ? {
-              state: vi.fn(async () => ({ availability: null, blockedReason: 'desktop-required', selected: false })),
+              state: vi.fn(async () => managedState.current),
               change: vi.fn(),
             }
           : undefined,
@@ -65,7 +65,26 @@ const data = (workbookAvailable: boolean) =>
     approvals: [],
     prebuilt: { enabled: false, revision: null },
     workbookAvailable,
+    inference: { defaults: {}, providers: [] },
   }) as never;
+
+const managedState = { current: { availability: null, blockedReason: 'desktop-required', selected: false } as unknown };
+const offered = {
+  availability: {
+    target: { id: 'fixture', label: 'Fixture 4B', kind: 'managed' },
+    model: { revision: 'r1', license: { id: 'MIT', notice: 'https://example.test/LICENSE' }, expectedBytes: 3_000_000_000 },
+    readiness: { state: 'license-required' },
+  },
+  offer: 'offer',
+  selected: false,
+};
+const choices = (target: HTMLElement) =>
+  [...target.querySelectorAll('#connect-ai button[data-screen] strong')].map((title) => title.textContent);
+const press = async (target: HTMLElement, name: RegExp) => {
+  [...target.querySelectorAll('#connect-ai button')].find((item) => name.test(item.textContent ?? ''))!
+    .dispatchEvent(new MouseEvent('click', { bubbles: true }));
+  await tick();
+};
 
 async function render(workbookAvailable: boolean) {
   created.options.length = 0;
@@ -76,7 +95,8 @@ async function render(workbookAvailable: boolean) {
   return { target, page };
 }
 
-it('offers the managed local model and detected local servers in Settings with the onboarding gating', async () => {
+it('lists the choices in Settings with the onboarding gating, each opening its own screen', async () => {
+  managedState.current = offered;
   const { target, page } = await render(true);
   try {
     expect(created.options.at(-1)).toMatchObject({
@@ -85,22 +105,28 @@ it('offers the managed local model and detected local servers in Settings with t
       localServers: true,
     });
     await vi.waitFor(() =>
-      expect(target.querySelector('#connect-ai')?.textContent).toContain('Download a local model'),
+      expect(choices(target)).toEqual(['Sign in with ChatGPT', 'Run a model on this computer', 'I have an API key']),
     );
-    expect(target.querySelector('#connect-ai')?.textContent).toContain('Ollama');
+    await press(target, /^Run a model/);
+    await vi.waitFor(() => expect(target.querySelector('#connect-ai')?.textContent).toContain('Fixture 4B'));
+    expect(target.querySelector('#connect-ai')?.textContent).toContain('Use Ollama');
+    await press(target, /Back$/);
+    await press(target, /^I have an API key/);
+    await vi.waitFor(() => expect(target.querySelector('#connect-ai')?.textContent).toContain('goes to that company'));
+    // The existing key form, in place: no second page to visit first.
+    expect(target.querySelector('#connect-ai input, #connect-ai select')).toBeTruthy();
   } finally {
     await unmount(page);
     target.remove();
   }
 });
 
-it('lists local servers only where the host can (no workbook service), but keeps the managed card', async () => {
+it('a browser without the desktop app and its servers gets no local choice', async () => {
+  managedState.current = { availability: null, blockedReason: 'desktop-required', selected: false };
   const { target, page } = await render(false);
   try {
     expect(created.options.at(-1)).toMatchObject({ managedLocalModel: true, localServers: false });
-    await vi.waitFor(() =>
-      expect(target.querySelector('#connect-ai')?.textContent).toContain('Download a local model'),
-    );
+    await vi.waitFor(() => expect(choices(target)).toEqual(['Sign in with ChatGPT', 'I have an API key']));
     expect(target.querySelector('#connect-ai')?.textContent).not.toContain('Ollama');
   } finally {
     await unmount(page);

@@ -96,6 +96,17 @@ it('refreshes the open composer after engine selection, ChatGPT sign-out and a s
       .find((b) => b.textContent?.trim() === text)
       ?.click();
   };
+  const open = async (screen: string) => {
+    await vi.waitFor(() =>
+      expect(
+        container.querySelector(`button[data-screen="${screen}"]`),
+      ).toBeTruthy(),
+    );
+    container
+      .querySelector<HTMLButtonElement>(`button[data-screen="${screen}"]`)
+      ?.click();
+  };
+  await open('tools');
   await click('Use Claude Code');
   await vi.waitFor(() => {
     expect(container.querySelector('textarea')?.disabled).toBe(false);
@@ -108,9 +119,11 @@ it('refreshes the open composer after engine selection, ChatGPT sign-out and a s
     vi.mocked(fetch).mock.calls.filter((c) => String(c[0]).includes('/status'))
       .length;
   const before = statusCalls();
+  await click('← Back');
+  await open('chatgpt');
   await click('Use ChatGPT');
   await vi.waitFor(() => expect(statusCalls()).toBeGreaterThan(before));
-  await click('Sign out');
+  await click('Sign out of ChatGPT');
   await vi.waitFor(() =>
     expect(container.querySelector('textarea')?.disabled).toBe(true),
   );

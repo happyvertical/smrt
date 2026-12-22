@@ -4115,16 +4115,15 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Choose the maximum workbook size in cells.',
     },
     {
+      key: 'app_shell.page.choose_what_runs_the_assistant',
+      locale: 'en',
+      template: 'Choose what runs the assistant.',
+    },
+    {
       key: 'app_shell.page.choose_what_runs_the_assistant_claude_code_codex_or_an_api_key',
       locale: 'en',
       template:
         'Choose what runs the assistant: Claude Code, Codex or an API key.',
-    },
-    {
-      key: 'app_shell.page.choose_what_runs_the_assistant_the_claude_code_you_already_have_installed_y',
-      locale: 'en',
-      template:
-        'Choose what runs the assistant: the Claude Code you already have installed, your ChatGPT plan, or an API key. Codex is under Advanced.',
     },
     {
       key: 'app_shell.page.choose_what_the_people_you_have_added_and_visitors_without_an_account_may_d',
@@ -4776,10 +4775,9 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'The assistant could not work out a plan for this workbook. Your workbook is saved.',
     },
     {
-      key: 'app_shell.page.the_assistant_runs_on_your_own_api_key_save_one_under_advanced',
+      key: 'app_shell.page.the_assistant_runs_on_your_own_api_key',
       locale: 'en',
-      template:
-        'The assistant runs on your own API key. Save one under Advanced.',
+      template: 'The assistant runs on your own API key.',
     },
     {
       key: 'app_shell.page.the_change_was_approved_but_could_not_be_applied',
@@ -7083,11 +7081,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Ways to start',
     },
     {
-      key: 'app_shell.welcome.other_tools',
-      locale: 'en',
-      template: 'Other tools',
-    },
-    {
       key: 'app_shell.welcome.progress',
       locale: 'en',
       template: 'Step {current} of {total}',
@@ -7141,11 +7134,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.welcome.template_profiles_title',
       locale: 'en',
       template: 'People and contacts',
-    },
-    {
-      key: 'app_shell.welcome.use_key_title',
-      locale: 'en',
-      template: 'Use an API key',
     },
     {
       key: 'app_shell.workbook_decisions.buyer_column',
