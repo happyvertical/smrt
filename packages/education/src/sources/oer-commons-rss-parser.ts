@@ -1,4 +1,10 @@
 import type { CatalogSourceRecord } from '../catalog-contracts.js';
+import {
+  collapseWhitespace,
+  decodeEntities,
+  stripTags,
+  unwrapCdata,
+} from './html-text.js';
 
 const maximumFeedBytes = 2_000_000;
 const namedEntities: Readonly<Record<string, string>> = {
@@ -10,15 +16,12 @@ const namedEntities: Readonly<Record<string, string>> = {
 };
 
 function decode(value: string): string {
-  return value
-    .replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, '$1')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(
-      /&(?:amp|apos|gt|lt|quot);/g,
-      (entity) => namedEntities[entity] ?? entity,
-    )
-    .replace(/\s+/g, ' ')
-    .trim();
+  return collapseWhitespace(
+    decodeEntities(
+      stripTags(unwrapCdata(value), { keepEmpty: true }),
+      namedEntities,
+    ),
+  );
 }
 
 function element(xml: string, names: readonly string[]): string | undefined {

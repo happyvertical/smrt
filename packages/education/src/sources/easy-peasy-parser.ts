@@ -1,3 +1,11 @@
+import {
+  collapseWhitespace,
+  decodeEntities,
+  removeComments,
+  removeScriptsAndStyles,
+  stripTags,
+} from './html-text.js';
+
 /** A pointer-only representation of an Easy Peasy lesson. */
 export interface ParsedSourceLesson {
   day: number;
@@ -56,34 +64,24 @@ interface LinkMatch {
   text: string;
 }
 
+const htmlEntities: Readonly<Record<string, string>> = {
+  '&amp;': '&',
+  '&apos;': "'",
+  '&gt;': '>',
+  '&lt;': '<',
+  '&nbsp;': ' ',
+  '&quot;': '"',
+};
+
 function decodeHtml(value: string): string {
-  return value.replace(
-    /&(#x[\da-f]+|#\d+|amp|apos|gt|lt|nbsp|quot);/gi,
-    (entity) => {
-      const named: Record<string, string> = {
-        '&amp;': '&',
-        '&apos;': "'",
-        '&gt;': '>',
-        '&lt;': '<',
-        '&nbsp;': ' ',
-        '&quot;': '"',
-      };
-      const lower = entity.toLowerCase();
-      if (lower in named) return named[lower];
-      const number = lower.startsWith('&#x')
-        ? Number.parseInt(lower.slice(3, -1), 16)
-        : Number.parseInt(lower.slice(2, -1), 10);
-      return Number.isSafeInteger(number) && number <= 0x10ffff
-        ? String.fromCodePoint(number)
-        : entity;
-    },
-  );
+  return decodeEntities(value, htmlEntities, {
+    numeric: true,
+    ignoreCase: true,
+  });
 }
 
 function textContent(value: string): string {
-  return decodeHtml(value.replace(/<[^>]*>/g, ' '))
-    .replace(/\s+/g, ' ')
-    .trim();
+  return collapseWhitespace(decodeHtml(stripTags(value)));
 }
 
 function attribute(attributes: string, name: string): string | undefined {
@@ -457,9 +455,7 @@ export function parseEasyPeasyPage(
   pageUrl: string,
 ): ParsedSourceCourse {
   const normalizedPageUrl = validateEasyPeasyUrl(pageUrl);
-  const source = html
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1\s*>/gi, '');
+  const source = removeScriptsAndStyles(removeComments(html));
   rejectUnterminatedLessonTags(source);
   const title = courseTitle(source);
   const headings = lessonHeadings(source);

@@ -1,4 +1,12 @@
 /** Strict first-edition hierarchy and public artifact parsing; never executes HTML. */
+import {
+  collapseWhitespace,
+  decodeEntities,
+  removeComments,
+  removeScriptsAndStyles,
+  stripTags,
+} from './html-text.js';
+
 export const IM_ORIGIN = 'https://im.kendallhunt.com';
 export const IM_ASSET_ORIGIN = 'https://cms-assets.illustrativemathematics.org';
 export const IM_LICENSE = 'https://creativecommons.org/licenses/by/4.0/';
@@ -8,15 +16,17 @@ export const IM_ROOTS = [
   '/HS/index.html',
 ];
 
+const imEntities: Readonly<Record<string, string>> = {
+  '&nbsp;': ' ',
+  '&#160;': ' ',
+  '&amp;': '&',
+  '&#39;': "'",
+  '&apos;': "'",
+  '&quot;': '"',
+};
+
 export function imText(value: string): string {
-  return value
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/&nbsp;|&#160;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&quot;/g, '"')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return collapseWhitespace(decodeEntities(stripTags(value), imEntities));
 }
 export interface ImPageIdentity {
   path: string;
@@ -283,9 +293,7 @@ export function parseImFirstEditionPage(
   path: string,
 ): ImParsedPage {
   const page = imPagePath(path);
-  const html = rawHtml
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
+  const html = removeScriptsAndStyles(removeComments(rawHtml));
   const footer = /<footer\b[^>]*>([\s\S]*?)<\/footer>/i.exec(html)?.[1] ?? '';
   const licensed =
     /href=["']https:\/\/creativecommons\.org\/licenses\/by\/4\.0\/["']/i.test(

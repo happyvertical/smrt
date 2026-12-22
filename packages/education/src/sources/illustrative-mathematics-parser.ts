@@ -1,12 +1,10 @@
 import type { CatalogSourceRecord } from '../catalog-contracts.js';
+import { collapseWhitespace, stripTags } from './html-text.js';
 
 const host = 'im.kendallhunt.com';
 
 function text(value: string): string {
-  return value
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return collapseWhitespace(stripTags(value, { keepEmpty: true }));
 }
 
 /**
