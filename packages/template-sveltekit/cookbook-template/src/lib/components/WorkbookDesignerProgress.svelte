@@ -72,7 +72,7 @@ const percent = $derived(complete ? 100 : Math.round(100 * stageIndex / stages.l
     .designer-steps [aria-current] { color: var(--smrt-color-on-surface); font-weight: 600; }
     .designer-steps small { font-weight: 400; }
     [data-state='failed'] .designer-bar span { background: var(--smrt-color-error); }
-    [data-state='failed'] > h2, li[data-state='failed'] { color: var(--smrt-color-error); }
+    li[data-state='failed'] { color: var(--smrt-color-error); }
     @media (prefers-reduced-motion: reduce) { .designer-bar span { transition: none; } }
   }
 </style>

@@ -79,7 +79,7 @@ it('shows the verified native receipt and source rows after the approved import'
   try {
     await tick();
     expect(target.textContent).toContain('Workbook imported');
-    expect(target.textContent).toContain('The receipt counts and sales totals match the approved preview.');
+    expect(target.textContent).toContain('Everything in the review was added.');
     expect(target.textContent).toContain('Opening movements recorded: 1');
     expect(target.textContent).toContain('1 sales recorded from 2 source rows.');
     expect(target.querySelectorAll('tbody tr')).toHaveLength(2);

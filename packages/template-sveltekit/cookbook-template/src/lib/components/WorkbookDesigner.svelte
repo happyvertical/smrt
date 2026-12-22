@@ -7,7 +7,7 @@ import type { Snippet } from 'svelte';
 import { M } from '../i18n/cookbook.js';
 import WorkbookDesignerProgress from './WorkbookDesignerProgress.svelte';
 
-let { proposal, recipeIds, hints, filename, pending, busy, onToggle, onMapField, reviewed = false, canRevise = false, onRevise, onInterpret, revisionNote = $bindable(''), children }: {
+let { proposal, recipeIds, hints, filename, pending, busy, onToggle, onMapField, canRevise = false, onRevise, onInterpret, revisionNote = $bindable(''), children }: {
   proposal: OnboardingProposal;
   recipeIds: string[];
   hints: OnboardingProposal['mappingHints'];
@@ -16,7 +16,6 @@ let { proposal, recipeIds, hints, filename, pending, busy, onToggle, onMapField,
   busy: boolean;
   onToggle: (id: string, checked: boolean) => void;
   onMapField: (index: number, field: string, value: string) => void;
-  reviewed?: boolean;
   canRevise?: boolean;
   onRevise?: (note: string) => void;
   onInterpret?: () => void;
@@ -46,11 +45,10 @@ function fieldLabel(field: string) {
 
 <div class="designer-review" data-smrt-component="WorkbookDesigner">
   {#if proposal.uploadId}
-    <WorkbookDesignerProgress stage={reviewed ? 'checking' : 'binding'} {filename}
+    <WorkbookDesignerProgress stage="designing" {filename}
       details={{
         reading: t(M['cookbook.designer.inspected']),
         designing: t(M['cookbook.designer.proposed_tasks'], { count: recipeIds.length }),
-        binding: t(M['cookbook.designer.review_mappings']),
       }}
     />
   {/if}
@@ -89,6 +87,15 @@ function fieldLabel(field: string) {
       {/if}
     </section>
   </Card>
+  {#if proposal.uncertainties.length}
+    <Card padding="sm">
+      <section aria-labelledby="{id}-findings">
+        <h2 id="{id}-findings">{t(M['cookbook.onboarding.uncertain'])}</h2>
+        <ul>{#each proposal.uncertainties as uncertainty}<li>{uncertainty}</li>{/each}</ul>
+      </section>
+    </Card>
+  {/if}
+  {#if children}{@render children()}{/if}
   {#if proposal.evidence.length}
     <Card padding="sm">
       <details class="more">
@@ -109,14 +116,6 @@ function fieldLabel(field: string) {
           </table>
         </div>
       </details>
-    </Card>
-  {/if}
-  {#if proposal.uncertainties.length}
-    <Card padding="sm">
-      <section aria-labelledby="{id}-findings">
-        <h2 id="{id}-findings">{t(M['cookbook.onboarding.uncertain'])}</h2>
-        <ul>{#each proposal.uncertainties as uncertainty}<li>{uncertainty}</li>{/each}</ul>
-      </section>
     </Card>
   {/if}
   {#if hints.length}
@@ -148,6 +147,8 @@ function fieldLabel(field: string) {
   {/if}
   {#if canRevise && onRevise}
     <Card padding="sm">
+      <details class="more">
+      <summary id="{id}-revision">{t(M['cookbook.designer.revise'])}</summary>
       {#if onInterpret}
         <Button variant="secondary" disabled={pending || busy} onclick={onInterpret}>{t(M['cookbook.designer.ai_interpret'])}</Button>
       {/if}
@@ -156,15 +157,14 @@ function fieldLabel(field: string) {
         if (!onRevise || !revisionNote.trim() || pending || busy) return;
         onRevise(revisionNote.trim());
       }}>
-        <h2 id="{id}-revision">{t(M['cookbook.designer.revise'])}</h2>
         <p id="{id}-revision-help">{t(M['cookbook.designer.revise_help'])}</p>
         <label for="{id}-note">{t(M['cookbook.designer.revise_note'])}</label>
         <textarea id="{id}-note" bind:value={revisionNote} aria-describedby="{id}-revision-help" required maxlength={2000} disabled={pending || busy} rows={3}></textarea>
         <Button type="submit" disabled={pending || busy || !revisionNote.trim()}>{t(M['cookbook.designer.revise_submit'])}</Button>
       </form>
+      </details>
     </Card>
   {/if}
-  {#if children}{@render children()}{/if}
 </div>
 
 <style>
@@ -180,7 +180,7 @@ function fieldLabel(field: string) {
   .additional { inline-size: 100%; }
   .additional input { inline-size: 100%; color: inherit; background: var(--smrt-color-surface); border: var(--smrt-hairline); border-radius: var(--smrt-radius-small); padding: var(--smrt-spacing-2); font: inherit; }
   .mapping { display: grid; gap: var(--smrt-spacing-3); grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr)); }
-  .revision { justify-items: start; }
+  .revision { justify-items: start; margin-block-start: var(--smrt-spacing-3); }
   .revision textarea { inline-size: 100%; resize: vertical; font: inherit; padding: var(--smrt-spacing-2); color: inherit; background: var(--smrt-color-surface); border: var(--smrt-hairline); border-radius: var(--smrt-radius-small); }
   .tablewrap { max-inline-size: 100%; overflow-x: auto; border: var(--smrt-card-border, var(--smrt-hairline)); border-radius: var(--smrt-panel-radius, var(--smrt-radius-medium)); }
   table { width: 100%; border-collapse: collapse; }

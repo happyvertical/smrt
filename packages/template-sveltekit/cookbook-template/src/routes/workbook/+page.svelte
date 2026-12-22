@@ -33,6 +33,11 @@ const canSave = $derived(!!form?.review && !!form.canSave && !!form.digest);
 const fileName = $derived(data.upload?.filename ?? data.saved?.filename);
 const receipt = $derived(reviewingSaved ? data.saved?.receipt : null);
 const number = $derived(new Intl.NumberFormat(i18n.locale, { maximumFractionDigits: 6 }));
+// A sheet's day is a calendar day, whatever the time zone.
+function day(value: string) {
+  const at = new Date(`${value.slice(0, 10)}T00:00:00Z`);
+  return Number.isNaN(at.getTime()) ? value : new Intl.DateTimeFormat(i18n.locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(at);
+}
 const common = $derived([
   { key: 'quantity', label: t(M['cookbook.workbook.quantity']), required: true },
   { key: 'unit', label: t(M['cookbook.workbook.unit']), question: t(M['cookbook.workbook.unit_question']), required: true, alternative: t(M['cookbook.workbook.fixed_value']) },
@@ -236,21 +241,37 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
     {/if}
   {/snippet}
 
+  {#snippet afterImport()}
+    {#if data.canOpenRecords}
+      <p role="status">{t(M['cookbook.workbook.applied_help'])}</p>
+      <div class="actions">
+        {#if review?.summary.openingRows}<Button href="/m/inventory/StockLevel">{t(M['cookbook.workbook.view_stock'])}</Button>{/if}
+        {#if review?.summary.saleLines}<Button href="/historical-sales" variant={review.summary.openingRows ? 'secondary' : 'primary'}>{t(M['cookbook.workbook.view_sales'])}</Button>{/if}
+        {#if data.refreshHref}<Button href={data.refreshHref} variant="ghost">{t(M['cookbook.workbook.refresh'])}</Button>{/if}
+      </div>
+    {:else}
+      <p role="status">{t(M['cookbook.workbook.finish_applied_setup'])}</p>
+      <Button href={data.onboardingHref}>{t(M['cookbook.workbook.continue_setup'])}</Button>
+    {/if}
+  {/snippet}
+
   {#if review}
     <div bind:this={reviewCard} tabindex="-1" class="review-card">
     <Card padding="md"><section class="review">
       <h2>{t(M[data.saved?.applied && reviewingSaved ? 'cookbook.workbook.imported' : 'cookbook.workbook.review'])}</h2>
-      {#if !(reviewingSaved && data.saved?.applied)}<div class="next">{@render nextStep()}</div>{/if}
+      <div class="next">
+        {#if reviewingSaved && data.saved?.applied}{@render afterImport()}{:else}{@render nextStep()}{/if}
+      </div>
       {#if applying}<p role="status" class="working">{t(M['cookbook.workbook.importing'])}</p>{/if}
       {#if review.summary.openingRows}
         <h3>{t(M['cookbook.workbook.opening_rows'], { count: review.summary.openingRows })}</h3>
         {#if review.zeroOpeningRows}<p>{t(M['cookbook.workbook.zero_opening'], { count: review.zeroOpeningRows })}</p>{/if}
-        {#if openingOn}<p>{t(M['cookbook.workbook.opening_date'])} · {openingOn}</p>{/if}
-        <ul>
+        {#if openingOn}<p>{t(M['cookbook.workbook.opening_date'])}: {day(openingOn)}</p>{/if}
+        {#if review.summary.openingRows > review.stockSample.length}<ul>
           {#each review.opening as row (JSON.stringify([row.location, row.unit]))}
             <li>{t(M['cookbook.workbook.stock_total'], { location: row.location, quantity: number.format(row.quantity), unit: row.unit })}</li>
           {/each}
-        </ul>
+        </ul>{/if}
         <details open>
           <summary>{t(M['cookbook.workbook.sample_stock'])}</summary>
           <div class="tablewrap"><table aria-label={t(M['cookbook.workbook.sample_stock'])}>
@@ -266,7 +287,7 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
       {#if review.summary.saleLines}
         <h3>{t(M['cookbook.workbook.sale_rows'], { count: review.summary.saleLines })}</h3>
         <p>{t(M['cookbook.workbook.sales_effect'])}</p>
-        {#if review.dates[0] && review.dates[1]}<p>{review.dates[0]} – {review.dates[1]}</p>{/if}
+        {#if review.dates[0] && review.dates[1]}<p>{day(review.dates[0])} – {day(review.dates[1])}</p>{/if}
         {#if review.groupBy && 'mode' in review.groupBy && review.groupBy.mode === 'buyer-date'}
           <p>{t(M['cookbook.workbook.grouped_buyers'], { buyers: review.groupBy.buyers.join(', ') })}</p>
         {:else}
@@ -284,17 +305,16 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
               <th scope="col">{t(M['cookbook.designer.rows'])}</th><th scope="col">{t(M['cookbook.workbook.date'])}</th><th scope="col">{t(M['cookbook.workbook.product'])}</th><th scope="col">{t(M['cookbook.workbook.quantity'])}</th><th scope="col">{t(M['cookbook.workbook.unit'])}</th><th scope="col">{t(M['cookbook.workbook.lineTotal'])}</th>
             </tr></thead>
             <tbody>{#each review.salesSample as row (row.row)}
-              <tr><td>{row.row}</td><td>{row.date}</td><td>{row.product}</td><td>{number.format(row.quantity)}</td><td>{row.unit}</td><td>{row.currency} <CurrencyDisplay amount={row.amountMinor} currency={row.currency} unit="cents" /></td></tr>
+              <tr><td>{row.row}</td><td>{day(row.date)}</td><td>{row.product}</td><td>{number.format(row.quantity)}</td><td>{row.unit}</td><td>{row.currency} <CurrencyDisplay amount={row.amountMinor} currency={row.currency} unit="cents" /></td></tr>
             {/each}</tbody>
           </table></div>
         </details>
       {/if}
       {#if reviewingSaved && data.saved?.applied}
-        <p role="status">{t(M['cookbook.workbook.applied'])}</p>
         {#if receipt}
           <section class="receipt">
             <h3>{t(M['cookbook.designer.receipt'])}</h3>
-            <p role={receipt.verified ? 'status' : 'alert'}>{t(M[receipt.verified ? 'cookbook.designer.receipt_verified' : 'cookbook.designer.receipt_mismatch'])}</p>
+            <p role={receipt.verified ? undefined : 'alert'}>{t(M[receipt.verified ? 'cookbook.designer.receipt_verified' : 'cookbook.designer.receipt_mismatch'])}</p>
             <ul>
               <li>{t(M['cookbook.designer.receipt_products'], {count: receipt.products})}</li>
               <li>{t(M['cookbook.designer.receipt_openings'], {count: receipt.openings})}</li>
@@ -305,16 +325,6 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
               <ul>{#each receipt.salesTotals as sale (sale.currency)}<li>{sale.currency} · <CurrencyDisplay amount={sale.amountMinor} currency={sale.currency} unit="cents" /></li>{/each}</ul>
             {/if}
           </section>
-        {/if}
-        {#if data.canOpenRecords}
-          <div class="actions">
-            {#if review.summary.openingRows}<Button href="/m/inventory/StockMovement">{t(M['cookbook.workbook.view_stock'])}</Button>{/if}
-            {#if review.summary.saleLines}<Button href="/historical-sales">{t(M['cookbook.workbook.view_sales'])}</Button>{/if}
-            {#if data.refreshHref}<Button href={data.refreshHref} variant="secondary">{t(M['cookbook.workbook.refresh'])}</Button>{/if}
-          </div>
-        {:else}
-          <p>{t(M['cookbook.workbook.finish_applied_setup'])}</p>
-          <Button href={data.onboardingHref}>{t(M['cookbook.workbook.continue_setup'])}</Button>
         {/if}
       {/if}
     </section></Card>

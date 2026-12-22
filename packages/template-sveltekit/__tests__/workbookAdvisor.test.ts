@@ -140,7 +140,7 @@ describe('local workbook recipe advice', () => {
     const advice = adviseWorkbook(inspection, restricted);
     expect(advice.recipeIds).toEqual(['events.calendar']);
     expect(advice.mapping).toBeUndefined();
-    expect(advice.uncertainties.join(' ')).toContain('unavailable');
+    expect(advice.uncertainties.join(' ')).toContain('no matching feature');
   });
   it('uses cross-sheet identifier overlap with explicit stock headings, without mistaking purchase or sales locations for inventory', async () => {
     const related = await advise(['Sheet1', [['Product ID', 'Stock on Hand'], ['K1', 4], ['K2', 7]]], sales);
@@ -164,7 +164,7 @@ describe('local workbook recipe advice', () => {
     expect(ambiguous.recipeIds).toContain('projects.tracker');
     expect(ambiguous.recipeIds).toContain('timesheets.time-entries');
     expect(ambiguous.uncertainties).toEqual(expect.arrayContaining([
-      expect.stringMatching(/Ledger, header row 1: ledgers.bookkeeping has multiple candidate account columns, "Account Code" \(column 1\), "Account" \(column 2\).*upload it again/),
+      expect.stringMatching(/sheet Ledger, more than one column could be the account: "Account Code" \(column 1\), "Account" \(column 2\).*upload the workbook again/),
     ]));
     expect(JSON.stringify(ambiguous)).not.toContain('Private account sample');
     const unambiguous = await advise(ledger);
@@ -173,6 +173,6 @@ describe('local workbook recipe advice', () => {
   it('reports multiple suggested source regions as uncertain, avoiding a guessed native role', async () => {
     const result = await advise(stock, ['Inventory second', stock[1]]);
     expect(result.mapping?.stock).toBeUndefined();
-    expect(result.uncertainties.join(' ')).toContain('Multiple regions suggest stock');
+    expect(result.uncertainties.join(' ')).toContain('More than one table looks like stock');
   });
 });

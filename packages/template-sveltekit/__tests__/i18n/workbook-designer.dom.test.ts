@@ -57,8 +57,8 @@ it('shows source evidence and actual editable column choices without requiring A
     expect(target.querySelectorAll('[data-smrt-part="proposed-tasks"] input[type=checkbox]')).toHaveLength(2);
     expect(target.textContent).not.toContain('Team Chat');
     expect(target.textContent).not.toContain('Customers');
-    expect(target.querySelector('[aria-valuemin="0"]')?.getAttribute('aria-valuenow')).toBe('33');
-    expect(target.querySelector('[aria-current="step"]')?.textContent).toContain('Match the columns');
+    expect(target.querySelector('[aria-valuemin="0"]')?.getAttribute('aria-valuenow')).toBe('17');
+    expect(target.querySelector('[aria-current="step"]')?.textContent).toContain('Design the app');
     expect(target.querySelector('[data-state="waiting"]')).toBeTruthy();
     const field = [...target.querySelectorAll('select')].find(select => select.value === '2')!;
     field.value = '3';
@@ -138,20 +138,20 @@ it('never marks native loading or receipt verification finished while waiting fo
   }
 });
 
-it('shows review pending when the native preview exists', async () => {
+it('stays on designing until the app exists, and never claims an import', async () => {
   const target = document.createElement('div');
   const component = mount(WorkbookDesigner, {
     target,
     props: {
       proposal, recipeIds: ['inventory'], hints: proposal.mappingHints,
-      pending: false, busy: false, reviewed: true,
+      pending: false, busy: false,
       onToggle: vi.fn(), onMapField: vi.fn(),
     },
   });
   try {
     await tick();
-    expect(target.querySelector('[aria-current="step"]')?.textContent).toContain('Check the rows');
-    expect(target.querySelector('[aria-valuemin="0"]')?.getAttribute('aria-valuenow')).toBe('50');
+    expect(target.querySelector('[aria-current="step"]')?.textContent).toContain('Design the app');
+    expect(target.querySelector('[aria-valuemin="0"]')?.getAttribute('aria-valuenow')).toBe('17');
     expect(target.textContent).not.toContain('Workbook imported');
   } finally {
     await unmount(component);

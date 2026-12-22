@@ -292,7 +292,7 @@ onMount(() => { heading?.focus(); if (data.workbookAvailable) void connectAi.sta
           <Button variant="secondary" disabled={busy} onclick={() => decideAi(false)}>{t(M['cookbook.designer.ai_cancel'])}</Button>
         </section>
       {:else}
-      {#if proposal}<WorkbookDesigner {proposal} {recipeIds} {hints} filename={data.filename} {pending} {busy} reviewed={!!progress?.preview && !dirty} onToggle={toggle} onMapField={mapField} canRevise={progress?.revisionAvailable && !dirty} onRevise={(note) => prepareAi('revise', note)} onInterpret={proposal.uploadId ? () => prepareAi('interpret') : undefined} bind:revisionNote />{/if}
+      {#snippet decision()}
       {#if dirty && progress?.revisionAvailable}<p>{t(M['cookbook.designer.ai_save_edits'])}</p>{/if}
       {#if aiFailed}<p role="alert">{t(M['cookbook.designer.ai_failed'])}</p><Button href="/settings/inference" variant="ghost">{t(M['cookbook.designer.ai_settings'])}</Button>{/if}
       {#if progress?.revisionUnavailableReason}
@@ -316,13 +316,18 @@ onMount(() => { heading?.focus(); if (data.workbookAvailable) void connectAi.sta
         {#if ['denied','failed','expired'].includes(progress.approval.status)}<Button variant="secondary" disabled={busy || unavailable} onclick={() => run(undefined, true)}>{t(M['cookbook.workbook.retry'])}</Button>{/if}
       {/if}
       {#if !pending}<Button variant="ghost" disabled={busy} onclick={() => run({action: 'back'})}>← {t('ui.onboarding.back')}</Button>{/if}
+      {/snippet}
+      {#if proposal}<WorkbookDesigner {proposal} {recipeIds} {hints} filename={data.filename} {pending} {busy} onToggle={toggle} onMapField={mapField} canRevise={progress?.revisionAvailable && !dirty} onRevise={(note) => prepareAi('revise', note)} onInterpret={proposal.uploadId ? () => prepareAi('interpret') : undefined} bind:revisionNote>{@render decision()}</WorkbookDesigner>{:else}{@render decision()}{/if}
       {#if !pending && data.workbookAvailable}
+        <details class="another">
+        <summary>{t(M['cookbook.workbook.upload_another'])}</summary>
         <form method="POST" enctype="multipart/form-data" action="/workbook?/inspect" class="upload" onsubmit={(event) => { if (busy) event.preventDefault(); else busy = true; }}>
-          <FormGroup label={t(M['cookbook.workbook.upload_another'])}>
+          <FormGroup label={t(M['cookbook.workbook.file'])}>
             <Input type="file" name="workbook" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required interaction={false} />
           </FormGroup>
           <Button type="submit" variant="secondary" disabled={busy}>{t(M['cookbook.onboarding.inspect'])}</Button>
         </form>
+        </details>
       {/if}
       {/if}
     {/if}
@@ -337,6 +342,7 @@ onMount(() => { heading?.focus(); if (data.workbookAvailable) void connectAi.sta
 {/if}
 
 <style>
+  .another > summary { cursor: pointer; padding-block: var(--smrt-spacing-2); }
   .welcome { width: min(100%, 40rem); box-sizing: border-box; margin-inline: auto; padding: var(--smrt-spacing-6); }
   .welcome-head { display: grid; gap: var(--smrt-spacing-6); margin-block-end: var(--smrt-spacing-6); }
   .welcome-head h1 { margin: 0; }

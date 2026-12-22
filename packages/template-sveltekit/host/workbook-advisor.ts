@@ -617,7 +617,7 @@ export function adviseWorkbook(
                 .map(({ header, column }) => `"${header}" (column ${column})`)
                 .join(', ');
               uncertainties.add(
-                `${sheet.name}, header row ${headerRow}: ${rule.id} has multiple candidate ${role} columns, ${headings}. Clarify which column represents ${role} in the workbook and upload it again to review this recipe.`,
+                `In the sheet ${sheet.name}, more than one column could be the ${role}: ${headings}. Rename or remove the ones that are not, then upload the workbook again.`,
               );
             }
           }
@@ -625,7 +625,7 @@ export function adviseWorkbook(
         }
         if (!available.has(rule.id)) {
           uncertainties.add(
-            `Evidence suggests ${rule.id}, but its installed provider or dependencies are unavailable.`,
+            `The sheet ${sheet.name} looks useful, but this app has no matching feature for it yet.`,
           );
           continue;
         }
@@ -645,7 +645,7 @@ export function adviseWorkbook(
         );
         if (!nativeAvailable) {
           uncertainties.add(
-            'The native stock and sales import providers are unavailable; these mapping hints are advisory.',
+            'Stock and sales cannot be imported in this app, so the matched columns are only a guide.',
           );
         } else {
           for (const id of nativeRequirements) selected.add(id);
@@ -667,7 +667,7 @@ export function adviseWorkbook(
         if (region.headerRows.length > 1) {
           missing.push('confirm header row');
           uncertainties.add(
-            `Confirm the header row for ${sheet.name}; more than one row may be a heading.`,
+            `Check the heading row for the sheet ${sheet.name}: more than one row could be the headings.`,
           );
         }
         evidence.push({
@@ -706,20 +706,20 @@ export function adviseWorkbook(
     const hints = mappingHints.filter((hint) => hint.role === role);
     if (hints.length > 1)
       uncertainties.add(
-        `Multiple regions suggest ${role}; choose the correct region before importing.`,
+        `More than one table looks like ${role}. You choose which one to import in the next step.`,
       );
     if (hints.some((hint) => hint.missing.length))
       uncertainties.add(
-        `Review the missing ${role} mapping fields; units, locations, currencies and transaction identities are never assumed.`,
+        `Some ${role} details are not in the workbook. You fill them in at the next step; nothing is guessed.`,
       );
   }
   if (!evidence.length)
     uncertainties.add(
-      'No available recipe has enough corroborating workbook evidence. Start blank or choose a clearer workbook.',
+      'Nothing in this workbook matched a feature of the app. Choose the features yourself, or try another workbook.',
     );
   if (mappingHints.some((hint) => hint.role === 'advisory'))
     uncertainties.add(
-      'Other mapping hints are advisory only; data import for those recipes is not available through the native stock importer.',
+      'Only stock and past sales can be imported for now. Other sheets shape the app, but their rows are not added.',
     );
   return {
     sourceDigest: inspection.sourceDigest,

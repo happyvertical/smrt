@@ -308,6 +308,15 @@ const help = $derived(
 }
 
 @layer smrt.theme {
+  /* One surface: the rows around the dock belong to the same panel. */
+  .smrt-onboarding-assistant__root {
+    background: var(--smrt-color-surface);
+    color: var(--smrt-color-on-surface);
+  }
+  .smrt-onboarding-assistant__limit {
+    color: var(--smrt-color-on-surface-variant);
+    font-size: var(--smrt-typography-body-small-size, 0.8125rem);
+  }
   .smrt-onboarding-assistant__introduction {
     color: var(--smrt-color-on-surface);
   }
