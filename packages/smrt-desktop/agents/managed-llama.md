@@ -139,7 +139,10 @@ Consumer calls use the existing OpenAI-compatible chat message, token-limit,
 content and finish-reason mapping over `node:http` on the private socket.
 The general SDK provider targets TCP URLs and cannot take a Unix-domain
 transport. Consumer calls reject incomplete output and allow one active
-generation per runtime. The sidecar admits one managed runtime allocation. Lifecycle status and errors omit logs, filesystem
+generation per runtime. The sidecar admits one managed runtime allocation. Changing pack
+waits for an answer in progress. A host calls the control's `unload(keep?)`
+after the owner's choice changes to free the model's memory the same way,
+without shutting the control down as `stop()` does. Lifecycle status and errors omit logs, filesystem
 paths, keys, prompts and raw responses.
 
 ### Fit estimate

@@ -549,6 +549,22 @@ export function createCookbookHost(options: CookbookHostOptions) {
       ? provider
       : null;
   };
+  /** Once the choice has changed, free the downloaded model it left running. */
+  const freeUnchosenModel = async (tenantId: string, userId: string) => {
+    const control = managedControl();
+    if (!control?.unload) return;
+    // The saved choice stands whatever happens here: a model still running is
+    // stopped at quit.
+    try {
+      const { managedTarget } = await readCookbookEngineBinding(
+        await runtime.database(),
+        tenantId,
+        userId,
+      );
+      // Not awaited: an answer in progress ends first.
+      control.unload(managedTarget?.id).catch(() => {});
+    } catch {}
+  };
   const protectedModels = new Set(options.nativeRecipes?.readOnlyModels);
   registerPreferenceKind(inferencePreferenceKind, { replace: true });
   const history = options.nativeRecipes?.workbook?.history;
@@ -733,7 +749,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
     const allowed = !!userId && (await isOwner(tenantId, userId));
     const state = use && allowed ? (await ready()).state : undefined;
     const database = await runtime.database();
-    return saveApiKeyChoice({
+    const result = await saveApiKeyChoice({
       session: allowed ? session : { ...session, can: () => false },
       change,
       resolver: inference.userResolver(),
@@ -755,6 +771,8 @@ export function createCookbookHost(options: CookbookHostOptions) {
           }),
         ),
     });
+    if (result.ok && userId) await freeUnchosenModel(tenantId, userId);
+    return result;
   };
   const inferenceSettings: ApiKeySettingsController = {
     ...settingsController,
@@ -2554,11 +2572,18 @@ export function createCookbookHost(options: CookbookHostOptions) {
       async selected() {
         const control = managedControl();
         const { id, revision } = expected;
+        const chosen = async () => {
+          const live = await nativeEngine(context.principal);
+          return (
+            live?.managedTarget?.id === id &&
+            live.managedTarget.revision === revision
+          );
+        };
+        // Asking for a model can move the memory to it, so check first too.
+        if (!(await chosen())) return null;
         const provider = await onDeviceProvider(expected);
-        if (!provider) return null;
-        const live = await nativeEngine(context.principal);
-        return live?.managedTarget?.id === id &&
-          live.managedTarget.revision === revision &&
+        return provider &&
+          (await chosen()) &&
           control === managedControl() &&
           (await canManageModel(
             context.event as RequestEvent,
@@ -2566,6 +2591,12 @@ export function createCookbookHost(options: CookbookHostOptions) {
           ))
           ? provider
           : null;
+      },
+      async permitted() {
+        // The choice may have changed just as this answer started.
+        const { tenantId, userId } = context.principal;
+        await freeUnchosenModel(tenantId, userId);
+        return canManageModel(context.event as RequestEvent, context.principal);
       },
     });
   }
@@ -3862,6 +3893,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
           'api',
           localRevision,
         );
+        await freeUnchosenModel(principal.tenantId, principal.userId);
         return localRevision === (await localChoiceRevision(principal));
       };
       return {
@@ -3881,8 +3913,10 @@ export function createCookbookHost(options: CookbookHostOptions) {
           }
           return binding.engine;
         },
-        select: (engine) =>
-          host.state.select(principal.tenantId, principal.userId, engine),
+        select: async (engine) => {
+          await host.state.select(principal.tenantId, principal.userId, engine);
+          await freeUnchosenModel(principal.tenantId, principal.userId);
+        },
         selection: () =>
           host.state.selection(principal.tenantId, principal.userId),
         // The owner's own browser session only, never a token.
@@ -3893,13 +3927,16 @@ export function createCookbookHost(options: CookbookHostOptions) {
             !(await currentModelOwner(principal))
           )
             return 'denied';
-          return (await host.state.stop(
-            principal.tenantId,
-            principal.userId,
-            selection,
-          ))
-            ? 'stopped'
-            : 'changed';
+          if (
+            !(await host.state.stop(
+              principal.tenantId,
+              principal.userId,
+              selection,
+            ))
+          )
+            return 'changed';
+          await freeUnchosenModel(principal.tenantId, principal.userId);
+          return 'stopped';
         },
         selectLocal,
         ...(workbookImport && !options.assistant?.ai
@@ -4095,6 +4132,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
           )
             return false;
           await host.state.select(tenantId, ownerId, 'api', { id, revision });
+          await freeUnchosenModel(tenantId, ownerId);
           return true;
         },
       };

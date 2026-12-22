@@ -88,6 +88,13 @@ export interface DesktopManagedLocalModel {
     targetId: string,
     revision: string,
   ): Promise<LocalTextProvider | null>;
+  /**
+   * Free the running model's memory, once an answer in progress has ended.
+   * The control keeps working and the next question starts the model again.
+   * `keep` names a pack to leave running. Absent on older controls.
+   */
+  unload?(keep?: string): Promise<void>;
+  /** Shut the control down for good, ending any answer in progress. */
   stop(): Promise<void>;
 }
 
@@ -202,12 +209,42 @@ export function managedLocalModelControl(options: {
     }
     return pack;
   };
-  // One model allocation per sidecar: leaving a pack stops its worker.
-  const claim = async (targetId: string) => {
-    const prior = running;
-    running = targetId;
-    if (prior && prior !== targetId) await entry(prior).provider.stop();
+  // One model allocation per sidecar: leaving a pack stops its worker, but only
+  // after the answers it is giving. Changes of pack happen one at a time.
+  const answering = new Set<Promise<unknown>>();
+  let turn: Promise<unknown> = Promise.resolve();
+  const inTurn = <T>(work: () => Promise<T>): Promise<T> => {
+    const next = turn.then(work);
+    turn = next.catch(() => {});
+    return next;
   };
+  const leave = async () => {
+    const prior = running;
+    if (!prior) return;
+    await Promise.allSettled(answering);
+    running = undefined;
+    await entry(prior).provider.stop();
+  };
+  const claim = (targetId: string) =>
+    inTurn(async () => {
+      if (running !== targetId) await leave();
+      running = targetId;
+    });
+  /** Answer on this pack. Later changes of pack wait until it has ended. */
+  const answer = (
+    targetId: string,
+    run: () => ReturnType<LocalTextProvider['complete']>,
+  ) =>
+    inTurn(async () => {
+      if (running !== targetId) await leave();
+      running = targetId;
+      const reply = run();
+      answering.add(reply);
+      const ended = () => answering.delete(reply);
+      reply.then(ended, ended);
+      // Wrapped, so that the turn ends now and not with the answer.
+      return { reply };
+    }).then(({ reply }) => reply);
   const activate = async (targetId: string, revision: string) => {
     requirePack(targetId, revision);
     const current = await status(targetId);
@@ -227,9 +264,11 @@ export function managedLocalModelControl(options: {
         status: () => runtime.status(),
         async complete(input) {
           requirePack(targetId, pack.revision);
-          await claim(targetId);
-          requirePack(targetId, pack.revision);
-          return runtime.complete(input);
+          return answer(targetId, async () => {
+            requirePack(targetId, pack.revision);
+            input.signal?.throwIfAborted();
+            return runtime.complete(input);
+          });
         },
       };
       bound.set(targetId, provider);
@@ -321,12 +360,17 @@ export function managedLocalModelControl(options: {
       try {
         if ((await activate(targetId, revision)).readiness.state !== 'ready')
           return null;
-        await claim(targetId);
+        // While another pack is answering, the first question changes packs.
+        if (!answering.size) await claim(targetId);
         return boundProvider(targetId);
       } catch {
         return null;
       }
     },
+    unload: (keep) =>
+      inTurn(async () => {
+        if (!stopping && running !== keep) await leave();
+      }),
     stop() {
       if (!stopping) {
         // Outstanding reservations die with the control: nothing may start a

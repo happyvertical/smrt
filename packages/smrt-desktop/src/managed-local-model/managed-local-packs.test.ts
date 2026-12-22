@@ -823,6 +823,78 @@ it('stops the running model when another pack is selected', async () => {
   expect(await control.selected(small.target.id, 'unreviewed')).toBeNull();
 });
 
+/** Two installed packs, with no machinery left to run. */
+async function readyPacks() {
+  const f = await fixture();
+  const { bank, control } = await f.assemble();
+  for (const pack of [small, medium]) {
+    await bank.acknowledgeLicense(pack.target.id, pack.revision);
+    await bank.install(pack.target.id);
+  }
+  return { control, providers: f.providers };
+}
+const question = (prompt: string) => ({
+  system: 's',
+  prompt,
+  maxOutputTokens: 8,
+});
+
+it('frees the running model after its answer, and starts it again when asked', async () => {
+  const { control, providers } = await readyPacks();
+  const provider = await control.selected(small.target.id, small.revision);
+  const runtime = providers.get(small.target.id);
+  let finish = (_reply: { text: string }) => {};
+  runtime?.complete.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const answer = provider?.complete(question('long'));
+  await vi.waitFor(() => expect(runtime?.complete).toHaveBeenCalledTimes(1));
+  const freed = control.unload?.();
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  expect(runtime?.stop).not.toHaveBeenCalled();
+  finish({ text: 'the whole answer' });
+  await expect(answer).resolves.toEqual({ text: 'the whole answer' });
+  await freed;
+  expect(runtime?.stop).toHaveBeenCalledTimes(1);
+  // Nothing is running now, and the control itself was not shut down.
+  await control.unload?.();
+  expect(runtime?.stop).toHaveBeenCalledTimes(1);
+  expect((await control.status(small.target.id)).readiness.state).toBe('ready');
+  await provider?.complete(question('again'));
+  await control.unload?.(small.target.id);
+  expect(runtime?.stop).toHaveBeenCalledTimes(1);
+  await control.stop();
+});
+
+it('lets one pack finish its answer before another takes the memory', async () => {
+  const { control, providers } = await readyPacks();
+  const first = await control.selected(small.target.id, small.revision);
+  const runtime = providers.get(small.target.id);
+  let finish = (_reply: { text: string }) => {};
+  runtime?.complete.mockImplementationOnce(
+    () =>
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+  );
+  const answer = first?.complete(question('long'));
+  await vi.waitFor(() => expect(runtime?.complete).toHaveBeenCalledTimes(1));
+  // Choosing does not wait for the answer; the next question does.
+  const second = await control.selected(medium.target.id, medium.revision);
+  const next = second?.complete(question('next'));
+  await new Promise((resolve) => setTimeout(resolve, 5));
+  expect(runtime?.stop).not.toHaveBeenCalled();
+  expect(providers.get(medium.target.id)?.complete).not.toHaveBeenCalled();
+  finish({ text: 'done' });
+  await expect(answer).resolves.toEqual({ text: 'done' });
+  await next;
+  expect(runtime?.stop).toHaveBeenCalledTimes(1);
+  await control.stop();
+});
+
 it('keeps stored selections and top-level fields working for a non-default pack', async () => {
   const f = await fixture();
   const { read, post, bank } = await f.assemble();

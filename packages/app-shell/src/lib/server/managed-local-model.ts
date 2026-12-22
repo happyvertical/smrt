@@ -111,7 +111,8 @@ export function managedLocalBinding(
           maxOutputTokens: Math.min(1024, options?.maxTokens ?? 1024),
           signal: options?.signal,
         });
-        await requireManagedChoice(owner, choice);
+        // A different choice made meanwhile does not take this answer away.
+        await requireOwner(owner);
         return { content: text, model: choice.targetId, finishReason: 'stop' };
       },
     }),

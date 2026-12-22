@@ -66,6 +66,7 @@ const control: DesktopManagedLocalModel = {
   cancel: vi.fn(),
   activate: vi.fn(async () => availability),
   selected: vi.fn(async () => provider),
+  unload: vi.fn(async () => {}),
   stop: vi.fn(),
 };
 
@@ -233,6 +234,43 @@ it('activates only against the current exact offer and pins the private text tra
     reason: 'unconfigured',
   });
   expect(complete).toHaveBeenCalledTimes(1);
+});
+
+it('frees the model when another AI, or none, is chosen, and lets its answer end', async () => {
+  const use = async () => {
+    const { offer } = await (await GET(event())).json();
+    expect((await POST(event(choose(offer)))).status).toBe(200);
+    expect(control.unload).toHaveBeenLastCalledWith(target.id);
+  };
+  const write = (
+    patch: Parameters<ReturnType<typeof assistantSettings>['write']>[0],
+  ) => asSettingsOwner(shell.owner, () => assistantSettings().write(patch));
+  await use();
+  const model = await createAiModelFactory()({
+    principal: shell.owner,
+    engine: 'api',
+  });
+  complete.mockImplementationOnce(async () => {
+    await write({ engine: 'chatgpt' });
+    return { text: 'The answer already asked for' };
+  });
+  await expect(
+    model.complete({
+      messages: [{ role: 'user', content: 'Question' }],
+      tools: [],
+      signal: new AbortController().signal,
+      onText: vi.fn(),
+    } as unknown as ModelRequest),
+  ).resolves.toMatchObject({ text: 'The answer already asked for' });
+  expect(control.unload).toHaveBeenLastCalledWith(undefined);
+  await use();
+  await write({ aiSkipped: true });
+  expect(control.unload).toHaveBeenLastCalledWith(undefined);
+  await use();
+  vi.mocked(control.unload as () => Promise<void>).mockClear();
+  await write({ theme: undefined });
+  expect(control.unload).not.toHaveBeenCalled();
+  expect(control.stop).not.toHaveBeenCalled();
 });
 
 it('keeps the existing connection if the owner loses permission during activation', async () => {

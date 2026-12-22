@@ -868,6 +868,7 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
               complete,
             }
           : null,
+      unload: vi.fn(async (_keep?: string) => {}),
       stop: vi.fn(async () => {}),
     };
     host = createCookbookHost({
@@ -1010,9 +1011,54 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       code: 'managed_workflow_unsupported',
       message: expect.stringContaining('Choose another AI to run a workflow'),
     });
+    // Choosing the downloaded model keeps it; any other choice frees it.
+    const { unload } = managedLocalModel;
+    expect(unload).toHaveBeenCalled();
+    for (const [keep] of unload.mock.calls) expect(keep).toBe('test-model');
+    const connect = async (body: object) =>
+      expect(
+        (
+          await request(
+            desktopEvent('/api/connect-ai', 'POST', body),
+            host.connectAi.POST,
+          )
+        ).status,
+      ).toBe(200);
+    const stopUsing = async () => {
+      const { selection } = await (
+        await request(desktopEvent('/api/connect-ai'), host.connectAi.GET)
+      ).json();
+      await connect({ action: 'stop', selection });
+    };
+    unload.mockClear();
+    let finish = (_reply: { text: string }) => {};
+    complete.mockImplementationOnce(
+      () =>
+        new Promise((resolve) => {
+          finish = resolve;
+        }),
+    );
+    const answering = send();
+    await vi.waitFor(() => expect(complete).toHaveBeenCalledTimes(2));
+    await stopUsing();
+    expect(unload).toHaveBeenCalledExactlyOnceWith(undefined);
+    finish({ text: 'The answer already asked for' });
+    await expect((await answering).text()).resolves.toContain(
+      'The answer already asked for',
+    );
+    expect((await send()).status).toBe(503);
+    expect(complete).toHaveBeenCalledTimes(2);
+    expect((await post('use', (await get()).offer)).status).toBe(200);
+    unload.mockClear();
+    await connect({ action: 'select', engine: 'claude-code' });
+    expect(unload).toHaveBeenCalledExactlyOnceWith(undefined);
+    expect((await post('use', (await get()).offer)).status).toBe(200);
+    // The control itself is only shut down with the app.
+    expect(managedLocalModel.stop).not.toHaveBeenCalled();
+
     availability.readiness = { state: 'incompatible' };
     expect((await send()).status).toBe(503);
-    expect(complete).toHaveBeenCalledTimes(1);
+    expect(complete).toHaveBeenCalledTimes(2);
     await state.select(tenantId, owner.id, 'chatgpt');
     expect(await readCookbookEngineBinding(db, tenantId, owner.id)).toEqual({
       engine: 'chatgpt',

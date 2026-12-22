@@ -57,6 +57,11 @@ export async function managedDesktopSession(
 export function managedCookbookAI(input: {
   model: string;
   selected(): Promise<LocalTextProvider | null>;
+  /**
+   * May the person still have the answer? A different choice made meanwhile
+   * does not take away one already asked for.
+   */
+  permitted(): Promise<boolean>;
   unavailable(): Error;
   /** This Mac's built-in AI takes less than a downloaded model. */
   limits?: { inputBytes: number; outputTokens: number };
@@ -144,7 +149,7 @@ export function managedCookbookAI(input: {
         !text.trim() ||
         Buffer.byteLength(text) > MANAGED_INPUT_BYTES ||
         options?.signal?.aborted ||
-        !(await input.selected())
+        !(await input.permitted())
       )
         throw input.unavailable();
       return { content: text, model: input.model, finishReason: 'stop' };
