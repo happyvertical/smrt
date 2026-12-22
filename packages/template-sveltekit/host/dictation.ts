@@ -195,11 +195,28 @@ export function createDictationRoutes(options: {
     ...options.waits,
   };
   let writing = false;
+  let checking: { language: string; state: Promise<DictationState> } | null =
+    null;
   const downloads = new Set<string>();
 
+  /** One helper at a time; pages asking about the same language share it. */
   async function stateOf(language: string): Promise<DictationState> {
     if (!helper) return 'unavailable';
+    while (checking && checking.language !== language) await checking.state;
     if (downloads.has(language)) return 'downloading';
+    if (checking) return checking.state;
+    checking = { language, state: check(helper, language) };
+    try {
+      return await checking.state;
+    } finally {
+      checking = null;
+    }
+  }
+
+  async function check(
+    helper: MacSpeechHelper,
+    language: string,
+  ): Promise<DictationState> {
     try {
       const { code } = await helper(
         { operation: 'speech-status', language },

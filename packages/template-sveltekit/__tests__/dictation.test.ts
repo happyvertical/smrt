@@ -110,6 +110,43 @@ describe('what this Mac can take dictation in', () => {
     }
   });
 
+  it('starts one helper however many pages ask at once', async () => {
+    let answer!: () => void;
+    let running = 0;
+    let most = 0;
+    const helper = vi.fn<MacSpeechHelper>(() => {
+      most = Math.max(most, ++running);
+      return new Promise((resolve) => {
+        answer = () => {
+          running--;
+          resolve({ code: 'ready' });
+        };
+      });
+    });
+    const { GET } = routes(helper);
+    const all = ['en-US', 'en-US', 'es-ES', 'es-ES'].map((language) =>
+      GET(event({ path: `/api/dictation?language=${language}` })),
+    );
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(helper).toHaveBeenCalledOnce();
+    answer();
+    // The other language waits for its turn, then shares one check as well.
+    await vi.waitFor(() => expect(helper).toHaveBeenCalledTimes(2));
+    answer();
+    for (const response of await Promise.all(all))
+      expect(await read(response)).toEqual({
+        status: 200,
+        body: { state: 'ready' },
+      });
+    expect(helper).toHaveBeenCalledTimes(2);
+    expect(most).toBe(1);
+    // Not remembered: the files may be gone the next time.
+    const later = GET(event());
+    await vi.waitFor(() => expect(helper).toHaveBeenCalledTimes(3));
+    answer();
+    expect((await read(await later)).body).toEqual({ state: 'ready' });
+  });
+
   it('refuses a language it cannot name', async () => {
     const helper = answers('ready');
     for (const language of ['', 'EN', '--help', 'en-US;x', 'e'.repeat(99)])
