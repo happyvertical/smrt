@@ -18,6 +18,7 @@ import {
   getContentChatAISelection,
   resolveContentChatModelSelection,
 } from './content-chat-session';
+import { removeDelimiterMarkers } from './linear-scan';
 
 const CONTENT_EDITOR_AGENT_ID = 'content_editor';
 const REFERENCE_TITLE_MAX_LENGTH = 200;
@@ -540,8 +541,9 @@ export function resolveDefaultContentChatAI(
 }
 
 function sanitizeReferenceText(value: unknown, maxLength: number): string {
-  const text = stripHtml(sanitizeHtml(String(value ?? '')))
-    .replace(/<<<(?:END_)?SMRT_[^>]*>>>/g, '')
+  const text = removeDelimiterMarkers(
+    stripHtml(sanitizeHtml(String(value ?? ''))),
+  )
     .replace(/<{2,}/g, '< <')
     .replace(/>{2,}/g, '> >')
     .replace(/\s+/g, ' ')
