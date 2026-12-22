@@ -17,6 +17,7 @@ export const WRAPPER_FILES: readonly string[] = Object.freeze([
   'Cargo.toml',
   'Cargo.lock',
   'build.rs',
+  '.cargo/config.toml',
   'tauri.conf.json',
   'native/apple-foundation-models.swift',
 ]);
@@ -104,6 +105,14 @@ export const INSTALLER_KINDS = Object.freeze({
  */
 export const MISSING_UPDATER_KEY_PLACEHOLDER =
   'PLACEHOLDER-NO-UPDATER-KEY-CONFIGURED';
+
+/**
+ * Where `wrapper/build.rs` leaves the WebView2 loader, per target. Tauri ships
+ * that DLL by itself only for targets whose name ends in `-gnu`; the ARM64
+ * build lists it as a resource, or the installed app would not start.
+ */
+export const webview2LoaderPath = (target: string) =>
+  `target/${target}/WebView2Loader.dll`;
 
 export const SCRATCH_OVERLAY = 'tauri.build.json';
 export const PRODUCT_ICON_DIR = 'icons/product';

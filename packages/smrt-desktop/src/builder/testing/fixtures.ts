@@ -188,6 +188,7 @@ export function createFixture(
     `[[package]]\nname = "smrt-desktop-wrapper"\nversion = "${cargo}"\n`,
   );
   fs.put(`${pkg}/wrapper/build.rs`, 'fn main() {}');
+  fs.put(`${pkg}/wrapper/.cargo/config.toml`, '');
   fs.put(`${pkg}/wrapper/tauri.conf.json`, '{}');
   fs.put(`${pkg}/wrapper/capabilities/default.json`, '{}');
   fs.put(`${pkg}/wrapper/frontend/index.html`, '<html></html>');

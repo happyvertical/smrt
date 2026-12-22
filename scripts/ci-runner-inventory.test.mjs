@@ -146,15 +146,18 @@ function inventoryViolations(overrides = {}) {
     // each OS; its `bundle` job is a plain ubuntu-latest job. The matrix values
     // are checked in the desktop-launch test below.
     ['desktop-launch.yml:launch', (value) => value === DESKTOP_MATRIX_RUNS_ON],
+    ['desktop-launch.yml:launch-windows-arm64', (value) => value === 'windows-11-arm'],
     // desktop-consumer-build.yml (smrt#4965): the reusable build for a
     // consuming repository; its runner comes from the plan job's closed table,
     // checked in the consumer-build test below.
     ['desktop-consumer-build.yml:build', (value) => value === DESKTOP_MATRIX_RUNS_ON],
     ['desktop-consumer-build.yml:sign', (value) => value === DESKTOP_MATRIX_RUNS_ON],
-    // Signing uses the hosted x64 runner; repacking uses the target's native runner.
+    // Signing uses the hosted x64 runner; repacking uses the target's build runner.
     ['desktop-consumer-build.yml:sign-windows-binaries', (value) => value === 'windows-latest'],
     ['desktop-consumer-build.yml:repack-windows', (value) => value === DESKTOP_MATRIX_RUNS_ON],
     ['desktop-consumer-build.yml:sign-windows', (value) => value === 'windows-latest'],
+    // Installs and launches what `build` cross-compiled on Linux; builds nothing.
+    ['desktop-consumer-build.yml:smoke-windows-arm', (value) => value === 'windows-11-arm'],
   ]);
   const results = workflowFiles.map((file) => runnerDeclarations(file, overrides[file]));
   const declarations = results.flatMap((result) => result.declarations);
@@ -331,6 +334,9 @@ const desktopWorkflow = () =>
 
 const DESKTOP_LAUNCH_JOBS = Object.freeze({
   bundle: 'ubuntu-latest',
+  'installer-windows-arm64': 'ubuntu-latest',
+  // Test only (smrt#6429): installs and launches what the Linux job built.
+  'launch-windows-arm64': 'windows-11-arm',
   launch: DESKTOP_MATRIX_RUNS_ON,
 });
 const DESKTOP_LAUNCH_MATRIX_KEYS = ['app', 'label', 'runner', 'target', 'binary', 'experimental'];
@@ -804,15 +810,20 @@ test('Windows custody installs every package scheduled by its build and manifest
 });
 
 // The extra ARM64 hosted runners belong only to the reusable consumer
-// workflow. Do not widen the internal release or launch runner allowlists.
+// workflow. Do not widen the internal release or launch runner allowlists. The
+// one exception is the test-only job `launch-windows-arm64` of
+// desktop-launch.yml (smrt#6429). It is provisional: the owner allowed it "for
+// now". To remove it, delete that job and the two lines that name it here.
 const CONSUMER_TARGET_RUNNERS = Object.freeze({
   'aarch64-apple-darwin': 'macos-15',
   'x86_64-apple-darwin': 'macos-15-intel',
   'x86_64-unknown-linux-gnu': 'ubuntu-latest',
   'aarch64-unknown-linux-gnu': 'ubuntu-24.04-arm',
-  'x86_64-pc-windows-msvc': 'windows-latest',
-  'aarch64-pc-windows-msvc': 'windows-11-arm',
+  'x86_64-pc-windows-gnu': 'windows-latest',
+  'aarch64-pc-windows-gnullvm': 'ubuntu-latest',
 });
+// Cross-compiled, so the build runner cannot launch it; smoke-windows-arm does.
+const CONSUMER_CROSS_COMPILED = ['aarch64-pc-windows-gnullvm'];
 
 function assertConsumerRunnerPlan(text, workflow) {
   assert.equal(workflow.jobs.build['runs-on'], DESKTOP_MATRIX_RUNS_ON);
@@ -821,6 +832,11 @@ function assertConsumerRunnerPlan(text, workflow) {
   for (const id of ['sign-windows-binaries', 'sign-windows']) {
     assert.equal(workflow.jobs[id]['runs-on'], 'windows-latest', id);
   }
+  const armSmoke = workflow.jobs['smoke-windows-arm'];
+  assert.equal(armSmoke['runs-on'], 'windows-11-arm');
+  // Test only: it checks out nothing and runs no compiler or package manager.
+  assert.ok(!/actions\/checkout|\b(cargo|rustup|tauri build|pnpm|npm)\b/.test(JSON.stringify(armSmoke)));
+  assert.equal(text.split('windows-11-arm').length, 2, 'one job uses the Windows ARM64 runner');
   const plan = workflow.jobs.plan;
   for (const [job, output] of Object.entries({
     build: 'matrix',
@@ -838,9 +854,10 @@ function assertConsumerRunnerPlan(text, workflow) {
   const table = /const table = \{\n([\s\S]*?)\n\s*\};/.exec(planner)?.[1];
   assert.ok(table, 'the target runner table must be literal');
   const rows = table.trim().split('\n').map((line) => {
-    const row = /^\s*"([^"]+)": \{ runner: "([^"]+)", smoke: true \},$/.exec(line);
+    const row = /^\s*"([^"]+)": \{ runner: "([^"]+)", smoke: (true|false) \},$/.exec(line);
     assert.ok(row, 'every target must declare a literal hosted runner');
-    return row.slice(1);
+    assert.equal(row[3] === 'false', CONSUMER_CROSS_COMPILED.includes(row[1]), row[1]);
+    return row.slice(1, 3);
   });
   assert.deepEqual(rows, Object.entries(CONSUMER_TARGET_RUNNERS));
   // The three runner expressions outside the closed table are the macOS
@@ -865,6 +882,7 @@ test('the reusable consumer build has exactly its jobs, hosted runners and its n
     'tools',
     'release-preflight',
     'build',
+    'smoke-windows-arm',
     'sign',
     'sign-windows-binaries',
     'repack-windows',
@@ -898,7 +916,7 @@ test('the reusable consumer build has exactly its jobs, hosted runners and its n
     'sign-windows:Sign the installer',
     'sign-windows:Sign the updater payload',
   ]);
-  for (const id of ['plan', 'tools', 'build', 'repack-windows']) assert.equal(workflow.jobs[id].environment, undefined, id);
+  for (const id of ['plan', 'tools', 'build', 'smoke-windows-arm', 'repack-windows']) assert.equal(workflow.jobs[id].environment, undefined, id);
   for (const id of ['release-preflight', 'sign', 'sign-windows-binaries', 'sign-windows', 'publish']) {
     assert.equal(workflow.jobs[id].environment, 'desktop-release', id);
   }
@@ -921,8 +939,11 @@ test('the consumer runner policy refuses arbitrary matrix expressions and unknow
   const text = readFileSync(path.join(workflowsDir, 'desktop-consumer-build.yml'), 'utf8');
   const mutations = [
     ['runner: "ubuntu-24.04-arm"', 'runner: "ubuntu-custom-arm"'],
-    ['runner: "windows-11-arm"', 'runner: "windows-latest"'],
-    ['runner: "windows-11-arm"', 'runner: process.env.TARGETS'],
+    ['runner: "windows-latest"', 'runner: "windows-11-arm"'],
+    ['runner: "windows-latest"', 'runner: process.env.TARGETS'],
+    ['runner: "ubuntu-latest", smoke: false', 'runner: "windows-11-arm", smoke: false'],
+    ['runner: "ubuntu-latest", smoke: false', 'runner: "ubuntu-latest", smoke: true'],
+    ['runs-on: windows-11-arm', 'runs-on: ubuntu-latest'],
     ['runner: table[target].runner', 'runner: process.env.TARGETS'],
     ['matrix: ${{ fromJSON(needs.plan.outputs.windows_matrix) }}', 'matrix: ${{ fromJSON(inputs.targets) }}'],
     ['windows_matrix: ${{ steps.plan.outputs.windows_matrix }}', 'windows_matrix: ${{ steps.other.outputs.matrix }}'],

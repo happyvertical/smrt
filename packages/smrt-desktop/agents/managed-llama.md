@@ -118,7 +118,8 @@ extraction has no promoted cache. Concurrent preparations share the first
 attempt and its cancellation signal. The caller must have initialized the
 app's private data custody before creating the archive bank. The extracted
 Windows CUDA runtime includes the three verified CUDA companion DLLs; CUDA and
-Vulkan still need the host GPU drivers, and both need the supported MSVC runtime.
+Vulkan still need the host GPU drivers, and both need the supported MSVC runtime
+(these binaries stay as llama.cpp publishes them; our own builds use MinGW).
 The desktop launcher's loopback status probe does not authenticate a listener's
 server identity. The pinned b13016 Windows binaries include TLS server support.
 The local inference HTTP mapping now supports a separate literal-loopback TLS

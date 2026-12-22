@@ -172,9 +172,18 @@ jobs:
 
       - name: Set up Rust
         run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
-          rustup default "$RUST_TOOLCHAIN"
-          rustc --version
+          toolchain="$RUST_TOOLCHAIN"
+          # Windows builds use MinGW, build scripts included (windres embeds
+          # the manifest). gcc and windres come with the runner image.
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            toolchain="$RUST_TOOLCHAIN-x86_64-pc-windows-gnu"
+            printf '%s\n' 'C:\mingw64\bin' >> "$GITHUB_PATH"
+            /c/mingw64/bin/gcc --version
+            /c/mingw64/bin/windres --version
+          fi
+          rustup toolchain install "$toolchain" --profile minimal
+          rustup default "$toolchain"
+          rustc --version --verbose
           cargo --version
 
       - name: Cache cargo
@@ -237,19 +246,12 @@ jobs:
           $testBinary = Get-ChildItem -Path target/debug/deps -File -Filter 'smrt_desktop_wrapper-*.exe' -ErrorAction SilentlyContinue |
             Where-Object Name -Match '^smrt_desktop_wrapper-[a-f0-9]+\.exe$' |
             Sort-Object LastWriteTimeUtc -Descending | Select-Object -First 1
-          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
-          if (-not $testBinary -or -not (Test-Path -LiteralPath $vswhere -PathType Leaf)) {
-            Write-Output 'No wrapper unit-test executable or Visual Studio locator found.'
+          if (-not $testBinary -or -not (Get-Command objdump -ErrorAction SilentlyContinue)) {
+            Write-Output 'No wrapper unit-test executable or objdump found.'
             exit 0
           }
-          $dumpbin = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 `
-            -find 'VC\Tools\MSVC\**\bin\Hostx64\x64\dumpbin.exe' 2>$null | Select-Object -First 1
-          if (-not $dumpbin) {
-            Write-Output 'MSVC dumpbin is unavailable.'
-            exit 0
-          }
-          $imports = & $dumpbin /nologo /dependents $testBinary.FullName 2>$null |
-            ForEach-Object { if ($_.Trim() -match '^[a-zA-Z0-9_.-]+\.dll$') { $_.Trim() } }
+          $imports = & objdump -p $testBinary.FullName 2>$null |
+            ForEach-Object { if ($_ -match '^\s*DLL Name: ([a-zA-Z0-9_.-]+)\s*$') { $Matches[1] } }
           if ($LASTEXITCODE -ne 0 -or -not $imports) {
             Write-Output 'No static DLL dependency list was available.'
             exit 0
@@ -268,12 +270,30 @@ jobs:
         working-directory: packages/smrt-desktop/wrapper
         run: tauri build --no-bundle -- --locked
 
+      # MinGW runtime DLLs would load here from the runner's PATH and be missing
+      # on a user's machine. Rust links them statically; WebView2Loader.dll is
+      # the one DLL that ships with the wrapper.
+      - name: Check the DLLs the Windows wrapper needs
+        if: matrix.label == 'windows-x64'
+        working-directory: packages/smrt-desktop/wrapper/target/release
+        run: |
+          imports="$(objdump -p smrt-desktop-wrapper.exe | sed -n 's/^[[:space:]]*DLL Name: //p' | tr -d '\r' | sort -fu)"
+          echo "$imports"
+          grep -qix 'WebView2Loader.dll' <<< "$imports"
+          test -f WebView2Loader.dll
+          if grep -iE '^(lib|vcruntime|msvcp)' <<< "$imports"; then
+            echo "The wrapper imports a compiler runtime DLL that is not shipped." >&2
+            exit 1
+          fi
+
       - name: Upload the unsigned wrapper binary (verification only)
         if: github.event_name != 'pull_request' && matrix.runner != 'windows-2022'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: desktop-wrapper-unsigned-${{ matrix.label }}
-          path: packages/smrt-desktop/wrapper/target/release/${{ matrix.binary }}
+          path: |
+            packages/smrt-desktop/wrapper/target/release/${{ matrix.binary }}
+            packages/smrt-desktop/wrapper/target/release/WebView2Loader.dll
           if-no-files-found: error
           retention-days: 3
 
@@ -373,7 +393,7 @@ jobs:
         target:
           - aarch64-apple-darwin
           - x86_64-apple-darwin
-          - x86_64-pc-windows-msvc
+          - x86_64-pc-windows-gnu
           - x86_64-unknown-linux-gnu
     steps:
       - name: Checkout
@@ -457,10 +477,10 @@ jobs:
             runner: macos-15
             bundles: app
             artifact_path: packages/smrt-desktop/wrapper/target/x86_64-apple-darwin/release/bundle/macos
-          - target: x86_64-pc-windows-msvc
+          - target: x86_64-pc-windows-gnu
             runner: windows-latest
             bundles: nsis
-            artifact_path: packages/smrt-desktop/wrapper/target/x86_64-pc-windows-msvc/release/bundle/nsis/*-setup.exe
+            artifact_path: packages/smrt-desktop/wrapper/target/x86_64-pc-windows-gnu/release/bundle/nsis/*-setup.exe
           # AppImage is excluded: the launcher does not support it in v1.
           - target: x86_64-unknown-linux-gnu
             runner: ubuntu-latest
@@ -528,10 +548,19 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
         run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
-          rustup default "$RUST_TOOLCHAIN"
+          toolchain="$RUST_TOOLCHAIN"
+          # Windows builds use MinGW, build scripts included (windres embeds
+          # the manifest). gcc and windres come with the runner image.
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            toolchain="$RUST_TOOLCHAIN-x86_64-pc-windows-gnu"
+            printf '%s\n' 'C:\mingw64\bin' >> "$GITHUB_PATH"
+            /c/mingw64/bin/gcc --version
+            /c/mingw64/bin/windres --version
+          fi
+          rustup toolchain install "$toolchain" --profile minimal
+          rustup default "$toolchain"
           rustup target add "$TARGET"
-          rustc --version
+          rustc --version --verbose
           cargo --version
 
       - name: Install the pinned Tauri CLI
@@ -599,7 +628,7 @@ jobs:
             runner: ${{ vars.DESKTOP_MACOS_SIGNING_RUNNER || 'macos-15' }}
           - target: x86_64-apple-darwin
             runner: ${{ vars.DESKTOP_MACOS_SIGNING_RUNNER || 'macos-15' }}
-          - target: x86_64-pc-windows-msvc
+          - target: x86_64-pc-windows-gnu
             runner: windows-latest
             installer_dir: nsis
           - target: x86_64-unknown-linux-gnu
@@ -922,7 +951,7 @@ jobs:
         run: |
           node "$WRAPPER_DIR/scripts/release-feed.mjs" feed \
             --legs .desktop-legs \
-            --targets aarch64-apple-darwin,x86_64-apple-darwin,x86_64-pc-windows-msvc,x86_64-unknown-linux-gnu \
+            --targets aarch64-apple-darwin,x86_64-apple-darwin,x86_64-pc-windows-gnu,x86_64-unknown-linux-gnu \
             --repo "$REPO" \
             --tag "$RELEASE_TAG" \
             --pubkey-config "$WRAPPER_DIR/tauri.conf.json" \

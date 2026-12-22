@@ -678,13 +678,16 @@ cargo test --locked
   because that switch is process-global.
 - Node-dependent tests print `skipping: node is not on PATH` and pass when
   `node` is absent. No test starts containers or leaves loopback.
-- On Windows MSVC, `cargo test --locked --lib` exercises the native loader as
-  well as the tests. The build script embeds the Common Controls v6 manifest
-  in both the app and test executables so the loader can resolve
-  `TaskDialogIndirect`. The locked `tauri-build` 2.7 embeds its manifest only
-  in the app. Restore the default Tauri build path when the wrapper can adopt
-  `tauri-build` 2.8 or later, which supplies the resource to test executables
-  and requires Rust 1.92 or later.
+- Windows x64 builds and tests need MinGW and a `x86_64-pc-windows-gnu` Rust
+  toolchain; Windows ARM64 is cross-compiled with LLVM MinGW. `build.rs` refuses
+  anything else (see "Windows and MinGW" in the
+  package README). `cargo test --locked --lib` exercises the native loader as
+  well as the tests: the build script links the Common Controls v6 manifest,
+  compiled by `windres`, into both the app and the test executables so the
+  loader can resolve `TaskDialogIndirect`. The locked `tauri-build` 2.7 embeds
+  its manifest only in the app. Restore the default Tauri build path when the
+  wrapper can adopt `tauri-build` 2.8 or later, which supplies the resource to
+  test executables and requires Rust 1.92 or later.
 - The unsigned macOS verification jobs run the installed updater fixture on
   arm64 and Intel. With Node and the pinned Tauri CLI on PATH, run
   `SMRT_NATIVE_UPDATER_PROOF=1 cargo test --locked --test native-updater`.
@@ -716,6 +719,11 @@ cargo test --locked
   `windows-latest` run is recorded yet; the Windows and Linux legs stay
   `continue-on-error` until one is. The unsigned wrapper is
   the cargo build, not an installer: signed installers are the release path.
+  The Tricia Windows leg also builds an unsigned NSIS installer, installs it
+  silently and launches the installed wrapper with MinGW off `PATH`.
+  `Build the Windows ARM64 installer (Linux)` cross-compiles the same installer
+  for `aarch64-pc-windows-gnullvm` and checks its CPU and DLL imports;
+  `Install and launch tricia app (windows arm64)` runs it on Windows ARM64.
 - The published tarball carries only what `smrt desktop build` needs: the crate
   sources, `Cargo.lock`, `scripts/launch-smoke.mjs`, `scripts/smoke-support.mjs`
   and `scripts/release-preflight.mjs` (`package.json` `files`; no `target/`, no

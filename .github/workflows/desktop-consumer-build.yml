@@ -115,9 +115,10 @@ on:
         description: >-
           Comma-separated Rust targets: aarch64-apple-darwin,
           x86_64-apple-darwin, x86_64-unknown-linux-gnu,
-          aarch64-unknown-linux-gnu, x86_64-pc-windows-msvc,
-          and aarch64-pc-windows-msvc (a release needs the six Azure Artifact
-          Signing secrets and `id-token: write` on the calling job).
+          aarch64-unknown-linux-gnu, x86_64-pc-windows-gnu and
+          aarch64-pc-windows-gnullvm (a Windows release needs the six Azure
+          Artifact Signing secrets and `id-token: write` on the calling job).
+          MSVC targets are not supported.
         type: string
         default: 'aarch64-apple-darwin,x86_64-unknown-linux-gnu'
       release:
@@ -206,6 +207,8 @@ env:
   # test in this repository keeps this value equal to the package constant).
   TAURI_CLI_VERSION: 2.12.4
   RUST_TOOLCHAIN: 1.95.0
+  LLVM_MINGW_VERSION: '20261215'
+  LLVM_MINGW_SHA256: 7f4e94c4c3a22644d55d161c15c3c0cb4aae2373a83af87e460bb8c0af7058be
 
 jobs:
   # Validates the inputs and turns them into the build matrix. Plain data in,
@@ -220,6 +223,7 @@ jobs:
       targets: ${{ steps.plan.outputs.targets }}
       windows: ${{ steps.plan.outputs.windows }}
       windows_matrix: ${{ steps.plan.outputs.windows_matrix }}
+      windows_arm64_smoke: ${{ steps.plan.outputs.windows_arm64_smoke }}
     steps:
       - name: Validate the inputs and plan the matrix
         id: plan
@@ -239,14 +243,14 @@ jobs:
             if (BRIDGE_PATH === "") fail("bridge_path is required: smrt desktop bundle needs the pre-bundled MCP bridge file");
             if (!safe.test(BRIDGE_PATH)) fail("bridge_path must be a relative path of plain segments");
             if (DESKTOP_VERSION !== "" && !/^[0-9]+\.[0-9]+\.[0-9]+(?:-[0-9A-Za-z.-]+)?$/.test(DESKTOP_VERSION)) fail("smrt_desktop_version must be an exact version");
-            const isWindows = (target) => target.endsWith("-pc-windows-msvc");
+            const isWindows = (target) => target.includes("-pc-windows-");
             const table = {
               "aarch64-apple-darwin": { runner: "macos-15", smoke: true },
               "x86_64-apple-darwin": { runner: "macos-15-intel", smoke: true },
               "x86_64-unknown-linux-gnu": { runner: "ubuntu-latest", smoke: true },
               "aarch64-unknown-linux-gnu": { runner: "ubuntu-24.04-arm", smoke: true },
-              "x86_64-pc-windows-msvc": { runner: "windows-latest", smoke: true },
-              "aarch64-pc-windows-msvc": { runner: "windows-11-arm", smoke: true },
+              "x86_64-pc-windows-gnu": { runner: "windows-latest", smoke: true },
+              "aarch64-pc-windows-gnullvm": { runner: "ubuntu-latest", smoke: false },
             };
             const targets = TARGETS.split(",").map((value) => value.trim());
             if (targets.length === 0 || new Set(targets).size !== targets.length) fail("targets must be a non-empty list without duplicates");
@@ -255,6 +259,7 @@ jobs:
               fail("A Windows release needs a macOS or Linux target alongside it");
             }
             const include = targets.map((target) => {
+              if (isWindows(target) && !Object.hasOwn(table, target)) fail("unsupported target: " + target + " (Windows builds use MinGW: only x86_64-pc-windows-gnu and aarch64-pc-windows-gnullvm)");
               if (!Object.hasOwn(table, target)) fail("unsupported target: " + target);
               return { target, ...table[target] };
             });
@@ -272,6 +277,8 @@ jobs:
             appendFileSync(process.env.GITHUB_OUTPUT, "matrix=" + JSON.stringify({ include }) + "\n");
             appendFileSync(process.env.GITHUB_OUTPUT, "targets=" + targets.join(",") + "\n");
             appendFileSync(process.env.GITHUB_OUTPUT, "sign_matrix=" + JSON.stringify({ include: sign }) + "\n");
+            const armSmoke = RELEASE !== "true" && targets.includes("aarch64-pc-windows-gnullvm");
+            appendFileSync(process.env.GITHUB_OUTPUT, "windows_arm64_smoke=" + String(armSmoke) + "\n");
             appendFileSync(process.env.GITHUB_OUTPUT, "windows=" + String(hasWindows) + "\n");
           '
 
@@ -608,11 +615,37 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
         run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
-          rustup default "$RUST_TOOLCHAIN"
+          toolchain="$RUST_TOOLCHAIN"
+          # Windows builds use MinGW, build scripts included (windres embeds
+          # the manifest). gcc and windres come with the runner image.
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            toolchain="$RUST_TOOLCHAIN-x86_64-pc-windows-gnu"
+            printf '%s\n' 'C:\mingw64\bin' >> "$GITHUB_PATH"
+            /c/mingw64/bin/gcc --version
+            /c/mingw64/bin/windres --version
+          fi
+          rustup toolchain install "$toolchain" --profile minimal
+          rustup default "$toolchain"
           rustup target add "$TARGET"
-          rustc --version
+          rustc --version --verbose
           cargo --version
+
+      # Windows ARM64 is cross-compiled on Linux: LLVM MinGW (compiler, linker
+      # and windres) at a pinned digest, and the distribution's NSIS.
+      - name: Set up LLVM MinGW and NSIS
+        if: matrix.target == 'aarch64-pc-windows-gnullvm'
+        run: |
+          sudo apt-get install -y --no-install-recommends nsis
+          archive="llvm-mingw-${LLVM_MINGW_VERSION}-ucrt-ubuntu-22.04-x86_64.tar.xz"
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/$archive" \
+            "https://github.com/mstorsjo/llvm-mingw/releases/download/${LLVM_MINGW_VERSION}/$archive"
+          echo "$LLVM_MINGW_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check
+          mkdir "$RUNNER_TEMP/llvm-mingw"
+          tar -xJf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/llvm-mingw" --strip-components=1
+          echo "$RUNNER_TEMP/llvm-mingw/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/llvm-mingw/bin/aarch64-w64-mingw32-clang" --version
+          makensis -VERSION
 
       - name: Install pnpm and the pinned Tauri CLI (scripts disabled)
         env:
@@ -705,7 +738,7 @@ jobs:
           fi
           rm -rf "$RUNNER_TEMP/installer" "$RUNNER_TEMP/pe-record"
           args=(desktop build --app "$GITHUB_WORKSPACE/$APP_DIR" --bundle "$RUNNER_TEMP/bundle" --target "$TARGET" --out "$RUNNER_TEMP/installer")
-          if [ "$RELEASE" = "true" ] && [[ "$TARGET" == *-pc-windows-msvc ]]; then
+          if [ "$RELEASE" = "true" ] && [[ "$TARGET" == *-pc-windows-* ]]; then
             # The Windows release is built twice around the signing job: this
             # pass records every binary Tauri would sign (and signs none); the
             # repack job puts the signed ones back. The smoke runs on the
@@ -719,6 +752,40 @@ jobs:
           else
             pnpm --dir "$APP_DIR" exec smrt "${args[@]}"
           fi
+
+      # The ARM64 Windows installer is built on Linux, so its launch smoke is a
+      # job of its own. It gets the installer, the bundle to compare with and
+      # the packaged smoke script.
+      - name: Collect the files for the Windows ARM64 smoke
+        if: matrix.target == 'aarch64-pc-windows-gnullvm' && !inputs.release
+        env:
+          APP_DIR: ${{ inputs.app_dir }}
+        run: |
+          pkg="$(pnpm --dir "$APP_DIR" exec node --input-type=module -e '
+            import { createRequire } from "node:module";
+            import { dirname } from "node:path";
+            import { fileURLToPath } from "node:url";
+            const cli = fileURLToPath(import.meta.resolve("@happyvertical/smrt-cli"));
+            const desktop = createRequire(cli).resolve("@happyvertical/smrt-desktop/package.json");
+            console.log(dirname(desktop));
+          ')"
+          out="$RUNNER_TEMP/arm64-smoke"
+          mkdir -p "$out/wrapper/scripts"
+          cp -R "$RUNNER_TEMP/bundle" "$out/bundle"
+          cp -R "$RUNNER_TEMP/installer" "$out/installer"
+          cp "$APP_DIR/smrt-desktop.json" "$out/smrt-desktop.json"
+          cp "$pkg/wrapper/tauri.conf.json" "$out/wrapper/"
+          cp "$pkg/wrapper/scripts/launch-smoke.mjs" "$pkg/wrapper/scripts/smoke-support.mjs" "$out/wrapper/scripts/"
+
+      - name: Upload the files for the Windows ARM64 smoke
+        if: matrix.target == 'aarch64-pc-windows-gnullvm' && !inputs.release
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: desktop-smoke-${{ matrix.target }}
+          path: ${{ runner.temp }}/arm64-smoke
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 1
 
       # upload-artifact drops Unix modes, which would break a macOS .app, so
       # the installer directory goes up as one tar archive (modes preserved).
@@ -754,7 +821,7 @@ jobs:
 
       # Windows release only: the binaries Tauri asked to sign, as a directory.
       - name: Upload the Windows binaries for signing
-        if: inputs.release && endsWith(matrix.target, '-pc-windows-msvc')
+        if: inputs.release && contains(matrix.target, '-pc-windows-')
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           name: desktop-pe-record-${{ matrix.target }}
@@ -771,6 +838,66 @@ jobs:
           include-hidden-files: true
           if-no-files-found: error
           retention-days: 1
+
+  # Unsigned builds only. The build above cannot run what it cross-compiled, so
+  # this job, on Windows ARM64, installs that installer silently and launches
+  # the installed app. It compiles nothing.
+  smoke-windows-arm:
+    name: Install and launch (aarch64-pc-windows-gnullvm)
+    if: ${{ !cancelled() && needs.plan.outputs.windows_arm64_smoke == 'true' }}
+    needs: [plan, build]
+    runs-on: windows-11-arm
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Set up Node
+        uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
+        with:
+          node-version: ${{ inputs.node_version }}
+
+      - name: Download the installer, the bundle and the smoke script
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: desktop-smoke-aarch64-pc-windows-gnullvm
+          path: ${{ runner.temp }}/arm64-smoke
+
+      - name: Install the installer silently
+        shell: pwsh
+        run: |
+          $installers = @(Get-ChildItem -Path (Join-Path $env:RUNNER_TEMP 'arm64-smoke/installer') -Filter '*-setup.exe' -File)
+          if ($installers.Count -ne 1) { throw 'Expected exactly one installer.' }
+          $target = Join-Path $env:RUNNER_TEMP 'installed'
+          $process = Start-Process -FilePath $installers[0].FullName -ArgumentList '/S', "/D=$target" -PassThru -Wait
+          if ($process.ExitCode -ne 0) { throw "The installer exited with $($process.ExitCode)." }
+
+      # Without any MinGW or LLVM of the runner on PATH, so a DLL that the
+      # installer does not ship stops the app from starting.
+      - name: Launch the installed app
+        run: |
+          smoke="$RUNNER_TEMP/arm64-smoke"
+          installed="$RUNNER_TEMP/installed"
+          test -f "$installed/WebView2Loader.dll"
+          PATH="$(tr ':' '\n' <<< "$PATH" | grep -viE 'mingw|strawberry|msys|llvm' | paste -sd: -)"
+          product() {
+            node -e '
+              const value = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8"));
+              process.stdout.write(String(process.argv[2].split(".").reduce((at, key) => at?.[key], value) ?? ""));
+            ' "$1" "$2"
+          }
+          args=(
+            --installed
+            --wrapper "$installed/smrt-desktop-wrapper.exe"
+            --bundle "$smoke/bundle"
+            --triple aarch64-pc-windows-gnullvm
+            --identifier "$(product "$smoke/bundle/bundle-report.json" product.bundleId)"
+          )
+          cloud_origin="$(product "$smoke/smrt-desktop.json" cloudOrigin)"
+          if [ -n "$cloud_origin" ]; then args+=(--cloud-origin "$cloud_origin"); fi
+          node "$smoke/wrapper/scripts/launch-smoke.mjs" "${args[@]}"
 
   # Signs and verifies one target and uploads the result as a workflow artifact.
   # It publishes nothing and holds only `contents: read`; the secrets come from
@@ -1279,6 +1406,15 @@ jobs:
         with:
           persist-credentials: false
 
+      - name: Install Tauri Linux system dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            build-essential pkg-config xvfb \
+            libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev \
+            librsvg2-dev libssl-dev libxdo-dev patchelf
+
       - name: Set up Node
         uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7
         with:
@@ -1288,9 +1424,35 @@ jobs:
         env:
           TARGET: ${{ matrix.target }}
         run: |
-          rustup toolchain install "$RUST_TOOLCHAIN" --profile minimal
-          rustup default "$RUST_TOOLCHAIN"
+          toolchain="$RUST_TOOLCHAIN"
+          # Windows builds use MinGW, build scripts included (windres embeds
+          # the manifest). gcc and windres come with the runner image.
+          if [ "$RUNNER_OS" = "Windows" ]; then
+            toolchain="$RUST_TOOLCHAIN-x86_64-pc-windows-gnu"
+            printf '%s\n' 'C:\mingw64\bin' >> "$GITHUB_PATH"
+            /c/mingw64/bin/gcc --version
+            /c/mingw64/bin/windres --version
+          fi
+          rustup toolchain install "$toolchain" --profile minimal
+          rustup default "$toolchain"
           rustup target add "$TARGET"
+
+      # Windows ARM64 is cross-compiled on Linux: LLVM MinGW (compiler, linker
+      # and windres) at a pinned digest, and the distribution's NSIS.
+      - name: Set up LLVM MinGW and NSIS
+        if: matrix.target == 'aarch64-pc-windows-gnullvm'
+        run: |
+          sudo apt-get install -y --no-install-recommends nsis
+          archive="llvm-mingw-${LLVM_MINGW_VERSION}-ucrt-ubuntu-22.04-x86_64.tar.xz"
+          curl --fail --silent --show-error --location --retry 3 \
+            --output "$RUNNER_TEMP/$archive" \
+            "https://github.com/mstorsjo/llvm-mingw/releases/download/${LLVM_MINGW_VERSION}/$archive"
+          echo "$LLVM_MINGW_SHA256  $RUNNER_TEMP/$archive" | sha256sum --check
+          mkdir "$RUNNER_TEMP/llvm-mingw"
+          tar -xJf "$RUNNER_TEMP/$archive" -C "$RUNNER_TEMP/llvm-mingw" --strip-components=1
+          echo "$RUNNER_TEMP/llvm-mingw/bin" >> "$GITHUB_PATH"
+          "$RUNNER_TEMP/llvm-mingw/bin/aarch64-w64-mingw32-clang" --version
+          makensis -VERSION
 
       - name: Install pnpm and the pinned Tauri CLI (scripts disabled)
         env:

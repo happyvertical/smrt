@@ -516,7 +516,7 @@ describe('desktop build', () => {
         {
           bundle: 'b',
           out: 'o',
-          target: 'x86_64-pc-windows-msvc',
+          target: 'x86_64-pc-windows-gnu',
           'sign-relay': 'record',
           'sign-relay-dir': 'r',
         },
