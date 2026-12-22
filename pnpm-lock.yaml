@@ -56,7 +56,7 @@ overrides:
   minimatch@>=7.4.0 <11.0.8: 11.0.13
   undici@>=7.18.0 <7.30.1: 7.30.1
   undici@>=8.0.0 <8.12.2: 8.12.2
-  nodemailer@<=10.0.5: 10.0.6
+  nodemailer@<10.1.4: 10.1.7
   tar@>=7.0.0 <7.5.21: 8.0.4
   tar@>=7.5.22 <8.0.0: 8.0.4
   protobufjs@<7.6.5: 7.6.5
@@ -10768,8 +10768,8 @@ packages:
     resolution: {integrity: sha512-YHs7BmmcsdAI5Ozuf8JZo6PT0mv2GIWC9vMfvUC3dp65M8hn7Ux8CPL+2oBI7juNuj9d0ndhTcznq2ODBps9cQ==}
     engines: {node: '>=18'}
 
-  nodemailer@10.0.6:
-    resolution: {integrity: sha512-2u7OHvEQVVGvPo9Yhw/eN3xMO2Gnj2U2fGDP0BDpnRwJR//65AfGRQDiJqxix28gFRBvMqi2USA13x6RrfWuGg==}
+  nodemailer@10.1.7:
+    resolution: {integrity: sha512-OQa6FDln5fLttmqSbjDiRYvFDOFNrBqfiOwHPlEbURil3b+vPB1v8xpi+Sp46drzNDlsTnNsS502vthmz56r4w==}
     engines: {node: '>=20.0.0'}
 
   normalize-url@8.1.1:
@@ -13882,7 +13882,7 @@ snapshots:
       imapflow: 1.4.0
       mailparser: 3.9.9
       node-pop3: 0.11.0
-      nodemailer: 10.0.6
+      nodemailer: 10.1.7
     transitivePeerDependencies:
       - '@sentry/node'
       - supports-color
@@ -17533,7 +17533,7 @@ snapshots:
       libbase64: 1.3.0
       libmime: 5.3.8
       libqp: 2.1.1
-      nodemailer: 10.0.6
+      nodemailer: 10.1.7
       pino: 10.3.1
       socks: 2.8.9
 
@@ -18092,7 +18092,7 @@ snapshots:
       iconv-lite: 0.7.2
       libmime: 5.3.8
       linkify-it: 5.0.2
-      nodemailer: 10.0.6
+      nodemailer: 10.1.7
       punycode.js: 2.3.1
       tlds: 1.261.0
 
@@ -18215,7 +18215,7 @@ snapshots:
 
   node-releases@2.0.54: {}
 
-  nodemailer@10.0.6: {}
+  nodemailer@10.1.7: {}
 
   normalize-url@8.1.1: {}
 
@@ -19813,4 +19813,3 @@ snapshots:
       zod: 4.6.7
 
   zod@4.6.7: {}
-

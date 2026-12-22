@@ -59,7 +59,8 @@ overrides:
   # GHSA-xjj6-f33q-929c: prevent orphaned-stream errors on hostile responses.
   'undici@>=7.18.0 <7.30.1': 7.30.1
   'undici@>=8.0.0 <8.12.2': 8.12.2
-  'nodemailer@<=10.0.5': 10.0.6
+  # GHSA-85x2-q946-cp5h, GHSA-8c8m-p3m8-cjg8, GHSA-m943-m63m-w62w and earlier.
+  'nodemailer@<10.1.4': 10.1.7
   # Preserve earlier tar remediation and cover GHSA-25mm-r35j-6hgm.
   # Both CLI extractors use tar8's promise/input API on supported Node26.
   'tar@>=7.0.0 <7.5.21': 8.0.4
