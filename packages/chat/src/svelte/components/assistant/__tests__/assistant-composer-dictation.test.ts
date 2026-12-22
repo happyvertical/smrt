@@ -636,6 +636,49 @@ describe('AssistantComposer recording fallback', () => {
     expect(transcribe).not.toHaveBeenCalled();
   });
 
+  it('stops writing down when a host hides it without saying so', async () => {
+    stubRecorder();
+    let seen: (() => void) | undefined;
+    vi.stubGlobal(
+      'IntersectionObserver',
+      class {
+        constructor(callback: () => void) {
+          seen = callback;
+        }
+        observe() {}
+        disconnect() {
+          seen = undefined;
+        }
+      },
+    );
+    let signal: AbortSignal | undefined;
+    const { container } = render(AssistantComposer, {
+      props: {
+        onsend: vi.fn(),
+        transcribe: (_audio: Blob, options: { signal?: AbortSignal }) => {
+          signal = options.signal;
+          return new Promise<string>(() => {});
+        },
+      },
+    });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Speak instead of typing' }),
+    );
+    await screen.findByText(/Listening/);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Stop listening' }),
+    );
+    await vi.waitFor(() => expect(signal).toBeDefined());
+    const root = container.querySelector(
+      '[data-smrt-component="AssistantComposer"]',
+    ) as Element;
+    vi.spyOn(root, 'getClientRects').mockReturnValue(
+      [] as unknown as DOMRectList,
+    );
+    seen?.();
+    expect(signal?.aborted).toBe(true);
+  });
+
   it('does not send into another conversation when they switch mid-send', async () => {
     stubRecorder();
     const onsend = vi.fn();

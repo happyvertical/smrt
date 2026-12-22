@@ -289,8 +289,8 @@ $effect.pre(() => {
 // only scrolled away still has.
 $effect(() => {
   const root = rootEl;
-  if (!root || !dictation.active || typeof IntersectionObserver === 'undefined')
-    return;
+  const busy = dictation.active || awaitingWords;
+  if (!root || !busy || typeof IntersectionObserver === 'undefined') return;
   const observer = new IntersectionObserver(() => {
     if (root.getClientRects().length === 0) cancelDictation();
   });
