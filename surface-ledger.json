@@ -1777,6 +1777,16 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-desktop#./host",
+    "issue": 6421,
+    "nearest": [
+      "@happyvertical/smrt-desktop#./local-llama",
+      "@happyvertical/smrt-desktop#./lan"
+    ],
+    "reason": "Let a sidecar hold an OS idle-sleep lease, offer a native folder pick and stop with its wrapper over the wrapper's private pipe. A sidecar entry calls it before anything else loads, so it must not pull in the managed runtime or the LAN listener."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-desktop#./package.json",
     "grandfathered": true
   },

@@ -133,8 +133,8 @@ change on Windows leaves its old directory behind in the roaming profile.
 ### Supervisor-supplied environment
 
 `HOST`, `PORT`, `ORIGIN`, `SMRT_DATA_DIR`,
-`SMRT_DESKTOP_OWNER_LINK_SECRET`, `SMRT_DESKTOP_KEYCHAIN`, and
-`SMRT_DESKTOP_APPLE_BRIDGE` are exported as
+`SMRT_DESKTOP_OWNER_LINK_SECRET`, `SMRT_DESKTOP_KEYCHAIN`,
+`SMRT_DESKTOP_APPLE_BRIDGE` and `SMRT_DESKTOP_HOST_CHANNEL` are exported as
 `RESERVED_ENV_KEYS`. The
 supervisor sets `HOST=127.0.0.1`, `PORT` to the selected port,
 `ORIGIN=http://127.0.0.1:<port>`, `SMRT_DATA_DIR` to the absolute resolved data
@@ -145,7 +145,9 @@ window's first URL as `?launch=`, never logged); the owner link route answers
 403 without it. The wrapper also sets `SMRT_DESKTOP_KEYCHAIN=1` (no secret), which
 makes the app runtime keep its vault key material and secrets master key in
 the OS keychain-wrapped store (see `@happyvertical/smrt-app-runtime`
-"Secrets master key"); `buildSidecarEnv` reserves the name but never sets it. A manifest `env` naming any of them, in any
+"Secrets master key"); `buildSidecarEnv` reserves the name but never sets it.
+`SMRT_DESKTOP_HOST_CHANNEL` (no secret, set only by the wrapper) says that stdin
+and stdout carry the [host channel](#idle-sleep-folder-picker-and-wrapper-exit). A manifest `env` naming any of them, in any
 letter case, is rejected at parse time with a value-free diagnostic.
 `buildSidecarEnv(manifest, { port, dataDirectory }, baseEnv)` composes the
 final environment: it drops reserved names from `baseEnv` (case-insensitively),
@@ -1140,6 +1142,91 @@ console.log(lanEndpoints(lan.port), identity.pin);
 Nothing listens on the network unless the entry calls `startLanServer`, so
 start it only once the owner has turned access on. `event.url` keeps the
 loopback `ORIGIN` the wrapper sets.
+
+### Idle sleep, folder picker and wrapper exit
+
+`@happyvertical/smrt-desktop/host` is the sidecar's access to native features
+of the wrapper that started it. It is Node-only and opt-in: the app calls it
+from its own sidecar entry.
+
+```js
+// start.js: the first thing it does, on the main thread
+import { connectDesktopHost } from '@happyvertical/smrt-desktop/host';
+
+const host = connectDesktopHost({ onHostExit: () => stop(0) });
+```
+
+Make the package a regular dependency of the app so that the bundle carries
+it. Call `connectDesktopHost()` before deleting environment variables; it
+removes its own marker, `SMRT_DESKTOP_HOST_CHANNEL`, so child processes do not
+inherit it. Later calls, from any module of the process, return the same host.
+Outside the wrapper `host.available` is `false` and both features reject with
+`host-unavailable`.
+
+**Wrapper exit.** When the wrapper process disappears without stopping the
+sidecar (Force Quit, out of memory, `kill -9`), `onHostExit` runs once. The
+default runs the registered `SIGTERM` listeners, so an app that already stops
+on SIGTERM needs no option. As the wrapper would, the client then ends what is
+left of the sidecar's process group: when the sidecar exits, or after ten
+seconds if it does not. Without this call the sidecar outlives a force-killed
+wrapper and keeps its data directory's lease. On Windows the signal is the
+same closed pipe and the forced step is `taskkill /T /F`; that path has no
+recorded run.
+
+**Idle sleep.** `host.acquireIdleSleep` is the `acquire` that
+`withIdleSleepInhibition` (`@happyvertical/smrt-desktop/local-llama`) takes:
+
+```js
+const release = await host.acquireIdleSleep(); // rejects if it cannot
+try { await job(); } finally { await release(); }
+```
+
+Overlapping jobs may each hold a lease. The wrapper ends the OS inhibitor with
+the last release, when the sidecar exits or crashes, and on quit; the OS ends
+it if the wrapper dies. A sidecar crash is noticed within about a second. A
+rejection is a `DesktopHostError` with `code` `unsupported` (this system has no
+inhibitor), `failed` (the system refused), `timeout`, `host-unavailable` or
+`host-gone`; show it, because the computer may then sleep during the job. The
+wrapper logs it too.
+
+| System | Mechanism | Limits |
+| --- | --- | --- |
+| macOS | `PreventUserIdleSystemSleep` power assertion | |
+| Windows | `PowerRequestSystemRequired` power request | On battery, Modern Standby computers end it five minutes after the sleep timeout |
+| Linux | The session's own power manager (`org.gnome.SessionManager`, otherwise `org.freedesktop.PowerManagement`) plus a systemd-logind `idle` inhibitor | A session with neither rejects with `unsupported`. Tools that suspend on their own timer without asking either, such as a `swayidle` command, are not covered. Some KDE Plasma versions also keep the screen on |
+
+Only automatic sleep is blocked. The display may turn off, and closing the
+lid, choosing Sleep or an empty battery still sleeps the computer.
+
+**Folder picker.** The dialog opens only from a click in the app's window, so
+the sidecar offers a pick and the page shows its link:
+
+```js
+// in an owner-only route or load function
+const offer = await host.offerFolderPick({ title: 'Choose a folder to watch' });
+offer.result.then((result) => {
+  // { status: 'picked', path } or { status: 'cancelled' }
+});
+// give the page offer.href: <a href={offer.href}>Choose folder…</a>
+```
+
+Each offer works for one click; make a new one after `picked` or `cancelled`.
+The page never receives the path from the wrapper: tell it what the owner
+chose from the sidecar, for example by polling an owner-only route.
+`offer.withdraw()` drops an unused offer, and only the newest 32 are kept
+(`expired`). The link must be a real `<a>`; a scripted `click()` does nothing.
+There is no picker in a [cloud window](#cloud-window-apple-silicon-macos-14-or-later)
+(`unsupported`). Agents name a folder path through the app's own API, which
+must check it as it checks a picked one.
+
+**Who can use it.** The channel is the sidecar's own stdin and stdout pipes:
+no port, socket, file or page IPC exists for a web page, an agent token or
+another user of the computer to reach. Requests carry a token drawn at every
+launch and sent only over that pipe, so text that reaches the log cannot forge
+one. The app decides which of its routes call these functions: keep them behind
+the owner session. Do not give a child process the sidecar's stdin
+(`stdio: 'inherit'`), and do not read stdin elsewhere. In a worker thread,
+`connectDesktopHost()` is unavailable; ask the main thread with a message.
 
 ### Reusable workflow
 

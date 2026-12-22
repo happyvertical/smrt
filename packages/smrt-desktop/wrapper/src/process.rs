@@ -10,12 +10,14 @@
 //! those diagnostics can reach the log, including stderr on non-zero exits.
 
 use std::collections::{BTreeMap, VecDeque};
-use std::io::{self, BufRead, BufReader, Read};
+use std::io::{self, BufRead, BufReader, Read, Write};
 use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock};
 use std::thread;
 use std::time::{Duration, Instant};
+
+use crate::host::{Host, HostChannel, HOST_CHANNEL_ENV, HOST_CHANNEL_VERSION};
 
 /// Lines of recent child output kept in memory.
 pub const OUTPUT_TAIL_LINES: usize = 40;
@@ -342,6 +344,7 @@ fn run_taskkill(args: &[&str]) -> io::Result<()> {
 #[derive(Default)]
 pub struct StdLauncher {
     program: Option<PathBuf>,
+    host: Option<Arc<Host>>,
 }
 
 impl StdLauncher {
@@ -350,7 +353,14 @@ impl StdLauncher {
     pub fn with_program(program: impl Into<PathBuf>) -> Self {
         Self {
             program: Some(program.into()),
+            host: None,
         }
+    }
+
+    /// Give the sidecar the host channel, as the shipped launcher does.
+    pub fn with_host(mut self, host: Arc<Host>) -> Self {
+        self.host = Some(host);
+        self
     }
 }
 
@@ -361,6 +371,7 @@ struct StdChild {
     tail: OutputTail,
     stderr: OutputTail,
     diagnostics: OutputTail,
+    channel: Option<HostChannel>,
 }
 
 fn pump(
@@ -368,16 +379,22 @@ fn pump(
     tail: OutputTail,
     stderr: Option<OutputTail>,
     diagnostics: OutputTail,
+    channel: Option<HostChannel>,
 ) {
     thread::spawn(move || {
         for line in BufReader::new(reader).split(b'\n') {
             match line {
                 Ok(bytes) => {
                     let line = String::from_utf8_lossy(&bytes);
-                    tail.push(&line);
-                    diagnostics.push(&line);
+                    let line = match &channel {
+                        Some(channel) => channel.accept(&line),
+                        None => Some(line.as_ref()),
+                    };
+                    let Some(line) = line else { continue };
+                    tail.push(line);
+                    diagnostics.push(line);
                     if let Some(stderr) = &stderr {
-                        stderr.push(&line);
+                        stderr.push(line);
                     }
                 }
                 Err(_) => break,
@@ -392,23 +409,55 @@ impl Launcher for StdLauncher {
             .program
             .clone()
             .unwrap_or_else(|| PathBuf::from(&plan.program));
-        let mut child = Command::new(program)
+        let mut command = Command::new(program);
+        command
             .args(&plan.args)
             .current_dir(&plan.cwd)
             .env_clear()
             .envs(&plan.env)
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()?;
+            .stderr(Stdio::piped());
+        if self.host.is_some() {
+            command
+                .env(HOST_CHANNEL_ENV, HOST_CHANNEL_VERSION)
+                .stdin(Stdio::piped());
+            // The shipped launcher starts a group too.
+            #[cfg(unix)]
+            std::os::unix::process::CommandExt::process_group(&mut command, 0);
+        }
+        let mut child = command.spawn()?;
+        let channel = match (&self.host, child.stdin.take()) {
+            (Some(host), Some(mut stdin)) => {
+                let opened = host.open(child.id(), move |bytes| stdin.write_all(bytes));
+                if opened.is_err() {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                }
+                Some(opened?)
+            }
+            _ => None,
+        };
         let tail = OutputTail::default();
         let diagnostics = OutputTail::redacted(&plan.env);
         let stderr = OutputTail::redacted(&plan.env);
         if let Some(out) = child.stdout.take() {
-            pump(out, tail.clone(), None, diagnostics.clone());
+            pump(
+                out,
+                tail.clone(),
+                None,
+                diagnostics.clone(),
+                channel.clone(),
+            );
         }
         if let Some(err) = child.stderr.take() {
-            pump(err, tail.clone(), Some(stderr.clone()), diagnostics.clone());
+            pump(
+                err,
+                tail.clone(),
+                Some(stderr.clone()),
+                diagnostics.clone(),
+                None,
+            );
         }
         Ok(Box::new(StdChild {
             pid: child.id(),
@@ -417,6 +466,7 @@ impl Launcher for StdLauncher {
             tail,
             stderr,
             diagnostics,
+            channel,
         }))
     }
 }
@@ -438,6 +488,14 @@ fn exit_info(status: std::process::ExitStatus) -> ExitInfo {
     }
 }
 
+impl Drop for StdChild {
+    fn drop(&mut self) {
+        if let Some(channel) = &self.channel {
+            channel.close();
+        }
+    }
+}
+
 impl ManagedChild for StdChild {
     fn pid(&self) -> u32 {
         self.pid
@@ -449,6 +507,9 @@ impl ManagedChild for StdChild {
         }
         match self.child.try_wait() {
             Ok(Some(status)) => {
+                if let Some(channel) = &self.channel {
+                    channel.close();
+                }
                 self.latch.set(exit_info(status));
                 self.latch.get()
             }

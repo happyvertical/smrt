@@ -1143,7 +1143,16 @@ async function main() {
   }, cleanup);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+/** Compares real paths: pnpm calls this file through a symlink (smrt#6422). */
+function isEntryPoint() {
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false; // no script argument, or not a file
+  }
+}
+
+if (isEntryPoint()) {
   // The wrapper derives OS data/log paths too, before it starts its sidecar.
   // Even --keep never retains the temporary home or one-time owner links.
   let disposeTestHome;

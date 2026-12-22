@@ -36,6 +36,10 @@ signing secret in a URL query is deliberately not carried over.
    Owner link).
 4. Keeps the sidecar alive: unexpected exits restart with bounded backoff.
 5. Stops it on quit: SIGTERM, bounded wait, SIGKILL, wait for exit.
+6. Offers the sidecar idle-sleep leases and a native folder picker over its
+   stdin and stdout, and through that pipe lets it notice that the wrapper was
+   killed (`src/host.rs`; see "Idle sleep, folder picker and wrapper exit" in
+   the parent README).
 
 ### Phases
 
@@ -176,6 +180,9 @@ terminal commands).
 | `health.rs` | Loopback-only HTTP probe. `ureq` 3 with default features off: blocking, plain HTTP, no TLS stack, no async runtime. Redirects, environment proxies and compression are disabled; the target is a loopback `SocketAddr`, never a hostname. |
 | `shutdown.rs` | Graceful -> forced stop with confirmation. Windows has no portable SIGTERM for a console-less child: the graceful step is a best-effort `taskkill` close request, then `taskkill /T /F`. |
 | `process.rs` | `ManagedChild` / `Launcher` seam, exit latch, bounded output tail, signal helpers, and a `std::process` launcher used by the tests. |
+| `host.rs` | Private channel to the sidecar over its stdin and stdout: per-launch token, idle-sleep leases, folder offers. |
+| `idle_sleep.rs` | The OS idle-sleep inhibitor on macOS, Windows and Linux. |
+| `folder_picker.rs` | Native folder dialog for a real click in the local window. |
 | `log.rs` | Size-capped append-only file log; infallible API. |
 | `supervisor.rs` | State machine, restart budget, failure classification, panic-path kill switch. |
 | `signals.rs` | Unix termination signals as a quit request. |
@@ -662,6 +669,11 @@ cargo test --locked
   lease-held recovery, crash restarts with the same origin and no overlapping
   sidecars, the restart cap, shutdown during backoff, and an unwritable log
   directory.
+- `tests/host.rs` drives the channel with the published client
+  (`tests/fixtures/host-sidecar.mjs`, Node 24 or later): a lease through
+  release, sidecar crash and quit, and a parent process killed with SIGKILL,
+  after which the sidecar runs its SIGTERM listeners and exits with its child.
+  It is unix only.
 - `tests/emergency.rs` covers the panic-path kill switch in its own process
   because that switch is process-global.
 - Node-dependent tests print `skipping: node is not on PATH` and pass when
@@ -682,7 +694,7 @@ cargo test --locked
   companion healthy. A compatible package replaces the app and relaunches with
   its state intact.
 - `.github/workflows/desktop-wrapper.yml` runs the same three commands on Ubuntu
-  for changes under `packages/smrt-desktop/wrapper/` only. It is path filtered
+  for changes under `packages/smrt-desktop/wrapper/` and `src/host/`. It is path filtered
   and is not a required check. The build and release workflow is described
   under Release pipeline.
 - `.github/workflows/desktop-launch.yml` (path filtered, not required, not part
@@ -740,11 +752,14 @@ Tauri's app_log_dir (`~/Library/Logs/<bundle-id>/supervisor.log` on macOS).
 
 ## Known risks
 
-- If the wrapper is killed with SIGKILL (or crashes without unwinding) the
-  sidecar is orphaned and keeps the lease. The next launch then sees
+- If the wrapper is killed with SIGKILL (or crashes without unwinding), only the
+  sidecar can stop itself. One that calls `connectDesktopHost()` does; one that
+  does not is orphaned and keeps the lease. The next launch then sees
   `LeaseHeld`, backs off, and ends in `Failed` rather than running two writers;
-  quit the orphan to recover. A Linux `PR_SET_PDEATHSIG` or sidecar-side
-  parent watch would close this and needs sidecar cooperation.
+  quit the orphan to recover.
+- A crashed sidecar whose own child still holds its output pipes is not
+  restarted until that child exits, because the shell plugin reports the exit
+  only after both pipes close. Its idle-sleep lease ends regardless.
 - The graceful stop timeout (10 s) must cover the runtime's own shutdown; the
   force-kill after it can interrupt a long SQLite checkpoint.
 - CI covers Linux only. The Windows code paths (`taskkill` stop, job-object

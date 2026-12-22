@@ -35,6 +35,7 @@ import {
   mkdirSync,
   readdirSync,
   readFileSync,
+  realpathSync,
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
@@ -493,6 +494,15 @@ export function main(argv, io = {}) {
   return 0;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+/** Compares real paths: pnpm calls this file through a symlink (smrt#6422). */
+function isEntryPoint() {
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false; // no script argument, or not a file
+  }
+}
+
+if (isEntryPoint()) {
   process.exitCode = main(process.argv.slice(2));
 }

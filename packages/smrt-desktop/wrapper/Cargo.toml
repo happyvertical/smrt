@@ -54,10 +54,12 @@ tauri-plugin-updater = { version = "=2.14.1", default-features = false, features
 [target.'cfg(target_os = "linux")'.dependencies]
 rfd = { version = "0.17", default-features = false, features = ["gtk3"] }
 tempfile = "=3.27.0"
+# Already locked through the single-instance plugin; session and login1 inhibitors.
+zbus = "5.9"
 
 [target.'cfg(target_os = "windows")'.dependencies]
 windows-version = "=0.1.7"
-windows = { version = "=0.62.2", features = ["Foundation", "UI_ViewManagement"] }
+windows = { version = "=0.62.2", features = ["Foundation", "UI_ViewManagement", "Win32_Foundation", "Win32_System_Power", "Win32_System_Threading"] }
 
 [target.'cfg(target_os = "macos")'.dependencies]
 objc2-foundation = { version = "=0.3.2", default-features = false, features = ["std", "NSProcessInfo", "NSNotification", "NSOperation", "NSString", "block2"] }

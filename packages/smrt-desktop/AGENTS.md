@@ -105,6 +105,14 @@ replaced once it exists.
 From this directory, run `npm run build`, `npm run typecheck`, and
 `smrt test src`.
 
+The host channel (`src/host`, Node-only `./host` entry; `wrapper/src/host.rs`,
+`idle_sleep.rs`, `folder_picker.rs`) runs over the sidecar's stdin and stdout
+only. Never add a port, socket, file or Tauri command for it, never log a frame
+or its token, and never put the token in the environment. The client is the only
+thing that stops a sidecar whose wrapper was killed. `src/host/client.ts`
+imports only `node:` modules and types, because `wrapper/tests/host.rs` runs it
+from source. See README "Idle sleep, folder picker and wrapper exit".
+
 Normal built-app packaging: [agents/built-apps.md](agents/built-apps.md).
 
 Local inference contract types in `src/local-inference` are browser-safe. The
