@@ -1126,7 +1126,10 @@ async function main() {
 
     await sleep(1000);
     const listing = listProcesses();
-    const left = processesUnder(listing.text, stage, listing.format);
+    // This script's own command line names an installed wrapper's directory.
+    const left = processesUnder(listing.text, stage, listing.format).filter(
+      (pid) => Number(pid) !== process.pid,
+    );
     if (left.length > 0) {
       for (const pid of left) {
         try {

@@ -20,11 +20,13 @@ const MANIFEST: &str = r#"<assembly xmlns="urn:schemas-microsoft-com:asm.v1" man
 
 /// The x64 loader DLL from a finished webview2-com-sys build script. This
 /// program runs from `<build dir>/smrt-desktop-wrapper-<hash>/`, and cargo
-/// writes `output` into a package's directory when its script has ended.
+/// writes `output` into a package's directory when its script has ended. A
+/// reused target directory can hold copies from an older Tauri; nothing here
+/// tells which one is current, so stop rather than ship the wrong one.
 fn built_webview2_loader() -> Option<PathBuf> {
     let exe = std::env::current_exe().ok()?;
     let build_dir = exe.ancestors().nth(2)?;
-    std::fs::read_dir(build_dir)
+    let mut loaders = std::fs::read_dir(build_dir)
         .ok()?
         .flatten()
         .filter(|entry| {
@@ -34,7 +36,14 @@ fn built_webview2_loader() -> Option<PathBuf> {
         .map(|entry| entry.path())
         .filter(|path| path.join("output").is_file())
         .map(|path| path.join("out/x64/WebView2Loader.dll"))
-        .find(|loader| loader.is_file())
+        .filter(|loader| loader.is_file());
+    let loader = loaders.next()?;
+    let bytes = std::fs::read(&loader).expect("read WebView2Loader.dll");
+    assert!(
+        loaders.all(|other| std::fs::read(other).is_ok_and(|b| b == bytes)),
+        "the target directory holds different WebView2Loader.dll versions; run cargo clean"
+    );
+    Some(loader)
 }
 
 fn main() {
