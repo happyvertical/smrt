@@ -29,6 +29,8 @@ export interface ConnectAiServerBinding {
   selectLocal?(revision: string): Promise<boolean>;
   /** Optional, with `stop`: opaque sha256 revision of the saved choice, if any. */
   selection?(): Promise<string | null>;
+  /** Optional, with `stop`: whether the owner's last choice was to use no AI. */
+  stopped?(): Promise<boolean>;
   /** Forget exactly that choice, and nothing else, so that no AI is used. */
   stop?(selection: string): Promise<'stopped' | 'changed' | 'denied'>;
   /** Optional local host-owned, fixed loopback choices. */
@@ -100,26 +102,31 @@ export function mountConnectAiRoutes<E extends ConnectAiRequestEvent>(options: {
   const state = async (
     binding: ConnectAiServerBinding,
   ): Promise<ConnectAiState> => {
-    const [engine, tools, chatgpt, api, selection] = await Promise.all([
-      binding.engine(),
-      Promise.all(
-        (options.supportsCli === false ? [] : AGENT_TOOLS).map(async (tool) => {
-          const found = await binding.cli.cliStatus(tool, { fresh: true });
-          return {
-            tool,
-            installUrl: AGENT_TOOL_INFO[tool].installUrl,
-            installed: found.installed,
-            signedIn: found.signedIn,
-            ...(found.ready !== undefined ? { ready: found.ready } : {}),
-            ...(found.startError ? { startError: found.startError } : {}),
-            login: binding.cli.agentLogin().snapshot(tool).state,
-          };
-        }),
-      ),
-      binding.chatgpt.status(),
-      apiStatus(binding),
-      binding.stop ? binding.selection?.() : undefined,
-    ]);
+    const [engine, tools, chatgpt, api, selection, stopped] = await Promise.all(
+      [
+        binding.engine(),
+        Promise.all(
+          (options.supportsCli === false ? [] : AGENT_TOOLS).map(
+            async (tool) => {
+              const found = await binding.cli.cliStatus(tool, { fresh: true });
+              return {
+                tool,
+                installUrl: AGENT_TOOL_INFO[tool].installUrl,
+                installed: found.installed,
+                signedIn: found.signedIn,
+                ...(found.ready !== undefined ? { ready: found.ready } : {}),
+                ...(found.startError ? { startError: found.startError } : {}),
+                login: binding.cli.agentLogin().snapshot(tool).state,
+              };
+            },
+          ),
+        ),
+        binding.chatgpt.status(),
+        apiStatus(binding),
+        binding.stop ? binding.selection?.() : undefined,
+        binding.stop ? binding.stopped?.() : undefined,
+      ],
+    );
     const status =
       engine &&
       known(engine) &&
@@ -136,6 +143,7 @@ export function mountConnectAiRoutes<E extends ConnectAiRequestEvent>(options: {
       engine: known(engine) ? engine : null,
       configured: status?.configured === true,
       ...(selection ? { selection } : {}),
+      ...(stopped ? { stopped: true as const } : {}),
       tools,
       ...(options.supportsCli === false
         ? { cliAvailable: false as const }

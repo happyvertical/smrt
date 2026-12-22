@@ -3950,6 +3950,14 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
         },
         selection: () =>
           host.state.selection(principal.tenantId, principal.userId),
+        stopped: async () =>
+          (
+            await readCookbookEngineBinding(
+              await runtime.database(),
+              principal.tenantId,
+              principal.userId,
+            )
+          ).stopped === true,
         // The owner's own browser session only, never a token.
         stop: async (selection) => {
           if (

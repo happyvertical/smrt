@@ -360,9 +360,14 @@ describe('Connect AI route over inference APIs', () => {
       saved = null;
       return 'stopped' as const;
     });
-    Object.assign(t.binding, { selection: async () => saved, stop });
+    Object.assign(t.binding, {
+      selection: async () => saved,
+      stopped: async () => saved === null,
+      stop,
+    });
     const status = async () => (await t.routes.GET(event())).json();
     expect(await status()).toMatchObject({ selection: shown });
+    expect(await status()).not.toHaveProperty('stopped');
     expect(
       (await t.routes.POST(event(body, { origin: 'http://evil.test' }))).status,
     ).toBe(403);
@@ -379,6 +384,7 @@ describe('Connect AI route over inference APIs', () => {
     ).toBe(409);
     expect((await t.routes.POST(event(body))).status).toBe(200);
     expect(await status()).not.toHaveProperty('selection');
+    expect(await status()).toMatchObject({ stopped: true });
     stop.mockResolvedValueOnce('denied' as never);
     expect((await t.routes.POST(event(body))).status).toBe(403);
     expect(t.binding.chatgpt.signOut).not.toHaveBeenCalled();

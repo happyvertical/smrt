@@ -1406,11 +1406,14 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     await state.select(tenantId, owner.id, 'api');
     await (await send()).text();
     expect(answer).toHaveBeenCalled();
-    const { selection } = await status();
+    const { selection, ...using } = await status();
+    expect(using).not.toHaveProperty('stopped');
     expect((await post({ action: 'stop', selection }, false)).status).toBe(403);
     expect((await status()).selection).toBe(selection);
     expect((await post({ action: 'stop', selection })).status).toBe(200);
-    expect(await status()).not.toHaveProperty('selection');
+    const after = await status();
+    expect(after).not.toHaveProperty('selection');
+    expect(after).toMatchObject({ stopped: true });
     answer.mockClear();
     expect((await send()).status).toBe(503);
     const run = await request(

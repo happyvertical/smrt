@@ -25,6 +25,8 @@ export interface ConnectAiState {
    * nothing is chosen, or the host cannot stop using an AI.
    */
   selection?: string;
+  /** The owner chose to use no AI: nothing may be chosen for them. */
+  stopped?: true;
   tools: Array<
     Pick<
       AgentCliStatus,

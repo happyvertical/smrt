@@ -550,6 +550,11 @@ describe('the ChatGPT screen', () => {
       { engine: 'api' as const, apiReady: true, selection: 'a' },
       0,
     ],
+    [
+      'signs in but selects nothing after the owner stopped using an AI',
+      { stopped: true as const },
+      0,
+    ],
   ])('%s', async (_name, chosen, times) => {
     const info = state({
       chatgpt: { signedIn: false, signingIn: true },

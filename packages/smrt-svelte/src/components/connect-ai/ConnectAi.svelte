@@ -138,7 +138,11 @@ let awaitingChatGPT = false;
 let signInChoice: { ai: string; instead: string } | null | undefined;
 const savedChoice = (next = info) =>
   next?.selection ??
-  JSON.stringify([next?.engine ?? null, next?.managedModelActive ?? null]);
+  JSON.stringify([
+    next?.engine ?? null,
+    next?.managedModelActive ?? null,
+    next?.stopped ?? null,
+  ]);
 const chooseOnSignIn = (ai: string) => {
   signInChoice = { ai, instead: savedChoice() };
 };
@@ -391,8 +395,13 @@ async function refresh(): Promise<void> {
       if (next.chatgpt.signingIn && !recoveredPending) {
         await startChatGPT();
         // Started before this page: what was chosen since is not known, so it
-        // is used only where no AI is chosen.
-        if (signInChoice === undefined && !next.selection && !engineReady(next))
+        // is used only where no AI is chosen, and not after "Stop using this".
+        if (
+          signInChoice === undefined &&
+          !next.selection &&
+          !next.stopped &&
+          !engineReady(next)
+        )
           chooseOnSignIn('chatgpt');
       }
       if (!next.chatgpt.signingIn) recoveredPending = false;
