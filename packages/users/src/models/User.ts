@@ -59,16 +59,19 @@ export class ServicePrincipalError extends Error {
  * Validates format: local@domain.tld
  */
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** RFC 5321 limit; also bounds the work `EMAIL_REGEX` can do. */
+const MAX_EMAIL_LENGTH = 254;
 const USERNAME_REGEX = /^[a-z0-9](?:[a-z0-9._-]{0,62}[a-z0-9])?$/;
 
 /**
  * Validate email format.
  * @param email - Email address to validate
- * @returns true if email format is valid
+ * @returns true if email format is valid and at most 254 characters
  */
 export function isValidEmail(email: string): boolean {
   if (!email || typeof email !== 'string') return false;
-  return EMAIL_REGEX.test(email.trim());
+  const trimmed = email.trim();
+  return trimmed.length <= MAX_EMAIL_LENGTH && EMAIL_REGEX.test(trimmed);
 }
 
 /**
