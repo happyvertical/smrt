@@ -40,7 +40,7 @@
     "@happyvertical/smrt-vitest": "workspace:*",
     "@types/node": "24.13.6",
     "typescript": "6.0.3",
-    "vite": "8.1.6",
+    "vite": "8.1.7",
     "vitest": "4.1.11",
     "ajv": "8.20.0"
   },
