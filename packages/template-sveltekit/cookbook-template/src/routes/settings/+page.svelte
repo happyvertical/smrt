@@ -14,6 +14,7 @@ import {
   ConnectAi,
   connectAiNavigation,
   createConnectAiClient,
+  type ConnectAiState,
 } from '@happyvertical/smrt-svelte/connect-ai';
 import { OwnerApprovalsSettings } from '@happyvertical/smrt-svelte/settings';
 import { signOut } from '@happyvertical/smrt-template-sveltekit/host/sveltekit-client';
@@ -34,6 +35,14 @@ const { t } = useI18n();
 // mounted; detected local servers need the desktop host (workbook services).
 const client = createConnectAiClient({ endpoint: '/api/connect-ai', localServers: untrack(() => data.workbookAvailable), managedLocalModel: true, builtInModel: true });
 const ai = connectAiNavigation(() => page.url, goto);
+// The assistant pane is drawn from the page's data: load it again when an AI
+// is connected, replaced, stopped or lost, not on every status read.
+let connection: string | undefined;
+function reportConnection(info: ConnectAiState, ready: boolean) {
+  const next = JSON.stringify([ready, info.selection ?? null]);
+  if (connection !== undefined && connection !== next) void invalidateAll();
+  connection = next;
+}
 let busy = $state(false);
 let saveFailed = $state(false);
 const transport = createAssistantHttpTransport({ endpoint: '/api/assistant' });
@@ -54,7 +63,7 @@ const transport = createAssistantHttpTransport({ endpoint: '/api/assistant' });
   {#if data.canImportWorkbook}<Button href="/workbook">{t(M['cookbook.workbook.title'])}</Button>{/if}
   <OwnerApprovalsSettings approvals={data.approvals} {transport} ondecided={invalidateAll} onsettled={invalidateAll} />
   <Button href="/onboarding?restart=1">{t(M['cookbook.settings.template'])}</Button>
-  <div id="connect-ai"><ConnectAi {client} variant="settings" apiKeyHref="/settings/inference" {apiKeyForm} bind:screen={ai.screen} /></div>
+  <div id="connect-ai"><ConnectAi {client} variant="settings" apiKeyHref="/settings/inference" {apiKeyForm} bind:screen={ai.screen} onchange={reportConnection} /></div>
   <Toggle label={shellT(ShellM["template_sveltekit.page.prebuilt_components"])} checked={data.prebuilt.enabled} disabled={busy} onchange={async enabled => {
     busy = true;
     saveFailed = false;

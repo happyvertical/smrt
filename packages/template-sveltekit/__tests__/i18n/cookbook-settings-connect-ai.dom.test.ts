@@ -5,6 +5,9 @@ import SettingsPage from './CookbookSettingsHarness.svelte';
 // Tricia's cookbook runtime serves this Settings page, not app-shell's own
 // `settings/assistant`, so the local model choice must be wired here.
 const created = vi.hoisted(() => ({ options: [] as Record<string, unknown>[] }));
+const invalidateAll = vi.hoisted(() => vi.fn(async () => {}));
+vi.mock('$app/navigation', async (importOriginal) => ({ ...await importOriginal<object>(), invalidateAll }));
+const connection = vi.hoisted(() => ({ current: {} as Record<string, unknown> }));
 beforeEach(() =>
   vi.stubGlobal('matchMedia', () => ({
     matches: false,
@@ -38,7 +41,11 @@ vi.mock('@happyvertical/smrt-svelte/connect-ai', async (importOriginal) => {
           tools: [],
           chatgpt: { signedIn: false, signingIn: false },
           apiReady: false,
+          ...connection.current,
         })),
+        stopUsing: vi.fn(async () => {
+          connection.current = { apiReady: true };
+        }),
         localServers: client.localServers
           ? vi.fn(async () => ({
               servers: [{ id: 'ollama', label: 'Ollama', address: 'localhost:11434', available: true }],
@@ -152,4 +159,46 @@ it("offers the Mac's built-in AI in Settings when it can answer", async () => {
     await unmount(page);
     target.remove();
   }
+});
+
+it('refreshes the assistant pane when an AI is connected or stopped, and only then', async () => {
+  managedState.current = { availability: null, blockedReason: 'desktop-required', selected: false };
+  connection.current = {};
+  invalidateAll.mockClear();
+  const { target, page } = await render(false);
+  const refocus = async () => {
+    window.dispatchEvent(new Event('focus'));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+  };
+  try {
+    await vi.waitFor(() => expect(choices(target)).toContain('I have an API key'));
+    await refocus();
+    expect(invalidateAll).not.toHaveBeenCalled();
+    connection.current = { engine: 'api', configured: true, apiReady: true, selection: 'a'.repeat(64) };
+    await refocus();
+    expect(invalidateAll).toHaveBeenCalledTimes(1);
+    await refocus();
+    expect(invalidateAll).toHaveBeenCalledTimes(1);
+    await press(target, /^\s*Change/);
+    await vi.waitFor(() => expect(target.textContent).toContain('Stop using this'));
+    await press(target, /^\s*Stop using this/);
+    await vi.waitFor(() => expect(target.textContent).toContain('The assistant is off.'));
+    expect(invalidateAll).toHaveBeenCalledTimes(2);
+  } finally {
+    connection.current = {};
+    await unmount(page);
+    target.remove();
+  }
+});
+
+it.each([
+  [{ cookbookApp: { cookbook: { name: 'Corner Shop' } }, productName: 'Tricia' }, 'Settings · Corner Shop'],
+  [{ cookbookApp: { cookbook: {} }, productName: 'Tricia' }, 'Settings · Tricia'],
+  [{}, 'Settings · My app'],
+])('names the app in the page title as the header does', async (extra, title) => {
+  const target = document.createElement('div');
+  const page = mount(SettingsPage, { target, props: { data: { ...(data(false) as object), ...extra } as never } });
+  await tick();
+  expect(document.title).toBe(title);
+  await unmount(page);
 });
