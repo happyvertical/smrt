@@ -132,9 +132,25 @@ const TIFF_TYPE_SIZE: Record<number, number> = {
   10: 8,
 };
 
+/** IFD0 pointers to the Exif and GPS sub-directories. */
+const EXIF_POINTER_TAGS = new Set([0x8769, 0x8825]);
+const EXIF_DATE_TAGS = new Set([0x9003, 0x9004]);
+const EXIF_GPS_TAGS = new Set([0x0001, 0x0002, 0x0003, 0x0004]);
+/**
+ * Upper bounds on what one entry may make the parser read. The tags above hold
+ * a 20-byte date, a 2-byte reference or at most three rationals, and the file
+ * is untrusted.
+ */
+const MAX_EXIF_ASCII_LENGTH = 1024;
+const MAX_EXIF_VALUE_COUNT = 16;
+
 function readExifTagsFromBuffer(data: Buffer): Record<string, unknown> | null {
-  const tiffStart = findExifTiffStart(data);
-  if (tiffStart === null) return null;
+  const segment = findExifSegment(data);
+  if (segment === null) return null;
+  const { tiffStart } = segment;
+  // Every offset below comes from the file: keep reads inside the segment.
+  data = data.subarray(0, segment.end);
+  if (tiffStart + 8 > data.length) return null;
   const littleEndian =
     data.toString('ascii', tiffStart, tiffStart + 2) === 'II';
   const readUInt16 = (offset: number) =>
@@ -150,6 +166,7 @@ function readExifTagsFromBuffer(data: Buffer): Record<string, unknown> | null {
     data,
     tiffStart,
     ifd0Offset,
+    EXIF_POINTER_TAGS,
     readUInt16,
     readUInt32,
     readInt32,
@@ -162,6 +179,7 @@ function readExifTagsFromBuffer(data: Buffer): Record<string, unknown> | null {
           data,
           tiffStart,
           tiffStart + exifOffset,
+          EXIF_DATE_TAGS,
           readUInt16,
           readUInt32,
           readInt32,
@@ -173,6 +191,7 @@ function readExifTagsFromBuffer(data: Buffer): Record<string, unknown> | null {
           data,
           tiffStart,
           tiffStart + gpsOffset,
+          EXIF_GPS_TAGS,
           readUInt16,
           readUInt32,
           readInt32,
@@ -189,7 +208,9 @@ function readExifTagsFromBuffer(data: Buffer): Record<string, unknown> | null {
   };
 }
 
-function findExifTiffStart(data: Buffer): number | null {
+function findExifSegment(
+  data: Buffer,
+): { tiffStart: number; end: number } | null {
   if (data.length < 4 || data[0] !== 0xff || data[1] !== 0xd8) return null;
   let offset = 2;
   while (offset + 4 < data.length) {
@@ -203,7 +224,10 @@ function findExifTiffStart(data: Buffer): number | null {
       marker === 0xe1 &&
       data.toString('ascii', segmentStart, segmentStart + 6) === 'Exif\0\0'
     ) {
-      return segmentStart + 6;
+      return {
+        tiffStart: segmentStart + 6,
+        end: Math.min(data.length, offset + segmentLength),
+      };
     }
     offset += segmentLength;
   }
@@ -214,6 +238,7 @@ function readIfdEntries(
   data: Buffer,
   tiffStart: number,
   ifdOffset: number,
+  wantedTags: ReadonlySet<number>,
   readUInt16: (offset: number) => number,
   readUInt32: (offset: number) => number,
   readInt32: (offset: number) => number,
@@ -225,6 +250,7 @@ function readIfdEntries(
     const entryOffset = ifdOffset + 2 + index * 12;
     if (entryOffset + 12 > data.length) break;
     const tag = readUInt16(entryOffset);
+    if (!wantedTags.has(tag)) continue;
     const type = readUInt16(entryOffset + 2);
     const valueCount = readUInt32(entryOffset + 4);
     const value = readTiffValue(
@@ -259,6 +285,15 @@ function readTiffValue(
     byteLength <= 4 ? entryOffset + 8 : tiffStart + readUInt32(entryOffset + 8);
   if (valueOffset < 0 || valueOffset + byteLength > data.length)
     return undefined;
+  if (type === 2) {
+    const text = data.toString(
+      'ascii',
+      valueOffset,
+      valueOffset + Math.min(byteLength, MAX_EXIF_ASCII_LENGTH),
+    );
+    return trimTrailingNuls(text).trim();
+  }
+  if (count > MAX_EXIF_VALUE_COUNT) return undefined;
   const values = Array.from({ length: count }, (_, index) =>
     readTiffScalar(
       data,
@@ -269,13 +304,14 @@ function readTiffValue(
       readInt32,
     ),
   );
-  if (type === 2) {
-    return data
-      .toString('ascii', valueOffset, valueOffset + byteLength)
-      .replace(/\0+$/, '')
-      .trim();
-  }
   return count === 1 ? values[0] : values;
+}
+
+/** Linear scan: an end-anchored regex backtracks on long NUL runs. */
+function trimTrailingNuls(text: string): string {
+  let end = text.length;
+  while (end > 0 && text.charCodeAt(end - 1) === 0) end -= 1;
+  return text.slice(0, end);
 }
 
 function readTiffScalar(
