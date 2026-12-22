@@ -355,5 +355,48 @@ describe('durable owner first run', () => {
     await change('restart'); expect(saved.templates).toEqual([]);
     await change('cancel'); expect(saved.step).toBe('done');
   });
+  it.each([true, false])('walks a rerun back and forward like first-run setup, and cancel restores the finished setup (workbook: %s)', async (workbook) => {
+    const localOptions: typeof options = { ...options, ...(workbook ? { workbookSource: () => null } : {}) };
+    mount = await createCookbookOnboarding(localOptions); await read();
+    await change('welcome'); await change('skip');
+    if (workbook) {
+      await change('blank');
+      vi.mocked(options.invoke).mockResolvedValue({ status: 'preview', summary: '', revision: 0, previewToken: randomUUID(), diff: { before: empty, after: yoga } });
+      await change('preview', { id: saved.proposal!.id });
+      vi.mocked(options.invoke).mockResolvedValueOnce({ status: 'preview', summary: '', revision: 0, previewToken: randomUUID(), diff: { before: empty, after: yoga } }).mockResolvedValueOnce({ status: 'approval_required', summary: '', approvalId: 'hold-1' });
+    } else await change('preview', { id: 'yoga-studio' });
+    await change('apply');
+    approval = 'succeeded'; await read();
+    const { revision: _revision, ...finished } = saved;
+    expect(finished).toMatchObject({ step: 'done', completed: true, rerunning: false, approvalId: 'hold-1' });
+    expect(!!finished.proposal).toBe(workbook);
+
+    expect((await change('welcome')).status).toBe(409);
+    await change('restart');
+    expect(saved).toMatchObject({ step: 'template', rerunning: true, selected: null, approvalId: null });
+    for (const step of ['ai', 'welcome']) {
+      expect((await change('back')).status).toBe(200);
+      expect(saved).toMatchObject({ step, rerunning: true, completed: true });
+      // Each step survives a restart of the app.
+      mount = await createCookbookOnboarding(localOptions); await read();
+      expect(saved.step).toBe(step);
+    }
+    expect((await change('back')).status).toBe(409);
+    expect((await change('welcome')).status).toBe(200);
+    expect((await change('skip')).status).toBe(200);
+    expect(saved.step).toBe('template');
+    if (workbook) {
+      await change('blank'); expect(saved.proposal).not.toBeNull();
+      await change('back'); expect(saved).toMatchObject({ step: 'template', proposal: null });
+    }
+    await change('back');
+    expect((await change('cancel')).status).toBe(200);
+    const { revision: _restored, ...restored } = saved;
+    expect(restored).toEqual(finished);
+    expect(JSON.stringify(saved)).not.toContain('beforeRerun');
+    // It can be done again, and still restores the same setup.
+    await change('restart'); await change('cancel');
+    expect(saved).toMatchObject(finished);
+  });
 
 });

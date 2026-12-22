@@ -6,7 +6,8 @@ import OnboardingPage from './WorkbookOnboardingHarness.svelte';
 beforeEach(() => vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} })));
 afterEach(() => vi.unstubAllGlobals());
 
-const { change, ai } = vi.hoisted(() => ({ change: vi.fn(), ai: { hosted: true } }));
+const { change, ai, goto } = vi.hoisted(() => ({ change: vi.fn(), ai: { hosted: true }, goto: vi.fn(async (_href: string) => {}) }));
+vi.mock('$app/navigation', async (importOriginal) => ({ ...await importOriginal<object>(), goto }));
 vi.mock('@happyvertical/smrt-svelte/onboarding', async (importOriginal) => ({
   ...await importOriginal<typeof import('@happyvertical/smrt-svelte/onboarding')>(),
   createOnboardingClient: () => ({ change, state: vi.fn() }),
@@ -135,6 +136,28 @@ it('keeps the native workbook path on setup restart before choosing a new compos
     expect(target.textContent).toContain('Start blank');
     expect(target.textContent).not.toContain('Stock market starter');
   } finally { await unmount(page); target.remove(); }
+});
+
+it('walks a setup rerun back through step 2 to step 1, and Cancel returns to the app', async () => {
+  const rerun = { ...start, step: 'template' as const, completed: true, rerunning: true };
+  const { target, page } = render(rerun);
+  const button = (label: string) => [...target.querySelectorAll('button')].find((item) => item.textContent?.trim() === label)!;
+  const title = () => target.querySelector('h1')?.textContent;
+  try {
+    await tick();
+    const steps = () => [...target.querySelectorAll<HTMLButtonElement>('[data-smrt-component="Stepper"] button')];
+    expect(steps()[1].disabled).toBe(false);
+    change.mockResolvedValueOnce({ ...rerun, step: 'ai', revision: 'two' });
+    steps()[1].click();
+    await vi.waitFor(() => expect(title()).toBe('Connect your AI'));
+    change.mockResolvedValueOnce({ ...rerun, step: 'welcome', revision: 'three' });
+    button('← Back').click();
+    await vi.waitFor(() => expect(title()).toBe('Choose a look'));
+    change.mockResolvedValueOnce({ ...proposal, step: 'done', completed: true });
+    button('Cancel setup changes').click();
+    await vi.waitFor(() => expect(goto).toHaveBeenCalledWith('/', { invalidateAll: true }));
+    expect(change.mock.calls.map(([action, revision]) => [action.action, revision])).toEqual([['back', 'one'], ['back', 'two'], ['cancel', 'three']]);
+  } finally { await unmount(page); target.remove(); change.mockReset(); goto.mockClear(); }
 });
 
 it('shows evidence, supports destination remapping and requires a second explicit app approval', async () => {

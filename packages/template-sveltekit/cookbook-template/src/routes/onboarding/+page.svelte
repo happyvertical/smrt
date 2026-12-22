@@ -108,7 +108,7 @@ async function navigateStep(id: string) {
 }
 
 
-async function accept(next: OnboardingState) {
+async function accept(next: OnboardingState, cancelled = false) {
   requestedUploadId = next.proposal ? next.proposal.uploadId : progress?.proposal ? null : requestedUploadId;
   progress = next;
   if (next.step !== 'ai') ai.screen = 'choices';
@@ -117,7 +117,8 @@ async function accept(next: OnboardingState) {
   dirty = false;
   if (next.completed && !next.rerunning) {
     const typed = recipeIds.includes('commerce.market-stock') && next.proposal?.mappingHints.some((hint) => hint.role !== 'advisory' && recipeIds.includes(hint.recipeId));
-    const href = next.proposal?.uploadId && typed ? '/workbook?' + new URLSearchParams({ upload: next.proposal.uploadId }) : next.proposal?.uploadId === null && ready ? '/?assistant=1' : '/';
+    // Cancelling puts the earlier setup back; it does not start its next step.
+    const href = cancelled ? '/' : next.proposal?.uploadId && typed ? '/workbook?' + new URLSearchParams({ upload: next.proposal.uploadId }) : next.proposal?.uploadId === null && ready ? '/?assistant=1' : '/';
     await goto(data.returnToWorkbook?.includes('proposal=') ? data.returnToWorkbook : href, { invalidateAll: true });
     return;
   }
@@ -139,7 +140,7 @@ async function run(action?: OnboardingAction, preview = false) {
       next = await client.change({ action: 'edit', recipeIds: [...recipeIds], mappingHints }, next.revision, active.signal);
     }
     if (preview && next.proposal) action = { action: 'preview', id: next.proposal.id };
-    await accept(action ? await client.change(action, next.revision, active.signal) : await client.state(active.signal));
+    await accept(action ? await client.change(action, next.revision, active.signal) : await client.state(active.signal), action?.action === 'cancel');
   } catch {
     if (!active.signal.aborted) {
       failed = true;

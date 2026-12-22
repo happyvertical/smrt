@@ -35,7 +35,9 @@ navigation callback. It owns no credential, cookbook mutation, or approval store
 ConnectAi's screens stay inside its step: Back returns to the choices, and the
 wizard's own Back is hidden meanwhile. In the workbook wizard and Settings the
 open screen is `?ai=` in the address, and the API key screen shows the settings
-page's key form (`ApiKeyForm.svelte`), which posts to `/settings/inference`. Step headings receive focus; controls use shared
+page's key form (`ApiKeyForm.svelte`), which posts to `/settings/inference`. It lists only `apiKeyServices()`
+(`host/settings.ts`): smrt-inference's own key vendors, then any OpenAI-compatible
+address. Other saved choices stay in `/settings/inference`. Step headings receive focus; controls use shared
 primitives, translated messages and tokens; grids wrap on phones and use no motion.
 
 The optional **Download a local model** card uses the desktop service mounted at
@@ -69,6 +71,10 @@ An unconfigured host renders chat's `AiUnavailableNotice` with its existing
 `unconfigured` reason and a Connect AI link. It does not mount AssistantDock,
 its composer/polling, or the tool-derived greeting until an engine is connected.
 Connected docks retain `aiSettingsHref` for a later unavailable response.
+
+A rerun opens on step 3 and Back walks 3, 2, 1 as in first-run setup. Restart
+keeps the finished setup in `beforeRerun`; Cancel puts exactly that back, and
+finishing the rerun drops it.
 
 `host/onboarding.ts` persists owner/tenant progress using SQLite CAS in a separate
 host system table. Its primary key is also the index for every query. Same-origin,

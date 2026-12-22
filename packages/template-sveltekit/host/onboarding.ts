@@ -56,6 +56,11 @@ type Saved = OnboardingProgress & {
   preview: OnboardingState['preview'];
   signature?: string;
   composition?: StoredComposition;
+  /** The finished setup a rerun started from: what Cancel puts back. */
+  beforeRerun?: Pick<
+    Saved,
+    'selected' | 'approvalId' | 'preview' | 'signature' | 'composition'
+  >;
 };
 export async function createCookbookOnboarding(options: {
   db: DatabaseInterface;
@@ -196,6 +201,7 @@ export async function createCookbookOnboarding(options: {
         rerunning: false,
         step: 'done',
         preview: null,
+        beforeRerun: undefined,
       });
     }
     // A host without workbook capability must resume ordinary template setup.
@@ -565,7 +571,7 @@ export async function createCookbookOnboarding(options: {
           break;
         }
         case 'welcome':
-          if (saved.step !== 'welcome' || saved.completed)
+          if (saved.step !== 'welcome' || (saved.completed && !saved.rerunning))
             return json({ code: 'invalid_step' }, 409);
           next.step = 'ai';
           break;
@@ -583,13 +589,11 @@ export async function createCookbookOnboarding(options: {
         case 'back':
           if (unsettled || !['ai', 'template'].includes(saved.step))
             return json({ code: 'invalid_step' }, 409);
-          if (options.workbookSource && saved.composition) {
+          // A proposal goes back to the start options first. A rerun walks the
+          // same steps as first-run setup; the saved AI and look stay as is.
+          if (options.workbookSource && saved.composition)
             next.step = 'template';
-          } else {
-            if (options.workbookSource && saved.rerunning)
-              return json({ code: 'invalid_step' }, 409);
-            next.step = saved.step === 'ai' ? 'welcome' : 'ai';
-          }
+          else next.step = saved.step === 'ai' ? 'welcome' : 'ai';
           next.preview = null;
           next.signature = undefined;
           next.selected = null;
@@ -604,8 +608,16 @@ export async function createCookbookOnboarding(options: {
             rerunning: true,
             selected: null,
             preview: null,
+            signature: undefined,
             approvalId: null,
             composition: undefined,
+            beforeRerun: {
+              selected: saved.selected,
+              approvalId: saved.approvalId,
+              preview: saved.preview,
+              signature: saved.signature,
+              composition: saved.composition,
+            },
           });
           break;
         case 'cancel':
@@ -616,8 +628,11 @@ export async function createCookbookOnboarding(options: {
             rerunning: false,
             selected: null,
             preview: null,
+            signature: undefined,
             approvalId: null,
             composition: undefined,
+            ...saved.beforeRerun,
+            beforeRerun: undefined,
           });
           break;
         case 'preview': {
@@ -691,6 +706,7 @@ export async function createCookbookOnboarding(options: {
               completed: true,
               rerunning: false,
               preview: null,
+              beforeRerun: undefined,
             });
           else throw new Error('Unexpected application result');
           break;
