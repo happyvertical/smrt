@@ -212,6 +212,7 @@ import {
   cookbookOllamaModels,
   createCookbookLocalSelection,
 } from './local-inference.js';
+import { localSessionSeconds, renewingOwnerLink } from './local-session.js';
 import {
   MANAGED_INPUT_BYTES,
   MANAGED_OUTPUT_TOKENS,
@@ -460,6 +461,7 @@ export function createCookbookApplication(
 ) {
   let activation: ActivationCoordinator;
   const runtime = createSmrtSvelteKitRuntime({
+    sessionTtlSeconds: localSessionSeconds(),
     ...options.runtimeOptions,
     createSchema: false,
     prepareDatabase: async (db, context) => {
@@ -4615,7 +4617,11 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       await prepare(tenantId);
       return editors.get(tenantId);
     },
-    ownerLink: createOwnerLinkHandler(runtime, { autoClaim: true }),
+    ownerLink: renewingOwnerLink({
+      link: createOwnerLinkHandler(runtime, { autoClaim: true }),
+      runtime,
+      isOwner,
+    }),
     /** Request-scoped: never pass a browser tenant id or retain this across requests. */
     async cookbookApp(tenantId: string) {
       const host = await ready();
