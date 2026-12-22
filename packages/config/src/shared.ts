@@ -60,6 +60,7 @@ export {
   exportConfig,
   mergeExportedConfig,
   parseExportedConfig,
+  redactUrlUserinfo,
   redactValueSecrets as redactSecretValues,
   SECRET_VALUE_RULES_VERSION,
   sanitizeConfig,

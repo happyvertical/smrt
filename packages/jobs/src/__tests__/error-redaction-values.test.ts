@@ -55,6 +55,11 @@ describe('redactErrorMessage quoted and multi-word values', () => {
 
   it('runs in linear time on adversarial input', () => {
     const inputs = [
+      'a'.repeat(100_000),
+      'a-'.repeat(50_000),
+      'auth-'.repeat(20_000),
+      'token'.repeat(20_000),
+      '-sk-'.repeat(25_000),
       `password=${' '.repeat(100_000)}x`,
       `password=a${' '.repeat(100_000)}b`,
       `password=${'a '.repeat(50_000)}`,

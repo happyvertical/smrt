@@ -3,12 +3,21 @@ import { createLogger } from '@happyvertical/logger';
 import { redactSecretValues } from '@happyvertical/smrt-config';
 import { redactDatabaseUrlsInText } from '../utils/database-url.js';
 
+/** Drop everything from the first `{` through the last `}`, in one pass. */
+function dropStructuredData(text: string): string {
+  const open = text.indexOf('{');
+  const close = text.lastIndexOf('}');
+  return open === -1 || close < open
+    ? text
+    : `${text.slice(0, open)}[redacted structured data]${text.slice(close + 1)}`;
+}
+
 function diagnosticCause(value: unknown, depth = 0): Record<string, unknown> {
   if (!(value instanceof Error)) return { name: 'NonErrorThrow' };
   const scrub = (text: string) =>
-    redactDatabaseUrlsInText(redactSecretValues(text))
-      .replace(/\{[\s\S]*\}/g, '[redacted structured data]')
-      .slice(0, 8000);
+    dropStructuredData(
+      redactDatabaseUrlsInText(redactSecretValues(text)),
+    ).slice(0, 8000);
   const code = (value as Error & { code?: unknown }).code;
   return {
     name: scrub(value.name),

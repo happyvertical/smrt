@@ -17,14 +17,9 @@
  * multiple secrets in one message are all masked.
  */
 
-const REDACTED = '***REDACTED***';
+import { redactUrlUserinfo } from '@happyvertical/smrt-config';
 
-/**
- * Credentials embedded in a URL userinfo segment:
- * `scheme://user:pass@host` → `scheme://***REDACTED***@host`.
- * The host is preserved so the message stays diagnosable.
- */
-const CREDENTIAL_URL_RE = /([a-z][a-z0-9+.-]*:\/\/)[^/?#@\s]+@/gi;
+const REDACTED = '***REDACTED***';
 
 /**
  * `Bearer <token>` / `token <token>` style authorization values.
@@ -232,8 +227,8 @@ export function redactErrorMessage(message: string): string {
     return message;
   }
 
-  const headersMasked = message
-    .replace(CREDENTIAL_URL_RE, `$1${REDACTED}@`)
+  // URL userinfo first: `scheme://user:pass@host` keeps only scheme and host.
+  const headersMasked = redactUrlUserinfo(message, REDACTED)
     // Authorization headers run before the generic key=value rule so the
     // full `<scheme> <token>` value is masked rather than just the scheme.
     .replace(AUTHORIZATION_HEADER_RE, `authorization=${REDACTED}`)
