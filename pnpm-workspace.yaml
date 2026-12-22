@@ -52,12 +52,10 @@ overrides:
   '@happyvertical/sql': ^0.124.3
   '@happyvertical/utils': ^0.124.3
   '@grpc/grpc-js@>=1.14.0 <1.14.5': 1.14.5
-  # minimatch 9 is the last consumer of brace-expansion 2.x, which has no
-  # patched 2.x line for GHSA-mh99-v99m-4gvg (first patch is 5.0.8). Its
-  # remaining consumers here (@crawlee/core, glob@10, @vue/language-core) use
-  # only named exports, all of which minimatch 10 still provides.
-  'minimatch@>=9.0.0 <10.0.0': 10.2.5
-  'minimatch@>=10.0.0 <10.2.3': 10.2.5
+  # GHSA-c859-jr93-m5j4, GHSA-g3hv-75wg-m249: only 11.x is patched. @crawlee/core
+  # (declares ^9) uses the minimatch and Minimatch named exports, unchanged in 11.
+  # glob 13 bundles its own matcher, so this does not change glob behaviour.
+  'minimatch@>=7.4.0 <11.0.8': 11.0.13
   # GHSA-xjj6-f33q-929c: prevent orphaned-stream errors on hostile responses.
   'undici@>=7.18.0 <7.30.1': 7.30.1
   'undici@>=8.0.0 <8.12.2': 8.12.2
