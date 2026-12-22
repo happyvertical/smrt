@@ -38,8 +38,11 @@ describe('endpoint addresses', () => {
     );
   });
 
-  it('refuses to save an over-long address', () => {
+  it('refuses an over-long address in preferences', () => {
     expect(validateInferencePreferences({ baseUrl: overLong }).ok).toBe(false);
+  });
+
+  it('refuses an over-long address in a stored binding', () => {
     expect(() =>
       parseInferenceProviderConfig({
         provider: 'openai',
@@ -47,14 +50,30 @@ describe('endpoint addresses', () => {
         apiKey: 'sk-test-0123456789',
       }),
     ).toThrow(/baseUrl/);
-    expect(
-      findInferenceConfigIssues({
+  });
+
+  it.each([
+    [
+      'alias',
+      {
         aliases: {
           long: {
-            candidates: [{ provider: 'openai', baseUrl: overLong }],
+            candidates: [{ provider: 'openai', model: 'm', baseUrl: overLong }],
           },
         },
-      }).map((issue) => issue.message),
+      },
+    ],
+    [
+      'tier',
+      {
+        tiers: {
+          cheap: { provider: 'openai', model: 'm', baseUrl: overLong },
+        },
+      },
+    ],
+  ])('reports an over-long address on an %s candidate', (_, config) => {
+    expect(
+      findInferenceConfigIssues(config).map((issue) => issue.message),
     ).toContainEqual(expect.stringContaining('baseUrl is longer than'));
   });
 });

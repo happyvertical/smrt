@@ -40,7 +40,7 @@ import {
   isInferencePresetId,
   resolveInferenceCapabilities,
 } from '@happyvertical/smrt-core';
-import { trimTrailingSlashes } from './base-url.js';
+import { MAX_BASE_URL_LENGTH, trimTrailingSlashes } from './base-url.js';
 import { candidateLabel, findInferenceConfigIssues } from './config.js';
 import { withInferencePresentation } from './i18n/presentation.js';
 import type { InferenceConfigIssue } from './types.js';
@@ -398,6 +398,16 @@ export async function probeInferenceCandidate(
         reachable: false,
         durationMs: 0,
         detail: `not probed: unknown preset "${preset}"`,
+      },
+      'detail',
+    );
+  }
+  if ((text(candidate.baseUrl)?.length ?? 0) > MAX_BASE_URL_LENGTH) {
+    return withInferencePresentation(
+      {
+        reachable: false,
+        durationMs: 0,
+        detail: `not probed: the baseUrl is longer than ${MAX_BASE_URL_LENGTH} characters`,
       },
       'detail',
     );

@@ -73,5 +73,16 @@ describe.each(['testConnection', 'testCandidate'] as const)(
       expect(result).toMatchObject({ ok: true });
       expect(requests).toEqual(['/v1/models']);
     });
+
+    it('sends nothing for an over-long address', async () => {
+      const result = await actions[name](
+        post(['inference.customize'], {
+          ...payload(),
+          baseUrl: `${baseUrl}/${'a'.repeat(2048)}`,
+        }),
+      );
+      expect(result).toMatchObject({ result: { reachable: false } });
+      expect(requests).toEqual([]);
+    });
   },
 );

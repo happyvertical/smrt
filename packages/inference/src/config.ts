@@ -59,6 +59,24 @@ export function hasInferenceChains(config: InferenceConfig | undefined) {
   );
 }
 
+function checkBaseUrlLength(
+  baseUrl: unknown,
+  path: string,
+  issues: InferenceConfigIssue[],
+): void {
+  if ((text(baseUrl)?.length ?? 0) <= MAX_BASE_URL_LENGTH) return;
+  issues.push(
+    withInferencePresentation(
+      {
+        path,
+        code: 'candidate-invalid',
+        message: `${path}.baseUrl is longer than ${MAX_BASE_URL_LENGTH} characters`,
+      },
+      'message',
+    ),
+  );
+}
+
 function checkCandidate(
   candidate: unknown,
   path: string,
@@ -120,18 +138,7 @@ function checkCandidate(
     }
     return;
   }
-  if ((text(candidate.baseUrl)?.length ?? 0) > MAX_BASE_URL_LENGTH) {
-    issues.push(
-      withInferencePresentation(
-        {
-          path,
-          code: 'candidate-invalid',
-          message: `${path}.baseUrl is longer than ${MAX_BASE_URL_LENGTH} characters`,
-        },
-        'message',
-      ),
-    );
-  }
+  checkBaseUrlLength(candidate.baseUrl, path, issues);
   const preset = text(candidate.preset);
   if (candidate.preset !== undefined) {
     if (!preset || !isInferencePresetId(preset)) {
@@ -233,6 +240,8 @@ function checkTarget(
   issues: InferenceConfigIssue[],
   config?: InferenceConfig,
 ): void {
+  // A single-model target (a fusion seat) names its endpoint inline.
+  checkBaseUrlLength((target as { baseUrl?: unknown }).baseUrl, path, issues);
   const kind = inferenceTargetKind(target);
   if (kind === 'alias') {
     const name = text(target.alias);
