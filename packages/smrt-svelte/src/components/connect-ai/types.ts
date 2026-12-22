@@ -10,6 +10,11 @@ import type {
 export interface ConnectAiState {
   engine: InferenceEngineId | null;
   configured: boolean;
+  /**
+   * Opaque revision of the owner's saved choice, for `stopUsing`. Absent when
+   * nothing is chosen, or the host cannot stop using an AI.
+   */
+  selection?: string;
   tools: Array<
     Pick<
       AgentCliStatus,
@@ -225,6 +230,11 @@ export interface ConnectAiClient {
     signal?: AbortSignal,
     localRevision?: string,
   ): Promise<void>;
+  /**
+   * Optional: go back to no AI. Only the choice goes; downloads, keys and
+   * sign-ins stay. Rejects when `selection` is no longer the saved choice.
+   */
+  stopUsing?(selection: string, signal?: AbortSignal): Promise<void>;
   startChatGPT(signal?: AbortSignal): Promise<{ authorizationUrl?: string }>;
   cancelChatGPT?(signal?: AbortSignal): Promise<void>;
   signOutChatGPT(signal?: AbortSignal): Promise<void>;

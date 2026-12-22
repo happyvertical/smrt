@@ -18,6 +18,10 @@ export interface ConnectAiServerBinding {
   select(engine: InferenceEngineId): Promise<void>;
   /** Persist a local-only intent tied to the shown revision. False means stale. */
   selectLocal?(revision: string): Promise<boolean>;
+  /** Optional, with `stop`: opaque sha256 revision of the saved choice, if any. */
+  selection?(): Promise<string | null>;
+  /** Forget exactly that choice, and nothing else, so that no AI is used. */
+  stop?(selection: string): Promise<'stopped' | 'changed' | 'denied'>;
   /** Optional local host-owned, fixed loopback choices. */
   localServers?(): Promise<{
     servers: ConnectAiLocalServer[];
@@ -87,7 +91,7 @@ export function mountConnectAiRoutes<E extends ConnectAiRequestEvent>(options: {
   const state = async (
     binding: ConnectAiServerBinding,
   ): Promise<ConnectAiState> => {
-    const [engine, tools, chatgpt, api] = await Promise.all([
+    const [engine, tools, chatgpt, api, selection] = await Promise.all([
       binding.engine(),
       Promise.all(
         (options.supportsCli === false ? [] : AGENT_TOOLS).map(async (tool) => {
@@ -105,6 +109,7 @@ export function mountConnectAiRoutes<E extends ConnectAiRequestEvent>(options: {
       ),
       binding.chatgpt.status(),
       apiStatus(binding),
+      binding.stop ? binding.selection?.() : undefined,
     ]);
     const status =
       engine &&
@@ -121,6 +126,7 @@ export function mountConnectAiRoutes<E extends ConnectAiRequestEvent>(options: {
     return {
       engine: known(engine) ? engine : null,
       configured: status?.configured === true,
+      ...(selection ? { selection } : {}),
       tools,
       ...(options.supportsCli === false
         ? { cliAvailable: false as const }
@@ -220,6 +226,16 @@ export function mountConnectAiRoutes<E extends ConnectAiRequestEvent>(options: {
           if (outcome === 'changed')
             return error(409, 'engine_selection_changed');
           if (outcome === 'unavailable') return error(409, 'engine_not_ready');
+          return json({ ok: true });
+        }
+        if (body.action === 'stop') {
+          if (Object.keys(body).length !== 2 || !validRevision(body.selection))
+            return error(400, 'invalid_request');
+          if (!binding.stop) return error(404, 'stop_unavailable');
+          const outcome = await binding.stop(body.selection);
+          if (outcome === 'denied') return error(403, 'not_allowed');
+          if (outcome === 'changed')
+            return error(409, 'engine_selection_changed');
           return json({ ok: true });
         }
         if (body.action === 'select') {

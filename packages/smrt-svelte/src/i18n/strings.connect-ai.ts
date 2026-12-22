@@ -173,6 +173,19 @@ export const M = defineMessages({
   'ui.connect_ai.sign_in': 'Sign in with {tool}',
   'ui.connect_ai.waiting': 'Waiting for sign-in…',
   'ui.connect_ai.in_use': 'In use',
+  'ui.connect_ai.stop': 'Stop using this',
+  'ui.connect_ai.stopped':
+    'The assistant is off. Choose an AI to turn it back on.',
+  'ui.connect_ai.stop_builtin':
+    'Turns the assistant off until you choose an AI. Nothing is removed from your Mac.',
+  'ui.connect_ai.stop_chatgpt':
+    'Turns the assistant off until you choose an AI. You stay signed in to ChatGPT.',
+  'ui.connect_ai.stop_local':
+    'Turns the assistant off until you choose an AI. Downloaded models and other apps on this computer stay as they are.',
+  'ui.connect_ai.stop_key':
+    'Turns the assistant off until you choose an AI. Your saved key stays.',
+  'ui.connect_ai.stop_tools':
+    'Turns the assistant off until you choose an AI. The tool stays installed and signed in.',
   'ui.connect_ai.retry': 'Check again',
   'ui.connect_ai.api': 'API key',
   'ui.connect_ai.ollama_saved': 'Ollama is configured on this computer.',

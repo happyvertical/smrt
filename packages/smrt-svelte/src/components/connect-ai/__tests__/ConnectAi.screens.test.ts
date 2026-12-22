@@ -872,6 +872,146 @@ describe('the other tools screen', () => {
   });
 });
 
+describe('stop using the connected AI', () => {
+  const selection = 'a'.repeat(64);
+  const tool = {
+    ...state().tools[0],
+    installed: true,
+    signedIn: true,
+    ready: true,
+  };
+  it.each([
+    [
+      'the Mac’s AI',
+      { managedModelActive: true, builtInModelActive: true },
+      builtIn('ready', true),
+      'Nothing is removed from your Mac.',
+    ],
+    [
+      'the Mac’s AI while it cannot answer',
+      { managedModelActive: false, builtInModelActive: false },
+      builtIn('turned-off', true),
+      'Nothing is removed from your Mac.',
+      'built-in',
+    ],
+    [
+      'a downloaded model',
+      { managedModelActive: true },
+      managed(managedState({ selected: true }, 'ready')),
+      'Downloaded models and other apps on this computer stay as they are.',
+    ],
+    [
+      'a local server',
+      { engine: 'api', apiReady: true, apiLocalProvider: 'ollama' },
+      servers([server('ollama', 'Ollama')], 'ollama'),
+      'Downloaded models and other apps on this computer stay as they are.',
+    ],
+    [
+      'ChatGPT',
+      { engine: 'chatgpt', chatgpt: { signedIn: true, signingIn: false } },
+      {},
+      'You stay signed in to ChatGPT.',
+    ],
+    [
+      'an API key',
+      { engine: 'api', apiReady: true },
+      {},
+      'Your saved key stays.',
+    ],
+    [
+      'an installed tool',
+      { engine: 'claude-code', tools: [tool] },
+      {},
+      'The tool stays installed and signed in.',
+    ],
+  ] as Array<
+    [string, Partial<ConnectAiState>, Partial<ConnectAiClient>, string, string?]
+  >)('%s', async (_, extra, offered, stays, open) => {
+    const user = userEvent.setup();
+    let info = state({ ...extra, selection, configured: true });
+    const stopUsing = vi.fn(async () => {
+      info = state({
+        apiReady: info.apiReady,
+        chatgpt: info.chatgpt,
+        tools: info.tools,
+      });
+      if (offered.builtInModel)
+        vi.mocked(offered.builtInModel.state).mockResolvedValue({
+          state: 'ready',
+          selected: false,
+        });
+    });
+    const api = client(info, {
+      ...offered,
+      state: vi.fn(async () => structuredClone(info)),
+      stopUsing,
+    });
+    const onchange = vi.fn();
+    show(api, { onchange, ...(open ? { screen: open } : {}) });
+    if (!open)
+      await user.click(await screen.findByRole('button', { name: 'Change' }));
+    const button = await screen.findByRole('button', {
+      name: 'Stop using this',
+    });
+    expect(button).toHaveAccessibleDescription(expect.stringContaining(stays));
+    await user.click(button);
+    expect(stopUsing).toHaveBeenCalledWith(selection, expect.any(AbortSignal));
+    expect(
+      await screen.findByText(
+        'The assistant is off. Choose an AI to turn it back on.',
+      ),
+    ).toBeVisible();
+    expect(await options()).toContain(KEY);
+    expect(screen.queryByRole('button', { name: 'Change' })).toBeNull();
+    expect(onchange.mock.lastCall?.[1]).toBe(false);
+    expect(api.signOutChatGPT).not.toHaveBeenCalled();
+  });
+
+  it('is on the connected method’s screen only, and only where the host can', async () => {
+    const info = state({ engine: 'api', apiReady: true, selection });
+    const { unmount } = show(client(info, { stopUsing: vi.fn() }), {
+      screen: 'chatgpt',
+    });
+    await screen.findByRole('heading', { name: CHATGPT });
+    expect(
+      screen.queryByRole('button', { name: 'Stop using this' }),
+    ).toBeNull();
+    unmount();
+    show(client(info), { screen: 'api-key' });
+    await screen.findByText('An API key is configured.');
+    expect(
+      screen.queryByRole('button', { name: 'Stop using this' }),
+    ).toBeNull();
+  });
+
+  it('says so and shows the newer choice when it changed elsewhere', async () => {
+    const user = userEvent.setup();
+    let info = state({ engine: 'api', apiReady: true, selection });
+    const newer = 'b'.repeat(64);
+    const stopUsing = vi.fn(async () => {
+      if (info.selection === newer) return;
+      info = { ...info, selection: newer };
+      throw new Error('409');
+    });
+    show(
+      client(info, {
+        state: vi.fn(async () => structuredClone(info)),
+        stopUsing,
+      }),
+      { screen: 'api-key' },
+    );
+    const button = await screen.findByRole('button', {
+      name: 'Stop using this',
+    });
+    await user.click(button);
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Could not connect AI.',
+    );
+    await user.click(button);
+    expect(stopUsing).toHaveBeenLastCalledWith(newer, expect.any(AbortSignal));
+  });
+});
+
 describe('the screen in the page address', () => {
   it('reads known screens only and keeps everything else in the URL', () => {
     const url = new URL('https://app.test/onboarding?restart=1&ai=local#x');

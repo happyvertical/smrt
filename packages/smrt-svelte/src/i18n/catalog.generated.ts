@@ -1456,6 +1456,46 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Or use something else:',
     },
     {
+      key: 'ui.connect_ai.stop',
+      locale: 'en',
+      template: 'Stop using this',
+    },
+    {
+      key: 'ui.connect_ai.stop_builtin',
+      locale: 'en',
+      template:
+        'Turns the assistant off until you choose an AI. Nothing is removed from your Mac.',
+    },
+    {
+      key: 'ui.connect_ai.stop_chatgpt',
+      locale: 'en',
+      template:
+        'Turns the assistant off until you choose an AI. You stay signed in to ChatGPT.',
+    },
+    {
+      key: 'ui.connect_ai.stop_key',
+      locale: 'en',
+      template:
+        'Turns the assistant off until you choose an AI. Your saved key stays.',
+    },
+    {
+      key: 'ui.connect_ai.stop_local',
+      locale: 'en',
+      template:
+        'Turns the assistant off until you choose an AI. Downloaded models and other apps on this computer stay as they are.',
+    },
+    {
+      key: 'ui.connect_ai.stop_tools',
+      locale: 'en',
+      template:
+        'Turns the assistant off until you choose an AI. The tool stays installed and signed in.',
+    },
+    {
+      key: 'ui.connect_ai.stopped',
+      locale: 'en',
+      template: 'The assistant is off. Choose an AI to turn it back on.',
+    },
+    {
       key: 'ui.connect_ai.title',
       locale: 'en',
       template: 'Connect AI',

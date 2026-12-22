@@ -236,6 +236,17 @@ const connected = $derived.by(
   },
 );
 
+/** The screen of the owner's saved choice, also while it cannot answer. */
+const chosen = $derived.by((): ConnectAiScreen | undefined => {
+  if (!info?.selection || !client.stopUsing) return undefined;
+  if (connected) return connected.screen;
+  if (info.builtInModelActive !== undefined) return 'built-in';
+  if (info.managedModelActive !== undefined || !info.engine) return 'local';
+  if (info.engine === 'chatgpt') return 'chatgpt';
+  if (info.engine === 'api') return apiServer ? 'local' : 'api-key';
+  return 'tools';
+});
+
 /** The first screen: only what can work here, in a fixed order. */
 const choices = $derived.by(() => {
   const list: { screen: ConnectAiScreen; title: string; line: string }[] = [];
@@ -538,6 +549,28 @@ const useBuiltIn = () =>
         label: t(M['ui.connect_ai.builtin_name']),
       });
   });
+const stopUsing = () => {
+  // Capture the choice shown before act() waits for an in-flight refresh.
+  const selection = info?.selection;
+  return act(async () => {
+    if (!selection) return;
+    // An older answer must not bring the choice back afterwards.
+    await probing;
+    try {
+      await client.stopUsing?.(selection, active.signal);
+    } catch (error) {
+      await refresh();
+      throw error;
+    }
+    if (builtInInfo) builtInInfo = { ...builtInInfo, selected: false };
+    await refresh();
+    if (stopped) return;
+    screen = 'choices';
+    // Opening a screen clears the message.
+    await tick();
+    message = () => t(M['ui.connect_ai.stopped']);
+  });
+};
 const cancelSignIn = () =>
   act(async () => {
     if (!client.cancelChatGPT)
@@ -636,6 +669,15 @@ onMount(() => {
   <Badge variant="success" size="sm"><span aria-hidden="true">✓</span>&nbsp;{t(M['ui.connect_ai.simple_connected'])}</Badge>
 {/snippet}
 
+{#snippet stopChoice(stays: string)}
+  {#if chosen === current}
+    <div class="smrt-connect-ai__actions">
+      <Button variant="secondary" disabled={busy} aria-describedby="{titleId}-stop" onclick={stopUsing}>{t(M['ui.connect_ai.stop'])}</Button>
+      <span id="{titleId}-stop" class="smrt-connect-ai__fine">{stays}</span>
+    </div>
+  {/if}
+{/snippet}
+
 {#snippet choiceList()}
   {#if unsupportedCli}<p role="status">{t(M['ui.connect_ai.cli_unavailable'], { tool: unsupportedCli })}</p>{/if}
   {#if !probed && !info?.hosted}
@@ -683,6 +725,7 @@ onMount(() => {
     <p role="status">{builtInNotice}</p>
     <div><Button variant="secondary" disabled={busy} onclick={() => act(probe)}>{t(M['ui.connect_ai.retry'])}</Button></div>
   {/if}
+  {@render stopChoice(t(M['ui.connect_ai.stop_builtin']))}
 {/snippet}
 
 {#snippet chatgptScreen(data: ConnectAiState)}
@@ -692,6 +735,7 @@ onMount(() => {
   <p>{t(M['ui.connect_ai.chatgpt_card_note'])}</p>
   {#if gpt.kind === 'in-use'}<div>{@render connectedBadge()}</div>{/if}
   {#if signedIn}<p>{chatgptDescription(data, t)}</p>{/if}
+  {@render stopChoice(t(M['ui.connect_ai.stop_chatgpt']))}
   {#if data.chatgpt.error && !signedIn && !failed}<p role="alert">{data.chatgpt.error.message ?? t(M['ui.connect_ai.sign_in_error'])}</p>{/if}
   {#if signedIn && variant === 'settings' && chatgptState?.models?.length}
     <label class="smrt-connect-ai__model">
@@ -733,6 +777,7 @@ onMount(() => {
   {@const found = servers.length + (savedOllama ? 1 : 0)}
   {@render heading(t(M['ui.connect_ai.choice_local']))}
   <p>{t(M['ui.connect_ai.managed_stays_local'])}</p>
+  {@render stopChoice(t(M['ui.connect_ai.stop_local']))}
   {#if managedWorks && client.managedLocalModel}
     <ul class="smrt-connect-ai__choices">
       <ManagedLocalModel client={client.managedLocalModel} onUsed={async () => { await refresh(); await probe(); }} {pollMs} headingLevel={cardLevel} />
@@ -776,6 +821,7 @@ onMount(() => {
   {:else if saved}
     <div class="smrt-connect-ai__actions"><Button disabled={busy} onclick={useApi}>{t(M['ui.connect_ai.use_key'])}</Button><span>{t(M['ui.connect_ai.api_saved'])}</span></div>
   {/if}
+  {@render stopChoice(t(M['ui.connect_ai.stop_key']))}
   {#if keyForm}
     {@render keyForm()}
     {#if variant === 'settings'}<div class="smrt-connect-ai__quiet"><Button variant="ghost" size="sm" href={safeHref(apiKeyHref) ?? undefined}>{t(M['ui.connect_ai.compact_advanced'])}</Button></div>{/if}
@@ -787,6 +833,7 @@ onMount(() => {
 {#snippet toolsScreen(data: ConnectAiState)}
   {@render heading(t(M['ui.connect_ai.tools_title']))}
   <p>{t(M['ui.connect_ai.tools_note'])}</p>
+  {@render stopChoice(t(M['ui.connect_ai.stop_tools']))}
   <ul class="smrt-connect-ai__tools" aria-label={t(M['ui.connect_ai.tools_title'])}>
     {#each tools as tool (tool.tool)}
       {@render toolRow(tool, data)}

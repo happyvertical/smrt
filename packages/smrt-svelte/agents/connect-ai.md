@@ -58,6 +58,11 @@ not exist here (hosted, or no such capability) falls back to the choices.
 - `presentation="compact"` only leaves out this component's own title, for a
   host that shows one. `additionalProvidersLabel` is ignored and `onUseApiKey`
   is deprecated.
+- `client.stopUsing` is optional. With it, and a `selection` revision from the
+  host, the connected method's screen has "Stop using this" and says what stays.
+  It goes back to no AI: a host with `selection`/`stop` forgets only the choice
+  it was shown (409 when that changed), never a download, key or sign-in, and
+  nothing may answer until the person chooses again, not even a default.
 - `client.builtInModel` (`state`, `use`) is optional:
   `createConnectAiClient({ endpoint, builtInModel: true })` reads and selects it
   through the host's authenticated `/api/connect-ai/built-in-model` route. The
@@ -90,7 +95,7 @@ chat's `createInferenceAssistantAdapters`; no engine preference schema is added.
 
 GET projects a key-free `ConnectAiState` using inference's `inferenceEngineStatus`,
 `createAgentCliService` status and login snapshots, connection status and host API
-resolution. POST accepts `connect`, `select`, `chatgpt-start`, `chatgpt-sign-out`.
+resolution. POST accepts `connect`, `select`, `stop`, `chatgpt-start`, `chatgpt-sign-out`.
 It enforces exact same-origin JSON, bounded bodies, known actions/engine/tool
 values and live readiness before saving a selection. Every response is no-store.
 Failures return fixed codes, never caught error text. Hosts supply their canonical

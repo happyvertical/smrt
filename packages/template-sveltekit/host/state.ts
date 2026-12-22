@@ -1,5 +1,5 @@
 /** Local host persistence. Cookbook publication and its audit share one SQLite transaction. */
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import {
   type CookbookEngine,
   coveredModels,
@@ -58,6 +58,8 @@ export async function readCookbookEngineBinding(
   engine: InferenceEngineId | null;
   localRevision?: string;
   managedTarget?: CookbookManagedTarget;
+  /** The owner chose to use no AI: nothing may answer, not even a default. */
+  stopped?: true;
 }> {
   const row = (
     await db.query(
@@ -67,9 +69,13 @@ export async function readCookbookEngineBinding(
     )
   ).rows[0];
   if (!row) return { engine: null };
-  const { engine, localRevision, managedTarget } = JSON.parse(
-    String(row.state),
-  );
+  return parseEngineBinding(String(row.state));
+}
+
+function parseEngineBinding(
+  state: string,
+): Awaited<ReturnType<typeof readCookbookEngineBinding>> {
+  const { engine, localRevision, managedTarget, stopped } = JSON.parse(state);
   if (
     engine !== undefined &&
     !['api', 'chatgpt', 'claude-code', 'codex'].includes(engine)
@@ -100,7 +106,27 @@ export async function readCookbookEngineBinding(
           },
         }
       : {}),
+    ...(stopped && !engine ? { stopped: true as const } : {}),
   };
+}
+
+/** Names the saved choice, so stopping it cannot stop a newer one. */
+function selectionRevision(
+  binding: Awaited<ReturnType<typeof readCookbookEngineBinding>>,
+): string | null {
+  const { engine, localRevision, managedTarget } = binding;
+  return engine
+    ? createHash('sha256')
+        .update(
+          JSON.stringify([
+            engine,
+            localRevision,
+            managedTarget?.id,
+            managedTarget?.revision,
+          ]),
+        )
+        .digest('hex')
+    : null;
 }
 
 /** Host system schema only; application models still require ordinary migrations. */
@@ -430,7 +456,7 @@ export async function createCookbookHostState(
         throw new Error('Invalid engine');
       // Update engine and intent together. A later explicit ordinary choice clears the pin.
       await db.query(
-        `INSERT INTO ${TABLE} (tenant_id, user_id, state) VALUES (?, ?, ?) ON CONFLICT(tenant_id, user_id) DO UPDATE SET state = json_set(${TABLE}.state, '$.engine', json_extract(excluded.state, '$.engine'), '$.localRevision', json_extract(excluded.state, '$.localRevision'), '$.managedTarget', json_extract(excluded.state, '$.managedTarget'))`,
+        `INSERT INTO ${TABLE} (tenant_id, user_id, state) VALUES (?, ?, ?) ON CONFLICT(tenant_id, user_id) DO UPDATE SET state = json_remove(json_set(${TABLE}.state, '$.engine', json_extract(excluded.state, '$.engine'), '$.localRevision', json_extract(excluded.state, '$.localRevision'), '$.managedTarget', json_extract(excluded.state, '$.managedTarget')), '$.stopped')`,
         tenantId,
         userId,
         JSON.stringify({
@@ -442,6 +468,31 @@ export async function createCookbookHostState(
           generation: randomUUID(),
         }),
       );
+    },
+    async selection(tenantId: string, userId: string) {
+      return selectionRevision(
+        await readCookbookEngineBinding(db, tenantId, userId),
+      );
+    },
+    /** Use no AI. Only the choice alone goes; false when it has changed. */
+    async stop(tenantId: string, userId: string, selection: string) {
+      const row = (
+        await db.query(
+          `SELECT state FROM ${TABLE} WHERE tenant_id = ? AND user_id = ?`,
+          tenantId,
+          userId,
+        )
+      ).rows[0];
+      const raw = row && String(row.state);
+      if (!raw || selectionRevision(parseEngineBinding(raw)) !== selection)
+        return false;
+      const changed = await db.query(
+        `UPDATE ${TABLE} SET state = json_set(json_remove(state, '$.engine', '$.localRevision', '$.managedTarget'), '$.stopped', json('true')) WHERE tenant_id = ? AND user_id = ? AND state = ? RETURNING tenant_id`,
+        tenantId,
+        userId,
+        raw,
+      );
+      return changed.rows.length === 1;
     },
     async embed(tenantId: string, userId: string): Promise<boolean> {
       const row = (

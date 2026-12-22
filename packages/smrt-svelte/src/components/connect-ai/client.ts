@@ -153,6 +153,9 @@ export function createConnectAiClient(options: {
         signal,
       );
     },
+    stopUsing: async (selection, signal) => {
+      await call({ action: 'stop', selection }, signal);
+    },
     startChatGPT: (signal) => call({ action: 'chatgpt-start' }, signal),
     cancelChatGPT: async (signal) => {
       await call({ action: 'chatgpt-cancel' }, signal);

@@ -349,6 +349,41 @@ describe('Connect AI route over inference APIs', () => {
     expect(binding.select).not.toHaveBeenCalled();
   });
 
+  it('stops using exactly the shown AI, on the owner’s same-origin request', async () => {
+    const t = setup();
+    const shown = 'a'.repeat(64);
+    const body = { action: 'stop', selection: shown };
+    expect((await t.routes.POST(event(body))).status).toBe(404);
+    let saved: string | null = shown;
+    const stop = vi.fn(async (value: string) => {
+      if (value !== saved) return 'changed' as const;
+      saved = null;
+      return 'stopped' as const;
+    });
+    Object.assign(t.binding, { selection: async () => saved, stop });
+    const status = async () => (await t.routes.GET(event())).json();
+    expect(await status()).toMatchObject({ selection: shown });
+    expect(
+      (await t.routes.POST(event(body, { origin: 'http://evil.test' }))).status,
+    ).toBe(403);
+    for (const wrong of [
+      { action: 'stop' },
+      { action: 'stop', selection: 'x' },
+      { ...body, engine: 'api' },
+    ])
+      expect((await t.routes.POST(event(wrong))).status).toBe(400);
+    expect(stop).not.toHaveBeenCalled();
+    expect(
+      (await t.routes.POST(event({ ...body, selection: 'b'.repeat(64) })))
+        .status,
+    ).toBe(409);
+    expect((await t.routes.POST(event(body))).status).toBe(200);
+    expect(await status()).not.toHaveProperty('selection');
+    stop.mockResolvedValueOnce('denied' as never);
+    expect((await t.routes.POST(event(body))).status).toBe(403);
+    expect(t.binding.chatgpt.signOut).not.toHaveBeenCalled();
+  });
+
   it('starts only vendor CLI login and lets polling observe completion before selection', async () => {
     const { routes, dir, binding } = setup();
     installFakeCli(join(dir, 'bin'), 'codex');

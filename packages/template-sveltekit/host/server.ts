@@ -2555,6 +2555,12 @@ export function createCookbookHost(options: CookbookHostOptions) {
       nativeTextRoutes.set(context.event.request, route);
       return route.selection;
     }
+    const binding = await readCookbookEngineBinding(
+      await runtime.database(),
+      context.principal.tenantId,
+      context.principal.userId,
+    );
+    if (binding.stopped) throw unavailableNativeSelection();
     if (pinned) {
       const {
         previewBeforeApply: _preview,
@@ -2563,13 +2569,8 @@ export function createCookbookHost(options: CookbookHostOptions) {
       } = pinned.execution;
       return selection;
     }
-    const engine =
-      (await (
-        await ready()
-      ).state.engine(context.principal.tenantId, context.principal.userId)) ??
-      'api';
     return engineSelection(
-      engine,
+      binding.engine ?? 'api',
       await resolveChatAssistantTier({
         db: await runtime.database(),
         tenantId: context.principal.tenantId,
@@ -3801,6 +3802,24 @@ export function createCookbookHost(options: CookbookHostOptions) {
           host.state.select(principal.tenantId, principal.userId, engine),
         selectLocal,
         ...(workbookImport && !options.assistant?.ai
+        selection: () =>
+          host.state.selection(principal.tenantId, principal.userId),
+        // The owner's own browser session only, never a token.
+        stop: async (selection) => {
+          if (
+            typeof (event.locals as SmrtRuntimeLocals).sessionId !== 'string' ||
+            event.request.headers.has('authorization') ||
+            !(await currentModelOwner(principal))
+          )
+            return 'denied';
+          return (await host.state.stop(
+            principal.tenantId,
+            principal.userId,
+            selection,
+          ))
+            ? 'stopped'
+            : 'changed';
+        },
           ? {
               localServers: async () => {
                 if (!(await canChooseLocal()))

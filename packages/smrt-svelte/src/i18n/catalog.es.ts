@@ -281,6 +281,19 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.localized.connect_ai.finish_signing_in_with_chatgpt_in_your_browser_this_page_updates_when_you_are_done':
     'Termina de iniciar sesión con ChatGPT en tu navegador. Esta página se actualizará cuando termines.',
   'ui.connect_ai.in_use': 'En uso',
+  'ui.connect_ai.stop': 'Dejar de usar',
+  'ui.connect_ai.stopped':
+    'El asistente está apagado. Elige una IA para volver a encenderlo.',
+  'ui.connect_ai.stop_builtin':
+    'Apaga el asistente hasta que elijas una IA. No se elimina nada de tu Mac.',
+  'ui.connect_ai.stop_chatgpt':
+    'Apaga el asistente hasta que elijas una IA. Tu sesión de ChatGPT sigue iniciada.',
+  'ui.connect_ai.stop_local':
+    'Apaga el asistente hasta que elijas una IA. Los modelos descargados y las demás aplicaciones de esta computadora quedan como están.',
+  'ui.connect_ai.stop_key':
+    'Apaga el asistente hasta que elijas una IA. Tu clave guardada se conserva.',
+  'ui.connect_ai.stop_tools':
+    'Apaga el asistente hasta que elijas una IA. La herramienta sigue instalada y con la sesión iniciada.',
   'ui.localized.connect_ai.invalid_sign_in_url':
     'URL de inicio de sesión no válida.',
   'ui.connect_ai.legal':

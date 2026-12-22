@@ -61,7 +61,10 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testHomeEnvironment } from '../../vitest/src/test-home.js';
 import { createCookbookHost } from '../host/server.js';
-import { createCookbookHostState } from '../host/state.js';
+import {
+  createCookbookHostState,
+  readCookbookEngineBinding,
+} from '../host/state.js';
 import { withApprovalRevision } from './support/approvalRevision.js';
 import { checkpointFault } from './support/cookbookHostFault.js';
 import {
@@ -1338,6 +1341,80 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     expect(
       (await chat(`approvals/${approvalId}/decide`, { approve: true })).status,
     ).toBe(409);
+  });
+
+  it('stops using exactly the shown AI, whichever it is, and keeps everything else', async () => {
+    const state = await createCookbookHostState(db, catalog, cookbook);
+    const read = () => readCookbookEngineBinding(db, tenantId, owner.id);
+    expect(await state.selection(tenantId, owner.id)).toBeNull();
+    await state.setEmbed(tenantId, owner.id, true);
+    const seen = new Set<string>();
+    for (const [engine, local] of [
+      ['api'],
+      ['api', 'a'.repeat(64)],
+      ['api', { id: 'apple-foundation-models', revision: 'macos-system-1' }],
+      ['api', { id: 'fixture', revision: 'r1' }],
+      ['chatgpt'],
+      ['claude-code'],
+      ['codex'],
+    ] as const) {
+      const before = await state.selection(tenantId, owner.id);
+      await state.select(tenantId, owner.id, engine, local);
+      const shown = (await state.selection(tenantId, owner.id))!;
+      expect(shown).toMatch(/^[a-f0-9]{64}$/);
+      seen.add(shown);
+      // The one it replaced can no longer be stopped by an old page.
+      if (before)
+        expect(await state.stop(tenantId, owner.id, before)).toBe(false);
+      expect((await read()).engine).toBe(engine);
+      expect(await state.stop(tenantId, 'other-user', shown)).toBe(false);
+      expect(await state.stop(tenantId, owner.id, shown)).toBe(true);
+      expect(await read()).toEqual({ engine: null, stopped: true });
+      expect(await state.selection(tenantId, owner.id)).toBeNull();
+      expect(await state.stop(tenantId, owner.id, shown)).toBe(false);
+      expect(await state.embed(tenantId, owner.id)).toBe(true);
+      await state.select(tenantId, owner.id, engine, local);
+      expect(await read()).not.toHaveProperty('stopped');
+    }
+    expect(seen.size).toBe(7);
+  });
+
+  it('lets no AI answer after the owner stops using one, not even the default', async () => {
+    const id = await thread();
+    const send = () =>
+      request(
+        event(`/api/assistant/threads/${id}/messages`, 'POST', {
+          content: 'Hello',
+          clientRequestId: randomUUID(),
+        }),
+        host.assistant.handle,
+      );
+    const answer = vi.fn(response);
+    response = answer;
+    const post = (body: unknown, cookie = true) =>
+      request(
+        event('/api/connect-ai', 'POST', body, cookie),
+        host.connectAi.POST,
+      );
+    const status = async () =>
+      (await request(event('/api/connect-ai'), host.connectAi.GET)).json();
+    const state = await createCookbookHostState(db, catalog, cookbook);
+    await state.select(tenantId, owner.id, 'api');
+    await (await send()).text();
+    expect(answer).toHaveBeenCalled();
+    const { selection } = await status();
+    expect((await post({ action: 'stop', selection }, false)).status).toBe(403);
+    expect((await status()).selection).toBe(selection);
+    expect((await post({ action: 'stop', selection })).status).toBe(200);
+    expect(await status()).not.toHaveProperty('selection');
+    answer.mockClear();
+    expect((await send()).status).toBe(503);
+    const run = await request(
+      event('/api/assistant/runs', 'POST', { threadId: id, content: 'Add' }),
+      host.assistant.handle,
+    );
+    expect(run.status).toBe(409);
+    expect(answer).not.toHaveBeenCalled();
   });
 
   it('persists engine selection per user and rejects stale cookbook CAS after restart', async () => {
