@@ -2,6 +2,7 @@ import type { CatalogSourceRecord } from '../catalog-contracts.js';
 import {
   collapseWhitespace,
   decodeEntities,
+  matchElements,
   stripTags,
   unwrapCdata,
 } from './html-text.js';
@@ -26,11 +27,8 @@ function decode(value: string): string {
 
 function element(xml: string, names: readonly string[]): string | undefined {
   for (const name of names) {
-    const match = new RegExp(
-      `<${name}\\b[^>]*>([\\s\\S]*?)<\\/${name}\\s*>`,
-      'i',
-    ).exec(xml);
-    const value = match ? decode(match[1]) : '';
+    const [match] = matchElements(xml, name);
+    const value = match ? decode(match.content) : '';
     if (value) return value;
   }
   return undefined;
@@ -39,12 +37,8 @@ function element(xml: string, names: readonly string[]): string | undefined {
 function elements(xml: string, names: readonly string[]): string[] {
   const values: string[] = [];
   for (const name of names) {
-    const expression = new RegExp(
-      `<${name}\\b[^>]*>([\\s\\S]*?)<\\/${name}\\s*>`,
-      'gi',
-    );
-    for (const match of xml.matchAll(expression)) {
-      const value = decode(match[1]);
+    for (const match of matchElements(xml, name)) {
+      const value = decode(match.content);
       if (value) values.push(value);
     }
   }
@@ -80,7 +74,9 @@ export function parseOerCommonsRssFeed(
     throw new Error('OER Commons feed revision is required.');
 
   const records: CatalogSourceRecord[] = [];
-  const items = xml.match(/<item\b[^>]*>[\s\S]*?<\/item\s*>/gi) ?? [];
+  const items = [...matchElements(xml, 'item')].map(({ index, end }) =>
+    xml.slice(index, end),
+  );
   for (const item of items) {
     const canonicalUrl = https(element(item, ['link', 'dc:identifier']));
     const stableId = element(item, ['guid', 'dc:identifier']) ?? canonicalUrl;

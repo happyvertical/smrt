@@ -1,6 +1,8 @@
 import {
   collapseWhitespace,
   decodeEntities,
+  matchElements,
+  matchOpenTags,
   removeComments,
   removeScriptsAndStyles,
   stripTags,
@@ -94,30 +96,52 @@ function attribute(attributes: string, name: string): string | undefined {
 
 /** Return the end of a div without mistaking a nested layout div for its end. */
 function closingDivEnd(html: string, start: number): number {
-  const tags = /<\/?div\b[^>]*>/gi;
-  tags.lastIndex = start;
   let depth = 1;
-  for (let tag = tags.exec(html); tag; tag = tags.exec(html)) {
-    if (/^<\/div\b/i.test(tag[0])) depth -= 1;
+  const tags = matchOpenTags(html, 'div', { from: start, closing: true });
+  for (const tag of tags) {
+    if (html[tag.index + 1] === '/') depth -= 1;
     else depth += 1;
-    if (depth === 0) return tag.index + tag[0].length;
+    if (depth === 0) return tag.end;
   }
   return start;
 }
 
+/** A div whose first child is bold, as `<div>\s*<b>…</b>`. */
+function* directDivBold(
+  html: string,
+): Generator<{ index: number; end: number; content: string }> {
+  const opener = /\s*<(?:strong|b)\b/iy;
+  const closer = /<\/(?:strong|b)\s*>/gi;
+  let consumed = 0;
+  for (const div of matchOpenTags(html, 'div')) {
+    if (div.index < consumed) continue;
+    opener.lastIndex = div.end;
+    if (!opener.test(html)) continue;
+    const gt = html.indexOf('>', opener.lastIndex);
+    if (gt < 0) return;
+    closer.lastIndex = gt + 1;
+    const end = closer.exec(html);
+    if (!end) return;
+    consumed = closer.lastIndex;
+    yield {
+      index: div.index,
+      end: consumed,
+      content: html.slice(gt + 1, end.index),
+    };
+  }
+}
+
 function lessonHeadings(html: string): HeadingMatch[] {
   const containers: HeadingMatch[] = [];
-  const divs = /<div\b([^>]*)>/gi;
-  for (const match of html.matchAll(divs)) {
-    const id = attribute(match[1], 'id');
+  for (const match of matchOpenTags(html, 'div')) {
+    const id = attribute(match.attributes, 'id');
     const marker = /^(day|week)(\d+)$/i.exec(id ?? '');
     if (!marker) continue;
     const number = Number.parseInt(marker[2], 10);
     if (!Number.isSafeInteger(number) || number < 1)
       throw new Error(`Easy Peasy daily container is malformed: ${id}`);
     const weekly = marker[1].toLowerCase() === 'week';
-    const index = match.index ?? 0;
-    const end = index + match[0].length;
+    const { index, end } = match;
     const containerEnd = closingDivEnd(html, end);
     const body = html.slice(end, containerEnd);
     const level = /\blevels?\s+(\d+)\s*[-–]\s*(\d+)\b/i.exec(textContent(body));
@@ -189,30 +213,23 @@ function lessonHeadings(html: string): HeadingMatch[] {
   // Some older official pages use a bare layout div for each lesson instead of
   // a day id. Accept only a direct bold child: a nested generic block remains
   // ambiguous and is rejected below.
-  const directDivLessons =
-    /<div\b[^>]*>\s*<(?:strong|b)\b[^>]*>([\s\S]*?)<\/(?:strong|b)\s*>/gi;
   const bareDivMarkers: HeadingMatch[] = [];
-  for (const match of html.matchAll(directDivLessons)) {
-    if (isInDailyContainer(match.index ?? 0)) continue;
-    const text = textContent(match[1]);
+  for (const match of directDivBold(html)) {
+    if (isInDailyContainer(match.index)) continue;
+    const text = textContent(match.content);
     if (!/^lesson\b/i.test(text)) continue;
-    if (isDetachedDailyMarker(match.index ?? 0, text)) continue;
-    bareDivMarkers.push({
-      index: match.index ?? 0,
-      end: (match.index ?? 0) + match[0].length,
-      text,
-    });
+    if (isDetachedDailyMarker(match.index, text)) continue;
+    bareDivMarkers.push({ index: match.index, end: match.end, text });
   }
   // A lone unlabelled div marker cannot establish a course structure. Older
   // Easy Peasy course pages use a sequence of these divs; accepting a single
   // marker would turn malformed refresh input into a partial import.
   if (bareDivMarkers.length > 1) matches.push(...bareDivMarkers);
-  const weeks = /<(?:strong|b)\b([^>]*)>([\s\S]*?)<\/(?:strong|b)\s*>/gi;
-  for (const match of html.matchAll(weeks)) {
-    if (isInDailyContainer(match.index ?? 0)) continue;
-    const id = attribute(match[1], 'id');
+  for (const match of matchElements(html, 'strong|b', { close: 'strong|b' })) {
+    if (isInDailyContainer(match.index)) continue;
+    const id = attribute(match.attributes, 'id');
     const day = /^week(\d+)$/i.exec(id ?? '')?.[1];
-    const text = textContent(match[2]);
+    const text = textContent(match.content);
     if (!day || !/^week\s+\d+\s*$/i.test(text)) continue;
     const number = Number.parseInt(day, 10);
     if (!Number.isSafeInteger(number) || number < 1)
@@ -223,49 +240,46 @@ function lessonHeadings(html: string): HeadingMatch[] {
     if (stated !== number)
       throw new Error('Easy Peasy weekly container and marker disagree.');
     matches.push({
-      index: match.index ?? 0,
-      end: (match.index ?? 0) + match[0].length,
+      index: match.index,
+      end: match.end,
       text,
       day: number,
       fragment: `week${number}`,
       title: `Week ${number}`,
     });
   }
-  const headings = /<h[1-6]\b[^>]*>([\s\S]*?)<\/h[1-6]\s*>/gi;
-  for (const match of html.matchAll(headings)) {
-    if (isInDailyContainer(match.index ?? 0)) continue;
+  for (const match of matchElements(html, 'h[1-6]', { close: 'h[1-6]' })) {
+    if (isInDailyContainer(match.index)) continue;
     matches.push({
-      index: match.index ?? 0,
-      end: (match.index ?? 0) + match[0].length,
-      text: textContent(match[1]),
+      index: match.index,
+      end: match.end,
+      text: textContent(match.content),
     });
   }
-  const blocks = /<(p|li)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi;
-  for (const block of html.matchAll(blocks)) {
-    if (isInDailyContainer(block.index ?? 0)) continue;
-    const bold = /<(?:strong|b)\b[^>]*>([\s\S]*?)<\/(?:strong|b)\s*>/i.exec(
-      block[2],
-    );
+  for (const block of matchElements(html, 'p|li')) {
+    if (isInDailyContainer(block.index)) continue;
+    const [bold] = matchElements(block.content, 'strong|b', {
+      close: 'strong|b',
+    });
     if (!bold) continue;
-    const text = textContent(bold[1]);
+    const text = textContent(bold.content);
     if (!/^lesson\b/i.test(text)) continue;
-    if (isDetachedDailyMarker(block.index ?? 0, text)) continue;
-    const boldIndex = (block.index ?? 0) + block[0].indexOf(bold[0]);
+    if (isDetachedDailyMarker(block.index, text)) continue;
+    // The content starts at the `>` that closes the block's opening tag.
+    const contentStart = html.indexOf('>', block.index) + 1;
     matches.push({
-      index: block.index ?? 0,
-      end: boldIndex + bold[0].length,
+      index: block.index,
+      end: contentStart + bold.end,
       text,
     });
   }
   const sorted = matches.sort((left, right) => left.index - right.index);
-  const boldMarkers = /<(strong|b)\b[^>]*>([\s\S]*?)<\/\1\s*>/gi;
-  for (const marker of html.matchAll(boldMarkers)) {
-    if (!/^lesson\b/i.test(textContent(marker[2]))) continue;
-    const index = marker.index ?? 0;
-    const end = index + marker[0].length;
+  for (const marker of matchElements(html, 'strong|b')) {
+    if (!/^lesson\b/i.test(textContent(marker.content))) continue;
+    const { index, end } = marker;
     const accountedFor =
       isInDailyContainer(index) ||
-      isDetachedDailyMarker(index, textContent(marker[2])) ||
+      isDetachedDailyMarker(index, textContent(marker.content)) ||
       sorted.some(
         (heading) =>
           /^lesson\b/i.test(heading.text) &&
@@ -279,9 +293,9 @@ function lessonHeadings(html: string): HeadingMatch[] {
 }
 
 function lessonMarkerText(segment: string): string | undefined {
-  const markers = /<(?:strong|b)\b[^>]*>([\s\S]*?)<\/(?:strong|b)\s*>/gi;
-  for (const marker of segment.matchAll(markers)) {
-    const text = textContent(marker[1]);
+  const markers = matchElements(segment, 'strong|b', { close: 'strong|b' });
+  for (const marker of markers) {
+    const text = textContent(marker.content);
     if (/^lesson\b/i.test(text)) return text;
   }
   return undefined;
@@ -297,20 +311,56 @@ function parseLessonMarker(value: string): { day: number; worksheet: boolean } {
   };
 }
 
+/**
+ * Headings and bold runs whose first text, past any nested tags, is "lesson".
+ */
+function lessonOpenings(
+  html: string,
+): { index: number; end: number; tag: string }[] {
+  const openers = /<(h[1-6]|strong|b)\b/gi;
+  const space = /\s*/y;
+  const lesson = /lesson\b/iy;
+  const skipSpace = (at: number): number => {
+    space.lastIndex = at;
+    space.test(html);
+    return space.lastIndex;
+  };
+  // Positions already shown not to reach "lesson".
+  const dead = new Set<number>();
+  const found: { index: number; end: number; tag: string }[] = [];
+  let gt = -1;
+  for (let open = openers.exec(html); open; open = openers.exec(html)) {
+    if (gt < openers.lastIndex) gt = html.indexOf('>', openers.lastIndex);
+    if (gt < 0) break;
+    let at = skipSpace(gt + 1);
+    while (!dead.has(at)) {
+      lesson.lastIndex = at;
+      if (lesson.test(html)) {
+        openers.lastIndex = lesson.lastIndex;
+        found.push({
+          index: open.index,
+          end: lesson.lastIndex,
+          tag: open[1].toLowerCase(),
+        });
+        break;
+      }
+      dead.add(at);
+      const next = html[at] === '<' ? html.indexOf('>', at) : -1;
+      if (next < 0) break;
+      at = skipSpace(next + 1);
+    }
+  }
+  return found;
+}
+
 /** Reject incomplete lesson markup before the tolerant extractors can skip it. */
 function rejectUnterminatedLessonTags(html: string): void {
-  const openings = /<(h[1-6]|strong|b)\b[^>]*>\s*(?:<[^>]*>\s*)*lesson\b/gi;
-  const candidates = [...html.matchAll(openings)];
+  const candidates = lessonOpenings(html);
   for (let index = 0; index < candidates.length; index += 1) {
-    const opening = candidates[index];
-    const tag = opening[1].toLowerCase();
-    const afterOpening = (opening.index ?? 0) + opening[0].length;
-    const closing = new RegExp(`<\\/${tag}\\s*>`, 'i').exec(
-      html.slice(afterOpening),
-    );
-    const closingIndex = closing
-      ? afterOpening + (closing.index ?? 0)
-      : Number.POSITIVE_INFINITY;
+    const { tag, end: afterOpening } = candidates[index];
+    const closing = new RegExp(`<\\/${tag}\\s*>`, 'gi');
+    closing.lastIndex = afterOpening;
+    const closingIndex = closing.exec(html)?.index ?? Number.POSITIVE_INFINITY;
     const nextOpening =
       candidates[index + 1]?.index ?? Number.POSITIVE_INFINITY;
     if (closingIndex > nextOpening || !Number.isFinite(closingIndex))
@@ -322,11 +372,13 @@ function rejectUnterminatedLessonTags(html: string): void {
 
 function links(html: string): LinkMatch[] {
   const result: LinkMatch[] = [];
-  const anchors = /<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi;
-  for (const match of html.matchAll(anchors)) {
-    const href = attribute(match[1], 'href');
+  for (const match of matchElements(html, 'a')) {
+    const href = attribute(match.attributes, 'href');
     if (href)
-      result.push({ href: decodeHtml(href), text: textContent(match[2]) });
+      result.push({
+        href: decodeHtml(href),
+        text: textContent(match.content),
+      });
   }
   return result;
 }
@@ -347,14 +399,18 @@ function isSupplementalPdfLink(link: LinkMatch): boolean {
   return /\b(?:directions?|instructions?)\b/i.test(`${link.href} ${link.text}`);
 }
 
+function hasEntryTitle(attributes: string): boolean {
+  const classes = /\bclass=(?:"([^"]*)"|'([^']*)'|([^\s>]*))/gi;
+  for (const match of attributes.matchAll(classes))
+    if (/\bentry-title\b/i.test(match[1] ?? match[2] ?? match[3])) return true;
+  return false;
+}
+
 function courseTitle(html: string): string {
-  const entryTitle =
-    /<h1\b(?=[^>]*\bclass=(?:"[^"]*\bentry-title\b[^"]*"|'[^']*\bentry-title\b[^']*'|[^\s>]*\bentry-title\b))[^>]*>([\s\S]*?)<\/h1\s*>/i.exec(
-      html,
-    )?.[1];
-  const h1 = /<h1\b[^>]*>([\s\S]*?)<\/h1\s*>/i.exec(html)?.[1];
-  const title = /<title\b[^>]*>([\s\S]*?)<\/title\s*>/i.exec(html)?.[1];
-  const value = textContent(entryTitle ?? h1 ?? title ?? '');
+  const [entryTitle] = matchElements(html, 'h1', { accept: hasEntryTitle });
+  const [h1] = matchElements(html, 'h1');
+  const [title] = matchElements(html, 'title');
+  const value = textContent((entryTitle ?? h1 ?? title)?.content ?? '');
   if (!value) throw new Error('Easy Peasy page has no title.');
   return value;
 }

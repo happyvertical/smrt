@@ -45,25 +45,151 @@ export function removeComments(html: string): string {
 
 /** Remove closed script and style elements, contents included. */
 export function removeScriptsAndStyles(html: string): string {
-  const openers = /<(script|style)\b/gi;
+  const spans = [...matchElements(html, 'script|style')].map(
+    ({ index, end }) => [index, end] as const,
+  );
+  return removeSpans(html, spans);
+}
+
+export interface TagMatch {
+  index: number;
+  end: number;
+  /** Lowercased element name. */
+  name: string;
+  attributes: string;
+}
+
+export interface ElementMatch extends TagMatch {
+  content: string;
+}
+
+/**
+ * The first `>` at or after a position. Positions must not decrease, so many
+ * openers inside one tag share a single search.
+ */
+function tagEndFinder(html: string): (from: number) => number {
+  let found = -1;
+  return (from) => {
+    if (found < from) found = html.indexOf('>', from);
+    return found;
+  };
+}
+
+/** Opening tags of `names`, a regex alternation, as `<(names)\b[^>]*>` would. */
+export function* matchOpenTags(
+  html: string,
+  names: string,
+  { from = 0, closing = false }: { from?: number; closing?: boolean } = {},
+): Generator<TagMatch> {
+  const openers = new RegExp(`<${closing ? '/?' : ''}(${names})\\b`, 'gi');
+  openers.lastIndex = from;
+  const tagEnd = tagEndFinder(html);
+  for (let open = openers.exec(html); open; open = openers.exec(html)) {
+    const attributesStart = openers.lastIndex;
+    const gt = tagEnd(attributesStart);
+    if (gt < 0) return;
+    openers.lastIndex = gt + 1;
+    yield {
+      index: open.index,
+      end: gt + 1,
+      name: open[1].toLowerCase(),
+      attributes: html.slice(attributesStart, gt),
+    };
+  }
+}
+
+/**
+ * Non-overlapping elements, each ending at the first closing tag, found in
+ * linear time. `close` is the closing name alternation; by default it is the
+ * opening name. An `accept` that refuses a tag must also refuse its suffixes.
+ */
+export function* matchElements(
+  html: string,
+  names: string,
+  {
+    close,
+    closeSpace = true,
+    accept,
+  }: {
+    close?: string;
+    closeSpace?: boolean;
+    accept?: (attributes: string) => boolean;
+  } = {},
+): Generator<ElementMatch> {
+  const openers = new RegExp(`<(${names})\\b`, 'gi');
+  const tagEnd = tagEndFinder(html);
   const unclosed = new Set<string>();
-  const spans: [number, number][] = [];
   for (let open = openers.exec(html); open; open = openers.exec(html)) {
     const name = open[1].toLowerCase();
-    if (unclosed.has(name)) continue;
-    const openEnd = html.indexOf('>', openers.lastIndex);
-    if (openEnd < 0) break;
-    const closer = new RegExp(`</${name}\\s*>`, 'gi');
-    closer.lastIndex = openEnd + 1;
-    // Searching once per name keeps repeated unclosed openers linear.
-    if (!closer.exec(html)) {
-      unclosed.add(name);
+    const closeNames = close ?? name;
+    if (unclosed.has(closeNames)) continue;
+    const attributesStart = openers.lastIndex;
+    const gt = tagEnd(attributesStart);
+    if (gt < 0) return;
+    const attributes = html.slice(attributesStart, gt);
+    if (accept && !accept(attributes)) {
+      openers.lastIndex = gt + 1;
       continue;
     }
-    spans.push([open.index, closer.lastIndex]);
+    const closer = new RegExp(
+      `</(?:${closeNames})${closeSpace ? '\\s*' : ''}>`,
+      'gi',
+    );
+    closer.lastIndex = gt + 1;
+    const end = closer.exec(html);
+    // Searching once per name keeps repeated unclosed openers linear.
+    if (!end) {
+      unclosed.add(closeNames);
+      continue;
+    }
     openers.lastIndex = closer.lastIndex;
+    yield {
+      index: open.index,
+      end: closer.lastIndex,
+      name,
+      attributes,
+      content: html.slice(gt + 1, end.index),
+    };
   }
-  return removeSpans(html, spans);
+}
+
+/**
+ * Every complete tag, opening or closing. A `>` inside a quoted attribute value
+ * does not end the tag, and an unfinished tag is not a match.
+ */
+export function* matchTags(
+  html: string,
+): Generator<{ index: number; name: string; text: string }> {
+  const openers = /<\/?([a-zA-Z][\w:-]*)/g;
+  // Positions a failed scan passed through cannot lead to a tag end.
+  const dead = new Uint8Array(html.length);
+  for (let open = openers.exec(html); open; open = openers.exec(html)) {
+    let at = openers.lastIndex;
+    let end = -1;
+    if (html[at] === '>') end = at + 1;
+    else if (html.startsWith('/>', at)) end = at + 2;
+    else if (/\s/.test(html[at] ?? '')) {
+      for (at += 1; at < html.length && !dead[at]; at += 1) {
+        dead[at] = 1;
+        const char = html[at];
+        if (char === '>') {
+          end = at + 1;
+          break;
+        }
+        if (char === '"' || char === "'") {
+          at = html.indexOf(char, at + 1);
+          if (at < 0) break;
+        }
+      }
+    }
+    if (end < 0) continue;
+    openers.lastIndex = end;
+    yield {
+      index: open.index,
+      name: open[1],
+      text: html.slice(open.index, end),
+    };
+  }
 }
 
 /**

@@ -1,5 +1,5 @@
 import type { CatalogSourceRecord } from '../catalog-contracts.js';
-import { collapseWhitespace, stripTags } from './html-text.js';
+import { collapseWhitespace, matchElements, stripTags } from './html-text.js';
 
 const host = 'im.kendallhunt.com';
 
@@ -27,9 +27,8 @@ export function parseIllustrativeMathematicsK5Index(
 
   const records: CatalogSourceRecord[] = [];
   const seen = new Set<string>();
-  const anchors = /<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi;
-  for (const match of html.matchAll(anchors)) {
-    const href = /\bhref\s*=\s*["']([^"']+)["']/i.exec(match[1])?.[1];
+  for (const match of matchElements(html, 'a')) {
+    const href = /\bhref\s*=\s*["']([^"']+)["']/i.exec(match.attributes)?.[1];
     if (!href) continue;
     const url = new URL(href, index);
     const grade =
@@ -46,7 +45,7 @@ export function parseIllustrativeMathematicsK5Index(
       revision,
       canonicalUrl: url.toString(),
       title: `IM K-5 Math Grade ${gradeLabel}`,
-      suppliedDescription: text(match[2]) || undefined,
+      suppliedDescription: text(match.content) || undefined,
       subjects: ['mathematics'],
       gradeRange: { min: gradeLabel, max: gradeLabel },
       language: 'en',
