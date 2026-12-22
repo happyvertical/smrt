@@ -393,6 +393,10 @@ for independent review and never contributes to automation eligibility. See
 
 The `jobTarget` method must be marked `@backgroundEligible()` (from
 `@happyvertical/smrt-jobs`).
+An unmarked method is a permanent configuration error, not a retryable receipt:
+the receipt is accepted and its evidence kept, the item moves to
+`needs_attention`, and `getItem().dispatchFailure` carries the reason. After
+marking the method, request a new analysis of the item to queue it.
 
 A receipt retains a versioned, server-owned `jobTarget` snapshot, and every
 analysis dispatch retains the same route. Receipt replay and later analysis
