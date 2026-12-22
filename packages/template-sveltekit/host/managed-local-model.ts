@@ -97,21 +97,30 @@ export function managedCookbookAI(input: {
       else throw input.unavailable();
     }
     const systemText = system.join('\n\n');
+    const systemBytes = Buffer.byteLength(systemText);
+    const fits = (text: string) =>
+      systemBytes + Buffer.byteLength(text) <= inputBytes;
+    // A message refused as too long was never answered, and its sender was told
+    // to send a shorter one. Chat replays it; it is not part of this exchange.
+    if (input.tooLong)
+      for (let index = history.length - 2; index >= 0; index--)
+        if (
+          history[index].role === 'user' &&
+          history[index + 1].role === 'user' &&
+          !fits(history[index].content)
+        )
+          history.splice(index, 1);
     const prompt =
       history.length === 1 && history[0].role === 'user'
         ? history[0].content
         : JSON.stringify(history);
     if (!prompt) throw input.unavailable();
-    const systemBytes = Buffer.byteLength(systemText);
-    if (systemBytes + Buffer.byteLength(prompt) > inputBytes) {
+    if (!fits(prompt)) {
       // Nothing is dropped to make it fit: the person is told instead.
       const latest = history.at(-1)?.content ?? '';
       throw (
-        input.tooLong?.(
-          systemBytes + Buffer.byteLength(latest) > inputBytes
-            ? 'message'
-            : 'conversation',
-        ) ?? input.unavailable()
+        input.tooLong?.(fits(latest) ? 'conversation' : 'message') ??
+        input.unavailable()
       );
     }
     try {

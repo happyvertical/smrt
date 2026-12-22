@@ -1222,15 +1222,23 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     );
 
     // Too long is said, never cut: one long message, then a long history.
-    expect((await send(await thread(), 'x'.repeat(8_200))).text).toContain(
+    const retried = await thread();
+    expect((await send(retried, 'x'.repeat(8_200))).text).toContain(
       'That message is too long',
+    );
+    // The shorter one it asks for works in the same conversation.
+    expect((await send(retried, 'Hello')).text).toContain(
+      'Hello from this Mac',
+    );
+    expect(complete).toHaveBeenLastCalledWith(
+      expect.objectContaining({ prompt: 'Hello' }),
     );
     const long = await thread();
     expect((await send(long, 'y'.repeat(4_500))).text).toContain('Hello from');
     expect((await send(long, 'z'.repeat(4_500))).text).toContain(
       'This conversation is now too long',
     );
-    expect(complete).toHaveBeenCalledTimes(2);
+    expect(complete).toHaveBeenCalledTimes(3);
     for (const [code, words] of [
       ['os-refusal', "can't answer that"],
       ['timeout', "didn't finish its answer"],
@@ -1244,7 +1252,22 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       expect(failed.text).not.toContain('private detail');
     }
 
-    // Gone: the choice stays, the words are plain, and nothing else answers.
+    // Gone: the choice stays, the words are plain, and nothing else answers,
+    // not even a cloud model this app has a key for.
+    await expect(
+      withTenant({ tenantId, userId: owner.id }, () =>
+        resolveInferenceTarget({
+          className: 'AssistantRoute',
+          tenantId,
+          tier: 'great',
+          base: {
+            provider: 'openai',
+            model: 'cloud-model',
+            apiKey: 'fixture-key',
+          },
+        }),
+      ),
+    ).rejects.toMatchObject({ reason: 'unconfigured' });
     const calls = complete.mock.calls.length;
     for (const [reason, words] of [
       ['apple-intelligence-disabled', 'Turn on Apple Intelligence'],
