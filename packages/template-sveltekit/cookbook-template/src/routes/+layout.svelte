@@ -50,7 +50,7 @@ async function saveEdits(next: Cookbook) {
     cookbook={presentationCookbook!}
     catalog={presentationCatalog!}
     href={(path: string) => path.replace(/(.)\/$/, '$1')}
-    title={data.cookbookApp.cookbook.name ?? shellT(ShellM["template_sveltekit.layout.my_app"])}
+    title={data.cookbookApp.cookbook.name || data.productName || shellT(ShellM["template_sveltekit.layout.my_app"])}
     shellComponent={ApplicationShell}
     currentHref={page.url.pathname}
     settingsHref="/settings"
