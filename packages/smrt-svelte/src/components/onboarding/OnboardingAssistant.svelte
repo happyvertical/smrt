@@ -124,8 +124,12 @@ function deviceStorage(): Storage | undefined {
   }
 }
 
+/** The conversation the reply on its way belongs to. */
+let askedIn: string | null = null;
+
 function stopSpeaking() {
   readReply = undefined;
+  askedIn = null;
   playback?.stop();
 }
 
@@ -181,6 +185,15 @@ $effect(() => {
 function handleTurnStart() {
   stopSpeaking();
   readReply = playback?.beginReply();
+  askedIn = controller?.activeThreadId ?? null;
+}
+
+/**
+ * A new conversation takes a message as soon as it exists, but is announced as
+ * open a moment later. That must not drop its first reply.
+ */
+function handleThreadOpen(threadId: string) {
+  if (threadId !== askedIn) stopSpeaking();
 }
 
 function handleReply(text: string) {
@@ -231,7 +244,7 @@ const help = $derived(
     {/if}
   </div>
 {/if}
-<div class="smrt-onboarding-assistant__dock"><AssistantDock {transport} {registry} {visible} {currentHref} {contextMode} {messageFormat} {toolPresentation} {dictation} {transcribe} ondictationstart={stopSpeaking} onthreadopen={stopSpeaking} onturnstart={handleTurnStart} onreply={handleReply} aiSettingsHref="/settings" oncontroller={next => { controller = next; }} /></div>
+<div class="smrt-onboarding-assistant__dock"><AssistantDock {transport} {registry} {visible} {currentHref} {contextMode} {messageFormat} {toolPresentation} {dictation} {transcribe} ondictationstart={stopSpeaking} openLatest onthreadopen={handleThreadOpen} onturnstart={handleTurnStart} onreply={handleReply} aiSettingsHref="/settings" oncontroller={next => { controller = next; }} /></div>
 <div class="smrt-onboarding-assistant__setup" class:smrt-onboarding-assistant__asking={dictationSetup}>
   <span role="status">
     {#if dictationSetup}

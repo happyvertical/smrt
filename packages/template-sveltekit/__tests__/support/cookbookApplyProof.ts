@@ -671,7 +671,7 @@ async function proveSpokenReply(page: Page) {
   const speak = page.getByRole('switch', { name: 'Speak replies' });
   expect(await speak.isChecked()).toBe(false);
   await speak.press('Space');
-  await page.getByRole('button', { name: 'Create conversation' }).click();
+  // The conversation starts by itself: there is only a message to write.
   const box = page.getByRole('textbox', { name: 'Message' });
   await expect.poll(() => box.isEnabled()).toBe(true);
   await box.fill('How many?');

@@ -138,6 +138,12 @@ export interface Props {
    * conversation" action starts fresh when the transport can create
    * threads. */
   conversations?: 'multiple' | 'single';
+  /**
+   * Go straight to the message box: once shown, the dock opens the most recent
+   * conversation, or starts one when there is none. The conversation list
+   * stays. Default `false`; `single` always does this.
+   */
+  openLatest?: boolean;
   /** Whether the dock shows its "Conversations" toggle and thread list
    * (#3405). Default `true`. With `false` the dock is a single running
    * conversation: the message thread and the composer fill the full width, in
@@ -326,6 +332,7 @@ const {
   speaking = false,
   aiSettingsHref,
   requestedThreadId = null,
+  openLatest = false,
   onthreadopen,
   createThreadOptions,
   defaultThreadTitle,
@@ -726,7 +733,8 @@ async function retryConversation() {
 }
 
 $effect(() => {
-  if (conversations !== 'single' || requestedThreadId) return;
+  if (requestedThreadId) return;
+  if (conversations !== 'single' && !(openLatest && visible)) return;
   if (
     controller.threadsLoading ||
     controller.activeThreadId ||

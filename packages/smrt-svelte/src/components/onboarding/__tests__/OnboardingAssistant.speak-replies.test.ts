@@ -4,7 +4,13 @@ import type {
 } from '@happyvertical/smrt-chat/svelte';
 import { createDataSurfaceRegistry } from '@happyvertical/smrt-ui/data-surface';
 import type { DictationSpeechSource } from '@happyvertical/smrt-ui/forms';
-import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/svelte';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import OnboardingAssistant from '../OnboardingAssistant.svelte';
 
@@ -108,6 +114,67 @@ beforeEach(() => localStorage.clear());
 afterEach(() => vi.unstubAllGlobals());
 
 describe('speaking replies aloud', () => {
+  it('reads the first reply of a new conversation even when it finishes opening late', async () => {
+    localStorage.setItem(KEY, '1');
+    const speech = stubSpeech([local]);
+    let loaded: () => void = () => {};
+    let answered: () => void = () => {};
+    const base = transport(
+      () =>
+        new Promise((resolve) => {
+          answered = () => resolve('You have **3** left.');
+        }),
+    );
+    const { props } = await open();
+    const view = render(OnboardingAssistant, {
+      props: {
+        ...props,
+        transport: {
+          ...base,
+          createThread: async () => ({
+            id: 't2',
+            title: 'New',
+            isResolved: false,
+            messageCount: 0,
+          }),
+          loadMessages: async (threadId: string) => {
+            return threadId === 't2' ? [] : base.loadMessages(threadId);
+          },
+          workflowRun: async (threadId: string) => {
+            if (threadId === 't2')
+              await new Promise<void>((resolve) => {
+                loaded = resolve;
+              });
+            return null;
+          },
+        } as AssistantTransport,
+      },
+    });
+    const scope = within(view.container);
+    await scope.findByText('An earlier reply');
+    await fireEvent.click(
+      scope.getByRole('button', { name: /New conversation/ }),
+    );
+    await waitFor(() =>
+      expect(scope.queryByText('An earlier reply')).toBeNull(),
+    );
+    const box = scope.getByRole('textbox');
+    await waitFor(() => expect(box).toBeEnabled());
+    await fireEvent.input(box, { target: { value: 'How many?' } });
+    await fireEvent.keyDown(box, { key: 'Enter' });
+    loaded();
+    await new Promise((resolve) => setTimeout(resolve));
+    answered();
+    await waitFor(() => expect(speech.spoken).toEqual(['You have 3 left.']));
+  });
+
+  it('opens the latest conversation without asking for one first', async () => {
+    stubSpeech([local]);
+    await open();
+    expect(await screen.findByText('An earlier reply')).toBeInTheDocument();
+    expect(screen.getByRole('textbox')).toBeEnabled();
+  });
+
   it('makes no sound and starts no recogniser on page load, even when it was left on', async () => {
     localStorage.setItem(KEY, '1');
     const speech = stubSpeech([local]);

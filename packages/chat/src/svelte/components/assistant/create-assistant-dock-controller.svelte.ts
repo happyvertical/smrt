@@ -1394,7 +1394,10 @@ export function createAssistantDockControllerView(
         epoch !== contextEpoch
       )
         return;
+      // Together: the composer opens with the thread, and a message sent while
+      // the run below is still loading must not be overwritten by history.
       activeThreadId = threadId;
+      messages = fresh;
       workflowRun = undefined;
       await refreshWorkflowRun(threadId, epoch);
       if (
@@ -1403,7 +1406,6 @@ export function createAssistantDockControllerView(
         epoch !== contextEpoch
       )
         return;
-      messages = fresh;
       error = null;
     } catch (err) {
       if (
