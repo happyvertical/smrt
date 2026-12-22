@@ -17,6 +17,7 @@ import { Customer } from '@happyvertical/smrt-commerce';
 import {
   field,
   ObjectRegistry,
+  resolveInferenceTarget,
   SmrtCollection,
   SmrtObject,
   smrt,
@@ -1572,6 +1573,29 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
         keySet: true,
       });
       expect((await status()).apiReady).toBe(true);
+    });
+
+    it('answers no caller with the saved key after "Stop using this"', async () => {
+      // What a record's own AI action, an import or a job asks, as the owner.
+      const target = () =>
+        withTenant({ tenantId, userId: owner.id }, () =>
+          resolveInferenceTarget({ className: 'Fixture', tenantId }),
+        );
+      const state = await createCookbookHostState(db, catalog, cookbook);
+      expect(await act('connectKey', Openai)).toEqual({ ok: true });
+      expect((await target()).options).toMatchObject({
+        apiKey: Openai.key,
+      });
+      const { selection } = await status();
+      expect(await state.stop(tenantId, owner.id, selection)).toBe(true);
+      await expect(target()).rejects.toMatchObject({ reason: 'off' });
+      // The key stays, and is offered.
+      expect(await defaults()).toMatchObject({ keySet: true });
+      expect((await status()).apiReady).toBe(true);
+      await state.select(tenantId, owner.id, 'api');
+      expect((await target()).options).toMatchObject({
+        apiKey: Openai.key,
+      });
     });
   });
 

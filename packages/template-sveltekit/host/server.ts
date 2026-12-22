@@ -675,13 +675,16 @@ export function createCookbookHost(options: CookbookHostOptions) {
     )
       return undefined;
     const probing = allowUnselectedApiProbe.getStore();
-    const { localRevision, managedTarget } = probing
+    const { localRevision, managedTarget, stopped } = probing
       ? {}
       : await readCookbookEngineBinding(
           await runtime.database(),
           principal.tenantId,
           principal.userId,
         );
+    // "Stop using this" holds for every caller: a job, an import or a record's
+    // own AI action may not fall back to a key that is still saved.
+    if (stopped) return { mode: 'off' };
     if (managedTarget) return { mode: 'local' };
     const { selection, revision, choices } =
       await resolveLocalChoice(principal);
