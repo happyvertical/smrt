@@ -74,3 +74,9 @@ a model-driven caller must never make for the owner.
   `cookbookWaiting.test.ts` pins the tool list, the actor x action matrix with
   database readback, the canary and an allowlist scan of every file that may
   name a resolving call.
+
+- **Cookbook dictation** (`template-sveltekit` `/api/dictation`, #6404):
+  writing down speech and downloading macOS's speech files are UI-only. The
+  route serves the owner's own desktop session on the same origin; a bearer
+  token gets 403. A tool has no microphone, and only the owner decides on a
+  download. `dictation.test.ts` pins the files that may name the control.

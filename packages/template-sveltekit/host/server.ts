@@ -193,6 +193,11 @@ import {
   hostCompositionIdentity,
   hostCookbookLibrary,
 } from './cookbook-library.js';
+import {
+  createDictationRoutes,
+  desktopSpeechHelper,
+  type MacSpeechHelper,
+} from './dictation.js';
 import { withoutHostOwned } from './host-owned.js';
 import { createCookbookIntake, IntakeError, readPdfUpload } from './intake.js';
 import { createIntakeApi, intakeFailureResponse } from './intake-api.js';
@@ -350,6 +355,11 @@ export interface CookbookHostOptions {
    * runs the desktop app's helper and is unavailable without it.
    */
   builtInModel?: LocalTextProvider;
+  /**
+   * Trusted in-process override of this Mac's own speech recognition. The
+   * default runs the desktop app's helper and is unavailable without it.
+   */
+  macSpeech?: MacSpeechHelper;
   /** Opt-in first-run composition; owner sign-in remains runtime-owned. */
   onboarding?: boolean;
   assistant?: Pick<
@@ -4225,6 +4235,34 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
     session: intakeSession,
     owner: intake.owner,
   });
+  const dictation = createDictationRoutes({
+    helper: options.macSpeech ?? desktopSpeechHelper(),
+    async access(event) {
+      try {
+        const principal = attentionPrincipal(event);
+        const { headers, method } = event.request;
+        const site = headers.get('sec-fetch-site');
+        const from = headers.get('origin');
+        // A token (an MCP client, the assistant) and another site are refused
+        // before anything about this Mac is said.
+        if (
+          !principal ||
+          headers.has('authorization') ||
+          (event.locals as SmrtRuntimeLocals).principalKind !== 'human' ||
+          (site && site !== 'same-origin' && site !== 'none') ||
+          // A browser leaves Origin out of its own page's GET, never out of a POST.
+          (from !== event.url.origin && (from !== null || method !== 'GET')) ||
+          !(await isOwner(principal.tenantId, principal.userId))
+        )
+          return 'refused';
+        return (await managedDesktopSession(runtime, event, principal))
+          ? 'owner'
+          : 'elsewhere';
+      } catch {
+        return 'refused';
+      }
+    },
+  });
   const questions = createCookbookQuestions({
     database: () => runtime.database(),
     isOwner,
@@ -4314,6 +4352,7 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
     connectAi,
     managedLocalModel,
     builtInModel,
+    dictation,
     pluginMode: pluginMode.handle,
     qa: qa.handle,
     qaAvailable: qa.available,

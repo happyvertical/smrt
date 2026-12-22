@@ -164,16 +164,31 @@ The shell owns sidebar, assistant panel, content and phone opener. The supplied
 registry is also its Provider's registry; `embed` omits the assistant component
 entirely. Host-selected labels remain supported.
 
-`assistant.dictation` (a smrt-ui `DictationSourceProvider`) gives the dock its
-microphone. Page load never touches the speech API. The cookbook layout probes
-once, when the owner first focuses or presses the assistant composer
-(`watchLocalDictation`), and supplies a source only if the browser reports
-on-device recognition ready (`browserLocalSpeechStatus`, source built with
-`localOnly`); until then, or otherwise, it is `null` and the composer shows no
-microphone, so hold-to-dictate is gated the same way. Automated browsers
-(`navigator.webdriver`) are never probed: headless Chromium's `available()`
-kills the renderer. There is no cloud fallback and no transcription route; see
-`cookbook-template/src/lib/local-dictation.ts`.
+The dock's microphone comes from the owner's own computer, never from a cloud
+service. Page load touches no speech API and no route. When the owner first
+focuses or presses the assistant composer, `watchLocalDictation`
+(`cookbook-template/src/lib/local-dictation.ts`) looks once, bounded, in order:
+
+1. on-device recognition in the browser (`browserLocalSpeechStatus`, a
+   `localOnly` source, passed as `assistant.dictation`);
+2. the Mac desktop app's speech helper through `GET /api/dictation`, passed as
+   `assistant.transcribe`.
+
+Otherwise there is no microphone and no hold-to-dictate. Automated browsers
+(`navigator.webdriver`) are never asked for browser speech: headless Chromium's
+`available()` kills the renderer.
+
+`host.dictation` (`host/dictation.ts`) runs the helper named by
+`SMRT_DESKTOP_APPLE_BRIDGE` with the argument `speech`. It accepts only the
+owner's own desktop session on the same origin; a bearer token, another site or
+another principal gets 403, and the owner in an ordinary browser is told
+`unavailable`. The page records, converts to 16 kHz mono WAV and posts it. The
+limit is 125 s of audio (3.84 MiB), so a host needs a `BODY_SIZE_LIMIT` of at
+least 4 MiB. One recording is written down at a time. Audio exists only in
+memory and in the pipe to the helper: no file, no log. The words go into the
+composer for review and are never sent by themselves. If macOS lacks its speech
+files for the language, `assistant.dictationSetup` asks in one sentence, and
+only the owner's press starts the download (`speech-install`).
 
 `assistant.speakReplies` (set by `createCookbookAssistant`) offers "Speak
 replies" above the conversation. It is off until the person turns it on, and

@@ -1237,4 +1237,105 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       ),
     ).not.toContain('JSON Schema');
   });
+
+  it("lets only the owner's own desktop session use this Mac's dictation", async () => {
+    const runtime = host.runtime;
+    await host.shutdown();
+    host.dispose();
+    let authMethod = 'local-bootstrap';
+    const local = await runtime.localRuntime();
+    vi.spyOn(runtime, 'localRuntime').mockResolvedValue({
+      ...local,
+      restoreSession: vi.fn(async () => ({
+        user: owner,
+        tenantId,
+        authMethod,
+        permissionCeiling: null,
+      })),
+    } as unknown as Awaited<ReturnType<typeof runtime.localRuntime>>);
+    const network = vi.spyOn(globalThis, 'fetch').mockImplementation(() => {
+      throw new Error('Nothing may leave this computer');
+    });
+    const macSpeech = vi.fn(async ({ operation }: { operation: string }) =>
+      operation === 'speech-status'
+        ? { code: 'ready' }
+        : { code: 'completed', text: 'Three jars of jam' },
+    );
+    host = createCookbookHost({
+      runtime,
+      cli,
+      app: { cookbook, catalog },
+      macSpeech,
+      nativeRecipes: { providers: [], installed: [] },
+    });
+    await host.init();
+    const wav = new Uint8Array(46);
+    const view = new DataView(wav.buffer);
+    wav.set(Buffer.from('RIFF'), 0);
+    wav.set(Buffer.from('WAVEfmt '), 8);
+    view.setUint32(16, 16, true);
+    view.setUint16(20, 1, true);
+    view.setUint16(22, 1, true);
+    view.setUint32(24, 16_000, true);
+    view.setUint16(34, 16, true);
+    wav.set(Buffer.from('data'), 36);
+    view.setUint32(40, 2, true);
+    const use = (
+      method: 'GET' | 'POST',
+      headers: Record<string, string> = {},
+      locals: Record<string, unknown> = {},
+    ) => {
+      const path = '/api/dictation?language=en-US';
+      const base = event(path);
+      const asked = new Request(base.url, {
+        method,
+        headers: {
+          origin,
+          host: base.url.host,
+          ...(method === 'POST' ? { 'content-type': 'audio/wav' } : {}),
+          ...headers,
+        },
+        ...(method === 'POST' ? { body: wav } : {}),
+      });
+      const desktop = {
+        ...base,
+        request: asked,
+        locals: { ...base.locals, principalKind: 'human', ...locals },
+        getClientAddress: () => '127.0.0.1',
+        cookies: { get: () => 'verified-owner-session' },
+      } as unknown as RequestEvent;
+      return request(desktop, host.dictation[method]);
+    };
+
+    expect(await (await use('GET')).json()).toEqual({ state: 'ready' });
+    expect(await (await use('POST')).json()).toEqual({
+      text: 'Three jars of jam',
+    });
+    macSpeech.mockClear();
+    for (const method of ['GET', 'POST'] as const) {
+      for (const [headers, locals] of [
+        [{ authorization: 'Bearer owner-token-fixture-123456789' }],
+        [{ 'sec-fetch-site': 'cross-site' }],
+        [{ origin: 'http://evil.test' }],
+        [{}, { principalKind: 'agent' }],
+        [{}, { user: null, sessionId: undefined }],
+        [{}, { user: { id: randomUUID() } }],
+      ] as const)
+        expect(
+          (await use(method, headers, locals)).status,
+          JSON.stringify([method, headers, locals]),
+        ).toBe(403);
+    }
+    expect((await use('POST', { origin: 'http://evil.test' })).status).toBe(
+      403,
+    );
+    expect((await use('POST', { origin: '' })).status).toBe(403);
+    // The owner in an ordinary browser: no microphone, and nothing to refuse aloud.
+    authMethod = 'password';
+    expect(await (await use('GET')).json()).toEqual({ state: 'unavailable' });
+    expect((await use('POST')).status).toBe(403);
+    expect(macSpeech).not.toHaveBeenCalled();
+    expect(network).not.toHaveBeenCalled();
+    network.mockRestore();
+  });
 });

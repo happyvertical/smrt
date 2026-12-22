@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   dictationLanguage,
+  type LocalDictation,
   localDictationSource,
+  recordingToWav,
   watchLocalDictation,
 } from '../../cookbook-template/src/lib/local-dictation.js';
 
@@ -93,12 +95,12 @@ describe('cookbook assistant dictation is on-device only', () => {
   });
 });
 
-describe('the dictation probe is lazy', () => {
-  function composer() {
-    document.body.innerHTML = `<div data-smrt-component="AssistantComposer"><textarea></textarea></div><button id="other"></button>`;
-    return document.querySelector('textarea')!;
-  }
+function composer() {
+  document.body.innerHTML = `<div data-smrt-component="AssistantComposer"><textarea></textarea></div><button id="other"></button>`;
+  return document.querySelector('textarea')!;
+}
 
+describe('the dictation probe is lazy', () => {
   it('makes no speech API call until the composer is first used', async () => {
     const { Recognition } = stubRecognition({ available: 'available' });
     const constructed = vi.fn();
@@ -125,7 +127,7 @@ describe('the dictation probe is lazy', () => {
     field.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
     field.dispatchEvent(new Event('pointerdown', { bubbles: true }));
     await vi.waitFor(() => expect(onchange).toHaveBeenCalledTimes(1));
-    expect(typeof onchange.mock.calls[0][0]).toBe('function');
+    expect(typeof onchange.mock.calls[0][0].source).toBe('function');
     expect(Recognition.available).toHaveBeenCalledTimes(1);
 
     dispose();
@@ -153,6 +155,206 @@ describe('the dictation probe is lazy', () => {
     field.dispatchEvent(new FocusEvent('focusin', { bubbles: true }));
     window.dispatchEvent(new Event('focus'));
     await vi.waitFor(() => expect(probe).toHaveBeenCalledTimes(2));
+    dispose();
+  });
+});
+
+describe("this Mac's own speech recognition", () => {
+  /** A page that can record but has no on-device recogniser of its own, as in the desktop app. */
+  function desktopPage(answer: (init?: RequestInit) => unknown) {
+    const microphone = vi.fn();
+    const recognition = vi.fn();
+    vi.stubGlobal('webkitSpeechRecognition', recognition);
+    vi.stubGlobal('MediaRecorder', class {});
+    Object.defineProperty(navigator, 'mediaDevices', {
+      configurable: true,
+      value: { getUserMedia: microphone },
+    });
+    const fetched = vi.fn(async (_url: string, init?: RequestInit) => {
+      const body = await answer(init);
+      return body instanceof Response ? body : Response.json(body);
+    });
+    vi.stubGlobal('fetch', fetched);
+    const offers: (LocalDictation | null)[] = [];
+    const field = composer();
+    return {
+      fetched,
+      microphone,
+      recognition,
+      offers,
+      last: () => offers.at(-1),
+      watch: (locale = 'en') =>
+        watchLocalDictation(locale, (offer) => offers.push(offer)),
+      use: () =>
+        field.dispatchEvent(new FocusEvent('focusin', { bubbles: true })),
+    };
+  }
+  afterEach(() => {
+    vi.useRealTimers();
+    Reflect.deleteProperty(navigator, 'mediaDevices');
+  });
+
+  it('asks for nothing on load, and opens no microphone when it looks', async () => {
+    const page = desktopPage(() => ({ state: 'ready' }));
+    const dispose = page.watch();
+    window.dispatchEvent(new Event('focus'));
+    await Promise.resolve();
+    expect(page.fetched).not.toHaveBeenCalled();
+    page.use();
+    await vi.waitFor(() => expect(page.last()?.transcribe).toBeTypeOf('function'));
+    expect(page.fetched).toHaveBeenCalledOnce();
+    expect(page.fetched.mock.calls[0][0]).toBe('/api/dictation?language=en-US');
+    // The microphone on offer does not go away under a recording.
+    window.dispatchEvent(new Event('focus'));
+    await Promise.resolve();
+    expect(page.fetched).toHaveBeenCalledOnce();
+    expect(page.microphone).not.toHaveBeenCalled();
+    expect(page.recognition).not.toHaveBeenCalled();
+    dispose();
+    expect(page.last()).toBeNull();
+  });
+
+  it.each([
+    ['says so', () => ({ state: 'unavailable' })],
+    ['refuses', () => Response.json({ state: 'ready' }, { status: 403 })],
+    ['has no such route', () => new Response('<html>', { status: 404 })],
+    ['cannot be reached', () => Promise.reject(new Error('offline'))],
+  ])('shows no microphone when the app %s', async (_, answer) => {
+    const page = desktopPage(answer);
+    const dispose = page.watch();
+    page.use();
+    await vi.waitFor(() => expect(page.offers).toEqual([null]));
+    dispose();
+  });
+
+  it('asks before macOS downloads anything, then offers the microphone', async () => {
+    vi.useFakeTimers();
+    let state = 'needs-download';
+    const page = desktopPage((init) => {
+      if (init?.method === 'POST') state = 'downloading';
+      return { state };
+    });
+    const posts = () =>
+      page.fetched.mock.calls.filter(([, init]) => init?.method === 'POST');
+    const dispose = page.watch('es');
+    page.use();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(page.last()?.setup).toMatchObject({
+      state: 'needed',
+      language: 'español',
+    });
+    expect(page.last()?.transcribe).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(posts()).toHaveLength(0);
+    const { download } = page.last()!.setup!;
+    download();
+    download();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(posts()).toHaveLength(1);
+    expect(JSON.parse(String(posts()[0][1]?.body))).toEqual({
+      action: 'download',
+      language: 'es-ES',
+    });
+    expect(page.last()?.setup?.state).toBe('downloading');
+    state = 'ready';
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(page.last()?.transcribe).toBeTypeOf('function');
+    dispose();
+  });
+
+  it('says when the download did not work, and stops asking once closed', async () => {
+    vi.useFakeTimers();
+    let state = 'needs-download';
+    const page = desktopPage((init) => ({
+      state: init?.method === 'POST' ? 'downloading' : state,
+    }));
+    const dispose = page.watch();
+    page.use();
+    await vi.advanceTimersByTimeAsync(0);
+    page.last()!.setup!.download();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(page.last()?.setup?.state).toBe('failed');
+    state = 'downloading';
+    page.last()!.setup!.download();
+    await vi.advanceTimersByTimeAsync(2_000);
+    expect(page.last()?.setup?.state).toBe('downloading');
+    dispose();
+    const calls = page.fetched.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(page.fetched).toHaveBeenCalledTimes(calls);
+    expect(page.last()).toBeNull();
+  });
+
+  /** What the page decodes its own recording to. */
+  function stubDecoder(...channels: number[][]) {
+    const rates: number[] = [];
+    vi.stubGlobal(
+      'OfflineAudioContext',
+      class {
+        constructor(_channels: number, _length: number, rate: number) {
+          rates.push(rate);
+        }
+        async decodeAudioData() {
+          if (!channels.length) throw new Error('EncodingError');
+          return {
+            length: channels[0].length,
+            numberOfChannels: channels.length,
+            getChannelData: (index: number) => Float32Array.from(channels[index]),
+          };
+        }
+      },
+    );
+    return rates;
+  }
+
+  it('makes one 16 kHz mono file of whatever the page recorded', async () => {
+    const rates = stubDecoder([1, 0.5, -2], [1, -0.5, -2]);
+    const wav = await recordingToWav(new Blob(['opus']));
+    expect(rates).toEqual([16_000]);
+    expect(wav.type).toBe('audio/wav');
+    const file = new DataView(await wav.arrayBuffer());
+    expect(file.byteLength).toBe(50);
+    expect(file.getUint32(24, true)).toBe(16_000);
+    expect(file.getUint32(40, true)).toBe(6);
+    expect([44, 46, 48].map((at) => file.getInt16(at, true))).toEqual([
+      32767, 0, -32767,
+    ]);
+    stubDecoder();
+    await expect(recordingToWav(new Blob(['x']))).rejects.toMatchObject({
+      dictationKind: 'not-transcribed',
+    });
+  });
+
+  it.each([
+    ['its words', () => ({ text: 'Three jars' }), 'Three jars'],
+    ['nothing heard', () => ({ text: '' }), ''],
+    ['files that are gone', () => Response.json({}, { status: 409 }), 'language'],
+    ['too long', () => Response.json({}, { status: 413 }), 'too-long'],
+    ['refused', () => Response.json({}, { status: 403 }), 'forbidden'],
+    ['a failure', () => Response.json({}, { status: 502 }), 'not-transcribed'],
+  ])('sends the recording only to this app, and reads %s', async (_, reply, expected) => {
+    stubDecoder([0, 0]);
+    const page = desktopPage((init) =>
+      init?.method === 'POST' ? reply() : { state: 'ready' },
+    );
+    const dispose = page.watch();
+    page.use();
+    await vi.waitFor(() => expect(page.last()?.transcribe).toBeTypeOf('function'));
+    const result = await page
+      .last()!
+      .transcribe!(new Blob(['opus']), {
+        mimeType: 'audio/webm',
+        language: 'en',
+        durationMs: 10,
+        signal: new AbortController().signal,
+      })
+      .catch((error) => error.dictationKind);
+    expect(result).toBe(expected);
+    const [url, init] = page.fetched.mock.calls.at(-1)!;
+    expect(new URL(url).origin).toBe(window.location.origin);
+    expect(new URL(url).pathname).toBe('/api/dictation');
+    expect(new URL(url).searchParams.get('language')).toBe('en-US');
+    expect(init?.headers).toMatchObject({ 'Content-Type': 'audio/wav' });
     dispose();
   });
 });
