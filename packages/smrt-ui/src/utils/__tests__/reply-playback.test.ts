@@ -44,12 +44,25 @@ describe('reply playback', () => {
     h.values.set('speak', '1');
     const playback = h.create();
     expect(playback.status).toBe('unavailable');
-    expect(playback.beginReply()).toBeUndefined();
+    playback.beginReply()?.('Nothing can read this yet');
     playback.stop();
+    expect(h.spoken).toEqual([]);
     expect(h.synthesis.getVoices).not.toHaveBeenCalled();
     expect(h.synthesis.cancel).not.toHaveBeenCalled();
     playback.connect();
     expect(playback.status).toBe('on');
+  });
+
+  it('reads a reply asked for before the browser had listed its voices', () => {
+    const h = harness();
+    h.values.set('speak', '1');
+    const known = h.voices.splice(0);
+    const playback = h.create();
+    playback.connect();
+    const read = playback.beginReply();
+    h.voices.push(...known);
+    read?.('Three left.');
+    expect(h.spoken).toHaveLength(1);
   });
 
   it('is off at first and remembers the choice', () => {

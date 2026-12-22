@@ -178,10 +178,12 @@ kills the renderer. There is no cloud fallback and no transcription route; see
 `assistant.speakReplies` (set by `createCookbookAssistant`) offers "Speak
 replies" above the conversation. It is off until the person turns it on, and
 remembered per device (`localStorage`, `smrt-assistant:speak-replies`). The
-switch appears after they first click or press a key in the assistant, and only
-if the computer has its own voice (`localService`) for the page's language; page
-load never touches `speechSynthesis`, and a network voice is never used. Only a
-reply to a message just sent is read, without markup or code blocks. Typing,
+switch appears once the browser lists the computer's own voice (`localService`)
+for the page's language; a network voice is never used. Listing voices makes no
+sound and never touches `SpeechRecognition`, which page load must not do. Only a
+reply to a message just sent is read, once, without markup or code blocks. Every
+turn reloads the page's data before its reply is shown, so nothing here may
+start over on a reload with the same language. Typing,
 dictating, sending, opening another conversation, closing the assistant, leaving
 the page, "Stop speaking" and turning it off all stop it. Playback is
 `createReplyPlayback` in `smrt-ui`, shared with the app shell.

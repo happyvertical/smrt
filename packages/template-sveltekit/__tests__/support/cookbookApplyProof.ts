@@ -6,7 +6,7 @@
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { createServer } from 'node:net';
-import { chromium } from '@playwright/test';
+import { chromium, type Page } from '@playwright/test';
 import { installModelContext } from '../../e2e/support/modelContext.js';
 import {
   existsSync,
@@ -538,6 +538,19 @@ async function proveBakeryHydration(root: string, temp: string) {
       win.SpeechRecognition = Spy;
       if (win.webkitSpeechRecognition) win.webkitSpeechRecognition = Spy;
     });
+    // Voices differ per machine (a Linux runner has none), so one is supplied
+    // and what is read aloud is recorded. The assistant's wiring is the app's own.
+    await context.addInitScript(() => {
+      const win = window as unknown as Record<string, any>;
+      win.__spoken = [];
+      win.SpeechSynthesisUtterance = class { constructor(readonly text: string) {} };
+      const prototype = Object.getPrototypeOf(win.speechSynthesis);
+      prototype.getVoices = () => [{ lang: 'en-US', localService: true, default: true, name: 'Fixture' }];
+      prototype.speak = (utterance: { text: string; onend?: () => void }) => {
+        win.__spoken.push(utterance.text);
+        setTimeout(() => utterance.onend?.());
+      };
+    });
     const page = await context.newPage();
     const errors: string[] = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -567,6 +580,20 @@ async function proveBakeryHydration(root: string, temp: string) {
     expect(await page.evaluate(original => original === document, documentHandle)).toBe(true);
     expect(await page.getByRole('combobox', { name: 'Idioma', exact: true }).inputValue()).toBe('es');
     expect(await page.evaluate(() => (window as any).__speechCalls)).toEqual([]);
+    await proveSpokenReply(page);
+    // "Choose another AI" leads here; the choices load after the page scrolled.
+    await page.evaluate(() => {
+      const link = document.createElement('a');
+      link.href = '/settings#connect-ai';
+      document.querySelector('main')!.append(link);
+      link.click();
+    });
+    await page.locator('#connect-ai [data-screen]').first().waitFor();
+    expect(await page.evaluate(() => {
+      const top = (element: Element) => element.getBoundingClientRect().top;
+      const section = document.getElementById('connect-ai')!;
+      return Math.round(top(section) - top(section.closest('main')!));
+    })).toBeLessThanOrEqual(1);
     expect(errors).toEqual([]);
     await context.close();
   } finally {
@@ -577,6 +604,45 @@ async function proveBakeryHydration(root: string, temp: string) {
       await stopped;
     }
   }
+}
+
+/** A reply is read aloud once, although every turn reloads the page's data before it. */
+async function proveSpokenReply(page: Page) {
+  // An AI must be chosen for the conversation to open. No provider is called:
+  // the one reply below is supplied.
+  expect(await page.evaluate(async () => {
+    const body = new FormData();
+    body.set('payload', JSON.stringify({ provider: 'openai', key: 'fixture-key-never-used' }));
+    const response = await fetch('/settings/inference?/connectKey', { method: 'POST', headers: { 'x-sveltekit-action': 'true' }, body });
+    return (await response.json()).type;
+  })).toBe('success');
+  let answer: () => void = () => {};
+  const asked = new Promise<void>(resolve => { answer = resolve; });
+  await page.route('**/api/assistant/threads/*/messages', async route => {
+    if (route.request().method() !== 'POST') return route.continue();
+    await asked;
+    const message = (id: string, role: string, content: string) => ({ id, threadId: 'fixture', role, content, createdAt: new Date().toISOString() });
+    await route.fulfill({ json: { inProgress: false, userMessage: message('sent', 'user', 'How many?'), assistantMessage: message('reply', 'assistant', 'You have **3** left.') } });
+  });
+  await page.evaluate(() => window.__m5ModelContext!.execute('languages_locale_set', { locale: 'en' }));
+  await page.waitForFunction(() => document.documentElement.lang === 'en');
+  await page.goto('/?assistant=1', { waitUntil: 'networkidle' });
+  // Offered without a click, and off.
+  const speak = page.getByRole('switch', { name: 'Speak replies' });
+  expect(await speak.isChecked()).toBe(false);
+  await speak.press('Space');
+  await page.getByRole('button', { name: 'Create conversation' }).click();
+  const box = page.getByRole('textbox', { name: 'Message' });
+  await expect.poll(() => box.isEnabled()).toBe(true);
+  await box.fill('How many?');
+  await box.press('Enter');
+  const reloaded = page.waitForResponse(response => response.url().includes('__data.json'));
+  answer();
+  await reloaded;
+  const spoken = () => page.evaluate(() => (window as any).__spoken);
+  await expect.poll(spoken).toEqual(['You have 3 left.']);
+  await page.waitForLoadState('networkidle');
+  expect(await spoken()).toEqual(['You have 3 left.']);
 }
 
 export function proveCookbookApply(name: string) {

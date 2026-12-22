@@ -30,7 +30,9 @@ const assistantBase = createCookbookAssistant({ onchange: invalidateAll });
 // The microphone exists only while recognition is on-device; see local-dictation.ts.
 let dictation = $state.raw<Awaited<ReturnType<typeof localDictationSource>>>(null);
 // Probed on first use of the composer, never on load; see watchLocalDictation.
-$effect(() => watchLocalDictation(data.i18n.locale, (next) => (dictation = next)));
+// A reload with the same language keeps the microphone, and what it is hearing.
+const locale = $derived(data.i18n.locale);
+$effect(() => watchLocalDictation(locale, (next) => (dictation = next)));
 const assistant = $derived({ ...assistantBase, introduction: data.assistantIntroduction, dictation });
 async function saveEdits(next: Cookbook) {
   const response = await fetch('/api/cookbook/preferences', {

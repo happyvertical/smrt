@@ -33,14 +33,15 @@ export interface ReplyPlayback {
   readonly status: ReplyPlaybackStatus;
   /** A reply is being read aloud now. */
   readonly speaking: boolean;
-  /** Start using the browser's speech API. Later calls do nothing. */
+  /** Start using the browser's voices. Makes no sound; later calls do nothing. */
   connect(): void;
   toggle(): void;
   /** Stop reading, and drop any reply still on its way. */
   stop(): void;
   /**
    * Call when a message is sent. The returned function reads the reply, unless
-   * `stop()` was called in between. `undefined` while playback is not on.
+   * `stop()` was called in between. `undefined` while it is turned off. The
+   * voice is looked up when the reply arrives: browsers list voices late.
    */
   beginReply(): ((text: string) => void) | undefined;
   destroy(): void;
@@ -122,7 +123,7 @@ export function createReplyPlayback(
     },
     stop,
     beginReply() {
-      if (disposed || !enabled || !localVoice()) return undefined;
+      if (disposed || !enabled) return undefined;
       const token = generation;
       return (text) => {
         if (disposed || !enabled || token !== generation || !text.trim())

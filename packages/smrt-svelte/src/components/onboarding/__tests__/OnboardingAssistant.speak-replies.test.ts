@@ -108,7 +108,7 @@ beforeEach(() => localStorage.clear());
 afterEach(() => vi.unstubAllGlobals());
 
 describe('speaking replies aloud', () => {
-  it('makes no speech call on page load, even when it was left on', async () => {
+  it('makes no sound and starts no recogniser on page load, even when it was left on', async () => {
     localStorage.setItem(KEY, '1');
     const speech = stubSpeech([local]);
     const recognition = vi.fn();
@@ -116,13 +116,13 @@ describe('speaking replies aloud', () => {
     vi.stubGlobal('webkitSpeechRecognition', recognition);
     const assistant = await open();
     window.dispatchEvent(new Event('focus'));
-    expect(speech.synthesis.getVoices).not.toHaveBeenCalled();
+    // Offered without a click, from the voices alone.
+    expect(speakSwitch()).toBeChecked();
     expect(speech.synthesis.speak).not.toHaveBeenCalled();
     expect(speech.synthesis.cancel).not.toHaveBeenCalled();
     expect(recognition).not.toHaveBeenCalled();
-    expect(speakSwitch()).toBeNull();
     await assistant.start();
-    expect(speakSwitch()).toBeChecked();
+    expect(speech.spoken).toEqual([]);
   });
 
   it('is off until turned on, then reads only new replies and is remembered', async () => {

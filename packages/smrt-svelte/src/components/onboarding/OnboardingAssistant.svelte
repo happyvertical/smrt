@@ -69,9 +69,8 @@ let {
   dictation?: DictationSourceProvider | null;
   /**
    * Offer "Speak replies": off until the person turns it on, remembered on
-   * this device. It appears after they first use the assistant, and only when
-   * this computer has its own voice for the page's language; a network voice
-   * is never used.
+   * this device. It appears once this computer reports its own voice for the
+   * page's language; a network voice is never used.
    */
   speakReplies?: boolean;
 } = $props();
@@ -84,7 +83,7 @@ let root = $state<HTMLElement>();
 let playback: ReplyPlayback | undefined;
 let speakStatus = $state<ReplyPlayback['status']>('unavailable');
 let speaking = $state(false);
-let used = false;
+/** Reads the reply on its way; kept through a reload of the page's data. */
 let readReply: ((text: string) => void) | undefined;
 
 /** The page's language, in the person's own region when it is the same one. */
@@ -109,11 +108,22 @@ function deviceStorage(): Storage | undefined {
   }
 }
 
-const stopSpeaking = () => playback?.stop();
+function stopSpeaking() {
+  readReply = undefined;
+  playback?.stop();
+}
+
+function toggleSpeaking() {
+  playback?.toggle();
+  if (playback?.status !== 'on') readReply = undefined;
+}
+
+// Every reload brings a new translation snapshot. Only another language needs
+// another voice, and starting again would stop the one that is reading.
+const language = $derived(voiceLanguage(i18n.locale));
 
 $effect(() => {
   if (!speakReplies) return;
-  const language = voiceLanguage(i18n.locale);
   const current = createReplyPlayback({
     browser: window,
     language,
@@ -125,38 +135,27 @@ $effect(() => {
     },
   });
   playback = current;
-  // A new language after first use; otherwise the speech API waits for it.
   untrack(() => {
-    if (used) current.connect();
+    // Listing voices starts nothing: no sound, and no speech recognition.
+    current.connect();
+    // The language changed while a reply was on its way: read it in this one.
+    if (readReply) readReply = current.beginReply();
   });
   window.addEventListener('pagehide', stopSpeaking);
   return () => {
     window.removeEventListener('pagehide', stopSpeaking);
     current.destroy();
     playback = undefined;
-    readReply = undefined;
+    if (!speakReplies) readReply = undefined;
     speakStatus = 'unavailable';
     speaking = false;
   };
 });
 
-// The first use of the assistant, never page load, reaches the speech API.
-// `click`, not `pointerdown`: the row it adds must not move what is pressed.
 $effect(() => {
   const element = root;
-  if (!element) return;
-  const connect = () => {
-    used = true;
-    playback?.connect();
-  };
-  element.addEventListener('click', connect, true);
-  element.addEventListener('keydown', connect, true);
-  element.addEventListener('input', stopSpeaking);
-  return () => {
-    element.removeEventListener('click', connect, true);
-    element.removeEventListener('keydown', connect, true);
-    element.removeEventListener('input', stopSpeaking);
-  };
+  element?.addEventListener('input', stopSpeaking);
+  return () => element?.removeEventListener('input', stopSpeaking);
 });
 
 $effect(() => {
@@ -209,7 +208,7 @@ const help = $derived(
       label={t(M['ui.onboarding.speak_replies'])}
       checked={speakStatus === 'on'}
       interaction={false}
-      onchange={() => playback?.toggle()}
+      onchange={toggleSpeaking}
     />
     {#if speaking}
       <Button type="button" size="sm" variant="secondary" onclick={stopSpeaking}>{t(M['ui.onboarding.stop_speaking'])}</Button>
