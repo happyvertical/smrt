@@ -75,6 +75,17 @@ which work is an intentional intervention.
 Scheduled methods must be background-eligible: `Agent` marks `run()`; mark any
 other with `@backgroundEligible()` from `@happyvertical/smrt-jobs`.
 
+## Data query `like` is literal
+
+On generic smrt collection surfaces a `like` filter matches its value as a
+substring; `%`, `_` and `\` are ordinary characters.
+
+Upgrade note: callers that sent wildcards (`%council%`) must send the text alone
+(`council`). Prefix and suffix patterns are no longer expressible here. The
+generated REST `[like]` operator is unchanged, as are surfaces that run their
+own query, including the content and report surfaces: those still take SQL
+wildcards.
+
 ## Schema-driven settings
 
 Agent packages can declare portable, non-secret settings without shipping a

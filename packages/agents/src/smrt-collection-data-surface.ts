@@ -800,6 +800,14 @@ function inverseOperator(
   }
 }
 
+/**
+ * A `like` value is caller text, never a pattern: escape the SQL layer's
+ * metacharacters (it binds LIKE with `ESCAPE '\'`) and match it as a substring.
+ */
+function containsPattern(value: string): string {
+  return `%${value.replace(/[\\%_]/g, '\\$&')}%`;
+}
+
 /** Lower one condition to bounded DNF (see content-query.ts for the full rationale). */
 function conditionToDnf(
   field: string,
@@ -869,7 +877,10 @@ function conditionToDnf(
     return [[{ [field]: null }], [{ [key(suffixes[operator])]: value }]];
   }
 
-  return single(key(suffixes[operator]), value);
+  return single(
+    key(suffixes[operator]),
+    operator === 'like' ? containsPattern(String(value)) : value,
+  );
 }
 
 function crossProduct(left: WhereDnf, right: WhereDnf): WhereDnf {
