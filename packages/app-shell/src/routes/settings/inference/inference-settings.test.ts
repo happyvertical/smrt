@@ -19,6 +19,10 @@ vi.mock('@happyvertical/ai', () => ({ getAI }));
 
 import { CUSTOMIZE_INFERENCE_PERMISSION } from '@happyvertical/smrt-inference/server';
 import {
+  asSettingsOwner,
+  assistantSettings,
+} from '#lib/server/agent-cli/service.js';
+import {
   assistantStatus,
   resolveAssistantOptions,
 } from '#lib/server/assistant/config.js';
@@ -26,6 +30,7 @@ import {
   createAiModelFactory,
   isTrackedAssistantModel,
 } from '#lib/server/assistant/model.js';
+import { getShellDb } from '#lib/server/host.js';
 import {
   installShellInference,
   ownerSession,
@@ -466,5 +471,93 @@ describe('first-start schema', () => {
       apiKey: key,
     });
     expect(JSON.stringify(await loadAs(h.owner))).not.toContain(key);
+  });
+});
+
+describe('an API key and the choice to use it', () => {
+  const act = (name: string, payload: unknown) =>
+    (actions[name] as (e: unknown) => Promise<unknown>)({
+      ...nativeContext(),
+      request: form(payload),
+      locals: localsOf(h.owner),
+    });
+  const everything = async () => ({
+    settings: await asSettingsOwner(h.owner, () => assistantSettings().read()),
+    defaults: (await loadAs(h.owner)).defaults,
+    options: await resolveAssistantOptions(h.owner, { env: {} }).then(
+      ({ apiKey }) => apiKey,
+      () => null,
+    ),
+  });
+  const useChatGPT = () =>
+    asSettingsOwner(h.owner, () =>
+      assistantSettings().write({ engine: 'chatgpt' }),
+    );
+  const NEW_KEY = 'sk-test-atomic-0123456789';
+
+  it('leaves the older key and the engine alone when a new key is refused', async () => {
+    await act('connectKey', { provider: 'openai', key: API_KEY });
+    await useChatGPT();
+    const before = await everything();
+    expect(before).toMatchObject({
+      settings: { engine: 'chatgpt' },
+      options: API_KEY,
+    });
+    for (const [change, key] of [
+      [
+        { provider: 'openrouter', preset: 'openrouter', key: NEW_KEY },
+        'key_model_needed',
+      ],
+      [
+        {
+          provider: 'openai',
+          key: NEW_KEY,
+          baseUrl: 'http://192.168.1.20:8000/v1',
+        },
+        'key_address_insecure',
+      ],
+      [{ provider: 'anthropic' }, 'key_needed'],
+    ] as const) {
+      expect(await act('connectKey', change)).toMatchObject({
+        status: 400,
+        data: { errorPresentation: { key: `ui.connect_ai.${key}` } },
+      });
+      expect(await everything()).toEqual(before);
+    }
+  });
+
+  it('undoes the service when saving its key fails, and saves both next time', async () => {
+    await useChatGPT();
+    const before = await everything();
+    const db = await getShellDb();
+    await db.query(
+      "CREATE TRIGGER no_key BEFORE UPDATE ON secrets BEGIN SELECT RAISE(ABORT, 'disk full'); END",
+    );
+    const change = { provider: 'anthropic', key: NEW_KEY };
+    expect(await act('connectKey', change)).toMatchObject({ status: 500 });
+    await db.query('DROP TRIGGER no_key');
+    expect(await everything()).toEqual(before);
+    expect(await act('connectKey', change)).toEqual({ ok: true });
+    expect(await everything()).toMatchObject({
+      settings: { engine: 'api' },
+      defaults: { provider: 'anthropic', keySet: true },
+      options: NEW_KEY,
+    });
+  });
+
+  it('never answers with another service’s key than the one named', async () => {
+    const owner = { ...h.owner, scopes: [CUSTOMIZE_INFERENCE_PERMISSION] };
+    expect(
+      await runAs(owner, () =>
+        shellInferenceController().saveDefaults(ownerSession(owner), {
+          mode: 'byo',
+          provider: 'gemini',
+        }),
+      ),
+    ).toMatchObject({ ok: true });
+    expect(await everything()).toMatchObject({
+      defaults: { provider: 'gemini', keySet: false },
+      options: null,
+    });
   });
 });

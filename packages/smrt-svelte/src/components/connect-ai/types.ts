@@ -7,6 +7,16 @@ import type {
 } from '@happyvertical/smrt-inference/server';
 
 /** Key-free status DTO from the authenticated Connect AI route. */
+/** One API key screen, saved whole. No `key`: keep this service's stored one. */
+export interface ApiKeyChange {
+  provider: string;
+  key?: string;
+  preset?: string;
+  baseUrl?: string;
+  model?: string;
+  defaultTier?: 'cheap' | 'good' | 'great' | 'best';
+}
+
 export interface ConnectAiState {
   engine: InferenceEngineId | null;
   configured: boolean;

@@ -449,6 +449,24 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.connect_ai.key_address': 'Dirección del servicio (URL)',
   'ui.connect_ai.key_address_needed':
     'Abre Más opciones y escribe la dirección de tu servicio.',
+  'ui.connect_ai.key_denied': 'No puedes cambiar este ajuste.',
+  'ui.connect_ai.key_service_needed': 'Elige de quién es la clave.',
+  'ui.connect_ai.key_needed':
+    'Escribe una clave de API de este servicio. La que está guardada es de otro servicio.',
+  'ui.connect_ai.key_address_invalid':
+    'Revisa la dirección del servicio. Se parece a https://example.com/v1. Después, vuelve a escribir tu clave.',
+  'ui.connect_ai.key_address_insecure':
+    'La dirección del servicio debe empezar por https:// para que nadie pueda leer tu clave en el camino. Corrígela y vuelve a escribir tu clave.',
+  'ui.connect_ai.key_model_needed':
+    'Este servicio necesita un modelo. Escribe su nombre y vuelve a escribir tu clave.',
+  'ui.connect_ai.key_model_invalid':
+    'Revisa el nombre del modelo. No lleva espacios. Después, vuelve a escribir tu clave.',
+  'ui.connect_ai.key_not_saved':
+    'Tu clave no se guardó y nada ha cambiado. Vuelve a escribirla para intentarlo otra vez.',
+  'ui.connect_ai.key_no_answer':
+    'La aplicación no respondió, así que puede que tu clave no se haya guardado. Revisa tu conexión y vuelve a escribirla.',
+  'ui.connect_ai.key_not_ready':
+    'Tu clave se guardó, pero esta IA no está lista. Revisa el servicio, la dirección y el modelo.',
   'ui.connect_ai.builtin_limits':
     'Sirve para preguntas cortas. No puede ver ni cambiar nada en esta aplicación por ti, ni trabajar con documentos largos.',
   'ui.connect_ai.builtin_off':

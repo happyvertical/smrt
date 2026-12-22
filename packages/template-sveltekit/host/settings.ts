@@ -11,6 +11,8 @@ import {
   inferenceHistoryResponse,
   inferenceTranscriptResponse,
 } from '@happyvertical/smrt-inference/server';
+import type { ApiKeyChange } from '@happyvertical/smrt-svelte/connect-ai';
+import type { ApiKeyOutcome } from '@happyvertical/smrt-svelte/connect-ai/server';
 import type { Actions, ServerLoad } from '@sveltejs/kit';
 import { error, fail } from '@sveltejs/kit';
 import type { createCookbookHost } from './server.js';
@@ -62,8 +64,16 @@ export async function readPayload<T>(request: Request): Promise<T> {
   }
 }
 
+/** A host's controller; `connectKey` saves an API key screen as one change. */
+export interface ApiKeySettingsController extends InferenceSettingsController {
+  connectKey?(
+    session: InferenceControllerSession,
+    change: ApiKeyChange,
+  ): Promise<ApiKeyOutcome>;
+}
+
 export function createInferenceSettingsPage(
-  controller: InferenceSettingsController,
+  controller: ApiKeySettingsController,
   assistantSettings?: ReturnType<
     typeof createCookbookHost
   >['assistantSettings'],
@@ -184,6 +194,20 @@ export function createInferenceSettingsPage(
       if (refusal) return refusal;
       const change = await readPayload<Payload<'saveKey'>>(request);
       return result(await controller.saveKey(session, change));
+    },
+
+    // The Connect AI key screen: the service, its key and the choice to use it
+    // are saved together or not at all. Refused before the body is read.
+    connectKey: async ({ request, locals }) => {
+      if (!controller.connectKey) error(404, 'Unavailable');
+      const session = requireSettingsSession(locals);
+      const refusal = customizeRefusal(session);
+      if (refusal) return refusal;
+      const outcome = await controller.connectKey(
+        session,
+        await readPayload<ApiKeyChange>(request),
+      );
+      return outcome.ok ? outcome : result(outcome, outcome.errorPresentation);
     },
 
     saveTier: async ({ request, locals }) => {

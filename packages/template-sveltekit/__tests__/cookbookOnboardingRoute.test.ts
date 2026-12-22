@@ -6,7 +6,7 @@ const fixture = vi.hoisted(() => ({
     load: vi.fn(),
     inferenceSettings: {
       load: vi.fn(async () => ({ defaults: { keySet: false }, providers: [] })),
-      saveKey: vi.fn(async () => ({ ok: true })),
+      connectKey: vi.fn(async () => ({ ok: true })),
       canCustomize: vi.fn(() => true),
     },
     onboarding: vi.fn(async () => Response.json({ step: 'ai' })),
@@ -90,24 +90,30 @@ it('same-page inference writes require the native active owner AI step', async (
   );
   const input = () =>
     ({
-      ...(event('/onboarding?/saveKey') as object),
-      request: new Request('http://127.0.0.1:4998/onboarding?/saveKey', {
+      ...(event('/onboarding?/connectKey') as object),
+      request: new Request('http://127.0.0.1:4998/onboarding?/connectKey', {
         method: 'POST',
         body: payload,
       }),
     }) as never;
-  await expect(actions.saveKey(input())).rejects.toMatchObject({ status: 404 });
+  await expect(actions.connectKey(input())).rejects.toMatchObject({
+    status: 404,
+  });
   fixture.host.workbookImport = {};
   fixture.host.onboarding.mockResolvedValueOnce(
     Response.json({}, { status: 403 }),
   );
-  await expect(actions.saveKey(input())).rejects.toMatchObject({ status: 403 });
+  await expect(actions.connectKey(input())).rejects.toMatchObject({
+    status: 403,
+  });
   fixture.host.onboarding.mockResolvedValueOnce(
     Response.json({ step: 'welcome' }),
   );
-  await expect(actions.saveKey(input())).rejects.toMatchObject({ status: 409 });
-  expect(fixture.host.inferenceSettings.saveKey).not.toHaveBeenCalled();
-  expect(await actions.saveKey(input())).toEqual({ ok: true });
+  await expect(actions.connectKey(input())).rejects.toMatchObject({
+    status: 409,
+  });
+  expect(fixture.host.inferenceSettings.connectKey).not.toHaveBeenCalled();
+  expect(await actions.connectKey(input())).toEqual({ ok: true });
 });
 
 it('sends /settings/assistant to the Connect AI section of Settings instead of a 404', async () => {

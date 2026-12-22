@@ -1,3 +1,8 @@
+export {
+  apiKeySubmission,
+  ownAddress,
+  showApiKeyProblem,
+} from './api-key.js';
 export { default as ConnectAi } from './ConnectAi.svelte';
 export {
   apiRow,
@@ -13,6 +18,7 @@ export {
 } from './client.js';
 export { connectAiNavigation } from './navigation.svelte.js';
 export type {
+  ApiKeyChange,
   ConnectAiBuiltInModelClient,
   ConnectAiBuiltInModelState,
   ConnectAiClient,

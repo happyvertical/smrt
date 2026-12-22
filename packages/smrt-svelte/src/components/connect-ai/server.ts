@@ -10,6 +10,15 @@ import {
   isAgentTool,
   isChatGPTAuthorizationUrl,
 } from '@happyvertical/smrt-inference/server';
+
+export {
+  type ApiKeyOutcome,
+  type ApiKeyStores,
+  apiKeyMatchesService,
+  apiKeyWithService,
+  saveApiKeyChoice,
+} from './save-api-key.js';
+
 import type { ConnectAiLocalServer, ConnectAiState } from './types.js';
 
 /** Authenticated bindings: the host must verify owner, tenant and settings authority first. */

@@ -78,7 +78,12 @@ or the completion of a sign-in started here changes the selected AI.
 (`@happyvertical/smrt-inference/svelte`, `createInferenceSettingsController`).
 That surface owns provider choice, key entry, origin binding and smrt-secrets
 storage. Connect AI receives only `apiReady`; it has no key form or key storage
-API of its own (`apiKeyForm` renders the host's). Returning from settings/focusing the page refreshes status.
+API of its own (`apiKeyForm` renders the host's). Such a form saves through
+`saveApiKeyChoice` (`./connect-ai/server`): all checks first, then the service,
+key and engine in the host's one transaction, read back before it commits.
+`apiKeySubmission` turns the compact form's two callbacks into that one request,
+and `showApiKeyProblem` moves to the refused field. `apiKeyMatchesService` is the
+host's check that a stored key belongs to the service named on screen. Returning from settings/focusing the page refreshes status.
 The component never reads or renders tokens, account credentials or upstream
 errors. It translates fixed errors and only renders an inference-validated
 ChatGPT authorization link, with another browser protocol/host guard. Installation

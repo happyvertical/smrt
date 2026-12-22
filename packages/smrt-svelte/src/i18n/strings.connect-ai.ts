@@ -138,6 +138,24 @@ export const M = defineMessages({
   'ui.connect_ai.key_address': 'Service address (URL)',
   'ui.connect_ai.key_address_needed':
     'Open More options and enter the address of your service.',
+  'ui.connect_ai.key_denied': 'You cannot change this setting.',
+  'ui.connect_ai.key_service_needed': 'Choose whose key it is.',
+  'ui.connect_ai.key_needed':
+    'Enter an API key for this service. The one saved now belongs to another service.',
+  'ui.connect_ai.key_address_invalid':
+    'Check the service address. It looks like https://example.com/v1. Then enter your key again.',
+  'ui.connect_ai.key_address_insecure':
+    'The service address must start with https://, so nobody can read your key on the way. Correct it, then enter your key again.',
+  'ui.connect_ai.key_model_needed':
+    'This service needs a model. Enter its name, then enter your key again.',
+  'ui.connect_ai.key_model_invalid':
+    'Check the model name. It has no spaces. Then enter your key again.',
+  'ui.connect_ai.key_not_saved':
+    'Your key was not saved, and nothing has changed. Enter it again to try once more.',
+  'ui.connect_ai.key_no_answer':
+    'The app did not answer, so your key may not be saved. Check your connection, then enter it again.',
+  'ui.connect_ai.key_not_ready':
+    'Your key was saved, but this AI is not ready. Check the service, address and model.',
   'ui.connect_ai.builtin_limits':
     "It's good for short questions. It can't see or change anything in this app for you, and it can't work with long documents.",
   'ui.connect_ai.builtin_use': "Use this Mac's AI",

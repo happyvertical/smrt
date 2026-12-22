@@ -61,6 +61,7 @@ import type { RequestEvent } from '@sveltejs/kit';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testHomeEnvironment } from '../../vitest/src/test-home.js';
 import { createCookbookHost } from '../host/server.js';
+import { createInferenceSettingsPage } from '../host/settings.js';
 import {
   createCookbookHostState,
   readCookbookEngineBinding,
@@ -1415,6 +1416,163 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     );
     expect(run.status).toBe(409);
     expect(answer).not.toHaveBeenCalled();
+  });
+
+  describe('an API key and the choice to use it', () => {
+    const Openai = { provider: 'openai', key: 'older-fixture-key' };
+    const Local = {
+      mode: 'local' as const,
+      provider: 'ollama',
+      baseUrl: 'http://127.0.0.1:11434',
+      model: 'qwen3:4b',
+    };
+    beforeEach(async () => {
+      vi.stubEnv('SMRT_SECRET_MASTER_KEY', 'ab'.repeat(32));
+      // The real API engine, not the fixture's fake one.
+      const { runtime } = host;
+      await host.shutdown();
+      host.dispose();
+      host = createCookbookHost({ runtime, cli, app: { cookbook, catalog } });
+      await host.init();
+    });
+    afterEach(() => vi.unstubAllEnvs());
+
+    const act = async (name: string, payload: unknown) => {
+      const { actions } = createInferenceSettingsPage(host.inferenceSettings);
+      let result: unknown;
+      await request(event('/settings/inference'), async (e) => {
+        const form = new FormData();
+        form.set('payload', JSON.stringify(payload));
+        const post = new Request(e.url, { method: 'POST', body: form });
+        result = await actions[name]({ ...e, request: post });
+        return new Response();
+      });
+      return result as {
+        ok?: boolean;
+        status?: number;
+        data?: { errorPresentation?: { key: string } };
+      };
+    };
+    const status = async () =>
+      (await request(event('/api/connect-ai'), host.connectAi.GET)).json();
+    const defaults = async () => {
+      const { load } = createInferenceSettingsPage(host.inferenceSettings);
+      let page: Awaited<ReturnType<typeof load>> | undefined;
+      await request(event('/settings/inference'), async (e) => {
+        page = await load({ ...e, depends: () => {} } as never);
+        return new Response();
+      });
+      return page!.defaults;
+    };
+    const everything = async () => ({
+      binding: await readCookbookEngineBinding(db, tenantId, owner.id),
+      defaults: await defaults(),
+      secrets: (await db.query('SELECT name, encrypted_value FROM secrets'))
+        .rows,
+      ready: (await status()).apiReady,
+    });
+    const refused: Array<[string, Record<string, string>, string]> = [
+      [
+        'OpenRouter without a model',
+        { provider: 'openrouter', preset: 'openrouter', key: 'new-key' },
+        'ui.connect_ai.key_model_needed',
+      ],
+      [
+        'an address without https',
+        {
+          provider: 'openai',
+          baseUrl: 'http://192.168.1.20:8000/v1',
+          key: 'new-key',
+        },
+        'ui.connect_ai.key_address_insecure',
+      ],
+      [
+        'another service without its key',
+        { provider: 'anthropic' },
+        'ui.connect_ai.key_needed',
+      ],
+    ];
+
+    it('keeps the working AI, whichever it is, when a new key is refused', async () => {
+      const state = await createCookbookHostState(db, catalog, cookbook);
+      const refuse = async () => {
+        const before = await everything();
+        expect(before.ready).toBe(true);
+        for (const [name, change, key] of refused) {
+          expect(await act('connectKey', change), name).toMatchObject({
+            status: 400,
+            data: { errorPresentation: { key } },
+          });
+          expect(await everything(), name).toEqual(before);
+        }
+      };
+      expect(await act('saveDefaults', Local)).toMatchObject({ ok: true });
+      const { apiLocalRevision } = await status();
+      await state.select(tenantId, owner.id, 'api', apiLocalRevision);
+      await refuse();
+      expect(await act('connectKey', Openai)).toEqual({ ok: true });
+      await state.select(tenantId, owner.id, 'codex');
+      await refuse();
+    });
+
+    it.each([
+      ['the key', 'secrets'],
+      ['the choice of AI', '_smrt_cookbook_host'],
+    ])('undoes every write when saving %s fails after the service was saved', async (_name, table) => {
+      const state = await createCookbookHostState(db, catalog, cookbook);
+      await act('saveDefaults', Local);
+      await state.select(
+        tenantId,
+        owner.id,
+        'api',
+        (await status()).apiLocalRevision,
+      );
+      const before = await everything();
+      for (const verb of ['INSERT', 'UPDATE'])
+        await db.query(
+          `CREATE TRIGGER fail_${verb} BEFORE ${verb} ON ${table} ${table === 'secrets' ? '' : `WHEN NEW.user_id = '${owner.id}'`} BEGIN SELECT RAISE(ABORT, 'disk full'); END`,
+        );
+      expect(await act('connectKey', Openai)).toMatchObject({
+        status: 500,
+        data: { errorPresentation: { key: 'ui.connect_ai.key_not_saved' } },
+      });
+      expect(await everything()).toEqual(before);
+      for (const verb of ['INSERT', 'UPDATE'])
+        await db.query(`DROP TRIGGER fail_${verb}`);
+      expect(await act('connectKey', Openai)).toEqual({ ok: true });
+      expect(await everything()).toMatchObject({
+        binding: { engine: 'api' },
+        defaults: { mode: 'byo', provider: 'openai', keySet: true },
+        ready: true,
+      });
+    });
+
+    it('uses a stored key only for the service named on screen', async () => {
+      expect(await act('connectKey', Openai)).toEqual({ ok: true });
+      expect((await status()).apiReady).toBe(true);
+      // Same service, other model: its own key may be used again.
+      expect(
+        await act('connectKey', { provider: 'openai', model: 'gpt-fixture' }),
+      ).toEqual({ ok: true });
+      expect(await defaults()).toMatchObject({ model: 'gpt-fixture' });
+      // AI settings saves its two forms apart. Naming a service without its
+      // key leaves nothing to answer, never the older key's service.
+      await act('saveDefaults', { mode: 'byo', provider: 'anthropic' });
+      expect((await status()).apiReady).toBe(false);
+      expect(await defaults()).toMatchObject({
+        provider: 'anthropic',
+        keySet: false,
+      });
+      // A key saved on its own names its service.
+      expect(
+        await act('saveKey', { provider: 'gemini', key: 'gemini-key' }),
+      ).toMatchObject({ ok: true });
+      expect(await defaults()).toMatchObject({
+        provider: 'gemini',
+        keySet: true,
+      });
+      expect((await status()).apiReady).toBe(true);
+    });
   });
 
   it('persists engine selection per user and rejects stale cookbook CAS after restart', async () => {

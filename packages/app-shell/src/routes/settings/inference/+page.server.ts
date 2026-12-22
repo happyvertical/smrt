@@ -25,8 +25,19 @@ type Locals = Parameters<typeof asOwner>[0];
 type OwnerRun<T> = Parameters<typeof asOwner<T>>[1];
 
 /** The page's action result for a controller outcome. */
-function result(outcome: InferenceSettingsOutcome<Record<string, unknown>>) {
-  return outcome.ok ? outcome : fail(outcome.status, { error: outcome.error });
+function result(
+  outcome: InferenceSettingsOutcome<Record<string, unknown>> & {
+    errorPresentation?: { key: string };
+  },
+) {
+  return outcome.ok
+    ? outcome
+    : fail(outcome.status, {
+        error: outcome.error,
+        ...(outcome.errorPresentation
+          ? { errorPresentation: outcome.errorPresentation }
+          : {}),
+      });
 }
 
 const owned = ownedInference;
@@ -138,6 +149,8 @@ export const actions: Actions = {
   // The key is stored through the user resolver (as the
   // `inference.provider-config` secret) and never comes back to the browser.
   saveKey: action('saveKey'),
+  // The Connect AI key screen: service, key and engine together, or nothing.
+  connectKey: action('connectKey'),
   saveTier: action('saveTier'),
   saveDefaultTier: action('saveDefaultTier'),
   saveAlias: action('saveAlias'),

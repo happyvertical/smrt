@@ -5,6 +5,7 @@
 
 import { createAgentCliService } from '@happyvertical/smrt-inference/server';
 import { createPreferenceStore } from '@happyvertical/smrt-preferences';
+import type { DatabaseInterface } from '@happyvertical/sql';
 import { getShellDb } from '../host.ts';
 import { type Principal, runAs } from '../owner.ts';
 import {
@@ -24,12 +25,15 @@ export const {
   agentCliDeps,
 } = service;
 
-/** The owner's engine and onboarding settings (preferences kind `assistant`). */
-export function assistantSettings() {
+/**
+ * The owner's engine and onboarding settings (preferences kind `assistant`);
+ * `db` is the caller's open transaction, when this is part of a larger save.
+ */
+export function assistantSettings(db?: DatabaseInterface) {
   return createAssistantSettings(
     async () =>
       createPreferenceStore({
-        db: await getShellDb(),
+        db: db ?? (await getShellDb()),
       }) as unknown as AssistantPreferenceStore,
   );
 }

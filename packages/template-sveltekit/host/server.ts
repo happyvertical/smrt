@@ -119,7 +119,9 @@ import {
   createInferenceTranscriptMcpTool,
   engineTierModel,
   INFERENCE_PERMISSION_DEFINITIONS,
+  type InferenceControllerSession,
   type InferenceEngineId,
+  type InferenceSettingsHost,
   inferenceHistoryResponse,
   inferencePreferenceKind,
   inferenceTranscriptResponse,
@@ -137,7 +139,13 @@ import {
   registerPreferenceKind,
 } from '@happyvertical/smrt-preferences';
 import type { ResolvedPrompt } from '@happyvertical/smrt-prompts';
-import { mountConnectAiRoutes } from '@happyvertical/smrt-svelte/connect-ai/server';
+import type { ApiKeyChange } from '@happyvertical/smrt-svelte/connect-ai';
+import {
+  apiKeyMatchesService,
+  apiKeyWithService,
+  mountConnectAiRoutes,
+  saveApiKeyChoice,
+} from '@happyvertical/smrt-svelte/connect-ai/server';
 import {
   buildCookbookShell,
   type CookbookAppData,
@@ -220,6 +228,7 @@ import {
   runWaitingTool,
   WAITING_TOOLS,
 } from './questions.js';
+import type { ApiKeySettingsController } from './settings.js';
 import { requireSettingsSession } from './settings.js';
 import {
   type CookbookManagedTarget,
@@ -612,7 +621,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
             )
             .digest('hex')
         : undefined;
-    return { selection, revision };
+    return { selection, revision, choices: snapshot?.choices };
   };
   const localChoiceRevision = (principal: {
     tenantId: string;
@@ -658,7 +667,18 @@ export function createCookbookHost(options: CookbookHostOptions) {
           principal.userId,
         );
     if (managedTarget) return { mode: 'local' };
-    const { selection, revision } = await resolveLocalChoice(principal);
+    const { selection, revision, choices } =
+      await resolveLocalChoice(principal);
+    // A stored key answers only for the service the person sees named.
+    if (
+      !selection &&
+      choices &&
+      !apiKeyMatchesService(
+        (await inference.userResolver().resolveBindings()).user,
+        choices,
+      )
+    )
+      return { mode: 'local' };
     // A configured client can only come from the same accepted local snapshot.
     // This terminal result blocks vault, tier and environment fallbacks.
     if (localRevision && localRevision !== revision) return { mode: 'local' };
@@ -690,7 +710,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
     }
     return selection;
   };
-  const inference = createInferenceSettingsHost({
+  const inference: InferenceSettingsHost = createInferenceSettingsHost({
     database: () => runtime.database(),
     masterKeyProvider: () => runtime.secretMasterKey(),
     readLocalSelection,
@@ -699,10 +719,71 @@ export function createCookbookHost(options: CookbookHostOptions) {
     applicationScope: () => true,
   });
   inference.install();
-  const inferenceSettings = createInferenceSettingsController({
+  const settingsController = createInferenceSettingsController({
     host: inference,
     preferenceStore,
   });
+  /** One API key change in one transaction; `use` also makes it the AI in use. */
+  const saveApiKey = async (
+    session: InferenceControllerSession,
+    change: ApiKeyChange,
+    use: boolean,
+  ) => {
+    const { userId, tenantId } = session;
+    const allowed = !!userId && (await isOwner(tenantId, userId));
+    const state = use && allowed ? (await ready()).state : undefined;
+    const database = await runtime.database();
+    return saveApiKeyChoice({
+      session: allowed ? session : { ...session, can: () => false },
+      change,
+      resolver: inference.userResolver(),
+      transaction: (work) =>
+        withEmbeddedWriteTransaction(database, true, (tx) =>
+          work({
+            resolver: createInferenceSettingsHost({
+              database: async () => tx,
+              masterKeyProvider: () => runtime.secretMasterKey(),
+              overrides: () => ({ db: tx }),
+            }).userResolver(),
+            preferences: createPreferenceStore({ db: tx }),
+            ...(state && userId
+              ? {
+                  select: () =>
+                    state.select(tenantId, userId, 'api', undefined, tx),
+                }
+              : {}),
+          }),
+        ),
+    });
+  };
+  const inferenceSettings: ApiKeySettingsController = {
+    ...settingsController,
+    connectKey: (session, change) => saveApiKey(session, change, true),
+    // The service named on screen follows the key: there is one stored key.
+    saveKey: async (session, change) => {
+      const together = settingsController.canCustomize(session)
+        ? apiKeyWithService(change, (await readInferenceDefaults()).choices)
+        : null;
+      return together
+        ? saveApiKey(session, together, false)
+        : settingsController.saveKey(session, change);
+    },
+    load: async (session, by) => {
+      const page = await settingsController.load(session, by);
+      const { user } = await inference
+        .userResolver()
+        .resolveBindings()
+        .catch(() => ({ user: undefined }));
+      return {
+        ...page,
+        defaults: {
+          ...page.defaults,
+          keySet:
+            page.defaults.keySet && apiKeyMatchesService(user, page.defaults),
+        },
+      };
+    },
+  };
   const cli = options.cli ?? createAgentCliService();
   let connection: ChatGPTPlanConnection;
   let current: Awaited<ReturnType<typeof initialize>>;

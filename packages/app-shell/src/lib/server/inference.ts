@@ -8,6 +8,7 @@
 //
 // Owner only: every helper runs through `asOwner` (the same shell.db lookup as
 // every other route) before a body is read; a member or a stranger is refused.
+import { withEmbeddedWriteTransaction } from '@happyvertical/smrt-core';
 import {
   CUSTOMIZE_INFERENCE_PERMISSION,
   createInferencePreferences,
@@ -18,8 +19,16 @@ import {
   type InferenceSettingsController,
   type InferenceSettingsHost,
   inferenceKeyOrigin,
+  PERSONALIZE_INFERENCE_PERMISSION,
 } from '@happyvertical/smrt-inference/server';
 import { createPreferenceStore } from '@happyvertical/smrt-preferences';
+import type { ApiKeyChange } from '@happyvertical/smrt-svelte/connect-ai';
+import {
+  type ApiKeyOutcome,
+  apiKeyMatchesService,
+  apiKeyWithService,
+  saveApiKeyChoice,
+} from '@happyvertical/smrt-svelte/connect-ai/server';
 import './inference-registry.ts';
 import { asSettingsOwner, assistantSettings } from './agent-cli/service.ts';
 import { CHATGPT_ASSISTANT_CLASS, lazyChatgptConnection } from './chatgpt.ts';
@@ -37,6 +46,7 @@ import {
   requireOwner,
   runAs,
 } from './owner.ts';
+import { isPostgresHandle } from './shell-tenancy.ts';
 
 // Discovery, saved choices and execution share the same fixed endpoints.
 // Local discovery never accepts a browser-provided URL or model.
@@ -78,7 +88,6 @@ export function selectedKeylessLocalServer(defaults: InferencePreferences) {
 const readLocalSelection: NonNullable<
   Parameters<typeof createInferenceSettingsHost>[0]['readLocalSelection']
 > = async ({ tenantId, userId }) => {
-  if ((await shellProfile()) !== 'local') return undefined;
   const owner = currentPrincipal();
   if (
     !owner ||
@@ -88,9 +97,14 @@ const readLocalSelection: NonNullable<
   )
     return undefined;
   const defaults = await readShellInferenceDefaults();
-  if (defaults.mode === 'off') return { mode: 'off' };
-  const server = selectedKeylessLocalServer(defaults);
-  if (!server) return undefined;
+  const local = (await shellProfile()) === 'local';
+  if (local && defaults.mode === 'off') return { mode: 'off' };
+  const server = local ? selectedKeylessLocalServer(defaults) : undefined;
+  if (!server) {
+    // A stored key answers only for the service the owner sees named.
+    const { user } = await shellInference().userResolver().resolveBindings();
+    return apiKeyMatchesService(user, defaults) ? undefined : { mode: 'local' };
+  }
   if (!defaults.model || !LOCAL_MODEL_ID.test(defaults.model))
     return { mode: 'local' };
   return {
@@ -158,13 +172,21 @@ export function resetShellInference(): void {
   controller = undefined;
 }
 
-let controller: InferenceSettingsController | undefined;
+/** The shell's controller: also saves an API key screen as one change. */
+export interface ShellInferenceController extends InferenceSettingsController {
+  connectKey(
+    session: InferenceControllerSession,
+    change: ApiKeyChange,
+  ): Promise<ApiKeyOutcome | { ok: false; status: number; error: string }>;
+}
+
+let controller: ShellInferenceController | undefined;
 
 /**
  * What the Inference page loads and saves (smrt-inference's controller, the
  * one the template uses too), over the shell's host and preference store.
  */
-export function shellInferenceController(): InferenceSettingsController {
+export function shellInferenceController(): ShellInferenceController {
   controller ??= withoutServerProbesInCloud(
     createInferenceSettingsController({
       host: shellInference(),
@@ -188,6 +210,83 @@ const NO_ENDPOINT = {
 };
 
 /**
+ * The key is later SENT to its endpoint by the server: hosted, only a
+ * provider's own public https endpoint may hold one, never an address the
+ * owner typed (an internal-network request) or a local server.
+ */
+async function hostedEndpointRefusal(change: ApiKeyChange) {
+  if ((await shellProfile()) !== 'cloud') return undefined;
+  let origin: string | null = null;
+  try {
+    origin = inferenceKeyOrigin(change);
+  } catch {
+    origin = null; // the save refuses it with its own message
+  }
+  return change.baseUrl?.trim() || (origin && !origin.startsWith('https:'))
+    ? { ...NO_ENDPOINT }
+    : undefined;
+}
+
+/** One API key change in one transaction; `use` also makes it the AI in use. */
+async function saveApiKey(
+  session: InferenceControllerSession,
+  change: ApiKeyChange,
+  use: boolean,
+): Promise<ApiKeyOutcome> {
+  const owner = currentPrincipal();
+  const allowed =
+    !!owner &&
+    owner.id === session.userId &&
+    owner.tenantId === session.tenantId &&
+    (await isOwner(owner));
+  const database = await getShellDb();
+  const save = () =>
+    saveApiKeyChoice({
+      session: allowed ? session : { ...session, can: () => false },
+      change,
+      resolver: shellInference().userResolver(),
+      transaction: async (work) => {
+        const run = (db: typeof database) =>
+          work({
+            resolver: createInferenceSettingsHost({
+              database: async () => db,
+              masterKeyProvider: getShellSecretMasterKey,
+              overrides: () => ({ db }),
+            }).userResolver(),
+            preferences: createPreferenceStore({ db }),
+            ...(use && owner
+              ? {
+                  select: () =>
+                    asSettingsOwner(owner, async () => {
+                      await assistantSettings(db).write({ engine: 'api' });
+                    }),
+                }
+              : {}),
+          });
+        if (!isPostgresHandle(database))
+          return withEmbeddedWriteTransaction(database, true, run);
+        if (!database.transaction)
+          throw new Error('the shell database cannot open a transaction');
+        // The tenant-bound handle itself runs in its open transaction.
+        return database.transaction(() => run(database));
+      },
+    });
+  return owner
+    ? runAs(
+        {
+          ...owner,
+          scopes: [
+            ...(owner.scopes ?? []),
+            CUSTOMIZE_INFERENCE_PERMISSION,
+            PERSONALIZE_INFERENCE_PERMISSION,
+          ],
+        },
+        save,
+      )
+    : save();
+}
+
+/**
  * Hosted, the probes are refused: they make the SERVER connect to an address
  * the owner typed (an internal-network request), read the operator's key
  * variables for a configured candidate, and look at the server's own
@@ -195,46 +294,46 @@ const NO_ENDPOINT = {
  */
 function withoutServerProbesInCloud(
   inner: InferenceSettingsController,
-): InferenceSettingsController {
+): ShellInferenceController {
   return {
     ...inner,
-    async saveKey(session, change) {
-      const profile = await shellProfile();
-      if (profile === 'cloud') {
-        // The key is later SENT to its endpoint by the server: hosted, only a
-        // provider's own public https endpoint may hold one, never an address
-        // the owner typed (an internal-network request) or a local server.
-        let origin: string | null = null;
-        try {
-          origin = inferenceKeyOrigin(change);
-        } catch {
-          origin = null; // the inner host refuses it with its own message
-        }
-        if (change.baseUrl?.trim() || (origin && !origin.startsWith('https:')))
-          return { ...NO_ENDPOINT };
-      }
-      const saved = await inner.saveKey(session, change);
-      if (!saved.ok || profile !== 'local') return saved;
-      const defaults = await readShellInferenceDefaults();
-      if (!selectedKeylessLocalServer(defaults)) return saved;
-      // A successful explicit key save selects the credential-backed path.
-      // Keep the previous keyless choice if the vault write itself failed.
-      const owner = currentPrincipal();
-      if (
-        !owner ||
-        owner.id !== session.userId ||
-        owner.tenantId !== session.tenantId ||
-        !(await isOwner(owner))
-      )
-        return saved;
-      return runAs({ ...owner, scopes: [CUSTOMIZE_INFERENCE_PERMISSION] }, () =>
-        inner.saveDefaults(session, {
-          ...defaults,
-          mode: 'byo',
-          provider: change.provider,
-          baseUrl: change.baseUrl,
-        }),
+    async load(session, by) {
+      const page = await inner.load(session, by);
+      const { user } = await shellInference()
+        .userResolver()
+        .resolveBindings()
+        .catch(() => ({ user: undefined }));
+      return {
+        ...page,
+        defaults: {
+          ...page.defaults,
+          keySet:
+            page.defaults.keySet && apiKeyMatchesService(user, page.defaults),
+        },
+      };
+    },
+    async connectKey(session, change) {
+      return (
+        (await hostedEndpointRefusal(change)) ??
+        saveApiKey(session, change, true)
       );
+    },
+    // The service named on screen follows the key: there is one stored key. A
+    // keyless local server gives way to it; any other mode stays as it is.
+    async saveKey(session, change) {
+      const refusal = await hostedEndpointRefusal(change);
+      if (refusal) return refusal;
+      const defaults = await readShellInferenceDefaults();
+      const keyless =
+        (await shellProfile()) === 'local' &&
+        selectedKeylessLocalServer(defaults);
+      const together = apiKeyWithService(
+        change,
+        keyless ? { defaultTier: defaults.defaultTier } : defaults,
+      );
+      return together
+        ? saveApiKey(session, together, false)
+        : inner.saveKey(session, change);
     },
     async testConnection(session, input) {
       if ((await shellProfile()) === 'cloud') return { ...NO_PROBES };

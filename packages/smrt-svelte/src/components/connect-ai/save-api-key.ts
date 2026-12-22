@@ -1,0 +1,259 @@
+/** Server-only: save one API key screen as a single change. */
+import {
+  bindInferenceKey,
+  CUSTOMIZE_INFERENCE_PERMISSION,
+  createInferencePreferences,
+  type InferenceControllerSession,
+  InferenceKeyOriginError,
+  type InferencePreferenceStoreLike,
+  type InferencePreferences,
+  type InferenceSettingsHost,
+  inferenceKeyOrigin,
+  inferenceProviderConfigFromKey,
+  validateInferencePreferences,
+} from '@happyvertical/smrt-inference/server';
+import type { ApiKeyChange } from './types.js';
+
+type UserResolver = Pick<
+  ReturnType<InferenceSettingsHost['userResolver']>,
+  'resolveBindings' | 'write'
+>;
+type Bindings = Awaited<ReturnType<UserResolver['resolveBindings']>>;
+
+/** The same stores, all writing through one open transaction. */
+export interface ApiKeyStores {
+  resolver: UserResolver;
+  preferences: InferencePreferenceStoreLike;
+  /** Make the API key the AI in use. Omit where saving a key selects nothing. */
+  select?(): Promise<void>;
+}
+
+export type ApiKeyOutcome =
+  | { ok: true }
+  | {
+      ok: false;
+      status: number;
+      error: string;
+      /** A `ui.connect_ai.*` message, for the screen to show in its language. */
+      errorPresentation: { key: string; variables: Record<string, never> };
+    };
+
+const PROBLEMS = {
+  'ui.connect_ai.key_denied': [403, 'You cannot change this setting.'],
+  'ui.connect_ai.key_service_needed': [400, 'Choose a service.'],
+  'ui.connect_ai.key_needed': [400, 'Enter the API key of this service.'],
+  'ui.connect_ai.key_address_needed': [400, 'Enter the service address.'],
+  'ui.connect_ai.key_address_invalid': [400, 'Check the service address.'],
+  'ui.connect_ai.key_address_insecure': [
+    400,
+    'The service address must use https.',
+  ],
+  'ui.connect_ai.key_model_needed': [400, 'Enter a model.'],
+  'ui.connect_ai.key_model_invalid': [400, 'Check the model.'],
+  'ui.connect_ai.key_not_saved': [500, 'The key was not saved.'],
+} as const;
+type Problem = keyof typeof PROBLEMS;
+
+class Refused extends Error {
+  constructor(readonly problem: Problem) {
+    super(problem);
+  }
+}
+
+const text = (value: unknown) =>
+  typeof value === 'string' && value.trim() ? value.trim() : undefined;
+
+function originOf(service: {
+  provider?: string;
+  preset?: string;
+  baseUrl?: string;
+}): string | null {
+  try {
+    return inferenceKeyOrigin(service);
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Whether the user's stored key belongs to the service the saved choices name.
+ * True while nothing is named or stored: then no screen can name a wrong one.
+ */
+export function apiKeyMatchesService(
+  stored: Bindings['user'] | null | undefined,
+  named: InferencePreferences,
+): boolean {
+  const key = stored as { hasApiKey?: boolean; source?: string } | undefined;
+  if (!key?.hasApiKey || key.source === 'hosted') return true;
+  if (!named.provider || (named.mode && named.mode !== 'byo')) return true;
+  const service = originOf(named);
+  return service !== null && service === originOf(stored as object);
+}
+
+function checkAddress(provider: string, baseUrl: string | undefined) {
+  if (!baseUrl) {
+    if (!originOf({ provider }))
+      throw new Refused('ui.connect_ai.key_address_needed');
+    return;
+  }
+  const url = URL.parse(baseUrl);
+  if (!url || !/^https?:$/.test(url.protocol))
+    throw new Refused('ui.connect_ai.key_address_invalid');
+  if (originOf({ baseUrl })) return;
+  throw new Refused(
+    url.protocol === 'http:' && !url.username && !url.password
+      ? 'ui.connect_ai.key_address_insecure'
+      : 'ui.connect_ai.key_address_invalid',
+  );
+}
+
+function bind(key: string, choices: InferencePreferences, preset?: string) {
+  try {
+    return inferenceProviderConfigFromKey(
+      bindInferenceKey({
+        provider: choices.provider as string,
+        key,
+        ...(preset ? { preset } : {}),
+        ...(choices.baseUrl ? { baseUrl: choices.baseUrl } : {}),
+      }),
+      { model: choices.model },
+    );
+  } catch (cause) {
+    // Service, key and address were checked, so only a preset's model is left.
+    if (cause instanceof InferenceKeyOriginError && !choices.model)
+      throw new Refused('ui.connect_ai.key_model_needed');
+    throw cause;
+  }
+}
+
+/**
+ * Save the service, its key and the choice of engine, or none of them.
+ *
+ * Everything that can be checked is checked before the first write. The writes
+ * share one transaction, and what was stored is read back inside it: unless
+ * this key is the one its named service gets, all of it rolls back. The key is
+ * never returned or put in an error.
+ */
+export async function saveApiKeyChoice(options: {
+  session: InferenceControllerSession;
+  change: ApiKeyChange;
+  /** Today's stores, for reading before the transaction. */
+  resolver: UserResolver & {
+    invalidate(scope: { tenantId: string; userId?: string }): void;
+  };
+  /** Run `work` in one transaction that a throw rolls back. */
+  transaction<T>(work: (stores: ApiKeyStores) => Promise<T>): Promise<T>;
+}): Promise<ApiKeyOutcome> {
+  const { session, resolver } = options;
+  const change = (options.change ?? {}) as Partial<ApiKeyChange>;
+  try {
+    if (!session.can(CUSTOMIZE_INFERENCE_PERMISSION))
+      throw new Refused('ui.connect_ai.key_denied');
+    const provider = text(change.provider);
+    if (!provider) throw new Refused('ui.connect_ai.key_service_needed');
+    const baseUrl = text(change.baseUrl);
+    const model = text(change.model);
+    checkAddress(provider, baseUrl);
+    const choices: InferencePreferences = {
+      mode: 'byo',
+      provider,
+      ...(baseUrl ? { baseUrl } : {}),
+      ...(model ? { model } : {}),
+      ...(change.defaultTier ? { defaultTier: change.defaultTier } : {}),
+    };
+    const checked = validateInferencePreferences(choices);
+    if (!checked.ok) {
+      const path = checked.issues[0]?.path;
+      throw new Refused(
+        path === 'model'
+          ? 'ui.connect_ai.key_model_invalid'
+          : path === 'baseUrl'
+            ? 'ui.connect_ai.key_address_invalid'
+            : 'ui.connect_ai.key_service_needed',
+      );
+    }
+    let key = text(change.key);
+    if (!key) {
+      // No new key: only this service's own stored key may be used again.
+      const { user } = await resolver.resolveBindings({ redact: false });
+      const stored = user as
+        | { apiKey?: string; source?: string; baseUrl?: string }
+        | undefined;
+      if (
+        !stored?.apiKey ||
+        stored.source === 'hosted' ||
+        originOf(stored) !== originOf(choices)
+      )
+        throw new Refused('ui.connect_ai.key_needed');
+      key = stored.apiKey;
+    }
+    const config = bind(key, choices, text(change.preset));
+
+    try {
+      await options.transaction(async (stores) => {
+        const preferences = createInferencePreferences(stores.preferences);
+        const current = await preferences.read();
+        // A personal choice covers the shared one, so it has to agree.
+        for (const scope of current.user
+          ? (['tenant', 'user'] as const)
+          : (['tenant'] as const)) {
+          const written = await preferences.write(choices, {
+            scope,
+            revision: current.revisions[scope],
+          });
+          if (!written.ok) throw new Refused('ui.connect_ai.key_not_saved');
+        }
+        await stores.resolver.write('user', config);
+        await stores.select?.();
+        const [saved, bindings] = [
+          (await preferences.read()).choices,
+          await stores.resolver.resolveBindings({ redact: false }),
+        ];
+        if (
+          saved.mode !== 'byo' ||
+          saved.provider !== provider ||
+          (bindings.user as { apiKey?: string } | undefined)?.apiKey !== key ||
+          originOf(bindings.user as object) !== originOf(choices)
+        )
+          throw new Refused('ui.connect_ai.key_not_saved');
+      });
+    } finally {
+      // A read during the transaction may have cached what it then undid.
+      resolver.invalidate({
+        tenantId: session.tenantId,
+        ...(session.userId ? { userId: session.userId } : {}),
+      });
+    }
+    return { ok: true };
+  } catch (cause) {
+    const problem =
+      cause instanceof Refused ? cause.problem : 'ui.connect_ai.key_not_saved';
+    const [status, message] = PROBLEMS[problem];
+    const translated = session.translate?.(problem);
+    return {
+      ok: false,
+      status,
+      error: translated && translated !== problem ? translated : message,
+      errorPresentation: { key: problem, variables: {} },
+    };
+  }
+}
+
+/**
+ * A key saved on its own, as the one change it should be: its service becomes
+ * the named one, with the saved model when that was chosen for this service.
+ * Null when the saved choice is not an API key (a local model, or none), which
+ * a stored key must leave as it is.
+ */
+export function apiKeyWithService(
+  change: ApiKeyChange,
+  saved: InferencePreferences,
+): ApiKeyChange | null {
+  if (saved.mode && saved.mode !== 'byo') return null;
+  const same = !saved.provider || originOf(saved) === originOf(change);
+  return {
+    ...change,
+    ...(same && saved.model ? { model: saved.model } : {}),
+    ...(saved.defaultTier ? { defaultTier: saved.defaultTier } : {}),
+  };
+}

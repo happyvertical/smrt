@@ -442,6 +442,8 @@ export async function createCookbookHostState(
       userId: string,
       engine: InferenceEngineId,
       local?: string | CookbookManagedTarget,
+      /** The caller's open transaction, when the choice is part of a larger save. */
+      transaction: DatabaseInterface = db,
     ) {
       const localRevision = typeof local === 'string' ? local : undefined;
       const managedTarget = typeof local === 'object' ? local : undefined;
@@ -455,7 +457,7 @@ export async function createCookbookHostState(
       )
         throw new Error('Invalid engine');
       // Update engine and intent together. A later explicit ordinary choice clears the pin.
-      await db.query(
+      await transaction.query(
         `INSERT INTO ${TABLE} (tenant_id, user_id, state) VALUES (?, ?, ?) ON CONFLICT(tenant_id, user_id) DO UPDATE SET state = json_remove(json_set(${TABLE}.state, '$.engine', json_extract(excluded.state, '$.engine'), '$.localRevision', json_extract(excluded.state, '$.localRevision'), '$.managedTarget', json_extract(excluded.state, '$.managedTarget')), '$.stopped')`,
         tenantId,
         userId,

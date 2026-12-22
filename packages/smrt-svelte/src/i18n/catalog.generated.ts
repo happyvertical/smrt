@@ -985,6 +985,18 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Service address (URL)',
     },
     {
+      key: 'ui.connect_ai.key_address_insecure',
+      locale: 'en',
+      template:
+        'The service address must start with https://, so nobody can read your key on the way. Correct it, then enter your key again.',
+    },
+    {
+      key: 'ui.connect_ai.key_address_invalid',
+      locale: 'en',
+      template:
+        'Check the service address. It looks like https://example.com/v1. Then enter your key again.',
+    },
+    {
       key: 'ui.connect_ai.key_address_needed',
       locale: 'en',
       template: 'Open More options and enter the address of your service.',
@@ -1001,9 +1013,50 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Choose a service',
     },
     {
+      key: 'ui.connect_ai.key_denied',
+      locale: 'en',
+      template: 'You cannot change this setting.',
+    },
+    {
+      key: 'ui.connect_ai.key_model_invalid',
+      locale: 'en',
+      template:
+        'Check the model name. It has no spaces. Then enter your key again.',
+    },
+    {
+      key: 'ui.connect_ai.key_model_needed',
+      locale: 'en',
+      template:
+        'This service needs a model. Enter its name, then enter your key again.',
+    },
+    {
       key: 'ui.connect_ai.key_name',
       locale: 'en',
       template: 'Your API key',
+    },
+    {
+      key: 'ui.connect_ai.key_needed',
+      locale: 'en',
+      template:
+        'Enter an API key for this service. The one saved now belongs to another service.',
+    },
+    {
+      key: 'ui.connect_ai.key_no_answer',
+      locale: 'en',
+      template:
+        'The app did not answer, so your key may not be saved. Check your connection, then enter it again.',
+    },
+    {
+      key: 'ui.connect_ai.key_not_ready',
+      locale: 'en',
+      template:
+        'Your key was saved, but this AI is not ready. Check the service, address and model.',
+    },
+    {
+      key: 'ui.connect_ai.key_not_saved',
+      locale: 'en',
+      template:
+        'Your key was not saved, and nothing has changed. Enter it again to try once more.',
     },
     {
       key: 'ui.connect_ai.key_other',
@@ -1014,6 +1067,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.key_service',
       locale: 'en',
       template: 'Whose key is it?',
+    },
+    {
+      key: 'ui.connect_ai.key_service_needed',
+      locale: 'en',
+      template: 'Choose whose key it is.',
     },
     {
       key: 'ui.connect_ai.key_stored',

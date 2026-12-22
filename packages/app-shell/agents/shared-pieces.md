@@ -65,7 +65,9 @@ component, helper, model, type definition or route file was added.
 - Connection UI: Welcome and Settings > Assistant show the shared screens
   (smrt-svelte's `agents/connect-ai.md`): choices first, then one screen per
   method, kept in the address as `?ai=`. The API key screen shows the existing
-  `ApiKeyForm`; `#chatgpt` opens the ChatGPT screen. Installed CLIs sit behind
+  `ApiKeyForm`, whose one `connectKey` post saves the service, the key and the
+  choice to use it together or not at all; `#chatgpt` opens the ChatGPT screen.
+  Installed CLIs sit behind
   one quiet link. Optional `modelState`/`chooseModel` use the existing shell
   model-preference routes; `./connect-ai/client` exports the pure words.
 - Connection routes: `allowUnconfiguredApiSelection` preserves choosing API

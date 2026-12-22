@@ -121,7 +121,11 @@ Settings can mount the existing AssistantApprovalCard without a thread id.
 
 `host.inferenceSettings` is the existing inference settings controller. The app
 mounts its own thin page load/actions using the signed-in session; it never adds
-another key store. An explicit Local Ollama provider and model in the owner's
+another key store. Its `connectKey` (the Connect AI key screen's one action)
+checks everything first, then writes the service, its key and the engine choice
+in one transaction, so a refusal or a failed write changes nothing. The host
+reads a stored key only for the service the saved choice names; otherwise the
+API engine is not ready. An explicit Local Ollama provider and model in the owner's
 inference defaults resolve through the shared keyless-local callback. The local
 cookbook host accepts the standard loopback Ollama endpoint and its default
 port only. Unsupported explicit local targets are unavailable. Connect AI
