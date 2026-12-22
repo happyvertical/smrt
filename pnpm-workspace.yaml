@@ -81,7 +81,7 @@ overrides:
   'linkify-it@<=5.0.1': 5.0.2
   'shell-quote@>=1.1.0 <1.11.0': 1.12.0
   # Through 4.13.15: GHSA-46wx-v44x-9hh2, GHSA-4m76-xfj5-7975 and earlier.
-  'hono@>=4.0.0 <4.13.16': 4.13.16
+  'hono@>=4.0.0 <4.13.26': 4.13.26 # GHSA-fchq-xxfc-3c5m
   # GHSA-rmxm-3fg6-px4f is only patched in 2.x, which both MCP parents accept.
   '@hono/node-server@>=1.0.0 <2.1.3': 2.1.10
   'cookie@<0.7.0': 0.7.2
@@ -106,7 +106,6 @@ overrides:
   # calls (GHSA-2v37-7h3g-55p8). Vite/PostCSS accepts the patched 3.3.x
   # release, so unify the transitive graph on the first fixed version.
   'nanoid@<3.3.18': 3.3.18
-  'axios@>=1.13.0 <1.20.0': 1.20.0
   'postcss@<=8.5.22': 8.5.23 # GHSA-fxqj-rqcc-2cmp
   # browserslist <=4.28.6 is vulnerable to unbounded query-cache growth and
   # unsafe custom statistics normalization (GHSA-c83g-rgw3-j3cx,
@@ -190,6 +189,11 @@ overrides:
   # GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c: gaxios 7.1.3 pulls rimraf 5 and
   # glob 10, and glob has no 13.x release clear of both. gaxios 7.1.5 drops rimraf.
   'gaxios@>=7.0.0 <7.1.5': 7.1.5
+  # GHSA-42h4-gpjh-8xhf and related: htmlparser2 12 accepts 4.1.0. The 3.x copy
+  # stays (see audit-policy.json): 4.x drops exports css-select 5 and cheerio use.
+  'domutils@>=4.0.0 <4.1.0': 4.1.0
+  'axios@>=1.7.6 <1.21.0': 1.21.1 # GHSA-6746-99mh-37fc
+  'es-toolkit@>=1.26.0 <1.53.1': 1.53.2 # GHSA-mc5p-3gj7-h877
 
 auditConfig:
   # Every entry here suppresses an advisory for the WHOLE tree, including future
