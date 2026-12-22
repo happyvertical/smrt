@@ -4,6 +4,7 @@ import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { readAssistantTurnStream } from '@happyvertical/smrt-chat/assistant-turn';
+import { isRuntimeModelEnabled } from '@happyvertical/smrt-core/runtime-exposure';
 import type { ChatGPTPlanConnection } from '@happyvertical/smrt-inference/server';
 import {
   InventoryLocationCollection,
@@ -180,6 +181,44 @@ it('reviews a workbook-derived composition, rechecks the owner upload after rest
     await app.reopen();
     expect(await app.saved()).toEqual(applied);
     expect((await app.dataOf<OnboardingState>(path)).completed).toBe(true);
+
+    // The wizard's app names no item model of its own, yet its stock rows are
+    // named, sorted and found by product.
+    expect(applied.cookbook.features).not.toContain(sku);
+    const locals = localsFor(app, await ownerPermissions(app));
+    const surface = app.surface();
+    assert(surface);
+    const levels = await surface.modelPage(level, locals, 1);
+    expect(levels.rows.length).toBeGreaterThan(1);
+    const items = await surface.modelRowsByIds(
+      sku,
+      locals,
+      levels.rows.map((row) => String(row.skuId)),
+    );
+    expect(items).toHaveLength(levels.rows.length);
+    const [wanted] = items;
+    const found = await surface.modelPage(sku, locals, 1, String(wanted.name));
+    expect(found.rows.map((row) => row.id)).toContain(wanted.id);
+    const only = await surface.modelPage(level, locals, 1, '', {
+      field: 'skuId',
+      values: [wanted.id],
+    });
+    expect(only.rows.map((row) => row.skuId)).toEqual([wanted.id]);
+    await expect(
+      surface.modelPage(level, locals, 1, '', { field: 'qty', values: ['1'] }),
+    ).rejects.toThrow('This record filter is unavailable.');
+    // Naming rows needs the item permission and opens no item screen.
+    expect(
+      await surface.modelRowsByIds(sku, localsFor(app, ['stock_levels.read']), [
+        wanted.id,
+      ]),
+    ).toEqual([]);
+    expect(
+      isRuntimeModelEnabled(sku, {
+        surface: 'rest',
+        tenantId: app.owner.tenantId,
+      }),
+    ).toBe(false);
   } finally {
     await app.close();
     disableTenancy();

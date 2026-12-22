@@ -38,7 +38,10 @@ import {
   type OperationHostTool,
   validateOperationInput,
 } from '@happyvertical/smrt-core/operation-surface';
-import { isRuntimeModelEnabled } from '@happyvertical/smrt-core/runtime-exposure';
+import {
+  getRuntimeModelReadiness,
+  isRuntimeModelEnabled,
+} from '@happyvertical/smrt-core/runtime-exposure';
 import type { Cookbook } from '@happyvertical/smrt-types';
 import { PermissionResolver } from '@happyvertical/smrt-users';
 import type { DatabaseInterface } from '@happyvertical/sql';
@@ -121,6 +124,14 @@ export interface NativeCookbookRecipeOptions {
         permission: string;
         readFields?: readonly string[];
         filterFields?: readonly string[];
+        /**
+         * Models whose rows point at this one. While any of them is enabled,
+         * this model's label fields can be read here, so their rows can be
+         * named. It gains no screen, REST route or tool of its own.
+         */
+        namesRowsOf?: readonly string[];
+        /** The order a list shows, such as newest first. Defaults to the id. */
+        orderBy?: string;
       }
     >
   >;
@@ -164,7 +175,11 @@ const maxNativeSearchLength = 100;
 type RowRead =
   | { filter: { field: string; value: string } }
   | { ids: readonly string[] }
-  | { page: number; search: string };
+  | {
+      page: number;
+      search: string;
+      among?: { field: string; values: readonly string[] };
+    };
 
 function record(value: unknown): value is Record<string, unknown> {
   return !!value && typeof value === 'object' && !Array.isArray(value);
@@ -873,6 +888,14 @@ export function createNativeCookbookRecipes(options: {
     if (filter && (!filter.value || filter.value.length > 200))
       throw new OperationError('invalid', 'A record identity is required.');
     if (
+      'page' in read &&
+      read.among &&
+      (!config.filterFields?.includes(read.among.field) ||
+        read.among.values.length > maxNativeSelectedIds ||
+        read.among.values.some((value) => !value || value.length > 200))
+    )
+      throw new OperationError('invalid', 'This record filter is unavailable.');
+    if (
       'ids' in read &&
       (read.ids.length > maxNativeSelectedIds ||
         read.ids.some((id) => !id || id.length > 200))
@@ -898,11 +921,19 @@ export function createNativeCookbookRecipes(options: {
         kind: principal.actor.type === 'user' ? 'human' : 'agent',
       },
       async (bound) => {
+        const enabled = (name: string) =>
+          isRuntimeModelEnabled(ObjectRegistry.getExposureModel(name), {
+            surface: 'screen',
+            tenantId,
+          });
+        // An app composed from recipes alone lists the stock but not the
+        // items it counts; without them every stock row would be nameless.
         if (
           !bound?.scopes?.includes(config.permission) ||
-          !isRuntimeModelEnabled(
-            ObjectRegistry.getExposureModel(qualifiedName),
-            { surface: 'screen', tenantId },
+          !(
+            enabled(qualifiedName) ||
+            (getRuntimeModelReadiness(qualifiedName) !== false &&
+              config.namesRowsOf?.some(enabled))
           )
         )
           return empty;
@@ -962,6 +993,13 @@ export function createNativeCookbookRecipes(options: {
           visible.includes(config.labelField) &&
           declared.get(config.labelField)?.type === 'text' &&
           admitsWhere({ [searchKey]: '%' });
+        const among = 'page' in read ? read.among : undefined;
+        if (
+          among &&
+          (!visible.includes(among.field) ||
+            !admitsWhere({ [`${among.field} in`]: [...among.values] }))
+        )
+          return empty;
         if ('page' in read && read.search && !searchable) return empty;
         const rows =
           'ids' in read
@@ -970,9 +1008,21 @@ export function createNativeCookbookRecipes(options: {
               ? await collection.list({
                   limit: nativePageSize + 1,
                   offset: (read.page - 1) * nativePageSize,
-                  orderBy: 'id ASC',
-                  ...(read.search
-                    ? { where: { [searchKey]: `%${read.search}%` } }
+                  // The id settles ties, so a row never moves between pages.
+                  orderBy: config.orderBy
+                    ? [config.orderBy, 'id ASC']
+                    : 'id ASC',
+                  ...(read.search || among
+                    ? {
+                        where: {
+                          ...(read.search
+                            ? { [searchKey]: `%${read.search}%` }
+                            : {}),
+                          ...(among
+                            ? { [`${among.field} in`]: [...among.values] }
+                            : {}),
+                        },
+                      }
                     : {}),
                 })
               : await collection.list({
@@ -1244,8 +1294,14 @@ export function createNativeCookbookRecipes(options: {
     async modelRows(model: string, locals: object) {
       return (await readRows(model, locals, { page: 1, search: '' })).rows;
     },
-    modelPage: (model: string, locals: object, page: number, search = '') =>
-      readRows(model, locals, { page, search }),
+    modelPage: (
+      model: string,
+      locals: object,
+      page: number,
+      search = '',
+      /** Only rows whose field holds one of these values. */
+      among?: { field: string; values: readonly string[] },
+    ) => readRows(model, locals, { page, search, ...(among ? { among } : {}) }),
     async modelRowsByIds(
       model: string,
       locals: object,
