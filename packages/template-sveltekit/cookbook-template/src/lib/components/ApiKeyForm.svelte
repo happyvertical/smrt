@@ -94,7 +94,7 @@ onMount(() => () => active.abort());
 </script>
 
 <div bind:this={root} onsubmitcapture={submission.submitting}>
-  <InferenceDefaultView compact defaults={inference.defaults} providers={services} {busy} discoveredModels={discovered} hostedModeAvailable={false} onSaveDefaults={(change) => submission.saveDefaults({ ...change, provider: change.provider ?? '' })} onSaveKey={submission.saveKey} onTestConnection={(request) => probe('testConnection', request)} onDiscoverModels={discover} />
+  <InferenceDefaultView compact defaults={inference.defaults} providers={services} {busy} discoveredModels={discovered} hostedModeAvailable={false} onSaveDefaults={(change) => submission.saveDefaults({ ...change, mode: change.mode === 'byo' ? change.mode : undefined, provider: change.provider ?? '' })} onSaveKey={submission.saveKey} onTestConnection={(request) => probe('testConnection', request)} onDiscoverModels={discover} />
   {#if error && !typed}<p role="alert">{error}</p>{/if}
 </div>
 
