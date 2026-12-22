@@ -104,6 +104,7 @@ overrides:
   launch-editor@<2.14.2: 2.14.2
   http-cache-semantics@<4.3.0: 4.3.0
   parse5@>=7.0.0 <8.1.1: 8.1.1
+  '@anthropic-ai/sdk@>=0.79.0 <0.91.1': 0.91.1
 
 patchedDependencies:
   query-string@6.14.1: bfcb0bfa7a0ee3d431bd41af72e4e1114a358f87ddb1ac3398bbe20f2f62afac
@@ -5369,8 +5370,8 @@ packages:
       '@modelcontextprotocol/server':
         optional: true
 
-  '@anthropic-ai/sdk@0.90.0':
-    resolution: {integrity: sha512-MzZtPabJF1b0FTDl6Z6H5ljphPwACLGP13lu8MTiB8jXaW/YXlpOp+Po2cVou3MPM5+f5toyLnul9whKCy7fBg==}
+  '@anthropic-ai/sdk@0.91.1':
+    resolution: {integrity: sha512-LAmu761tSN9r66ixvmciswUj/ZC+1Q4iAfpedTfSVLeswRwnY3n2Nb6Tsk+cLPP28aLOPWeMgIuTuCcMC6W/iw==}
     hasBin: true
     peerDependencies:
       zod: ^3.25.0 || ^4.0.0
@@ -12421,7 +12422,7 @@ snapshots:
     optionalDependencies:
       '@modelcontextprotocol/server': 2.4.0
 
-  '@anthropic-ai/sdk@0.90.0(zod@4.6.7)':
+  '@anthropic-ai/sdk@0.91.1(zod@4.6.7)':
     dependencies:
       json-schema-to-ts: 3.1.1
     optionalDependencies:
@@ -13965,7 +13966,7 @@ snapshots:
 
   '@happyvertical/ai@0.124.3(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)':
     dependencies:
-      '@anthropic-ai/sdk': 0.90.0(zod@4.6.7)
+      '@anthropic-ai/sdk': 0.91.1(zod@4.6.7)
       '@aws-sdk/client-bedrock-runtime': 3.1034.0
       '@google/genai': 1.50.1(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)
       '@happyvertical/utils': 0.124.3

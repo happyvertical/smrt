@@ -174,6 +174,9 @@ overrides:
   'http-cache-semantics@<4.3.0': 4.3.0 # GHSA-f27v-pv5m-c5g6
   # Node 26 supports the ESM parser for existing CommonJS consumers.
   'parse5@>=7.0.0 <8.1.1': 8.1.1 # GHSA-wp8c-jm64-5g84
+  # GHSA-p7fg-763f-g4gf: @happyvertical/ai pins @anthropic-ai/sdk 0.90.0; 0.91.1
+  # only adds memory-store beta resources and the memory-tool file-mode fix.
+  '@anthropic-ai/sdk@>=0.79.0 <0.91.1': 0.91.1
 
 auditConfig:
   # Every entry here suppresses an advisory for the WHOLE tree, including future
