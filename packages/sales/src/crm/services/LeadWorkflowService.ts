@@ -44,6 +44,8 @@ export type LeadHumanActivityKind = (typeof LEAD_HUMAN_ACTIVITY_KINDS)[number];
 
 /** Maximum persisted text length for generic workflow summaries and reasons. */
 export const MAX_LEAD_WORKFLOW_TEXT_LENGTH = 1_000;
+/** RFC 5321 limit, checked before the address pattern runs. */
+const MAX_LEAD_EMAIL_LENGTH = 254;
 
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/iu;
@@ -1500,7 +1502,11 @@ export class LeadWorkflowService {
         'Lead intake requires at least one of email or phone',
       );
     }
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email)) {
+    if (
+      email &&
+      (email.length > MAX_LEAD_EMAIL_LENGTH ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/u.test(email))
+    ) {
       throw this.refusal('invalid_email', 'Lead email is invalid');
     }
     const sourceKind =
