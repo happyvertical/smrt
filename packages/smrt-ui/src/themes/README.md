@@ -318,6 +318,7 @@ import '@happyvertical/smrt-ui/themes/styles/palettes.css'; // only if you offer
 | `persist` | `boolean` | `true` | Persist to localStorage |
 | `initialAppearance` | `ThemeAppearance` | — | Use a host-saved preset, scheme and palette pick on the first render |
 | `density` | `'comfortable' \| 'compact' \| 'touch'` | - | Default control target size (`--smrt-control-target-min`); persisted |
+| `comfortableControls` | `'current' \| 'classic'` | inherited, then `'current'` | Host opt-in for [classic comfortable controls](../../README.md#classic-comfortable-controls) on fine pointers |
 | `contrast` | `'auto' \| 'standard' \| 'more'` | `'auto'` | `auto` follows `prefers-contrast: more`; persisted when explicit |
 | `storageKey` | `string` | `'smrt-theme'` | localStorage key |
 

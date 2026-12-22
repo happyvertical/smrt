@@ -22,6 +22,7 @@ import { defaultPaletteId } from './palettes.js';
 import { availablePresets, getTheme, isValidPreset } from './registry.js';
 import type {
   ColorScheme,
+  ComfortableControlStyle,
   ContrastPreference,
   ResolvedContrast,
   Theme,
@@ -39,6 +40,11 @@ interface Props {
    * comfortable density.
    */
   density?: ThemeConfig['density'];
+  /**
+   * Restore classic medium Button and expanded TenantNav styling in
+   * comfortable density on fine-pointer devices. Inherited by nested providers.
+   */
+  comfortableControls?: ComfortableControlStyle;
   /**
    * Contrast preference. `auto` (default) follows `prefers-contrast: more`;
    * `forced-colors: active` always wins. Persisted when set explicitly.
@@ -118,6 +124,7 @@ let {
   scope,
   children,
   density,
+  comfortableControls,
   contrast = 'auto',
 }: Props = $props();
 
@@ -352,6 +359,8 @@ const styleString = $derived.by(() => {
 
 // Theme state for context
 const themeState = $derived<ThemeStateType>({
+  comfortableControls:
+    comfortableControls ?? parentContext?.state.comfortableControls,
   preset: config.preset,
   colorScheme: config.colorScheme,
   resolvedScheme,

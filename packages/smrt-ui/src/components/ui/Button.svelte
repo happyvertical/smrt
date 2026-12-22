@@ -10,6 +10,7 @@ import type {
   HTMLAnchorAttributes,
   HTMLButtonAttributes,
 } from 'svelte/elements';
+import { tryGetThemeContext } from '../../themes/context.svelte.js';
 import type { ButtonSize, ButtonVariant } from '../../types-generic';
 
 /** Props for Button component */
@@ -71,6 +72,13 @@ const {
   ...rest
 }: Props = $props();
 
+const theme = tryGetThemeContext();
+const classicComfortable = $derived(
+  size === 'md' &&
+    theme?.state.comfortableControls === 'classic' &&
+    density !== 'touch' &&
+    (theme.state.config.density ?? 'comfortable') === 'comfortable',
+);
 const isLink = $derived(!!href);
 const isDisabled = $derived(disabled || loading);
 
@@ -127,6 +135,7 @@ function handleClick(event: MouseEvent) {
     data-density={density} class="smrt-button__root smrt-button__{variant} smrt-button__{size} {className}"
     class:smrt-button__disabled={isDisabled}
     class:smrt-button__full-width={fullWidth}
+    class:smrt-button__classic-comfortable={classicComfortable}
     class:smrt-button__loading={loading}
     tabindex={isDisabled ? -1 : undefined}
     aria-disabled={isDisabled}
@@ -147,6 +156,7 @@ function handleClick(event: MouseEvent) {
     aria-busy={loading}
     data-density={density} class="smrt-button__root smrt-button__{variant} smrt-button__{size} {className}"
     class:smrt-button__full-width={fullWidth}
+    class:smrt-button__classic-comfortable={classicComfortable}
     class:smrt-button__loading={loading}
     onclick={handleClick}
     {...rest} data-smrt-component="Button"
@@ -184,6 +194,16 @@ function handleClick(event: MouseEvent) {
   }
   .smrt-button__md {
     padding: calc(var(--smrt-spacing-2) * var(--smrt-control-padding-scale)) var(--smrt-spacing-4);
+  }
+  @media (pointer: fine) {
+    .smrt-button__classic-comfortable {
+      padding-block: calc(var(--smrt-spacing-3) * var(--smrt-control-padding-scale));
+    }
+  }
+  @media (pointer: fine) and (max-width: 48rem) {
+    .smrt-button__classic-comfortable {
+      --smrt-button-responsive-min: var(--smrt-coarse-control-target-min);
+    }
   }
   .smrt-button__lg {
     padding: calc(var(--smrt-spacing-4) * var(--smrt-control-padding-scale)) var(--smrt-spacing-6);
@@ -319,6 +339,12 @@ function handleClick(event: MouseEvent) {
   @media (max-width: 48rem) {
     .smrt-button__md {
       font-size: max(var(--smrt-typography-body-medium-size), 16px);
+    }
+  }
+  @media (pointer: fine) {
+    .smrt-button__classic-comfortable {
+      font-size: var(--smrt-typography-body-large-size);
+      line-height: inherit;
     }
   }
   @media (prefers-reduced-motion: reduce) {
