@@ -12,6 +12,7 @@
 import {
   Dictation,
   DictationButton,
+  DictationError,
   type DictationSourceProvider,
   type DictationSpeechSource,
   DictationStatus,
@@ -190,7 +191,9 @@ const dictation = new Dictation({
   source: Object.assign(
     () => {
       if (!dictationSource)
-        throw new Error(
+        // The kind is what makes it record instead; the words are translated.
+        throw new DictationError(
+          'unsupported',
           t(L['chat.assistantcomposer.speech_input_is_not_available']),
         );
       return dictationSource();

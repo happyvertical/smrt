@@ -327,13 +327,25 @@ describe('Dictation', () => {
 
 describe('classifyDictationError', () => {
   it('sorts errors into plain kinds', () => {
-    expect(classifyDictationError(new Error('No speech detected'))).toBe(
-      'no-speech',
-    );
     expect(classifyDictationError({ name: 'NotAllowedError' })).toBe('denied');
-    expect(
-      classifyDictationError(new Error('Speech recognition error: network')),
-    ).toBe('unsupported');
+    expect(classifyDictationError({ name: 'NotFoundError' })).toBe(
+      'microphone',
+    );
+    expect(classifyDictationError({ name: 'AbortError' })).toBe('interrupted');
+    expect(classifyDictationError({ code: 'CAPABILITY_NOT_AVAILABLE' })).toBe(
+      'unsupported',
+    );
+  });
+
+  it.each([
+    'No speech detected',
+    'Speech recognition error: network',
+    'Speech input is not available',
+    'permission denied',
+    'Audio capture failed',
+    'aborted',
+  ])('never reads the words of an error (%s): they are translated', (text) => {
+    expect(classifyDictationError(new Error(text))).toBe('failed');
   });
 
   it('reads the Web Speech code first', () => {

@@ -311,7 +311,9 @@ export function dictationErrorCode(error: unknown): string | null {
 /**
  * Sort a speech error into a `DictationErrorKind`. Reads the error's `code`
  * and `name` (smrt-svelte browser-ai errors: `PERMISSION_DENIED`,
- * `CAPABILITY_NOT_AVAILABLE`) and the Web Speech error names.
+ * `CAPABILITY_NOT_AVAILABLE`) and the Web Speech error names, never its
+ * message: messages are translated, and hosts reword them. A source that
+ * cannot work here throws `DictationError('unsupported', …)`.
  */
 export function classifyDictationError(error: unknown): DictationErrorKind {
   const known = (error as { dictationKind?: unknown } | null)?.dictationKind;
@@ -324,7 +326,6 @@ export function classifyDictationError(error: unknown): DictationErrorKind {
   const e = (error ?? {}) as {
     code?: unknown;
     name?: unknown;
-    message?: unknown;
     speechError?: unknown;
     error?: unknown;
   };
@@ -339,15 +340,10 @@ export function classifyDictationError(error: unknown): DictationErrorKind {
   }
   const code = typeof e.code === 'string' ? e.code : '';
   const name = typeof e.name === 'string' ? e.name : '';
-  const message =
-    typeof e.message === 'string'
-      ? e.message.toLowerCase()
-      : String(error ?? '').toLowerCase();
   if (
     code === 'PERMISSION_DENIED' ||
     name === 'PermissionDeniedError' ||
-    name === 'NotAllowedError' ||
-    /not-allowed|service-not-allowed|permission denied/.test(message)
+    name === 'NotAllowedError'
   ) {
     return 'denied';
   }
@@ -355,22 +351,18 @@ export function classifyDictationError(error: unknown): DictationErrorKind {
     code === 'CAPABILITY_NOT_AVAILABLE' ||
     code === 'UNSUPPORTED_ADAPTER' ||
     name === 'CapabilityNotAvailableError' ||
-    name === 'NotSupportedError' ||
-    /not available|not supported|unsupported/.test(message)
+    name === 'NotSupportedError'
   ) {
     return 'unsupported';
   }
   if (
     name === 'NotFoundError' ||
     name === 'NotReadableError' ||
-    name === 'OverconstrainedError' ||
-    /audio capture|audio-capture/.test(message)
+    name === 'OverconstrainedError'
   ) {
     return 'microphone';
   }
-  if (/no speech|no-speech/.test(message)) return 'no-speech';
-  if (/network/.test(message)) return 'unsupported';
-  if (/aborted/.test(message)) return 'interrupted';
+  if (name === 'AbortError') return 'interrupted';
   return 'failed';
 }
 

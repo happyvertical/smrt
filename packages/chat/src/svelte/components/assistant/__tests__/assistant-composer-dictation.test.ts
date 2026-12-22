@@ -18,8 +18,28 @@ import {
   userEvent,
 } from '@happyvertical/smrt-vitest/svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { messageCatalog } from '../../../../i18n/catalog.js';
 import AssistantChoiceCards from '../AssistantChoiceCards.svelte';
 import AssistantComposer from '../AssistantComposer.svelte';
+import LocalizationFixture from './LocalizationFixture.svelte';
+
+/** The composer as the desktop app shows it in `locale`. */
+function renderIn(locale: string, viewProps: Record<string, unknown>) {
+  return render(LocalizationFixture, {
+    props: {
+      view: AssistantComposer,
+      viewProps,
+      snapshot: {
+        locale,
+        messages: Object.fromEntries(
+          messageCatalog.messages
+            .filter((row) => row.locale === locale)
+            .map((row) => [row.key, row.template]),
+        ),
+      },
+    },
+  });
+}
 
 function mockSpeech() {
   const results = new Set<(r: DictationSpeechResult) => void>();
@@ -319,6 +339,25 @@ describe('AssistantComposer recording fallback', () => {
     const box = screen.getByRole('textbox', { name: /message/i });
     await vi.waitFor(() =>
       expect((box as HTMLTextAreaElement).value).toBe('Show me the arena'),
+    );
+  });
+
+  it.each([
+    'en',
+    'es',
+  ])('opens the microphone in %s when there is only `transcribe`', async (locale) => {
+    stubRecorder();
+    const { container } = renderIn(locale, {
+      onsend: vi.fn(),
+      transcribe: async () => 'x',
+    });
+    const mic = container.querySelector('[data-dictation-state]') as Element;
+    await userEvent.click(mic);
+    await vi.waitFor(() =>
+      expect(navigator.mediaDevices.getUserMedia).toHaveBeenCalled(),
+    );
+    await vi.waitFor(() =>
+      expect(mic).toHaveAttribute('data-dictation-state', 'listening'),
     );
   });
 
