@@ -58,7 +58,17 @@ export function managedCookbookAI(input: {
   model: string;
   selected(): Promise<LocalTextProvider | null>;
   unavailable(): Error;
+  /** This Mac's built-in AI takes less than a downloaded model. */
+  limits?: { inputBytes: number; outputTokens: number };
+  /** Names an over-long request, or its history, instead of `unavailable`. */
+  tooLong?(part: 'message' | 'conversation'): Error;
+  /** Names what a failed completion means to the person, by its fixed code. */
+  failed?(error: unknown): Error | undefined;
 }): Pick<Awaited<ReturnType<typeof configuredAssistantAI>>, 'chat'> {
+  const { inputBytes, outputTokens } = input.limits ?? {
+    inputBytes: MANAGED_INPUT_BYTES,
+    outputTokens: MANAGED_OUTPUT_TOKENS,
+  };
   const chat: ReturnType<typeof managedCookbookAI>['chat'] = async (
     messages,
     options,
@@ -69,6 +79,7 @@ export function managedCookbookAI(input: {
       options?.signal?.aborted
     )
       throw input.unavailable();
+    let failure: Error | undefined;
     const system: string[] = [];
     const history: { role: 'user' | 'assistant'; content: string }[] = [];
     for (const message of messages) {
@@ -90,24 +101,36 @@ export function managedCookbookAI(input: {
       history.length === 1 && history[0].role === 'user'
         ? history[0].content
         : JSON.stringify(history);
-    if (
-      !prompt ||
-      Buffer.byteLength(systemText) + Buffer.byteLength(prompt) >
-        MANAGED_INPUT_BYTES
-    )
-      throw input.unavailable();
+    if (!prompt) throw input.unavailable();
+    const systemBytes = Buffer.byteLength(systemText);
+    if (systemBytes + Buffer.byteLength(prompt) > inputBytes) {
+      // Nothing is dropped to make it fit: the person is told instead.
+      const latest = history.at(-1)?.content ?? '';
+      throw (
+        input.tooLong?.(
+          systemBytes + Buffer.byteLength(latest) > inputBytes
+            ? 'message'
+            : 'conversation',
+        ) ?? input.unavailable()
+      );
+    }
     try {
       const provider = await input.selected();
       if (!provider || options?.signal?.aborted) throw input.unavailable();
-      const { text } = await provider.complete({
-        system: systemText,
-        prompt,
-        maxOutputTokens: Math.min(
-          options?.maxTokens ?? MANAGED_OUTPUT_TOKENS,
-          MANAGED_OUTPUT_TOKENS,
-        ),
-        signal: options?.signal,
-      });
+      const { text } = await provider
+        .complete({
+          system: systemText,
+          prompt,
+          maxOutputTokens: Math.min(
+            options?.maxTokens ?? outputTokens,
+            outputTokens,
+          ),
+          signal: options?.signal,
+        })
+        .catch((error: unknown) => {
+          failure = input.failed?.(error);
+          throw error;
+        });
       if (
         !text.trim() ||
         Buffer.byteLength(text) > MANAGED_INPUT_BYTES ||
@@ -117,7 +140,7 @@ export function managedCookbookAI(input: {
         throw input.unavailable();
       return { content: text, model: input.model, finishReason: 'stop' };
     } catch {
-      throw input.unavailable();
+      throw failure ?? input.unavailable();
     }
   };
   return bindAssistantAI(

@@ -17,7 +17,7 @@ import type { PageProps } from './$types';
 let { data }: PageProps = $props();
 const { t } = useI18n();
 const client = createOnboardingClient({ endpoint: '/api/onboarding' });
-const connectAi = createConnectAiClient({ endpoint: '/api/connect-ai', localServers: untrack(() => data.workbookAvailable), managedLocalModel: true });
+const connectAi = createConnectAiClient({ endpoint: '/api/connect-ai', localServers: untrack(() => data.workbookAvailable), managedLocalModel: true, builtInModel: true });
 const appName = $derived(data.productName ?? t(M['template_sveltekit.onboarding.app_name']));
 const approvalTransport = createAssistantHttpTransport({ endpoint: '/api/assistant' });
 let progress = $state<OnboardingState | null>(untrack(() => data.onboarding));

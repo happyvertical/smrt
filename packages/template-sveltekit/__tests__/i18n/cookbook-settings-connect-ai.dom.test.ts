@@ -51,10 +51,14 @@ vi.mock('@happyvertical/smrt-svelte/connect-ai', async (importOriginal) => {
               change: vi.fn(),
             }
           : undefined,
+        builtInModel: client.builtInModel
+          ? { state: vi.fn(async () => macState.current), use: vi.fn() }
+          : undefined,
       };
     },
   };
 });
+const macState = { current: { state: 'unsupported', selected: false } };
 
 const data = (workbookAvailable: boolean) =>
   ({
@@ -129,6 +133,22 @@ it('a browser without the desktop app and its servers gets no local choice', asy
     await vi.waitFor(() => expect(choices(target)).toEqual(['Sign in with ChatGPT', 'I have an API key']));
     expect(target.querySelector('#connect-ai')?.textContent).not.toContain('Ollama');
   } finally {
+    await unmount(page);
+    target.remove();
+  }
+});
+
+it("offers the Mac's built-in AI in Settings when it can answer", async () => {
+  managedState.current = { availability: null, blockedReason: 'desktop-required', selected: false };
+  macState.current = { state: 'ready', selected: false };
+  const { target, page } = await render(false);
+  try {
+    expect(created.options.at(-1)).toMatchObject({ builtInModel: true });
+    await vi.waitFor(() =>
+      expect(choices(target)).toEqual(['Use the AI built into this Mac', 'Sign in with ChatGPT', 'I have an API key']),
+    );
+  } finally {
+    macState.current = { state: 'unsupported', selected: false };
     await unmount(page);
     target.remove();
   }

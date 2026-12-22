@@ -100,11 +100,13 @@ import {
   type RuntimeExposureModel,
   setRuntimeExposureGate,
 } from '@happyvertical/smrt-core/runtime-exposure';
+import type { LocalTextProvider } from '@happyvertical/smrt-desktop/local-inference';
 import {
   type DesktopManagedLocalModel,
   desktopManagedLocalModel,
   mountManagedLocalModelRoutes,
 } from '@happyvertical/smrt-desktop/managed-local-model';
+import { createAppleFoundationModelsProvider } from '@happyvertical/smrt-inference/local-apple';
 import {
   type AssistantSettings,
   type ChatGPTPlanConnection,
@@ -164,6 +166,14 @@ import {
   DOCUMENT_ATTENTION_TITLE,
   workbookAttentionSource,
 } from './attention.js';
+import {
+  BUILT_IN_ERRORS,
+  BUILT_IN_LIMITS,
+  BUILT_IN_MODEL,
+  builtInFailure,
+  builtInTooLong,
+  createBuiltInModel,
+} from './built-in-model.js';
 import {
   type CookbookCollectionDefinition,
   compiledCookbookCollectionModels,
@@ -325,6 +335,11 @@ export interface CookbookHostOptions {
   localOllamaContextLength?: number;
   /** Trusted in-process service override. Desktop startup owns the default registration. */
   managedLocalModel?: DesktopManagedLocalModel;
+  /**
+   * Trusted in-process override of the AI built into this Mac. The default
+   * runs the desktop app's helper and is unavailable without it.
+   */
+  builtInModel?: LocalTextProvider;
   /** Opt-in first-run composition; owner sign-in remains runtime-owned. */
   onboarding?: boolean;
   assistant?: Pick<
@@ -504,6 +519,26 @@ export function createCookbookHost(options: CookbookHostOptions) {
     options.nativeRecipes && !options.assistant?.ai
       ? (options.managedLocalModel ?? desktopManagedLocalModel())
       : null;
+  // The same hosts that can use a downloaded model can use the Mac's own.
+  const builtIn =
+    options.nativeRecipes && !options.assistant?.ai
+      ? createBuiltInModel(
+          options.builtInModel ?? createAppleFoundationModelsProvider(),
+        )
+      : null;
+  const isBuiltIn = (target?: CookbookManagedTarget) =>
+    target?.id === BUILT_IN_MODEL.id;
+  /** The one on-device provider a saved choice names; never a substitute. */
+  const onDeviceProvider = async (target: CookbookManagedTarget) => {
+    const { id, revision } = target;
+    const provider = isBuiltIn(target)
+      ? await builtIn?.selected(id, revision)
+      : await managedControl()?.selected(id, revision);
+    return provider?.target.id === id &&
+      provider.target.kind === (isBuiltIn(target) ? 'system' : 'managed')
+      ? provider
+      : null;
+  };
   const protectedModels = new Set(options.nativeRecipes?.readOnlyModels);
   registerPreferenceKind(inferencePreferenceKind, { replace: true });
   const history = options.nativeRecipes?.workbook?.history;
@@ -1251,8 +1286,12 @@ export function createCookbookHost(options: CookbookHostOptions) {
                       destination: route.destination,
                       ...(route.managed
                         ? {
-                            maxInputBytes: MANAGED_INPUT_BYTES,
-                            maxOutputTokens: MANAGED_OUTPUT_TOKENS,
+                            maxInputBytes: isBuiltIn(route.managed)
+                              ? BUILT_IN_LIMITS.inputBytes
+                              : MANAGED_INPUT_BYTES,
+                            maxOutputTokens: isBuiltIn(route.managed)
+                              ? BUILT_IN_LIMITS.outputTokens
+                              : MANAGED_OUTPUT_TOKENS,
                           }
                         : {}),
                     };
@@ -2314,6 +2353,8 @@ export function createCookbookHost(options: CookbookHostOptions) {
     context: AssistantRequestContext,
     tier: InferenceTier,
     workbook = false,
+    /** A page load: do not wait for the Mac's AI to answer its check. */
+    glance = false,
   ): Promise<NativeTextRoute | null> {
     const binding = await nativeEngine(context.principal);
     const engine = binding?.engine;
@@ -2353,8 +2394,11 @@ export function createCookbookHost(options: CookbookHostOptions) {
           ))
         )
           return null;
-        const provider = await managedControl()?.selected(id, revision);
-        return provider?.target.id === id && provider.target.kind === 'managed'
+        const provider =
+          glance && isBuiltIn(binding.managedTarget)
+            ? builtIn?.glance(id, revision)
+            : await onDeviceProvider(binding.managedTarget);
+        return provider
           ? {
               ...result(
                 provider.target.label,
@@ -2417,13 +2461,19 @@ export function createCookbookHost(options: CookbookHostOptions) {
     return managedCookbookAI({
       model: expected.id,
       unavailable: unavailableNativeSelection,
+      ...(builtIn && isBuiltIn(expected)
+        ? {
+            unavailable: builtIn.unavailableNow,
+            limits: BUILT_IN_LIMITS,
+            tooLong: builtInTooLong,
+            failed: builtInFailure,
+          }
+        : {}),
       async selected() {
         const control = managedControl();
-        if (!control) return null;
         const { id, revision } = expected;
-        const provider = await control.selected(id, revision);
-        if (provider?.target.id !== id || provider.target.kind !== 'managed')
-          return null;
+        const provider = await onDeviceProvider(expected);
+        if (!provider) return null;
         const live = await nativeEngine(context.principal);
         return live?.managedTarget?.id === id &&
           live.managedTarget.revision === revision &&
@@ -2455,13 +2505,18 @@ export function createCookbookHost(options: CookbookHostOptions) {
     } catch {
       // Provider setup errors may contain credentials. Return the stable refusal.
     }
-    if (protectedModels.size) {
-      const binding = await nativeEngine(context.principal);
-      if (binding?.engine === 'codex' || binding?.engine === 'claude-code')
-        throw unavailableNativeSelection(
-          'Terminal assistants are unavailable in this app. Choose another AI in settings.',
-        );
+    const chosen = await nativeEngine(context.principal).catch(() => null);
+    if (builtIn && isBuiltIn(chosen?.managedTarget)) {
+      const { code, message } = await builtIn.unavailable();
+      throw new AssistantRouteError(503, code, message);
     }
+    if (
+      protectedModels.size &&
+      (chosen?.engine === 'codex' || chosen?.engine === 'claude-code')
+    )
+      throw unavailableNativeSelection(
+        'Terminal assistants are unavailable in this app. Choose another AI in settings.',
+      );
     throw unavailableNativeSelection();
   }
 
@@ -2532,7 +2587,9 @@ export function createCookbookHost(options: CookbookHostOptions) {
       throw new AssistantRouteError(
         409,
         'managed_workflow_unsupported',
-        'The on-device model supports text and Workbook Designer. Choose another AI to run a workflow.',
+        isBuiltIn(route.managed)
+          ? "This Mac's built-in AI can't make changes in the app for you. Choose another AI in Settings to do that."
+          : 'The on-device model supports text and Workbook Designer. Choose another AI to run a workflow.',
       );
     return {
       ...selection,
@@ -2971,6 +3028,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
     }),
     ...options.assistant,
     toolPresentation: 'generic',
+    publicTurnErrors: BUILT_IN_ERRORS,
     approvalRevision,
     presentApproval: async (record) => {
       const binding = record.continuation?.principal;
@@ -3576,7 +3634,9 @@ export function createCookbookHost(options: CookbookHostOptions) {
       p && host.onboarding
         ? await host.onboarding.load(event as RequestEvent)
         : null;
-    const connectStatus = p ? await connectAi.GET(event as RequestEvent) : null;
+    const connectStatus = p
+      ? await connectionStatus(event as RequestEvent, true)
+      : null;
     const connection = connectStatus?.ok ? await connectStatus.json() : null;
     const managed = connection?.managedModelActive === true;
     const allowedSlugs =
@@ -3656,6 +3716,9 @@ export function createCookbookHost(options: CookbookHostOptions) {
                 : []),
             ],
             configured: connected,
+            ...(connection?.builtInModelActive === false
+              ? { unavailable: 'built-in' as const }
+              : {}),
           }
         : undefined,
       dynamicDefinitions: tenantId
@@ -3850,33 +3913,49 @@ export function createCookbookHost(options: CookbookHostOptions) {
       };
     },
   });
+  const connectionStatus = async (
+    event: RequestEvent,
+    glance = false,
+  ): Promise<Response> => {
+    const response = await connectAiBase.GET(event);
+    if (!response.ok || !options.nativeRecipes || options.assistant?.ai)
+      return response;
+    try {
+      const principal = resolveAssistantPrincipalFromLocals(event.locals);
+      if (!principal) return response;
+      const binding = await nativeEngine(principal);
+      if (!binding?.managedTarget) return response;
+      const route = await nativeTextRoute(
+        { event, principal },
+        'best',
+        false,
+        glance,
+      );
+      const managedModelActive = !!route?.managed;
+      return json({
+        ...(await response.json()),
+        engine: null,
+        configured: managedModelActive,
+        managedModelActive,
+        ...(isBuiltIn(binding.managedTarget)
+          ? { builtInModelActive: managedModelActive }
+          : {}),
+      });
+    } catch {
+      return json({ code: 'connect_ai_unavailable' }, 503);
+    }
+  };
   const connectAi = {
     ...connectAiBase,
     // biome-ignore lint/style/useNamingConvention: SvelteKit HTTP method export.
-    async GET(event: RequestEvent): Promise<Response> {
-      const response = await connectAiBase.GET(event);
-      if (!response.ok || !options.nativeRecipes || options.assistant?.ai)
-        return response;
-      try {
-        const principal = resolveAssistantPrincipalFromLocals(event.locals);
-        if (!principal) return response;
-        const binding = await nativeEngine(principal);
-        if (!binding?.managedTarget) return response;
-        const route = await nativeTextRoute({ event, principal }, 'best');
-        const managedModelActive = !!route?.managed;
-        return json({
-          ...(await response.json()),
-          engine: null,
-          configured: managedModelActive,
-          managedModelActive,
-        });
-      } catch {
-        return json({ code: 'connect_ai_unavailable' }, 503);
-      }
-    },
+    GET: (event: RequestEvent) => connectionStatus(event),
   };
-  const managedLocalModel = mountManagedLocalModelRoutes<RequestEvent>({
-    control: managedControl,
+  /** The owner check, one-time offer and saved choice both on-device routes use. */
+  const onDeviceModelRoutes = (
+    control: () => DesktopManagedLocalModel | null,
+    kind: 'managed' | 'system',
+  ) => ({
+    control,
     async authorize(event: RequestEvent) {
       const principal = resolveAssistantPrincipalFromLocals(event.locals);
       const locals = event.locals as SmrtRuntimeLocals;
@@ -3905,9 +3984,9 @@ export function createCookbookHost(options: CookbookHostOptions) {
         },
         async select(id: string, revision: string) {
           const host = await ready();
-          const provider = await managedControl()?.selected(id, revision);
+          const provider = await control()?.selected(id, revision);
           if (
-            provider?.target.kind !== 'managed' ||
+            provider?.target.kind !== kind ||
             provider.target.id !== id ||
             !(await canManageModel(event, principal))
           )
@@ -3918,6 +3997,12 @@ export function createCookbookHost(options: CookbookHostOptions) {
       };
     },
   });
+  const managedLocalModel = mountManagedLocalModelRoutes<RequestEvent>(
+    onDeviceModelRoutes(managedControl, 'managed'),
+  );
+  const builtInModel = mountManagedLocalModelRoutes<RequestEvent>(
+    onDeviceModelRoutes(() => builtIn?.control ?? null, 'system'),
+  );
 
   // The owner's attention queue. The principal is the verified session, never
   // a request field; every source re-checks it as this tenant's owner.
@@ -4043,6 +4128,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
     assistant,
     connectAi,
     managedLocalModel,
+    builtInModel,
     pluginMode: pluginMode.handle,
     qa: qa.handle,
     qaAvailable: qa.available,

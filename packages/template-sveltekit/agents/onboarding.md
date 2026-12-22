@@ -55,6 +55,16 @@ tokens. It has no app tools, so tool-based workflows require another engine.
 If the verified pack becomes unavailable, the request fails without using
 another model or showing the app's tool affordances as usable.
 
+This Mac's built-in AI (Apple Foundation Models, `host/built-in-model.ts`) uses
+the same no-tools path, saved choice and one-time owner offer through its own
+`/api/connect-ai/built-in-model` route. No MCP tool, token or cross-origin
+caller can select it. Readiness is the desktop app's helper answering
+(`SMRT_DESKTOP_APPLE_BRIDGE`), never the macOS version: requests wait at most
+two seconds and page loads use the last known answer. It takes 8 KiB of input,
+system text and history included, and replies with up to 512 tokens. Longer
+input is refused in plain words and never cut. `BUILT_IN_ERRORS` lists the
+codes whose sentences chat shows as written and translates by exact text.
+
 An unconfigured host renders chat's `AiUnavailableNotice` with its existing
 `unconfigured` reason and a Connect AI link. It does not mount AssistantDock,
 its composer/polling, or the tool-derived greeting until an engine is connected.
@@ -105,6 +115,7 @@ mapping and transaction after composition completion. Other roles remain advisor
 | Transport security | Same-origin owner | Anonymous, other tenant/non-owner, foreign origin, malformed/oversized body | Session bound, no body identity | No mutation on refusal | Local SQLite only | Host / template test |
 | Accessible UI | Keyboard focus, labelled buttons, axe; phone wrapping | Retry remains on step | Browser owner | No SQL in component | jsdom / fake clients | Component / Svelte test |
 | Managed pack selection | License-reviewed install, cancel, retry, verified explicit use and private chat | Browser session is status-only; stale pack rejects; unavailable pack preserves the pin and refuses without fallback | Restored direct desktop owner, active tenant and live inference permission | Desktop model bank owns pack state; owner engine row changes atomically only after readiness | Local SQLite / shared Fetch mounts and fake private provider | `pnpm --filter @happyvertical/smrt-template-sveltekit exec vitest run __tests__/cookbookHost.part1.test.ts` |
+| Mac's built-in AI | Listed when the helper is ready; explicit use, private chat, switch back | Off, preparing, missing, crashed or hung helper; stale offer, wrong revision, over-long input; no fallback or network | Restored direct desktop owner; bearer, cross-origin and password sessions refused | Same owner engine row as a managed pack | Injected provider and fake helper; no Apple Intelligence needed | `smrt test __tests__/builtInModel.test.ts __tests__/cookbookHost.part1.test.ts` |
 | Working app | Yoga sections, named customer, stub assistant reads | No-engine inline prompt | Auto-claimed local owner | Product SQLite and generated REST | adapter-node / stub model | Product first-run smoke |
 
 ## Reuse check

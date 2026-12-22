@@ -27,7 +27,11 @@ import {
   getTestDatabase,
   snapshotObjectRegistryState,
 } from '@happyvertical/smrt-core/testing';
-import type { ManagedLocalInferenceAvailability } from '@happyvertical/smrt-desktop/local-inference';
+import type {
+  LocalInferenceReadiness,
+  LocalTextProvider,
+  ManagedLocalInferenceAvailability,
+} from '@happyvertical/smrt-desktop/local-inference';
 import { createAgentCliService } from '@happyvertical/smrt-inference/server';
 import { listJobHandlers, TaskRunner } from '@happyvertical/smrt-jobs';
 import { ProfileTypeCollection } from '@happyvertical/smrt-profiles';
@@ -1013,6 +1017,292 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     expect(await readCookbookEngineBinding(db, tenantId, owner.id)).toEqual({
       engine: 'chatgpt',
     });
+  });
+
+  it("uses this Mac's built-in AI only by the owner's choice, within its limits, and never replaces it", async () => {
+    const runtime = host.runtime;
+    await host.shutdown();
+    host.dispose();
+    let authMethod = 'local-bootstrap';
+    const local = await runtime.localRuntime();
+    vi.spyOn(runtime, 'localRuntime').mockResolvedValue({
+      ...local,
+      restoreSession: vi.fn(async () => ({
+        user: owner,
+        tenantId,
+        authMethod,
+        permissionCeiling: null,
+      })),
+    } as unknown as Awaited<ReturnType<typeof runtime.localRuntime>>);
+    const target = {
+      id: 'apple-foundation-models',
+      label: 'Apple Foundation Models',
+      kind: 'system' as const,
+    };
+    const ready: LocalInferenceReadiness = { state: 'ready' };
+    const gone = (
+      reason: LocalInferenceReadiness['reason'],
+    ): LocalInferenceReadiness => ({ state: 'unavailable', reason });
+    let readiness: () => Promise<LocalInferenceReadiness> = async () => ready;
+    const complete = vi.fn<LocalTextProvider['complete']>(async () => ({
+      text: 'Hello from this Mac',
+    }));
+    const network = vi.spyOn(globalThis, 'fetch').mockImplementation(() => {
+      throw new Error('Nothing may leave this computer');
+    });
+    host = createCookbookHost({
+      runtime,
+      cli,
+      app: { cookbook, catalog },
+      builtInModel: {
+        target,
+        status: async () => ({ target, readiness: await readiness() }),
+        complete,
+      },
+      nativeRecipes: { providers: [], installed: [] },
+    });
+    await host.init();
+    const state = await createCookbookHostState(db, catalog, cookbook);
+    await state.select(tenantId, owner.id, 'claude-code');
+    const binding = () => readCookbookEngineBinding(db, tenantId, owner.id);
+    const route = '/api/connect-ai/built-in-model';
+    const desktopEvent = (
+      path: string,
+      method = 'GET',
+      body?: unknown,
+      headers: Record<string, string> = {},
+    ): RequestEvent => {
+      const base = event(path, method, body);
+      for (const [name, value] of Object.entries(headers))
+        base.request.headers.set(name, value);
+      return {
+        ...base,
+        getClientAddress: () => '127.0.0.1',
+        cookies: {
+          get: () => 'verified-owner-session',
+        } as unknown as RequestEvent['cookies'],
+      };
+    };
+    const read = async () =>
+      (await request(desktopEvent(route), host.builtInModel.GET)).json();
+    const use = (offer: string, headers = {}, other = {}) =>
+      request(
+        desktopEvent(
+          route,
+          'POST',
+          {
+            action: 'use',
+            offer,
+            targetId: target.id,
+            revision: 'macos-system-1',
+            ...other,
+          },
+          headers,
+        ),
+        host.builtInModel.POST,
+      );
+    const connection = async () =>
+      (
+        await request(desktopEvent('/api/connect-ai'), host.connectAi.GET)
+      ).json();
+    const page = async () => {
+      let data: Awaited<ReturnType<typeof host.load>> | undefined;
+      await request(desktopEvent('/'), async (e) => {
+        data = await host.load(e as never);
+        return new Response();
+      });
+      return data?.assistantIntroduction;
+    };
+
+    // Each state comes from the helper; none but ready carries an offer.
+    for (const reason of [
+      'apple-intelligence-disabled',
+      'model-not-ready',
+      'unsupported-hardware',
+    ] as const) {
+      readiness = async () => gone(reason);
+      const off = await read();
+      expect(off.availability.readiness).toEqual(
+        gone(
+          reason === 'unsupported-hardware' ? 'runtime-unavailable' : reason,
+        ),
+      );
+      expect(off).not.toHaveProperty('offer');
+    }
+    readiness = async () => {
+      throw new Error('private crash');
+    };
+    expect(JSON.stringify(await read())).toContain('runtime-unavailable');
+    readiness = async () => ready;
+
+    // Looking changes nothing; only the owner's own desktop session may choose.
+    const { offer } = await read();
+    expect(await binding()).toEqual({ engine: 'claude-code' });
+    expect((await use(offer, { origin: 'http://evil.test' })).status).toBe(403);
+    expect(
+      (
+        await use(offer, {
+          authorization: 'Bearer owner-token-fixture-123456789',
+        })
+      ).status,
+    ).toBe(403);
+    authMethod = 'password';
+    expect(await read()).toMatchObject({ blockedReason: 'desktop-required' });
+    expect((await use(offer)).status).toBe(403);
+    authMethod = 'local-bootstrap';
+    expect((await use(offer, {}, { revision: 'macos-system-0' })).status).toBe(
+      409,
+    );
+    expect((await use(offer, {}, { targetId: 'other' })).status).toBe(409);
+    // The download route cannot select it either.
+    expect(
+      (
+        await request(
+          desktopEvent('/api/connect-ai/managed-local-model', 'POST', {
+            action: 'use',
+            offer,
+            targetId: target.id,
+            revision: 'macos-system-1',
+          }),
+          host.managedLocalModel.POST,
+        )
+      ).status,
+    ).toBe(409);
+    const { body: listed } = await mcp();
+    expect(JSON.stringify(listed)).not.toMatch(/built.?in.?model|apple/i);
+    expect(await binding()).toEqual({ engine: 'claude-code' });
+
+    const chosen = await use(offer);
+    expect(chosen.status).toBe(200);
+    expect(await chosen.json()).toMatchObject({ selected: true });
+    const pinned = {
+      engine: 'api',
+      managedTarget: { id: target.id, revision: 'macos-system-1' },
+    };
+    expect(await binding()).toEqual(pinned);
+    expect((await use(offer)).status).toBe(409);
+    expect(await connection()).toMatchObject({
+      engine: null,
+      configured: true,
+      managedModelActive: true,
+      builtInModelActive: true,
+    });
+
+    const send = async (id: string, content: string) => {
+      const reply = await request(
+        desktopEvent(`/api/assistant/threads/${id}/messages`, 'POST', {
+          content,
+          clientRequestId: randomUUID(),
+        }),
+        host.assistant.handle,
+      );
+      return { status: reply.status, text: await reply.text() };
+    };
+    const id = await thread();
+    expect((await send(id, 'What is VAT?')).text).toContain(
+      'Hello from this Mac',
+    );
+    expect(complete).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        prompt: 'What is VAT?',
+        system: expect.stringContaining('no app tools'),
+        maxOutputTokens: 512,
+      }),
+    );
+    const workflow = await request(
+      desktopEvent('/api/assistant/runs', 'POST', {
+        threadId: id,
+        content: 'Add a list',
+      }),
+      host.assistant.handle,
+    );
+    expect(workflow.status).toBe(409);
+    expect((await workflow.json()).message).toContain(
+      "can't make changes in the app",
+    );
+
+    // Too long is said, never cut: one long message, then a long history.
+    expect((await send(await thread(), 'x'.repeat(8_200))).text).toContain(
+      'That message is too long',
+    );
+    const long = await thread();
+    expect((await send(long, 'y'.repeat(4_500))).text).toContain('Hello from');
+    expect((await send(long, 'z'.repeat(4_500))).text).toContain(
+      'This conversation is now too long',
+    );
+    expect(complete).toHaveBeenCalledTimes(2);
+    for (const [code, words] of [
+      ['os-refusal', "can't answer that"],
+      ['timeout', "didn't finish its answer"],
+      ['runtime-unavailable', "isn't available right now"],
+    ]) {
+      complete.mockRejectedValueOnce(
+        Object.assign(new Error('private detail'), { code }),
+      );
+      const failed = await send(await thread(), 'Hello');
+      expect(failed.text).toContain(words);
+      expect(failed.text).not.toContain('private detail');
+    }
+
+    // Gone: the choice stays, the words are plain, and nothing else answers.
+    const calls = complete.mock.calls.length;
+    for (const [reason, words] of [
+      ['apple-intelligence-disabled', 'Turn on Apple Intelligence'],
+      ['model-not-ready', 'still getting its built-in AI ready'],
+      ['runtime-unavailable', "isn't available right now"],
+    ] as const) {
+      readiness = async () => gone(reason);
+      const refused = await send(await thread(), 'Hello');
+      expect(refused.status).toBe(503);
+      expect(JSON.parse(refused.text)).toEqual({
+        error: expect.stringContaining(words),
+        code: 'built_in_ai_unavailable',
+      });
+    }
+    expect(await connection()).toMatchObject({
+      configured: false,
+      builtInModelActive: false,
+    });
+    expect(await page()).toMatchObject({
+      configured: false,
+      unavailable: 'built-in',
+    });
+    expect(await binding()).toEqual(pinned);
+    expect(complete).toHaveBeenCalledTimes(calls);
+
+    // A helper that hangs holds up no page and no other request for long.
+    let answer: (value: LocalInferenceReadiness) => void = () => {};
+    const hung = new Promise<LocalInferenceReadiness>((resolve) => {
+      answer = resolve;
+    });
+    readiness = () => hung;
+    await page();
+    const settled = await Promise.race([
+      page().then(() => 'page'),
+      new Promise((resolve) => setTimeout(resolve, 1_500, 'late')),
+    ]);
+    expect(settled).toBe('page');
+    expect(await read()).not.toHaveProperty('offer');
+    readiness = async () => ready;
+    answer(ready);
+    await vi.waitFor(async () =>
+      expect(await page()).toMatchObject({ configured: true }),
+    );
+
+    // Switching back is the ordinary choice, and leaves nothing pinned.
+    const back = await request(
+      desktopEvent('/api/connect-ai', 'POST', {
+        action: 'select',
+        engine: 'claude-code',
+      }),
+      host.connectAi.POST,
+    );
+    expect(back.status).toBe(200);
+    expect(await binding()).toEqual({ engine: 'claude-code' });
+    expect(await read()).toMatchObject({ selected: false });
+    expect(await connection()).not.toHaveProperty('builtInModelActive');
+    expect(network).not.toHaveBeenCalled();
+    network.mockRestore();
   });
 
   it('loads the owner assistant settings, rejects stale saves and resets to all on', async () => {

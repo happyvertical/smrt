@@ -31,7 +31,7 @@ let { data }: PageProps = $props();
 const { t } = useI18n();
 // The same gating as onboarding: the managed local model route is always
 // mounted; detected local servers need the desktop host (workbook services).
-const client = createConnectAiClient({ endpoint: '/api/connect-ai', localServers: untrack(() => data.workbookAvailable), managedLocalModel: true });
+const client = createConnectAiClient({ endpoint: '/api/connect-ai', localServers: untrack(() => data.workbookAvailable), managedLocalModel: true, builtInModel: true });
 const ai = connectAiNavigation(() => page.url, goto);
 let busy = $state(false);
 let saveFailed = $state(false);
