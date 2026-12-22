@@ -102,6 +102,15 @@ export function createAssistantVoice(
     publish();
   }
 
+  /** A microphone must not stay on where nobody can see that it is. */
+  function pageChanged() {
+    if (document.visibilityState === 'hidden') stopDictation();
+  }
+  if (typeof document !== 'undefined' && typeof window !== 'undefined') {
+    document.addEventListener('visibilitychange', pageChanged);
+    window.addEventListener('pagehide', stopDictation);
+  }
+
   function cancel() {
     playback.stop();
     stopDictation();
@@ -208,6 +217,10 @@ export function createAssistantVoice(
     togglePlayback: playback.toggle,
     destroy() {
       disposed = true;
+      if (typeof document !== 'undefined' && typeof window !== 'undefined') {
+        document.removeEventListener('visibilitychange', pageChanged);
+        window.removeEventListener('pagehide', stopDictation);
+      }
       stopDictation();
       playback.destroy();
     },
