@@ -234,9 +234,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Attach files',
     },
     {
+      key: 'chat.assistant_composer.dictation_language',
+      locale: 'en',
+      template:
+        "Speaking isn't available in this language here. Please type instead.",
+    },
+    {
       key: 'chat.assistant_composer.message_label',
       locale: 'en',
       template: 'Message',
+    },
+    {
+      key: 'chat.assistant_composer.microphone_blocked',
+      locale: 'en',
+      template:
+        "The microphone is blocked. Allow it in your computer's privacy settings, or for this site in your browser settings, then try again.",
     },
     {
       key: 'chat.assistant_composer.remove_attachment',

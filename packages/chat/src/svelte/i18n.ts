@@ -78,7 +78,11 @@ export const M = defineMessages({
 
   // AssistantComposer (#2904)
   'chat.assistant_composer.attach_files': 'Attach files',
+  'chat.assistant_composer.dictation_language':
+    "Speaking isn't available in this language here. Please type instead.",
   'chat.assistant_composer.message_label': 'Message',
+  'chat.assistant_composer.microphone_blocked':
+    "The microphone is blocked. Allow it in your computer's privacy settings, or for this site in your browser settings, then try again.",
   'chat.assistant_composer.send': 'Send',
   'chat.assistant_composer.remove_attachment': 'Remove {name}',
   'chat.assistant_composer.send_error': 'Could not send: {message}',

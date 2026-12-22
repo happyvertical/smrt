@@ -302,9 +302,20 @@ export const spanishCatalog: ApplicationMessageCatalog = {
       template: 'Adjuntar archivos',
     },
     {
+      key: 'chat.assistant_composer.dictation_language',
+      locale: 'es',
+      template: 'Aquí no se puede dictar en este idioma. Escribe, por favor.',
+    },
+    {
       key: 'chat.assistant_composer.message_label',
       locale: 'es',
       template: 'Mensaje',
+    },
+    {
+      key: 'chat.assistant_composer.microphone_blocked',
+      locale: 'es',
+      template:
+        'El micrófono está bloqueado. Permite su uso en los ajustes de privacidad del equipo, o para este sitio en la configuración del navegador, y vuelve a intentarlo.',
     },
     {
       key: 'chat.assistant_composer.remove_attachment',

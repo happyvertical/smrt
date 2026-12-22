@@ -138,7 +138,6 @@ let {
   sendOnPauseMs = 1200,
   speaking = false,
 }: Props = $props();
-const canDictate = $derived(Boolean(dictationSource || transcribe));
 let stagedAttachments = $state<AssistantAttachmentRef[]>([]);
 let uploading = $state(false);
 let sending = $state(false);
@@ -211,6 +210,12 @@ const dictation = new Dictation({
     else content = content ? `${content} ${text}` : text;
   },
 });
+// A microphone that is on keeps its stop button, whatever the host now offers.
+const canDictate = $derived(
+  Boolean(dictationSource || transcribe) ||
+    dictation.active ||
+    dictation.state === 'transcribing',
+);
 // The recording fallback follows the prop (a host may set it later).
 $effect.pre(() => {
   dictation.setOptions({
@@ -348,14 +353,19 @@ async function handleDrop(event: DragEvent) {
 }
 
 /** `keepListening`: a hands-free send on pause keeps the microphone on so the
- * conversation can go on; pressing Send or Enter ends dictation. */
+ * conversation can go on; pressing Send or Enter ends dictation. While a
+ * message is being recorded it only ends the recording. */
 async function handleSend(keepListening = false) {
   if (disabled || sending) return;
   cancelAutoSend();
   // End dictation and wait for its last words before the draft is read.
   if (dictation.active && !keepListening) {
+    const { recording } = dictation;
     await dictation.stop();
     await dictation.whenSettled();
+    // A recording's words were never on screen: show them first. The next
+    // Send (or Enter) sends them.
+    if (recording) return;
   }
   const trimmed = content.trim();
   if (!trimmed || disabled || sending) return;
@@ -451,7 +461,14 @@ function removeAttachment(id: string) {
     </ul>
   {/if}
   {#if canDictate}
-    <DictationStatus {dictation} sending={autoSendCountdown || autoSendWaiting} />
+    <DictationStatus
+      {dictation}
+      sending={autoSendCountdown || autoSendWaiting}
+      messages={{
+        denied: t(M['chat.assistant_composer.microphone_blocked']),
+        language: t(M['chat.assistant_composer.dictation_language']),
+      }}
+    />
   {/if}
   <div class="smrt-assistant-composer__row" data-smrt-part="panel">
     {#if onupload}

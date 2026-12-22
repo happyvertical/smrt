@@ -107,7 +107,9 @@ pnpm add @happyvertical/smrt-ui
   Keep the speech service's key on the server: the route takes the raw audio
   body (`Content-Type` is the recording's type, `?language=&durationMs=`)
   and answers `{ text }`; 413, 503 and 401/403 become "too long", "not set
-  up" and "not allowed" messages.
+  up" and "not allowed" messages. A `transcribe` that throws
+  `DictationError('language')` says speech is not available in this language;
+  `DictationStatus` takes `messages` for your own words.
 - Hands-free dictation: `new Dictation({ mode: 'hands-free', handsFreeCapture:
   createHandsFreeCapture, … })` keeps the microphone on and writes each
   sentence down when the speaker pauses; one tap on the microphone ends it.

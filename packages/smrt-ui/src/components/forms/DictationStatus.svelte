@@ -23,11 +23,18 @@ export interface Props {
   dictation: Dictation;
   /** A message is about to be sent (hands-free send on pause): shows "Sending…". */
   sending?: boolean;
+  /** Your own words for a problem, instead of the general ones. */
+  messages?: Partial<Record<DictationErrorKind, string>>;
   /** Extra class names. */
   class?: string;
 }
 
-let { dictation, sending = false, class: className = '' }: Props = $props();
+let {
+  dictation,
+  sending = false,
+  messages = {},
+  class: className = '',
+}: Props = $props();
 
 const { t } = useI18n();
 const showLine = $derived(
@@ -44,6 +51,8 @@ const announceOnly = $derived(
 );
 
 function errorText(kind: DictationErrorKind | null): string {
+  const own = kind && messages[kind];
+  if (own) return own;
   switch (kind) {
     case 'unsupported':
       return t(M['ui.dictation.unsupported']);
@@ -60,6 +69,7 @@ function errorText(kind: DictationErrorKind | null): string {
     case 'not-transcribed':
       return t(M['ui.dictation.not_transcribed']);
     case 'unavailable':
+    case 'language':
       return t(M['ui.dictation.unavailable']);
     case 'model-missing':
       return t(M['ui.dictation.model_missing']);

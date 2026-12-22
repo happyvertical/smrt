@@ -89,6 +89,7 @@ export type DictationState =
  * - `forbidden`: this person may not use it here;
  * - `model-missing`: the on-device speech model is not downloaded (dictation
  *   never downloads it; the host asks first and loads it);
+ * - `language`: speech cannot be written down in this language here;
  * - `failed`: anything else.
  */
 export type DictationErrorKind =
@@ -101,6 +102,7 @@ export type DictationErrorKind =
   | 'not-transcribed'
   | 'unavailable'
   | 'model-missing'
+  | 'language'
   | 'forbidden'
   | 'failed';
 
@@ -114,6 +116,7 @@ const DICTATION_ERROR_KINDS = new Set<DictationErrorKind>([
   'not-transcribed',
   'unavailable',
   'model-missing',
+  'language',
   'forbidden',
   'failed',
 ]);
@@ -273,6 +276,7 @@ const TRANSCRIBE_ERROR_KINDS = new Set<DictationErrorKind>([
   'too-long',
   'not-transcribed',
   'unavailable',
+  'language',
   'forbidden',
   'no-speech',
 ]);

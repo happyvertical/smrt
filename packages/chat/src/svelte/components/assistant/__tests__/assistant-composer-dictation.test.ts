@@ -10,6 +10,7 @@ import type {
   DictationSpeechResult,
   DictationSpeechSource,
 } from '@happyvertical/smrt-ui/forms';
+import { DictationError } from '@happyvertical/smrt-ui/forms';
 import {
   fireEvent,
   render,
@@ -319,6 +320,92 @@ describe('AssistantComposer recording fallback', () => {
     await vi.waitFor(() =>
       expect((box as HTMLTextAreaElement).value).toBe('Show me the arena'),
     );
+  });
+
+  it('shows recorded words for review when Send is pressed while recording', async () => {
+    stubRecorder();
+    const onsend = vi.fn(async () => {});
+    render(AssistantComposer, {
+      props: {
+        onsend,
+        transcribe: async () => 'three jars',
+        value: 'Add',
+      },
+    });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Speak instead of typing' }),
+    );
+    await screen.findByText(/Listening/);
+    const box = screen.getByRole('textbox', { name: /message/i });
+    box.focus();
+    await userEvent.keyboard('{Enter}');
+    await vi.waitFor(() =>
+      expect((box as HTMLTextAreaElement).value).toBe('Add three jars'),
+    );
+    expect(onsend).not.toHaveBeenCalled();
+    await userEvent.keyboard('{Enter}');
+    expect(onsend).toHaveBeenCalledExactlyOnceWith('Add three jars', []);
+  });
+
+  it('keeps the stop button while recording, whatever the host offers by then', async () => {
+    const track = stubRecorder();
+    const props = {
+      onsend: vi.fn(),
+      transcribe: vi.fn(async () => 'x') as (() => Promise<string>) | null,
+    };
+    const { rerender } = render(AssistantComposer, { props });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Speak instead of typing' }),
+    );
+    await screen.findByText(/Listening/);
+    await rerender({ ...props, transcribe: null });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Stop listening' }),
+    );
+    expect(track.stop).toHaveBeenCalled();
+  });
+
+  it.each([
+    ['NotAllowedError', /microphone is blocked.*privacy settings/i],
+    ['NotFoundError', /Check that one is connected/],
+  ])('says what to do about %s', async (name, message) => {
+    stubRecorder();
+    vi.mocked(navigator.mediaDevices.getUserMedia).mockRejectedValue(
+      Object.assign(new Error('no'), { name }),
+    );
+    const transcribe = vi.fn();
+    render(AssistantComposer, { props: { onsend: vi.fn(), transcribe } });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Speak instead of typing' }),
+    );
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(transcribe).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['', /Didn't hear anything/],
+    ['language', /isn't available in this language/],
+    ['not-transcribed', /Couldn't write that down/],
+  ])('says so when the recording gives %o', async (kind, message) => {
+    stubRecorder();
+    render(AssistantComposer, {
+      props: {
+        onsend: vi.fn(),
+        transcribe: async () => {
+          if (kind) throw new DictationError(kind, 'raw detail');
+          return '';
+        },
+      },
+    });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Speak instead of typing' }),
+    );
+    await screen.findByText(/Listening/);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Stop listening' }),
+    );
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.queryByText(/raw detail/)).toBeNull();
   });
 });
 
