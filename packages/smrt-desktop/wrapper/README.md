@@ -678,8 +678,9 @@ cargo test --locked
   because that switch is process-global.
 - Node-dependent tests print `skipping: node is not on PATH` and pass when
   `node` is absent. No test starts containers or leaves loopback.
-- Windows builds and tests need MinGW and a `x86_64-pc-windows-gnu` Rust
-  toolchain; `build.rs` refuses anything else (see "Windows and MinGW" in the
+- Windows x64 builds and tests need MinGW and a `x86_64-pc-windows-gnu` Rust
+  toolchain; Windows ARM64 is cross-compiled with LLVM MinGW. `build.rs` refuses
+  anything else (see "Windows and MinGW" in the
   package README). `cargo test --locked --lib` exercises the native loader as
   well as the tests: the build script links the Common Controls v6 manifest,
   compiled by `windres`, into both the app and the test executables so the
@@ -720,6 +721,9 @@ cargo test --locked
   the cargo build, not an installer: signed installers are the release path.
   The Tricia Windows leg also builds an unsigned NSIS installer, installs it
   silently and launches the installed wrapper with MinGW off `PATH`.
+  `Build the Windows ARM64 installer (Linux)` cross-compiles the same installer
+  for `aarch64-pc-windows-gnullvm` and checks its CPU and DLL imports;
+  `Install and launch tricia app (windows arm64)` runs it on Windows ARM64.
 - The published tarball carries only what `smrt desktop build` needs: the crate
   sources, `Cargo.lock`, `scripts/launch-smoke.mjs`, `scripts/smoke-support.mjs`
   and `scripts/release-preflight.mjs` (`package.json` `files`; no `target/`, no

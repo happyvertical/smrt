@@ -2,11 +2,14 @@
  * The closed table of bundle targets (design section 2.1, v1).
  *
  * Supported: macOS arm64 and x64, Linux x64 and arm64 on glibc, Windows x64
- * built with MinGW. Not supported, by design: musl (Node publishes no official
- * musl build), `universal-apple-darwin` (Node ships no universal binary),
- * 32-bit anything, MSVC, and Windows on arm64 (Rust has no GCC-based target
- * for it; smrt#6423). The triple says how the wrapper is compiled: `node.exe`
- * and npm's prebuilt addons ship as their publishers built them.
+ * and arm64 built with MinGW (GCC on x64; LLVM on arm64, for which Rust has no
+ * GCC-based target: smrt#6423, smrt#6429). Not supported, by design: musl
+ * (Node publishes no official musl build), `universal-apple-darwin` (Node
+ * ships no universal binary), 32-bit anything, and MSVC. The triple says how
+ * the wrapper is compiled: `node.exe` and npm's prebuilt addons ship as their
+ * publishers built them. A product bundles for Windows arm64 only when every
+ * native dependency publishes win32-arm64 prebuilds; the native verifier
+ * reports one that does not.
  *
  * Everything here is pure data plus string builders. User strings never reach
  * a URL or path unvalidated: the version must be `MAJOR.MINOR.PATCH`, the
@@ -24,6 +27,7 @@ export const SUPPORTED_TARGET_TRIPLES = [
   'x86_64-unknown-linux-gnu',
   'aarch64-unknown-linux-gnu',
   'x86_64-pc-windows-gnu',
+  'aarch64-pc-windows-gnullvm',
 ] as const;
 
 export type TargetTriple = (typeof SUPPORTED_TARGET_TRIPLES)[number];
@@ -115,6 +119,15 @@ const TABLE: Readonly<Record<TargetTriple, TargetSpec>> = Object.freeze({
     nodeDist: { format: 'exe', platformDir: 'win-x64' },
     exeSuffix: '.exe',
     native: { format: 'pe', machine: 'x86_64' },
+  }),
+  'aarch64-pc-windows-gnullvm': row({
+    triple: 'aarch64-pc-windows-gnullvm',
+    nodePlatform: 'win32',
+    nodeArch: 'arm64',
+    pnpm: { os: 'win32', cpu: 'arm64' },
+    nodeDist: { format: 'exe', platformDir: 'win-arm64' },
+    exeSuffix: '.exe',
+    native: { format: 'pe', machine: 'arm64' },
   }),
 });
 

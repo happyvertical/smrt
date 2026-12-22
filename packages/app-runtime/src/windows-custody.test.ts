@@ -1073,6 +1073,14 @@ describe('inspector invocation (WT9: no injection through the path)', () => {
       expect(uses).not.toBeNull();
       for (const use of uses ?? []) expect(use).toContain('-LiteralPath');
     }
+    // no module search: the modules come from PowerShell's own directory
+    expect(POWERSHELL_INSPECTOR_SCRIPT).toContain(
+      "$PSModuleAutoLoadingPreference = 'None'",
+    );
+    expect(POWERSHELL_INSPECTOR_SCRIPT.match(/Import-Module/g)).toHaveLength(1);
+    expect(POWERSHELL_INSPECTOR_SCRIPT).toContain(
+      "Import-Module -Name ($PSHOME + '\\Modules\\' + $m + '\\' + $m + '.psd1')",
+    );
   });
 });
 

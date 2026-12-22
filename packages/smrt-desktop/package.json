@@ -16,6 +16,7 @@
     "wrapper/Cargo.toml",
     "wrapper/Cargo.lock",
     "wrapper/build.rs",
+    "wrapper/.cargo/config.toml",
     "wrapper/tauri.conf.json",
     "wrapper/capabilities",
     "wrapper/frontend",

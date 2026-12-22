@@ -26,6 +26,7 @@ const MAC_X64 = target('x86_64-apple-darwin');
 const LIN_X64 = target('x86_64-unknown-linux-gnu');
 const LIN_ARM = target('aarch64-unknown-linux-gnu');
 const WIN_X64 = target('x86_64-pc-windows-gnu');
+const WIN_ARM = target('aarch64-pc-windows-gnullvm');
 
 const GLIBC = ['libc.so.6', 'libgcc_s.so.1'];
 
@@ -458,16 +459,25 @@ describe('ELF', () => {
 });
 
 describe('PE', () => {
-  it('accepts PE32+ x64 DLLs and executables', async () => {
+  it('accepts PE32+ x64 and arm64 DLLs and executables', async () => {
     expect((await verifyNativeFile(pe({ dll: true }), WIN_X64)).ok).toBe(true);
     expect(
       (await verifyNativeFile(pe(), WIN_X64, { expectKind: 'executable' })).ok,
+    ).toBe(true);
+    expect(
+      (await verifyNativeFile(pe({ machine: 'arm64', dll: true }), WIN_ARM)).ok,
     ).toBe(true);
   });
 
   it('rejects the wrong machine, including i386 and ARM64EC', async () => {
     for (const machine of ['arm64', 'i386', 'arm64ec', 0x1c0] as const) {
       expect(await verifyNativeFile(pe({ machine }), WIN_X64)).toMatchObject({
+        ok: false,
+        reason: 'wrong_machine',
+      });
+    }
+    for (const machine of ['arm64ec', 'x64'] as const) {
+      expect(await verifyNativeFile(pe({ machine }), WIN_ARM)).toMatchObject({
         ok: false,
         reason: 'wrong_machine',
       });

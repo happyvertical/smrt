@@ -14,7 +14,7 @@ import {
   serializeSidecarManifest,
 } from '../sidecar-manifest.js';
 import { BUNDLE_STAGES, BundleError } from './errors.js';
-import { elf, machoThin } from './native/testing/native-fixtures.js';
+import { elf, machoThin, pe } from './native/testing/native-fixtures.js';
 import { nodeTreeFs, type TreeFs } from './paths.js';
 import {
   assertVerifiedNodePin,
@@ -460,6 +460,39 @@ describe('runBundle layout', () => {
       {
         path: 'resources/app/node_modules/a/addon.node',
         reason: 'wrong_format',
+      },
+    ]);
+    assertNothingLeft(item);
+  });
+
+  it('names the x64 addon of an app that has no Windows ARM64 prebuild', async () => {
+    const item = fixture({
+      packages: [
+        {
+          name: 'a',
+          files: {
+            'index.js': 'export {};\n',
+            'addon.node': pe({ machine: 'x64', dll: true }),
+          },
+        },
+        { name: 'googleapis', files: { 'index.js': '' } },
+      ],
+    });
+    const error = await failure(
+      runBundle(
+        await item.plan({ target: 'aarch64-pc-windows-gnullvm' }),
+        item.seams({ arch: 'arm64' }),
+      ),
+    );
+    expect(error.stage).toBe('natives');
+    expect(error.exitCode).toBe(5);
+    expect(error.message).toBe(
+      'Bundle contains native files that do not match the target',
+    );
+    expect(error.failures).toEqual([
+      {
+        path: 'resources/app/node_modules/a/addon.node',
+        reason: 'wrong_machine',
       },
     ]);
     assertNothingLeft(item);
