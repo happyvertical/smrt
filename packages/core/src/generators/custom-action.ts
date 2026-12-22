@@ -7,6 +7,7 @@
  * route, but it cannot change a method's receiver.
  */
 
+import { redactSecretValuesByName } from '@happyvertical/smrt-config';
 import type { ApiHttpMethod, ToolEffect } from '../registry/types.js';
 import type {
   MethodDefinition,
@@ -763,12 +764,13 @@ function redactValue(value: unknown, seen = new WeakSet<object>()): unknown {
 }
 
 function redactText(value: string): string {
-  return value
-    .replace(/\bBearer\s+[^\s,;]+/giu, 'Bearer [REDACTED]')
-    .replace(
-      /\b(token|secret|password|api[_-]?key)=([^\s&]+)/giu,
-      '$1=[REDACTED]',
-    );
+  // Limit: `password=a, b` still shows `b`.
+  return redactSecretValuesByName(
+    value.replace(/\bBearer\s+[^\s,;]+/giu, 'Bearer [REDACTED]'),
+    '[REDACTED]',
+    /(?:authorization|token|secret|password|cookie|credential|api[-_]?key)/iu,
+    [/(\b(?:token|secret|password|api[_-]?key)=)[^\s&]+/giu],
+  );
 }
 
 function isSensitiveKey(key: string): boolean {

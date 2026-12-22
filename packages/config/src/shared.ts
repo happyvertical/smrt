@@ -66,6 +66,11 @@ export {
   sanitizeConfig,
 } from './export.js';
 export { clearRuntimeConfig, getRuntimeConfig, mergeConfigs } from './merge.js';
+export {
+  redactSecretPairs,
+  redactSecretValuesByName,
+  redactUrlPassword,
+} from './redact-text.js';
 export type {
   ApplicationRuntimeConfig,
   ApplicationRuntimeProfile,
