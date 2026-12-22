@@ -1,7 +1,7 @@
 /**
  * Linear-time scanners for untrusted markup and Markdown.
  *
- * Bodies and feeds are attacker-sized, so these walk forward instead of using
+ * Bodies and feeds have no size bound, so these walk forward instead of using
  * patterns that rescan the same text from every start position. Internal to
  * this package and browser-safe (no imports).
  */
