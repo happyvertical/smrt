@@ -1,5 +1,7 @@
+import AVFoundation
 import Foundation
 import FoundationModels
+import Speech
 
 private let maximumRequestBytes = 52 * 1024
 private let maximumPromptBytes = 8 * 1024
@@ -77,10 +79,166 @@ private func handle(_ request: Request) async -> Reply {
     }
 }
 
+// Speech: the same helper started with the one argument `speech`. Standard input
+// is one JSON line, then for `speech-transcribe` the recording as raw 16 kHz mono
+// 16-bit PCM. The recording stays in memory. SpeechAnalyzer's transcriber only
+// runs on this Mac; SFSpeechRecognizer, which may use Apple's servers, is never
+// used here, and nothing here opens the microphone. The operations have their own
+// names, so a helper from before speech refuses them.
+
+private let speechSampleRate = 16_000.0
+/// Two minutes, the longest recording the composer makes, and a little over.
+private let maximumSpeechBytes = 125 * 16_000 * 2
+private let maximumSpeechHeaderBytes = 1024
+private let speechFramesPerBuffer = 8_000
+
+private struct SpeechRequest: Decodable {
+    let operation: String
+    let language: String
+}
+
+private func readSpeechRequest() throws -> (SpeechRequest, Data) {
+    let input = FileHandle.standardInput
+    let limit = maximumSpeechHeaderBytes + maximumSpeechBytes
+    var bytes = Data()
+    while let part = try input.read(upToCount: limit + 1 - bytes.count), !part.isEmpty {
+        bytes.append(part)
+        guard bytes.count <= limit else { throw CocoaError(.fileReadTooLarge) }
+    }
+    guard let end = bytes.prefix(maximumSpeechHeaderBytes).firstIndex(of: 0x0A) else {
+        throw CocoaError(.fileReadCorruptFile)
+    }
+    let request = try JSONDecoder().decode(SpeechRequest.self, from: bytes[..<end])
+    return (request, Data(bytes[bytes.index(after: end)...]))
+}
+
+/// The locale to listen in, and whether macOS already has its files. A regional
+/// variant that is already here is used before asking for another download.
+@available(macOS 26, *)
+private func speechLocale(_ language: String) async -> (locale: Locale, installed: Bool)? {
+    let wanted = Locale(identifier: language)
+    let supported = await SpeechTranscriber.supportedLocale(equivalentTo: wanted)
+    // Not `AssetInventory.status`: it only says "installed" once this helper has
+    // itself reserved the language, even when macOS already has the files.
+    let installed = await SpeechTranscriber.installedLocales
+    if let supported, installed.contains(where: {
+        $0.identifier(.bcp47) == supported.identifier(.bcp47)
+    }) {
+        return (supported, true)
+    }
+    let code = wanted.language.languageCode
+    if let near = installed.filter({ $0.language.languageCode == code })
+        .min(by: { $0.identifier(.bcp47) < $1.identifier(.bcp47) }) {
+        return (near, true)
+    }
+    guard let supported, supported.language.languageCode == code else { return nil }
+    return (supported, false)
+}
+
+@available(macOS 26, *)
+private func transcribe(_ audio: Data, in locale: Locale) async throws -> Reply {
+    let transcriber = SpeechTranscriber(locale: locale, preset: .transcription)
+    let formats = await transcriber.availableCompatibleAudioFormats
+    guard let format = formats.first(where: {
+        $0.sampleRate == speechSampleRate && $0.channelCount == 1
+            && $0.commonFormat == .pcmFormatInt16
+    }) else { return Reply(code: "runtime-unavailable") }
+
+    let samples = audio.withUnsafeBytes { bytes in
+        (0..<audio.count / 2).map {
+            Int16(littleEndian: bytes.loadUnaligned(fromByteOffset: $0 * 2, as: Int16.self))
+        }
+    }
+    let (sequence, input) = AsyncStream.makeStream(of: AnalyzerInput.self)
+    for start in stride(from: 0, to: samples.count, by: speechFramesPerBuffer) {
+        let part = samples[start..<min(start + speechFramesPerBuffer, samples.count)]
+        guard let buffer = AVAudioPCMBuffer(
+            pcmFormat: format, frameCapacity: AVAudioFrameCount(part.count)),
+            let channel = buffer.int16ChannelData?[0]
+        else { return Reply(code: "runtime-unavailable") }
+        buffer.frameLength = AVAudioFrameCount(part.count)
+        for (offset, sample) in part.enumerated() { channel[offset] = sample }
+        input.yield(AnalyzerInput(buffer: buffer))
+    }
+    input.finish()
+
+    let analyzer = SpeechAnalyzer(modules: [transcriber])
+    async let heard: String = {
+        var text = ""
+        for try await result in transcriber.results where result.isFinal {
+            text += String(result.text.characters)
+        }
+        return text
+    }()
+    if let end = try await analyzer.analyzeSequence(sequence) {
+        try await analyzer.finalizeAndFinish(through: end)
+    } else {
+        await analyzer.cancelAndFinishNow()
+    }
+    let text = try await heard.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard text.utf8.count <= maximumOutputBytes else { return Reply(code: "runtime-unavailable") }
+    return text.isEmpty ? Reply(code: "no-speech") : Reply(code: "completed", text: text)
+}
+
+@available(macOS 26, *)
+private func handleSpeech(_ request: SpeechRequest, _ audio: Data) async -> Reply {
+    guard SpeechTranscriber.isAvailable else { return Reply(code: "unsupported-hardware") }
+    guard let (locale, installed) = await speechLocale(request.language) else {
+        return Reply(code: "unsupported-language")
+    }
+    do {
+        switch request.operation {
+        case "speech-status":
+            if installed { return Reply(code: "ready") }
+            let module = SpeechTranscriber(locale: locale, preset: .transcription)
+            switch await AssetInventory.status(forModules: [module]) {
+            case .downloading: return Reply(code: "downloading")
+            case .supported, .installed: return Reply(code: "language-not-installed")
+            default: return Reply(code: "unsupported-language")
+            }
+        case "speech-install":
+            // Only after the person asked: this makes macOS download from Apple.
+            if installed { return Reply(code: "ready") }
+            let module = SpeechTranscriber(locale: locale, preset: .transcription)
+            try await AssetInventory.assetInstallationRequest(supporting: [module])?
+                .downloadAndInstall()
+            let ready = await speechLocale(request.language)?.installed == true
+            return Reply(code: ready ? "ready" : "language-not-installed")
+        case "speech-transcribe":
+            guard !audio.isEmpty, audio.count.isMultiple(of: 2) else {
+                return Reply(code: "invalid-request")
+            }
+            // Never start listening in a language macOS would first have to fetch.
+            guard installed else { return Reply(code: "language-not-installed") }
+            return try await transcribe(audio, in: locale)
+        default:
+            return Reply(code: "invalid-request")
+        }
+    } catch {
+        return Reply(code: "runtime-unavailable")
+    }
+}
+
+@available(macOS 26, *)
+private func speechReply() async -> Reply {
+    guard let (request, audio) = try? readSpeechRequest() else {
+        return Reply(code: "invalid-request")
+    }
+    return await handleSpeech(request, audio)
+}
+
 @main
 private enum AppleFoundationModelsBridge {
     static func main() async throws {
         let reply: Reply
+        if CommandLine.arguments.dropFirst().first == "speech" {
+            if #available(macOS 26, *) {
+                reply = await speechReply()
+            } else {
+                reply = Reply(code: "unsupported-os")
+            }
+            return try FileHandle.standardOutput.write(contentsOf: JSONEncoder().encode(reply))
+        }
         if #available(macOS 26, *) {
             if let request = try? readRequest() {
                 reply = await handle(request)

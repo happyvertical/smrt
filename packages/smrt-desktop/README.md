@@ -919,6 +919,15 @@ Apple silicon, and an enabled and ready Apple Intelligence installation.
 macOS manages the model download and readiness. The provider reports setup,
 model availability, and Apple refusal separately and stays on device.
 
+The same helper writes down speech when started with the argument `speech`. It
+reads one JSON line (`operation`: `speech-status`, `speech-install` or
+`speech-transcribe`, and `language`), then 16 kHz mono 16-bit PCM, and answers
+with one JSON object. It uses only macOS 26's on-device `SpeechTranscriber`,
+never `SFSpeechRecognizer`, which may use Apple's servers. It opens no
+microphone, writes no file, and downloads language files only for
+`speech-install`. Apple Intelligence is not needed. A helper built before this
+answers `invalid-request`. The cookbook host's `/api/dictation` is its caller.
+
 ## Building an installer
 
 An app outside this repository builds its own installer from published
