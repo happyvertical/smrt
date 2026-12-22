@@ -137,6 +137,26 @@ describe('AssistantComposer dictation', () => {
     expect(speech.source.stop).toHaveBeenCalled();
   });
 
+  it('keeps selected text and puts heard words after it', async () => {
+    const speech = mockSpeech();
+    render(AssistantComposer, {
+      props: {
+        onsend: vi.fn(),
+        dictation: () => speech.source,
+        value: 'Find the arena',
+      },
+    });
+    const field = screen.getByLabelText('Message') as HTMLTextAreaElement;
+    field.focus();
+    field.setSelectionRange(0, field.value.length);
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Speak instead of typing' }),
+    );
+    await screen.findByRole('button', { name: 'Stop listening' });
+    speech.say('and its car park');
+    expect(field).toHaveValue('Find the arena and its car park');
+  });
+
   it('retires an interrupted source through the host provider and retries on a fresh one after no-speech', async () => {
     const makeSource = () => {
       const errors = new Set<(error: Error) => void>();

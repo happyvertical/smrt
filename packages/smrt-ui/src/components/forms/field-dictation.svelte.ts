@@ -1,7 +1,7 @@
 /**
  * Shared dictation integration for `<Input>` and `<Textarea>`.
  *
- * Composes `Dictation`, `longPress`, `insertTextAtCursor`,
+ * Composes `Dictation`, `longPress`, `insertDictatedText`,
  * `createBrowserSpeechSource`, and `createHttpTranscriber` into a reusable,
  * SSR-safe controller that both text field primitives mount only when the
  * consumer opts in via the `dictation` prop.
@@ -19,7 +19,7 @@ import {
   type DictationTranscribe,
   type HttpTranscriberOptions,
 } from './dictation-transcribe.js';
-import { insertTextAtCursor } from './insert-text.js';
+import { insertDictatedText } from './insert-text.js';
 import {
   LONG_PRESS_DEFAULT_DELAY_MS,
   LONG_PRESS_DEFAULT_MOVE_TOLERANCE_PX,
@@ -161,7 +161,7 @@ function normalizeOptions(
 
 /**
  * Creates a Svelte 5 runes controller that wires `Dictation`, `longPress`,
- * `insertTextAtCursor`, Escape handling, and lifecycle cleanup for `<Input>`
+ * `insertDictatedText`, Escape handling, and lifecycle cleanup for `<Input>`
  * and `<Textarea>`.
  */
 export function createFieldDictation(
@@ -278,7 +278,7 @@ export function createFieldDictation(
           return;
         inserting = true;
         try {
-          insertTextAtCursor(
+          insertDictatedText(
             element,
             text,
             selection?.value === element.value ? selection : null,

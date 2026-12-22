@@ -170,7 +170,7 @@ export {
 } from './hands-free-capture.js';
 export { default as Input } from './Input.svelte';
 export { default as InputGroup } from './InputGroup.svelte';
-export { insertTextAtCursor } from './insert-text.js';
+export { insertDictatedText, insertTextAtCursor } from './insert-text.js';
 export { default as Listbox } from './Listbox.svelte';
 export {
   createLongPress,

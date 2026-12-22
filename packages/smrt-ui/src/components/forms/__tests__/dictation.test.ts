@@ -12,7 +12,7 @@ import {
   type DictationSpeechSource,
   dictationErrorCode,
 } from '../dictation.svelte.js';
-import { insertTextAtCursor } from '../insert-text.js';
+import { insertDictatedText, insertTextAtCursor } from '../insert-text.js';
 import { createLongPress } from '../long-press.js';
 
 function fakeSource(options: { startError?: Error; emitStart?: boolean } = {}) {
@@ -613,6 +613,41 @@ describe('insertTextAtCursor', () => {
     field.setSelectionRange(0, 0);
     insertTextAtCursor(field, 'square');
     expect(field.value).toBe('Crop it square');
+  });
+});
+
+describe('insertDictatedText', () => {
+  const select = (value: string, start: number, end: number) => {
+    const field = document.createElement('textarea');
+    document.body.append(field);
+    field.value = value;
+    field.focus();
+    field.setSelectionRange(start, end);
+    return field;
+  };
+
+  it('puts the words after the selection and keeps what was typed', () => {
+    const field = select('Make it brighter today', 8, 16);
+    insertDictatedText(field, 'and warmer');
+    expect(field.value).toBe('Make it brighter and warmer today');
+    expect(field.selectionStart).toBe('Make it brighter and warmer'.length);
+    expect(field.selectionEnd).toBe(field.selectionStart);
+    field.remove();
+  });
+
+  it('keeps a selection saved before the field lost the cursor', () => {
+    const field = select('one two', 0, 0);
+    field.blur();
+    insertDictatedText(field, 'and a half', { start: 0, end: 3 });
+    expect(field.value).toBe('one and a half two');
+    field.remove();
+  });
+
+  it('leaves plain insertion replacing the selection', () => {
+    const field = select('Make it brighter today', 8, 16);
+    insertTextAtCursor(field, 'darker');
+    expect(field.value).toBe('Make it darker today');
+    field.remove();
   });
 });
 

@@ -19,7 +19,7 @@ import {
   type DictationTranscribe,
   type HandsFreeCaptureFactory,
   type HandsFreeVadOptions,
-  insertTextAtCursor,
+  insertDictatedText,
   longPress,
   primeReadyBeep,
   Textarea,
@@ -69,7 +69,7 @@ export interface Props {
    * microphone button, and pressing and holding the message box starts
    * listening too (it keeps listening after the finger comes up; tap the
    * microphone, send, or press Escape to stop). Heard words go in at the
-   * cursor. Without one there is no microphone.
+   * cursor, after any selected text. Without one there is no microphone.
    */
   dictation?: DictationSourceProvider | null;
   /** Called when the person starts dictating, before the microphone opens, so
@@ -209,7 +209,7 @@ const dictation = new Dictation({
     // A new sentence (re)arms the send-on-pause countdown.
     sendDictated = true;
     const field = messageField();
-    if (field) insertTextAtCursor(field, text);
+    if (field) insertDictatedText(field, text);
     else content = content ? `${content} ${text}` : text;
   },
 });

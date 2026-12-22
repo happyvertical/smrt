@@ -12,7 +12,7 @@
  * States: `idle` → `starting` → `listening` → `stopping` → `idle`, and
  * `error` (with `errorKind`) from any of them. A "ready" beep plays when the
  * microphone is actually listening. Final phrases go to `onText` (put them
- * in the field with `insertTextAtCursor`); the phrase in progress is
+ * in the field with `insertDictatedText`); the phrase in progress is
  * `interim`.
  *
  * How listening stops: tap the microphone again (`toggle`/`stop`), send the
