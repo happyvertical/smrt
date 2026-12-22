@@ -1,5 +1,19 @@
 # @happyvertical/smrt-video
 
+## 0.79.9
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.79.9
+  - @happyvertical/smrt-assets@0.79.9
+  - @happyvertical/smrt-content@0.79.9
+  - @happyvertical/smrt-profiles@0.79.9
+  - @happyvertical/smrt-tenancy@0.79.9
+  - @happyvertical/smrt-voice@0.79.9
+  - @happyvertical/smrt-config@0.79.9
+  - @happyvertical/smrt-ui@0.79.9
+
 ## 0.79.8
 
 ### Patch Changes

@@ -1,5 +1,25 @@
 # @happyvertical/smrt-core
 
+## 0.79.9
+
+### Patch Changes
+
+- ### Features
+  
+  - release configured Nomad workers and ACP (#6414) (harness)
+  - add confined CLI workers and orchestration core (#6386) (harness)
+  - qualify consumer builds, updates and local runtime packs (#6400) (smrt-desktop)
+  - scope mail policy to request executors (#5798) (messages)
+  
+  ### Other Changes
+  
+  - chore: sync embedded v2.0.0 AGENTS.md kernel block (#6409) (policy)
+  - chore: regenerate generated pages (#5756) (knowledge)
+  - chore: refresh SDK capability catalog to 0.124.3 (#6346)
+- @happyvertical/smrt-config@0.79.9
+  - @happyvertical/smrt-scanner@0.79.9
+  - @happyvertical/smrt-types@0.79.9
+
 ## 0.79.8
 
 ### Patch Changes
