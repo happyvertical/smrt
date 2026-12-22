@@ -245,6 +245,31 @@ describe('AssistantComposer dictation', () => {
     );
   });
 
+  it('sends nothing when it is taken away in the middle of a send', async () => {
+    const { source } = mockSpeech();
+    const onsend = vi.fn(async () => {});
+    const stopped: Array<() => void> = [];
+    const { unmount } = render(AssistantComposer, {
+      props: {
+        onsend,
+        value: 'Find',
+        dictation: () => ({
+          ...source,
+          stop: () => new Promise<void>((resolve) => stopped.push(resolve)),
+        }),
+      },
+    });
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Speak instead of typing' }),
+    );
+    await screen.findByRole('button', { name: 'Stop listening' });
+    await userEvent.click(screen.getByRole('button', { name: 'Send' }));
+    unmount();
+    for (const done of stopped) done();
+    await new Promise((resolve) => setTimeout(resolve));
+    expect(onsend).not.toHaveBeenCalled();
+  });
+
   it('retires an interrupted source through the host provider and retries on a fresh one after no-speech', async () => {
     const makeSource = () => {
       const errors = new Set<(error: Error) => void>();

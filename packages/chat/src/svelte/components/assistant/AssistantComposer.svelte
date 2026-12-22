@@ -259,7 +259,10 @@ $effect.pre(() => {
   });
 });
 
-onDestroy(() => dictation.dispose());
+onDestroy(() => {
+  cancellations++;
+  dictation.dispose();
+});
 
 // Heard, but not in the box yet: sending now would leave the words behind.
 const awaitingWords = $derived(
