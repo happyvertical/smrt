@@ -251,3 +251,35 @@ export function replaceMarkdownLinks(
   }
   return out + source.slice(copied);
 }
+
+/**
+ * Where the `<<<SMRT_` / `<<<END_SMRT_` opener ending at the last character
+ * starts, or -1.
+ */
+function markerStart(chars: string[]): number {
+  if (!/^smrt_$/i.test(chars.slice(-5).join(''))) return -1;
+  let at = chars.length - 5;
+  if (/^end_$/i.test(chars.slice(at - 4, at).join(''))) at -= 4;
+  while (at > 0 && /\s/.test(chars[at - 1])) at--;
+  return chars.slice(at - 3, at).join('') === '<<<' ? at - 3 : -1;
+}
+
+/**
+ * Remove every `<<<…SMRT_…>>>` marker in one pass, including markers that only
+ * form once an inner one is gone, so the result contains none.
+ */
+export function removeDelimiterMarkers(value: string): string {
+  const out: string[] = [];
+  // The earliest unclosed opener; its marker runs to the next `>>>`.
+  let open = -1;
+  for (const char of value) {
+    out.push(char);
+    if (open === -1) {
+      if (char === '_') open = markerStart(out);
+    } else if (char === '>' && out.at(-2) === '>' && out.at(-3) === '>') {
+      out.length = open;
+      open = -1;
+    }
+  }
+  return out.join('');
+}
