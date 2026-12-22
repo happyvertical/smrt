@@ -114,6 +114,9 @@ Consumer guide: [docs/content/inference-settings.md](../../../docs/content/infer
   existing `transcriptHref` callback. Built-in hosts expose matching HTTP/MCP
   reads and an audited, same-tenant transcript destination.
 
+A saved `baseUrl` is at most 2048 characters (preferences, stored bindings and
+alias or tier candidates).
+
 The recorded history component registers its complete interface messages in
 `src/svelte/history.messages.ts` and reads the host i18n snapshot. Its English
 defaults are included in the pure `./i18n/catalog` inventory; regenerate with

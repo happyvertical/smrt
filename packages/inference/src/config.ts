@@ -15,6 +15,7 @@ import {
   isInferencePresetId,
   isInferenceTierRequest,
 } from '@happyvertical/smrt-core';
+import { MAX_BASE_URL_LENGTH } from './base-url.js';
 import { InferenceConfigError } from './errors.js';
 import { isPromptRegistered, lookupFusion } from './fusion-store.js';
 import { withInferencePresentation } from './i18n/presentation.js';
@@ -118,6 +119,18 @@ function checkCandidate(
       );
     }
     return;
+  }
+  if ((text(candidate.baseUrl)?.length ?? 0) > MAX_BASE_URL_LENGTH) {
+    issues.push(
+      withInferencePresentation(
+        {
+          path,
+          code: 'candidate-invalid',
+          message: `${path}.baseUrl is longer than ${MAX_BASE_URL_LENGTH} characters`,
+        },
+        'message',
+      ),
+    );
   }
   const preset = text(candidate.preset);
   if (candidate.preset !== undefined) {
