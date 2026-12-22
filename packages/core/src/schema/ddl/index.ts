@@ -15,6 +15,7 @@ export * from './types.js';
 import type { SchemaDefinition } from '../types.js';
 import { DuckDBStrategy } from './duckdb-strategy.js';
 import { JsonDuckDBStrategy } from './json-duckdb-strategy.js';
+import { renderNewTableWithNullEqualIndexes } from './null-equal-index.js';
 import { PostgresStrategy } from './postgres-strategy.js';
 import { SQLiteStrategy } from './sqlite-strategy.js';
 import type {
@@ -60,16 +61,44 @@ export function getAllStrategies(): DDLStrategy[] {
  *
  * @param schema - The schema definition
  * @param engine - The target database engine
+ * @param options.newTable - Set only for a structured table found absent by the schema differ.
  * @returns Engine-specific DDL (createTable, indexes, triggers)
  */
 export function generateDDLForEngine(
   schema: SchemaDefinition,
   engine: DatabaseEngine,
+  options: { newTable?: boolean } = {},
 ): EngineSpecificDDL {
   const strategy = getDDLStrategy(engine);
-
+  const createTable = strategy.generateCreateTable(schema);
+  const identityIndexes = (schema.indexes ?? []).filter(
+    (index) => index.nullsNotDistinct,
+  );
+  if (
+    options.newTable &&
+    engine === 'postgres' &&
+    Object.keys(schema.columns).length > 0 &&
+    identityIndexes.length > 0 &&
+    identityIndexes.every((index) => !index.where?.trim())
+  ) {
+    const combined = renderNewTableWithNullEqualIndexes(
+      schema.tableName,
+      createTable,
+      identityIndexes,
+    );
+    if (combined) {
+      return {
+        createTable: combined,
+        indexes: strategy.generateIndexes({
+          ...schema,
+          indexes: schema.indexes.filter((index) => !index.nullsNotDistinct),
+        }),
+        triggers: strategy.generateTriggers(schema),
+      };
+    }
+  }
   return {
-    createTable: strategy.generateCreateTable(schema),
+    createTable,
     indexes: strategy.generateIndexes(schema),
     triggers: strategy.generateTriggers(schema),
   };

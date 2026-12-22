@@ -28,6 +28,13 @@ restoration at mobile and desktop widths.
 - `ShellState` / `createShellState`
 - `ShellSettingsPanel`, `HotkeyInput`, `ShortcutsOverlay`
 - `ShellCorner`, `ShellDockTool`, `TenantNav`, `WorkspaceAccountMenu`
+
+A surrounding SMRT UI `ThemeProvider` can set
+`comfortableControls="classic"` to retain the expanded TenantNav's classic
+icon presentation on fine-pointer devices in comfortable density. Top-level
+glyphs render at 18px with the normal active row or navigation-kind color.
+Collapsed navigation and compact, touch, or coarse-pointer presentation keep
+their current styles.
 - `ActivityBadge`, `ActivityList`, `ActivityItem`, `ActivityToasts`
 - `AppScopePanel`, `SystemStatusChips`, `SystemScopePanel`
 - `tenantNavFromManifest`

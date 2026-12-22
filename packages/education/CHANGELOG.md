@@ -1,5 +1,18 @@
 # @happyvertical/smrt-education
 
+## 0.80.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.80.0
+  - @happyvertical/smrt-assets@0.80.0
+  - @happyvertical/smrt-ingestion@0.80.0
+  - @happyvertical/smrt-profiles@0.80.0
+  - @happyvertical/smrt-tenancy@0.80.0
+  - @happyvertical/smrt-users@0.80.0
+  - @happyvertical/smrt-ui@0.80.0
+
 ## 0.79.9
 
 ### Patch Changes

@@ -121,6 +121,7 @@ export type {
   BorderRadiusScale,
   ColorPalette,
   ColorScheme,
+  ComfortableControlStyle,
   ContrastPreference,
   CSSVariableOptions,
   DurationScale,

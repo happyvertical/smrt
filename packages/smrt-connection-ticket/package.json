@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-connection-ticket",
-  "version": "0.79.9",
+  "version": "0.80.0",
   "description": "Signed, short-lived connection tickets: where a client connects, the endpoint key it must find there, and what it may do",
   "author": "HappyVertical",
   "license": "MIT",

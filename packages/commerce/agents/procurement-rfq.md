@@ -122,6 +122,32 @@ response revision 1; their first replacement records the original quote's
 history atomically without modifying its money. The earlier initial-submit
 command and its retry behavior remain available.
 
+### Supplier appendix
+
+A supplier may provide `response.supplementalLines` when submitting or revising
+a response. This ordered appendix can contain up to 100 optional work lines.
+Each line has a stable supplier-chosen `lineId`, description, positive decimal
+quantity, unit, and nonnegative safe-integer `netMinor`, `taxMinor` and
+`grossMinor`. Net plus tax must equal gross. These amounts use the response's
+`facts.currency`. Use distinct IDs within the appendix and keep them separate
+from the issued solicitation IDs.
+
+Commerce seals the appendix in the same response revision. The supplier
+invitation and the buyer's invitation views, including the invitation in each
+comparison row, include `supplierAppendix` with its currency, ordered lines,
+submission time, and server-authorized subject. A response without supplemental
+lines omits this read field, including historical responses that predate the
+appendix. A revision replaces the entire appendix. Omission and an empty array
+both clear it in the new revision. An exact retry returns the original revision;
+changing, removing, or reordering its appendix conflicts with the same request
+identity.
+
+Supply only requested amounts in `facts` and requested IDs in `lineTerms`. The
+appendix remains separately priced supplier evidence. Its amounts stay outside
+the canonical SupplierQuote money, requested-line comparison, award, and
+PurchaseOrder. An explicit optional-work selection or award needs its own
+contract.
+
 Once awarded, the RFQ accepts no new responses. An existing valid invitation may still
 view its own draft until access expires or is revoked.
 
