@@ -218,3 +218,12 @@ it('operation: a refusal is a focused alert and recording sends once', async () 
   expect(posts).toHaveLength(1);
   expect(hidden('operationId')).toBe('op-1');
 });
+it('operation: a saved draft leads on to posting it; anything else is done', async () => {
+  const data = { view: { ...view, title: 'Create sale draft' }, paging: {}, missing: [], operationId: 'op-1' };
+  await render('operation', { ...data, next: { title: 'Post sale', href: '/operations/r/postMarketSale' } }, { success: 'Sale draft created.' });
+  expect(primaries()).toEqual(['Post sale']);
+  await unmount(instance!);
+  instance = undefined;
+  await render('operation', { ...data, next: null }, { success: 'Stock received.' });
+  expect(primaries()).toEqual(['Done']);
+});

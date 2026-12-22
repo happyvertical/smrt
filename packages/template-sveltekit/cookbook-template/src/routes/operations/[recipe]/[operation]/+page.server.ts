@@ -15,9 +15,12 @@ async function admitted({ locals, params }: Pick<Event, 'locals' | 'params'>) {
   const surface = host.recipeSurfaces;
   if (!surface) error(404);
   const catalog = await surface.definitions(locals);
-  const result = approvedOperationForms(catalog, nativeOperationForms).find(({ form }) => form.recipeId === params.recipe && form.operation === params.operation);
+  const forms = approvedOperationForms(catalog, nativeOperationForms).filter(({ form }) => form.recipeId === params.recipe);
+  const result = forms.find(({ form }) => form.operation === params.operation);
   if (!result) error(404);
-  return { surface, result };
+  // A draft sale changes no stock until it is posted, so posting comes next.
+  const next = params.operation === 'createDraftOrder' ? forms.find(({ form }) => form.operation === 'postMarketSale')?.form : undefined;
+  return { surface, result, next };
 }
 
 async function choices(
@@ -69,7 +72,7 @@ async function usualCurrency(surface: NativeSurface, event: Event): Promise<stri
 }
 
 export const load: PageServerLoad = async (event) => {
-  const { surface, result } = await admitted(event);
+  const { surface, result, next } = await admitted(event);
   const paging: Record<string, NativePageState> = {};
   const view = await operationFormView(result, async (model, field) => {
     const query = nativePage(event.url, field);
@@ -86,7 +89,10 @@ export const load: PageServerLoad = async (event) => {
     return [{ name, label, href: link?.href ?? '/m/' + model.replace(/^@[^/]+\/smrt-/, '').replace(':', '/') + '?new=1' }];
   });
   const currency = view.fields.some(({ name }) => name === 'currency') ? await usualCurrency(surface, event) : undefined;
-  return { view, paging, missing, currency, operationId: randomUUID() };
+  return {
+    view, paging, missing, currency, operationId: randomUUID(),
+    next: next ? { title: next.title, href: `/operations/${encodeURIComponent(next.recipeId)}/${encodeURIComponent(next.operation)}` } : null,
+  };
 };
 
 export const actions: Actions = {

@@ -72,7 +72,8 @@ function submitting(event: SubmitEvent) {
   {#if form?.success}
     <div bind:this={notice} tabindex="-1"><Alert variant="success">{form.success}</Alert></div>
     <div class="actions">
-      <Button href="/operations">{t(M['cookbook.native.done'])}</Button>
+      {#if data.next}<Button href={data.next.href}>{data.next.title}</Button>{/if}
+      <Button href="/operations" variant={data.next ? 'secondary' : 'primary'}>{t(M['cookbook.native.done'])}</Button>
       <Button href={`/operations/${encodeURIComponent(data.view.recipeId)}/${encodeURIComponent(data.view.operation)}`} variant="secondary" data-sveltekit-reload>{t(M['cookbook.native.record_another'])}</Button>
     </div>
   {:else}
