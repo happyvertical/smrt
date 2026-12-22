@@ -4,6 +4,7 @@ import {createI18nContext,setI18nContext} from '@happyvertical/smrt-ui/i18n';
 import { M as ShellM } from '../lib/i18n/cookbook.js';
 
 import {localizeRecipeDefinition} from '@happyvertical/smrt-core/cookbook/engine';
+import { appTitle } from '../lib/app-title.js';
 import ApplicationShell from '#lib/ApplicationShell.svelte';
 import QaOverlay from '#lib/components/QaOverlay.svelte';
 import { CookbookApp } from '@happyvertical/smrt-svelte/cookbook';
@@ -50,7 +51,7 @@ async function saveEdits(next: Cookbook) {
     cookbook={presentationCookbook!}
     catalog={presentationCatalog!}
     href={(path: string) => path.replace(/(.)\/$/, '$1')}
-    title={data.cookbookApp.cookbook.name || data.productName || shellT(ShellM["template_sveltekit.layout.my_app"])}
+    title={appTitle(data, shellT(ShellM["template_sveltekit.layout.my_app"]))}
     shellComponent={ApplicationShell}
     currentHref={page.url.pathname}
     settingsHref="/settings"

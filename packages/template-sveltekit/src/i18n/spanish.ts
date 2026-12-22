@@ -27,7 +27,7 @@ export const spanishMessages = {
   'template_sveltekit.page.the_setting_could_not_be_saved':
     'No se ha podido guardar la configuración.',
   'template_sveltekit.page.prebuilt_components': 'Componentes prediseñados',
-  'template_sveltekit.page.settings_my_app': 'Configuración · Mi aplicación',
+  'template_sveltekit.page.settings_my_app': 'Configuración · {application}',
   'template_sveltekit.page.new_note': 'Nueva nota',
   'template_sveltekit.page.notes_will_show_up_here_once_someone_adds_them':
     'Las notas aparecerán cuando alguien las añada.',

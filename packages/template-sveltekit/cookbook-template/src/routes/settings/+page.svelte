@@ -2,6 +2,7 @@
 import { useI18n as useShellI18n } from '@happyvertical/smrt-ui/i18n';
 import { M as ShellM } from '../../lib/i18n/cookbook.js';
 import {M} from '../../lib/i18n/cookbook.js';
+import { appTitle } from '../../lib/app-title.js';
 const shellI18n = useShellI18n();
 const shellT = shellI18n.t;
 
@@ -39,7 +40,7 @@ const transport = createAssistantHttpTransport({ endpoint: '/api/assistant' });
 </script>
 
 <svelte:head>
-  <title>{shellT(ShellM["template_sveltekit.page.settings_my_app"])}</title>
+  <title>{shellT(ShellM["template_sveltekit.page.settings_my_app"], { application: appTitle(data, shellT(ShellM["template_sveltekit.layout.my_app"])) })}</title>
 </svelte:head>
 
 {#snippet apiKeyForm()}

@@ -756,7 +756,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'template_sveltekit.page.settings_my_app',
       locale: 'en',
-      template: 'Settings · My app',
+      template: 'Settings · {application}',
     },
     {
       key: 'template_sveltekit.page.settings_smrt_app',

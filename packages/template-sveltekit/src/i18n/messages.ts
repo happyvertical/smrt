@@ -26,7 +26,7 @@ export const M = defineMessages({
   'template_sveltekit.page.the_setting_could_not_be_saved':
     'The setting could not be saved.',
   'template_sveltekit.page.prebuilt_components': 'Pre-built components',
-  'template_sveltekit.page.settings_my_app': 'Settings · My app',
+  'template_sveltekit.page.settings_my_app': 'Settings · {application}',
   'template_sveltekit.page.new_note': 'New note',
   'template_sveltekit.page.notes_will_show_up_here_once_someone_adds_them':
     'Notes will show up here once someone adds them.',

@@ -24,7 +24,7 @@ export const M = defineMessages({
   "template_sveltekit.layout.my_app": "My app",
   "template_sveltekit.page.my_app": "· My app",
   "template_sveltekit.page.prebuilt_components": "Pre-built components",
-  "template_sveltekit.page.settings_my_app": "Settings · My app",
+  "template_sveltekit.page.settings_my_app": "Settings · {application}",
   "template_sveltekit.page.the_setting_could_not_be_saved": "The setting could not be saved.",
   "template_sveltekit.page.the_setting_could_not_be_saved_refresh_and_try_again": "The setting could not be saved. Refresh and try again.",
 "cookbook.fresh.title": "What would you like to build?",
