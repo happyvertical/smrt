@@ -238,7 +238,7 @@ export const spanishMessages = {
   'cookbook.intake.intro':
     'Añade un PDF y lee lo que contiene. Cada documento espera aquí hasta que lo cierres.',
   'cookbook.intake.privacy':
-    'El archivo se queda en este equipo. Su texto se lee aquí, sin OCR, y nunca se envía a ningún sitio.',
+    'El archivo se queda en este equipo. Su texto se lee aquí y nunca se envía a ningún sitio.',
   'cookbook.intake.limits':
     'Solo archivos PDF, de hasta {size} MB. Los documentos escaneados aún no son compatibles.',
   'cookbook.intake.refuse_too_large': 'Ese archivo pesa más de {size} MB.',

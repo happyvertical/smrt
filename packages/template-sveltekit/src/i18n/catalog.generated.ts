@@ -320,7 +320,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'cookbook.intake.privacy',
       locale: 'en',
       template:
-        'The file stays on this computer. Its text is read here, without OCR, and is never sent anywhere.',
+        'The file stays on this computer. Its text is read here and is never sent anywhere.',
     },
     {
       key: 'cookbook.intake.processing',

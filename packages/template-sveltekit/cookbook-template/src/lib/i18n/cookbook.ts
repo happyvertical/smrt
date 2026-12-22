@@ -508,7 +508,7 @@ export const M = defineMessages({
   "cookbook.intake.nav": "Documents",
   "cookbook.intake.title": "Documents",
   "cookbook.intake.intro": "Add a PDF and read what is in it. Each document waits here until you close it.",
-  "cookbook.intake.privacy": "The file stays on this computer. Its text is read here, without OCR, and is never sent anywhere.",
+  "cookbook.intake.privacy": "The file stays on this computer. Its text is read here and is never sent anywhere.",
   "cookbook.intake.limits": "PDF files only, up to {size} MB. Scanned documents are not supported yet.",
   "cookbook.intake.refuse_too_large": "That file is larger than {size} MB.",
   "cookbook.intake.refuse_unsupported": "Choose a PDF file.",

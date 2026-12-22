@@ -87,7 +87,7 @@ it('inbox: states the privacy promise, the limits, and PDF-only, with no stray h
   answer({ 'GET /api/intake/items': list });
   await render('inbox');
   expect(text('[data-testid="intake-privacy"]')).toContain('stays on this computer');
-  expect(text('[data-testid="intake-privacy"]')).toContain('without OCR');
+  expect(text('[data-testid="intake-privacy"]')).toContain('never sent anywhere');
   expect(text('[data-testid="intake-limits"]')).toContain('8 MB');
   expect(text('[data-testid="intake-limits"]')).toContain('Scanned documents are not supported yet');
   expect(target.textContent).toContain('Choose a PDF file from this computer.');
