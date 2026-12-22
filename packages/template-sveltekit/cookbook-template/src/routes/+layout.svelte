@@ -6,6 +6,7 @@ import { M as ShellM } from '../lib/i18n/cookbook.js';
 import {localizeRecipeDefinition} from '@happyvertical/smrt-core/cookbook/engine';
 import { appTitle } from '../lib/app-title.js';
 import ApplicationShell from '#lib/ApplicationShell.svelte';
+import FieldProblem from '#lib/components/FieldProblem.svelte';
 import QaOverlay from '#lib/components/QaOverlay.svelte';
 import { CookbookApp } from '@happyvertical/smrt-svelte/cookbook';
 import { createCookbookAssistant } from '@happyvertical/smrt-template-sveltekit/host/client';
@@ -34,6 +35,11 @@ let dictation = $state.raw<LocalDictation | null>(null);
 const locale = $derived(data.i18n.locale);
 $effect(() => watchLocalDictation(locale, (next) => (dictation = next)));
 const assistant = $derived({ ...assistantBase, introduction: data.assistantIntroduction, dictation: dictation?.source ?? null, transcribe: dictation?.transcribe ?? null, dictationSetup: dictation?.setup ?? null });
+// The assistant waits behind its button, so the first thing on screen is the
+// person's own records. A link that asks for it opens it, and it then stays as
+// the person leaves it.
+let assistantOpen = $state(page.url.searchParams.get('assistant') === '1');
+$effect(() => { if (page.url.searchParams.get('assistant') === '1') assistantOpen = true; });
 async function saveEdits(next: Cookbook) {
   const response = await fetch('/api/cookbook/preferences', {
     method: 'POST',
@@ -47,6 +53,7 @@ async function saveEdits(next: Cookbook) {
 <svelte:head>{@html accentStyleTag(data.accentCss)}</svelte:head>
 
 <LanguageLayout snapshot={data.i18n} direction={data.direction}>
+<FieldProblem />
 {#if data.cookbookApp}
   <CookbookApp
     i18n={data.i18n}
@@ -76,7 +83,7 @@ async function saveEdits(next: Cookbook) {
     edgeToggles={{ left: true }}
     config={{ left: { initial: 'expanded' } }}
     assistant={data.session.authenticated ? assistant : undefined}
-    panelOpen={page.url.searchParams.get('assistant') === '1' ? true : undefined}
+    panelOpen={assistantOpen}
     embed={data.embed}
     phoneTabBar
     runtimeDiagnostics={data.session.authenticated}
