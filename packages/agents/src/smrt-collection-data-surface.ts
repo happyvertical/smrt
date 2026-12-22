@@ -793,6 +793,8 @@ function inverseOperator(
     case 'isNotNull':
       return 'isNull';
     case 'like':
+    case 'startsWith':
+    case 'endsWith':
       return queryFail(
         'Data queries cannot negate a like predicate',
         'DATA_QUERY_UNSUPPORTED',
@@ -854,8 +856,19 @@ function conditionToDnf(
     return [[{ [field]: null }], [{ [key('!=')]: value }]];
   }
 
+  // This adapter declares no anchored operator; fail closed rather than lower one.
+  if (operator === 'startsWith' || operator === 'endsWith') {
+    return queryFail(
+      `Data query ${operator} is not supported here`,
+      'DATA_QUERY_UNSUPPORTED',
+    );
+  }
+
   const suffixes: Record<
-    Exclude<DataQueryFilterOperator, 'in' | 'notIn' | 'isNull' | 'isNotNull'>,
+    Exclude<
+      DataQueryFilterOperator,
+      'in' | 'notIn' | 'isNull' | 'isNotNull' | 'startsWith' | 'endsWith'
+    >,
     string
   > = {
     eq: '',

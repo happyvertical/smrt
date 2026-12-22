@@ -722,6 +722,33 @@ describe('ContentList bulk workflows', () => {
     expect(buttonsByText(target, 'Select all 201 matching')).toHaveLength(0);
   });
 
+  it.each([
+    ['contains', 'NASA', 1],
+    ['startsWith', 'NASA', 1],
+    ['endsWith', 'NASA', 1],
+    // Cut to the protocol cap, so it lists more than was asked for.
+    ['contains', 'N'.repeat(4_097), 0],
+  ] as const)('offers select-all-matching for a %s filter only when it is exact', async (operator, value, offered) => {
+    const remote = createFakeContentListQuery();
+    remote.setEnvelope({
+      queryFingerprint: 'dq1-widened',
+      freshness: { state: 'fresh', asOf: '2026-08-27T18:00:00.000Z' },
+      warnings: [],
+      truncated: false,
+    });
+    remote.resolve(contents, 2);
+    const target = renderList({
+      query: { bind: () => remote.binding },
+      urlState: { params: `author.${operator}=${value}` },
+      workflows: workflowBinding(),
+    });
+    // Let the query settle: an absent button proves nothing before that.
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    expect(buttonsByText(target, 'Select all 2 matching')).toHaveLength(
+      offered,
+    );
+  });
+
   it('binds server page select-all to the frozen current-page query', async () => {
     const remote = createFakeContentListQuery();
     remote.setEnvelope({
@@ -4155,8 +4182,8 @@ describe('ContentList free-text filter case (#2452 batch 3)', () => {
       urlState: { params: 'author.contains=NASA' },
     });
 
-    // `%nasa%` would miss `NASA Update` on a case-sensitive backend.
-    expect(serverFilterValues(query.requests.at(-1))).toContain('%NASA%');
+    // `nasa` would miss `NASA Update` on a case-sensitive backend.
+    expect(serverFilterValues(query.requests.at(-1))).toContain('NASA');
   });
 
   it('sends a saved view free-text filter with its case intact', async () => {
