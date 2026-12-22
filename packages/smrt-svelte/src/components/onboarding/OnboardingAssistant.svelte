@@ -13,7 +13,10 @@ import {
   type AssistantTransport,
 } from '@happyvertical/smrt-chat/svelte';
 import type { DataSurfaceRegistry } from '@happyvertical/smrt-ui/data-surface';
-import type { DictationSourceProvider } from '@happyvertical/smrt-ui/forms';
+import type {
+  DictationSourceProvider,
+  DictationTranscribe,
+} from '@happyvertical/smrt-ui/forms';
 import { Switch } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
@@ -24,6 +27,7 @@ import {
 import { untrack } from 'svelte';
 import { M as ConnectM } from '../../i18n/strings.connect-ai.js';
 import { M } from '../../i18n/strings.onboarding.js';
+import type { DictationSetup } from './types.js';
 
 let {
   transport,
@@ -34,6 +38,8 @@ let {
   toolPresentation,
   introduction,
   dictation = null,
+  transcribe = null,
+  dictationSetup = null,
   speakReplies = false,
 }: {
   /** Thread and message backend for the assistant dock. */
@@ -67,6 +73,13 @@ let {
   };
   /** On-device speech source for the composer's microphone; none shows no microphone. */
   dictation?: DictationSourceProvider | null;
+  /** Writes a recording down on this computer; shows the microphone on its own. */
+  transcribe?: DictationTranscribe | null;
+  /**
+   * The computer's speech files are missing: one line under the composer says
+   * so, and nothing is downloaded until the person presses its button.
+   */
+  dictationSetup?: DictationSetup | null;
   /**
    * Offer "Speak replies": off until the person turns it on, remembered on
    * this device. It appears once this computer reports its own voice for the
@@ -215,7 +228,23 @@ const help = $derived(
     {/if}
   </div>
 {/if}
-<div class="smrt-onboarding-assistant__dock"><AssistantDock {transport} {registry} {visible} {contextMode} {messageFormat} {toolPresentation} {dictation} ondictationstart={stopSpeaking} onthreadopen={stopSpeaking} onturnstart={handleTurnStart} onreply={handleReply} aiSettingsHref="/settings" oncontroller={next => { controller = next; }} /></div>
+<div class="smrt-onboarding-assistant__dock"><AssistantDock {transport} {registry} {visible} {contextMode} {messageFormat} {toolPresentation} {dictation} {transcribe} ondictationstart={stopSpeaking} onthreadopen={stopSpeaking} onturnstart={handleTurnStart} onreply={handleReply} aiSettingsHref="/settings" oncontroller={next => { controller = next; }} /></div>
+<div class="smrt-onboarding-assistant__setup" class:smrt-onboarding-assistant__asking={dictationSetup}>
+  <span role="status">
+    {#if dictationSetup}
+      {t(M[
+        dictationSetup.state === 'downloading'
+          ? 'ui.onboarding.dictation_downloading'
+          : dictationSetup.state === 'failed'
+            ? 'ui.onboarding.dictation_download_failed'
+            : 'ui.onboarding.dictation_download_hint'
+      ], { language: dictationSetup.language })}
+    {/if}
+  </span>
+  {#if dictationSetup && dictationSetup.state !== 'downloading'}
+    <Button type="button" size="sm" variant="secondary" onclick={dictationSetup.download}>{t(M[dictationSetup.state === 'failed' ? 'ui.onboarding.dictation_retry' : 'ui.onboarding.dictation_download'])}</Button>
+  {/if}
+</div>
 {#if introduction?.textOnly}
   <p class="smrt-onboarding-assistant__limit">{t(M['ui.onboarding.text_only'])} <a href="/settings#connect-ai">{t(M['ui.onboarding.choose_other_ai'])}</a></p>
 {/if}
@@ -240,6 +269,16 @@ const help = $derived(
   }
   .smrt-onboarding-assistant__limit {
     margin: 0;
+    padding: var(--smrt-spacing-1) var(--smrt-spacing-3) var(--smrt-spacing-2);
+  }
+  .smrt-onboarding-assistant__setup {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--smrt-spacing-2);
+  }
+  /* Without this the mounted, empty live region takes no room. */
+  .smrt-onboarding-assistant__asking {
     padding: var(--smrt-spacing-1) var(--smrt-spacing-3) var(--smrt-spacing-2);
   }
   .smrt-onboarding-assistant__voice {

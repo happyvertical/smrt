@@ -280,9 +280,23 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-chat',
     },
     {
+      key: 'chat.assistant_composer.dictation_language',
+      locale: 'en',
+      template:
+        "Speaking isn't available in this language here. Please type instead.",
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
       key: 'chat.assistant_composer.message_label',
       locale: 'en',
       template: 'Message',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.assistant_composer.microphone_blocked',
+      locale: 'en',
+      template:
+        "The microphone is blocked. Allow it in your computer's privacy settings, or for this site in your browser settings, then try again.",
       packageName: '@happyvertical/smrt-chat',
     },
     {
@@ -5424,9 +5438,22 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-chat',
     },
     {
+      key: 'chat.assistant_composer.dictation_language',
+      locale: 'es',
+      template: 'Aquí no se puede dictar en este idioma. Escribe, por favor.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
       key: 'chat.assistant_composer.message_label',
       locale: 'es',
       template: 'Mensaje',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.assistant_composer.microphone_blocked',
+      locale: 'es',
+      template:
+        'El micrófono está bloqueado. Permite su uso en los ajustes de privacidad del equipo, o para este sitio en la configuración del navegador, y vuelve a intentarlo.',
       packageName: '@happyvertical/smrt-chat',
     },
     {

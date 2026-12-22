@@ -112,3 +112,13 @@ export interface OnboardingClient {
     signal?: AbortSignal,
   ): Promise<OnboardingState>;
 }
+
+/** Speech files this computer would have to download before it can take dictation. */
+export interface DictationSetup {
+  /** `needed`: ask first. `failed`: asked for, and still not here. */
+  state: 'needed' | 'downloading' | 'failed';
+  /** The language's name, as the person reads it. */
+  language: string;
+  /** Called only when the person presses the button. */
+  download: () => void;
+}

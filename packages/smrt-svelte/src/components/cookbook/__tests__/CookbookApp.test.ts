@@ -99,10 +99,19 @@ describe('CookbookApp', () => {
       (await screen.findByTestId('assistant-dock')).dataset.dictation,
     ).toBe('source');
     unmount();
-    render(Harness, { ...props, assistant: { ...assistant, dictation: null } });
-    expect(
-      (await screen.findByTestId('assistant-dock')).dataset.dictation,
-    ).toBe('none');
+    render(Harness, {
+      ...props,
+      assistant: {
+        ...assistant,
+        dictation: null,
+        transcribe: vi.fn(),
+        dictationSetup: { state: 'needed', language: '', download: vi.fn() },
+      },
+    });
+    const { dataset } = await screen.findByTestId('assistant-dock');
+    expect(dataset.dictation).toBe('none');
+    expect(dataset.transcribe).toBe('function');
+    expect(dataset.dictationSetup).toBe('needed');
   });
 
   it('renders the assistant recipe only through the authenticated host panel', async () => {

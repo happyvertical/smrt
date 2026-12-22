@@ -211,6 +211,33 @@ describe('speaking replies aloud', () => {
       await stopped(speech);
     });
 
+    it('when the person starts recording for this computer to write down', async () => {
+      const getUserMedia = vi.fn(async () => ({ getTracks: () => [] }));
+      vi.stubGlobal(
+        'MediaRecorder',
+        class extends EventTarget {
+          static isTypeSupported = () => true;
+          state = 'inactive';
+          start() {}
+        },
+      );
+      Object.defineProperty(navigator, 'mediaDevices', {
+        configurable: true,
+        value: { getUserMedia },
+      });
+      const { speech, assistant } = await speaking();
+      await assistant.view.rerender({
+        ...assistant.props,
+        transcribe: async () => '',
+      });
+      expect(getUserMedia).not.toHaveBeenCalled();
+      await fireEvent.click(
+        screen.getByRole('button', { name: 'Speak instead of typing' }),
+      );
+      await stopped(speech);
+      Reflect.deleteProperty(navigator, 'mediaDevices');
+    });
+
     it('when the assistant closes', async () => {
       const { speech, assistant } = await speaking();
       await assistant.view.rerender({ ...assistant.props, visible: false });
@@ -250,5 +277,36 @@ describe('speaking replies aloud', () => {
     finish('Second');
     await screen.findByText('Second');
     expect(speech.spoken).toEqual(['First']);
+  });
+});
+
+describe('speech files macOS would have to download', () => {
+  it('asks in one sentence, downloads only on the press, and says how it goes', async () => {
+    const assistant = await open();
+    await assistant.start();
+    const download = vi.fn();
+    const show = (state: 'needed' | 'downloading' | 'failed') =>
+      assistant.view.rerender({
+        ...assistant.props,
+        dictationSetup: { state, language: 'Spanish', download },
+      });
+    await show('needed');
+    expect(
+      screen.getByText(
+        /macOS first needs to download its speech files for Spanish/,
+      ),
+    ).toHaveAttribute('role', 'status');
+    expect(
+      screen.queryByRole('button', { name: 'Speak instead of typing' }),
+    ).toBeNull();
+    expect(download).not.toHaveBeenCalled();
+    await fireEvent.click(screen.getByRole('button', { name: 'Download' }));
+    expect(download).toHaveBeenCalledOnce();
+    await show('downloading');
+    expect(screen.getByText(/The microphone appears here/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Download' })).toBeNull();
+    await show('failed');
+    await fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(download).toHaveBeenCalledTimes(2);
   });
 });

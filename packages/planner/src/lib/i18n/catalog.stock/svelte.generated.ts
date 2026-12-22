@@ -3381,6 +3381,34 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'request deletion with your approval',
     },
     {
+      key: 'ui.onboarding.dictation_download',
+      locale: 'en',
+      template: 'Download',
+    },
+    {
+      key: 'ui.onboarding.dictation_download_failed',
+      locale: 'en',
+      template:
+        'The speech files did not download. Check your internet connection, then try again.',
+    },
+    {
+      key: 'ui.onboarding.dictation_download_hint',
+      locale: 'en',
+      template:
+        'To write down what you say, macOS first needs to download its speech files for {language}.',
+    },
+    {
+      key: 'ui.onboarding.dictation_downloading',
+      locale: 'en',
+      template:
+        'macOS is downloading its speech files. The microphone appears here when they are ready.',
+    },
+    {
+      key: 'ui.onboarding.dictation_retry',
+      locale: 'en',
+      template: 'Try again',
+    },
+    {
       key: 'ui.onboarding.empty',
       locale: 'en',
       template: 'No lists',
@@ -9321,6 +9349,34 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.onboarding.delete',
       locale: 'es',
       template: 'solicitar la eliminación con tu aprobación',
+    },
+    {
+      key: 'ui.onboarding.dictation_download',
+      locale: 'es',
+      template: 'Descargar',
+    },
+    {
+      key: 'ui.onboarding.dictation_download_failed',
+      locale: 'es',
+      template:
+        'Los archivos de voz no se descargaron. Comprueba la conexión a Internet y vuelve a intentarlo.',
+    },
+    {
+      key: 'ui.onboarding.dictation_download_hint',
+      locale: 'es',
+      template:
+        'Para escribir lo que dices, macOS primero debe descargar sus archivos de voz para {language}.',
+    },
+    {
+      key: 'ui.onboarding.dictation_downloading',
+      locale: 'es',
+      template:
+        'macOS está descargando sus archivos de voz. El micrófono aparecerá aquí cuando estén listos.',
+    },
+    {
+      key: 'ui.onboarding.dictation_retry',
+      locale: 'es',
+      template: 'Reintentar',
     },
     {
       key: 'ui.onboarding.empty',

@@ -9,6 +9,8 @@ let {
   contextMode,
   toolPresentation,
   dictation = undefined,
+  transcribe = undefined,
+  dictationSetup = undefined,
   speakReplies = false,
   introduction = undefined,
 }: {
@@ -19,8 +21,10 @@ let {
   messageFormat?: string;
   toolPresentation?: 'generic';
   dictation?: unknown;
+  transcribe?: unknown;
+  dictationSetup?: { state?: string } | null;
   speakReplies?: boolean;
   introduction?: { textOnly?: boolean };
 } = $props();
 </script>
-<p data-testid="assistant-dock" data-visible={visible} data-context={contextMode} data-tool-presentation={toolPresentation} data-dictation={typeof dictation === 'function' ? 'source' : 'none'} data-speak-replies={speakReplies} data-text-only={!!introduction?.textOnly} data-registry={!!registry} data-transport={!!transport}>Docked conversation</p>
+<p data-testid="assistant-dock" data-visible={visible} data-context={contextMode} data-tool-presentation={toolPresentation} data-dictation={typeof dictation === 'function' ? 'source' : 'none'} data-transcribe={typeof transcribe} data-dictation-setup={dictationSetup?.state} data-speak-replies={speakReplies} data-text-only={!!introduction?.textOnly} data-registry={!!registry} data-transport={!!transport}>Docked conversation</p>

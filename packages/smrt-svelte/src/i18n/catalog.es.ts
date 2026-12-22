@@ -759,6 +759,14 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.onboarding.cancel': 'Conservar mi aplicación actual',
   'ui.onboarding.change': 'Pídeme ayuda para hacer cambios.',
   'ui.onboarding.choose_other_ai': 'Elegir otra IA',
+  'ui.onboarding.dictation_download_hint':
+    'Para escribir lo que dices, macOS primero debe descargar sus archivos de voz para {language}.',
+  'ui.onboarding.dictation_download': 'Descargar',
+  'ui.onboarding.dictation_downloading':
+    'macOS está descargando sus archivos de voz. El micrófono aparecerá aquí cuando estén listos.',
+  'ui.onboarding.dictation_download_failed':
+    'Los archivos de voz no se descargaron. Comprueba la conexión a Internet y vuelve a intentarlo.',
+  'ui.onboarding.dictation_retry': 'Reintentar',
   'ui.onboarding.connect_prompt': 'Conecta una IA para conversar',
   'ui.onboarding.continue': 'Continuar',
   'ui.onboarding.create': 'crear registros',
