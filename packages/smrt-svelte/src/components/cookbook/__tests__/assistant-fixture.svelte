@@ -10,6 +10,7 @@ let {
   toolPresentation,
   dictation = undefined,
   speakReplies = false,
+  introduction = undefined,
 }: {
   transport: AssistantTransport;
   registry: DataSurfaceRegistry;
@@ -19,6 +20,7 @@ let {
   toolPresentation?: 'generic';
   dictation?: unknown;
   speakReplies?: boolean;
+  introduction?: { textOnly?: boolean };
 } = $props();
 </script>
-<p data-testid="assistant-dock" data-visible={visible} data-context={contextMode} data-tool-presentation={toolPresentation} data-dictation={typeof dictation === 'function' ? 'source' : 'none'} data-speak-replies={speakReplies} data-registry={!!registry} data-transport={!!transport}>Docked conversation</p>
+<p data-testid="assistant-dock" data-visible={visible} data-context={contextMode} data-tool-presentation={toolPresentation} data-dictation={typeof dictation === 'function' ? 'source' : 'none'} data-speak-replies={speakReplies} data-text-only={!!introduction?.textOnly} data-registry={!!registry} data-transport={!!transport}>Docked conversation</p>

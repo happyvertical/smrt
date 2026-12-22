@@ -57,6 +57,12 @@ describe('CookbookApp', () => {
         transport: {} as AssistantTransport,
         toolPresentation: 'generic',
         speakReplies: true,
+        introduction: {
+          lists: [],
+          actions: [],
+          configured: true,
+          textOnly: true,
+        },
       },
     });
     const dock = await screen.findByTestId('assistant-dock');
@@ -65,6 +71,7 @@ describe('CookbookApp', () => {
     expect(dock.dataset.transport).toBe('true');
     expect(dock.dataset.toolPresentation).toBe('generic');
     expect(dock.dataset.speakReplies).toBe('true');
+    expect(dock.dataset.textOnly).toBe('true');
     const toggles = screen.getAllByRole('button', { name: 'Assistant' });
     expect(toggles.length).toBeGreaterThan(0);
     const before = dock.dataset.visible;
