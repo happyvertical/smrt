@@ -83,7 +83,7 @@ export const load: PageServerLoad = async (event) => {
   const missing = view.fields.flatMap(({ name, label, model, required, options }) => {
     if (!required || !model || options?.length || paging[name]?.search || (paging[name]?.page ?? 1) > 1) return [];
     const link = nativeRecordSetupLink(model, recipes);
-    return [{ name, label, href: link?.href ?? '/m/' + model.replace(/^@[^/]+\/smrt-/, '').replace(':', '/') }];
+    return [{ name, label, href: link?.href ?? '/m/' + model.replace(/^@[^/]+\/smrt-/, '').replace(':', '/') + '?new=1' }];
   });
   const currency = view.fields.some(({ name }) => name === 'currency') ? await usualCurrency(surface, event) : undefined;
   return { view, paging, missing, currency, operationId: randomUUID() };

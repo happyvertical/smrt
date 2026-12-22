@@ -262,7 +262,14 @@ describe('projected display fields', () => {
           email: { type: 'text', writeThrough: 'profileId' },
         },
       },
-      null,
+      // What the resolved policy of a real app says for every optional field.
+      {
+        objectRef: definition.objectRef,
+        fields: {
+          name: { visibility: 'basic', required: false },
+          email: { visibility: 'basic', required: false },
+        },
+      },
       { mode: 'edit' },
     ).filter(({ name }) => name === 'name' || name === 'email');
     expect(fields.map(({ name, required }) => [name, required])).toEqual([

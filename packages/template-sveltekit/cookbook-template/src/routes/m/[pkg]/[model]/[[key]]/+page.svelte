@@ -7,6 +7,7 @@ import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { M } from '../../../../../lib/i18n/cookbook.js';
 import CookbookModelPage from '@happyvertical/smrt-template-sveltekit/host/CookbookModelPage.svelte';
 import { goto } from '$app/navigation';
+import { page } from '$app/state';
 import { DataTable, type DataTableColumn } from '@happyvertical/smrt-ui/data';
 import { CurrencyDisplay, StatusBadge } from '@happyvertical/smrt-ui/display';
 import { EmptyState, PageHeader } from '@happyvertical/smrt-ui/layout';
@@ -111,7 +112,7 @@ function written(id: string, cell: ListCell | undefined) {
     {/if}
   </main>
 {:else}
-  <CookbookModelPage {data} {collectionDefinitions} />
+  <CookbookModelPage {data} {collectionDefinitions} creating={page.url.searchParams.get('new') === '1'} />
 {/if}
 
 <style>
