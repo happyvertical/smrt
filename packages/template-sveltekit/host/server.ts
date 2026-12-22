@@ -829,7 +829,11 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       const together = settingsController.canCustomize(session)
         ? apiKeyWithService(change, (await readInferenceDefaults()).choices)
         : null;
-      if (!together) return settingsController.saveKey(session, change);
+      if (!together)
+        return settingsController.saveKey(session, {
+          ...change,
+          key: change.key ?? '',
+        });
       // A service chosen with its key answers where the local AI did; another
       // AI in use stays the one in use.
       const { engine } =

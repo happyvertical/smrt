@@ -85,10 +85,10 @@ export function createInferenceSettingsPage(
 
   /** An outcome from the controller as the page's action result. */
   function result<T extends Record<string, unknown>>(
-    outcome: InferenceSettingsOutcome<T> & {
-      errorPresentation?: SettingErrorPresentation;
-    },
-    errorPresentation = outcome.ok ? undefined : outcome.errorPresentation,
+    outcome: InferenceSettingsOutcome<T>,
+    errorPresentation = (
+      outcome as { errorPresentation?: SettingErrorPresentation }
+    ).errorPresentation,
   ) {
     if (outcome.ok) return outcome;
     return fail(outcome.status, {
