@@ -766,8 +766,10 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.onboarding.skip': 'Omitir por ahora',
   'ui.onboarding.skip_hint':
     'Puedes usar la aplicación manualmente o con un complemento. Conecta la IA cuando quieras desde Configuración.',
+  'ui.onboarding.speak_replies': 'Leer las respuestas en voz alta',
   'ui.onboarding.start': 'Comenzar',
   'ui.onboarding.step': 'Paso {step} de {total}',
+  'ui.onboarding.stop_speaking': 'Dejar de leer',
   'ui.onboarding.templates': 'Empezar desde',
   'ui.onboarding.templates_off':
     'Activa los componentes prediseñados en Configuración para elegir una plantilla.',

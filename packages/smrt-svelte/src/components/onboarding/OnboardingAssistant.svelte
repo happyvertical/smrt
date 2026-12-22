@@ -2,7 +2,8 @@
   OnboardingAssistant: the assistant dock for the first-run and settings
   surfaces. It wraps AssistantDock with an introduction that says what the
   assistant can do in this app; when no AI engine is set up it shows a notice
-  in place of the dock.
+  in place of the dock. With `speakReplies` it can read replies aloud with a
+  voice installed on this computer.
 -->
 <script lang="ts">
 import {
@@ -13,8 +14,14 @@ import {
 } from '@happyvertical/smrt-chat/svelte';
 import type { DataSurfaceRegistry } from '@happyvertical/smrt-ui/data-surface';
 import type { DictationSourceProvider } from '@happyvertical/smrt-ui/forms';
+import { Switch } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
+import {
+  createReplyPlayback,
+  type ReplyPlayback,
+} from '@happyvertical/smrt-ui/utils/reply-playback.js';
+import { untrack } from 'svelte';
 import { M as ConnectM } from '../../i18n/strings.connect-ai.js';
 import { M } from '../../i18n/strings.onboarding.js';
 
@@ -27,6 +34,7 @@ let {
   toolPresentation,
   introduction,
   dictation = null,
+  speakReplies = false,
 }: {
   /** Thread and message backend for the assistant dock. */
   transport: AssistantTransport;
@@ -56,8 +64,111 @@ let {
   };
   /** On-device speech source for the composer's microphone; none shows no microphone. */
   dictation?: DictationSourceProvider | null;
+  /**
+   * Offer "Speak replies": off until the person turns it on, remembered on
+   * this device. It appears after they first use the assistant, and only when
+   * this computer has its own voice for the page's language; a network voice
+   * is never used.
+   */
+  speakReplies?: boolean;
 } = $props();
-const { t } = useI18n();
+const i18n = useI18n();
+const { t } = i18n;
+
+/** One choice per device, not per conversation. */
+const SPEAK_REPLIES_KEY = 'smrt-assistant:speak-replies';
+let root = $state<HTMLElement>();
+let playback: ReplyPlayback | undefined;
+let speakStatus = $state<ReplyPlayback['status']>('unavailable');
+let speaking = $state(false);
+let used = false;
+let readReply: ((text: string) => void) | undefined;
+
+/** The page's language, in the person's own region when it is the same one. */
+function voiceLanguage(locale: string): string {
+  try {
+    const preferred = new Intl.Locale(navigator.language);
+    const own = new Intl.Locale(locale);
+    return !own.region && preferred.language === own.language
+      ? preferred.baseName
+      : own.baseName;
+  } catch {
+    return locale;
+  }
+}
+
+function deviceStorage(): Storage | undefined {
+  try {
+    return window.localStorage;
+  } catch {
+    // Blocked storage: the choice lasts for this page.
+    return undefined;
+  }
+}
+
+const stopSpeaking = () => playback?.stop();
+
+$effect(() => {
+  if (!speakReplies) return;
+  const language = voiceLanguage(i18n.locale);
+  const current = createReplyPlayback({
+    browser: window,
+    language,
+    storage: deviceStorage(),
+    preference: SPEAK_REPLIES_KEY,
+    onchange: () => {
+      speakStatus = current.status;
+      speaking = current.speaking;
+    },
+  });
+  playback = current;
+  // A new language after first use; otherwise the speech API waits for it.
+  untrack(() => {
+    if (used) current.connect();
+  });
+  window.addEventListener('pagehide', stopSpeaking);
+  return () => {
+    window.removeEventListener('pagehide', stopSpeaking);
+    current.destroy();
+    playback = undefined;
+    readReply = undefined;
+    speakStatus = 'unavailable';
+    speaking = false;
+  };
+});
+
+// The first use of the assistant, never page load, reaches the speech API.
+// `click`, not `pointerdown`: the row it adds must not move what is pressed.
+$effect(() => {
+  const element = root;
+  if (!element) return;
+  const connect = () => {
+    used = true;
+    playback?.connect();
+  };
+  element.addEventListener('click', connect, true);
+  element.addEventListener('keydown', connect, true);
+  element.addEventListener('input', stopSpeaking);
+  return () => {
+    element.removeEventListener('click', connect, true);
+    element.removeEventListener('keydown', connect, true);
+    element.removeEventListener('input', stopSpeaking);
+  };
+});
+
+$effect(() => {
+  if (!visible) stopSpeaking();
+});
+
+function handleTurnStart() {
+  stopSpeaking();
+  readReply = playback?.beginReply();
+}
+
+function handleReply(text: string) {
+  readReply?.(text);
+  readReply = undefined;
+}
 let controller = $state<AssistantDockController>();
 const help = $derived(
   introduction?.actions.includes('read')
@@ -73,7 +184,7 @@ const help = $derived(
           : undefined,
 );
 </script>
-<div class="smrt-onboarding-assistant__root" data-smrt-component="OnboardingAssistant">
+<div bind:this={root} class="smrt-onboarding-assistant__root" data-smrt-component="OnboardingAssistant">
 {#if introduction?.configured === false && introduction.unavailable === 'built-in'}
   <div class="smrt-onboarding-assistant__introduction" role="status">
     <p>{t(ConnectM['ui.connect_ai.builtin_lost'])}</p>
@@ -88,7 +199,21 @@ const help = $derived(
     {#if help}<p>{t(help)}</p>{/if}
   </div>
 {/if}
-<div class="smrt-onboarding-assistant__dock"><AssistantDock {transport} {registry} {visible} {contextMode} {messageFormat} {toolPresentation} {dictation} aiSettingsHref="/settings" oncontroller={next => { controller = next; }} /></div>
+{#if speakStatus !== 'unavailable'}
+  <div class="smrt-onboarding-assistant__voice">
+    <Switch
+      size="sm"
+      label={t(M['ui.onboarding.speak_replies'])}
+      checked={speakStatus === 'on'}
+      interaction={false}
+      onchange={() => playback?.toggle()}
+    />
+    {#if speaking}
+      <Button type="button" size="sm" variant="secondary" onclick={stopSpeaking}>{t(M['ui.onboarding.stop_speaking'])}</Button>
+    {/if}
+  </div>
+{/if}
+<div class="smrt-onboarding-assistant__dock"><AssistantDock {transport} {registry} {visible} {contextMode} {messageFormat} {toolPresentation} {dictation} ondictationstart={stopSpeaking} onthreadopen={stopSpeaking} onturnstart={handleTurnStart} onreply={handleReply} aiSettingsHref="/settings" oncontroller={next => { controller = next; }} /></div>
 {/if}
 </div>
 <style>
@@ -107,6 +232,14 @@ const help = $derived(
   }
   .smrt-onboarding-assistant__introduction {
     padding: var(--smrt-spacing-3);
+  }
+  .smrt-onboarding-assistant__voice {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--smrt-spacing-2);
+    padding: var(--smrt-spacing-1) var(--smrt-spacing-3);
   }
 }
 

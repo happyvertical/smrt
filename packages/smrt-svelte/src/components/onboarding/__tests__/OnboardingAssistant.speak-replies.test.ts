@@ -1,0 +1,254 @@
+import type {
+  AssistantMessage,
+  AssistantTransport,
+} from '@happyvertical/smrt-chat/svelte';
+import { createDataSurfaceRegistry } from '@happyvertical/smrt-ui/data-surface';
+import type { DictationSpeechSource } from '@happyvertical/smrt-ui/forms';
+import { fireEvent, render, screen, waitFor } from '@testing-library/svelte';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import OnboardingAssistant from '../OnboardingAssistant.svelte';
+
+const KEY = 'smrt-assistant:speak-replies';
+const local = { lang: 'en-US', localService: true, default: true };
+const network = { lang: 'en-US', localService: false, default: true };
+
+function stubSpeech(voices: object[]) {
+  const spoken: string[] = [];
+  const synthesis = Object.assign(new EventTarget(), {
+    getVoices: vi.fn(() => voices),
+    speak: vi.fn((utterance: { text: string }) => {
+      spoken.push(utterance.text);
+    }),
+    cancel: vi.fn(),
+  });
+  const created = vi.fn();
+  vi.stubGlobal('speechSynthesis', synthesis);
+  vi.stubGlobal(
+    'SpeechSynthesisUtterance',
+    class {
+      constructor(readonly text: string) {
+        created(text);
+      }
+    },
+  );
+  return { synthesis, spoken, created };
+}
+
+function message(
+  id: string,
+  role: AssistantMessage['role'],
+  content: string,
+): AssistantMessage {
+  return {
+    id,
+    threadId: 't1',
+    role,
+    content,
+    createdAt: new Date(0).toISOString(),
+  };
+}
+
+function transport(answer: () => Promise<string>): AssistantTransport {
+  let sent = 0;
+  return {
+    async listThreads() {
+      return [{ id: 't1', title: 'Stock', isResolved: false, messageCount: 1 }];
+    },
+    async loadMessages() {
+      return [message('old', 'assistant', 'An earlier reply')];
+    },
+    async sendMessage(input) {
+      sent += 1;
+      return {
+        inProgress: false,
+        userMessage: message(`u${sent}`, 'user', input.content),
+        assistantMessage: message(`a${sent}`, 'assistant', await answer()),
+      };
+    },
+  } as AssistantTransport;
+}
+
+async function open(
+  options: {
+    answer?: () => Promise<string>;
+    dictation?: () => DictationSpeechSource;
+  } = {},
+) {
+  const props = {
+    transport: transport(
+      options.answer ?? (async () => 'You have **3** left.'),
+    ),
+    registry: createDataSurfaceRegistry(),
+    contextMode: 'server' as const,
+    messageFormat: 'markdown' as const,
+    speakReplies: true,
+    dictation: options.dictation ?? null,
+  };
+  const view = render(OnboardingAssistant, { props });
+  const thread = await screen.findByRole('button', { name: /Stock/ });
+  return {
+    view,
+    props,
+    async start() {
+      await fireEvent.click(thread);
+      await screen.findByText('An earlier reply');
+    },
+    async ask(text = 'How many?') {
+      const box = screen.getByRole('textbox');
+      await fireEvent.input(box, { target: { value: text } });
+      await fireEvent.keyDown(box, { key: 'Enter' });
+    },
+  };
+}
+
+const speakSwitch = () =>
+  screen.queryByRole('switch', { name: 'Speak replies' });
+
+beforeEach(() => localStorage.clear());
+afterEach(() => vi.unstubAllGlobals());
+
+describe('speaking replies aloud', () => {
+  it('makes no speech call on page load, even when it was left on', async () => {
+    localStorage.setItem(KEY, '1');
+    const speech = stubSpeech([local]);
+    const recognition = vi.fn();
+    vi.stubGlobal('SpeechRecognition', recognition);
+    vi.stubGlobal('webkitSpeechRecognition', recognition);
+    const assistant = await open();
+    window.dispatchEvent(new Event('focus'));
+    expect(speech.synthesis.getVoices).not.toHaveBeenCalled();
+    expect(speech.synthesis.speak).not.toHaveBeenCalled();
+    expect(speech.synthesis.cancel).not.toHaveBeenCalled();
+    expect(recognition).not.toHaveBeenCalled();
+    expect(speakSwitch()).toBeNull();
+    await assistant.start();
+    expect(speakSwitch()).toBeChecked();
+  });
+
+  it('is off until turned on, then reads only new replies and is remembered', async () => {
+    const speech = stubSpeech([local]);
+    const assistant = await open();
+    await assistant.start();
+    expect(speakSwitch()).not.toBeChecked();
+    await assistant.ask();
+    await screen.findByText('3');
+    expect(speech.synthesis.speak).not.toHaveBeenCalled();
+
+    await fireEvent.click(speakSwitch()!);
+    expect(localStorage.getItem(KEY)).toBe('1');
+    await assistant.ask();
+    await waitFor(() => expect(speech.spoken).toEqual(['You have 3 left.']));
+  });
+
+  it('offers nothing when only network voices exist', async () => {
+    localStorage.setItem(KEY, '1');
+    const speech = stubSpeech([network]);
+    const assistant = await open();
+    await assistant.start();
+    expect(speech.synthesis.getVoices).toHaveBeenCalled();
+    expect(speakSwitch()).toBeNull();
+    await assistant.ask();
+    await screen.findByText('3');
+    expect(speech.synthesis.speak).not.toHaveBeenCalled();
+  });
+
+  it('offers nothing when the browser cannot speak', async () => {
+    vi.stubGlobal('speechSynthesis', undefined);
+    const assistant = await open();
+    await assistant.start();
+    expect(speakSwitch()).toBeNull();
+  });
+
+  describe('stops', () => {
+    async function speaking(dictation?: () => DictationSpeechSource) {
+      localStorage.setItem(KEY, '1');
+      const speech = stubSpeech([local]);
+      const assistant = await open({ dictation });
+      await assistant.start();
+      await assistant.ask();
+      await screen.findByRole('button', { name: 'Stop speaking' });
+      expect(speech.synthesis.cancel).not.toHaveBeenCalled();
+      return { speech, assistant };
+    }
+    async function stopped(speech: ReturnType<typeof stubSpeech>) {
+      expect(speech.synthesis.cancel).toHaveBeenCalledOnce();
+      await waitFor(() =>
+        expect(
+          screen.queryByRole('button', { name: 'Stop speaking' }),
+        ).toBeNull(),
+      );
+    }
+
+    it('when asked to', async () => {
+      const { speech } = await speaking();
+      await fireEvent.click(
+        screen.getByRole('button', { name: 'Stop speaking' }),
+      );
+      await stopped(speech);
+      expect(speakSwitch()).toBeChecked();
+    });
+
+    it('when the person types', async () => {
+      const { speech } = await speaking();
+      await fireEvent.input(screen.getByRole('textbox'), {
+        target: { value: 'a' },
+      });
+      await stopped(speech);
+    });
+
+    it('when the person starts dictating', async () => {
+      const source: DictationSpeechSource = {
+        start: vi.fn(async () => {}),
+        stop: vi.fn(async () => {}),
+        onResult: () => () => {},
+        onError: () => () => {},
+        onEnd: () => () => {},
+      };
+      const { speech } = await speaking(() => source);
+      await fireEvent.click(
+        screen.getByRole('button', { name: 'Speak instead of typing' }),
+      );
+      await stopped(speech);
+    });
+
+    it('when the assistant closes', async () => {
+      const { speech, assistant } = await speaking();
+      await assistant.view.rerender({ ...assistant.props, visible: false });
+      await stopped(speech);
+    });
+
+    it('when it is turned off', async () => {
+      const { speech } = await speaking();
+      await fireEvent.click(speakSwitch()!);
+      await stopped(speech);
+      expect(localStorage.getItem(KEY)).toBe('0');
+    });
+
+    it('when the page goes away', async () => {
+      const { speech } = await speaking();
+      window.dispatchEvent(new Event('pagehide'));
+      await stopped(speech);
+    });
+  });
+
+  it('stops the last reply when a message is sent, and drops one after closing', async () => {
+    localStorage.setItem(KEY, '1');
+    const speech = stubSpeech([local]);
+    let finish: (text: string) => void = () => {};
+    const assistant = await open({
+      answer: () => new Promise((resolve) => (finish = resolve)),
+    });
+    await assistant.start();
+    await assistant.ask();
+    finish('First');
+    await waitFor(() => expect(speech.spoken).toEqual(['First']));
+    await fireEvent.keyDown(screen.getByRole('textbox'), { key: 'Shift' });
+    expect(speech.synthesis.cancel).not.toHaveBeenCalled();
+    await assistant.ask('And now?');
+    expect(speech.synthesis.cancel).toHaveBeenCalledOnce();
+    await assistant.view.rerender({ ...assistant.props, visible: false });
+    finish('Second');
+    await screen.findByText('Second');
+    expect(speech.spoken).toEqual(['First']);
+  });
+});

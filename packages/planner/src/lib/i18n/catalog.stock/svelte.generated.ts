@@ -3410,6 +3410,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'You can use the app by hand or with a plugin. Connect AI any time in Settings.',
     },
     {
+      key: 'ui.onboarding.speak_replies',
+      locale: 'en',
+      template: 'Speak replies',
+    },
+    {
       key: 'ui.onboarding.start',
       locale: 'en',
       template: 'Get started',
@@ -3418,6 +3423,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.onboarding.step',
       locale: 'en',
       template: 'Step {step} of {total}',
+    },
+    {
+      key: 'ui.onboarding.stop_speaking',
+      locale: 'en',
+      template: 'Stop speaking',
     },
     {
       key: 'ui.onboarding.templates',
@@ -9234,6 +9244,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'Puedes usar la aplicación manualmente o con un complemento. Conecta la IA cuando quieras desde Configuración.',
     },
     {
+      key: 'ui.onboarding.speak_replies',
+      locale: 'es',
+      template: 'Leer las respuestas en voz alta',
+    },
+    {
       key: 'ui.onboarding.start',
       locale: 'es',
       template: 'Comenzar',
@@ -9242,6 +9257,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.onboarding.step',
       locale: 'es',
       template: 'Paso {step} de {total}',
+    },
+    {
+      key: 'ui.onboarding.stop_speaking',
+      locale: 'es',
+      template: 'Dejar de leer',
     },
     {
       key: 'ui.onboarding.templates',

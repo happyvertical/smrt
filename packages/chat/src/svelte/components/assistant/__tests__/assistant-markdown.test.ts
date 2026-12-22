@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest';
 import {
+  assistantMarkdownText,
   escapeHtml,
   MAX_TABLE_CELLS,
   MAX_TABLE_COLUMNS,
@@ -158,5 +159,21 @@ describe('renderAssistantMarkdown (#4505)', () => {
     expect(html).toContain('<table');
     expect((html.match(/<td>/g) ?? []).length).toBe(2);
     expect(MAX_TABLE_COLUMNS).toBeGreaterThanOrEqual(2);
+  });
+});
+
+describe('assistantMarkdownText', () => {
+  it('keeps the words and drops markup, link targets and code blocks', () => {
+    expect(
+      assistantMarkdownText(
+        '# Stock\n\nYou have **3** `SKU-1` & <b>5</b> [boxes](https://x.test/a).\n\n- one\n- two\n\n```sql\nselect 1;\n```\n\n| Item | Left |\n| --- | --- |\n| Tea | 2 |',
+      ),
+    ).toBe(
+      'Stock\nYou have 3 SKU-1 & <b>5</b> boxes.\none\ntwo\nItem, Left\nTea, 2',
+    );
+  });
+
+  it('has nothing to say for a reply that is only code', () => {
+    expect(assistantMarkdownText('```\nx\n```')).toBe('');
   });
 });

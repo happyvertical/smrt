@@ -141,6 +141,7 @@ describe('cookbook assistant canonical completion observation', () => {
     expect(onchange).toHaveBeenCalledTimes(3);
     expect(transport.workflowRun).toBe(source.workflowRun);
     expect(assistant.toolPresentation).toBe('generic');
+    expect(assistant.speakReplies).toBe(true);
     source.sendMessage.mockRejectedValue(new Error('Unavailable'));
     await expect(transport.sendMessage(send)).rejects.toThrow('Unavailable');
     expect(onchange).toHaveBeenCalledTimes(3);

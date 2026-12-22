@@ -71,6 +71,9 @@ export interface Props {
    * cursor. Without one there is no microphone.
    */
   dictation?: DictationSourceProvider | null;
+  /** Called when the person starts dictating, before the microphone opens, so
+   * a host can stop reading a reply aloud. */
+  ondictationstart?: () => void;
   /**
    * Writes a recorded message down, for browsers whose speech recognition
    * is missing or broken (Firefox, Brave): the composer then records the
@@ -126,6 +129,7 @@ let {
   placeholder,
   value: content = $bindable(''),
   dictation: dictationSource = null,
+  ondictationstart,
   transcribe = null,
   dictationMode = 'push',
   handsFreeCapture = null,
@@ -198,6 +202,7 @@ const dictation = new Dictation({
         dictationSource?.invalidate?.(retired),
     },
   ),
+  onStartRequest: () => ondictationstart?.(),
   onText: (text) => {
     // A new sentence (re)arms the send-on-pause countdown.
     sendDictated = true;

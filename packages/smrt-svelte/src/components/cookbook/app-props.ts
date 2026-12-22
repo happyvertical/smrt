@@ -55,6 +55,7 @@ export interface CookbookAppProps
         unavailable?: 'built-in';
       };
       dictation?: DictationSourceProvider | null;
+      speakReplies?: boolean;
     }>;
     transport: AssistantTransport;
     registry: DataSurfaceRegistry;
@@ -73,6 +74,11 @@ export interface CookbookAppProps
      * microphone. Audio never has a cloud fallback here.
      */
     dictation?: DictationSourceProvider | null;
+    /**
+     * Offer to read replies aloud, only with a voice installed on this
+     * computer. The person turns it on; it is off until then.
+     */
+    speakReplies?: boolean;
   };
   /** Embedded/plugin hosts keep their content and navigation without in-app chat. */
   embed?: boolean;

@@ -49,6 +49,7 @@ export function createCookbookAssistant(
   return {
     component: OnboardingAssistant,
     toolPresentation: 'generic',
+    speakReplies: true,
     transport: {
       ...transport,
       sendMessage: (input) => refresh(transport.sendMessage(input)),

@@ -63,6 +63,26 @@ function pointerEvent(type: string, init: Record<string, unknown> = {}) {
 describe('AssistantComposer dictation', () => {
   afterEach(() => vi.useRealTimers());
 
+  it('tells the host dictation is starting before the source is opened', async () => {
+    const { source } = mockSpeech();
+    const order: string[] = [];
+    render(AssistantComposer, {
+      props: {
+        onsend: vi.fn(),
+        ondictationstart: () => order.push('start'),
+        dictation: () => {
+          order.push('source');
+          return source;
+        },
+      },
+    });
+    expect(order).toEqual([]);
+    await fireEvent.click(
+      screen.getByRole('button', { name: 'Speak instead of typing' }),
+    );
+    expect(order).toEqual(['start', 'source']);
+  });
+
   it('has no microphone without a speech source', () => {
     render(AssistantComposer, {
       props: { onsend: vi.fn(), onupload: vi.fn() },

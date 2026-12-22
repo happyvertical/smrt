@@ -38,6 +38,8 @@ export const M = defineMessages({
     'Preview a template before changing this app. Applying it needs your explicit owner approval.',
   'ui.onboarding.cancel': 'Keep my current app',
   'ui.onboarding.connect_prompt': 'Connect an AI to chat',
+  'ui.onboarding.speak_replies': 'Speak replies',
+  'ui.onboarding.stop_speaking': 'Stop speaking',
   'ui.onboarding.lists': 'I can help you work with {lists}.',
   'ui.onboarding.find_add': 'Ask me to find things or add something new.',
   'ui.onboarding.find': 'Ask me to find what you need.',

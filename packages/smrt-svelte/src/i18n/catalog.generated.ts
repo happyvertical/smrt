@@ -3410,6 +3410,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'You can use the app by hand or with a plugin. Connect AI any time in Settings.',
     },
     {
+      key: 'ui.onboarding.speak_replies',
+      locale: 'en',
+      template: 'Speak replies',
+    },
+    {
       key: 'ui.onboarding.start',
       locale: 'en',
       template: 'Get started',
@@ -3418,6 +3423,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.onboarding.step',
       locale: 'en',
       template: 'Step {step} of {total}',
+    },
+    {
+      key: 'ui.onboarding.stop_speaking',
+      locale: 'en',
+      template: 'Stop speaking',
     },
     {
       key: 'ui.onboarding.templates',

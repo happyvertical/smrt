@@ -46,7 +46,10 @@ import AssistantQuestionForm from './AssistantQuestionForm.svelte';
 import AssistantThreadList from './AssistantThreadList.svelte';
 import { toolCallStatusForAction } from './action-status.js';
 import type { AssistantChoiceSourceRegistry } from './assistant-choices.svelte.js';
-import { renderAssistantMarkdown } from './assistant-markdown.js';
+import {
+  assistantMarkdownText,
+  renderAssistantMarkdown,
+} from './assistant-markdown.js';
 import {
   type AssistantQuestion,
   type AssistantQuestionAnswer,
@@ -232,6 +235,14 @@ export interface Props {
   /** Speak instead of typing in the composer (a speech source, e.g.
    * smrt-svelte's `createSttDictationSource()`); see `AssistantComposer`. */
   dictation?: DictationSourceProvider | null;
+  /** The person started dictating; see `AssistantComposer`. */
+  ondictationstart?: () => void;
+  /** A message sent (or retried) here started a turn. */
+  onturnstart?: () => void;
+  /** The words of each reply to a message sent here, once it is complete, so a
+   * host can read it aloud. Markup and code blocks are left out. Never called
+   * for earlier messages, or for a stopped or failed reply. */
+  onreply?: (text: string) => void;
   /** Writes a recorded message down when the browser cannot recognise
    * speech (Firefox, Brave), e.g. smrt-ui's `createHttpTranscriber()`;
    * see `AssistantComposer`. */
@@ -299,6 +310,9 @@ const {
   onattentionchange,
   choiceSources,
   dictation,
+  ondictationstart,
+  onturnstart,
+  onreply,
   transcribe,
   dictationMode,
   handsFreeCapture,
@@ -392,6 +406,13 @@ const dockView = createAssistantDockControllerView({
   clientToolPolicy: (tool) =>
     (clientToolPolicy ?? defaultClientToolPolicy)(tool),
   onStatus: (status) => onstatus?.(status),
+  onTurnStart: () => onturnstart?.(),
+  onReply: (message) =>
+    onreply?.(
+      messageFormat === 'markdown'
+        ? assistantMarkdownText(message.content)
+        : message.content,
+    ),
   settle: () => settle?.(),
   // Read per call so a changed setting applies to the next step.
   clientToolFilter: (tool) => clientToolFilter?.(tool) ?? true,
@@ -1332,6 +1353,7 @@ async function handleConfirmAction(requestId: string) {
             disabled={!controller.activeThreadId || composerDisabled}
             placeholder={composerPlaceholder}
             {dictation}
+            {ondictationstart}
             {transcribe}
             {dictationMode}
             {handsFreeCapture}

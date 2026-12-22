@@ -166,6 +166,17 @@ microphone, so hold-to-dictate is gated the same way. Automated browsers
 kills the renderer. There is no cloud fallback and no transcription route; see
 `cookbook-template/src/lib/local-dictation.ts`.
 
+`assistant.speakReplies` (set by `createCookbookAssistant`) offers "Speak
+replies" above the conversation. It is off until the person turns it on, and
+remembered per device (`localStorage`, `smrt-assistant:speak-replies`). The
+switch appears after they first click or press a key in the assistant, and only
+if the computer has its own voice (`localService`) for the page's language; page
+load never touches `speechSynthesis`, and a network voice is never used. Only a
+reply to a message just sent is read, without markup or code blocks. Typing,
+dictating, sending, opening another conversation, closing the assistant, leaving
+the page, "Stop speaking" and turning it off all stop it. Playback is
+`createReplyPlayback` in `smrt-ui`, shared with the app shell.
+
 ## Test design
 
 All persistence cases are Node 26/in-process SQLite; external providers and
