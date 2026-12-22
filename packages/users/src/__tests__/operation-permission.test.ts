@@ -1153,6 +1153,75 @@ describe('operation permission guards', () => {
     }
   });
 
+  describe('the reads generated surfaces require', () => {
+    const READ = 'operation_permission_records.read';
+    const UPDATE = 'operation_permission_records.update';
+    const BUILT_IN = ['owner', 'admin', 'member', 'viewer'];
+
+    /** Built-in roles without the read, and a custom role that never had it. */
+    async function rolesWithoutTheRead(options: { catalogued: boolean }) {
+      await roles.seedSystemRoles({ seedPermissions: true });
+      await roles.create({
+        slug: 'auditor',
+        name: 'Auditor',
+        isSystem: true,
+        tenantId: null,
+      });
+      for (const slug of [READ, UPDATE]) {
+        const permission = await permissions.findBySlug(slug);
+        if (!permission?.id) throw new Error(`Expected ${slug} to be seeded.`);
+        for (const name of BUILT_IN) {
+          const role = await roles.findSystemRoleBySlug(name);
+          await rolePermissions.removePermission(
+            role?.id as string,
+            permission.id,
+          );
+        }
+        if (!options.catalogued) await permission.delete();
+      }
+    }
+
+    it('grants a newly catalogued read to every built-in role, the rest to the owner', async () => {
+      await rolesWithoutTheRead({ catalogued: false });
+
+      const fresh = await rolePermissions.seedNewCatalogPermissions();
+      expect(fresh).toEqual(expect.arrayContaining([READ, UPDATE]));
+      for (const name of BUILT_IN) {
+        const held = await slugsForRole(name);
+        expect(held, name).toContain(READ);
+        expect(held.includes(UPDATE), name).toBe(name === 'owner');
+      }
+      expect(await slugsForRole('auditor')).toEqual([]);
+      expect(await rolePermissions.seedNewCatalogPermissions()).toEqual([]);
+    });
+
+    it('grants only the named roles when they are named', async () => {
+      await rolesWithoutTheRead({ catalogued: false });
+      await rolePermissions.seedNewCatalogPermissions({ roleSlugs: ['owner'] });
+      expect(await slugsForRole('owner')).toContain(READ);
+      expect(await slugsForRole('viewer')).not.toContain(READ);
+    });
+
+    it('upgrades built-in roles that lack a catalogued read, and no custom role', async () => {
+      await rolesWithoutTheRead({ catalogued: true });
+      // Known to the catalog, so the start-up path leaves it alone.
+      expect(await rolePermissions.seedNewCatalogPermissions()).toEqual([]);
+      expect(await slugsForRole('viewer')).not.toContain(READ);
+
+      const upgraded = await rolePermissions.seedDefaultRoleReadPermissions();
+      for (const name of BUILT_IN) {
+        expect(upgraded.added[name], name).toContain(READ);
+        const held = await slugsForRole(name);
+        expect(held, name).toContain(READ);
+        expect(held, name).not.toContain(UPDATE);
+      }
+      expect(await slugsForRole('auditor')).toEqual([]);
+
+      const again = await rolePermissions.seedDefaultRoleReadPermissions();
+      expect(Object.values(again.added).flat()).toEqual([]);
+    });
+  });
+
   it('can seed role permissions through seedSystemRoles opt-in', async () => {
     await roles.seedSystemRoles({
       permissionMatrix: DEFAULT_ROLE_PERMISSION_PATTERNS,

@@ -20,6 +20,7 @@ import { SmrtCollection } from '../collection.js';
 import { assertCreateTargetSurface } from '../create-target.js';
 import { crossPackageRef, field } from '../decorators/index.js';
 import { setDispatchTenantResolver } from '../dispatch/tenant-resolver.js';
+import { mayReadLinkedLabel } from '../generators/read-access.js';
 import {
   modelRoutePolicy,
   RequestPrincipalRefusal,
@@ -351,6 +352,8 @@ function writeWorkspaceCoreShim(projectRoot: string): void {
       // The real route limits (#5198); none are configured, so none apply.
       'export const meterRequest = () => {}; export const refusalOfStatus = () => null;',
       'export const enforceRouteLimits = (subject) => globalThis.__smrtGeneratedRequestHelpers.enforceRouteLimits(subject);',
+      // The real linked-label rule, over the registry the test installs.
+      'export const mayReadLinkedLabel = (...args) => globalThis.__smrtGeneratedRequestHelpers.mayReadLinkedLabel(...args);',
       'export const stripTenantFilters = (principal, columns, where) => globalThis.__smrtGeneratedRequestHelpers.stripTenantFilters(principal, columns, where);',
       // The real policy of the model a write lands in, and the typed refusal.
       'export const modelRoutePolicy = (model) => globalThis.__smrtGeneratedRequestHelpers.modelRoutePolicy(model);',
@@ -423,6 +426,9 @@ function initializeGitRepository(projectRoot: string): void {
   }
 }
 
+/** What a signed-in reader of the projected rows and their label holds. */
+const READS = ['projectedrows.read', 'projectedprofiles.read'];
+
 describe('generated SvelteKit helper runtime', () => {
   const originalScopedDbGetter = globalThis.__smrtGetRequestScopedDatabase;
   let projectRoot = '';
@@ -439,6 +445,7 @@ describe('generated SvelteKit helper runtime', () => {
       apiPrincipalFromLocals,
       authorize,
       enforceRouteLimits,
+      mayReadLinkedLabel,
       stripTenantFilters,
       modelRoutePolicy,
       foreignRowModel,
@@ -1199,7 +1206,7 @@ describe('generated SvelteKit helper runtime', () => {
           locals: Record<string, unknown> = {
             tenantId: ownerA,
             user: { id: 'reader-a' },
-            permissions: [],
+            permissions: READS,
           },
           etag?: string,
           active?: EnterRequestTenantContext,
@@ -1330,7 +1337,11 @@ describe('generated SvelteKit helper runtime', () => {
           await expect(call(true, otherId, optInQuery)).rejects.toMatchObject({
             status: 404,
           });
-          const readerB = { tenantId: ownerB, user: { id: 'reader-b' } };
+          const readerB = {
+            tenantId: ownerB,
+            permissions: READS,
+            user: { id: 'reader-b' },
+          };
           const otherRead = await (
             await call(true, otherId, optInQuery, readerB)
           ).json();
@@ -1341,7 +1352,10 @@ describe('generated SvelteKit helper runtime', () => {
           expect(otherRead.presentation.displayLabel.isFallback).toBe(false);
           expect(otherRead.data.displayLabel).toBe('Foreign secret name');
 
-          const globalReader = { user: { id: 'global-reader' } };
+          const globalReader = {
+            permissions: READS,
+            user: { id: 'global-reader' },
+          };
           const globalRead = await (
             await call(true, globalId, optInQuery, globalReader)
           ).json();
@@ -1394,7 +1408,7 @@ describe('generated SvelteKit helper runtime', () => {
               {
                 tenantId: ownerA,
                 user: { id: 'reader-a' },
-                permissions: ['projection.secret'],
+                permissions: [...READS, 'projection.secret'],
               },
             )
           ).json();
@@ -1403,7 +1417,7 @@ describe('generated SvelteKit helper runtime', () => {
             await call(true, firstId, optInQuery, {
               tenantId: ownerA,
               user: { id: 'reader-a' },
-              permissions: ['projection.secret'],
+              permissions: [...READS, 'projection.secret'],
             })
           ).json();
           expect(permitted.data.secret).toBe('classified');
@@ -1594,7 +1608,11 @@ describe('generated SvelteKit helper runtime', () => {
     const call = (mode: string) => {
       const url = new URL(`http://fixture/api/widgets${mode}`);
       return route.GET({
-        locals: { tenantId: 'a', user: { id: 'owner' } },
+        locals: {
+          tenantId: 'a',
+          permissions: ['widgets.read'],
+          user: { id: 'owner' },
+        },
         url,
         request: new Request(url),
       });
@@ -1631,7 +1649,11 @@ describe('generated SvelteKit helper runtime', () => {
     const call = (query: string) => {
       const url = new URL(`http://fixture/api/widgets/one${query}`);
       return route.GET({
-        locals: { tenantId: 'a', user: { id: 'owner' } },
+        locals: {
+          tenantId: 'a',
+          permissions: ['widgets.read'],
+          user: { id: 'owner' },
+        },
         params: { id: 'one' },
         url,
         request: new Request(url),
@@ -1663,7 +1685,11 @@ describe('generated SvelteKit helper runtime', () => {
     );
     const call = (etag?: string) =>
       route.GET({
-        locals: { tenantId: 'a', user: { id: 'owner' } },
+        locals: {
+          tenantId: 'a',
+          permissions: ['widgets.read'],
+          user: { id: 'owner' },
+        },
         url,
         request: new Request(url, {
           headers: etag ? { 'if-none-match': etag } : {},
@@ -2732,7 +2758,10 @@ describe('generated SvelteKit helper runtime', () => {
       ).rejects.toMatchObject({ status: 401 });
       expect(state.__smrt4320FactoryKeys).toEqual([]);
       const response = await inspect.GET({
-        locals: { user: { id: 'human' } },
+        locals: {
+          user: { id: 'human' },
+          permissions: ['routeitems4320.read'],
+        },
         request: request('routeresources4320/inspect'),
       });
       expect(response.status, JSON.stringify(state.__smrt4320FactoryKeys)).toBe(
@@ -2764,7 +2793,10 @@ describe('generated SvelteKit helper runtime', () => {
       expect(
         await (
           await peek.GET({
-            locals: { user: { id: 'service' } },
+            locals: {
+              user: { id: 'service' },
+              permissions: ['routeitems4320.read'],
+            },
             request: request('routeresources4320/peek'),
           })
         ).json(),
@@ -2798,7 +2830,10 @@ describe('generated SvelteKit helper runtime', () => {
         'ordinary-model4320.mjs',
       );
       const listed = await ordinary.GET({
-        locals: { user: { id: 'human' } },
+        locals: {
+          user: { id: 'human' },
+          permissions: ['routeitems4320.read'],
+        },
         request: request('routeitems4320'),
         url: new URL('http://localhost/api/routeitems4320'),
       });
@@ -3227,7 +3262,11 @@ describe('generated SvelteKit helper runtime', () => {
       };
       const call = (locals: Record<string, unknown>) =>
         route.GET({
-          locals: { user: { id: 'user-1' }, ...locals },
+          locals: {
+            permissions: ['widgets.read'],
+            user: { id: 'user-1' },
+            ...locals,
+          },
           params: {},
           request: new Request('http://localhost/api/widgets/recent'),
           url: new URL('http://localhost/api/widgets/recent'),
@@ -3721,7 +3760,7 @@ describe('generated SvelteKit helper runtime', () => {
           // The auth guard runs before bounds parsing (authenticate first,
           // then validate input), so the caller must be authenticated for the
           // bounds assertions below to be reached at all.
-          locals: { user: { id: 'user-1' } },
+          locals: { permissions: ['widgets.read'], user: { id: 'user-1' } },
           request: new Request(`http://localhost/api/widgets${query}`),
           url: new URL(`http://localhost/api/widgets${query}`),
         });
@@ -3912,7 +3951,10 @@ describe('generated SvelteKit helper runtime', () => {
         const invoke = async (query: string) => {
           const url = new URL(`http://localhost/api/grammarrows${query}`);
           return route.GET({
-            locals: { user: { id: 'user-1' } },
+            locals: {
+              permissions: ['grammarrows.read'],
+              user: { id: 'user-1' },
+            },
             request: new Request(url),
             url,
           }) as Promise<Response>;

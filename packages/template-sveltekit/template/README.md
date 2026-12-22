@@ -217,11 +217,14 @@ endpoints, jobs running as a principal, and other in-process writes.
 Generated REST routes are authentication-gated and tenant-scoped, and their
 writes (POST/PUT/DELETE and mutating custom actions) also require the
 `<collection>.<action>` permission in the session's `locals.permissions`
-snapshot, failing closed with 403. Local owner onboarding seeds the default
-role matrix over the catalog; run the sync and seed above again after adding
-objects so existing roles receive the new slugs. Reads are not permission-gated
-beyond field read permissions, so keep sensitive reads behind app-owned handlers
-or the framework's Postgres RLS setup.
+snapshot, failing closed with 403. Reads (list, get, GET custom actions and the
+collection's rows in the change feed) require `<collection>.read` the same way,
+unless the object declares `api: { public: true }` or `public: 'read'`. Local
+owner onboarding seeds the default role matrix over the catalog, and every
+default role holds `.read`; run the sync and seed above again after adding
+objects so existing roles receive the new slugs, and grant custom roles the
+reads they need. `.read` opens every row of the tenant: keep row-level rules in
+app-owned handlers or the framework's Postgres RLS setup.
 
 ## 7. Load data into a SvelteKit page
 

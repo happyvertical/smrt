@@ -145,7 +145,12 @@ describe('ImageCollection tenant isolation (#1407)', () => {
       ).toBe(404);
       const mcp = new MCPGenerator(
         { classNames: ['Image'] },
-        { db, tenantId: 'tenant-1', user: { id: 'actor' } },
+        {
+          db,
+          tenantId: 'tenant-1',
+          user: { id: 'actor' },
+          permissions: ['images.read', 'assets.read'],
+        },
       );
       const list = await mcp.handleToolCall({
         method: 'tools/call',

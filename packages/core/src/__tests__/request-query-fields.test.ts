@@ -221,6 +221,13 @@ describe('request query fields', () => {
       api.registerCollection(segment.slack, slacks as never);
       return api.generateHandler();
     };
+    /** Every caller may read the models; the field permissions vary. */
+    const withRead = (permissions: string[]) => [
+      `${segment.employee}.read`,
+      `${segment.integration}.read`,
+      `${segment.slack}.read`,
+      ...permissions,
+    ];
     const tool = (model: Model) =>
       `${
         {
@@ -305,7 +312,11 @@ describe('request query fields', () => {
           fromTool(
             await new MCPGenerator(
               {},
-              { db, user: { id: 'user-1' }, permissions },
+              {
+                db,
+                user: { id: 'user-1' },
+                permissions: withRead(permissions),
+              },
             ).handleToolCall({
               method: 'tools/call',
               params: {
@@ -326,7 +337,10 @@ describe('request query fields', () => {
             'GET',
             {
               url: `http://emitted.local/api/${segment[model]}${toSearch(query)}`,
-              locals: { user: { id: 'user-1' }, permissions },
+              locals: {
+                user: { id: 'user-1' },
+                permissions: withRead(permissions),
+              },
             },
           );
           const text = `${result.status} ${JSON.stringify(result.body)}`;
@@ -356,7 +370,7 @@ describe('request query fields', () => {
             // once, when it starts.
             const server = await emitted.mcp({
               modular,
-              env: { SMRT_MCP_PERMISSIONS: permissions.join(',') },
+              env: { SMRT_MCP_PERMISSIONS: withRead(permissions).join(',') },
             });
             return fromTool(
               await server.call(tool(model), {
@@ -627,7 +641,11 @@ describe('request query fields', () => {
     const call = (where: unknown) =>
       new MCPGenerator(
         {},
-        { db, user: { id: 'user-1' }, permissions: [] },
+        {
+          db,
+          user: { id: 'user-1' },
+          permissions: [`${segment.employee}.read`],
+        },
       ).handleToolCall({
         method: 'tools/call',
         params: { name: 'queryfieldemployee_list', arguments: { where } },
@@ -655,7 +673,11 @@ describe('request query fields', () => {
       ]) {
         const refused = await new MCPGenerator(
           {},
-          { db, user: { id: 'user-1' }, permissions: [] },
+          {
+            db,
+            user: { id: 'user-1' },
+            permissions: [`${segment.employee}.read`],
+          },
         ).handleToolCall({
           method: 'tools/call',
           params: { name: 'queryfieldemployee_list', arguments: { orderBy } },

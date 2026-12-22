@@ -33,6 +33,26 @@ export function appPermissionSlugs(def: AppDefinition): string[] {
   return out;
 }
 
+/**
+ * The `<collection>.read` slugs core requires of a generated read, for a caller
+ * holding `slugs`. The app's own vocabulary splits a read into `.list` and
+ * `.get`, which `authorize.ts` requires of the operation itself; either one
+ * makes the model readable to core (a member row, a linked label), as it does
+ * for a reference (`limitedCaller` in `app-runtime.ts`).
+ */
+export function coreReadSlugs(
+  def: AppDefinition,
+  slugs: readonly string[],
+): string[] {
+  const held = new Set(slugs);
+  return Object.entries(def.models).flatMap(([m, md]) => {
+    const collection = collectionOf(m, md);
+    return held.has(`${collection}.list`) || held.has(`${collection}.get`)
+      ? [`${collection}.read`]
+      : [];
+  });
+}
+
 /** The model and action a generated tool name stands for. */
 export function toolTarget(
   def: AppDefinition,

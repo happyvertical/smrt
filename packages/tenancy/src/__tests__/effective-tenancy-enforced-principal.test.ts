@@ -121,7 +121,7 @@ function principals(): Record<string, APIRequestPrincipal | null> {
       allowCrossTenant: false,
       authenticated: true,
       userId: 'user-a',
-      permissions: [slug('create'), slug('update')],
+      permissions: [slug('create'), slug('read'), slug('update')],
       ...overrides,
     }) as APIRequestPrincipal;
   return {
@@ -132,7 +132,12 @@ function principals(): Record<string, APIRequestPrincipal | null> {
       allowCrossTenant: false,
       authenticated: false,
     },
-    reader: { tenantId: null, allowCrossTenant: true, authenticated: true },
+    reader: {
+      tenantId: null,
+      allowCrossTenant: true,
+      authenticated: true,
+      permissions: [slug('read')],
+    },
     anonymous: null,
   };
 }
@@ -330,7 +335,7 @@ describe('a host-resolved principal against an ambient tenancy context', () => {
       tenantId: TENANT_A,
       userId: 'user-a',
       bypass: false,
-      permissions: [slug('create'), slug('update')].sort(),
+      permissions: [slug('create'), slug('read'), slug('update')].sort(),
       contextBypass: false,
     });
     const deleteAttempt = await withTenant(

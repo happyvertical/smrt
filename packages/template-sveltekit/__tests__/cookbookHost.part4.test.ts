@@ -797,6 +797,29 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       () => new Response(null, { status: 404 }),
     );
     expect(created.status, await created.clone().text()).toBe(201);
+    // An owner-made list is read by its own permission, like a packaged one.
+    const { id: matId } = await created.json();
+    const missing = () => new Response(null, { status: 404 });
+    const reads = [
+      `/api/${definition.name}`,
+      `/api/${definition.name}/${matId}`,
+      `/api/${definition.name}/${randomUUID()}`,
+    ];
+    expect(
+      await Promise.all(
+        reads.map(async (path) => (await request(event(path), missing)).status),
+      ),
+    ).toEqual([200, 200, 404]);
+    const granted = permissions;
+    permissions = granted.filter((slug) => slug !== `${definition.name}.read`);
+    for (const path of reads) {
+      const refused = await request(event(path), missing);
+      expect(refused.status, path).toBe(403);
+      expect(await refused.json()).toMatchObject({
+        error: { code: 'PERMISSION_DENIED' },
+      });
+    }
+    permissions = granted;
     const load = await request(event('/'), async (e) =>
       json(await host.load(e)),
     ).then((r) => r.json());

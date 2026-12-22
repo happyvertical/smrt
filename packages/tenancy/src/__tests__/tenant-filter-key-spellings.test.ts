@@ -518,7 +518,12 @@ describe('tenant filter key spellings', () => {
     beforeAll(async () => {
       const generator = new MCPGenerator(
         { classNames: ['SpellingOrder'] } as any,
-        { db, tenantId: OURS, user: { id: 'reader' } } as any,
+        {
+          db,
+          tenantId: OURS,
+          user: { id: 'reader' },
+          permissions: ['spellingorders.read'],
+        } as any,
       );
       const tools = await generator.generateTools();
       const named = (suffix: string) =>

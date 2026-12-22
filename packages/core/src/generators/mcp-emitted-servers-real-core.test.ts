@@ -178,6 +178,7 @@ console.log('EMITTED_SERVER_RESULTS' + JSON.stringify(results));
   const run = async (
     server: 'single' | 'modular',
     calls: ToolCall[],
+    env: Record<string, string> = {},
   ): Promise<ToolResult[]> => {
     const { stdout } = await execFileAsync(process.execPath, ['probe.mjs'], {
       cwd: join(root, server),
@@ -186,6 +187,7 @@ console.log('EMITTED_SERVER_RESULTS' + JSON.stringify(results));
         DATABASE_TYPE: 'sqlite',
         DATABASE_URL: appDb,
         EMITTED_SERVER_CALLS: JSON.stringify(calls),
+        ...env,
       },
     });
     const line = stdout
@@ -235,6 +237,35 @@ console.log('EMITTED_SERVER_RESULTS' + JSON.stringify(results));
     expect(await labelsIn(appDb)).not.toContain(created);
     expect(await labelsIn(otherDb)).toEqual([]);
     expect(existsSync(unprepared)).toBe(false);
+  });
+
+  it.each([
+    'single',
+    'modular',
+  ] as const)('the %s server reads with SMRT_MCP_PERMISSIONS only what they grant', async (server) => {
+    const calls: ToolCall[] = [
+      [`${TOOL}_create`, { label: `${server}-gated`, amount: 1 }],
+      [`${TOOL}_list`, {}],
+      [`${TOOL}_get`, { id: '$ID' }],
+    ];
+    const readErrors = async (env: Record<string, string>) =>
+      (await run(server, calls, env)).slice(1).map((r) => r.isError);
+    const slug = `${ObjectRegistry.getClass(MODEL_KEY)?.collection}.read`;
+    expect(await readErrors({ SMRT_MCP_PERMISSIONS: slug })).toEqual([
+      false,
+      false,
+    ]);
+    // Set but empty: a caller holding nothing.
+    for (const held of ['', 'others.read']) {
+      const results = await run(server, calls, { SMRT_MCP_PERMISSIONS: held });
+      for (const refused of results.slice(1)) {
+        expect(refused.isError).toBe(true);
+        expect(refused.text).toContain('Permission denied');
+        expect(refused.text).not.toContain(`${server}-gated`);
+      }
+    }
+    // Unset: the operator's own local server.
+    expect(await readErrors({})).toEqual([false, false]);
   });
 
   it.each([

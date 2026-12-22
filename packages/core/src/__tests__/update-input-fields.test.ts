@@ -215,7 +215,14 @@ describe('update input', () => {
     api.registerCollection(segment.listed, listed as never);
     api.registerCollection(segment.article, articles as never);
     rest = api.generateHandler();
-    mcp = new MCPGenerator({}, { db, user: { id: 'user-1' } });
+    mcp = new MCPGenerator(
+      {},
+      {
+        db,
+        user: { id: 'user-1' },
+        permissions: [`${segment.key}.read`],
+      },
+    );
 
     emitted = await emitTransports(
       ['UpdateInputKey', 'UpdateInputDoc', 'UpdateInputArticle'],
@@ -653,7 +660,10 @@ describe('update input', () => {
         'GET',
         {
           params: { id },
-          locals: { user: { id: 'user-1' } },
+          locals: {
+            user: { id: 'user-1' },
+            permissions: [`${segment.key}.read`],
+          },
         },
       );
       expect(route.status).toBe(200);

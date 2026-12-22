@@ -78,6 +78,10 @@ export const POST = mountMcpAppRoute({
   Migration: an app that kept `requiredScopes` equal to all advertised scopes
   now sees every tool 404 for narrowed tokens (it was 403 `insufficient_scope`);
   switch to `requiredScopes: []` plus a complete `toolScopes` map.
+- **Read permission** — a generated tool that reads a model (list, get, a
+  read-only custom tool) also needs the model's `<collection>.read` in the
+  principal's `scopes`, as its generated routes do. A caller without scopes
+  reads only models declared `api: { public: true }` or `public: 'read'`.
 - **Effects** — `effects` (also on `createMcpAppServer`) limits the catalog to
   tools whose effect is listed: `'read'`, `'write'`, `'destructive'`, the
   WebMCP vocabulary. `mcpToolEffect` classifies with the existing read-only

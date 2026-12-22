@@ -319,8 +319,10 @@ export async function getCollection() {
         const list: any = await server.ssrLoadModule(
           '/src/routes/api/orders/+server.ts',
         );
+        // The Orders model's own grant.
+        const ORDER_READS = ['contracts.read', 'orders.read'];
         const listed = await list.GET({
-          locals: { smrtAuth: true },
+          locals: { smrtAuth: true, permissions: ORDER_READS },
           url: new URL('http://localhost/api/orders'),
           request: new Request('http://localhost/api/orders'),
         });
@@ -332,7 +334,7 @@ export async function getCollection() {
           '/src/routes/api/orders/[id]/+server.ts',
         );
         const found = await item.GET({
-          locals: { smrtAuth: true },
+          locals: { smrtAuth: true, permissions: ORDER_READS },
           params: { id: 'o2' },
           url: new URL('http://localhost/api/orders/o2'),
           request: new Request('http://localhost/api/orders/o2'),

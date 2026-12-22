@@ -12,8 +12,9 @@
  * SvelteKit routes share:
  *
  * - sign-in: a route that is not `api.public` needs `authenticated`;
- * - operation permissions: `<collection>.<action>` for create, update, delete,
- *   each mutating custom action and each sync item;
+ * - operation permissions: `<collection>.read` for list, get, count and each
+ *   read-only custom action, `<collection>.<action>` for create, update,
+ *   delete, each mutating custom action and each sync item;
  * - the tenant: a write body may not name another tenant and a query filter
  *   may not select one.
  *
@@ -21,6 +22,7 @@
  * and none of these rules apply; `authMiddleware` decides alone.
  */
 
+import { findManifestEntryByQualifiedName } from '../manifest/manifest-loader';
 import { resolveOperationPermissionAlias } from '../operation-permission.js';
 import { resolvePermissionCollection } from '../permission-collection.js';
 import { readonlySetOf } from '../readonly-collections';
@@ -356,8 +358,13 @@ function pluralSegment(name: string): string {
  */
 export function operationPermissionOf(model: string, action: string): string {
   const info = ObjectRegistry.getClass(model);
+  const entry = info?.qualifiedName
+    ? findManifestEntryByQualifiedName(info.qualifiedName)
+    : undefined;
   const collection = resolvePermissionCollection({
     collection: info?.collection || pluralSegment(info?.name || model),
+    // A hosted subclass moved to its own route keeps its base's slugs (#3770).
+    permissionCollection: entry?.permissionCollection,
     decoratorConfig: ObjectRegistry.getConfig(model),
   });
   return `${collection}.${action}`;
@@ -374,6 +381,20 @@ export function customActionPermission(
   return (
     resolveOperationPermissionAlias(ObjectRegistry.getConfig(model), actionName)
       ?.action ?? actionName
+  );
+}
+
+/**
+ * The action of a read-only custom action's permission slug: its
+ * `operationPermissions` alias, else `read`, as for every read of the model.
+ */
+export function readActionPermission(
+  model: string,
+  actionName: string,
+): string {
+  return (
+    resolveOperationPermissionAlias(ObjectRegistry.getConfig(model), actionName)
+      ?.action ?? 'read'
   );
 }
 

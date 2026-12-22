@@ -134,6 +134,13 @@ export {
   restFieldReadPermissions,
   restMethodForApiAction,
 } from './preflight-route';
+// `<collection>.read` on the paths that return another model's rows: the change
+// feed, a linked display label and MCP tools.
+export {
+  assertToolReadPermission,
+  changeFeedReadAccess,
+  mayReadLinkedLabel,
+} from './read-access';
 // Request metering sink shared by REST and generated SvelteKit routes (#5199)
 export {
   getRequestMeterSink,

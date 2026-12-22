@@ -110,6 +110,7 @@ export {
 export {
   type ChangeFeedEntryVisibility,
   type ChangeFeedEntryVisibilityRequest,
+  type ChangeFeedReadAccess,
   type ChangeFeedTableAuthorizationRequest,
   type ChangeFeedTableAuthorizer,
   type ChangeFeedVisibilityEntry,

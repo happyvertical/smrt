@@ -1982,8 +1982,10 @@ describe('SvelteKit Route Generator', () => {
       expect(content).toContain(
         'const GETMetered: RequestHandler = async ({ locals, getClientAddress, params, request }) => {',
       );
-      // Fail-closed auth guard (#1540): reads do not require auth as a mutation.
-      expect(content).toMatch(/requireRouteAccess\(locals, "\w+", false\);/);
+      // Fail-closed auth guard (#1540): a read, gated on `documents.read`.
+      expect(content).toMatch(
+        /requireRouteAccess\(locals, "\w+", false, "read"\);/,
+      );
       expect(content).toContain(
         "type ActionArgs = Parameters<Document['evaluateReviewProfileAction']>;",
       );

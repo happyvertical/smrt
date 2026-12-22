@@ -202,6 +202,7 @@ describe('invoice money persistence (#3933)', () => {
         {
           db,
           user: { id: 'invoice-reader' },
+          permissions: ['invoices.read'],
           tenantId: 'tenant-a',
         },
       ).handleToolCall({
@@ -276,6 +277,7 @@ describe('invoice money persistence (#3933)', () => {
           {
             db,
             user: { id: 'other-reader' },
+            permissions: ['invoices.read'],
             tenantId: 'tenant-other',
           },
         ).handleToolCall({

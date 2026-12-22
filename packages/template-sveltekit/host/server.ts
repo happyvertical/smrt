@@ -56,6 +56,7 @@ import {
 import {
   type AiRunBudget,
   type AiRunContext,
+  apiPrincipalFromLocals,
   type InferenceTier,
   ObjectRegistry,
   toSnakeCase,
@@ -1357,7 +1358,8 @@ export function createCookbookHost(options: CookbookHostOptions) {
               : {}),
             authorize: (c) => isOwner(c.tenantId, c.actor),
             publish: async (snapshot) => {
-              // Reuse the users upgrade rail; only newly catalogued slugs get owner grants.
+              // Reuse the users upgrade rail; only newly catalogued slugs get
+              // grants: all of them for the owner, `.read` for the other default roles.
               // One transaction prevents a crash between permission creation and its role grant.
               await withEmbeddedWriteTransaction(
                 await runtime.database(),
@@ -2662,13 +2664,19 @@ export function createCookbookHost(options: CookbookHostOptions) {
             return new APIGenerator(
               {
                 basePath: '/api',
-                authMiddleware: () => async (request) => request,
                 // The session hook verified this principal. Its tenant is the
-                // one every operation of this request runs in.
-                resolveTenant: () => ({
-                  tenantId: locals.tenantId,
-                  authenticated: true,
-                }),
+                // one every operation of this request runs in. A read needs
+                // the list's `.read`, as on the packaged routes; a write is
+                // decided by sign-in.
+                ...(event.request.method === 'GET'
+                  ? { resolvePrincipal: () => apiPrincipalFromLocals(locals) }
+                  : {
+                      authMiddleware: () => async (request: Request) => request,
+                      resolveTenant: () => ({
+                        tenantId: locals.tenantId,
+                        authenticated: true,
+                      }),
+                    }),
               },
               {
                 tenantId: locals.tenantId,

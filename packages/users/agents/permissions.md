@@ -111,6 +111,13 @@ membership or tenant DENY to attenuate inherited role authority.
   `overviews.personalize` and `shell.personalize`, each seeded only once its
   package registered it.
 
+- Generated reads require `<collection>.read`. The catalog emits it for a
+  collection with a list, get or read-only custom action on any surface, and for
+  the model behind another's `display.label.via`. `seedNewCatalogPermissions()`
+  grants new slugs to the system owner and each new `.read` to the other
+  built-in roles; `seedDefaultRoleReadPermissions()` is the one-time upgrade for
+  built-in roles that lack a catalogued `.read`. Neither changes custom roles.
+
 ## Guards and RLS
 
 PermissionCatalogService derives collection.action slugs from manifests,

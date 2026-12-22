@@ -105,7 +105,12 @@ import {
   generateRuntimeBootstrap,
   type RuntimeOptions,
 } from './mcp-runtime-template.js';
-import { canonicalMcpToolNames, type McpToolTarget } from './mcp-tool-name.js';
+import {
+  canonicalMcpToolNames,
+  type McpToolTarget,
+  readOnlyToolNames,
+} from './mcp-tool-name.js';
+import { assertToolReadPermission } from './read-access';
 import {
   buildToolInputSchema,
   describeAction,
@@ -1261,6 +1266,7 @@ export class MCPGeneratorImpl {
         action,
         args,
         actualObjectName,
+        tool.annotations?.readOnlyHint === true,
       );
       const publicResult = this.toJsonValue(result);
       const structuredContent = this.toStructuredContent(action, publicResult);
@@ -1336,6 +1342,11 @@ export class MCPGeneratorImpl {
         `MCP task execution is not enabled for tool: ${request.params.name}`,
       );
     }
+    this.requireToolRead(
+      resolved.objectName,
+      resolved.methodName,
+      resolved.readOnly,
+    );
     const task = await this.context.taskStore.createTask({
       objectType: resolved.objectType,
       objectId: resolved.objectId,
@@ -1357,6 +1368,10 @@ export class MCPGeneratorImpl {
   ): Promise<{
     objectType: string;
     objectId: string;
+    /** Registry key of the tool's model. */
+    objectName: string;
+    /** The tool declares the effect `read`. */
+    readOnly: boolean;
     methodName: string;
     invocationArgs: unknown[];
   } | null> {
@@ -1413,6 +1428,8 @@ export class MCPGeneratorImpl {
     return {
       objectType: classInfo.qualifiedName || objectName,
       objectId: args.id,
+      objectName,
+      readOnly: tool.annotations?.readOnlyHint === true,
       methodName,
       invocationArgs: buildTaskActionInvocationArgs(metadata, args),
     };
@@ -1548,7 +1565,9 @@ export class MCPGeneratorImpl {
    * Fail-closed authorization for tool calls (#1540). Mutating tools
    * (create/update/delete + custom actions) require an authenticated principal
    * (`context.user`) unless the object opts out via `@smrt({ api: { public } })`.
-   * Reads are allowed when `public` is `true` or `'read'`.
+   * Reads are allowed when `public` is `true` or `'read'`; the
+   * `<collection>.read` permission of any other read is
+   * {@link requireToolRead}'s.
    */
   private requireToolAuth(
     objectName: string | undefined,
@@ -1569,11 +1588,41 @@ export class MCPGeneratorImpl {
     }
   }
 
+  /**
+   * The permissions reads are decided by: the caller's, none when the host
+   * supplied none, or `undefined` for the trusted operator of this process.
+   */
+  private readPermissions(): Iterable<string> | undefined {
+    return this.context.trustedOperator === true
+      ? undefined
+      : (this.context.permissions ?? []);
+  }
+
+  /**
+   * A tool that reads a collection needs what the collection's list and get
+   * routes need (`assertToolReadPermission`), decided before any lookup.
+   */
+  private requireToolRead(
+    objectName: string | undefined,
+    action: string,
+    readOnly: boolean,
+  ): void {
+    const permissions = this.readPermissions();
+    if (!objectName || !permissions) return;
+    assertToolReadPermission({
+      model: objectName,
+      action,
+      readOnly,
+      permissions,
+    });
+  }
+
   private async executeAction(
     collection: SmrtCollection<SmrtObject>,
     action: string,
     args: ToolArgs,
     objectName?: string,
+    readOnly = false,
   ): Promise<unknown> {
     let targetCollection = collection;
     let targetObjectName = objectName;
@@ -1599,6 +1648,7 @@ export class MCPGeneratorImpl {
 
     const mutating = action !== 'list' && action !== 'get';
     this.requireToolAuth(targetObjectName, mutating);
+    this.requireToolRead(targetObjectName, action, readOnly);
 
     // Fail-closed tenant context (#1554), decided by the request tenancy of
     // the tool's model (#5375): the tenancy it has now, the STI members the
@@ -1609,6 +1659,7 @@ export class MCPGeneratorImpl {
       this.runAction(targetCollection, action, args, targetObjectName);
     if (!targetObjectName) return run();
     const modelScope = this.resolveClassScope(ObjectRegistry.getAllClasses());
+    const permissions = this.readPermissions();
     return runToolInRequestTenancy(
       {
         model: targetObjectName,
@@ -1621,6 +1672,8 @@ export class MCPGeneratorImpl {
           // only to a caller with a principal, as its own tool would be.
           authenticated: !!this.context.user,
         },
+        readOnly,
+        ...(permissions ? { readPermissions: permissions } : {}),
         ...(modelScope
           ? {
               modelScope: new Set(
@@ -2717,7 +2770,7 @@ import { ObjectRegistry, normalizeCustomActionFailure, SMRT_CUSTOM_ACTION_ERROR_
 import { hasRuntimeExposureGate, isRuntimeModelEnabled } from '@happyvertical/smrt-core';
 import { applyUpdateInput, assertCreateInput, assertCreateTargetSurface, assertQueryAccess, identifierArgument, prepareWriteInput, publicSerializerOf, requireIdentifierArgument, toPublicJSONValue } from '@happyvertical/smrt-core';
 import { COOKBOOK_TOOL_NAMES, getCookbookToolService } from '@happyvertical/smrt-core/cookbook/tools';
-import { runToolInRequestTenancy } from '@happyvertical/smrt-core';
+import { assertToolReadPermission, runToolInRequestTenancy } from '@happyvertical/smrt-core';
 ${hasTenantScoped ? "import { enableTenancy } from '@happyvertical/smrt-tenancy';\n" : ''}${
   hasTenantScoped
     ? `
@@ -2779,6 +2832,20 @@ const PUBLIC_JSON_OPTIONS = {
     .filter(Boolean),
 };
 const GET_SERIALIZERS: Record<string, { importPath: string; exportName: string }> = ${JSON.stringify(getSerializers)};
+
+// Reads need \`<collection>.read\`, as on the generated routes, once
+// SMRT_MCP_PERMISSIONS states what the caller holds (an empty value states
+// nothing). Unset, this server runs as the operator of its own process and
+// reads are not permission-checked.
+const MCP_READ_PERMISSIONS = process.env.SMRT_MCP_PERMISSIONS === undefined
+  ? undefined
+  : PUBLIC_JSON_OPTIONS.permissions;
+// Custom tools that declare the effect \`read\`.
+const READ_TOOLS: ReadonlySet<string> = new Set(${JSON.stringify(readOnlyToolNames(tools))});
+function requireToolRead(name: string, model: string, action: string): void {
+  if (!MCP_READ_PERMISSIONS) return;
+  assertToolReadPermission({ model, action, readOnly: READ_TOOLS.has(name), permissions: MCP_READ_PERMISSIONS });
+}
 
 async function serializeGetResult(toolName: string, item: any): Promise<any> {
   const reference = GET_SERIALIZERS[toolName];
@@ -2879,7 +2946,7 @@ export async function handleToolCall(
       const result = await cookbook.invoke(recipeName, toolArguments, { surface: 'mcp', tenantId: process.env.SMRT_MCP_TENANT_ID, userId: process.env.SMRT_MCP_USER_ID });
       return successResult(result, result.summary);
     }
-    const live = await cookbook?.modelTools?.({surface: 'mcp', tenantId: process.env.SMRT_MCP_TENANT_ID, userId: process.env.SMRT_MCP_USER_ID}, {ai: aiConfig, permissions: PUBLIC_JSON_OPTIONS.permissions});
+    const live = await cookbook?.modelTools?.({surface: 'mcp', tenantId: process.env.SMRT_MCP_TENANT_ID, userId: process.env.SMRT_MCP_USER_ID}, {ai: aiConfig, permissions: PUBLIC_JSON_OPTIONS.permissions, trustedOperator: MCP_READ_PERMISSIONS === undefined});
     if (live) return live.handleToolCall({method: 'tools/call', params: {name, arguments: toolArguments}});
     if (!runtimeToolEnabled(name)) throw new Error('Unknown tool');
     const args = toolArguments;
@@ -2896,10 +2963,11 @@ ${switchCases}
     // The request tenancy of the tool's model, resolved per call (#5375).
     const toolTarget = TOOL_TARGETS[name];
     const toolModel = toolTarget?.registryKey || toolTarget?.objectName;
+    if (toolModel) requireToolRead(name, toolModel, toolTarget.action);
     if (toolModel) await ensureToolTenancy(toolModel);
     const result = toolModel
       ? await runToolInRequestTenancy(
-          { model: toolModel, action: toolTarget.action, principal: { tenantId: MCP_TENANT_ID, allowCrossTenant: MCP_ALLOW_CROSS_TENANT, userId: process.env.SMRT_MCP_USER_ID, authenticated: true }, modelScope: SERVED_MODELS },
+          { model: toolModel, action: toolTarget.action, principal: { tenantId: MCP_TENANT_ID, allowCrossTenant: MCP_ALLOW_CROSS_TENANT, userId: process.env.SMRT_MCP_USER_ID, authenticated: true }, modelScope: SERVED_MODELS, readOnly: READ_TOOLS.has(name), readPermissions: MCP_READ_PERMISSIONS },
           runToolBody,
         )
       : await runToolBody();
@@ -3004,7 +3072,7 @@ export async function createServer() {
         console.error(\`[MCP] ListTools request received\`);
       }
 
-      const live = await getCookbookToolService()?.modelTools?.({surface: 'mcp', tenantId: process.env.SMRT_MCP_TENANT_ID, userId: process.env.SMRT_MCP_USER_ID}, {ai: aiConfig, permissions: (process.env.SMRT_MCP_PERMISSIONS || '').split(',').map(p => p.trim()).filter(Boolean)});
+      const live = await getCookbookToolService()?.modelTools?.({surface: 'mcp', tenantId: process.env.SMRT_MCP_TENANT_ID, userId: process.env.SMRT_MCP_USER_ID}, {ai: aiConfig, permissions: (process.env.SMRT_MCP_PERMISSIONS || '').split(',').map(p => p.trim()).filter(Boolean), trustedOperator: process.env.SMRT_MCP_PERMISSIONS === undefined});
       if (live) return {tools: await live.generateTools()};
       return {
         tools: [...tools.filter((tool) => runtimeToolEnabled(tool.name)), ...(await getCookbookToolService()?.list({ surface: 'mcp', tenantId: process.env.SMRT_MCP_TENANT_ID, userId: process.env.SMRT_MCP_USER_ID }) ?? [])].sort((left, right) => left.name < right.name ? -1 : left.name > right.name ? 1 : 0),

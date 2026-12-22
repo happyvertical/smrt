@@ -122,7 +122,12 @@ describe('Content API Endpoints', () => {
       smrtAuth: true,
       // Generated write routes also require the operation permission from the
       // session snapshot (#2977).
-      permissions: ['contents.create', 'contents.update', 'contents.delete'],
+      permissions: [
+        'contents.read',
+        'contents.create',
+        'contents.update',
+        'contents.delete',
+      ],
       tenantId: 'test-tenant',
       profileId: 'test-user',
       // We pass the global test db down through a mocked context or expect getSmrtClient to pick up the global test registry

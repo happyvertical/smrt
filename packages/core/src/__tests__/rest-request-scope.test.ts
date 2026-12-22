@@ -446,7 +446,7 @@ describe('emitted routes: the tenant of the request', () => {
   // The tenant the write helper accepts from \`locals.user\` decides exposure.
   const signedIn = (tenantId: string) => ({
     user: { id: 'user-1', tenantId },
-    permissions: [`${segment}.create`],
+    permissions: [`${segment}.create`, `${segment}.read`],
   });
 
   it('serves a model switched on for one tenant to that tenant only', async () => {

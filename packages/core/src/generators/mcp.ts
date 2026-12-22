@@ -141,8 +141,18 @@ export interface MCPContext {
     id: string;
     roles?: string[];
   };
-  /** Resolved permission slugs held by the caller. */
+  /**
+   * Resolved permission slugs held by the caller. A tool that reads a
+   * collection needs its `<collection>.read`; absent, the caller holds none.
+   */
   permissions?: Iterable<string>;
+  /**
+   * The caller is the operator of this process (a local stdio server), whose
+   * access to the database the process already has, so reads need no
+   * permission. Set it only from the host's own configuration, never from a
+   * request. `permissions` still decide which protected fields are returned.
+   */
+  trustedOperator?: boolean;
   /**
    * Tenant the calling principal is scoped to (#1554). When set, tenant-scoped
    * tools run inside this tenant's context. Hosts that authenticate a principal

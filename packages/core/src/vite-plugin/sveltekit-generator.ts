@@ -602,7 +602,7 @@ function collectReadPermissionFields(
  * (#1540, 2c). Every generated CRUD/action handler calls `requireRouteAccess`,
  * which asks the shared decision (`authorize`, `generators/route-authz.ts`,
  * #5195) for sign-in (401), the `<collection>.<action>` permission of a write
- * (403) and, with `requireRouteBody`, the tenant a write body names. The
+ * or `<collection>.read` of a read (403) and, with `requireRouteBody`, the tenant a write body names. The
  * emitted file keeps only the model's policy constants; the rule is the one
  * runtime REST applies.
  */
@@ -618,7 +618,7 @@ function generateAuthGuardHelper(
   return `
 // Fail-closed authorization (#1540): generated routes require an authenticated
 // principal on \`locals\` unless explicitly marked \`@smrt({ api: { public } })\`.
-import { GUEST_MAX_LIST_LIMIT, apiPrincipalFromLocals, authorize, enforceRouteLimits, guestCreateAdmission, guestPrincipalOf, guestReadThrottle, handleGuestCreate, isGuestAllowedOnRoute, isRuntimeModelEnabled, stripTenantFilters, publicSerializerOf, ${objectDef.displayLabelProjection ? 'toPublicJSONProjection, ' : ''}toPublicJSONValue } from '@happyvertical/smrt-core';
+import { GUEST_MAX_LIST_LIMIT, apiPrincipalFromLocals, authorize, enforceRouteLimits, guestCreateAdmission, guestPrincipalOf, guestReadThrottle, handleGuestCreate, isGuestAllowedOnRoute, isRuntimeModelEnabled, stripTenantFilters, publicSerializerOf, ${objectDef.displayLabelProjection ? 'mayReadLinkedLabel, toPublicJSONProjection, ' : ''}toPublicJSONValue } from '@happyvertical/smrt-core';
 // The registry key guest operation checks resolve the model's config by (#5196).
 const GUEST_MODEL = ${JSON.stringify(readScopeModelName(permissionObjectDef, permissionObjectDef.className))};
 // The qualified name the guest ceiling admits a slug for (#5196).
@@ -646,7 +646,8 @@ const RUNTIME_MODEL = ${JSON.stringify({
 const PUBLIC_ACCESS: boolean | 'read' = ${JSON.stringify(publicAccess)};
 const READ_PERMISSION_FIELDS: Array<[string, string]> = ${JSON.stringify(readPermissionFields)};
 // Operation permissions (#2977): mutating handlers require
-// \`<collection>.<action>\`, matching the smrt-users permission catalog slug.
+// \`<collection>.<action>\` and reads \`<collection>.read\`, matching the
+// smrt-users permission catalog slugs.
 const PERMISSION_COLLECTION = ${JSON.stringify(permissionCollection)};
 // The decision itself is the shared one (#5195): these constants are the
 // model's policy it is given. A super-admin bypass counts only on a model that
@@ -660,8 +661,8 @@ interface PublicJsonOptions {
 
 ${generateRoutePrincipalHelper()}
 // One decision for the route (#5195), the one REST makes: sign-in (401), the
-// \`<collection>.<action>\` permission of a write (403), and, once a body is
-// given, the tenant it names (403 \`TENANT_MISMATCH\`).
+// \`<collection>.<action>\` permission of a write or \`<collection>.read\` of a
+// read (403), and, once a body is given, the tenant it names (403 \`TENANT_MISMATCH\`).
 function routeDecision(locals: unknown, op: string, mutating: boolean, permissionAction?: string, body?: unknown, guestRead?: boolean, guestCreate?: boolean) {
   return authorize({
     principal: routePrincipal(locals),
@@ -3558,9 +3559,16 @@ ${generateAuthGuardHelper(objectDef, semanticManifest)}${generateTenantContextHe
   // fields this caller may read (`listQuery`), before any ETag or table work.
   const listWhere =
     'applyWhereScope(stripTenantFilters(routePrincipal(locals), TENANT_COLUMNS, query.where), tenancyReadScope(tenancy)) ?? {}';
-  const listAndCount = `  const where = ${listWhere};
+  // The linked label is a field of another model's row: joined only for a caller
+  // that may read that model, and never a filter or sort key for one that may
+  // not (403).
+  const linkedLabelGuard = objectDef.displayLabelProjection
+    ? `  const linkedLabel = await mayReadLinkedLabel(${JSON.stringify(readScopeModelName(objectDef, className))}, routePrincipal(locals), query).catch(rejectListQuery);
+`
+    : '';
+  const listAndCount = `${linkedLabelGuard}  const where = ${listWhere};
   const orderBy = query.orderBy || LIST_ORDER_BY;
-  const items = await collection.list({ limit, offset, orderBy, where${objectDef.displayLabelProjection ? ', displayLabel: true' : ''} }).catch(rejectListQuery);
+  const items = await collection.list({ limit, offset, orderBy, where${objectDef.displayLabelProjection ? ', displayLabel: linkedLabel' : ''} }).catch(rejectListQuery);
   const count = await collection.count({ where }).catch(rejectListQuery);`;
 
   const getHandler = hasGet
@@ -3766,7 +3774,7 @@ ${generateAuthGuardHelper(objectDef, semanticManifest)}${generateTenantContextHe
   // rely on the interceptor.
   const getForRead = `  const readScope = tenancyReadScope(tenancy);
   const item = await collection.get(
-    readScope ? { id: params.id, ...readScope } : params.id,${objectDef.displayLabelProjection ? '\n    { displayLabel: true },' : ''}
+    readScope ? { id: params.id, ...readScope } : params.id,${objectDef.displayLabelProjection ? `\n    { displayLabel: await mayReadLinkedLabel(${JSON.stringify(readScopeModelName(objectDef, className))}, routePrincipal(locals)) },` : ''}
   ).catch(rejectRouteRead);`;
 
   const getHandler = hasGet
@@ -4040,12 +4048,14 @@ function generateActionRouteHandler(
   const handlerName = routeConfig.method;
   // Mutating verbs require auth even when reads are public (#1540).
   const mutating = routeConfig.method !== 'GET';
-  // Sign-in and, on a mutating action, `<collection>.<method>` (#2977) are one
-  // shared decision (#5195).
+  // Sign-in and the permission are one shared decision (#5195):
+  // `<collection>.<method>` on a mutating action (#2977), `<collection>.read`
+  // on a GET one, or the action's `operationPermissions` alias.
+  const permission = permissionAction ?? (mutating ? actionName : 'read');
   const guardLines = [
     '  const limited = routeRateLimit(locals, request, getClientAddress);',
     '  if (limited) return limited;',
-    `  requireRouteAccess(locals, ${JSON.stringify(actionName)}, ${mutating}${mutating ? `, ${JSON.stringify(permissionAction ?? actionName)}` : ''});`,
+    `  requireRouteAccess(locals, ${JSON.stringify(actionName)}, ${mutating}, ${JSON.stringify(permission)});`,
   ];
   // The request's tenancy (#5375), decided for this action at request time:
   // a mutating action needs a tenant; a collection-scoped read whose scanned

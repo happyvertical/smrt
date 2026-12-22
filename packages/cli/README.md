@@ -72,6 +72,8 @@ The four snapshot options are atomic: supplying any one requires all four.
 For separate migration-owner, runtime, and monitoring roles, see the
 [PostgreSQL permissions guide](../../docs/content/postgres-permissions.md).
 `doctor --db` includes read-only permission diagnostics when configured.
+It also lists roles that lack a catalogued `<collection>.read`, which generated
+reads require: a warning for the built-in roles, information for custom ones.
 
 File-backed SQL/TypeScript migration generation is not supported. smrt schema
 migrations are manifest-driven; model schema with smrt objects and apply changes

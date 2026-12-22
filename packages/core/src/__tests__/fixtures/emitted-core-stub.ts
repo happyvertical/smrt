@@ -21,6 +21,7 @@ export const REQUEST_HELPER_NAMES = [
   'assertCreateInput',
   'assertCreateTargetSurface',
   'assertQueryAccess',
+  'assertToolReadPermission',
   'identifierArgument',
   'prepareWriteInput',
   'publicSerializerOf',

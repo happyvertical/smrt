@@ -277,10 +277,13 @@ const NODE_ONLY_GROUPS: ReadonlyArray<{
       'Shared route authorization decision for the runtime REST handler and generated SvelteKit routes; server-side request policy, not browser code (#5195)',
     names: [
       'apiPrincipalFromLocals',
+      'assertToolReadPermission',
       'authorize',
+      'changeFeedReadAccess',
       'foreignRowModel',
       'isMutatingOperation',
       'isOperationPublic',
+      'mayReadLinkedLabel',
       'modelRoutePolicy',
       'RequestPrincipalRefusal',
       'stripTenantFilters',

@@ -312,3 +312,7 @@ export function titlesOf(body: unknown): string[] {
     .map((row) => String(row.title))
     .sort();
 }
+
+/** What a signed-in caller of these models' generated reads holds. */
+export const readsOf = (...models: Array<Parameters<typeof segmentOf>[0]>) =>
+  models.map((model) => `${segmentOf(model)}.read`);

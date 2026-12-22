@@ -617,6 +617,7 @@ export class APIGenerator {
       op,
       ...modelRoutePolicy(model),
       ...input,
+      ...(signInOnly ? { signInOnly } : {}),
     });
   }
 

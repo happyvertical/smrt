@@ -112,9 +112,9 @@ describe('SvelteKit generated routes: conditional GET (#1757)', () => {
     expect(collectionRoute).toContain(
       'const orderBy = query.orderBy || LIST_ORDER_BY;',
     );
-    expect(itemRoute).toContain('{ displayLabel: true }');
+    expect(itemRoute).toContain('{ displayLabel: await mayReadLinkedLabel(');
     expect(collectionRoute).toContain(
-      'collection.list({ limit, offset, orderBy, where, displayLabel: true })',
+      'collection.list({ limit, offset, orderBy, where, displayLabel: linkedLabel })',
     );
     expect(collectionRoute).toContain('collection.count({ where })');
   });

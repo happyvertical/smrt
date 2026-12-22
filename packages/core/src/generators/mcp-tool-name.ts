@@ -14,6 +14,18 @@ export interface McpToolTarget {
   registryKey?: string;
 }
 
+/** Names of the custom tools whose declared effect is `read`. */
+export function readOnlyToolNames(
+  tools: readonly {
+    name: string;
+    annotations?: { readOnlyHint?: boolean } | undefined;
+  }[],
+): string[] {
+  return tools
+    .filter((tool) => tool.annotations?.readOnlyHint === true)
+    .map((tool) => tool.name);
+}
+
 /**
  * Preserve valid aliases and deterministically name previously invalid ones.
  * Reserve all valid names before assigning hashes so registry order cannot

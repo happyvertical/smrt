@@ -521,7 +521,7 @@ describe('runtime REST request tenant', () => {
     });
     // The same sessions, resolved by the host as principals.
     const grants = ['ScopedMemo', 'ScopedLegacyMemo'].flatMap((name) =>
-      ['create', 'update', 'delete'].map(
+      ['read', 'create', 'update', 'delete'].map(
         (action) => `${ObjectRegistry.getClass(name)?.collection}.${action}`,
       ),
     );

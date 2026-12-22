@@ -677,6 +677,8 @@ export function createMcpAppServer(
     return new MCPGenerator(config, {
       ...options.smrtOptions(),
       user,
+      // Tools read a collection only with its `<collection>.read` slug.
+      permissions: principal?.scopes ?? [],
       tenantId: principal?.tenantId,
       allowCrossTenant: principal?.allowCrossTenant,
       ...(taskStore ? { taskStore } : {}),

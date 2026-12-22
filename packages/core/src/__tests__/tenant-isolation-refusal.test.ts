@@ -178,7 +178,11 @@ describe('tenant isolation refusals', () => {
   it('the emitted item route answers a refused lookup with 403', async () => {
     const locals = {
       user: { id: 'user-1' },
-      permissions: [`${segment}.update`, `${segment}.delete`],
+      permissions: [
+        `${segment}.read`,
+        `${segment}.update`,
+        `${segment}.delete`,
+      ],
     };
     for (const [id, message] of [
       [OTHER_TENANT_ROW, 'Permission denied.'],

@@ -228,3 +228,13 @@ anchor collection's `db` once (`const db = collection.db;`) and passes that
 handle to the subscriber slot, the start and the stream, because a shared
 collection can be rebound to a transaction between reads. Two digests were
 replaced by hand; every other digest is unchanged.
+
+### Generated reads need `<collection>.read`
+
+The emitted list, item, `_changes` and `_events` routes and the emitted MCP
+servers (single file, and the modular entry and handlers) of both cases changed
+on purpose: a signed-in, non-public read is decided by the collection's `.read`
+permission, a feed serves the tables that permission opens, and an MCP server
+started with `SMRT_MCP_PERMISSIONS` holds its read tools to it. Those digests
+were replaced by hand; the manifest, schemas, DDL, migration diff, OpenAPI,
+configuration files and the MCP tool list are unchanged.

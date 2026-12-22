@@ -2278,6 +2278,44 @@ writer, then resume traffic. Do not roll back application writers without also
 restoring the pre-upgrade schema/database backup.
 
 
+### Upgrade to read permissions on generated reads (breaking)
+
+Generated reads used to need only a session. They now need
+`<collection>.read`, as writes need `<collection>.<action>`: list, get, count
+and GET custom actions on SvelteKit and REST routes, the collection's rows in
+`_changes` and `_events`, and MCP read tools. A caller without it gets 403
+`PERMISSION_DENIED`. Models with `api: { public: true }` or `public: 'read'` and
+guest access are unchanged.
+
+1. Publish the caller's permissions wherever you serve generated reads:
+   `locals.permissions` (the session handler does this), `permissions` from REST
+   `resolvePrincipal`, or `permissions` on an in-process `MCPGenerator` context.
+   A caller with none reads nothing that is not public.
+2. Regenerate the SvelteKit routes. Older `_changes` and `_events` routes answer
+   403 until you do.
+3. Give the built-in roles any `.read` they lack, once per database:
+
+   ```typescript
+   import { RolePermissionCollection } from '@happyvertical/smrt-users';
+
+   const grants = await RolePermissionCollection.create({ db });
+   const { added } = await grants.seedDefaultRoleReadPermissions();
+   ```
+
+   It is additive and idempotent, syncs the catalog first, and re-adds a `.read`
+   you removed from `owner`, `admin`, `member` or `viewer`; remove it again if
+   that was deliberate.
+4. Grant custom and tenant-owned roles the reads they need yourself. Nothing
+   changes them for you.
+5. Narrowed tokens need the reads too: MCP app tokens read with their scopes,
+   and an emitted stdio MCP server with `SMRT_MCP_PERMISSIONS` set reads only
+   the `.read` slugs it lists. Leave the variable unset for your own local
+   server.
+
+A `display.label.via` label is served only to a caller who may read the linked
+model. A change-feed table whose models have no generated reads is served only
+when your `authorizeChangeFeed` hook names it.
+
 ### Upgrade legacy system role ids (0.62)
 
 From 0.62 the built-in system roles (`owner`, `admin`, `member`, `viewer`) have
