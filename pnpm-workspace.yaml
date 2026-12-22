@@ -54,7 +54,6 @@ overrides:
   '@grpc/grpc-js@>=1.14.0 <1.14.5': 1.14.5
   # GHSA-c859-jr93-m5j4, GHSA-g3hv-75wg-m249: only 11.x is patched. @crawlee/core
   # (declares ^9) uses the minimatch and Minimatch named exports, unchanged in 11.
-  # glob 13 bundles its own matcher, so this does not change glob behaviour.
   'minimatch@>=7.4.0 <11.0.8': 11.0.13
   # GHSA-xjj6-f33q-929c: prevent orphaned-stream errors on hostile responses.
   'undici@>=7.18.0 <7.30.1': 7.30.1
@@ -177,9 +176,6 @@ overrides:
   # GHSA-w5hq-g745-h8pq: bull, gaxios 6 and googleapis-common 7 call only v4()
   # through require('uuid'), which 11.x still publishes for CommonJS.
   'uuid@<11.1.1': 11.1.1
-  # GHSA-3g3m-2fjr-6pw4: only rimraf 5 (declared by gaxios 7.1.3 and google-gax 5)
-  # still pulls glob 10. rimraf uses the glob and globSync exports, kept in 13.
-  'glob@>=9.0.0 <13.0.7': 13.0.7
   # GHSA-rfgr-cjwv-66j6: dependency-cruiser pins semver 7.8.5 exactly.
   'semver@>=7.0.0 <7.8.6': 7.8.6
   # GHSA-px8p-9vwx-vf98: @happyvertical/spreadsheets pins fflate 0.8.2 exactly.
@@ -191,6 +187,9 @@ overrides:
   # GHSA-wx4j-mvgx-mqwp: @happyvertical/images still declares satori ^0.26.0.
   'satori@>=0.0.27 <0.33.5': 0.33.5
   'fflate@>=0.7.0 <0.7.5': 0.7.5 # satori 0.33 pins fflate 0.7.3 exactly
+  # GHSA-3g3m-2fjr-6pw4, GHSA-qxr8-q827-836c: gaxios 7.1.3 alone pulled rimraf 5
+  # and glob 10. No patched glob 13 exists for both; 7.1.5 drops rimraf.
+  'gaxios@>=7.0.0 <7.1.5': 7.1.5
 
 auditConfig:
   # Every entry here suppresses an advisory for the WHOLE tree, including future
