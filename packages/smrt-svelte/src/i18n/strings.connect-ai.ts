@@ -116,7 +116,7 @@ export const M = defineMessages({
   'ui.connect_ai.something_else': 'Or use something else:',
   'ui.connect_ai.choice_builtin': 'Use the AI built into this Mac',
   'ui.connect_ai.choice_builtin_line':
-    'Nothing to download. What you ask stays on this Mac.',
+    'Good for short questions. What you ask stays on this Mac.',
   'ui.connect_ai.choice_chatgpt_line': 'Use the ChatGPT plan you already have.',
   'ui.connect_ai.choice_local': 'Run a model on this computer',
   'ui.connect_ai.choice_local_line':
@@ -131,11 +131,15 @@ export const M = defineMessages({
   'ui.connect_ai.builtin_name': "This Mac's built-in AI",
   'ui.connect_ai.builtin_note':
     'It comes with macOS, so there is nothing to download. What you ask stays on this Mac.',
+  'ui.connect_ai.builtin_limits':
+    "It's good for short questions. It can't see or change anything in this app for you, and it can't work with long documents.",
   'ui.connect_ai.builtin_use': "Use this Mac's AI",
   'ui.connect_ai.builtin_off':
-    'Turn on Apple Intelligence in System Settings, then check again.',
+    "To use this Mac's built-in AI, turn on Apple Intelligence in System Settings.",
   'ui.connect_ai.builtin_preparing':
-    'Your Mac is still getting its AI ready. Check again later.',
+    "To use this Mac's built-in AI, wait for Apple Intelligence to finish getting ready in System Settings.",
+  'ui.connect_ai.builtin_lost':
+    "You chose this Mac's built-in AI, but it isn't available right now.",
   'ui.connect_ai.local_name': 'A model on this computer',
   'ui.connect_ai.key_name': 'Your API key',
   'ui.connect_ai.servers_title': 'Already running on this computer',

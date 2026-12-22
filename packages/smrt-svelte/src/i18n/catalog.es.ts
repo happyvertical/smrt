@@ -413,7 +413,7 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.connect_ai.something_else': 'O usa otra opción:',
   'ui.connect_ai.choice_builtin': 'Usar la IA integrada en este Mac',
   'ui.connect_ai.choice_builtin_line':
-    'No hay que descargar nada. Lo que preguntes se queda en este Mac.',
+    'Sirve para preguntas cortas. Lo que preguntes se queda en este Mac.',
   'ui.connect_ai.choice_chatgpt_line': 'Usa el plan de ChatGPT que ya tienes.',
   'ui.connect_ai.choice_local': 'Usar un modelo en este equipo',
   'ui.connect_ai.choice_local_line':
@@ -429,10 +429,14 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.connect_ai.builtin_note':
     'Viene con macOS, así que no hay que descargar nada. Lo que preguntes se queda en este Mac.',
   'ui.connect_ai.builtin_use': 'Usar la IA de este Mac',
+  'ui.connect_ai.builtin_limits':
+    'Sirve para preguntas cortas. No puede ver ni cambiar nada en esta aplicación por ti, ni trabajar con documentos largos.',
   'ui.connect_ai.builtin_off':
-    'Activa Apple Intelligence en Ajustes del Sistema y comprueba de nuevo.',
+    'Para usar la IA integrada en este Mac, activa Apple Intelligence en Ajustes del Sistema.',
   'ui.connect_ai.builtin_preparing':
-    'Tu Mac todavía está preparando su IA. Comprueba de nuevo más tarde.',
+    'Para usar la IA integrada en este Mac, espera a que Apple Intelligence termine de prepararse en Ajustes del Sistema.',
+  'ui.connect_ai.builtin_lost':
+    'Elegiste la IA integrada en este Mac, pero ahora mismo no está disponible.',
   'ui.connect_ai.local_name': 'Un modelo en este equipo',
   'ui.connect_ai.key_name': 'Tu clave de API',
   'ui.connect_ai.servers_title': 'Ya en marcha en este equipo',

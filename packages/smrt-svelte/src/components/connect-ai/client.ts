@@ -1,4 +1,5 @@
 import type {
+  ConnectAiBuiltInModelState,
   ConnectAiClient,
   ConnectAiLocalServer,
   ConnectAiManagedModelState,
@@ -15,6 +16,8 @@ export function createConnectAiClient(options: {
   localServers?: boolean;
   /** Enable the host's optional authenticated managed-model subroute. */
   managedLocalModel?: boolean;
+  /** Enable the host's optional authenticated route for the Mac's own AI. */
+  builtInModel?: boolean;
 }): ConnectAiClient {
   const endpoint = options.endpoint;
   if (
@@ -67,8 +70,46 @@ export function createConnectAiClient(options: {
     }
     return response.json() as Promise<T>;
   };
+  // The one-time offer from the last state read of the Mac's own AI.
+  let shown: ConnectAiManagedModelState | undefined;
+  const builtIn = async (
+    signal?: AbortSignal,
+    body?: Record<string, unknown>,
+  ): Promise<ConnectAiManagedModelState> => {
+    shown = undefined;
+    const next = await call<ConnectAiManagedModelState>(
+      body,
+      signal,
+      `${endpoint}/built-in-model`,
+    );
+    shown = next;
+    return next;
+  };
   return {
     state: (signal) => call<ConnectAiState>(undefined, signal),
+    ...(options.builtInModel
+      ? {
+          builtInModel: {
+            state: async (signal) => builtInModelState(await builtIn(signal)),
+            use: async (signal) => {
+              // A refused offer is spent, so the next try reads a new one.
+              const { availability, offer } = shown?.offer
+                ? shown
+                : await builtIn(signal);
+              if (!availability || !offer)
+                throw new Error('Connect AI has no offer to accept.');
+              return builtInModelState(
+                await builtIn(signal, {
+                  action: 'use',
+                  targetId: availability.target.id,
+                  revision: availability.model.revision,
+                  offer,
+                }),
+              );
+            },
+          } satisfies NonNullable<ConnectAiClient['builtInModel']>,
+        }
+      : {}),
     ...(options.managedLocalModel
       ? {
           managedLocalModel: {
@@ -119,6 +160,25 @@ export function createConnectAiClient(options: {
     signOutChatGPT: async (signal) => {
       await call({ action: 'chatgpt-sign-out' }, signal);
     },
+  };
+}
+
+/** The host's on-device envelope, as the only facts the Mac's screen needs. */
+function builtInModelState({
+  availability,
+  selected,
+}: ConnectAiManagedModelState): ConnectAiBuiltInModelState {
+  const { state, reason } = availability?.readiness ?? {};
+  return {
+    state:
+      state === 'ready'
+        ? 'ready'
+        : reason === 'apple-intelligence-disabled'
+          ? 'turned-off'
+          : reason === 'model-not-ready'
+            ? 'preparing'
+            : 'unsupported',
+    selected,
   };
 }
 

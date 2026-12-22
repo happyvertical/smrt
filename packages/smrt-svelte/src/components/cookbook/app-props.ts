@@ -52,6 +52,7 @@ export interface CookbookAppProps
         lists: string[];
         actions: string[];
         configured: boolean;
+        unavailable?: 'built-in';
       };
       dictation?: DictationSourceProvider | null;
     }>;
@@ -60,7 +61,12 @@ export interface CookbookAppProps
     label?: string;
     /** Host-owned person-facing tool copy; raw provider history stays private. */
     toolPresentation?: 'generic';
-    introduction?: { lists: string[]; actions: string[]; configured: boolean };
+    introduction?: {
+      lists: string[];
+      actions: string[];
+      configured: boolean;
+      unavailable?: 'built-in';
+    };
     /**
      * Speech source for the dock's microphone. The host supplies one only when
      * recognition is on-device; `null`/absent leaves the composer without a

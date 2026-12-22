@@ -30,6 +30,11 @@ export interface ConnectAiState {
   apiReady: boolean;
   /** The explicit managed-model selection is ready on this device. */
   managedModelActive?: boolean;
+  /**
+   * Present while this Mac's built-in AI is the owner's saved choice: whether
+   * it can answer now. `managedModelActive` says the same for `engineReady`.
+   */
+  builtInModelActive?: boolean;
   /** This host cannot run a terminal assistant. Existing selections are still shown. */
   cliAvailable?: false;
   /** A ready, owner-configured keyless local API engine. */
@@ -57,7 +62,7 @@ export interface ConnectAiLocalServer {
 
 /** One model pack's bank view. Mirrors the host's managed-model route. */
 export interface ConnectAiManagedAvailability {
-  target: { id: string; label: string; kind: 'managed' };
+  target: { id: string; label: string; kind: 'managed' | 'system' };
   model: {
     revision: string;
     license: { id: string; notice: string };
@@ -186,8 +191,9 @@ export type ConnectAiScreen =
   | 'tools';
 
 /**
- * The AI built into this Mac. `unsupported` hides the choice; `turned-off`
- * (Apple Intelligence is off) and `preparing` keep it with what to do next.
+ * The AI built into this Mac. Only `ready` is a choice. `turned-off` (Apple
+ * Intelligence is off) and `preparing` show one sentence with what to do;
+ * `unsupported` shows nothing, unless it is the AI in use.
  */
 export interface ConnectAiBuiltInModelState {
   state: 'ready' | 'turned-off' | 'preparing' | 'unsupported';
@@ -242,8 +248,8 @@ export interface ConnectAiClient {
   managedLocalModel?: ConnectAiManagedModelClient;
   /**
    * Optional: the AI built into this Mac. Without it the choice never shows.
-   * No shipped transport supplies it yet. A host that does must also report
-   * readiness from `state()` once it is selected (`managedModelActive`).
+   * Once it is selected the host must also report its readiness from `state()`
+   * (`managedModelActive` and `builtInModelActive`).
    */
   builtInModel?: ConnectAiBuiltInModelClient;
 }

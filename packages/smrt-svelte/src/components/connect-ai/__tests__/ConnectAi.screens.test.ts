@@ -85,9 +85,12 @@ const managed = (value: ConnectAiManagedModelState) => ({
     change: vi.fn(async () => value),
   },
 });
-const builtIn = (value: ConnectAiBuiltInModelState['state']) => ({
+const builtIn = (
+  value: ConnectAiBuiltInModelState['state'],
+  selected = false,
+) => ({
   builtInModel: {
-    state: vi.fn(async () => ({ state: value, selected: false })),
+    state: vi.fn(async () => ({ state: value, selected })),
     use: vi.fn(async () => ({ state: value, selected: true })),
   },
 });
@@ -138,11 +141,8 @@ describe('the first screen', () => {
       { ...builtIn('ready'), ...managed(managedState()) },
       [MAC, CHATGPT, LOCAL, KEY],
     ],
-    [
-      'Apple Intelligence turned off',
-      builtIn('turned-off'),
-      [MAC, CHATGPT, KEY],
-    ],
+    ['Apple Intelligence turned off', builtIn('turned-off'), [CHATGPT, KEY]],
+    ['Apple Intelligence preparing', builtIn('preparing'), [CHATGPT, KEY]],
     ['a Mac without it', builtIn('unsupported'), [CHATGPT, KEY]],
   ] as const)('shows only what can work here: %s', async (_, extra, expected) => {
     const api = client(state(), extra as Partial<ConnectAiClient>);
@@ -718,12 +718,57 @@ describe('the Mac’s built-in AI screen', () => {
     expect(extra.builtInModel.use).toHaveBeenCalledOnce();
   });
   it.each([
-    ['turned-off', /Turn on Apple Intelligence/],
-    ['preparing', /still getting its AI ready/],
-  ] as const)('%s: says what to do, with no way to select it', async (value, words) => {
+    ['turned-off', /turn on Apple Intelligence in System Settings\.$/],
+    ['preparing', /finish getting ready in System Settings\.$/],
+  ] as const)('%s: one sentence says what to do, with no way to select it', async (value, words) => {
+    const first = show(client(state(), builtIn(value)));
+    expect(await options()).not.toContain(MAC);
+    expect(screen.getByText(words)).toBeVisible();
+    expect(document.body).not.toHaveTextContent(/isn't available/);
+    await expectNoA11yViolations(first.container);
+    first.unmount();
     show(client(state(), builtIn(value)), { screen: 'built-in' });
     expect(await screen.findByText(words)).toBeVisible();
     expect(screen.queryByRole('button', { name: /^Use/ })).toBeNull();
+  });
+  it('says what it cannot do before the owner chooses it', async () => {
+    show(client(state(), builtIn('ready')), { screen: 'built-in' });
+    expect(await screen.findByText(/good for short questions/)).toBeVisible();
+    expect(
+      screen.getByText(/can't see or change anything.*long documents/),
+    ).toBeVisible();
+    expect(document.body.textContent).not.toMatch(
+      /engine|provider|token|Foundation Models/i,
+    );
+  });
+  it('shows nothing, and no screen, where the Mac has none', async () => {
+    show(client(state(), builtIn('unsupported')), { screen: 'built-in' });
+    expect(await options()).toEqual([CHATGPT, KEY]);
+    expect(document.body).not.toHaveTextContent(/Apple Intelligence|this Mac/);
+  });
+  it('is shown as connected while it is the AI in use', async () => {
+    const info = state({ managedModelActive: true, builtInModelActive: true });
+    show(client(info, builtIn('ready', true)));
+    const card = await screen.findByRole('group', {
+      name: "This Mac's built-in AI",
+    });
+    expect(card).toHaveTextContent('Connected');
+    expect(await options()).toEqual([CHATGPT, KEY]);
+  });
+  it.each([
+    ['unsupported', /but it isn't available right now\.$/],
+    ['turned-off', /isn't available right now\. .*turn on Apple Intelligence/],
+  ] as const)('says so plainly when the AI in use goes away (%s)', async (value, words) => {
+    const info = state({
+      managedModelActive: false,
+      builtInModelActive: false,
+    });
+    const api = client(info, builtIn(value, true));
+    show(api);
+    expect(await options()).toEqual([CHATGPT, KEY]);
+    expect(screen.getByText(words)).toBeVisible();
+    expect(screen.queryByText('Connected')).toBeNull();
+    expect(api.choose).not.toHaveBeenCalled();
   });
 });
 

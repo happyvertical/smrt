@@ -945,4 +945,84 @@ describe('managed model onboarding', () => {
     expect(failure).toMatchObject({ code: 'download_in_progress' });
     expect((failure as Error).message).toBe('Connect AI request failed.');
   });
+
+  it('reads the Mac’s own AI and accepts its one-time offer, reading a new one after a refusal', async () => {
+    const envelope = (offer: string | undefined, readiness: object) => ({
+      availability: {
+        target: { id: 'mac', label: 'Mac', kind: 'system' },
+        model: {
+          revision: 'r1',
+          license: { id: 'macOS', notice: '' },
+          expectedBytes: 0,
+        },
+        readiness,
+      },
+      selected: false,
+      offer,
+    });
+    const replies = [
+      Response.json(envelope('one', { state: 'ready' })),
+      Response.json({ code: 'stale_offer' }, { status: 409 }),
+      Response.json(envelope('two', { state: 'ready' })),
+      Response.json({
+        ...envelope('three', { state: 'ready' }),
+        selected: true,
+      }),
+    ];
+    const fetcher = vi.fn<typeof fetch>(
+      async () => replies.shift() as Response,
+    );
+    const mac = createConnectAiClient({
+      endpoint: '/api/connect-ai',
+      builtInModel: true,
+      fetch: fetcher,
+    }).builtInModel;
+    expect(await mac?.state()).toEqual({ state: 'ready', selected: false });
+    await expect(mac?.use()).rejects.toThrow('Connect AI request failed.');
+    expect(await mac?.use()).toEqual({ state: 'ready', selected: true });
+    const sent = fetcher.mock.calls.map(([path, init]) => [
+      path,
+      init?.body ? JSON.parse(String(init.body)).offer : init?.method,
+    ]);
+    expect(sent).toEqual(
+      ['GET', 'one', 'GET', 'two'].map((value) => [
+        '/api/connect-ai/built-in-model',
+        value,
+      ]),
+    );
+    for (const [value, expected] of [
+      [
+        envelope(undefined, {
+          state: 'unavailable',
+          reason: 'apple-intelligence-disabled',
+        }),
+        'turned-off',
+      ],
+      [
+        envelope(undefined, {
+          state: 'unavailable',
+          reason: 'model-not-ready',
+        }),
+        'preparing',
+      ],
+      [
+        envelope(undefined, {
+          state: 'unavailable',
+          reason: 'runtime-unavailable',
+        }),
+        'unsupported',
+      ],
+      [
+        {
+          availability: null,
+          blockedReason: 'desktop-required',
+          selected: false,
+        },
+        'unsupported',
+      ],
+    ] as const) {
+      replies.push(Response.json(value));
+      expect(await mac?.state()).toMatchObject({ state: expected });
+    }
+  });
 });

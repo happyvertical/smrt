@@ -754,6 +754,18 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Back',
     },
     {
+      key: 'ui.connect_ai.builtin_limits',
+      locale: 'en',
+      template:
+        "It's good for short questions. It can't see or change anything in this app for you, and it can't work with long documents.",
+    },
+    {
+      key: 'ui.connect_ai.builtin_lost',
+      locale: 'en',
+      template:
+        "You chose this Mac's built-in AI, but it isn't available right now.",
+    },
+    {
       key: 'ui.connect_ai.builtin_name',
       locale: 'en',
       template: "This Mac's built-in AI",
@@ -768,12 +780,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.builtin_off',
       locale: 'en',
       template:
-        'Turn on Apple Intelligence in System Settings, then check again.',
+        "To use this Mac's built-in AI, turn on Apple Intelligence in System Settings.",
     },
     {
       key: 'ui.connect_ai.builtin_preparing',
       locale: 'en',
-      template: 'Your Mac is still getting its AI ready. Check again later.',
+      template:
+        "To use this Mac's built-in AI, wait for Apple Intelligence to finish getting ready in System Settings.",
     },
     {
       key: 'ui.connect_ai.builtin_use',
@@ -820,7 +833,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ui.connect_ai.choice_builtin_line',
       locale: 'en',
-      template: 'Nothing to download. What you ask stays on this Mac.',
+      template: 'Good for short questions. What you ask stays on this Mac.',
     },
     {
       key: 'ui.connect_ai.choice_chatgpt_line',
@@ -6513,6 +6526,18 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Atrás',
     },
     {
+      key: 'ui.connect_ai.builtin_limits',
+      locale: 'es',
+      template:
+        'Sirve para preguntas cortas. No puede ver ni cambiar nada en esta aplicación por ti, ni trabajar con documentos largos.',
+    },
+    {
+      key: 'ui.connect_ai.builtin_lost',
+      locale: 'es',
+      template:
+        'Elegiste la IA integrada en este Mac, pero ahora mismo no está disponible.',
+    },
+    {
       key: 'ui.connect_ai.builtin_name',
       locale: 'es',
       template: 'La IA integrada en este Mac',
@@ -6527,13 +6552,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.builtin_off',
       locale: 'es',
       template:
-        'Activa Apple Intelligence en Ajustes del Sistema y comprueba de nuevo.',
+        'Para usar la IA integrada en este Mac, activa Apple Intelligence en Ajustes del Sistema.',
     },
     {
       key: 'ui.connect_ai.builtin_preparing',
       locale: 'es',
       template:
-        'Tu Mac todavía está preparando su IA. Comprueba de nuevo más tarde.',
+        'Para usar la IA integrada en este Mac, espera a que Apple Intelligence termine de prepararse en Ajustes del Sistema.',
     },
     {
       key: 'ui.connect_ai.builtin_use',
@@ -6581,7 +6606,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.choice_builtin_line',
       locale: 'es',
       template:
-        'No hay que descargar nada. Lo que preguntes se queda en este Mac.',
+        'Sirve para preguntas cortas. Lo que preguntes se queda en este Mac.',
     },
     {
       key: 'ui.connect_ai.choice_chatgpt_line',

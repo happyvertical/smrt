@@ -58,9 +58,13 @@ not exist here (hosted, or no such capability) falls back to the choices.
 - `presentation="compact"` only leaves out this component's own title, for a
   host that shows one. `additionalProvidersLabel` is ignored and `onUseApiKey`
   is deprecated.
-- `client.builtInModel` (`state`, `use`) is optional and no shipped host
-  supplies it yet, so the Mac choice stays hidden. `unsupported` hides it;
-  `turned-off` and `preparing` explain themselves on its screen.
+- `client.builtInModel` (`state`, `use`) is optional:
+  `createConnectAiClient({ endpoint, builtInModel: true })` reads and selects it
+  through the host's authenticated `/api/connect-ai/built-in-model` route. The
+  Mac choice is listed only when `ready`. `turned-off` and `preparing` show one
+  sentence about System Settings instead, and `unsupported` shows nothing. When
+  it is the selected AI and cannot answer, Connect AI says so and nothing else
+  is chosen (`builtInModelActive: false`).
 
 Opening, leaving or abandoning a screen saves nothing. Only an explicit action
 or the completion of a sign-in started here changes the selected AI.

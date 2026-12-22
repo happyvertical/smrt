@@ -14,6 +14,8 @@ import {
 import type { DataSurfaceRegistry } from '@happyvertical/smrt-ui/data-surface';
 import type { DictationSourceProvider } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { Button } from '@happyvertical/smrt-ui/ui';
+import { M as ConnectM } from '../../i18n/strings.connect-ai.js';
 import { M } from '../../i18n/strings.onboarding.js';
 
 let {
@@ -42,10 +44,16 @@ let {
    * What the assistant can do here, shown until the first message: the lists
    * it can see (the first three are named), the actions it may take (`read`,
    * `create`, `update`, `customize`) and whether an AI engine is configured;
-   * `configured: false` shows a connect-AI notice in place of the dock. Omit
-   * for no introduction.
+   * `configured: false` shows a connect-AI notice in place of the dock, or,
+   * with `unavailable: 'built-in'`, that the Mac's own AI the owner chose
+   * cannot answer now. Omit for no introduction.
    */
-  introduction?: { lists: string[]; actions: string[]; configured: boolean };
+  introduction?: {
+    lists: string[];
+    actions: string[];
+    configured: boolean;
+    unavailable?: 'built-in';
+  };
   /** On-device speech source for the composer's microphone; none shows no microphone. */
   dictation?: DictationSourceProvider | null;
 } = $props();
@@ -66,7 +74,12 @@ const help = $derived(
 );
 </script>
 <div class="smrt-onboarding-assistant__root" data-smrt-component="OnboardingAssistant">
-{#if introduction?.configured === false}
+{#if introduction?.configured === false && introduction.unavailable === 'built-in'}
+  <div class="smrt-onboarding-assistant__introduction" role="status">
+    <p>{t(ConnectM['ui.connect_ai.builtin_lost'])}</p>
+    <Button variant="secondary" href="/settings">{t(M['ui.onboarding.ai'])}</Button>
+  </div>
+{:else if introduction?.configured === false}
   <AiUnavailableNotice status={{ reason: 'unconfigured' }} settingsHref="/settings" settingsLabel={t(M['ui.onboarding.connect_prompt'])} />
 {:else}
 {#if introduction && !controller?.messages.length}

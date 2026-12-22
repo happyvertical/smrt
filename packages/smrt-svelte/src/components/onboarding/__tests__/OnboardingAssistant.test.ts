@@ -94,6 +94,28 @@ describe('tool-derived assistant introduction', () => {
     expect(sendMessage).not.toHaveBeenCalled();
     expect(listThreads).not.toHaveBeenCalled();
   });
+  it('says the Mac’s own AI went away, not that none was set up', () => {
+    render(OnboardingAssistant, {
+      props: {
+        transport: { sendMessage: vi.fn() },
+        registry: createDataSurfaceRegistry(),
+        introduction: {
+          lists: [],
+          actions: [],
+          configured: false,
+          unavailable: 'built-in',
+        },
+      },
+    });
+    expect(screen.getByRole('status')).toHaveTextContent(
+      "You chose this Mac's built-in AI, but it isn't available right now.",
+    );
+    expect(screen.getByRole('link', { name: 'Connect AI' })).toHaveAttribute(
+      'href',
+      '/settings',
+    );
+    expect(screen.queryByTestId('assistant-dock')).not.toBeInTheDocument();
+  });
   it('passes a host speech source to the dock and defaults to none', () => {
     const props = {
       transport: { sendMessage: vi.fn() },

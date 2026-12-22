@@ -180,13 +180,37 @@ const apiServer = $derived(
     (info?.apiLocalProvider === 'ollama' ? OLLAMA : undefined),
 );
 
+const builtInReady = $derived(builtInInfo?.state === 'ready');
+/** This Mac has its own AI but it cannot answer yet: what to do about it. */
+const builtInAdvice = $derived(
+  builtInInfo?.state === 'turned-off'
+    ? t(M['ui.connect_ai.builtin_off'])
+    : builtInInfo?.state === 'preparing'
+      ? t(M['ui.connect_ai.builtin_preparing'])
+      : undefined,
+);
+/** Said plainly when the Mac's AI is the one in use and has gone away. */
+const builtInNotice = $derived(
+  [
+    builtInInfo?.selected && !builtInReady
+      ? t(M['ui.connect_ai.builtin_lost'])
+      : undefined,
+    builtInAdvice,
+  ]
+    .filter(Boolean)
+    .join(' '),
+);
+
 /** What runs the assistant now, and the screen that changes it. */
 const connected = $derived.by(
   ():
     | { screen: ConnectAiScreen; label: string; exact?: string }
     | undefined => {
     if (!info) return undefined;
-    if (builtInInfo?.selected && builtInInfo.state === 'ready')
+    if (
+      info.builtInModelActive ??
+      (!info.engine && builtInInfo?.selected && builtInInfo.state === 'ready')
+    )
       return { screen: 'built-in', label: t(M['ui.connect_ai.builtin_name']) };
     const pack =
       packs.find((item) => item.selected)?.availability ??
@@ -217,7 +241,7 @@ const choices = $derived.by(() => {
   const list: { screen: ConnectAiScreen; title: string; line: string }[] = [];
   if (!info) return list;
   if (!info.hosted) {
-    if (builtInInfo && builtInInfo.state !== 'unsupported')
+    if (builtInInfo?.state === 'ready')
       list.push({
         screen: 'built-in',
         title: t(M['ui.connect_ai.choice_builtin']),
@@ -266,7 +290,10 @@ const current = $derived.by((): ConnectAiScreen => {
   if (!info) return screen;
   const exists = {
     choices: true,
-    'built-in': !info.hosted && !!client.builtInModel,
+    'built-in':
+      !info.hosted &&
+      !!client.builtInModel &&
+      (!probed || !!builtInInfo?.selected || !!builtInAdvice || builtInReady),
     chatgpt: !info.hosted,
     local:
       !info.hosted &&
@@ -624,6 +651,7 @@ onMount(() => {
       </Card>
       {#if choices.length}<p>{t(M['ui.connect_ai.something_else'])}</p>{/if}
     {/if}
+    {#if builtInInfo?.selected && builtInNotice}<p role="status">{builtInNotice}</p>{/if}
     <ul class="smrt-connect-ai__choices" aria-label={t(M['ui.connect_ai.options'])}>
       {#each choices as choice (choice.screen)}
         <li>
@@ -635,6 +663,7 @@ onMount(() => {
         </li>
       {/each}
     </ul>
+    {#if builtInAdvice && !builtInInfo?.selected}<p class="smrt-connect-ai__fine" role="status">{builtInAdvice}</p>{/if}
     {#if tools.length && connected?.screen !== 'tools'}
       <div class="smrt-connect-ai__quiet"><Button variant="ghost" size="sm" data-screen="tools" onclick={() => (screen = 'tools')}>{t(M['ui.connect_ai.choice_tools'], { tools: names(tools.map((tool) => tool.label)) })}</Button></div>
     {/if}
@@ -644,13 +673,14 @@ onMount(() => {
 {#snippet builtInScreen()}
   {@render heading(t(M['ui.connect_ai.choice_builtin']))}
   <p>{t(M['ui.connect_ai.builtin_note'])}</p>
-  {#if builtInInfo?.state === 'ready'}
+  <p>{t(M['ui.connect_ai.builtin_limits'])}</p>
+  {#if builtInReady}
     <div>
-      {#if builtInInfo.selected}{@render connectedBadge()}
+      {#if builtInInfo?.selected}{@render connectedBadge()}
       {:else}<Button disabled={busy} onclick={useBuiltIn}>{t(M['ui.connect_ai.builtin_use'])}</Button>{/if}
     </div>
   {:else if builtInInfo}
-    <p role="status">{t(M[builtInInfo.state === 'turned-off' ? 'ui.connect_ai.builtin_off' : builtInInfo.state === 'preparing' ? 'ui.connect_ai.builtin_preparing' : 'ui.connect_ai.managed_reason_unavailable'])}</p>
+    <p role="status">{builtInNotice}</p>
     <div><Button variant="secondary" disabled={busy} onclick={() => act(probe)}>{t(M['ui.connect_ai.retry'])}</Button></div>
   {/if}
 {/snippet}
