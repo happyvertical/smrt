@@ -243,7 +243,8 @@ export class MigrationGenerator {
   ): string {
     const lines: string[] = [
       `-- @id: ${id}`,
-      `-- @description: ${description}`,
+      // A line break would end the comment and leave the rest as SQL.
+      `-- @description: ${description.replace(/[\r\n]+/g, ' ')}`,
       `-- @generated: ${new Date().toISOString()}`,
     ];
 
@@ -301,8 +302,8 @@ export class MigrationGenerator {
         : '      // Add your DOWN statements here';
 
     return `/**
- * Migration: ${id}
- * ${description}
+ * Migration: ${this.escapeBlockComment(id)}
+ * ${this.escapeBlockComment(description)}
  *
  * Generated: ${new Date().toISOString()}
  */
@@ -310,8 +311,8 @@ export class MigrationGenerator {
 import type { Migration } from '@happyvertical/smrt-core';
 
 export default {
-  id: '${id}',
-  description: '${description.replace(/'/g, "\\'")}',
+  id: ${this.quoteString(id)},
+  description: ${this.quoteString(description)},
   version: '1.0.0',
 
   up: async (db) => {
@@ -639,10 +640,32 @@ ${downStatementsStr}
   }
 
   /**
-   * Escape template literal content
+   * Escape template literal content so it evaluates back to `str`. Backslashes
+   * go first; a raw CR would otherwise be read back as LF.
    */
   private escapeTemplate(str: string): string {
-    return str.replace(/`/g, '\\`').replace(/\$/g, '\\$');
+    return str
+      .replace(/\\/g, '\\\\')
+      .replace(/`/g, '\\`')
+      .replace(/\$/g, '\\$')
+      .replace(/\r/g, '\\r');
+  }
+
+  /**
+   * Single-quoted string literal. JSON escaping covers backslashes and control
+   * characters; only the quote style differs.
+   */
+  private quoteString(str: string): string {
+    const body = JSON.stringify(str)
+      .slice(1, -1)
+      .replace(/\\"/g, '"')
+      .replace(/'/g, "\\'");
+    return `'${body}'`;
+  }
+
+  /** Keep text from closing the surrounding block comment. */
+  private escapeBlockComment(str: string): string {
+    return str.replace(/\*\//g, '*\\/');
   }
 }
 
