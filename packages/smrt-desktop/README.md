@@ -574,7 +574,7 @@ runtime imports. The catalog:
 | `vector-sqlite` | `sqlite-vss*` |
 | `images` | `@happyvertical/images`, `sharp`, `@img/*`, `@resvg/*`, `@mediapipe/*`, `jimp`, `@jimp/*`, `satori` |
 | `ai-providers` = `ai-anthropic` + `ai-openai` + `ai-google` | `@anthropic-ai/sdk`, `openai`, `@google/genai` |
-| `ocr`, `pdf` | `@happyvertical/ocr`, `tesseract.js*`, `onnxruntime-*`; `@happyvertical/pdf`, `pdfjs-dist` |
+| `ocr`, `pdf` | `@happyvertical/ocr`, `@gutenye/ocr-models`, `tesseract.js*`, `onnxruntime-*`; `@happyvertical/pdf`, `@happyvertical/ocr` (its loader, no engines), `pdfjs-dist` |
 
 `@oxc-project/runtime` is deliberately **not** in the toolchain: compiled smrt
 models import its decorator helpers at run time. A product may add features
