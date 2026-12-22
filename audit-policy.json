@@ -75,9 +75,9 @@
       "reachability": "prod",
       "introducedVia": "@happyvertical/spider -> cheerio -> cheerio-select/css-select@5/domutils@3.2.2; also htmlparser2 8, 9 and 10 (checked 2026-12-22).",
       "exploitability": "Reachable: cheerio .find() on many nodes of a fetched, hostile page can block the event loop (removeSubsets). Impact is availability only. This repository scrapes remote HTML through spider. Advisory: https://github.com/advisories/GHSA-42h4-gpjh-8xhf",
-      "decision": "Accept without suppression. domutils 4.1.0 removes exports css-select 5 uses (adapter.isTag); adding css-select 7 then breaks cheerio-select 2.1.0 (_compileToken). Both tried. Cheerio 1.2.0 is the latest and requires domutils ^3.2.2.",
+      "decision": "Suppressed: the owner accepted this on 2026-12-22 for 30 days. @happyvertical/spider scrapes remote content, so the availability risk is real. domutils 4.1.0 removes exports css-select 5 uses (adapter.isTag); adding css-select 7 then breaks cheerio-select 2.1.0 (_compileToken). Both tried. Cheerio 1.2.0 is the latest and requires domutils ^3.2.2.",
       "remediation": "Upgrade when cheerio and cheerio-select accept domutils >=4.1.0, or a patched 3.x is released. htmlparser2 12 already uses 4.1.0 here.",
-      "suppressed": false,
+      "suppressed": true,
       "recheckBy": "2027-01-21"
     },
     {
@@ -155,9 +155,9 @@
       "reachability": "prod",
       "introducedVia": "@happyvertical/spider -> cheerio -> cheerio-select/css-select@5/domutils@3.2.2; also htmlparser2 8, 9 and 10 (checked 2026-12-22).",
       "exploitability": "Affects getFeed(), which htmlparser2's parseFeed calls: nested items in a hostile feed multiply media objects. domutils 3.2.2 is reached through cheerio and htmlparser2 under spider; this repository scrapes remote content through spider, so treat it as reachable. Impact is availability only. Advisory: https://github.com/advisories/GHSA-67qx-9g9r-35qr",
-      "decision": "Accept without suppression. domutils 4.1.0 removes exports css-select 5 uses (adapter.isTag); adding css-select 7 then breaks cheerio-select 2.1.0 (_compileToken). Both tried. Cheerio 1.2.0 is the latest and requires domutils ^3.2.2.",
+      "decision": "Suppressed: the owner accepted this on 2026-12-22 for 30 days. @happyvertical/spider scrapes remote content, so the availability risk is real. domutils 4.1.0 removes exports css-select 5 uses (adapter.isTag); adding css-select 7 then breaks cheerio-select 2.1.0 (_compileToken). Both tried. Cheerio 1.2.0 is the latest and requires domutils ^3.2.2.",
       "remediation": "Upgrade when cheerio and cheerio-select accept domutils >=4.1.0, or a patched 3.x is released. htmlparser2 12 already uses 4.1.0 here.",
-      "suppressed": false,
+      "suppressed": true,
       "recheckBy": "2027-01-21"
     },
     {
