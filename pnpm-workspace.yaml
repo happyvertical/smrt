@@ -92,7 +92,7 @@ overrides:
   'adm-zip@<0.6.1': 0.6.1
   'lodash@>=4.0.0 <4.18.0': 4.18.1
   'path-to-regexp@>=8.0.0 <8.4.0': 8.4.2
-  'fast-uri@>=3.0.0 <3.1.8': 3.1.8
+  'fast-uri@>=3.0.0 <3.1.9': 3.1.9 # GHSA-w74x-v6f9-j3xg, GHSA-wjr9-j795-jxcr
   'ip-address@<=10.7.3': 10.7.5 # GHSA-rxp7-6hxx-x8q5 and earlier
   'fast-xml-builder@>=1.0.0 <1.1.7': 1.2.1
   'js-yaml@>=4.0.0 <4.3.2': 4.3.2
