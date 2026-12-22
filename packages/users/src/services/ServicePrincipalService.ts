@@ -5,7 +5,7 @@
  * that an automated actor (an agent, an integration) holds grants as. It can
  * never sign in: it has no email or username, and every session mint
  * (`SessionCollection.createSession`) and every session resolution
- * (`findValidSession`, `loadSessionContext`) refuses it, so hosts need no
+ * (`findValidSession`, `loadSessionContextById`) refuses it, so hosts need no
  * per-path refusals.
  *
  * @packageDocumentation

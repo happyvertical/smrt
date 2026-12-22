@@ -21,7 +21,7 @@
  * Security posture (mirrors the voice gateway, #1910): this module NEVER
  * authorizes from the request's `session` metadata. `createChatStreamHandler`
  * takes an injected `authorize(request, body)` that the app implements to
- * validate the caller (bearer session id / cookie) and resolve an already-
+ * validate the caller (bearer session token / cookie) and resolve an already-
  * authorized `ChatStreamContext`. The streaming engine enforces whatever that
  * returns; no authorizer ⇒ the handler cannot run. The persona path reuses the
  * harness's own fail-closed principal + allow-list gates unchanged.
@@ -456,7 +456,7 @@ async function* streamPlainConversation(
 export interface ChatStreamHandlerOptions {
   /**
    * Resolve an ALREADY-AUTHORIZED context from the request. This is the sole
-   * trust boundary: validate the caller (bearer session id / cookie /
+   * trust boundary: validate the caller (bearer session token / cookie /
    * same-origin) and the claimed `body.session` ids against the authenticated
    * principal here, and return the context the turn runs in. Throw a
    * {@link ChatStreamError} (or any error ⇒ 500) to reject before any byte is

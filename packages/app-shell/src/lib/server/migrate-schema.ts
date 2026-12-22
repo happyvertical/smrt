@@ -30,7 +30,10 @@ import {
   resolveBuildSchema,
 } from '@happyvertical/smrt-core/migrations';
 import { backfillProfileEmailKeys } from '@happyvertical/smrt-profiles';
-import { backfillUserEmailKeys } from '@happyvertical/smrt-users';
+import {
+  backfillUserEmailKeys,
+  expireUnhashedSessions,
+} from '@happyvertical/smrt-users';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { getDatabase } from '@happyvertical/sql';
 import { shellProfile } from './host.ts';
@@ -141,6 +144,8 @@ export async function migrateShellSchema(
     // first account can never sign in. Idempotent, one transaction each.
     await backfillProfileEmailKeys(db);
     await backfillUserEmailKeys(db);
+    // Sessions from before bearer tokens were hashed end here, once.
+    await expireUnhashedSessions(db);
     // The record the startup check reads. In a development environment that
     // check only warns, so compare here, always.
     const last = await readLastMigrateRecord(db, { engineHint: 'postgres' });

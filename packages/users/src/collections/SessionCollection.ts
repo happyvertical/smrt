@@ -29,6 +29,12 @@ import {
   matchesDeviceEnrollment,
   readDeviceEnrollmentBinding,
 } from '../services/device-enrollment.js';
+import {
+  generateSessionToken,
+  hashSessionToken,
+  isSessionRowId,
+  isSessionToken,
+} from '../services/session-token.js';
 import { MembershipStatus, SessionStatus } from '../types/index.js';
 
 /**
@@ -51,6 +57,13 @@ export interface CreateSessionOptions {
   authMethod?: SessionAuthMethod | null;
   /** Parent session this one is layered on; the child is valid only while the parent is. */
   parentSessionId?: string | null;
+}
+
+/** A session that was just created, with the only copy of its bearer. */
+export interface CreatedSession {
+  session: Session;
+  /** The cookie/bearer value. Hand it to the client; never store or log it. */
+  token: string;
 }
 
 /**
@@ -78,6 +91,21 @@ export class SessionMembershipError extends Error {
   constructor() {
     super('An active membership is required to establish a tenant session.');
   }
+}
+
+function isEnrolledAs(
+  session: Session,
+  expected: DeviceEnrollmentScope,
+): boolean {
+  return (
+    !session.isLayered() &&
+    session.userId === expected.userId &&
+    session.tenantId === expected.tenantId &&
+    matchesDeviceEnrollment(
+      readDeviceEnrollmentBinding(session.deviceEnrollmentBinding),
+      expected,
+    )
+  );
 }
 
 /**
@@ -120,16 +148,75 @@ export class SessionCollection extends SmrtCollection<Session> {
   }
 
   /**
-   * Create a new session with a secure ID.
-   *
+   * Create a session and its bearer token. The row stores only the token's
+   * hash; the returned `token` is the one copy, for the cookie or the client.
+   */
+  async createSession(options: CreateSessionOptions): Promise<CreatedSession> {
+    const token = generateSessionToken();
+    const session = await this.writeSession(options, hashSessionToken(token));
+    return { session, token };
+  }
+
+  /**
+   * Create a session that has no bearer yet, for a flow that hands the bearer
+   * to another party later (terminal approval, then exchange). It validates
+   * nowhere until {@link issueToken}.
+   */
+  async createPendingSession(
+    options: CreateSessionOptions & {
+      [DEVICE_ENROLLMENT_MINT]?: DeviceEnrollmentBinding;
+    },
+  ): Promise<Session> {
+    return this.writeSession(options, null);
+  }
+
+  /**
+   * Issue the bearer of a pending session, once. Returns null when the session
+   * is not active and unexpired, or already has a bearer.
+   */
+  async issueToken(sessionId: string): Promise<string | null> {
+    if (!isSessionRowId(sessionId)) return null;
+    const token = generateSessionToken();
+    const now = new Date().toISOString();
+    const issued = await this.db.query(
+      `UPDATE ${this.tableName}
+          SET token_hash = ?, updated_at = ?
+        WHERE id = ? AND token_hash IS NULL AND status = ? AND expires_at > ?
+        RETURNING id`,
+      hashSessionToken(token),
+      now,
+      sessionId,
+      SessionStatus.ACTIVE,
+      now,
+    );
+    return issued.rows?.length === 1 ? token : null;
+  }
+
+  /**
+   * The row id a bearer belongs to, whatever the session's state, or null when
+   * the value is not a bearer this server issued. A row id is never accepted:
+   * a cookie from before tokens were hashed is simply unknown.
+   */
+  async findIdByToken(token: unknown): Promise<string | null> {
+    if (!isSessionToken(token)) return null;
+    const result = await this.db.query(
+      `SELECT id FROM ${this.tableName} WHERE token_hash = ?`,
+      hashSessionToken(token),
+    );
+    const id = result.rows?.[0]?.id;
+    return id === undefined || id === null ? null : String(id);
+  }
+
+  /**
    * Every session mint in this package funnels through here, so this is where
    * a service principal (#5245) is refused: no sign-in method, layered PIN
    * session, terminal approval, tenant switch or host call can mint one.
    */
-  async createSession(
+  private async writeSession(
     options: CreateSessionOptions & {
       [DEVICE_ENROLLMENT_MINT]?: DeviceEnrollmentBinding;
     },
+    tokenHash: string | null,
   ): Promise<Session> {
     if (await this.isSessionlessPrincipal(options.userId))
       throw new ServicePrincipalError(
@@ -172,6 +259,7 @@ export class SessionCollection extends SmrtCollection<Session> {
       authMethod: options.authMethod ?? null,
       deviceEnrollmentBinding: binding ? JSON.stringify(binding) : null,
       parentSessionId: options.parentSessionId ?? null,
+      tokenHash,
     });
     if (!options.tenantId && !options.parentSessionId) {
       await session.save();
@@ -309,15 +397,13 @@ export class SessionCollection extends SmrtCollection<Session> {
 
   /**
    * Ids of every ACTIVE session row of `userId`, unbounded by list limits.
-   * Ids are bearer credentials: server use only.
    */
   async findActiveIdsByUser(userId: string): Promise<string[]> {
     return this.activeSessionIds('user_id', userId);
   }
 
   async findChildren(parentSessionId: string): Promise<Session[]> {
-    // `parentSessionId` is a sensitive field (it is the parent's bearer), so
-    // it cannot be a list() filter; ids come from the unbounded raw read.
+    // `parentSessionId` is a sensitive field, so it cannot be a list() filter; ids come from the unbounded raw read.
     const children: Session[] = [];
     for (const id of await this.activeSessionIds(
       'parent_session_id',
@@ -376,8 +462,10 @@ export class SessionCollection extends SmrtCollection<Session> {
   }
 
   /**
-   * Find a valid session by ID
-   * Returns null if session doesn't exist, is expired, or is revoked
+   * Find a valid session by its row id (`locals.sessionId`, a parent reference,
+   * a stored foreign key). Never pass a cookie or bearer here: it is refused.
+   * Use {@link findIdByToken} first. Returns null if the session doesn't
+   * exist, has no bearer yet, is expired, or is revoked.
    */
   async findValidSession(sessionId: string): Promise<Session | null> {
     const session = await this.findLiveSession(sessionId);
@@ -392,18 +480,7 @@ export class SessionCollection extends SmrtCollection<Session> {
   ): Promise<Session | null> {
     if (deviceEnrollmentId(sessionId) !== expected.enrollmentId) return null;
     const session = await this.findLiveSession(sessionId);
-    if (
-      !session ||
-      session.isLayered() ||
-      session.userId !== expected.userId ||
-      session.tenantId !== expected.tenantId ||
-      !matchesDeviceEnrollment(
-        readDeviceEnrollmentBinding(session.deviceEnrollmentBinding),
-        expected,
-      )
-    )
-      return null;
-    return session;
+    return session && isEnrolledAs(session, expected) ? session : null;
   }
 
   /** Revoke a restricted row by its public generation handle and exact scope. */
@@ -419,12 +496,19 @@ export class SessionCollection extends SmrtCollection<Session> {
     const candidate = (result.rows ?? [])
       .map((row) => String(row.id))
       .find((id) => deviceEnrollmentId(id) === expected.enrollmentId);
-    if (!candidate || !(await this.findDeviceEnrollment(candidate, expected)))
+    if (!candidate) return false;
+    // Not findDeviceEnrollment(): an approved device that has not collected its
+    // bearer yet must be revocable too.
+    const session = await this.get(candidate);
+    if (!session || session.isExpired() || !isEnrolledAs(session, expected))
       return false;
     return this.revokeSession(candidate);
   }
 
   private async findLiveSession(sessionId: string): Promise<Session | null> {
+    // Refused before the database: a cookie or bearer is not a row id, and a
+    // native UUID column would raise on it.
+    if (!isSessionRowId(sessionId)) return null;
     const session = await this.get(sessionId);
     if (!session) return null;
     // A session row for a service principal (#5245) can only exist if it was
@@ -555,9 +639,16 @@ export class SessionCollection extends SmrtCollection<Session> {
   }
 
   /**
-   * Revoke a specific session
+   * Revoke a specific session by row id. Throws on a bearer token: answering
+   * `false` would leave the session alive behind a sign-out that looked done.
    */
   async revokeSession(sessionId: string): Promise<boolean> {
+    if (isSessionToken(sessionId)) {
+      throw new Error(
+        'revokeSession() takes a session row id, not a bearer token.',
+      );
+    }
+    if (!isSessionRowId(sessionId)) return false;
     return this.revokeWithRetry(sessionId);
   }
 

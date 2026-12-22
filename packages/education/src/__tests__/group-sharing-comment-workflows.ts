@@ -17,10 +17,10 @@ export const groupSharingCommentClasses = [
 ];
 async function commentsFixture(db: DatabaseInterface) {
   const f = await sharingReadFixture(db);
-  const childSession = await (
+  const { session: childSession } = await (
     await SessionCollection.create({ db })
   ).createSession({ userId: f.own.actorUserId });
-  const siblingSession = await (
+  const { session: siblingSession } = await (
     await SessionCollection.create({ db })
   ).createSession({ userId: String(f.bob.user.id) });
   const child = {

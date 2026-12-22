@@ -357,6 +357,7 @@ export {
   withSessionPermissionContext,
 } from './SessionPermissionContext.js';
 export {
+  type IssuedSession,
   type SessionContext,
   type SessionParentContext,
   SessionService,

@@ -249,10 +249,14 @@ describe('family invitation exact role and preserved identity', () => {
   });
   it('preserves existing family Person through tenant-role prepare and password-session acceptance', async () => {
     const sessions = await SessionService.create({ db });
-    const initialSession = await sessions.createSession(userId, sourceId, {
-      authMethod: 'magic-link',
-    });
-    const initialActor = await sessions.loadSessionContext(initialSession);
+    const { sessionId: initialSession } = await sessions.createSession(
+      userId,
+      sourceId,
+      {
+        authMethod: 'magic-link',
+      },
+    );
+    const initialActor = await sessions.loadSessionContextById(initialSession);
     if (!initialActor) throw new Error('No fixture actor');
     await (await PasswordCredentialService.create({ db })).setPassword({
       actor: initialActor,
@@ -271,7 +275,7 @@ describe('family invitation exact role and preserved identity', () => {
       profileId,
       status: 'pending',
     });
-    const session = await (
+    const { session } = await (
       await SessionCollection.create({ db })
     ).createSession({ userId, tenantId: sourceId, authMethod: 'password' });
     await expect(
@@ -531,7 +535,7 @@ describe('family invitation exact role and preserved identity', () => {
         }),
       ),
     ).rejects.toThrow('role is unavailable');
-    const session = await (
+    const { session } = await (
       await SessionCollection.create({ db })
     ).createSession({ userId, tenantId: sourceId, authMethod: 'password' });
     await expect(

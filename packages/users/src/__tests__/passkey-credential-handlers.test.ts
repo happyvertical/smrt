@@ -108,7 +108,7 @@ describe('createPasskeyCredentialHandlers', () => {
     sessionId: string,
     extra: { permissions?: string[] } = {},
   ) => {
-    const context = await sessionService.loadSessionContext(sessionId);
+    const context = await sessionService.loadSessionContextById(sessionId);
     if (!context) throw new Error('no session');
     // What createSessionHandler puts in locals.
     return {
@@ -128,9 +128,11 @@ describe('createPasskeyCredentialHandlers', () => {
     extra: { permissions?: string[]; authMethod?: string } = {},
   ) =>
     localsFor(
-      await sessionService.createSession(user.id as string, tenantId, {
-        authMethod: extra.authMethod ?? 'password',
-      }),
+      (
+        await sessionService.createSession(user.id as string, tenantId, {
+          authMethod: extra.authMethod ?? 'password',
+        })
+      ).sessionId,
       extra,
     );
 
@@ -257,7 +259,7 @@ describe('createPasskeyCredentialHandlers', () => {
     });
     expect(Number(cookie?.options?.maxAge)).toBeGreaterThan(0);
     expect(JSON.stringify(body)).not.toContain(cookie?.value as string);
-    const context = await sessionService.loadSessionContext(
+    const context = await sessionService.loadSessionContextByToken(
       cookie?.value as string,
     );
     expect(context?.user.id).toBe(person.id);
@@ -344,13 +346,14 @@ describe('createPasskeyCredentialHandlers', () => {
   it('revokes the session cookie the browser held before signing in', async () => {
     const authenticator = newAuthenticator();
     await registerPasskey(person, authenticator);
-    const stale = await sessionService.createSession(admin.id as string);
+    const { sessionId: staleId, token: stale } =
+      await sessionService.createSession(admin.id as string);
     const { response, jar } = await signIn(authenticator, {
       cookies: { sid: stale },
     });
     expect(response.status).toBe(200);
     expect(jar.values.get('sid')).not.toBe(stale);
-    expect(await sessionService.loadSessionContext(stale)).toBeNull();
+    expect(await sessionService.loadSessionContextById(staleId)).toBeNull();
   });
 
   it('refuses management without a session, without authMethod in locals, and from a layered session', async () => {
@@ -378,12 +381,12 @@ describe('createPasskeyCredentialHandlers', () => {
       ).status,
     ).toBe(401);
 
-    const device = await sessionService.createSession(
+    const { sessionId: device } = await sessionService.createSession(
       admin.id as string,
       tenantId,
       { authMethod: 'terminal' },
     );
-    const layeredId = await sessionService.createSession(
+    const { sessionId: layeredId } = await sessionService.createSession(
       person.id as string,
       tenantId,
       { authMethod: 'pin', parentSessionId: device },
@@ -396,7 +399,7 @@ describe('createPasskeyCredentialHandlers', () => {
   });
 
   it('answers 401 reauthentication_required for a stale session', async () => {
-    const id = await sessionService.createSession(
+    const { sessionId: id } = await sessionService.createSession(
       person.id as string,
       tenantId,
       {
@@ -485,7 +488,9 @@ describe('createPasskeyCredentialHandlers', () => {
     await registerPasskey(person, authenticator);
     const { jar: signedIn } = await signIn(authenticator);
     const sid = signedIn.values.get('sid') as string;
-    const locals = await localsFor(sid);
+    const locals = await localsFor(
+      (await sessionService.findLiveSessionIdByToken(sid)) as string,
+    );
     const [passkey] = (
       await read(
         await handlers.list(makeEvent({ method: 'GET', locals }).event),
@@ -500,7 +505,7 @@ describe('createPasskeyCredentialHandlers', () => {
     expect(response.status).toBe(200);
     expect(await read(response)).toMatchObject({ signedOut: true });
     expect(removed.jar.deleted).toEqual(['sid']);
-    expect(await sessionService.loadSessionContext(sid)).toBeNull();
+    expect(await sessionService.loadSessionContextByToken(sid)).toBeNull();
   });
 
   it('lets an administrator list another person and remove all of their passkeys', async () => {

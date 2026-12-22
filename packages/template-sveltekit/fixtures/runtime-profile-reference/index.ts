@@ -96,7 +96,7 @@ export interface ReferenceFixtureSeed {
   readonly userId: string;
   readonly tenantId: string;
   readonly membershipId: string;
-  readonly sessionId: string;
+  readonly sessionToken: string;
   readonly itemId: string;
   readonly assetId: string;
   readonly associationId: string;
@@ -448,7 +448,7 @@ export async function seedReferenceFixture(
     userId: claim.userId,
     tenantId: claim.tenantId,
     membershipId: claim.membershipId,
-    sessionId: claim.sessionId,
+    sessionToken: claim.sessionToken,
     itemId: item.id as string,
     assetId: asset.id as string,
     associationId: association.id as string,

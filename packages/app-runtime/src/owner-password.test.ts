@@ -36,7 +36,7 @@ it('first password bootstrap grants management and shares the configured pepper 
       email: 'owner@example.com',
       password: 'a sufficiently long owner password',
     });
-    const restored = await runtime.restoreSession(claim.sessionId);
+    const restored = await runtime.restoreSession(claim.sessionToken);
     expect.soft(restored?.permissions).toContain('users.password.manage');
     const passwords = await PasswordCredentialService.create({
       db: runtime.db,

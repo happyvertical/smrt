@@ -27,8 +27,8 @@
  * 6. Ask the host for the device's permission ceiling (`deviceCeiling`,
  *    optional) and mint the person's session with `authMethod =
  *    verifier.kind` and `parentSessionId = device session`, and return its
- *    id. The client sends that id as its bearer from then on;
- *    `SessionService.loadSessionContext` enforces parent liveness and exposes
+ *    id. The client sends the returned `sessionToken` as its bearer from then on;
+ *    `SessionService.loadSessionContextByToken` enforces parent liveness and exposes
  *    `parent` for host gates.
  * 7. On a single-occupant device (the default), end every other person's
  *    session on that device: signing in is how people hand the tablet over.
@@ -260,6 +260,12 @@ export interface PinPolicyOptions {
   scrypt?: { N?: number; r?: number; p?: number };
 }
 
+interface EnrolledDeviceCheck {
+  device: SessionContext | null;
+  /** The host hook answered `false`: a definite un-enrolment. */
+  unenrolled?: boolean;
+}
+
 export interface DeviceSignInInput {
   /** The device's bearer token (`Authorization: Bearer …`). */
   deviceToken: string;
@@ -268,8 +274,10 @@ export interface DeviceSignInInput {
 }
 
 export interface DeviceSignInResult {
-  /** The person's session id — the new bearer for person-attributed work. */
+  /** The person's session row id: a reference, not a credential. */
   sessionId: string;
+  /** The person's bearer for person-attributed work. Returned only here. */
+  sessionToken: string;
   userId: string;
   tenantId: string | null;
   authMethod: SessionAuthMethod;
@@ -595,27 +603,28 @@ export class DeviceCredentialService {
           ? null
           : new Date(now + this.personMaxSeconds * 1000).toISOString();
 
-      const sessionId = await this.sessionService.createSession(
-        verified.userId,
-        tenantId ?? undefined,
-        {
-          ttl: this.personIdleSeconds,
-          ipAddress: input.ipAddress,
-          userAgent: input.userAgent,
-          authMethod: verifier.kind,
-          parentSessionId: device.sessionId,
-          data: {
-            deviceUserId: device.user.id,
-            [SESSION_DATA_KEYS.idleSeconds]: this.personIdleSeconds,
-            ...(absoluteExpiresAt && {
-              [SESSION_DATA_KEYS.absoluteExpiresAt]: absoluteExpiresAt,
-            }),
-            ...(permissionCeiling && {
-              [SESSION_DATA_KEYS.permissionCeiling]: permissionCeiling,
-            }),
+      const { sessionId, token: sessionToken } =
+        await this.sessionService.createSession(
+          verified.userId,
+          tenantId ?? undefined,
+          {
+            ttl: this.personIdleSeconds,
+            ipAddress: input.ipAddress,
+            userAgent: input.userAgent,
+            authMethod: verifier.kind,
+            parentSessionId: device.sessionId,
+            data: {
+              deviceUserId: device.user.id,
+              [SESSION_DATA_KEYS.idleSeconds]: this.personIdleSeconds,
+              ...(absoluteExpiresAt && {
+                [SESSION_DATA_KEYS.absoluteExpiresAt]: absoluteExpiresAt,
+              }),
+              ...(permissionCeiling && {
+                [SESSION_DATA_KEYS.permissionCeiling]: permissionCeiling,
+              }),
+            },
           },
-        },
-      );
+        );
       mintedSessionId = sessionId;
 
       // Bind the session to the credential generation that was verified: a
@@ -646,6 +655,7 @@ export class DeviceCredentialService {
       await lease.succeed();
       return {
         sessionId,
+        sessionToken,
         userId: verified.userId,
         tenantId: tenantId ?? null,
         authMethod: verifier.kind,
@@ -684,10 +694,15 @@ export class DeviceCredentialService {
     // Decide without recording activity: `sessionService` auto-extends with
     // the person idle timeout, and a device (or browser) bearer presented
     // here must not have its own expiry rewritten.
-    if (!(await this.readonlySessionService.getParentSessionId(token))) {
+    const sessionId =
+      await this.readonlySessionService.findLiveSessionIdByToken(token);
+    if (
+      !sessionId ||
+      !(await this.readonlySessionService.getParentSessionId(sessionId))
+    ) {
       return false;
     }
-    return this.sessionService.destroySession(token);
+    return this.sessionService.destroySession(sessionId);
   }
 
   /**
@@ -704,10 +719,15 @@ export class DeviceCredentialService {
     // Vet the device BEFORE the child is accepted or its idle expiry
     // extended: un-enrolling a device in the host's registry ends the people
     // on it even if the host never revoked the device bearer.
+    const sessionId =
+      await this.readonlySessionService.findLiveSessionIdByToken(token);
+    if (!sessionId) return null;
     const parentSessionId =
-      await this.readonlySessionService.getParentSessionId(token);
+      await this.readonlySessionService.getParentSessionId(sessionId);
     if (!parentSessionId) return null;
-    const enrolled = await this.resolveEnrolledDevice(parentSessionId);
+    const enrolled = await this.vetEnrolledDevice(
+      await this.readonlySessionService.loadSessionContextById(parentSessionId),
+    );
     if (!enrolled.device) {
       // Revoke only when the host said this device is un-enrolled. A hook
       // that threw (a registry outage, say) refuses this request and leaves
@@ -715,17 +735,17 @@ export class DeviceCredentialService {
       // is simply not this service's kind of device session is not this
       // service's to revoke.
       if (enrolled.unenrolled) {
-        await this.sessionService.destroySession(token).catch(() => false);
+        await this.sessionService.destroySession(sessionId).catch(() => false);
       }
       return null;
     }
-    const context = await this.sessionService.loadSessionContext(token);
+    const context = await this.sessionService.loadSessionContextById(sessionId);
     if (!context?.parent) return null;
     return context;
   }
 
   /**
-   * Resolve any bearer or cookie session id to its context without applying
+   * Resolve any bearer or cookie value to its context without applying
    * this service's person TTL to it — for handlers that need the acting
    * session (`setPin` and friends) when the host's hook has not already
    * resolved it into `locals`. A person (layered) session goes through
@@ -738,10 +758,13 @@ export class DeviceCredentialService {
     // A person session is accepted only through the same enrolled-device
     // gate as everywhere else, so a tablet the host has un-enrolled cannot
     // keep acting (or keep its person sessions alive) through PIN management.
-    if (await this.readonlySessionService.getParentSessionId(token)) {
+    const sessionId =
+      await this.readonlySessionService.findLiveSessionIdByToken(token);
+    if (!sessionId) return null;
+    if (await this.readonlySessionService.getParentSessionId(sessionId)) {
       return this.loadPersonSession(token);
     }
-    return this.readonlySessionService.loadSessionContext(token);
+    return this.readonlySessionService.loadSessionContextById(sessionId);
   }
 
   // -------------------------------------------------------------------------
@@ -890,17 +913,22 @@ export class DeviceCredentialService {
   // Internals
   // -------------------------------------------------------------------------
 
-  private async resolveEnrolledDevice(deviceToken: string): Promise<{
-    device: SessionContext | null;
-    /** The host hook answered `false`: a definite un-enrolment. */
-    unenrolled?: boolean;
-  }> {
-    const refused = { device: null };
+  private async resolveEnrolledDevice(
+    deviceToken: string,
+  ): Promise<EnrolledDeviceCheck> {
     const token = deviceToken?.trim();
-    if (!token) return refused;
+    if (!token) return { device: null };
     // Never through `sessionService`: that one auto-extends with the person
     // TTL and would rewrite the device session's own expiry on every attempt.
-    const device = await this.readonlySessionService.loadSessionContext(token);
+    return this.vetEnrolledDevice(
+      await this.readonlySessionService.loadSessionContextByToken(token),
+    );
+  }
+
+  private async vetEnrolledDevice(
+    device: SessionContext | null,
+  ): Promise<EnrolledDeviceCheck> {
+    const refused = { device: null };
     if (!device) return refused;
     // Only a first-class, device-enrolled session may carry a person: a
     // browser cookie, a mobile session, or another person's layered session

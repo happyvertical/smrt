@@ -48,7 +48,7 @@ describe('step-up', () => {
   let otherId: string;
 
   const context = async (sessionId: string): Promise<SessionContext> => {
-    const loaded = await sessionService.loadSessionContext(sessionId);
+    const loaded = await sessionService.loadSessionContextById(sessionId);
     if (!loaded) throw new Error('session did not load');
     return loaded;
   };
@@ -150,16 +150,31 @@ describe('step-up', () => {
   });
 
   it('does not count a terminal, oidc, magic-link or device session as a fresh authentication', async () => {
-    const terminal = await sessionService.createSession(ownerId, tenantId, {
-      authMethod: 'terminal',
-    });
-    const oidc = await sessionService.createSession(ownerId, tenantId, {
-      authMethod: 'oidc',
-    });
-    const magic = await sessionService.createSession(ownerId, tenantId, {
-      authMethod: 'magic-link',
-    });
-    const none = await sessionService.createSession(ownerId, tenantId);
+    const { sessionId: terminal } = await sessionService.createSession(
+      ownerId,
+      tenantId,
+      {
+        authMethod: 'terminal',
+      },
+    );
+    const { sessionId: oidc } = await sessionService.createSession(
+      ownerId,
+      tenantId,
+      {
+        authMethod: 'oidc',
+      },
+    );
+    const { sessionId: magic } = await sessionService.createSession(
+      ownerId,
+      tenantId,
+      {
+        authMethod: 'magic-link',
+      },
+    );
+    const { sessionId: none } = await sessionService.createSession(
+      ownerId,
+      tenantId,
+    );
     for (const id of [terminal, oidc, magic, none]) {
       const ctx = await context(id);
       expect(ctx.reauthenticatedAt).toBeNull();
@@ -203,10 +218,14 @@ describe('step-up', () => {
 
   it('refuses a layered (PIN) session', async () => {
     const parent = await signIn();
-    const child = await sessionService.createSession(ownerId, tenantId, {
-      authMethod: 'pin',
-      parentSessionId: parent,
-    });
+    const { sessionId: child } = await sessionService.createSession(
+      ownerId,
+      tenantId,
+      {
+        authMethod: 'pin',
+        parentSessionId: parent,
+      },
+    );
     await expect(
       service.stepUp({ sessionId: child, password: PASSWORD }),
     ).rejects.toBeInstanceOf(PasswordCredentialError);
@@ -322,7 +341,7 @@ describe('step-up', () => {
     const sessionId = await signIn();
     await service.stepUp({ sessionId, password: PASSWORD });
     await sessionService.destroySession(sessionId);
-    expect(await sessionService.loadSessionContext(sessionId)).toBeNull();
+    expect(await sessionService.loadSessionContextById(sessionId)).toBeNull();
     await expect(
       service.stepUp({ sessionId, password: PASSWORD }),
     ).rejects.toBeInstanceOf(PasswordCredentialError);

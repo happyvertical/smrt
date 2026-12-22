@@ -30,11 +30,11 @@ principal (`profileId` is unique).
   rotation, `SessionService.createSession`) goes through it; a structural test
   in `service-principal.test.ts` keeps it that way.
 - Resolve: `SessionCollection.findValidSession` returns null for such a row,
-  which covers `loadSessionContext` and every direct consumer (password,
+  which covers `loadSessionContextById`/`ByToken` and every direct consumer (password,
   passkey, magic-link and OIDC step-up, invitation accept, mailbox auth).
-  `loadSessionContext` also refuses a service principal session user or
+  `loadSessionContextById` also refuses a service principal session user or
   layered parent (`User.canHoldSession()`). OAuth grants and mobile bearers
-  resolve through `loadSessionContext`.
+  resolve through `loadSessionContextByToken`.
 - `TenantInvitationService` refuses its membership on issue, accept, mailbox
   authentication and the OIDC owner seam.
 - app-runtime's external-OIDC MCP principal mapping refuses it.

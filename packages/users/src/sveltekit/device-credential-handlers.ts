@@ -21,7 +21,8 @@
  * Wire contract:
  *
  * - `pinSignIn`: `Authorization: Bearer <device token>` + JSON `{ userId, pin }`
- *   → 201 `{ sessionId, userId, tenantId, authMethod, expiresAt, mustReset }`;
+ *   → 201 `{ sessionToken, sessionId, userId, tenantId, authMethod, expiresAt,
+ *   mustReset }`;
  *   401 `{ error, code: 'invalid_credentials' }` for every refusal that is not
  *   a rate limit (not a device, inactive device, unknown user, wrong PIN, no
  *   membership); 429 + `Retry-After` when the budget is exhausted.

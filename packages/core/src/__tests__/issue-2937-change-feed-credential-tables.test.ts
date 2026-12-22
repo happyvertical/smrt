@@ -4,7 +4,7 @@
  * `@happyvertical/smrt-users`' `Session` row **id is the bearer credential**:
  * it is the `sid` cookie value and the token `TerminalAuthService` hands a
  * device. The feed records `{table, rowId, operation, tenantId}` for every
- * observable table, and `SessionService.loadSessionContext()` re-saves the
+ * observable table, and `SessionService.loadSessionContextById()` re-saves the
  * session on every authenticated request — so every live session id was
  * rewritten into `_smrt_changes` continuously and served by the generated
  * `/_changes` and `/_events` routes, which gate only on "some authenticated

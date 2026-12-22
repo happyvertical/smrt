@@ -22,7 +22,7 @@ consulted, matching direct resolution. Long-lived user/tenant caches must
 invalidate ancestor membership changes and inheritsToDescendants flips;
 request-scoped caches do not survive those requests.
 
-`loadSessionContext().tenantAuthorization` is authoritative for required-tenant
+`loadSessionContextById().tenantAuthorization` is authoritative for required-tenant
 consumers; membership null can mean inherited authority.
 
 4. If no membership resolved at all, apply the opt-in ancestor-read policy

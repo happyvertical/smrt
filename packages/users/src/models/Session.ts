@@ -208,24 +208,25 @@ export function resolveSessionExpiry(
 }
 
 /**
- * Generate a cryptographically secure session ID
+ * Generate the row id of a session. It names the row and is not a credential:
+ * the bearer is a separate random token whose hash is stored on the row.
  */
 export function generateSessionId(): string {
-  // Use crypto.randomUUID for secure, unique session IDs
   return crypto.randomUUID();
 }
 
 /**
  * Session represents an authenticated user session.
  *
- * Sessions are stored server-side and linked to users.
- * A session ID is stored in a cookie and used to look up the session.
+ * Sessions are stored server-side and linked to users. The cookie (or bearer
+ * header) carries a random token; the row stores only its SHA-256 in
+ * `tokenHash` and is found by that. `id` is a reference, never a credential.
  *
  * @example
  * ```typescript
  * // Mint through SessionCollection.createSession: it refuses principals
  * // that may never hold a session (#5245).
- * const session = await sessions.createSession({
+ * const { session, token } = await sessions.createSession({
  *   userId: user.id,
  *   tenantId: tenant.id,
  *   ttl: 7 * 24 * 60 * 60,
@@ -235,9 +236,8 @@ export function generateSessionId(): string {
  * ```
  */
 @smrt({
-  // The row id IS the bearer credential (the `sid` cookie value, and the
-  // terminal-auth `accessToken`), so the change feed must never record or
-  // serve it — see smrt-core's `change-feed-sensitivity` (#2937).
+  // A credential table: the change feed must never record or serve its rows
+  // or their write timing. See smrt-core's `change-feed-sensitivity` (#2937).
   sensitive: true,
   // Sessions should not be exposed via public API for security
   api: { include: ['get', 'delete'] },
@@ -334,6 +334,23 @@ export class Session extends SmrtObject {
   readonly deviceEnrollmentBinding: string | null = null;
 
   /**
+   * SHA-256 (hex) of the session's bearer token. The token itself is returned
+   * once, when the session is created, and is stored nowhere.
+   *
+   * Null means no bearer exists: a terminal approval whose device code has not
+   * been exchanged yet, or a session created before tokens were hashed. Such a
+   * row never validates, by token or by id.
+   */
+  @field({
+    type: 'text',
+    nullable: true,
+    unique: true,
+    readonly: true,
+    sensitive: true,
+  })
+  readonly tokenHash: string | null = null;
+
+  /**
    * Session this one is layered on — the enrolled device's bearer session
    * under a per-person PIN session, for instance. A child is valid only while
    * its parent is, so revoking the device signs out everyone on it.
@@ -341,11 +358,10 @@ export class Session extends SmrtObject {
    * A native UUID column where the engine has one, like every other session
    * id reference, but deliberately not a foreign key: a self-referencing FK would cascade
    * the retention sweep's parent deletes, and the liveness rule in
-   * `SessionService.loadSessionContext` already makes an orphan invalid.
+   * `SessionService.loadSessionContextById` already makes an orphan invalid.
    *
-   * Sensitive: the value IS the parent's (longer-lived) bearer credential,
-   * so public serialization of a child must never reveal it — otherwise a
-   * stolen person credential could be traded up for the device's.
+   * A row id, not a bearer: it cannot be traded for the parent's session.
+   * Kept out of public serialization as an internal reference.
    *
    * Indexed: `SessionCollection.findChildren()` and the sign-out cascade
    * query by this column.
@@ -354,7 +370,10 @@ export class Session extends SmrtObject {
   parentSessionId: string | null = null;
 
   constructor(
-    options: SessionOptions & { deviceEnrollmentBinding?: string | null } = {},
+    options: SessionOptions & {
+      deviceEnrollmentBinding?: string | null;
+      tokenHash?: string | null;
+    } = {},
   ) {
     super(options);
     if (options.userId !== undefined) this.userId = options.userId;
@@ -377,6 +396,7 @@ export class Session extends SmrtObject {
     if (options.data !== undefined) this.data = options.data;
     if (options.authMethod !== undefined) this.authMethod = options.authMethod;
     this.deviceEnrollmentBinding = options.deviceEnrollmentBinding ?? null;
+    this.tokenHash = options.tokenHash ?? null;
     if (options.parentSessionId !== undefined) {
       this.parentSessionId = options.parentSessionId;
     }
@@ -494,13 +514,15 @@ export class Session extends SmrtObject {
   }
 
   /**
-   * Check if the session is currently valid (active, not expired, and not
-   * past its absolute cap)
+   * Check if the session is currently valid (a bearer was issued, active, not
+   * expired, and not past its absolute cap)
    */
   isValid(): boolean {
     const now = new Date();
     const cap = this.getAbsoluteExpiry();
     return (
+      this.tokenHash !== null &&
+      this.tokenHash !== '' &&
       this.status === SessionStatus.ACTIVE &&
       now < this.expiresAt &&
       (cap === null || now < cap)

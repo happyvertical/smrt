@@ -690,12 +690,14 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
     ).create({ userId: user.id, tenantId: tenant.id, roleId: role.id });
     await membership.save();
     const sessions = await SessionService.create(options);
-    const sessionId = await sessions.createSession(
+    const { sessionId } = await sessions.createSession(
       user.id as string,
       tenant.id as string,
       { authMethod: 'magic-link' },
     );
-    const foreignSession = await sessions.createSession(foreign.id as string);
+    const { sessionId: foreignSession } = await sessions.createSession(
+      foreign.id as string,
+    );
     const clientId = randomUUID();
     const authorization = await SmrtOAuthAuthorizationService.create({
       ...options,
@@ -1129,7 +1131,7 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
       expect(
         await f.authorization.validateDurableAccessTokenClaims(rotatedPayload),
       ).toEqual(grant);
-      const signedInElsewhere = await f.sessions.createSession(
+      const { sessionId: signedInElsewhere } = await f.sessions.createSession(
         f.user.id as string,
         f.otherTenant.id as string,
       );
@@ -1167,7 +1169,7 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
         },
         {},
       ]) {
-        const sessionId = await f.sessions.createSession(
+        const { sessionId } = await f.sessions.createSession(
           f.user.id as string,
           f.tenant.id as string,
           options,
@@ -1203,7 +1205,7 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
       await child.save();
       f.role.inheritsToDescendants = true;
       await f.role.save();
-      const inherited = await f.sessions.createSession(
+      const { sessionId: inherited } = await f.sessions.createSession(
         f.user.id as string,
         child.id as string,
         {
@@ -1211,8 +1213,8 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
         },
       );
       expect(
-        (await f.sessions.loadSessionContext(inherited))?.tenantAuthorization
-          ?.membershipId,
+        (await f.sessions.loadSessionContextById(inherited))
+          ?.tenantAuthorization?.membershipId,
       ).toBe(f.membership.id);
       await expect(f.approve(f.request, inherited)).rejects.toMatchObject({
         error: 'access_denied',
@@ -1337,7 +1339,7 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
       await expect(f.approve()).rejects.toMatchObject({
         error: 'access_denied',
       });
-      const freshSessionId = await f.sessions.createSession(
+      const { sessionId: freshSessionId } = await f.sessions.createSession(
         f.user.id as string,
         f.tenant.id as string,
         { authMethod: 'magic-link' },
@@ -1543,13 +1545,12 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
     await f.membership.save();
     // Suspension revoked the session for good (#6044): sign in again.
     await expect(f.issue()).rejects.toThrow('Authorization denied');
-    const tokens = await f.issue(
-      await f.sessions.createSession(
-        f.user.id as string,
-        f.tenant.id as string,
-        { authMethod: 'magic-link' },
-      ),
+    const { sessionId } = await f.sessions.createSession(
+      f.user.id as string,
+      f.tenant.id as string,
+      { authMethod: 'magic-link' },
     );
+    const tokens = await f.issue(sessionId);
     const payload = await f.server.verifyAccessToken(
       tokens.access_token,
       resource,
@@ -1589,7 +1590,7 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
 
   it('denies an expired session and a revoked parent without storing bearer credentials in tokens', async () => {
     const f = await fixture();
-    const child = await f.sessions.createSession(
+    const { sessionId: child } = await f.sessions.createSession(
       f.user.id as string,
       f.tenant.id as string,
       {
@@ -1620,7 +1621,7 @@ describe('durable OAuth on the configured SQLite/PostgreSQL executor', () => {
     ).toEqual(['catalog.read']);
     await f.sessions.destroySession(f.sessionId);
     expect(await f.authorization.validateAccessTokenClaims(payload)).toBeNull();
-    const expired = await f.sessions.createSession(
+    const { sessionId: expired } = await f.sessions.createSession(
       f.user.id as string,
       f.tenant.id as string,
       { ttl: -1 },

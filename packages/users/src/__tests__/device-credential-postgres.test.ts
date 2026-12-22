@@ -116,13 +116,14 @@ describePostgres('DeviceCredentialService on PostgreSQL', () => {
       await membership.save();
     }
 
-    const deviceSession = await sessions.createSession({
+    const { session: deviceSession, token } = await sessions.createSession({
       userId: ids.device,
       tenantId,
       ttl: 3600,
       authMethod: 'terminal',
     });
-    const deviceToken = deviceSession.id as string;
+    const deviceToken = token;
+    const deviceSessionId = deviceSession.id as string;
 
     const service = await DeviceCredentialService.create({
       ...options,
@@ -159,12 +160,14 @@ describePostgres('DeviceCredentialService on PostgreSQL', () => {
 
     // Hand-over: the welder's session ended, the device session did not.
     expect(
-      await sessionService.loadSessionContext(welder.sessionId),
+      await sessionService.loadSessionContextById(welder.sessionId),
     ).toBeNull();
-    const context = await sessionService.loadSessionContext(foreman.sessionId);
+    const context = await sessionService.loadSessionContextById(
+      foreman.sessionId,
+    );
     expect(context?.user.id).toBe(ids.foreman);
     expect(context?.parent).toEqual({
-      sessionId: deviceToken,
+      sessionId: deviceSessionId,
       userId: ids.device,
       tenantId,
       authMethod: 'terminal',
@@ -243,7 +246,7 @@ describePostgres('DeviceCredentialService on PostgreSQL', () => {
 
     // A refused sign-in never signs the current person out.
     expect(
-      await sessionService.loadSessionContext(foreman.sessionId),
+      await sessionService.loadSessionContextById(foreman.sessionId),
     ).not.toBeNull();
   });
 });

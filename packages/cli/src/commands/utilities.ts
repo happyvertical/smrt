@@ -126,6 +126,7 @@ import {
   resolveStiDiscriminatorUpgrade,
   type StiDiscriminatorRepairConflict,
 } from './sti-upgrade.js';
+import { usersExpireUnhashedSessionsCommand } from './users-expire-unhashed-sessions.js';
 import { usersProvisionOwnerCommand } from './users-provision-owner.js';
 
 /**
@@ -4161,6 +4162,7 @@ export default testManifest;
   'db:upgrade-commerce-money': dbUpgradeCommerceMoneyCommand,
   'db:migrate-qualified-names': dbMigrateQualifiedNamesCommand,
   'db:materialize-tenant-hierarchy': dbMaterializeTenantHierarchyCommand,
+  'users:expire-unhashed-sessions': usersExpireUnhashedSessionsCommand,
   'users:provision-owner': usersProvisionOwnerCommand,
   'db:drop-framework-base-tables': dbDropFrameworkBaseTablesCommand,
   'db:orphans': dbOrphansCommand,

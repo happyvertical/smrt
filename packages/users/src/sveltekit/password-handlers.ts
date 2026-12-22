@@ -316,9 +316,9 @@ export function createPasswordCredentialHandlers(
           tenantId: await resolveTenant(event),
           ipAddress: event.getClientAddress?.(),
           userAgent: event.request.headers.get('user-agent') ?? undefined,
-          replaceSessionId: event.cookies.get(cookieName) ?? null,
+          replaceSessionToken: event.cookies.get(cookieName) ?? null,
         });
-        event.cookies.set(cookieName, result.sessionId, {
+        event.cookies.set(cookieName, result.sessionToken, {
           path: cookiePath,
           // undefined => SvelteKit scopes the cookie to the request host.
           domain: cookieDomain,

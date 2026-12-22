@@ -84,6 +84,7 @@ export {
   type CliAuthApproveReservation,
   CliAuthRequestCollection,
   type CreateChildTenantOptions,
+  type CreatedSession,
   type CreateSessionOptions,
   DEFAULT_ROLE_PERMISSION_PATTERNS,
   type GetOrCreateFromOidcOptions,
@@ -168,6 +169,11 @@ export {
   type DeduplicateRolePermissionsResult,
   deduplicateRolePermissions,
 } from './migrations/deduplicateRolePermissions.js';
+export {
+  EXPIRE_UNHASHED_SESSIONS_NAME,
+  type ExpireUnhashedSessionsResult,
+  expireUnhashedSessions,
+} from './migrations/expireUnhashedSessions.js';
 export {
   type MaterializeTenantHierarchyOptions,
   type MaterializeTenantHierarchyResult,
@@ -408,6 +414,7 @@ export {
   guestSlugTargets,
   hasOperationPermission,
   InvalidCredentialsError,
+  type IssuedSession,
   isAncestorReadableSlug,
   isBlockedCimdAddress,
   isClientIdMetadataDocumentUrl,

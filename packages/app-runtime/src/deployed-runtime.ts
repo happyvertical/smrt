@@ -189,7 +189,7 @@ function tenantContextUnauthorized(): DeployedRuntimeError {
 
 /** Session fields that carry tenant-authorization provenance. */
 export type SessionTenantAuthorizationEvidence = Pick<
-  NonNullable<Awaited<ReturnType<SessionService['loadSessionContext']>>>,
+  NonNullable<Awaited<ReturnType<SessionService['loadSessionContextById']>>>,
   'membership' | 'tenantAuthorization'
 >;
 
@@ -229,9 +229,10 @@ export function isSessionTenantAuthorized(
 export interface DeployedApplicationRuntime {
   readonly db: DatabaseInterface;
   readonly resolvedRuntime: ResolvedApplicationRuntime;
+  /** Load the session a cookie value belongs to; null for anything else. */
   restoreSession(
-    sessionId: string,
-  ): ReturnType<SessionService['loadSessionContext']>;
+    sessionToken: string,
+  ): ReturnType<SessionService['loadSessionContextByToken']>;
   /** Polls `default` and the schedule queue unless `config.queues` is set. */
   createTaskWorker(config?: TaskRunnerConfig): Promise<TaskRunner>;
   createScheduleWorker(config?: ScheduleRunnerConfig): Promise<ScheduleRunner>;
@@ -637,10 +638,10 @@ class InitializedDeployedApplicationRuntime
     this.sessionService = new SessionService({ db });
   }
 
-  async restoreSession(sessionId: string) {
+  async restoreSession(sessionToken: string) {
     this.assertRunning();
     const operation = this.beginLifecycleOperation(() =>
-      this.restoreSessionWhileRunning(sessionId),
+      this.restoreSessionWhileRunning(sessionToken),
     );
     this.pendingSessionRestorations.add(operation);
     try {
@@ -650,18 +651,21 @@ class InitializedDeployedApplicationRuntime
     }
   }
 
-  private async restoreSessionWhileRunning(sessionId: string) {
-    let context: Awaited<ReturnType<SessionService['loadSessionContext']>>;
+  private async restoreSessionWhileRunning(sessionToken: string) {
+    let context: Awaited<
+      ReturnType<SessionService['loadSessionContextByToken']>
+    >;
     let tenantRefused = false;
     try {
       await this.initializeSessionService();
-      context = await this.sessionService.loadSessionContext(sessionId);
+      context =
+        await this.sessionService.loadSessionContextByToken(sessionToken);
       if (
         !context &&
         this.resolvedRuntime.providers.tenancy.context === 'required'
       ) {
         tenantRefused =
-          await this.sessionService.isSessionTenantRefused(sessionId);
+          await this.sessionService.isSessionTenantRefusedByToken(sessionToken);
       }
     } catch {
       throw unavailable('authentication');

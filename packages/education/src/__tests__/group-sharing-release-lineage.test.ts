@@ -79,7 +79,7 @@ describe('group sharing and release pin lineage', () => {
       const two = await save(one.headRevisionId, 'personal-use-copy');
       const rel2 = await release(two.revisionId);
 
-      const session = await (
+      const { session } = await (
         await SessionCollection.create({ db })
       ).createSession({ userId: x.parent.actorUserId });
       const optionsReader = new GroupSharingReader(
@@ -189,7 +189,7 @@ describe('group sharing and release pin lineage', () => {
         preview.works.find((w) => w.attemptId === x.attempt.id)?.decision
           .eligible,
       ).toBe(true);
-      const session = await (
+      const { session } = await (
         await SessionCollection.create({ db })
       ).createSession({ userId: x.parent.actorUserId });
       const options = await x.as(x.parent, () =>

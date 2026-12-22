@@ -68,7 +68,7 @@ let db:
   | Awaited<ReturnType<NonNullable<typeof host>['runtime']['database']>>
   | undefined;
 const retainedDatabases = new Set<NonNullable<typeof db>>();
-let sessionId: string;
+let sessionToken: string;
 let restoreRegistry: (() => void) | undefined;
 
 afterEach(async () => {
@@ -105,7 +105,7 @@ function event(path: string, method = 'GET', body?: unknown): RequestEvent {
     params: { path: url.pathname.replace('/api/assistant/', '') },
     locals: {},
     cookies: {
-      get: (name: string) => (name === host?.runtime.sessionCookie.name ? sessionId : undefined),
+      get: (name: string) => (name === host?.runtime.sessionCookie.name ? sessionToken : undefined),
       getAll: () => [],
     },
     getClientAddress: () => '127.0.0.1',
@@ -367,7 +367,7 @@ import {${name} as Base} from '@happyvertical/smrt-${pkg}';
     name: 'Owner',
     email: 'owner@example.test',
   });
-  sessionId = owner.sessionId;
+  sessionToken = owner.sessionToken;
   expect(imported.has(customerModule)).toBe(false);
   const before = await request(
     '/',

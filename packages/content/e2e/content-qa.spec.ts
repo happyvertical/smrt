@@ -22,14 +22,14 @@ test('content API denies an anonymous browser context', async ({ request }) => {
 test('authenticated user without grants cannot persist content', async ({
   browser,
   baseURL,
-  unprivilegedSessionId,
+  unprivilegedSessionToken,
 }) => {
   const context = await browser.newContext({ baseURL });
   try {
     await context.addCookies([
       {
         name: 'sid',
-        value: unprivilegedSessionId,
+        value: unprivilegedSessionToken,
         url: baseURL!,
         httpOnly: true,
         sameSite: 'Lax',

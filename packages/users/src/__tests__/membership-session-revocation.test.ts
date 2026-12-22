@@ -90,11 +90,20 @@ describe('losing a membership revokes that tenant’s sessions', () => {
 
   /** One session of every shape the sweep must and must not reach. */
   async function open() {
-    const mint = (
+    const tokens = new Map<string, string>();
+    const mint = async (
       user: string,
       tenant: string | undefined,
       extra: Parameters<SessionService['createSession']>[2] = {},
-    ) => service.createSession(user, tenant, extra);
+    ) => {
+      const { sessionId, token } = await service.createSession(
+        user,
+        tenant,
+        extra,
+      );
+      tokens.set(sessionId, token);
+      return sessionId;
+    };
     const timed = await mint(userId, tenantId);
     const never = await mint(userId, tenantId, { ttl: 'never' });
     const child = await mint(deviceUserId, tenantId, {
@@ -106,6 +115,7 @@ describe('losing a membership revokes that tenant’s sessions', () => {
     const other = await mint(userId, otherTenantId, { ttl: 'never' });
     const tenantless = await mint(userId, undefined);
     return {
+      tokens,
       lost: [timed, never, child, layered, cleared],
       kept: [device, other, tenantless],
     };
@@ -114,10 +124,10 @@ describe('losing a membership revokes that tenant’s sessions', () => {
   async function expectRevoked(open_: { lost: string[]; kept: string[] }) {
     for (const id of open_.lost) {
       expect(await status(id)).toBe(SessionStatus.REVOKED);
-      expect(await service.loadSessionContext(id)).toBeNull();
+      expect(await service.loadSessionContextById(id)).toBeNull();
     }
     for (const id of open_.kept) {
-      expect(await service.loadSessionContext(id)).not.toBeNull();
+      expect(await service.loadSessionContextById(id)).not.toBeNull();
     }
   }
 
@@ -166,7 +176,11 @@ describe('losing a membership revokes that tenant’s sessions', () => {
     await expectRevoked(opened);
     // Every shape, the cleared-tenant layer included, reads as refused.
     for (const id of opened.lost) {
-      expect(await service.isSessionTenantRefused(id)).toBe(true);
+      expect(
+        await service.isSessionTenantRefusedByToken(
+          opened.tokens.get(id) as string,
+        ),
+      ).toBe(true);
     }
 
     // Access returning never revives them.
@@ -179,12 +193,16 @@ describe('losing a membership revokes that tenant’s sessions', () => {
     }
     await expectRevoked(opened);
     for (const id of opened.lost) {
-      expect(await service.isSessionTenantRefused(id)).toBe(false);
+      expect(
+        await service.isSessionTenantRefusedByToken(
+          opened.tokens.get(id) as string,
+        ),
+      ).toBe(false);
     }
   });
 
   it('revokes the old pair when a membership moves', async () => {
-    const id = await service.createSession(userId, tenantId);
+    const { sessionId: id } = await service.createSession(userId, tenantId);
     const row = await load();
     row.userId = deviceUserId;
     row.tenantId = otherTenantId;
@@ -196,7 +214,10 @@ describe('losing a membership revokes that tenant’s sessions', () => {
     'suspended',
     'removed',
   ])('refuses new credentials when the membership is %s', async (loss) => {
-    const original = await service.createSession(userId, otherTenantId);
+    const { sessionId: original } = await service.createSession(
+      userId,
+      otherTenantId,
+    );
     if (loss === 'removed') await (await load()).delete();
     else await set('suspended');
     await expect(service.createSession(userId, tenantId)).rejects.toThrow(
@@ -205,7 +226,7 @@ describe('losing a membership revokes that tenant’s sessions', () => {
     expect(await service.switchTenant(original, tenantId)).toMatchObject({
       switched: false,
     });
-    expect(await service.loadSessionContext(original)).not.toBeNull();
+    expect(await service.loadSessionContextById(original)).not.toBeNull();
     const row = await memberships.get(membershipId, { cache: false });
     if (row) {
       row.status = MembershipStatus.ACTIVE;
@@ -213,14 +234,14 @@ describe('losing a membership revokes that tenant’s sessions', () => {
     } else await joinTenant(userId, tenantId);
     expect(await sessions.findByUser(userId)).toHaveLength(1);
     expect(
-      await service.loadSessionContext(
-        await service.createSession(userId, tenantId),
+      await service.loadSessionContextById(
+        (await service.createSession(userId, tenantId)).sessionId,
       ),
     ).not.toBeNull();
   });
 
   it('keeps sessions on a write that keeps access', async () => {
-    const id = await service.createSession(userId, tenantId);
+    const { sessionId: id } = await service.createSession(userId, tenantId);
     const row = await load();
     row.lastSelectedAt = new Date();
     await row.save();
@@ -246,7 +267,10 @@ describe('losing a membership revokes that tenant’s sessions', () => {
   });
 
   it('rolls back a tenant switch with the caller transaction', async () => {
-    const original = await service.createSession(userId, otherTenantId);
+    const { sessionId: original } = await service.createSession(
+      userId,
+      otherTenantId,
+    );
     const transaction = options.db.transaction;
     if (!transaction) throw new Error('Expected transaction support');
     await expect(
@@ -257,7 +281,7 @@ describe('losing a membership revokes that tenant’s sessions', () => {
         throw new Error('abort switch');
       }),
     ).rejects.toThrow('abort switch');
-    expect(await service.loadSessionContext(original)).toMatchObject({
+    expect(await service.loadSessionContextById(original)).toMatchObject({
       tenantId: otherTenantId,
     });
     expect(await sessions.findByUser(userId)).toHaveLength(1);
@@ -267,7 +291,7 @@ describe('losing a membership revokes that tenant’s sessions', () => {
   it.skipIf(process.env.SMRT_TEST_PGLITE)(
     'keeps the membership when revocation fails',
     async () => {
-      const id = await service.createSession(userId, tenantId);
+      const { sessionId: id } = await service.createSession(userId, tenantId);
       await memberships.db.query(
         `CREATE TRIGGER refuse_revoke BEFORE UPDATE ON sessions
        BEGIN SELECT RAISE(ABORT, 'refused'); END`,
@@ -312,13 +336,16 @@ describe('losing a membership revokes that tenant’s sessions', () => {
     await joinTenant(userId, directChildId);
     await joinTenant(deviceUserId, childId);
 
-    const inheritedSession = await service.createSession(userId, childId);
-    const layeredInherited = await service.createSession(
+    const { sessionId: inheritedSession } = await service.createSession(
+      userId,
+      childId,
+    );
+    const { sessionId: layeredInherited } = await service.createSession(
       deviceUserId,
       childId,
       { parentSessionId: inheritedSession },
     );
-    const directChildSession = await service.createSession(
+    const { sessionId: directChildSession } = await service.createSession(
       userId,
       directChildId,
     );
@@ -331,11 +358,16 @@ describe('losing a membership revokes that tenant’s sessions', () => {
     // Restoring the ancestor membership (or inviting directly) never revives the revoked session.
     await set('active');
     expect(await status(inheritedSession)).toBe(SessionStatus.REVOKED);
-    expect(await service.loadSessionContext(inheritedSession)).toBeNull();
-    expect(await service.loadSessionContext(directChildSession)).not.toBeNull();
+    expect(await service.loadSessionContextById(inheritedSession)).toBeNull();
+    expect(
+      await service.loadSessionContextById(directChildSession),
+    ).not.toBeNull();
 
     // Deleting the ancestor membership also revokes any new inherited descendant session.
-    const secondInherited = await service.createSession(userId, childId);
+    const { sessionId: secondInherited } = await service.createSession(
+      userId,
+      childId,
+    );
     await (await load()).delete();
     expect(await status(secondInherited)).toBe(SessionStatus.REVOKED);
     expect(await status(directChildSession)).toBe(SessionStatus.ACTIVE);

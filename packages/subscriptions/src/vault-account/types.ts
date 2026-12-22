@@ -103,7 +103,7 @@ export interface VaultAccountAdminDeps {
 }
 
 export interface SupersedeVaultAccountInput extends VaultAccountAdminDeps {
-  /** The caller's session context, from `SessionService.loadSessionContext`. */
+  /** The caller's session context, from `SessionService.loadSessionContextById`. */
   session: StepUpSession | null | undefined;
   oldAccount: string;
   newAccount: string;

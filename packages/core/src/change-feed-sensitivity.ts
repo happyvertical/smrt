@@ -7,12 +7,13 @@
  * permission check. That is fine for domain data, which is what the routes are
  * for, and a disclosure for any table whose **row id is itself a credential**.
  *
- * `@happyvertical/smrt-users`' `Session` is exactly that: `createSession()`
- * returns the row id, that value is the `sid` cookie and the `accessToken`
- * `TerminalAuthService` hands a device, and `loadSessionContext()` re-saves the
- * row on every authenticated request — so every live session id was being
- * rewritten into the feed continuously, where the lowest-privileged
- * authenticated caller could read it and replay it.
+ * `@happyvertical/smrt-users`' `Session` was exactly that: its row id used to
+ * be the cookie and bearer value, and loading a session re-saves the row, so
+ * every live session id was rewritten into the feed, where the
+ * lowest-privileged authenticated caller could replay it. Bearers are now
+ * separate tokens stored only as hashes, but the table stays sensitive: the
+ * feed would still disclose who is active, and an older process may still be
+ * writing replayable ids.
  *
  * ## The rule
  *

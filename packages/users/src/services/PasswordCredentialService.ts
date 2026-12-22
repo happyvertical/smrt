@@ -357,15 +357,15 @@ export interface PasswordSignInInput {
   ipAddress?: string;
   userAgent?: string;
   /**
-   * The session id the client presented before signing in (its old cookie),
+   * The cookie value the client presented before signing in (its old session),
    * if any. Revoked after a successful sign-in so a planted or previous
-   * session id never survives authentication (session fixation).
+   * session never survives authentication (session fixation).
    */
-  replaceSessionId?: string | null;
+  replaceSessionToken?: string | null;
 }
 
 export interface PasswordStepUpInput {
-  /** The signed-in session to step up (the cookie value, server-side). */
+  /** Row id of the signed-in session to step up (`locals.sessionId`). */
   sessionId: string;
   /** The person's current password. */
   password: string;
@@ -379,8 +379,10 @@ export interface PasswordStepUpResult {
 }
 
 export interface PasswordSignInResult {
-  /** The new session id: the cookie value. Never send it to client script. */
+  /** The new session's row id: a reference, not a credential. */
   sessionId: string;
+  /** The cookie value. Never store it or send it to client script. */
+  sessionToken: string;
   userId: string;
   tenantId: string | null;
   authMethod: SessionAuthMethod;
@@ -720,7 +722,7 @@ export class PasswordCredentialService {
 
       const mustChange = credential.mustChange === true;
       const now = Date.now();
-      const sessionId = await this.sessionService.createSession(
+      const issued = await this.sessionService.createSession(
         userId,
         tenantId ?? undefined,
         {
@@ -736,6 +738,7 @@ export class PasswordCredentialService {
           }),
         },
       );
+      const { sessionId, token: sessionToken } = issued;
       mintedSessionId = sessionId;
 
       // Bind the session to the credential that was verified: a change,
@@ -763,16 +766,17 @@ export class PasswordCredentialService {
 
       await this.upgradeHashIfNeeded(userId, candidate, credential);
 
-      const previous = input.replaceSessionId?.trim();
-      if (previous && previous !== sessionId) {
+      const previous = input.replaceSessionToken?.trim();
+      if (previous) {
         await this.sessionService
-          .destroySession(previous)
+          .destroySessionByToken(previous)
           .catch(() => undefined);
       }
 
       await lease.succeed();
       return {
         sessionId,
+        sessionToken,
         userId,
         tenantId,
         authMethod: PASSWORD_LOGIN_KIND,

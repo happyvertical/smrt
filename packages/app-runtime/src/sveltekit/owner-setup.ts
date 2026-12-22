@@ -261,7 +261,7 @@ export function createOwnerSetupPage(
       }
     }
     const cookie = runtime.sessionCookie;
-    event.cookies.set(cookie.name, result.sessionId, {
+    event.cookies.set(cookie.name, result.sessionToken, {
       path: cookie.path,
       ...(cookie.domain ? { domain: cookie.domain } : {}),
       httpOnly: true,

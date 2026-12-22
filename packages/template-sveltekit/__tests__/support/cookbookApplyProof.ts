@@ -356,8 +356,8 @@ if (!existsSync(actorPath)) {
       const cookies = [];
       for (const tenantId of [owner.tenant_id, alternate.id]) {
         await memberships.create({ tenantId, userId: user.id, roleId: viewer.id, status: MembershipStatus.ACTIVE });
-        const session = await sessions.createSession({ tenantId, userId: user.id, authMethod: 'password' });
-        cookies.push(cookieName + '=' + session.id);
+        const { token } = await sessions.createSession({ tenantId, userId: user.id, authMethod: 'password' });
+        cookies.push(cookieName + '=' + token);
       }
       return { sameTenant: cookies[0], alternateTenant: cookies[1] };
     });

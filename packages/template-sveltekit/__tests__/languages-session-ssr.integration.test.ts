@@ -46,7 +46,7 @@ it('keeps real concurrent session tenants and their locale snapshots separate th
   const sessions = await SessionService.create(options);
   const role = await roles.create({ name: 'SSR reader' });
   await role.save();
-  const actors: Array<{ sid: string; tenantId: string; locale: string; text: string }> = [];
+  const actors: Array<{ sid: string; sessionId: string; tenantId: string; locale: string; text: string }> = [];
   for (const [name, locale, text] of [['A', 'es', 'Espacio A'], ['B', 'en', 'Workspace B']]) {
     const user = await users.create({ email: `ssr-${name}@example.test` });
     await user.save();
@@ -58,7 +58,8 @@ it('keeps real concurrent session tenants and their locale snapshots separate th
       scope: { type: 'tenant', tenantId: tenant.id! }, catalogs: applicationCatalogs, authorize: () => true,
     });
     await service.saveOverride('app.home.empty', locale, text);
-    actors.push({ sid: await sessions.createSession(user.id!, tenant.id!), tenantId: tenant.id!, locale, text });
+    const { sessionId, token } = await sessions.createSession(user.id!, tenant.id!);
+    actors.push({ sid: token, sessionId, tenantId: tenant.id!, locale, text });
   }
   enableTenancy();
   state.handle = createSessionHandler({ ...options, enterTenantContext: true });
@@ -73,7 +74,7 @@ it('keeps real concurrent session tenants and their locale snapshots separate th
     };
     return handle({ event, resolve: async (authorized, options) => {
       expect(authorized.locals.tenantId).toBe(actor.tenantId);
-      expect(authorized.locals.sessionId).toBe(actor.sid);
+      expect(authorized.locals.sessionId).toBe(actor.sessionId);
       if (++arrivals === actors.length) release();
       await bothAuthorized;
       const data = await load({ ...authorized, depends: () => {} } as never);

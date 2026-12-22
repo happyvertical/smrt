@@ -219,11 +219,11 @@ for (const dialect of ['sqlite', 'postgres'] as const) {
                 return;
               }
               if (req.url?.startsWith('/review/')) {
-                const sessionId = /(?:^|; )iolaus-human=([^;]+)/.exec(
+                const sessionToken = /(?:^|; )iolaus-human=([^;]+)/.exec(
                   req.headers.cookie ?? '',
                 )?.[1];
-                const session = sessionId
-                  ? await sessionService.loadSessionContext(sessionId)
+                const session = sessionToken
+                  ? await sessionService.loadSessionContextByToken(sessionToken)
                   : null;
                 if (!session) {
                   res.writeHead(401);
@@ -568,12 +568,12 @@ for (const dialect of ['sqlite', 'postgres'] as const) {
           expect(
             (
               await fetch(reviewUrl, {
-                headers: { cookie: `iolaus-human=${humanSessions[1].id}` },
+                headers: { cookie: `iolaus-human=${humanSessions[1].token}` },
               })
             ).status,
           ).toBe(403);
           const humanPage = await fetch(reviewUrl, {
-            headers: { cookie: `iolaus-human=${humanSessions[0].id}` },
+            headers: { cookie: `iolaus-human=${humanSessions[0].token}` },
           });
           expect(humanPage.status).toBe(200);
           expect(await humanPage.text()).toContain(
@@ -634,9 +634,9 @@ for (const dialect of ['sqlite', 'postgres'] as const) {
                 reviewNavigation: {
                   url: reviewUrl,
                   sessions: [
-                    humanSessions[0].id,
+                    humanSessions[0].token,
                     undefined,
-                    humanSessions[1].id,
+                    humanSessions[1].token,
                   ],
                 },
               },

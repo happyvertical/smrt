@@ -81,16 +81,16 @@ async function createAuthenticatedSession() {
     roleId: role.id,
   });
   const sessions = await SessionService.create({ db });
-  const sessionId = await sessions.createSession(
+  const { sessionId, token } = await sessions.createSession(
     user.id as string,
     tenant.id as string,
   );
-  const context = await sessions.loadSessionContext(sessionId);
+  const context = await sessions.loadSessionContextById(sessionId);
   expect(context?.tenantId).toBe(tenant.id);
   expect(context?.permissions.sort()).toEqual([...operationPermissions].sort());
 
   return {
-    sessionId,
+    sessionToken: token,
     cleanup: async () => {
       await sessions.destroySession(sessionId);
     },
@@ -102,8 +102,8 @@ type ContentFixtures = {
 };
 
 type ContentWorkerFixtures = {
-  sessionId: string;
-  unprivilegedSessionId: string;
+  sessionToken: string;
+  unprivilegedSessionToken: string;
 };
 
 /**
@@ -113,7 +113,7 @@ type ContentWorkerFixtures = {
  * A tenant-less session preserves authenticated-without-permission coverage.
  */
 export const test = base.extend<ContentFixtures, ContentWorkerFixtures>({
-  sessionId: [
+  sessionToken: [
     async ({}, use) => {
       // The content hook owns schema bootstrap. An anonymous request makes
       // that normal application path establish every table before the fixture
@@ -123,7 +123,7 @@ export const test = base.extend<ContentFixtures, ContentWorkerFixtures>({
 
       const session = await createAuthenticatedSession();
       try {
-        await use(session.sessionId);
+        await use(session.sessionToken);
       } finally {
         await session.cleanup();
       }
@@ -131,27 +131,27 @@ export const test = base.extend<ContentFixtures, ContentWorkerFixtures>({
     { scope: 'worker' },
   ],
 
-  unprivilegedSessionId: [
-    async ({ sessionId }, use) => {
+  unprivilegedSessionToken: [
+    async ({ sessionToken }, use) => {
       const db = await getDatabase({ type: 'sqlite', url: databaseUrl });
       const sessions = await SessionService.create({ db });
-      const context = await sessions.loadSessionContext(sessionId);
+      const context = await sessions.loadSessionContextByToken(sessionToken);
       const unprivileged = await sessions.createSession(
         context!.user.id as string,
       );
       expect(
-        (await sessions.loadSessionContext(unprivileged))?.permissions,
+        (await sessions.loadSessionContextByToken(unprivileged.token))?.permissions,
       ).toEqual([]);
       try {
-        await use(unprivileged);
+        await use(unprivileged.token);
       } finally {
-        await sessions.destroySession(unprivileged);
+        await sessions.destroySession(unprivileged.sessionId);
       }
     },
     { scope: 'worker' },
   ],
 
-  page: async ({ baseURL, browser, sessionId }, use) => {
+  page: async ({ baseURL, browser, sessionToken }, use) => {
     if (!baseURL) {
       throw new Error('Content Playwright base URL is required.');
     }
@@ -160,7 +160,7 @@ export const test = base.extend<ContentFixtures, ContentWorkerFixtures>({
     await context.addCookies([
       {
         name: 'sid',
-        value: sessionId,
+        value: sessionToken,
         url: baseURL,
         httpOnly: true,
         sameSite: 'Lax',

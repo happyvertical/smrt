@@ -11,7 +11,8 @@ session), `session.GET`/`session.DELETE` (bootstrap/logout), and
 Core logic lives in `MobileAuthService` (framework-agnostic; exported from
 the package root).
 
-- **Bearer = session id** (same convention as `TerminalAuthService`); 401
+- **Bearer = session token** (returned once; the database holds its SHA-256,
+  and a session row id is refused); 401
   bodies are `{ error, code }` and drive the mobile client's re-auth flow.
 - **Stateless handshake**: the OAuth `state` is an HMAC-signed token
   (secret: `stateSecret` ?? provider `clientSecret`) carrying

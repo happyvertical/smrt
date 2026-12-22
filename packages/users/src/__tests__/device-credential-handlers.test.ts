@@ -64,6 +64,7 @@ describe('createDeviceCredentialHandlers', () => {
   let sessionService: SessionService;
   let tenantId: string;
   let deviceToken: string;
+  let deviceSessionId: string;
   let person: User;
   let other: User;
   let admin: User;
@@ -122,13 +123,14 @@ describe('createDeviceCredentialHandlers', () => {
     const device = made[0] as User;
     [, person, other, admin] = made as [User, User, User, User];
 
-    const deviceSession = await sessions.createSession({
+    const { session: deviceSession, token } = await sessions.createSession({
       userId: device.id as string,
       tenantId,
       ttl: 3600,
       authMethod: 'terminal',
     });
-    deviceToken = deviceSession.id as string;
+    deviceToken = token;
+    deviceSessionId = deviceSession.id as string;
 
     makeHandlers = (maxAttempts) =>
       createDeviceCredentialHandlers({
@@ -164,17 +166,18 @@ describe('createDeviceCredentialHandlers', () => {
       mustReset: false,
       absoluteExpiresAt: null,
     });
-    const context = await sessionService.loadSessionContext(
-      body.sessionId as string,
+    const context = await sessionService.loadSessionContextByToken(
+      body.sessionToken as string,
     );
+    expect(context?.sessionId).toBe(body.sessionId);
     expect(context?.user.id).toBe(person.id);
-    expect(context?.parent?.sessionId).toBe(deviceToken);
+    expect(context?.parent?.sessionId).toBe(deviceSessionId);
   });
 
   it('answers every non-rate-limit refusal with one indistinguishable 401', async () => {
     // A budget wide enough that none of these refusals is a rate limit.
     handlers = makeHandlers(50);
-    const browser = await sessions.createSession({
+    const { token: browserToken } = await sessions.createSession({
       userId: admin.id as string,
       tenantId,
       authMethod: 'oidc',
@@ -184,8 +187,9 @@ describe('createDeviceCredentialHandlers', () => {
       await signIn(crypto.randomUUID(), '2580'), // unknown user
       await signIn('not-a-uuid', '2580'), // malformed user id
       await signIn(other.id as string, '2580'), // nothing enrolled
-      await signIn(person.id as string, '2580', browser.id as string), // not a device
+      await signIn(person.id as string, '2580', browserToken), // not a device
       await signIn(person.id as string, '2580', 'garbage'), // no such session
+      await signIn(person.id as string, '2580', deviceSessionId), // a row id
       await handlers.pinSignIn(
         makeEvent({ body: { userId: person.id, pin: '2580' } }),
       ), // no bearer
@@ -225,26 +229,32 @@ describe('createDeviceCredentialHandlers', () => {
   });
 
   it('signs out only the person, and always answers the same way', async () => {
-    const { sessionId } = await json(await signIn(person.id as string, '2580'));
-    for (const bearer of [sessionId as string, 'garbage', undefined]) {
+    const { sessionToken } = await json(
+      await signIn(person.id as string, '2580'),
+    );
+    for (const bearer of [sessionToken as string, 'garbage', undefined]) {
       const response = await handlers.signOut(makeEvent({ bearer }));
       expect(response.status).toBe(200);
       expect(response.headers.get('cache-control')).toBe('private, no-store');
       expect(await json(response)).toEqual({ authenticated: false });
     }
     expect(
-      await sessionService.loadSessionContext(sessionId as string),
+      await sessionService.loadSessionContextByToken(sessionToken as string),
     ).toBeNull();
     // A device token sent to sign-out does not end the device session.
     await handlers.signOut(makeEvent({ bearer: deviceToken }));
-    expect(await sessionService.loadSessionContext(deviceToken)).not.toBeNull();
+    expect(
+      await sessionService.loadSessionContextById(deviceSessionId),
+    ).not.toBeNull();
   });
 
   it('resolves a bearer actor as a PIN session: own PIN with currentPin only', async () => {
-    const { sessionId } = await json(await signIn(person.id as string, '2580'));
+    const { sessionToken } = await json(
+      await signIn(person.id as string, '2580'),
+    );
     const put = (body: Record<string, unknown>) =>
       handlers.setPin(
-        makeEvent({ method: 'PUT', bearer: sessionId as string, body }),
+        makeEvent({ method: 'PUT', bearer: sessionToken as string, body }),
       );
 
     const missingCurrent = await put({ pin: '1357' });
@@ -266,7 +276,9 @@ describe('createDeviceCredentialHandlers', () => {
   });
 
   it('prefers the bearer over locals, so a PIN session cannot borrow admin locals', async () => {
-    const { sessionId } = await json(await signIn(person.id as string, '2580'));
+    const { sessionToken } = await json(
+      await signIn(person.id as string, '2580'),
+    );
     // Admin-looking locals alongside a PIN bearer: the bearer is the actor.
     for (const [handler, method, body] of [
       [handlers.setPin, 'PUT', { userId: other.id, pin: '1357' }],
@@ -276,7 +288,7 @@ describe('createDeviceCredentialHandlers', () => {
       const response = await handler(
         makeEvent({
           method,
-          bearer: sessionId as string,
+          bearer: sessionToken as string,
           locals: adminLocals(),
           body,
         }),
@@ -310,7 +322,7 @@ describe('createDeviceCredentialHandlers', () => {
         method: 'PUT',
         locals: adminLocals({
           authMethod: 'pin',
-          sessionParent: { sessionId: deviceToken },
+          sessionParent: { sessionId: deviceSessionId },
         }),
         body,
       }),
@@ -346,7 +358,9 @@ describe('createDeviceCredentialHandlers', () => {
   });
 
   it('admin reset and clear report revoked sessions with no-store', async () => {
-    const { sessionId } = await json(await signIn(person.id as string, '2580'));
+    const { sessionToken } = await json(
+      await signIn(person.id as string, '2580'),
+    );
     const reset = await handlers.resetPin(
       makeEvent({
         locals: adminLocals(),
@@ -357,7 +371,7 @@ describe('createDeviceCredentialHandlers', () => {
     expect(reset.headers.get('cache-control')).toBe('private, no-store');
     expect(await json(reset)).toEqual({ revokedSessions: 1 });
     expect(
-      await sessionService.loadSessionContext(sessionId as string),
+      await sessionService.loadSessionContextByToken(sessionToken as string),
     ).toBeNull();
 
     const temporary = await json(await signIn(person.id as string, '8642'));

@@ -334,6 +334,7 @@ export interface BeginOidcLoginResult {
 export interface CompleteOidcLoginResult extends OidcLoginResult {
   providerName: string;
   returnTo?: string;
+  /** Row id of the new session. The bearer is only in the cookie. */
   sessionId: string;
 }
 
@@ -430,9 +431,9 @@ export function createSessionHandler(options: SessionHandlerOptions): Handle {
       return resolve(event);
     }
 
-    // Get session ID from cookie
-    const sessionId = event.cookies.get(cookieName);
-    if (!sessionId && !options.postgresRls) {
+    // The cookie carries the bearer token; `locals.sessionId` is the row id.
+    const sessionToken = event.cookies.get(cookieName);
+    if (!sessionToken && !options.postgresRls) {
       return resolve(event);
     }
 
@@ -448,7 +449,7 @@ export function createSessionHandler(options: SessionHandlerOptions): Handle {
           ...options,
           enterTenantContext: options.enterTenantContext,
           postgresRls: options.postgresRls,
-          sessionId,
+          sessionToken,
           sessionService: service,
         },
         async (context) => {
@@ -467,12 +468,13 @@ export function createSessionHandler(options: SessionHandlerOptions): Handle {
           const { expiresAt, idleSeconds, parent } = context.session ?? {};
           if (
             options.renewOnUse === true &&
-            sessionId &&
+            sessionToken &&
+            context.sessionId &&
             expiresAt &&
             !parent &&
-            cookieDue(sessionId, idleSeconds)
+            cookieDue(context.sessionId, idleSeconds)
           ) {
-            event.cookies.set(cookieName, sessionId, {
+            event.cookies.set(cookieName, sessionToken, {
               path: options.cookiePath ?? '/',
               domain: options.cookieDomain,
               httpOnly: true,
@@ -485,16 +487,16 @@ export function createSessionHandler(options: SessionHandlerOptions): Handle {
 
           resolveStarted = true;
           const response = await resolve(event);
-          if (!renewed || !sessionId) return response;
+          if (!renewed || !context.sessionId) return response;
           // Revoked or rotated while this request ran (here or in another
-          // request): never hand the dead id back to the browser. A failed
+          // request): never hand the dead token back to the browser. A failed
           // check drops the renewal too.
           const live = await service
-            .isSessionLive(sessionId)
+            .isSessionLive(context.sessionId)
             .catch(() => false);
           return live
             ? response
-            : withoutSetCookie(response, `${cookieName}=${sessionId};`);
+            : withoutSetCookie(response, `${cookieName}=${sessionToken};`);
         },
       );
     } catch (error) {
@@ -628,7 +630,7 @@ export async function createSessionCookie(
 
   const service = await getOrCreateSessionService(options, ttl);
 
-  const sessionId = await service.createSession(userId, tenantId, {
+  const { sessionId, token } = await service.createSession(userId, tenantId, {
     ttl,
     userAgent: options.userAgent,
     ipAddress: options.ipAddress,
@@ -637,7 +639,7 @@ export async function createSessionCookie(
     parentSessionId: options.parentSessionId,
   });
 
-  event.cookies.set(cookieName, sessionId, {
+  event.cookies.set(cookieName, token, {
     path: cookiePath,
     // undefined => SvelteKit scopes the cookie to the request host.
     domain: options.cookieDomain,
@@ -683,12 +685,12 @@ export async function destroySessionCookie(
   const cookiePath = options.cookiePath ?? '/';
   const ttl = options.ttl ?? DEFAULT_SESSION_TTL;
 
-  const sessionId = event.cookies.get(cookieName);
+  const sessionToken = event.cookies.get(cookieName);
 
-  if (sessionId) {
+  if (sessionToken) {
     try {
       const service = await getOrCreateSessionService(options, ttl);
-      await service.destroySession(sessionId);
+      await service.destroySessionByToken(sessionToken);
     } catch (error) {
       // Log but don't fail - cookie will be deleted regardless
       logger.error('Session destruction error', { error });
@@ -710,11 +712,10 @@ export async function destroySessionCookie(
  * target tenant id is therefore safe to take straight from untrusted form data,
  * but callers MUST honour the boolean result rather than assuming success.
  *
- * Session-id ROTATION (#1354 follow-up): a successful switch into a non-null
+ * ROTATION (#1354 follow-up): a successful switch into a non-null
  * tenant mints a fresh session and revokes the old one. This helper transparently
- * re-sets the session COOKIE to the new id (same flags), so the old cookie value
- * stops working and the browser carries the rotated id forward. A `null` clear
- * leaves the id (and cookie) unchanged.
+ * re-sets the session COOKIE to the new token (same flags), so the old cookie
+ * value stops working. A `null` clear leaves the session and cookie unchanged.
  *
  * @example
  * ```typescript
@@ -754,15 +755,17 @@ export async function switchSessionTenant(
   const cookieName = options.cookieName ?? 'sid';
   const ttl = options.ttl ?? DEFAULT_SESSION_TTL;
 
-  const sessionId = event.cookies.get(cookieName);
-  if (!sessionId) return false;
+  const sessionToken = event.cookies.get(cookieName);
+  if (!sessionToken) return false;
 
   const service = await getOrCreateSessionService(options, ttl);
+  const sessionId = await service.findLiveSessionIdByToken(sessionToken);
+  if (!sessionId) return false;
   const result = await service.switchTenant(sessionId, tenantId);
 
-  // On rotation the old id is now revoked; point the cookie at the new id so
+  // On rotation the old session is revoked; give the cookie the new token so
   // the previous cookie value can no longer be replayed. Preserve cookie flags.
-  if (result.rotated && result.sessionId) {
+  if (result.rotated && result.token) {
     const cookiePath = options.cookiePath ?? '/';
     const cookieSameSite = options.cookieSameSite ?? 'lax';
     const cookieSecure =
@@ -777,7 +780,7 @@ export async function switchSessionTenant(
         ? MAX_SESSION_COOKIE_MAX_AGE
         : ttl;
 
-    event.cookies.set(cookieName, result.sessionId, {
+    event.cookies.set(cookieName, result.token, {
       path: cookiePath,
       // undefined => SvelteKit scopes the cookie to the request host.
       domain: options.cookieDomain,

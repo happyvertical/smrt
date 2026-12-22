@@ -102,7 +102,7 @@ describe('createPasswordCredentialHandlers', () => {
   let inactive: User;
 
   const localsFor = async (sessionId: string) => {
-    const context = await sessionService.loadSessionContext(sessionId);
+    const context = await sessionService.loadSessionContextById(sessionId);
     if (!context) throw new Error('no session');
     // What createSessionHandler puts in locals.
     return {
@@ -115,6 +115,9 @@ describe('createPasswordCredentialHandlers', () => {
       sessionParent: context.parent,
     };
   };
+
+  const localsForToken = async (token: string) =>
+    localsFor((await sessionService.findLiveSessionIdByToken(token)) as string);
 
   const signIn = (
     email: string,
@@ -212,7 +215,7 @@ describe('createPasswordCredentialHandlers', () => {
     });
     expect(Number(cookie?.options?.maxAge)).toBeGreaterThan(0);
     expect(JSON.stringify(body)).not.toContain(cookie?.value as string);
-    const context = await sessionService.loadSessionContext(
+    const context = await sessionService.loadSessionContextByToken(
       cookie?.value as string,
     );
     expect(context?.user.id).toBe(person.id);
@@ -281,18 +284,19 @@ describe('createPasswordCredentialHandlers', () => {
   });
 
   it('revokes the session cookie the browser held before signing in', async () => {
-    const stale = await sessionService.createSession(admin.id as string);
+    const { sessionId: staleId, token: stale } =
+      await sessionService.createSession(admin.id as string);
     const { response, jar } = await signIn('pat@example.com', PASSWORD, {
       cookies: { sid: stale },
     });
     expect(response.status).toBe(200);
     expect(jar.values.get('sid')).not.toBe(stale);
-    expect(await sessionService.loadSessionContext(stale)).toBeNull();
+    expect(await sessionService.loadSessionContextById(staleId)).toBeNull();
   });
 
   it('changes the password from the signed-in session and reports policy errors', async () => {
     const { jar } = await signIn('pat@example.com', PASSWORD);
-    const locals = await localsFor(jar.values.get('sid') as string);
+    const locals = await localsForToken(jar.values.get('sid') as string);
 
     const weak = makeEvent({
       body: { currentPassword: PASSWORD, newPassword: 'short' },
@@ -323,7 +327,7 @@ describe('createPasswordCredentialHandlers', () => {
     expect((await handlers.resetPassword(none.event)).status).toBe(401);
 
     const { jar } = await signIn('pat@example.com', PASSWORD);
-    const locals = await localsFor(jar.values.get('sid') as string);
+    const locals = await localsForToken(jar.values.get('sid') as string);
     const { authMethod: _drop, ...noChannel } = locals;
     const unknownChannel = makeEvent({
       body: { userId: admin.id, password: 'another long secret' },
@@ -364,7 +368,7 @@ describe('createPasswordCredentialHandlers', () => {
       'temporary secret 1',
     );
     expect((await read(signedIn)).mustChange).toBe(true);
-    const locals = await localsFor(jar.values.get('sid') as string);
+    const locals = await localsForToken(jar.values.get('sid') as string);
     expect(locals.permissions).toEqual([]);
 
     const change = makeEvent({
@@ -382,14 +386,11 @@ describe('createPasswordCredentialHandlers', () => {
   });
 
   it('replaces a forgotten password from a fresh recovery session and signs it out', async () => {
-    const recoverySession = await sessionService.createSession(
-      person.id as string,
-      tenantId,
-      {
+    const { sessionId: recoverySession, token: recoveryToken } =
+      await sessionService.createSession(person.id as string, tenantId, {
         authMethod: 'owner-recovery',
         data: outOfBandProofSessionData(),
-      },
-    );
+      });
     const locals = await localsFor(recoverySession);
     const body = { newPassword: 'a remembered secret' };
 
@@ -410,12 +411,14 @@ describe('createPasswordCredentialHandlers', () => {
     expect(
       (await recovering.replaceForgottenPassword(anonymous.event)).status,
     ).toBe(401);
-    const ok = makeEvent({ body, locals, cookies: { sid: recoverySession } });
+    const ok = makeEvent({ body, locals, cookies: { sid: recoveryToken } });
     const response = await recovering.replaceForgottenPassword(ok.event);
     expect(response.status).toBe(200);
     expect(await read(response)).toMatchObject({ signedOut: true });
     expect(ok.jar.deleted).toEqual(['sid']);
-    expect(await sessionService.loadSessionContext(recoverySession)).toBeNull();
+    expect(
+      await sessionService.loadSessionContextById(recoverySession),
+    ).toBeNull();
     const again = makeEvent({ body, locals });
     expect(
       (await recovering.replaceForgottenPassword(again.event)).status,
