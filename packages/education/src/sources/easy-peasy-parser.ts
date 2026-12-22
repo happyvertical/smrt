@@ -94,16 +94,130 @@ function attribute(attributes: string, name: string): string | undefined {
   return match?.[1] ?? match?.[2] ?? match?.[3];
 }
 
-/** Return the end of a div without mistaking a nested layout div for its end. */
-function closingDivEnd(html: string, start: number): number {
-  let depth = 1;
-  const tags = matchOpenTags(html, 'div', { from: start, closing: true });
-  for (const tag of tags) {
-    if (html[tag.index + 1] === '/') depth -= 1;
-    else depth += 1;
-    if (depth === 0) return tag.end;
+/** How many of the ascending `values` are below `limit`. */
+function countBelow(values: readonly number[], limit: number): number {
+  let low = 0;
+  let high = values.length;
+  while (low < high) {
+    const middle = (low + high) >>> 1;
+    if (values[middle] < limit) low = middle + 1;
+    else high = middle;
   }
-  return start;
+  return low;
+}
+
+/** Whether any of the ranges, sorted by `index`, starting at or before `at` reaches `to`. */
+function reaches(
+  ranges: readonly { index: number; end: number }[],
+): (at: number, to: number) => boolean {
+  const starts = ranges.map((range) => range.index);
+  const furthest: number[] = [];
+  for (const range of ranges)
+    furthest.push(Math.max(range.end, furthest.at(-1) ?? 0));
+  return (at, to) => {
+    const count = countBelow(starts, at + 1);
+    return count > 0 && furthest[count - 1] >= to;
+  };
+}
+
+/**
+ * For each ascending position just past a div's opening tag, the end of the tag
+ * closing that div, or the position itself when none does. Nested divs are
+ * counted, and one pass serves every position.
+ */
+function closingDivEnds(html: string, starts: readonly number[]): number[] {
+  const ends = [...starts];
+  const waiting = new Map<number, number[]>();
+  let depth = 0;
+  let next = 0;
+  const open = (before: number) => {
+    for (; next < starts.length && starts[next] <= before; next += 1) {
+      const queued = waiting.get(depth - 1);
+      if (queued) queued.push(next);
+      else waiting.set(depth - 1, [next]);
+    }
+  };
+  for (const tag of matchOpenTags(html, 'div', { closing: true })) {
+    open(tag.index);
+    depth += html[tag.index + 1] === '/' ? -1 : 1;
+    for (const query of waiting.get(depth) ?? []) ends[query] = tag.end;
+    waiting.delete(depth);
+  }
+  return ends;
+}
+
+/**
+ * The text of the whole page, with the offset in it of each tag boundary given,
+ * so overlapping containers are searched without extracting each one again.
+ */
+function textBetween(
+  html: string,
+  boundaries: readonly number[],
+): { text: string; offset: (boundary: number) => number } {
+  const offsets = new Map<number, number>();
+  const parts: string[] = [];
+  let length = 0;
+  let from = 0;
+  for (const boundary of [...new Set(boundaries)].sort((a, b) => a - b)) {
+    const part = textContent(html.slice(from, boundary));
+    if (part) {
+      parts.push(part);
+      length += part.length + 1;
+    }
+    offsets.set(boundary, length);
+    from = boundary;
+  }
+  parts.push(textContent(html.slice(from)));
+  return {
+    text: parts.join(' '),
+    offset: (boundary) => offsets.get(boundary) ?? 0,
+  };
+}
+
+/** Matches of `pattern`, looked up by the text range that must contain them. */
+function rangeSearch(
+  matches: readonly RegExpMatchArray[],
+): (from: number, to: number) => RegExpMatchArray | undefined {
+  const starts = matches.map((match) => match.index ?? 0);
+  return (from, to) => {
+    const match = matches[countBelow(starts, from)];
+    return match && (match.index ?? 0) + match[0].length <= to
+      ? match
+      : undefined;
+  };
+}
+
+/**
+ * Whether `html` holds no visible text between a tag end and a later position,
+ * answered without extracting each such stretch.
+ */
+function blankStretches(html: string): (from: number, to: number) => boolean {
+  const visible: number[] = [];
+  const tagStarts: number[] = [];
+  const tagEnds: number[] = [];
+  let from = 0;
+  const addRun = (to: number) => {
+    if (collapseWhitespace(decodeHtml(html.slice(from, to))))
+      visible.push(from);
+  };
+  let start = html.indexOf('<');
+  while (start >= 0) {
+    const gt = html.indexOf('>', start + 1);
+    if (gt < 0) break;
+    addRun(start);
+    tagStarts.push(start);
+    tagEnds.push(gt + 1);
+    from = gt + 1;
+    start = html.indexOf('<', from);
+  }
+  addRun(html.length);
+  return (begin, end) => {
+    const run = visible[countBelow(visible, begin)];
+    if (run !== undefined && run < end) return false;
+    // A tag cut short by `end` would be read as text.
+    const tag = countBelow(tagStarts, end) - 1;
+    return !(tag >= 0 && tagStarts[tag] >= begin && tagEnds[tag] > end);
+  };
 }
 
 /** A div whose first child is bold, as `<div>\s*<b>…</b>`. */
@@ -131,8 +245,13 @@ function* directDivBold(
   }
 }
 
-function lessonHeadings(html: string): HeadingMatch[] {
-  const containers: HeadingMatch[] = [];
+function dailyContainers(html: string): HeadingMatch[] {
+  const found: {
+    index: number;
+    end: number;
+    number: number;
+    weekly: boolean;
+  }[] = [];
   for (const match of matchOpenTags(html, 'div')) {
     const id = attribute(match.attributes, 'id');
     const marker = /^(day|week)(\d+)$/i.exec(id ?? '');
@@ -141,11 +260,37 @@ function lessonHeadings(html: string): HeadingMatch[] {
     if (!Number.isSafeInteger(number) || number < 1)
       throw new Error(`Easy Peasy daily container is malformed: ${id}`);
     const weekly = marker[1].toLowerCase() === 'week';
-    const { index, end } = match;
-    const containerEnd = closingDivEnd(html, end);
-    const body = html.slice(end, containerEnd);
-    const level = /\blevels?\s+(\d+)\s*[-–]\s*(\d+)\b/i.exec(textContent(body));
-    containers.push({
+    found.push({ index: match.index, end: match.end, number, weekly });
+  }
+  const containerEnds = closingDivEnds(
+    html,
+    found.map((container) => container.end),
+  );
+  const { text, offset } = textBetween(html, [
+    ...found.map((container) => container.end),
+    ...containerEnds,
+  ]);
+  const levelIn = rangeSearch([
+    ...text.matchAll(/\blevels?\s+(\d+)\s*[-–]\s*(\d+)\b/gi),
+  ]);
+  const lessonsByNumber = new Map<string, RegExpMatchArray[]>();
+  for (const match of text.matchAll(/\bLessons?\s+(\d+)/gi)) {
+    const matches = lessonsByNumber.get(match[1]);
+    if (matches) matches.push(match);
+    else lessonsByNumber.set(match[1], [match]);
+  }
+  const lessonIn = new Map(
+    [...lessonsByNumber].map(([number, matches]) => [
+      number,
+      rangeSearch(matches),
+    ]),
+  );
+  return found.map(({ index, end, number, weekly }, position) => {
+    const containerEnd = containerEnds[position];
+    const from = offset(end);
+    const to = offset(containerEnd);
+    const level = levelIn(from, to);
+    return {
       index,
       end,
       text: weekly ? `Week ${number}` : `Lesson ${number}`,
@@ -161,52 +306,60 @@ function lessonHeadings(html: string): HeadingMatch[] {
             ] as const,
           }
         : {}),
-      hasLessonMarker: new RegExp(
-        `\\bLessons?\\s+${number}(?:\\D|$)`,
-        'i',
-      ).test(textContent(body)),
-    });
-  }
-  containers.sort((left, right) => left.index - right.index);
+      hasLessonMarker: Boolean(lessonIn.get(String(number))?.(from, to)),
+    };
+  });
+}
+
+function lessonHeadings(html: string): HeadingMatch[] {
+  const containers = dailyContainers(html);
   const grade = 4;
   const gradeContainers = containers.filter(
     (container) =>
       !container.levelRange ||
       (container.levelRange[0] <= grade && grade <= container.levelRange[1]),
   );
-  const selectedContainers: HeadingMatch[] = [];
+  const peersByDay = new Map<number | undefined, HeadingMatch[]>();
   for (const container of gradeContainers) {
-    const peers = gradeContainers.filter(
-      (candidate) => candidate.day === container.day,
-    );
+    const peers = peersByDay.get(container.day);
+    if (peers) peers.push(container);
+    else peersByDay.set(container.day, [container]);
+  }
+  const selectedContainers: HeadingMatch[] = [];
+  const selectedByDay = new Map<number | undefined, HeadingMatch>();
+  for (const container of gradeContainers) {
+    const peers = peersByDay.get(container.day) ?? [];
     if (peers[0] !== container) continue;
-    if (peers.length === 1) selectedContainers.push(container);
-    else {
+    let selected = container;
+    if (peers.length > 1) {
       const marked = peers.filter((candidate) => candidate.hasLessonMarker);
       if (marked.length !== 1)
         throw new Error(
           `Easy Peasy lesson day is invalid or duplicated: ${container.day}`,
         );
-      selectedContainers.push(marked[0]);
+      selected = marked[0];
     }
+    selectedContainers.push(selected);
+    selectedByDay.set(selected.day, selected);
   }
+  const insideContainer = reaches(
+    selectedContainers
+      .map((container) => ({
+        index: container.index,
+        end: container.containerEnd ?? container.end,
+      }))
+      .sort((left, right) => left.index - right.index),
+  );
   const isInDailyContainer = (index: number): boolean =>
-    selectedContainers.some(
-      (container) =>
-        container.index <= index &&
-        index < (container.containerEnd ?? container.end),
-    );
+    insideContainer(index, index + 1);
+  const isBlank = blankStretches(html);
   const isDetachedDailyMarker = (index: number, text: string): boolean => {
     const day = /^lesson\s+(\d+)\b/i.exec(text)?.[1];
     if (!day) return false;
-    return selectedContainers.some(
-      (container) =>
-        container.day === Number.parseInt(day, 10) &&
-        (container.containerEnd ?? container.end) <= index &&
-        !textContent(
-          html.slice(container.containerEnd ?? container.end, index),
-        ),
-    );
+    const container = selectedByDay.get(Number.parseInt(day, 10));
+    if (!container) return false;
+    const after = container.containerEnd ?? container.end;
+    return after <= index && isBlank(after, index);
   };
 
   const matches: HeadingMatch[] = [...selectedContainers];
@@ -274,18 +427,19 @@ function lessonHeadings(html: string): HeadingMatch[] {
     });
   }
   const sorted = matches.sort((left, right) => left.index - right.index);
+  const lessonMatches = sorted.filter((heading) =>
+    /^lesson\b/i.test(heading.text),
+  );
+  const lessonStarts = new Set(lessonMatches.map((heading) => heading.index));
+  const insideLesson = reaches(lessonMatches);
   for (const marker of matchElements(html, 'strong|b')) {
     if (!/^lesson\b/i.test(textContent(marker.content))) continue;
     const { index, end } = marker;
     const accountedFor =
       isInDailyContainer(index) ||
       isDetachedDailyMarker(index, textContent(marker.content)) ||
-      sorted.some(
-        (heading) =>
-          /^lesson\b/i.test(heading.text) &&
-          (heading.index === index ||
-            (heading.index <= index && end <= heading.end)),
-      );
+      lessonStarts.has(index) ||
+      insideLesson(index, end);
     if (!accountedFor)
       throw new Error('Easy Peasy lesson marker layout is unsupported.');
   }

@@ -71,3 +71,45 @@ describe('source parsers on unclosed elements', () => {
     ).toBeLessThan(boundMs);
   });
 });
+
+const numbered = (bytes: number, unit: (day: number) => string) =>
+  Array.from({ length: Math.ceil(bytes / unit(1).length) }, (_, index) =>
+    unit(index + 1),
+  ).join('');
+
+describe('lesson page with very many containers and lessons', () => {
+  it.each([
+    ['unclosed day divs', numbered(400_000, (day) => `<div id=day${day}>`)],
+    [
+      'nested day divs',
+      numbered(250_000, (day) => `<div id=day${day}>`) +
+        '</div>'.repeat(11_000),
+    ],
+    [
+      'sibling day divs',
+      numbered(1_600_000, (day) => `<div id=day${day}></div>`),
+    ],
+    [
+      'days before headings',
+      numbered(1_000_000, (day) => `<div id=day${day}></div>`) +
+        fill('<h2>a</h2>', 1_000_000),
+    ],
+    [
+      'detached lesson markers',
+      `<div id=day1></div>${fill('x ', 100_000)}${fill('<p><b>Lesson 1</b></p>', 100_000)}`,
+    ],
+    [
+      'lesson paragraphs',
+      numbered(700_000, (day) => `<p><b>Lesson ${day}</b></p>`),
+    ],
+  ])('reads %s in linear time', (_name, run) => {
+    expect(
+      elapsed(() =>
+        parseEasyPeasyPage(
+          `<h1>Math</h1>${run}`,
+          'https://allinonehomeschool.com/math/',
+        ),
+      ),
+    ).toBeLessThan(boundMs);
+  });
+});
