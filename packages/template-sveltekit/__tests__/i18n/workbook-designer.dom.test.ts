@@ -58,7 +58,7 @@ it('shows source evidence and actual editable column choices without requiring A
     expect(target.textContent).not.toContain('Team Chat');
     expect(target.textContent).not.toContain('Customers');
     expect(target.querySelector('[aria-valuemin="0"]')?.getAttribute('aria-valuenow')).toBe('33');
-    expect(target.querySelector('[aria-current="step"]')?.textContent).toContain('Bind workbook fields');
+    expect(target.querySelector('[aria-current="step"]')?.textContent).toContain('Match the columns');
     expect(target.querySelector('[data-state="waiting"]')).toBeTruthy();
     const field = [...target.querySelectorAll('select')].find(select => select.value === '2')!;
     field.value = '3';
@@ -129,8 +129,8 @@ it('never marks native loading or receipt verification finished while waiting fo
   try {
     await tick();
     expect(target.querySelector('[aria-valuemin="0"]')?.getAttribute('aria-valuenow')).toBe('60');
-    expect(target.textContent).toContain('Load approved records');
-    expect(target.textContent).toContain('Verify the import receipt');
+    expect(target.textContent).toContain('Import');
+    expect(target.textContent).toContain('Confirm the result');
     expect(target.textContent).not.toContain('Design the app');
     expect(target.textContent).not.toContain('Workbook imported');
   } finally {
@@ -150,7 +150,7 @@ it('shows review pending when the native preview exists', async () => {
   });
   try {
     await tick();
-    expect(target.querySelector('[aria-current="step"]')?.textContent).toContain('Check and review the plan');
+    expect(target.querySelector('[aria-current="step"]')?.textContent).toContain('Check the rows');
     expect(target.querySelector('[aria-valuemin="0"]')?.getAttribute('aria-valuenow')).toBe('50');
     expect(target.textContent).not.toContain('Workbook imported');
   } finally {

@@ -3,7 +3,6 @@ export type DesignerStage = 'reading' | 'designing' | 'binding' | 'checking' | '
 </script>
 
 <script lang="ts">
-import { Stepper } from '@happyvertical/smrt-ui';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import type { Snippet } from 'svelte';
 import { M } from '../i18n/cookbook.js';
@@ -26,13 +25,6 @@ const stages: DesignerStage[] = $derived(typed
   : ['reading', 'designing', 'binding', 'checking', 'loading', 'proving']);
 const stageIndex = $derived(stages.indexOf(stage));
 const percent = $derived(complete ? 100 : Math.round(100 * stageIndex / stages.length));
-const steps = $derived(stages.map(id => ({
-  id,
-  label: t(M[`cookbook.designer.${id}`]),
-  detail: details[id],
-  failed: failed && stage === id,
-  progress: busy && !failed && !complete && stage === id ? null : undefined,
-})));
 </script>
 
 <section class="designer-progress" aria-labelledby={titleId} data-smrt-component="WorkbookDesignerProgress" data-state={complete ? 'ready' : failed ? 'failed' : busy ? 'running' : 'waiting'}>
@@ -43,24 +35,44 @@ const steps = $derived(stages.map(id => ({
   <div class="designer-bar" role="progressbar" aria-label={t(M['cookbook.designer.progress_title'])} aria-valuemin="0" aria-valuemax="100" aria-valuenow={percent}>
     <span style:inline-size="{percent}%"></span>
   </div>
-  <Stepper orientation="vertical" label={t(M['cookbook.designer.progress_title'])} current={complete ? '' : stage} completed={complete ? stages : stages.slice(0, stageIndex)} {steps} />
+  <!-- A status, not controls: the steps follow from what the page's own buttons do. -->
+  <ol class="designer-steps">
+    {#each stages as id, index (id)}
+      {@const state = complete || index < stageIndex ? 'done' : index > stageIndex ? 'next' : failed ? 'failed' : 'current'}
+      <li data-state={state} aria-current={state === 'current' || state === 'failed' ? 'step' : undefined}>
+        <span>{t(M[`cookbook.designer.${id}`])}</span>
+        {#if details[id]}<small>{details[id]}</small>{/if}
+      </li>
+    {/each}
+  </ol>
   {#if children}<div class="designer-actions">{@render children()}</div>{/if}
 </section>
 
 <style>
   @layer smrt.structure {
-    .designer-progress { display: flex; flex-direction: column; gap: var(--smrt-spacing-4); max-inline-size: 36rem; }
-    .designer-status { display: grid; gap: var(--smrt-spacing-2); }
+    .designer-progress { display: grid; gap: var(--smrt-spacing-2); min-inline-size: 0; }
+    .designer-status { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--smrt-spacing-1) var(--smrt-spacing-3); }
     h2, p { margin: 0; overflow-wrap: anywhere; }
-    .designer-bar { block-size: 0.5rem; overflow: hidden; }
+    .designer-bar { block-size: 0.375rem; overflow: hidden; }
     .designer-bar span { display: block; block-size: 100%; }
+    .designer-steps { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: var(--smrt-spacing-3); margin: 0; padding: 0; list-style: none; }
+    .designer-steps li { display: grid; align-content: start; min-inline-size: 0; }
     .designer-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--smrt-spacing-2); }
+    @media (max-width: 40rem) {
+      /* One line on a phone: where the import is now. */
+      .designer-steps { grid-auto-flow: row; }
+      .designer-steps li:not([aria-current]) { display: none; }
+    }
   }
   @layer smrt.theme {
-    h2 { font: var(--smrt-typography-title-large-font); }
+    h2 { font: var(--smrt-typography-title-medium-font); }
+    .designer-status p, .designer-steps { color: var(--smrt-color-on-surface-variant); font-size: var(--smrt-typography-body-small-size); }
     .designer-bar { border-radius: var(--smrt-radius-full); background: var(--smrt-color-surface-container-highest); }
     .designer-bar span { border-radius: var(--smrt-radius-full); background: var(--smrt-color-primary); transition: inline-size 400ms ease; }
+    .designer-steps [aria-current] { color: var(--smrt-color-on-surface); font-weight: 600; }
+    .designer-steps small { font-weight: 400; }
     [data-state='failed'] .designer-bar span { background: var(--smrt-color-error); }
-    [data-state='ready'] h2 { color: var(--smrt-color-primary); }
+    [data-state='failed'] > h2, li[data-state='failed'] { color: var(--smrt-color-error); }
+    @media (prefers-reduced-motion: reduce) { .designer-bar span { transition: none; } }
   }
 </style>

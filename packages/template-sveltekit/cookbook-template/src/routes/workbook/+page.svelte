@@ -1,9 +1,14 @@
 <script lang="ts">
+import { applyAction, enhance, type SubmitFunction } from '$app/forms';
+import { goto } from '$app/navigation';
 import { page } from '$app/state';
+
 import { CurrencyDisplay } from '@happyvertical/smrt-ui/display';
 import { FormGroup, Input } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { Alert } from '@happyvertical/smrt-ui/feedback';
 import { Button, Card } from '@happyvertical/smrt-ui/ui';
+import { onMount, tick } from 'svelte';
 import WorkbookDesignerProgress from '../../lib/components/WorkbookDesignerProgress.svelte';
 import { M } from '../../lib/i18n/cookbook.js';
 import WorkbookFields from './workbook-fields.svelte';
@@ -12,7 +17,14 @@ import type { PageProps } from './$types';
 let { data, form }: PageProps = $props();
 const i18n = useI18n();
 const { t } = i18n;
-let applying = $state(false);
+type Work = 'inspect' | 'preview' | 'buyers' | 'import';
+let working = $state<Work | null>(null);
+let mappingForm = $state<HTMLFormElement>();
+let applyForm = $state<HTMLFormElement>();
+let reviewCard = $state<HTMLElement>();
+let problem = $state<HTMLElement>();
+let stopped = $state(false);
+const applying = $derived(working === 'import');
 const values = $derived(form?.values ?? data.values);
 const review = $derived(form?.review ?? (!data.upload && !data.refreshing ? data.saved?.review : undefined));
 const openingOn = $derived(form?.values?.openingOn ?? data.saved?.openingOn);
@@ -54,6 +66,93 @@ const regions = $derived((data.upload?.regions ?? []).map((region) => ({
   })),
 })));
 
+const failure = $derived(
+  form?.message ? form.message
+  : form?.invalidFile ? t(M['cookbook.workbook.upload_invalid'])
+  : form?.tooLarge ? t(M['cookbook.workbook.file_limit'])
+  : form?.missingRole ? t(M['cookbook.workbook.select_roles'])
+  : form?.reviewFailed ? t(M['cookbook.workbook.review_failed'])
+  : form?.applyFailed ? t(M['cookbook.workbook.apply_failed'])
+  : form?.mustFinishSetup ? t(M['cookbook.workbook.finish_saved_setup'])
+  : data.expired || form?.expired ? t(M['cookbook.workbook.expired'])
+  : stopped ? t(M['cookbook.workbook.connection_lost'])
+  : null,
+);
+const importRows = $derived((review?.summary.openingRows ?? 0) + (review?.summary.saleLines ?? 0));
+
+/** Runs one of the page's actions in place, saying what is happening and how it ended. */
+function submit(kind: Work): SubmitFunction {
+  return ({ cancel }) => {
+    if (working) return cancel();
+    working = kind;
+    stopped = false;
+    return async ({ result, update }) => {
+      if (result.type === 'error') {
+        // The computer slept or the app restarted: keep what was entered.
+        stopped = true;
+        working = null;
+      } else {
+        await update({ reset: false });
+        // Importing goes on from the saved review to applying it.
+        if (kind !== 'import' || result.type !== 'redirect') working = null;
+      }
+      await tick();
+      (failure ? problem : reviewCard)?.focus({ preventScroll: false });
+    };
+  };
+}
+
+/**
+ * One press of Import: save exactly the reviewed plan, then apply that saved
+ * plan. The server checks the reviewed digest at both steps, so a plan that
+ * changed in between stops here for another look.
+ */
+const importReviewed: SubmitFunction = ({ cancel }) => {
+  if (working) return cancel();
+  working = 'import';
+  stopped = false;
+  return async ({ result }) => {
+    if (result.type === 'redirect') {
+      await goto(result.location, { invalidateAll: true });
+      await tick();
+      if (applyForm && data.saved?.canApply) {
+        working = null;
+        applyForm.requestSubmit();
+        return;
+      }
+    } else if (result.type === 'error') stopped = true;
+    else await applyAction(result);
+    working = null;
+    await tick();
+    (failure ? problem : reviewCard)?.focus();
+  };
+};
+const applySaved: SubmitFunction = ({ cancel }) => {
+  if (working) return cancel();
+  working = 'import';
+  stopped = false;
+  return async ({ result }) => {
+    if (result.type === 'redirect') await goto(result.location, { invalidateAll: true });
+    else if (result.type === 'error') stopped = true;
+    else await applyAction(result);
+    working = null;
+    await tick();
+    (failure ? problem : reviewCard)?.focus();
+  };
+};
+
+const submitMapping: SubmitFunction = (input) =>
+  submit(input.action.search.includes('/buyers') ? 'buyers' : 'preview')(input);
+
+// When every needed column is already matched, show the result at once instead
+// of asking for a second look at the same choices. Previewing saves nothing.
+onMount(async () => {
+  await tick();
+  const matched: Record<string, string> = values;
+  if (!data.upload || form || !(matched['opening.region'] || matched['sales.region'])) return;
+  if (mappingForm?.matches(':valid')) mappingForm.requestSubmit();
+});
+
 function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
   const query = new URLSearchParams(page.url.search);
   for (const key of query.keys()) if (key.startsWith('/')) query.delete(key);
@@ -70,29 +169,19 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
   </div>
   <h1>{t(M[data.initialSetup ? 'cookbook.onboarding.workbook_title' : 'cookbook.workbook.title'])}</h1>
 
-  {#if form?.message}
-    <p role="alert">{form.message}</p>
-    {#if form.recoveryHref}<a href={form.recoveryHref}>{t(M['cookbook.workbook.open_receipt'])}</a>{/if}
-    {#if form.showSavedImports}<a href="/workbook#saved-imports">{t(M['cookbook.workbook.previous'])}</a>{/if}
-  {:else if form?.invalidFile}
-    <p role="alert">{t(M['cookbook.workbook.upload_invalid'])}</p>
-  {:else if form?.tooLarge}
-    <p role="alert">{t(M['cookbook.workbook.file_limit'])}</p>
-  {:else if form?.missingRole}
-    <p role="alert">{t(M['cookbook.workbook.select_roles'])}</p>
-  {:else if form?.reviewFailed}
-    <p role="alert">{t(M['cookbook.workbook.review_failed'])}</p>
-  {:else if form?.applyFailed}
-    <p role="alert">{t(M['cookbook.workbook.apply_failed'])}</p>
-  {:else if form?.mustFinishSetup}
-    <p role="alert">{t(M['cookbook.workbook.finish_saved_setup'])}</p>
-  {:else if data.expired || form?.expired}
-    <p role="alert">{t(M['cookbook.workbook.expired'])}</p>
+  {#if failure}
+    <div bind:this={problem} tabindex="-1" class="problem">
+      <Alert variant="error">
+        {failure}
+        {#if form?.recoveryHref}<a href={form.recoveryHref}>{t(M['cookbook.workbook.open_receipt'])}</a>{/if}
+        {#if form?.showSavedImports}<a href="/workbook#saved-imports">{t(M['cookbook.workbook.previous'])}</a>{/if}
+      </Alert>
+    </div>
   {/if}
 
   {#if data.upload || reviewingSaved}
     <WorkbookDesignerProgress typed={!data.designed} filename={fileName} stage={receipt ? 'proving' : reviewingSaved ? 'loading' : review ? 'checking' : 'binding'}
-      complete={!!receipt?.verified} failed={!!receipt && !receipt.verified} busy={applying}
+      complete={!!receipt?.verified} failed={!!receipt && !receipt.verified} busy={!!working}
       details={review ? {
         checking: review.summary.saleLines ? t(M['cookbook.workbook.sale_rows'], { count: review.summary.saleLines }) : t(M['cookbook.workbook.opening_rows'], { count: review.summary.openingRows }),
         ...(receipt && { proving: t(M[receipt.verified ? 'cookbook.designer.receipt_verified' : 'cookbook.designer.receipt_mismatch']) }),
@@ -107,17 +196,52 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
   {/if}
   {#if !data.upload && !reviewingSaved}
     <p>{t(M[data.initialSetup ? 'cookbook.onboarding.workbook_intro' : 'cookbook.workbook.upload_description'])}</p>
-    <form method="POST" enctype="multipart/form-data" action={post('inspect')} class="upload">
+    <form method="POST" enctype="multipart/form-data" action={post('inspect')} class="upload" use:enhance={submit('inspect')}>
       <FormGroup label={t(M['cookbook.workbook.file'])} required>
         <Input name="workbook" type="file" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required interaction={false} />
       </FormGroup>
-      <Button type="submit">{t(M[data.initialSetup ? 'cookbook.onboarding.inspect' : 'cookbook.workbook.inspect'])}</Button>
+      <Button type="submit" loading={working === 'inspect'}>{t(M[data.initialSetup ? 'cookbook.onboarding.inspect' : 'cookbook.workbook.inspect'])}</Button>
     </form>
   {/if}
 
+  {#if working === 'preview' && !review}
+    <p role="status" class="working">{t(M['cookbook.workbook.checking'])}</p>
+  {/if}
+
+  {#snippet nextStep()}
+    {#if reviewingSaved && !data.setupComplete}
+      <p>{t(M['cookbook.workbook.finish_saved_setup'])}</p>
+      <Button href={data.onboardingHref}>{t(M['cookbook.workbook.continue_setup'])}</Button>
+    {:else if reviewingSaved && (data.saved?.canApply || data.saved?.canReconfirm)}
+      <p>{t(M[data.saved.canApply ? 'cookbook.workbook.confirm_help' : 'cookbook.workbook.reconfirm_help'])}</p>
+      <form method="POST" action={post('apply')} bind:this={applyForm} use:enhance={applySaved}>
+        <input type="hidden" name="digest" value={data.saved.digest} />
+        <Button type="submit" loading={applying}>{t(M['cookbook.workbook.approve'], { count: importRows })}</Button>
+      </form>
+    {:else if reviewingSaved && data.refreshHref}
+      <p>{t(M[data.saved?.refreshReason === 'counterparty' ? 'cookbook.workbook.refresh_counterparties' : 'cookbook.workbook.review_changed'])}</p>
+      <Button href={data.refreshHref}>{t(M[data.saved?.refreshReason === 'counterparty' ? 'cookbook.workbook.reupload_original' : 'cookbook.workbook.refresh'])}</Button>
+    {:else if canSave}
+      <p>{t(M[data.setupComplete ? 'cookbook.workbook.confirm_help' : 'cookbook.workbook.finish_saved_setup'])}</p>
+      <form method="POST" action={post('save')} use:enhance={data.setupComplete ? importReviewed : submit('import')}>
+        {#each Object.entries(values) as [name, value] (name)}
+          <input type="hidden" {name} {value} />
+        {/each}
+        <input type="hidden" name="digest" value={form?.digest} />
+        <Button type="submit" loading={applying}>{data.setupComplete ? t(M['cookbook.workbook.approve'], { count: importRows }) : t(M['cookbook.workbook.save_review'])}</Button>
+      </form>
+    {:else}
+      <p>{t(M['cookbook.workbook.apply_prerequisite'])}</p>
+      <Button href={data.onboardingHref}>{t(M[data.setupComplete ? 'cookbook.workbook.open_cookbook' : 'cookbook.workbook.continue_setup'])}</Button>
+    {/if}
+  {/snippet}
+
   {#if review}
-    <Card padding="sm"><section class="review">
-      <h2>{t(M['cookbook.workbook.review'])}</h2>
+    <div bind:this={reviewCard} tabindex="-1" class="review-card">
+    <Card padding="md"><section class="review">
+      <h2>{t(M[data.saved?.applied && reviewingSaved ? 'cookbook.workbook.imported' : 'cookbook.workbook.review'])}</h2>
+      {#if !(reviewingSaved && data.saved?.applied)}<div class="next">{@render nextStep()}</div>{/if}
+      {#if applying}<p role="status" class="working">{t(M['cookbook.workbook.importing'])}</p>{/if}
       {#if review.summary.openingRows}
         <h3>{t(M['cookbook.workbook.opening_rows'], { count: review.summary.openingRows })}</h3>
         {#if review.zeroOpeningRows}<p>{t(M['cookbook.workbook.zero_opening'], { count: review.zeroOpeningRows })}</p>{/if}
@@ -192,41 +316,22 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
           <p>{t(M['cookbook.workbook.finish_applied_setup'])}</p>
           <Button href={data.onboardingHref}>{t(M['cookbook.workbook.continue_setup'])}</Button>
         {/if}
-      {:else if reviewingSaved && !data.setupComplete}
-        <p>{t(M['cookbook.workbook.finish_saved_setup'])}</p>
-        <Button href={data.onboardingHref}>{t(M['cookbook.workbook.continue_setup'])}</Button>
-      {:else if reviewingSaved && (data.saved?.canApply || data.saved?.canReconfirm)}
-        <p>{t(M[data.saved.canApply ? 'cookbook.workbook.confirm_help' : 'cookbook.workbook.reconfirm_help'])}</p>
-        <form method="POST" action={post('apply')} onsubmit={(event) => { if (applying) event.preventDefault(); else applying = true; }}>
-          <input type="hidden" name="digest" value={data.saved.digest} />
-          <Button type="submit" disabled={applying}>{t(M['cookbook.workbook.approve'])}</Button>
-        </form>
-      {:else if reviewingSaved && data.refreshHref}
-        <p>{t(M[data.saved?.refreshReason === 'counterparty' ? 'cookbook.workbook.refresh_counterparties' : 'cookbook.workbook.review_changed'])}</p>
-        <Button href={data.refreshHref}>{t(M[data.saved?.refreshReason === 'counterparty' ? 'cookbook.workbook.reupload_original' : 'cookbook.workbook.refresh'])}</Button>
-      {:else if canSave}
-        <form method="POST" action={post('save')}>
-          {#each Object.entries(values) as [name, value] (name)}
-            <input type="hidden" {name} {value} />
-          {/each}
-          <input type="hidden" name="digest" value={form?.digest} />
-          <Button type="submit">{t(M['cookbook.workbook.save_review'])}</Button>
-        </form>
-      {:else}
-        <p>{t(M['cookbook.workbook.apply_prerequisite'])}</p>
-        <Button href={data.onboardingHref}>{t(M[data.setupComplete ? 'cookbook.workbook.open_cookbook' : 'cookbook.workbook.continue_setup'])}</Button>
       {/if}
     </section></Card>
+    </div>
   {/if}
 
   {#if data.upload}
     {#if regions.length}
-      <p>{t(M['cookbook.workbook.mapping_hint'])}</p>
-      <form method="POST" action={post('preview')} class="mapping">
-        <WorkbookFields role="opening" label={t(M['cookbook.workbook.opening'])} {regions} fields={openingFields} {values} />
-        <WorkbookFields role="sales" label={t(M['cookbook.workbook.sales'])} {regions} fields={salesFields} {values} buyers={form?.buyerChoices} loadBuyersHref={post('buyers')} />
-        <Button type="submit">{t(M['cookbook.workbook.preview'])}</Button>
-      </form>
+      <details class="matching" open={!review && working !== 'preview'}>
+        <summary>{t(M['cookbook.workbook.matching'])}</summary>
+        <p>{t(M['cookbook.workbook.mapping_hint'])}</p>
+        <form method="POST" action={post('preview')} class="mapping" bind:this={mappingForm} use:enhance={submitMapping}>
+          <WorkbookFields role="opening" label={t(M['cookbook.workbook.opening'])} {regions} fields={openingFields} {values} />
+          <WorkbookFields role="sales" label={t(M['cookbook.workbook.sales'])} {regions} fields={salesFields} {values} buyers={form?.buyerChoices} loadBuyersHref={post('buyers')} />
+          <div class="actions"><Button type="submit" variant={review ? 'secondary' : 'primary'} loading={working === 'preview'}>{t(M[review ? 'cookbook.workbook.preview_again' : 'cookbook.workbook.preview'])}</Button></div>
+        </form>
+      </details>
     {:else}
       <p>{t(M['cookbook.workbook.region_empty'])}</p>
     {/if}
@@ -252,6 +357,11 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
 <style>
   .workbook { display: grid; gap: var(--smrt-spacing-4); margin: var(--smrt-spacing-4); max-inline-size: 64rem; }
   .workbook h1, .workbook h2, .workbook h3, .workbook p { margin: 0; }
+  .problem:focus, .review-card:focus { outline: none; }
+  .next { display: grid; justify-items: start; gap: var(--smrt-spacing-2); padding-block-end: var(--smrt-spacing-3); border-block-end: var(--smrt-hairline); inline-size: 100%; }
+  .working { color: var(--smrt-color-on-surface-variant); }
+  .matching > summary { cursor: pointer; font-weight: 600; padding-block: var(--smrt-spacing-2); }
+  .matching > p { margin-block-end: var(--smrt-spacing-3); }
   .actions { display: flex; flex-wrap: wrap; gap: var(--smrt-spacing-3); }
   .mapping, .review, .upload { display: grid; gap: var(--smrt-spacing-3); justify-items: start; }
   .mapping { justify-items: stretch; }

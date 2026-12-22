@@ -2,7 +2,9 @@
 import { FormGroup, Input, Select } from '@happyvertical/smrt-ui/forms';
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { Button } from '@happyvertical/smrt-ui/ui';
+import { onMount } from 'svelte';
 import { M } from '../../lib/i18n/cookbook.js';
+import { localToday } from './local-today.js';
 
 type Column = { value: string; label: string };
 type Region = { key: string; label: string; columns: readonly Column[] };
@@ -27,6 +29,9 @@ let { role, label, regions, fields, values = {}, buyers = [], loadBuyersHref }: 
 const { t } = useI18n();
 let selectedRegion = $state('');
 let selections = $state<Record<string, string>>({});
+// Opening stock is nearly always counted today; the person can change it.
+let today = $state('');
+onMount(() => { today = localToday(); });
 const region = $derived(regions.find(({ key }) => key === (selectedRegion || values[role + '.region'])));
 const groupBuyerDate = $derived((selections['sales.transaction'] ?? values['sales.transaction']) === 'buyer_date');
 const buyerColumn = $derived(selections['sales.buyerColumn'] ?? values['sales.buyerColumn'] ?? '');
@@ -110,7 +115,7 @@ function changeRegion(event: Event) {
       </FormGroup>
       {#if role === 'opening'}
         <FormGroup label={t(M['cookbook.workbook.opening_date'])} required>
-          <Input name="openingOn" type="date" value={values.openingOn ?? ''} required />
+          <Input name="openingOn" type="date" value={values.openingOn || today} required />
         </FormGroup>
       {/if}
     </div>

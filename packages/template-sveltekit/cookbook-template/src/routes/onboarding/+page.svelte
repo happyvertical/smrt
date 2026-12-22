@@ -243,9 +243,9 @@ onMount(() => { heading?.focus(); if (data.workbookAvailable) void connectAi.sta
     {#if !pending}
       <form bind:this={uploadForm} method="POST" enctype="multipart/form-data" action="/workbook?/inspect" class="drop" class:dragging aria-label={t(M['cookbook.wizard.drop_label'])} ondragover={(event) => { event.preventDefault(); dragging = !busy; }} ondragleave={() => (dragging = false)} ondrop={drop} onsubmit={onUpload}>
         <p>{t(M[dragging ? 'cookbook.wizard.drop_over' : 'cookbook.wizard.drop'])}</p>
-        <Button disabled={busy} onclick={() => fileInput?.click()}>{t(M['cookbook.wizard.file'])}</Button>
+        <Button loading={busy} onclick={() => fileInput?.click()}>{t(M['cookbook.wizard.file'])}</Button>
         <input bind:this={fileInput} class="file-input" type="file" name="workbook" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" tabindex="-1" aria-hidden="true" onchange={() => uploadForm?.requestSubmit()} />
-        {#if busy}<p role="status">{t(M['cookbook.onboarding.inspect'])}</p>{/if}
+        {#if busy}<p role="status" class="reading">{t(M['cookbook.wizard.reading'])}</p>{/if}
         {#if fileError}<p role="alert">{t(M[fileError === 'size' ? 'cookbook.workbook.file_limit' : 'cookbook.wizard.invalid_file'])}</p>{/if}
       </form>
     {/if}
@@ -306,10 +306,10 @@ onMount(() => { heading?.focus(); if (data.workbookAvailable) void connectAi.sta
           <h3>{t(M['cookbook.onboarding.app_after'])}</h3>
           <p>{progress.preview.after.join(' · ') || t(M['cookbook.onboarding.empty_proposal'])}</p>
           {#if progress.rerunning}<h3>{t(M['cookbook.onboarding.app_before'])}</h3><p>{progress.preview.before.join(' · ')}</p>{/if}
-          {#if !progress.approvalId}<Button disabled={busy || unavailable} onclick={() => run({action: 'apply'})}>{t(M['cookbook.onboarding.approve_app'])}</Button>{/if}
+          {#if !progress.approvalId}<Button loading={busy} disabled={unavailable} onclick={() => run({action: 'apply'})}>{t(M['cookbook.onboarding.approve_app'])}</Button>{/if}
         </section>
       {:else if !pending}
-        <Button disabled={busy || unavailable} onclick={() => run(undefined, true)}>{t(M['cookbook.onboarding.review_proposal'])}</Button>
+        <Button loading={busy} disabled={unavailable} onclick={() => run(undefined, true)}>{t(M['cookbook.onboarding.review_proposal'])}</Button>
       {/if}
       {#if progress?.approval}
         {#key progress.approval.id}<AssistantApprovalCard approval={progress.approval} transport={approvalTransport} ondecided={() => run()} />{/key}
@@ -358,6 +358,8 @@ onMount(() => { heading?.focus(); if (data.workbookAvailable) void connectAi.sta
   .file-input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); }
   .setup { width: min(100%, 58rem); margin-inline: auto; padding: var(--smrt-spacing-4); box-sizing: border-box; }
   .upload { display: grid; gap: var(--smrt-spacing-3); align-items: start; justify-items: start; margin-block: var(--smrt-spacing-4); }
+  /* Focus moves here for screen readers; it is not a control. */
+  .setup :is(h1, h2):focus { outline: none; }
   .setup section { margin-block: var(--smrt-spacing-5); }
   .ai-review pre { white-space: pre-wrap; overflow-wrap: anywhere; }
   [role='alert'] { color: var(--smrt-color-error); }

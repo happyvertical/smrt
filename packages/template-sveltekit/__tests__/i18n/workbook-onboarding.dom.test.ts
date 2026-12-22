@@ -166,7 +166,7 @@ it('shows evidence, supports destination remapping and requires a second explici
     await tick();
     expect(target.textContent).toContain('Warehouse (headers at row 3)');
     expect(target.textContent).toContain('Verify the unit of measurement.');
-    expect(target.textContent).toContain('It creates no workbook records.');
+    expect(target.textContent).toContain('Your rows are not added yet');
     const quantity = [...target.querySelectorAll('select')].find((select) => select.value === '2')!;
     expect(quantity).toBeTruthy();
     expect([...quantity.options].map((option) => option.textContent?.trim())).toContain('Skip');
@@ -174,12 +174,12 @@ it('shows evidence, supports destination remapping and requires a second explici
     quantity.dispatchEvent(new Event('change', { bubbles: true }));
     await tick();
     change.mockResolvedValueOnce({ ...proposal, revision: 'edited' }).mockResolvedValueOnce({ ...proposal, revision: 'reviewed', preview: { id: proposal.proposal!.id, previewToken: 'preview', revision: 1, before: [], after: ['Stock movements'] } });
-    const review = [...target.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Review app proposal')!;
+    const review = [...target.querySelectorAll('button')].find((button) => button.textContent?.trim() === 'Review this app')!;
     review.click();
     await vi.waitFor(() => expect(change).toHaveBeenCalledTimes(2));
     expect(change.mock.calls[0][0]).toMatchObject({ action: 'edit', recipeIds: ['inventory'], mappingHints: [{ fields: { quantity: 3 } }] });
     expect(change.mock.calls[1][0]).toEqual({ action: 'preview', id: proposal.proposal!.id });
-    await vi.waitFor(() => expect(target.textContent).toContain('Approve app setup'));
+    await vi.waitFor(() => expect(target.textContent).toContain('Create this app'));
     expect(change.mock.calls.some(([action]) => action.action === 'apply')).toBe(false);
   } finally { await unmount(page); target.remove(); change.mockReset(); }
 });

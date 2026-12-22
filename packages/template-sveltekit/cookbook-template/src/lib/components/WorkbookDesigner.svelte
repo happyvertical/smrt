@@ -91,8 +91,8 @@ function fieldLabel(field: string) {
   </Card>
   {#if proposal.evidence.length}
     <Card padding="sm">
-      <section aria-labelledby="{id}-evidence">
-        <h2 id="{id}-evidence">{t(M['cookbook.onboarding.workbook_evidence'])}</h2>
+      <details class="more">
+        <summary id="{id}-evidence">{t(M['cookbook.onboarding.workbook_evidence'])}</summary>
         <div class="tablewrap">
           <table aria-labelledby="{id}-evidence">
             <thead>
@@ -108,7 +108,7 @@ function fieldLabel(field: string) {
             </tbody>
           </table>
         </div>
-      </section>
+      </details>
     </Card>
   {/if}
   {#if proposal.uncertainties.length}
@@ -120,10 +120,11 @@ function fieldLabel(field: string) {
     </Card>
   {/if}
   {#if hints.length}
-    <h2>{t(M['cookbook.onboarding.mapping_title'])}</h2>
+    <Card padding="sm"><details class="more">
+    <summary>{t(M['cookbook.onboarding.mapping_title'])}</summary>
     <p>{t(M['cookbook.onboarding.mapping_help'])}</p>
     {#each hints as hint, index}
-      <Card padding="sm">
+      <div class="hint">
         <section aria-labelledby="{id}-mapping-{index}">
           <h3 id="{id}-mapping-{index}">{hint.role === 'stock' ? t(M['cookbook.workbook.opening']) : hint.role === 'sales' ? t(M['cookbook.workbook.sales']) : t(M['cookbook.onboarding.advisory_only'])}</h3>
           <p class="source">{t(M['cookbook.workbook.region'], {sheet: hint.sheet, row: hint.headerRow})}</p>
@@ -141,8 +142,9 @@ function fieldLabel(field: string) {
             {/each}
           </div>
         </section>
-      </Card>
+      </div>
     {/each}
+    </details></Card>
   {/if}
   {#if canRevise && onRevise}
     <Card padding="sm">
@@ -170,6 +172,9 @@ function fieldLabel(field: string) {
   .designer-review { margin-block: var(--smrt-spacing-4); }
   h2,h3,p,ul { margin: 0; }
   .source { color: var(--smrt-color-on-surface-variant); font-size: var(--smrt-typography-body-medium-size); }
+  .more > summary { cursor: pointer; font: var(--smrt-typography-title-medium-font); }
+  .more[open] > summary { margin-block-end: var(--smrt-spacing-3); }
+  .hint { padding-block: var(--smrt-spacing-3); border-block-start: var(--smrt-hairline); }
   .choices { display: grid; gap: var(--smrt-spacing-3); list-style: none; padding: 0; }
   .add-task, .additional { display: grid; justify-items: start; gap: var(--smrt-spacing-2); min-inline-size: 0; }
   .additional { inline-size: 100%; }
