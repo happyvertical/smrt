@@ -127,6 +127,27 @@ function bind(key: string, choices: InferencePreferences, preset?: string) {
 }
 
 /**
+ * The key already stored for this very service. Read inside the transaction:
+ * another tab may have just saved a newer one.
+ */
+async function storedKey(
+  resolver: UserResolver,
+  choices: InferencePreferences,
+) {
+  const { user } = await resolver.resolveBindings({ redact: false });
+  const stored = user as
+    | { apiKey?: string; source?: string; baseUrl?: string }
+    | undefined;
+  if (
+    !stored?.apiKey ||
+    stored.source === 'hosted' ||
+    originOf(stored) !== originOf(choices)
+  )
+    throw new Refused('ui.connect_ai.key_needed');
+  return stored.apiKey;
+}
+
+/**
  * Save the service, its key and the choice of engine, or none of them.
  *
  * Everything that can be checked is checked before the first write. The writes
@@ -137,8 +158,8 @@ function bind(key: string, choices: InferencePreferences, preset?: string) {
 export async function saveApiKeyChoice(options: {
   session: InferenceControllerSession;
   change: ApiKeyChange;
-  /** Today's stores, for reading before the transaction. */
-  resolver: UserResolver & {
+  /** The resolver in use, told to forget what it cached. */
+  resolver: {
     invalidate(scope: { tenantId: string; userId?: string }): void;
   };
   /** Run `work` in one transaction that a throw rolls back. */
@@ -172,25 +193,14 @@ export async function saveApiKeyChoice(options: {
             : 'ui.connect_ai.key_service_needed',
       );
     }
-    let key = text(change.key);
-    if (!key) {
-      // No new key: only this service's own stored key may be used again.
-      const { user } = await resolver.resolveBindings({ redact: false });
-      const stored = user as
-        | { apiKey?: string; source?: string; baseUrl?: string }
-        | undefined;
-      if (
-        !stored?.apiKey ||
-        stored.source === 'hosted' ||
-        originOf(stored) !== originOf(choices)
-      )
-        throw new Refused('ui.connect_ai.key_needed');
-      key = stored.apiKey;
-    }
-    const config = bind(key, choices, text(change.preset));
+    const typed = text(change.key);
+    const preset = text(change.preset);
+    const typedConfig = typed && bind(typed, choices, preset);
 
     try {
       await options.transaction(async (stores) => {
+        const key = typed ?? (await storedKey(stores.resolver, choices));
+        const config = typedConfig || bind(key, choices, preset);
         const preferences = createInferencePreferences(stores.preferences);
         const current = await preferences.read();
         // A personal choice covers the shared one, so it has to agree.

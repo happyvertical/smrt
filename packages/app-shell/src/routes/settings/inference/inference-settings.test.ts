@@ -17,8 +17,17 @@ import { POST as readHistory } from '../../api/inference/history/+server.ts';
 const getAI = vi.fn();
 vi.mock('@happyvertical/ai', () => ({ getAI }));
 
-import { resolveInference } from '@happyvertical/smrt-core';
-import { CUSTOMIZE_INFERENCE_PERMISSION } from '@happyvertical/smrt-inference/server';
+import {
+  resolveInference,
+  withEmbeddedWriteTransaction,
+} from '@happyvertical/smrt-core';
+import {
+  CUSTOMIZE_INFERENCE_PERMISSION,
+  createInferenceSettingsHost,
+} from '@happyvertical/smrt-inference/server';
+import { createPreferenceStore } from '@happyvertical/smrt-preferences';
+import type { ApiKeyChange } from '@happyvertical/smrt-svelte/connect-ai';
+import { saveApiKeyChoice } from '@happyvertical/smrt-svelte/connect-ai/server';
 import {
   asSettingsOwner,
   assistantSettings,
@@ -559,6 +568,58 @@ describe('an API key and the choice to use it', () => {
     expect(await everything()).toMatchObject({
       defaults: { provider: 'gemini', keySet: false },
       options: null,
+    });
+  });
+
+  it('keeps the key another tab saved while this one saves without typing one', async () => {
+    await act('connectKey', { provider: 'openai', key: API_KEY });
+    const db = await getShellDb();
+    const owner = { ...h.owner, scopes: [CUSTOMIZE_INFERENCE_PERMISSION] };
+    const save = (change: ApiKeyChange, otherTab: ApiKeyChange) =>
+      runAs(owner, () =>
+        saveApiKeyChoice({
+          session: ownerSession(owner),
+          change,
+          resolver: shellInference().userResolver(),
+          // The other tab gets the database first.
+          transaction: async (work) => {
+            expect(await act('connectKey', otherTab)).toEqual({ ok: true });
+            return withEmbeddedWriteTransaction(db, true, (tx) =>
+              work({
+                resolver: createInferenceSettingsHost({
+                  database: async () => tx,
+                  masterKeyProvider: () => TEST_MASTER_KEY,
+                  overrides: () => ({ db: tx }),
+                }).userResolver(),
+                preferences: createPreferenceStore({ db: tx }),
+              }),
+            );
+          },
+        }),
+      );
+    expect(
+      await save(
+        { provider: 'openai', model: 'gpt-fixture' },
+        { provider: 'openai', key: NEW_KEY },
+      ),
+    ).toEqual({ ok: true });
+    expect(await everything()).toMatchObject({
+      defaults: { provider: 'openai', model: 'gpt-fixture', keySet: true },
+      options: NEW_KEY,
+    });
+    // Another service's key took its place: this one has none to use again.
+    expect(
+      await save(
+        { provider: 'openai' },
+        { provider: 'anthropic', key: ENV_KEY },
+      ),
+    ).toMatchObject({
+      status: 400,
+      errorPresentation: { key: 'ui.connect_ai.key_needed' },
+    });
+    expect(await everything()).toMatchObject({
+      defaults: { provider: 'anthropic', keySet: true },
+      options: ENV_KEY,
     });
   });
 
