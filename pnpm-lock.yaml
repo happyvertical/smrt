@@ -7,8 +7,8 @@ settings:
 catalogs:
   default:
     '@happyvertical/auth':
-      specifier: ^0.124.3
-      version: 0.124.3
+      specifier: ^0.124.5
+      version: 0.124.5
     '@sentry/node':
       specifier: ^10.75.0
       version: 10.75.0
@@ -26,32 +26,32 @@ overrides:
   '@happyvertical/smrt-types': workspace:*
   '@happyvertical/smrt-config': workspace:*
   '@happyvertical/smrt-core': workspace:*
-  '@happyvertical/accounting': ^0.124.3
-  '@happyvertical/ai': ^0.124.3
-  '@happyvertical/cache': ^0.124.3
-  '@happyvertical/documents': ^0.124.3
-  '@happyvertical/email': ^0.124.3
-  '@happyvertical/encryption': ^0.124.3
-  '@happyvertical/files': ^0.124.3
-  '@happyvertical/geo': ^0.124.3
-  '@happyvertical/images': ^0.124.3
-  '@happyvertical/jobs': ^0.124.3
-  '@happyvertical/payments': ^0.124.3
-  '@happyvertical/json': ^0.124.3
-  '@happyvertical/logger': ^0.124.3
-  '@happyvertical/messages': ^0.124.3
+  '@happyvertical/accounting': ^0.124.5
+  '@happyvertical/ai': ^0.124.5
+  '@happyvertical/cache': ^0.124.5
+  '@happyvertical/documents': ^0.124.5
+  '@happyvertical/email': ^0.124.5
+  '@happyvertical/encryption': ^0.124.5
+  '@happyvertical/files': ^0.124.5
+  '@happyvertical/geo': ^0.124.5
+  '@happyvertical/images': ^0.124.5
+  '@happyvertical/jobs': ^0.124.5
+  '@happyvertical/payments': ^0.124.5
+  '@happyvertical/json': ^0.124.5
+  '@happyvertical/logger': ^0.124.5
+  '@happyvertical/messages': ^0.124.5
   '@happyvertical/ocr': ^0.62.1
   '@happyvertical/pdf': ^0.67.2
-  '@happyvertical/projects': ^0.124.3
-  '@happyvertical/repos': ^0.124.3
-  '@happyvertical/secrets': ^0.124.3
-  '@happyvertical/signatures': ^0.124.3
-  '@happyvertical/speech': ^0.124.3
-  '@happyvertical/spreadsheets': ^0.124.3
+  '@happyvertical/projects': ^0.124.5
+  '@happyvertical/repos': ^0.124.5
+  '@happyvertical/secrets': ^0.124.5
+  '@happyvertical/signatures': ^0.124.5
+  '@happyvertical/speech': ^0.124.5
+  '@happyvertical/spreadsheets': ^0.124.5
   '@happyvertical/spider': ^1.1.13
   '@happyvertical/spider>happy-dom@>=17.0.0 <=21.0.3': 21.0.4
-  '@happyvertical/sql': ^0.124.3
-  '@happyvertical/utils': ^0.124.3
+  '@happyvertical/sql': ^0.124.5
+  '@happyvertical/utils': ^0.124.5
   '@grpc/grpc-js@>=1.14.0 <1.14.5': 1.14.5
   minimatch@>=9.0.0 <10.0.0: 10.2.5
   minimatch@>=10.0.0 <10.2.3: 10.2.5
@@ -199,8 +199,8 @@ importers:
         specifier: workspace:*
         version: link:../vitest
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@types/node':
         specifier: 24.13.2
         version: 24.13.2
@@ -239,14 +239,14 @@ importers:
   packages/agents:
     dependencies:
       '@happyvertical/ai':
-        specifier: ^0.124.3
-        version: 0.124.3(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.124.5
+        version: 0.124.5(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
       '@happyvertical/files':
-        specifier: ^0.124.3
-        version: 0.124.3(supports-color@10.2.2)
+        specifier: ^0.124.5
+        version: 0.124.5(supports-color@10.2.2)
       '@happyvertical/logger':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
       '@happyvertical/smrt-config':
         specifier: workspace:*
         version: link:../config
@@ -278,11 +278,11 @@ importers:
         specifier: workspace:*
         version: link:../users
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@happyvertical/utils':
-        specifier: ^0.124.3
-        version: 0.124.3
+        specifier: ^0.124.5
+        version: 0.124.5
     devDependencies:
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
@@ -346,8 +346,8 @@ importers:
         specifier: workspace:*
         version: link:../vitest
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@sveltejs/package':
         specifier: ^2.5.8
         version: 2.5.8(svelte@5.57.1)(typescript@6.0.3)
@@ -401,8 +401,8 @@ importers:
   packages/app-runtime:
     dependencies:
       '@happyvertical/encryption':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))(@types/node@24.13.2)(typescript@6.0.3)
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))(@types/node@24.13.2)(typescript@6.0.3)
       '@happyvertical/smrt-approvals':
         specifier: workspace:*
         version: link:../approvals
@@ -425,15 +425,15 @@ importers:
         specifier: workspace:*
         version: link:../users
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
     devDependencies:
       '@happyvertical/auth':
         specifier: 'catalog:'
-        version: 0.124.3(typescript@6.0.3)
+        version: 0.124.5(typescript@6.0.3)
       '@happyvertical/files':
-        specifier: ^0.124.3
-        version: 0.124.3(supports-color@10.2.2)
+        specifier: ^0.124.5
+        version: 0.124.5(supports-color@10.2.2)
       '@happyvertical/smrt-app-mcp':
         specifier: workspace:*
         version: link:../smrt-app-mcp
@@ -468,8 +468,8 @@ importers:
   packages/app-shell:
     dependencies:
       '@happyvertical/ai':
-        specifier: ^0.124.3
-        version: 0.124.3(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.124.5
+        version: 0.124.5(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
       '@happyvertical/smrt-app-mcp':
         specifier: workspace:*
         version: link:../smrt-app-mcp
@@ -546,11 +546,11 @@ importers:
         specifier: workspace:*
         version: link:../workflows
       '@happyvertical/spreadsheets':
-        specifier: ^0.124.3
-        version: 0.124.3(supports-color@10.2.2)
+        specifier: ^0.124.5
+        version: 0.124.5(supports-color@10.2.2)
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@modelcontextprotocol/server':
         specifier: 2.3.1
         version: 2.3.1
@@ -622,8 +622,8 @@ importers:
         specifier: workspace:*
         version: link:../users
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
     devDependencies:
       '@happyvertical/smrt-app-mcp':
         specifier: workspace:*
@@ -653,14 +653,14 @@ importers:
   packages/assets:
     dependencies:
       '@happyvertical/ai':
-        specifier: ^0.124.3
-        version: 0.124.3(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.124.5
+        version: 0.124.5(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
       '@happyvertical/files':
-        specifier: ^0.124.3
-        version: 0.124.3(supports-color@10.2.2)
+        specifier: ^0.124.5
+        version: 0.124.5(supports-color@10.2.2)
       '@happyvertical/logger':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
       '@happyvertical/smrt-core':
         specifier: workspace:*
         version: link:../core
@@ -677,11 +677,11 @@ importers:
         specifier: workspace:*
         version: link:../smrt-ui
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@happyvertical/utils':
-        specifier: ^0.124.3
-        version: 0.124.3
+        specifier: ^0.124.5
+        version: 0.124.5
     devDependencies:
       '@happyvertical/smrt-playground':
         specifier: workspace:*
@@ -733,8 +733,8 @@ importers:
         specifier: workspace:*
         version: link:../core
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@types/node':
         specifier: 24.13.2
         version: 24.13.2
@@ -758,8 +758,8 @@ importers:
         specifier: workspace:*
         version: link:../core
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@types/node':
         specifier: 24.13.2
         version: 24.13.2
@@ -810,8 +810,8 @@ importers:
   packages/bookings:
     dependencies:
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
     devDependencies:
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
@@ -1070,14 +1070,14 @@ importers:
   packages/chat:
     dependencies:
       '@happyvertical/ai':
-        specifier: ^0.124.3
-        version: 0.124.3(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.124.5
+        version: 0.124.5(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
       '@happyvertical/animation':
         specifier: 0.5.0
         version: 0.5.0(gsap@3.15.0)
       '@happyvertical/images':
-        specifier: ^0.124.3
-        version: 0.124.3(sharp@0.35.5(@types/node@24.13.2))
+        specifier: ^0.124.5
+        version: 0.124.5(sharp@0.35.5(@types/node@24.13.2))
       '@happyvertical/smrt-agents':
         specifier: workspace:*
         version: link:../agents
@@ -1124,11 +1124,11 @@ importers:
         specifier: workspace:*
         version: link:../users
       '@happyvertical/speech':
-        specifier: ^0.124.3
-        version: 0.124.3(@huggingface/transformers@4.3.0(@types/node@24.13.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@huggingface/transformers@4.3.0(@types/node@24.13.2))
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       gsap:
         specifier: ^3.13.0
         version: 3.15.0
@@ -1182,17 +1182,17 @@ importers:
   packages/cli:
     dependencies:
       '@happyvertical/ai':
-        specifier: ^0.124.3
-        version: 0.124.3(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.124.5
+        version: 0.124.5(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
       '@happyvertical/encryption':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))(@types/node@24.13.2)(typescript@6.0.3)
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))(@types/node@24.13.2)(typescript@6.0.3)
       '@happyvertical/files':
-        specifier: ^0.124.3
-        version: 0.124.3(supports-color@10.2.2)
+        specifier: ^0.124.5
+        version: 0.124.5(supports-color@10.2.2)
       '@happyvertical/logger':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
       '@happyvertical/smrt-agents':
         specifier: workspace:*
         version: link:../agents
@@ -1230,11 +1230,11 @@ importers:
         specifier: workspace:*
         version: link:../users
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@happyvertical/utils':
-        specifier: ^0.124.3
-        version: 0.124.3
+        specifier: ^0.124.5
+        version: 0.124.5
       '@modelcontextprotocol/server':
         specifier: 2.3.1
         version: 2.3.1
@@ -1328,11 +1328,11 @@ importers:
   packages/commerce:
     dependencies:
       '@happyvertical/accounting':
-        specifier: ^0.124.3
-        version: 0.124.3(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
+        specifier: ^0.124.5
+        version: 0.124.5(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
       '@happyvertical/payments':
-        specifier: ^0.124.3
-        version: 0.124.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@scure/bip32@2.0.1)
+        specifier: ^0.124.5
+        version: 0.124.5(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@scure/bip32@2.0.1)
       '@happyvertical/smrt-agents':
         specifier: workspace:*
         version: link:../agents
@@ -1370,8 +1370,8 @@ importers:
         specifier: workspace:*
         version: link:../smrt-ui
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
     devDependencies:
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
@@ -1447,23 +1447,23 @@ importers:
   packages/content:
     dependencies:
       '@happyvertical/ai':
-        specifier: ^0.124.3
-        version: 0.124.3(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.124.5
+        version: 0.124.5(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
       '@happyvertical/documents':
-        specifier: ^0.124.3
-        version: 0.124.3(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@types/node@24.13.2)(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.124.5
+        version: 0.124.5(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@types/node@24.13.2)(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
       '@happyvertical/files':
-        specifier: ^0.124.3
-        version: 0.124.3(supports-color@10.2.2)
+        specifier: ^0.124.5
+        version: 0.124.5(supports-color@10.2.2)
       '@happyvertical/geo':
-        specifier: ^0.124.3
-        version: 0.124.3(@opentelemetry/api@1.9.1)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
+        specifier: ^0.124.5
+        version: 0.124.5(@opentelemetry/api@1.9.1)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
       '@happyvertical/images':
-        specifier: ^0.124.3
-        version: 0.124.3(sharp@0.35.5(@types/node@24.13.2))
+        specifier: ^0.124.5
+        version: 0.124.5(sharp@0.35.5(@types/node@24.13.2))
       '@happyvertical/logger':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
       '@happyvertical/ocr':
         specifier: ^0.62.1
         version: 0.62.1(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(@types/node@24.13.2)(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
@@ -1510,11 +1510,11 @@ importers:
         specifier: ^1.1.13
         version: 1.1.13(@opentelemetry/api@1.9.1)(@types/node@24.13.2)(supports-color@10.2.2)
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@happyvertical/utils':
-        specifier: ^0.124.3
-        version: 0.124.3
+        specifier: ^0.124.5
+        version: 0.124.5
       fast-xml-parser:
         specifier: ^5.11.1
         version: 5.11.1
@@ -1574,17 +1574,17 @@ importers:
   packages/core:
     dependencies:
       '@happyvertical/ai':
-        specifier: ^0.124.3
-        version: 0.124.3(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.124.5
+        version: 0.124.5(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
       '@happyvertical/files':
-        specifier: ^0.124.3
-        version: 0.124.3(supports-color@10.2.2)
+        specifier: ^0.124.5
+        version: 0.124.5(supports-color@10.2.2)
       '@happyvertical/json':
-        specifier: ^0.124.3
-        version: 0.124.3
+        specifier: ^0.124.5
+        version: 0.124.5
       '@happyvertical/logger':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
       '@happyvertical/smrt-config':
         specifier: workspace:*
         version: link:../config
@@ -1595,11 +1595,11 @@ importers:
         specifier: workspace:*
         version: link:../types
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@happyvertical/utils':
-        specifier: ^0.124.3
-        version: 0.124.3
+        specifier: ^0.124.5
+        version: 0.124.5
       '@noble/hashes':
         specifier: ^2.4.0
         version: 2.4.0
@@ -1674,8 +1674,8 @@ importers:
   packages/education:
     dependencies:
       '@happyvertical/files':
-        specifier: ^0.124.3
-        version: 0.124.3(supports-color@10.2.2)
+        specifier: ^0.124.5
+        version: 0.124.5(supports-color@10.2.2)
       '@happyvertical/smrt-assets':
         specifier: workspace:*
         version: link:../assets
@@ -1698,8 +1698,8 @@ importers:
         specifier: workspace:*
         version: link:../users
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       pdf-lib:
         specifier: 1.17.1
         version: 1.17.1
@@ -1723,17 +1723,17 @@ importers:
   packages/events:
     dependencies:
       '@happyvertical/ai':
-        specifier: ^0.124.3
-        version: 0.124.3(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.124.5
+        version: 0.124.5(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
       '@happyvertical/files':
-        specifier: ^0.124.3
-        version: 0.124.3(supports-color@10.2.2)
+        specifier: ^0.124.5
+        version: 0.124.5(supports-color@10.2.2)
       '@happyvertical/icalendar':
         specifier: ^0.100.2
         version: 0.100.2
       '@happyvertical/logger':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
       '@happyvertical/smrt-assets':
         specifier: workspace:*
         version: link:../assets
@@ -1756,11 +1756,11 @@ importers:
         specifier: workspace:*
         version: link:../smrt-ui
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@happyvertical/utils':
-        specifier: ^0.124.3
-        version: 0.124.3
+        specifier: ^0.124.5
+        version: 0.124.5
     devDependencies:
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
@@ -1845,14 +1845,14 @@ importers:
   packages/facts:
     dependencies:
       '@happyvertical/ai':
-        specifier: ^0.124.3
-        version: 0.124.3(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.124.5
+        version: 0.124.5(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
       '@happyvertical/files':
-        specifier: ^0.124.3
-        version: 0.124.3(supports-color@10.2.2)
+        specifier: ^0.124.5
+        version: 0.124.5(supports-color@10.2.2)
       '@happyvertical/logger':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
       '@happyvertical/smrt-core':
         specifier: workspace:*
         version: link:../core
@@ -1863,11 +1863,11 @@ importers:
         specifier: workspace:*
         version: link:../tenancy
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@happyvertical/utils':
-        specifier: ^0.124.3
-        version: 0.124.3
+        specifier: ^0.124.5
+        version: 0.124.5
     devDependencies:
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
@@ -1946,8 +1946,8 @@ importers:
         specifier: workspace:*
         version: link:../users
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
     devDependencies:
       '@happyvertical/smrt-cli':
         specifier: workspace:*
@@ -1989,23 +1989,23 @@ importers:
   packages/gnode:
     dependencies:
       '@happyvertical/ai':
-        specifier: ^0.124.3
-        version: 0.124.3(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.124.5
+        version: 0.124.5(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
       '@happyvertical/files':
-        specifier: ^0.124.3
-        version: 0.124.3(supports-color@10.2.2)
+        specifier: ^0.124.5
+        version: 0.124.5(supports-color@10.2.2)
       '@happyvertical/logger':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
       '@happyvertical/smrt-core':
         specifier: workspace:*
         version: link:../core
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@happyvertical/utils':
-        specifier: ^0.124.3
-        version: 0.124.3
+        specifier: ^0.124.5
+        version: 0.124.5
     devDependencies:
       '@types/node':
         specifier: 24.13.2
@@ -2057,8 +2057,8 @@ importers:
   packages/human-resources:
     dependencies:
       '@happyvertical/logger':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
       '@happyvertical/smrt-core':
         specifier: workspace:*
         version: link:../core
@@ -2072,8 +2072,8 @@ importers:
         specifier: workspace:*
         version: link:../smrt-ui
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
     devDependencies:
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
@@ -2106,14 +2106,14 @@ importers:
   packages/images:
     dependencies:
       '@happyvertical/ai':
-        specifier: ^0.124.3
-        version: 0.124.3(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.124.5
+        version: 0.124.5(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
       '@happyvertical/animation':
         specifier: 0.5.0
         version: 0.5.0(gsap@3.15.0)
       '@happyvertical/images':
-        specifier: ^0.124.3
-        version: 0.124.3(sharp@0.35.5(@types/node@24.13.2))
+        specifier: ^0.124.5
+        version: 0.124.5(sharp@0.35.5(@types/node@24.13.2))
       '@happyvertical/smrt-assets':
         specifier: workspace:*
         version: link:../assets
@@ -2133,8 +2133,8 @@ importers:
         specifier: workspace:*
         version: link:../smrt-ui
       '@happyvertical/utils':
-        specifier: ^0.124.3
-        version: 0.124.3
+        specifier: ^0.124.5
+        version: 0.124.5
       sharp:
         specifier: 'catalog:'
         version: 0.35.5(@types/node@24.13.2)
@@ -2149,8 +2149,8 @@ importers:
         specifier: workspace:*
         version: link:../vitest
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@sveltejs/kit':
         specifier: 3.4.1
         version: 3.4.1(@opentelemetry/api@1.9.1)(@sveltejs/vite-plugin-svelte@7.3.0(svelte@5.57.1)(vite@8.1.7(@types/node@24.13.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1)))(svelte@5.57.1)(typescript@6.0.3)(vite@8.1.7(@types/node@24.13.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1))
@@ -2182,14 +2182,14 @@ importers:
   packages/inference:
     dependencies:
       '@happyvertical/ai':
-        specifier: ^0.124.3
-        version: 0.124.3(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.124.5
+        version: 0.124.5(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
       '@happyvertical/auth':
         specifier: 'catalog:'
-        version: 0.124.3(typescript@6.0.3)
+        version: 0.124.5(typescript@6.0.3)
       '@happyvertical/logger':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
       '@happyvertical/smrt-config':
         specifier: workspace:*
         version: link:../config
@@ -2212,8 +2212,8 @@ importers:
         specifier: workspace:*
         version: link:../users
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
     devDependencies:
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
@@ -2249,8 +2249,8 @@ importers:
   packages/ingestion:
     dependencies:
       '@happyvertical/ai':
-        specifier: ^0.124.3
-        version: 0.124.3(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.124.5
+        version: 0.124.5(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
       '@happyvertical/ocr':
         specifier: ^0.62.1
         version: 0.62.1(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(@types/node@24.13.2)(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
@@ -2282,11 +2282,11 @@ importers:
         specifier: workspace:*
         version: link:../smrt-ui
       '@happyvertical/speech':
-        specifier: ^0.124.3
-        version: 0.124.3(@huggingface/transformers@4.3.0(@types/node@24.13.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@huggingface/transformers@4.3.0(@types/node@24.13.2))
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       ajv:
         specifier: 8.20.0
         version: 8.20.0
@@ -2295,8 +2295,8 @@ importers:
         version: 0.35.5(@types/node@24.13.2)
     devDependencies:
       '@happyvertical/email':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))(supports-color@10.2.2)
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))(supports-color@10.2.2)
       '@happyvertical/smrt-content':
         specifier: workspace:*
         version: link:../content
@@ -2349,8 +2349,8 @@ importers:
   packages/inventory:
     dependencies:
       '@happyvertical/logger':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
       '@happyvertical/smrt-core':
         specifier: workspace:*
         version: link:../core
@@ -2364,8 +2364,8 @@ importers:
         specifier: workspace:*
         version: link:../smrt-ui
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
     devDependencies:
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
@@ -2398,11 +2398,11 @@ importers:
   packages/jobs:
     dependencies:
       '@happyvertical/jobs':
-        specifier: ^0.124.3
-        version: 0.124.3(@aws-sdk/client-sqs@3.1038.0)(@electric-sql/pglite@0.5.16)(@google-cloud/tasks@6.2.1(supports-color@10.2.2))(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)(bull@4.16.5(supports-color@10.2.2))(bullmq@5.76.4(supports-color@10.2.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@aws-sdk/client-sqs@3.1038.0)(@electric-sql/pglite@0.5.16)(@google-cloud/tasks@6.2.1(supports-color@10.2.2))(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)(bull@4.16.5(supports-color@10.2.2))(bullmq@5.76.4(supports-color@10.2.2))
       '@happyvertical/logger':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
       '@happyvertical/smrt-config':
         specifier: workspace:*
         version: link:../config
@@ -2419,11 +2419,11 @@ importers:
         specifier: workspace:*
         version: link:../smrt-ui
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@happyvertical/utils':
-        specifier: ^0.124.3
-        version: 0.124.3
+        specifier: ^0.124.5
+        version: 0.124.5
     devDependencies:
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
@@ -2456,11 +2456,11 @@ importers:
   packages/languages:
     dependencies:
       '@happyvertical/ai':
-        specifier: ^0.124.3
-        version: 0.124.3(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.124.5
+        version: 0.124.5(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
       '@happyvertical/logger':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
       '@happyvertical/smrt-config':
         specifier: workspace:*
         version: link:../config
@@ -2483,8 +2483,8 @@ importers:
         specifier: workspace:*
         version: link:../smrt-ui
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
     devDependencies:
       '@happyvertical/smrt-cli':
         specifier: workspace:*
@@ -2551,8 +2551,8 @@ importers:
   packages/manufacturing:
     dependencies:
       '@happyvertical/logger':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
       '@happyvertical/smrt-core':
         specifier: workspace:*
         version: link:../core
@@ -2572,8 +2572,8 @@ importers:
         specifier: workspace:*
         version: link:../smrt-ui
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
     devDependencies:
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
@@ -2622,8 +2622,8 @@ importers:
         specifier: workspace:*
         version: link:../vitest
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@sveltejs/package':
         specifier: ^2.5.8
         version: 2.5.8(svelte@5.57.1)(typescript@6.0.3)
@@ -2676,8 +2676,8 @@ importers:
   packages/mcp-conformance-fixture:
     dependencies:
       '@happyvertical/files':
-        specifier: ^0.124.3
-        version: 0.124.3(supports-color@10.2.2)
+        specifier: ^0.124.5
+        version: 0.124.5(supports-color@10.2.2)
       '@happyvertical/smrt-agents':
         specifier: workspace:*
         version: link:../agents
@@ -2709,8 +2709,8 @@ importers:
         specifier: workspace:*
         version: link:../users
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@modelcontextprotocol/server':
         specifier: 2.4.0
         version: 2.4.0
@@ -2783,20 +2783,20 @@ importers:
   packages/messages:
     dependencies:
       '@happyvertical/email':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))(supports-color@10.2.2)
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))(supports-color@10.2.2)
       '@happyvertical/encryption':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))(@types/node@24.13.2)(typescript@6.0.3)
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))(@types/node@24.13.2)(typescript@6.0.3)
       '@happyvertical/files':
-        specifier: ^0.124.3
-        version: 0.124.3(supports-color@10.2.2)
+        specifier: ^0.124.5
+        version: 0.124.5(supports-color@10.2.2)
       '@happyvertical/logger':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
       '@happyvertical/messages':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
       '@happyvertical/smrt-core':
         specifier: workspace:*
         version: link:../core
@@ -2822,11 +2822,11 @@ importers:
         specifier: workspace:*
         version: link:../users
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@happyvertical/utils':
-        specifier: ^0.124.3
-        version: 0.124.3
+        specifier: ^0.124.5
+        version: 0.124.5
     devDependencies:
       '@happyvertical/smrt-approvals':
         specifier: workspace:*
@@ -2886,8 +2886,8 @@ importers:
         specifier: workspace:*
         version: link:../users
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
     devDependencies:
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
@@ -2920,20 +2920,20 @@ importers:
   packages/places:
     dependencies:
       '@happyvertical/ai':
-        specifier: ^0.124.3
-        version: 0.124.3(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.124.5
+        version: 0.124.5(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
       '@happyvertical/cache':
-        specifier: ^0.124.3
-        version: 0.124.3(@opentelemetry/api@1.9.1)
+        specifier: ^0.124.5
+        version: 0.124.5(@opentelemetry/api@1.9.1)
       '@happyvertical/files':
-        specifier: ^0.124.3
-        version: 0.124.3(supports-color@10.2.2)
+        specifier: ^0.124.5
+        version: 0.124.5(supports-color@10.2.2)
       '@happyvertical/geo':
-        specifier: ^0.124.3
-        version: 0.124.3(@opentelemetry/api@1.9.1)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
+        specifier: ^0.124.5
+        version: 0.124.5(@opentelemetry/api@1.9.1)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
       '@happyvertical/logger':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
       '@happyvertical/smrt-assets':
         specifier: workspace:*
         version: link:../assets
@@ -2944,11 +2944,11 @@ importers:
         specifier: workspace:*
         version: link:../tenancy
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@happyvertical/utils':
-        specifier: ^0.124.3
-        version: 0.124.3
+        specifier: ^0.124.5
+        version: 0.124.5
     devDependencies:
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
@@ -2969,8 +2969,8 @@ importers:
   packages/planner:
     dependencies:
       '@happyvertical/ai':
-        specifier: ^0.124.3
-        version: 0.124.3(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.124.5
+        version: 0.124.5(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
       '@happyvertical/smrt-assets':
         specifier: workspace:*
         version: link:../assets
@@ -2993,8 +2993,8 @@ importers:
         specifier: workspace:*
         version: link:../smrt-ui
       '@happyvertical/speech':
-        specifier: ^0.124.3
-        version: 0.124.3(@huggingface/transformers@4.3.0(@types/node@24.13.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@huggingface/transformers@4.3.0(@types/node@24.13.2))
       '@huggingface/transformers':
         specifier: ^4.3.0
         version: 4.3.0(@types/node@24.13.2)
@@ -3216,8 +3216,8 @@ importers:
         specifier: workspace:*
         version: link:../types
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
     devDependencies:
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
@@ -3253,8 +3253,8 @@ importers:
         specifier: workspace:*
         version: link:../users
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
     devDependencies:
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
@@ -3278,14 +3278,14 @@ importers:
   packages/products:
     dependencies:
       '@happyvertical/ai':
-        specifier: ^0.124.3
-        version: 0.124.3(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.124.5
+        version: 0.124.5(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
       '@happyvertical/files':
-        specifier: ^0.124.3
-        version: 0.124.3(supports-color@10.2.2)
+        specifier: ^0.124.5
+        version: 0.124.5(supports-color@10.2.2)
       '@happyvertical/logger':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
       '@happyvertical/smrt-assets':
         specifier: workspace:*
         version: link:../assets
@@ -3308,11 +3308,11 @@ importers:
         specifier: workspace:*
         version: link:../smrt-web
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@happyvertical/utils':
-        specifier: ^0.124.3
-        version: 0.124.3
+        specifier: ^0.124.5
+        version: 0.124.5
       cors:
         specifier: ^2.8.6
         version: 2.8.6
@@ -3363,14 +3363,14 @@ importers:
   packages/profiles:
     dependencies:
       '@happyvertical/ai':
-        specifier: ^0.124.3
-        version: 0.124.3(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.124.5
+        version: 0.124.5(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
       '@happyvertical/files':
-        specifier: ^0.124.3
-        version: 0.124.3(supports-color@10.2.2)
+        specifier: ^0.124.5
+        version: 0.124.5(supports-color@10.2.2)
       '@happyvertical/logger':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
       '@happyvertical/smrt-assets':
         specifier: workspace:*
         version: link:../assets
@@ -3384,11 +3384,11 @@ importers:
         specifier: workspace:*
         version: link:../tenancy
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@happyvertical/utils':
-        specifier: ^0.124.3
-        version: 0.124.3
+        specifier: ^0.124.5
+        version: 0.124.5
       '@noble/curves':
         specifier: ^2.4.0
         version: 2.4.0
@@ -3418,17 +3418,17 @@ importers:
   packages/projects:
     dependencies:
       '@happyvertical/ai':
-        specifier: ^0.124.3
-        version: 0.124.3(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.124.5
+        version: 0.124.5(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
       '@happyvertical/logger':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
       '@happyvertical/projects':
-        specifier: ^0.124.3
-        version: 0.124.3(typescript@6.0.3)
+        specifier: ^0.124.5
+        version: 0.124.5(typescript@6.0.3)
       '@happyvertical/repos':
-        specifier: ^0.124.3
-        version: 0.124.3(typescript@6.0.3)
+        specifier: ^0.124.5
+        version: 0.124.5(typescript@6.0.3)
       '@happyvertical/smrt-attention':
         specifier: workspace:*
         version: link:../attention
@@ -3466,11 +3466,11 @@ importers:
         specifier: workspace:*
         version: link:../users
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@happyvertical/utils':
-        specifier: ^0.124.3
-        version: 0.124.3
+        specifier: ^0.124.5
+        version: 0.124.5
     devDependencies:
       '@happyvertical/smrt-cli':
         specifier: workspace:*
@@ -3518,8 +3518,8 @@ importers:
         specifier: workspace:*
         version: link:../smrt-ui
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
     devDependencies:
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
@@ -3571,8 +3571,8 @@ importers:
         specifier: workspace:*
         version: link:../vitest
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@types/node':
         specifier: 24.13.2
         version: 24.13.2
@@ -3601,8 +3601,8 @@ importers:
         specifier: workspace:*
         version: link:../smrt-ui
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
     devDependencies:
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
@@ -3656,8 +3656,8 @@ importers:
         specifier: workspace:*
         version: link:../smrt-ui
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
     devDependencies:
       '@happyvertical/smrt-scanner':
         specifier: workspace:*
@@ -3708,8 +3708,8 @@ importers:
         specifier: workspace:*
         version: link:../users
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
     devDependencies:
       '@happyvertical/smrt-app-mcp':
         specifier: workspace:*
@@ -3739,8 +3739,8 @@ importers:
   packages/sales:
     dependencies:
       '@happyvertical/signatures':
-        specifier: ^0.124.3
-        version: 0.124.3
+        specifier: ^0.124.5
+        version: 0.124.5
       '@happyvertical/smrt-assets':
         specifier: workspace:*
         version: link:../assets
@@ -3754,8 +3754,8 @@ importers:
         specifier: workspace:*
         version: link:../smrt-ui
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
     devDependencies:
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
@@ -3819,11 +3819,11 @@ importers:
   packages/secrets:
     dependencies:
       '@happyvertical/logger':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
       '@happyvertical/secrets':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@happyvertical/smrt-core':
         specifier: workspace:*
         version: link:../core
@@ -3831,11 +3831,11 @@ importers:
         specifier: workspace:*
         version: link:../tenancy
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@happyvertical/utils':
-        specifier: ^0.124.3
-        version: 0.124.3
+        specifier: ^0.124.5
+        version: 0.124.5
     devDependencies:
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
@@ -3869,8 +3869,8 @@ importers:
         specifier: workspace:*
         version: link:../vitest
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@types/node':
         specifier: 24.13.2
         version: 24.13.2
@@ -3898,8 +3898,8 @@ importers:
         specifier: workspace:*
         version: link:../tenancy
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@modelcontextprotocol/server':
         specifier: 2.4.0
         version: 2.4.0
@@ -4012,8 +4012,8 @@ importers:
         specifier: workspace:*
         version: link:../core
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@modelcontextprotocol/client':
         specifier: 2.4.0
         version: 2.4.0
@@ -4160,7 +4160,7 @@ importers:
     dependencies:
       '@happyvertical/auth':
         specifier: 'catalog:'
-        version: 0.124.3(typescript@6.0.3)
+        version: 0.124.5(typescript@6.0.3)
       '@happyvertical/smrt-analytics':
         specifier: workspace:*
         version: link:../analytics
@@ -4232,8 +4232,8 @@ importers:
   packages/smrt-svelte:
     dependencies:
       '@happyvertical/logger':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
       '@happyvertical/smrt-chat':
         specifier: workspace:*
         version: link:../chat
@@ -4308,8 +4308,8 @@ importers:
         specifier: workspace:*
         version: link:../users
       '@happyvertical/speech':
-        specifier: ^0.124.3
-        version: 0.124.3(@huggingface/transformers@4.3.0(@types/node@24.13.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@huggingface/transformers@4.3.0(@types/node@24.13.2))
       '@sveltejs/package':
         specifier: ^2.5.8
         version: 2.5.8(svelte@5.57.1)(typescript@6.0.3)
@@ -4357,8 +4357,8 @@ importers:
         version: 1.2.2
     devDependencies:
       '@happyvertical/speech':
-        specifier: ^0.124.3
-        version: 0.124.3(@huggingface/transformers@4.3.0(@types/node@24.13.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@huggingface/transformers@4.3.0(@types/node@24.13.2))
       '@sveltejs/package':
         specifier: ^2.5.8
         version: 2.5.8(svelte@5.57.1)(typescript@6.0.3)
@@ -4530,18 +4530,18 @@ importers:
         specifier: workspace:*
         version: link:../video
       '@happyvertical/utils':
-        specifier: ^0.124.3
-        version: 0.124.3
+        specifier: ^0.124.5
+        version: 0.124.5
     devDependencies:
       '@happyvertical/logger':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
         version: link:../vitest
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@sveltejs/package':
         specifier: ^2.5.8
         version: 2.5.8(svelte@5.57.1)(typescript@6.0.3)
@@ -4567,11 +4567,11 @@ importers:
   packages/spreadsheets:
     dependencies:
       '@happyvertical/spreadsheets':
-        specifier: ^0.124.3
-        version: 0.124.3(supports-color@10.2.2)
+        specifier: ^0.124.5
+        version: 0.124.5(supports-color@10.2.2)
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
     devDependencies:
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
@@ -4607,12 +4607,12 @@ importers:
         specifier: workspace:*
         version: link:../users
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
     devDependencies:
       '@happyvertical/accounting':
-        specifier: ^0.124.3
-        version: 0.124.3(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
+        specifier: ^0.124.5
+        version: 0.124.5(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
       '@happyvertical/smrt-features':
         specifier: workspace:*
         version: link:../features
@@ -4644,8 +4644,8 @@ importers:
   packages/support:
     dependencies:
       '@happyvertical/logger':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
       '@happyvertical/smrt-chat':
         specifier: workspace:*
         version: link:../chat
@@ -4674,8 +4674,8 @@ importers:
         specifier: workspace:*
         version: link:../users
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
     devDependencies:
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
@@ -4708,14 +4708,14 @@ importers:
   packages/tags:
     dependencies:
       '@happyvertical/ai':
-        specifier: ^0.124.3
-        version: 0.124.3(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
+        specifier: ^0.124.5
+        version: 0.124.5(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
       '@happyvertical/files':
-        specifier: ^0.124.3
-        version: 0.124.3(supports-color@10.2.2)
+        specifier: ^0.124.5
+        version: 0.124.5(supports-color@10.2.2)
       '@happyvertical/logger':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
       '@happyvertical/smrt-core':
         specifier: workspace:*
         version: link:../core
@@ -4723,11 +4723,11 @@ importers:
         specifier: workspace:*
         version: link:../tenancy
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@happyvertical/utils':
-        specifier: ^0.124.3
-        version: 0.124.3
+        specifier: ^0.124.5
+        version: 0.124.5
     devDependencies:
       '@types/node':
         specifier: 24.13.2
@@ -4769,8 +4769,8 @@ importers:
         specifier: workspace:*
         version: link:../smrt-desktop
       '@happyvertical/spreadsheets':
-        specifier: ^0.124.3
-        version: 0.124.3(supports-color@10.2.2)
+        specifier: ^0.124.5
+        version: 0.124.5(supports-color@10.2.2)
       ajv:
         specifier: ^8.20.0
         version: 8.20.0
@@ -4860,8 +4860,8 @@ importers:
         specifier: workspace:*
         version: link:../workflows
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@modelcontextprotocol/client':
         specifier: 2.3.1
         version: 2.3.1
@@ -4902,8 +4902,8 @@ importers:
   packages/tenancy:
     dependencies:
       '@happyvertical/logger':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
       '@happyvertical/smrt-core':
         specifier: workspace:*
         version: link:../core
@@ -4914,11 +4914,11 @@ importers:
         specifier: workspace:*
         version: link:../smrt-ui
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@happyvertical/utils':
-        specifier: ^0.124.3
-        version: 0.124.3
+        specifier: ^0.124.5
+        version: 0.124.5
     devDependencies:
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
@@ -4966,8 +4966,8 @@ importers:
         specifier: workspace:*
         version: link:../users
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
     devDependencies:
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
@@ -5016,10 +5016,10 @@ importers:
     dependencies:
       '@happyvertical/auth':
         specifier: 'catalog:'
-        version: 0.124.3(typescript@6.0.3)
+        version: 0.124.5(typescript@6.0.3)
       '@happyvertical/logger':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
       '@happyvertical/smrt-config':
         specifier: workspace:*
         version: link:../config
@@ -5042,8 +5042,8 @@ importers:
         specifier: workspace:*
         version: link:../smrt-ui
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@simplewebauthn/browser':
         specifier: ^14.0.0
         version: 14.0.0
@@ -5085,8 +5085,8 @@ importers:
   packages/vault-relay:
     dependencies:
       '@happyvertical/files':
-        specifier: ^0.124.3
-        version: 0.124.3(supports-color@10.2.2)
+        specifier: ^0.124.5
+        version: 0.124.5(supports-color@10.2.2)
       '@happyvertical/smrt-features':
         specifier: workspace:*
         version: link:../features
@@ -5094,12 +5094,12 @@ importers:
         specifier: workspace:*
         version: link:../subscriptions
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
     devDependencies:
       '@happyvertical/encryption':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))(@types/node@24.13.2)(typescript@6.0.3)
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))(@types/node@24.13.2)(typescript@6.0.3)
       '@happyvertical/smrt-app-runtime':
         specifier: workspace:*
         version: link:../app-runtime
@@ -5131,8 +5131,8 @@ importers:
   packages/video:
     dependencies:
       '@happyvertical/logger':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
       '@happyvertical/smrt-assets':
         specifier: workspace:*
         version: link:../assets
@@ -5158,8 +5158,8 @@ importers:
         specifier: workspace:*
         version: link:../voice
       '@happyvertical/utils':
-        specifier: ^0.124.3
-        version: 0.124.3
+        specifier: ^0.124.5
+        version: 0.124.5
       svelte:
         specifier: ^5.57.1
         version: 5.57.1
@@ -5168,8 +5168,8 @@ importers:
         specifier: workspace:*
         version: link:../vitest
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@types/node':
         specifier: 24.13.2
         version: 24.13.2
@@ -5189,8 +5189,8 @@ importers:
         specifier: workspace:*
         version: link:../core
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@testing-library/jest-dom':
         specifier: ^7.0.1
         version: 7.0.1(@testing-library/dom@10.4.1)(vitest@4.1.11)
@@ -5241,24 +5241,24 @@ importers:
         specifier: workspace:*
         version: link:../tenancy
       '@happyvertical/speech':
-        specifier: ^0.124.3
-        version: 0.124.3(@huggingface/transformers@4.3.0(@types/node@24.13.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@huggingface/transformers@4.3.0(@types/node@24.13.2))
       '@happyvertical/utils':
-        specifier: ^0.124.3
-        version: 0.124.3
+        specifier: ^0.124.5
+        version: 0.124.5
       svelte:
         specifier: ^5.57.1
         version: 5.57.1
     devDependencies:
       '@happyvertical/logger':
-        specifier: ^0.124.3
-        version: 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
+        specifier: ^0.124.5
+        version: 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
         version: link:../vitest
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
       '@types/node':
         specifier: 24.13.2
         version: 24.13.2
@@ -5287,8 +5287,8 @@ importers:
         specifier: workspace:*
         version: link:../smrt-ui
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
     devDependencies:
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
@@ -5333,8 +5333,8 @@ importers:
         specifier: workspace:*
         version: link:../prompts
       '@happyvertical/sql':
-        specifier: ^0.124.3
-        version: 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+        specifier: ^0.124.5
+        version: 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
     devDependencies:
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
@@ -6462,12 +6462,12 @@ packages:
   '@gutenye/ocr-models@1.4.2':
     resolution: {integrity: sha512-y7cLEpGFOeroavopfCd/ejyZB/UeF6xdn0mBFqVHNOI5wQTv2My+/nKxvxKTtG4DVMBzt9TpOfaX7aZGbuciUw==}
 
-  '@happyvertical/accounting@0.124.3':
-    resolution: {integrity: sha512-lFpXGp1sIz9nEtuwaHdHl05bsrcrEtg9bA4lyGeAXtEqWQFY0n3cvOgX/aK5j4Zyfe6sJnQdqdZMURg543167Q==}
+  '@happyvertical/accounting@0.124.5':
+    resolution: {integrity: sha512-GbofGVLf3MGI7rQVxJfR0TdQWGEI/ftPaxfemMlVFB0bLyruMgIbVqUeP7rVp9dE8voUFxF9a71eCCM3n2aqHQ==}
     hasBin: true
 
-  '@happyvertical/ai@0.124.3':
-    resolution: {integrity: sha512-DSdVctG1QrmYoVrrIQAOE3sy9VGOnw3VkUNUVoQK4WNe3pnrzNHGWovcXEk/ET08jEMvlHqXwQfsYMqvqfjvSA==}
+  '@happyvertical/ai@0.124.5':
+    resolution: {integrity: sha512-LoA8NzTUxlxtjccwzHxlIwxlt7yyqKpq5VjVNS3yv0rlymtPueP+gd8gvCh+ywf5OclEJPOW1hk5UNJKscMw+w==}
     hasBin: true
     peerDependencies:
       '@mlc-ai/web-llm': '>=0.2.80'
@@ -6480,43 +6480,43 @@ packages:
     peerDependencies:
       gsap: '>=3.13.0'
 
-  '@happyvertical/auth@0.124.3':
-    resolution: {integrity: sha512-ENhS+y5HwMpPfKdWc7gRIzxBn2Rp63/83kFOngNT4p+mlkRhBT7vHsfD/k6JjyURXU5ksZg7jUVWKvOy5H9HFw==}
+  '@happyvertical/auth@0.124.5':
+    resolution: {integrity: sha512-/uvEU+hLPLRd5kBvY2AWZHU6FuxR9j0WnLL94zSJwWfj1HhNEb6R5EKVWdyYifS4h6KFgIARTuXj2Y5pCESrCQ==}
     hasBin: true
 
-  '@happyvertical/cache@0.124.3':
-    resolution: {integrity: sha512-miIxrz/ioDoXU1Xuse8BWKtYkvrwYnfLcGNx/3SW9Ag18b3taMYJuqrDrEZOdX5ST8t5eULk8voI+kKHgW1+pw==}
+  '@happyvertical/cache@0.124.5':
+    resolution: {integrity: sha512-JofGNJo2kjD68EyRU+kH+0K6J4Ba06tbH5V+7jNo8rgkRs9/ESgYeiqC0oLgwHuEPPc5T4Fc+d6sV8oSi82V4w==}
     hasBin: true
 
-  '@happyvertical/documents@0.124.3':
-    resolution: {integrity: sha512-TISukhqtUnkdMeA8qR+a4Opd5PZ3bxtyyO/BeQq8E+dX1TyM45orZQ80r9q4gYbzoI0LJClPk9dKT9fUPAlO/w==}
+  '@happyvertical/documents@0.124.5':
+    resolution: {integrity: sha512-VP2gcnVOWzXHO+i6GyyNYsmVF9v9wlbqd6NkmS6isIQKObLQrkfBr+aQxBfGyL0jRKzzizS0ev5HLEliQCyJxQ==}
     hasBin: true
 
-  '@happyvertical/email@0.124.3':
-    resolution: {integrity: sha512-PV417w3xTvm0/qyHXpcwakzc+w/H4853P7C4Q2infDXAB7rs2cwM232iIyhX8alDHONthN2ZUBQPjY/eBHBRxQ==}
+  '@happyvertical/email@0.124.5':
+    resolution: {integrity: sha512-oge7H/4zDyGGVqNaiDpXhn2vtnhKKhxDMrPki6sl5zQ3bR8arK3EXNKIn44/UhNj9n5zkumoRrJaz66YoCjP0g==}
     hasBin: true
 
-  '@happyvertical/encryption@0.124.3':
-    resolution: {integrity: sha512-/XsQgkmBnfitL7jHItFZhfRo8rsz9Dctm53UbC2ntwMWJfxIS0ha+mIVQLAxYldHKECia0baOLfZApY8UClJ4w==}
+  '@happyvertical/encryption@0.124.5':
+    resolution: {integrity: sha512-gBiwrjTvPh04Gg/lb4bDxBDtpyduV5S5U9bT+nGs1F5mV3sUjZQM+AXkHyKKhJ5BzQbjZTI9BTx2xYQTW562Sw==}
     hasBin: true
 
-  '@happyvertical/files@0.124.3':
-    resolution: {integrity: sha512-QXGrd2H7H1UI9JA8EyF8BcDGDD4tEj22QSB0pQO1aWnQpmSxZsnmKdoVXiV4MY/1OShzcWSflzg+ZwVYJLlypg==}
+  '@happyvertical/files@0.124.5':
+    resolution: {integrity: sha512-elnYx1voCoVVmVYIFEhcAh4eIYYirWQH1Nx9AsU/JWGeL0HqR5HfQNMzQBAE3fhjorlzxFkMGUdlJKK59emQ2Q==}
     hasBin: true
 
-  '@happyvertical/geo@0.124.3':
-    resolution: {integrity: sha512-3AUb5JmmklWY+yPlN4d8voLZlGkruPKOlMaOJvx5rwqTFSNxngCEm9Mv18rQcCxoDjc4baJLFNp0HCeOUXuknA==}
+  '@happyvertical/geo@0.124.5':
+    resolution: {integrity: sha512-iTMI8aDLfJNhPa5edLm8xRAPwnofZCXhwm846jMMcKlDbyOz1JA1/g6Bt7l9uadWrzLGUaB57PxTFgg0Bbil7Q==}
     hasBin: true
 
-  '@happyvertical/graphql@0.124.3':
-    resolution: {integrity: sha512-EE0Q8dy3yysaVzj1Tebqz85rZPWL+FC7eBbEhYcbW2FTnQYRChX6XZ+h0BBuXozETLFn4VexDKNwjPWQlSx09w==}
+  '@happyvertical/graphql@0.124.5':
+    resolution: {integrity: sha512-ZpdlMmy0g6Mukf81wt/Zu+wkTrAwQIKzJSdyuPwk0TSqOo4R2/dTQMnRalq2t/11JvYAeLGpDDq9/83edKtqVA==}
     hasBin: true
 
   '@happyvertical/icalendar@0.100.2':
     resolution: {integrity: sha512-yXx9aFWKf0wSGKZ7+P03+/3ymqthENFo/EJGxHiCUNGu0SgIgrJ4efZtvJgUnDOSxxHRaW/Nh3sjOoBc7zesIw==}
 
-  '@happyvertical/images@0.124.3':
-    resolution: {integrity: sha512-GEipmcPX3NJ/bzK5j/DkEmkGdX+Y0Pf3GJ15sDQ6rQziaGCtrD+qXA4YX4aOHMTzn4chQwNYdwafC7cqxuP6oA==}
+  '@happyvertical/images@0.124.5':
+    resolution: {integrity: sha512-NFw1+8HY4IXdSFqRjkd4fZxxRT9TwNaiY+VDSz9bDo5PUCUBYJboVpgq+jiz+TibOMz255eY4gZ5zydq6/Se8Q==}
     hasBin: true
     peerDependencies:
       jimp: '>=1.6.1'
@@ -6527,8 +6527,8 @@ packages:
       sharp:
         optional: true
 
-  '@happyvertical/jobs@0.124.3':
-    resolution: {integrity: sha512-VkdGebJemqKpwIpboFwFnBIJDCDIwg48a9RM4yy6nkK6l5XWJ9R6EQ4j3CQOkMOTEImExw8rFFBplgnSVAj4ag==}
+  '@happyvertical/jobs@0.124.5':
+    resolution: {integrity: sha512-NB0X8YhMssxdct10wGlVhGW2djLhSsxbkNQQwkJ/XAMGQaAwYQoyV8uIzu+sgcQzY1PaM+enBCQa3SY9CWmJKA==}
     hasBin: true
     peerDependencies:
       '@aws-sdk/client-sqs': '>=3.1034.0'
@@ -6545,11 +6545,11 @@ packages:
       bullmq:
         optional: true
 
-  '@happyvertical/json@0.124.3':
-    resolution: {integrity: sha512-K+4U6hvuh55BGjMX68W2+cxaUUJQWiHVq83oZtJfUwm84NqVc7UJwfzkAcJVt0t7LoCd1CCpbKVCWubTdKNpqg==}
+  '@happyvertical/json@0.124.5':
+    resolution: {integrity: sha512-/liUNQl5kp6+dfdy2sUN8ZMF8zWc2KdnI2pYDxa2AofRXJQvDfBbGUnA6kFxri0u0GVFQfijylxd7jRj80/HQQ==}
 
-  '@happyvertical/logger@0.124.3':
-    resolution: {integrity: sha512-VwZuZFECW76pFyWvuOCAH6T8FTT8RzeahNsgT6JhknTBGZ9K9+VoUbhIGu3QwsO4VomPcrXvPXz86y7ec0rQpg==}
+  '@happyvertical/logger@0.124.5':
+    resolution: {integrity: sha512-eR8+/ZGgJyUUVTwoM5q8wFlTWhxGv2CjN0rm1/sUpQ/CohgQz6/ffday8olFnSbj+3pxhIBlv0kVa4cd8NcGbw==}
     hasBin: true
     peerDependencies:
       '@sentry/node': '>=10.49.0'
@@ -6557,15 +6557,15 @@ packages:
       '@sentry/node':
         optional: true
 
-  '@happyvertical/messages@0.124.3':
-    resolution: {integrity: sha512-iXp4Thy7MFlzU1WZ/1FujplWb2aQnd+dEcJeSccblnyA0TzwqAz6ooKmqnVQDpzHOK4GzFtECR8aAYjQZ1ipMA==}
+  '@happyvertical/messages@0.124.5':
+    resolution: {integrity: sha512-2i86Ayttu/z2SISpzZNxxCDRG5keNNTr/I8/jOdmLiWwqnGf/ZfpefBJZPa+lmDtK2AKDFxnEqXBv3ZiUmi0iw==}
 
   '@happyvertical/ocr@0.62.1':
     resolution: {integrity: sha512-t3bMVUO9hUNhGoLjSvYMgvYvTea/ou4c2tuXfmYVvXbnRgnvxdwuaMQT6kMkYGhfi1nHR/8Tehl7+OrVvniDZQ==}
     engines: {node: '>=24', pnpm: '>=11.13.0'}
 
-  '@happyvertical/payments@0.124.3':
-    resolution: {integrity: sha512-qaWgyTbKneEMt4mCgHJeyMEbj641Uv/LuVVsMTBCfIwu4RWqRpVm7PuhYsSl6UlnJITUEb/jBDYI/PCSOhXZEw==}
+  '@happyvertical/payments@0.124.5':
+    resolution: {integrity: sha512-a5eSAP5D8sZdkXBl5+GHYKYwY47ZVLOFt0MU/KZ72sxth9DKqSqDqebCsNyU2Dav35NrmBsUMPN+S9aOa1Z8MA==}
     peerDependencies:
       '@noble/curves': ~2.0.1
       '@noble/hashes': ~2.0.1
@@ -6582,23 +6582,23 @@ packages:
     resolution: {integrity: sha512-XdMqaX2aJ9GKzD4nYBhgZTPj3c3k5yHHConTt2xUSkE2b0AKBmlyJrFY0ny9abb9MKcnK0ogjSmfqVggYXPrQg==}
     engines: {node: '>=24', pnpm: '>=11.13.0'}
 
-  '@happyvertical/projects@0.124.3':
-    resolution: {integrity: sha512-KvAVdwdm4qjFQLvJNDcM8ik84bWfQLfHsxNmT06RUPNT+pLa7I6en1yTmv5JcpVdX6DH3B3Mj7dlg5460cwbDA==}
+  '@happyvertical/projects@0.124.5':
+    resolution: {integrity: sha512-pbvlfLngyRdrFCmzPL3hD1IKc+Yt6U43K10CMdnd1XikmUvg4xmSRWu4xtjL+2KxmCIlHZkiVStcmSmwnLWPrw==}
     hasBin: true
 
-  '@happyvertical/repos@0.124.3':
-    resolution: {integrity: sha512-IDr16pCFLGHodjEaNx3HcRXMvXU+oFwrKnuXodKeETuCuwOvn9EMVf0Kcwmk07x/7jv0sC9YkEPq9FCefDCszg==}
+  '@happyvertical/repos@0.124.5':
+    resolution: {integrity: sha512-Wm8G7MgbJwRneVuS7cV4oqySaasia7yOg4S/jGnGDKf9EBw5PzBbASBT7RcsJwrFKlbHt64Xf1Iprjf4ZsMxCg==}
     hasBin: true
 
-  '@happyvertical/secrets@0.124.3':
-    resolution: {integrity: sha512-f1KEPMQHuCuusRSgglJ1T4wK7PA7SWHgWjGMyYEHs3LFCwX04NFpfDt07N5rFo+dHZWOv3k0csEA36qXeZT8Ww==}
+  '@happyvertical/secrets@0.124.5':
+    resolution: {integrity: sha512-X756R+PU+4FRtnIkxMtZsCNKBH1xA3WebiW2H9auWYj01n/GxvSQl2R5/jwyatjyzw4ZvVBNtSifMwO3boIhlQ==}
     hasBin: true
 
-  '@happyvertical/signatures@0.124.3':
-    resolution: {integrity: sha512-04AiLgjoeYkQcmM+S7UchjgYG/jU5FbTGxO3IlAytS2Z4HvxFgK2tX8zwfMpgZB4UMhFP0KYxJ/QV/Y63FYwxw==}
+  '@happyvertical/signatures@0.124.5':
+    resolution: {integrity: sha512-WCU46hP6qwuFOCUeLTV5z5hliBubEY6esI78he+RGDuFQmH9BijUNLTfkUR1s1AOK44xURJPdZVGu7nikettQg==}
 
-  '@happyvertical/speech@0.124.3':
-    resolution: {integrity: sha512-ZNCcSaulRGPZ94t0G6icNMZ6XLkGclMqb6dsbCh66V/Arbcygf908UPvTc3MtLAFv5OeoOjuNFMWh6ea8PZ9mg==}
+  '@happyvertical/speech@0.124.5':
+    resolution: {integrity: sha512-JhUXrHSjkj5xqoMGageXgVPJQ8dMpJStej/S6nslmeciq+muIJIglm4S1dWd/RAM2fG7BABtYRo/tlydl/JJBg==}
     peerDependencies:
       '@huggingface/transformers': '>=4.0.0'
     peerDependenciesMeta:
@@ -6614,11 +6614,11 @@ packages:
       cloakbrowser:
         optional: true
 
-  '@happyvertical/spreadsheets@0.124.3':
-    resolution: {integrity: sha512-2BcxQJEItM7Q6BMTohy4/fuSyBcIl1ZRmixaNqMLKr7SvnHCxUvr+GtmLN9GOgc/Aa4JU0aEMO/Z/61AVsHTjQ==}
+  '@happyvertical/spreadsheets@0.124.5':
+    resolution: {integrity: sha512-4/KFg6zprvgM8Au3haUZLLlA/mZcOix9DSmiSliXzGhUU41twyJ8xQKGIOMzefZ0XxhxDEsxbJbcFHTT8YeVDw==}
 
-  '@happyvertical/sql@0.124.3':
-    resolution: {integrity: sha512-o1N7gdNHOT1Zvfu9yrrHO1PYzEWB0H3hLQv86C3OFMwh11DZ/mxnINpnYX9oOdzhVo4OfwQdl6eQCSgopphKMw==}
+  '@happyvertical/sql@0.124.5':
+    resolution: {integrity: sha512-FVxzSZP3WLvKyT6rrhPciCrBcfvX8Fa613yvnzaGcfoDpg8sCycA4nFkODbfJtIQ8yBd8xpmEsmQ73djQ+i6oQ==}
     hasBin: true
     peerDependencies:
       '@electric-sql/pglite': '>=0.5.0 <1'
@@ -6632,8 +6632,8 @@ packages:
       '@sqliteai/sqlite-vector':
         optional: true
 
-  '@happyvertical/utils@0.124.3':
-    resolution: {integrity: sha512-DSwRY9ve2SDPO99fUQTPZXxMesytenZe3UiwE3pgGww1HOrpX/dYmM0Z+IE5AFMyJL9ZPSrov+ZlhYWDOtN7rg==}
+  '@happyvertical/utils@0.124.5':
+    resolution: {integrity: sha512-nBNhlDYpO2lP5kVjaQc2POhhuQ8NSgKSGVYidCv8I31xuiFeMv9RefYhaAZnzOBVo0ZlAMmqGjKfkNed+wwqQw==}
     hasBin: true
 
   '@hexagon/base64@1.1.28':
@@ -13955,20 +13955,20 @@ snapshots:
 
   '@gutenye/ocr-models@1.4.2': {}
 
-  '@happyvertical/accounting@0.124.3(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)':
+  '@happyvertical/accounting@0.124.5(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)':
     dependencies:
-      '@happyvertical/utils': 0.124.3
+      '@happyvertical/utils': 0.124.5
       intuit-oauth: 4.2.5(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
     transitivePeerDependencies:
       - debug
       - supports-color
 
-  '@happyvertical/ai@0.124.3(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)':
+  '@happyvertical/ai@0.124.5(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)':
     dependencies:
       '@anthropic-ai/sdk': 0.90.0(zod@4.6.7)
       '@aws-sdk/client-bedrock-runtime': 3.1034.0
       '@google/genai': 1.50.1(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)
-      '@happyvertical/utils': 0.124.3
+      '@happyvertical/utils': 0.124.5
       openai: 6.34.0(ws@8.23.0)(zod@4.6.7)
     optionalDependencies:
       '@mlc-ai/web-llm': 0.2.85
@@ -13984,9 +13984,9 @@ snapshots:
     dependencies:
       gsap: 3.15.0
 
-  '@happyvertical/auth@0.124.3(typescript@6.0.3)':
+  '@happyvertical/auth@0.124.5(typescript@6.0.3)':
     dependencies:
-      '@happyvertical/utils': 0.124.3
+      '@happyvertical/utils': 0.124.5
       jose: 6.2.12
     optionalDependencies:
       '@aws-sdk/client-cognito-identity-provider': 3.1149.0
@@ -13994,23 +13994,23 @@ snapshots:
     transitivePeerDependencies:
       - typescript
 
-  '@happyvertical/cache@0.124.3(@opentelemetry/api@1.9.1)':
+  '@happyvertical/cache@0.124.5(@opentelemetry/api@1.9.1)':
     dependencies:
       '@aws-sdk/client-s3': 3.1034.0
       '@aws-sdk/credential-providers': 3.1034.0
-      '@happyvertical/utils': 0.124.3
+      '@happyvertical/utils': 0.124.5
       redis: 5.12.1(@opentelemetry/api@1.9.1)
     transitivePeerDependencies:
       - '@node-rs/xxhash'
       - '@opentelemetry/api'
 
-  '@happyvertical/documents@0.124.3(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@types/node@24.13.2)(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)':
+  '@happyvertical/documents@0.124.5(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(@opentelemetry/api@1.9.1)(@types/node@24.13.2)(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)':
     dependencies:
-      '@happyvertical/files': 0.124.3(supports-color@10.2.2)
+      '@happyvertical/files': 0.124.5(supports-color@10.2.2)
       '@happyvertical/ocr': 0.62.1(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(@types/node@24.13.2)(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
       '@happyvertical/pdf': 0.67.2(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(@types/node@24.13.2)(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
       '@happyvertical/spider': 1.1.13(@opentelemetry/api@1.9.1)(@types/node@24.13.2)(supports-color@10.2.2)
-      '@happyvertical/utils': 0.124.3
+      '@happyvertical/utils': 0.124.5
     optionalDependencies:
       '@kreuzberg/node': 4.10.2
     transitivePeerDependencies:
@@ -14032,10 +14032,10 @@ snapshots:
       - yauzl
       - zod
 
-  '@happyvertical/email@0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))(supports-color@10.2.2)':
+  '@happyvertical/email@0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))(supports-color@10.2.2)':
     dependencies:
-      '@happyvertical/logger': 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
-      '@happyvertical/utils': 0.124.3
+      '@happyvertical/logger': 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
+      '@happyvertical/utils': 0.124.5
       google-auth-library: 10.7.0(supports-color@10.2.2)
       googleapis: 170.1.0(supports-color@10.2.2)
       imapflow: 1.4.0
@@ -14046,10 +14046,10 @@ snapshots:
       - '@sentry/node'
       - supports-color
 
-  '@happyvertical/encryption@0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))(@types/node@24.13.2)(typescript@6.0.3)':
+  '@happyvertical/encryption@0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))(@types/node@24.13.2)(typescript@6.0.3)':
     dependencies:
-      '@happyvertical/logger': 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
-      '@happyvertical/utils': 0.124.3
+      '@happyvertical/logger': 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
+      '@happyvertical/utils': 0.124.5
       '@openpgp/web-stream-tools': 0.3.1(@types/node@24.13.2)(typescript@6.0.3)
       openpgp: 6.3.0
       tweetnacl: 1.0.3
@@ -14059,21 +14059,21 @@ snapshots:
       - '@types/node'
       - typescript
 
-  '@happyvertical/files@0.124.3(supports-color@10.2.2)':
+  '@happyvertical/files@0.124.5(supports-color@10.2.2)':
     dependencies:
       '@aws-sdk/client-s3': 3.1066.0
       '@googleapis/drive': 8.16.0(supports-color@10.2.2)
-      '@happyvertical/utils': 0.124.3
+      '@happyvertical/utils': 0.124.5
       google-auth-library: 9.15.1(supports-color@10.2.2)
     transitivePeerDependencies:
       - encoding
       - supports-color
 
-  '@happyvertical/geo@0.124.3(@opentelemetry/api@1.9.1)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)':
+  '@happyvertical/geo@0.124.5(@opentelemetry/api@1.9.1)(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)':
     dependencies:
       '@googlemaps/google-maps-services-js': 3.4.2(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
-      '@happyvertical/cache': 0.124.3(@opentelemetry/api@1.9.1)
-      '@happyvertical/utils': 0.124.3
+      '@happyvertical/cache': 0.124.5(@opentelemetry/api@1.9.1)
+      '@happyvertical/utils': 0.124.5
       '@photostructure/tz-lookup': 11.7.0
     transitivePeerDependencies:
       - '@node-rs/xxhash'
@@ -14081,13 +14081,13 @@ snapshots:
       - debug
       - supports-color
 
-  '@happyvertical/graphql@0.124.3': {}
+  '@happyvertical/graphql@0.124.5': {}
 
   '@happyvertical/icalendar@0.100.2':
     dependencies:
       ical.js: 2.2.1
 
-  '@happyvertical/images@0.124.3(sharp@0.35.5(@types/node@24.13.2))':
+  '@happyvertical/images@0.124.5(sharp@0.35.5(@types/node@24.13.2))':
     dependencies:
       '@mediapipe/tasks-vision': 1.1.0
       '@resvg/resvg-js': 2.6.2
@@ -14095,10 +14095,10 @@ snapshots:
     optionalDependencies:
       sharp: 0.35.5(@types/node@24.13.2)
 
-  '@happyvertical/jobs@0.124.3(@aws-sdk/client-sqs@3.1038.0)(@electric-sql/pglite@0.5.16)(@google-cloud/tasks@6.2.1(supports-color@10.2.2))(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)(bull@4.16.5(supports-color@10.2.2))(bullmq@5.76.4(supports-color@10.2.2))':
+  '@happyvertical/jobs@0.124.5(@aws-sdk/client-sqs@3.1038.0)(@electric-sql/pglite@0.5.16)(@google-cloud/tasks@6.2.1(supports-color@10.2.2))(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)(bull@4.16.5(supports-color@10.2.2))(bullmq@5.76.4(supports-color@10.2.2))':
     dependencies:
-      '@happyvertical/sql': 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
-      '@happyvertical/utils': 0.124.3
+      '@happyvertical/sql': 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+      '@happyvertical/utils': 0.124.5
     optionalDependencies:
       '@aws-sdk/client-sqs': 3.1038.0
       '@google-cloud/tasks': 6.2.1(supports-color@10.2.2)
@@ -14113,19 +14113,19 @@ snapshots:
       - pg-native
       - utf-8-validate
 
-  '@happyvertical/json@0.124.3': {}
+  '@happyvertical/json@0.124.5': {}
 
-  '@happyvertical/logger@0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))':
+  '@happyvertical/logger@0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))':
     dependencies:
-      '@happyvertical/utils': 0.124.3
+      '@happyvertical/utils': 0.124.5
     optionalDependencies:
       '@sentry/node': 10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2)
 
-  '@happyvertical/messages@0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)':
+  '@happyvertical/messages@0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)':
     dependencies:
-      '@happyvertical/email': 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))(supports-color@10.2.2)
-      '@happyvertical/logger': 0.124.3(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
-      '@happyvertical/utils': 0.124.3
+      '@happyvertical/email': 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))(supports-color@10.2.2)
+      '@happyvertical/logger': 0.124.5(@sentry/node@10.75.0(@opentelemetry/core@2.11.0(@opentelemetry/api@1.9.1))(supports-color@10.2.2))
+      '@happyvertical/utils': 0.124.5
       '@slack/web-api': 7.16.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2)
     transitivePeerDependencies:
       - '@sentry/node'
@@ -14136,8 +14136,8 @@ snapshots:
     dependencies:
       '@gutenye/ocr-common': 1.4.8
       '@gutenye/ocr-models': 1.4.2
-      '@happyvertical/ai': 0.124.3(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
-      '@happyvertical/utils': 0.124.3
+      '@happyvertical/ai': 0.124.5(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
+      '@happyvertical/utils': 0.124.5
       bmp-ts: 1.0.9
       onnxruntime-common: 1.30.0
       onnxruntime-node: 1.30.0
@@ -14154,7 +14154,7 @@ snapshots:
       - ws
       - zod
 
-  '@happyvertical/payments@0.124.3(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@scure/bip32@2.0.1)':
+  '@happyvertical/payments@0.124.5(@noble/curves@2.0.1)(@noble/hashes@2.0.1)(@scure/bip32@2.0.1)':
     optionalDependencies:
       '@noble/curves': 2.0.1
       '@noble/hashes': 2.0.1
@@ -14163,7 +14163,7 @@ snapshots:
   '@happyvertical/pdf@0.67.2(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(@types/node@24.13.2)(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)':
     dependencies:
       '@happyvertical/ocr': 0.62.1(@mlc-ai/web-llm@0.2.85)(@modelcontextprotocol/sdk@1.32.0(@cfworker/json-schema@4.1.1)(supports-color@10.2.2)(zod@4.6.7))(@types/node@24.13.2)(supports-color@10.2.2)(ws@8.23.0)(zod@4.6.7)
-      '@happyvertical/utils': 0.124.3
+      '@happyvertical/utils': 0.124.5
       '@napi-rs/canvas': 0.1.100
       marked: 18.0.7
       pdf-lib: 1.17.1
@@ -14185,25 +14185,25 @@ snapshots:
       - yauzl
       - zod
 
-  '@happyvertical/projects@0.124.3(typescript@6.0.3)':
+  '@happyvertical/projects@0.124.5(typescript@6.0.3)':
     dependencies:
-      '@happyvertical/graphql': 0.124.3
-      '@happyvertical/repos': 0.124.3(typescript@6.0.3)
+      '@happyvertical/graphql': 0.124.5
+      '@happyvertical/repos': 0.124.5(typescript@6.0.3)
     transitivePeerDependencies:
       - typescript
 
-  '@happyvertical/repos@0.124.3(typescript@6.0.3)':
+  '@happyvertical/repos@0.124.5(typescript@6.0.3)':
     dependencies:
-      '@happyvertical/graphql': 0.124.3
+      '@happyvertical/graphql': 0.124.5
       js-yaml: 4.3.2
       nostr-tools: 2.24.1(typescript@6.0.3)
     transitivePeerDependencies:
       - typescript
 
-  '@happyvertical/secrets@0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)':
+  '@happyvertical/secrets@0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)':
     dependencies:
-      '@happyvertical/sql': 0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
-      '@happyvertical/utils': 0.124.3
+      '@happyvertical/sql': 0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)
+      '@happyvertical/utils': 0.124.5
     transitivePeerDependencies:
       - '@electric-sql/pglite'
       - '@russellthehippo/honker-node'
@@ -14213,16 +14213,16 @@ snapshots:
       - pg-native
       - utf-8-validate
 
-  '@happyvertical/signatures@0.124.3': {}
+  '@happyvertical/signatures@0.124.5': {}
 
-  '@happyvertical/speech@0.124.3(@huggingface/transformers@4.3.0(@types/node@24.13.2))':
+  '@happyvertical/speech@0.124.5(@huggingface/transformers@4.3.0(@types/node@24.13.2))':
     optionalDependencies:
       '@huggingface/transformers': 4.3.0(@types/node@24.13.2)
 
   '@happyvertical/spider@1.1.13(@opentelemetry/api@1.9.1)(@types/node@24.13.2)(supports-color@10.2.2)':
     dependencies:
-      '@happyvertical/cache': 0.124.3(@opentelemetry/api@1.9.1)
-      '@happyvertical/utils': 0.124.3
+      '@happyvertical/cache': 0.124.5(@opentelemetry/api@1.9.1)
+      '@happyvertical/utils': 0.124.5
       cheerio: 1.2.0
       crawlee: 3.17.0(@types/node@24.13.2)(playwright@1.61.1)(supports-color@10.2.2)
       happy-dom: 21.0.4
@@ -14239,18 +14239,18 @@ snapshots:
       - supports-color
       - utf-8-validate
 
-  '@happyvertical/spreadsheets@0.124.3(supports-color@10.2.2)':
+  '@happyvertical/spreadsheets@0.124.5(supports-color@10.2.2)':
     dependencies:
-      '@happyvertical/files': 0.124.3(supports-color@10.2.2)
+      '@happyvertical/files': 0.124.5(supports-color@10.2.2)
       fflate: 0.8.2
     transitivePeerDependencies:
       - encoding
       - supports-color
 
-  '@happyvertical/sql@0.124.3(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)':
+  '@happyvertical/sql@0.124.5(@electric-sql/pglite@0.5.16)(@russellthehippo/honker-node@0.3.3)(@sqliteai/sqlite-vector@1.0.0)':
     dependencies:
       '@duckdb/node-api': 1.4.3-r.3
-      '@happyvertical/utils': 0.124.3
+      '@happyvertical/utils': 0.124.5
       '@libsql/client': 0.17.2
       pg: 8.21.0
       sqlite-vss: 0.1.2
@@ -14264,7 +14264,7 @@ snapshots:
       - pg-native
       - utf-8-validate
 
-  '@happyvertical/utils@0.124.3':
+  '@happyvertical/utils@0.124.5':
     dependencies:
       '@paralleldrive/cuid2': 3.3.0
       '@types/pluralize': 0.0.33
