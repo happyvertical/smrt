@@ -8,6 +8,7 @@ use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
+use std::time::{Duration, Instant};
 
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
@@ -535,6 +536,27 @@ impl ManagedChild for TauriChild {
 pub(crate) fn product_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
     app.get_webview_window(MAIN_WINDOW)
         .or_else(|| app.get_webview_window(CLOUD_WINDOW))
+}
+
+/// Reloads after a page process ends, unless the page itself keeps failing.
+#[cfg(target_os = "macos")]
+#[derive(Default)]
+struct PageReloads(Vec<Instant>);
+
+#[cfg(target_os = "macos")]
+impl PageReloads {
+    const LIMIT: usize = 3;
+    const WINDOW: Duration = Duration::from_secs(60);
+
+    fn allow(&mut self, now: Instant) -> bool {
+        self.0
+            .retain(|at| now.saturating_duration_since(*at) < Self::WINDOW);
+        if self.0.len() >= Self::LIMIT {
+            return false;
+        }
+        self.0.push(now);
+        true
+    }
 }
 
 pub(crate) fn show_product_window(app: &AppHandle) {
@@ -1133,11 +1155,17 @@ pub fn run() {
     }
     #[cfg(target_os = "macos")]
     {
+        let page_reloads = Mutex::new(PageReloads::default());
         builder = builder
             .on_menu_event(|app, event| TransactionPrint::on_menu_event(app, &event))
-            .on_web_content_process_terminate(|webview| {
+            .on_web_content_process_terminate(move |webview| {
                 if webview.label() == MAIN_WINDOW {
                     TransactionPrint::update(webview.app_handle(), PrintPreview::loading);
+                }
+                // macOS may end a page's process to reclaim memory. Nothing else
+                // loads the page again, which leaves an empty window.
+                if locked(&page_reloads).allow(Instant::now()) {
+                    let _ = webview.reload();
                 }
             });
     }
@@ -1208,6 +1236,18 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_page_that_keeps_failing_stops_reloading_for_a_minute() {
+        let start = Instant::now();
+        let mut reloads = PageReloads::default();
+        for second in 0..3 {
+            assert!(reloads.allow(start + Duration::from_secs(second)));
+        }
+        assert!(!reloads.allow(start + Duration::from_secs(3)));
+        assert!(reloads.allow(start + Duration::from_secs(60)));
+    }
 
     #[cfg(target_os = "macos")]
     #[test]
