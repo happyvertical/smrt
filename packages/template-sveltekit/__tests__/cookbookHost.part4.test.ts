@@ -498,6 +498,8 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
 
   it('edits models with a shared frozen catalog without changing the compiled snapshot', async () => {
     const runtime = host.runtime;
+    // The next host registers its job handler only once this one's runners stop.
+    await host.shutdown();
     host.dispose();
     const app = JSON.parse(
       JSON.stringify({ cookbook, catalog }),
