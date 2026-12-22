@@ -170,6 +170,35 @@ export interface ConnectAiManagedModelClient {
   ): Promise<ConnectAiManagedModelState>;
 }
 
+/**
+ * Connect AI's screens: the list of choices, then one per method. `built-in`
+ * is the computer's own AI, `local` a model run on this computer, `tools` the
+ * installed Claude Code or Codex.
+ */
+export type ConnectAiScreen =
+  | 'choices'
+  | 'built-in'
+  | 'chatgpt'
+  | 'local'
+  | 'api-key'
+  | 'tools';
+
+/**
+ * The AI built into this Mac. `unsupported` hides the choice; `turned-off`
+ * (Apple Intelligence is off) and `preparing` keep it with what to do next.
+ */
+export interface ConnectAiBuiltInModelState {
+  state: 'ready' | 'turned-off' | 'preparing' | 'unsupported';
+  /** It is the AI in use. */
+  selected: boolean;
+}
+
+export interface ConnectAiBuiltInModelClient {
+  state(signal?: AbortSignal): Promise<ConnectAiBuiltInModelState>;
+  /** The owner's explicit choice; resolves with the confirmed state. */
+  use(signal?: AbortSignal): Promise<ConnectAiBuiltInModelState>;
+}
+
 /** Browser transport; keys and credentials are handled by inference settings, never this API. */
 export interface ConnectAiClient {
   state(signal?: AbortSignal): Promise<ConnectAiState>;
@@ -209,4 +238,10 @@ export interface ConnectAiClient {
   useLocalServer?(id: string, signal?: AbortSignal): Promise<void>;
   /** Optional authenticated managed-model endpoint. */
   managedLocalModel?: ConnectAiManagedModelClient;
+  /**
+   * Optional: the AI built into this Mac. Without it the choice never shows.
+   * No shipped transport supplies it yet. A host that does must also report
+   * readiness from `state()` once it is selected (`managedModelActive`).
+   */
+  builtInModel?: ConnectAiBuiltInModelClient;
 }

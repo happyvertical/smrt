@@ -254,77 +254,61 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.command_palette.unavailable': 'No disponible',
   'ui.localized.command_palette_dialog.esc': 'Esc',
   'ui.connect_ai.api': 'Clave de API',
-  'ui.connect_ai.api_missing': 'Guarda una clave en la configuración de IA.',
   'ui.connect_ai.ollama_saved': 'Ollama está configurado en este equipo.',
-  'ui.connect_ai.use_ollama': 'Usar Ollama',
   'ui.connect_ai.api_saved': 'Hay una clave de API configurada.',
   'ui.connect_ai.cancel_sign_in': 'Cancelar inicio de sesión',
   'ui.connect_ai.cancel_unavailable':
     'Esta versión aún no permite cancelar el inicio de sesión. Cierra la página de acceso y deja que caduque el enlace, o termina de iniciar sesión.',
   'ui.connect_ai.chatgpt': 'ChatGPT',
-  'ui.connect_ai.chatgpt_description':
-    'Usa tu propio plan de ChatGPT. Una versión preliminar para aplicaciones locales de código abierto.',
-  'ui.connect_ai.chatgpt_recommended':
-    'Recomendado para usar tu plan de OpenAI: inicia sesión con ChatGPT.',
   'ui.connect_ai.chatgpt_signed_in': 'Sesión iniciada.',
   'ui.connect_ai.claude': 'Claude Code',
   'ui.connect_ai.cli_invocation':
-    'La IA local no admite las opciones de seguridad necesarias. Actualiza la CLI y vuelve a intentarlo.',
+    'Esta versión de la herramienta no admite las opciones de seguridad que necesita esta aplicación. Actualízala y comprueba de nuevo.',
   'ui.connect_ai.codex': 'Codex',
-  'ui.connect_ai.codex_description':
-    'Una alternativa si ya usas la CLI de Codex.',
-  'ui.connect_ai.compact_advanced':
-    'Avanzado: usar una clave de API u otro proveedor',
-  'ui.connect_ai.compact_api_available':
-    'También tienes una clave de API disponible.',
-  'ui.connect_ai.compact_api_saved':
-    'Una clave de API (guardada aquí o encontrada en la configuración de este equipo).',
+  'ui.connect_ai.compact_advanced': 'Toda la configuración de IA',
   'ui.connect_ai.compact_install_context':
     'para {tool} (se abre en una pestaña nueva)',
-  'ui.connect_ai.compact_legal_after':
-    '. Ambas opciones facturan a tu cuenta y esta aplicación nunca ve tu contraseña.',
+  'ui.connect_ai.compact_legal_after': ', con tu propia cuenta de OpenAI.',
   'ui.connect_ai.compact_legal_before':
-    'Claude Code ejecuta la aplicación que ya tienes instalada, con el acceso que exige su fabricante. Iniciar sesión con ChatGPT usa la página de acceso de OpenAI, una',
+    'Inicias sesión en la página de OpenAI, así que esta aplicación nunca ve tu contraseña. Este inicio de sesión es una',
   'ui.connect_ai.compact_loading':
     'Buscando la IA que puedes usar en este equipo…',
   'ui.connect_ai.compact_preview':
     'versión preliminar para aplicaciones de código abierto',
-  'ui.connect_ai.compact_sign_out': 'Cerrar sesión',
-  'ui.localized.connect_ai.could_not_check': 'No se pudo comprobar.',
   'ui.connect_ai.error':
     'No se pudo conectar la IA. Comprueba tu conexión y vuelve a intentarlo.',
   'ui.connect_ai.expiry': 'Este enlace de acceso caduca en diez minutos.',
   'ui.localized.connect_ai.finish_signing_in_with_chatgpt_in_your_browser_this_page_updates_when_you_are_done':
     'Termina de iniciar sesión con ChatGPT en tu navegador. Esta página se actualizará cuando termines.',
   'ui.connect_ai.in_use': 'En uso',
-  'ui.connect_ai.install': 'Cómo instalar {tool}',
   'ui.localized.connect_ai.invalid_sign_in_url':
     'URL de inicio de sesión no válida.',
   'ui.connect_ai.legal':
-    'Claude Code y Codex usan tu propia CLI instalada y el acceso de su proveedor, con cargo a tu cuenta. No se ofrece acceso con suscripción de Claude dentro de la aplicación; esta aplicación no recoge ni retransmite credenciales de CLI.',
-  'ui.connect_ai.loading': 'Comprobando la IA disponible en este equipo…',
+    'Inicias sesión como lo exige quien hace la herramienta, con tu propia cuenta. Esta aplicación nunca ve tu contraseña.',
   'ui.connect_ai.missing': 'No está instalado en este equipo.',
   'ui.connect_ai.model': 'Modelo',
   'ui.localized.connect_ai.model_saved': 'Modelo guardado.',
   'ui.connect_ai.new_tab': '(se abre en una pestaña nueva)',
   'ui.connect_ai.simple_chatgpt': 'Continuar con ChatGPT',
-  'ui.connect_ai.simple_account': 'Iniciar sesión',
-  'ui.connect_ai.simple_local': 'En este equipo',
   'ui.connect_ai.managed_title': 'Descargar un modelo local',
   'ui.connect_ai.managed_checking':
     'Comprobando la disponibilidad del modelo local…',
   'ui.connect_ai.managed_desktop_required':
-    'Las descargas gestionadas requieren la aplicación de escritorio.',
+    'Abre la aplicación de escritorio para descargar un modelo.',
   'ui.connect_ai.managed_qualification_required':
     'Aún no está disponible en este equipo.',
   'ui.connect_ai.managed_unavailable':
-    'No hay un modelo gestionado disponible en este dispositivo. Puedes elegir otra IA u omitir este paso.',
+    'Ahora mismo no se puede descargar un modelo en este equipo. Puedes elegir otra IA.',
   'ui.connect_ai.managed_planned':
     'Está previsto ofrecer {model} ({size}), pero aún no se puede descargar.',
+  'ui.connect_ai.managed_license': 'Licencia: {license}.',
+  'ui.connect_ai.managed_reason_disk':
+    'Necesita {disk} de espacio libre en disco; hay {free} libres.',
   'ui.connect_ai.managed_privacy':
     'La descarga obtiene los archivos del modelo. Al usar el modelo local, los datos de los libros y las instrucciones permanecen en este dispositivo.',
-  'ui.connect_ai.managed_license': 'Licencia: {license}.',
   'ui.connect_ai.managed_terms': 'Leer los términos de la licencia',
+  'ui.connect_ai.managed_runtime_terms':
+    'Leer los términos de la licencia del entorno de ejecución',
   'ui.connect_ai.managed_accept': 'Acepto la licencia del modelo',
   'ui.connect_ai.managed_download': 'Descargar modelo',
   'ui.connect_ai.managed_retry': 'Reintentar la descarga',
@@ -346,18 +330,15 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     'No se pudo comprobar el modelo local. Inténtalo de nuevo.',
   'ui.connect_ai.managed_action_failed':
     'No se pudo completar la acción. Comprueba el estado del modelo local y vuelve a intentarlo.',
-  'ui.connect_ai.group_key': 'Tu propia clave',
   'ui.connect_ai.chatgpt_card_note':
-    'Usa tu propio plan de ChatGPT. Tus solicitudes se envían a OpenAI.',
+    'Usa tu propio plan de ChatGPT. Lo que preguntes, y los datos de la aplicación necesarios para responder, salen de este equipo y van a OpenAI.',
   'ui.connect_ai.key_card_note':
-    'Usa una clave de un proveedor de IA que pagas tú. Tus solicitudes se envían a ese proveedor.',
+    'Usa una clave de una empresa de IA que pagas tú. Lo que preguntes, y los datos de la aplicación necesarios para responder, salen de este equipo y van a esa empresa.',
   'ui.connect_ai.local_server_note':
     'En ejecución en {address}. Se queda en este equipo.',
   'ui.connect_ai.managed_stays_local':
     'Se ejecuta en este equipo. Tus datos se quedan aquí.',
-  'ui.connect_ai.managed_open': 'Configurar el modelo local',
   'ui.connect_ai.managed_models': 'Modelos',
-  'ui.connect_ai.managed_pack_count': 'Elige entre {count} modelos.',
   'ui.connect_ai.managed_fits':
     'Se puede ejecutar en este equipo: necesita {memory} de memoria (tienes {total}) y {disk} de espacio en disco ({free} libres).',
   'ui.connect_ai.managed_reason_memory':
@@ -369,14 +350,9 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.connect_ai.managed_fit_verified': 'Probado en este tipo de equipo.',
   'ui.connect_ai.managed_runtime_license':
     'También descarga {runtime} ({size}) para ejecutarlo. Licencia: {license}.',
-  'ui.connect_ai.managed_runtime_terms':
-    'Leer los términos de la licencia del entorno de ejecución',
-  'ui.connect_ai.managed_accept_both':
-    'Acepto las licencias del modelo y del entorno de ejecución',
+  'ui.connect_ai.managed_accept_both': 'Acepto ambas licencias',
   'ui.connect_ai.managed_runtime_downloading':
-    'Descargando primero el entorno de ejecución del modelo local.',
-  'ui.connect_ai.managed_reason_disk':
-    'Necesita {disk} de espacio libre en disco; hay {free} libres.',
+    'Primero se descarga el software que ejecuta el modelo.',
   'ui.connect_ai.managed_reason_platform':
     'El hardware o el sistema de este equipo no es compatible.',
   'ui.connect_ai.managed_reason_unavailable':
@@ -386,7 +362,7 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.connect_ai.managed_reason_memory_unreadable':
     'No se pudo comprobar la memoria libre de este equipo. Vuelve a comprobarlo en un momento.',
   'ui.connect_ai.managed_reason_runtime':
-    'Falta el entorno de ejecución del modelo local o no se pudo verificar.',
+    'Falta el software que ejecuta el modelo o no se pudo verificar.',
   'ui.connect_ai.managed_none_fit':
     'Ningún modelo es adecuado para este equipo por ahora.',
   'ui.connect_ai.managed_none_usable':
@@ -406,23 +382,19 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.connect_ai.simple_use_key': 'Usar una clave de API',
   'ui.connect_ai.simple_using': 'Usando {server}.',
   'ui.connect_ai.simple_connected': 'Conectado',
-  'ui.connect_ai.simple_connected_to': 'Conectado a {tool}',
   'ui.connect_ai.simple_change': 'Cambiar',
-  'ui.connect_ai.not_ready': 'Aún no hay nada conectado.',
   'ui.connect_ai.open_sign_in': 'Abrir la página de acceso de ChatGPT',
   'ui.localized.connect_ai.open_the_chatgpt_sign_in_page_below_this_page_updates_when_you_are_done':
     'Abre la página de acceso de ChatGPT a continuación. Esta página se actualizará cuando termines.',
   'ui.localized.connect_ai.opening_chatgpt_in_your_browser':
     'Abriendo ChatGPT en tu navegador…',
   'ui.connect_ai.options': 'Tu IA',
-  'ui.connect_ai.preview':
-    'El acceso con ChatGPT usa la propia página de acceso de OpenAI. Se aplican las limitaciones de la versión preliminar.',
   'ui.connect_ai.ready': 'El asistente está listo.',
   'ui.connect_ai.ready_version': 'Listo en esta aplicación, versión {version}.',
   'ui.connect_ai.recommended_model': 'Modelo recomendado',
   'ui.connect_ai.retry': 'Comprobar de nuevo',
   'ui.connect_ai.runtime_unavailable':
-    'La IA local no puede iniciarse en esta aplicación. Comprueba su ejecutable y la instalación de Node y vuelve a intentarlo.',
+    'Esta herramienta no puede iniciarse en esta aplicación. Comprueba que ella y Node estén instalados y prueba de nuevo.',
   'ui.connect_ai.save_key': 'Guardar una clave de API',
   'ui.connect_ai.sign_in': 'Iniciar sesión con {tool}',
   'ui.connect_ai.sign_in_error':
@@ -434,10 +406,39 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.connect_ai.signed_out': 'Instalado, sin sesión iniciada.',
   'ui.localized.connect_ai.signed_out_of_chatgpt':
     'Se cerró la sesión de ChatGPT.',
-  'ui.localized.connect_ai.something_went_wrong': 'Algo salió mal.',
+  'ui.connect_ai.back': 'Atrás',
+  'ui.connect_ai.something_else': 'O usa otra opción:',
+  'ui.connect_ai.choice_builtin': 'Usar la IA integrada en este Mac',
+  'ui.connect_ai.choice_builtin_line':
+    'No hay que descargar nada. Lo que preguntes se queda en este Mac.',
+  'ui.connect_ai.choice_chatgpt_line': 'Usa el plan de ChatGPT que ya tienes.',
+  'ui.connect_ai.choice_local': 'Usar un modelo en este equipo',
+  'ui.connect_ai.choice_local_line':
+    'Descarga uno y lo que preguntes se queda en este equipo.',
+  'ui.connect_ai.choice_local_found':
+    'Se encontró {servers}. Lo que preguntes se queda en este equipo.',
+  'ui.connect_ai.choice_local_downloading': 'Se está descargando un modelo.',
+  'ui.connect_ai.choice_key': 'Tengo una clave de API',
+  'ui.connect_ai.choice_key_line':
+    'Usa una cuenta que pagas en una empresa de IA.',
+  'ui.connect_ai.choice_tools': 'Usar {tools} en su lugar',
+  'ui.connect_ai.builtin_name': 'La IA integrada en este Mac',
+  'ui.connect_ai.builtin_note':
+    'Viene con macOS, así que no hay que descargar nada. Lo que preguntes se queda en este Mac.',
+  'ui.connect_ai.builtin_use': 'Usar la IA de este Mac',
+  'ui.connect_ai.builtin_off':
+    'Activa Apple Intelligence en Ajustes del Sistema y comprueba de nuevo.',
+  'ui.connect_ai.builtin_preparing':
+    'Tu Mac todavía está preparando su IA. Comprueba de nuevo más tarde.',
+  'ui.connect_ai.local_name': 'Un modelo en este equipo',
+  'ui.connect_ai.key_name': 'Tu clave de API',
+  'ui.connect_ai.servers_title': 'Ya en marcha en este equipo',
+  'ui.connect_ai.tools_title': 'Usar una herramienta que ya tienes',
+  'ui.connect_ai.tools_note':
+    'Instalada en este equipo. Lo que preguntes, y los datos de la aplicación necesarios para responder, salen de este equipo y van a la empresa que hace la herramienta.',
   'ui.connect_ai.title': 'Conectar IA',
   'ui.connect_ai.tool_host_policy':
-    'Esta versión de Codex no puede iniciar el servidor de herramientas de la aplicación. Actualiza Codex y vuelve a comprobar.',
+    'Esta versión de Codex no funciona con esta aplicación. Actualiza Codex y comprueba de nuevo.',
   'ui.connect_ai.unknown': 'Instalado, pero no respondió.',
   'ui.connect_ai.unusable':
     'Instalado, pero no se puede usar en esta aplicación.',
@@ -449,7 +450,7 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.localized.connect_ai.using_your_api_key': 'Usando tu clave de API.',
   'ui.connect_ai.waiting': 'Esperando el inicio de sesión…',
   'ui.connect_ai.working_directory':
-    'La IA local necesita un directorio temporal con permisos de escritura. Comprueba los permisos de la aplicación y vuelve a intentarlo.',
+    'Esta herramienta necesita una carpeta temporal en la que pueda escribir. Revisa los permisos de la aplicación y comprueba de nuevo.',
   'ui.cookbook.assistant': 'Asistente',
   'ui.cookbook.menu_entries': 'Entradas del menú',
   'ui.cookbook.section_not_found': 'Sección no encontrada',

@@ -744,14 +744,41 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'API key',
     },
     {
-      key: 'ui.connect_ai.api_missing',
-      locale: 'en',
-      template: 'Save a key in AI settings.',
-    },
-    {
       key: 'ui.connect_ai.api_saved',
       locale: 'en',
       template: 'An API key is configured.',
+    },
+    {
+      key: 'ui.connect_ai.back',
+      locale: 'en',
+      template: 'Back',
+    },
+    {
+      key: 'ui.connect_ai.builtin_name',
+      locale: 'en',
+      template: "This Mac's built-in AI",
+    },
+    {
+      key: 'ui.connect_ai.builtin_note',
+      locale: 'en',
+      template:
+        'It comes with macOS, so there is nothing to download. What you ask stays on this Mac.',
+    },
+    {
+      key: 'ui.connect_ai.builtin_off',
+      locale: 'en',
+      template:
+        'Turn on Apple Intelligence in System Settings, then check again.',
+    },
+    {
+      key: 'ui.connect_ai.builtin_preparing',
+      locale: 'en',
+      template: 'Your Mac is still getting its AI ready. Check again later.',
+    },
+    {
+      key: 'ui.connect_ai.builtin_use',
+      locale: 'en',
+      template: "Use this Mac's AI",
     },
     {
       key: 'ui.connect_ai.cancel_sign_in',
@@ -772,18 +799,8 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ui.connect_ai.chatgpt_card_note',
       locale: 'en',
-      template: 'Uses your own ChatGPT plan. Your requests are sent to OpenAI.',
-    },
-    {
-      key: 'ui.connect_ai.chatgpt_description',
-      locale: 'en',
       template:
-        'Use your own ChatGPT plan. A preview for local open source apps.',
-    },
-    {
-      key: 'ui.connect_ai.chatgpt_recommended',
-      locale: 'en',
-      template: 'Recommended for using your OpenAI plan: sign in with ChatGPT.',
+        'Uses your own ChatGPT plan. What you ask, and the app data needed to answer, leaves this computer and goes to OpenAI.',
     },
     {
       key: 'ui.connect_ai.chatgpt_signed_in',
@@ -796,6 +813,56 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Checking {label}…',
     },
     {
+      key: 'ui.connect_ai.choice_builtin',
+      locale: 'en',
+      template: 'Use the AI built into this Mac',
+    },
+    {
+      key: 'ui.connect_ai.choice_builtin_line',
+      locale: 'en',
+      template: 'Nothing to download. What you ask stays on this Mac.',
+    },
+    {
+      key: 'ui.connect_ai.choice_chatgpt_line',
+      locale: 'en',
+      template: 'Use the ChatGPT plan you already have.',
+    },
+    {
+      key: 'ui.connect_ai.choice_key',
+      locale: 'en',
+      template: 'I have an API key',
+    },
+    {
+      key: 'ui.connect_ai.choice_key_line',
+      locale: 'en',
+      template: 'Use an account you pay for with an AI company.',
+    },
+    {
+      key: 'ui.connect_ai.choice_local',
+      locale: 'en',
+      template: 'Run a model on this computer',
+    },
+    {
+      key: 'ui.connect_ai.choice_local_downloading',
+      locale: 'en',
+      template: 'A model is downloading.',
+    },
+    {
+      key: 'ui.connect_ai.choice_local_found',
+      locale: 'en',
+      template: 'Found {servers}. What you ask stays on this computer.',
+    },
+    {
+      key: 'ui.connect_ai.choice_local_line',
+      locale: 'en',
+      template: 'Download one and keep what you ask on this computer.',
+    },
+    {
+      key: 'ui.connect_ai.choice_tools',
+      locale: 'en',
+      template: 'Use {tools} instead',
+    },
+    {
       key: 'ui.connect_ai.claude',
       locale: 'en',
       template: 'Claude Code',
@@ -804,7 +871,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.cli_invocation',
       locale: 'en',
       template:
-        'The local AI does not accept the required secure options. Update the CLI, then retry.',
+        'This version of the tool does not support the safety options this app needs. Update it, then check again.',
     },
     {
       key: 'ui.connect_ai.cli_unavailable',
@@ -818,25 +885,9 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Codex',
     },
     {
-      key: 'ui.connect_ai.codex_description',
-      locale: 'en',
-      template: 'An alternative if you already use the Codex CLI.',
-    },
-    {
       key: 'ui.connect_ai.compact_advanced',
       locale: 'en',
-      template: 'Advanced: use an API key or another provider',
-    },
-    {
-      key: 'ui.connect_ai.compact_api_available',
-      locale: 'en',
-      template: 'You also have an API key available.',
-    },
-    {
-      key: 'ui.connect_ai.compact_api_saved',
-      locale: 'en',
-      template:
-        "An API key (saved here, or found in this computer's settings).",
+      template: 'All AI settings',
     },
     {
       key: 'ui.connect_ai.compact_description',
@@ -861,14 +912,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ui.connect_ai.compact_legal_after',
       locale: 'en',
-      template:
-        '. Either bills your own account, and this app never sees your password.',
+      template: ', on your own OpenAI account.',
     },
     {
       key: 'ui.connect_ai.compact_legal_before',
       locale: 'en',
       template:
-        "Claude Code runs the app you already have installed, signed in the way its maker requires. Sign in with ChatGPT uses OpenAI's own sign-in page, a",
+        "You sign in on OpenAI's own page, so this app never sees your password. Signing in this way is a",
     },
     {
       key: 'ui.connect_ai.compact_loading',
@@ -879,11 +929,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.compact_preview',
       locale: 'en',
       template: 'preview for open source apps',
-    },
-    {
-      key: 'ui.connect_ai.compact_sign_out',
-      locale: 'en',
-      template: 'Sign out',
     },
     {
       key: 'ui.connect_ai.compact_signed_in_as',
@@ -917,36 +962,31 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'Finish signing in to {label} in your browser. This page updates when you are done.',
     },
     {
-      key: 'ui.connect_ai.group_key',
-      locale: 'en',
-      template: 'Your own key',
-    },
-    {
       key: 'ui.connect_ai.in_use',
       locale: 'en',
       template: 'In use',
     },
     {
-      key: 'ui.connect_ai.install',
-      locale: 'en',
-      template: 'How to install {tool}',
-    },
-    {
       key: 'ui.connect_ai.key_card_note',
       locale: 'en',
       template:
-        'Use a key from an AI provider you pay yourself. Your requests are sent to that provider.',
+        'Use a key from an AI company you pay yourself. What you ask, and the app data needed to answer, leaves this computer and goes to that company.',
+    },
+    {
+      key: 'ui.connect_ai.key_name',
+      locale: 'en',
+      template: 'Your API key',
     },
     {
       key: 'ui.connect_ai.legal',
       locale: 'en',
       template:
-        'Claude Code and Codex use your own installed CLI and its vendor sign-in, billed to your account. In-app Claude subscription login is not offered; this app does not collect or proxy CLI credentials.',
+        "You sign in the way the tool's maker requires, on your own account. This app never sees your password.",
     },
     {
-      key: 'ui.connect_ai.loading',
+      key: 'ui.connect_ai.local_name',
       locale: 'en',
-      template: 'Checking the AI available on this computer…',
+      template: 'A model on this computer',
     },
     {
       key: 'ui.connect_ai.local_server_note',
@@ -961,7 +1001,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ui.connect_ai.managed_accept_both',
       locale: 'en',
-      template: 'I accept the model and runtime licenses',
+      template: 'I accept both licenses',
     },
     {
       key: 'ui.connect_ai.managed_action_failed',
@@ -1008,7 +1048,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ui.connect_ai.managed_desktop_required',
       locale: 'en',
-      template: 'Managed downloads require the desktop app.',
+      template: 'Open the desktop app to download a model.',
     },
     {
       key: 'ui.connect_ai.managed_disk',
@@ -1083,20 +1123,10 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'No local model can run on this computer right now.',
     },
     {
-      key: 'ui.connect_ai.managed_open',
-      locale: 'en',
-      template: 'Set up local model',
-    },
-    {
       key: 'ui.connect_ai.managed_other_downloading',
       locale: 'en',
       template:
         'Another model is downloading. Wait for it to finish or cancel it first.',
-    },
-    {
-      key: 'ui.connect_ai.managed_pack_count',
-      locale: 'en',
-      template: 'Choose from {count} models.',
     },
     {
       key: 'ui.connect_ai.managed_planned',
@@ -1161,7 +1191,8 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ui.connect_ai.managed_reason_runtime',
       locale: 'en',
-      template: 'The local model runtime is missing or could not be verified.',
+      template:
+        'The software that runs the model is missing or could not be verified.',
     },
     {
       key: 'ui.connect_ai.managed_reason_unavailable',
@@ -1181,7 +1212,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ui.connect_ai.managed_runtime_downloading',
       locale: 'en',
-      template: 'Downloading the local model runtime first.',
+      template: 'Downloading the software that runs the model first.',
     },
     {
       key: 'ui.connect_ai.managed_runtime_license',
@@ -1213,7 +1244,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.managed_unavailable',
       locale: 'en',
       template:
-        'A managed model is unavailable on this device. You can choose another AI or skip this step.',
+        'No model can be downloaded on this computer right now. You can choose another AI.',
     },
     {
       key: 'ui.connect_ai.managed_use',
@@ -1251,11 +1282,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: '{label} is not installed.',
     },
     {
-      key: 'ui.connect_ai.not_ready',
-      locale: 'en',
-      template: 'Nothing connected yet.',
-    },
-    {
       key: 'ui.connect_ai.ollama_saved',
       locale: 'en',
       template: 'Ollama is configured on this computer.',
@@ -1269,12 +1295,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.options',
       locale: 'en',
       template: 'Your AI',
-    },
-    {
-      key: 'ui.connect_ai.preview',
-      locale: 'en',
-      template:
-        'Sign in with ChatGPT uses OpenAI’s own sign-in page. Preview limitations apply.',
     },
     {
       key: 'ui.connect_ai.ready',
@@ -1300,12 +1320,17 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.runtime_unavailable',
       locale: 'en',
       template:
-        'The local AI cannot start in this app. Check its executable and Node installation, then retry.',
+        'This tool cannot start in this app. Check that it and Node are installed, then check again.',
     },
     {
       key: 'ui.connect_ai.save_key',
       locale: 'en',
       template: 'Save an API key',
+    },
+    {
+      key: 'ui.connect_ai.servers_title',
+      locale: 'en',
+      template: 'Already running on this computer',
     },
     {
       key: 'ui.connect_ai.sign_in',
@@ -1333,11 +1358,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Installed, not signed in.',
     },
     {
-      key: 'ui.connect_ai.simple_account',
-      locale: 'en',
-      template: 'Sign in',
-    },
-    {
       key: 'ui.connect_ai.simple_change',
       locale: 'en',
       template: 'Change',
@@ -1353,16 +1373,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Connected',
     },
     {
-      key: 'ui.connect_ai.simple_connected_to',
-      locale: 'en',
-      template: 'Connected to {tool}',
-    },
-    {
-      key: 'ui.connect_ai.simple_local',
-      locale: 'en',
-      template: 'On this computer',
-    },
-    {
       key: 'ui.connect_ai.simple_use_key',
       locale: 'en',
       template: 'Use an API key',
@@ -1373,6 +1383,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Using {server}.',
     },
     {
+      key: 'ui.connect_ai.something_else',
+      locale: 'en',
+      template: 'Or use something else:',
+    },
+    {
       key: 'ui.connect_ai.title',
       locale: 'en',
       template: 'Connect AI',
@@ -1381,12 +1396,23 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.tool_host_policy',
       locale: 'en',
       template:
-        'This Codex version cannot start the app tool host. Update Codex, then check again.',
+        'This version of Codex does not work with this app. Update Codex, then check again.',
     },
     {
       key: 'ui.connect_ai.tool_sign_in_failed',
       locale: 'en',
       template: 'Signing in to {label} did not finish. Try again.',
+    },
+    {
+      key: 'ui.connect_ai.tools_note',
+      locale: 'en',
+      template:
+        'Installed on this computer. What you ask, and the app data needed to answer, leaves this computer and goes to the company that makes the tool.',
+    },
+    {
+      key: 'ui.connect_ai.tools_title',
+      locale: 'en',
+      template: 'Use a tool you already have',
     },
     {
       key: 'ui.connect_ai.unknown',
@@ -1409,11 +1435,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Use my API key',
     },
     {
-      key: 'ui.connect_ai.use_ollama',
-      locale: 'en',
-      template: 'Use Ollama',
-    },
-    {
       key: 'ui.connect_ai.waiting',
       locale: 'en',
       template: 'Waiting for sign-in…',
@@ -1422,7 +1443,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.working_directory',
       locale: 'en',
       template:
-        'The local AI needs a writable temporary directory. Check the app permissions, then retry.',
+        'This tool needs a temporary folder it can write to. Check the app permissions, then check again.',
     },
     {
       key: 'ui.cookbook.assistant',
@@ -2399,11 +2420,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Esc',
     },
     {
-      key: 'ui.localized.connect_ai.could_not_check',
-      locale: 'en',
-      template: 'Could not check.',
-    },
-    {
       key: 'ui.localized.connect_ai.finish_signing_in_with_chatgpt_in_your_browser_this_page_updates_when_you_are_done',
       locale: 'en',
       template:
@@ -2439,11 +2455,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.localized.connect_ai.signed_out_of_chatgpt',
       locale: 'en',
       template: 'Signed out of ChatGPT.',
-    },
-    {
-      key: 'ui.localized.connect_ai.something_went_wrong',
-      locale: 'en',
-      template: 'Something went wrong.',
     },
     {
       key: 'ui.localized.connect_ai.using_chatgpt',
@@ -6467,14 +6478,42 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Clave de API',
     },
     {
-      key: 'ui.connect_ai.api_missing',
-      locale: 'es',
-      template: 'Guarda una clave en la configuración de IA.',
-    },
-    {
       key: 'ui.connect_ai.api_saved',
       locale: 'es',
       template: 'Hay una clave de API configurada.',
+    },
+    {
+      key: 'ui.connect_ai.back',
+      locale: 'es',
+      template: 'Atrás',
+    },
+    {
+      key: 'ui.connect_ai.builtin_name',
+      locale: 'es',
+      template: 'La IA integrada en este Mac',
+    },
+    {
+      key: 'ui.connect_ai.builtin_note',
+      locale: 'es',
+      template:
+        'Viene con macOS, así que no hay que descargar nada. Lo que preguntes se queda en este Mac.',
+    },
+    {
+      key: 'ui.connect_ai.builtin_off',
+      locale: 'es',
+      template:
+        'Activa Apple Intelligence en Ajustes del Sistema y comprueba de nuevo.',
+    },
+    {
+      key: 'ui.connect_ai.builtin_preparing',
+      locale: 'es',
+      template:
+        'Tu Mac todavía está preparando su IA. Comprueba de nuevo más tarde.',
+    },
+    {
+      key: 'ui.connect_ai.builtin_use',
+      locale: 'es',
+      template: 'Usar la IA de este Mac',
     },
     {
       key: 'ui.connect_ai.cancel_sign_in',
@@ -6496,19 +6535,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.chatgpt_card_note',
       locale: 'es',
       template:
-        'Usa tu propio plan de ChatGPT. Tus solicitudes se envían a OpenAI.',
-    },
-    {
-      key: 'ui.connect_ai.chatgpt_description',
-      locale: 'es',
-      template:
-        'Usa tu propio plan de ChatGPT. Una versión preliminar para aplicaciones locales de código abierto.',
-    },
-    {
-      key: 'ui.connect_ai.chatgpt_recommended',
-      locale: 'es',
-      template:
-        'Recomendado para usar tu plan de OpenAI: inicia sesión con ChatGPT.',
+        'Usa tu propio plan de ChatGPT. Lo que preguntes, y los datos de la aplicación necesarios para responder, salen de este equipo y van a OpenAI.',
     },
     {
       key: 'ui.connect_ai.chatgpt_signed_in',
@@ -6521,6 +6548,58 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Comprobando {label}…',
     },
     {
+      key: 'ui.connect_ai.choice_builtin',
+      locale: 'es',
+      template: 'Usar la IA integrada en este Mac',
+    },
+    {
+      key: 'ui.connect_ai.choice_builtin_line',
+      locale: 'es',
+      template:
+        'No hay que descargar nada. Lo que preguntes se queda en este Mac.',
+    },
+    {
+      key: 'ui.connect_ai.choice_chatgpt_line',
+      locale: 'es',
+      template: 'Usa el plan de ChatGPT que ya tienes.',
+    },
+    {
+      key: 'ui.connect_ai.choice_key',
+      locale: 'es',
+      template: 'Tengo una clave de API',
+    },
+    {
+      key: 'ui.connect_ai.choice_key_line',
+      locale: 'es',
+      template: 'Usa una cuenta que pagas en una empresa de IA.',
+    },
+    {
+      key: 'ui.connect_ai.choice_local',
+      locale: 'es',
+      template: 'Usar un modelo en este equipo',
+    },
+    {
+      key: 'ui.connect_ai.choice_local_downloading',
+      locale: 'es',
+      template: 'Se está descargando un modelo.',
+    },
+    {
+      key: 'ui.connect_ai.choice_local_found',
+      locale: 'es',
+      template:
+        'Se encontró {servers}. Lo que preguntes se queda en este equipo.',
+    },
+    {
+      key: 'ui.connect_ai.choice_local_line',
+      locale: 'es',
+      template: 'Descarga uno y lo que preguntes se queda en este equipo.',
+    },
+    {
+      key: 'ui.connect_ai.choice_tools',
+      locale: 'es',
+      template: 'Usar {tools} en su lugar',
+    },
+    {
       key: 'ui.connect_ai.claude',
       locale: 'es',
       template: 'Claude Code',
@@ -6529,7 +6608,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.cli_invocation',
       locale: 'es',
       template:
-        'La IA local no admite las opciones de seguridad necesarias. Actualiza la CLI y vuelve a intentarlo.',
+        'Esta versión de la herramienta no admite las opciones de seguridad que necesita esta aplicación. Actualízala y comprueba de nuevo.',
     },
     {
       key: 'ui.connect_ai.cli_unavailable',
@@ -6543,25 +6622,9 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Codex',
     },
     {
-      key: 'ui.connect_ai.codex_description',
-      locale: 'es',
-      template: 'Una alternativa si ya usas la CLI de Codex.',
-    },
-    {
       key: 'ui.connect_ai.compact_advanced',
       locale: 'es',
-      template: 'Avanzado: usar una clave de API u otro proveedor',
-    },
-    {
-      key: 'ui.connect_ai.compact_api_available',
-      locale: 'es',
-      template: 'También tienes una clave de API disponible.',
-    },
-    {
-      key: 'ui.connect_ai.compact_api_saved',
-      locale: 'es',
-      template:
-        'Una clave de API (guardada aquí o encontrada en la configuración de este equipo).',
+      template: 'Toda la configuración de IA',
     },
     {
       key: 'ui.connect_ai.compact_description',
@@ -6587,14 +6650,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ui.connect_ai.compact_legal_after',
       locale: 'es',
-      template:
-        '. Ambas opciones facturan a tu cuenta y esta aplicación nunca ve tu contraseña.',
+      template: ', con tu propia cuenta de OpenAI.',
     },
     {
       key: 'ui.connect_ai.compact_legal_before',
       locale: 'es',
       template:
-        'Claude Code ejecuta la aplicación que ya tienes instalada, con el acceso que exige su fabricante. Iniciar sesión con ChatGPT usa la página de acceso de OpenAI, una',
+        'Inicias sesión en la página de OpenAI, así que esta aplicación nunca ve tu contraseña. Este inicio de sesión es una',
     },
     {
       key: 'ui.connect_ai.compact_loading',
@@ -6605,11 +6667,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.compact_preview',
       locale: 'es',
       template: 'versión preliminar para aplicaciones de código abierto',
-    },
-    {
-      key: 'ui.connect_ai.compact_sign_out',
-      locale: 'es',
-      template: 'Cerrar sesión',
     },
     {
       key: 'ui.connect_ai.compact_signed_in_as',
@@ -6644,36 +6701,31 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'Termina de iniciar sesión en {label} en tu navegador. Esta página se actualizará cuando termines.',
     },
     {
-      key: 'ui.connect_ai.group_key',
-      locale: 'es',
-      template: 'Tu propia clave',
-    },
-    {
       key: 'ui.connect_ai.in_use',
       locale: 'es',
       template: 'En uso',
     },
     {
-      key: 'ui.connect_ai.install',
-      locale: 'es',
-      template: 'Cómo instalar {tool}',
-    },
-    {
       key: 'ui.connect_ai.key_card_note',
       locale: 'es',
       template:
-        'Usa una clave de un proveedor de IA que pagas tú. Tus solicitudes se envían a ese proveedor.',
+        'Usa una clave de una empresa de IA que pagas tú. Lo que preguntes, y los datos de la aplicación necesarios para responder, salen de este equipo y van a esa empresa.',
+    },
+    {
+      key: 'ui.connect_ai.key_name',
+      locale: 'es',
+      template: 'Tu clave de API',
     },
     {
       key: 'ui.connect_ai.legal',
       locale: 'es',
       template:
-        'Claude Code y Codex usan tu propia CLI instalada y el acceso de su proveedor, con cargo a tu cuenta. No se ofrece acceso con suscripción de Claude dentro de la aplicación; esta aplicación no recoge ni retransmite credenciales de CLI.',
+        'Inicias sesión como lo exige quien hace la herramienta, con tu propia cuenta. Esta aplicación nunca ve tu contraseña.',
     },
     {
-      key: 'ui.connect_ai.loading',
+      key: 'ui.connect_ai.local_name',
       locale: 'es',
-      template: 'Comprobando la IA disponible en este equipo…',
+      template: 'Un modelo en este equipo',
     },
     {
       key: 'ui.connect_ai.local_server_note',
@@ -6688,7 +6740,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ui.connect_ai.managed_accept_both',
       locale: 'es',
-      template: 'Acepto las licencias del modelo y del entorno de ejecución',
+      template: 'Acepto ambas licencias',
     },
     {
       key: 'ui.connect_ai.managed_action_failed',
@@ -6735,8 +6787,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ui.connect_ai.managed_desktop_required',
       locale: 'es',
-      template:
-        'Las descargas gestionadas requieren la aplicación de escritorio.',
+      template: 'Abre la aplicación de escritorio para descargar un modelo.',
     },
     {
       key: 'ui.connect_ai.managed_disk',
@@ -6812,20 +6863,10 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'Ningún modelo local puede ejecutarse en este equipo por ahora.',
     },
     {
-      key: 'ui.connect_ai.managed_open',
-      locale: 'es',
-      template: 'Configurar el modelo local',
-    },
-    {
       key: 'ui.connect_ai.managed_other_downloading',
       locale: 'es',
       template:
         'Se está descargando otro modelo. Espera a que termine o cancélalo antes.',
-    },
-    {
-      key: 'ui.connect_ai.managed_pack_count',
-      locale: 'es',
-      template: 'Elige entre {count} modelos.',
     },
     {
       key: 'ui.connect_ai.managed_planned',
@@ -6891,7 +6932,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.managed_reason_runtime',
       locale: 'es',
       template:
-        'Falta el entorno de ejecución del modelo local o no se pudo verificar.',
+        'Falta el software que ejecuta el modelo o no se pudo verificar.',
     },
     {
       key: 'ui.connect_ai.managed_reason_unavailable',
@@ -6911,7 +6952,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'ui.connect_ai.managed_runtime_downloading',
       locale: 'es',
-      template: 'Descargando primero el entorno de ejecución del modelo local.',
+      template: 'Primero se descarga el software que ejecuta el modelo.',
     },
     {
       key: 'ui.connect_ai.managed_runtime_license',
@@ -6943,7 +6984,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.managed_unavailable',
       locale: 'es',
       template:
-        'No hay un modelo gestionado disponible en este dispositivo. Puedes elegir otra IA u omitir este paso.',
+        'Ahora mismo no se puede descargar un modelo en este equipo. Puedes elegir otra IA.',
     },
     {
       key: 'ui.connect_ai.managed_use',
@@ -6981,11 +7022,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: '{label} no está instalado.',
     },
     {
-      key: 'ui.connect_ai.not_ready',
-      locale: 'es',
-      template: 'Aún no hay nada conectado.',
-    },
-    {
       key: 'ui.connect_ai.ollama_saved',
       locale: 'es',
       template: 'Ollama está configurado en este equipo.',
@@ -6999,12 +7035,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.options',
       locale: 'es',
       template: 'Tu IA',
-    },
-    {
-      key: 'ui.connect_ai.preview',
-      locale: 'es',
-      template:
-        'El acceso con ChatGPT usa la propia página de acceso de OpenAI. Se aplican las limitaciones de la versión preliminar.',
     },
     {
       key: 'ui.connect_ai.ready',
@@ -7030,12 +7060,17 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.runtime_unavailable',
       locale: 'es',
       template:
-        'La IA local no puede iniciarse en esta aplicación. Comprueba su ejecutable y la instalación de Node y vuelve a intentarlo.',
+        'Esta herramienta no puede iniciarse en esta aplicación. Comprueba que ella y Node estén instalados y prueba de nuevo.',
     },
     {
       key: 'ui.connect_ai.save_key',
       locale: 'es',
       template: 'Guardar una clave de API',
+    },
+    {
+      key: 'ui.connect_ai.servers_title',
+      locale: 'es',
+      template: 'Ya en marcha en este equipo',
     },
     {
       key: 'ui.connect_ai.sign_in',
@@ -7063,11 +7098,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Instalado, sin sesión iniciada.',
     },
     {
-      key: 'ui.connect_ai.simple_account',
-      locale: 'es',
-      template: 'Iniciar sesión',
-    },
-    {
       key: 'ui.connect_ai.simple_change',
       locale: 'es',
       template: 'Cambiar',
@@ -7083,16 +7113,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Conectado',
     },
     {
-      key: 'ui.connect_ai.simple_connected_to',
-      locale: 'es',
-      template: 'Conectado a {tool}',
-    },
-    {
-      key: 'ui.connect_ai.simple_local',
-      locale: 'es',
-      template: 'En este equipo',
-    },
-    {
       key: 'ui.connect_ai.simple_use_key',
       locale: 'es',
       template: 'Usar una clave de API',
@@ -7103,6 +7123,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Usando {server}.',
     },
     {
+      key: 'ui.connect_ai.something_else',
+      locale: 'es',
+      template: 'O usa otra opción:',
+    },
+    {
       key: 'ui.connect_ai.title',
       locale: 'es',
       template: 'Conectar IA',
@@ -7111,13 +7136,24 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.tool_host_policy',
       locale: 'es',
       template:
-        'Esta versión de Codex no puede iniciar el servidor de herramientas de la aplicación. Actualiza Codex y vuelve a comprobar.',
+        'Esta versión de Codex no funciona con esta aplicación. Actualiza Codex y comprueba de nuevo.',
     },
     {
       key: 'ui.connect_ai.tool_sign_in_failed',
       locale: 'es',
       template:
         'No se completó el inicio de sesión en {label}. Vuelve a intentarlo.',
+    },
+    {
+      key: 'ui.connect_ai.tools_note',
+      locale: 'es',
+      template:
+        'Instalada en este equipo. Lo que preguntes, y los datos de la aplicación necesarios para responder, salen de este equipo y van a la empresa que hace la herramienta.',
+    },
+    {
+      key: 'ui.connect_ai.tools_title',
+      locale: 'es',
+      template: 'Usar una herramienta que ya tienes',
     },
     {
       key: 'ui.connect_ai.unknown',
@@ -7140,11 +7176,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Usar mi clave de API',
     },
     {
-      key: 'ui.connect_ai.use_ollama',
-      locale: 'es',
-      template: 'Usar Ollama',
-    },
-    {
       key: 'ui.connect_ai.waiting',
       locale: 'es',
       template: 'Esperando el inicio de sesión…',
@@ -7153,7 +7184,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.working_directory',
       locale: 'es',
       template:
-        'La IA local necesita un directorio temporal con permisos de escritura. Comprueba los permisos de la aplicación y vuelve a intentarlo.',
+        'Esta herramienta necesita una carpeta temporal en la que pueda escribir. Revisa los permisos de la aplicación y comprueba de nuevo.',
     },
     {
       key: 'ui.cookbook.assistant',
@@ -8137,11 +8168,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Esc',
     },
     {
-      key: 'ui.localized.connect_ai.could_not_check',
-      locale: 'es',
-      template: 'No se pudo comprobar.',
-    },
-    {
       key: 'ui.localized.connect_ai.finish_signing_in_with_chatgpt_in_your_browser_this_page_updates_when_you_are_done',
       locale: 'es',
       template:
@@ -8178,11 +8204,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.localized.connect_ai.signed_out_of_chatgpt',
       locale: 'es',
       template: 'Se cerró la sesión de ChatGPT.',
-    },
-    {
-      key: 'ui.localized.connect_ai.something_went_wrong',
-      locale: 'es',
-      template: 'Algo salió mal.',
     },
     {
       key: 'ui.localized.connect_ai.using_chatgpt',

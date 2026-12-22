@@ -2,6 +2,8 @@ import type {
   ConnectAiClient,
   ConnectAiLocalServer,
   ConnectAiManagedModelState,
+  ConnectAiManagedPack,
+  ConnectAiScreen,
   ConnectAiState,
 } from './types.js';
 
@@ -135,6 +137,65 @@ export function engineReady(info: OnboardingInfo): boolean {
   if (info.engine === 'chatgpt') return info.chatgpt?.signedIn === true;
   const tool = info.tools.find((t) => t.tool === info.engine);
   return !!tool?.installed && tool.signedIn === true && tool.ready === true;
+}
+
+const SCREEN_PARAM = 'ai';
+const SCREENS: readonly ConnectAiScreen[] = [
+  'built-in',
+  'chatgpt',
+  'local',
+  'api-key',
+  'tools',
+];
+/** The Connect AI screen a page address names (`?ai=chatgpt`), else the choices. */
+export function connectAiScreenFromUrl(
+  url: Pick<URL, 'href'>,
+): ConnectAiScreen {
+  const value = new URL(url.href).searchParams.get(SCREEN_PARAM);
+  return SCREENS.find((screen) => screen === value) ?? 'choices';
+}
+/** The same address with that screen open; other parameters are kept. */
+export function connectAiScreenUrl(
+  url: Pick<URL, 'href'>,
+  screen: ConnectAiScreen,
+): string {
+  const next = new URL(url.href);
+  if (screen === 'choices') next.searchParams.delete(SCREEN_PARAM);
+  else next.searchParams.set(SCREEN_PARAM, screen);
+  return `${next.pathname}${next.search}${next.hash}`;
+}
+
+/** Nothing the owner does here would make this pack run on this computer. */
+function neverRuns(pack: ConnectAiManagedPack): boolean {
+  return (
+    pack.blockedReason === 'unsupported-platform' ||
+    pack.blockedReason === 'qualification-required' ||
+    (pack.blockedReason === 'insufficient-memory' &&
+      pack.availability.readiness.state === 'incompatible')
+  );
+}
+/**
+ * Whether a downloadable model could run on this computer. A passing shortage
+ * (memory in use, a full disk) still counts, and so does a state that could
+ * not be read: the screen says what is wrong.
+ */
+export function managedModelCanWork(
+  state: ConnectAiManagedModelState | undefined,
+): boolean {
+  if (!state) return true;
+  if (
+    state.blockedReason === 'desktop-required' ||
+    state.blockedReason === 'qualification-required'
+  )
+    return false;
+  if (state.availabilities?.length)
+    return state.availabilities.some(
+      (pack) => pack.selected || !neverRuns(pack),
+    );
+  return (
+    !!state.availability &&
+    state.availability.readiness.state !== 'incompatible'
+  );
 }
 
 /**

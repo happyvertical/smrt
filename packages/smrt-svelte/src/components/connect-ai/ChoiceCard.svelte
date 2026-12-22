@@ -31,7 +31,7 @@ interface Props {
   description?: Snippet;
   /** The one or two controls for this choice. */
   actions?: Snippet;
-  /** Detail shown in place once the choice is opened. */
+  /** Detail shown under the face. */
   panel?: Snippet;
 }
 

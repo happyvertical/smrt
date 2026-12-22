@@ -1,16 +1,19 @@
 <!--
-  The onboarding "Connect your AI" step as the app shell's welcome page lays it
-  out (heading, step card, footer), over a fake client. `?managed=` picks the
-  local-model state: `closed` (qualification-required), `multi` (several
-  models, one too large) or `none` (no managed route). `?variant=settings`
-  renders the Settings panel (full list) instead; `?servers=one` detects only
-  Ollama. `?scheme=dark`,
-  `?theme=` and `?plain` (no app-shell stylesheet) mirror the shell fixtures.
+  Connect AI as the app shell's welcome page (heading, step card, footer) or,
+  with `?variant=settings`, as a Settings section, over a fake client.
+  `?ai=` opens a screen, kept in the address as the hosts do. `?managed=` picks
+  the local-model state: `multi` (the shipped two models), `installing`,
+  `closed` (needs the desktop app) or `none`. `?mac` supplies the built-in
+  AI, `?connected` a ChatGPT sign-in in use, `?waiting` one under way, and
+  `?servers=none` detects no model server. `?scheme=dark` and `?theme=` mirror
+  the shell fixtures.
 -->
 <script lang="ts">
+import { InferenceDefaultView } from '@happyvertical/smrt-inference/svelte';
 import { Stepper } from '@happyvertical/smrt-ui';
 import { ThemeProvider } from '@happyvertical/smrt-ui/themes';
 import ConnectAi from '../src/components/connect-ai/ConnectAi.svelte';
+import { connectAiNavigation } from '../src/components/connect-ai/navigation.svelte.js';
 import type {
   ConnectAiClient,
   ConnectAiManagedModelState,
@@ -22,14 +25,19 @@ import '../../app-shell/src/lib/ui/ui.css';
 const query = new URLSearchParams(window.location.search);
 const theme = query.get('theme') ?? 'smrt';
 const scheme = query.get('scheme') === 'dark' ? 'dark' : 'light';
-const mode = query.get('managed') ?? 'closed';
+const mode = query.get('managed') ?? 'multi';
+const connected = query.has('connected');
+const waiting = query.has('waiting');
 const settings = query.get('variant') === 'settings';
-const lone = query.get('servers') === 'one';
 const info: ConnectAiState = {
-  engine: null,
-  configured: false,
+  engine: connected ? 'chatgpt' : null,
+  configured: connected,
   apiReady: false,
-  chatgpt: { signedIn: false, signingIn: false },
+  chatgpt: {
+    signedIn: connected,
+    signingIn: waiting,
+    ...(connected ? { account: { label: 'owner@example.test' } } : {}),
+  },
   tools: [
     {
       tool: 'claude-code',
@@ -43,45 +51,83 @@ const info: ConnectAiState = {
   ],
 };
 const GB = 1024 ** 3;
+const runtime = {
+  label: 'llama.cpp b13016',
+  license: { id: 'MIT', notice: 'https://example.test/LICENSE' },
+  expectedBytes: 17_088_263,
+};
 const pack = (
   id: string,
   label: string,
   bytes: number,
-  extra: Record<string, unknown> = {},
-  state = 'license-required',
+  verdict: 'comfortable' | 'tight',
+  memory: number,
+  state: 'license-required' | 'installing' = 'license-required',
 ) => ({
   availability: {
     target: { id, label, kind: 'managed' as const },
     model: {
       revision: 'r1',
-      license: { id: 'Apache-2.0', notice: 'https://example.test/license' },
+      license: { id: 'Apache-2.0', notice: 'https://example.test/README.md' },
       expectedBytes: bytes,
     },
-    readiness: { state: state as 'license-required' },
+    runtime,
+    readiness: {
+      state,
+      ...(state === 'installing'
+        ? {
+            progress: {
+              bytesWritten: bytes / 3,
+              expectedBytes: bytes + runtime.expectedBytes,
+              phase: 'downloading' as const,
+            },
+          }
+        : {}),
+    },
   },
   selected: false,
   offer: `${id}-offer`,
-  memory: { requiredBytes: 8 * GB, totalBytes: 16 * GB },
-  disk: { requiredBytes: bytes, freeBytes: 200e9 },
-  ...extra,
+  memory: { requiredBytes: memory, totalBytes: 64 * GB },
+  disk: {
+    requiredBytes: bytes + runtime.expectedBytes + 256 * 1024 ** 2,
+    freeBytes: 512e9,
+  },
+  fit: {
+    verdict,
+    estimatedBytes: memory - 3 * GB,
+    requiredBytes: memory,
+    availableFloorBytes: 2 * GB,
+    contextTokens: 8192,
+    totalMemoryBytes: 64 * GB,
+    availableMemoryBytes: 40 * GB,
+    freeDiskBytes: 512e9,
+    requiredDiskBytes: bytes,
+  },
 });
 const managedState = (): ConnectAiManagedModelState | undefined => {
   if (mode === 'none') return undefined;
   if (mode === 'closed')
     return {
-      availability: pack('gemma-small', 'Gemma 4B', 3.4e9).availability,
-      blockedReason: 'qualification-required',
-      planned: { label: 'Gemma 4B', expectedBytes: 3.4e9 },
+      availability: null,
+      blockedReason: 'desktop-required',
       selected: false,
     };
   const packs = [
-    pack('small', 'Qwen 2B', 1.5e9),
-    pack('medium', 'Gemma 4B', 3.4e9),
-    pack('large', 'Llama 70B', 40e9, {
-      blockedReason: 'insufficient-memory',
-      memory: { requiredBytes: 48 * GB, totalBytes: 16 * GB },
-      offer: undefined,
-    }),
+    pack(
+      'small',
+      'Qwen3.5-4B (Q4_K_M)',
+      3_413_361_504,
+      'comfortable',
+      8_120_963_674,
+      mode === 'installing' ? 'installing' : 'license-required',
+    ),
+    pack(
+      'large',
+      'Qwen4-35B-A3B (UD-Q4_K_M)',
+      35_184_587_040,
+      'tight',
+      47_053_308_928,
+    ),
   ];
   return {
     availability: packs[0].availability,
@@ -95,27 +141,22 @@ const client: ConnectAiClient = {
   state: async () => info,
   connect: async () => {},
   choose: async () => {},
-  startChatGPT: async () => ({}),
+  startChatGPT: async () => ({
+    authorizationUrl: 'https://auth.openai.com/fixture',
+  }),
   signOutChatGPT: async () => {},
   localServers: async () => ({
-    servers: [
-      {
-        id: 'ollama',
-        label: 'Ollama',
-        address: 'localhost:11434',
-        available: true,
-      },
-      ...(lone
+    servers:
+      query.get('servers') === 'none'
         ? []
         : [
             {
-              id: 'lemonade',
-              label: 'Lemonade',
-              address: 'localhost:13305',
+              id: 'ollama',
+              label: 'Ollama',
+              address: 'localhost:11434',
               available: true,
             },
-          ]),
-    ],
+          ],
     active: null,
   }),
   useLocalServer: async () => {},
@@ -127,14 +168,37 @@ const client: ConnectAiClient = {
         },
       }
     : {}),
+  ...(query.has('mac')
+    ? {
+        builtInModel: {
+          state: async () => ({ state: 'ready' as const, selected: false }),
+          use: async () => ({ state: 'ready' as const, selected: true }),
+        },
+      }
+    : {}),
 };
+// What SvelteKit's `page.url` and `goto` do for the real hosts.
+let url = $state.raw(new URL(window.location.href));
+const ai = connectAiNavigation(
+  () => url,
+  (href, { replace }) => {
+    window.history[replace ? 'replaceState' : 'pushState'](null, '', href);
+    url = new URL(window.location.href);
+  },
+);
 </script>
+
+<svelte:window onpopstate={() => (url = new URL(window.location.href))} />
+
+{#snippet keyForm()}
+  <InferenceDefaultView compact defaults={{}} providers={[]} hostedModeAvailable={false} onSaveDefaults={async () => {}} onSaveKey={async () => {}} />
+{/snippet}
 
 <ThemeProvider preset={theme as 'smrt'} colorScheme={scheme} persist={false}>
   {#if settings}
     <main class="smrt-app-shell__page welcome">
       <h1>Settings</h1>
-      <ConnectAi {client} apiKeyHref="/settings/inference" variant="settings" />
+      <ConnectAi {client} apiKeyHref="/settings/inference" variant="settings" apiKeyForm={keyForm} bind:screen={ai.screen} />
     </main>
   {:else}
   <main class="smrt-app-shell__page welcome">
@@ -146,12 +210,12 @@ const client: ConnectAiClient = {
       ]} onselect={() => {}} />
       <h1>Connect your AI</h1>
     </header>
-    <section class="smrt-app-shell__card" aria-labelledby="connect-intro">
-      <p id="connect-intro">Pick one to get started.</p>
-      <ConnectAi {client} apiKeyHref="/settings/inference" variant="onboarding" presentation="compact" additionalProvidersLabel="Other tools" />
+    <section class="smrt-app-shell__card" aria-label="Connect your AI">
+      {#if ai.screen === 'choices'}<p>Pick one to get started.</p>{/if}
+      <ConnectAi {client} apiKeyHref="/settings/inference" variant="onboarding" presentation="compact" apiKeyForm={keyForm} bind:screen={ai.screen} />
     </section>
     <div class="footer">
-      <button type="button" class="smrt-app-shell__btn back">← Back</button>
+      {#if ai.screen === 'choices'}<button type="button" class="smrt-app-shell__btn back">← Back</button>{/if}
       <button type="button" class="smrt-app-shell__btn">Skip for now</button>
     </div>
   </main>

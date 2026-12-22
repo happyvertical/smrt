@@ -1,9 +1,9 @@
 <!--
-  ManagedLocalModel: the "Download a local model" choice card. Always visible
-  (never behind a disclosure); its state is read on mount. Opening the card
-  shows the model chooser in place: hardware suitability per model, the
-  licence, download, progress, resume, cancel and an explicit Use action.
-  Opening or downloading never switches the engine: only Use does.
+  ManagedLocalModel: the "Download a local model" card on Connect AI's "On this
+  computer" screen. Its state is read on mount and the model chooser is always
+  open: hardware suitability per model, the licence, download, progress,
+  resume, cancel and an explicit Use action. Opening the screen or downloading
+  never switches the AI in use: only Use does.
 -->
 <script lang="ts">
 import { Checkbox, Radio, RadioGroup } from '@happyvertical/smrt-ui/forms';
@@ -34,7 +34,6 @@ let {
 const id = $props.id();
 const i18n = useI18n();
 const { t } = i18n;
-let expanded = $state(false);
 let busy = $state(false);
 let view = $state<ConnectAiManagedModelState>();
 let error = $state<'read' | 'action' | 'busy'>();
@@ -42,7 +41,6 @@ let error = $state<'read' | 'action' | 'busy'>();
 let accepted = $state<Record<string, string>>({});
 let chosen = $state<string>();
 let heading = $state<HTMLElement>();
-let autoOpened = false;
 let refreshing: Promise<void> | undefined;
 const active = new AbortController();
 
@@ -70,11 +68,6 @@ const targetOf = (pack: ConnectAiManagedPack) => pack.availability.target.id;
 const downloading = $derived(
   packs.some((pack) => stateOf(pack) === 'installing'),
 );
-const facePack = $derived(
-  packs.find((pack) => pack.selected) ??
-    packs.find((pack) => !pack.blockedReason) ??
-    packs[0],
-);
 const viewedId = $derived(
   packs.find((pack) => targetOf(pack) === chosen) && chosen !== undefined
     ? chosen
@@ -94,8 +87,8 @@ const qualificationOnly = $derived(
   packs.length > 0 &&
     packs.every((pack) => pack.blockedReason === 'qualification-required'),
 );
-// Why the whole card cannot be opened. Hardware limits stay openable so the
-// per-model reasons can be read.
+// Why there is nothing to choose from. Hardware limits still show the models,
+// so the per-model reasons can be read.
 const closedReason = $derived.by(() => {
   if (!view) return undefined;
   if (view.blockedReason === 'desktop-required')
@@ -251,13 +244,6 @@ async function update(next: ConnectAiManagedModelState, moveFocus = false) {
   const hadFocus = heading?.closest('li')?.contains(document.activeElement);
   view = next;
   const after = packsOf(next).find((pack) => targetOf(pack) === viewedId);
-  if (
-    !autoOpened &&
-    packsOf(next).some((pack) => stateOf(pack) === 'installing')
-  ) {
-    autoOpened = true;
-    expanded = true;
-  }
   if (moveFocus || (hadFocus && after && stateOf(after) !== before)) {
     await tick();
     heading?.focus();
@@ -342,11 +328,6 @@ async function change(
   }
 }
 
-function toggle() {
-  if (closedReason) return;
-  expanded = !expanded;
-}
-
 onMount(() => {
   void refresh();
   const timer = setInterval(
@@ -362,23 +343,17 @@ onMount(() => {
 });
 </script>
 
-<ChoiceCard {headingLevel} title={t(M['ui.connect_ai.managed_title'])} titleId="{id}-title" {connected} unavailable={!!closedReason} wide panel={expanded && !closedReason && view ? panel : undefined}>
+<ChoiceCard {headingLevel} title={t(M['ui.connect_ai.managed_title'])} titleId="{id}-title" {connected} unavailable={!!closedReason} wide panel={!closedReason && view ? panel : undefined}>
   {#snippet description()}
     {#if !view && !error}
       <p role="status">{t(M['ui.connect_ai.managed_checking'])}</p>
     {:else if closedReason}
-      <p id="{id}-reason">{t(M[closedReason])}</p>
+      <p>{t(M[closedReason])}</p>
       {#if view?.planned}
         <p>{t(M['ui.connect_ai.managed_planned'], { model: view.planned.label, size: size(view.planned.expectedBytes) })}</p>
       {/if}
-    {:else if facePack}
-      <p><strong>{facePack.availability.target.label}</strong> · {size(totalBytes(facePack))}</p>
-      {#if packs.length > 1}<p>{t(M['ui.connect_ai.managed_pack_count'], { count: packs.length })}</p>{/if}
-      {#if noneReason}
-        <p id="{id}-reason">{t(M[noneReason])}</p>
-      {:else}
-        <p>{t(M['ui.connect_ai.managed_stays_local'])}</p>
-      {/if}
+    {:else if noneReason}
+      <p>{t(M[noneReason])}</p>
     {/if}
     {#if error === 'read' && !view}
       <p role="alert">{t(M['ui.connect_ai.managed_read_failed'])}</p>
@@ -387,22 +362,13 @@ onMount(() => {
   {#snippet actions()}
     {#if error === 'read' && !view}
       <Button variant="secondary" disabled={busy} onclick={refresh}>{t(M['ui.connect_ai.retry'])}</Button>
-    {:else if view}
-      <Button
-        variant="secondary"
-        aria-expanded={closedReason ? undefined : expanded}
-        aria-controls={closedReason ? undefined : `${id}-panel`}
-        aria-disabled={closedReason ? 'true' : undefined}
-        aria-describedby={closedReason ? `${id}-reason` : undefined}
-        onclick={toggle}
-      >{t(M['ui.connect_ai.managed_open'])}</Button>
     {/if}
   {/snippet}
 </ChoiceCard>
 
 {#snippet panel()}
     {#if view}
-      <div id="{id}-panel" class="smrt-managed-model__body">
+      <div class="smrt-managed-model__body">
         {#if error}
           <p role="alert">{t(M[error === 'read' ? 'ui.connect_ai.managed_read_failed' : error === 'busy' ? 'ui.connect_ai.managed_busy' : 'ui.connect_ai.managed_action_failed'])}</p>
           {#if error === 'read'}
@@ -419,8 +385,6 @@ onMount(() => {
               </div>
             {/each}
           </RadioGroup>
-        {:else if viewed}
-          <p class="smrt-managed-model__fact">{suitability(viewed) ?? ''}</p>
         {/if}
         {#if viewed}
           {@const readiness = stateOf(viewed)}
@@ -433,6 +397,10 @@ onMount(() => {
           {@const elsewhere = packs.some((pack) => targetOf(pack) !== target && stateOf(pack) === 'installing')}
           <div class="smrt-managed-model__selected" data-target={target}>
             <svelte:element this={`h${headingLevel + 1}`} class="smrt-managed-model__heading" bind:this={heading} tabindex="-1">{viewed.availability.target.label}</svelte:element>
+            {#if packs.length === 1}
+              <p>{size(totalBytes(viewed))}</p>
+              {#if !viewed.blockedReason && suitability(viewed)}<p>{suitability(viewed)}</p>{/if}
+            {/if}
             {#if viewed.blockedReason && readiness !== 'installing' && readiness !== 'ready'}
               <p role="status">{suitability(viewed)}</p>
               {#if readiness === 'insufficient-disk' || memoryBusy(viewed) || viewed.blockedReason === 'memory-unreadable'}

@@ -2178,12 +2178,12 @@ export const stockCatalogProvenance = [
     publicSha256:
       'f4d4b7da0305b940391b01e450ce48e296cdc0d091b1d2b571be289a575334a7',
     payloadSha256:
-      'be61832919bc5b48c6176d95f72f9a55610e98ee06a85c1726ef7b1e0072ab90',
+      '4ccd937016fda4ef2ee6f0a7d92acd18b1276051c919b0c881c1ca6db1908cdc',
     sourceFiles: {
       'packages/smrt-svelte/src/i18n/catalog.es.ts':
-        'b27339550ffb0548b2628772a2b14d425d3c1228d8f231175a5e72f387f0afd4',
+        '76e97fca933c5f66af6691b701d9e0e99338dd37959e72b89ff41d14d5a54f6a',
       'packages/smrt-svelte/src/i18n/catalog.generated.ts':
-        'fc1eaad8ac4bbe7c96fc12e65f11eaaaaa2a1d5e35225c1a385324cd6dd4d24b',
+        '3fedfff08879f708610c79a4aa95f82095dd409f34ca80414324c6ec34f88a74',
       'packages/smrt-svelte/src/i18n/catalog.ts':
         '3a33cafd4e2175725082f2c660f4216ffe703974d2ae8efbd003c1587dfa4b9e',
       'packages/smrt-svelte/src/i18n/server.ts':
@@ -2197,13 +2197,13 @@ export const stockCatalogProvenance = [
       'packages/smrt-svelte/src/i18n/strings.browser-ai.ts':
         '2d4d5cc45140f109375501cc10120db6e730fe4941f25acddd8a58d7718b94c5',
       'packages/smrt-svelte/src/i18n/strings.connect-ai.ts':
-        '042056b322c33213e4308f644cf5fbc606bf5e8230f305c78d29146976e20b47',
+        '6231c1425d378bcc3d251858ca8c5ab890bcb3a308233fe7b82525d60822ba83',
       'packages/smrt-svelte/src/i18n/strings.forms.ts':
         '16cf336acd7e306e5e102dfed35415715633407015e868b7fc45ac69d96e9e0d',
       'packages/smrt-svelte/src/i18n/strings.import-export.ts':
         '675f16b244a7a5800486ee366ed7324ea64a2a823d5374a015b9e830c06793d7',
       'packages/smrt-svelte/src/i18n/strings.localization.ts':
-        'c00b82f67bed0ba5558d4fdb338dfb4069771947448dcf7629863532aa22c002',
+        'efed010a7e54b89ddeee79234dddceb33b27007dd6974655fa33121f2cd65c28',
       'packages/smrt-svelte/src/i18n/strings.notifications.ts':
         '1f3614fc93fa5683f7d4bb4c398ea6847a69565c2ee3d28e7f5f839baf72c57f',
       'packages/smrt-svelte/src/i18n/strings.onboarding.ts':

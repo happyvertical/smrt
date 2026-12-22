@@ -3,12 +3,18 @@ export {
   apiRow,
   chatgptAction,
   chatgptDescription,
+  connectAiScreenFromUrl,
+  connectAiScreenUrl,
   createConnectAiClient,
   engineReady,
+  managedModelCanWork,
   toolAction,
   visibleTools,
 } from './client.js';
+export { connectAiNavigation } from './navigation.svelte.js';
 export type {
+  ConnectAiBuiltInModelClient,
+  ConnectAiBuiltInModelState,
   ConnectAiClient,
   ConnectAiLocalServer,
   ConnectAiManagedAvailability,
@@ -17,5 +23,6 @@ export type {
   ConnectAiManagedModelState,
   ConnectAiManagedPack,
   ConnectAiManagedPackBlockedReason,
+  ConnectAiScreen,
   ConnectAiState,
 } from './types.js';

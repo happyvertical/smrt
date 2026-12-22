@@ -2,22 +2,23 @@ import { defineMessages } from '@happyvertical/smrt-ui/i18n';
 
 export const M = defineMessages({
   'ui.connect_ai.simple_chatgpt': 'Continue with ChatGPT',
-  'ui.connect_ai.simple_account': 'Sign in',
-  'ui.connect_ai.simple_local': 'On this computer',
   'ui.connect_ai.managed_title': 'Download a local model',
   'ui.connect_ai.managed_checking': 'Checking local model availability…',
   'ui.connect_ai.managed_desktop_required':
-    'Managed downloads require the desktop app.',
+    'Open the desktop app to download a model.',
   'ui.connect_ai.managed_qualification_required':
     'Not available on this computer yet.',
   'ui.connect_ai.managed_unavailable':
-    'A managed model is unavailable on this device. You can choose another AI or skip this step.',
+    'No model can be downloaded on this computer right now. You can choose another AI.',
   'ui.connect_ai.managed_planned':
     '{model} ({size}) is planned and is not available to download yet.',
+  'ui.connect_ai.managed_license': 'License: {license}.',
+  'ui.connect_ai.managed_reason_disk':
+    'Needs {disk} of free disk space; {free} is free.',
   'ui.connect_ai.managed_privacy':
     'The download retrieves model files. Workbook contents and prompts stay on this device when you use the local model.',
-  'ui.connect_ai.managed_license': 'License: {license}.',
   'ui.connect_ai.managed_terms': 'Read license terms',
+  'ui.connect_ai.managed_runtime_terms': 'Read runtime license terms',
   'ui.connect_ai.managed_accept': 'I accept the model license',
   'ui.connect_ai.managed_download': 'Download model',
   'ui.connect_ai.managed_retry': 'Retry download',
@@ -39,18 +40,15 @@ export const M = defineMessages({
     'Could not check the local model. Try again.',
   'ui.connect_ai.managed_action_failed':
     'Could not complete the local model action. Check its current status and try again.',
-  'ui.connect_ai.group_key': 'Your own key',
   'ui.connect_ai.chatgpt_card_note':
-    'Uses your own ChatGPT plan. Your requests are sent to OpenAI.',
+    'Uses your own ChatGPT plan. What you ask, and the app data needed to answer, leaves this computer and goes to OpenAI.',
   'ui.connect_ai.key_card_note':
-    'Use a key from an AI provider you pay yourself. Your requests are sent to that provider.',
+    'Use a key from an AI company you pay yourself. What you ask, and the app data needed to answer, leaves this computer and goes to that company.',
   'ui.connect_ai.local_server_note':
     'Running at {address}. Stays on this computer.',
   'ui.connect_ai.managed_stays_local':
     'Runs on this computer. Your data stays here.',
-  'ui.connect_ai.managed_open': 'Set up local model',
   'ui.connect_ai.managed_models': 'Models',
-  'ui.connect_ai.managed_pack_count': 'Choose from {count} models.',
   'ui.connect_ai.managed_fits':
     'Runs on this computer: needs {memory} of memory (you have {total}) and {disk} of disk space ({free} free).',
   'ui.connect_ai.managed_reason_memory':
@@ -62,13 +60,9 @@ export const M = defineMessages({
   'ui.connect_ai.managed_fit_verified': 'Tested on this kind of computer.',
   'ui.connect_ai.managed_runtime_license':
     'Also downloads {runtime} ({size}) to run it. License: {license}.',
-  'ui.connect_ai.managed_runtime_terms': 'Read runtime license terms',
-  'ui.connect_ai.managed_accept_both':
-    'I accept the model and runtime licenses',
+  'ui.connect_ai.managed_accept_both': 'I accept both licenses',
   'ui.connect_ai.managed_runtime_downloading':
-    'Downloading the local model runtime first.',
-  'ui.connect_ai.managed_reason_disk':
-    'Needs {disk} of free disk space; {free} is free.',
+    'Downloading the software that runs the model first.',
   'ui.connect_ai.managed_reason_platform':
     "This computer's hardware or system is not supported.",
   'ui.connect_ai.managed_reason_unavailable':
@@ -78,7 +72,7 @@ export const M = defineMessages({
   'ui.connect_ai.managed_reason_memory_unreadable':
     "Could not check this computer's free memory. Check again in a moment.",
   'ui.connect_ai.managed_reason_runtime':
-    'The local model runtime is missing or could not be verified.',
+    'The software that runs the model is missing or could not be verified.',
   'ui.connect_ai.managed_none_fit': 'No model fits this computer right now.',
   'ui.connect_ai.managed_none_usable':
     'No local model can run on this computer right now.',
@@ -96,7 +90,6 @@ export const M = defineMessages({
   'ui.connect_ai.simple_use_key': 'Use an API key',
   'ui.connect_ai.simple_using': 'Using {server}.',
   'ui.connect_ai.simple_connected': 'Connected',
-  'ui.connect_ai.simple_connected_to': 'Connected to {tool}',
   'ui.connect_ai.simple_change': 'Change',
   'ui.connect_ai.compact_use': 'Use {tool}',
   'ui.connect_ai.compact_signed_in_as': 'Signed in as {account}.',
@@ -105,40 +98,62 @@ export const M = defineMessages({
     'Use your own ChatGPT plan. A preview for open source apps.',
   'ui.connect_ai.compact_install': 'How to install',
   'ui.connect_ai.tool_host_policy':
-    'This Codex version cannot start the app tool host. Update Codex, then check again.',
+    'This version of Codex does not work with this app. Update Codex, then check again.',
   'ui.connect_ai.unusable': 'Installed, but not usable in this app.',
   'ui.connect_ai.cli_unavailable':
     '{tool} is unavailable in this app. Choose another AI to continue.',
   'ui.connect_ai.working_directory':
-    'The local AI needs a writable temporary directory. Check the app permissions, then retry.',
+    'This tool needs a temporary folder it can write to. Check the app permissions, then check again.',
   'ui.connect_ai.runtime_unavailable':
-    'The local AI cannot start in this app. Check its executable and Node installation, then retry.',
+    'This tool cannot start in this app. Check that it and Node are installed, then check again.',
   'ui.connect_ai.cli_invocation':
-    'The local AI does not accept the required secure options. Update the CLI, then retry.',
+    'This version of the tool does not support the safety options this app needs. Update it, then check again.',
+  'ui.connect_ai.back': 'Back',
+  'ui.connect_ai.something_else': 'Or use something else:',
+  'ui.connect_ai.choice_builtin': 'Use the AI built into this Mac',
+  'ui.connect_ai.choice_builtin_line':
+    'Nothing to download. What you ask stays on this Mac.',
+  'ui.connect_ai.choice_chatgpt_line': 'Use the ChatGPT plan you already have.',
+  'ui.connect_ai.choice_local': 'Run a model on this computer',
+  'ui.connect_ai.choice_local_line':
+    'Download one and keep what you ask on this computer.',
+  'ui.connect_ai.choice_local_found':
+    'Found {servers}. What you ask stays on this computer.',
+  'ui.connect_ai.choice_local_downloading': 'A model is downloading.',
+  'ui.connect_ai.choice_key': 'I have an API key',
+  'ui.connect_ai.choice_key_line':
+    'Use an account you pay for with an AI company.',
+  'ui.connect_ai.choice_tools': 'Use {tools} instead',
+  'ui.connect_ai.builtin_name': "This Mac's built-in AI",
+  'ui.connect_ai.builtin_note':
+    'It comes with macOS, so there is nothing to download. What you ask stays on this Mac.',
+  'ui.connect_ai.builtin_use': "Use this Mac's AI",
+  'ui.connect_ai.builtin_off':
+    'Turn on Apple Intelligence in System Settings, then check again.',
+  'ui.connect_ai.builtin_preparing':
+    'Your Mac is still getting its AI ready. Check again later.',
+  'ui.connect_ai.local_name': 'A model on this computer',
+  'ui.connect_ai.key_name': 'Your API key',
+  'ui.connect_ai.servers_title': 'Already running on this computer',
+  'ui.connect_ai.tools_title': 'Use a tool you already have',
+  'ui.connect_ai.tools_note':
+    'Installed on this computer. What you ask, and the app data needed to answer, leaves this computer and goes to the company that makes the tool.',
   'ui.connect_ai.title': 'Connect AI',
   'ui.connect_ai.compact_loading':
     'Looking for the AI you can use on this computer…',
   'ui.connect_ai.model': 'Model',
-  'ui.connect_ai.compact_sign_out': 'Sign out',
-  'ui.connect_ai.compact_api_saved':
-    "An API key (saved here, or found in this computer's settings).",
-  'ui.connect_ai.compact_api_available': 'You also have an API key available.',
   'ui.connect_ai.compact_legal_before':
-    "Claude Code runs the app you already have installed, signed in the way its maker requires. Sign in with ChatGPT uses OpenAI's own sign-in page, a",
+    "You sign in on OpenAI's own page, so this app never sees your password. Signing in this way is a",
   'ui.connect_ai.compact_preview': 'preview for open source apps',
-  'ui.connect_ai.compact_legal_after':
-    '. Either bills your own account, and this app never sees your password.',
-  'ui.connect_ai.compact_advanced':
-    'Advanced: use an API key or another provider',
+  'ui.connect_ai.compact_legal_after': ', on your own OpenAI account.',
+  'ui.connect_ai.compact_advanced': 'All AI settings',
   'ui.connect_ai.compact_install_context': 'for {tool} (opens in a new tab)',
-  'ui.connect_ai.loading': 'Checking the AI available on this computer…',
   'ui.connect_ai.options': 'Your AI',
   'ui.connect_ai.missing': 'Not installed on this computer.',
   'ui.connect_ai.signed_out': 'Installed, not signed in.',
   'ui.connect_ai.signed_in': 'Ready in this app.',
   'ui.connect_ai.ready_version': 'Ready in this app, version {version}.',
   'ui.connect_ai.unknown': 'Installed, but it did not answer.',
-  'ui.connect_ai.install': 'How to install {tool}',
   'ui.connect_ai.use': 'Use my {tool}',
   'ui.connect_ai.sign_in': 'Sign in with {tool}',
   'ui.connect_ai.waiting': 'Waiting for sign-in…',
@@ -146,21 +161,13 @@ export const M = defineMessages({
   'ui.connect_ai.retry': 'Check again',
   'ui.connect_ai.api': 'API key',
   'ui.connect_ai.ollama_saved': 'Ollama is configured on this computer.',
-  'ui.connect_ai.use_ollama': 'Use Ollama',
   'ui.connect_ai.api_saved': 'An API key is configured.',
-  'ui.connect_ai.api_missing': 'Save a key in AI settings.',
   'ui.connect_ai.save_key': 'Save an API key',
   'ui.connect_ai.use_key': 'Use my API key',
   'ui.connect_ai.recommended_model': 'Recommended model',
   'ui.connect_ai.chatgpt': 'ChatGPT',
   'ui.connect_ai.claude': 'Claude Code',
   'ui.connect_ai.codex': 'Codex',
-  'ui.connect_ai.chatgpt_recommended':
-    'Recommended for using your OpenAI plan: sign in with ChatGPT.',
-  'ui.connect_ai.codex_description':
-    'An alternative if you already use the Codex CLI.',
-  'ui.connect_ai.chatgpt_description':
-    'Use your own ChatGPT plan. A preview for local open source apps.',
   'ui.connect_ai.chatgpt_signed_in': 'Signed in.',
   'ui.connect_ai.sign_out': 'Sign out of ChatGPT',
   'ui.connect_ai.expiry': 'This sign-in link expires in ten minutes.',
@@ -173,9 +180,6 @@ export const M = defineMessages({
     'Could not connect AI. Check your connection and try again.',
   'ui.connect_ai.sign_in_error': 'Sign-in did not finish. Try again.',
   'ui.connect_ai.ready': 'The assistant is ready.',
-  'ui.connect_ai.not_ready': 'Nothing connected yet.',
   'ui.connect_ai.legal':
-    'Claude Code and Codex use your own installed CLI and its vendor sign-in, billed to your account. In-app Claude subscription login is not offered; this app does not collect or proxy CLI credentials.',
-  'ui.connect_ai.preview':
-    'Sign in with ChatGPT uses OpenAI’s own sign-in page. Preview limitations apply.',
+    "You sign in the way the tool's maker requires, on your own account. This app never sees your password.",
 });
