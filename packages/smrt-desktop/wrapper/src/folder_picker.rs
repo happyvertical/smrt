@@ -25,16 +25,19 @@ const CLICK_SCRIPT: &str = r#"
   if (window.top !== window) return;
   const capability = '__SMRT_FOLDER_CAPABILITY__';
   // A page may listen for `navigate`, whose event names the destination. This
-  // listener is first; the originals are kept because a page can replace them.
+  // listener is first and hides every navigation to the scheme. The originals
+  // are kept because a page can replace them.
   const { apply } = Reflect;
+  const { startsWith } = String.prototype;
+  const { encodeURIComponent, URL } = window;
   const stop = Event.prototype.stopImmediatePropagation;
   const getter = (type, name) => Object.getOwnPropertyDescriptor(type.prototype, name).get;
-  let target = '';
   if (window.navigation) {
     const destination = getter(NavigateEvent, 'destination');
     const url = getter(NavigationDestination, 'url');
     window.navigation.addEventListener('navigate', (event) => {
-      if (apply(url, apply(destination, event, []), []) === target) apply(stop, event, []);
+      const target = apply(url, apply(destination, event, []), []);
+      if (apply(startsWith, target, ['smrt-desktop-action:'])) apply(stop, event, []);
     }, true);
   }
   window.addEventListener('click', (event) => {
@@ -44,8 +47,7 @@ const CLICK_SCRIPT: &str = r#"
     event.preventDefault();
     event.stopImmediatePropagation();
     const ticket = new URL(anchor.href).searchParams.get('ticket') ?? '';
-    target = 'smrt-desktop-action://pick-folder/?cap=' + capability + '&ticket=' + encodeURIComponent(ticket);
-    window.location.href = target;
+    window.location.href = 'smrt-desktop-action://pick-folder/?cap=' + capability + '&ticket=' + encodeURIComponent(ticket);
   }, true);
 })();
 "#;

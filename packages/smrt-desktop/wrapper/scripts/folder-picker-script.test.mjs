@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
-import { runInNewContext } from 'node:vm';
+import { createContext, runInContext } from 'node:vm';
 
 const source = readFileSync(
   new URL('../src/folder_picker.rs', import.meta.url),
@@ -40,6 +40,8 @@ function page() {
   const visited = [];
   let click;
   const window = {
+    URL,
+    encodeURIComponent,
     navigation: new EventTarget(),
     addEventListener: (_type, listener) => {
       click = listener;
@@ -52,16 +54,17 @@ function page() {
     },
   };
   window.top = window;
-  runInNewContext(script, {
+  const context = createContext({
     window,
     Element,
     Event,
     NavigateEvent,
     NavigationDestination,
-    URL,
   });
+  runInContext(script, context);
   return {
     window,
+    context,
     visited,
     NavigateEvent,
     click: (isTrusted) =>
@@ -88,6 +91,23 @@ test('a page listener never sees the navigation that carries the capability', ()
   assert.deepEqual(seen, []);
   window.navigation.dispatchEvent(new NavigateEvent('http://127.0.0.1/next'));
   assert.deepEqual(seen, ['http://127.0.0.1/next', 'http://127.0.0.1/next']);
+});
+
+test('a page cannot get around that by replacing built-ins', () => {
+  const { window, context, click } = page();
+  const seen = [];
+  window.navigation.addEventListener('navigate', (event) =>
+    seen.push(event.destination.url),
+  );
+  window.encodeURIComponent = (text) => `${text}\t`;
+  runInContext(
+    `encodeURIComponent = (text) => text + '\\t';
+     String.prototype.startsWith = () => false;
+     Reflect.apply = () => undefined;`,
+    context,
+  );
+  click(true);
+  assert.deepEqual(seen, []);
 });
 
 test('a scripted click does not navigate', () => {
