@@ -70,7 +70,7 @@ overrides:
   # critical RCE advisory with no 6.x backport. onnx-proto only consumes the
   # `protobufjs/minimal` runtime entry, which 7.x still ships unchanged, so the
   # whole tree is unified on the patched 7.x line.
-  'protobufjs@<7.6.5': 7.6.5
+  'protobufjs@<7.6.6': 7.6.6 # GHSA-vr58-973w-rrxh, GHSA-85hq-9rm8-3w8q
   'picomatch@>=2.0.0 <2.3.2': 2.3.2
   'picomatch@>=4.0.0 <4.0.5': 4.0.5
   'esbuild@>=0.17.0 <0.28.1': 0.28.1
