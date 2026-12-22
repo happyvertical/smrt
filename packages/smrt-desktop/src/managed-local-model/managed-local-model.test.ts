@@ -162,11 +162,9 @@ async function fixture(
     }),
   };
   const authorize = vi.fn(async () => binding as typeof binding | null);
-  let time = 1000;
   const routes = mountManagedLocalModelRoutes({
     authorize,
     control: () => control,
-    now: () => time,
   });
   const readState = async () => {
     const response = await routes.GET(event());
@@ -193,9 +191,6 @@ async function fixture(
     started,
     readState,
     action,
-    expire: () => {
-      time += 6 * 60_000;
-    },
   };
 }
 
@@ -319,17 +314,9 @@ it('withholds the download offer while memory is short, never an installed model
   expect(await control.selected(pack.target.id, pack.revision)).not.toBeNull();
 });
 
-it('rejects edited, expired, cross-owner and revoked disclosures before writing acceptance or transferring', async () => {
-  const {
-    routes,
-    readState,
-    authorize,
-    binding,
-    bank,
-    action,
-    expire,
-    download,
-  } = await fixture();
+it('rejects edited, cross-owner and revoked disclosures before writing acceptance or transferring', async () => {
+  const { routes, readState, authorize, binding, bank, action, download } =
+    await fixture();
   const initial = await readState();
   const request = action('download', initial.offer);
   expect(initial.availability?.readiness.state).toBe('license-required');
@@ -360,12 +347,37 @@ it('rejects edited, expired, cross-owner and revoked disclosures before writing 
   expect((await routes.POST(event(request))).status).toBe(403);
   authorize.mockResolvedValueOnce(binding).mockResolvedValueOnce(null);
   expect((await routes.POST(event(request))).status).toBe(403);
-  expire();
-  expect((await routes.POST(event(request))).status).toBe(409);
   expect((await bank.status(pack.target.id)).readiness.state).toBe(
     'license-required',
   );
   expect(download).not.toHaveBeenCalled();
+});
+
+it('keeps an offer good however long its screen stays open', async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  try {
+    const { routes, readState, action, bank, binding } = await fixture();
+    const shown = await readState();
+    vi.setSystemTime(Date.now() + 3 * 24 * 60 * 60_000);
+    expect(
+      (await routes.POST(event(action('download', shown.offer)))).status,
+    ).toBe(200);
+    await vi.waitFor(async () =>
+      expect((await bank.status(pack.target.id)).readiness.state).toBe('ready'),
+    );
+    const ready = await readState();
+    vi.setSystemTime(Date.now() + 3 * 24 * 60 * 60_000);
+    expect((await routes.POST(event(action('use', ready.offer)))).status).toBe(
+      200,
+    );
+    expect(binding.select).toHaveBeenCalledOnce();
+    // Still one use each.
+    expect((await routes.POST(event(action('use', ready.offer)))).status).toBe(
+      409,
+    );
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 it('installs only after explicit acceptance, reports progress, cancels and retries before a separate activation', async () => {

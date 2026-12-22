@@ -27,6 +27,7 @@ import {
   type ModelPackDisclosure,
   type ModelPackManifest,
 } from '../model-bank/index.js';
+import { keepAwake, untilComplete } from './unattended.js';
 
 export interface ManagedLocalModelPlan {
   label: string;
@@ -119,6 +120,8 @@ export function managedLocalModelControl(options: {
   /** Every curated pack with its own runtime. The first is the default. */
   packs?: readonly ManagedLocalModelPackBinding[];
   bank(): Promise<ModelBank>;
+  /** Called while a download runs; the result ends it. */
+  keepAwake?(): () => void;
   planned?: ManagedLocalModelPlan;
   /** Read-only fit figures disclosed beside a pack; never part of an offer. */
   fit?(
@@ -340,8 +343,10 @@ export function managedLocalModelControl(options: {
       if (!installs.has(targetId)) {
         if (installs.size || [...reserved.keys()].some((id) => id !== targetId))
           throw new ManagedModelBusyError();
+        const rest = options.keepAwake?.();
         const started = bank.install(targetId).finally(() => {
           installs.delete(targetId);
+          rest?.();
         });
         installs.set(targetId, started);
         // The bank owns transfer lifetime and reports failures through status.
@@ -465,6 +470,7 @@ export function registerPackagedDesktopManagedLocalModel(
     throw new Error('Managed model control is already registered.');
   const binaryDirectory = join(dataRoot, LLAMA_RUNTIME_DIRECTORY);
   const release = LLAMA_DARWIN_ARM64_RELEASE;
+  const downloadFile = untilComplete(options.downloadFile);
   let opening: Promise<ModelBank> | undefined;
   const bank = () => {
     opening ??= createModelBank({
@@ -488,13 +494,13 @@ export function registerPackagedDesktopManagedLocalModel(
           installLlamaRuntime({
             dataRoot,
             pin: release,
-            downloadFile: options.downloadFile,
+            downloadFile,
             isDownloadIntegrityError: options.isDownloadIntegrityError,
             signal,
             onProgress,
           }),
       },
-      downloadFile: options.downloadFile,
+      downloadFile,
       isDownloadIntegrityError: options.isDownloadIntegrityError,
     }).catch((error: unknown) => {
       opening = undefined;
@@ -516,6 +522,7 @@ export function registerPackagedDesktopManagedLocalModel(
   const model = managedLocalModelControl({
     packs,
     bank,
+    keepAwake,
     planned: options.planned,
     fit: (targetId, disk) => {
       const pack = packs.find((item) => item.pack.target.id === targetId)?.pack;

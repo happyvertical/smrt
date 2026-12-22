@@ -89,8 +89,8 @@ export function createConnectAiClient(options: {
     return response.json() as Promise<T>;
   };
   /**
-   * One on-device model route. An offer lasts minutes, and a screen can stay
-   * open far longer (a finished download, a licence being read). A refused
+   * One on-device model route. A screen can stay open for days, through a
+   * restart of the app's server or on a host whose offers expire. A refused
    * offer is read again and sent once more, but only while the model, its
    * runtime, their licences and its state are exactly those last shown.
    */

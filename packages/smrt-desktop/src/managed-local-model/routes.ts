@@ -43,7 +43,6 @@ interface Offer {
   targetId: string;
   control: DesktopManagedLocalModel;
   catalog: string;
-  expires: number;
 }
 
 /**
@@ -73,7 +72,6 @@ export type PackBlockedReason =
   | 'unsupported-platform'
   | 'insufficient-disk'
   | 'unavailable';
-const OFFER_MS = 5 * 60_000;
 const MAX_OFFERS = 128;
 const MAX_BODY = 4096;
 
@@ -226,12 +224,15 @@ export function mountManagedLocalModelRoutes<E extends RouteEvent>(options: {
   authorize(event: E): Promise<OwnerBinding | null>;
   control?: () => DesktopManagedLocalModel | null;
   planned?: () => ManagedLocalModelPlan | undefined;
+  /** @deprecated Ignored. An offer has no time limit. */
   now?: () => number;
 }) {
+  // An offer lasts until it is used or what it shows changes, never by the
+  // clock: a download can run overnight with its screen left open. It is
+  // already bound to the owner's session, the control and the exact terms.
   const offers = new Map<string, Offer>();
   const active = new Set<string>();
   const currentControl = options.control ?? desktopManagedLocalModel;
-  const now = options.now ?? Date.now;
 
   async function envelope(
     binding: OwnerBinding,
@@ -246,10 +247,6 @@ export function mountManagedLocalModelRoutes<E extends RouteEvent>(options: {
         selected: false,
         ...(planned ? { planned } : {}),
       };
-    const time = now();
-    for (const [id, previous] of offers) {
-      if (previous.expires <= time) offers.delete(id);
-    }
     const owner = ownerKey(binding);
     const packs = control.list
       ? await control.list()
@@ -273,14 +270,15 @@ export function mountManagedLocalModelRoutes<E extends RouteEvent>(options: {
             previous.targetId === availability.target.id &&
             previous.catalog === catalog,
         )?.[0];
-        if (!offer && offers.size < MAX_OFFERS) {
+        if (!offer) {
+          if (offers.size >= MAX_OFFERS)
+            offers.delete(offers.keys().next().value as string);
           offer = randomUUID();
           offers.set(offer, {
             owner,
             targetId: availability.target.id,
             control,
             catalog,
-            expires: time + OFFER_MS,
           });
         }
       }
@@ -363,8 +361,7 @@ export function mountManagedLocalModelRoutes<E extends RouteEvent>(options: {
           !receipt ||
           receipt.owner !== key ||
           receipt.control !== control ||
-          receipt.targetId !== input.targetId ||
-          receipt.expires <= now()
+          receipt.targetId !== input.targetId
         )
           return failure(409, 'stale_offer');
         const availability = await control.status(input.targetId);
@@ -380,8 +377,7 @@ export function mountManagedLocalModelRoutes<E extends RouteEvent>(options: {
           return failure(409, 'stale_offer');
         let current = await stillOwner(event, key);
         if (!current) return failure(403, 'not_allowed');
-        if (currentControl() !== control || receipt.expires <= now())
-          return failure(409, 'stale_offer');
+        if (currentControl() !== control) return failure(409, 'stale_offer');
         const { targetId, revision } = input;
         if (input.action === 'download') {
           // Claim the slot synchronously, before any await: a refused
