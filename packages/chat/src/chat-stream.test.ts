@@ -640,6 +640,50 @@ describe('createChatStreamHandler', () => {
       expect(logged.join('\n')).toContain('does not exist');
     });
 
+    it('hides a failure raised after tokens have been streamed', async () => {
+      const logged = captureConsole();
+      const ai = {
+        async *stream() {
+          yield 'partial';
+          throw new Error(secret);
+        },
+      } as unknown as AIInterface;
+      const handler = createChatStreamHandler({ authorize: () => ({ ai }) });
+
+      const text = await (await handler(post())).text();
+
+      expect(text).toContain('partial');
+      expect(text).not.toContain('chat_messages');
+      expect(parseSse(text).at(-1)).toMatchObject({
+        type: 'error',
+        error: 'Internal server error',
+      });
+      expect(logged.join('\n')).toContain('does not exist');
+    });
+
+    it('hides a failure that escapes the turn and ends the body read', async () => {
+      captureConsole();
+      const handler = createChatStreamHandler({
+        authorize: () => ({
+          ai: failingStream(new Error('unused')),
+          get systemPrompt(): string {
+            throw new Error(secret);
+          },
+        }),
+      });
+
+      const text = await (await handler(post())).text();
+
+      expect(text).not.toContain('chat_messages');
+      expect(parseSse(text)).toEqual([
+        {
+          type: 'error',
+          error: 'Internal server error',
+          requestId: expect.any(String),
+        },
+      ]);
+    });
+
     it('keeps a deliberate ChatStreamError message in the SSE event', async () => {
       const handler = createChatStreamHandler({
         authorize: () => ({
@@ -880,6 +924,60 @@ describe('runChatConversationStream — persona-bound path', () => {
         (m) => m.role === 'assistant' && m.content === 'Sure, done.',
       ),
     ).toBe(true);
+  });
+
+  it('hides an unexpected error raised partway through a persona turn', async () => {
+    const chatService = await ChatService.create({ tenantId, db });
+    await chatService.initialize();
+    const { session } = await chatService.createAgentSession({
+      tenantId,
+      agentId: 'stream-agent',
+      actorProfileId: 'human-profile',
+    });
+    const bound = await bindPersonaToSession({
+      chatService,
+      session,
+      actorProfileId: 'human-profile',
+      tenantId,
+      persona,
+    });
+    const logged: string[] = [];
+    const spy = vi.spyOn(console, 'error').mockImplementation((...args) => {
+      logged.push(JSON.stringify(args));
+    });
+    const ai = {
+      async chat(_messages: AIMessage[], options?: ChatOptions) {
+        options?.onProgress?.('partial');
+        throw new Error('relation "chat_messages" does not exist');
+      },
+    } as unknown as AIInterface;
+
+    const events = await collect(
+      runChatConversationStream({
+        context: {
+          ai,
+          binding: {
+            chatService,
+            db,
+            persona,
+            session: bound,
+            tenantId,
+            recall: false,
+          },
+        },
+        messages: [{ role: 'user', content: 'help me' }],
+      }),
+    );
+    spy.mockRestore();
+
+    expect(events).toContainEqual({ type: 'token', text: 'partial' });
+    expect(JSON.stringify(events)).not.toContain('chat_messages');
+    expect(events.at(-1)).toEqual({
+      type: 'error',
+      error: 'Internal server error',
+      requestId: expect.any(String),
+    });
+    expect(logged.join('\n')).toContain('does not exist');
   });
 
   // -------------------------------------------------------------------------
