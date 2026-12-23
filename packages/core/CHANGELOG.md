@@ -1,5 +1,16 @@
 # @happyvertical/smrt-core
 
+## 0.80.3
+
+### Patch Changes
+
+- ### Features
+  
+  - run smrt apps on their own on an Android phone (#6454) (android)
+- @happyvertical/smrt-config@0.80.3
+  - @happyvertical/smrt-scanner@0.80.3
+  - @happyvertical/smrt-types@0.80.3
+
 ## 0.80.2
 
 ### Patch Changes

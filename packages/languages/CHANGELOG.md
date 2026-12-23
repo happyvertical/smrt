@@ -1,5 +1,18 @@
 # @happyvertical/smrt-languages
 
+## 0.80.3
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.80.3
+  - @happyvertical/smrt-features@0.80.3
+  - @happyvertical/smrt-jobs@0.80.3
+  - @happyvertical/smrt-prompts@0.80.3
+  - @happyvertical/smrt-tenancy@0.80.3
+  - @happyvertical/smrt-config@0.80.3
+  - @happyvertical/smrt-ui@0.80.3
+
 ## 0.80.2
 
 ### Patch Changes
