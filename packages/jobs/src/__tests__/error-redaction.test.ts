@@ -29,7 +29,7 @@ describe('redactErrorMessage', () => {
       'password=***REDACTED***',
     );
     expect(redactErrorMessage('client_secret: "abcd-1234-secret"')).toContain(
-      'client_secret:***REDACTED***',
+      'client_secret: ***REDACTED***',
     );
   });
 

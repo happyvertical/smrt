@@ -113,11 +113,11 @@ import {
   buildCustomActionInvocationArgs,
   customActionParameterInputName,
   declaresRuntimeRestRouteShape,
-  normalizeCustomActionFailure,
   readMethodDecoratorConfig,
   resolveCustomActionMetadata,
   resolveEffectiveActionMetadata,
 } from './custom-action';
+import { normalizeCustomActionFailure } from './custom-action-failure';
 import { handleEventsRoute } from './events-route';
 import { handleInferenceStatusRoute } from './inference-status-route';
 import {

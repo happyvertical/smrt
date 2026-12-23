@@ -72,12 +72,12 @@ import {
   isCrudOperation,
   isCrudToolAction,
   isFrameworkLifecycleMethod,
-  normalizeCustomActionFailure,
   readMethodDecoratorConfig,
   resolveCustomActionMetadata,
   SMRT_CUSTOM_ACTION_ERROR_METADATA_KEY,
   type ToolEffect,
 } from './custom-action.js';
+import { normalizeCustomActionFailure } from './custom-action-failure.js';
 import {
   type MCPConfig,
   type MCPContext,

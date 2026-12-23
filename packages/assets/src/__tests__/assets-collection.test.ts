@@ -101,6 +101,22 @@ describe('AssetCollection', () => {
       expect(images.map((a) => a.name).sort()).toEqual(['jpg', 'png']);
     });
 
+    it('getByMimeType maps every * and keeps % and _ literal', async () => {
+      await seed({ mimeType: 'image/png', name: 'png' });
+      await seed({ mimeType: 'video/mp4', name: 'mp4' });
+      await seed({ mimeType: 'application/x_y', name: 'underscore' });
+      await seed({ mimeType: 'application/xzy', name: 'other' });
+
+      const names = async (pattern: string) =>
+        (await collection.getByMimeType(pattern)).map((a) => a.name).sort();
+
+      expect(await names('*/*')).toEqual(['mp4', 'other', 'png', 'underscore']);
+      expect(await names('*/p*')).toEqual(['png']);
+      expect(await names('application/x_y')).toEqual(['underscore']);
+      expect(await names('image/%')).toEqual([]);
+      expect(await names('IMAGE/*')).toEqual(['png']);
+    });
+
     it('getByFolder / getDerivatives filter on their FK', async () => {
       const source = await seed({ name: 'source' });
       const folders = await FolderCollection.create({ db });

@@ -240,6 +240,19 @@ describe('bounded pinned OpenAI forms', () => {
 });
 
 describe('reviewed form input boundaries', () => {
+  it.each([
+    'vbscript:msgbox(1)',
+    'blob:https://example.invalid/x',
+    'about:blank',
+  ])('rejects the %s resource scheme', (value) => {
+    const f = {
+      type: 'object',
+      properties: { v: { type: 'string', format: 'uri' } },
+    };
+    expect(() =>
+      validateOpenAiFormReply(f, { action: 'accept', content: { v: value } }),
+    ).toThrow();
+  });
   for (const kind of [
     'index-getter',
     'iterator',

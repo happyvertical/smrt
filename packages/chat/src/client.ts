@@ -126,6 +126,7 @@ export type ChatClientStreamFrame =
       error?: string;
       code?: string;
       unavailable?: ChatUnavailableStatus;
+      requestId?: string;
     };
 
 /**

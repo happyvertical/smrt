@@ -585,7 +585,8 @@ its engine, tier, model, effort and the preview setting when it starts.
 adds the owner's assistant settings (workflow handoff, preview before applying,
 removal approval, local AI protection) to the one inference settings panel. The
 preferences facade preserves live owner checks, `inference.customize` and
-revisions. CLI fallback memos reuse host state, keyed by owner, engine,
+revisions. The page's connection and candidate probes need `inference.customize`,
+like the saves: they make the server request an address the caller typed. CLI fallback memos reuse host state, keyed by owner, engine,
 requested model, CLI version and connection selection generation; the next
 model is one step down the engine's tier binding order. Selection changes
 invalidate old memos; an external CLI account change cannot currently be

@@ -107,7 +107,12 @@ export function resolveAPIRoute(
   routes: Map<string, AgentAPIRouteInfo>,
 ): ResolvedAPIRoute | null {
   // Normalize: strip leading/trailing slashes
-  const normalized = urlPath.replace(/^\/+|\/+$/g, '');
+  // Index loop: an end-anchored slash regex backtracks on long slash runs.
+  let start = 0;
+  let end = urlPath.length;
+  while (start < end && urlPath[start] === '/') start++;
+  while (end > start && urlPath[end - 1] === '/') end--;
+  const normalized = urlPath.slice(start, end);
   if (!normalized) return null;
 
   const segments = normalized.split('/');

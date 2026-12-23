@@ -26,6 +26,7 @@
  */
 
 import { type TenantContextData, withTenant } from '../context.js';
+import { matchPath } from './match-path.js';
 
 /**
  * SvelteKit RequestEvent (minimal interface to avoid direct dependency)
@@ -100,7 +101,8 @@ export interface SvelteKitHandleOptions {
 
   /**
    * Paths to exclude from tenant context (e.g., public APIs, health checks)
-   * Supports glob patterns.
+   * `*` matches any run of characters (including `/`), `?` matches one
+   * character, and everything else is literal.
    */
   excludePaths?: string[];
 }
@@ -201,17 +203,4 @@ export function createSvelteKitHandle(options: SvelteKitHandleOptions) {
     // Run request in tenant context
     return withTenant(context, () => resolve(event));
   };
-}
-
-/**
- * Simple glob pattern matching for paths
- */
-function matchPath(path: string, pattern: string): boolean {
-  // Convert glob to regex
-  const regexPattern = pattern
-    .replace(/\*/g, '.*')
-    .replace(/\//g, '\\/')
-    .replace(/\?/g, '.');
-
-  return new RegExp(`^${regexPattern}$`).test(path);
 }
