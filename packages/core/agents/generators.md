@@ -1243,7 +1243,9 @@ grants nothing.
   A create through an STI base also needs the subtype's `.create`; an update,
   delete or item action also needs the permission of the loaded row's own type.
   An action asks for the alias that type declares, on a SvelteKit item action
-  route too. `createTask` asks the same before it stores a task. `api.public: true` stays open.
+  route too. `createTask` asks the same before it stores a task, and a task
+  server asks again before it answers for, resumes or cancels one
+  (`MCPGenerator.mayAccessTask`; emitted servers do it themselves). `api.public: true` stays open.
   In process the caller's grants are `MCPContext.permissions`; absent means none.
   A host whose only caller is its operator passes `trustedOperator: true`.
   Emitted stdio servers ask `SMRT_MCP_PERMISSIONS`: unset is the operator's own

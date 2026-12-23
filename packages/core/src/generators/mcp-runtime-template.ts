@@ -410,7 +410,7 @@ import { applyUpdateInput, assertCreateInput, assertCreateTargetSurface, assertQ
 import { COOKBOOK_TOOL_NAMES, getCookbookToolService } from '@happyvertical/smrt-core/cookbook/tools';
 import { loadConfig } from '@happyvertical/smrt-config';
 ${hasTaskActions ? "import { McpTaskStore, TaskRunner } from '@happyvertical/smrt-jobs';\n" : ''}
-import { assertToolPermission, createForRequest, ${hasTaskActions ? 'isBackgroundEligibleMethod, ' : ''}type MatchedRow, runToolInRequestTenancy, toolMayReadLinkedLabel, toolMayReadRow, toolMayReplaceRow } from '@happyvertical/smrt-core';
+import { assertToolPermission, createForRequest, ${hasTaskActions ? 'isBackgroundEligibleMethod, RequestPrincipalRefusal, ' : ''}type MatchedRow, runToolInRequestTenancy, toolMayReadLinkedLabel, toolMayReadRow, toolMayReplaceRow } from '@happyvertical/smrt-core';
 ${hasTenantScoped ? "import { enableTenancy } from '@happyvertical/smrt-tenancy';\n" : ''}
 // Server configuration
 const SERVER_NAME = ${JSON.stringify(name)};
@@ -759,15 +759,42 @@ function taskInvocationArgs(actionMeta: any, args: Record<string, any>): any[] {
 
 // A task is decided for the row it will run on, as the tool's direct call is.
 // Only a row of a subtype is decided again, so only a model with one loads it.
-async function requireTaskRow(name: string, model: string, action: string, id: string): Promise<void> {
+// The row of a stored task is looked up whether or not the caller may read it,
+// and may be gone: the tool's own permission then decides alone.
+async function requireTaskRow(name: string, model: string, action: string, id: string, stored = false): Promise<void> {
   if (!MCP_PERMISSIONS || ObjectRegistry.getDescendants(model).length === 0) return;
   await ensureToolTenancy(model);
   const collection = await ObjectRegistry.getCollection(model, {
     persistence: { type: process.env.DATABASE_TYPE || 'sqlite', url: process.env.DATABASE_URL || ':memory:' },
   });
-  const row = await runToolInRequestTenancy(toolTenancyOf(name, model, action), () => collection.get(id));
-  if (!row) throw new Error('Object not found');
+  const tenancy = toolTenancyOf(name, model, action);
+  const row = await runToolInRequestTenancy(stored ? { ...tenancy, readPermissions: undefined } : tenancy, () => collection.get(id));
+  if (!row) {
+    if (stored) return;
+    throw new Error('Object not found');
+  }
   requireToolPermission(name, model, action, row);
+}
+
+// A stored task is answered for, resumed or cancelled only by a caller who holds
+// what starting it needs, now; for any other it does not exist.
+async function requireStoredTask(store: McpTaskStore, taskId: string): Promise<void> {
+  if (!MCP_PERMISSIONS) return;
+  const origin = await store.getTaskOrigin(taskId);
+  for (const [name, task] of Object.entries(TASK_ACTIONS) as Array<[string, { objectType: string }]>) {
+    const target = TOOL_TARGETS[name];
+    if (!target || task.objectType !== origin.objectType) continue;
+    if ((TOOL_METHODS[name] ?? target.action) !== origin.method) continue;
+    const model = target.registryKey || target.objectName;
+    try {
+      requireToolPermission(name, model, target.action);
+      await requireTaskRow(name, model, target.action, origin.objectId, true);
+      return;
+    } catch (error) {
+      if (!(error instanceof RequestPrincipalRefusal)) throw error;
+    }
+  }
+  throw new Error('MCP task not found: ' + taskId);
 }
 
 async function handleTaskExtensionMessage(message: any): Promise<any | null> {
@@ -820,6 +847,7 @@ async function handleTaskExtensionMessage(message: any): Promise<any | null> {
     if (typeof params.taskId !== 'string') {
       return jsonRpcError(message.id, -32602, 'taskId is required');
     }
+    await requireStoredTask(store, params.taskId);
     if (method === 'tasks/get') {
       const task = await store.getTask(params.taskId);
       return { jsonrpc: '2.0', id: message.id, result: { resultType: 'complete', ...task } };

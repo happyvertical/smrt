@@ -229,4 +229,59 @@ describe('a custom action is decided for the row it runs on', () => {
     );
     expect(stored).toBe(2);
   });
+
+  it('answers for a stored task in the emitted server by the same rule', async () => {
+    const id = await seed('ActionSpecial');
+    const calls: string[] = [];
+    const store = {
+      async getTaskOrigin(taskId: string) {
+        if (taskId !== 'task-1')
+          throw new Error(`MCP task not found: ${taskId}`);
+        const objectType = ObjectRegistry.getClass('ActionBase')?.qualifiedName;
+        return { objectType, objectId: id, method: 'markDone' };
+      },
+      async getTask() {
+        calls.push('get');
+        return { taskId: 'task-1', status: 'completed' };
+      },
+      async updateTask() {
+        calls.push('update');
+      },
+      async cancelTask() {
+        calls.push('cancel');
+      },
+    };
+    const send = async (
+      permissions: string[] | undefined,
+      taskId = 'task-1',
+    ) => {
+      const message = await emitted.mcpTasks({
+        store,
+        env: { SMRT_MCP_PERMISSIONS: permissions?.join(',') },
+      });
+      const answers: Array<string | undefined> = [];
+      for (const method of ['tasks/get', 'tasks/update', 'tasks/cancel']) {
+        answers.push((await message(method, { taskId })).error?.message);
+      }
+      return answers;
+    };
+    const base = slug('ActionBase', 'markDone');
+    const own = slug('ActionSpecial', 'update');
+    const unknown = Array(3).fill('MCP task not found: task-1');
+    for (const held of [[], [slug('ActionBase', 'read')], [base], [own]]) {
+      expect(await send(held), held.join()).toEqual(unknown);
+    }
+    expect(calls).toEqual([]);
+    for (const held of [[base, own], undefined]) {
+      expect(await send(held)).toEqual([undefined, undefined, undefined]);
+    }
+    expect(calls).toEqual([
+      'get',
+      'update',
+      'cancel',
+      'get',
+      'update',
+      'cancel',
+    ]);
+  });
 });

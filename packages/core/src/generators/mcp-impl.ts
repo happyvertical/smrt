@@ -1402,26 +1402,77 @@ export class MCPGeneratorImpl {
   }
 
   /**
-   * Decide a task for the row it will run on, as the tool's direct call does.
+   * Whether the caller holds, now, what starting a stored task needs: the
+   * permission of the tool that runs it, and that of the row's own model. A
+   * task server asks before it answers for, resumes or cancels the task. A
+   * task whose row is gone is decided by the tool's permission alone.
+   *
+   * @param toolName - The generated tool for the class and method the task runs
+   * @param objectId - The id of the row it runs on
+   */
+  async mayAccessTask(toolName: string, objectId: string): Promise<boolean> {
+    const tool = (await this.generateTools()).find(
+      (candidate) => candidate.name === toolName,
+    );
+    const owner = tool && this.toolClass(tool);
+    if (!owner) return false;
+    const task = {
+      objectId,
+      objectName: owner.key,
+      methodName: await this.permissionActionOf(
+        owner.key,
+        this.toolTarget(tool).action,
+      ),
+      readOnly: tool.annotations?.readOnlyHint === true,
+    };
+    try {
+      this.requireToolPermission(
+        task.objectName,
+        task.methodName,
+        task.readOnly,
+      );
+      await this.requireTaskRow(task, true);
+      return true;
+    } catch (error) {
+      if (error instanceof RequestPrincipalRefusal) return false;
+      throw error;
+    }
+  }
+
+  /**
+   * Decide a task for the row it runs on, as the tool's direct call does.
    * Only a row of a subtype is decided again, so only a model with one loads
    * its row here.
+   *
+   * @param stored - The task exists already: its row is looked up whether or
+   *   not the caller may read it, and may be gone
    */
-  private async requireTaskRow(task: {
-    objectId: string;
-    objectName: string;
-    methodName: string;
-    readOnly: boolean;
-  }): Promise<void> {
+  private async requireTaskRow(
+    task: {
+      objectId: string;
+      objectName: string;
+      methodName: string;
+      readOnly: boolean;
+    },
+    stored = false,
+  ): Promise<void> {
     const { objectName, methodName, readOnly } = task;
     if (!this.toolPermissions()) return;
     if (ObjectRegistry.getDescendants(objectName).length === 0) return;
     const classInfo = ObjectRegistry.getClass(objectName);
     if (!classInfo) throw new Error('Object not found');
     const collection = await this.getCollection(objectName, classInfo);
-    const row = await this.inToolTenancy(objectName, methodName, readOnly, () =>
-      collection.get(task.objectId),
+    const row = await this.inToolTenancy(
+      objectName,
+      methodName,
+      readOnly,
+      () => collection.get(task.objectId),
+      !stored,
     );
-    if (!row) throw new Error('Object not found');
+    if (!row) {
+      if (stored) return;
+      throw new Error('Object not found');
+    }
     this.requireToolPermission(objectName, methodName, readOnly, row);
   }
 
@@ -1804,9 +1855,11 @@ export class MCPGeneratorImpl {
     action: string,
     readOnly: boolean,
     fn: () => Promise<T>,
+    /** Leave out the rows of subtypes the caller may not read. */
+    asReader = true,
   ): Promise<T> {
+    const permissions = asReader ? this.toolPermissions() : undefined;
     const modelScope = this.resolveClassScope(ObjectRegistry.getAllClasses());
-    const permissions = this.toolPermissions();
     return runToolInRequestTenancy(
       {
         model,
