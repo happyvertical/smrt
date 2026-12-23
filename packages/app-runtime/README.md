@@ -712,13 +712,26 @@ errors and generated CLI commands). Reads continue.
 | The relay's head is below this device's own position | allowed (restoring could not help) |
 | The relay says another device holds the lease, the account moved past this device, or the account was replaced | refused, also offline and after a restart |
 | This location was told to restore first (`requireVaultRestore`: it joined an account that has data) | refused until a restore or a grant |
+| The owner stopped using the vault here | allowed; an earlier refusal is forgotten |
 
 A location has a position once `vault-sync.json` exists for the account. A
 damaged one (`vaultIssue: 'position-unreadable'`) does not stop writes, but
 backup and restore refuse on it. To recover, stop the app, delete that file and
 run either `smrt app vault-adopt --yes` (keep this device's data) or
 `smrt app restore-latest --discard-local` (take the vault's). The relay's refusal stays in force while it is unreachable and
-across restarts, until a grant or a restore settles it.
+across restarts, until a grant or a restore settles it, or the owner stops
+using the vault.
+
+**Leaving the vault.** Without a vault to back up to nobody asks the relay any
+more, so a refusal kept on record could never be settled. The host therefore
+says when the owner moved away: `runtime.leaveVaultAccount()` while the app
+runs, and `null` from its `vaultWriter` function at the start (`undefined` means
+that the relay cannot be asked now, and the recorded answer stands). Both stop
+the writer, delete `vault-writer.json`, and keep the position in
+`vault-sync.json` marked as holding unpublished writes; the gate stays to mark
+later ones, but refuses nothing. CLI commands go by the same files. Coming back
+to the vault is like joining it: the relay's next answer decides, and a restore
+still asks before it replaces local changes.
 
 **The accepted cost.** An unreachable relay never blocks the app, so a device
 can keep writing offline while its lease lapses and another device restores

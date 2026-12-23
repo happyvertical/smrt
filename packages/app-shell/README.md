@@ -334,8 +334,15 @@ hours. Nothing here expires, signs the person out or stops the app.
   `backup.vault` feature. An unreachable relay or a lapsed plan is a line on the
   page; the app stays writable. Only when the relay said that another device
   writes, or that this one must restore first, are the person's app and the
-  shell read-only: writes answer 409 `must_restore_first` with the reason, and
-  Settings can still restore.
+  shell read-only: writes answer 409 `must_restore_first` with the reason.
+  Settings then always shows both ways out, whatever the plan includes: restore
+  from the vault, or stop using it by choosing a folder or nowhere. The second
+  works at once and keeps this computer's data; its changes count as not in the
+  vault, and choosing the vault again is like joining it. A computer that
+  belongs to the account can restore from the vault also when it backs up
+  elsewhere or the plan ended (the relay keeps restores open for a while):
+  `restore.vault` is then not null, and `needsCode` says whether the recovery
+  code must be typed.
 
 The product's server code installs the account host before the shell starts. It
 signs relay requests as this device and keeps the account's public records (they

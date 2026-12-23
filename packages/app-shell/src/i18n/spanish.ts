@@ -2072,6 +2072,8 @@ export const spanishMessages = {
     'Otro dispositivo tiene datos más recientes en la bóveda, así que los cambios hechos en este equipo no se pueden guardar en ella.',
   'app_shell.backup.action_restore':
     'Restaura la última copia más abajo para seguir aquí.',
+  'app_shell.backup.action_leave':
+    'Para dejar de usar la bóveda en este equipo, elige otro lugar, o ninguno, en «Dónde y cuándo» y guarda. Tus datos se quedan como están.',
   'app_shell.backup.issue_lapsed':
     'El plan ya no incluye la bóveda. La aplicación funciona como siempre y los cambios se quedan en este equipo. Renueva el plan o elige una carpeta.',
   'app_shell.backup.issue_unavailable':

@@ -172,17 +172,20 @@ export async function openVault(
 
 /**
  * The writer lease of this installation, for the runtime's `vaultWriter`:
- * only once the owner chose the vault and confirmed the code. Undefined
- * otherwise, and the runtime then goes by what it last recorded.
+ * only once the owner chose the vault and confirmed the code. Null when the
+ * owner backs up elsewhere or not at all: nothing the relay said counts then.
+ * Undefined when the vault cannot be asked, or when the choice cannot be read:
+ * the runtime then goes by what it last recorded.
  */
 export async function vaultWriterConnection(
   place: BackupPlace,
   service: VaultService | undefined = vaultServiceFromEnv(),
-): Promise<VaultWriterConnection | undefined> {
-  if (!service) return undefined;
-  const { saved } = await readBackupSettings(place.stateRoot);
+): Promise<VaultWriterConnection | null | undefined> {
+  const { saved, damaged } = await readBackupSettings(place.stateRoot);
+  if (damaged) return undefined;
+  if (saved.target !== 'vault') return null;
   const account = saved.accounts.vault;
-  if (saved.target !== 'vault' || !account?.confirmed) return undefined;
+  if (!service || !account?.confirmed) return undefined;
   const vault = await openVault(place, service, {
     store: backupKeyStore(place),
   });

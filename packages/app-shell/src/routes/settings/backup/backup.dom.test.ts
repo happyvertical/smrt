@@ -28,7 +28,7 @@ const base: BackupState = {
   last: null,
   problem: null,
   vault: null,
-  restore: { prepared: null, result: null },
+  restore: { prepared: null, result: null, vault: null },
 };
 const kept: BackupState = {
   ...base,
@@ -55,6 +55,7 @@ const vaulted: BackupState = {
     action: null,
     issue: null,
   },
+  restore: { prepared: null, result: null, vault: { needsCode: false } },
 };
 
 let container: HTMLDivElement;
@@ -105,8 +106,8 @@ beforeEach(() => {
       state = {
         ...state,
         restore: {
+          ...state.restore,
           prepared: { snapshotAt: null, restarts: false },
-          result: null,
         },
       };
     if (path.endsWith('/restore') && method === 'DELETE') state = kept;
@@ -267,6 +268,71 @@ describe('backup page', () => {
     expect(part('read-only')?.textContent).toMatch(/Restore the latest backup/);
   });
 
+  it('offers both ways out of a refusal, whatever the target and the plan are', async () => {
+    await show({
+      ...kept,
+      vaultOffered: false,
+      vault: {
+        ...(vaulted.vault as NonNullable<typeof vaulted.vault>),
+        writable: false,
+        action: 'restore-first',
+      },
+      restore: vaulted.restore,
+    });
+    expect(part('read-only')?.textContent).toMatch(
+      /Restore the latest backup[\s\S]*stop using the vault/,
+    );
+    // Not a target to choose, but the source of the restore, without a code.
+    const values = (id: string) =>
+      [...container.querySelectorAll(`#${id} option`)].map(
+        (option) => (option as HTMLOptionElement).value,
+      );
+    expect(values('backup-target')).toEqual(['', 'folder']);
+    expect(values('backup-source')).toEqual(['folder', 'vault']);
+    expect(container.querySelector('#backup-restore-code')).toBeNull();
+    await press('Restore…');
+    await press(
+      'Restore',
+      container.querySelector('dialog') as HTMLDialogElement,
+    );
+    expect(calls.at(-1)?.body).toEqual({ source: 'vault' });
+
+    // Nowhere, and the vault cannot be reached by this app: only the other way.
+    if (component) await unmount(component);
+    await show({
+      ...base,
+      vault: {
+        ...(vaulted.vault as NonNullable<typeof vaulted.vault>),
+        writable: false,
+        action: 'restore-first',
+      },
+    });
+    expect(part('read-only')?.textContent).toMatch(/stop using the vault/);
+    expect(part('read-only')?.textContent).not.toMatch(/Restore the latest/);
+    expect(container.querySelector('#backup-source')).toBeNull();
+    await press('Save');
+    expect(calls.at(-1)?.body).toEqual({ target: null, schedule: 'daily' });
+  });
+
+  it('keeps the vault as a source for a restore after the plan ended', async () => {
+    await show({ ...kept, restore: vaulted.restore });
+    expect(part('read-only')).toBeNull();
+    await fill('backup-source', 'vault');
+    await press('Restore…');
+    const dialog = container.querySelector('dialog') as HTMLDialogElement;
+    await press('Restore', dialog);
+    expect(calls.at(-1)?.body).toEqual({ source: 'vault' });
+    // The key is gone after all: the code can be typed then.
+    refuse = 'code_needed';
+    await press('Restore…');
+    await press('Restore', dialog);
+    refuse = null;
+    await fill('backup-restore-code', CODE);
+    await press('Restore…');
+    await press('Restore', dialog);
+    expect(calls.at(-1)?.body).toEqual({ source: 'vault', code: CODE });
+  });
+
   it('restores a chosen backup with its code, only after the person confirms', async () => {
     await show(base);
     await fill('backup-restore-folder', '/Volumes/Drive');
@@ -331,7 +397,7 @@ describe('backup page', () => {
     await show({
       ...kept,
       restore: {
-        prepared: null,
+        ...kept.restore,
         result: { at, problem: null, previous: '/data/.previous' },
       },
     });
@@ -340,7 +406,7 @@ describe('backup page', () => {
     await show({
       ...kept,
       restore: {
-        prepared: null,
+        ...kept.restore,
         result: { at, problem: 'head_mismatch', previous: null },
       },
     });

@@ -98,7 +98,11 @@ README ("Needs your attention", "Help and `manual_search`", "Phone access", "Pro
   its engine asks `admitAppWrite` through `HostOptions.admitWrite`, which runs
   the gate's own step (`runtime.admitVaultWrite()`), including its wait of at
   most 3 seconds for the relay's first answer. Only an answer of the relay (or
-  joining an account that has data) makes the app read-only. Both refuse
+  joining an account that has data) makes the app read-only, and only while
+  the vault is the target: `leaveVault` runs for every other choice, and
+  `vaultWriterConnection` answers `null` at the start, so app-runtime forgets
+  the refusal (its README, "Leaving the vault"). `BackupState.vault` is set
+  whenever writes are refused, whatever the target. Both refuse
   with `VaultWriteRefusedError` (409 `must_restore_first`). Not gated: reads,
   the private draft copy, repairs when the app opens, sign-in, and backup and
   restore settings (files). Screens use `VaultWriterStatus.writable`, never

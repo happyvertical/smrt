@@ -81,6 +81,7 @@ import { HttpError, json } from './http.ts';
 import type { Principal } from './owner.ts';
 import {
   followChosenVault,
+  leaveVault,
   stopFollowing,
   vaultStatusNow,
 } from './vault-follow.ts';
@@ -120,7 +121,7 @@ export interface BackupState {
   nextRunAt: string | null;
   last: SavedBackup['last'];
   problem: { code: BackupProblem; at: string | null } | null;
-  /** Null unless the vault is the target. */
+  /** Null unless the vault is the target or keeps this computer read-only. */
   vault: null | {
     chain: 'unfollowed' | 'followed' | 'unreadable';
     /** Compare with another device: equal codes mean the same history. */
@@ -135,6 +136,13 @@ export interface BackupState {
     prepared: null | { snapshotAt: string | null; restarts: boolean };
     /** The last one that was tried. */
     result: RestoreResult | null;
+    /**
+     * Whether the vault can be restored from: where it is offered, and also
+     * without the plan for a computer that belongs to the account, since the
+     * relay keeps restores open for a while after a plan ends. `needsCode`:
+     * this computer does not hold the account's key.
+     */
+    vault: null | { needsCode: boolean };
   };
 }
 
@@ -275,6 +283,8 @@ export interface BackupServiceOptions {
   writerStatus?: () => Promise<VaultWriterStatus>;
   /** Take the writer lease of a vault that was just chosen. Never rejects. */
   follow?: () => Promise<void>;
+  /** The vault is not the target (any more): nothing it said counts. */
+  leave?: () => Promise<void>;
   /** End this process so that its supervisor starts it again; absent: the
    * person closes and opens the app. */
   restart?: () => void;
@@ -566,8 +576,15 @@ export function createBackupService(
     return known ? 'enter' : 'create';
   }
 
-  /** The device's place in an account that has data: restore before writing. */
-  async function joinVault(typed: string): Promise<BackupAccount | false> {
+  /**
+   * The device's place in an account that has data. `follows`: this computer
+   * backs up to it, so it must restore before writing; one that only restores
+   * from it stays writable.
+   */
+  async function joinVault(
+    typed: string,
+    follows: boolean,
+  ): Promise<BackupAccount | false> {
     const open = await vaultNow();
     const records = await joining(open);
     if (!records) throw new BackupRefusal('no_backups');
@@ -588,7 +605,11 @@ export function createBackupService(
       await accountRecords(lifecycle),
     );
     const { snapshot } = await open.restore.snapshots.latest();
-    if (snapshot && vaultChainStatus(stateRoot).state === 'unfollowed')
+    if (
+      follows &&
+      snapshot &&
+      vaultChainStatus(stateRoot).state === 'unfollowed'
+    )
       requireVaultRestore(stateRoot, accountId);
     return { accountId, deviceId, confirmed: true };
   }
@@ -709,7 +730,9 @@ export function createBackupService(
       // A new computer: the code makes it a device of the account.
       if (choice.code === undefined) throw new BackupRefusal('code_needed');
       const code = readRecoveryCode(choice.code);
-      const account = code && (await joinVault(code));
+      const { saved } = await read();
+      const follows = (saved.target ?? 'vault') === 'vault';
+      const account = code && (await joinVault(code, follows));
       if (!account) throw new BackupRefusal('code_wrong');
       await save(({ accounts, target }) => ({
         accounts: { ...accounts, vault: account },
@@ -770,8 +793,11 @@ export function createBackupService(
     const { saved, damaged } = await read();
     const request = await readRestoreRequest(stateRoot).catch(() => null);
     const next = damaged ? null : await due(saved);
-    const chain = saved.target === 'vault' ? vaultChainStatus(stateRoot) : null;
-    const writer = chain && (await options.writerStatus?.());
+    const writer = await options.writerStatus?.();
+    // Whatever the target is: a refusal is never left without its way out.
+    const concerned = saved.target === 'vault' || writer?.writable === false;
+    const chain = concerned ? vaultChainStatus(stateRoot) : null;
+    const enrolled = saved.accounts.vault?.confirmed === true;
     return {
       target: saved.target,
       folder: saved.folder,
@@ -805,6 +831,10 @@ export function createBackupService(
           restarts: options.restart !== undefined,
         },
         result: saved.restored,
+        vault:
+          vault && (offered || concerned || enrolled)
+            ? { needsCode: !enrolled }
+            : null,
       },
     };
   }
@@ -900,6 +930,7 @@ export function createBackupService(
         );
         // Chosen again, with the code confirmed before: nothing else says so.
         if (changes.target === 'vault') await options.follow?.();
+        else if (changes.target !== undefined) await options.leave?.();
       }),
 
     async run(tenantId) {
@@ -964,7 +995,7 @@ export function createBackupService(
         if (!code) throw new BackupRefusal('code_wrong');
         let kept: BackupAccount | false;
         if (target === 'vault' && (await joining(await vaultNow()))) {
-          kept = await joinVault(code);
+          kept = await joinVault(code, true);
         } else {
           if (!account) throw new BackupRefusal('code_not_kept');
           const lifecycle = accountLifecycle(store, target, account.accountId);
@@ -1082,6 +1113,7 @@ export interface BackupRuntime {
   applicationStateRoot(): string;
   vaultWriterStatus(): Promise<VaultWriterStatus>;
   admitVaultWrite(): Promise<void>;
+  leaveVaultAccount(): Promise<void>;
 }
 
 /** Where this installation lives, known before anything is opened. */
@@ -1115,6 +1147,7 @@ export async function backups(): Promise<BackupService> {
       place,
       vault,
       follow: () => followChosenVault(place),
+      leave: () => leaveVault(from),
       granted: vaultGrantedTo,
       tenantId: getStorePin,
       writerStatus: () => vaultStatusNow(from),

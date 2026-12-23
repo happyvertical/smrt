@@ -13,7 +13,9 @@
  * - Writes are refused only on the relay's own word ({@link REFUSALS}: another
  *   device holds the lease, the account moved past this device, or the account
  *   was replaced). That word stays in force, across restarts, until a grant or
- *   a restore settles it.
+ *   a restore settles it, or until the owner stops using the vault
+ *   ({@link leaveVaultAccount}): nobody would ask the relay again, so a refusal
+ *   kept then could never be settled.
  * - The web app decides through {@link createVaultWriter} and records its
  *   state in `<state root>/vault-writer.json`. Other processes on the location
  *   (CLI commands) have no relay signer; they honour that record.
@@ -520,10 +522,11 @@ export function createVaultWriter(options: VaultWriterOptions): VaultWriter {
       }
       if (retry !== null) timers.clear(retry);
       retry = null;
+      // A released lease makes no claim; a refusal stays on record. Before the
+      // relay is told: by then another writer may keep its own record here.
+      if (last === 'held') clearVaultWriterRecord(options.stateRoot);
       await starting?.catch(() => undefined);
       await keeper.stop();
-      // A released lease makes no claim; a refusal stays on record.
-      if (last === 'held') clearVaultWriterRecord(options.stateRoot);
     },
   };
 }
@@ -592,4 +595,32 @@ export function installVaultWriteGate(
   return () => {
     GlobalInterceptors.unregister(interceptor);
   };
+}
+
+/**
+ * The owner no longer uses the vault here: stop asking the relay and forget
+ * its last answer, so that nothing is refused any more. Every process of the
+ * location goes by the same record. The position is kept and the location
+ * counts as holding unpublished writes, now and for each later one, so coming
+ * back to the vault, or restoring from it, never drops them unsaid. Then the
+ * relay's next answer decides again.
+ *
+ * Idempotent, and changes nothing on a location without vault state. Writes
+ * are allowed as soon as this returns; the lease is given back meanwhile.
+ */
+export function leaveVaultAccount({
+  stateRoot,
+  writer,
+}: VaultWriteAdmission): void {
+  const left =
+    writer !== undefined || readVaultWriterRecord(stateRoot) !== null;
+  // Stopped at once, so it records nothing more; only the relay is waited for.
+  void writer?.stop();
+  if (left) {
+    markVaultWritesPending(stateRoot);
+    clearVaultWriterRecord(stateRoot);
+  }
+  // Replaces a gate that still asks the stopped writer.
+  if (followsVaultAccount(stateRoot)) installVaultWriteGate({ stateRoot });
+  else GlobalInterceptors.unregister(VAULT_WRITE_GATE_NAME);
 }

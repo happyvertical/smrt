@@ -27,6 +27,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   realpathSync,
   rmSync,
   symlinkSync,
@@ -484,21 +485,33 @@ it('backs up a running app, and restores it on another computer that then opens 
   expect(kept).toMatchObject({ name });
   await again.stop();
 
-  // Its vault account went on somewhere else (#4810): the person's app and the
-  // shell are read-only by the same rule, and Settings can still restore.
+  // It follows a vault account that went on somewhere else (#4810): the
+  // person's app and the shell are read-only by the same rule, and Settings can
+  // still restore.
   const file = readdirSync(join(dataRoot, 'two'), {
     recursive: true,
     encoding: 'utf8',
   }).find((path) => basename(path) === 'backup-settings.json') as string;
   expect(file).toBeTruthy();
+  const refuse = () =>
+    writeFileSync(
+      join(dataRoot, 'two', dirname(file), 'vault-writer.json'),
+      JSON.stringify({
+        schemaVersion: 1,
+        accountId: 'acct-a',
+        state: 'must-restore',
+        pid: 1,
+        validUntil: null,
+      }),
+      { mode: 0o600 },
+    );
+  refuse();
+  const settings = join(dataRoot, 'two', file);
   writeFileSync(
-    join(dataRoot, 'two', dirname(file), 'vault-writer.json'),
+    settings,
     JSON.stringify({
-      schemaVersion: 1,
-      accountId: 'acct-a',
-      state: 'must-restore',
-      pid: 1,
-      validUntil: null,
+      ...JSON.parse(readFileSync(settings, 'utf8')),
+      target: 'vault',
     }),
     { mode: 0o600 },
   );
@@ -525,6 +538,22 @@ it('backs up a running app, and restores it on another computer that then opens 
     originRetired: true,
   });
   expect(await behind.exited, behind.log()).toBe(0);
+
+  // Another place for the backups is the other way out, at once.
+  const left = await start('two');
+  expect(await left.api('backup')).toMatchObject({
+    vault: { writable: false, action: 'restore-first' },
+  });
+  await left.api('records/Contact', 'POST', { name: 'x' }, 409);
+  await left.api('backup', 'PUT', { target: 'folder', folder: drive });
+  await left.api('records/Contact', 'POST', { name: 'at once' }, 201);
+  await left.stop();
+  // And a refusal an earlier version left behind is forgotten at the start.
+  refuse();
+  const later = await start('two');
+  await later.api('records/Contact', 'POST', { name: 'later' }, 201);
+  expect(await later.api('backup')).toMatchObject({ vault: null });
+  await later.stop();
 });
 
 it.each([

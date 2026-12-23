@@ -30,6 +30,7 @@ import {
   createVaultWriter,
   followsVaultAccount,
   installVaultWriteGate,
+  leaveVaultAccount,
   readVaultWriterRecord,
   recordedVaultWriterStatus,
   requireVaultRestore,
@@ -266,6 +267,121 @@ describe('vault write gate', () => {
       state: 'held-elsewhere',
     });
     expect(followsVaultAccount(stateRoot)).toBe(true);
+  });
+});
+
+describe('leaving the vault', () => {
+  const gated = () =>
+    GlobalInterceptors.getAll().some(
+      ({ name }) => name === VAULT_WRITE_GATE_NAME,
+    );
+
+  it('forgets a refusal nobody could settle any more, in every process', async () => {
+    record(false);
+    requireVaultRestore(stateRoot, 'acct-a');
+    installVaultWriteGate({ stateRoot });
+    await expect((await note('lost')).save()).rejects.toMatchObject({
+      code: 'must_restore_first',
+    });
+    leaveVaultAccount({ stateRoot });
+    await (await note('kept')).save();
+    expect(readVaultWriterRecord(stateRoot)).toBeNull();
+    // What a CLI command reads.
+    expect(recordedVaultWriterStatus(stateRoot).writable).toBe(true);
+    // The place in the account is kept, and so is the note of the write.
+    expect(readVaultSyncRecord(stateRoot)).toMatchObject({
+      baseSequence: 3,
+      localWritesPending: true,
+    });
+    // A restore while away: what is written after it is unpublished again.
+    record(false);
+    leaveVaultAccount({ stateRoot });
+    expect(readVaultSyncRecord(stateRoot)?.localWritesPending).toBe(false);
+    await (await note('after')).save();
+    expect(readVaultSyncRecord(stateRoot)?.localWritesPending).toBe(true);
+  });
+
+  it('stops the running writer, and the relay decides again after coming back', async () => {
+    record(false);
+    const first = relayWriter();
+    installVaultWriteGate({ stateRoot, writer: first.writer });
+    await first.writer.start();
+    await first.lose();
+    await expect((await note('lost')).save()).rejects.toMatchObject({
+      vaultState: 'held-elsewhere',
+    });
+    leaveVaultAccount({ stateRoot, writer: first.writer });
+    await (await note('kept')).save();
+    // Neither its retry nor its end writes a record any more.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(readVaultWriterRecord(stateRoot)).toBeNull();
+
+    const back = createVaultWriter({
+      stateRoot,
+      accountId: 'acct-a',
+      lease: new VaultLeaseClient({
+        send: async () => ({
+          status: 409,
+          body: { error: 'must_restore_first', headSequence: 9 },
+        }),
+      }),
+    });
+    expect(back.writable()).toBe(true);
+    installVaultWriteGate({ stateRoot, writer: back });
+    void back.start();
+    await expect((await note('lost')).save()).rejects.toMatchObject({
+      vaultState: 'must-restore',
+    });
+    expect(readVaultSyncRecord(stateRoot)?.localWritesPending).toBe(true);
+    await back.stop();
+  });
+
+  it('does not wait for a relay that hangs', async () => {
+    record(false);
+    const writer = createVaultWriter({
+      stateRoot,
+      accountId: 'acct-a',
+      lease: new VaultLeaseClient({ send: () => new Promise(() => {}) }),
+    });
+    installVaultWriteGate({ stateRoot, writer });
+    void writer.start();
+    leaveVaultAccount({ stateRoot, writer });
+    const before = Date.now();
+    await (await note('kept')).save();
+    expect(Date.now() - before).toBeLessThan(1_000);
+  });
+
+  it('a writer that is still giving its lease back leaves a newer record alone', async () => {
+    record(false);
+    let released: (() => void) | undefined;
+    const answer = { fencingToken: 1, ttlMs: 600_000, headSequence: 3 };
+    const writer = createVaultWriter({
+      stateRoot,
+      accountId: 'acct-a',
+      lease: new VaultLeaseClient({
+        send: (_method, path) =>
+          path.endsWith('/release')
+            ? new Promise((resolve) => {
+                released = () => resolve({ status: 204, body: null });
+              })
+            : Promise.resolve({ status: 200, body: answer }),
+      }),
+    });
+    await writer.start();
+    const stopped = writer.stop();
+    requireVaultRestore(stateRoot, 'acct-a');
+    await vi.waitFor(() => expect(released).toBeDefined());
+    released?.();
+    await stopped;
+    expect(readVaultWriterRecord(stateRoot)).toMatchObject({
+      state: 'must-restore',
+    });
+  });
+
+  it('leaves no gate and no file where there never was a vault', () => {
+    leaveVaultAccount({ stateRoot });
+    expect(gated()).toBe(false);
+    expect(followsVaultAccount(stateRoot)).toBe(false);
   });
 });
 

@@ -71,7 +71,7 @@ let code = $state('');
 let typed = $state('');
 
 let source: 'folder' | 'vault' = $state(
-  untrack(() => (data.target === 'vault' ? 'vault' : 'folder')),
+  untrack(() => (data.vault && data.restore.vault ? 'vault' : 'folder')),
 );
 let restoreFolder = $state(untrack(() => data.folder ?? ''));
 let found = $state<FoundBackups | null>(null);
@@ -99,7 +99,7 @@ const pick = $derived(snapshots.find(({ key }) => key === chosen));
 const wantsCode = $derived(
   source === 'folder'
     ? pick?.needsCode === true
-    : backup.target !== 'vault' || backup.code !== 'kept',
+    : backup.restore.vault?.needsCode !== false || asks.includes('code_needed'),
 );
 
 const path = '/api/shell/backup';
@@ -324,7 +324,7 @@ $effect(() => {
     </section>
   {/if}
 
-  {#if backup.target || backup.problem}
+  {#if backup.target || backup.problem || backup.vault}
     <section class="smrt-app-shell__card" data-smrt-part="status" aria-labelledby="backup-status">
       <h2 id="backup-status">{shellT(ShellM['app_shell.backup.status_title'])}</h2>
       {#if backup.problem}
@@ -360,7 +360,8 @@ $effect(() => {
         {#if !backup.vault.writable}
           <p class="smrt-app-shell__alert smrt-app-shell__alert-warn" data-smrt-part="read-only">
             {shellT(ShellM['app_shell.backup.read_only'])}
-            {#if backup.vault.action === 'restore-first'}{shellT(ShellM['app_shell.backup.action_restore'])}{/if}
+            {#if backup.vault.action === 'restore-first' && backup.restore.vault}{shellT(ShellM['app_shell.backup.action_restore'])}{/if}
+            {shellT(ShellM['app_shell.backup.action_leave'])}
           </p>
         {/if}
         {#if backup.vault.issue}
@@ -397,7 +398,7 @@ $effect(() => {
         {/if}
       </p>
     {/if}
-    {#if vaultShown}
+    {#if backup.restore.vault}
       <div class="smrt-app-shell__field">
         <label for="backup-source">{shellT(ShellM['app_shell.backup.restore_from'])}</label>
         <select id="backup-source" bind:value={source} disabled={busy}>

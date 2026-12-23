@@ -1993,6 +1993,8 @@ export const M = defineMessages({
     'Another device has newer data in the vault, so changes made on this computer cannot be backed up.',
   'app_shell.backup.action_restore':
     'Restore the latest backup below to continue here.',
+  'app_shell.backup.action_leave':
+    'To stop using the vault on this computer, choose another place, or nowhere, under “Where and when” and save. Your data stays as it is.',
   'app_shell.backup.issue_lapsed':
     'The plan no longer includes the vault. The app works as usual and changes stay on this computer. Renew the plan, or choose a folder.',
   'app_shell.backup.issue_unavailable':

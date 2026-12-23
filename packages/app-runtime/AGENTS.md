@@ -294,7 +294,8 @@
   only during a restore, `data-root-swap.json`: while that journal exists
   `acquireWriterLease` refuses every writer except `dataRootSwapRecovery`
   (#4805; README "Vault primary writer and restore-latest"). `vault-writer.json`
-  records the running app's writer lease for the write gate (#4810).
+  records the running app's writer lease for the write gate (#4810); it is
+  deleted when the owner stops using the vault (`leaveVaultAccount`).
 - A vault restart is orchestrated by `restartVault` in
   `@happyvertical/smrt-cli/app` (README "Restarting when the recovery secret is
   lost"); it only sequences `restartAccount`, `switchVaultAccount` and

@@ -863,6 +863,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Restore it even though it cannot be proven to be the latest',
     },
     {
+      key: 'app_shell.backup.action_leave',
+      locale: 'en',
+      template:
+        'To stop using the vault on this computer, choose another place, or nowhere, under “Where and when” and save. Your data stays as it is.',
+    },
+    {
       key: 'app_shell.backup.action_restore',
       locale: 'en',
       template: 'Restore the latest backup below to continue here.',

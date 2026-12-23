@@ -49,14 +49,19 @@ import {
   LocalRuntimeError,
   MIGRATION_FAILED_MESSAGE,
   ONBOARDING_HANDOFF_FILES,
+  prepareApplicationStateRoot,
   projectRuntimeDiagnostics,
   readActiveWriterLease,
   readOriginFile,
+  readVaultSyncRecord,
+  readVaultWriterRecord,
+  requireVaultRestore,
   resolveApplicationId,
   resolveApplicationStateRoot,
   runtimeConfigurationFingerprint,
   VAULT_WRITE_GATE_NAME,
   VaultLeaseClient,
+  writeVaultSyncRecord,
 } from './index.js';
 import {
   composeSmrtSvelteKitRuntime,
@@ -3222,8 +3227,98 @@ describe('vault writer lease in the running app', () => {
     await admitted;
   });
 
+  /** The state root of an app that was refused and then stopped. */
+  function refusedLocation(directories: {
+    sourceRoot: string;
+    dataDirectory: string;
+  }) {
+    const stateRoot = prepareApplicationStateRoot({
+      appId: 'vault-left',
+      ...directories,
+    });
+    writeVaultSyncRecord(stateRoot, {
+      accountId: 'acct-a',
+      baseSequence: 0,
+      highestSeenSequence: 0,
+      localWritesPending: false,
+      lineage: [],
+    });
+    requireVaultRestore(stateRoot, 'acct-a');
+    return stateRoot;
+  }
+  async function firstTenant(runtime: SmrtSvelteKitRuntime) {
+    const tenants = await TenantCollection.create(
+      runtime.classOptions('Tenant'),
+    );
+    return (await tenants.list({}))[0];
+  }
+
+  it('saves again after a restart once the owner moved away from the vault', async () => {
+    // Nobody can ask the relay: its recorded refusal stands.
+    const directories = await localDirectories('vault-left');
+    const stateRoot = refusedLocation(directories);
+    let answer: null | undefined;
+    const start = () => {
+      const runtime = createSmrtSvelteKitRuntime({
+        ...directories,
+        appId: 'vault-left',
+        runtime: LOCAL,
+        env: { NODE_ENV: 'development', TENANT_BASE_DOMAIN: 'example.test' },
+        acquireWriterLease: false,
+        vaultWriter: async () => answer,
+      });
+      openRuntimes.push(runtime);
+      return runtime;
+    };
+    const before = start();
+    await claim(before);
+    await expect((await firstTenant(before)).save()).rejects.toMatchObject({
+      code: 'must_restore_first',
+    });
+
+    // The owner chose a folder, or nothing, and the app starts again.
+    answer = null;
+    const after = start();
+    await after.init();
+    const tenant = await firstTenant(after);
+    tenant.name = 'Renamed';
+    await tenant.save();
+    await after.admitVaultWrite();
+    expect(await after.vaultWriterStatus()).toMatchObject({ writable: true });
+    expect(readVaultWriterRecord(stateRoot)).toBeNull();
+    expect(readVaultSyncRecord(stateRoot)).toMatchObject({
+      accountId: 'acct-a',
+      localWritesPending: true,
+    });
+  });
+
+  it('leaveVaultAccount stops following while the app runs', async () => {
+    const relay = { held: false };
+    const { runtime } = await localRuntime('vault-leave', {
+      vaultWriter: {
+        accountId: 'acct-a',
+        lease: relayLease(relay),
+        retryMs: 5,
+      },
+    });
+    await claim(runtime);
+    const tenant = await firstTenant(runtime);
+    await expect(tenant.save()).rejects.toMatchObject({
+      code: 'must_restore_first',
+    });
+    await runtime.leaveVaultAccount();
+    await tenant.save();
+    await runtime.admitVaultWrite();
+    // Its retry would have asked again by now.
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    await tenant.save();
+    expect((await runtime.vaultWriterStatus()).writable).toBe(true);
+  });
+
   it('registers nothing without a vault account', async () => {
-    const { runtime } = await localRuntime('vault-none');
+    const { runtime } = await localRuntime('vault-none', {
+      vaultWriter: async () => null,
+    });
     await claim(runtime);
     await runtime.admitVaultWrite();
     expect(

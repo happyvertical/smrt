@@ -24,9 +24,11 @@ import {
   dataRootSiblingPath,
   dataRootSwapPending,
   initializeLocalApplicationRuntime,
+  leaveVaultAccount,
   prepareApplicationStateRoot,
   readVaultWriterRecord,
   recordedVaultWriterStatus,
+  requireVaultRestore,
 } from '@happyvertical/smrt-app-runtime';
 import {
   FEATURE_BACKUP_VAULT,
@@ -72,8 +74,10 @@ import {
 import {
   admitAppWrite,
   followChosenVault,
+  leaveVault,
   stopFollowing,
   vaultStatusNow,
+  vaultWriterAtStart,
 } from './vault-follow.ts';
 
 const APP_ID = 'backup-test-app';
@@ -230,7 +234,7 @@ describe('back up to a folder', () => {
       last: null,
       problem: null,
       vault: null,
-      restore: { prepared: null, result: null },
+      restore: { prepared: null, result: null, vault: null },
     });
     await service.tick();
     await expect(service.run(TENANT)).rejects.toEqual(refusal('no_target'));
@@ -725,7 +729,22 @@ const { createHarness, newDevice, registerDevice } = (await import(
 
 /** The product's side: an account service with the relay behind it. */
 async function vaultProduct() {
+  /** Off: the plan ended, for the relay and for the app. */
+  const plan = { active: true };
   const relay: Harness = await createHarness({
+    entitlements: {
+      resolver: {
+        explain: async () =>
+          plan.active
+            ? { enabled: true, decidedBy: 'plan_grant' }
+            : { enabled: false, decidedBy: 'default' },
+        findGrantingPlan: async () => ({
+          planKey: 'vault',
+          planId: 'plan-vault',
+          name: 'Vault',
+        }),
+      },
+    },
     policy: {
       quota: { maxBytes: 50_000_000, maxSnapshots: 20 },
       retention: { keepLast: 10, keepWithinMs: 0 },
@@ -756,7 +775,9 @@ async function vaultProduct() {
         published.records = records;
       },
       entitlements: {
-        status: async () => ({ featureKeys: [FEATURE_BACKUP_VAULT] }),
+        status: async () => ({
+          featureKeys: plan.active ? [FEATURE_BACKUP_VAULT] : [],
+        }),
       },
       fetch: (async (input, init) => {
         if (net.down) throw new TypeError('fetch failed');
@@ -768,7 +789,7 @@ async function vaultProduct() {
     };
     return { url: RELAY, host };
   };
-  return { relay, published, net, device };
+  return { relay, published, net, plan, device };
 }
 
 describe('the vault', () => {
@@ -841,6 +862,13 @@ describe('the vault', () => {
       vault: { chain: 'unfollowed', fingerprint: null, writable: true },
     });
     expect(await vaultWriterConnection(one, first)).toBeUndefined();
+    // Unreadable is not "elsewhere": the relay's last answer stands.
+    const damaged = { ...one, stateRoot: join(root, 'damaged') };
+    mkdirSync(damaged.stateRoot, { mode: 0o700 });
+    writeFileSync(join(damaged.stateRoot, BACKUP_SETTINGS_FILENAME), '{', {
+      mode: 0o600,
+    });
+    expect(await vaultWriterConnection(damaged, first)).toBeUndefined();
     const { code } = await service.createCode(TENANT);
     // An account nobody can recover yet is not published.
     expect(product.published.records).toBeUndefined();
@@ -1026,6 +1054,212 @@ describe('the vault', () => {
     } finally {
       await stopFollowing();
     }
+  });
+
+  /**
+   * Computer one backed up; computer two restored that and backed up since. One
+   * asked the relay again and is refused.
+   */
+  async function refusedComputer() {
+    const one = computer('one');
+    await boot(one);
+    write(one, 'mine');
+    const vault = await product.device('dev-1');
+    const runtime = {
+      applicationStateRoot: () => one.stateRoot,
+      vaultWriterStatus: async () => recordedVaultWriterStatus(one.stateRoot),
+      admitVaultWrite: () => admitVaultWrite({ stateRoot: one.stateRoot }),
+      leaveVaultAccount: async () =>
+        leaveVaultAccount({ stateRoot: one.stateRoot }),
+    };
+    const options = {
+      vault,
+      granted: async () => product.plan.active,
+      writerStatus: () => vaultStatusNow(runtime),
+      follow: () =>
+        followChosenVault(one, () => vaultWriterConnection(one, vault)),
+      leave: () => leaveVault(runtime),
+    };
+    const first = vaultOf(one, vault);
+    await first.update(TENANT, { target: 'vault' });
+    const { code } = await first.createCode(TENANT);
+    await first.confirmCode(TENANT, code);
+    await settled(first);
+    await first.close();
+
+    const two = computer('two');
+    await boot(two);
+    const second = await product.device('dev-2');
+    const other = vaultOf(two, second);
+    await other.prepareRestore(TENANT, {
+      source: 'vault',
+      code,
+      originRetired: true,
+    });
+    await other.close();
+    await boot(two, second);
+    write(two, 'theirs');
+    const after = vaultOf(two, second);
+    await after.run(TENANT);
+    expect(await settled(after)).toMatchObject({ problem: null });
+    await after.close();
+
+    const service = serve(one, options);
+    await options.follow();
+    const save = () => admitAppWrite(runtime);
+    await expect(save()).rejects.toMatchObject({ vaultState: 'must-restore' });
+    return { one, vault, service, save };
+  }
+
+  it.each([
+    ['a folder', 'folder'],
+    ['nothing', null],
+  ] as const)('is written again at once when the owner moves to %s, and coming back is like joining', async (_name, target) => {
+    const { one, vault, service, save } = await refusedComputer();
+    try {
+      const folder = join(root, 'drive');
+      expect(await service.update(TENANT, { target, folder })).toMatchObject({
+        target,
+        vault: null,
+        // The way back to the vault's data stays open, without the code.
+        restore: { vault: { needsCode: false } },
+      });
+      await save();
+      // Also for a CLI command, and for the next start of the app.
+      expect(readVaultWriterRecord(one.stateRoot)).toBeNull();
+      expect(recordedVaultWriterStatus(one.stateRoot).writable).toBe(true);
+      expect(await vaultWriterConnection(one, vault)).toBeNull();
+      expect(await vaultWriterConnection(one, undefined)).toBeNull();
+
+      expect(await service.update(TENANT, { target: 'vault' })).toMatchObject({
+        vault: {
+          chain: 'followed',
+          writable: false,
+          action: 'restore-first',
+          pending: true,
+        },
+      });
+      await expect(save()).rejects.toMatchObject({
+        vaultState: 'must-restore',
+      });
+      expect(note(one)).toBe('mine');
+    } finally {
+      await stopFollowing();
+    }
+  });
+
+  it('is followed again in the same session after leaving a vault it started with', async () => {
+    const one = computer('one');
+    await boot(one);
+    const vault = await product.device('dev-1');
+    const service = vaultOf(one, vault);
+    await service.update(TENANT, { target: 'vault' });
+    const { code } = await service.createCode(TENANT);
+    await service.confirmCode(TENANT, code);
+    await settled(service);
+    const remove = installVaultBackupHost(vault.host);
+    vi.stubEnv('SMRT_APP_SHELL_VAULT_URL', RELAY);
+    try {
+      expect(await vaultWriterAtStart(one)).toMatchObject({
+        accountId: 'acct-a',
+      });
+      // The runtime has it: nothing to do here.
+      await followChosenVault(one);
+      expect(readVaultWriterRecord(one.stateRoot)).toBeNull();
+      await leaveVault({
+        leaveVaultAccount: async () =>
+          leaveVaultAccount({ stateRoot: one.stateRoot }),
+      });
+      await followChosenVault(one);
+      expect(readVaultWriterRecord(one.stateRoot)).toMatchObject({
+        state: 'held',
+      });
+    } finally {
+      await stopFollowing();
+      vi.unstubAllEnvs();
+      remove();
+    }
+  });
+
+  it('offers both ways out of a refusal after the plan ended, and both work', async () => {
+    const { one, vault, service, save } = await refusedComputer();
+    product.plan.active = false;
+    try {
+      expect(await service.state(TENANT)).toMatchObject({
+        target: 'vault',
+        vaultOffered: false,
+        vault: { writable: false, action: 'restore-first' },
+        restore: { vault: { needsCode: false } },
+      });
+      expect(
+        await service.update(TENANT, {
+          target: 'folder',
+          folder: join(root, 'drive'),
+        }),
+      ).toMatchObject({
+        vaultOffered: false,
+        vault: null,
+        restore: { vault: { needsCode: false } },
+      });
+      await save();
+      write(one, 'only here');
+      // The relay keeps restores open for a while.
+      await service.prepareRestore(TENANT, {
+        source: 'vault',
+        originRetired: true,
+      });
+    } finally {
+      await stopFollowing();
+    }
+    await service.close();
+    await boot(one, vault);
+    expect(note(one)).toBe('theirs');
+    const state = await vaultOf(one, vault).state(TENANT);
+    expect(state).toMatchObject({ target: 'folder' });
+    const { result } = state.restore;
+    expect(result).toMatchObject({ problem: null });
+    expect(note({ ...one, dataRoot: result?.previous as string })).toBe(
+      'only here',
+    );
+  });
+
+  it('shows a refusal and its ways out whatever the target is', async () => {
+    const one = computer('one');
+    await boot(one);
+    const service = vaultOf(one, await product.device('dev-1'));
+    requireVaultRestore(one.stateRoot, 'acct-a');
+    product.plan.active = false;
+    expect(await service.state(TENANT)).toMatchObject({
+      target: null,
+      vault: { writable: false, action: 'restore-first' },
+      restore: { vault: { needsCode: true } },
+    });
+  });
+
+  it('a restore from the vault leaves a computer that backs up to a folder writable', async () => {
+    const one = computer('one');
+    await boot(one);
+    write(one, 'mine');
+    const service = vaultOf(one, await product.device('dev-1'));
+    await service.update(TENANT, { target: 'vault' });
+    const { code } = await service.createCode(TENANT);
+    await service.confirmCode(TENANT, code);
+    await settled(service);
+
+    const two = computer('two');
+    await boot(two);
+    const other = vaultOf(two, await product.device('dev-2'));
+    await other.update(TENANT, {
+      target: 'folder',
+      folder: join(root, 'drive'),
+    });
+    await other.prepareRestore(TENANT, {
+      source: 'vault',
+      code,
+      originRetired: true,
+    });
+    await other.cancelRestore(TENANT);
+    expect(recordedVaultWriterStatus(two.stateRoot).writable).toBe(true);
   });
 
   it('stays writable when the relay does not answer the vault that was just chosen', async () => {
