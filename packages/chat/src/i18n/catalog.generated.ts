@@ -2874,6 +2874,18 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'That message is too long for the AI on this computer. Send a shorter one, or choose another AI in Settings.',
     },
     {
+      key: 'chat.route_feedback.local_ai_not_answering',
+      locale: 'en',
+      template:
+        "The AI on this computer isn't answering. Open the app that runs it, such as Ollama, and try again, or choose another AI in Settings.",
+    },
+    {
+      key: 'chat.route_feedback.local_ollama_outdated',
+      locale: 'en',
+      template:
+        'This version of Ollama is too old to use here. Update Ollama to 0.40.22 or newer, then try again.',
+    },
+    {
       key: 'chat.route_feedback.method_not_allowed',
       locale: 'en',
       template: 'Method not allowed.',

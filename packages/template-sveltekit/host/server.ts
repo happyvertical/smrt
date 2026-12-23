@@ -3226,6 +3226,12 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       const { code, message } = await builtIn.unavailable();
       throw new AssistantRouteError(503, code, message);
     }
+    if (await usesLocalServer(context.principal).catch(() => false))
+      throw new AssistantRouteError(
+        503,
+        'local_ai_not_answering',
+        "The AI on this computer isn't answering. Open the app that runs it, such as Ollama, and try again, or choose another AI in Settings.",
+      );
     if (
       protectedModels.size &&
       (chosen?.engine === 'codex' || chosen?.engine === 'claude-code')
@@ -4460,6 +4466,7 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       : null;
     const connection = connectStatus?.ok ? await connectStatus.json() : null;
     const managed = connection?.managedModelActive === true;
+    const localServer = !managed && !!p && (await usesLocalServer(p));
     // This Mac's built-in AI answers only; a downloaded model has the records.
     const textOnly = managed && connection.builtInModelActive === true;
     const allowedSlugs =
@@ -4542,7 +4549,7 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
             // Text only: this AI is offered none of the app's tools.
             ...(textOnly
               ? { textOnly: true }
-              : managed
+              : managed || localServer
                 ? { recordsOnly: true }
                 : {}),
             ...(connection?.builtInModelActive === false
@@ -4790,7 +4797,16 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       const principal = resolveAssistantPrincipalFromLocals(event.locals);
       if (!principal) return response;
       const binding = await nativeEngine(principal);
-      if (!binding?.managedTarget) return response;
+      if (!binding?.managedTarget) {
+        // A server on this computer may only be closed. The page keeps the
+        // chat, and sending a message says what to open.
+        const status = glance ? await response.clone().json() : null;
+        return status &&
+          !status.configured &&
+          (await usesLocalServer(principal))
+          ? json({ ...status, configured: true })
+          : response;
+      }
       const route = await nativeTextRoute(
         { event, principal },
         'best',

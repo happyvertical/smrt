@@ -1373,6 +1373,7 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       );
     };
     // The real local-server engine answers from here; nothing leaves the test.
+    let running = true;
     let asked = 0;
     let offered: string[] = [];
     const network = globalThis.fetch;
@@ -1382,6 +1383,7 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
         const url = new URL(input instanceof Request ? input.url : input);
         if (url.origin !== 'http://127.0.0.1:11434')
           return network(input, init);
+        if (!running) throw new TypeError('fetch failed');
         if (url.pathname === '/api/version')
           return json({ version: '0.40.22' });
         if (url.pathname === '/api/show')
@@ -1488,6 +1490,22 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     const decided = await chat(`approvals/${id}/decide`, { approve: true });
     expect(decided.status, await decided.clone().text()).toBe(200);
     expect(await customers()).toHaveLength(before.length + 1);
+
+    // Closed, it is still the owner's AI: the chat stays and says what to open.
+    running = false;
+    const page = await request(event('/'), async (e) =>
+      json(await host.load(e)),
+    );
+    expect((await page.json()).assistantIntroduction).toMatchObject({
+      configured: true,
+      recordsOnly: true,
+    });
+    const refused = await chat(`threads/${await thread()}/messages`, {
+      content: 'Hello',
+      clientRequestId: randomUUID(),
+    });
+    expect(refused.status).toBe(503);
+    expect(await refused.text()).toContain('such as Ollama');
     vi.unstubAllGlobals();
   });
 

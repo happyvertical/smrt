@@ -106,6 +106,10 @@ const feedbackKeys: Record<string, string> = {
     L['chat.route_feedback.local_ai_message_too_long'],
   'This conversation is now too long for the AI on this computer. Start a new conversation, or choose another AI in Settings.':
     L['chat.route_feedback.local_ai_conversation_too_long'],
+  "The AI on this computer isn't answering. Open the app that runs it, such as Ollama, and try again, or choose another AI in Settings.":
+    L['chat.route_feedback.local_ai_not_answering'],
+  'This version of Ollama is too old to use here. Update Ollama to 0.40.22 or newer, then try again.':
+    L['chat.route_feedback.local_ollama_outdated'],
   "This Mac's built-in AI can't make changes in the app for you. Choose another AI in Settings to do that.":
     L['chat.route_feedback.built_in_ai_no_changes'],
   "This Mac's built-in AI is turned off. Turn on Apple Intelligence in System Settings, or choose another AI in Settings.":

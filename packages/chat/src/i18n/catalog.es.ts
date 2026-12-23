@@ -2963,6 +2963,18 @@ export const spanishCatalog: ApplicationMessageCatalog = {
         'Esta conversación ya es demasiado larga para la IA de este equipo. Empieza una conversación nueva o elige otra IA en Configuración.',
     },
     {
+      key: 'chat.route_feedback.local_ai_not_answering',
+      locale: 'es',
+      template:
+        'La IA de este equipo no responde. Abre la aplicación que la ejecuta, como Ollama, e inténtalo de nuevo, o elige otra IA en Configuración.',
+    },
+    {
+      key: 'chat.route_feedback.local_ollama_outdated',
+      locale: 'es',
+      template:
+        'Esta versión de Ollama es demasiado antigua para usarla aquí. Actualiza Ollama a la versión 0.40.22 o posterior e inténtalo de nuevo.',
+    },
+    {
       key: 'chat.route_feedback.local_ai_message_too_long',
       locale: 'es',
       template:
