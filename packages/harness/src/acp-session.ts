@@ -17,6 +17,9 @@ import {
 import type { RemoteSandboxProcess } from './remote-sandbox.js';
 
 const maxFrameBytes = 64 * 1024;
+/** Agent messages are larger than ours: one tool-call update carries the whole
+ * output of a command. The session byte budget still bounds the total. */
+const maxAgentFrameBytes = 4 * 1024 * 1024;
 const stopReasons: readonly StopReason[] = [
   'end_turn',
   'max_tokens',
@@ -155,7 +158,7 @@ export class AcpSession {
     this.connection = app.connect(
       guardedTransport(
         ndJsonStream(output, byteStream(process.stdout, maxOutputBytes), {
-          maxMessageBytes: maxFrameBytes,
+          maxMessageBytes: Math.min(maxOutputBytes, maxAgentFrameBytes),
         }),
       ),
     );

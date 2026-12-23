@@ -446,6 +446,16 @@ describe('configured ACP worker', () => {
     await expect(run).resolves.toMatchObject({ status: 'completed' });
   });
 
+  it('survives a tool update far larger than an outbound frame', async () => {
+    const { run, send, waitEvent } = await started({
+      maxOutputBytes: 1024 * 1024,
+    });
+    await send('prompt', 'bulk', 'bulk-tool-output');
+    await waitEvent('completed', 'bulk');
+    await send('finish', 'finish');
+    await expect(run).resolves.toMatchObject({ status: 'completed' });
+  });
+
   it('names a failed turn that nobody cancelled, without provider text', async () => {
     const { run, events, send } = await started();
     await send('prompt', 'broken', 'prompt-error');

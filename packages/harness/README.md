@@ -447,7 +447,8 @@ available, otherwise return a cancelled outcome. Unknown requests receive
 JSON-RPC method-not-found. Only visible text updates are normalized; stderr,
 reasoning chunks, tool call payloads and raw JSON-RPC messages are not emitted.
 
-Frames are capped at 64 KiB, total output is bounded by the profile's byte
+Frames sent to the agent are capped at 64 KiB and frames from it at 4 MiB (a
+tool-call update carries a command's whole output), total output is bounded by the profile's byte
 limit, and the session accepts up to 512 owner commands. Adjacent text chunks
 for the same turn can share one event while waiting for delivery. Host delivery
 is serialized with up to 32 pending events, and overflow fails the attempt.
