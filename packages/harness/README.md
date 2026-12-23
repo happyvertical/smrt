@@ -372,9 +372,12 @@ stdin, waits for a clean provider exit, inspects the workspace with the host's
 artifact collector and returns references to the normal harness checker. The
 publisher remains the separate orchestrator boundary. A provider that does not
 exit on stdin EOF within the attempt deadline fails closed. An unexpected
-provider exit, transport disconnect or unacknowledged turn cancellation fails the
-attempt and stops the allocation. A later orchestrator retry is a distinct
-attempt with a new worker-session binding. Plain configured CLI workers do not
+provider exit, transport disconnect, failed turn that nobody cancelled, or a
+cancelled turn the provider never answers fails the attempt and stops the
+allocation. The `failed` or `disconnected` event `message`, and the attempt
+report `detail`, then carry one fixed code: `agent-disconnected`,
+`cancel-timeout`, `event-delivery-failed` or `prompt-failed`. A later
+orchestrator retry is a distinct attempt with a new worker-session binding. Plain configured CLI workers do not
 register an interactive session.
 
 ### Work session wire v1
@@ -396,14 +399,17 @@ The host additionally supplies the full authenticated `JobScope`, including
 alongside every common wire field, rejects unknown keys, cross-scope IDs and
 stale sequences, and unregisters the binding at session end. A duplicate prompt
 or finish turn ID is rejected even with a fresh sequence. Use the active turn ID
-for cancellation. Accepted busy commands consume their sequence and ID. Invalid
-or duplicate commands do not consume a sequence. A connection never silently
+for cancellation. Accepted busy commands consume their sequence and ID. A
+`cancel` for a turn that already ended, or that is already being cancelled, is
+accepted and does nothing, because the owner can send it before seeing the
+turn end; an unknown turn ID is rejected. Invalid or duplicate commands do not
+consume a sequence. A connection never silently
 rebinds to a different provider session.
 
 | Command `kind` | Additional fields | Meaning |
 | --- | --- | --- |
 | `prompt` | `turnId`, `text` (1–16,384 chars) | Run another turn in the bound provider session |
-| `cancel` | `turnId` | Cancel that currently active turn. No automatic retry |
+| `cancel` | `turnId` | Cancel that turn if it is still active. No automatic retry |
 | `finish` | `turnId` (a fresh ID) | Close an idle session and initiate artifact checking |
 
 | Event `kind` | Additional fields | Meaning |
@@ -411,7 +417,7 @@ rebinds to a different provider session.
 | `opened` | `turnId` | Session ready with initial foreground turn reserved |
 | `update` | `turnId`, `text` (at most 16,384 chars) | Visible agent text chunk |
 | `completed` | `turnId`, `stopReason` | ACP prompt response; idle for further turns or finish |
-| `cancelled` | `turnId` | ACP prompt response with `cancelled` |
+| `cancelled` | `turnId` | ACP prompt response with `cancelled`, or an error answering a cancelled turn |
 | `busy` | `turnId`, optional `message` | Another foreground turn owns the session |
 | `failed`, `disconnected` | optional `turnId`, optional `message` | Terminal failure after opening |
 | `closed` | finish `turnId` | Clean provider exit and artifact collection complete |
@@ -445,8 +451,8 @@ Frames are capped at 64 KiB, total output is bounded by the profile's byte
 limit, and the session accepts up to 512 owner commands. Adjacent text chunks
 for the same turn can share one event while waiting for delivery. Host delivery
 is serialized with up to 32 pending events, and overflow fails the attempt.
-Turn cancellation is cooperative with a 5-second response window before
-teardown begins, independently of transcript delivery. Artifact collection
+Turn cancellation is cooperative: the session stays usable once the provider
+answers, and only a provider silent for 60 seconds is torn down. Artifact collection
 stops on authority revocation and finish requires at least one artifact. The real stdio test peer covers protocol negotiation,
 load capability and same-session affinity, permission denial, unsupported file
 requests, direct follow-up, busy and duplicate rejection, cancellation, graceful

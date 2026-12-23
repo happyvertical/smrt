@@ -389,6 +389,104 @@ describe('configured ACP worker', () => {
     ).rejects.toThrow('authority');
   });
 
+  async function started(options: Parameters<typeof testHost>[0] = {}) {
+    const harness = testHost(options);
+    const opened = await harness.waitEvent('opened');
+    await harness.waitEvent('completed', opened.turnId);
+    let sequence = 0;
+    const send = (kind: string, turnId: string, text?: string) =>
+      harness.host.router.receive(
+        harness.command(opened, ++sequence, kind, turnId, text),
+        harness.input.job.scope,
+      );
+    return { ...harness, send, initialTurn: opened.turnId as string };
+  }
+
+  it.each([
+    'slow-cancel',
+    'error-cancel',
+    'bad-stop-cancel',
+  ])('ends only the turn, then takes a follow-up and finishes (%s)', async (mode) => {
+    const { run, events, send, waitEvent } = await started();
+    await send('prompt', 'cancelled-turn', mode);
+    await waitEvent('update', 'cancelled-turn');
+    await send('cancel', 'cancelled-turn');
+    // A repeated cancel while the first is pending must not end the session.
+    await send('cancel', 'cancelled-turn');
+    await vi.waitFor(
+      () =>
+        expect(events).toContainEqual(
+          expect.objectContaining({
+            kind: 'cancelled',
+            turnId: 'cancelled-turn',
+          }),
+        ),
+      { timeout: 8_000 },
+    );
+    await send('prompt', 'follow-up', 'next');
+    await waitEvent('completed', 'follow-up');
+    await send('finish', 'finish');
+    await expect(run).resolves.toEqual({
+      status: 'completed',
+      artifacts: [{ kind: 'diff', ref: 'checked-diff' }],
+    });
+  }, 12_000);
+
+  it('still rejects a cancel for a turn it never had', async () => {
+    const { send } = await started();
+    await expect(send('cancel', 'never-a-turn')).rejects.toThrow('No matching');
+  });
+
+  it('keeps sequences usable after a late cancel', async () => {
+    const { run, send, waitEvent, initialTurn } = await started();
+    await send('cancel', initialTurn);
+    await send('prompt', 'follow-up', 'next');
+    await waitEvent('completed', 'follow-up');
+    await send('finish', 'finish');
+    await expect(run).resolves.toMatchObject({ status: 'completed' });
+  });
+
+  it('names a failed turn that nobody cancelled, without provider text', async () => {
+    const { run, events, send } = await started();
+    await send('prompt', 'broken', 'prompt-error');
+    await expect(run).resolves.toEqual({
+      status: 'failed',
+      feedback: [],
+      detail: 'prompt-failed',
+    });
+    expect(events.at(-1)).toMatchObject({
+      kind: 'failed',
+      turnId: 'broken',
+      message: 'prompt-failed',
+    });
+    expect(JSON.stringify(events)).not.toContain('provider text');
+  });
+
+  it('gives up with a named reason when a cancel is never answered', async () => {
+    const { run, events, send, waitEvent } = await started();
+    await send('prompt', 'stuck', 'ignore-cancel');
+    await waitEvent('update', 'stuck');
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    try {
+      await send('cancel', 'stuck');
+      await vi.advanceTimersByTimeAsync(59_000);
+      expect(events.some((event) => event.kind === 'failed')).toBe(false);
+      await vi.advanceTimersByTimeAsync(1_000);
+    } finally {
+      vi.useRealTimers();
+    }
+    await expect(run).resolves.toEqual({
+      status: 'failed',
+      feedback: [],
+      detail: 'cancel-timeout',
+    });
+    expect(events.at(-1)).toMatchObject({
+      kind: 'failed',
+      turnId: 'stuck',
+      message: 'cancel-timeout',
+    });
+  });
+
   it.each([
     'oversize',
     'foreign-session',
