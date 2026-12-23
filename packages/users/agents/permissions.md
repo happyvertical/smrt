@@ -117,6 +117,8 @@ membership or tenant DENY to attenuate inherited role authority.
   grants new slugs to the system owner and each new `.read` to the other
   built-in roles; `seedDefaultRoleReadPermissions()` is the one-time upgrade for
   built-in roles that lack a catalogued `.read`. Neither changes custom roles.
+  The first commits rows and grants in one transaction: a row without its grants
+  would read as known and never be granted.
 
 ## Guards and RLS
 
