@@ -956,7 +956,12 @@ it('answers authorized stock-level reads exactly as the Stock levels view shows 
     expect((await lookup(app, { product: 'kale', unknown: '1' })).status).toBe(
       400,
     );
-    expect((await lookup(app, {})).status).toBe(400);
+    // With no product it lists what the view lists, no more and no less.
+    const everything = await lookup(app, {});
+    expect(everything.body).toMatchObject({ status: 'ok', more: false });
+    expect(everything.body.stock).toHaveLength(shown.length);
+    expect(everything.body.stock).toEqual(expect.arrayContaining(shown));
+    expect((await lookup(app, { unknown: '1' })).status).toBe(400);
 
     // A role missing any of the three grants is neither offered nor served.
     for (const missing of heldPermissions) {
@@ -968,19 +973,20 @@ it('answers authorized stock-level reads exactly as the Stock levels view shows 
           permissions,
         }),
       ).toBeNull();
-      const url = new URL(
-        `${levelsPath}?product=kale`,
-        'http://127.0.0.1:4999',
-      );
-      const denied = await surface.rest({
-        url,
-        request: new Request(url),
-        params: { path: 'inventory/stock/levels' },
-        locals: localsFor(app, permissions),
-        cookies: { get: () => undefined, getAll: () => [] },
-      } as unknown as RequestEvent);
-      expect(denied.status).toBe(403);
-      expect(JSON.stringify(await denied.json())).not.toContain(skus.Kale);
+      for (const query of ['?product=kale', '']) {
+        const url = new URL(`${levelsPath}${query}`, 'http://127.0.0.1:4999');
+        const denied = await surface.rest({
+          url,
+          request: new Request(url),
+          params: { path: 'inventory/stock/levels' },
+          locals: localsFor(app, permissions),
+          cookies: { get: () => undefined, getAll: () => [] },
+        } as unknown as RequestEvent);
+        expect(denied.status).toBe(403);
+        expect(JSON.stringify(await denied.json())).not.toMatch(
+          new RegExp(`${skus.Kale}|Kale`),
+        );
+      }
     }
     // The listed tool is read-only and runs under the held principal.
     const held = await surface.stockLevels({
