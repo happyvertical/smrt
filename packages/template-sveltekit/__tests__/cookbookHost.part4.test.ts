@@ -1529,6 +1529,9 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     expect(await terms()).toBe('Net 14');
     expect([...offered].sort()).toEqual(tools);
     expect(await say('customers_delete', { id: before[0].id })).toBeTruthy();
+    // The owner is never asked about a record that does not exist.
+    for (const id of [randomUUID(), 'Hilltop Cafe'])
+      expect(await say('customers_delete', { id })).toBeUndefined();
     const field = { list: 'Customers', field: 'Region', kind: 'text' };
     expect(
       await say('lists_change', { action: 'add_field', ...field }),
@@ -1555,6 +1558,22 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       id: before[0].id,
       creditLimit: 500,
     });
+    // Attention says what the chat card says, amounts included.
+    const listed = await request(event('/approvals'), async (e) =>
+      json((await host.attention.described(e)).items),
+    );
+    const { id: otherId } = other!.approval as { id: string };
+    const row = (await listed.json()).find(
+      ({ data }: { data: { approvalId?: string } }) =>
+        data.approvalId === otherId,
+    );
+    expect(row.title).not.toContain('customers.update');
+    expect(row.data.details).toEqual(
+      expect.arrayContaining([
+        { label: 'Credit limit', value: expect.stringMatching(/^500\.00/) },
+      ]),
+    );
+    expect(row.data.args).toMatchObject({ creditLimit: 50_000 });
     const approve = async (held: typeof waiting) => {
       const { id } = held!.approval as { id: string };
       const answer = await chat(`approvals/${id}/decide`, { approve: true });

@@ -21,6 +21,7 @@ import {
   localAnswer,
   localConversation,
   localRoom,
+  plainResult,
   type ReplayedMessage,
   withPlainAmounts,
 } from './managed-tools.js';
@@ -114,10 +115,25 @@ function amounts(tools: OfferedTools | undefined, saved?: SavedRecord) {
      */
     nameOf: (name: string) => (schemas.has(name) ? name : `unknown_${name}`),
     toMinor: (name: string, json: string) => convert(name, json, 'minor'),
-    /** The model sees its own earlier calls as it made them. */
-    replay: async <M extends ReplayedMessage>(message: M): Promise<M> =>
-      message.tool_calls
-        ? {
+    /** The model sees its own earlier calls, and their results, as it made them. */
+    replay: async <M extends ReplayedMessage>(
+      messages: readonly M[],
+    ): Promise<M[]> => {
+      const called = new Map(
+        messages.flatMap(({ tool_calls }) =>
+          (tool_calls ?? []).map((call) => [call.id, call.function.name]),
+        ),
+      );
+      return Promise.all(
+        messages.map(async (message) => {
+          const name = called.get(message.tool_call_id ?? '');
+          if (name && typeof message.content === 'string')
+            return {
+              ...message,
+              content: plainResult(schemas.get(name), message.content),
+            };
+          if (!message.tool_calls) return message;
+          return {
             ...message,
             // biome-ignore lint/style/useNamingConvention: the AI client's own field
             tool_calls: await Promise.all(
@@ -133,8 +149,10 @@ function amounts(tools: OfferedTools | undefined, saved?: SavedRecord) {
                 },
               })),
             ),
-          }
-        : message,
+          };
+        }),
+      );
+    },
   };
 }
 
@@ -154,9 +172,7 @@ export function plainAmountsAI<T extends AssistantAI>(
   return wrapAssistantAI(ai, (chat) => async (messages, options) => {
     const money = amounts(options?.tools, saved);
     const reply = await chat(
-      (await Promise.all(
-        (messages as ReplayedMessage[]).map(money.replay),
-      )) as typeof messages,
+      (await money.replay(messages as ReplayedMessage[])) as typeof messages,
       {
         ...options,
         ...(options?.tools
@@ -222,7 +238,7 @@ export function managedCookbookAI(input: {
     isRead: (name: string) => boolean,
   ) => {
     const money = amounts(options?.tools, input.saved);
-    const replayed = await Promise.all(messages.map(money.replay));
+    const replayed = await money.replay(messages);
     const format = options?.responseFormat;
     const schema =
       format?.type === 'json_schema' ? format.json_schema.schema : undefined;

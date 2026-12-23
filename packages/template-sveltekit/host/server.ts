@@ -3542,6 +3542,129 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
     };
   }
 
+  /** A held change as its owner reads it, in chat and on their own pages. */
+  const presentApproval = async (
+    record: import('@happyvertical/smrt-app-runtime').OwnerApproval,
+  ): Promise<
+    | { summary: string; details?: { label: string; value: string }[] }
+    | undefined
+  > => {
+    const binding = record.continuation?.principal;
+    const client = Object.values(PLUGIN_CLIENTS).find(
+      (label) => label === binding?.clientName,
+    );
+    if ((COOKBOOK_TOOL_NAMES as readonly string[]).includes(record.tool)) {
+      let caption =
+        client && record.summary.startsWith(`${client}: `)
+          ? record.summary.slice(client.length + 2)
+          : record.summary;
+      if (record.tool === 'cookbook.apply') {
+        const template = (
+          (await ready()).catalog.cookbooks ?? BUNDLED_COOKBOOK_TEMPLATES
+        ).find((entry) => entry.id === record.args.id);
+        caption = template ? `Use ${template.name}.` : caption;
+      } else if (
+        ['recipes.enable', 'recipes.disable', 'recipes.configure'].includes(
+          record.tool,
+        )
+      ) {
+        const recipe = (await ready()).catalog.recipes.find(
+          (entry) => entry.id === record.args.id,
+        );
+        if (recipe)
+          caption = `${record.tool === 'recipes.enable' ? 'Enabled' : record.tool === 'recipes.disable' ? 'Disabled' : 'Configured'} ${recipe.label}.`;
+      }
+      const summary =
+        record.tool === 'app.undo'
+          ? record.status === 'succeeded'
+            ? 'Reversed the last structure change'
+            : 'Reverse the last structure change'
+          : personChangeSummary(caption, record.status !== 'succeeded');
+      const details = listChangeDetails(
+        record.tool,
+        record.args,
+        record.summary,
+      );
+      return summary || details.length
+        ? {
+            summary: client
+              ? `${client}: ${summary ?? 'Review this change'}`
+              : (summary ?? 'Review this change'),
+            ...(details.length ? { details } : {}),
+          }
+        : undefined;
+    }
+    if (!record.continuation && record.context.threadId)
+      return presentChatChange(record);
+    if (record.continuation?.executor !== 'model' || !binding) return undefined;
+    if (!binding.allowedTools.includes(record.tool)) return undefined;
+    if (recipeSurfaces?.setupSlugs().includes(record.tool)) {
+      const shown = await presentChatChange(record, binding.permissions);
+      return client
+        ? { ...shown, summary: `${client}: ${shown.summary}` }
+        : shown;
+    }
+    // Match the continuation executor's catalog. Plugin/thread tools use the
+    // app manifest; an API-native action need not also be a generated MCP tool.
+    const native =
+      record.context.pluginMode === true || record.context.threadId;
+    const generated = native
+      ? undefined
+      : (
+          await mcpModels(
+            {
+              id: record.requestedBy,
+              tenantId: record.tenantId,
+              scopes: binding.permissions,
+            },
+            true,
+          )
+        ).find((entry) => entry.tool.slug === record.tool);
+    const tool = native
+      ? (
+          await manifest(
+            record.tenantId,
+            record.requestedBy,
+            binding.permissions,
+          )
+        ).find((entry) => entry.slug === record.tool)
+      : generated?.tool;
+    let noun = generated?.noun;
+    if (native && tool) {
+      const host = await ready();
+      const document = host.state
+        .engineFor({ tenantId: record.tenantId })
+        ?.cookbook();
+      const shell = document
+        ? buildCookbookShell({ cookbook: document, catalog: host.catalog })
+        : undefined;
+      noun = modelPlacement(shell, tool.qualifiedName ?? tool.className)?.noun;
+    }
+    const action = tool?.action;
+    if (
+      !noun ||
+      !['delete', 'create', 'update'].includes(action ?? '') ||
+      !personChangeSummary(`Added ${noun}.`)
+    )
+      return undefined;
+    const verb =
+      record.status === 'succeeded'
+        ? action === 'delete'
+          ? 'Deleted'
+          : action === 'create'
+            ? 'Added'
+            : 'Updated'
+        : action === 'delete'
+          ? 'Delete'
+          : action === 'create'
+            ? 'Add'
+            : 'Update';
+    return {
+      summary: `${client ? `${client}: ` : ''}${verb} ${noun}`,
+      details: (await presentChatChange(record, binding.permissions)).details,
+    };
+  };
+
   function unavailableNativeSelection(
     message = 'The selected AI is unavailable here. Choose a connected AI in settings.',
   ) {
@@ -4206,25 +4329,40 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
                   principalKind: 'human',
                   permissions: [...(call.permissions ?? [])],
                 };
-                const links =
-                  'action' in tool && tool.qualifiedName
-                    ? await linkFields(tool.qualifiedName)
+                // A new record has no id to look up.
+                const own =
+                  'action' in tool && tool.action !== 'create'
+                    ? (tool.qualifiedName ?? tool.className)
                     : undefined;
                 const problem = await changeProblem(
                   call.args,
                   recipeSurfaces?.referenceModels() ?? [],
-                  async (model, ids) =>
-                    (await recipeSurfaces?.findRecords(model, ids, locals)) ??
-                    null,
+                  async (model, ids) => {
+                    if (model !== own)
+                      return (
+                        (await recipeSurfaces?.findRecords(
+                          model,
+                          ids,
+                          locals,
+                        )) ?? null
+                      );
+                    // Any list, the owner's own included.
+                    const found = await Promise.all(
+                      ids.map(
+                        async (id) =>
+                          RecordId.test(id) &&
+                          (await savedRecord(locals.tenantId, model, id)),
+                      ),
+                    );
+                    return new Set(ids.filter((_, index) => found[index]));
+                  },
                   'action' in tool
-                    ? // A new record has no id to look up.
-                      {
-                        model:
-                          tool.action === 'create'
-                            ? undefined
-                            : tool.qualifiedName,
+                    ? {
+                        model: own,
                         update: tool.action === 'update',
-                        links,
+                        links: await linkFields(
+                          tool.qualifiedName ?? tool.className,
+                        ),
                       }
                     : { schema: recipeOperations.get(tool) },
                 );
@@ -4238,123 +4376,7 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
     toolPresentation: 'generic',
     publicTurnErrors: [...BUILT_IN_ERRORS, LOCAL_TOO_LONG],
     approvalRevision,
-    presentApproval: async (record) => {
-      const binding = record.continuation?.principal;
-      const client = Object.values(PLUGIN_CLIENTS).find(
-        (label) => label === binding?.clientName,
-      );
-      if ((COOKBOOK_TOOL_NAMES as readonly string[]).includes(record.tool)) {
-        let caption =
-          client && record.summary.startsWith(`${client}: `)
-            ? record.summary.slice(client.length + 2)
-            : record.summary;
-        if (record.tool === 'cookbook.apply') {
-          const template = (
-            (await ready()).catalog.cookbooks ?? BUNDLED_COOKBOOK_TEMPLATES
-          ).find((entry) => entry.id === record.args.id);
-          caption = template ? `Use ${template.name}.` : caption;
-        } else if (
-          ['recipes.enable', 'recipes.disable', 'recipes.configure'].includes(
-            record.tool,
-          )
-        ) {
-          const recipe = (await ready()).catalog.recipes.find(
-            (entry) => entry.id === record.args.id,
-          );
-          if (recipe)
-            caption = `${record.tool === 'recipes.enable' ? 'Enabled' : record.tool === 'recipes.disable' ? 'Disabled' : 'Configured'} ${recipe.label}.`;
-        }
-        const summary =
-          record.tool === 'app.undo'
-            ? record.status === 'succeeded'
-              ? 'Reversed the last structure change'
-              : 'Reverse the last structure change'
-            : personChangeSummary(caption, record.status !== 'succeeded');
-        const details = listChangeDetails(
-          record.tool,
-          record.args,
-          record.summary,
-        );
-        return summary || details.length
-          ? {
-              summary: client
-                ? `${client}: ${summary ?? 'Review this change'}`
-                : (summary ?? 'Review this change'),
-              ...(details.length ? { details } : {}),
-            }
-          : undefined;
-      }
-      if (!record.continuation && record.context.threadId)
-        return presentChatChange(record);
-      if (record.continuation?.executor !== 'model' || !binding)
-        return undefined;
-      if (!binding.allowedTools.includes(record.tool)) return undefined;
-      if (recipeSurfaces?.setupSlugs().includes(record.tool)) {
-        const shown = await presentChatChange(record, binding.permissions);
-        return client
-          ? { ...shown, summary: `${client}: ${shown.summary}` }
-          : shown;
-      }
-      // Match the continuation executor's catalog. Plugin/thread tools use the
-      // app manifest; an API-native action need not also be a generated MCP tool.
-      const native =
-        record.context.pluginMode === true || record.context.threadId;
-      const generated = native
-        ? undefined
-        : (
-            await mcpModels(
-              {
-                id: record.requestedBy,
-                tenantId: record.tenantId,
-                scopes: binding.permissions,
-              },
-              true,
-            )
-          ).find((entry) => entry.tool.slug === record.tool);
-      const tool = native
-        ? (
-            await manifest(
-              record.tenantId,
-              record.requestedBy,
-              binding.permissions,
-            )
-          ).find((entry) => entry.slug === record.tool)
-        : generated?.tool;
-      let noun = generated?.noun;
-      if (native && tool) {
-        const host = await ready();
-        const document = host.state
-          .engineFor({ tenantId: record.tenantId })
-          ?.cookbook();
-        const shell = document
-          ? buildCookbookShell({ cookbook: document, catalog: host.catalog })
-          : undefined;
-        noun = modelPlacement(
-          shell,
-          tool.qualifiedName ?? tool.className,
-        )?.noun;
-      }
-      const action = tool?.action;
-      if (
-        !noun ||
-        !['delete', 'create', 'update'].includes(action ?? '') ||
-        !personChangeSummary(`Added ${noun}.`)
-      )
-        return undefined;
-      const verb =
-        record.status === 'succeeded'
-          ? action === 'delete'
-            ? 'Deleted'
-            : action === 'create'
-              ? 'Added'
-              : 'Updated'
-          : action === 'delete'
-            ? 'Delete'
-            : action === 'create'
-              ? 'Add'
-              : 'Update';
-      return { summary: `${client ? `${client}: ` : ''}${verb} ${noun}` };
-    },
+    presentApproval,
     describeTool: describePublicAssistantTool,
     systemPrompt: async (context) => {
       if (await recordTools(context)) {
@@ -5616,6 +5638,51 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       async list(event: RequestEvent) {
         await ready();
         return attention.list(attentionPrincipal(event));
+      },
+      /**
+       * The queue as the owner's pages show it: each change in the words and
+       * values its chat card has. The badge does without, so it stays cheap.
+       */
+      async described(event: RequestEvent) {
+        const owner = attentionPrincipal(event);
+        const { authority } = await ready();
+        const read = await attention.list(owner);
+        const isApproval = read.items.some(
+          ({ data }) => data.kind === 'approval',
+        );
+        const records =
+          owner && isApproval
+            ? await authority.list(
+                { id: owner.userId, tenantId: owner.tenantId },
+                true,
+              )
+            : [];
+        const shown = new Map(
+          await Promise.all(
+            records.map(
+              async (record) =>
+                [
+                  record.id,
+                  // What was asked for is still there to read without it.
+                  await presentApproval(record).catch(() => undefined),
+                ] as const,
+            ),
+          ),
+        );
+        return {
+          ...read,
+          items: read.items.map((item) => {
+            if (item.data.kind !== 'approval') return item;
+            const card = shown.get(item.data.approvalId);
+            return card
+              ? {
+                  ...item,
+                  title: card.summary,
+                  data: { ...item.data, details: card.details },
+                }
+              : item;
+          }),
+        };
       },
       /**
        * The layout badge: `null` for anyone who is not the owner (no badge, no

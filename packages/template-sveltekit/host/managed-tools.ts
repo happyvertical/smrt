@@ -226,6 +226,49 @@ export function convertAmounts(
   return JSON.stringify(walk(parameters as Schema, args));
 }
 
+/**
+ * A change's result with its amounts as the model gave them. Shown the stored
+ * 50000 after it saved 500, a small model tells the owner about both.
+ */
+export function plainResult(parameters: unknown, content: string): string {
+  const money = new Set<string>();
+  const collect = (schema: Schema | undefined) => {
+    for (const [key, field] of Object.entries(schema?.properties ?? {})) {
+      if (isMinorUnits(field)) money.add(key);
+      collect(field);
+      collect(field?.items);
+    }
+  };
+  collect(parameters as Schema | undefined);
+  if (!money.size) return content;
+  const usual = (parameters as Schema).properties ?? {};
+  const walk = (value: unknown, currency: unknown): unknown => {
+    if (Array.isArray(value))
+      return value.map((entry) => walk(entry, currency));
+    if (!value || typeof value !== 'object') return value;
+    const row = value as Record<string, unknown>;
+    const own = row.currency || currency;
+    return Object.fromEntries(
+      Object.entries(row).map(([key, entry]) => {
+        if (!money.has(key) || typeof entry !== 'number')
+          return [key, walk(entry, own)];
+        const code =
+          row[`${key}Currency`] ||
+          own ||
+          usual[`${key}Currency`]?.default ||
+          usual.currency?.default ||
+          'USD';
+        return [key, entry / 10 ** currencyDigits(code)];
+      }),
+    );
+  };
+  try {
+    return JSON.stringify(walk(JSON.parse(content), undefined));
+  } catch {
+    return content;
+  }
+}
+
 /** The record a call changes whose own currency decides what its amounts mean. */
 export function amountsRecord(
   parameters: unknown,

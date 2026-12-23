@@ -12,7 +12,7 @@ export const load: PageServerLoad = async (event) => {
   if (!event.locals.user) redirect(303, '/setup');
   event.depends('app:attention');
   try {
-    const read = await host.attention.list(event);
+    const read = await host.attention.described(event);
     return {
       approvals: read.items.flatMap((item) =>
         item.data.kind === 'approval'
@@ -22,7 +22,8 @@ export const load: PageServerLoad = async (event) => {
                 revision: item.data.revision,
                 requester: item.data.requester,
                 tool: item.data.tool,
-                summary: item.data.summary,
+                summary: item.title,
+                details: item.data.details,
                 args: item.data.args,
                 expiresAt: item.data.expiresAt,
               },

@@ -40,7 +40,7 @@ export const load: PageServerLoad = async (event) => {
     HISTORY_MOST,
   );
   try {
-    const read = await host.attention.list(event);
+    const read = await host.attention.described(event);
     const unavailable = [...read.unavailable];
     // A queue that cannot be read is said so, never drawn as empty.
     const unreadable = (cause: unknown) => {

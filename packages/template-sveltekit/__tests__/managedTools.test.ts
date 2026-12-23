@@ -5,6 +5,7 @@ import { approvalDetails, changeProblem } from '../host/approval-details.js';
 import {
   checkedAnswer,
   convertAmounts,
+  plainResult,
   fitLocalTools,
   localAnswer,
   localConversation,
@@ -448,6 +449,18 @@ describe('amounts for a small model', () => {
     const offered = JSON.stringify(withPlainAmounts({ parameters }));
     expect(offered).not.toContain('cents');
     expect(offered).toContain('12.50');
+  });
+  it('shows a change’s result in the amounts the model gave', () => {
+    const result = (value: unknown) =>
+      JSON.parse(plainResult(parameters, JSON.stringify(value)));
+    expect(
+      result({ data: { creditLimit: 50_000, quantity: 2 }, ok: true }),
+    ).toEqual({ data: { creditLimit: 500, quantity: 2 }, ok: true });
+    // A line takes the currency of the order it is on.
+    const yen = { currency: 'JPY', lines: [{ unitPrice: 650 }] };
+    expect(result(yen)).toEqual(yen);
+    expect(plainResult(parameters, 'Not saved')).toBe('Not saved');
+    expect(plainResult({}, '{"creditLimit":1}')).toBe('{"creditLimit":1}');
   });
   it('stores minor units, nested ones and other currencies included', () => {
     const convert = (args: unknown) =>

@@ -120,6 +120,23 @@ it('approvals: shows what is asked, by what, the exact action and the consequenc
   expect([...target.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual(['Approve', 'Reject']);
 });
 
+it('approvals: shows the values as the owner reads them, with the request itself behind', async () => {
+  const held = {
+    ...approval,
+    tool: 'customers.create',
+    summary: 'Add to Customers',
+    args: { creditLimit: 125_000 },
+    details: [{ label: 'Credit limit', value: '1250.00' }],
+  };
+  await render('approvals', { approvals: [held], unavailable: false });
+  const request = target.querySelector('details')!;
+  expect(request.open).toBe(false);
+  expect(request.textContent).toContain('125000');
+  request.remove();
+  expect(target.textContent).toContain('1250.00');
+  expect(target.textContent).not.toContain('125000');
+});
+
 it('approvals: empty and unavailable are different states', async () => {
   await render('approvals', { approvals: [], unavailable: false });
   expect(target.querySelector('[data-testid="approvals-empty"]')?.textContent).toContain('Nothing to approve');

@@ -40,6 +40,8 @@ export type CookbookAttentionData =
       tool: string;
       summary: string;
       args: Record<string, unknown>;
+      /** The same values as the owner reads them, where the app can say. */
+      details?: { label: string; value: string }[];
       expiresAt: number;
     }
   | { kind: 'change'; proposalId: string; filename: string }

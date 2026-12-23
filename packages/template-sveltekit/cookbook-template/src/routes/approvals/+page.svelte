@@ -66,6 +66,19 @@
   }
 </script>
 
+{#snippet exact(args: Record<string, unknown>)}
+  {#if Object.keys(args).length === 0}
+    <span class="cookbook-approvals__muted">{t(M['cookbook.approvals.no_details'])}</span>
+  {:else}
+    <dl class="cookbook-approvals__args">
+      {#each Object.entries(args) as [name, value] (name)}
+        <dt>{name}</dt>
+        <dd><pre>{detail(value)}</pre></dd>
+      {/each}
+    </dl>
+  {/if}
+{/snippet}
+
 <svelte:head><title>{t(M['cookbook.approvals.title'])}</title></svelte:head>
 
 <main class="cookbook-approvals" data-testid="approvals-page">
@@ -91,19 +104,29 @@
           <dl>
             <dt>{t(M['cookbook.approvals.asked_by'])}</dt>
             <dd>{requester(approval)}</dd>
-            <dt>{t(M['cookbook.approvals.action'])}</dt>
-            <dd><code>{approval.tool}</code></dd>
             <dt>{t(M['cookbook.approvals.details'])}</dt>
             <dd>
-              {#if Object.keys(approval.args).length === 0}
-                <span class="cookbook-approvals__muted">{t(M['cookbook.approvals.no_details'])}</span>
-              {:else}
+              {#if approval.details?.length}
                 <dl class="cookbook-approvals__args">
-                  {#each Object.entries(approval.args) as [name, value] (name)}
-                    <dt>{name}</dt>
-                    <dd><pre>{detail(value)}</pre></dd>
+                  {#each approval.details as row, index (index)}
+                    <dt>{row.label}</dt>
+                    <dd>{row.value}</dd>
                   {/each}
                 </dl>
+              {:else}
+                {@render exact(approval.args)}
+              {/if}
+            </dd>
+            <dt>{t(M['cookbook.approvals.action'])}</dt>
+            <dd>
+              {#if approval.details?.length}
+                <!-- The request itself stays readable, in full. -->
+                <details>
+                  <summary><code>{approval.tool}</code></summary>
+                  {@render exact(approval.args)}
+                </details>
+              {:else}
+                <code>{approval.tool}</code>
               {/if}
             </dd>
           </dl>
