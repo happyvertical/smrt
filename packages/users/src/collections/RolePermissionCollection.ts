@@ -15,7 +15,10 @@ import {
 import { DEFAULT_ROLE_SLUGS, type DefaultRoleSlug } from '../types/index.js';
 import { PermissionCollection } from './PermissionCollection.js';
 import { RoleCollection } from './RoleCollection.js';
-import { writeInSeedingBatches } from './seeding-transaction.js';
+import {
+  inSeedingTransaction,
+  writeInSeedingBatches,
+} from './seeding-transaction.js';
 
 export type RolePermissionPatternMatrix = Partial<
   Record<string, readonly string[]>
@@ -454,11 +457,31 @@ export class RolePermissionCollection extends SmrtCollection<RolePermission> {
    * Idempotent: once the new slugs have rows, a rerun finds nothing and writes
    * nothing.
    *
+   * The rows and their grants commit in one transaction. A row that outlived an
+   * interrupted call would read as known, and its grants would never be made.
+   * Inside a caller transaction, pass that transaction's handle.
+   *
    * Returns the slugs it introduced (empty when the catalog is unchanged).
    */
   async seedNewCatalogPermissions(
     options: { roleSlugs?: readonly string[] } = {},
   ): Promise<string[]> {
+    return await inSeedingTransaction(
+      this.db as DatabaseInterface,
+      async (database) => {
+        const grants = await RolePermissionCollection.create({
+          ...this.options,
+          db: database,
+        });
+        return await grants.seedNewPermissions(options);
+      },
+    );
+  }
+
+  /** The body of `seedNewCatalogPermissions()`, on a transaction's handle. */
+  private async seedNewPermissions(options: {
+    roleSlugs?: readonly string[];
+  }): Promise<string[]> {
     const roleSlugs = options.roleSlugs ?? [DEFAULT_ROLE_SLUGS.OWNER];
     const catalog = PermissionCatalogService.create(this.options).getCatalog();
     const permissions = await PermissionCollection.create(

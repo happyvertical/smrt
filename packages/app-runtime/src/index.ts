@@ -89,6 +89,7 @@ import {
 import {
   createLocalMcpTokenStore,
   ensureLocalMcpTokenTable,
+  type LocalInstallationOwner,
   type LocalMcpTokenStore,
 } from './local-mcp-tokens.js';
 import { LocalRuntimeError } from './local-runtime-error.js';
@@ -414,6 +415,13 @@ export async function openLocalMcpTokenStore(
     paths,
     canonicalSourceRoot,
     options.now ?? (() => new Date()),
+    async () =>
+      deriveLocalInstallationIdentity(
+        await validateApplicationSecret(
+          paths.applicationSecret,
+          canonicalSourceRoot,
+        ),
+      ),
   );
   return Object.freeze({
     issue: store.issue,
@@ -573,13 +581,25 @@ function localMcpTokenStore(
   paths: LocalRuntimePaths,
   canonicalSourceRoot: string,
   now: () => Date,
+  readIdentity: () => Promise<LocalInstallationIdentity>,
 ): LocalMcpTokenStore {
   return createLocalMcpTokenStore({
     db,
     now,
     readSecret: () =>
       validateApplicationSecret(paths.applicationSecret, canonicalSourceRoot),
-    findOwner: findExistingOwner,
+    findInstallationOwner: async () => {
+      try {
+        return await resolveLocalOwner(db, await readIdentity());
+      } catch (error) {
+        if (
+          error instanceof LocalRuntimeError &&
+          error.code === 'owner_unavailable'
+        )
+          return null;
+        throw error;
+      }
+    },
     fail: (code, message) => new LocalRuntimeError(code, message),
   });
 }
@@ -627,7 +647,7 @@ export interface SignInLocalOwnerInput {
    */
   readonly name?: string;
   /**
-   * The user id of the request's valid session, if any. When it is the sole
+   * The user id of the request's valid session, if any. When it is an
    * owner, no new session is issued.
    */
   readonly currentUserId?: string | null;
@@ -644,7 +664,7 @@ export interface SignInLocalOwnerInput {
 export interface LocalOwnerSignInResult {
   /**
    * `claimed`: the owner did not exist and was created with a session.
-   * `session_issued`: the sole owner exists and got a new session.
+   * `session_issued`: the installation's owner exists and got a new session.
    * `session_present`: the caller's session already belongs to the owner.
    */
   readonly outcome: 'claimed' | 'session_issued' | 'session_present';
@@ -987,8 +1007,8 @@ export interface LocalApplicationRuntime {
   ensureBootstrapInvitation(): Promise<LocalOwnerBootstrapInvitation | null>;
   /**
    * Replace the unclaimed setup invitation. With `existingOwner`, issue a
-   * single-use sign-in token for the sole active owner instead, which only
-   * {@link signInOwner} accepts (`smrt app recover`).
+   * single-use sign-in token for the active owner instead, chosen as
+   * {@link signInOwner} does and accepted only there (`smrt app recover`).
    */
   rotateBootstrapInvitation(options?: {
     readonly existingOwner?: boolean;
@@ -999,10 +1019,15 @@ export interface LocalApplicationRuntime {
    * local person (the wrapper's launch secret on a loopback request) and this
    * method trusts that. Creates the owner through the same claim transaction as
    * {@link claimOwner} when none exists (with no email), issues a new session
-   * for the sole active owner when one does, and does nothing when
-   * `currentUserId` is already that owner. Calls are serialized per process.
-   * Fails closed with `owner_unavailable` unless exactly one active owner
-   * exists. Optional only so structural test doubles stay valid.
+   * for the active owner when one does, and does nothing when `currentUserId`
+   * is already an active owner. Calls are serialized per process.
+   *
+   * The owner is a person, however many tenants they own: the session is in the
+   * installation's own tenant, or, when they no longer own that one, in the
+   * tenant they have owned longest. Among several people it is the one who set
+   * the installation up. Fails closed with `owner_unavailable` when that person
+   * is not among them, or no active user is an owner.
+   * Optional only so structural test doubles stay valid.
    */
   signInOwner?(input: SignInLocalOwnerInput): Promise<LocalOwnerSignInResult>;
   /** Load the session a cookie value belongs to; null for anything else. */
@@ -1082,6 +1107,7 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
       state.paths,
       state.canonicalSourceRoot,
       state.now,
+      async () => state.identity,
     );
   }
 
@@ -1180,7 +1206,7 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
     input: SignInLocalOwnerInput,
   ): Promise<LocalOwnerSignInResult> {
     if (input.recoveryToken !== undefined) return this.redeemRecovery(input);
-    let owners = await findActiveOwners(this.db);
+    const owners = await findActiveOwners(this.db);
     if (owners.length === 0) {
       // Reuse the claim transaction: a fresh invitation whose plaintext never
       // leaves this call, consumed immediately.
@@ -1195,10 +1221,8 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
         },
         true,
       );
-      owners = await findActiveOwners(this.db);
-      if (owners.length !== 1 || owners[0]?.userId !== claimed.userId) {
-        throw ownerUnavailable();
-      }
+      const claimant = await resolveLocalOwner(this.db, this.identity);
+      if (claimant.userId !== claimed.userId) throw severalOwners();
       return Object.freeze({
         outcome: 'claimed' as const,
         userId: claimed.userId,
@@ -1207,7 +1231,11 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
         sessionToken: claimed.sessionToken,
       });
     }
-    const owner = await requireSoleActiveOwner(this.db);
+    const owner = await resolveLocalOwner(
+      this.db,
+      this.identity,
+      input.currentUserId,
+    );
     if (input.currentUserId && input.currentUserId === owner.userId) {
       return Object.freeze({
         outcome: 'session_present' as const,
@@ -1225,7 +1253,7 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
    * set, so the installation remains claimed and the token cannot claim it.
    */
   private async issueOwnerRecovery(): Promise<LocalOwnerBootstrapInvitation> {
-    await requireSoleActiveOwner(this.db);
+    await resolveLocalOwner(this.db, this.identity);
     const token = randomBytes(32).toString('base64url');
     const now = this.now();
     const expiresAt = new Date(
@@ -1279,7 +1307,7 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
       }
       return this.issueOwnerSession(
         tx,
-        await requireSoleActiveOwner(tx),
+        await resolveLocalOwner(tx, this.identity),
         input,
       );
     });
@@ -1762,9 +1790,16 @@ function resolveOwnerTenant(
   });
 }
 
+interface ActiveOwner extends ExistingOwner {
+  readonly membershipId: string;
+  /** When the membership was created, in epoch milliseconds. */
+  readonly since: number;
+}
+
+/** Active owner memberships, one per person and tenant they own. */
 async function findActiveOwners(
   db: DatabaseInterface,
-): Promise<readonly ExistingOwner[]> {
+): Promise<readonly ActiveOwner[]> {
   const roles = await RoleCollection.create({ db });
   const ownerRole = await roles.findSystemRoleBySlug(DEFAULT_ROLE_SLUGS.OWNER);
   if (!ownerRole?.id) return [];
@@ -1780,25 +1815,63 @@ async function findActiveOwners(
     .map((membership) => ({
       userId: membership.userId as string,
       tenantId: membership.tenantId as string,
+      membershipId: String(membership.id),
+      since: parseStoredDate(membership.created_at)?.getTime() ?? 0,
     }));
 }
 
-function ownerUnavailable(): LocalRuntimeError {
-  return new LocalRuntimeError(
-    'owner_unavailable',
-    'Exactly one active local owner is required.',
+function ownerUnavailable(message: string): LocalRuntimeError {
+  return new LocalRuntimeError('owner_unavailable', message);
+}
+
+function severalOwners(): LocalRuntimeError {
+  return ownerUnavailable(
+    'Several people are active owners, and the person who set up this installation is not one of them. Leave the owner role to one of them, then try again.',
   );
 }
 
-/** The only active owner, whose user is active too; otherwise fails closed. */
-async function requireSoleActiveOwner(
+/**
+ * The person local sign-in and recovery act for; otherwise fails closed. Counts
+ * people whose user is active, not memberships: one person may own several
+ * tenants. {@link findExistingOwner} stays the test of whether the installation
+ * is claimed, which a disabled owner must not reopen.
+ */
+async function resolveLocalOwner(
   db: DatabaseInterface,
-): Promise<ExistingOwner> {
-  const owner = await findExistingOwner(db, true);
+  identity: LocalInstallationIdentity,
+  currentUserId?: string | null,
+): Promise<LocalInstallationOwner> {
   const users = await UserCollection.create({ db });
-  const user = owner && (await users.get(owner.userId));
-  if (!owner || user?.status !== UserStatus.ACTIVE) throw ownerUnavailable();
-  return owner;
+  const people = new Map<string, ActiveOwner[]>();
+  for (const owner of await findActiveOwners(db)) {
+    const owned = people.get(owner.userId);
+    if (owned) owned.push(owner);
+    else if ((await users.get(owner.userId))?.status === UserStatus.ACTIVE)
+      people.set(owner.userId, [owner]);
+  }
+  if (people.size === 0) {
+    throw ownerUnavailable(
+      'There is no active owner: the owner has not been set up, or their user or membership is not active.',
+    );
+  }
+  const owned =
+    (currentUserId ? people.get(currentUserId) : undefined) ??
+    people.get(identity.ownerId) ??
+    (people.size === 1 ? [...people.values()][0] : undefined);
+  if (!owned) throw severalOwners();
+  const [oldest] = owned.sort(
+    (left, right) =>
+      left.since - right.since ||
+      left.membershipId.localeCompare(right.membershipId),
+  );
+  const { userId, tenantId } =
+    owned.find((owner) => owner.membershipId === identity.membershipId) ??
+    (oldest as ActiveOwner);
+  return {
+    userId,
+    tenantId,
+    ownedTenantIds: owned.map((owner) => owner.tenantId),
+  };
 }
 
 /**
@@ -1822,13 +1895,8 @@ async function grantNewPermissionsToExistingOwner(
 
 async function findExistingOwner(
   db: DatabaseInterface,
-  requireUnique = false,
 ): Promise<ExistingOwner | null> {
-  const activeOwners = await findActiveOwners(db);
-  const active = activeOwners[0];
-  return active && (!requireUnique || activeOwners.length === 1)
-    ? active
-    : null;
+  return (await findActiveOwners(db))[0] ?? null;
 }
 
 /**

@@ -638,11 +638,11 @@ export interface SmrtSvelteKitRuntime {
   ownerSetupLocation(): Promise<string>;
   /**
    * Form-free desktop sign-in for `createOwnerLinkHandler({ autoClaim: true })`:
-   * creates the local owner when none exists, issues a session for the sole
-   * active owner otherwise, and issues nothing when `currentUserId` already is
-   * that owner (see `LocalApplicationRuntime.signInOwner`). Resolves `null`
-   * outside the `local` profile. Rejects (`owner_unavailable`) unless exactly
-   * one active owner exists. The caller must already have proven the local
+   * creates the local owner when none exists, issues a session for the active
+   * owner otherwise, and issues nothing when `currentUserId` already is an
+   * owner. `LocalApplicationRuntime.signInOwner` says who that is when there
+   * are several, and when it rejects (`owner_unavailable`). Resolves `null`
+   * outside the `local` profile. The caller must already have proven the local
    * person: never mount this behind anything but the launch-secret owner link.
    * The returned `sessionToken` is for the cookie only; never log it.
    */

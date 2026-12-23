@@ -106,4 +106,6 @@ export const M = defineMessages({
   'template_sveltekit.drilldown.caption': 'Report contributors',
   'template_sveltekit.prompts.workspace': 'This workspace',
   'template_sveltekit.prompts.all_workspaces': 'All workspaces',
+  'template_sveltekit.plugin_mode.main_workspace_only':
+    'This app’s connections are managed from the main workspace. Switch to it to see or change them.',
 });

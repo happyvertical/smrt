@@ -53,7 +53,7 @@ export interface OwnerLinkHandlerOptions {
    * Sign the local person in without a form (opt-in; default false, which
    * keeps the redirect to the one-time `/setup?token=` page). With a valid
    * launch secret the handler creates the local owner when none exists, issues
-   * a new session for the sole active owner when the request carries no valid
+   * a new session for the active owner when the request carries no valid
    * owner session, sets the session cookie and redirects to `/`. See
    * `SmrtSvelteKitRuntime.signInLocalOwner`. Needs a runtime that has it.
    */
@@ -218,7 +218,7 @@ export function createOwnerLinkHandler(
           currentUserId: typeof current === 'string' ? current : null,
         });
       } catch {
-        // No or several active owners, or a store failure: no session is
+        // No owner to choose, or a store failure: no session is
         // issued and the person lands on the signed-out page.
       }
       return new Response(null, {

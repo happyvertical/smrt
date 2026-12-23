@@ -513,18 +513,24 @@ function getCollectionClassActionDefinitions(
     });
 }
 
-/** The model whose row supplies this model's declared `display.label.via`. */
+/**
+ * The model whose row supplies this model's declared `display.label.via`: the
+ * target of that relationship, or of the text field that `display.references`
+ * points at a model. The collection and the generated reads resolve it alike.
+ */
 function linkedLabelTarget(
   registered: RegisteredCatalogClass,
 ): RegisteredCatalogClass | undefined {
-  const config = manifestEntryFor(registered)?.decoratorConfig;
-  const label = (config ?? registered.config)?.display?.label;
-  const projection = resolveDisplayLabelProjection(label);
+  const display = (
+    manifestEntryFor(registered)?.decoratorConfig ?? registered.config
+  )?.display;
+  const projection = resolveDisplayLabelProjection(display?.label);
   if (!projection) return undefined;
-  const target = ObjectRegistry.resolveRelationshipTarget(
-    registered.qualifiedName ?? registered.name,
-    projection.via,
-  );
+  const target =
+    ObjectRegistry.resolveRelationshipTarget(
+      registered.qualifiedName ?? registered.name,
+      projection.via,
+    ) ?? display?.references?.[projection.via];
   return target ? ObjectRegistry.getClass(target) : undefined;
 }
 

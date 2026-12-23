@@ -29,8 +29,10 @@ import {
   PasswordCredentialService,
   RoleCollection,
   TenantCollection,
+  TenantService,
   TenantStatus,
   UserCollection,
+  UserStatus,
 } from '@happyvertical/smrt-users';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { isActionFailure, isRedirect } from '@sveltejs/kit';
@@ -2980,53 +2982,15 @@ describe('desktop owner link auto sign-in', () => {
     ).toThrow(/signInLocalOwner/);
   });
 
-  it('fails closed with no session when the owner is not exactly one active owner', async () => {
+  it('fails closed with no session when there is no active owner', async () => {
     const { runtime } = await localRuntime('link-auto-fail-closed');
     await runtime.init();
     const handler = createOwnerLinkHandler(runtime, OPTIONS);
     await handler(linkEvent() as never);
     const local = await runtime.localRuntime();
 
-    // Several active owners.
-    const owner = (await ownerRows(runtime)).owners[0] as {
-      user_id: string;
-      tenant_id: string;
-    };
-    const roleRow = (
-      await local.db.query(`SELECT id FROM roles WHERE slug = 'owner'`)
-    ).rows[0] as { id: string };
-    const membership = (
-      await local.db.query(
-        `SELECT * FROM memberships WHERE user_id = ?`,
-        owner.user_id,
-      )
-    ).rows[0] as Record<string, unknown>;
-    const clone = {
-      ...membership,
-      id: '00000000-0000-4000-8000-0000000000aa',
-      user_id: '00000000-0000-4000-8000-0000000000bb',
-      slug: 'second-owner',
-      role_id: roleRow.id,
-    };
-    const columns = Object.keys(clone);
-    // A second owner row for a user that does not exist is enough to make the
-    // owner ambiguous; suspend the foreign-key check for the fixture insert.
-    await local.db.query('PRAGMA foreign_keys = OFF');
-    await local.db.query(
-      `INSERT INTO memberships (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`,
-      ...Object.values(clone),
-    );
-    await local.db.query('PRAGMA foreign_keys = ON');
+    const owner = (await ownerRows(runtime)).owners[0] as { user_id: string };
     const sessionsBefore = (await ownerRows(runtime)).sessions.length;
-    const several = linkEvent();
-    const severalResponse = await handler(several as never);
-    expect(severalResponse.status).toBe(302);
-    expect(severalResponse.headers.get('location')).toBe('/');
-    expect(several.setCookies).toHaveLength(0);
-    await local.db.query(
-      `DELETE FROM memberships WHERE id = ?`,
-      '00000000-0000-4000-8000-0000000000aa',
-    );
 
     // No active owner but a spent invitation: nothing is created.
     await local.db.query(
@@ -3316,7 +3280,7 @@ describe('signed-out owner recovery link', () => {
     expect((await follow(runtime, token)).status).toBe(403);
   });
 
-  it('refuses to issue or use a link without exactly one active owner', async () => {
+  it('refuses to issue or use a link without an active owner', async () => {
     const unclaimed = await localRuntime('recover-none');
     await expect(
       (await unclaimed.runtime.localRuntime()).rotateBootstrapInvitation({
@@ -3331,31 +3295,14 @@ describe('signed-out owner recovery link', () => {
       expect((await follow(app.runtime, token)).status).toBe(403);
       await expect(app.recover()).rejects.toMatchObject({
         code: 'owner_unavailable',
+        message: expect.stringContaining('no active owner'),
       });
+      expect(await app.sessions()).toBe(0);
     };
 
     await db.query("UPDATE users SET status = 'suspended'");
     await refused();
     await db.query("UPDATE users SET status = 'active'");
-
-    const membership = (await db.query('SELECT * FROM memberships'))
-      .rows[0] as Record<string, unknown>;
-    const second: Record<string, unknown> = {
-      ...membership,
-      id: '00000000-0000-4000-8000-0000000000aa',
-      user_id: '00000000-0000-4000-8000-0000000000bb',
-      slug: 'second-owner',
-    };
-    const columns = Object.keys(second);
-    // The second owner's user does not exist; ambiguity needs only the row.
-    await db.query('PRAGMA foreign_keys = OFF');
-    await db.query(
-      `INSERT INTO memberships (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`,
-      ...columns.map((column) => second[column]),
-    );
-    await db.query('PRAGMA foreign_keys = ON');
-    await refused();
-    await db.query('DELETE FROM memberships WHERE slug = ?', 'second-owner');
 
     await db.query("UPDATE memberships SET status = 'inactive'");
     await refused();
@@ -3365,6 +3312,133 @@ describe('signed-out owner recovery link', () => {
     });
     await db.query("UPDATE memberships SET status = 'active'");
     expect((await follow(app.runtime, token)).status).toBe(302);
+  });
+
+  /** Make `userId` the owner of one more tenant, as a host's own code does. */
+  async function ownAnotherTenant(
+    db: DatabaseInterface,
+    userId: string,
+    name: string,
+  ) {
+    const service = await TenantService.create({ db });
+    const { tenant } = await service.createTenantWithOwnership(userId, name);
+    return tenant.id as string;
+  }
+
+  /** One more person, who owns a tenant of their own. */
+  async function anotherOwner(db: DatabaseInterface, name: string) {
+    const users = await UserCollection.create({ db });
+    const user = await users.create({
+      email: `${name}@example.com`,
+      status: UserStatus.ACTIVE,
+    });
+    const userId = user.id as string;
+    return { userId, tenantId: await ownAnotherTenant(db, userId, name) };
+  }
+
+  const setStatus = (
+    db: DatabaseInterface,
+    table: 'users' | 'memberships',
+    id: string,
+    status: string,
+  ) => db.query(`UPDATE ${table} SET status = ? WHERE id = ?`, status, id);
+
+  it('signs in a person who owns several tenants, in the installation tenant', async () => {
+    const app = await signedOutOwner('recover-two-tenants');
+    const { db } = app.local;
+    const { userId, tenantId, membershipId } = app.claim;
+    // The installation's row must win by identity, not by being the oldest.
+    await db.query(
+      "UPDATE memberships SET created_at = '2030-01-01T00:00:00Z'",
+    );
+    const second = await ownAnotherTenant(db, userId, 'Second');
+    const third = await ownAnotherTenant(db, userId, 'Third');
+    await db.query(
+      "UPDATE memberships SET created_at = '2026-02-01T00:00:00Z' WHERE tenant_id = ?",
+      third,
+    );
+
+    const link = await follow(app.runtime, await app.recover());
+    expect(link.status).toBe(302);
+    const session = await app.local.restoreSession(
+      link.cookies[0]?.value as string,
+    );
+    expect(session?.user.id).toBe(userId);
+    expect(session?.tenantId).toBe(tenantId);
+    // The `autoClaim` path of the desktop owner link.
+    await expect(app.local.signInOwner?.({})).resolves.toMatchObject({
+      outcome: 'session_issued',
+      userId,
+      tenantId,
+    });
+    await expect(
+      app.local.signInOwner?.({ currentUserId: userId }),
+    ).resolves.toMatchObject({ outcome: 'session_present', tenantId });
+
+    // Without the installation membership: the tenant owned the longest.
+    await setStatus(db, 'memberships', membershipId, 'inactive');
+    expect(second).not.toBe(third);
+    await expect(app.local.signInOwner?.({})).resolves.toMatchObject({
+      userId,
+      tenantId: third,
+    });
+  });
+
+  it('prefers the installation owner among several, and otherwise refuses with advice', async () => {
+    const app = await signedOutOwner('recover-several-owners');
+    const { db } = app.local;
+    const { userId, tenantId, membershipId } = app.claim;
+    const robin = await anotherOwner(db, 'robin');
+    const token = await app.recover();
+    await expect(app.local.signInOwner?.({})).resolves.toMatchObject({
+      userId,
+      tenantId,
+    });
+    // Another owner who is signed in already is left alone.
+    await expect(
+      app.local.signInOwner?.({ currentUserId: robin.userId }),
+    ).resolves.toMatchObject({ outcome: 'session_present', ...robin });
+
+    // The installation owner is gone; the one person left is not a guess.
+    await setStatus(db, 'users', userId, 'suspended');
+    await expect(app.local.signInOwner?.({})).resolves.toMatchObject(robin);
+    await setStatus(db, 'users', userId, 'active');
+    await setStatus(db, 'memberships', membershipId, 'inactive');
+    await expect(app.local.signInOwner?.({})).resolves.toMatchObject(robin);
+
+    // Two others are left: nobody is picked.
+    const kim = await anotherOwner(db, 'kim');
+    const issued = await app.sessions();
+    for (const attempt of [
+      () => app.recover(),
+      () => app.local.signInOwner?.({}),
+    ]) {
+      await expect(attempt()).rejects.toMatchObject({
+        code: 'owner_unavailable',
+        message: expect.stringMatching(/several people.*one of them/is),
+      });
+    }
+    expect((await follow(app.runtime, token)).status).toBe(403);
+    const launch = testEvent(
+      `http://127.0.0.1:5173${OWNER_LINK_ROUTE}?launch=secret`,
+      { headers: { host: '127.0.0.1:5173' }, clientAddress: '127.0.0.1' },
+    );
+    const landed = await createOwnerLinkHandler(app.runtime, {
+      launchSecret: 'secret',
+      autoClaim: true,
+    })(launch as never);
+    expect(landed.headers.get('location')).toBe('/');
+    expect(launch.setCookies).toEqual([]);
+    expect(await app.sessions()).toBe(issued);
+
+    // A disabled person does not count.
+    await setStatus(db, 'users', kim.userId, 'suspended');
+    const link = await follow(app.runtime, token);
+    expect(link.status).toBe(302);
+    expect(
+      (await app.local.restoreSession(link.cookies[0]?.value as string))?.user
+        .id,
+    ).toBe(robin.userId);
   });
 
   it('marks an owner without a bootstrap record as claimed', async () => {

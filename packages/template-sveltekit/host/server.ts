@@ -2166,7 +2166,17 @@ export function createCookbookHost(options: CookbookHostOptions) {
               (t) => [t.aiTool.function.name, t.slug] as const,
             ),
           ]);
-          const credentials = tokenCredentials(async () => local.mcpTokens, {
+          // The key must act in this turn's workspace, whichever one it is.
+          const session = {
+            userId: context.principal.userId,
+            tenantId: context.principal.tenantId,
+          };
+          const store = local.mcpTokens && {
+            issue: (input: Parameters<typeof local.mcpTokens.issue>[0]) =>
+              local.mcpTokens!.issue(input, session),
+            revokeHolder: local.mcpTokens.revokeHolder,
+          };
+          const credentials = tokenCredentials(async () => store, {
             holder,
             scopes: [
               // Mint only tools actually offered by this MCP bridge, not the
@@ -2883,7 +2893,15 @@ export function createCookbookHost(options: CookbookHostOptions) {
         }))
       )
         return null;
-      return { id: p.userId, tenantId: p.tenantId };
+      return {
+        id: p.userId,
+        tenantId: p.tenantId,
+        managesConnections:
+          (await local.mcpTokens?.isInstallationTenantOwnerSession?.({
+            userId: p.userId,
+            tenantId: p.tenantId,
+          })) === true,
+      };
     },
   });
   function projectCookbookApp(

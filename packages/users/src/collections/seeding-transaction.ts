@@ -29,6 +29,25 @@ import type { DatabaseInterface } from '@happyvertical/sql';
 export const SEEDING_BATCH_SIZE = 50;
 
 /**
+ * Run `operation` in one transaction, on the handle it receives. Nests and
+ * falls back as described at {@link writeInSeedingBatches}.
+ *
+ * @internal
+ */
+export async function inSeedingTransaction<T>(
+  db: DatabaseInterface,
+  operation: (database: DatabaseInterface) => Promise<T>,
+): Promise<T> {
+  if (typeof db.transaction !== 'function') return await operation(db);
+  return await withEmbeddedWriteTransaction(
+    db,
+    isEmbeddedDatabase(db),
+    operation,
+    true,
+  );
+}
+
+/**
  * Write `items` in transactions of at most {@link SEEDING_BATCH_SIZE} rows.
  *
  * Seeding is idempotent and additive, so committing per batch keeps the
@@ -53,15 +72,6 @@ export async function writeInSeedingBatches<T>(
 ): Promise<void> {
   for (let start = 0; start < items.length; start += SEEDING_BATCH_SIZE) {
     const batch = items.slice(start, start + SEEDING_BATCH_SIZE);
-    if (typeof db.transaction !== 'function') {
-      await write(db, batch);
-      continue;
-    }
-    await withEmbeddedWriteTransaction(
-      db,
-      isEmbeddedDatabase(db),
-      (database) => write(database, batch),
-      true,
-    );
+    await inSeedingTransaction(db, (database) => write(database, batch));
   }
 }

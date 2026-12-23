@@ -120,8 +120,8 @@
   widens the binding, so the two public APIs compose safely.
   Return bearer material only to the issuing operator or the authenticated
   desktop credential response. The opt-in `createLocalMcpCredentialHandler`
-  requires a direct loopback peer, matching Host and exact Origin, and the sole
-  active owner's first-class session. Desktop slots use a disjoint ID namespace,
+  requires a direct loopback peer, matching Host and exact Origin, and the
+  installation owner's first-class session in a tenant they own. Desktop slots use a disjoint ID namespace,
   atomic hash replacement and terminal revocation. See the desktop protocol in
   [README.md](README.md). The operator store opens an
   uncached connection and takes no writer lease (revocation is per request).
@@ -268,9 +268,10 @@
   `runtime.signInLocalOwner` -> `LocalApplicationRuntime.signInOwner`
   (serialized): creates the owner through `claimOwner`'s transaction with an
   internal invitation and no email (`User.email = ''`, `emailKey` null), else
-  issues a session for the sole active owner unless the request has it;
-  anything but exactly one active owner fails closed (`owner_unavailable`, no
-  session, redirect `/`). Never add a second owner-creation path.
+  issues a session for the active owner unless the request has one. Count active
+  people, not owner memberships (`resolveLocalOwner`); with several, only the
+  installation's own owner, else fail closed (`owner_unavailable`, no session,
+  redirect `/`). Never add a second owner-creation path.
 - Owner setup re-checks loopback peer and loopback URL host per request and
   returns only fixed `{ code, message }` failures.
 - Desktop signed-out recovery: [agents/desktop-signin.md](agents/desktop-signin.md).
