@@ -733,7 +733,11 @@ it('paginates and approves a full native stock catalog without bypassing authori
     const entries = Array.from({ length: 999 }, (_, index) => ({
       productId: randomUUID(),
       skuId: randomUUID(),
-      name: `Catalog product ${String(index).padStart(3, '0')}`,
+      // One name holds the characters a LIKE pattern treats as wildcards.
+      name:
+        index === 500
+          ? 'Catalog_product 100%'
+          : `Catalog product ${String(index).padStart(3, '0')}`,
       code: `CATALOG-${index}`,
     }));
     await app.runtime().runAsPrincipal(
@@ -783,7 +787,7 @@ it('paginates and approves a full native stock catalog without bypassing authori
             surface.modelPage(skuModel, locals, 1),
             surface.modelPage(skuModel, locals, 2),
             surface.modelPage(skuModel, locals, 1, later.name),
-            surface.modelPage(skuModel, locals, 1, 'Catalog_product'),
+            surface.modelPage(skuModel, locals, 1, 'Catalog_product 100%'),
             surface.modelRowsByIds(skuModel, locals, [
               later.skuId,
               'missing',
@@ -818,8 +822,10 @@ it('paginates and approves a full native stock catalog without bypassing authori
     expect(pages.match.rows).toContainEqual(
       expect.objectContaining({ id: later.skuId, name: later.name }),
     );
-    // Typed text is searched for as it is: `_` is not a wildcard.
-    expect(pages.wildcard).toMatchObject({ rows: [], searchable: true });
+    // Typed text is searched for as it is: `_` and `%` match only themselves.
+    expect(pages.wildcard.rows).toEqual([
+      expect.objectContaining({ name: 'Catalog_product 100%' }),
+    ]);
     expect(pages.exact).toEqual([expect.objectContaining({ id: later.skuId })]);
     expect(pages.last).toMatchObject({
       more: false,
