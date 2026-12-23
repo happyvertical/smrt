@@ -28,6 +28,7 @@ import { withSystemContext } from '@happyvertical/smrt-tenancy';
 import {
   DEFAULT_ROLE_SLUGS,
   ensurePasswordPermissionsRegistered,
+  expireUnhashedSessions,
   MembershipCollection,
   MembershipStatus,
   PasswordCredentialService,
@@ -255,7 +256,12 @@ export interface LocalApplicationRuntimeOptions
    * new tenant with slug `default`; see {@link LocalOwnerTenantOptions}.
    */
   ownerTenant?: LocalOwnerTenantOptions;
-  /** Server-only policy shared with the application password sign-in service. */
+  /**
+   * Server-only policy shared with the application password sign-in service.
+   * When given it needs a `pepper` or `allowUnpepperedPasswords`, or
+   * initialization fails. Without it an owner cannot be claimed with a
+   * password.
+   */
   passwordPolicy?: PasswordPolicyOptions;
   /**
    * Custody for the secrets master key (see
@@ -606,7 +612,10 @@ export interface LocalOwnerClaimResult {
   readonly userId: string;
   readonly tenantId: string;
   readonly membershipId: string;
+  /** The session's row id: a reference, not a credential. */
   readonly sessionId: string;
+  /** The session cookie value. Never store or log it. */
+  readonly sessionToken: string;
 }
 
 /** Input of {@link LocalApplicationRuntime.signInOwner}. */
@@ -636,8 +645,10 @@ export interface LocalOwnerSignInResult {
   readonly outcome: 'claimed' | 'session_issued' | 'session_present';
   readonly userId: string;
   readonly tenantId: string;
-  /** The new session id, or null for `session_present`. Never log it. */
+  /** The new session's row id, or null for `session_present`. */
   readonly sessionId: string | null;
+  /** The session cookie value, or null for `session_present`. Never log it. */
+  readonly sessionToken: string | null;
 }
 
 export type LocalBootstrapStatus =
@@ -815,6 +826,9 @@ export async function initializeLocalApplicationRuntime(
     options.sessionTtlSeconds ?? DEFAULT_SESSION_TTL_SECONDS,
   );
   const ownerTenant = resolveOwnerTenant(options.ownerTenant);
+  if (options.passwordPolicy !== undefined) {
+    assertPasswordPolicyConfigured(options.passwordPolicy);
+  }
   const resolvedRuntime = resolveApplicationRuntime({
     profile: 'local',
     providers: options.providers,
@@ -866,6 +880,8 @@ export async function initializeLocalApplicationRuntime(
     await ensureBootstrapTable(db);
     await ensureLocalMcpTokenTable(db);
     await grantNewPermissionsToExistingOwner(db);
+    // Sessions from before bearer tokens were hashed end here, once.
+    await expireUnhashedSessions(db);
 
     const runtime = new InitializedLocalApplicationRuntime({
       db,
@@ -977,10 +993,12 @@ export interface LocalApplicationRuntime {
    * exists. Optional only so structural test doubles stay valid.
    */
   signInOwner?(input: SignInLocalOwnerInput): Promise<LocalOwnerSignInResult>;
+  /** Load the session a cookie value belongs to; null for anything else. */
   restoreSession(
-    sessionId: string,
-  ): ReturnType<SessionService['loadSessionContext']>;
+    sessionToken: string,
+  ): ReturnType<SessionService['loadSessionContextByToken']>;
   /** Installation-owner authority, independent of the session's selected tenant.
+   * Takes the session's row id (`locals.sessionId`), not the cookie value.
    * Validates the stored session and exact owner membership; its stored
    * permission ceiling can only remove application permissions.
    */
@@ -1175,6 +1193,7 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
         userId: claimed.userId,
         tenantId: claimed.tenantId,
         sessionId: claimed.sessionId,
+        sessionToken: claimed.sessionToken,
       });
     }
     const owner = owners[0];
@@ -1188,10 +1207,11 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
         userId: owner.userId,
         tenantId: owner.tenantId,
         sessionId: null,
+        sessionToken: null,
       });
     }
     const sessions = await SessionCollection.create({ db: this.db });
-    const session = await sessions.createSession({
+    const { session, token } = await sessions.createSession({
       userId: owner.userId,
       tenantId: owner.tenantId,
       ttl: this.sessionTtlSeconds,
@@ -1205,6 +1225,7 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
       userId: owner.userId,
       tenantId: owner.tenantId,
       sessionId: requireId(session.id, 'Session'),
+      sessionToken: token,
     });
   }
 
@@ -1225,6 +1246,9 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
         'Owner bootstrap requires a database adapter with transaction support.',
       );
     }
+
+    // Before the token is touched, so it stays usable once this is configured.
+    if (input.password) assertPasswordPolicyConfigured(this.passwordPolicy);
 
     const tokenHash = await this.hashBootstrapToken(input.token);
     const now = this.now();
@@ -1282,10 +1306,9 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
   }
 
   /** Restore the normal server-side session created by owner bootstrap. */
-  async restoreSession(sessionId: string) {
-    const service = new SessionService({ db: this.db });
-    await service.initialize();
-    return service.loadSessionContext(sessionId);
+  async restoreSession(sessionToken: string) {
+    const service = await SessionService.create({ db: this.db });
+    return service.loadSessionContextByToken(sessionToken);
   }
 
   async hasApplicationPermission(
@@ -1296,7 +1319,8 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
     // The caller's selected tenant must neither hide nor replace installation
     // identity. Only persisted rows and the private seed-derived ids authorize.
     return withSystemContext(async () => {
-      const session = await this.restoreSession(sessionId);
+      const service = await SessionService.create({ db: this.db });
+      const session = await service.loadSessionContextById(sessionId);
       if (!session || session.user.id !== this.identity.ownerId) return false;
       if (
         session.permissionCeiling &&
@@ -1440,6 +1464,19 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
   }
 }
 
+function assertPasswordPolicyConfigured(
+  policy: PasswordPolicyOptions | undefined,
+): void {
+  try {
+    PasswordCredentialService.assertPepperConfigured(policy);
+  } catch {
+    throw new LocalRuntimeError(
+      'password_pepper_required',
+      'Owner passwords need passwordPolicy.pepper: a persistent server-side secret. To store them without one, set passwordPolicy.allowUnpepperedPasswords to true.',
+    );
+  }
+}
+
 async function createLocalOwnerRecords(
   db: DatabaseInterface,
   input: ClaimLocalOwnerInput,
@@ -1551,7 +1588,7 @@ async function createLocalOwnerRecords(
   await person.save();
 
   const sessions = await SessionCollection.create({ db });
-  const session = await sessions.createSession({
+  const { session, token } = await sessions.createSession({
     userId,
     tenantId: requireId(tenant.id, 'Tenant'),
     ttl: sessionTtlSeconds,
@@ -1588,6 +1625,7 @@ async function createLocalOwnerRecords(
     tenantId: requireId(tenant.id, 'Tenant'),
     membershipId: requireId(membership.id, 'Membership'),
     sessionId: requireId(session.id, 'Session'),
+    sessionToken: token,
   });
 }
 

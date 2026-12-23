@@ -55,7 +55,8 @@ export interface SessionPermissionRuntimeContext {
 export interface SessionPermissionRuntimeOptions extends SmrtClassOptions {
   enterTenantContext?: boolean;
   postgresRls?: boolean;
-  sessionId?: string | null;
+  /** The request's cookie or bearer value, never a session row id. */
+  sessionToken?: string | null;
   sessionService?: SessionService;
   superAdminBypass?: boolean;
   systemContext?: boolean;
@@ -384,7 +385,7 @@ export async function withSessionPermissionContext<T>(
   const {
     enterTenantContext: _enterTenantContext,
     postgresRls: _postgresRls,
-    sessionId: _sessionId,
+    sessionToken: _sessionToken,
     sessionService: _sessionService,
     superAdminBypass: _superAdminBypass,
     systemContext: _systemContext,
@@ -399,9 +400,9 @@ export async function withSessionPermissionContext<T>(
     (sessionServiceOptions as SessionServiceOptions).db ??
     (sessionServiceOptions as SessionServiceOptions).persistence;
   const session =
-    options.sessionId === undefined || options.sessionId === null
+    options.sessionToken === undefined || options.sessionToken === null
       ? null
-      : await sessionService.loadSessionContext(options.sessionId);
+      : await sessionService.loadSessionContextByToken(options.sessionToken);
   const baseDatabase = sessionService.getDatabase() as QueryableDatabase;
   // A session under a permission ceiling (#3276) is capped by policy that
   // bypass and system context would void, so it never receives either —
@@ -410,9 +411,9 @@ export async function withSessionPermissionContext<T>(
   // unknown here: it gets neither.
   const refused =
     !session &&
-    !!options.sessionId &&
+    !!options.sessionToken &&
     !!(options.superAdminBypass || options.systemContext) &&
-    (await sessionService.isSessionTenantRefused(options.sessionId));
+    (await sessionService.isSessionTenantRefusedByToken(options.sessionToken));
   const ceilinged = Array.isArray(session?.permissionCeiling);
   const restricted = refused || ceilinged;
   const superAdminBypass = !restricted && (options.superAdminBypass ?? false);

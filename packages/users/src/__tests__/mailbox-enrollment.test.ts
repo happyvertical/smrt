@@ -346,7 +346,7 @@ describe('source-bound mailbox enrollment', () => {
       await (
         await SessionCollection.create({ db })
       ).createSession({ userId: first.userId, authMethod: 'magic-link' })
-    ).id as string;
+    ).session.id as string;
     const before = await counts();
     const mail = await request();
     await expect(
@@ -373,11 +373,11 @@ describe('source-bound mailbox enrollment', () => {
   ])('refuses %s sessions without consuming the proof', async (kind) => {
     const identity = await complete((await request()).token);
     const sessions = await SessionCollection.create({ db });
-    const parent = await sessions.createSession({
+    const { session: parent } = await sessions.createSession({
       userId: identity.userId,
       authMethod: 'magic-link',
     });
-    const session = await sessions.createSession({
+    const { session } = await sessions.createSession({
       userId: identity.userId,
       authMethod: kind === 'terminal' ? 'terminal' : 'magic-link',
     });

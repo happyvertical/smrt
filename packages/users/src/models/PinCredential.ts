@@ -6,7 +6,7 @@
  * accident. One row per user.
  *
  * The hash is scrypt over `pepper || pin` with a per-row random salt. A PIN is
- * a 4–8 digit secret: without a server-side pepper a leaked table would be
+ * a 4–8 digit secret: without the server-side pepper a leaked table would be
  * brute-forced in seconds, and even with one the PIN is only accepted behind
  * a live device bearer session and the login limiter — see
  * {@link DeviceCredentialService}.

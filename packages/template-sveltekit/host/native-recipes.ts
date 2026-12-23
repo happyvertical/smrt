@@ -503,9 +503,11 @@ export function createNativeCookbookRecipes(options: {
     const principal = caller(event.locals);
     if (principal?.actor.type !== 'user') return null;
     const { tenantId, actor } = principal;
-    const sessionId = event.cookies.get(runtime.sessionCookie.name);
+    const sessionToken = event.cookies.get(runtime.sessionCookie.name);
     const local = await runtime.localRuntime();
-    const session = sessionId ? await local.restoreSession(sessionId) : null;
+    const session = sessionToken
+      ? await local.restoreSession(sessionToken)
+      : null;
     if (
       !session ||
       session.user.id !== actor.id ||
@@ -520,7 +522,7 @@ export function createNativeCookbookRecipes(options: {
     const owner = (tx: DatabaseInterface) =>
       isApprovalOwner(tx, { id: actor.id, tenantId });
     return (await owner(await runtime.database()))
-      ? { principal, sessionId, owner }
+      ? { principal, sessionId: session.sessionId, owner }
       : null;
   }
 

@@ -317,7 +317,7 @@ it.each([
     name: 'Owner',
     email: 'owner@plugin.test',
   });
-  session = owner.sessionId;
+  session = owner.sessionToken;
   origin = 'http://127.0.0.1:4998';
   // HTTP transport is real; fixture dispatch still uses the normal runtime.handle.
   http = createServer(async (incoming, outgoing) => {

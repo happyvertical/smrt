@@ -161,7 +161,8 @@ describe('TenantInvitationService', () => {
     user.status = UserStatus.ACTIVE;
     await user.save();
     const sessions = await SessionCollection.create({ db });
-    return (await sessions.createSession({ userId, authMethod })).id as string;
+    return (await sessions.createSession({ userId, authMethod })).session
+      .id as string;
   }
 
   it('never lets a grant issuer impersonate an invitee or activate a pending identity', async () => {
@@ -285,7 +286,7 @@ describe('TenantInvitationService', () => {
     const first = await prepare();
     const parentId = await independentSession(first.userId);
     const sessions = await SessionCollection.create({ db });
-    const child = await sessions.createSession({
+    const { session: child } = await sessions.createSession({
       userId: first.userId,
       authMethod: 'oidc',
       parentSessionId: parentId,

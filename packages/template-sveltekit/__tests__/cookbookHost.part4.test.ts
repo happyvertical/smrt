@@ -1694,6 +1694,7 @@ it('persists owner-confirmed native recipes and excludes protected generic model
       restoreSession: async (key) =>
         key === 'verified-owner-session'
           ? {
+              sessionId: 'verified-owner-session-id',
               user: owner,
               tenantId,
               parent: null,

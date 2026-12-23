@@ -2,13 +2,14 @@
  * A second principal must not be able to observe another principal's session
  * id through `/_changes` or `/_events` (issue #2937).
  *
- * `Session`'s row **id is the bearer credential** — `createSession()` returns
- * it, it is the `sid` cookie value and the terminal-auth `accessToken`, and
- * `SessionService.loadSessionContext()` re-saves the row on every
+ * `Session`'s row id used to be the bearer credential itself (it is now a
+ * reference; the bearer is a separate token stored only as a hash), and
+ * `SessionService.loadSessionContextById()` re-saves the row on every
  * authenticated request. The change feed records `{table, rowId, ...}` for
  * every observable table, and the generated feed routes authenticate the
  * caller but do not check permission per table, so a low-privilege station
- * could read `?tables=sessions` and replay an owner's id.
+ * could read `?tables=sessions` and replay an owner's id. The table stays
+ * unobservable: session activity is not feed data.
  *
  * The core-level unit coverage for the mechanism lives in
  * `packages/core/src/__tests__/issue-2937-change-feed-credential-tables.test.ts`.
@@ -95,7 +96,9 @@ describe('session ids never reach the change feed (issue #2937)', () => {
     const owner = await users.create({ email: 'owner@example.com' });
     await owner.save();
 
-    const session = await sessions.createSession({ userId: String(owner.id) });
+    const { session } = await sessions.createSession({
+      userId: String(owner.id),
+    });
     // The re-save every authenticated request performs.
     const loaded = await sessions.get(String(session.id));
     await loaded?.recordActivity();
@@ -114,10 +117,10 @@ describe('session ids never reach the change feed (issue #2937)', () => {
     const station = await users.create({ email: 'station@example.com' });
     await station.save();
 
-    const ownerSession = await sessions.createSession({
+    const { session: ownerSession } = await sessions.createSession({
       userId: String(owner.id),
     });
-    const stationSession = await sessions.createSession({
+    const { session: stationSession } = await sessions.createSession({
       userId: String(station.id),
     });
     const ownerSessionId = String(ownerSession.id);

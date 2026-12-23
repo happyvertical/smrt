@@ -82,9 +82,11 @@ import { withoutListBounds } from './authorization-read-options.js';
 import {
   hashSecret,
   isValidScryptParams,
-  padScryptWork,
+  type PepperedVerification,
+  resolvePepper,
   type ScryptParams,
   scryptHashNeedsUpgrade,
+  verifyPepperedSecret,
   verifySecretHash,
 } from './credential-hash.js';
 import {
@@ -255,10 +257,18 @@ export interface PasswordPolicyOptions {
     context: PasswordPolicyContext,
   ) => string | null | undefined | Promise<string | null | undefined>;
   /**
-   * Server-side secret mixed into every hash. Optional; changing it
-   * invalidates every stored password.
+   * Server-side secret mixed into every hash, so a leaked table alone cannot
+   * be guessed offline. Required unless {@link allowUnpepperedPasswords}.
+   * Keep it with your other persistent secrets: changing or losing it
+   * invalidates every password hashed with it. A password stored before a
+   * pepper was configured still signs in and is then rehashed with it.
    */
   pepper?: string;
+  /**
+   * Accept having no `pepper`. Without this or a pepper the service refuses
+   * to start. Ignored when a pepper is set.
+   */
+  allowUnpepperedPasswords?: boolean;
   /**
    * scrypt parameters for new hashes. Defaults: N=2^15, r=8, p=1 (32 MiB).
    * A stored hash with weaker parameters is rehashed on the next successful
@@ -357,15 +367,15 @@ export interface PasswordSignInInput {
   ipAddress?: string;
   userAgent?: string;
   /**
-   * The session id the client presented before signing in (its old cookie),
+   * The cookie value the client presented before signing in (its old session),
    * if any. Revoked after a successful sign-in so a planted or previous
-   * session id never survives authentication (session fixation).
+   * session never survives authentication (session fixation).
    */
-  replaceSessionId?: string | null;
+  replaceSessionToken?: string | null;
 }
 
 export interface PasswordStepUpInput {
-  /** The signed-in session to step up (the cookie value, server-side). */
+  /** Row id of the signed-in session to step up (`locals.sessionId`). */
   sessionId: string;
   /** The person's current password. */
   password: string;
@@ -379,8 +389,10 @@ export interface PasswordStepUpResult {
 }
 
 export interface PasswordSignInResult {
-  /** The new session id: the cookie value. Never send it to client script. */
+  /** The new session's row id: a reference, not a credential. */
   sessionId: string;
+  /** The cookie value. Never store it or send it to client script. */
+  sessionToken: string;
   userId: string;
   tenantId: string | null;
   authMethod: SessionAuthMethod;
@@ -438,6 +450,8 @@ const UUID_PATTERN =
 
 const DEFAULT_SCRYPT: ScryptParams = { N: 2 ** 15, r: 8, p: 1 };
 
+const REFUSED: PepperedVerification = { ok: false, unpeppered: false };
+
 /** NFKC so the same password typed on two keyboards hashes the same. */
 function normalizePassword(password: string): string {
   return password.normalize('NFKC');
@@ -488,6 +502,7 @@ export class PasswordCredentialService {
     this.managePermission =
       options.managePermission ?? DEFAULT_PASSWORD_MANAGE_PERMISSION;
     const configured = options.password ?? {};
+    const pepper = PasswordCredentialService.assertPepperConfigured(configured);
     const minLength = configured.minLength ?? DEFAULT_PASSWORD_MIN_LENGTH;
     const maxLength = configured.maxLength ?? DEFAULT_PASSWORD_MAX_LENGTH;
     if (
@@ -521,12 +536,25 @@ export class PasswordCredentialService {
       maxLength,
       denylist,
       reject: configured.reject,
-      pepper: configured.pepper ?? '',
+      pepper,
       scrypt,
     };
     this.recovery = options.recovery
       ? PasswordCredentialService.resolveRecovery(options.recovery)
       : null;
+  }
+
+  /**
+   * Throw unless `policy` has a pepper or opts out of one, and return the
+   * pepper (`''` when opted out). The service constructor does this; hosts
+   * that create the service lazily call it at startup.
+   */
+  static assertPepperConfigured(policy: PasswordPolicyOptions = {}): string {
+    return resolvePepper(
+      policy.pepper,
+      policy.allowUnpepperedPasswords,
+      'Password sign-in needs password.pepper: a persistent server-side secret. To store passwords without one, set password.allowUnpepperedPasswords to true.',
+    );
   }
 
   private static resolveRecovery(recovery: PasswordRecoveryOptions) {
@@ -686,8 +714,8 @@ export class PasswordCredentialService {
         user?.id && UUID_PATTERN.test(user.id)
           ? await this.credentials.findByUserId(user.id)
           : null;
-      const ok = tooLong
-        ? false
+      const { ok, unpeppered } = tooLong
+        ? REFUSED
         : await this.verifyEqualWork(candidate, credential?.passwordHash);
       if (!ok || !credential || !user?.id) {
         credentialFailed = true;
@@ -720,7 +748,7 @@ export class PasswordCredentialService {
 
       const mustChange = credential.mustChange === true;
       const now = Date.now();
-      const sessionId = await this.sessionService.createSession(
+      const issued = await this.sessionService.createSession(
         userId,
         tenantId ?? undefined,
         {
@@ -736,6 +764,7 @@ export class PasswordCredentialService {
           }),
         },
       );
+      const { sessionId, token: sessionToken } = issued;
       mintedSessionId = sessionId;
 
       // Bind the session to the credential that was verified: a change,
@@ -743,7 +772,7 @@ export class PasswordCredentialService {
       // visible here, or its revocation sweep (which runs after its write)
       // sees this session. The salted hash is unique per write; the one
       // legitimate change that keeps the password is a concurrent sign-in's
-      // parameter-upgrade rehash, which keeps the row and its version, so
+      // rehash (parameters or pepper), which keeps the row and its version, so
       // that case is confirmed by verifying the same password again.
       const current = await this.credentials.findByUserId(userId);
       const stillValid =
@@ -761,18 +790,19 @@ export class PasswordCredentialService {
         throw new PasswordCredentialError();
       }
 
-      await this.upgradeHashIfNeeded(userId, candidate, credential);
+      await this.upgradeHashIfNeeded(userId, candidate, credential, unpeppered);
 
-      const previous = input.replaceSessionId?.trim();
-      if (previous && previous !== sessionId) {
+      const previous = input.replaceSessionToken?.trim();
+      if (previous) {
         await this.sessionService
-          .destroySession(previous)
+          .destroySessionByToken(previous)
           .catch(() => undefined);
       }
 
       await lease.succeed();
       return {
         sessionId,
+        sessionToken,
         userId,
         tenantId,
         authMethod: PASSWORD_LOGIN_KIND,
@@ -1246,12 +1276,21 @@ export class PasswordCredentialService {
       const existing = await this.credentials.findByUserId(user.id as string);
       const candidate = normalizePassword(currentPassword);
       const tooLong = codePointLength(candidate) > this.policy.maxLength;
-      const ok = tooLong
-        ? false
+      const { ok, unpeppered } = tooLong
+        ? REFUSED
         : await this.verifyEqualWork(candidate, existing?.passwordHash);
       if (!ok || !existing) {
         await lease.fail().catch(() => undefined);
         throw new PasswordCredentialError();
+      }
+      // The other purposes replace or delete the hash they just proved.
+      if (purpose === 'step-up') {
+        await this.upgradeHashIfNeeded(
+          user.id as string,
+          candidate,
+          existing,
+          unpeppered,
+        );
       }
       await lease.succeed().catch(() => undefined);
       return existing;
@@ -1359,21 +1398,23 @@ export class PasswordCredentialService {
    * weaker parameters than the current policy (before its upgrade rehash)
    * would otherwise verify faster than the dummy does and reveal that the
    * credential exists, so its verification is padded up to the policy's
-   * cost.
+   * cost. The dummy hash also takes the second, unpeppered derivation.
    */
   private async verifyEqualWork(
     candidate: string,
     encoded: string | null | undefined,
-  ): Promise<boolean> {
-    const stored = encoded || this.dummyHash;
-    const ok = await verifySecretHash(candidate, this.policy.pepper, stored);
-    await padScryptWork(stored, this.policy.scrypt);
-    return ok;
+  ): Promise<PepperedVerification> {
+    return verifyPepperedSecret(
+      candidate,
+      this.policy.pepper,
+      encoded || this.dummyHash,
+      this.policy.scrypt,
+    );
   }
 
   /**
    * Rehash a just-verified password whose stored parameters are below the
-   * current policy. Best effort: a failure here must never turn a completed
+   * current policy, or that was hashed without the pepper. Best effort: a failure here must never turn a completed
    * sign-in into an error, and the guarded write never replaces a password
    * that changed after it was verified.
    */
@@ -1381,8 +1422,12 @@ export class PasswordCredentialService {
     userId: string,
     password: string,
     credential: UsersPasswordCredential,
+    unpeppered: boolean,
   ): Promise<void> {
-    if (!scryptHashNeedsUpgrade(credential.passwordHash, this.policy.scrypt)) {
+    if (
+      !unpeppered &&
+      !scryptHashNeedsUpgrade(credential.passwordHash, this.policy.scrypt)
+    ) {
       return;
     }
     try {

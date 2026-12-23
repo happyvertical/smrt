@@ -106,6 +106,21 @@ describe('session lifetimes (#6027)', () => {
     };
   }
 
+  /** Issue a session cookie; its row id is not its value. */
+  async function openCookie(
+    ...rest: Parameters<typeof createSessionCookie> extends [
+      unknown,
+      ...infer Rest,
+    ]
+      ? Rest
+      : never
+  ): Promise<{ id: string; token: string }> {
+    const e = event();
+    const id = await createSessionCookie(e, ...rest);
+    const token = e.set[0].value;
+    return { id, token: e.set[0].value };
+  }
+
   async function cliLogin(
     extra: Partial<TerminalAuthServiceOptions> = {},
     approval: Partial<ApproveCliAuthRequestInput> = {},
@@ -128,12 +143,13 @@ describe('session lifetimes (#6027)', () => {
     it('keeps 7 day browser sessions that do not renew', async () => {
       const e = event();
       const id = await createSessionCookie(e, userId, tenantId, options);
+      const token = e.set[0].value;
       expect(e.set[0].options.maxAge).toBe(7 * DAY);
       expect(await left(id)).toBe(7 * DAY);
       expect((await sessions.get(id))?.data).toEqual({});
 
       pass(DAY);
-      const request = event(id);
+      const request = event(token);
       await createSessionHandler(options)({
         event: request,
         resolve: async () => new Response(),
@@ -164,7 +180,7 @@ describe('session lifetimes (#6027)', () => {
     ['zero', 0],
     ['negative', -1],
   ])('never mints a non-expiring session from a %s lifetime', async (_l, ttl) => {
-    const session = await sessions.createSession({
+    const { session } = await sessions.createSession({
       userId,
       ttl: ttl as unknown as number,
     });
@@ -188,7 +204,7 @@ describe('session lifetimes (#6027)', () => {
   });
 
   it('takes the non-expiry marker from the lifetime, never from data', async () => {
-    const forged = await sessions.createSession({
+    const { session: forged } = await sessions.createSession({
       userId,
       data: { neverExpires: true },
     });
@@ -214,22 +230,22 @@ describe('session lifetimes (#6027)', () => {
       ...options,
       defaultTTL: 'never',
     });
-    const id = await service.createSession(userId, tenantId);
+    const { sessionId: id } = await service.createSession(userId, tenantId);
     const shortResolver = await SessionService.create({
       ...options,
       defaultTTL: 60,
       autoExtend: true,
     });
     pass(1000 * DAY);
-    expect(await shortResolver.loadSessionContext(id)).toMatchObject({
+    expect(await shortResolver.loadSessionContextById(id)).toMatchObject({
       neverExpires: true,
     });
     expect(await expiryMs(id)).toBe(NEVER_MS);
     expect(await sessions.deleteExpired({ dryRun: true })).toBe(0);
 
     await service.destroySession(id);
-    expect(await shortResolver.loadSessionContext(id)).toBeNull();
-    expect(await service.loadSessionContext(id)).toBeNull();
+    expect(await shortResolver.loadSessionContextById(id)).toBeNull();
+    expect(await service.loadSessionContextById(id)).toBeNull();
   });
 
   it('ends every non-expiring session of a user on the next load', async () => {
@@ -244,14 +260,18 @@ describe('session lifetimes (#6027)', () => {
   });
 
   it('does not make an existing expiring session non-expiring', async () => {
-    const id = (await sessions.createSession({ userId, tenantId, ttl: DAY }))
-      .id as string;
+    const { session } = await sessions.createSession({
+      userId,
+      tenantId,
+      ttl: DAY,
+    });
+    const id = session.id as string;
     const never = await SessionService.create({
       ...options,
       defaultTTL: 'never',
       autoExtend: true,
     });
-    await never.loadSessionContext(id);
+    await never.loadSessionContextById(id);
     await never.refreshSession(id);
     expect(await left(id)).toBe(DAY);
     const rotated = await never.switchTenant(id, tenantId);
@@ -260,22 +280,25 @@ describe('session lifetimes (#6027)', () => {
   });
 
   it('still renews and rotates with the resolver’s own lifetime', async () => {
-    const id = (
-      await sessions.createSession({ userId, tenantId, ttl: 90 * DAY })
-    ).id as string;
+    const { session } = await sessions.createSession({
+      userId,
+      tenantId,
+      ttl: 90 * DAY,
+    });
+    const id = session.id as string;
     const week = await SessionService.create({
       ...options,
       autoExtend: true,
     });
     pass(DAY);
-    await week.loadSessionContext(id);
+    await week.loadSessionContextById(id);
     expect(await left(id)).toBe(7 * DAY);
     const rotated = await week.switchTenant(id, tenantId);
     expect(await left(rotated.sessionId as string)).toBe(7 * DAY);
   });
 
   it('lets a later absolute cap end a non-expiring session’s non-expiry', async () => {
-    const session = await sessions.createSession({
+    const { session } = await sessions.createSession({
       userId,
       tenantId,
       ttl: 'never',
@@ -297,6 +320,7 @@ describe('session lifetimes (#6027)', () => {
       ...options,
       ttl: 90 * DAY,
     });
+    const token = e.set[0].value;
     const handle = createSessionHandler({
       ...options,
       ttl: 90 * DAY,
@@ -304,12 +328,12 @@ describe('session lifetimes (#6027)', () => {
     });
     for (let use = 0; use < 3; use += 1) {
       pass(80 * DAY);
-      const request = event(id);
+      const request = event(token);
       await handle({ event: request, resolve: async () => new Response() });
       expect(await left(id)).toBe(90 * DAY);
       expect(request.set).toEqual([
         {
-          value: id,
+          value: token,
           options: expect.objectContaining({
             maxAge: 90 * DAY,
             httpOnly: true,
@@ -320,14 +344,14 @@ describe('session lifetimes (#6027)', () => {
       ]);
     }
     // A second request straight away does not re-send the cookie.
-    const first = event(id);
-    const again = event(id);
+    const first = event(token);
+    const again = event(token);
     pass(2 * 60 * 60);
     await handle({ event: first, resolve: async () => new Response() });
     await handle({ event: again, resolve: async () => new Response() });
     expect([first.set.length, again.set.length]).toEqual([1, 0]);
     pass(91 * DAY);
-    const stale = event(id);
+    const stale = event(token);
     await handle({ event: stale, resolve: async () => new Response() });
     expect(stale.set).toEqual([]);
     expect(stale.locals).toMatchObject({ user: null });
@@ -335,13 +359,13 @@ describe('session lifetimes (#6027)', () => {
 
   it('re-sends the cookie of a short lifetime before it runs out', async () => {
     const ttl = 600;
-    const id = await createSessionCookie(event(), userId, tenantId, {
+    const { id, token } = await openCookie(userId, tenantId, {
       ...options,
       ttl,
     });
     const handle = createSessionHandler({ ...options, ttl, renewOnUse: true });
     const use = async () => {
-      const request = event(id);
+      const request = event(token);
       await handle({ event: request, resolve: async () => new Response() });
       return request.set.length;
     };
@@ -357,7 +381,7 @@ describe('session lifetimes (#6027)', () => {
     ['never', 600, 60],
     [60, 600, 6],
   ] as const)('paces cookie renewal by the shorter lifetime (handler %s, row idle %s)', async (ttl, idleSeconds, interval) => {
-    const id = await createSessionCookie(event(), userId, tenantId, {
+    const { id, token } = await openCookie(userId, tenantId, {
       ...options,
       ttl: idleSeconds,
       data: { idleSeconds },
@@ -365,7 +389,7 @@ describe('session lifetimes (#6027)', () => {
     });
     const handle = createSessionHandler({ ...options, ttl, renewOnUse: true });
     const use = async () => {
-      const request = event(id);
+      const request = event(token);
       await handle({ event: request, resolve: async () => new Response() });
       expect(request.locals).toMatchObject({
         user: { id: userId },
@@ -377,7 +401,10 @@ describe('session lifetimes (#6027)', () => {
       return request.set;
     };
     const renewed = [
-      { value: id, options: expect.objectContaining({ maxAge: idleSeconds }) },
+      {
+        value: token,
+        options: expect.objectContaining({ maxAge: idleSeconds }),
+      },
     ];
     expect(await use()).toEqual(renewed);
     pass(interval - 1);
@@ -387,7 +414,7 @@ describe('session lifetimes (#6027)', () => {
     pass(idleSeconds - 1);
     expect(await use()).toEqual(renewed);
     pass(idleSeconds + 1);
-    const expired = event(id);
+    const expired = event(token);
     await handle({ event: expired, resolve: async () => new Response() });
     expect(expired.locals).toMatchObject({ user: null, sessionId: null });
     expect(expired.set).toEqual([]);
@@ -395,14 +422,14 @@ describe('session lifetimes (#6027)', () => {
 
   it('renews an idle-limited cookie only up to its absolute expiry', async () => {
     const absoluteExpiresAt = new Date(Date.now() + 75_000).toISOString();
-    const id = await createSessionCookie(event(), userId, tenantId, {
+    const { id, token } = await openCookie(userId, tenantId, {
       ...options,
       ttl: 60,
       data: { idleSeconds: 60, absoluteExpiresAt },
     });
     const handle = createSessionHandler({ ...options, renewOnUse: true });
     const use = async () => {
-      const request = event(id);
+      const request = event(token);
       await handle({ event: request, resolve: async () => new Response() });
       return request;
     };
@@ -418,8 +445,8 @@ describe('session lifetimes (#6027)', () => {
 
   it('never renews a layered idle-limited session cookie', async () => {
     const service = await SessionService.create(options);
-    const parent = await service.createSession(userId, tenantId);
-    const id = await service.createSession(userId, tenantId, {
+    const { sessionId: parent } = await service.createSession(userId, tenantId);
+    const { token } = await service.createSession(userId, tenantId, {
       ttl: 60,
       parentSessionId: parent,
       authMethod: 'pin',
@@ -427,7 +454,7 @@ describe('session lifetimes (#6027)', () => {
     });
     const handle = createSessionHandler({ ...options, renewOnUse: true });
     const use = async () => {
-      const request = event(id);
+      const request = event(token);
       await handle({ event: request, resolve: async () => new Response() });
       expect(request.set).toEqual([]);
       return request.locals;
@@ -453,20 +480,25 @@ describe('session lifetimes (#6027)', () => {
       ...options,
       ttl,
     });
+    const token = e.set[0].value;
     expect(e.set[0].options.maxAge).toBe(MAX_SESSION_COOKIE_MAX_AGE);
 
-    const request = event(id);
+    const request = event(token);
     await createSessionHandler({ ...options, ttl, renewOnUse: true })({
       event: request,
       resolve: async () => new Response(),
     });
     expect(request.set[0].options.maxAge).toBe(MAX_SESSION_COOKIE_MAX_AGE);
 
-    const switching = event(id);
+    const switching = event(token);
     expect(await switchSessionTenant(switching, tenantId, options)).toBe(true);
     expect(switching.set[0].options.maxAge).toBe(MAX_SESSION_COOKIE_MAX_AGE);
     expect(
-      (await sessions.get(switching.set[0].value))?.isNeverExpiring(),
+      (
+        await sessions.get(
+          (await sessions.findIdByToken(switching.set[0].value)) as string,
+        )
+      )?.isNeverExpiring(),
     ).toBe(true);
     expect(await sessions.findValidSession(id)).toBeNull();
   });
@@ -499,7 +531,12 @@ describe('session lifetimes (#6027)', () => {
         'ttl',
       );
       expect(
-        () => new PasswordCredentialService({ ...options, sessionTtl: value }),
+        () =>
+          new PasswordCredentialService({
+            ...options,
+            password: { pepper: 'test-pepper' },
+            sessionTtl: value,
+          }),
       ).toThrow('sessionTtl');
       expect(
         () =>
@@ -544,10 +581,10 @@ describe('session lifetimes (#6027)', () => {
 
   describe('renewal never re-sends a dead id', () => {
     const resolveWith =
-      (during: () => Promise<unknown>, id: string) => async () => {
+      (during: () => Promise<unknown>, token: string) => async () => {
         await during();
         const headers = new Headers();
-        headers.append('set-cookie', `sid=${id}; Path=/; HttpOnly`);
+        headers.append('set-cookie', `sid=${token}; Path=/; HttpOnly`);
         headers.append('set-cookie', 'other=1; Path=/');
         return new Response('body', { status: 201, headers });
       };
@@ -560,22 +597,22 @@ describe('session lifetimes (#6027)', () => {
           (await SessionService.create(options)).switchTenant(id, tenantId),
       ],
     ])('drops the renewal of a session %s mid-request', async (_l, end) => {
-      const id = await createSessionCookie(event(), userId, tenantId, options);
+      const { id, token } = await openCookie(userId, tenantId, options);
       const response = await createSessionHandler({
         ...options,
         renewOnUse: true,
-      })({ event: event(id), resolve: resolveWith(() => end(id), id) });
+      })({ event: event(token), resolve: resolveWith(() => end(id), token) });
       expect(response.headers.getSetCookie()).toEqual(['other=1; Path=/']);
       expect(response.status).toBe(201);
       expect(await response.text()).toBe('body');
     });
 
     it('keeps the renewal of a live session', async () => {
-      const id = await createSessionCookie(event(), userId, tenantId, options);
+      const { id, token } = await openCookie(userId, tenantId, options);
       const response = await createSessionHandler({
         ...options,
         renewOnUse: true,
-      })({ event: event(id), resolve: resolveWith(async () => {}, id) });
+      })({ event: event(token), resolve: resolveWith(async () => {}, token) });
       expect(response.headers.getSetCookie()).toHaveLength(2);
     });
   });
@@ -612,7 +649,9 @@ describe('session lifetimes (#6027)', () => {
 
     it('does not let a time-limited session approve past itself', async () => {
       const limited = await cliLogin({}, { sessionTtlSeconds: 600 });
-      const approverSessionId = limited.token.accessToken;
+      const approverSessionId = (await sessions.findIdByToken(
+        limited.token.accessToken,
+      )) as string;
       await expect(
         cliLogin(picker, {
           approverSessionId,

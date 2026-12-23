@@ -1110,6 +1110,25 @@ describe('local SvelteKit runtime', () => {
     expect(await ownerCount(local.db)).toBe(0);
   });
 
+  it('reports a missing password pepper as a server error, not bad input', async () => {
+    const { runtime } = await localRuntime('no-pepper');
+    await runtime.init();
+    const token = await bootstrapToken(runtime);
+    await expect(
+      runAction(
+        createOwnerSetupPage(runtime, { requirePassword: true }),
+        testEvent(SETUP_URL, {
+          form: {
+            token,
+            name: 'Owner',
+            email: 'owner@example.com',
+            password: 'correct horse battery staple',
+          },
+        }),
+      ),
+    ).rejects.toMatchObject({ code: 'password_pepper_required' });
+  });
+
   it('reports an owner tenant slug conflict as setup_conflict', async () => {
     const { runtime } = await localRuntime('conflict');
     await runtime.init();
@@ -1146,6 +1165,7 @@ describe('local SvelteKit runtime', () => {
     await runAction(page, claimEvent);
     const sid = claimEvent.setCookies[0]?.value as string;
     expect(sid).toBeTruthy();
+    const sessionId = (await local.restoreSession(sid))?.sessionId as string;
     const ownerTenantId = String(
       (
         (await local.db.query("SELECT id FROM tenants WHERE slug = 'default'"))
@@ -1224,7 +1244,7 @@ describe('local SvelteKit runtime', () => {
     await local.db.query(
       'UPDATE sessions SET tenant_id = ? WHERE id = ?',
       otherTenantId,
-      sid,
+      sessionId,
     );
     const requestDb = await applicationDb(runtime);
     // One connection per file per process (#5022): the request handle IS the
@@ -1234,7 +1254,7 @@ describe('local SvelteKit runtime', () => {
       (
         await requestDb.query(
           'SELECT tenant_id FROM sessions WHERE id = ?',
-          sid,
+          sessionId,
         )
       ).rows[0],
     ).toEqual({ tenant_id: otherTenantId });
@@ -1244,7 +1264,7 @@ describe('local SvelteKit runtime', () => {
     );
     const sessionRow = await local.db.query(
       'SELECT tenant_id FROM sessions WHERE id = ?',
-      sid,
+      sessionId,
     );
     expect(sessionRow.rows[0]).toEqual({ tenant_id: otherTenantId });
     // The request connection sees the changed session tenant. A session for a
@@ -1273,7 +1293,7 @@ describe('local SvelteKit runtime', () => {
     await local.db.query(
       'UPDATE sessions SET tenant_id = ? WHERE id = ?',
       ownerTenantId,
-      sid,
+      sessionId,
     );
     const restored = await runHandle(
       runtime.handle,
@@ -1783,24 +1803,24 @@ describe('deployed SvelteKit runtime', () => {
         { initializeDeployed: (async () => deployedStub(profile)) as never },
       );
     expect(
-      await make(false).hasApplicationPermission(owner.sid, permission),
+      await make(false).hasApplicationPermission(owner.sessionId, permission),
     ).toBe(false);
     const runtime = make(true);
-    expect(await runtime.hasApplicationPermission(owner.sid, permission)).toBe(
-      true,
-    );
+    expect(
+      await runtime.hasApplicationPermission(owner.sessionId, permission),
+    ).toBe(true);
     expect(authorizer).toHaveBeenCalledOnce();
-    const capped = await sessions.createSession({
+    const { session: capped } = await sessions.createSession({
       userId: owner.userId,
       tenantId: owner.ownerTenantId,
       data: { permissionCeiling: [] },
     });
-    const malformed = await sessions.createSession({
+    const { session: malformed } = await sessions.createSession({
       userId: owner.userId,
       tenantId: owner.ownerTenantId,
       data: { permissionCeiling: '*' },
     });
-    const expired = await sessions.createSession({
+    const { session: expired } = await sessions.createSession({
       userId: owner.userId,
       tenantId: owner.ownerTenantId,
       ttl: -1,
@@ -1813,12 +1833,12 @@ describe('deployed SvelteKit runtime', () => {
     expect(authorizer).toHaveBeenCalledOnce();
     expect(
       await runtime.hasApplicationPermission(
-        owner.sid,
+        owner.sessionId,
         'unknown.application_permission',
       ),
     ).toBe(false);
     expect(
-      await owner.runtime.hasApplicationPermission(owner.sid, permission),
+      await owner.runtime.hasApplicationPermission(owner.sessionId, permission),
     ).toBe(true);
   });
 
@@ -2163,6 +2183,7 @@ async function claimedOwner(label: string) {
     runtime,
     local,
     sid,
+    sessionId: (await local.restoreSession(sid))?.sessionId as string,
     userId: row.user_id,
     ownerTenantId: row.tenant_id,
     membershipId: row.membership_id,
@@ -2212,8 +2233,8 @@ describe('F1: tenant context requires verified membership authorization', () => 
     const { SessionService } = await import('@happyvertical/smrt-users');
     const service = new SessionService({ db: owner.local.db });
     await service.initialize();
-    expect(await service.loadSessionContext(owner.sid)).toBeNull();
-    expect(await service.isSessionTenantRefused(owner.sid)).toBe(true);
+    expect(await service.loadSessionContextByToken(owner.sid)).toBeNull();
+    expect(await service.isSessionTenantRefusedByToken(owner.sid)).toBe(true);
     const after = await runHandle(
       owner.runtime.handle,
       testEvent('http://127.0.0.1/', { sid: owner.sid }),
@@ -2255,7 +2276,10 @@ describe('F1: tenant context requires verified membership authorization', () => 
     const { SessionService } = await import('@happyvertical/smrt-users');
     const sessions = new SessionService({ db: owner.local.db });
     await sessions.initialize();
-    const childSid = await sessions.createSession(owner.userId, childTenantId);
+    const { token: childSid } = await sessions.createSession(
+      owner.userId,
+      childTenantId,
+    );
 
     const inherited = await runHandle(
       owner.runtime.handle,
@@ -3091,14 +3115,31 @@ describe('app-scoped session cookies', () => {
         runtime.handle,
         testEvent('http://127.0.0.1:4960/', { cookies: jar }),
       );
-      expect(observed.locals.sessionId).toBe(cookie.value);
+      const local = await runtime.localRuntime();
+      expect(observed.locals.sessionId).toBeTruthy();
+      expect(observed.locals.sessionId).toBe(
+        (await local.restoreSession(cookie.value))?.sessionId,
+      );
+      // A cookie from before bearers were hashed carried the row id.
+      const rowId = observed.locals.sessionId as string;
+      for (const options of [
+        { sid: rowId },
+        { cookies: { [cookie.name]: rowId } },
+      ]) {
+        const old = testEvent('http://127.0.0.1:4960/', options);
+        expect((await runHandle(runtime.handle, old)).locals).toMatchObject({
+          user: null,
+          sessionId: null,
+        });
+        expect(old.setCookies).toEqual([]);
+      }
     }
     const legacy = testEvent('http://127.0.0.1:4961/', {
       sid: apps[0].cookie.value,
     });
     expect(
       (await runHandle(apps[0].runtime.handle, legacy)).locals.sessionId,
-    ).toBe(apps[0].cookie.value);
+    ).toBeTruthy();
     expect(legacy.setCookies).toEqual([apps[0].cookie]);
     const foreign = testEvent('http://127.0.0.1:4961/', {
       sid: apps[1].cookie.value,

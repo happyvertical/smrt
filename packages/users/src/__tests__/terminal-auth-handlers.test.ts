@@ -95,7 +95,7 @@ describe('terminal-auth SvelteKit handlers', () => {
 
   async function browserSessionId(userId: string): Promise<string> {
     const sessions = await SessionCollection.create({ db: options.db });
-    const session = await sessions.createSession({
+    const { session } = await sessions.createSession({
       userId,
       authMethod: 'password',
     });
@@ -283,9 +283,13 @@ describe('terminal-auth SvelteKit handlers', () => {
       accessToken: string;
     };
 
+    const loaded = await loadBearerSessionContext(accessToken, options);
+    expect(loaded?.user.id).toBe(user.id);
+    // The row id is not a second name for the bearer.
+    expect(loaded?.sessionId).not.toBe(accessToken);
     expect(
-      (await loadBearerSessionContext(accessToken, options))?.sessionId,
-    ).toBe(accessToken);
+      await loadBearerSessionContext(loaded?.sessionId as string, options),
+    ).toBeNull();
 
     const del = createBearerSessionDeleteHandler(options);
     const delResponse = await del(

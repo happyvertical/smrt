@@ -4,7 +4,7 @@
  * `smrt app token`, and the runtime's membership-backed hosted resolver.
  * Everything runs on the real local runtime and SQLite.
  */
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import {
   mkdir,
   mkdtemp,
@@ -1434,7 +1434,7 @@ describe('membership-backed hosted MCP principal', () => {
   });
 });
 
-function desktopRequest(runtime: SmrtSvelteKitRuntime, sessionId: string) {
+function desktopRequest(runtime: SmrtSvelteKitRuntime, sessionToken: string) {
   const handle = createLocalMcpCredentialHandler(runtime);
   return (
     body: unknown,
@@ -1471,7 +1471,7 @@ function desktopRequest(runtime: SmrtSvelteKitRuntime, sessionId: string) {
       request,
       url,
       getClientAddress: () => options.peer ?? '::ffff:127.0.0.1',
-      cookies: { get: () => options.cookie ?? sessionId } as Parameters<
+      cookies: { get: () => options.cookie ?? sessionToken } as Parameters<
         typeof handle
       >[0]['cookies'],
     });
@@ -1488,7 +1488,7 @@ describe('desktop local MCP credential handler', () => {
     const store = local.mcpTokens;
     if (!store) throw new Error('token store missing');
     const manual = await store.issue({ scopes: [EXPORT] });
-    const desktop = desktopRequest(runtime, owner.sessionId);
+    const desktop = desktopRequest(runtime, owner.sessionToken);
     // Even knowing the manual id cannot make its UUIDv4 row a desktop slot.
     const put = {
       action: 'put',
@@ -1538,7 +1538,7 @@ describe('desktop local MCP credential handler', () => {
   it('denies hostile peers, origins, hosts, and callers and refuses malformed or excessive scopes and expiry', async () => {
     const { runtime, owner, local, revokePermission } =
       await ownedRuntime('desktop-trust');
-    const desktop = desktopRequest(runtime, owner.sessionId);
+    const desktop = desktopRequest(runtime, owner.sessionToken);
     const put = {
       action: 'put',
       id: randomUUID(),
@@ -1560,7 +1560,7 @@ describe('desktop local MCP credential handler', () => {
       status: MembershipStatus.ACTIVE,
     });
     const sessions = await SessionCollection.create({ db: local.db });
-    const visitorSession = await sessions.createSession({
+    const { token: visitorSession } = await sessions.createSession({
       tenantId: owner.tenantId,
       userId: nonOwner.id as string,
       authMethod: 'password',
@@ -1578,20 +1578,22 @@ describe('desktop local MCP credential handler', () => {
     await expect(sessions.createSession(wrongTenant)).rejects.toThrow(
       'active membership',
     );
-    // A historical bearer written around the guarded mint still cannot act.
-    const wrongTenantSession = await sessions.create({
+    // A session written around the guarded mint still cannot act.
+    const wrongTenantToken = randomBytes(32).toString('base64url');
+    await sessions.create({
       ...wrongTenant,
       id: randomUUID(),
       status: SessionStatus.ACTIVE,
       expiresAt: new Date(Date.now() + 60_000),
+      tokenHash: createHash('sha256').update(wrongTenantToken).digest('hex'),
     });
-    const cappedSession = await sessions.createSession({
+    const { token: cappedSession } = await sessions.createSession({
       tenantId: owner.tenantId,
       userId: owner.userId,
       authMethod: 'password',
       data: { permissionCeiling: [EXPORT] },
     });
-    const deviceSession = await sessions.createSession({
+    const { token: deviceSession } = await sessions.createSession({
       tenantId: owner.tenantId,
       userId: owner.userId,
       authMethod: 'pin',
@@ -1607,10 +1609,12 @@ describe('desktop local MCP credential handler', () => {
       { fetchSite: 'cross-site' },
       { cookie: '' },
       { cookie: 'forged-session' },
-      { cookie: visitorSession.id as string },
-      { cookie: wrongTenantSession.id as string },
-      { cookie: deviceSession.id as string },
-      { cookie: cappedSession.id as string },
+      // The owner's own session, by its row id.
+      { cookie: owner.sessionId },
+      { cookie: visitorSession },
+      { cookie: wrongTenantToken },
+      { cookie: deviceSession },
+      { cookie: cappedSession },
     ]) {
       const response = await desktop(put, options);
       expect(response.status).toBe(403);
@@ -1640,16 +1644,14 @@ describe('desktop local MCP credential handler', () => {
       (
         await desktop(
           { action: 'revoke', id: put.id },
-          { cookie: cappedSession.id as string },
+          { cookie: cappedSession },
         )
       ).status,
     ).toBe(403);
     expect(await tokenRows(local.db)).toEqual([]);
 
     const issued = await (await desktop(put)).json();
-    expect(
-      (await desktop(put, { cookie: cappedSession.id as string })).status,
-    ).toBe(403);
+    expect((await desktop(put, { cookie: cappedSession })).status).toBe(403);
     expect(await runtime.verifyLocalMcpToken(issued.token)).toMatchObject({
       scopes: [READ],
     });
@@ -1676,7 +1678,7 @@ describe('desktop local MCP credential handler', () => {
 
   it('preserves the previous credential on failed rotation and converges after lost or concurrent responses', async () => {
     const { runtime, owner, local } = await ownedRuntime('desktop-retry');
-    const desktop = desktopRequest(runtime, owner.sessionId);
+    const desktop = desktopRequest(runtime, owner.sessionToken);
     const put = {
       action: 'put',
       id: randomUUID(),

@@ -2,10 +2,9 @@
  * Self-service "my sessions" (#6027): list and revoke your OWN browser and
  * terminal sessions.
  *
- * The only identity input is the caller's session id, taken by the host from
- * its own session state, so there is no way to name another person. A session
- * id is the bearer credential and never leaves this module: others are
- * addressed by a one-way handle.
+ * The only identity input is the caller's session row id, taken by the host
+ * from its own session state, so there is no way to name another person. Other
+ * sessions are addressed by a one-way handle, never by row id.
  */
 
 import { createHash } from 'node:crypto';
@@ -164,6 +163,11 @@ export class AccountSessionService {
     return service;
   }
 
+  /** The row id of the live session a presented bearer belongs to, or null. */
+  async sessionIdForToken(token: string): Promise<string | null> {
+    return this.sessionService.findLiveSessionIdByToken(token);
+  }
+
   /**
    * The caller, from their own live session. Layered/PIN sessions are refused;
    * a ceilinged session needs the operation's slug in its ceiling.
@@ -175,7 +179,7 @@ export class AccountSessionService {
   ): Promise<SessionContext & { userId: string }> {
     const context =
       typeof callerSessionId === 'string' && callerSessionId
-        ? await this.sessionService.loadSessionContext(callerSessionId)
+        ? await this.sessionService.loadSessionContextById(callerSessionId)
         : null;
     const userId = context?.user.id;
     if (

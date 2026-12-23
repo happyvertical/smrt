@@ -76,6 +76,7 @@ export {
 } from './RolePermissionCollection.js';
 // Session collection
 export {
+  type CreatedSession,
   type CreateSessionOptions,
   SessionCollection,
   SessionMembershipError,

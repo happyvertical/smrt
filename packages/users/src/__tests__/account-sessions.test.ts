@@ -65,13 +65,21 @@ describe('own sign-in sessions (#6027)', () => {
     userId: string,
     extra: Partial<Parameters<SessionCollection['createSession']>[0]> = {},
   ): Promise<string> {
-    const session = await sessions.createSession({
+    return (await open(userId, extra)).id;
+  }
+
+  /** As {@link mint}, with the bearer the session was issued. */
+  async function open(
+    userId: string,
+    extra: Partial<Parameters<SessionCollection['createSession']>[0]> = {},
+  ): Promise<{ id: string; token: string }> {
+    const { session, token } = await sessions.createSession({
       userId,
       tenantId,
       authMethod: 'password',
       ...extra,
     });
-    return session.id as string;
+    return { id: session.id as string, token };
   }
 
   const code = (promise: Promise<unknown>) =>
@@ -80,7 +88,7 @@ describe('own sign-in sessions (#6027)', () => {
       (error: { code?: string }) => error.code,
     );
   const alive = async (id: string) =>
-    (await sessionService.loadSessionContext(id)) !== null;
+    (await sessionService.loadSessionContextById(id)) !== null;
   const handles = async (caller: string) =>
     (await service.list(caller)).sessions.map((row) => row.handle).sort();
 
@@ -248,8 +256,8 @@ describe('own sign-in sessions (#6027)', () => {
     it('lists and revokes for a cookie or bearer caller', async () => {
       const rest = createAccountSessionHandlers(options);
       const browser = await mint(me);
-      const cli = await mint(me, { authMethod: 'terminal' });
-      const listed = await rest.list(request('GET', { bearer: cli }));
+      const cli = await open(me, { authMethod: 'terminal' });
+      const listed = await rest.list(request('GET', { bearer: cli.token }));
       expect(listed.status).toBe(200);
       expect(listed.headers.get('cache-control')).toBe('private, no-store');
       expect((await listed.json()).sessions).toHaveLength(2);
@@ -257,13 +265,13 @@ describe('own sign-in sessions (#6027)', () => {
       const revoked = await rest.revoke(
         request('DELETE', {
           sessionId: browser,
-          handle: accountSessionHandle(cli),
+          handle: accountSessionHandle(cli.id),
         }),
       );
       expect(revoked.status).toBe(200);
-      expect((await rest.list(request('GET', { bearer: cli }))).status).toBe(
-        401,
-      );
+      expect(
+        (await rest.list(request('GET', { bearer: cli.token }))).status,
+      ).toBe(401);
     });
 
     it('denies anonymous, bad bearer, foreign handles and other verbs', async () => {
@@ -272,14 +280,13 @@ describe('own sign-in sessions (#6027)', () => {
       const foreign = await mint(them);
       const handle = accountSessionHandle(foreign);
       expect((await rest.list(request('GET'))).status).toBe(401);
-      // A dead bearer never falls back to the cookie session.
-      expect(
-        (
-          await rest.list(
-            request('GET', { bearer: randomUUID(), sessionId: browser }),
-          )
-        ).status,
-      ).toBe(401);
+      // A dead bearer, or a row id sent as one, never falls back to the cookie
+      // session.
+      for (const bearer of [randomUUID(), browser])
+        expect(
+          (await rest.list(request('GET', { bearer, sessionId: browser })))
+            .status,
+        ).toBe(401);
       const missing = await rest.revoke(
         request('DELETE', { sessionId: browser, handle }),
       );

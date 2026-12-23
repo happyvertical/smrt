@@ -7,7 +7,7 @@
  * 2. User opens the verification URL in a browser, signs in normally, and
  *    POSTs the user code via `approveRequest({ user, tenantId, userCode })`.
  * 3. CLI polls `exchangeDeviceCode(deviceCode)`; once approved, gets back the
- *    bearer session id (an opaque token usable as `Authorization: Bearer …`).
+ *    bearer session token (an opaque value usable as `Authorization: Bearer …`).
  * 4. Server-side request handlers resolve incoming bearer tokens via
  *    `loadBearerSession(token)`, and revoke them via `destroyBearerSession`.
  *
@@ -49,7 +49,6 @@ import type { User } from '../models/User.js';
 import {
   type DeviceEnrollmentScope,
   isDeviceEnrollmentIdentifier,
-  isSessionCredential,
 } from './device-enrollment.js';
 import {
   LoginAttemptLimiter,
@@ -550,8 +549,8 @@ export class TerminalAuthService {
   }
 
   /**
-   * Mark a pending request as approved and mint a bearer session bound to the
-   * approving user. Idempotent: re-approving an already-approved request is a
+   * Mark a pending request as approved and create the session bound to the
+   * approving user; its bearer is issued when the device exchanges its code. Idempotent: re-approving an already-approved request is a
    * no-op. Throws if the user/tenant are missing, the request is unknown, or
    * the request has expired.
    */
@@ -570,8 +569,9 @@ export class TerminalAuthService {
   }
 
   /**
-   * Approve the displayed device using the current first-class browser cookie.
-   * Takes the authenticated cookie separately from the untrusted form body.
+   * Approve the displayed device using the current first-class browser session.
+   * Takes the session's row id (`locals.sessionId`, never the cookie value)
+   * separately from the untrusted form body.
    */
   async approveDeviceEnrollment(
     browserSessionId: string,
@@ -582,9 +582,7 @@ export class TerminalAuthService {
     const sessions = await SessionCollection.create({
       db: this.sessionService.getDatabase(),
     });
-    const browser = isSessionCredential(browserSessionId)
-      ? await sessions.findValidSession(browserSessionId)
-      : null;
+    const browser = await sessions.findValidSession(browserSessionId);
     if (!canApproveDeviceEnrollment(browser))
       throw new TerminalAuthError(
         'An authenticated tenant browser session is required.',
@@ -884,7 +882,7 @@ export class TerminalAuthService {
         );
         if (!consumed) return { status: 'expired' };
         return {
-          accessToken: consumed.sessionId,
+          accessToken: consumed.token,
           expiresIn: Math.max(
             0,
             Math.floor((consumed.expiresAt.getTime() - Date.now()) / 1000),
@@ -894,10 +892,10 @@ export class TerminalAuthService {
         };
       }
 
-      const accessToken =
+      const consumed =
         await this.requestCollection.consumeApprovedSession(deviceCodeHash);
-      if (!accessToken) return { status: 'expired' };
-      const session = await this.sessionCollection.get(accessToken);
+      if (!consumed) return { status: 'expired' };
+      const session = await this.sessionCollection.get(consumed.sessionId);
       const configured = this.sessionTtlSeconds;
       // The configured number unless this approval ended up different.
       const expiresIn =
@@ -915,7 +913,7 @@ export class TerminalAuthService {
               )
             : 0;
       return {
-        accessToken,
+        accessToken: consumed.token,
         expiresIn,
         ...(session?.isNeverExpiring() ? { neverExpires: true as const } : {}),
         status: 'approved',
@@ -947,7 +945,7 @@ export class TerminalAuthService {
    * path does. Returns `null` if the token is unknown, expired, or revoked.
    */
   async loadBearerSession(token: string): Promise<SessionContext | null> {
-    return this.sessionService.loadSessionContext(token);
+    return this.sessionService.loadSessionContextByToken(token);
   }
 
   /**
@@ -955,7 +953,7 @@ export class TerminalAuthService {
    * actually revoked.
    */
   async destroyBearerSession(token: string): Promise<boolean> {
-    return this.sessionService.destroySession(token);
+    return this.sessionService.destroySessionByToken(token);
   }
 
   /**

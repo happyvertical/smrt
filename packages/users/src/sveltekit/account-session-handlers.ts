@@ -35,11 +35,15 @@ const reply = (body: unknown, status = 200) =>
     headers: { 'cache-control': 'private, no-store' },
   });
 
-function callerSessionId(event: AccountSessionRequestEvent): string | null {
+async function callerSessionId(
+  sessions: AccountSessionService,
+  event: AccountSessionRequestEvent,
+): Promise<string | null> {
   const authorization = event.request.headers.get('authorization');
   // A bearer request is only ever its bearer: no fallback to a cookie.
   if (authorization && /^Bearer\b/i.test(authorization)) {
-    return /^Bearer\s+(\S+)\s*$/i.exec(authorization)?.[1] ?? null;
+    const token = /^Bearer\s+(\S+)\s*$/i.exec(authorization)?.[1];
+    return token ? sessions.sessionIdForToken(token) : null;
   }
   const local = (event.locals as { sessionId?: unknown } | undefined)
     ?.sessionId;
@@ -79,11 +83,14 @@ export function createAccountSessionHandlers(options: SmrtClassOptions) {
       }
     };
   return {
-    list: handle('GET', (sessions, event) =>
-      sessions.list(callerSessionId(event)),
+    list: handle('GET', async (sessions, event) =>
+      sessions.list(await callerSessionId(sessions, event)),
     ),
-    revoke: handle('DELETE', (sessions, event) =>
-      sessions.revoke(callerSessionId(event), event.params?.handle),
+    revoke: handle('DELETE', async (sessions, event) =>
+      sessions.revoke(
+        await callerSessionId(sessions, event),
+        event.params?.handle,
+      ),
     ),
   };
 }

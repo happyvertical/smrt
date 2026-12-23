@@ -219,7 +219,7 @@ export async function application(root: string, data: Fixture) {
     name: 'Workbook test owner',
     email: 'workbook-owner@example.test',
   });
-  session = owner.sessionId;
+  session = owner.sessionToken;
 
   async function request(
     path: string,

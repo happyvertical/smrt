@@ -355,7 +355,7 @@ export function createMobileAuthHandlers(
       return await withSessionPermissionContext(
         {
           ...options,
-          sessionId: token,
+          sessionToken: token,
           sessionService: service.getSessionService(),
           enterTenantContext: options.enterTenantContext ?? true,
           postgresRls: options.postgresRls,

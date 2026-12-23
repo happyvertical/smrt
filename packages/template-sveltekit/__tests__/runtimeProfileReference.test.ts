@@ -271,7 +271,7 @@ describe('runtime-profile reference workload fixture', () => {
       },
     });
 
-    const restored = await initialized.runtime.restoreSession(seed.sessionId);
+    const restored = await initialized.runtime.restoreSession(seed.sessionToken);
     expect(restored).toMatchObject({
       tenantId: seed.tenantId,
       membership: { id: seed.membershipId },

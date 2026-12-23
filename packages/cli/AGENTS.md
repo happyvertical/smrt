@@ -27,6 +27,7 @@ smrt db:migrate-ledger-accounts [--dry-run] # Move pre-#3098 ledger rows out of 
 smrt db:upgrade-commerce-money # agents/commerce-money-upgrade.md
 smrt db:migrate-qualified-names [--dry-run] # Opt-in old→current name backfill; doctor --db counts (../core/agents/model-moves.md)
 smrt db:materialize-tenant-hierarchy [--dry-run] # smrt-users tenant hierarchy_path backfill (#3036)
+smrt users:expire-unhashed-sessions # After db:migrate: end sessions older than hashed tokens, once (smrt-users README)
 smrt db:drop-framework-base-tables # One-time drop of the five #2644-orphaned framework-base tables
 smrt db:drop-framework-base-tables --dry-run # Print the drop plan without executing
 smrt db:diff                 # Show schema differences without generating migration files

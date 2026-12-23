@@ -14,6 +14,7 @@ export interface OAuthHandlerEvent {
 export interface OAuthHandlerOptions<Event extends OAuthHandlerEvent> {
   server: OAuthAuthorizationServer;
   authorization: SmrtOAuthAuthorizationService;
+  /** The session's row id (`locals.sessionId`), not the cookie value. */
   getSessionId(event: Event): string | null | Promise<string | null>;
 }
 function json(value: unknown, status = 200) {

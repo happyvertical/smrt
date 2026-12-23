@@ -123,10 +123,12 @@ describe('session tenant requires membership (#6044)', () => {
     it.each(
       losses,
     )('does not load or renew when the membership is %s', async (_label, lose) => {
-      const id = await createSessionCookie(event(), userId, tenantId, {
+      const issued = event();
+      const id = await createSessionCookie(issued, userId, tenantId, {
         ...options,
         ttl,
       });
+      const token = issued.set[0];
       const service = await SessionService.create({
         ...options,
         defaultTTL: ttl,
@@ -142,9 +144,9 @@ describe('session tenant requires membership (#6044)', () => {
       const before = await stamps(id);
       pass(DAY);
 
-      expect(await service.loadSessionContext(id)).toBeNull();
-      expect(await service.isSessionTenantRefused(id)).toBe(true);
-      const request = event(id);
+      expect(await service.loadSessionContextById(id)).toBeNull();
+      expect(await service.isSessionTenantRefusedByToken(token)).toBe(true);
+      const request = event(token);
       await handle({ event: request, resolve: async () => new Response() });
       expect(request.locals).toMatchObject({
         user: null,
@@ -160,10 +162,14 @@ describe('session tenant requires membership (#6044)', () => {
   it('never renews an idle-limited cookie without membership in its tenant', async () => {
     await inherit(true);
     const service = await SessionService.create(options);
-    const id = await service.createSession(userId, childId, {
-      ttl: 60,
-      data: { idleSeconds: 60 },
-    });
+    const { sessionId: id, token } = await service.createSession(
+      userId,
+      childId,
+      {
+        ttl: 60,
+        data: { idleSeconds: 60 },
+      },
+    );
     await inherit(false);
     const handle = createSessionHandler({
       ...options,
@@ -172,20 +178,20 @@ describe('session tenant requires membership (#6044)', () => {
     });
     const before = await stamps(id);
     pass(10);
-    const denied = event(id);
+    const denied = event(token);
     await handle({ event: denied, resolve: async () => new Response() });
     expect(denied.locals).toMatchObject({ user: null, tenantId: null });
     expect(denied.set).toEqual([]);
     expect(await stamps(id)).toEqual(before);
 
     await inherit(true);
-    const allowed = event(id);
+    const allowed = event(token);
     await handle({ event: allowed, resolve: async () => new Response() });
     expect(allowed.locals).toMatchObject({
       user: { id: userId },
       tenantId: childId,
     });
-    expect(allowed.set).toEqual([id]);
+    expect(allowed.set).toEqual([token]);
     expect((await stamps(id))[0]).toBe(Date.now() + 60_000);
   });
 
@@ -193,7 +199,10 @@ describe('session tenant requires membership (#6044)', () => {
   // refuses it, and only while access is gone.
   it('refuses, then loads again, after a loss written around the model', async () => {
     const service = await SessionService.create(options);
-    const id = await service.createSession(userId, tenantId);
+    const { sessionId: id, token } = await service.createSession(
+      userId,
+      tenantId,
+    );
     const write = (status: string) =>
       memberships.db.query(
         'UPDATE memberships SET status = ? WHERE id = ?',
@@ -201,11 +210,11 @@ describe('session tenant requires membership (#6044)', () => {
         membershipId,
       );
     await write('suspended');
-    expect(await service.loadSessionContext(id)).toBeNull();
-    expect(await service.isSessionTenantRefused(id)).toBe(true);
+    expect(await service.loadSessionContextById(id)).toBeNull();
+    expect(await service.isSessionTenantRefusedByToken(token)).toBe(true);
     await write('active');
-    expect((await service.loadSessionContext(id))?.tenantId).toBe(tenantId);
-    expect(await service.isSessionTenantRefused(id)).toBe(false);
+    expect((await service.loadSessionContextById(id))?.tenantId).toBe(tenantId);
+    expect(await service.isSessionTenantRefusedByToken(token)).toBe(false);
   });
 
   it('carries a child tenant only through an inheriting role', async () => {
@@ -214,26 +223,26 @@ describe('session tenant requires membership (#6044)', () => {
       'active membership',
     );
     await inherit(true);
-    const id = await service.createSession(userId, childId);
-    expect(await service.loadSessionContext(id)).toMatchObject({
+    const { sessionId: id } = await service.createSession(userId, childId);
+    expect(await service.loadSessionContextById(id)).toMatchObject({
       tenantId: childId,
       membership: null,
       tenantAuthorization: { membershipId, inheritedFromTenantId: tenantId },
     });
 
     await setStatus('suspended');
-    expect(await service.loadSessionContext(id)).toBeNull();
+    expect(await service.loadSessionContextById(id)).toBeNull();
   });
 
   it('keeps a session without a tenant signed in', async () => {
     const service = await SessionService.create(options);
-    const id = await service.createSession(userId);
+    const { sessionId: id, token } = await service.createSession(userId);
     await remove();
-    expect(await service.loadSessionContext(id)).toMatchObject({
+    expect(await service.loadSessionContextById(id)).toMatchObject({
       tenantId: null,
       permissions: [],
     });
-    expect(await service.isSessionTenantRefused(id)).toBe(false);
+    expect(await service.isSessionTenantRefusedByToken(token)).toBe(false);
   });
 
   it('refuses a layered session once its parent holds no tenant', async () => {
@@ -248,24 +257,30 @@ describe('session tenant requires membership (#6044)', () => {
       })
     ).save();
     const service = await SessionService.create(options);
-    const parent = await service.createSession(userId, tenantId);
-    const layered = await service.createSession(person.id as string, tenantId, {
-      parentSessionId: parent,
-    });
-    expect(await service.loadSessionContext(layered)).not.toBeNull();
+    const { sessionId: parent } = await service.createSession(userId, tenantId);
+    const { sessionId: layered, token: layeredToken } =
+      await service.createSession(person.id as string, tenantId, {
+        parentSessionId: parent,
+      });
+    expect(await service.loadSessionContextById(layered)).not.toBeNull();
     await remove();
-    expect(await service.loadSessionContext(layered)).toBeNull();
-    expect(await service.isSessionTenantRefused(layered)).toBe(true);
+    expect(await service.loadSessionContextById(layered)).toBeNull();
+    expect(await service.isSessionTenantRefusedByToken(layeredToken)).toBe(
+      true,
+    );
   });
 
   it('grants a refused session no bypass or system context', async () => {
     const service = await SessionService.create(options);
-    const id = await service.createSession(userId, tenantId);
+    const { sessionId: id, token } = await service.createSession(
+      userId,
+      tenantId,
+    );
     await remove();
     await withSessionPermissionContext(
       {
         ...options,
-        sessionId: id,
+        sessionToken: token,
         sessionService: service,
         superAdminBypass: true,
         systemContext: true,

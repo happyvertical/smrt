@@ -86,8 +86,8 @@ describePostgres('deployed runtime on PostgreSQL', () => {
 
     const sessions = new SessionService({ db: runtime.db });
     await sessions.initialize();
-    const sessionId = await sessions.createSession(user.id);
-    await expect(runtime.restoreSession(sessionId)).rejects.toMatchObject({
+    const { token } = await sessions.createSession(user.id);
+    await expect(runtime.restoreSession(token)).rejects.toMatchObject({
       code: 'tenant_context_required',
       component: 'authentication',
     });

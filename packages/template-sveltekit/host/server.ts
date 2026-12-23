@@ -2763,8 +2763,8 @@ export function createCookbookHost(options: CookbookHostOptions) {
       const p = resolveAssistantPrincipalFromLocals(event.locals);
       if (!p) return null;
       const local = await runtime.localRuntime();
-      const id = event.cookies.get(runtime.sessionCookie.name);
-      const restored = id ? await local.restoreSession(id) : null;
+      const token = event.cookies.get(runtime.sessionCookie.name);
+      const restored = token ? await local.restoreSession(token) : null;
       if (
         !restored ||
         restored.user.id !== p.userId ||

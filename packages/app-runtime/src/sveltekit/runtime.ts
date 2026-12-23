@@ -310,7 +310,11 @@ export interface SmrtSvelteKitRuntimeOptions {
    * with the slug fails the claim closed unless adoption is enabled.
    */
   readonly ownerTenant?: LocalOwnerTenantOptions;
-  /** Server-only policy shared with the application password sign-in service. */
+  /**
+   * Server-only policy shared with the application password sign-in service.
+   * Needs a `pepper` or `allowUnpepperedPasswords`; required before an owner
+   * can be claimed with a password.
+   */
   readonly passwordPolicy?: PasswordPolicyOptions;
   /**
    * Custody for the local secrets master key ({@link
@@ -602,6 +606,7 @@ export interface SmrtSvelteKitRuntime {
   database(): Promise<DatabaseInterface>;
   /** Installation authority locally; explicit trusted server policy when hosted.
    * Always restores the session and respects its persisted permission ceiling.
+   * Takes the session's row id (`locals.sessionId`), not the cookie value.
    */
   hasApplicationPermission(
     sessionId: string,
@@ -639,7 +644,7 @@ export interface SmrtSvelteKitRuntime {
    * outside the `local` profile. Rejects (`owner_unavailable`) unless exactly
    * one active owner exists. The caller must already have proven the local
    * person: never mount this behind anything but the launch-secret owner link.
-   * The returned session id is for the cookie only; never log it.
+   * The returned `sessionToken` is for the cookie only; never log it.
    */
   signInLocalOwner(
     input: SignInLocalOwnerInput,
@@ -1595,8 +1600,8 @@ export function composeSmrtSvelteKitRuntime(
       !skipped && !scopedSession && !options.session?.cookieName
         ? event.cookies.get('sid')
         : undefined;
-    const sessionId = scopedSession ?? legacySession;
-    if (!sessionId && !rls) return resolve(event);
+    const sessionToken = scopedSession ?? legacySession;
+    if (!sessionToken && !rls) return resolve(event);
 
     let resolveEntered = false;
     let downstream: { error: unknown } | undefined;
@@ -1608,9 +1613,9 @@ export function composeSmrtSvelteKitRuntime(
       // session, so it cannot be known to be signed out.
       let guest: GuestAdmission | null = null;
       if (!skipped && guestAdmitter.mayAdmit(locals.selectedTenantId)) {
-        const state = sessionId
+        const state = sessionToken
           ? await (service as TenantAuthorizingSessionService).classify(
-              sessionId,
+              sessionToken,
             )
           : 'none';
         if (state === 'none') {
@@ -1661,14 +1666,14 @@ export function composeSmrtSvelteKitRuntime(
           ...sessionServiceOptions(),
           enterTenantContext: true,
           postgresRls: rls,
-          sessionId: sessionId ?? null,
+          sessionToken: sessionToken ?? null,
           sessionService: service,
         },
         async (context) => {
           if (context.session) {
-            if (legacySession && context.sessionId) {
+            if (legacySession) {
               const cookie = sessionCookie;
-              event.cookies.set(cookie.name, context.sessionId, {
+              event.cookies.set(cookie.name, legacySession, {
                 path: cookie.path,
                 ...(cookie.domain ? { domain: cookie.domain } : {}),
                 httpOnly: true,
@@ -1738,7 +1743,7 @@ export function composeSmrtSvelteKitRuntime(
     const authorizer = options.applicationPermissionAuthorizer;
     if (!authorizer) return false;
     return withSystemContext(async () => {
-      const session = await (await sessionService()).loadSessionContext(
+      const session = await (await sessionService()).loadSessionContextById(
         sessionId,
       );
       if (
@@ -1829,15 +1834,17 @@ class TenantAuthorizingSessionService extends SessionService {
   }
 
   /**
-   * Whether `sessionId` is no session (`none`: absent, expired, unknown), a
+   * Whether `sessionToken` is no session (`none`: absent, expired, unknown), a
    * session this runtime admits (`valid`), or a session whose tenant failed
    * the authorization check (`rejected`: a signed-in caller). Only `none`
    * may become a guest.
    */
-  async classify(sessionId: string): Promise<'none' | 'valid' | 'rejected'> {
-    const context = await super.loadSessionContext(sessionId);
+  async classify(sessionToken: string): Promise<'none' | 'valid' | 'rejected'> {
+    const sessionId = await this.findLiveSessionIdByToken(sessionToken);
+    const context =
+      sessionId === null ? null : await super.loadSessionContextById(sessionId);
     if (!context) {
-      return (await this.isSessionTenantRefused(sessionId))
+      return (await this.isSessionTenantRefusedByToken(sessionToken))
         ? 'rejected'
         : 'none';
     }
@@ -1846,7 +1853,7 @@ class TenantAuthorizingSessionService extends SessionService {
 
   private admits(
     context: NonNullable<
-      Awaited<ReturnType<SessionService['loadSessionContext']>>
+      Awaited<ReturnType<SessionService['loadSessionContextById']>>
     >,
   ): boolean {
     if (typeof context.tenantId === 'string' && context.tenantId.length > 0) {
@@ -1855,10 +1862,11 @@ class TenantAuthorizingSessionService extends SessionService {
     return !this.tenantRequired;
   }
 
-  override async loadSessionContext(
+  /** Loading by token resolves through this override as well. */
+  override async loadSessionContextById(
     sessionId: string,
-  ): ReturnType<SessionService['loadSessionContext']> {
-    const context = await super.loadSessionContext(sessionId);
+  ): ReturnType<SessionService['loadSessionContextById']> {
+    const context = await super.loadSessionContextById(sessionId);
     if (!context) return null;
     return this.admits(context) ? context : null;
   }

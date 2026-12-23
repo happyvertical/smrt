@@ -18,6 +18,7 @@ export type LocalRuntimeErrorCode =
   | 'owner_tenant_conflict'
   | 'owner_identity_conflict'
   | 'owner_unavailable'
+  | 'password_pepper_required'
   | 'schema_creation_failed'
   | 'schema_migration_refused'
   | 'secret_master_key_unavailable'

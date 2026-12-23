@@ -82,8 +82,8 @@ export function createLocalMcpCredentialHandler(
       if ((await runtime.resolvedRuntime()).profile !== 'local') {
         return reply(404, { code: 'unavailable' });
       }
-      const sessionId = event.cookies.get(runtime.sessionCookie.name);
-      if (!sessionId) return reply(403, { code: 'forbidden' });
+      const sessionToken = event.cookies.get(runtime.sessionCookie.name);
+      if (!sessionToken) return reply(403, { code: 'forbidden' });
       const local = await runtime.localRuntime();
       const store = local.mcpTokens;
       if (!store?.manageDesktopCredential) {
@@ -92,7 +92,7 @@ export function createLocalMcpCredentialHandler(
 
       // Resolve the cookie through the normal session service. Request locals,
       // bearer credentials and payload claims cannot supply an actor.
-      const session = await local.restoreSession(sessionId);
+      const session = await local.restoreSession(sessionToken);
       if (
         !session?.user.id ||
         !session.tenantId ||

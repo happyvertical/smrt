@@ -55,6 +55,8 @@ export {
   type ClearPinInput,
   DEFAULT_DEVICE_PERSON_IDLE_SECONDS,
   DEFAULT_PIN_MANAGE_PERMISSION,
+  DEFAULT_PIN_MAX_LENGTH,
+  DEFAULT_PIN_MIN_LENGTH,
   DeviceCredentialError,
   DeviceCredentialForbiddenError,
   DeviceCredentialPolicyError,
@@ -357,6 +359,7 @@ export {
   withSessionPermissionContext,
 } from './SessionPermissionContext.js';
 export {
+  type IssuedSession,
   type SessionContext,
   type SessionParentContext,
   SessionService,

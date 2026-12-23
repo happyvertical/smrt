@@ -78,7 +78,7 @@ are not prerequisites for unrelated user-package work.
 - `Session.authMethod` is server-set at mint time and never read from the
   client; every mint site in this package sets it. A session with
   `parentSessionId` is valid only while its parent validates
-  (`loadSessionContext` enforces this; there is no FK cascade by design), may
+  (`loadSessionContextById` enforces this; there is no FK cascade by design), may
   not switch to a tenant other than the parent's, and is revoked with its
   parent by `destroySession`.
 - Credential sign-ins reserve through `LoginAttemptLimiter` BEFORE credential
@@ -94,8 +94,12 @@ are not prerequisites for unrelated user-package work.
   first-class session whose `authMethod` is a device-enrollment method
   (`terminal` by default) and that the host's `assertEnrolledDevice` confirms.
   A layered or PIN session can never administer PINs regardless of
-  permissions. PIN hashes carry a per-row salt and the configured pepper;
-  treat an unset pepper as a production misconfiguration.
+  permissions. PIN hashes carry a per-row salt and the configured pepper.
+- Password and PIN services refuse to start without a pepper or an explicit
+  `allowUnpeppered*`; never generate one. Verify through
+  `verifyPepperedSecret()`: with a pepper it always derives twice (peppered,
+  then the pre-pepper form) under one limiter reservation, so do not
+  short-circuit it.
 - A person session carries the PERSON's authority (resolved from their own
   membership on every load), never the device account's. `Session.data` keys
   in `SESSION_DATA_KEYS` are server-set controls enforced by the model:
@@ -181,7 +185,11 @@ are not prerequisites for unrelated user-package work.
 - A layered session whose tenant differs from its parent's never loads (null
   is allowed: narrower). Limiter rows carry `retain_until`; retention must
   not fall back to a process-wide horizon.
-- `Session.parentSessionId` is the parent's bearer: sensitive, never a
+- The cookie/bearer is a random token; only its SHA-256 is stored
+  (`sessions.token_hash`, `services/session-token.ts`). `createSession()` returns
+  the token once. Never store, log or serialize it, never accept a row id as
+  a bearer: client input goes through the `*ByToken` lookups.
+- `Session.parentSessionId` is the parent's row id: still sensitive, never a
   `list()` filter (raw-SQL id reads, which also keep revocation sweeps free of
   caller list bounds), never serialized to clients. `users.pin.manage` reaches
   only people whose every active membership is in the actor's tenant (the PIN
@@ -190,8 +198,8 @@ are not prerequisites for unrelated user-package work.
   Operation guards deny outside a session's ceiling; `loadPersonSession`
   re-checks device enrollment.
 - Tenant switching verifies active membership before writing and rotates the
-  session ID for non-null targets, revoking the old session. Persist the returned
-  `SwitchTenantResult.sessionId`; `switchSessionTenant()` updates the cookie and
+  session for non-null targets, revoking the old one. Give the client the returned
+  `SwitchTenantResult.token`; `switchSessionTenant()` updates the cookie and
   preserves its security settings. Failed switches mutate nothing; null clears
   do not rotate, and layered sessions never rotate (a replacement would escape
   the revocation sweeps they depend on). Layers do not nest. `SessionCollection.setSessionTenant()` is unguarded and must
