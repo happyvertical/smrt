@@ -1148,12 +1148,11 @@ other protection there.
   use SvelteKit's `building` flag, which is false in the running server:
 
 ```ts
-import { building } from '$app/environment';
-import { env } from '$env/dynamic/private';
+import { building } from '$app/env';
 
 const password = building
   ? { allowUnpepperedPasswords: true }
-  : { pepper: env.SMRT_PASSWORD_PEPPER };
+  : { pepper: process.env.SMRT_PASSWORD_PEPPER };
 ```
 
 New PINs need 6 to 8 digits by default (`pin.minLength`, `pin.maxLength`).
