@@ -43,8 +43,9 @@ lost, run `pnpm app:stop`, then `pnpm app:recover`, start, and open again.
 An owner who is signed out and has no password uses the same command. Run
 `pnpm app:stop`, then `pnpm app:recover` in a terminal, then `pnpm app:start`,
 and open the link the terminal shows on this device. It signs the existing owner
-in once and expires after ten minutes. It never replaces an owner, and the
-command refuses when there is not exactly one active owner.
+in once and expires after ten minutes. It never replaces an owner. With several
+owners it signs in the person who set the application up, and refuses when that
+person is no longer one of them.
 
 `pnpm db:migrate` first runs the Vite build so the manifest, runtime
 registration, generated routes, and types match the current objects; it then

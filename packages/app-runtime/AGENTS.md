@@ -268,9 +268,10 @@
   `runtime.signInLocalOwner` -> `LocalApplicationRuntime.signInOwner`
   (serialized): creates the owner through `claimOwner`'s transaction with an
   internal invitation and no email (`User.email = ''`, `emailKey` null), else
-  issues a session for the sole active owner unless the request has it;
-  anything but exactly one active owner fails closed (`owner_unavailable`, no
-  session, redirect `/`). Never add a second owner-creation path.
+  issues a session for the active owner unless the request has one. Count active
+  people, not owner memberships (`resolveLocalOwner`); with several, only the
+  installation's own owner, else fail closed (`owner_unavailable`, no session,
+  redirect `/`). Never add a second owner-creation path.
 - Owner setup re-checks loopback peer and loopback URL host per request and
   returns only fixed `{ code, message }` failures.
 - Desktop signed-out recovery: [agents/desktop-signin.md](agents/desktop-signin.md).

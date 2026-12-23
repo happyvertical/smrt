@@ -1045,14 +1045,26 @@ example after a sign-out. With the application stopped, `smrt app recover`
 issues a recovery token through
 `rotateBootstrapInvitation({ existingOwner: true })` and prints
 `OWNER_LINK_ROUTE?token=<token>` on the operator's terminal only. It needs an
-interactive terminal, the `local` profile, the data folder and exactly one
-active owner. The route accepts the token instead of the launch secret, behind
+interactive terminal, the `local` profile, the data folder and an active owner
+([which one](#which-owner-is-signed-in)). The route accepts the token instead of the launch secret, behind
 the same loopback and own-origin checks, and signs that owner in through
 `signInLocalOwner()`. The link works once and expires after ten minutes; a newer
 one replaces it. Only a hash is stored, in the bootstrap record, which stays
 marked as claimed, so the token cannot create an owner and setup never reopens.
 Mount the route (the template does); `autoClaim` is not needed. While no owner
 exists the command still rotates the setup invitation.
+
+##### Which owner is signed in
+
+Recovery and `autoClaim` count people, not memberships: users who are active and
+hold an active membership with the system `owner` role in any tenant.
+
+- One person, however many tenants they own: that person.
+- Several: the person who set this installation up, if they are one of them.
+- Several others, or nobody: `owner_unavailable`. Nobody is picked.
+
+The session is in the installation's own tenant. An owner who no longer owns that
+one lands in the tenant they have owned longest.
 
 ##### `autoClaim`: no form, never locked out
 
@@ -1067,14 +1079,13 @@ local profile), `runtime.signInLocalOwner()` runs serialized per process:
   invitation that never leaves the call, then the `smrt app` hand-off files are
   removed;
 - an owner exists and the request carries no session of that owner (the cookie
-  was lost): a new session is issued for the sole active owner;
-- the request already carries the owner's session: nothing is issued.
+  was lost): a new session is issued for that owner;
+- the request already carries an owner's session: nothing is issued.
 
 The handler sets the session cookie with the `/setup` attributes and answers
-`302` to `/`. Anything but exactly one active owner (none after a spent
-invitation, several memberships with the owner role, an inactive user) fails
-closed with `owner_unavailable`: no session is issued and the handler redirects
-to `/`, which shows the signed-out page. Outside the `local` profile it issues
+`302` to `/`. Without an owner to sign in it fails closed with
+`owner_unavailable`: no session is issued and the handler redirects to `/`,
+which shows the signed-out page. Outside the `local` profile it issues
 nothing. Concurrent first requests create one owner. The terminal flow
 (`smrt app setup`/`open`/`recover`, `/setup?token=`) is unchanged.
 
