@@ -167,7 +167,7 @@ The in-app channel: one stored row per person, with read state.
 - Hosts decide who is told (e.g. `SocialPost.createdByUserId` for a failed
   post). New table: consumers run `db:migrate`.
 
-## Notification email outbox (`NotificationDelivery`)
+## Notification outbox (`NotificationDelivery`)
 
 `NotificationOutboxService` is the external-channel counterpart of
 `UserNotificationService`: `enqueueEmail()` stores one delivery per
@@ -179,6 +179,12 @@ under the lease, and settles sent/retry/failed/uncertain. Never resend an
 `uncertain` row automatically. Contract, retry, and reconciliation policy:
 [agents/notification-outbox.md](agents/notification-outbox.md). New table:
 consumers run `db:migrate`.
+
+Protected SMS uses `enqueueSms()`, an explicit tenant SMS Account, a trusted
+approval/materialization policy, and the tenant/SMS opt-out ledger. Rendered
+text only travels through the live lease. Provider acceptance and verified
+delivery receipts are separate states on the same row. Apply the additive
+schema migration before dispatching SMS.
 
 `NotificationOptOut` (`notification_opt_outs`, tenant-required, generated
 surfaces off) is the per-recipient opt-out ledger for the outbox's

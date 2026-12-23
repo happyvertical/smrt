@@ -191,6 +191,15 @@ export { ZulipAccount } from './models/ZulipAccount.js';
 // Senders
 // ─────────────────────────────────────────────────────────────────────────
 
+export type {
+  NotificationSmsAuthorization,
+  NotificationSmsInput,
+  NotificationSmsOptions,
+  NotificationSmsPolicy,
+  NotificationSmsReceipt,
+  NotificationSmsTransportOutcome,
+  NotificationSmsTransportRequest,
+} from './notification-sms.js';
 export {
   assertMessagingPermission,
   ensureMessagingPermissionsRegistered,

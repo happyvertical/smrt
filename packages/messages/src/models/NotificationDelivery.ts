@@ -4,6 +4,12 @@ import type {
 } from '@happyvertical/smrt-core';
 import { isDeepStrictEqual } from '../host.js';
 import { assertNotificationRecipientIdentity } from '../notification-recipient-identity.js';
+import {
+  readNotificationSmsBinding,
+  SMS_DESTINATION,
+  SMS_OPAQUE_REF,
+  smsTransition,
+} from '../notification-sms.js';
 // Register the package manifest before this module's @smrt() decorator
 // runs, whichever chunk the library build places it in (#3098).
 import '../__smrt-register__.js';
@@ -21,17 +27,19 @@ import {
 import { TenantScoped, tenantId } from '@happyvertical/smrt-tenancy/decorators';
 
 /** Channels the notification outbox can deliver through. */
-export type NotificationDeliveryChannel = 'email';
+export type NotificationDeliveryChannel = 'email' | 'sms';
 
 export const NOTIFICATION_DELIVERY_CHANNELS: readonly NotificationDeliveryChannel[] =
-  ['email'];
+  ['email', 'sms'];
 
 /**
  * Where a delivery is in its lifecycle.
  *
  * - `pending`: waiting for `nextAttemptAt`.
  * - `sending`: leased by one dispatcher until `leaseExpiresAt`.
- * - `sent`: the provider accepted it (terminal).
+ * - `sent`: the email provider accepted it (terminal for email).
+ * - `accepted`: the SMS provider accepted it, awaiting a receipt.
+ * - `delivered`: a verified SMS receipt established delivery (terminal).
  * - `failed`: rejected for good or out of attempts (terminal).
  * - `uncertain`: handed to a provider whose outcome is unknown; waits for
  *   reconciliation and is never resent automatically.
@@ -41,6 +49,8 @@ export type NotificationDeliveryStatus =
   | 'pending'
   | 'sending'
   | 'sent'
+  | 'accepted'
+  | 'delivered'
   | 'failed'
   | 'uncertain'
   | 'cancelled';
@@ -73,6 +83,9 @@ export interface NotificationDeliveryOptions extends SmrtObjectOptions {
   handedOffAt?: Date | null;
   deliveredAt?: Date | null;
   providerMessageId?: string;
+  smsProviderMessageId?: string | null;
+  smsCorrelationId?: string | null;
+  smsAcceptedAt?: Date | null;
   lastError?: string;
 }
 
@@ -89,6 +102,9 @@ export type NotificationDeliveryTransition = Partial<
     | 'handedOffAt'
     | 'deliveredAt'
     | 'providerMessageId'
+    | 'smsProviderMessageId'
+    | 'smsCorrelationId'
+    | 'smsAcceptedAt'
     | 'lastError'
   >
 >;
@@ -104,6 +120,9 @@ const TRANSITION_COLUMNS: Record<keyof NotificationDeliveryTransition, string> =
     handedOffAt: 'handed_off_at',
     deliveredAt: 'delivered_at',
     providerMessageId: 'provider_message_id',
+    smsProviderMessageId: 'sms_provider_message_id',
+    smsCorrelationId: 'sms_correlation_id',
+    smsAcceptedAt: 'sms_accepted_at',
     lastError: 'last_error',
   };
 
@@ -163,6 +182,16 @@ const saveGuardInterceptor: CollectionInterceptor = {
       unique: true,
     },
     {
+      name: 'notification_deliveries_sms_provider_identity',
+      columns: ['tenantId', 'accountId', 'smsProviderMessageId'],
+      unique: true,
+    },
+    {
+      name: 'notification_deliveries_sms_correlation',
+      columns: ['smsCorrelationId'],
+      unique: true,
+    },
+    {
       name: 'notification_deliveries_due_idx',
       columns: ['status', 'nextAttemptAt'],
     },
@@ -193,7 +222,7 @@ export class NotificationDelivery extends SmrtObject {
   @field({ required: true, requiredFor: 'identity' })
   recipientKind: 'user' | 'profile' = 'user';
 
-  /** Delivery channel; only `email` today. */
+  /** Delivery channel. SMS requires a protected host policy. */
   @field({ required: true, requiredFor: 'identity' })
   channel: NotificationDeliveryChannel = 'email';
 
@@ -231,11 +260,11 @@ export class NotificationDelivery extends SmrtObject {
   /** Display name snapshot from the host recipient resolver. */
   recipientName = '';
 
-  /** Sender `EmailAccount` in the same tenant. */
+  /** Sender Account in the same tenant. */
   @foreignKey('Account')
   accountId = '';
 
-  /** The single outbound `Message` (created under the first lease). */
+  /** The single outbound email `Message` (created under the first lease). */
   @foreignKey('Message')
   messageId: string | null = null;
 
@@ -265,11 +294,23 @@ export class NotificationDelivery extends SmrtObject {
   /** Set just before the current attempt reaches the provider. */
   handedOffAt: Date | null = null;
 
-  /** When the provider accepted the message. */
+  /** When email was accepted, or when SMS delivery was confirmed. */
   deliveredAt: Date | null = null;
 
-  /** Provider message id, when the provider returns one. */
+  /** Email provider message id, when the provider returns one. */
   providerMessageId = '';
+
+  /** Immutable SMS provider identity, unique within a sending tenant/account. */
+  @field({ nullable: true })
+  smsProviderMessageId: string | null = null;
+
+  /** Opaque identifier for the latest SMS provider handoff attempt. */
+  @field({ nullable: true })
+  smsCorrelationId: string | null = null;
+
+  /** First time SMS provider acceptance was observed. */
+  @field({ nullable: true })
+  smsAcceptedAt: Date | null = null;
 
   /** The latest failure or uncertainty reason. */
   lastError = '';
@@ -310,6 +351,9 @@ export class NotificationDelivery extends SmrtObject {
       'handedOffAt',
       'deliveredAt',
       'providerMessageId',
+      'smsProviderMessageId',
+      'smsCorrelationId',
+      'smsAcceptedAt',
       'lastError',
     ] as const) {
       assign(key);
@@ -333,6 +377,35 @@ export class NotificationDelivery extends SmrtObject {
 
   private async saveWithGuard(options?: SmrtSaveOptions): Promise<this> {
     assertNotificationRecipientIdentity(this);
+    if (
+      this.channel === 'sms' &&
+      (!this.requiredDispatchPolicy ||
+        this.kind !== `protected:${this.requiredDispatchPolicy}` ||
+        !SMS_DESTINATION.test(this.recipientAddress) ||
+        !SMS_OPAQUE_REF.test(this.sourceRef) ||
+        !SMS_OPAQUE_REF.test(this.requiredDispatchPolicy) ||
+        !readNotificationSmsBinding(this.dispatchPolicyBinding) ||
+        this.subject ||
+        this.textBody ||
+        this.href ||
+        this.recipientName ||
+        this.messageId ||
+        this.providerMessageId)
+    ) {
+      throw new Error(
+        'SMS delivery requires a protected, content-free intent.',
+      );
+    }
+
+    if (
+      this.channel !== 'sms' &&
+      (this.status === 'accepted' ||
+        this.status === 'delivered' ||
+        this.smsProviderMessageId !== null ||
+        this.smsCorrelationId !== null ||
+        this.smsAcceptedAt !== null)
+    )
+      throw new Error('SMS state is only available for SMS deliveries.');
 
     if (
       this.kind.startsWith('protected:') &&
@@ -349,7 +422,7 @@ export class NotificationDelivery extends SmrtObject {
     let stored: Record<string, unknown> | undefined;
     if (this.id) {
       const { rows } = await this.db.query(
-        'SELECT tenant_id, required_dispatch_policy, dispatch_policy_binding, source_ref, recipient_user_id, recipient_profile_id, recipient_kind, recipient_address, account_id, kind, subject, text_body, href, recipient_name, channel, status, state_version, transition_id, attempts, max_attempts, next_attempt_at, lease_token, lease_expires_at, handed_off_at, delivered_at, provider_message_id, last_error, message_id FROM notification_deliveries WHERE id = ?',
+        'SELECT tenant_id, required_dispatch_policy, dispatch_policy_binding, source_ref, recipient_user_id, recipient_profile_id, recipient_kind, recipient_address, account_id, kind, subject, text_body, href, recipient_name, channel, status, state_version, transition_id, attempts, max_attempts, next_attempt_at, lease_token, lease_expires_at, handed_off_at, delivered_at, provider_message_id, sms_provider_message_id, sms_correlation_id, sms_accepted_at, last_error, message_id FROM notification_deliveries WHERE id = ?',
         this.id,
       );
       stored = rows[0] as Record<string, unknown> | undefined;
@@ -368,6 +441,21 @@ export class NotificationDelivery extends SmrtObject {
       stored = existing.rows[0] as Record<string, unknown> | undefined;
     }
     if (
+      !stored &&
+      this.channel === 'sms' &&
+      (!['pending', 'cancelled'].includes(this.status) ||
+        this.smsProviderMessageId !== null ||
+        this.smsCorrelationId !== null ||
+        this.smsAcceptedAt !== null ||
+        this.attempts !== 0 ||
+        this.leaseToken !== null ||
+        this.leaseExpiresAt !== null ||
+        this.handedOffAt !== null ||
+        this.deliveredAt !== null)
+    ) {
+      throw new Error('New SMS delivery must start before handoff.');
+    }
+    if (
       stored &&
       (stored.required_dispatch_policy || this.requiredDispatchPolicy)
     ) {
@@ -384,6 +472,9 @@ export class NotificationDelivery extends SmrtObject {
         stored.lease_token !== this.leaseToken ||
         stored.message_id !== this.messageId ||
         stored.provider_message_id !== this.providerMessageId ||
+        stored.sms_provider_message_id !== this.smsProviderMessageId ||
+        stored.sms_correlation_id !== this.smsCorrelationId ||
+        instant(stored.sms_accepted_at) !== instant(this.smsAcceptedAt) ||
         stored.last_error !== this.lastError ||
         instant(stored.next_attempt_at) !== instant(this.nextAttemptAt) ||
         instant(stored.lease_expires_at) !== instant(this.leaseExpiresAt) ||
@@ -447,6 +538,8 @@ export class NotificationDelivery extends SmrtObject {
               'lease_token',
               'message_id',
               'provider_message_id',
+              'sms_provider_message_id',
+              'sms_correlation_id',
               'last_error',
             ].map((column) => [
               column,
@@ -495,6 +588,8 @@ export class NotificationDelivery extends SmrtObject {
   get isSettled(): boolean {
     return (
       this.status === 'sent' ||
+      this.status === 'accepted' ||
+      this.status === 'delivered' ||
       this.status === 'failed' ||
       this.status === 'cancelled' ||
       this.status === 'uncertain'
@@ -514,9 +609,22 @@ export class NotificationDelivery extends SmrtObject {
    */
   async transition(
     changes: NotificationDeliveryTransition,
-    expected: { leaseToken?: string } = {},
+    expected: { leaseToken?: string; [smsTransition]?: true } = {},
   ): Promise<boolean> {
     if (!this.id) throw new Error('Cannot transition an unsaved delivery.');
+    const sms = expected[smsTransition] === true;
+    if ((this.channel === 'sms') !== sms)
+      throw new Error('SMS state changes require the notification outbox.');
+    if (
+      !sms &&
+      (changes.smsCorrelationId !== undefined ||
+        changes.smsProviderMessageId !== undefined ||
+        changes.smsAcceptedAt !== undefined ||
+        changes.status === 'accepted' ||
+        changes.status === 'delivered')
+    )
+      throw new Error('SMS state is only available for SMS deliveries.');
+    const channel = sms ? 'sms' : 'email';
     const fromVersion = this.stateVersion;
     const nextVersion = fromVersion + 1;
     const transitionId = crypto.randomUUID();
@@ -534,6 +642,9 @@ export class NotificationDelivery extends SmrtObject {
 
     const matches = (row: Record<string, unknown> | null) =>
       row !== null &&
+      row.tenant_id === this.tenantId &&
+      row.channel === channel &&
+      (!sms || row.account_id === this.accountId) &&
       Number(row.state_version) === fromVersion &&
       (expected.leaseToken === undefined ||
         row.lease_token === expected.leaseToken);
@@ -554,6 +665,8 @@ export class NotificationDelivery extends SmrtObject {
         {
           id: this.id,
           tenant_id: this.tenantId,
+          channel,
+          ...(sms ? { account_id: this.accountId } : {}),
           state_version: fromVersion,
           ...(expected.leaseToken === undefined
             ? {}

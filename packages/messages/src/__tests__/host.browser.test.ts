@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as browserHost from '../host.browser.js';
+import { NotificationOutboxService } from '../services/NotificationOutboxService.js';
+
+vi.mock('../host.js', () => import('../host.browser.js'));
 
 describe('browser notification host boundary', () => {
   it('never creates, inherits or falls back to shared provider authority', () => {
@@ -49,5 +52,33 @@ describe('browser notification host boundary', () => {
       () => browserHost.buildSqliteRebuildStatements({} as never),
     ])
       expect(operation).toThrow('server host');
+  });
+  it('rejects SMS intents and verified receipts at the public service boundary', async () => {
+    const unused = vi.fn();
+    const outbox = new NotificationOutboxService({
+      db: undefined,
+      linkBaseUrl: 'https://fixture.example.test',
+      resolveRecipient: unused,
+      resolveSenderAccountId: unused,
+    });
+    const tenantId = crypto.randomUUID();
+    await expect(
+      outbox.enqueueSms({
+        tenantId,
+        recipientUserId: crypto.randomUUID(),
+        requiredDispatchPolicy: 'fixture',
+        sourceRef: 'fixture',
+        authorizationRef: 'fixture',
+      }),
+    ).rejects.toThrow('server host');
+    await expect(
+      outbox.applySmsReceipt({
+        tenantId,
+        accountId: crypto.randomUUID(),
+        providerMessageId: 'fixture',
+        status: 'delivered',
+      }),
+    ).rejects.toThrow('server host');
+    expect(unused).not.toHaveBeenCalled();
   });
 });
