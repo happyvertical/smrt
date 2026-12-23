@@ -349,7 +349,7 @@ onMount(() => {
                 <th scope="col">{shellT(ShellM['app_shell.phone_access.phone'])}</th>
                 <th scope="col">{shellT(ShellM['app_shell.phone_access.paired'])}</th>
                 <th scope="col">{shellT(ShellM['app_shell.phone_access.last_seen'])}</th>
-                <th scope="col"><span class="smrt-app-shell__sr">{shellT(ShellM['app_shell.phone_access.actions'])}</span></th>
+                <th scope="col"><span class="smrt-app-shell__sr-only">{shellT(ShellM['app_shell.phone_access.actions'])}</span></th>
               </tr>
             </thead>
             <tbody>
@@ -416,13 +416,5 @@ onMount(() => {
   }
   form > :global(button) {
     justify-self: start;
-  }
-  .smrt-app-shell__sr {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip-path: inset(50%);
-    white-space: nowrap;
   }
 </style>
