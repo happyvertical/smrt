@@ -60,6 +60,29 @@ describe('tools offered to a downloaded model', () => {
     expect(names(350)).toEqual(['a_read']);
   });
 
+  it('offers the lists being talked about before the rest', () => {
+    const tools = ['categories', 'equipment', 'suppliers'].flatMap((list) =>
+      ['create', 'delete', 'update'].map((verb) => tool(`${list}_${verb}`, 6)),
+    );
+    const names = (about: string) =>
+      fitLocalTools(tools, isRead, 1_000, about).map(({ name }) => name);
+    expect(names('Delete the supplier Seed Co')).toEqual([
+      'suppliers_create',
+      'suppliers_delete',
+      'suppliers_update',
+    ]);
+    expect(names('Which category?')).toContain('categories_delete');
+    expect(names('')).not.toContain('suppliers_delete');
+  });
+
+  it('refuses a change to a record that changes nothing', async () => {
+    const problem = (args: Record<string, unknown>, update = true) =>
+      changeProblem(args, [], async () => null, { update });
+    expect(await problem({ id: 'a' })).toMatch(/changes nothing/);
+    expect(await problem({ id: 'a', phone: null })).toBeNull();
+    expect(await problem({ id: 'a' }, false)).toBeNull();
+  });
+
   it('keeps the descriptions of lookups when only some have to go', () => {
     const tools = [tool('a_create', 6), tool('a_delete', 6), tool('a_read', 6), tool('a_update', 6)];
     const described = (max: number) =>

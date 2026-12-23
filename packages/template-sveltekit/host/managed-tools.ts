@@ -59,19 +59,30 @@ function compactSchema(value: unknown, describe: boolean): unknown {
   );
 }
 
+/** The words in a text, singular, so that "supplier" finds `suppliers_delete`. */
+const wordsOf = (text: string) =>
+  new Set(
+    (text.toLowerCase().match(/\p{L}{3,}/gu) ?? []).map((word) =>
+      word.replace(/ies$/, 'y').replace(/(?<=ss|x|ch|sh)es$|(?<!s)s$/, ''),
+    ),
+  );
+
 const size = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
 
 /**
  * The tools that fit, in their own order. Field descriptions go first when
  * room is short, one tool at a time, then removals, then other changes. Lookups
  * keep both longest: without its descriptions a report counts records where the
- * question was about money.
+ * question was about money. Each list has its own tools, so with many lists the
+ * ones the owner is talking about go before the rest.
  */
 export function fitLocalTools(
   tools: readonly LocalChatTool[],
   isRead: (name: string) => boolean,
   maxBytes: number = LOCAL_TOOL_BYTES,
+  about = '',
 ): LocalChatTool[] {
+  const said = wordsOf(about);
   const compact = (tool: LocalChatTool, describe: boolean) => ({
     ...tool,
     parameters: compactSchema(tool.parameters ?? {}, describe) as Record<
@@ -80,7 +91,15 @@ export function fitLocalTools(
     >,
   });
   const rank = ({ name }: LocalChatTool) =>
-    isRead(name) ? 0 : /_delete$/.test(name) ? 2 : 1;
+    isRead(name)
+      ? 0
+      : [...wordsOf(name.replace(/_(?:create|update|delete)$/, ''))].some(
+            (word) => said.has(word),
+          )
+        ? 1
+        : /_delete$/.test(name)
+          ? 3
+          : 2;
   const offered = tools.map((tool) => compact(tool, true));
   const order = tools
     .map((tool, index) => ({ index, rank: rank(tool) }))

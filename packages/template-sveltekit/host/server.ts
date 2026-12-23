@@ -2896,7 +2896,13 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
           }
         : { tooLong: localTooLong }),
       ...(records
-        ? { tools: { isRead: (name: string) => records.reads.has(name) } }
+        ? {
+            tools: {
+              // The one tool for every list is as basic as a lookup.
+              isRead: (name: string) =>
+                records.reads.has(name) || name === 'lists_change',
+            },
+          }
         : {}),
       async selected() {
         const control = managedControl();
@@ -3752,6 +3758,7 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
                           tool.action === 'create'
                             ? undefined
                             : tool.qualifiedName,
+                        update: tool.action === 'update',
                         links,
                       }
                     : { schema: recipeOperations.get(tool) },

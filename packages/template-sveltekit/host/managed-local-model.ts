@@ -139,6 +139,12 @@ export function managedCookbookAI(input: {
         withPlainAmounts(tool),
       ),
       isRead,
+      undefined,
+      messages
+        .filter(({ role }) => role === 'user')
+        .slice(-4)
+        .map(({ content }) => content)
+        .join('\n'),
     );
     const provider = await input.selected().catch(() => null);
     if (!provider?.chat || options?.signal?.aborted) throw input.unavailable();

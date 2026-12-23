@@ -179,7 +179,12 @@ an alias a turn may run. It calls this service with the trusted `threadId` and
 `profileId`, and the host's `requiresApproval` holds every call that carries a
 thread without a `workflowAction`, so the edit is planned, pinned to the
 revision and held here before anything applies. Recipes and templates stay with
-workflow runs. No cloud, CLI or MCP caller is offered the tool.
+workflow runs. No cloud, CLI or MCP caller is offered the tool. Its
+undo reads `app.history` and reverses only list and field edits, so a turned-off
+recipe or an applied template is refused.
+
+`app.addList` checks that a list's name is free before the call is held, for
+every caller: an owner is never asked to approve a list that could not be saved.
 `previewBeforeApply(context)` is an optional owner-preference callback, default
 true. False permits cookbook application without a preview token but still
 requires the current `expectedRevision` and all destructive approval checks.

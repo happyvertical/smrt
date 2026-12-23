@@ -186,6 +186,8 @@ export async function changeProblem(
     schema?: OperationSchema;
     /** The list a record's own `id` belongs to. */
     model?: string;
+    /** The call changes a record, so it has to say what to change. */
+    update?: boolean;
     /** The owner's own link fields, with the list each one links to. */
     links?: ReadonlyMap<string, string>;
   } = {},
@@ -194,6 +196,13 @@ export async function changeProblem(
     ? validateOperationInput(options.schema, args)
     : null;
   if (invalid) return invalid;
+  if (
+    options.update &&
+    !Object.entries(args).some(
+      ([key, value]) => key !== 'id' && value !== undefined,
+    )
+  )
+    return 'This changes nothing. Say which fields to change. To delete the record, use its delete tool; if there is none, tell the owner to delete it on its page.';
   const kinds = models.map((model) => ({
     model,
     name: (model.split(':').at(-1) ?? model).toLowerCase(),
