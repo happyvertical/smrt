@@ -125,11 +125,14 @@ it('shows the owner the list, the field and its kind', () => {
 
 const app = async (
   answer: (tool: string) => CookbookToolResult | Error,
-  permitted = ['app.describe', 'app.addField', 'app.undo'],
+  permitted = ['app.describe', 'app.addField', 'app.history', 'app.undo'],
+  changes: unknown[] = [],
 ) => {
   const invoke = vi.fn(async (tool: string, _args?: unknown, _by?: unknown) => {
     if (tool === 'app.describe')
       return { status: 'ok', summary: '', revision: 7, lists } as const;
+    if (tool === 'app.history')
+      return { status: 'ok', summary: '', revision: 7, changes } as const;
     const result = answer(tool);
     if (result instanceof Error) throw result;
     return result;
@@ -222,6 +225,53 @@ describe('asking the owner', () => {
     expect(
       (await app(() => held, ['app.describe'])).tools.map(({ slug }) => slug),
     ).toEqual([LISTS_DESCRIBE]);
+  });
+});
+
+it('undoes a list or field change, and nothing else', async () => {
+  const row = (revision: number, type: string, rest = {}) => ({
+    revision,
+    status: 'applied',
+    change: { type },
+    ...rest,
+  });
+  const undo = async (...changes: unknown[]) => {
+    const { ask, invoke } = await app(
+      () => ({ ...held, summary: 'Undid change 5: x.' }),
+      undefined,
+      changes,
+    );
+    const outcome = await ask({ action: 'undo' }).catch(
+      (error: Error) => error.message,
+    );
+    return invoke.mock.calls.some(([tool]) => tool === 'app.undo')
+      ? 'asked'
+      : outcome;
+  };
+  expect(await undo(row(5, 'add_field'))).toBe('asked');
+  // A recipe or template is journalled as a whole document.
+  expect(await undo(row(4, 'add_field'), row(5, 'import'))).toContain(
+    'not to a list or field',
+  );
+  // Undone and abandoned rows are passed over, as the app itself does.
+  expect(
+    await undo(
+      row(3, 'import'),
+      row(4, 'add_field'),
+      row(5, 'undo', { undoes: 4 }),
+      row(6, 'add_field', { status: 'abandoned' }),
+    ),
+  ).toContain('not to a list or field');
+  expect(
+    await undo(
+      row(3, 'add_field'),
+      row(4, 'import'),
+      row(5, 'undo', { undoes: 4 }),
+    ),
+  ).toBe('asked');
+  const { change } = await app(() => held, ['app.describe', 'app.undo', 'app.addField']);
+  expect(change.aiTool.function.parameters).toMatchObject({
+    properties: { action: { enum: ['add_field'] } },
   });
 });
 

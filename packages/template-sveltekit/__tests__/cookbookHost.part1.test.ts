@@ -1195,6 +1195,27 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
         ),
       ).toBe(true);
     }
+    // Undo reaches lists and fields only, not a change to the recipes.
+    await withTenant({ tenantId, userId: owner.id }, async () => {
+      const editor = await host.modelEditor(tenantId);
+      if (!editor) throw new Error('No editor');
+      const { cookbook: current, revision } = editor.snapshot();
+      await editor.apply(
+        { type: 'import', cookbook: { ...current, recipes: [] } },
+        {
+          actor: owner.id,
+          tenantId,
+          requestId: randomUUID(),
+          expectedRevision: revision,
+        },
+      );
+    });
+    replies.push(call('lists_change', { action: 'undo' }));
+    await (await send('Undo that')).text();
+    expect(await pendingChange()).toEqual([]);
+    expect(
+      String(localChat.mock.calls.at(-1)?.[0].messages.at(-1)?.content),
+    ).toContain('not to a list or field');
     // A question goes back to the model; the owner is not asked to approve it.
     replies.push(call('lists_change', { action: 'remove_list', list: 'Bees' }));
     await (await send('Remove bees')).text();

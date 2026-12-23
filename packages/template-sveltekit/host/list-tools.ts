@@ -35,6 +35,17 @@ const ACTIONS: ReadonlyMap<string, AppToolName> = new Map([
   ['undo', 'app.undo'],
 ] as const);
 
+/** What those edits, and only those, are called in the app's history. */
+const LIST_EDITS: ReadonlySet<string> = new Set([
+  'create_list',
+  'relabel_list',
+  'remove_list',
+  'add_field',
+  'label_field',
+  'hide_field',
+  'remove_field',
+]);
+
 const KINDS = [
   'text',
   'long text',
@@ -250,7 +261,9 @@ export async function createListTools(input: {
   );
   if (!permitted.has('app.describe')) return [];
   const actions = [...ACTIONS].flatMap(([action, tool]) =>
-    permitted.has(tool) ? [action] : [],
+    permitted.has(tool) && (action !== 'undo' || permitted.has('app.history'))
+      ? [action]
+      : [],
   );
   const describe = async () => {
     const { revision, lists } = await service.invoke(
@@ -259,6 +272,41 @@ export async function createListTools(input: {
       context,
     );
     return { revision: Number(revision), lists: lists as AppList[] };
+  };
+  /**
+   * The app keeps one history for lists, recipes and templates, and undo
+   * reverses its newest change whatever that was. The approval pins the
+   * revision, so what is newest now is what an approval would reverse.
+   */
+  const assertUndoesListChange = async (expected: number) => {
+    const { revision, changes } = await service.invoke(
+      'app.history',
+      {},
+      context,
+    );
+    const rows = changes as {
+      revision: number;
+      status: string;
+      undoes?: number;
+      change: { type: string };
+    }[];
+    const undone = new Set(
+      rows.flatMap((row) => (row.status === 'abandoned' ? [] : [row.undoes])),
+    );
+    const last = [...rows]
+      .reverse()
+      .find(
+        (row) =>
+          row.status === 'applied' &&
+          row.undoes === undefined &&
+          !undone.has(row.revision),
+      );
+    if (revision !== expected)
+      throw invalid('The app just changed. Ask for this again.');
+    if (last && !LIST_EDITS.has(last.change.type))
+      throw invalid(
+        'The last change was not to a list or field, so it cannot be undone here. The owner can undo it in Change history.',
+      );
   };
   const define = (
     slug: string,
@@ -356,6 +404,7 @@ export async function createListTools(input: {
         lists,
         money ? await input.currency?.() : undefined,
       );
+      if (tool === 'app.undo') await assertUndoesListChange(revision);
       let result: CookbookToolResult;
       try {
         result = await input.capture(tool, permissions, () =>
