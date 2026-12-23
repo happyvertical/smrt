@@ -2665,18 +2665,10 @@ export function createCookbookHost(options: CookbookHostOptions) {
               {
                 basePath: '/api',
                 // The session hook verified this principal. Its tenant is the
-                // one every operation of this request runs in. A read needs
-                // the list's `.read`, as on the packaged routes; a write is
-                // decided by sign-in.
-                ...(event.request.method === 'GET'
-                  ? { resolvePrincipal: () => apiPrincipalFromLocals(locals) }
-                  : {
-                      authMiddleware: () => async (request: Request) => request,
-                      resolveTenant: () => ({
-                        tenantId: locals.tenantId,
-                        authenticated: true,
-                      }),
-                    }),
+                // one every operation of this request runs in, and each
+                // operation needs the list's own permission, as on the
+                // packaged routes.
+                resolvePrincipal: () => apiPrincipalFromLocals(locals),
               },
               {
                 tenantId: locals.tenantId,

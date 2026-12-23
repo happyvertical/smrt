@@ -274,6 +274,14 @@ removed. Reuse search: MCP users package review plus rg seedNew/catalog/created
 across users/runtime/core/host found this existing users upgrade API; no parallel
 permission algorithm or helper is added.
 
+The host's own `/api/<list>` route serves owner-made lists and packaged lists the
+owner has added a field to. It decides every method as the packaged routes do:
+`<list>.create`, `.update` and `.delete` for writes, `.read` for reads, and a
+writer without `.read` gets the `id` and the fields it sent. Publishing grants a
+new list's writes to `owner` alone; `admin`, `member` and `viewer` get `.read`.
+Before this rule any signed-in user could write to these lists, so grant the
+write permissions to each role that should keep doing so.
+
 ## Rebased D1 verification (Node 26.8.1)
 
 Base: `fcf069448e6144578bee8b5bfe01165cb56ff670`. Generated knowledge was

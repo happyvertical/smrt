@@ -876,6 +876,162 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     expect(projected.enabledModels).not.toContain(CUSTOMER);
   });
 
+  it('decides every method of an owner-made list and an edited packaged list by permission', async () => {
+    const runtime = host.runtime;
+    host.dispose();
+    await host.shutdown();
+    host.dispose();
+    host = createCookbookHost({
+      runtime,
+      packageName: '@fixture/host-app',
+      app: { cookbook, catalog: structuredClone(catalog) },
+      activation: () => ({
+        boot: async () => {},
+        gate: (gate) => gate,
+        isReady: () => true,
+        activate: async () => {},
+      }),
+    });
+    await host.init();
+    let editor: Awaited<ReturnType<typeof host.modelEditor>>;
+    await request(event('/'), async () => {
+      editor = await host.modelEditor(tenantId);
+      return new Response();
+    });
+    const change = () => ({
+      actor: owner.id,
+      tenantId,
+      requestId: randomUUID(),
+      expectedRevision: editor!.snapshot().revision,
+    });
+    const added = await editor!.apply(
+      {
+        type: 'create_list',
+        name: 'StudioKey',
+        list: {
+          label: 'Studio keys',
+          icon: 'key',
+          displayField: 'label',
+          fields: { label: { type: 'text' }, note: { type: 'text' } },
+        },
+      },
+      change(),
+    );
+    const list = added.webDefinitions.find(
+      (d) => d.objectRef === '@fixture/host-app:StudioKey',
+    )!.name;
+
+    // What publishing the list grants each default role.
+    const roles = await RoleCollection.create({ db });
+    const rolePermissions = await RolePermissionCollection.create({ db });
+    const permissionRows = await PermissionCollection.create({ db });
+    const grantsOf = async (roleSlug: string) => {
+      const role = await roles.findSystemRoleBySlug(roleSlug);
+      const held: string[] = [];
+      for (const action of ['create', 'delete', 'read', 'update']) {
+        const permission = await permissionRows.findBySlug(`${list}.${action}`);
+        const rows = await rolePermissions.list({
+          where: { roleId: role!.id, permissionId: permission!.id },
+        });
+        if (rows.length > 0) held.push(action);
+      }
+      return held;
+    };
+    expect({
+      owner: await grantsOf('owner'),
+      admin: await grantsOf('admin'),
+      member: await grantsOf('member'),
+      viewer: await grantsOf('viewer'),
+    }).toEqual({
+      owner: ['create', 'delete', 'read', 'update'],
+      admin: ['read'],
+      member: ['read'],
+      viewer: ['read'],
+    });
+
+    const passed = () => new Response(null, { status: 418 });
+    const call = async (path: string, method: string, body?: unknown) => {
+      const answer = await request(event(path, method, body), passed);
+      return { status: answer.status, text: await answer.text() };
+    };
+    const slug = (action: string) => `${list}.${action}`;
+
+    // Each write needs its own permission; the answer follows `.read`.
+    permissions = [slug('create')];
+    const created = await call(`/api/${list}`, 'POST', { label: 'front' });
+    expect(created.status, created.text).toBe(201);
+    const { id } = JSON.parse(created.text);
+    expect(JSON.parse(created.text)).toEqual({ id, label: 'front' });
+    permissions = [slug('update')];
+    const updated = await call(`/api/${list}/${id}`, 'PUT', { note: 'spare' });
+    expect(updated.status, updated.text).toBe(200);
+    expect(JSON.parse(updated.text)).toEqual({ id, note: 'spare' });
+    permissions = [slug('update'), slug('read')];
+    expect(
+      JSON.parse((await call(`/api/${list}/${id}`, 'PUT', {})).text),
+    ).toMatchObject({ id, label: 'front', note: 'spare' });
+
+    for (const held of [
+      [],
+      [slug('read')],
+      [slug('read'), 'customers.create', 'customers.update'],
+    ]) {
+      permissions = held;
+      const absent = randomUUID();
+      const refusals = [
+        await call(`/api/${list}`, 'POST', { label: 'other' }),
+        await call(`/api/${list}/${id}`, 'PUT', { label: 'other' }),
+        await call(`/api/${list}/${absent}`, 'PUT', { label: 'other' }),
+        await call(`/api/${list}/${id}`, 'DELETE'),
+        await call(`/api/${list}/${absent}`, 'DELETE'),
+      ];
+      expect(refusals.map(({ status }) => status)).toEqual([
+        403, 403, 403, 403, 403,
+      ]);
+      // An id that exists is refused as one that does not.
+      expect(new Set(refusals.map(({ text: body }) => body)).size).toBe(1);
+      expect(refusals[0].text).toContain('PERMISSION_DENIED');
+      expect(refusals[0].text).not.toContain('front');
+    }
+
+    permissions = [slug('read')];
+    expect(
+      JSON.parse((await call(`/api/${list}/${id}`, 'GET')).text),
+    ).toMatchObject({ label: 'front', note: 'spare' });
+    permissions = [slug('delete')];
+    expect((await call(`/api/${list}/${id}`, 'DELETE')).status).toBe(204);
+
+    // A packaged list goes to its generated route until the owner adds a
+    // field; from then on this handler decides it by the same permissions.
+    permissions = [];
+    const customer = { name: 'Ada' };
+    expect((await call('/api/customers', 'POST', customer)).status).toBe(418);
+    await editor!.apply(
+      {
+        type: 'add_field',
+        model: CUSTOMER,
+        name: 'extraNote',
+        field: { type: 'text' },
+        label: 'Extra note',
+        summary: 'Adds a note.',
+      },
+      change(),
+    );
+    for (const held of [[], ['customers.read'], [slug('create')]]) {
+      permissions = held;
+      const refused = await call('/api/customers', 'POST', customer);
+      expect(refused.status, refused.text).toBe(403);
+      expect(refused.text).toContain('PERMISSION_DENIED');
+    }
+    permissions = ['customers.create'];
+    const holder = await call('/api/customers', 'POST', customer);
+    expect(holder.status, holder.text).toBe(201);
+    expect(JSON.parse(holder.text)).toEqual({
+      id: expect.any(String),
+      name: 'Ada',
+    });
+  });
+
   it('awaits activation before publishing a recipe and leaves failed activation disabled', async () => {
     const runtime = host.runtime;
     host.dispose();
