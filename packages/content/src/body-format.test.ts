@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   bodyToEditorHtml,
   editorHtmlToBody,
@@ -278,9 +278,23 @@ describe('component-private image widths', () => {
 });
 
 describe('htmlToMarkdown entity decoding', () => {
-  it('decodes each entity exactly once', () => {
+  const decodesOnce = () => {
     expect(htmlToMarkdown('<p>&amp;amp; &amp;lt;b&amp;gt;</p>')).toBe(
       '&amp; &lt;b&gt;',
     );
+    expect(htmlToMarkdown('<a href="/docs">&amp;amp;</a>')).toBe(
+      '[&amp;](/docs)',
+    );
+  };
+
+  it('decodes each entity exactly once', decodesOnce);
+
+  it('does the same without a DOM parser', () => {
+    vi.stubGlobal('DOMParser', undefined);
+    try {
+      decodesOnce();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

@@ -807,7 +807,8 @@ function fallbackHtmlToMarkdown(html: string): string {
     (_match, attrs: string, label: string) => {
       const parsed = parseHtmlAttributes(attrs);
       const href = sanitizeUrl(parsed.href || '');
-      const text = stripHtml(label).trim() || href;
+      // Entities are left for the final pass, which decodes everything once.
+      const text = stripTags(label, '').trim() || href;
       return href ? `[${text}](${href})` : text;
     },
   );
