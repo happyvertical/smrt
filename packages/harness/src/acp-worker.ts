@@ -160,13 +160,15 @@ async function runSession(
         if (pendingUpdate === event) pendingUpdate = undefined;
         await authority();
         await whileActive(signal, () =>
-          host.send({ ...binding, sequence: ++outbound, ...event }),
+          // A rejected event leaves no gap before the one that says why.
+          host.send({ ...binding, sequence: outbound + 1, ...event }),
         ).catch((error) => {
           // Also set while finishing, when `fail` no longer acts.
           detail ??= 'event-delivery-failed';
           fail('failed', 'event-delivery-failed');
           throw error;
         });
+        outbound++;
       })
       .catch(() => {
         deliveryFailed = true;
@@ -353,7 +355,7 @@ async function runSession(
       await whileActive(signal, () =>
         host.send({
           ...binding,
-          sequence: ++outbound,
+          sequence: outbound + 1,
           kind: 'closed',
           turnId: result.turnId,
         }),
@@ -361,6 +363,7 @@ async function runSession(
         detail ??= 'event-delivery-failed';
         throw error;
       });
+      outbound++;
       return { status: 'completed', artifacts };
     }
     await terminal(result.kind);

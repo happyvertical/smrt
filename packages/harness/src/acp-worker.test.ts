@@ -514,6 +514,9 @@ describe('configured ACP worker', () => {
       kind: 'failed',
       message: 'event-delivery-failed',
     });
+    expect(events.map((event) => event.sequence)).toEqual(
+      events.map((_, index) => index + 1),
+    );
   });
 
   it('still delivers why after the event queue overflows', async () => {
