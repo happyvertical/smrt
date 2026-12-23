@@ -1,4 +1,4 @@
-import { isPostgresDatabase } from '@happyvertical/smrt-core';
+import { usesPostgresDialect } from '@happyvertical/smrt-core';
 import { runBackfillOnceInTransaction } from '@happyvertical/smrt-core/migrations';
 import { withSystemContext } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
@@ -21,7 +21,7 @@ export interface ExpireUnhashedSessionsResult {
  * report success and never run again.
  */
 async function assertSeesEveryRow(db: DatabaseInterface): Promise<void> {
-  if (!isPostgresDatabase(db)) return;
+  if (!usesPostgresDialect(db)) return;
   for (const table of ['sessions', 'users_cli_auth_requests']) {
     const { rows } = await db.query(
       'SELECT row_security_active(?::text) AS active',
