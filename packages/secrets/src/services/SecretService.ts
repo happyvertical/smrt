@@ -1424,7 +1424,7 @@ export class SecretService {
           ...new Set(errorCodes),
         ].join(
           ', ',
-        )}. Run diagnoseTenantSecretKeyDrift() for details and repairTenantSecretKeyDrift() for explicit cleanup of unrecoverable rows.`,
+        )}. Run diagnoseTenantSecretKeyDrift() for details and repairTenantSecretKeyDrift() for explicit cleanup of unrecoverable rows. If the AMK was changed, do not repair (it deletes data): use replaceApplicationMasterKey().`,
         tenantId,
         report,
         normalized,
