@@ -25,10 +25,17 @@ import { invokeManifestTool, type ManifestTool } from './tool-loop.js';
 class AssistantRow extends SmrtObject {
   @field() code = '';
   @field() title = '';
+
+  async markDone(): Promise<{ done: boolean }> {
+    this.title = 'done';
+    await this.save();
+    return { done: true };
+  }
 }
 @smrt({
   packageName: '@happyvertical/smrt-chat',
   collection: 'assistant_row_specials',
+  operationPermissions: { markDone: { action: 'update' } },
 })
 class AssistantRowSpecial extends AssistantRow {}
 @smrt({
@@ -124,6 +131,61 @@ describe('assistant writes to a stored row', () => {
       args,
     );
     expect(await titles()).toEqual(['new']);
+  });
+
+  it.each([
+    ['update', { title: 'new' }, 'update', ['new']],
+    ['delete', {}, 'delete', []],
+    // The subtype's own alias for the action.
+    ['markDone', {}, 'update', ['done']],
+  ])("asks a subtype's own permission for %s on its row", async (action, args, own, after) => {
+    const id = await seed(special, 'one');
+    const call = (...held: string[]) =>
+      invokeManifestTool(runWith(...held), toolFor(action), { id, ...args });
+    await expect(call(`assistant_rows.${action}`)).rejects.toBeInstanceOf(
+      OperationPermissionError,
+    );
+    expect(await titles()).toEqual(['stored']);
+    await call(`assistant_rows.${action}`, `assistant_row_specials.${own}`);
+    expect(await titles()).toEqual(after);
+  });
+
+  it("creates a subtype only with the subtype's own permission", async () => {
+    const args = { _meta_type: special, code: 'one', title: 'new' };
+    const call = (...held: string[]) =>
+      invokeManifestTool(runWith(...held), toolFor('create'), { ...args });
+    await expect(call('assistant_rows.create')).rejects.toBeInstanceOf(
+      OperationPermissionError,
+    );
+    expect(await titles()).toEqual([]);
+    await call('assistant_rows.create', 'assistant_row_specials.create');
+    expect(await titles()).toEqual(['new']);
+  });
+
+  it("reads a subtype's row through its base only with both permissions", async () => {
+    const id = await seed(special, 'one');
+    await seed(base, 'two');
+    const codes = async (args: object, ...held: string[]) => {
+      const answer = await invokeManifestTool(
+        runWith(...held),
+        toolFor('read'),
+        { ...args },
+      );
+      return Array.isArray(answer)
+        ? answer.map((row: { code: string }) => row.code).sort()
+        : answer;
+    };
+    const both = ['assistant_rows.read', 'assistant_row_specials.read'];
+    expect(await codes({ id }, 'assistant_rows.read')).toEqual({
+      found: false,
+    });
+    expect(await codes({ id }, ...both)).toMatchObject({ code: 'one' });
+    expect(await codes({}, 'assistant_rows.read')).toEqual(['two']);
+    expect(await codes({}, ...both)).toEqual(['one', 'two']);
+    // The principal's own filter on the type narrows, and never widens.
+    const where = { '_meta_type in': [special] };
+    expect(await codes({ where }, 'assistant_rows.read')).toEqual([]);
+    expect(await codes({ where }, ...both)).toEqual(['one']);
   });
 
   it('reads a linked label only with the read permission of its model', async () => {

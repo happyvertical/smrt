@@ -3442,6 +3442,40 @@ function requireCreateTargetAccess(locals: unknown, model: string, body: unknown
 }
 
 /**
+ * Emit `requireActionRow`: an item action on a subtype's row reached through
+ * its base is decided for the subtype too, by the subtype's own alias for the
+ * action (else the action's name, or `read` on a GET route).
+ */
+function generateActionRowAccessHelper(
+  objectDef: SmartObjectDefinition,
+  manifest: SmartObjectManifest | undefined,
+): string {
+  return `
+import { customActionPermission, foreignRowModel, modelRoutePolicy, readActionPermission } from '@happyvertical/smrt-core';
+
+// Policy of each STI family member the manifest lists (#5195).
+const FAMILY_POLICY: Record<string, { publicAccess: boolean | 'read'; permissionCollection: string; allowSuperAdminBypass: boolean; tenantColumns: string[] }> = ${JSON.stringify(familyPolicyOf(objectDef, manifest))};
+
+// A row of a subtype, loaded through the base, is acted on under the subtype's
+// policy too; one whose own model cannot be resolved is refused.
+function requireActionRow(locals: unknown, row: object, action: string, mutating: boolean): void {
+  const model = foreignRowModel(row, TENANCY_MODEL);
+  if (model === null) routeDenial({ status: 403, code: 'PERMISSION_DENIED', message: 'Permission denied.' });
+  if (!model) return;
+  const listed = FAMILY_POLICY[model];
+  const decision = authorize({
+    principal: routePrincipal(locals),
+    op: action,
+    mutating,
+    permissionAction: mutating ? customActionPermission(model, action) : readActionPermission(model, action),
+    ...(listed ? { ...listed, tenantColumns: new Set(listed.tenantColumns) } : modelRoutePolicy(model)),
+  });
+  if (!decision.allow) routeDenial(decision);
+}
+`;
+}
+
+/**
  * Emit `rejectRouteRead(cause)`: a lookup the collection or the tenancy
  * interceptor refuses (a typed 4xx, a tenant isolation or missing-tenant
  * refusal) answers with its status; any other failure is rethrown.
@@ -4050,7 +4084,17 @@ ${generateAuthGuardHelper(
     ? firstSpec.lookupObjectDef
     : objectDef,
 )}${generateTenantContextHelper(principalContext, readScopeModelName(firstSpec.lookupObjectDef, firstSpec.lookupClassName), tenancyFamilyScope(firstSpec.lookupObjectDef, semanticManifest))}
-${generateTypedRouteErrorHelper()}
+${generateTypedRouteErrorHelper()}${
+  routeSpecs.some(
+    (spec) =>
+      spec.hostType === 'item' && spec.routeConfig.scope !== 'collection',
+  )
+    ? generateActionRowAccessHelper(
+        firstSpec.lookupObjectDef ?? objectDef,
+        semanticManifest,
+      )
+    : ''
+}
 ${handlers}`;
 }
 
@@ -4241,6 +4285,7 @@ ${authGuardLine}
 ${generateCollectionLoad(lookupClassName, { typeName: lookupTypeName })}
 ${scopedItemLoad}
 ${generateNotFoundError(lookupClassName)}
+  requireActionRow(locals, item, ${JSON.stringify(actionName)}, ${mutating});
 
 ${optionsLoad}${itemScopedOptions.source}  let result: unknown;
   try {

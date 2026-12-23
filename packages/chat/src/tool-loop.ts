@@ -60,6 +60,7 @@ import {
   assertCreateTargetSurface,
   assertQueryAccess,
   createForRequest,
+  customActionPermission,
   fieldTypeToJsonSchema,
   foreignRowModel,
   isCreateOpenOnSurface,
@@ -692,6 +693,71 @@ async function holdsOperation(
 }
 
 /**
+ * Refuse a write on a row of a subtype of the tool's model without the
+ * subtype's own permission for it (the tool's own is asked before the lookup).
+ * A custom action asks for the alias the subtype declares.
+ */
+async function assertRowOperation(
+  run: PrincipalRun,
+  tool: ManifestTool,
+  row: object,
+): Promise<void> {
+  const own = foreignRowModel(row, registryKeyFor(tool));
+  if (own === undefined) return;
+  // A row whose own model cannot be resolved is never decided by the base's.
+  if (own === null) throw new PrincipalToolNotAllowedError(tool.slug);
+  await run.assertOperation(
+    modelRoutePolicy(own).permissionCollection,
+    tool.action === 'update' || tool.action === 'delete'
+      ? tool.action
+      : customActionPermission(own, tool.action),
+  );
+}
+
+/** Whether the principal may read rows of `model`, or anyone may. */
+async function mayReadModel(run: PrincipalRun, model: string) {
+  return (
+    modelRoutePolicy(model).publicAccess !== false ||
+    (await holdsOperation(run, model, 'read'))
+  );
+}
+
+/**
+ * The stored types a read of `model` answers this principal with, or
+ * `undefined` for all of them: a subtype's row needs the subtype's own read
+ * permission, as it does through every generated route and tool.
+ */
+async function readableTypes(
+  run: PrincipalRun,
+  model: string,
+): Promise<string[] | undefined> {
+  if (ObjectRegistry.getTableStrategy(model) !== 'sti') return undefined;
+  const members = ObjectRegistry.getDescendants(model);
+  const types = [ObjectRegistry.getClass(model)?.qualifiedName ?? model];
+  for (const member of members) {
+    if (await mayReadModel(run, member)) types.push(member);
+  }
+  return types.length > members.length ? undefined : types;
+}
+
+/**
+ * `where`, held to `types`; the caller's own list of types stays in force.
+ * `undefined` when no type is left to read.
+ */
+function scopeToTypes(
+  where: Record<string, unknown>,
+  types: string[] | undefined,
+): Record<string, unknown> | undefined {
+  if (!types) return where;
+  const key = '_meta_type in';
+  const asked = where[key];
+  const left = Array.isArray(asked)
+    ? types.filter((type) => asked.includes(type))
+    : types;
+  return left.length > 0 ? { ...where, [key]: left } : undefined;
+}
+
+/**
  * Whether the principal may read a row a write names: the read permission of
  * the tool's model and of the row's own type, unless their reads are public.
  */
@@ -702,11 +768,9 @@ async function mayReadWrittenRow(
 ): Promise<boolean> {
   const own = foreignRowModel(row, model);
   if (own === null) return false;
-  for (const name of own ? [model, own] : [model]) {
-    if (modelRoutePolicy(name).publicAccess !== false) continue;
-    if (!(await holdsOperation(run, name, 'read'))) return false;
-  }
-  return true;
+  return (
+    (await mayReadModel(run, model)) && (!own || (await mayReadModel(run, own)))
+  );
 }
 
 /** A write's answer: the row for its reader, else a receipt of what was sent. */
@@ -1113,6 +1177,12 @@ export async function invokeManifestTool(
       target,
       ASSISTANT_CREATE_SURFACE,
     );
+    if (target.collectionName !== registryKeyFor(tool)) {
+      await run.assertOperation(
+        modelRoutePolicy(target.collectionName).permissionCollection,
+        'create',
+      );
+    }
   }
   const collection = await ObjectRegistry.getCollection(
     target?.collectionName ?? registryKeyFor(tool),
@@ -1132,7 +1202,9 @@ export async function invokeManifestTool(
       });
       if (id) {
         const item = await collection.get(id, { displayLabel });
-        return item
+        const own = item && foreignRowModel(item, registryKeyFor(tool));
+        const readable = own ? await mayReadModel(run, own) : own !== null;
+        return item && readable
           ? itemToObservation(
               item,
               run,
@@ -1148,9 +1220,14 @@ export async function invokeManifestTool(
         { where: args.where },
         { permissions: run.permissions },
       );
+      const where = scopeToTypes(
+        asRecord(args.where),
+        await readableTypes(run, registryKeyFor(tool)),
+      );
+      if (!where) return [];
       const items = await collection.list({
         displayLabel,
-        where: asRecord(args.where),
+        where,
         limit: typeof args.limit === 'number' ? args.limit : 50,
         offset: typeof args.offset === 'number' ? args.offset : 0,
       });
@@ -1184,6 +1261,7 @@ export async function invokeManifestTool(
       if (!item) {
         return { found: false };
       }
+      await assertRowOperation(run, tool, item);
       // A protected field is compared with the loaded row (unchanged is
       // accepted, changed refused), then arguments set declared fields and
       // settable accessors, nothing else: the rule REST and MCP apply.
@@ -1209,6 +1287,7 @@ export async function invokeManifestTool(
       if (!item) {
         return { found: false };
       }
+      await assertRowOperation(run, tool, item);
       await item.delete();
       return { success: true, id };
     }
@@ -1222,6 +1301,7 @@ export async function invokeManifestTool(
       if (!item) {
         return { found: false };
       }
+      await assertRowOperation(run, tool, item);
       const method = (item as unknown as Record<string, unknown>)[tool.action];
       if (typeof method !== 'function') {
         throw new Error(

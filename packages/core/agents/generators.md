@@ -1240,9 +1240,10 @@ grants nothing.
   `.read` for list, get and read-effect custom tools, `<collection>.create`,
   `.update` or `.delete` for those writes, and `<collection>.<methodName>` (the
   declared case, or the `operationPermissions` alias) for any other custom tool.
-  A create through an STI base also needs the subtype's `.create`; an update or
-  delete also needs the permission of the loaded row's own type. `createTask`
-  asks the same before it stores a task. `api.public: true` stays open.
+  A create through an STI base also needs the subtype's `.create`; an update,
+  delete or item action also needs the permission of the loaded row's own type.
+  An action asks for the alias that type declares, on a SvelteKit item action
+  route too. `createTask` asks the same before it stores a task. `api.public: true` stays open.
   In process the caller's grants are `MCPContext.permissions`; absent means none.
   A host whose only caller is its operator passes `trustedOperator: true`.
   Emitted stdio servers ask `SMRT_MCP_PERMISSIONS`: unset is the operator's own

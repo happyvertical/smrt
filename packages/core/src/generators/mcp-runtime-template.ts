@@ -342,6 +342,9 @@ ${indent}      : collection;
 ${indent}  if (!target) {
 ${indent}    throw new Error(actionMeta.scope === 'item' ? 'Object not found' : 'Custom action target not found');
 ${indent}  }
+${indent}  if (actionMeta.scope === 'item') {
+${indent}    requireToolPermission('${tool.name}', ${JSON.stringify(lookup)}, ${JSON.stringify(action)}, target);
+${indent}  }
 ${indent}  const actionMethod = target[actionMeta.methodName || ${JSON.stringify(action)}];
 ${indent}  if (typeof actionMethod !== 'function') {
 ${indent}    throw new Error(${JSON.stringify(`Method ${action} not found on custom action target`)});
@@ -494,8 +497,12 @@ function requirePermission(model: string, action: string, readOnly = false, row?
   if (!MCP_PERMISSIONS) return;
   assertToolPermission({ model, action, readOnly, permissions: MCP_PERMISSIONS, ...(row ? { row } : {}) });
 }
-function requireToolPermission(name: string, model: string, action: string): void {
-  requirePermission(model, TOOL_METHODS[name] ?? action, READ_TOOLS.has(name));
+function requireToolPermission(name: string, model: string, action: string, row?: object): void {
+  requirePermission(model, TOOL_METHODS[name] ?? action, READ_TOOLS.has(name), row);
+}
+// The request tenancy one tool call is resolved with.
+function toolTenancyOf(name: string, model: string, action: string) {
+  return { model, action, principal: { tenantId: MCP_TENANT_ID, allowCrossTenant: MCP_ALLOW_CROSS_TENANT, userId: process.env.SMRT_MCP_USER_ID, authenticated: true }, modelScope: SERVED_MODELS, readOnly: READ_TOOLS.has(name), readPermissions: MCP_PERMISSIONS };
 }
 
 // A create that matches a stored row replaces it only for a caller who may also
@@ -750,6 +757,19 @@ function taskInvocationArgs(actionMeta: any, args: Record<string, any>): any[] {
   );
 }
 
+// A task is decided for the row it will run on, as the tool's direct call is.
+// Only a row of a subtype is decided again, so only a model with one loads it.
+async function requireTaskRow(name: string, model: string, action: string, id: string): Promise<void> {
+  if (!MCP_PERMISSIONS || ObjectRegistry.getDescendants(model).length === 0) return;
+  await ensureToolTenancy(model);
+  const collection = await ObjectRegistry.getCollection(model, {
+    persistence: { type: process.env.DATABASE_TYPE || 'sqlite', url: process.env.DATABASE_URL || ':memory:' },
+  });
+  const row = await runToolInRequestTenancy(toolTenancyOf(name, model, action), () => collection.get(id));
+  if (!row) throw new Error('Object not found');
+  requireToolPermission(name, model, action, row);
+}
+
 async function handleTaskExtensionMessage(message: any): Promise<any | null> {
   if (!message || typeof message !== 'object' || message.id === undefined) return null;
   const method = message.method;
@@ -783,7 +803,11 @@ async function handleTaskExtensionMessage(message: any): Promise<any | null> {
       }
       const actionMeta = CUSTOM_ACTIONS[params.name];
       const taskTarget = TOOL_TARGETS[params.name];
-      if (taskTarget) requireToolPermission(params.name, taskTarget.registryKey || taskTarget.objectName, taskTarget.action);
+      if (taskTarget) {
+        const taskModel = taskTarget.registryKey || taskTarget.objectName;
+        requireToolPermission(params.name, taskModel, taskTarget.action);
+        await requireTaskRow(params.name, taskModel, taskTarget.action, params.arguments.id);
+      }
       const task = await store.createTask({
         objectType: action.objectType,
         objectId: params.arguments.id,
@@ -971,7 +995,7 @@ ${switchCases}
         if (toolModel) await ensureToolTenancy(toolModel);
         const result = toolModel
           ? await runToolInRequestTenancy(
-              { model: toolModel, action: toolTarget.action, principal: { tenantId: MCP_TENANT_ID, allowCrossTenant: MCP_ALLOW_CROSS_TENANT, userId: process.env.SMRT_MCP_USER_ID, authenticated: true }, modelScope: SERVED_MODELS, readOnly: READ_TOOLS.has(toolName), readPermissions: MCP_PERMISSIONS },
+              toolTenancyOf(toolName, toolModel, toolTarget.action),
               runToolBody,
             )
           : await runToolBody();

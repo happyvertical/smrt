@@ -188,7 +188,8 @@ export async function mayReadLinkedLabel(
  *
  * Call it before any lookup, so the refusal never says whether a row exists.
  * A create through an STI base is asked again for the resolved target, and an
- * update or delete again with the loaded `row`, whose own type decides too.
+ * update, delete or item action again with the loaded `row`, whose own type
+ * decides too, by the alias that type declares.
  *
  * @param input.action - A CRUD action, or the method name of a custom action
  *   as declared (never the lowercased tool name: a slug keeps its case)

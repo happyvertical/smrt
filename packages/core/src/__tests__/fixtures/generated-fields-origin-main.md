@@ -280,3 +280,8 @@ The emitted MCP servers (single file, and the modular handlers) of both cases
 changed on purpose: a list filtered or sorted by a linked record's field needs
 that model's read permission. Four digests were replaced by hand; every other
 digest is unchanged.
+
+The emitted MCP servers (single file, and the modular handlers) of both cases
+changed on purpose: a custom action on a row, and the task started for one, is
+decided for the row's own model too. Four digests were replaced by hand; every
+other digest is unchanged.
