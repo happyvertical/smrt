@@ -1696,6 +1696,8 @@ async function findExistingOwner(
  * email address; `Owner` when the account name cannot be read.
  */
 function defaultOwnerName(): string {
+  // Android names each app's account itself (`u0_a339`); that is nobody's name.
+  if (process.platform === 'android') return 'Owner';
   let raw = '';
   try {
     raw = userInfo().username;

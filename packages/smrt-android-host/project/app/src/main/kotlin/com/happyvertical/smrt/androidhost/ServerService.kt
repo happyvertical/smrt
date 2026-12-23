@@ -2,6 +2,7 @@ package com.happyvertical.smrt.androidhost
 
 import android.app.Service
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
@@ -10,11 +11,14 @@ import android.os.Message
 import android.os.Messenger
 import android.os.Process
 import android.os.RemoteException
+import android.os.SystemClock
 import android.system.Os
 import android.util.Log
 import java.io.File
+import java.net.HttpURLConnection
 import java.net.InetAddress
 import java.net.ServerSocket
+import java.net.URL
 import java.security.SecureRandom
 import java.util.Locale
 import java.util.TimeZone
@@ -30,7 +34,10 @@ import kotlin.concurrent.thread
 class ServerService : Service() {
     private val messenger = Messenger(
         Handler(Looper.getMainLooper()) { message ->
-            if (message.what == MSG_WATCH) watch(message.replyTo)
+            when (message.what) {
+                MSG_WATCH -> watch(message.replyTo)
+                MSG_SAVE -> Server.save(this, message.data, message.replyTo)
+            }
             true
         },
     )
@@ -49,6 +56,7 @@ class ServerService : Service() {
         val clients = mutableListOf<Messenger>()
         var current: Message? = null
         private var started = false
+        @Volatile private var origin: String? = null
         private val main = Handler(Looper.getMainLooper())
 
         fun send(client: Messenger, message: Message) {
@@ -63,6 +71,40 @@ class ServerService : Service() {
             val message = Message.obtain(null, what).also { it.data = data }
             current = message
             clients.toList().forEach { send(it, message) }
+        }
+
+        /**
+         * Write one of the server's files to a document the owner chose, with
+         * the page's session: Android's download manager is another user and is
+         * not signed in. It runs here because the server lives in this process,
+         * so while this code runs nothing else can own the port and receive the
+         * session.
+         */
+        fun save(service: Service, request: Bundle, client: Messenger) {
+            val home = origin ?: return
+            val target = request.getString(KEY_TARGET) ?: return
+            thread(name = "save") {
+                val saved = runCatching {
+                    val connection = URL(home + request.getString(KEY_PATH)).openConnection() as HttpURLConnection
+                    connection.instanceFollowRedirects = false
+                    request.getString(KEY_COOKIE)?.let { connection.setRequestProperty("Cookie", it) }
+                    try {
+                        check(connection.responseCode == HttpURLConnection.HTTP_OK)
+                        checkNotNull(service.contentResolver.openOutputStream(Uri.parse(target), "wt")).use {
+                            connection.inputStream.copyTo(it)
+                        }
+                    } finally {
+                        connection.disconnect()
+                    }
+                }.onFailure { Log.w(TAG, "a file was not saved", it) }.isSuccess
+                val reply = Message.obtain(null, MSG_SAVED).also {
+                    it.data = Bundle().apply {
+                        putString(KEY_TARGET, target)
+                        putBoolean(KEY_SAVED, saved)
+                    }
+                }
+                main.post { send(client, reply) }
+            }
         }
 
         fun start(service: Service) {
@@ -96,7 +138,17 @@ class ServerService : Service() {
                 Os.setenv(name, value, true)
             }
             thread(name = "ready") {
-                while (!files.ready.exists()) Thread.sleep(50)
+                val limit = SystemClock.elapsedRealtime() + START_LIMIT_MS
+                while (!files.ready.exists()) {
+                    // Watched from here because a stuck server blocks its own
+                    // timers. The activity counts this as a failed start.
+                    if (SystemClock.elapsedRealtime() > limit) {
+                        Log.e(TAG, "the server was not ready in time")
+                        Process.killProcess(Process.myPid())
+                    }
+                    Thread.sleep(50)
+                }
+                this.origin = origin
                 files.lastPort.writeText(port.toString())
                 publish(
                     MSG_READY,
@@ -139,7 +191,6 @@ class ServerService : Service() {
             "SMRT_ANDROID_READY_FILE" to files.ready.path,
             "SMRT_ANDROID_ENTRY" to server.entry,
             "SMRT_ANDROID_HEALTH_ROUTE" to server.healthRoute,
-            "SMRT_ANDROID_START_LIMIT_MS" to START_LIMIT_MS.toString(),
             "SMRT_ANDROID_COMPILE_CACHE" to File(directory, "compile-cache").path,
         )
 
@@ -167,7 +218,13 @@ class ServerService : Service() {
         const val MSG_UNPACKING = 2
         const val MSG_READY = 3
         const val MSG_NO_SPACE = 4
+        const val MSG_SAVE = 5
+        const val MSG_SAVED = 6
         const val KEY_ORIGIN = "origin"
         const val KEY_SIGN_IN = "signIn"
+        const val KEY_PATH = "path"
+        const val KEY_TARGET = "target"
+        const val KEY_COOKIE = "cookie"
+        const val KEY_SAVED = "saved"
     }
 }

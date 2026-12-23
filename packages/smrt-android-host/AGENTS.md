@@ -19,6 +19,9 @@ reimplemented for the phone. Decision record:
 - **The server runs in its own process** (`ServerService`, `:server`). Node
   starts once per process and the app's server exits its process on a fatal
   error. The activity shows a retry screen after three failures.
+  `ServerService` ends a start that is not ready in 90 seconds.
+- **The session cookie stays in the server's process or the WebView.** Saving a
+  file runs in `ServerService`, so nothing else can own the port meanwhile.
 - **Readiness comes from inside.** Any app on the phone can listen on a
   loopback port and answer a health check, and the first page carries the launch
   secret. `launch.mjs` writes `run/ready` only when this process's own server

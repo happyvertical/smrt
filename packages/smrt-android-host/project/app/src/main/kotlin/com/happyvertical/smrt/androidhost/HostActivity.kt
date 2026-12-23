@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
 import android.content.pm.ApplicationInfo
+import android.graphics.Bitmap
 import android.graphics.Insets
 import android.net.Uri
 import android.os.Build
@@ -41,9 +42,6 @@ import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import java.io.ByteArrayInputStream
-import java.net.HttpURLConnection
-import java.net.URL
-import kotlin.concurrent.thread
 
 /** Shows the app's own pages once its server is ready. */
 class HostActivity : Activity() {
@@ -56,16 +54,16 @@ class HostActivity : Activity() {
 
     /** Read on the WebView's own thread too. */
     @Volatile private var origin: String? = null
-    private var server: IBinder? = null
+    private var server: Messenger? = null
     private var signIn: String? = null
     private var resumePath: String? = null
     private var bound = false
     private var failures = 0
     private var readyAt: Long? = null
     private var fileCallback: ValueCallback<Array<Uri>>? = null
-    /** The path being saved, and the chosen file while no server is ready. */
+    /** The path being saved and, once chosen, the file it goes to. */
     private var pendingDownload: String? = null
-    private var pendingTarget: Uri? = null
+    private var pendingTarget: String? = null
 
     private val replies = Messenger(
         Handler(Looper.getMainLooper()) { reply ->
@@ -73,6 +71,7 @@ class HostActivity : Activity() {
                 ServerService.MSG_UNPACKING -> showProgress(R.string.unpacking)
                 ServerService.MSG_READY -> open(reply.data)
                 ServerService.MSG_NO_SPACE -> fail(R.string.no_space)
+                ServerService.MSG_SAVED -> saved(reply.data)
             }
             true
         },
@@ -80,10 +79,10 @@ class HostActivity : Activity() {
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, service: IBinder) {
-            server = service
+            val messenger = Messenger(service).also { server = it }
             val watch = Message.obtain(null, ServerService.MSG_WATCH).also { it.replyTo = replies }
             try {
-                Messenger(service).send(watch)
+                messenger.send(watch)
             } catch (_: RemoteException) {
                 // It died already; onServiceDisconnected follows.
             }
@@ -105,6 +104,7 @@ class HostActivity : Activity() {
         super.onCreate(state)
         resumePath = state?.getString(STATE_PATH)
         pendingDownload = state?.getString(STATE_DOWNLOAD)
+        pendingTarget = state?.getString(STATE_TARGET)
         buildViews()
         if (Build.VERSION.SDK_INT >= 33) {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(0, ::goBack)
@@ -119,6 +119,7 @@ class HostActivity : Activity() {
         super.onSaveInstanceState(state)
         state.putString(STATE_PATH, currentPath())
         state.putString(STATE_DOWNLOAD, pendingDownload)
+        state.putString(STATE_TARGET, pendingTarget)
     }
 
     override fun onStop() {
@@ -168,7 +169,7 @@ class HostActivity : Activity() {
         origin = data.getString(ServerService.KEY_ORIGIN)
         signIn = data.getString(ServerService.KEY_SIGN_IN)
         openPage()
-        pendingTarget?.let(::save)
+        save()
     }
 
     // --- page ---------------------------------------------------------------
@@ -230,6 +231,12 @@ class HostActivity : Activity() {
             val destination = HostPolicy.destination(request.url.toString(), origin)
             if (destination == HostPolicy.Destination.APP) return null
             return WebResourceResponse(null, null, 204, "No Content", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+        }
+
+        /** A redirected form is not asked about at all, so leave its page. */
+        override fun onPageStarted(view: WebView, url: String, icon: Bitmap?) {
+            if (view !== web || !url.startsWith("http")) return
+            if (HostPolicy.destination(url, origin) != HostPolicy.Destination.APP) openPage()
         }
 
         /** Not `onPageFinished`: a page with an open event stream may never finish. */
@@ -297,6 +304,7 @@ class HostActivity : Activity() {
         val home = origin ?: return
         if (HostPolicy.destination(url, home) != HostPolicy.Destination.APP) return
         pendingDownload = url.removePrefix(home)
+        pendingTarget = null
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
             .setType(type?.substringBefore(';')?.ifBlank { null } ?: "application/octet-stream")
@@ -305,40 +313,36 @@ class HostActivity : Activity() {
     }
 
     /**
-     * Fetch the file with the page's session. Android's own download manager
-     * runs as another user and is not signed in. The server may have stopped
-     * while the file was being chosen; then this waits for the next one, since
-     * another app could have taken the port.
+     * Ask the server's process to write the chosen file. It stays pending until
+     * that process answers, so a server that stops first is asked again.
      */
-    private fun save(target: Uri) {
+    private fun save() {
         val path = pendingDownload ?: return
-        val home = origin
-        val alive = server
-        if (home == null || alive == null) {
-            pendingTarget = target
-            return
+        val target = pendingTarget ?: return
+        val home = origin ?: return
+        val request = Message.obtain(null, ServerService.MSG_SAVE).also {
+            it.replyTo = replies
+            it.data = Bundle().apply {
+                putString(ServerService.KEY_PATH, path)
+                putString(ServerService.KEY_TARGET, target)
+                putString(ServerService.KEY_COOKIE, CookieManager.getInstance().getCookie(home + path))
+            }
         }
+        try {
+            server?.send(request)
+        } catch (_: RemoteException) {
+            // It died already; the next server is asked.
+        }
+    }
+
+    private fun saved(data: Bundle) {
+        if (data.getString(ServerService.KEY_TARGET) == pendingTarget) forgetDownload()
+        toast(if (data.getBoolean(ServerService.KEY_SAVED)) R.string.saved else R.string.save_failed)
+    }
+
+    private fun forgetDownload() {
         pendingDownload = null
         pendingTarget = null
-        val url = home + path
-        val cookie = CookieManager.getInstance().getCookie(url)
-        thread(name = "save") {
-            val saved = runCatching {
-                check(alive.pingBinder())
-                val request = URL(url).openConnection() as HttpURLConnection
-                request.instanceFollowRedirects = false
-                cookie?.let { request.setRequestProperty("Cookie", it) }
-                try {
-                    check(request.responseCode == HttpURLConnection.HTTP_OK)
-                    checkNotNull(contentResolver.openOutputStream(target, "wt")).use {
-                        request.inputStream.copyTo(it)
-                    }
-                } finally {
-                    request.disconnect()
-                }
-            }.isSuccess
-            runOnUiThread { toast(if (saved) R.string.saved else R.string.save_failed) }
-        }
     }
 
     private fun launch(intent: Intent, request: Int): Boolean = try {
@@ -363,7 +367,12 @@ class HostActivity : Activity() {
             }
             REQUEST_SAVE -> {
                 val target = data?.data
-                if (result == RESULT_OK && target != null) save(target) else pendingDownload = null
+                if (result == RESULT_OK && target != null) {
+                    pendingTarget = target.toString()
+                    save()
+                } else {
+                    forgetDownload()
+                }
             }
         }
     }
@@ -449,6 +458,7 @@ class HostActivity : Activity() {
         const val HEALTHY_MS = 60_000L
         const val STATE_PATH = "path"
         const val STATE_DOWNLOAD = "download"
+        const val STATE_TARGET = "target"
         const val REQUEST_OPEN = 1
         const val REQUEST_SAVE = 2
     }

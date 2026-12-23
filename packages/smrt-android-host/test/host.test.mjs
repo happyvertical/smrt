@@ -187,7 +187,7 @@ describe('launcher', () => {
     return port;
   }
 
-  function launch(port, limit = 60_000) {
+  function launch(port) {
     const child = spawn(process.execPath, [LAUNCHER], {
       cwd: dir,
       stdio: ['ignore', 'ignore', 'pipe'],
@@ -198,7 +198,6 @@ describe('launcher', () => {
         SMRT_ANDROID_READY_FILE: join(dir, 'ready'),
         SMRT_ANDROID_ENTRY: 'server.mjs',
         SMRT_ANDROID_HEALTH_ROUTE: '/health',
-        SMRT_ANDROID_START_LIMIT_MS: String(limit),
         SMRT_ANDROID_COMPILE_CACHE: join(dir, 'cache'),
       },
     });
@@ -254,19 +253,6 @@ createServer((q, r) => r.end()).listen(Number(process.env.PORT), process.env.HOS
     const code = await new Promise((done) => child.once('exit', done));
     other.close();
     assert.notEqual(code, 0);
-    assert.ok(!existsSync(join(dir, 'ready')));
-  });
-
-  it('ends a server that never becomes healthy', async () => {
-    await put(
-      'server.mjs',
-      `import { createServer } from 'node:http';
-createServer((_, r) => { r.statusCode = 503; r.end(); })
-  .listen(Number(process.env.PORT), process.env.HOST);`,
-    );
-    const child = launch(await freePort(), 1_000);
-    const code = await new Promise((done) => child.once('exit', done));
-    assert.equal(code, 1);
     assert.ok(!existsSync(join(dir, 'ready')));
   });
 });
