@@ -425,6 +425,18 @@ export async function replaceApplicationMasterKey(
 
     return await withSystemContext(() =>
       withEmbeddedWriteTransaction(db, isEmbeddedDatabase(db), async (tx) => {
+        // The lock is the first statement: under REPEATABLE READ or stricter,
+        // an earlier query would fix a snapshot that misses later commits.
+        if (apply) {
+          await tx.query(
+            postgres
+              ? `LOCK TABLE ${tables
+                  .map(({ name }) => `"${name}"`)
+                  .join(', ')} IN EXCLUSIVE MODE`
+              : // A no-op write takes SQLite's write lock before reading.
+                'UPDATE "tenant_encryption_keys" SET id = id WHERE 1 = 0',
+          );
+        }
         if (postgres) {
           // Row-level security would silently hide rows, leaving them behind.
           for (const { name } of tables) {
@@ -438,18 +450,6 @@ export async function replaceApplicationMasterKey(
               );
             }
           }
-          if (apply) {
-            await tx.query(
-              `LOCK TABLE ${tables
-                .map(({ name }) => `"${name}"`)
-                .join(', ')} IN EXCLUSIVE MODE`,
-            );
-          }
-        } else if (apply) {
-          // Take the write lock before reading.
-          await tx.query(
-            'UPDATE "tenant_encryption_keys" SET id = id WHERE 1 = 0',
-          );
         }
 
         const { report, writes } = await plan(

@@ -10,7 +10,11 @@ import { randomBytes, randomUUID } from 'node:crypto';
 import { rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { MCPGenerator, ObjectRegistry } from '@happyvertical/smrt-core';
+import {
+  generateOpenAPISpec,
+  MCPGenerator,
+  ObjectRegistry,
+} from '@happyvertical/smrt-core';
 import { getTestDatabase } from '@happyvertical/smrt-core/testing';
 import {
   disableTenancy,
@@ -546,17 +550,23 @@ for (const [backend, createFixture, enabled] of backends) {
           newKey: nextKey,
           apply: true,
         });
-        await expect
-          .poll(async () => {
-            const result = await writer.query(
-              `SELECT COUNT(*) AS waiting FROM pg_locks
-               WHERE NOT granted AND relation = 'secrets'::regclass`,
-            );
-            return Number(result.rows[0].waiting);
-          })
-          .toBe(1);
-        commit();
-        await writing;
+        try {
+          await expect
+            .poll(
+              async () => {
+                const result = await writer.query(
+                  `SELECT COUNT(*) AS waiting FROM pg_locks
+                   WHERE NOT granted AND relation = 'secrets'::regclass`,
+                );
+                return Number(result.rows[0].waiting);
+              },
+              { timeout: 10_000 },
+            )
+            .toBe(1);
+        } finally {
+          commit();
+          await writing;
+        }
         await rotating;
 
         const expected = values.get(`${tenantA}/two`) as [string, string];
@@ -611,21 +621,35 @@ describe('replaceApplicationMasterKey exposure', () => {
     expect(publicApi.replaceApplicationMasterKey).toBe(
       replaceApplicationMasterKey,
     );
+    const operation = /replaceApplicationMasterKey|master[_-]?key|amk/i;
 
-    const name = /replaceApplicationMasterKey|master[_-]?key|amk/i;
-    const tools = await new MCPGenerator().generateTools();
-    expect(tools.filter((tool) => name.test(tool.name))).toEqual([]);
-
-    // Not a method or custom action of any registered object or service, which
-    // is what REST, MCP, CLI and agent tools are generated from.
-    for (const qualified of ObjectRegistry.getQualifiedClassNames()) {
-      expect(
-        JSON.stringify([
-          [...ObjectRegistry.getMethods(qualified).keys()],
-          ObjectRegistry.getConfig(qualified),
-        ]),
-      ).not.toMatch(/replaceApplicationMasterKey/);
+    // REST, MCP, CLI and agent tools are all generated from the registry. The
+    // key-bearing models stay closed to REST and MCP, and read-only on CLI.
+    for (const [name, cli] of [
+      ['Secret', ['list']],
+      ['TenantKey', ['list', 'get']],
+      ['SecretAuditLog', ['list']],
+    ] as const) {
+      const registered = ObjectRegistry.getClassInPackage(
+        '@happyvertical/smrt-secrets',
+        name,
+      ) as unknown as { config: Record<string, { include?: string[] }> };
+      expect(registered, `${name} must be registered`).toBeTruthy();
+      expect(registered.config.api.include).toEqual([]);
+      expect(registered.config.mcp.include).toEqual([]);
+      expect(registered.config.cli.include).toEqual(cli);
     }
+    for (const qualified of ObjectRegistry.getQualifiedClassNames()) {
+      expect([...ObjectRegistry.getMethods(qualified).keys()]).not.toContain(
+        'replaceApplicationMasterKey',
+      );
+    }
+
+    const tools = await new MCPGenerator().generateTools();
+    expect(tools.filter((tool) => operation.test(tool.name))).toEqual([]);
+    const paths = Object.keys(generateOpenAPISpec().paths);
+    expect(paths.filter((path) => operation.test(path))).toEqual([]);
+
     for (const exported of Object.values(publicApi)) {
       if (typeof exported !== 'function' || !exported.prototype) continue;
       expect(Object.getOwnPropertyNames(exported.prototype)).not.toContain(
