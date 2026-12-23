@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-support",
-  "version": "0.79.8",
+  "version": "0.80.2",
   "smrtJsdoc": "strict",
   "description": "AI-first Support Cases: channel-neutral intake, lifecycle, routing, service targets, and service time for the SMRT framework",
   "type": "module",
@@ -75,8 +75,8 @@
     "svelte": "^5.57.1",
     "svelte-check": "^4.7.6",
     "typescript": "6.0.3",
-    "vite": "8.1.6",
-    "vitest": "4.1.11"
+    "vite": "8.1.7",
+    "vitest": "4.1.12"
   },
   "keywords": [
     "smrt",

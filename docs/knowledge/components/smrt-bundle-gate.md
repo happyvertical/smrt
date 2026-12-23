@@ -5,10 +5,10 @@ description: "Consumer bundle reachability and size regression gate for SMRT pac
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-14T17:28:46Z"
+  at: "2026-12-17T20:17:34Z"
 audience: "internal"
 evidence_level: "manifest-described"
-source_revision: "sha256:0c86a24189f58a11914207ffc2b2b28da25346839f5b075abea7bb54cf4e561f"
+source_revision: "sha256:558565547313099d0485082aa9d0dc41b31d72ea4cfdd8a4475ccc5ab5e842d3"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/bundle-gate/package.json"
@@ -38,6 +38,7 @@ sources:
 - [smrt-analytics](/components/smrt-analytics.md)
 - [smrt-approvals](/components/smrt-approvals.md)
 - [smrt-assets](/components/smrt-assets.md)
+- [smrt-budgets](/components/smrt-budgets.md)
 - [smrt-chat](/components/smrt-chat.md)
 - [smrt-cli](/components/smrt-cli.md)
 - [smrt-comments](/components/smrt-comments.md)
@@ -73,6 +74,7 @@ sources:
 - [smrt-properties](/components/smrt-properties.md)
 - [smrt-reactions](/components/smrt-reactions.md)
 - [smrt-reports](/components/smrt-reports.md)
+- [smrt-roadmaps](/components/smrt-roadmaps.md)
 - [smrt-sales](/components/smrt-sales.md)
 - [smrt-scanner](/components/smrt-scanner.md)
 - [smrt-secrets](/components/smrt-secrets.md)

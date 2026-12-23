@@ -14,7 +14,7 @@ import {
   serializeSidecarManifest,
 } from '../sidecar-manifest.js';
 import { BUNDLE_STAGES, BundleError } from './errors.js';
-import { elf, machoThin } from './native/testing/native-fixtures.js';
+import { elf, machoThin, pe } from './native/testing/native-fixtures.js';
 import { nodeTreeFs, type TreeFs } from './paths.js';
 import {
   assertVerifiedNodePin,
@@ -286,12 +286,12 @@ describe('runBundle layout', () => {
   it('names the Node binary with the .exe suffix and no license for a Windows target', async () => {
     const item = fixture();
     await runBundle(
-      await item.plan({ target: 'x86_64-pc-windows-msvc' }),
+      await item.plan({ target: 'x86_64-pc-windows-gnu' }),
       item.seams({ arch: 'x64' }),
     );
     const files = [...readTree(item.outDir).keys()];
     expect(files).toContain(
-      'binaries/smrt-start-node-x86_64-pc-windows-msvc.exe',
+      'binaries/smrt-start-node-x86_64-pc-windows-gnu.exe',
     );
     expect(files).not.toContain('resources/licenses/node-LICENSE');
   });
@@ -299,11 +299,11 @@ describe('runBundle layout', () => {
   it('prunes foreign prebuild directories for the target', async () => {
     const item = fixture();
     const { report } = await runBundle(
-      await item.plan({ target: 'x86_64-pc-windows-msvc' }),
+      await item.plan({ target: 'x86_64-pc-windows-gnu' }),
       item.seams({ arch: 'x64' }),
     );
     expect(report.natives.map((n) => n.path)).toEqual([
-      'binaries/smrt-start-node-x86_64-pc-windows-msvc.exe',
+      'binaries/smrt-start-node-x86_64-pc-windows-gnu.exe',
     ]);
   });
 
@@ -450,7 +450,7 @@ describe('runBundle layout', () => {
     });
     const error = await failure(
       runBundle(
-        await item.plan({ target: 'x86_64-pc-windows-msvc' }),
+        await item.plan({ target: 'x86_64-pc-windows-gnu' }),
         item.seams({ arch: 'x64' }),
       ),
     );
@@ -460,6 +460,39 @@ describe('runBundle layout', () => {
       {
         path: 'resources/app/node_modules/a/addon.node',
         reason: 'wrong_format',
+      },
+    ]);
+    assertNothingLeft(item);
+  });
+
+  it('names the x64 addon of an app that has no Windows ARM64 prebuild', async () => {
+    const item = fixture({
+      packages: [
+        {
+          name: 'a',
+          files: {
+            'index.js': 'export {};\n',
+            'addon.node': pe({ machine: 'x64', dll: true }),
+          },
+        },
+        { name: 'googleapis', files: { 'index.js': '' } },
+      ],
+    });
+    const error = await failure(
+      runBundle(
+        await item.plan({ target: 'aarch64-pc-windows-gnullvm' }),
+        item.seams({ arch: 'arm64' }),
+      ),
+    );
+    expect(error.stage).toBe('natives');
+    expect(error.exitCode).toBe(5);
+    expect(error.message).toBe(
+      'Bundle contains native files that do not match the target',
+    );
+    expect(error.failures).toEqual([
+      {
+        path: 'resources/app/node_modules/a/addon.node',
+        reason: 'wrong_machine',
       },
     ]);
     assertNothingLeft(item);

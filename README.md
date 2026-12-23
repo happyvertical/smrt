@@ -205,6 +205,7 @@ Status legend:
 | Package | Status | Purpose |
 | --- | --- | --- |
 | [`smrt-agents`](./packages/agents/README.md) | Stable | Agent lifecycle, discovery, dispatch, and scheduling. |
+| [`smrt-harness`](./packages/harness/README.md) | Preview | Scoped job orchestration, a headless foreman, CLI workers, validation and publication. |
 | [`smrt-jobs`](./packages/jobs/README.md) | Stable | Durable background jobs, task runners, and schedules. |
 | [`smrt-users`](./packages/users/README.md) | Stable | Users, tenants, sessions, RBAC, permissions, and RLS. |
 | [`smrt-profiles`](./packages/profiles/README.md) | Stable | Identity profiles, authentication bindings, and relationships. |
@@ -292,6 +293,7 @@ Status legend:
 | [`smrt-mobile-contract`](./packages/smrt-mobile-contract/README.md) | Preview | Manifest-to-Kotlin/Swift contract generation. |
 | [`smrt-mobile`](./packages/smrt-mobile/README.md) | Preview | Kotlin Multiplatform offline, sync, auth, and platform seams. |
 | [`smrt-android`](./packages/smrt-android/README.md) | Internal | Android Compose foundation and native adapters. |
+| [`smrt-android-host`](./packages/smrt-android-host/README.md) | Experimental | Packages a `smrt-desktop` app as a standalone Android app (test builds). |
 | [`smrt-capacitor-session`](./packages/smrt-capacitor-session/README.md) | Preview | Capacitor Android plugin that keeps a WebView cookie session durable and, opt-in, routes emailed links into the app and download paths out to the browser. |
 | [`smrt-ios`](./packages/smrt-ios/README.md) | Internal | SwiftUI foundation and native adapters. |
 | [`smrt-template-sveltekit`](./packages/template-sveltekit/README.md) | Stable | Minimal SvelteKit application template. |

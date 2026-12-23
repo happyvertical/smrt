@@ -146,15 +146,18 @@ function inventoryViolations(overrides = {}) {
     // each OS; its `bundle` job is a plain ubuntu-latest job. The matrix values
     // are checked in the desktop-launch test below.
     ['desktop-launch.yml:launch', (value) => value === DESKTOP_MATRIX_RUNS_ON],
+    ['desktop-launch.yml:launch-windows-arm64', (value) => value === 'windows-11-arm'],
     // desktop-consumer-build.yml (smrt#4965): the reusable build for a
     // consuming repository; its runner comes from the plan job's closed table,
     // checked in the consumer-build test below.
     ['desktop-consumer-build.yml:build', (value) => value === DESKTOP_MATRIX_RUNS_ON],
     ['desktop-consumer-build.yml:sign', (value) => value === DESKTOP_MATRIX_RUNS_ON],
-    // smrt#5954: the Windows release legs run on the hosted Windows runner.
+    // Signing uses the hosted x64 runner; repacking uses the target's build runner.
     ['desktop-consumer-build.yml:sign-windows-binaries', (value) => value === 'windows-latest'],
-    ['desktop-consumer-build.yml:repack-windows', (value) => value === 'windows-latest'],
+    ['desktop-consumer-build.yml:repack-windows', (value) => value === DESKTOP_MATRIX_RUNS_ON],
     ['desktop-consumer-build.yml:sign-windows', (value) => value === 'windows-latest'],
+    // Installs and launches what `build` cross-compiled on Linux; builds nothing.
+    ['desktop-consumer-build.yml:smoke-windows-arm', (value) => value === 'windows-11-arm'],
   ]);
   const results = workflowFiles.map((file) => runnerDeclarations(file, overrides[file]));
   const declarations = results.flatMap((result) => result.declarations);
@@ -295,7 +298,9 @@ function desktopRunnerViolations(text) {
     for (const entry of result.entries) {
       const runner = entry.runner;
       const id = entry.target ?? entry.label ?? '?';
-      if (DESKTOP_HOSTED_RUNNERS.includes(runner)) continue;
+      const isWindowsCompatibility =
+        job === 'verify-build' && id === 'windows-x64-server-2022' && runner === 'windows-2022';
+      if (DESKTOP_HOSTED_RUNNERS.includes(runner) || isWindowsCompatibility) continue;
       const isSigningMac =
         job === 'release' &&
         runner === DESKTOP_SIGNING_RUNNER_EXPRESSION &&
@@ -329,6 +334,9 @@ const desktopWorkflow = () =>
 
 const DESKTOP_LAUNCH_JOBS = Object.freeze({
   bundle: 'ubuntu-latest',
+  'installer-windows-arm64': 'ubuntu-latest',
+  // Test only (smrt#6429): installs and launches what the Linux job built.
+  'launch-windows-arm64': 'windows-11-arm',
   launch: DESKTOP_MATRIX_RUNS_ON,
 });
 const DESKTOP_LAUNCH_MATRIX_KEYS = ['app', 'label', 'runner', 'target', 'binary', 'experimental'];
@@ -619,6 +627,46 @@ test('the runs-on expressions of the desktop-release matrix jobs are exact', () 
   assert.notEqual(desktopRunsOn(signing).release, DESKTOP_SIGNING_RUNS_ON);
 });
 
+test('the desktop loader diagnostic runs only after a Windows updater unit-test failure', () => {
+  const { doc } = parseDesktopWorkflow(desktopWorkflow());
+  const { steps } = doc.toJS().jobs['verify-build'];
+  const testIndex = steps.findIndex((step) => step.id === 'updater-unit-tests');
+  assert.ok(testIndex >= 0);
+  const unitTests = steps[testIndex];
+  assert.equal(unitTests.if, "runner.os != 'macOS'");
+  assert.equal(unitTests.run, 'cargo test --locked --lib');
+  assert.equal(unitTests['continue-on-error'], undefined);
+
+  const summary = steps[testIndex - 1];
+  assert.equal(summary.if, "runner.os == 'Windows'");
+  assert.equal(summary.shell, 'pwsh');
+  assert.match(summary.run, /\$env:GITHUB_STEP_SUMMARY/);
+  assert.doesNotMatch(summary.run, /dumpbin|DLL|dependents/);
+  const diagnostic = steps[testIndex + 1];
+  assert.doesNotMatch(diagnostic.run, /GITHUB_STEP_SUMMARY/);
+  assert.equal(diagnostic.if, "failure() && runner.os == 'Windows' && steps.updater-unit-tests.conclusion == 'failure'");
+  assert.equal(diagnostic.shell, 'pwsh');
+  assert.equal(diagnostic['working-directory'], unitTests['working-directory']);
+});
+
+test('the pinned Windows comparison also runs the required updater unit tests', () => {
+  const text = desktopWorkflow();
+  const { doc } = parseDesktopWorkflow(text);
+  const verify = doc.toJS().jobs['verify-build'];
+  const windows = verify.strategy.matrix.include.filter(({ runner }) => runner.startsWith('windows-'));
+  assert.deepEqual(windows, [
+    { label: 'windows-x64', runner: 'windows-latest', binary: 'smrt-desktop-wrapper.exe' },
+    { label: 'windows-x64-server-2022', runner: 'windows-2022', binary: 'smrt-desktop-wrapper.exe' },
+  ]);
+  assert.equal(verify['continue-on-error'], undefined);
+  const build = verify.steps.find(({ name }) => name === 'Build the wrapper without a product (unsigned)');
+  const upload = verify.steps.find(({ name }) => name === 'Upload the unsigned wrapper binary (verification only)');
+  assert.equal(build.if, "matrix.runner != 'windows-2022'");
+  assert.equal(upload.if, "github.event_name != 'pull_request' && matrix.runner != 'windows-2022'");
+  assert.ok(desktopRunnerViolations(text.replace('runner: windows-latest', 'runner: windows-2022'))
+    .some((violation) => violation.includes('runner windows-2022 for windows-x64 is not allowed')));
+});
+
 test('a job header a line reader cannot place cannot hide a runs-on', () => {
   const text = desktopWorkflow();
   const BEFORE = '  release-publish:\n';
@@ -761,6 +809,69 @@ test('Windows custody installs every package scheduled by its build and manifest
   }
 });
 
+// The extra ARM64 hosted runners belong only to the reusable consumer
+// workflow. Do not widen the internal release or launch runner allowlists. The
+// one exception is the test-only job `launch-windows-arm64` of
+// desktop-launch.yml (smrt#6429). It is provisional: the owner allowed it "for
+// now". To remove it, delete that job and the two lines that name it here.
+const CONSUMER_TARGET_RUNNERS = Object.freeze({
+  'aarch64-apple-darwin': 'macos-15',
+  'x86_64-apple-darwin': 'macos-15-intel',
+  'x86_64-unknown-linux-gnu': 'ubuntu-latest',
+  'aarch64-unknown-linux-gnu': 'ubuntu-24.04-arm',
+  'x86_64-pc-windows-gnu': 'windows-latest',
+  'aarch64-pc-windows-gnullvm': 'ubuntu-latest',
+});
+// Cross-compiled, so the build runner cannot launch it; smoke-windows-arm does.
+const CONSUMER_CROSS_COMPILED = ['aarch64-pc-windows-gnullvm'];
+
+function assertConsumerRunnerPlan(text, workflow) {
+  assert.equal(workflow.jobs.build['runs-on'], DESKTOP_MATRIX_RUNS_ON);
+  assert.equal(workflow.jobs.sign['runs-on'], DESKTOP_MATRIX_RUNS_ON);
+  assert.equal(workflow.jobs['repack-windows']['runs-on'], DESKTOP_MATRIX_RUNS_ON);
+  for (const id of ['sign-windows-binaries', 'sign-windows']) {
+    assert.equal(workflow.jobs[id]['runs-on'], 'windows-latest', id);
+  }
+  const armSmoke = workflow.jobs['smoke-windows-arm'];
+  assert.equal(armSmoke['runs-on'], 'windows-11-arm');
+  // Test only: it checks out nothing and runs no compiler or package manager.
+  assert.ok(!/actions\/checkout|\b(cargo|rustup|tauri build|pnpm|npm)\b/.test(JSON.stringify(armSmoke)));
+  assert.equal(text.split('windows-11-arm').length, 2, 'one job uses the Windows ARM64 runner');
+  const plan = workflow.jobs.plan;
+  for (const [job, output] of Object.entries({
+    build: 'matrix',
+    sign: 'sign_matrix',
+    'sign-windows-binaries': 'windows_matrix',
+    'repack-windows': 'windows_matrix',
+    'sign-windows': 'windows_matrix',
+  })) {
+    assert.equal(workflow.jobs[job].strategy.matrix, `\${{ fromJSON(needs.plan.outputs.${output}) }}`, job);
+    assert.equal(plan.outputs[output], `\${{ steps.plan.outputs.${output} }}`, output);
+  }
+  assert.ok(!/self-hosted|DESKTOP_MACOS_SIGNING_RUNNER|\bvars\./i.test(text));
+  const planner = plan.steps.find((step) => step.id === 'plan')?.run;
+  assert.equal(typeof planner, 'string');
+  const table = /const table = \{\n([\s\S]*?)\n\s*\};/.exec(planner)?.[1];
+  assert.ok(table, 'the target runner table must be literal');
+  const rows = table.trim().split('\n').map((line) => {
+    const row = /^\s*"([^"]+)": \{ runner: "([^"]+)", smoke: (true|false) \},$/.exec(line);
+    assert.ok(row, 'every target must declare a literal hosted runner');
+    assert.equal(row[3] === 'false', CONSUMER_CROSS_COMPILED.includes(row[1]), row[1]);
+    return row.slice(1, 3);
+  });
+  assert.deepEqual(rows, Object.entries(CONSUMER_TARGET_RUNNERS));
+  // The three runner expressions outside the closed table are the macOS
+  // signing runner and the target lookup for Linux signing/Windows repacking.
+  // Refuse other literal or computed runner expressions in the planner.
+  const runnerExpressions = [...planner.matchAll(/\brunner:\s*([^,}\n]+)/g)].map((match) => match[1].trim());
+  assert.deepEqual(runnerExpressions, [
+    ...Object.values(CONSUMER_TARGET_RUNNERS).map((runner) => JSON.stringify(runner)),
+    '"macos-15"',
+    'table[target].runner',
+    'table[target].runner',
+  ]);
+}
+
 test('the reusable consumer build has exactly its jobs, hosted runners and its named secret steps', () => {
   const text = readFileSync(path.join(workflowsDir, 'desktop-consumer-build.yml'), 'utf8');
   const doc = parseDocument(text, { uniqueKeys: true, merge: false });
@@ -771,6 +882,7 @@ test('the reusable consumer build has exactly its jobs, hosted runners and its n
     'tools',
     'release-preflight',
     'build',
+    'smoke-windows-arm',
     'sign',
     'sign-windows-binaries',
     'repack-windows',
@@ -780,13 +892,7 @@ test('the reusable consumer build has exactly its jobs, hosted runners and its n
   for (const id of ['plan', 'tools', 'release-preflight', 'publish']) {
     assert.equal(workflow.jobs[id]['runs-on'], 'ubuntu-latest', id);
   }
-  assert.equal(workflow.jobs.build['runs-on'], DESKTOP_MATRIX_RUNS_ON);
-  assert.equal(workflow.jobs.sign['runs-on'], DESKTOP_MATRIX_RUNS_ON);
-  assert.ok(!/self-hosted|DESKTOP_MACOS_SIGNING_RUNNER|\bvars\./i.test(text));
-  // Every runner the plan table can emit is a hosted one from the shared list.
-  const runners = [...text.matchAll(/runner: "([^"]+)"/g)].map((match) => match[1]);
-  assert.ok(runners.length >= 5);
-  for (const runner of runners) assert.ok(DESKTOP_HOSTED_RUNNERS.includes(runner), runner);
+  assertConsumerRunnerPlan(text, workflow);
   // workflow_call only, declared secrets are optional and valueless.
   assert.deepEqual(Object.keys(workflow.on), ['workflow_call']);
   for (const [name, secret] of Object.entries(workflow.on.workflow_call.secrets)) {
@@ -810,7 +916,7 @@ test('the reusable consumer build has exactly its jobs, hosted runners and its n
     'sign-windows:Sign the installer',
     'sign-windows:Sign the updater payload',
   ]);
-  for (const id of ['plan', 'tools', 'build', 'repack-windows']) assert.equal(workflow.jobs[id].environment, undefined, id);
+  for (const id of ['plan', 'tools', 'build', 'smoke-windows-arm', 'repack-windows']) assert.equal(workflow.jobs[id].environment, undefined, id);
   for (const id of ['release-preflight', 'sign', 'sign-windows-binaries', 'sign-windows', 'publish']) {
     assert.equal(workflow.jobs[id].environment, 'desktop-release', id);
   }
@@ -826,5 +932,27 @@ test('the reusable consumer build has exactly its jobs, hosted runners and its n
         assert.ok(!/\$\{\{\s*matrix\./.test(step.run), `inline matrix in ${step.name}`);
       }
     }
+  }
+});
+
+test('the consumer runner policy refuses arbitrary matrix expressions and unknown runners', () => {
+  const text = readFileSync(path.join(workflowsDir, 'desktop-consumer-build.yml'), 'utf8');
+  const mutations = [
+    ['runner: "ubuntu-24.04-arm"', 'runner: "ubuntu-custom-arm"'],
+    ['runner: "windows-latest"', 'runner: "windows-11-arm"'],
+    ['runner: "windows-latest"', 'runner: process.env.TARGETS'],
+    ['runner: "ubuntu-latest", smoke: false', 'runner: "windows-11-arm", smoke: false'],
+    ['runner: "ubuntu-latest", smoke: false', 'runner: "ubuntu-latest", smoke: true'],
+    ['runs-on: windows-11-arm', 'runs-on: ubuntu-latest'],
+    ['runner: table[target].runner', 'runner: process.env.TARGETS'],
+    ['matrix: ${{ fromJSON(needs.plan.outputs.windows_matrix) }}', 'matrix: ${{ fromJSON(inputs.targets) }}'],
+    ['windows_matrix: ${{ steps.plan.outputs.windows_matrix }}', 'windows_matrix: ${{ steps.other.outputs.matrix }}'],
+    ['    runs-on: ${{ matrix.runner }}', '    runs-on: ${{ inputs.targets }}'],
+    ['matrix: ${{ fromJSON(needs.plan.outputs.windows_matrix) }}\n    runs-on: ${{ matrix.runner }}', 'matrix: ${{ fromJSON(needs.plan.outputs.windows_matrix) }}\n    runs-on: windows-latest'],
+  ];
+  for (const [from, to] of mutations) {
+    assert.ok(text.includes(from), from);
+    const mutated = text.replace(from, to);
+    assert.throws(() => assertConsumerRunnerPlan(mutated, parseDocument(mutated).toJS()), undefined, to);
   }
 });

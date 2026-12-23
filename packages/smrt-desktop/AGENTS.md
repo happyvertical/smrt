@@ -94,6 +94,13 @@ repo forbids inter-smrt peers) used by the Node-only `./launcher` and `./profile
 entries. The profile selector must reuse read-only runtime custody inspection.
 Keep its marker format and the standalone launch smoke reader in sync.
 
+Windows builds use MinGW only: `x86_64-pc-windows-gnu`, and for ARM64
+`aarch64-pc-windows-gnullvm`, cross-compiled on Linux. Do not add an MSVC target
+back without the owner's decision. `wrapper/build.rs` embeds the manifest and
+refuses a build without `WebView2Loader.dll`. Files go through the sign relay in
+a different order on each build; never match them by position. See README
+"Windows and MinGW".
+
 The LAN listener lives in `src/lan` behind the Node-only `./lan` entry. Its
 pin comes from `@happyvertical/smrt-connection-ticket` (a regular dependency),
 so it is the pin tickets carry. It runs the app's handler for allowlisted path
@@ -104,6 +111,14 @@ replaced once it exists.
 
 From this directory, run `npm run build`, `npm run typecheck`, and
 `smrt test src`.
+
+The host channel (`src/host`, Node-only `./host` entry; `wrapper/src/host.rs`,
+`idle_sleep.rs`, `folder_picker.rs`) runs over the sidecar's stdin and stdout
+only. Never add a port, socket, file or Tauri command for it, never log a frame
+or its token, and never put the token in the environment. The client is the only
+thing that stops a sidecar whose wrapper was killed. `src/host/client.ts`
+imports only `node:` modules and types, because `wrapper/tests/host.rs` runs it
+from source. See README "Idle sleep, folder picker and wrapper exit".
 
 Normal built-app packaging: [agents/built-apps.md](agents/built-apps.md).
 

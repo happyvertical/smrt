@@ -1,5 +1,57 @@
 # @happyvertical/smrt-inference
 
+## 0.80.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.80.2
+  - @happyvertical/smrt-prompts@0.80.2
+  - @happyvertical/smrt-secrets@0.80.2
+  - @happyvertical/smrt-tenancy@0.80.2
+  - @happyvertical/smrt-users@0.80.2
+  - @happyvertical/smrt-config@0.80.2
+  - @happyvertical/smrt-ui@0.80.2
+
+## 0.80.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.80.1
+  - @happyvertical/smrt-prompts@0.80.1
+  - @happyvertical/smrt-secrets@0.80.1
+  - @happyvertical/smrt-tenancy@0.80.1
+  - @happyvertical/smrt-users@0.80.1
+  - @happyvertical/smrt-config@0.80.1
+  - @happyvertical/smrt-ui@0.80.1
+
+## 0.80.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.80.0
+  - @happyvertical/smrt-prompts@0.80.0
+  - @happyvertical/smrt-secrets@0.80.0
+  - @happyvertical/smrt-tenancy@0.80.0
+  - @happyvertical/smrt-users@0.80.0
+  - @happyvertical/smrt-config@0.80.0
+  - @happyvertical/smrt-ui@0.80.0
+
+## 0.79.9
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.79.9
+  - @happyvertical/smrt-prompts@0.79.9
+  - @happyvertical/smrt-secrets@0.79.9
+  - @happyvertical/smrt-tenancy@0.79.9
+  - @happyvertical/smrt-users@0.79.9
+  - @happyvertical/smrt-config@0.79.9
+  - @happyvertical/smrt-ui@0.79.9
+
 ## 0.79.8
 
 ### Patch Changes

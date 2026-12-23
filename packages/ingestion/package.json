@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-ingestion",
-  "version": "0.79.8",
+  "version": "0.80.2",
   "description": "Durable tenant-scoped intake and evidence foundations",
   "type": "module",
   "main": "./dist/index.js",
@@ -91,8 +91,8 @@
     "@happyvertical/smrt-vitest": "workspace:*",
     "@types/node": "24.13.6",
     "typescript": "6.0.3",
-    "vite": "8.1.6",
-    "vitest": "4.1.11",
+    "vite": "8.1.7",
+    "vitest": "4.1.12",
     "@happyvertical/smrt-content": "workspace:*",
     "@happyvertical/smrt-messages": "workspace:*",
     "@happyvertical/email": "catalog:",

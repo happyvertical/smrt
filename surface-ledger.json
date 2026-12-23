@@ -26,6 +26,16 @@
   },
   {
     "kind": "package",
+    "name": "@happyvertical/smrt-android-host",
+    "issue": 6450,
+    "nearest": [
+      "@happyvertical/smrt-android",
+      "@happyvertical/smrt-desktop"
+    ],
+    "reason": "smrt-android is a Compose library for native clients of a remote SMRT and has no server or WebView; smrt-desktop packages the app shell's server for macOS, Linux and Windows with a Tauri wrapper. This package reuses the smrt-desktop bundler and runs its output inside an Android app, which needs an embedded Node, a Kotlin host and its own process and storage rules."
+  },
+  {
+    "kind": "package",
     "name": "@happyvertical/smrt-app-cli",
     "grandfathered": true
   },
@@ -183,6 +193,17 @@
     "kind": "package",
     "name": "@happyvertical/smrt-gnode",
     "grandfathered": true
+  },
+  {
+    "kind": "package",
+    "name": "@happyvertical/smrt-harness",
+    "issue": 6382,
+    "nearest": [
+      "@happyvertical/smrt-agents",
+      "@happyvertical/smrt-chat",
+      "@happyvertical/smrt-inference"
+    ],
+    "reason": "Coordinates job-specific plugins and the principal-bound foreman. Agents owns run persistence, chat owns the model turn and already depends on agents, and inference owns CLI dispatch; none owns the cross-package lifecycle."
   },
   {
     "kind": "package",
@@ -1766,6 +1787,16 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-desktop#./host",
+    "issue": 6421,
+    "nearest": [
+      "@happyvertical/smrt-desktop#./local-llama",
+      "@happyvertical/smrt-desktop#./lan"
+    ],
+    "reason": "Let a sidecar hold an OS idle-sleep lease, offer a native folder pick and stop with its wrapper over the wrapper's private pipe. A sidecar entry calls it before anything else loads, so it must not pull in the managed runtime or the LAN listener."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-desktop#./package.json",
     "grandfathered": true
   },
@@ -2102,6 +2133,17 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-gnode#./manifest.json",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-harness#.",
+    "issue": 6382,
+    "nearest": [
+      "@happyvertical/smrt-agents#./server",
+      "@happyvertical/smrt-chat#./headless",
+      "@happyvertical/smrt-inference#./server"
+    ],
+    "reason": "Coordinates job-specific plugins and the principal-bound foreman. Agents owns run persistence, chat owns the model turn and already depends on agents, and inference owns CLI dispatch; none owns the cross-package lifecycle."
   },
   {
     "kind": "entry-point",
@@ -2772,6 +2814,16 @@
     "kind": "entry-point",
     "name": "@happyvertical/smrt-messages#./providers/slack",
     "grandfathered": true
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-messages#./providers/telnyx",
+    "issue": 6440,
+    "nearest": [
+      "@happyvertical/smrt-messages#./providers/slack",
+      "@happyvertical/smrt-messages#./providers/all"
+    ],
+    "reason": "Hosts opt in to the Telnyx SDK and authenticated SMS readback through one provider entry that registers in the existing messaging provider registry. The neighboring provider entries do not offer protected SMS and the general runtime root stays provider-neutral."
   },
   {
     "kind": "entry-point",
@@ -7130,6 +7182,16 @@
     "kind": "model",
     "name": "@happyvertical/smrt-messages:Whitelist",
     "grandfathered": true
+  },
+  {
+    "kind": "model",
+    "name": "@happyvertical/smrt-messages:VerifiedSmsEndpoint",
+    "issue": 6444,
+    "nearest": [
+      "@happyvertical/smrt-messages:MessagingEndpoint",
+      "@happyvertical/smrt-messages:NotificationOptOut"
+    ],
+    "reason": "Editable route settings and suppression do not represent recipient possession. This closed service-owned record consumes evidence against an exact destination revision."
   },
   {
     "kind": "model",

@@ -242,8 +242,8 @@ describe('runBuild', () => {
   it.each([
     ['aarch64-apple-darwin', 'app', 'Demo App.app'],
     ['x86_64-apple-darwin', 'app', 'Demo App.app'],
-    ['aarch64-pc-windows-msvc', 'nsis', 'Demo App-setup.exe'],
-    ['x86_64-pc-windows-msvc', 'nsis', 'Demo App-setup.exe'],
+    ['x86_64-pc-windows-gnu', 'nsis', 'Demo App-setup.exe'],
+    ['aarch64-pc-windows-gnullvm', 'nsis', 'Demo App-setup.exe'],
     ['aarch64-unknown-linux-gnu', 'deb', 'demo.deb'],
     ['x86_64-unknown-linux-gnu', 'deb', 'demo.deb'],
   ] as const)('uses only the consumer updater config for %s', async (target, bundleKind, installer) => {
@@ -287,6 +287,32 @@ describe('runBuild', () => {
     ).toContain(bundleKind);
     expect(result.installers).toEqual([installer]);
     expect(result.signed).toBe(false);
+  });
+
+  it.each([
+    'x86_64-unknown-linux-gnu',
+    'aarch64-unknown-linux-gnu',
+  ] as const)('enables the consumer Linux updater only by explicit opt-in for %s', async (target) => {
+    const updaterEndpoint =
+      'https://releases.consumer.example/desktop/latest.json';
+    const { pubkey: updaterPublicKey } = makeKey();
+    const fixture = createFixture({
+      target,
+      config: {
+        updaterEndpoint,
+        updaterPublicKey,
+        linuxUpdater: true,
+      },
+    });
+    const { overlay, result } = await configuredBuild(fixture, target);
+    expect(overlay.plugins).toMatchObject({
+      updater: {
+        pubkey: updaterPublicKey,
+        endpoints: [updaterEndpoint],
+      },
+    });
+    expect(overlay.bundle).toMatchObject({ createUpdaterArtifacts: false });
+    expect(result.installers).toEqual(['demo.deb']);
   });
 
   it('refuses an active endpoint with no usable key before attempting the build', async () => {
@@ -651,11 +677,41 @@ describe('cloud window build', () => {
   });
 });
 
-describe('the Windows sign relay (smrt#5954)', () => {
-  const WIN = 'x86_64-pc-windows-msvc' as TargetTriple;
+describe.each([
+  'x86_64-pc-windows-gnu',
+  'aarch64-pc-windows-gnullvm',
+] as const)('the Windows sign relay for %s (smrt#5954)', (WIN) => {
   const RELAY = '/work/relay';
+  const UNINSTALLER = { index: 0, kind: 'uninstaller' };
   const relayPlan = (mode: 'record' | 'apply', extra = {}) =>
     plan({ target: WIN, signRelay: mode, signRelayDir: RELAY, ...extra });
+
+  it('lists the WebView2 loader where Tauri does not ship it itself', async () => {
+    const fixture = createFixture({ target: WIN });
+    let resources: unknown;
+    await runBuild(plan({ target: WIN }), {
+      ...fixture.seams,
+      async run(request) {
+        if (request.command === 'tauri' && request.args[0] === 'build') {
+          resources = JSON.parse(
+            new TextDecoder().decode(
+              fixture.fs.files.get(`${request.cwd}/tauri.build.json`),
+            ),
+          ).bundle.resources;
+          expect(request.env).not.toHaveProperty(
+            'TAURI_SKIP_SIDECAR_SIGNATURE_CHECK',
+          );
+        }
+        return fixture.seams.run(request);
+      },
+    });
+    expect(resources).toEqual({
+      'resources/': './',
+      ...(WIN === 'aarch64-pc-windows-gnullvm'
+        ? { [`target/${WIN}/WebView2Loader.dll`]: 'WebView2Loader.dll' }
+        : {}),
+    });
+  });
 
   it('is a Windows-only option that never combines with the smoke', () => {
     expect(() => plan({ signRelay: 'record', signRelayDir: RELAY })).toThrow(
@@ -695,10 +751,13 @@ describe('the Windows sign relay (smrt#5954)', () => {
             ),
           );
           expect(request.args).not.toContain('--no-sign');
+          // This host is not Windows, so Tauri cannot see that node.exe is
+          // already signed.
+          expect(request.env.TAURI_SKIP_SIDECAR_SIGNATURE_CHECK).toBe('true');
           // what the relay would have left behind
           fixture.fs.put(
             `${RELAY}/record.json`,
-            JSON.stringify({ version: 1, entries: [{ index: 0 }] }),
+            JSON.stringify({ version: 1, entries: [UNINSTALLER] }),
           );
         }
         return fixture.seams.run(request);
@@ -736,7 +795,7 @@ describe('the Windows sign relay (smrt#5954)', () => {
           expect(calls).toHaveLength(2);
           fixture.fs.put(
             `${RELAY}/record.json`,
-            JSON.stringify({ version: 1, entries: [{ index: 0 }] }),
+            JSON.stringify({ version: 1, entries: [UNINSTALLER] }),
           );
         }
         return fixture.seams.run(request);
@@ -748,6 +807,26 @@ describe('the Windows sign relay (smrt#5954)', () => {
       ['record', RELAY, 'b.dll'],
       ['record', RELAY, 'index.node'],
     ]);
+  });
+
+  it('fails closed when the uninstaller was not recorded', async () => {
+    // makensis only warns when its signing command fails
+    const fixture = createFixture({ target: WIN });
+    const seams = {
+      ...fixture.seams,
+      async run(request: Parameters<typeof fixture.seams.run>[0]) {
+        if (request.command === 'tauri' && request.args[0] === 'build') {
+          fixture.fs.put(
+            `${RELAY}/record.json`,
+            JSON.stringify({ version: 1, entries: [{ index: 0 }] }),
+          );
+        }
+        return fixture.seams.run(request);
+      },
+    };
+    expect(await code(runBuild(relayPlan('record'), seams))).toBe(
+      'relay_failed',
+    );
   });
 
   it('fails closed when the relay recorded nothing', async () => {
@@ -774,7 +853,7 @@ describe('the Windows sign relay (smrt#5954)', () => {
       const fixture = createFixture({ target: WIN });
       fixture.fs.put(
         `${RELAY}/record.json`,
-        JSON.stringify({ version: 1, entries: [{}, {}] }),
+        JSON.stringify({ version: 1, entries: [{}, UNINSTALLER] }),
       );
       return runBuild(relayPlan('apply'), {
         ...fixture.seams,

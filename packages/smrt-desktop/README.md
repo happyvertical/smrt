@@ -133,8 +133,8 @@ change on Windows leaves its old directory behind in the roaming profile.
 ### Supervisor-supplied environment
 
 `HOST`, `PORT`, `ORIGIN`, `SMRT_DATA_DIR`,
-`SMRT_DESKTOP_OWNER_LINK_SECRET`, `SMRT_DESKTOP_KEYCHAIN`, and
-`SMRT_DESKTOP_APPLE_BRIDGE` are exported as
+`SMRT_DESKTOP_OWNER_LINK_SECRET`, `SMRT_DESKTOP_KEYCHAIN`,
+`SMRT_DESKTOP_APPLE_BRIDGE` and `SMRT_DESKTOP_HOST_CHANNEL` are exported as
 `RESERVED_ENV_KEYS`. The
 supervisor sets `HOST=127.0.0.1`, `PORT` to the selected port,
 `ORIGIN=http://127.0.0.1:<port>`, `SMRT_DATA_DIR` to the absolute resolved data
@@ -145,7 +145,9 @@ window's first URL as `?launch=`, never logged); the owner link route answers
 403 without it. The wrapper also sets `SMRT_DESKTOP_KEYCHAIN=1` (no secret), which
 makes the app runtime keep its vault key material and secrets master key in
 the OS keychain-wrapped store (see `@happyvertical/smrt-app-runtime`
-"Secrets master key"); `buildSidecarEnv` reserves the name but never sets it. A manifest `env` naming any of them, in any
+"Secrets master key"); `buildSidecarEnv` reserves the name but never sets it.
+`SMRT_DESKTOP_HOST_CHANNEL` (no secret, set only by the wrapper) says that stdin
+and stdout carry the [host channel](#idle-sleep-folder-picker-and-wrapper-exit). A manifest `env` naming any of them, in any
 letter case, is rejected at parse time with a value-free diagnostic.
 `buildSidecarEnv(manifest, { port, dataDirectory }, baseEnv)` composes the
 final environment: it drops reserved names from `baseEnv` (case-insensitively),
@@ -339,16 +341,16 @@ the same bounded, no-follow file descriptor as an offline build and extracts
 from the exact bytes it verified. Cache hits, local archives, and offline
 misses skip the transfer.
 
-The installed CLI uses the built-in transfer. SDK adoption can be qualified
-through CLI I/O injection using a verified local `@happyvertical/files/download`
-pack. To enable it for distributed builds, pin the SDK release that exports the
-entry point and generate exact byte counts for each supported release file at
-pin-update time. Count the whole artifact under the existing size ceiling
-while streaming its SHA-256, and record the size only after the digest matches
-the release pin. Keep the SHA-256 and signature provenance as the authority
-and pass the recorded size, digest, deadline, and redirect policy to
-`downloadVerifiedFile` from the CLI. Keep SDK imports on the build side so the
-desktop package root and bundler can load with Node built-ins alone.
+The installed CLI lazily uses `downloadVerifiedFile` from the aligned
+`@happyvertical/files/download` SDK entrypoint. The pin-update script measures
+the exact archive lengths under the existing size ceiling and records them
+only after matching the release digest (use `--dist-dir` for local copies).
+The CLI supplies the generated length, SHA-256, deadline and strict redirect
+policy. Existing signature provenance and the independently checked SHA-256
+remain authoritative. The desktop package root and bundler retain their
+built-ins-only dependency boundary. SDK 0.124.3 and 0.124.4 publish the same
+transfer implementation; the repository-wide 0.124.4 pin is tracked separately
+in [#6359](https://github.com/happyvertical/smrt/pull/6359).
 
 ### Output
 
@@ -474,10 +476,11 @@ build output.
 | --- | --- | --- | --- |
 | `aarch64-apple-darwin`, `x86_64-apple-darwin` | `node-vX-darwin-{arm64,x64}.tar.gz` | `--os darwin --cpu {arm64,x64}` | Mach-O (thin or fat with the target slice) |
 | `x86_64-unknown-linux-gnu`, `aarch64-unknown-linux-gnu` | `node-vX-linux-{x64,arm64}.tar.gz` | `--os linux --cpu … --libc glibc` | ELF64 LE, machine, glibc (musl is refused) |
-| `x86_64-pc-windows-msvc`, `aarch64-pc-windows-msvc` | `win-{x64,arm64}/node.exe` | `--os win32 --cpu …` | PE32+ (`aarch64` is best effort: it works only when every native dependency ships win32-arm64 prebuilds) |
+| `x86_64-pc-windows-gnu`, `aarch64-pc-windows-gnullvm` | `win-{x64,arm64}/node.exe` | `--os win32 --cpu {x64,arm64}` | PE32+, machine |
 
 Not supported: musl, `universal-apple-darwin` (Node ships no universal
-binary), 32-bit anything. Cross bundling works: the install is
+binary), 32-bit anything, and MSVC (see "Windows and MinGW").
+Cross bundling works: the install is
 `--frozen-lockfile --prod --ignore-scripts --ignore-pnpmfile` with
 `--os/--cpu/--libc`, `--config.node-linker=hoisted` and
 `--config.pm-on-fail=ignore`, and natives come from prebuilt optional
@@ -948,7 +951,55 @@ Prerequisites on the build host: the app's locked tree installed (it provides
 `tauri_version_mismatch`): `npm install --global --ignore-scripts
 @tauri-apps/cli@2.12.4`. Linux also needs the Tauri system libraries
 (`libwebkit2gtk-4.1-dev`, `libgtk-3-dev`, `libayatana-appindicator3-dev`,
-`librsvg2-dev`, `libssl-dev`, `libxdo-dev`, `patchelf`).
+`librsvg2-dev`, `libssl-dev`, `libxdo-dev`, `patchelf`). Windows needs MinGW,
+as described next.
+
+#### Windows and MinGW
+
+Windows builds use MinGW, not MSVC (smrt#6423). For x64, on a Windows build
+machine:
+
+- a MinGW-w64 GCC with `gcc` and `windres` on `PATH`;
+- a Rust toolchain that itself runs on MinGW: `rustup default
+  <version>-x86_64-pc-windows-gnu`. Adding only the target to an MSVC toolchain
+  fails, because its build scripts call `rc.exe`, whose output the MinGW linker
+  cannot read.
+
+This covers what we compile, the wrapper. The official `node.exe` and npm's
+prebuilt addons ship as their publishers built them.
+
+The wrapper loads `WebView2Loader.dll` at start (MSVC linked it statically).
+The build puts it next to the executable and the installer ships it; the build
+fails if it is missing. GCC's own runtime is linked statically.
+
+**Updating from an MSVC build.** The updater feed names the operating system and
+CPU (`windows-x86_64-nsis`), not the compiler, and the product identity is
+unchanged, so an installed x64 MSVC app should take the next MinGW release like
+any other update. No one has run that update on a real computer yet. The
+published file is now named `…_x86_64-pc-windows-gnu-setup.exe`; change any
+link to the old name.
+
+**Windows on ARM64** is `aarch64-pc-windows-gnullvm` (smrt#6429), the only such
+target in Rust that does not need MSVC. It is cross-compiled on Linux, which
+needs:
+
+- [LLVM MinGW](https://github.com/mstorsjo/llvm-mingw) (UCRT) on `PATH`; the
+  workflows pin release `20261215`;
+- `rustup target add aarch64-pc-windows-gnullvm`;
+- NSIS 3.09 or newer (Ubuntu 24.04 has it; Debian 12's 3.08 is too old);
+- `libayatana-appindicator3-dev`, which `tauri build` wants on any Linux host.
+
+`smrt desktop build --smoke` needs the target's own computer, so launch the
+result on Windows ARM64 separately. The wrapper's `.cargo/config.toml` links the
+C runtime helpers statically; a `RUSTFLAGS` variable replaces that setting, and
+the build then stops and says so. The feed key is `windows-aarch64-nsis`.
+
+An app with a native addon needs that addon built for Windows ARM64. When a
+package ships only another CPU's addon, `smrt desktop bundle` stops at `natives`
+(exit 5, `wrong_machine`) and names the file. When the ARM64 build is a separate
+optional package that does not exist, nothing wrong is on disk: the bundle
+succeeds and only counts the import as unresolved. `libsql` 0.5.29 is such a
+package; `@duckdb/node-bindings` has an ARM64 build.
 
 The app is a standalone pnpm project: its own `package.json` and
 `pnpm-lock.yaml`, not a member of a workspace (the bundler installs production
@@ -998,11 +1049,12 @@ configurations that supply only a key still parse as before.
 
 The consumer build clears updater settings from the wrapper template. It
 embeds the product key and either the one configured endpoint for macOS or
-Windows, or an empty endpoint list when the field is omitted or the target is
-Linux. Updater artifact generation stays off for unsigned builds. This
-configuration enables **Check for Updates…** in the native macOS tray for an
-installed app. A check compares the current version with the HTTPS feed and
-asks before downloading an update. Update requests and redirects use HTTPS.
+Windows. Linux uses an empty endpoint list by default; a consuming product
+can set `linuxUpdater: true` with its approved endpoint and key to enable
+updates for the installed Debian package. Updater artifact generation stays
+off for unsigned builds. This configuration enables **Check for Updates…**
+in the native tray for an installed app. A check compares the current version
+with the HTTPS feed and asks before downloading an update. Update requests and redirects use HTTPS.
 The feed is limited to 1 MiB and the download to 256 MiB, including responses
 without a declared length. The updater verifies the package against the
 product’s key and signed version, then checks that its bundle identifier,
@@ -1014,15 +1066,30 @@ Archive validation allows 1 GiB decoded, 50,000 entries or staged paths,
 128 path components per entry, and 64 KiB per extended tar record.
 It stages path markers on the installation volume and reads at most 1 MiB of
 bundle metadata and 64 MiB of the main executable.
+On Windows, the signature must also bind the original Tauri NSIS filename
+to the installed product name, advertised version and native target
+architecture. The bootstrap executable must have a PE header.
+On Linux, the wrapper checks the installed Debian package's version,
+architecture and ownership of the running executable. It checks the signed
+candidate filename and Debian control metadata for the same product and
+architecture and the advertised version. The verified bytes are held in a
+sealed memory file during installation. The product asks for consent, then
+uses PolicyKit (`pkexec`) to run the system package installer. The candidate
+must also be newer under Debian version ordering, and dpkg refuses downgrades
+and skips an already-installed version. There is no password collection or
+sudo fallback. Missing system tools, denied
+authorization or failed package installation stop the update. An interrupted
+package install requires repair through the system package manager.
 The companion keeps running until these checks succeed. The updater then
-stops it, replaces the app bundle, and relaunches from the same location.
+stops it and hands installation and relaunch to the platform installer. Use a separate updater key per product.
 
 Releases signed manually with the pinned Tauri CLI must use
 `signer sign --app-version` with the version announced by the feed. Leave the
 endpoint unset for apps without a feed. If a failed replacement cannot restore
 the previous macOS bundle, the tray disables update checks. Quit and manually
-reinstall the app from its normal distribution channel. Windows retains the
-build configuration for future client support.
+reinstall the app from its normal distribution channel. Linux remains an
+OS-managed .deb installation by default; the updater is opt-in and uses the
+same package installation path.
 
 `--smoke` additionally builds the wrapper in debug (`cargo build --locked`) and
 runs `scripts/launch-smoke.mjs` against the bundle from an empty data
@@ -1134,6 +1201,91 @@ Nothing listens on the network unless the entry calls `startLanServer`, so
 start it only once the owner has turned access on. `event.url` keeps the
 loopback `ORIGIN` the wrapper sets.
 
+### Idle sleep, folder picker and wrapper exit
+
+`@happyvertical/smrt-desktop/host` is the sidecar's access to native features
+of the wrapper that started it. It is Node-only and opt-in: the app calls it
+from its own sidecar entry.
+
+```js
+// start.js: the first thing it does, on the main thread
+import { connectDesktopHost } from '@happyvertical/smrt-desktop/host';
+
+const host = connectDesktopHost({ onHostExit: () => stop(0) });
+```
+
+Make the package a regular dependency of the app so that the bundle carries
+it. Call `connectDesktopHost()` before deleting environment variables; it
+removes its own marker, `SMRT_DESKTOP_HOST_CHANNEL`, so child processes do not
+inherit it. Later calls, from any module of the process, return the same host.
+Outside the wrapper `host.available` is `false` and both features reject with
+`host-unavailable`.
+
+**Wrapper exit.** When the wrapper process disappears without stopping the
+sidecar (Force Quit, out of memory, `kill -9`), `onHostExit` runs once. The
+default runs the registered `SIGTERM` listeners, so an app that already stops
+on SIGTERM needs no option. As the wrapper would, the client then ends what is
+left of the sidecar's process group: when the sidecar exits, or after ten
+seconds if it does not. Without this call the sidecar outlives a force-killed
+wrapper and keeps its data directory's lease. On Windows the signal is the
+same closed pipe and the forced step is `taskkill /T /F`; that path has no
+recorded run.
+
+**Idle sleep.** `host.acquireIdleSleep` is the `acquire` that
+`withIdleSleepInhibition` (`@happyvertical/smrt-desktop/local-llama`) takes:
+
+```js
+const release = await host.acquireIdleSleep(); // rejects if it cannot
+try { await job(); } finally { await release(); }
+```
+
+Overlapping jobs may each hold a lease. The wrapper ends the OS inhibitor with
+the last release, when the sidecar exits or crashes, and on quit; the OS ends
+it if the wrapper dies. A sidecar crash is noticed within about a second. A
+rejection is a `DesktopHostError` with `code` `unsupported` (this system has no
+inhibitor), `failed` (the system refused), `timeout`, `host-unavailable` or
+`host-gone`; show it, because the computer may then sleep during the job. The
+wrapper logs it too.
+
+| System | Mechanism | Limits |
+| --- | --- | --- |
+| macOS | `PreventUserIdleSystemSleep` power assertion | |
+| Windows | `PowerRequestSystemRequired` power request | On battery, Modern Standby computers end it five minutes after the sleep timeout |
+| Linux | The session's own power manager (`org.gnome.SessionManager`, otherwise `org.freedesktop.PowerManagement`) plus a systemd-logind `idle` inhibitor | A session with neither rejects with `unsupported`. Tools that suspend on their own timer without asking either, such as a `swayidle` command, are not covered. Some KDE Plasma versions also keep the screen on |
+
+Only automatic sleep is blocked. The display may turn off, and closing the
+lid, choosing Sleep or an empty battery still sleeps the computer.
+
+**Folder picker.** The dialog opens only from a click in the app's window, so
+the sidecar offers a pick and the page shows its link:
+
+```js
+// in an owner-only route or load function
+const offer = await host.offerFolderPick({ title: 'Choose a folder to watch' });
+offer.result.then((result) => {
+  // { status: 'picked', path } or { status: 'cancelled' }
+});
+// give the page offer.href: <a href={offer.href}>Choose folder…</a>
+```
+
+Each offer works for one click; make a new one after `picked` or `cancelled`.
+The page never receives the path from the wrapper: tell it what the owner
+chose from the sidecar, for example by polling an owner-only route.
+`offer.withdraw()` drops an unused offer, and only the newest 32 are kept
+(`expired`). The link must be a real `<a>`; a scripted `click()` does nothing.
+There is no picker in a [cloud window](#cloud-window-apple-silicon-macos-14-or-later)
+(`unsupported`). Agents name a folder path through the app's own API, which
+must check it as it checks a picked one.
+
+**Who can use it.** The channel is the sidecar's own stdin and stdout pipes:
+no port, socket, file or page IPC exists for a web page, an agent token or
+another user of the computer to reach. Requests carry a token drawn at every
+launch and sent only over that pipe, so text that reaches the log cannot forge
+one. The app decides which of its routes call these functions: keep them behind
+the owner session. Do not give a child process the sidecar's stdin
+(`stdio: 'inherit'`), and do not read stdin elsewhere. In a worker thread,
+`connectDesktopHost()` is unavailable; ask the main thread with a message.
+
 ### Reusable workflow
 
 `.github/workflows/desktop-consumer-build.yml` is a `workflow_call` workflow
@@ -1144,8 +1296,8 @@ resolves the desktop scripts from the caller's installed
 Without `release` (pull requests, the default) it checks out the caller,
 installs the caller's locked tree (`pnpm install --frozen-lockfile
 --ignore-scripts`), builds the app, runs `smrt desktop bundle` and `smrt desktop
-build --smoke` per target on a hosted runner (macOS arm64, macOS x64, Linux
-x64, Windows x64) and, outside pull requests, uploads the unsigned installer (one
+build --smoke` per target on a hosted runner (macOS and Linux, each x64 and
+ARM64, and Windows x64) and, outside pull requests, uploads the unsigned installer (one
 `installer.tar` per target, so macOS `.app` modes survive). `contents: read`,
 no secret, no environment.
 
@@ -1170,18 +1322,30 @@ publishes, in these jobs:
 | `sign` | `desktop-release` | three named steps (macOS and Linux) | re-verifies the bundle against the packaged Node pin table, signs and notarizes the macOS app and dmg, signs the updater archive, verifies it against the committed key; no cargo, no `smrt`, no app build |
 | `publish` | `desktop-release` | none (`contents: write`) | serialized by a `desktop-release-publish-<repo>` concurrency group (`cancel-in-progress: false`); needs every leg; verifies every updater signature against the committed key, writes the `desktop-latest` prerelease and `latest.json` in the CALLER's repository |
 
+Signed releases require a `smrt-desktop` pin that ships the rolling release
+version guard. The tools job checks the pin before the release builds or signs
+anything. Unsigned consumer builds do not use the packaged release tools.
+
 The eight macOS secrets are `APPLE_CERTIFICATE`, `APPLE_CERTIFICATE_PASSWORD`,
 `APPLE_SIGNING_IDENTITY`, `APPLE_ID`, `APPLE_PASSWORD`, `APPLE_TEAM_ID`,
 `TAURI_SIGNING_PRIVATE_KEY` and `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`. All are
 required for a release; there is no unsigned-release switch. Linux builds are
-copied through as `.deb` (no code signing, no updater entry). Choose
-`x86_64-pc-windows-msvc` with `release: false` to build and smoke-test an
-unsigned NSIS installer.
+signed as the exact final `.deb` bytes and listed under Debian-specific updater
+keys on either architecture. The default installed Linux app continues to use
+the system package manager without an updater endpoint.
+The macOS signing step grants the hardened-runtime `allow-jit` entitlement only
+to the verified Node sidecar, which needs it to execute V8-generated code.
+Choose `x86_64-pc-windows-gnu` with `release: false` to build and smoke-test an
+unsigned NSIS installer. It needs a `@happyvertical/smrt-desktop` that knows the
+target; earlier versions know only the MSVC targets, which this workflow
+refuses. `aarch64-pc-windows-gnullvm` is built on Linux, then installed and
+launched on a Windows ARM64 runner by a job of its own (`smoke-windows-arm`). The default targets remain macOS ARM64 and Linux x64.
 
 #### Windows releases (Authenticode through Azure Artifact Signing)
 
-Adding `x86_64-pc-windows-msvc` to a `release: true` call signs the Windows
-leg. It needs at least one macOS or Linux target alongside it, and a
+Adding `x86_64-pc-windows-gnu` or `aarch64-pc-windows-gnullvm` to a
+`release: true` call signs that Windows leg. The ARM64 one compiles and packages
+on Linux; only its signing uses Windows. It needs at least one macOS or Linux target alongside it, and a
 `@happyvertical/smrt-desktop` that ships `sign-relay.mjs` and
 `release-windows.mjs` (the `tools` job fails with "pin a version that signs
 Windows releases" otherwise; macOS and Linux releases never read them).
@@ -1208,7 +1372,7 @@ the caller's permissions even for skipped jobs, so every caller that picks up
 this workflow version adds it). The optional `windows_publisher` input pins a
 substring of the signer subject.
 
-NSIS packs the executables into the installer, so the Windows leg is four hops
+NSIS packs the executables into the installer, so each Windows leg is four hops
 around the signing identity: `build` runs `smrt desktop build --sign-relay
 record`, which routes every binary Tauri would sign (app executable, sidecars
 that are not already signed, resource DLLs, NSIS plugins, uninstaller; not the finished installer, which `sign-windows` signs) through a
@@ -1219,19 +1383,22 @@ put back; `sign-windows` signs the installer, extracts it and requires `Valid`
 and timestamped on every executable inside (the Node sidecar keeps its own
 publisher signature) and a single signer for everything else, then signs the
 updater payload over those exact bytes. `publish` takes the Windows entry
-(`windows-x86_64`, `windows-x86_64-nsis`) into `latest.json` like the macOS one
+(`windows-x86_64`, `windows-x86_64-nsis`; `windows-aarch64` for ARM64) into `latest.json` like the macOS one
 and still needs every target. The launch smoke runs on the unsigned pull
 request build; the release pass cannot combine it with the relay.
 
+Each hop exchanges target-qualified artifacts.
+
 The relay also carries what Tauri's `signCommand` never sees on its own: the
 `*.node` addons and DLLs shipped as resources (relayed before Tauri builds, in
-sorted order) and the NSIS uninstaller (handed over as a `*.tmp` PE by
-`!uninstfinalize`). Both are signed as `.dll`/`.exe` and put back by kind.
+sorted order) and the NSIS uninstaller (handed over by
+`!uninstfinalize` as a `*.tmp` PE, or without an extension on Linux). Both are signed as `.dll`/`.exe` and put back by kind.
 
 Known limits: the extraction check fails closed on any other executable that is
-neither relayed nor signed, and the relay relies on Tauri calling its
-`signCommand` in the same order in both passes (the apply pass fails if the
-counts or kinds differ). Neither has run against a real certificate profile.
+neither relayed nor signed. The apply pass finds each signed file by content, or
+by name for what the second build makes anew, and fails when that is ambiguous
+or a recorded file is left over. Neither has run against a real certificate
+profile.
 
 What the caller commits: `smrt-desktop.json` with the product identity,
 `icons` and `updaterPublicKey` (the public half of the Tauri updater key; the
@@ -1241,9 +1408,9 @@ which provides `smrt`), and a `bridge_path`: the file in the installed
 `@happyvertical/smrt-app-cli` (see "Bridge"), or a committed one.
 What the caller creates in its repository settings: the `desktop-release`
 environment (restricted to the default branch, required reviewers, the secrets
-above). The signing legs run on the hosted `macos-15` runner only; the
-reusable workflow reads no runner variable, so a self-hosted signing runner is
-not offered.
+above). macOS signing uses the hosted `macos-15` runner and Windows signing
+uses `windows-latest`. Linux staging uses the corresponding hosted Linux
+runner. The reusable workflow accepts no runner override.
 
 ```yaml
 # .github/workflows/desktop.yml in the consuming repository
@@ -1310,7 +1477,10 @@ preflight refuses until each exists (nothing is defaulted or generated):
 
 Proven from a repository outside this one (smrt#4965): the unsigned build and
 launch smoke on macOS arm64 and Linux x64, on a pull request with no secrets,
-and the release jobs skipped when `release` is off.
+and the release jobs skipped when `release` is off. Tricia’s unsigned
+consumer workflow also passed on Windows x64 with smrt 0.79.5, built with MSVC;
+this workflow has not run with MinGW. The ARM64 Linux release leg still needs
+hosted-runner qualification.
 
 Not proven by a real run: that environment secrets reach the called jobs as
 written, the environment check's `actions: read` token permission (it fails

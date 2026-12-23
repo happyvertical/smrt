@@ -43,6 +43,7 @@ import {
   readdirSync,
   readFileSync,
   readSync,
+  realpathSync,
   writeFileSync,
 } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
@@ -302,8 +303,8 @@ const NODE_DIST = Object.freeze({
   'x86_64-apple-darwin': { dir: 'darwin-x64', exe: false },
   'x86_64-unknown-linux-gnu': { dir: 'linux-x64', exe: false },
   'aarch64-unknown-linux-gnu': { dir: 'linux-arm64', exe: false },
-  'x86_64-pc-windows-msvc': { dir: 'win-x64', exe: true },
-  'aarch64-pc-windows-msvc': { dir: 'win-arm64', exe: true },
+  'x86_64-pc-windows-gnu': { dir: 'win-x64', exe: true },
+  'aarch64-pc-windows-gnullvm': { dir: 'win-arm64', exe: true },
 });
 
 /**
@@ -901,6 +902,15 @@ export function main(argv, env, io = {}) {
   return 0;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) {
+/** Compares real paths: pnpm calls this file through a symlink (smrt#6422). */
+function isEntryPoint() {
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false; // no script argument, or not a file
+  }
+}
+
+if (isEntryPoint()) {
   process.exitCode = main(process.argv.slice(2), process.env);
 }

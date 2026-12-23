@@ -20,6 +20,7 @@ import {
 } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
+import { redactSecretValuesByName } from '@happyvertical/smrt-config';
 import type {
   AppResultMetadata,
   DeclaredActionField,
@@ -639,12 +640,13 @@ function isSensitiveKey(key: string): boolean {
 }
 
 function redactMessage(message: string): string {
-  return message
-    .replace(/bearer\s+[a-z0-9._~+/=-]+/giu, 'Bearer [REDACTED]')
-    .replace(
-      /((?:token|secret|password|api[-_]?key|authorization)=)[^&\s,]+/giu,
-      '$1[REDACTED]',
-    );
+  // Limit: `password=a, b` still shows `b`.
+  return redactSecretValuesByName(
+    message.replace(/bearer\s+[a-z0-9._~+/=-]+/giu, 'Bearer [REDACTED]'),
+    '[REDACTED]',
+    /(?:authorization|token|secret|password|cookie|credential|api[-_]?key)/iu,
+    [/((?:token|secret|password|api[-_]?key|authorization)=)[^&\s,]+/giu],
+  );
 }
 
 class ResponseTooLargeError extends Error {

@@ -116,6 +116,8 @@ exec /usr/bin/codesign "\${args[@]}"
             RUNNER_TEMP: temp,
             UNSIGNED_DIR: join(temp, 'unsigned'),
             PRODUCT_NAME: 'Fixture App',
+            // biome-ignore lint/style/useNamingConvention: the workflow's variable.
+            NODE_SIDECAR: 'fixture-node',
             TARGET: 'aarch64-apple-darwin',
             APPLE_SIGNING_IDENTITY: 'fixture',
             DESKTOP_PKG: packageDir,
@@ -147,6 +149,14 @@ exec /usr/bin/codesign "\${args[@]}"
         expect(entitlements(join(contents, path)), path).not.toContain(
           microphone,
         );
+      // Only Node runs just-in-time code.
+      const jit = 'com.apple.security.cs.allow-jit';
+      expect(entitlements(join(contents, 'MacOS/fixture-node'))).toContain(jit);
+      for (const path of [
+        app,
+        ...NESTED.slice(1).map((p) => join(contents, p)),
+      ])
+        expect(entitlements(path), path).not.toContain(jit);
       // Inside out: everything the app carries, then the app.
       const order = readFileSync(log, 'utf8').trim().split('\n');
       expect(order.at(-1)).toBe(app);

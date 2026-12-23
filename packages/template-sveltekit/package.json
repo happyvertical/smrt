@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-template-sveltekit",
-  "version": "0.79.8",
+  "version": "0.80.2",
   "description": "Minimal SvelteKit project template with s-m-r-t framework integration",
   "type": "module",
   "main": "index.js",
@@ -179,8 +179,8 @@
     "svelte": "^5.57.1",
     "svelte-check": "^4.7.6",
     "typescript": "6.0.3",
-    "vite": "8.1.6",
-    "vitest": "4.1.11",
+    "vite": "8.1.7",
+    "vitest": "4.1.12",
     "@happyvertical/smrt-reports": "workspace:*",
     "@happyvertical/smrt-agents": "workspace:*",
     "@happyvertical/smrt-types": "workspace:*",

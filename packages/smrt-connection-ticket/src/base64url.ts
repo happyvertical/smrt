@@ -48,7 +48,7 @@ const encoder = new TextEncoder();
 // one fails the canonical comparison instead of being silently stripped.
 const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
 
-export function utf8(text: string): Uint8Array {
+export function utf8(text: string): Uint8Array<ArrayBuffer> {
   return encoder.encode(text);
 }
 

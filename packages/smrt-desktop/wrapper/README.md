@@ -36,6 +36,10 @@ signing secret in a URL query is deliberately not carried over.
    Owner link).
 4. Keeps the sidecar alive: unexpected exits restart with bounded backoff.
 5. Stops it on quit: SIGTERM, bounded wait, SIGKILL, wait for exit.
+6. Offers the sidecar idle-sleep leases and a native folder picker over its
+   stdin and stdout, and through that pipe lets it notice that the wrapper was
+   killed (`src/host.rs`; see "Idle sleep, folder picker and wrapper exit" in
+   the parent README).
 
 ### Phases
 
@@ -176,6 +180,9 @@ terminal commands).
 | `health.rs` | Loopback-only HTTP probe. `ureq` 3 with default features off: blocking, plain HTTP, no TLS stack, no async runtime. Redirects, environment proxies and compression are disabled; the target is a loopback `SocketAddr`, never a hostname. |
 | `shutdown.rs` | Graceful -> forced stop with confirmation. Windows has no portable SIGTERM for a console-less child: the graceful step is a best-effort `taskkill` close request, then `taskkill /T /F`. |
 | `process.rs` | `ManagedChild` / `Launcher` seam, exit latch, bounded output tail, signal helpers, and a `std::process` launcher used by the tests. |
+| `host.rs` | Private channel to the sidecar over its stdin and stdout: per-launch token, idle-sleep leases, folder offers. |
+| `idle_sleep.rs` | The OS idle-sleep inhibitor on macOS, Windows and Linux. |
+| `folder_picker.rs` | Native folder dialog for a real click in the local window. |
 | `log.rs` | Size-capped append-only file log; infallible API. |
 | `supervisor.rs` | State machine, restart budget, failure classification, panic-path kill switch. |
 | `signals.rs` | Unix termination signals as a quit request. |
@@ -472,9 +479,10 @@ succeeded; it assembles one `latest.json` and the asset set
 (`release-feed.mjs feed`: refuses a missing leg, a version or product-name
 mismatch, a symlink, a missing signature or a signature that does not verify),
 uploads the new assets to `desktop-latest` first and `latest.json` last, so the
-feed never names an asset that is not there yet. Linux ships a `.deb` only; the
-Tauri updater cannot update a `.deb`, so the feed has no Linux entry (AppImage
-is not built in v1). Assets are named `<product>_<version>_<target>.<ext>` so a
+feed never names an asset that is not there yet. Linux ships a signed
+`.deb` under a Debian-specific feed key (AppImage is not built in v1).
+Linux installation remains OS-managed by default; the consumer may opt in
+to an in-app check. Assets are named `<product>_<version>_<target>.<ext>` so a
 rebuild of the same version replaces the same names and a new version never
 overwrites the previous feed's targets.
 
@@ -617,16 +625,30 @@ run. Known gaps for the first real run:
   every version's assets until pruned.
 - The macOS and Linux sidecar binary is not proved to be the one in the pinned
   archive (see above).
-- Windows installers and Linux packages carry the updater signature (Windows)
-  but no platform code-signing certificate: the Windows NSIS installer has no
-  Authenticode signature. None was requested. AppImage is not built (the
+- Windows installers and Linux packages carry the updater signature. The
+  internal Windows NSIS installer has no Authenticode signature. None was requested. AppImage is not built (the
   launcher does not support it in v1).
-- **There is no updater client and no endpoint in the wrapper yet.** The wrapper
-  has no `tauri-plugin-updater` and `tauri.conf.json` declares no `endpoints`;
-  `latest.json` and the signatures are produced and verified, but nothing reads
-  them. The feed does not compare against the live feed either: nothing checks
-  that the new version is greater than the one `latest.json` currently
-  advertises.
+- Product wrappers configured with their own HTTPS endpoint and committed
+  updater public key expose a native check on macOS and Windows. Opted-in
+  Debian package installs expose the same native check; the default Linux
+  configuration keeps OS-managed .deb behavior. Publication checks that the
+  candidate version is strictly greater in SemVer precedence than the live feed. An existing
+  rolling release with an unavailable or malformed feed requires operator
+  recovery before publication. Disposable fixture checks exercise the verification
+  boundary. A clean-account installation and upgrade of two distinct,
+  product-signed versions with retained app data is still required on macOS
+  and Windows.
+- Signed in-app Linux updates require explicit consumer opt-in and native
+  qualification. The wrapper verifies the product key, signed filename and
+  exact Debian package/version/architecture metadata, and the running
+  executable's installed package ownership. The verified package is sealed
+  before installation. An explicitly consented update invokes only
+  `pkexec --disable-internal-agent /usr/bin/dpkg --refuse-downgrade --skip-same-version --install`;
+  it never collects credentials or falls back to sudo. Debian version ordering
+  must also consider the candidate newer. Missing tools or denied elevation refuse the update and the
+  wrapper requires package repair after an installation failure. A clean
+  Debian account upgrade of two signed product versions, with preserved
+  local data, remains required on x64 and arm64.
 - The `desktop-latest` tag is created on the first commit that publishes and
   stays there, so the release carries no build provenance (commit, run).
 
@@ -648,10 +670,25 @@ cargo test --locked
   lease-held recovery, crash restarts with the same origin and no overlapping
   sidecars, the restart cap, shutdown during backoff, and an unwritable log
   directory.
+- `tests/host.rs` drives the channel with the published client
+  (`tests/fixtures/host-sidecar.mjs`, Node 24 or later): a lease through
+  release, sidecar crash and quit, and a parent process killed with SIGKILL,
+  after which the sidecar runs its SIGTERM listeners and exits with its child.
+  It is unix only.
 - `tests/emergency.rs` covers the panic-path kill switch in its own process
   because that switch is process-global.
 - Node-dependent tests print `skipping: node is not on PATH` and pass when
   `node` is absent. No test starts containers or leaves loopback.
+- Windows x64 builds and tests need MinGW and a `x86_64-pc-windows-gnu` Rust
+  toolchain; Windows ARM64 is cross-compiled with LLVM MinGW. `build.rs` refuses
+  anything else (see "Windows and MinGW" in the
+  package README). `cargo test --locked --lib` exercises the native loader as
+  well as the tests: the build script links the Common Controls v6 manifest,
+  compiled by `windres`, into both the app and the test executables so the
+  loader can resolve `TaskDialogIndirect`. The locked `tauri-build` 2.7 embeds
+  its manifest only in the app. Restore the default Tauri build path when the
+  wrapper can adopt `tauri-build` 2.8 or later, which supplies the resource to
+  test executables and requires Rust 1.92 or later.
 - The unsigned macOS verification jobs run the installed updater fixture on
   arm64 and Intel. With Node and the pinned Tauri CLI on PATH, run
   `SMRT_NATIVE_UPDATER_PROOF=1 cargo test --locked --test native-updater`.
@@ -661,7 +698,7 @@ cargo test --locked
   companion healthy. A compatible package replaces the app and relaunches with
   its state intact.
 - `.github/workflows/desktop-wrapper.yml` runs the same three commands on Ubuntu
-  for changes under `packages/smrt-desktop/wrapper/` only. It is path filtered
+  for changes under `packages/smrt-desktop/wrapper/` and `src/host/`. It is path filtered
   and is not a required check. The build and release workflow is described
   under Release pipeline.
 - `.github/workflows/desktop-launch.yml` (path filtered, not required, not part
@@ -683,6 +720,11 @@ cargo test --locked
   `windows-latest` run is recorded yet; the Windows and Linux legs stay
   `continue-on-error` until one is. The unsigned wrapper is
   the cargo build, not an installer: signed installers are the release path.
+  The Tricia Windows leg also builds an unsigned NSIS installer, installs it
+  silently and launches the installed wrapper with MinGW off `PATH`.
+  `Build the Windows ARM64 installer (Linux)` cross-compiles the same installer
+  for `aarch64-pc-windows-gnullvm` and checks its CPU and DLL imports;
+  `Install and launch tricia app (windows arm64)` runs it on Windows ARM64.
 - The published tarball carries only what `smrt desktop build` needs: the crate
   sources, `Cargo.lock`, `scripts/launch-smoke.mjs`, `scripts/smoke-support.mjs`
   and `scripts/release-preflight.mjs` (`package.json` `files`; no `target/`, no
@@ -719,11 +761,14 @@ Tauri's app_log_dir (`~/Library/Logs/<bundle-id>/supervisor.log` on macOS).
 
 ## Known risks
 
-- If the wrapper is killed with SIGKILL (or crashes without unwinding) the
-  sidecar is orphaned and keeps the lease. The next launch then sees
+- If the wrapper is killed with SIGKILL (or crashes without unwinding), only the
+  sidecar can stop itself. One that calls `connectDesktopHost()` does; one that
+  does not is orphaned and keeps the lease. The next launch then sees
   `LeaseHeld`, backs off, and ends in `Failed` rather than running two writers;
-  quit the orphan to recover. A Linux `PR_SET_PDEATHSIG` or sidecar-side
-  parent watch would close this and needs sidecar cooperation.
+  quit the orphan to recover.
+- A crashed sidecar whose own child still holds its output pipes is not
+  restarted until that child exits, because the shell plugin reports the exit
+  only after both pipes close. Its idle-sleep lease ends regardless.
 - The graceful stop timeout (10 s) must cover the runtime's own shutdown; the
   force-kill after it can interrupt a long SQLite checkpoint.
 - CI covers Linux only. The Windows code paths (`taskkill` stop, job-object

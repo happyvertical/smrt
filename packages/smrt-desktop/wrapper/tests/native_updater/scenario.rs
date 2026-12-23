@@ -204,7 +204,7 @@ fn companion(root: &Path) -> (Supervisor, u16) {
         data_dir: data,
         inherited_env: std::env::vars().collect(),
         launcher: Arc::new(StdLauncher::with_program(node)),
-        logger: Arc::new(Logger::new(root.to_owned(), "supervisor.log")),
+        logger: Arc::new(Logger::new(root, "supervisor.log")),
         config: SupervisorConfig::default(),
         listener: Arc::new(|_| {}),
     })

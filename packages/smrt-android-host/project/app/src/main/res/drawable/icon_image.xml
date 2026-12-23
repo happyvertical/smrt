@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Placeholder so the host compiles alone; `smrt-android build` replaces it. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="oval">
+    <solid android:color="#1a1a1a" />
+    <size android:width="108dp" android:height="108dp" />
+</shape>

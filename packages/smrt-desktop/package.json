@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-desktop",
-  "version": "0.79.8",
+  "version": "0.80.2",
   "description": "Versioned sidecar manifest, the runtime bundler and the assistant-plugin launcher for SMRT desktop apps",
   "author": "HappyVertical",
   "license": "MIT",
@@ -16,6 +16,7 @@
     "wrapper/Cargo.toml",
     "wrapper/Cargo.lock",
     "wrapper/build.rs",
+    "wrapper/.cargo/config.toml",
     "wrapper/tauri.conf.json",
     "wrapper/capabilities",
     "wrapper/frontend",
@@ -60,6 +61,10 @@
       "types": "./dist/lan.d.ts",
       "import": "./dist/lan.js"
     },
+    "./host": {
+      "types": "./dist/host.d.ts",
+      "import": "./dist/host.js"
+    },
     "./package.json": "./package.json",
     "./i18n/catalogs": {
       "types": "./dist/i18n/catalogs.d.ts",
@@ -103,8 +108,8 @@
     "@happyvertical/smrt-core": "workspace:*",
     "@types/node": "24.13.6",
     "typescript": "6.0.3",
-    "vite": "8.1.6",
-    "vitest": "4.1.11"
+    "vite": "8.1.7",
+    "vitest": "4.1.12"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org",

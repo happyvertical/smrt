@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-budgets",
-  "version": "0.79.8",
+  "version": "0.80.2",
   "description": "Planned-money budgets for the SMRT framework: approval-bound revisions, a deny-by-default spend check, and committed/spent/remaining positions",
   "type": "module",
   "main": "./dist/index.js",
@@ -54,8 +54,8 @@
     "@happyvertical/smrt-vitest": "workspace:*",
     "@types/node": "24.13.6",
     "typescript": "6.0.3",
-    "vite": "8.1.6",
-    "vitest": "4.1.11"
+    "vite": "8.1.7",
+    "vitest": "4.1.12"
   },
   "smrtJsdoc": "strict",
   "smrtRawPrimitives": "strict",

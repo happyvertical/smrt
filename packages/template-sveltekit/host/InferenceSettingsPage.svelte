@@ -147,12 +147,12 @@ async function discover(): Promise<void> {
       if (!ok) throw new Error('The key was not saved.');
       service.done();
     } : undefined}
-    onTestConnection={(request) => probe('testConnection', request)}
+    onTestConnection={data.canEdit ? (request) => probe('testConnection', request) : undefined}
     onDiscoverModels={discover}
     onSaveTier={(change) => save('saveTier', change)}
     onSaveDefaultTier={(change) => save('saveDefaultTier', change)}
     onSaveAlias={(change) => save('saveAlias', change)}
-    onTestCandidate={(candidate) => probe('testCandidate', candidate)}
+    onTestCandidate={data.canEdit ? (candidate) => probe('testCandidate', candidate) : undefined}
     onSaveFusion={(change) => save('saveFusion', change)}
     onSaveTranscripts={data.canEdit
       ? (change) => save('saveTranscripts', change)

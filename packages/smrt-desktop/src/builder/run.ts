@@ -41,7 +41,12 @@ import {
   type BundleReportV1,
   parseBundleReport,
 } from '../bundler/report.js';
-import { isSupportedTarget, type TargetTriple } from '../bundler/targets.js';
+import {
+  hostTargetTriple,
+  isSupportedTarget,
+  parseTargetTriple,
+  type TargetTriple,
+} from '../bundler/targets.js';
 import { parseStrictJson } from '../internal/strict-json.js';
 import {
   APPLE_FOUNDATION_MODELS_BIN,
@@ -53,6 +58,7 @@ import {
   WRAPPER_DIRS,
   WRAPPER_FILES,
   WRAPPER_SCRIPTS,
+  webview2LoaderPath,
 } from './constants.js';
 import { BUILD_STAGES, BuildError, type BuildStage } from './errors.js';
 
@@ -139,19 +145,6 @@ export interface BuildPlan {
   };
 }
 
-/** Same mapping as the bundler's `hostTriple`, restricted to supported ones. */
-function hostTarget(
-  platform: NodeJS.Platform,
-  arch: string,
-): string | undefined {
-  const cpu = arch === 'arm64' ? 'aarch64' : arch === 'x64' ? 'x86_64' : '';
-  if (cpu === '') return undefined;
-  if (platform === 'darwin') return `${cpu}-apple-darwin`;
-  if (platform === 'linux') return `${cpu}-unknown-linux-gnu`;
-  if (platform === 'win32') return `${cpu}-pc-windows-msvc`;
-  return undefined;
-}
-
 export function createBuildPlan(
   input: BuildOptionsInput,
   host: { platform: NodeJS.Platform; arch: string; cwd: string },
@@ -165,7 +158,7 @@ export function createBuildPlan(
       throw new BuildError('invalid_option', { field });
     }
   }
-  const hostTriple = hostTarget(host.platform, host.arch);
+  const hostTriple = hostTargetTriple(host.platform, host.arch);
   const target = input.target ?? hostTriple;
   if (target === undefined || !isSupportedTarget(target)) {
     throw new BuildError('unsupported_target', { field: 'target' });
@@ -183,7 +176,7 @@ export function createBuildPlan(
     ) {
       throw new BuildError('invalid_option', { field: 'signRelay' });
     }
-    if (!target.endsWith('-pc-windows-msvc') || smoke) {
+    if (installerKindFor(target) !== INSTALLER_KINDS.win32 || smoke) {
       throw new BuildError('invalid_option', { field: 'signRelay' });
     }
     signRelay = {
@@ -204,10 +197,8 @@ export function createBuildPlan(
 }
 
 /** The OS family a triple builds on. */
-export function installerKindFor(target: string) {
-  if (target.endsWith('-apple-darwin')) return INSTALLER_KINDS.darwin;
-  if (target.endsWith('-pc-windows-msvc')) return INSTALLER_KINDS.win32;
-  return INSTALLER_KINDS.linux;
+export function installerKindFor(target: TargetTriple) {
+  return INSTALLER_KINDS[parseTargetTriple(target).nodePlatform];
 }
 
 // ---------------------------------------------------------------------------
@@ -429,9 +420,10 @@ export interface BuildResult {
 // ---------------------------------------------------------------------------
 
 /**
- * After a relay pass, the relay recorded something (record) or applied every
- * recorded binary exactly once (apply); anything else would ship a binary that
- * was never signed.
+ * After a relay pass, the relay recorded the binaries (record) or applied every
+ * recorded one exactly once (apply); anything else would ship a binary that was
+ * never signed. The uninstaller is checked by name because makensis carries on
+ * when its signing command fails.
  */
 async function verifyRelay(
   fs: BuildFs,
@@ -442,8 +434,13 @@ async function verifyRelay(
     const record = JSON.parse(
       decode(await fs.readFile(join(relay.dir, 'record.json'), MAX_SMALL)),
     ) as { entries?: unknown };
-    const total = Array.isArray(record.entries) ? record.entries.length : 0;
-    if (total === 0) throw new Error('empty');
+    const entries: { kind?: unknown }[] = Array.isArray(record.entries)
+      ? record.entries
+      : [];
+    const total = entries.length;
+    if (!entries.some((entry) => entry.kind === 'uninstaller')) {
+      throw new Error('no uninstaller');
+    }
     if (relay.mode === 'apply') {
       const state = JSON.parse(
         decode(await fs.readFile(join(relay.dir, 'applied.json'), MAX_SMALL)),
@@ -851,7 +848,9 @@ export async function runBuild(
     }
     const kind = installerKindFor(plan.target);
     const endpoint =
-      kind.bundles === 'deb' ? undefined : config.updaterEndpoint;
+      kind.bundles === 'deb' && !config.linuxUpdater
+        ? undefined
+        : config.updaterEndpoint;
     const wrapperConfig = {
       ...(config.theme === undefined
         ? {}
@@ -874,7 +873,12 @@ export async function runBuild(
           sidecarName,
           ...(appleFoundationModels ? [APPLE_FOUNDATION_MODELS_BIN] : []),
         ],
-        resources: { 'resources/': './' },
+        resources: {
+          'resources/': './',
+          ...(plan.target.endsWith('-windows-gnullvm')
+            ? { [webview2LoaderPath(plan.target)]: 'WebView2Loader.dll' }
+            : {}),
+        },
         createUpdaterArtifacts: false,
         // Tauri calls this for every Windows binary it would sign; the relay
         // only records or substitutes them (see wrapper/scripts/sign-relay.mjs).
@@ -963,7 +967,13 @@ export async function runBuild(
         '--locked',
       ],
       cwd: scratch,
-      env: childEnv,
+      // Tauri leaves a sidecar that is already signed (Node's) alone, but can
+      // check that only on Windows. Elsewhere tell it, so the relay does not
+      // replace the publisher's signature.
+      env:
+        plan.signRelay === undefined || seams.platform === 'win32'
+          ? childEnv
+          : { ...childEnv, TAURI_SKIP_SIDECAR_SIGNATURE_CHECK: 'true' },
     });
     if (buildCode !== 0)
       throw new BuildError('tauri_failed', { stage: current });

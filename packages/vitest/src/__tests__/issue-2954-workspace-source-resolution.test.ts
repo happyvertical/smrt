@@ -127,6 +127,9 @@ describe('issue #2954: workspace subpaths resolve to source', () => {
     expect(replacementFor('@happyvertical/smrt-web/ai')).toMatch(
       /packages\/smrt-web\/src\/ai\.ts$/,
     );
+    expect(replacementFor('@happyvertical/smrt-chat/headless')).toBe(
+      join(packagesDir, 'chat/src/headless.ts'),
+    );
     expect(replacementFor('@happyvertical/smrt-planner/core')).toMatch(
       /packages\/planner\/src\/lib\/core\/index\.ts$/,
     );

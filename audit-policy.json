@@ -17,37 +17,148 @@
   ],
   "accepted": [
     {
-      "ghsa": "GHSA-p7fg-763f-g4gf",
-      "package": "@anthropic-ai/sdk",
+      "ghsa": "GHSA-528h-pc64-c93x",
+      "package": "stream-json",
       "severity": "moderate",
       "presentVersions": [
-        "0.90.0"
+        "1.9.1"
       ],
-      "firstPatchedVersion": "0.91.1",
+      "firstPatchedVersion": "3.5.0",
       "reachability": "prod",
-      "introducedVia": "@happyvertical/ai@0.106.0 -> @anthropic-ai/sdk@0.90.0; installed AI is 0.123.0 and still pins SDK 0.90.0 (rechecked 2026-12-04).",
-      "exploitability": "The optional BetaLocalFilesystemMemoryTool persists files with unsafe default modes. Fresh searches of SMRT source and installed AI distribution found no import or construction of this helper or beta/tools/memory; the provider constructs ordinary Anthropic clients. Exposure requires a downstream consumer separately constructing the optional helper. Advisory: https://github.com/anthropics/anthropic-sdk-typescript/security/advisories/GHSA-p7fg-763f-g4gf",
-      "decision": "Retain non-suppressed acceptance for the unconstructed optional tool rather than force an unvalidated 0.x SDK minor beneath the owning published AI package. An override is technically possible, but its provider compatibility has not been validated; the patched SDK already exists, so recheck in 30 days (renewed 2026-11-23: no owner release adopts the patched SDK yet).",
-      "remediation": "Request an @happyvertical/ai release adopting SDK >=0.91.1, then raise the catalog pin. Latest owner metadata: https://registry.npmjs.org/@happyvertical%2fai/latest . Reassess reachability and owner update by 2026-12-23.",
+      "introducedVia": "@happyvertical/spider -> crawlee -> @crawlee/core@3.17.0 (stream-json ^1.8.0) (checked 2026-12-22).",
+      "exploitability": "@crawlee/core uses stream-json only through StreamArray in serialization.js, to read request-list state that crawlee persisted itself (storages/request_list.js). The affected pick/ignore/filter/replace filters are not used. Advisory: https://github.com/advisories/GHSA-528h-pc64-c93x",
+      "decision": "Accept without suppression. An override to 3.6.0 was tried: @crawlee/core requires 'stream-json/streamers/StreamArray', which no longer resolves.",
+      "remediation": "Request an @happyvertical/spider release on a crawlee that uses stream-json >=3.6.0 (crawlee 4 does), then raise the catalog pin.",
       "suppressed": false,
-      "recheckBy": "2026-12-23"
+      "recheckBy": "2027-01-21"
     },
     {
-      "ghsa": "GHSA-w5hq-g745-h8pq",
-      "package": "uuid",
+      "ghsa": "GHSA-hqr4-qq8f-hg3x",
+      "package": "stream-json",
       "severity": "moderate",
       "presentVersions": [
-        "8.3.2",
-        "9.0.1"
+        "1.9.1"
       ],
-      "firstPatchedVersion": "11.1.1",
+      "firstPatchedVersion": "3.6.0",
       "reachability": "prod",
-      "introducedVia": "Runtime parents bull@4.16.5 -> uuid@8.3.2; gaxios@6.7.1 and googleapis-common@7.2.0 -> uuid@9.0.1 (rechecked 2026-11-23: bull latest is still 4.16.5 requiring uuid ^8.3.0).",
-      "exploitability": "Only v3/v5/v6 with caller-provided undersized output buffers or large offsets are affected. All installed vulnerable parent calls are zero-argument v4(): bull queue/timer-manager, gaxios request IDs, and googleapis-common multipart boundaries. No affected function or caller buffer/offset is constructed on these edges. Advisory: https://github.com/uuidjs/uuid/security/advisories/GHSA-w5hq-g745-h8pq",
-      "decision": "Retain non-suppressed acceptance for verified v4-only usage instead of crossing several owning packages' declared major ranges without validating their contracts. Patched uuid 11.1.1 does support named v4 through CommonJS; an override is plausible, not inherently incompatible. Bull latest still requires ^8.3.0, so newer Google packages alone do not clear the graph. Recheck in 30 days (renewed 2026-11-23; no owner release clears the graph).",
-      "remediation": "Prefer owner dependency updates, then adopt them here; otherwise validate a targeted uuid >=11.1.1 override across all three parents. Modern gaxios 8/google-auth-library 11 remove their uuid edges but cross additional parent majors. Metadata: https://registry.npmjs.org/uuid/11.1.1 and https://registry.npmjs.org/bull/latest . Reassess by 2026-12-23.",
+      "introducedVia": "@happyvertical/spider -> crawlee -> @crawlee/core@3.17.0 (stream-json ^1.8.0) (checked 2026-12-22).",
+      "exploitability": "@crawlee/core uses stream-json only through StreamArray in serialization.js, to read request-list state that crawlee persisted itself (storages/request_list.js). The affected JSONC parser and verifier are not used. Advisory: https://github.com/advisories/GHSA-hqr4-qq8f-hg3x",
+      "decision": "Accept without suppression. An override to 3.6.0 was tried: @crawlee/core requires 'stream-json/streamers/StreamArray', which no longer resolves.",
+      "remediation": "Request an @happyvertical/spider release on a crawlee that uses stream-json >=3.6.0 (crawlee 4 does), then raise the catalog pin.",
       "suppressed": false,
-      "recheckBy": "2026-12-23"
+      "recheckBy": "2027-01-21"
+    },
+    {
+      "ghsa": "GHSA-mjw6-4jj6-33hc",
+      "package": "stream-json",
+      "severity": "moderate",
+      "presentVersions": [
+        "1.9.1"
+      ],
+      "firstPatchedVersion": "3.6.0",
+      "reachability": "prod",
+      "introducedVia": "@happyvertical/spider -> crawlee -> @crawlee/core@3.17.0 (stream-json ^1.8.0) (checked 2026-12-22).",
+      "exploitability": "@crawlee/core uses stream-json only through StreamArray in serialization.js, to read request-list state that crawlee persisted itself (storages/request_list.js). Its Assembler is affected, so exposure needs a consumer that persists attacker-shaped request data and reloads it; @happyvertical/spider sets up no persisted RequestList. Advisory: https://github.com/advisories/GHSA-mjw6-4jj6-33hc",
+      "decision": "Accept without suppression. An override to 3.6.0 was tried: @crawlee/core requires 'stream-json/streamers/StreamArray', which no longer resolves.",
+      "remediation": "Request an @happyvertical/spider release on a crawlee that uses stream-json >=3.6.0 (crawlee 4 does), then raise the catalog pin.",
+      "suppressed": false,
+      "recheckBy": "2027-01-21"
+    },
+    {
+      "ghsa": "GHSA-42h4-gpjh-8xhf",
+      "package": "domutils",
+      "severity": "high",
+      "presentVersions": [
+        "3.2.2"
+      ],
+      "firstPatchedVersion": "4.1.0",
+      "reachability": "prod",
+      "introducedVia": "@happyvertical/spider -> cheerio -> cheerio-select/css-select@5/domutils@3.2.2; also htmlparser2 8, 9 and 10 (checked 2026-12-22).",
+      "exploitability": "Reachable: cheerio .find() on many nodes of a fetched, hostile page can block the event loop (removeSubsets). Impact is availability only. This repository scrapes remote HTML through spider. Advisory: https://github.com/advisories/GHSA-42h4-gpjh-8xhf",
+      "decision": "Suppressed: the owner accepted this on 2026-12-22 for 30 days. @happyvertical/spider scrapes remote content, so the availability risk is real. domutils 4.1.0 removes exports css-select 5 uses (adapter.isTag); adding css-select 7 then breaks cheerio-select 2.1.0 (_compileToken). Both tried. Cheerio 1.2.0 is the latest and requires domutils ^3.2.2.",
+      "remediation": "Upgrade when cheerio and cheerio-select accept domutils >=4.1.0, or a patched 3.x is released. htmlparser2 12 already uses 4.1.0 here.",
+      "suppressed": true,
+      "recheckBy": "2027-01-21"
+    },
+    {
+      "ghsa": "GHSA-qx47-vpjg-465w",
+      "package": "domutils",
+      "severity": "moderate",
+      "presentVersions": [
+        "3.2.2"
+      ],
+      "firstPatchedVersion": "4.1.0",
+      "reachability": "prod",
+      "introducedVia": "@happyvertical/spider -> cheerio -> cheerio-select/css-select@5/domutils@3.2.2; also htmlparser2 8, 9 and 10 (checked 2026-12-22).",
+      "exploitability": "Reachable in principle: searching a deeply nested hostile page takes quadratic time. Impact is availability only. This repository scrapes remote HTML through spider. Advisory: https://github.com/advisories/GHSA-qx47-vpjg-465w",
+      "decision": "Accept without suppression. domutils 4.1.0 removes exports css-select 5 uses (adapter.isTag); adding css-select 7 then breaks cheerio-select 2.1.0 (_compileToken). Both tried. Cheerio 1.2.0 is the latest and requires domutils ^3.2.2.",
+      "remediation": "Upgrade when cheerio and cheerio-select accept domutils >=4.1.0, or a patched 3.x is released. htmlparser2 12 already uses 4.1.0 here.",
+      "suppressed": false,
+      "recheckBy": "2027-01-21"
+    },
+    {
+      "ghsa": "GHSA-f3vc-4w2g-4762",
+      "package": "domutils",
+      "severity": "moderate",
+      "presentVersions": [
+        "3.2.2"
+      ],
+      "firstPatchedVersion": "4.1.0",
+      "reachability": "prod",
+      "introducedVia": "@happyvertical/spider -> cheerio -> cheerio-select/css-select@5/domutils@3.2.2; also htmlparser2 8, 9 and 10 (checked 2026-12-22).",
+      "exploitability": "Reachable: text extraction from a deeply nested hostile page can overflow the stack. Impact is availability only. This repository scrapes remote HTML through spider. Advisory: https://github.com/advisories/GHSA-f3vc-4w2g-4762",
+      "decision": "Accept without suppression. domutils 4.1.0 removes exports css-select 5 uses (adapter.isTag); adding css-select 7 then breaks cheerio-select 2.1.0 (_compileToken). Both tried. Cheerio 1.2.0 is the latest and requires domutils ^3.2.2.",
+      "remediation": "Upgrade when cheerio and cheerio-select accept domutils >=4.1.0, or a patched 3.x is released. htmlparser2 12 already uses 4.1.0 here.",
+      "suppressed": false,
+      "recheckBy": "2027-01-21"
+    },
+    {
+      "ghsa": "GHSA-5pwf-qwq7-cwxj",
+      "package": "domutils",
+      "severity": "moderate",
+      "presentVersions": [
+        "3.2.2"
+      ],
+      "firstPatchedVersion": "4.1.0",
+      "reachability": "prod",
+      "introducedVia": "@happyvertical/spider -> cheerio -> cheerio-select/css-select@5/domutils@3.2.2; also htmlparser2 8, 9 and 10 (checked 2026-12-22).",
+      "exploitability": "Reachable in principle: findOne/existsOne on a deeply nested hostile page can overflow the stack. Impact is availability only. This repository scrapes remote HTML through spider. Advisory: https://github.com/advisories/GHSA-5pwf-qwq7-cwxj",
+      "decision": "Accept without suppression. domutils 4.1.0 removes exports css-select 5 uses (adapter.isTag); adding css-select 7 then breaks cheerio-select 2.1.0 (_compileToken). Both tried. Cheerio 1.2.0 is the latest and requires domutils ^3.2.2.",
+      "remediation": "Upgrade when cheerio and cheerio-select accept domutils >=4.1.0, or a patched 3.x is released. htmlparser2 12 already uses 4.1.0 here.",
+      "suppressed": false,
+      "recheckBy": "2027-01-21"
+    },
+    {
+      "ghsa": "GHSA-pvqx-4ghw-x6gp",
+      "package": "domutils",
+      "severity": "moderate",
+      "presentVersions": [
+        "3.2.2"
+      ],
+      "firstPatchedVersion": "4.1.0",
+      "reachability": "prod",
+      "introducedVia": "@happyvertical/spider -> cheerio -> cheerio-select/css-select@5/domutils@3.2.2; also htmlparser2 8, 9 and 10 (checked 2026-12-22).",
+      "exploitability": "Reachable: uniqueSort over nodes of a deeply nested hostile page takes quadratic time. Impact is availability only. This repository scrapes remote HTML through spider. Advisory: https://github.com/advisories/GHSA-pvqx-4ghw-x6gp",
+      "decision": "Accept without suppression. domutils 4.1.0 removes exports css-select 5 uses (adapter.isTag); adding css-select 7 then breaks cheerio-select 2.1.0 (_compileToken). Both tried. Cheerio 1.2.0 is the latest and requires domutils ^3.2.2.",
+      "remediation": "Upgrade when cheerio and cheerio-select accept domutils >=4.1.0, or a patched 3.x is released. htmlparser2 12 already uses 4.1.0 here.",
+      "suppressed": false,
+      "recheckBy": "2027-01-21"
+    },
+    {
+      "ghsa": "GHSA-67qx-9g9r-35qr",
+      "package": "domutils",
+      "severity": "high",
+      "presentVersions": [
+        "3.2.2"
+      ],
+      "firstPatchedVersion": "4.1.0",
+      "reachability": "prod",
+      "introducedVia": "@happyvertical/spider -> cheerio -> cheerio-select/css-select@5/domutils@3.2.2; also htmlparser2 8, 9 and 10 (checked 2026-12-22).",
+      "exploitability": "Affects getFeed(), which htmlparser2's parseFeed calls: nested items in a hostile feed multiply media objects. domutils 3.2.2 is reached through cheerio and htmlparser2 under spider; this repository scrapes remote content through spider, so treat it as reachable. Impact is availability only. Advisory: https://github.com/advisories/GHSA-67qx-9g9r-35qr",
+      "decision": "Suppressed: the owner accepted this on 2026-12-22 for 30 days. @happyvertical/spider scrapes remote content, so the availability risk is real. domutils 4.1.0 removes exports css-select 5 uses (adapter.isTag); adding css-select 7 then breaks cheerio-select 2.1.0 (_compileToken). Both tried. Cheerio 1.2.0 is the latest and requires domutils ^3.2.2.",
+      "remediation": "Upgrade when cheerio and cheerio-select accept domutils >=4.1.0, or a patched 3.x is released. htmlparser2 12 already uses 4.1.0 here.",
+      "suppressed": true,
+      "recheckBy": "2027-01-21"
     },
     {
       "ghsa": "GHSA-fc5q-39xc-vjpf",

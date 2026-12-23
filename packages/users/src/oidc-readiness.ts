@@ -11,6 +11,12 @@
  * they never include credentials, response bodies, or client secrets.
  */
 
+import {
+  isOidcIssuerTooLong,
+  normalizeIssuer,
+  OidcResponseTooLargeError,
+  readBoundedJson,
+} from './oidc-limits.js';
 import { getUsersOidcConfig } from './services/OidcLoginService.js';
 
 const WELL_KNOWN_PATH = '/.well-known/openid-configuration';
@@ -34,8 +40,6 @@ export interface OidcReadinessOptions {
 function refuse(name: string, reason: string): never {
   throw new Error(`OIDC readiness check failed for "${name}": ${reason}.`);
 }
-
-const normalizeIssuer = (issuer: string): string => issuer.replace(/\/+$/u, '');
 
 function httpUrl(value: unknown): URL | null {
   if (typeof value !== 'string') return null;
@@ -70,11 +74,14 @@ async function getJson(
     return refuse(name, `${what} returned HTTP ${response.status}`);
   }
   try {
-    const body = (await response.json()) as unknown;
+    const body = await readBoundedJson(response);
     if (body && typeof body === 'object' && !Array.isArray(body)) {
       return body as Record<string, unknown>;
     }
-  } catch {
+  } catch (error) {
+    if (error instanceof OidcResponseTooLargeError) {
+      return refuse(name, `${what} is too large`);
+    }
     // fall through to the refusal below
   }
   return refuse(name, `${what} is not a JSON object`);
@@ -89,6 +96,9 @@ async function checkProvider(
   if (!httpUrl(provider.issuer)) {
     return refuse(name, 'issuer must be an http(s) URL');
   }
+  if (isOidcIssuerTooLong(provider.issuer as string)) {
+    return refuse(name, 'issuer is too long');
+  }
   const issuer = normalizeIssuer(provider.issuer as string);
   const discoveryUrl = provider.discoveryUrl ?? `${issuer}${WELL_KNOWN_PATH}`;
   const metadata = await getJson(
@@ -102,6 +112,7 @@ async function checkProvider(
   // must equal the configured one character for character.
   if (
     typeof metadata.issuer !== 'string' ||
+    isOidcIssuerTooLong(metadata.issuer) ||
     normalizeIssuer(metadata.issuer) !== issuer
   ) {
     return refuse(

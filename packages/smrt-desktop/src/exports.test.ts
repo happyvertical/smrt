@@ -36,6 +36,7 @@ describe('the package subpaths', () => {
       './launcher',
       './profile',
       './lan',
+      './host',
       './package.json',
       './i18n/catalogs',
       './local-inference',
@@ -58,7 +59,7 @@ describe('the package subpaths', () => {
     });
     expect(manifest.peerDependencies).toBeUndefined();
     expect(read('src/index.ts')).not.toMatch(
-      /launcher|app-runtime|connection-ticket|\/lan\b/,
+      /launcher|app-runtime|connection-ticket|\/lan\b|\/host\b/,
     );
   });
 

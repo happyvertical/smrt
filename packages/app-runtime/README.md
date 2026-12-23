@@ -373,13 +373,15 @@ no path. The paths for one check travel together in the `SMRT_CUSTODY_PATHS`
 environment variable, newline separated, so there is nothing for the PowerShell
 parser to interpret; the script uses `-LiteralPath` only (no wildcard
 expansion), no `Invoke-Expression`, and a minimal environment (`PATH` is not
-passed). It prints one compact ASCII JSON document without paths. The call is
-bounded (10 s, 256 KiB, `shell: false`, hidden window). **Any failure is a
+passed). It turns off PowerShell's module search and loads its four system
+modules from PowerShell's own directory by absolute path. It prints one compact ASCII JSON document without paths. The call is
+bounded (60 s, 256 KiB, `shell: false`, hidden window). **Any failure is a
 refusal**: PowerShell missing, blocked by AppLocker/WDAC/Constrained Language
 Mode, a timeout, a non-zero exit, oversized or non-ASCII output, non-JSON, a
 different number of answers than paths, or a missing user SID. There is no
-"unverified" or best-effort mode. The cost is one PowerShell start (roughly a
-second, not measured) per check, at most three per startup; the check is
+"unverified" or best-effort mode. The cost is one PowerShell start per check
+(0.6 s measured on a Windows ARM64 runner; 24 s before the module search was
+turned off, smrt#6434); the check is
 synchronous (it blocks the event loop) because the operator state root is.
 SDDL parsing and the access decision are pure TypeScript.
 

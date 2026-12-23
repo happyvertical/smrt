@@ -170,3 +170,122 @@ export function llamaModelPack(modelId: string): ModelPackManifest {
   if (!pack) throw new Error('Unknown managed llama model.');
   return pack;
 }
+
+/** Linux Vulkan ELF dependencies from the verified b13016 vendor archive. */
+export const LLAMA_LINUX_X64_VULKAN_RELEASE = deepFreeze({
+  revision: LLAMA_DARWIN_ARM64_RELEASE.revision,
+  executable: 'llama-server',
+  maxFileBytes: 64 * 1024 ** 2,
+  files: {
+    'llama-server':
+      '79719d321c2b79cf68b2c38f7ce4f2bb9513feb414bfdb046cd890e4ec3d9da1',
+    'libllama-server-impl.so':
+      'e3c04d9e3bf95439c970be01843a883e9f92af4b37b508b08a6db3d2c652c771',
+    'libllama-common.so.1':
+      'd348ba8549effde97b1b42576d99f2ea192f9efbb755529dad3b6cf2e41fe8a1',
+    'libllama.so.1':
+      'ddbedff565dec457581147c47c793d0d35197eb053850a6e0546a1518238e54b',
+    'libmtmd.so.1':
+      'f01b9aab8501902f027cebb6cc910c9f081910f831095f3d16c128d58f358034',
+    'libggml.so.1':
+      'cfe565e41d23150d9ca766e40f915d1d6e0d8c45bce154ca53a2028dd39c8583',
+    'libggml-base.so.1':
+      '3919c7e68dc9edc02ffdb8604ac348b1e7bbfe971809de1d0a76603a18c396f7',
+    'libggml-vulkan.so':
+      '5923a9f8e6f10871b4322d67b5942f575674f2d08e55ad04bc09d014880718b2',
+    'libggml-rpc.so':
+      '8fbbff37e000c565c0c238f2c390013fbbcd6f1c299532ae91e55e5b7780cdd5',
+    'libggml-cpu-alderlake.so':
+      'cb82f48dfd03a9fcf434ed798a20aeb98e1429a34e28762db9d45f114e1680d3',
+    'libggml-cpu-cannonlake.so':
+      '1b94070f092e4655ff905dd3417ec4623e9af4277a25021d697d50ab401c1400',
+    'libggml-cpu-cascadelake.so':
+      'ea10b5e2c757b4565ae070423488a627259c29ecb45f288293942f8d804097bf',
+    'libggml-cpu-cooperlake.so':
+      '33f058a496f34135b578a1664561e6ab980874f14b3882e29369ae2c67615904',
+    'libggml-cpu-haswell.so':
+      '19b3d7ebf31cfb525792c4f7716d41300fb5c30587aaecf321716867907f7051',
+    'libggml-cpu-icelake.so':
+      'b4e536ca2cf75e192a5dd6ff1114bd01422b458a35d06ea2a580ad03a356f7c1',
+    'libggml-cpu-ivybridge.so':
+      'f8c5c3aea3ec8ce3bf0526caa83c17f93f7245d496cd5753a0e86ef53e2f3645',
+    'libggml-cpu-piledriver.so':
+      '41aa766d0e90f91fa996a41ec57160090c4340b0ad9427a12252058773b3afe8',
+    'libggml-cpu-sandybridge.so':
+      'f56a87a7e364c1c212717170f692ebbe67bf496e4480397b06d4a664ed6fe24e',
+    'libggml-cpu-sapphirerapids.so':
+      'ffd6ab5657d05ebc7ea6bd45bf67b5b191f18745e18ef9bb179326cefe8598a8',
+    'libggml-cpu-skylakex.so':
+      '9630213a99658ab7b0d220075cbb374ef291bef0a475ead3dfb376940db9caee',
+    'libggml-cpu-sse42.so':
+      '69ab68c2d2bb4402e585315ed76eaf901bd8427c99f3dbad303a5171981911ef',
+    'libggml-cpu-x64.so':
+      '7a2ead467710ed227b6120df270aa5928e487dfd53545c38e15cf1e6a135f201',
+    'libggml-cpu-zen4.so':
+      '0cd1a73f92eb164763fcaf4269bc8c89d1200e3c22a0502a3fc7e72b9107f14a',
+  },
+});
+
+/** Linux CUDA 12.8 ELF dependencies from both verified b13016 vendor archives. */
+export const LLAMA_LINUX_X64_CUDA_RELEASE = deepFreeze({
+  revision: LLAMA_DARWIN_ARM64_RELEASE.revision,
+  executable: 'llama-server',
+  // libcublasLt.so.12 is by far the largest companion library. Stream staging
+  // rather than allocating its entire contents in the desktop sidecar.
+  maxFileBytes: 751_775_824,
+  verificationTimeoutMs: 60_000,
+  files: {
+    'llama-server':
+      '3703b91b66a1e5923371db3965767269c8827df6208ab9dc34bc1dc88e853c7d',
+    'libllama-server-impl.so':
+      '33623f1b19687964621cd95bbdd552049b743e09c617d251ed775dc5fb0ee717',
+    'libllama-common.so.1':
+      'cee65aea9cf4da0e718e4fae40e803dfb58e5eda0e720fdafcb27fe8490baf7e',
+    'libllama.so.1':
+      'eea323d16c8acec2d8fde957b41ffdca7ac89212ab39caa09de7a2ec68f823ce',
+    'libmtmd.so.1':
+      '55dff74be112bdeb1f045729307f2e898c5bd68ad426a5ad9d3ce66d1b8c6225',
+    'libggml.so.1':
+      '9793733fafb658222f073e551128f2f5b5862070f063fcb401f4c2e5421cf108',
+    'libggml-base.so.1':
+      '4c6836ca7b18c6ef1008a4ab689b3d8673f28e8f9e3b28ea7d07008dd25aa919',
+    'libggml-cuda.so':
+      '6e66224a03e3a3cd89904f40eaef244bc5d479b5c337dc200348e5f2eadc74e2',
+    'libggml-rpc.so':
+      'ce0a60ec36bb9e82e033554eedc66f3f477aa4e34890271a1690a1bb0a6d9f75',
+    'libcublasLt.so.12':
+      '974927b9af78cadc0412ea3ab296da791af02c2dd0de5a35b5f0fbb8dc5d0a4d',
+    'libcublas.so.12':
+      '18a5df540d156e9aff0363776fefab7884b614f122847b51c3eb1da772048e5c',
+    'libcudart.so.12':
+      'c3a75b33af334a3486d197dbd1584a2985183ba4688d237a2be5f2f679329920',
+    'libggml-cpu-alderlake.so':
+      'c8e842d7e10a75a9a51916b078223ba9f80f2a2fec193f2edee6a06e83b971f9',
+    'libggml-cpu-cannonlake.so':
+      '1f0957276072c9ae0d437a26ba4eaed54a75133c5bfaf252f4e48122711819fb',
+    'libggml-cpu-cascadelake.so':
+      '3b3e99e8c36252e461465d928615a21730ba81a699619a99d9d8209fd1558d8f',
+    'libggml-cpu-cooperlake.so':
+      '4480b61e522f502470c14be51d0276d2eba290ce1626f8f72090a51697cbca0c',
+    'libggml-cpu-haswell.so':
+      '458fd2fac2b2006e1c5c74ea2960427b803d7fa62ece7fb376a46db6d9b763ad',
+    'libggml-cpu-icelake.so':
+      'bd1d33ac11a549eaf3c9499757df944d64949cf07eb5246a36dfc41b6fb8be10',
+    'libggml-cpu-ivybridge.so':
+      'c65cf101e3b4ce29179ab7bda975d304fddec6ef14bf6357f36055a915cd9121',
+    'libggml-cpu-piledriver.so':
+      '9f018beb556ff2fd758890285269efcf4a4fe6b1591f9abec2cc5e33bef02af1',
+    'libggml-cpu-sandybridge.so':
+      'c99f0cf5026e5985a8c6ead9af8ce7e580ca768403210b39d084800acb0364f1',
+    'libggml-cpu-sapphirerapids.so':
+      'e3b0a605119e2875786de0c2252d3342eedcb9a3000f6708f9d0300e9377a17d',
+    'libggml-cpu-skylakex.so':
+      '717c70fae38e3d7340d704559d9d19f27d4499f64ecd4f21efb55b2788e45b7b',
+    'libggml-cpu-sse42.so':
+      '8c240dae96aee4d8ff8b94f5debd8d381411b73bea548eec8c469d8320010582',
+    'libggml-cpu-x64.so':
+      '8d8fbfd91815e6a2c26ce535ae534e611fd8b4cf02bd888686ac7159d278f754',
+    'libggml-cpu-zen4.so':
+      '356fb900c233ddab132261f16d77ad6bb866aa581fef56fdb39f2ab89f1b0200',
+  },
+});

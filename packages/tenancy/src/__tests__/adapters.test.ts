@@ -254,3 +254,65 @@ describe('createSvelteKitHandle', () => {
     // No global state to reset here, but keep the hook for symmetry/safety.
   });
 });
+
+describe('excludePaths matching (shared by both adapters)', () => {
+  /** Whether each adapter skips tenant handling for `path`. */
+  async function excluded(pattern: string, path: string) {
+    let expressResolved = false;
+    const mw = createExpressMiddleware({
+      resolveTenantId: () => {
+        expressResolved = true;
+        return null;
+      },
+      excludePaths: [pattern],
+    });
+    const { res, next } = makeExpressDoubles();
+    await mw({ path } as any, res as any, next as any);
+
+    let svelteResolved = false;
+    const handle = createSvelteKitHandle({
+      resolveTenantId: () => {
+        svelteResolved = true;
+        return null;
+      },
+      excludePaths: [pattern],
+    });
+    await handle({
+      event: { url: { pathname: path }, locals: {} } as any,
+      resolve: (async () => new Response()) as any,
+    });
+
+    expect(svelteResolved).toBe(expressResolved);
+    return !expressResolved;
+  }
+
+  it.each([
+    ['/health', '/health', true],
+    ['/health', '/health/x', false],
+    ['/public/*', '/public/a/b', true],
+    ['/public/*', '/public/', true],
+    ['/public/*', '/public', false],
+    ['*/health', '/api/v1/health', true],
+    ['/a**b', '/ab', true],
+    ['/v?/health', '/v2/health', true],
+    ['/v?/health', '/v/health', false],
+    ['/Health', '/health', false],
+    ['/v1.0/health', '/v1.0/health', true],
+    ['/v1.0/health', '/v1x0/health', false],
+    ['/a+b', '/a+b', true],
+    ['/a+b', '/aab', false],
+    ['/(x)/[y]', '/(x)/[y]', true],
+    ['/(a|b)', '/a', false],
+    ['/(', '/(', true],
+  ])('%s against %s → excluded %s', async (pattern, path, expected) => {
+    expect(await excluded(pattern, path)).toBe(expected);
+  });
+
+  it('rejects a long non-matching path in bounded time', async () => {
+    const started = performance.now();
+    const result = await excluded('/*a*a*b', `/${'a'.repeat(8_000)}`);
+
+    expect(performance.now() - started).toBeLessThan(2_000);
+    expect(result).toBe(false);
+  }, 120_000);
+});

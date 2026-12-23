@@ -29,7 +29,7 @@ import {
   NodeDistError,
   type NodeDistErrorCode,
 } from './node-errors.js';
-import { NODE_PINS, type NodePinTable } from './node-pins.js';
+import { lookupPinBytes, NODE_PINS, type NodePinTable } from './node-pins.js';
 import {
   nodeDistBinaryMember,
   nodeDistFile,
@@ -147,6 +147,37 @@ async function codeOf(promise: Promise<unknown>): Promise<NodeDistErrorCode> {
 const goodArchive = nodeTarGz(VERSION, 'linux', 'x64', { binary: BINARY });
 
 describe('injected Node archive transfer', () => {
+  it('passes the exact release size and refuses a known oversized transfer before calling the transport', async () => {
+    const version = '26.12.1';
+    const distFile = nodeDistLayout(version, LINUX).distFile;
+    const pin = NODE_PINS[version]?.[distFile];
+    expect(pin).toBeDefined();
+    const expectedBytes = lookupPinBytes(version, distFile, pin as string);
+    expect(expectedBytes).toBeGreaterThan(0);
+    let calls = 0;
+    const nodeArchiveTransfer: NodeArchiveTransfer = async (request) => {
+      calls += 1;
+      expect(request.expectedBytes).toBe(expectedBytes);
+      throw new Error('test abort');
+    };
+    const options = {
+      version,
+      target: LINUX,
+      cacheDir: join(root, 'cache'),
+      destination: join(root, 'node'),
+      nodeArchiveTransfer,
+    };
+    expect(
+      await codeOf(
+        acquireNodeBinary({ ...options, limits: { maxDownloadBytes: 1 } }),
+      ),
+    ).toBe('download_too_large');
+    expect(calls).toBe(0);
+    expect(await codeOf(acquireNodeBinary(options))).toBe('fetch_failed');
+    expect(calls).toBe(1);
+    expect(listAll(join(options.cacheDir, version))).toEqual([]);
+  });
+
   it('stages and verifies privately, then uses the verified offline cache', async () => {
     const { base, cacheDir, layout, licenseDestination, destination } =
       setup(goodArchive);

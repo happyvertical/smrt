@@ -748,6 +748,13 @@ export function applyCookbook(options: ApplyOptions): ApplyResult {
     if (mode === 'new') {
       mkdirSync(targetDir, { recursive: true });
       copyTemplate(template as AcquiredTemplate, targetDir);
+      // The checkout hook changes pnpm's lockfile checksum even when it is
+      // inactive. Published cookbook apps must produce an inert lock that the
+      // desktop bundler can install without running hooks. Keep the hook only
+      // when this new bundled host explicitly selects a source checkout.
+      if (spec === DEFAULT_TEMPLATE && !process.env.SMRT_ROOT) {
+        rmSync(join(targetDir, '.pnpmfile.cjs'), { force: true });
+      }
       const ignore = join(targetDir, 'gitignore.template');
       if (spec === DEFAULT_TEMPLATE && existsSync(ignore)) {
         writeFileSync(join(targetDir, '.gitignore'), readFileSync(ignore));

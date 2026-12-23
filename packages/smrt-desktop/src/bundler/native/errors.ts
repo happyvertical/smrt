@@ -8,7 +8,8 @@
  */
 
 const NATIVE_ERROR_MESSAGES = {
-  unsupported_target: 'Bundle target is not supported',
+  unsupported_target:
+    'Bundle target is not supported (Windows: x86_64-pc-windows-gnu or aarch64-pc-windows-gnullvm, not MSVC)',
   invalid_node_version: 'Node version must be MAJOR.MINOR.PATCH',
   invalid_product_name: 'Sidecar product name is not a valid portable name',
   truncated: 'Native file is truncated or has an out-of-bounds offset',

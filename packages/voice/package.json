@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-voice",
-  "version": "0.79.8",
+  "version": "0.80.2",
   "type": "module",
   "description": "Voice profile management for AI-powered voice synthesis and cloning in the SMRT ecosystem",
   "author": "HappyVertical",
@@ -60,8 +60,8 @@
     "@happyvertical/sql": "catalog:",
     "@types/node": "24.13.6",
     "typescript": "6.0.3",
-    "vite": "8.1.6",
-    "vitest": "4.1.11"
+    "vite": "8.1.7",
+    "vitest": "4.1.12"
   },
   "keywords": [
     "voice",

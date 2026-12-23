@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-scanner",
-  "version": "0.79.8",
+  "version": "0.80.2",
   "description": "High-performance TypeScript scanner using OXC for SMRT manifest generation",
   "author": "HappyVertical",
   "type": "module",
@@ -35,7 +35,6 @@
   },
   "dependencies": {
     "@happyvertical/smrt-types": "workspace:*",
-    "minimatch": "10.2.6",
     "oxc-parser": "^0.150.0",
     "oxc-resolver": "^11.24.2",
     "tinyglobby": "0.2.17"
@@ -43,8 +42,8 @@
   "devDependencies": {
     "@types/node": "24.13.6",
     "tsx": "^4.23.13",
-    "vite": "8.1.6",
-    "vitest": "4.1.11"
+    "vite": "8.1.7",
+    "vitest": "4.1.12"
   },
   "scripts": {
     "build": "vite build",

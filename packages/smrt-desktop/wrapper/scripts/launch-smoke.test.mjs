@@ -589,9 +589,9 @@ test('processes of the bundle are found from ps and from the Windows listing', (
 
 test('the stage plan names the product scoped sidecar for the triple', () => {
   assert.deepEqual(
-    stagePlan({ productId: 'generic-smrt-app', triple: 'x86_64-pc-windows-msvc', windows: true }),
+    stagePlan({ productId: 'generic-smrt-app', triple: 'x86_64-pc-windows-gnu', windows: true }),
     {
-      sidecarFrom: 'binaries/generic-smrt-app-node-x86_64-pc-windows-msvc.exe',
+      sidecarFrom: 'binaries/generic-smrt-app-node-x86_64-pc-windows-gnu.exe',
       sidecarTo: 'generic-smrt-app-node.exe',
       resourcesFrom: 'resources',
     },

@@ -44,7 +44,17 @@ type VoiceBrowser = Pick<Window, 'speechSynthesis'> & {
   SpeechSynthesisUtterance?: typeof SpeechSynthesisUtterance;
   SpeechRecognition?: unknown;
   webkitSpeechRecognition?: unknown;
+  navigator?: { userAgent: string };
 };
+
+/**
+ * Android's WebView offers the on-device recognition API without anything
+ * behind it, and ends the page's process when the API is asked what is
+ * available. Its user agent carries `; wv)`.
+ */
+function isAndroidWebView(browser: VoiceBrowser): boolean {
+  return /; wv\)/.test(browser.navigator?.userAgent ?? '');
+}
 
 function localRecognition(input: unknown): input is RecognitionConstructor {
   // A browser may ship the recognition constructor without local capability.
@@ -71,10 +81,11 @@ export function createAssistantVoice(
     preference: `smrt-app-shell:speak-replies:${ownerId}`,
     onchange: () => publish(),
   });
-  const Recognition = [
-    browser.SpeechRecognition,
-    browser.webkitSpeechRecognition,
-  ].find(localRecognition);
+  const Recognition = isAndroidWebView(browser)
+    ? undefined
+    : [browser.SpeechRecognition, browser.webkitSpeechRecognition].find(
+        localRecognition,
+      );
   let dictation: ControlState = 'unavailable';
   let dictationReason = initialVoiceState.dictationReason;
   let recognition: LocalRecognition | undefined;

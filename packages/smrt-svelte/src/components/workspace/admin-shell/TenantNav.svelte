@@ -1,5 +1,6 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import { tryGetThemeContext } from '@happyvertical/smrt-ui/themes';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { type Component, onMount } from 'svelte';
 import { fly } from 'svelte/transition';
@@ -69,6 +70,13 @@ let {
   navPresentation = 'contextual-tree',
 }: Props = $props();
 const { t } = useI18n();
+const theme = tryGetThemeContext();
+const classicComfortable = $derived(
+  !collapsed &&
+    theme?.state.comfortableControls === 'classic' &&
+    density !== 'touch' &&
+    (theme.state.config.density ?? 'comfortable') === 'comfortable',
+);
 const navUid = $props.id();
 let ready = $state(false);
 onMount(() => {
@@ -458,7 +466,7 @@ function layerPanelId(id: string): string {
         data-smrt-part="link"
       >
         {#if item.icon}
-          <span class="smrt-tenant-nav__icon" aria-hidden="true" data-smrt-part="icon">
+          <span class="smrt-tenant-nav__icon smrt-tenant-nav__item-glyph" aria-hidden="true" data-smrt-part="icon">
             {@render glyph(item.icon, collapsed ? 22 : 20)}
           </span>
         {:else if collapsed}
@@ -517,6 +525,7 @@ function layerPanelId(id: string): string {
   data-density={density}
   data-nav-presentation={navPresentation}
   class:smrt-tenant-nav--collapsed={collapsed}
+  class:smrt-tenant-nav--classic-comfortable={classicComfortable}
   class:smrt-tenant-nav--palette={navPresentation === 'palette'}
   aria-label={ariaLabel || t(M['ui.tenant_nav.tenant_navigation'])} data-smrt-component="TenantNav"
 >
@@ -1010,6 +1019,14 @@ function layerPanelId(id: string): string {
     block-size: 1.5rem;
     min-inline-size: 1.5rem;
   }
+  @media (pointer: fine) {
+    /* Keep the existing icon column; restore the glyph inside it. */
+    .smrt-tenant-nav--classic-comfortable .smrt-tenant-nav__item-glyph > :global(*),
+    .smrt-tenant-nav--classic-comfortable .smrt-tenant-nav__item-glyph :global(svg) {
+      inline-size: 1.125rem;
+      block-size: 1.125rem;
+    }
+  }
   .smrt-tenant-nav strong,
   .smrt-tenant-nav span {
     overflow: hidden;
@@ -1220,6 +1237,12 @@ function layerPanelId(id: string): string {
   .smrt-tenant-nav a[aria-current='page'] > .smrt-tenant-nav__icon,
   .smrt-tenant-nav a.smrt-tenant-nav__link--visible-active > .smrt-tenant-nav__icon {
     color: var(--smrt-color-primary);
+  }
+  @media (pointer: fine) {
+    .smrt-tenant-nav--classic-comfortable a[aria-current='page'] > .smrt-tenant-nav__icon,
+    .smrt-tenant-nav--classic-comfortable a.smrt-tenant-nav__link--visible-active > .smrt-tenant-nav__icon {
+      color: var(--smrt-tenant-nav-kind-accent, inherit);
+    }
   }
   .smrt-tenant-nav a[aria-current='page'] small,
   .smrt-tenant-nav a.smrt-tenant-nav__link--visible-active small {

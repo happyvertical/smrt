@@ -66,7 +66,11 @@ export function parseReviewCliArgs(argv: readonly string[]): ReviewCliArgs {
 }
 
 function escapeCell(text: string): string {
-  return text.replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+  // Backslashes first, or one before a pipe would cancel the pipe's escape.
+  return text
+    .replace(/\\/g, '\\\\')
+    .replace(/\|/g, '\\|')
+    .replace(/\r?\n/g, ' ');
 }
 
 /** Markdown suitable for `$GITHUB_STEP_SUMMARY`. */

@@ -8,10 +8,16 @@ import {
   type ManagedLlamaSelection,
 } from './runtime.js';
 
+export {
+  type AcquireIdleSleepInhibition,
+  withIdleSleepInhibition,
+} from './idle-sleep.js';
 export type { OnDemandLlamaProvider } from './on-demand.js';
 export {
   DEFAULT_LLAMA_MODEL_PACK,
   LLAMA_DARWIN_ARM64_RELEASE,
+  LLAMA_LINUX_X64_CUDA_RELEASE,
+  LLAMA_LINUX_X64_VULKAN_RELEASE,
   LLAMA_MODEL_CATALOG,
   type LlamaModelId,
   QWEN4_MODEL_PACK,
@@ -22,6 +28,13 @@ export type {
   ManagedLlamaProvider,
   ManagedLlamaSelection,
 } from './runtime.js';
+export {
+  createLlamaRuntimeArchiveBank,
+  LLAMA_RUNTIME_ARCHIVE_CATALOG,
+  type LlamaAccelerator,
+  selectLlamaRuntimeArchive,
+} from './runtime-archives.js';
+export { prepareWindowsLlamaRuntime } from './windows-archive-cache.js';
 
 /** Create an opt-in provider in the trusted desktop sidecar. */
 export function createManagedLlamaProvider(
@@ -48,9 +61,9 @@ export async function checkManagedLlamaRuntime(
   | 'runtime-unavailable'
   | 'runtime-missing'
 > {
-  let config: ReturnType<typeof configuredLlamaRuntime>;
+  let release: ReturnType<typeof configuredLlamaRuntime>['release'];
   try {
-    config = configuredLlamaRuntime(selection);
+    const config = configuredLlamaRuntime(selection);
     // Static host check only: status and the bank's offer path must not flip
     // an installed model on a momentary memory reading. The available-memory
     // floor is applied when offering a download and when starting the model.
@@ -59,14 +72,16 @@ export async function checkManagedLlamaRuntime(
     // Too large for this machine's memory is a hardware fact.
     if (qualification === 'insufficient-memory') return 'insufficient-memory';
     if (typeof qualification === 'string') return 'runtime-unavailable';
+    release = config.release;
   } catch {
     return 'runtime-unavailable';
   }
+  if (!release) return 'runtime-unavailable';
   try {
     await verifyRuntimeFiles(
       binaryDirectory,
-      config.release,
-      AbortSignal.timeout(3000),
+      release,
+      AbortSignal.timeout(release.verificationTimeoutMs ?? 3000),
     );
     return 'ready';
   } catch {

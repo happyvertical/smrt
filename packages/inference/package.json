@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-inference",
-  "version": "0.79.8",
+  "version": "0.80.2",
   "description": "Inference alias chains with classified failures, recorded fallback and ladder degradation, consumer-defined fusions, per-user and per-tenant bindings, the InferenceSettingsPanel, hosted provisioning and spend gate, and the smrt doctor --ai binding check, for SMRT inference tiers",
   "type": "module",
   "main": "./dist/index.js",
@@ -103,8 +103,8 @@
     "svelte": "^5.57.1",
     "svelte-check": "^4.7.6",
     "typescript": "6.0.3",
-    "vite": "8.1.6",
-    "vitest": "4.1.11"
+    "vite": "8.1.7",
+    "vitest": "4.1.12"
   },
   "peerDependencies": {
     "svelte": "^5.57.1"

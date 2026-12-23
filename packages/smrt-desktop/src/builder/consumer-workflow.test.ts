@@ -164,12 +164,46 @@ describe('consumer app build selection', () => {
 });
 
 describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
+  it('rejects a legacy feed tool before handing off any signing tools', () => {
+    const tools = job('tools');
+    const guard = tools.steps.find(
+      (step) => step.name === 'Check the packaged release feed guard',
+    );
+    if (!guard) throw new Error('no release feed guard step');
+    const script =
+      /if ! node --input-type=module -e '\n([\s\S]*?)\n {10}'/.exec(
+        guard.body,
+      )?.[1];
+    if (!script) throw new Error('no inline feed guard capability check');
+    expect(tools.body.indexOf(guard.body)).toBeLessThan(
+      tools.body.indexOf('- name: Compute the release tools digest'),
+    );
+    expect(guard.body).toContain('pin a version that does.');
+    expect(guard.body).toMatch(/exit 1\s+fi/);
+
+    const scripts = join(packageDir, 'wrapper', 'scripts');
+    const dir = mkdtempSync(join(tmpdir(), 'release-feed-compat-'));
+    try {
+      const legacy = join(dir, 'release-feed.mjs');
+      writeFileSync(legacy, 'export function assembleFeed() {}\n');
+      const check = (feed: string) =>
+        spawnSync(process.execPath, ['--input-type=module', '-e', script], {
+          env: { ...process.env, RELEASE_FEED_TOOL: feed },
+        });
+      expect(check(legacy).status).toBe(1);
+      expect(check(join(scripts, 'release-feed.mjs')).status).toBe(0);
+    } finally {
+      rmSync(dir, { recursive: true });
+    }
+  });
+
   it('has the jobs plan, release-preflight, build, sign, the Windows legs and publish', () => {
     expect(jobs.map((j) => j.id)).toEqual([
       'plan',
       'tools',
       'release-preflight',
       'build',
+      'smoke-windows-arm',
       'sign',
       'sign-windows-binaries',
       'repack-windows',
@@ -471,7 +505,9 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
       for (const call of code.matchAll(/\bnpm\s+ci\b[^\n]*/g)) {
         expect(['sign', 'sign-windows']).toContain(j.id);
         expect(call[0]).toContain('--ignore-scripts');
-        expect(call[0]).toContain('--prefix "$SIGNING_TOOLS"');
+        expect(code).toContain(
+          '(cd "$SIGNING_TOOLS" && npm ci --ignore-scripts',
+        );
       }
     }
     // the caller's install happens only in the environment-free tools job
@@ -564,7 +600,7 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
 
   it('plans native Windows x64 smoke alongside macOS and Linux for unsigned builds', () => {
     const targets =
-      'aarch64-apple-darwin,x86_64-unknown-linux-gnu,x86_64-pc-windows-msvc';
+      'aarch64-apple-darwin,x86_64-unknown-linux-gnu,x86_64-pc-windows-gnu';
     const result = plan({ TARGETS: targets });
     expect(result.status, result.stderr).toBe(0);
     expect(result.outputs.get('targets')).toBe(targets);
@@ -577,19 +613,86 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
           smoke: true,
         },
         {
-          target: 'x86_64-pc-windows-msvc',
+          target: 'x86_64-pc-windows-gnu',
           runner: 'windows-latest',
           smoke: true,
         },
       ],
     });
     expect(result.outputs.get('sign_matrix')).toBe('{"include":[]}');
-    expect(plan({ TARGETS: 'aarch64-pc-windows-msvc' }).status).toBe(1);
+    const arm = plan({
+      TARGETS: 'aarch64-unknown-linux-gnu',
+    });
+    expect(arm.status, arm.stderr).toBe(0);
+    expect(JSON.parse(arm.outputs.get('matrix') ?? '')).toEqual({
+      include: [
+        {
+          target: 'aarch64-unknown-linux-gnu',
+          runner: 'ubuntu-24.04-arm',
+          smoke: true,
+        },
+      ],
+    });
+    expect(plan({ TARGETS: 'unsupported' }).status).toBe(1);
+    expect(
+      plan({ TARGETS: 'x86_64-pc-windows-gnu,x86_64-pc-windows-gnu' }).status,
+    ).toBe(1);
+    for (const TARGETS of [
+      'x86_64-pc-windows-msvc',
+      'aarch64-pc-windows-msvc',
+      'aarch64-pc-windows-gnu',
+    ]) {
+      const refused = plan({ TARGETS });
+      expect(refused.status, TARGETS).toBe(1);
+      expect(refused.stderr).toContain(
+        'only x86_64-pc-windows-gnu and aarch64-pc-windows-gnullvm',
+      );
+    }
+  });
+
+  it('builds Windows ARM64 on Linux and launches it in its own job', () => {
+    const TARGETS = 'aarch64-pc-windows-gnullvm';
+    const unsigned = plan({ TARGETS });
+    expect(unsigned.status, unsigned.stderr).toBe(0);
+    expect(JSON.parse(unsigned.outputs.get('matrix') ?? '')).toEqual({
+      include: [{ target: TARGETS, runner: 'ubuntu-latest', smoke: false }],
+    });
+    expect(unsigned.outputs.get('windows_arm64_smoke')).toBe('true');
+    expect(
+      plan({ TARGETS: 'x86_64-pc-windows-gnu' }).outputs.get(
+        'windows_arm64_smoke',
+      ),
+    ).toBe('false');
+    const release = plan({
+      TARGETS: `aarch64-apple-darwin,x86_64-pc-windows-gnu,${TARGETS}`,
+      RELEASE: 'true',
+    });
+    expect(release.status, release.stderr).toBe(0);
+    expect(release.outputs.get('windows_arm64_smoke')).toBe('false');
+    expect(JSON.parse(release.outputs.get('windows_matrix') ?? '')).toEqual({
+      include: [
+        { target: 'x86_64-pc-windows-gnu', runner: 'windows-latest' },
+        { target: TARGETS, runner: 'ubuntu-latest' },
+      ],
+    });
+
+    // Both jobs that compile it get the same pinned toolchain.
+    const toolchain = (id: string) =>
+      job(id).steps.find((step) => step.name === 'Set up LLVM MinGW and NSIS')
+        ?.body;
+    expect(toolchain('build')).toContain('sha256sum --check');
+    expect(toolchain('repack-windows')).toBe(toolchain('build'));
+    // The smoke gets everything as one artifact and builds nothing.
+    const smoke = job('smoke-windows-arm').body.replace(/^ *#.*$/gm, '');
+    expect(smoke).toContain('runs-on: windows-11-arm');
+    expect(smoke).toContain('--installed');
+    expect(smoke).toContain("'/S'");
+    expect(smoke).not.toMatch(/checkout|cargo|rustup|pnpm|secrets\./);
   });
 
   it('plans a Windows release only alongside a macOS or Linux target', () => {
     const windowsOnly = plan({
-      TARGETS: 'x86_64-pc-windows-msvc',
+      TARGETS: 'x86_64-pc-windows-gnu',
       RELEASE: 'true',
     });
     expect(windowsOnly.status).toBe(1);
@@ -598,7 +701,7 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
     );
     expect([...windowsOnly.outputs]).toEqual([]);
     const mixed = plan({
-      TARGETS: 'aarch64-apple-darwin,x86_64-pc-windows-msvc',
+      TARGETS: 'aarch64-apple-darwin,x86_64-pc-windows-gnu',
       RELEASE: 'true',
     });
     expect(mixed.status, mixed.stderr).toBe(0);
@@ -608,17 +711,68 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
       include: [{ target: 'aarch64-apple-darwin', runner: 'macos-15' }],
     });
     expect(mixed.outputs.get('targets')).toBe(
-      'aarch64-apple-darwin,x86_64-pc-windows-msvc',
+      'aarch64-apple-darwin,x86_64-pc-windows-gnu',
     );
     // unsigned builds and Windows-free releases never plan a Windows leg
     expect(
-      plan({ TARGETS: 'x86_64-pc-windows-msvc' }).outputs.get('windows'),
+      plan({ TARGETS: 'x86_64-pc-windows-gnu' }).outputs.get('windows'),
     ).toBe('false');
     expect(
       plan({ TARGETS: 'aarch64-apple-darwin', RELEASE: 'true' }).outputs.get(
         'windows',
       ),
     ).toBe('false');
+  });
+
+  it('isolates the Windows release target and repacks it on its own runner', () => {
+    const result = plan({
+      TARGETS: 'aarch64-unknown-linux-gnu,x86_64-pc-windows-gnu',
+      RELEASE: 'true',
+    });
+    expect(result.status, result.stderr).toBe(0);
+    expect(JSON.parse(result.outputs.get('windows_matrix') ?? '')).toEqual({
+      include: [{ target: 'x86_64-pc-windows-gnu', runner: 'windows-latest' }],
+    });
+    expect(JSON.parse(result.outputs.get('sign_matrix') ?? '')).toEqual({
+      include: [
+        {
+          target: 'aarch64-unknown-linux-gnu',
+          runner: 'ubuntu-24.04-arm',
+          installer_dir: 'deb',
+        },
+      ],
+    });
+    for (const id of [
+      'sign-windows-binaries',
+      'repack-windows',
+      'sign-windows',
+    ]) {
+      expect(job(id).body).toContain(
+        'fromJSON(needs.plan.outputs.windows_matrix)',
+      );
+    }
+    const suffix = '-${{ matrix.target }}';
+    expect(job('build').body).toContain('desktop-pe-record' + suffix);
+    expect(job('sign-windows-binaries').body).toContain(
+      'desktop-pe-record' + suffix,
+    );
+    expect(job('sign-windows-binaries').body).toContain(
+      'desktop-pe-signed' + suffix,
+    );
+    expect(job('repack-windows').body).toContain('desktop-pe-signed' + suffix);
+    expect(job('repack-windows').body).toContain('desktop-repacked' + suffix);
+    expect(job('sign-windows').body).toContain('desktop-repacked' + suffix);
+  });
+
+  it('limits the hardened runtime JIT entitlement to the verified macOS Node sidecar', () => {
+    const sign = job('sign').body;
+    expect(sign).toContain('o.bundle.externalBin[0].split("/").pop()');
+    expect(sign).toContain('node="$app/Contents/MacOS/$NODE_SIDECAR"');
+    expect(sign).toContain('test -f "$node"');
+    expect(sign).toContain('<key>com.apple.security.cs.allow-jit</key>');
+    expect(sign).toContain('if [ "$file" = "$node" ]; then');
+    expect(sign).toContain('sign "$file" --entitlements "$node_entitlements"');
+    expect(sign).toContain('elif file -b "$file" | grep -q \'Mach-O\'; then');
   });
 
   it('keeps the macOS and Linux signing matrix for release requests', () => {
@@ -873,7 +1027,9 @@ describe('the consumer workflow keeps secret custody (smrt#4965)', () => {
         'macos-15',
         'macos-15-intel',
         'ubuntu-latest',
+        'ubuntu-24.04-arm',
         'windows-latest',
+        'windows-11-arm',
       ]).toContain(m[1]);
     }
   });

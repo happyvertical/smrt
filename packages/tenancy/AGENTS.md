@@ -136,6 +136,7 @@ Modes: `'required'` (default — throws without context) or `'optional'` (passes
 
 - **Express**: `createExpressMiddleware()` — uses `enterTenantContext()` (not withTenant, because middleware returns before handlers run)
 - **SvelteKit**: `createSvelteKitHandle()` — stores context in `event.locals`
+- `excludePaths` (Express, SvelteKit): only `*` (any run, including `/`) and `?` (one character) are special; never regex (`adapters/match-path.ts`)
 - **CLI**: `createCliContext()` — `run()`, `runWithTenant()`, `runAsSystem()`, `runAsSuperAdmin()`
 
 ## Super Admin Bypass

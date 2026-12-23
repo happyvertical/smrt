@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-workbench",
-  "version": "0.79.8",
+  "version": "0.80.2",
   "smrtJsdoc": "strict",
   "description": "Shared SMRT package and project workbench",
   "type": "module",
@@ -77,11 +77,11 @@
     "svelte": "^5.57.1",
     "tinyglobby": "0.2.17",
     "tsx": "^4.23.13",
-    "vite": "8.1.6"
+    "vite": "8.1.7"
   },
   "peerDependencies": {
     "svelte": "^5.57.1",
-    "vite": "^8.1.6"
+    "vite": "^8.1.7"
   },
   "peerDependenciesMeta": {
     "svelte": {
@@ -96,7 +96,7 @@
     "@types/node": "24.13.6",
     "svelte-check": "^4.7.6",
     "typescript": "6.0.3",
-    "vitest": "4.1.11"
+    "vitest": "4.1.12"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org",

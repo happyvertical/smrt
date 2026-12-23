@@ -102,6 +102,19 @@ export async function loadReviewAttention(
 }
 ```
 
+## Subject reference and recipient state
+
+Sources may set optional `kind` (a lowercase token such as `work-item`),
+`projectId` and `subjectId` on an item so consumers can resolve what it is
+about without reading `data`. `subjectId` requires `kind`, may be any non-blank
+string (including `:`), and the durable wire format is unchanged.
+
+`applyAttentionRecipientStates(items, states)` returns items annotated with
+`recipientState: 'skipped'` for each `{ sourceId, itemId, state }` entry. It is
+pure: the package stores nothing. Keep the state table in the host app, load it
+for the same tenant and recipient, and apply it after `listAttentionItems`.
+`AttentionStatus` is unchanged.
+
 ## Durable Attention v2 feed
 
 Use the package root in Node or in a browser to share the Durable Attention

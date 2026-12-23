@@ -5,10 +5,10 @@ description: "Cross-channel campaign coordination, immutable performance evidenc
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-21T20:33:21Z"
+  at: "2026-12-06T07:20:15Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:e128fbefd0504a038ef657ab4b8fd8bcfef2f4ab56fe72d1e36237b35c769fc9"
+source_revision: "sha256:5c3d88da4256090d0b79d846d35e0aeb19fd1968da12be07315dc0e967d16bde"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/marketing/package.json"
@@ -46,6 +46,8 @@ sources:
 ## Exports
 
 - `.`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./manifest`
 - `./manifest.json`
 - `./svelte`

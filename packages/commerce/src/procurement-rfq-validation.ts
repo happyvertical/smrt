@@ -5,6 +5,7 @@ import type {
   ProcurementRfqDraftInput,
   ProcurementRfqLine,
   ProcurementRfqLineTerms,
+  ProcurementRfqSupplementalLine,
   SubmitProcurementRfqResponseInput,
 } from './procurement-rfq-types.js';
 import { ProcurementRfqError } from './procurement-rfq-types.js';
@@ -132,6 +133,53 @@ export function normalizeVendors(value: readonly string[]): string[] {
   return ids;
 }
 
+function supplementalMinor(value: unknown, label: string): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0)
+    invalid(`${label} must be a nonnegative safe integer`);
+  return value;
+}
+
+function normalizeSupplementalLines(
+  value: unknown,
+  requested: ReadonlySet<string>,
+): ProcurementRfqSupplementalLine[] {
+  if (value === undefined) return [];
+  if (!Array.isArray(value) || value.length > 100)
+    invalid('An RFQ response permits at most 100 supplemental lines');
+
+  let total = 0n;
+  const lines = Array.from(value, (raw: unknown) => {
+    const line = recordInput(raw, 'Supplemental line');
+    const terms = lineTerms(line);
+    if (requested.has(terms.lineId))
+      invalid('A supplemental line cannot reuse a solicitation line ID');
+    const netMinor = supplementalMinor(line.netMinor, 'Supplemental net');
+    const taxMinor = supplementalMinor(line.taxMinor, 'Supplemental tax');
+    const grossMinor = supplementalMinor(line.grossMinor, 'Supplemental gross');
+    if (BigInt(netMinor) + BigInt(taxMinor) !== BigInt(grossMinor))
+      invalid('Supplemental net plus tax must equal gross');
+    total += BigInt(grossMinor);
+    return {
+      ...terms,
+      description: requiredText(
+        line.description,
+        'Supplemental description',
+        2000,
+      ),
+      netMinor,
+      taxMinor,
+      grossMinor,
+    };
+  });
+  unique(
+    lines.map(({ lineId }) => lineId),
+    'supplemental line ID',
+  );
+  if (total > BigInt(Number.MAX_SAFE_INTEGER))
+    invalid('Total supplemental gross must be a safe integer');
+  return lines;
+}
+
 export function normalizeResponse(
   input: SubmitProcurementRfqResponseInput['response'],
   draft: ProcurementRfqDraft,
@@ -176,7 +224,11 @@ export function normalizeResponse(
     const term = byId.get(lineId);
     return term ? [term] : [];
   });
-  return { evidenceRef, facts, lineTerms: normalized };
+  const supplementalLines = normalizeSupplementalLines(
+    value.supplementalLines,
+    requested,
+  );
+  return { evidenceRef, facts, lineTerms: normalized, supplementalLines };
 }
 
 export function compareResponseLines(

@@ -28,10 +28,10 @@ import {
   acquireInitializationLock,
   acquireLocalDatabase,
   ensureApplicationSecret,
+  platformSecureFileCustody,
   preflightLocalApplicationRoot,
   prepareLocalFilesystem,
   validateApplicationSecret,
-  windowsSecureFileCustody,
 } from './local-custody.js';
 import { composeSmrtSvelteKitRuntime } from './sveltekit/runtime.js';
 import {
@@ -1073,6 +1073,14 @@ describe('inspector invocation (WT9: no injection through the path)', () => {
       expect(uses).not.toBeNull();
       for (const use of uses ?? []) expect(use).toContain('-LiteralPath');
     }
+    // no module search: the modules come from PowerShell's own directory
+    expect(POWERSHELL_INSPECTOR_SCRIPT).toContain(
+      "$PSModuleAutoLoadingPreference = 'None'",
+    );
+    expect(POWERSHELL_INSPECTOR_SCRIPT.match(/Import-Module/g)).toHaveLength(1);
+    expect(POWERSHELL_INSPECTOR_SCRIPT).toContain(
+      "Import-Module -Name ($PSHOME + '\\Modules\\' + $m + '\\' + $m + '.psd1')",
+    );
   });
 });
 
@@ -1709,13 +1717,13 @@ describe('database acquisition works through windowsCustody.verify', () => {
     const paths = { root: ROOT, database: DATABASE };
     const onWin = runWithCustodyContext(
       { platform: 'win32', windows: machine.runtime() },
-      () => windowsSecureFileCustody(paths),
+      () => platformSecureFileCustody(paths),
     );
     expect(typeof onWin.windowsCustody?.verify).toBe('function');
     for (const name of ['linux', 'darwin'] as const) {
       const other = runWithCustodyContext(
         { platform: name, windows: machine.runtime() },
-        () => windowsSecureFileCustody(paths),
+        () => platformSecureFileCustody(paths),
       );
       expect(other).toEqual({});
       expect('windowsCustody' in other).toBe(false);

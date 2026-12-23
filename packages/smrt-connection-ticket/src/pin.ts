@@ -8,7 +8,7 @@ import { subtle } from './keys.js';
  * layer, and the same as HPKP's `pin-sha256` (in base64url).
  */
 export async function spkiPin(spkiDer: Uint8Array): Promise<string> {
-  const digest = await subtle().digest('SHA-256', spkiDer);
+  const digest = await subtle().digest('SHA-256', new Uint8Array(spkiDer));
   return encodeBase64url(new Uint8Array(digest));
 }
 

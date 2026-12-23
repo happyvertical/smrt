@@ -13,7 +13,12 @@ import {
   O_WRONLY_CREATE_EXCL,
 } from '../internal/fs-seam.js';
 import { NodeDistError } from './node-errors.js';
-import { lookupPin, NODE_PINS, type NodePinTable } from './node-pins.js';
+import {
+  lookupPin,
+  lookupPinBytes,
+  NODE_PINS,
+  type NodePinTable,
+} from './node-pins.js';
 import { extractTarMembers } from './tar-member.js';
 
 /**
@@ -79,6 +84,8 @@ export interface NodeArchiveTransferRequest {
   readonly distFile: string;
   readonly sha256: string;
   readonly maxBytes: number;
+  /** Exact pinned release length; absent only for custom test pins. */
+  readonly expectedBytes?: number;
   readonly signal: AbortSignal;
   /** Private directory for this attempt only. */
   readonly storageRoot: string;
@@ -532,6 +539,14 @@ async function transferToCache(
   cachePath: string,
 ): Promise<void> {
   const { fs, limits, random } = context;
+  const expectedBytes = lookupPinBytes(
+    request.version,
+    request.distFile,
+    request.sha256,
+  );
+  if (expectedBytes !== undefined && expectedBytes > limits.maxDownloadBytes) {
+    throw new NodeDistError('download_too_large');
+  }
   let storageRoot: string;
   try {
     storageRoot = await fs.mkdtemp(`${cachePath}.transfer-`);
@@ -550,6 +565,7 @@ async function transferToCache(
         destination,
         redirect: 'error',
         maxBytes: limits.maxDownloadBytes,
+        ...(expectedBytes === undefined ? {} : { expectedBytes }),
         signal,
       });
       signal.throwIfAborted();

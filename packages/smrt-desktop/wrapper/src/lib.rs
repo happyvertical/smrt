@@ -6,6 +6,8 @@
 mod documents;
 pub mod env;
 pub mod health;
+pub mod host;
+pub mod idle_sleep;
 pub mod log;
 pub mod manifest;
 pub mod port;
@@ -18,8 +20,9 @@ mod app;
 mod appearance;
 mod cloud;
 mod document_ui;
+mod folder_picker;
 mod permissions;
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 mod updater;
 
 pub use app::run;

@@ -283,6 +283,8 @@ export interface ProductConfig {
   readonly updaterPublicKey?: string;
   /** A consumer-owned static HTTPS feed, enabled only with a valid public key. */
   readonly updaterEndpoint?: string;
+  /** Explicit Linux .deb updater opt-in; requires the consumer feed and key. */
+  readonly linuxUpdater?: boolean;
   readonly nativeExceptions: readonly NativeException[];
   readonly acknowledgedDynamicImports: readonly AcknowledgedImport[];
 }
@@ -731,6 +733,7 @@ export function parseProductConfig(text: string): ProductConfig {
         'icons',
         'updaterPublicKey',
         'updaterEndpoint',
+        'linuxUpdater',
         'maxSizeMB',
         'workerBundle',
         'nativeExceptions',
@@ -830,6 +833,13 @@ export function parseProductConfig(text: string): ProductConfig {
           record.updaterPublicKey,
           updaterEndpoint !== undefined,
         );
+  if (
+    record.linuxUpdater !== undefined &&
+    (typeof record.linuxUpdater !== 'boolean' ||
+      (record.linuxUpdater && updaterEndpoint === undefined))
+  ) {
+    bad('linuxUpdater');
+  }
   const cloudOrigin =
     record.cloudOrigin === undefined
       ? undefined
@@ -885,6 +895,9 @@ export function parseProductConfig(text: string): ProductConfig {
         }),
     ...(updaterPublicKey === undefined ? {} : { updaterPublicKey }),
     ...(updaterEndpoint === undefined ? {} : { updaterEndpoint }),
+    ...(record.linuxUpdater === undefined
+      ? {}
+      : { linuxUpdater: record.linuxUpdater as boolean }),
     ...(maxSizeMB === undefined ? {} : { maxSizeMB }),
     ...(record.workerBundle === undefined
       ? {}

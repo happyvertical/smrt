@@ -1,5 +1,61 @@
 # @happyvertical/smrt-ingestion
 
+## 0.80.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.80.2
+  - @happyvertical/smrt-agents@0.80.2
+  - @happyvertical/smrt-assets@0.80.2
+  - @happyvertical/smrt-jobs@0.80.2
+  - @happyvertical/smrt-playbooks@0.80.2
+  - @happyvertical/smrt-tenancy@0.80.2
+  - @happyvertical/smrt-ui@0.80.2
+  - @happyvertical/smrt-types@0.80.2
+
+## 0.80.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.80.1
+  - @happyvertical/smrt-agents@0.80.1
+  - @happyvertical/smrt-assets@0.80.1
+  - @happyvertical/smrt-jobs@0.80.1
+  - @happyvertical/smrt-playbooks@0.80.1
+  - @happyvertical/smrt-tenancy@0.80.1
+  - @happyvertical/smrt-ui@0.80.1
+  - @happyvertical/smrt-types@0.80.1
+
+## 0.80.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.80.0
+  - @happyvertical/smrt-agents@0.80.0
+  - @happyvertical/smrt-assets@0.80.0
+  - @happyvertical/smrt-jobs@0.80.0
+  - @happyvertical/smrt-playbooks@0.80.0
+  - @happyvertical/smrt-tenancy@0.80.0
+  - @happyvertical/smrt-ui@0.80.0
+  - @happyvertical/smrt-types@0.80.0
+
+## 0.79.9
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.79.9
+  - @happyvertical/smrt-agents@0.79.9
+  - @happyvertical/smrt-assets@0.79.9
+  - @happyvertical/smrt-jobs@0.79.9
+  - @happyvertical/smrt-playbooks@0.79.9
+  - @happyvertical/smrt-tenancy@0.79.9
+  - @happyvertical/smrt-ui@0.79.9
+  - @happyvertical/smrt-types@0.79.9
+
 ## 0.79.8
 
 ### Patch Changes

@@ -1,5 +1,89 @@
 # @happyvertical/smrt-chat
 
+## 0.80.2
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.80.2
+  - @happyvertical/smrt-agents@0.80.2
+  - @happyvertical/smrt-app-runtime@0.80.2
+  - @happyvertical/smrt-assets@0.80.2
+  - @happyvertical/smrt-images@0.80.2
+  - @happyvertical/smrt-inference@0.80.2
+  - @happyvertical/smrt-personas@0.80.2
+  - @happyvertical/smrt-profiles@0.80.2
+  - @happyvertical/smrt-prompts@0.80.2
+  - @happyvertical/smrt-reports@0.80.2
+  - @happyvertical/smrt-tenancy@0.80.2
+  - @happyvertical/smrt-users@0.80.2
+  - @happyvertical/smrt-config@0.80.2
+  - @happyvertical/smrt-ui@0.80.2
+  - @happyvertical/smrt-types@0.80.2
+
+## 0.80.1
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.80.1
+  - @happyvertical/smrt-agents@0.80.1
+  - @happyvertical/smrt-app-runtime@0.80.1
+  - @happyvertical/smrt-assets@0.80.1
+  - @happyvertical/smrt-images@0.80.1
+  - @happyvertical/smrt-inference@0.80.1
+  - @happyvertical/smrt-personas@0.80.1
+  - @happyvertical/smrt-profiles@0.80.1
+  - @happyvertical/smrt-prompts@0.80.1
+  - @happyvertical/smrt-reports@0.80.1
+  - @happyvertical/smrt-tenancy@0.80.1
+  - @happyvertical/smrt-users@0.80.1
+  - @happyvertical/smrt-config@0.80.1
+  - @happyvertical/smrt-ui@0.80.1
+  - @happyvertical/smrt-types@0.80.1
+
+## 0.80.0
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.80.0
+  - @happyvertical/smrt-agents@0.80.0
+  - @happyvertical/smrt-app-runtime@0.80.0
+  - @happyvertical/smrt-assets@0.80.0
+  - @happyvertical/smrt-images@0.80.0
+  - @happyvertical/smrt-inference@0.80.0
+  - @happyvertical/smrt-personas@0.80.0
+  - @happyvertical/smrt-profiles@0.80.0
+  - @happyvertical/smrt-prompts@0.80.0
+  - @happyvertical/smrt-reports@0.80.0
+  - @happyvertical/smrt-tenancy@0.80.0
+  - @happyvertical/smrt-users@0.80.0
+  - @happyvertical/smrt-config@0.80.0
+  - @happyvertical/smrt-ui@0.80.0
+  - @happyvertical/smrt-types@0.80.0
+
+## 0.79.9
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.79.9
+  - @happyvertical/smrt-agents@0.79.9
+  - @happyvertical/smrt-app-runtime@0.79.9
+  - @happyvertical/smrt-assets@0.79.9
+  - @happyvertical/smrt-images@0.79.9
+  - @happyvertical/smrt-inference@0.79.9
+  - @happyvertical/smrt-personas@0.79.9
+  - @happyvertical/smrt-profiles@0.79.9
+  - @happyvertical/smrt-prompts@0.79.9
+  - @happyvertical/smrt-reports@0.79.9
+  - @happyvertical/smrt-tenancy@0.79.9
+  - @happyvertical/smrt-users@0.79.9
+  - @happyvertical/smrt-config@0.79.9
+  - @happyvertical/smrt-ui@0.79.9
+  - @happyvertical/smrt-types@0.79.9
+
 ## 0.79.8
 
 ### Patch Changes

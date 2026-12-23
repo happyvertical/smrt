@@ -1,0 +1,9 @@
+[
+  "CREATE TABLE IF NOT EXISTS \"verified_sms_endpoints\" (\n  \"_sync_origin_device_id\" TEXT,\n  \"_sync_revision\" BIGINT,\n  \"id\" uuid PRIMARY KEY NOT NULL,\n  \"slug\" TEXT NOT NULL,\n  \"context\" TEXT NOT NULL DEFAULT '',\n  \"created_at\" TIMESTAMPTZ NOT NULL DEFAULT current_timestamp,\n  \"updated_at\" TIMESTAMPTZ NOT NULL DEFAULT current_timestamp,\n  \"tenant_id\" uuid NOT NULL,\n  \"user_id\" uuid NOT NULL,\n  \"profile_id\" uuid NOT NULL,\n  \"revision\" TEXT NOT NULL,\n  \"pending_destination\" TEXT,\n  \"attempt_expires_at\" TIMESTAMPTZ,\n  \"verified_destination\" TEXT,\n  \"verified_until\" TIMESTAMPTZ\n);",
+  "CREATE UNIQUE INDEX IF NOT EXISTS \"verified_sms_endpoints_slug_context_idx\" ON \"verified_sms_endpoints\" (\"tenant_id\", \"slug\", \"context\");",
+  "CREATE UNIQUE INDEX IF NOT EXISTS \"verified_sms_endpoints_owner_uq\" ON \"verified_sms_endpoints\" (\"tenant_id\", \"user_id\");",
+  "CREATE UNIQUE INDEX IF NOT EXISTS \"verified_sms_endpoints_destination_uq\" ON \"verified_sms_endpoints\" (\"tenant_id\", \"verified_destination\");",
+  "CREATE INDEX IF NOT EXISTS \"verified_sms_endpoints_tenant_id_created_at_idx\" ON \"verified_sms_endpoints\" (\"tenant_id\", \"created_at\");",
+  "CREATE INDEX IF NOT EXISTS \"verified_sms_endpoints_user_id_idx\" ON \"verified_sms_endpoints\" (\"user_id\");",
+  "CREATE INDEX IF NOT EXISTS \"verified_sms_endpoints_profile_id_idx\" ON \"verified_sms_endpoints\" (\"profile_id\");"
+]

@@ -443,7 +443,7 @@ standalone component/recipe/intent search endpoints.
 | `host/CookbookModelPage.svelte` | Extracted the existing product route's composition of RecipeScreens, createRecipeScreenEntry and createRecipeScreenReferences. No replacement screens or data source. |
 | `cookbook-template/src/**` (route and server mounts) | Existing D1 product mounts, createCookbookApplication, preference/settings controllers, CookbookApp/SectionPage, ConnectAi and approval card. The model route mounts the extracted component/loader. |
 | `cookbook-template/vite.config.ts` | New public cookbookHostVite over the existing core preset. |
-| `cookbook-template/.pnpmfile.cjs` | The CLI-owned checkout hook; returns config unchanged for published installation. |
+| `cookbook-template/.pnpmfile.cjs` | The CLI-owned checkout hook, included by `cookbook apply` when the new host selects `SMRT_ROOT`. Published scaffolds omit it so the registry lock is compatible with inert desktop installation. |
 | `cli/scripts/source-checkout.cjs` | Moved the existing product checkout integration intact except enabling the published-config path. `rg SMRT_ROOT/local checkout/npm_execpath` found no existing source-link service; build forwarding reuses createPackageManagerRunner. |
 
 New tests `template-sveltekit/__tests__/cookbookApply.<name>.test.ts` use the existing
@@ -672,7 +672,8 @@ its engine, tier, model, effort and the preview setting when it starts.
 adds the owner's assistant settings (workflow handoff, preview before applying,
 removal approval, local AI protection) to the one inference settings panel. The
 preferences facade preserves live owner checks, `inference.customize` and
-revisions. CLI fallback memos reuse host state, keyed by owner, engine,
+revisions. The page's connection and candidate probes need `inference.customize`,
+like the saves: they make the server request an address the caller typed. CLI fallback memos reuse host state, keyed by owner, engine,
 requested model, CLI version and connection selection generation; the next
 model is one step down the engine's tier binding order. Selection changes
 invalidate old memos; an external CLI account change cannot currently be

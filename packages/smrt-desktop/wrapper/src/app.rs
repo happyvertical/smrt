@@ -6,7 +6,7 @@
 use std::ffi::OsString;
 use std::io;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, TryLockError};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -21,21 +21,23 @@ use tauri_plugin_shell::ShellExt;
 
 use crate::cloud::CloudOrigin;
 use crate::env::{resolve_data_dir, window_log_line, window_url};
+use crate::host::{Host, HostChannel, HOST_CHANNEL_ENV, HOST_CHANNEL_VERSION};
 use crate::log::Logger;
 use crate::manifest::{read_manifest_file, MANIFEST_FILE_NAME};
 use crate::process::{
-    signal_graceful, ExitInfo, ExitLatch, LaunchPlan, Launcher, ManagedChild, OutputTail,
+    signal_graceful, signal_kill, ExitInfo, ExitLatch, LaunchPlan, Launcher, ManagedChild,
+    OutputTail,
 };
 use crate::signals::{block_termination_signals, wait_for_termination_signal};
 use crate::supervisor::{emergency_kill, Phase, Supervisor, SupervisorConfig, SupervisorParams};
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 use crate::updater;
 
 pub(crate) const MAIN_WINDOW: &str = "main";
 const CLOUD_WINDOW: &str = "cloud";
 const TRAY_OPEN: &str = "smrt-desktop:show-window";
 const TRAY_RETRY: &str = "smrt-desktop:restart-companion";
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 const TRAY_UPDATE: &str = "smrt-desktop:check-for-updates";
 const TRAY_QUIT: &str = "smrt-desktop:quit";
 const LOG_FILE: &str = "supervisor.log";
@@ -244,7 +246,7 @@ struct TrayUi {
     tray: TrayIcon<Wry>,
     status: MenuItem<Wry>,
     retry: MenuItem<Wry>,
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     update: Option<MenuItem<Wry>>,
 }
 
@@ -260,11 +262,11 @@ pub(crate) struct Wrapper {
 pub(crate) enum Lifecycle {
     #[default]
     Running,
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     CheckingForUpdate,
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     InstallingUpdate,
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     RepairRequired,
     Quitting,
 }
@@ -273,7 +275,7 @@ impl Lifecycle {
     fn start_quit(&mut self) -> bool {
         match self {
             Self::Quitting => return false,
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
             Self::InstallingUpdate => return false,
             _ => {}
         }
@@ -281,7 +283,7 @@ impl Lifecycle {
         true
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     fn transition(&mut self, from: Self, to: Self) -> bool {
         if *self != from {
             return false;
@@ -312,17 +314,17 @@ impl Wrapper {
         locked(&self.lifecycle).start_quit()
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     pub(crate) fn lifecycle(&self) -> Lifecycle {
         *locked(&self.lifecycle)
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     pub(crate) fn transition(&self, from: Lifecycle, to: Lifecycle) -> bool {
         locked(&self.lifecycle).transition(from, to)
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     fn record_restore_failure(&self, error: &tauri_plugin_updater::Error) -> bool {
         if !matches!(
             error,
@@ -339,7 +341,7 @@ impl Wrapper {
 enum TrayAction {
     ShowWindow,
     RestartCompanion,
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     CheckForUpdates,
     Quit,
 }
@@ -349,7 +351,7 @@ impl TrayAction {
         match id {
             TRAY_OPEN => Some(Self::ShowWindow),
             TRAY_RETRY => Some(Self::RestartCompanion),
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
             TRAY_UPDATE => Some(Self::CheckForUpdates),
             TRAY_QUIT => Some(Self::Quit),
             _ => None,
@@ -385,6 +387,7 @@ fn locked<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
 /// Launches the sidecar through the Tauri shell plugin (`externalBin`).
 struct TauriLauncher {
     app: AppHandle,
+    host: Arc<Host>,
 }
 
 #[cfg(all(target_os = "macos", target_arch = "aarch64"))]
@@ -412,7 +415,9 @@ fn apple_bridge_executable(app: &AppHandle) -> Option<String> {
 
 struct TauriChild {
     pid: u32,
-    child: Option<CommandChild>,
+    /// Shared with the host channel, which writes the sidecar's stdin.
+    child: Arc<Mutex<Option<CommandChild>>>,
+    channel: HostChannel,
     latch: ExitLatch,
     tail: OutputTail,
     stderr: OutputTail,
@@ -433,6 +438,7 @@ impl Launcher for TauriLauncher {
             .args(&plan.args)
             .env_clear()
             .envs(plan.env.clone())
+            .env(HOST_CHANNEL_ENV, HOST_CHANNEL_VERSION)
             .current_dir(&plan.cwd)
             // SIGKILL / job-object kill reaches grandchildren, and a dropped
             // handle (panic unwinding) kills the group.
@@ -445,6 +451,16 @@ impl Launcher for TauriLauncher {
             command
         };
         let (mut events, child) = command.spawn().map_err(to_io)?;
+        let pid = child.pid();
+        let child = Arc::new(Mutex::new(Some(child)));
+        let stdin = child.clone();
+        let channel = self
+            .host
+            .open(pid, move |bytes| match locked(&stdin).as_mut() {
+                Some(child) => child.write(bytes).map_err(io::Error::other),
+                None => Err(io::ErrorKind::BrokenPipe.into()),
+            })?;
+        let reader_channel = channel.clone();
         let latch = ExitLatch::default();
         let tail = OutputTail::default();
         let diagnostics = OutputTail::redacted(&plan.env);
@@ -459,8 +475,10 @@ impl Launcher for TauriLauncher {
                     match event {
                         CommandEvent::Stdout(bytes) => {
                             let line = String::from_utf8_lossy(&bytes);
-                            reader_tail.push(&line);
-                            reader_diagnostics.push(&line);
+                            if let Some(line) = reader_channel.accept(&line) {
+                                reader_tail.push(line);
+                                reader_diagnostics.push(line);
+                            }
                         }
                         CommandEvent::Stderr(bytes) => {
                             let line = String::from_utf8_lossy(&bytes);
@@ -470,6 +488,7 @@ impl Launcher for TauriLauncher {
                         }
                         CommandEvent::Error(_) => reader_tail.push("process event error"),
                         CommandEvent::Terminated(payload) => {
+                            reader_channel.close();
                             reader_latch.set(ExitInfo {
                                 code: payload.code,
                                 signal: payload.signal,
@@ -479,19 +498,51 @@ impl Launcher for TauriLauncher {
                     }
                 }
                 // Channel closed without `Terminated`: nothing more will come.
+                reader_channel.close();
                 reader_latch.set(ExitInfo {
                     code: None,
                     signal: None,
                 });
             })?;
         Ok(Box::new(TauriChild {
-            pid: child.pid(),
-            child: Some(child),
+            pid,
+            child,
+            channel,
             latch,
             tail,
             stderr,
             diagnostics,
         }))
+    }
+}
+
+impl TauriChild {
+    /// Take the process handle for a kill. A sidecar that stopped reading can
+    /// block a write that holds the lock; killing it closes the pipe.
+    fn take_child(&self) -> Option<CommandChild> {
+        let deadline = Instant::now() + Duration::from_millis(250);
+        loop {
+            match self.child.try_lock() {
+                Ok(mut child) => return child.take(),
+                Err(TryLockError::Poisoned(child)) => return child.into_inner().take(),
+                Err(TryLockError::WouldBlock) if Instant::now() < deadline => {
+                    thread::sleep(Duration::from_millis(10));
+                }
+                Err(TryLockError::WouldBlock) => break,
+            }
+        }
+        if self.latch.get().is_none() {
+            let _ = signal_kill(self.pid);
+        }
+        locked(&self.child).take()
+    }
+}
+
+impl Drop for TauriChild {
+    fn drop(&mut self) {
+        self.channel.close();
+        // Dropping the handle kills what is left of the process group.
+        drop(self.take_child());
     }
 }
 
@@ -516,7 +567,7 @@ impl ManagedChild for TauriChild {
     }
 
     fn force_kill(&mut self) -> io::Result<()> {
-        match self.child.take() {
+        match self.take_child() {
             Some(child) => child.kill().map_err(io::Error::other),
             None => Ok(()),
         }
@@ -559,11 +610,13 @@ impl PageReloads {
     }
 }
 
-pub(crate) fn show_product_window(app: &AppHandle) {
-    if app
-        .try_state::<Wrapper>()
+pub(crate) fn is_quitting(app: &AppHandle) -> bool {
+    app.try_state::<Wrapper>()
         .is_some_and(|wrapper| wrapper.is_quitting())
-    {
+}
+
+pub(crate) fn show_product_window(app: &AppHandle) {
+    if is_quitting(app) {
         return;
     }
     if let Some(window) = product_window(app) {
@@ -620,7 +673,7 @@ fn publish(app: &AppHandle, status: String, retryable: bool, ready_url: Option<S
             let _ = ui.status.set_text(&status);
             let _ = ui.retry.set_enabled(retryable);
             let _ = ui.tray.set_tooltip(Some(&status));
-            #[cfg(target_os = "macos")]
+            #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
             if wrapper.lifecycle() == Lifecycle::RepairRequired {
                 if let Some(update) = &ui.update {
                     let _ = update.set_enabled(false);
@@ -707,7 +760,7 @@ fn build_tray(app: &AppHandle, cloud_mode: bool) -> tauri::Result<TrayUi> {
     let quit = MenuItem::with_id(app, TRAY_QUIT, "Quit", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
     let menu = Menu::with_items(app, &[&status, &open, &retry, &separator])?;
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     let update = if updater::configured(app) {
         let item = MenuItem::with_id(app, TRAY_UPDATE, "Check for Updates…", true, None::<&str>)?;
         menu.append(&item)?;
@@ -732,7 +785,7 @@ fn build_tray(app: &AppHandle, cloud_mode: bool) -> tauri::Result<TrayUi> {
                         }
                     }
                 }
-                #[cfg(target_os = "macos")]
+                #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
                 Some(TrayAction::CheckForUpdates) => updater::check(app),
                 Some(TrayAction::Quit) => begin_quit(app),
                 None => {}
@@ -743,7 +796,7 @@ fn build_tray(app: &AppHandle, cloud_mode: bool) -> tauri::Result<TrayUi> {
         tray,
         status,
         retry,
-        #[cfg(target_os = "macos")]
+        #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
         update,
     })
 }
@@ -775,7 +828,7 @@ fn stop_supervisor(app: &AppHandle) {
     }
 }
 
-#[cfg(target_os = "macos")]
+#[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
 pub(crate) fn install_update(
     app: &AppHandle,
     update: updater::VerifiedUpdate,
@@ -791,16 +844,25 @@ pub(crate) fn install_update(
         }
     }
 
-    match update.install() {
+    let failure = match update.install() {
         Ok(()) => return Ok(()),
         Err(error) if wrapper.record_restore_failure(&error) => {
             publish(app, "Reinstall required".into(), false, None);
+            #[cfg(target_os = "linux")]
+            return Err("The package installation failed. Quit and repair or reinstall the app with your system package manager.");
+            #[cfg(not(target_os = "linux"))]
             return Err(
                 "The previous app could not be restored. Quit and manually reinstall the app.",
             );
         }
-        Err(_) => {}
-    }
+        #[cfg(target_os = "linux")]
+        Err(tauri_plugin_updater::Error::Io(error))
+            if error.kind() == io::ErrorKind::PermissionDenied =>
+        {
+            "The update was not authorized. Try again or use your system package manager."
+        }
+        Err(_) => "The update could not be installed. You can try again later.",
+    };
 
     if let Some(previous) = supervisor {
         match previous.restart_stopped() {
@@ -811,7 +873,7 @@ pub(crate) fn install_update(
             }
         }
     }
-    Err("The update could not be installed. You can try again later.")
+    Err(failure)
 }
 
 fn build_local_window(
@@ -846,6 +908,10 @@ fn build_local_window(
         String::new()
     };
     *locked(&app.state::<crate::document_ui::Documents>().action_key) = action_key.clone();
+    let folder_picker = crate::folder_picker::FolderPicker::new()
+        .map_err(|_| "folder picker capability unavailable")?;
+    let folder_script = folder_picker.script();
+    app.manage(folder_picker);
     let popup_app = app.handle().clone();
     let nav_app = app.handle().clone();
     let page = Arc::new(Mutex::new(None::<Url>));
@@ -883,6 +949,7 @@ fn build_local_window(
             }
         });
     let main = main.initialization_script(KEEP_PAGE_ON_BACKSPACE);
+    let main = main.initialization_script(folder_script);
     let main = if documents_enabled {
         main.initialization_script(
             crate::document_ui::ANCHOR_SCRIPT
@@ -899,6 +966,10 @@ fn build_local_window(
     // path bypasses navigation policy before response-time download callbacks.
     // Trusted main-frame anchors use the guarded native retrieval instead.
     main.on_navigation(move |url| {
+        if url.scheme() == crate::folder_picker::SCHEME {
+            crate::folder_picker::action(&nav_app, url);
+            return false;
+        }
         if documents_enabled && url.scheme() == "smrt-private-document" {
             crate::document_ui::action(&nav_app, url);
             return false;
@@ -939,6 +1010,18 @@ fn setup(
     let resource_dir = app.path().resource_dir()?;
     let logger = Arc::new(Logger::new(app.path().app_log_dir()?, LOG_FILE));
     logger.info("wrapper starting");
+    let product = app
+        .config()
+        .product_name
+        .clone()
+        .unwrap_or_else(|| app.package_info().name.clone());
+    let inhibitor_name = product.clone();
+    let host = Host::new(
+        Arc::new(move || crate::idle_sleep::acquire(&inhibitor_name)),
+        cloud.is_none(),
+        logger.clone(),
+    );
+    app.manage(host.clone());
 
     app.manage(Wrapper::default());
     let mut main_config = app
@@ -951,11 +1034,7 @@ fn setup(
         .clone();
     // Both windows carry the product's own name, not the wrapper's placeholder
     // title: the overlay's `productName`.
-    main_config.title = app
-        .config()
-        .product_name
-        .clone()
-        .unwrap_or_else(|| app.package_info().name.clone());
+    main_config.title = product;
     let cloud_mode = cloud.is_some();
     crate::appearance::install(app, cloud_mode)?;
     if let Some((origin, profile_id)) = cloud {
@@ -1038,6 +1117,7 @@ fn setup(
         inherited_env: utf8_env(std::env::vars_os()),
         launcher: Arc::new(TauriLauncher {
             app: handle.clone(),
+            host,
         }),
         logger,
         config,
@@ -1149,7 +1229,7 @@ pub fn run() {
     builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
         show_product_window(app);
     }));
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     if let Some(updater) = updater::native_plugin(context.config()) {
         builder = builder.plugin(updater);
     }
@@ -1458,7 +1538,7 @@ mod tests {
         assert!(!wrapper.start_quit());
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     #[test]
     fn tray_update_is_a_distinct_native_action() {
         assert_eq!(
@@ -1468,7 +1548,7 @@ mod tests {
         assert_eq!(TrayAction::from_menu_id("plugin:updater|check"), None);
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     #[test]
     fn cancel_or_check_failure_allows_another_check_and_quit_cancels_install() {
         use Lifecycle::*;
@@ -1483,7 +1563,7 @@ mod tests {
         assert_eq!(wrapper.lifecycle(), Quitting);
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     #[test]
     fn an_admitted_install_owns_shutdown_and_failure_reenables_quit() {
         use Lifecycle::*;
@@ -1498,7 +1578,7 @@ mod tests {
         assert!(wrapper.start_quit());
     }
 
-    #[cfg(target_os = "macos")]
+    #[cfg(any(target_os = "macos", target_os = "windows", target_os = "linux"))]
     #[test]
     fn failed_bundle_restore_blocks_further_updates_and_allows_quit_without_a_companion() {
         use Lifecycle::*;

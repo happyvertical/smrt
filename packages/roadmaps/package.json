@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-roadmaps",
-  "version": "0.79.8",
+  "version": "0.80.2",
   "description": "Flat per-subject roadmaps: items, groups, blocked-by links, derived readiness, owner sign-off and templates for the SMRT framework",
   "type": "module",
   "main": "./dist/index.js",
@@ -54,8 +54,8 @@
     "@happyvertical/smrt-vitest": "workspace:*",
     "@types/node": "24.13.6",
     "typescript": "6.0.3",
-    "vite": "8.1.6",
-    "vitest": "4.1.11"
+    "vite": "8.1.7",
+    "vitest": "4.1.12"
   },
   "smrtJsdoc": "strict",
   "smrtRawPrimitives": "strict",

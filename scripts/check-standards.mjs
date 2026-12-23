@@ -33,10 +33,12 @@ const FIXED_RELEASE_GROUPS = Array.isArray(CHANGESET_CONFIG.fixed)
 // docs/content/standards.md §1 "Non-TypeScript packages"). Exempt from every
 // TS-shape check: vitest config, typecheck script, dist in files. Phase 6
 // adds smrt-ios here. smrt-capacitor-session is a native Capacitor Android
-// plugin with no TypeScript source (#5077).
+// plugin with no TypeScript source (#5077). smrt-android-host is a Kotlin app
+// plus the plain ESM tool that packages it (#6450).
 const NON_TYPESCRIPT_PACKAGES = new Set([
   'smrt-mobile',
   'smrt-android',
+  'smrt-android-host',
   'smrt-ios',
   'smrt-capacitor-session',
 ]);

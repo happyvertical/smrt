@@ -517,6 +517,9 @@
       "@happyvertical/smrt-desktop/bundler": [
         "./packages/smrt-desktop/src/bundler/index.ts"
       ],
+      "@happyvertical/smrt-desktop/host": [
+        "./packages/smrt-desktop/src/host/index.ts"
+      ],
       "@happyvertical/smrt-desktop/i18n/catalogs": [
         "./packages/smrt-desktop/src/i18n/catalogs.ts"
       ],
@@ -651,6 +654,9 @@
       ],
       "@happyvertical/smrt-gnode": [
         "./packages/gnode/src/index.ts"
+      ],
+      "@happyvertical/smrt-harness": [
+        "./packages/harness/src/index.ts"
       ],
       "@happyvertical/smrt-human-resources": [
         "./packages/human-resources/src/index.ts"
@@ -918,6 +924,9 @@
       ],
       "@happyvertical/smrt-messages/providers/slack": [
         "./packages/messages/src/providers/slack.ts"
+      ],
+      "@happyvertical/smrt-messages/providers/telnyx": [
+        "./packages/messages/src/providers/telnyx.ts"
       ],
       "@happyvertical/smrt-messages/providers/twitter": [
         "./packages/messages/src/providers/twitter.ts"

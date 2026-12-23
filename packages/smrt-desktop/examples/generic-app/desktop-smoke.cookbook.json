@@ -1,0 +1,8 @@
+{
+  "$schema": "https://smrt.happyvertical.com/schemas/cookbook/v1.json",
+  "version": 1,
+  "name": "Desktop Smoke",
+  "recipes": ["profiles.identity", "reports.runtime"],
+  "features": [],
+  "policies": []
+}

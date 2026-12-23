@@ -1,5 +1,7 @@
 import { request } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
+import type { TLSSocket } from 'node:tls';
+import { connectPinned } from '@happyvertical/smrt-connection-ticket/node';
 import {
   type LocalChatReply,
   type LocalChatRequest,
@@ -8,10 +10,59 @@ import {
   type LocalToolCall,
 } from '../local-inference/index.js';
 
-export interface LlamaEndpoint {
-  socketPath: string;
+export type LlamaEndpoint = {
   apiKey: string;
   model: string;
+} & (
+  | { socketPath: string; tls?: never }
+  | { socketPath?: never; tls: { port: number; pin: string } }
+);
+
+const TLS_CONNECT_TIMEOUT_MS = 3000;
+
+/** Authenticate the server's per-run key before writing any prompt or bearer
+ * credential. The host is a literal loopback address and never caller-owned. */
+async function connectLocalTls(
+  endpoint: LlamaEndpoint,
+  signal: AbortSignal,
+): Promise<TLSSocket> {
+  const proof = endpoint.tls;
+  if (
+    !proof ||
+    endpoint.socketPath !== undefined ||
+    Object.keys(proof).some((key) => key !== 'port' && key !== 'pin') ||
+    !Number.isInteger(proof.port) ||
+    proof.port < 1 ||
+    proof.port > 65535 ||
+    typeof proof.pin !== 'string' ||
+    !/^[A-Za-z0-9_-]{43}$/.test(proof.pin) ||
+    Buffer.from(proof.pin, 'base64url').toString('base64url') !== proof.pin
+  )
+    throw new Error('Invalid local inference TLS proof.');
+
+  signal.throwIfAborted();
+  return new Promise((resolve, reject) => {
+    const abort = () => reject(signal.reason);
+    signal.addEventListener('abort', abort, { once: true });
+    void connectPinned({
+      host: '127.0.0.1',
+      port: proof.port,
+      pin: proof.pin,
+      timeoutMs: TLS_CONNECT_TIMEOUT_MS,
+    }).then(
+      (socket) => {
+        signal.removeEventListener('abort', abort);
+        // connectPinned has a bounded handshake timeout but no cancellation
+        // option. Destroy any verified socket that arrives after cancellation.
+        if (signal.aborted) socket.destroy();
+        else resolve(socket);
+      },
+      (error) => {
+        signal.removeEventListener('abort', abort);
+        reject(error);
+      },
+    );
+  });
 }
 
 type Route = '/health' | '/props' | '/v1/chat/completions';
@@ -29,54 +80,68 @@ async function jsonRequest(
   body?: object,
 ): Promise<{ status: number; body: unknown }> {
   const payload = body && JSON.stringify(body);
-  return new Promise((resolve, reject) => {
-    const req = request(
-      {
-        socketPath: endpoint.socketPath,
-        path,
-        method: payload ? 'POST' : 'GET',
-        agent: false,
-        signal,
-        headers: {
-          host: '127.0.0.1',
-          authorization: `Bearer ${endpoint.apiKey}`,
-          ...(payload
+  const tls =
+    'tls' in endpoint ? await connectLocalTls(endpoint, signal) : undefined;
+  try {
+    signal.throwIfAborted();
+    if (!tls && !endpoint.socketPath)
+      throw new Error('Invalid local inference socket.');
+    return await new Promise((resolve, reject) => {
+      const req = request(
+        {
+          ...(tls
             ? {
-                'content-type': 'application/json',
-                'content-length': Buffer.byteLength(payload),
+                host: '127.0.0.1',
+                port: endpoint.tls?.port,
+                createConnection: () => tls,
               }
-            : {}),
+            : { socketPath: endpoint.socketPath, agent: false }),
+          path,
+          method: payload ? 'POST' : 'GET',
+          signal,
+          headers: {
+            host: '127.0.0.1',
+            authorization: `Bearer ${endpoint.apiKey}`,
+            ...(payload
+              ? {
+                  'content-type': 'application/json',
+                  'content-length': Buffer.byteLength(payload),
+                }
+              : {}),
+          },
         },
-      },
-      (res) => {
-        let bytes = 0;
-        const chunks: Buffer[] = [];
-        res.on('error', reject);
-        res.on('data', (chunk: Buffer) => {
-          bytes += chunk.length;
-          if (bytes > 256 * 1024) {
-            req.destroy(
-              new Error('Local inference response exceeds its limit.'),
-            );
-            return;
-          }
-          chunks.push(chunk);
-        });
-        res.on('end', () => {
-          try {
-            resolve({
-              status: res.statusCode ?? 0,
-              body: JSON.parse(Buffer.concat(chunks).toString('utf8')),
-            });
-          } catch {
-            reject(new Error('Invalid local inference response.'));
-          }
-        });
-      },
-    );
-    req.on('error', reject);
-    req.end(payload);
-  });
+        (res) => {
+          let bytes = 0;
+          const chunks: Buffer[] = [];
+          res.on('error', reject);
+          res.on('data', (chunk: Buffer) => {
+            bytes += chunk.length;
+            if (bytes > 256 * 1024) {
+              req.destroy(
+                new Error('Local inference response exceeds its limit.'),
+              );
+              return;
+            }
+            chunks.push(chunk);
+          });
+          res.on('end', () => {
+            try {
+              resolve({
+                status: res.statusCode ?? 0,
+                body: JSON.parse(Buffer.concat(chunks).toString('utf8')),
+              });
+            } catch {
+              reject(new Error('Invalid local inference response.'));
+            }
+          });
+        },
+      );
+      req.on('error', reject);
+      req.end(payload);
+    });
+  } finally {
+    tls?.destroy();
+  }
 }
 
 /** Match the existing local OpenAI chat mapping (system/user, max_tokens,

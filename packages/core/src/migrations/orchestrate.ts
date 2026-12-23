@@ -14,7 +14,7 @@
 import { createLogger } from '@happyvertical/logger';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { ObjectRegistry } from '../registry.js';
-import { getDDLStrategy } from '../schema/ddl/index.js';
+import { generateDDLForEngine, getDDLStrategy } from '../schema/ddl/index.js';
 import type { DatabaseEngine } from '../schema/ddl/types.js';
 import { planForeignKeyCreation } from '../schema/foreign-key-planner.js';
 import type { MigrationResult, SchemaChange } from '../schema/types.js';
@@ -763,9 +763,10 @@ export function collectStatementsFromDiff(
     ),
   );
   for (const schema of tablePlan.schemas) {
-    statements.push(strategy.generateCreateTable(schema));
-    statements.push(...strategy.generateIndexes(schema));
-    statements.push(...strategy.generateTriggers(schema));
+    const ddl = generateDDLForEngine(schema, strategy.engine, {
+      newTable: true,
+    });
+    statements.push(ddl.createTable, ...ddl.indexes, ...ddl.triggers);
   }
   statements.push(...tablePlan.deferredStatements);
   statements.push(

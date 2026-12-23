@@ -21,7 +21,7 @@ try {
     writeFileSync(join(consumer, 'package.json'), JSON.stringify({
       private: true,
       dependencies: { '@happyvertical/smrt-app-runtime': `file:${tarball}`, '@sveltejs/kit': kit,
-        '@sveltejs/vite-plugin-svelte': '7.3.0', vite: '8.1.6', svelte: '5.57.1', typescript: '6.0.3', '@opentelemetry/api': '1.9.1' },
+        '@sveltejs/vite-plugin-svelte': '7.3.0', vite: '8.1.7', svelte: '5.57.1', typescript: '6.0.3', '@opentelemetry/api': '1.9.1' },
     }));
     writeFileSync(join(consumer, 'pnpm-workspace.yaml'), 'strictPeerDependencies: true\nautoInstallPeers: false\n');
     const installed = run(['install', '--ignore-scripts'], consumer);

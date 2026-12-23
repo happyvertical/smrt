@@ -30,6 +30,8 @@
 //     --triple <rust triple> [--timeout-ms 120000] [--keep] [--identifier <id>]
 //     [--probe-shell]   (also start the packaged shell, even when the host
 //                        reports workerMode itself)
+//     [--installed]     (run --wrapper where it is, with the sidecar and
+//                        resources an installer put next to it; copy nothing)
 //
 // Linux needs a display: run it under `xvfb-run -a`. The wrapper is the
 // debug/no-bundle binary; the bundle's resources and sidecar are placed next
@@ -332,6 +334,9 @@ export function assertDesktopPage(html, { setup = false } = {}) {
   return evidence;
 }
 
+/** The DLL a MinGW wrapper loads at start; it sits next to the executable. */
+const WEBVIEW2_LOADER = 'WebView2Loader.dll';
+
 /** Where each bundle part goes next to the copied wrapper. */
 export function stagePlan({ productId, triple, windows }) {
   const suffix = windows ? '.exe' : '';
@@ -360,6 +365,7 @@ function parseArgs(argv) {
     else if (flag === '--triple') options.triple = value();
     else if (flag === '--timeout-ms') options.timeoutMs = Number(value());
     else if (flag === '--keep') options.keep = true;
+    else if (flag === '--installed') options.installed = true;
     else if (flag === '--identifier') options.identifier = value();
     else if (flag === '--cloud-origin') options.cloudOrigin = value();
     else if (flag === '--sidecar-only') options.sidecarOnly = true;
@@ -942,10 +948,17 @@ async function main() {
   }
 
   // The wrapper looks for the sidecar and the resources next to itself.
-  const stage = realpathSync(mkdtempSync(join(tmpdir(), 'smrt-launch-smoke-')));
+  const stage = realpathSync(
+    options.installed
+      ? dirname(resolve(options.wrapper))
+      : mkdtempSync(join(tmpdir(), 'smrt-launch-smoke-')),
+  );
   const plan = stagePlan({ productId, triple: options.triple, windows });
-  const runDir = join(stage, ...STAGE_RUN_DIR);
-  const wrapperExe = join(runDir, `smrt-desktop-wrapper${windows ? '.exe' : ''}`);
+  const runDir = options.installed ? stage : join(stage, ...STAGE_RUN_DIR);
+  const wrapperExe = join(
+    runDir,
+    options.installed ? basename(options.wrapper) : `smrt-desktop-wrapper${windows ? '.exe' : ''}`,
+  );
 
   const logRoot = appLogDir({ platform: process.platform, env: process.env, home: homedir(), identifier });
   const logPath = join(logRoot, 'supervisor.log');
@@ -954,12 +967,17 @@ async function main() {
   let child;
   let failure;
   try {
-    mkdirSync(runDir, { recursive: true });
-    writeFileSync(join(runDir, CARGO_LOCK), '');
-    copyFileSync(resolve(options.wrapper), wrapperExe);
-    cpSync(join(bundle, plan.resourcesFrom), runDir, { recursive: true });
-    copyFileSync(join(bundle, plan.sidecarFrom), join(runDir, plan.sidecarTo));
-    if (!windows) {
+    if (!options.installed) {
+      mkdirSync(runDir, { recursive: true });
+      writeFileSync(join(runDir, CARGO_LOCK), '');
+      copyFileSync(resolve(options.wrapper), wrapperExe);
+      if (windows) {
+        copyFileSync(join(dirname(resolve(options.wrapper)), WEBVIEW2_LOADER), join(runDir, WEBVIEW2_LOADER));
+      }
+      cpSync(join(bundle, plan.resourcesFrom), runDir, { recursive: true });
+      copyFileSync(join(bundle, plan.sidecarFrom), join(runDir, plan.sidecarTo));
+    }
+    if (!windows && !options.installed) {
       // Artifact transfer drops permission bits.
       chmodSync(wrapperExe, 0o755);
       chmodSync(join(runDir, plan.sidecarTo), 0o755);
@@ -1108,7 +1126,10 @@ async function main() {
 
     await sleep(1000);
     const listing = listProcesses();
-    const left = processesUnder(listing.text, stage, listing.format);
+    // This script's own command line names an installed wrapper's directory.
+    const left = processesUnder(listing.text, stage, listing.format).filter(
+      (pid) => Number(pid) !== process.pid,
+    );
     if (left.length > 0) {
       for (const pid of left) {
         try {
@@ -1132,7 +1153,7 @@ async function main() {
   const cleanup = [['wrapper process', () => stopSmokeWrapper(child, { windows, force: true })]];
   if (!options.keep) {
     cleanup.push(
-      ['staged bundle', () => rm(stage, REMOVE)],
+      ...(options.installed ? [] : [['staged bundle', () => rm(stage, REMOVE)]]),
       ['app data directory', () => rm(dataRoot, REMOVE)],
       ['app log directory', () => rm(logRoot, REMOVE)],
     );
@@ -1143,7 +1164,16 @@ async function main() {
   }, cleanup);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+/** Compares real paths: pnpm calls this file through a symlink (smrt#6422). */
+function isEntryPoint() {
+  try {
+    return realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url));
+  } catch {
+    return false; // no script argument, or not a file
+  }
+}
+
+if (isEntryPoint()) {
   // The wrapper derives OS data/log paths too, before it starts its sidecar.
   // Even --keep never retains the temporary home or one-time owner links.
   let disposeTestHome;

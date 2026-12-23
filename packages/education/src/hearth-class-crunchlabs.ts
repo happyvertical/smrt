@@ -62,17 +62,21 @@ export interface ClassCrunchLabsCatalogConfig {
   publicListing?: boolean;
 }
 
+const MAX_PLAYLIST_TITLE_LENGTH = 500;
+
 /** The unit a playlist is about: its `unit`, else the title before any `|`, dash or parenthetical. */
 export function classCrunchLabsUnitOfPlaylist(
   playlist: Pick<ClassCrunchLabsPlaylist, 'title' | 'unit'>,
 ): string {
   if (playlist.unit?.trim()) return playlist.unit.trim();
+  // YouTube titles are at most 100 characters; the cap bounds the patterns.
+  const title = playlist.title.slice(0, MAX_PLAYLIST_TITLE_LENGTH);
   return (
-    playlist.title
+    title
       .split(/\s+[|–—-]\s+/)[0]
       ?.replace(/\([^)]*\)/g, '')
       .replace(/\s+/g, ' ')
-      .trim() || playlist.title.trim()
+      .trim() || title.trim()
   );
 }
 

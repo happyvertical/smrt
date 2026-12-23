@@ -5,10 +5,10 @@ description: "Core SMRT framework for business objects, persistence, and generat
 status: "stable"
 generated:
   by: "smrt/scripts/generate-knowledge-okf.ts"
-  at: "2026-11-29T11:50:19Z"
+  at: "2026-12-21T00:15:33Z"
 audience: "internal"
 evidence_level: "source-inspected"
-source_revision: "sha256:ce6832a89c0bcaf7f998e9a816e56459d04f6e482bb5893e1f8f26cf980b50e5"
+source_revision: "sha256:f283f570a500d9c364828899613209dbf210d24ceddbb64bcf65deec87009527"
 sources:
   - id: "manifest"
     resource: "https://github.com/happyvertical/smrt/blob/main/packages/core/package.json"
@@ -192,6 +192,7 @@ sources:
 - `./activation`
 - `./activation/generate`
 - `./api-actions`
+- `./app-engine`
 - `./app-models`
 - `./byo-inference`
 - `./consumer-plugin`
@@ -204,8 +205,11 @@ sources:
 - `./generators/custom-action`
 - `./generators/mcp`
 - `./generators/rest`
+- `./generators/route-limits`
 - `./generators/swagger`
 - `./http`
+- `./i18n/catalog`
+- `./i18n/catalogs`
 - `./inference-availability`
 - `./knowledge`
 - `./manifest`
@@ -214,6 +218,7 @@ sources:
 - `./manifest/discover-smrt-packages`
 - `./mcp-serializer`
 - `./migrations`
+- `./operation-surface`
 - `./prebuild`
 - `./prebuild/cli`
 - `./recipe-demo`

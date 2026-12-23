@@ -57,10 +57,19 @@ export const CUSTODY_PATHS_VARIABLE = 'SMRT_CUSTODY_PATHS';
  * line), no string-built commands, no `Invoke-Expression`, `-LiteralPath`
  * everywhere. Current user comes from `whoami.exe` by absolute path because
  * `[WindowsIdentity]` is unavailable under Constrained Language Mode.
+ *
+ * The four system modules are loaded by absolute path and automatic loading is
+ * off. Otherwise the first cmdlet makes PowerShell analyze every installed
+ * module, and this process ends before PowerShell saves the result, so without
+ * a cache from elsewhere each start paid for it again (smrt#6434).
  */
 export const POWERSHELL_INSPECTOR_SCRIPT = [
   "$ErrorActionPreference = 'Stop'",
+  "$PSModuleAutoLoadingPreference = 'None'",
   'try {',
+  "  foreach ($m in 'Microsoft.PowerShell.Management', 'Microsoft.PowerShell.Security', 'Microsoft.PowerShell.Utility', 'CimCmdlets') {",
+  "    Import-Module -Name ($PSHOME + '\\Modules\\' + $m + '\\' + $m + '.psd1')",
+  '  }',
   "  $who = & ($env:SystemRoot + '\\System32\\whoami.exe') /user /fo csv /nh",
   "  $sid = ($who -split ',')[-1].Trim([char]34)",
   '  $drives = @{}',
@@ -92,11 +101,10 @@ export const POWERSHELL_INSPECTOR_ARGV: readonly string[] = Object.freeze([
 ]);
 
 /**
- * Windows PowerShell rebuilds its module analysis cache when it has none (a
- * fresh profile, a first start). Measured on a GitHub Windows runner that is
- * 8 s with a prepared cache for the first start and 22 to 41 s without one;
- * 10 s refused local storage on those machines (smrt#6114). The limit stays a
- * hard bound and every timeout is still a refusal.
+ * Generous on purpose: a check takes well under a second when PowerShell need
+ * not search for modules (see the script), but the first one on a cold, slow or
+ * virus-scanned machine can take far longer. The limit stays a hard bound and
+ * every timeout is still a refusal.
  */
 const INSPECTOR_TIMEOUT_MS = 60_000;
 const INSPECTOR_MAX_BUFFER = 256 * 1024;
@@ -120,12 +128,9 @@ const INHERITED_VARIABLES = [
   // absent (observed on Windows 11 26300: empty output, no error), which made
   // the inspector exit 1 for every path. It is a fixed list of extensions.
   'PATHEXT',
-  // GitHub's Windows runner image points PowerShell's module analysis cache at
-  // a prepared location. Without it Windows PowerShell rebuilds the analysis
-  // for `Get-CimInstance`'s module on EVERY start, which took 18 to 33 s and
-  // overran the 10 s limit (smrt#4955, bisected on a real runner: this was the
-  // only one of 139 variables that mattered). It is a cache file path, never a
-  // secret, and PowerShell ignores it when it is not set.
+  // Where PowerShell keeps its module analysis cache, when the machine moved
+  // it. The script no longer searches for modules, which is what needed it
+  // (smrt#4955, smrt#6434). It is a file path, never a secret.
   'PSModuleAnalysisCachePath',
 ] as const;
 

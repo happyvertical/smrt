@@ -1,5 +1,33 @@
 # @happyvertical/smrt-vault-relay
 
+## 0.80.2
+
+### Patch Changes
+
+- @happyvertical/smrt-features@0.80.2
+  - @happyvertical/smrt-subscriptions@0.80.2
+
+## 0.80.1
+
+### Patch Changes
+
+- @happyvertical/smrt-features@0.80.1
+  - @happyvertical/smrt-subscriptions@0.80.1
+
+## 0.80.0
+
+### Patch Changes
+
+- @happyvertical/smrt-features@0.80.0
+  - @happyvertical/smrt-subscriptions@0.80.0
+
+## 0.79.9
+
+### Patch Changes
+
+- @happyvertical/smrt-features@0.79.9
+  - @happyvertical/smrt-subscriptions@0.79.9
+
 ## 0.79.8
 
 ### Patch Changes

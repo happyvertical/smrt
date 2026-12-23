@@ -30,6 +30,12 @@ import {
   MCP_SERVER_NAME,
 } from './stream.js';
 import type { AgentTool } from './tools.js';
+import {
+  AgentWorktreeError,
+  type AgentWorktreeMode,
+  confineWorktree,
+  validateWorktree,
+} from './worktree.js';
 
 /** The environment variable that carries the MCP token to the child. */
 export const TOKEN_ENV = 'SMRT_SHELL_MCP_TOKEN';
@@ -48,6 +54,8 @@ export interface AgentRunSpec {
 }
 
 export interface SpecInput {
+  /** Validated by runAgentTurn before token minting. */
+  worktree?: AgentWorktreeMode;
   /** Owner-confirmed app setting; omitted keeps the protected invocation. */
   protection?: boolean;
   tool: AgentTool;
@@ -131,10 +139,10 @@ function claudeSpec(
         ? []
         : [
             '--tools',
-            '',
+            input.worktree ? 'Bash,Read,Write,Edit,Glob,Grep' : '',
             '--strict-mcp-config',
             '--allowedTools',
-            `mcp__${MCP_SERVER_NAME}`,
+            `mcp__${MCP_SERVER_NAME}${input.worktree ? ',Bash,Read,Write,Edit,Glob,Grep' : ''}`,
           ]),
       '--mcp-config',
       configPath,
@@ -154,7 +162,11 @@ function claudeSpec(
     cwd: work,
     env: cliEnv(input.location, input.baseEnv, { [TOKEN_ENV]: input.token }),
     stdin: input.prompt,
-    parse: claudeParser(input.outputSchema, input.protection !== false),
+    parse: claudeParser(
+      input.outputSchema,
+      input.protection !== false,
+      !!input.worktree,
+    ),
     sessionId,
     cleanup: () => rmSync(runDir, { recursive: true, force: true }),
   };
@@ -213,7 +225,9 @@ function codexSpec(
     [
       'sandbox_mode',
       toml(
-        input.protection === false ? 'danger-full-access' : 'workspace-write',
+        input.protection === false || input.worktree
+          ? 'danger-full-access'
+          : 'workspace-write',
       ),
     ],
     ...(input.protection === false
@@ -226,8 +240,19 @@ function codexSpec(
           ['project_doc_max_bytes', '0'],
           ['skills.bundled.enabled', 'false'],
         ] as [string, string][])),
+    ...(input.worktree
+      ? ([['cli_auth_credentials_store', toml('file')]] as [string, string][])
+      : []),
     // The app credential is for MCP only, even when native tools are allowed.
-    ['shell_environment_policy.inherit', toml('none')],
+    ['shell_environment_policy.inherit', toml(input.worktree ? 'all' : 'none')],
+    ...(input.worktree
+      ? ([
+          [
+            'shell_environment_policy.include_only',
+            '["PATH","HOME","TMPDIR","LANG"]',
+          ],
+        ] as [string, string][])
+      : []),
     ['approval_policy', toml('never')],
     ['web_search', toml(input.protection === false ? 'live' : 'disabled')],
     [`${server}.url`, toml(input.mcpUrl)],
@@ -256,12 +281,15 @@ function codexSpec(
         : [
             '--ignore-user-config',
             '--ignore-rules',
-            ...CODEX_DISABLED_FEATURES.flatMap((f) => ['--disable', f]),
+            ...CODEX_DISABLED_FEATURES.filter(
+              (f) => !input.worktree || f !== 'shell_tool',
+            ).flatMap((f) => ['--disable', f]),
           ]),
       '--enable',
       CODEX_MODERN_MCP_FEATURE,
       '--enable',
       'code_mode_host',
+      ...(input.worktree ? ['--enable', 'shell_tool'] : []),
       ...overrides.flatMap(([k, v]) => ['-c', `${k}=${v}`]),
       ...(input.resumeId ? [input.resumeId] : []),
       '-',
@@ -271,6 +299,7 @@ function codexSpec(
     stdin: input.prompt,
     parse: codexParser({
       confinedBuiltins: input.protection !== false,
+      trackConfinedStarts: !!input.worktree,
       nativeTools: input.protection === false,
     }),
     sessionId: input.resumeId ?? null,
@@ -280,7 +309,21 @@ function codexSpec(
 
 /** Build the run: an empty private cwd, a private temp dir, the command. */
 export function buildAgentRun(input: SpecInput): AgentRunSpec {
-  assertLoopbackUrl(input.mcpUrl);
+  const mcpUrl = assertLoopbackUrl(input.mcpUrl);
+  if (
+    input.worktree !== undefined &&
+    (!input.worktree ||
+      input.protection === false ||
+      process.platform !== 'darwin')
+  )
+    throw new AgentWorktreeError();
+  if (input.worktree)
+    validateWorktree(
+      input.worktree,
+      input.tool,
+      input.resumeId,
+      input.stateDir,
+    );
   if (input.model !== undefined) validateModelId(input.model);
   const runRoot = join(input.stateDir, 'run');
   mkdirSync(runRoot, { recursive: true, mode: 0o700 });
@@ -289,15 +332,21 @@ export function buildAgentRun(input: SpecInput): AgentRunSpec {
     // Codex's code host brings apply_patch. Its only writable root must be a
     // NEW empty 0700 folder on every attempt (also on resume/fallback).
     const work =
-      input.tool === 'codex' && input.protection !== false
+      input.worktree?.path ??
+      (input.tool === 'codex' && input.protection !== false
         ? join(runDir, 'work')
-        : join(input.stateDir, 'work');
-    mkdirSync(work, { recursive: true, mode: 0o700 });
-    return input.tool === 'claude-code'
-      ? claudeSpec(input, runDir, work)
-      : codexSpec(input, runDir, work);
+        : join(input.stateDir, 'work'));
+    if (!input.worktree) mkdirSync(work, { recursive: true, mode: 0o700 });
+    const spec =
+      input.tool === 'claude-code'
+        ? claudeSpec(input, runDir, work)
+        : codexSpec(input, runDir, work);
+    return input.worktree
+      ? confineWorktree(spec, input.worktree, input.tool, runDir, mcpUrl)
+      : spec;
   } catch (error) {
     rmSync(runDir, { recursive: true, force: true });
+    if (input.worktree) throw new AgentWorktreeError();
     throw error;
   }
 }

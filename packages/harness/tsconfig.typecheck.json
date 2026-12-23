@@ -1,0 +1,4 @@
+{
+  "extends": "../../tsconfig.package-typecheck.json",
+  "include": ["src/**/*"]
+}

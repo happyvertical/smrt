@@ -12,181 +12,181 @@ export const compressedCatalogProvenance = {
       packageName: '@happyvertical/smrt-ads',
       messages: 266,
       payloadSha256:
-        '1cc393f42cc6ce3deed8b12dcaa56a03b90b585b38b4f7fcfda7a56b0c134924',
+        'd1a4464c5387cc5e2f77bab736ee9a17731d95b0a524a3062514c786941fbbd4',
     },
     {
       packageName: '@happyvertical/smrt-agents',
       messages: 292,
       payloadSha256:
-        'e15c47fd68e857a938ef290dad0f2c8bb08f61da0c58a4fd6b1eedac4a99b55c',
+        '6b22094087c4d1235a47f5f267397d940106ea6dab1765d53fe45bd9b46af791',
     },
     {
       packageName: '@happyvertical/smrt-analytics',
       messages: 382,
       payloadSha256:
-        'd605c03776fd30c418864923c84acd78debac1b2d44845cd6f94aca591a50e82',
+        '28a59990789c9786da8a368676d8a7396e57d2436d92b0abb7a7de7659f29aed',
     },
     {
       packageName: '@happyvertical/smrt-app-mcp',
       messages: 30,
       payloadSha256:
-        '0deabf266411d099638bea97f7e0e0c0ff57e1b52498c3a53f37d7a1ec95352a',
+        '214f84a0b69d5f663daa0d26d115986a6ea243afd4d006c6e5ff128f425d0f08',
     },
     {
       packageName: '@happyvertical/smrt-approvals',
       messages: 220,
       payloadSha256:
-        '6ef681aee33b4cabcf03b7fed06b9cd4d8caaa4c7606a4a8e5e5f531649746f5',
+        '203259c4d921a701b69c869339d50c80dcf39f9ef6cbc1c08b00ceb383ea7110',
     },
     {
       packageName: '@happyvertical/smrt-assets',
       messages: 622,
       payloadSha256:
-        '8f6d5f74d57ea8d4c5345bbc99fdbbc7e96015f5053d7759d048cede8f8fe25f',
+        '35cf4d1a729f5198b7821e78903b429366d7096fc6422347ec8ff4f62fce50fa',
     },
     {
       packageName: '@happyvertical/smrt-budgets',
       messages: 92,
       payloadSha256:
-        '7f6fa844626d6922925617aac042280f0d719095553ceafc633cb0f40f71ade6',
+        'a6693ca92db07900fc319990629ab750c4d0ecbc35d123b21e23e07d2c200524',
     },
     {
       packageName: '@happyvertical/smrt-chat',
       messages: 1704,
       payloadSha256:
-        '3d80d5c386754be296648eb9cd5399908021b7bf3a037f61809ddb6130f1fc23',
+        'd3e2d16f94255b2dcfd8edaf7221770849d7b80b2af01b2cbfb6005c2c83b414',
     },
     {
       packageName: '@happyvertical/smrt-comments',
       messages: 164,
       payloadSha256:
-        'caab18afae24d6a5aa6d9ca338731f6438632dd3e7565ba2cda5d0a7b2213d9e',
+        '9fff201ded64aff1a5420dab1b8641ccbd922bfbf192fbc96930ca4935cac97c',
     },
     {
       packageName: '@happyvertical/smrt-commerce',
       messages: 3920,
       payloadSha256:
-        '3838c2a80199f55111ca95b679cc93fd7e7e10b2c321d981ccba8ccdd7eb065a',
+        '58f954f6b1e075cd209aa5c8cea4601da66b50b99c3a4563b0b5bc71a340b1c8',
     },
     {
       packageName: '@happyvertical/smrt-content',
       messages: 3384,
       payloadSha256:
-        '1c902e9d67f6e90512a9b5fd58a2c5a5012223c55c29d9c10e42caf72c7e5826',
+        '82df895a40806c2dd499d5d6af2ef24c01f44156f5971e3625fa97f57025fbcd',
     },
     {
       packageName: '@happyvertical/smrt-core',
       messages: 74,
       payloadSha256:
-        'd5a379cccd03342df45c0f98dcd44ea15ba0a5a31ef05ee9074c42a193868eb5',
+        'a08dfde17894fba6b68323ac8c88936e7d4b61e73d3b0df6b8aec7055d3aa68e',
     },
     {
       packageName: '@happyvertical/smrt-events',
       messages: 240,
       payloadSha256:
-        'd0ca37ad41392ddeba2fd7089eb35e33d382940f557876092bf123245980a7bc',
+        '66fbe0c2e2224e93648e99a9c6f55c2942e17b984f14b387c1afb4bb76e444df',
     },
     {
       packageName: '@happyvertical/smrt-expenses',
       messages: 368,
       payloadSha256:
-        '2cc630599ff34730d034600324c5c2d6ad10c94fe936461cd50303742ea6a1b9',
+        '1167526c011b8f496902f1dfa9fc52c8eca03777f4a129748f9458aff8ce4945',
     },
     {
       packageName: '@happyvertical/smrt-facts',
       messages: 156,
       payloadSha256:
-        '88d89cc3a79115bb9626c7ac0809161cbb31dd714a97a71d8cc1c3cab514d1c3',
+        'da7f7f85353a855c2f26dde6b2ae506fef386abbc21c9f37864a74ea466d9a7b',
     },
     {
       packageName: '@happyvertical/smrt-features',
       messages: 46,
       payloadSha256:
-        '009ff65706240790b66118c87f471c22b6370f8aa32d114dc6a519f01c55342a',
+        '1ef1041db9d274ddb14355743ef0128082b90f17467257bf3ccfe42ad10ca732',
     },
     {
       packageName: '@happyvertical/smrt-fields',
       messages: 412,
       payloadSha256:
-        '2bb8c249b1d70d98f012aee5316694676608bcf8dfbf8e5d5c01ca17f4e7fadf',
+        'ded6bcc9e999746b256b7731fbc56d44f7140ec8acad74310d30fa5bdf335193',
     },
     {
       packageName: '@happyvertical/smrt-human-resources',
       messages: 406,
       payloadSha256:
-        '1037a1c7a1584f9dcf3bb60a4e5ea2c6ff27e9ae39c0ae185632bc1a4a1ca144',
+        'e843714b55a82e4aa07951b63a0555407486ffec1c9f6802c40f9ab02b5ad37a',
     },
     {
       packageName: '@happyvertical/smrt-images',
       messages: 542,
       payloadSha256:
-        'c59de8988ce5184d05c2c0c53ed181e2786a93b6c9cf0aa86cfb13181db7fc30',
+        '79f1cf49a4444af5c6fbc1d0df8ef84c112e30b839996741cefd84dc6cfd1a15',
     },
     {
       packageName: '@happyvertical/smrt-inference',
       messages: 638,
       payloadSha256:
-        '892259882fbe73a598a27a2acc82fe88cfb513efa40b9a28e04b68beb1575157',
+        '04ed95094619e0c76f6ff2e4e9439ac45046e66a2645d47f7ff3fa01ca778421',
     },
     {
       packageName: '@happyvertical/smrt-ingestion',
       messages: 630,
       payloadSha256:
-        '8d906949c15e23603bf7a4c3f658a118fcf0181d616044b2dba4ac4e29a77c8d',
+        'b002e1ecf5bb4bb80e6530a9b2e732533c33e17f1e02d4f71cd37291f8a8cde5',
     },
     {
       packageName: '@happyvertical/smrt-inventory',
       messages: 480,
       payloadSha256:
-        '4c75704e1748443173151bbdc62d09b5a9272aa2b4f7dfd68f25f2d309bfdbb6',
+        '91bae138e28e17953fcd9a61e02cb9ee482b8400176fd214a5b9fa15afe84bc9',
     },
     {
       packageName: '@happyvertical/smrt-jobs',
       messages: 166,
       payloadSha256:
-        'd7671d213497e310ed5804ac9d11acc78ea2c095312a1d4a4dcefe9af4ab559f',
+        '1aaaff2bd8136cf7b1e8b5eb6fe4c3ea5a46e42f2037f3959fca73feda3fe57b',
     },
     {
       packageName: '@happyvertical/smrt-languages',
       messages: 104,
       payloadSha256:
-        '983f11bdd9c5728984536458a92c1e9345d59d4f540aaac9e482600b99918200',
+        'e2c866d09926e5d143cf98000fd8ad7a1569ed9a86d92daffac67ac67b7ed902',
     },
     {
       packageName: '@happyvertical/smrt-ledgers',
       messages: 182,
       payloadSha256:
-        'b1da8fa55dd74b44b58e7432465792eefb26332436bbc0110531757765d3f773',
+        '474e0da4550181284deb55d7cb8eb3a0c6c60d1e7c0c4e61373cd4fa91d826a5',
     },
     {
       packageName: '@happyvertical/smrt-manufacturing',
       messages: 620,
       payloadSha256:
-        '905f4b1c247e0cde76980dad27dc6ce214e6a21bfadac5ab7bceca3ef8311e0d',
+        '1470c645c8af641efd56c8845b446975e7e8114bff14d154d983983e404a5f5c',
     },
     {
       packageName: '@happyvertical/smrt-marketing',
       messages: 348,
       payloadSha256:
-        'f78e3f464416a236367d6068b045394dcfb1a3d397d765b4d874a80b88dc50e7',
+        '689b0e60c2cc7433b556d5354bb855dfc5f0cc43f1a1e3d18a496af4d9770d10',
     },
     {
       packageName: '@happyvertical/smrt-messages',
       messages: 1796,
       payloadSha256:
-        '394bc46e6f921d386eddc012b6100e10c1113b0aa20d6df119d6b23dd1119010',
+        '631617495368f9b760db7bd5f6d097d366b44394b4a1ae8d96784299deacb3a8',
     },
     {
       packageName: '@happyvertical/smrt-personas',
       messages: 154,
       payloadSha256:
-        '26b87455b4cee6d7f79c0ccfb43991e4012a95cfc15cb3ac964a83f4270e77ca',
+        '20caf2a8d01978ab323852238bea99e36159dd6e869a64fc3107d082a8d23191',
     },
     {
       packageName: '@happyvertical/smrt-places',
       messages: 148,
       payloadSha256:
-        'dffd179dc407f198ea31d203b2f224953161bf2d8add51620e1de5d2ca958500',
+        '157144b440b24d21d2c2e6d41fcbec1ed34e9ed3029e93b15209f46ca2904038',
     },
     {
       packageName: '@happyvertical/smrt-planner',
@@ -198,157 +198,157 @@ export const compressedCatalogProvenance = {
       packageName: '@happyvertical/smrt-playbooks',
       messages: 20,
       payloadSha256:
-        '44c62fd3a17a8f912a72554487ab444a9fc9c030097cbcb3f4594e255d2d523b',
+        'f54b2a9dedf655f972e27cd6f13e99b662449a0a762fab1cbb326b1781870826',
     },
     {
       packageName: '@happyvertical/smrt-preferences',
       messages: 8,
       payloadSha256:
-        '258ac83ea464a626a4f727cc2076c8db174bdbaa14d1d1fb026de0c6add69144',
+        '80f10edf46d07d2a797b9aa6bf93c310c579d0723856446e649de13bfa170416',
     },
     {
       packageName: '@happyvertical/smrt-product-kit',
       messages: 134,
       payloadSha256:
-        '3c3da4924fa794e6294b9a8df6299a5778e73492848d0395b179a2f841a968a5',
+        '1be144010ecac1acfc21de20ee34e4959e73436dd6530eec2d017ad46c86fa9e',
     },
     {
       packageName: '@happyvertical/smrt-products',
       messages: 498,
       payloadSha256:
-        '70ca2ee44ad4f5b54f608ca1699db0d8a5bdd8e2f7f51a3e645f5df1153332ee',
+        '9bc2078c166eb138a84523fc98c1b73acf04b8a2578504a191a6dcebaf6770b4',
     },
     {
       packageName: '@happyvertical/smrt-profiles',
       messages: 348,
       payloadSha256:
-        'd8f92d3511d3c94f04caae8de686af95b494699d7a3a7dbda1cfe7c51ba522ca',
+        '0c8bf47cfd298b08fac2b72dff5c68f2c001774df961d6c63f465a36fc1aba8c',
     },
     {
       packageName: '@happyvertical/smrt-projects',
       messages: 1788,
       payloadSha256:
-        '0ee936b5dfc53285c334bc794b952f00ed34779e46513b04b0b8054178072e54',
+        '722abb374dbc1fb465a6b21e8a91cdbc66520db04721cd7903f00900fb880ebf',
     },
     {
       packageName: '@happyvertical/smrt-prompts',
       messages: 86,
       payloadSha256:
-        'bac49d3916f16828f8d0c9a7740c148349931e2b09edcf21059a6d50b309b68f',
+        '2bbf321fadea9744ab11637718508752cafa4e0319a74bca15506c035be3cbc4',
     },
     {
       packageName: '@happyvertical/smrt-properties',
       messages: 62,
       payloadSha256:
-        '96e6b66f554d6b3b16a2a1b174591a637252c1e0eb33ca4315c3994f91c64998',
+        '015a79dec7403995a8b41e121f6c959c575fd8cf0567b711966b38353dd817a0',
     },
     {
       packageName: '@happyvertical/smrt-reactions',
       messages: 90,
       payloadSha256:
-        '1e8623e6b6c804d2dafe39ca5d5837f235093b90664825fbbc60178802c7f668',
+        '6f5a0c2a9de378a2eb4d84293be3ff607c83d92fecc2bbe19603f207b592aaa7',
     },
     {
       packageName: '@happyvertical/smrt-reports',
       messages: 564,
       payloadSha256:
-        'bd0cddc2836bd2e67e251e5a7e229ccb644eb76fd04d883c895aa559715a2b6f',
+        'b04e2b2bb464eedb4b87be613779303ecb9f80b9e3756628689c3da5b0c91de7',
     },
     {
       packageName: '@happyvertical/smrt-roadmaps',
       messages: 190,
       payloadSha256:
-        'ff4d3a7f287b81de22b2bbd1b921620e045f57154af0eab94886b526853eed9d',
+        '0a581fe73f8cc9de69ee31e2116d11433fbd477a592dbb992ca44467070b761f',
     },
     {
       packageName: '@happyvertical/smrt-sales',
       messages: 1712,
       payloadSha256:
-        '41f129a1894f5f8cadfd41fe790509c9d55fda47f7ef3fdce9874c159c5fe4c5',
+        'c240aac0ff81fc8c6122a4f67a895e94788e70e88b53b1cfb975f8c6156e4950',
     },
     {
       packageName: '@happyvertical/smrt-secrets',
       messages: 116,
       payloadSha256:
-        '080486b1d7504e95d9dc4115eb1cc5edf2e2b9a0dec475df2c73c07e5da71a71',
+        '2e237f16f7179a1627751fdd6b5d6edf184a4fb49d590326b0810ba922b66a92',
     },
     {
       packageName: '@happyvertical/smrt-sites',
       messages: 130,
       payloadSha256:
-        '2ea9707ddd79f872a3379493218b049a85edf0ead716007da5efd62ddc8d1a4a',
+        'f03020a0ab6adc56f2cf30f00a84afb37bdffafe7b75c76535c225f3419b2553',
     },
     {
       packageName: '@happyvertical/smrt-social',
       messages: 430,
       payloadSha256:
-        '4f4ec3d550de5ed52e07b5addd0e0cc83a04ded099368580e8b944949a97ca8f',
+        '0cc554206f15d5eddcae64c02aa8ad6b4c9b2b7ac1452a8c4cfa0e261ce18612',
     },
     {
       packageName: '@happyvertical/smrt-subscriptions',
       messages: 710,
       payloadSha256:
-        '5f8490d65a27e2da24d263244a18a66c63954f9df90f86efe941d8ae87bae288',
+        '5790800f1bb226e71dbedd4cf9b0b0acc481c4469310230074a0026bd49fac77',
     },
     {
       packageName: '@happyvertical/smrt-support',
       messages: 1004,
       payloadSha256:
-        '58125deeda87ce4ad2c645461353727b85d34d862d5fa37fa65f46c0f6fdbb34',
+        '2d70f73c385866811842c41c691eae94d9d860303108062c1de8a0bdd31f56e3',
     },
     {
       packageName: '@happyvertical/smrt-svelte',
       messages: 2338,
       payloadSha256:
-        '686f5a03583eda93934b69a8ef0c6bb78d743a481a64256b61430524cd6ef52e',
+        '40f25334e34f6ca553d822465e06beb9084f584687b5562983db0bdfd4b60ab6',
     },
     {
       packageName: '@happyvertical/smrt-tags',
       messages: 78,
       payloadSha256:
-        'ff427340bdf5b2c0f222102c542c70413f10c7ffab9496681bb9b1999b6cc85b',
+        '7eee0de680a90cb9a1b0254e685ff0207cb05e840c3d7cefff274b47920902c5',
     },
     {
       packageName: '@happyvertical/smrt-tenancy',
       messages: 44,
       payloadSha256:
-        '671fabac8f8f4f6a48ef0d8367e86e03933aa8a917cc5daa32432407750fcc05',
+        '0ac257750093a6029069bd64ae4349230d6bf31603ff392503c6f58159971c6a',
     },
     {
       packageName: '@happyvertical/smrt-timesheets',
       messages: 432,
       payloadSha256:
-        '8de782c14736c5d8bb7ff4ebb43fc7fcbfe7721b4918cca0f7c6d6f0542faff7',
+        'a85adabf8a947f48197c547b033d47235b7d88347f3acaecef8da603dd0086e4',
     },
     {
       packageName: '@happyvertical/smrt-ui',
       messages: 1344,
       payloadSha256:
-        'b6a2834f26b0623bb7c5d9a4fe7d8d12525b52f9ae1bc7c95327277210373d31',
+        '45d2d58735b2b9bbfc8f42e9e864e0d74e473ac5dedf09ec135b32c043a42fb5',
     },
     {
       packageName: '@happyvertical/smrt-users',
       messages: 1070,
       payloadSha256:
-        'a33c40a4c00f437676f00ed7b059b4f9122e193922ce8032e52b629cf197d46d',
+        '27ebe35063464909d397070bca523e00db0ad2649c2313e01201f2d0de0533a7',
     },
     {
       packageName: '@happyvertical/smrt-video',
       messages: 1078,
       payloadSha256:
-        '976dc2f511cd78797897d0be0c4c26786ca3a3b3dedca565da84c87bf343fb85',
+        '64ea71697d0ada5e6c36271a542235b8b7a04607dca41cdf4b9c067eb7dd2089',
     },
     {
       packageName: '@happyvertical/smrt-voice',
       messages: 222,
       payloadSha256:
-        'df56a50d339c5a371269774501b4b7cdc3829f0baca1fa40039cbc159f6678c6',
+        'afee8634ac5cb184be6066ff67e0f3dc9ca59a1644e4ba410fe56b03f31d18fb',
     },
     {
       packageName: '@happyvertical/smrt-webhooks',
       messages: 74,
       payloadSha256:
-        '29e6cf3a644e35f50641d44ce9f59d0abc6d016bfd8a9c13d3fd215ba3f49f14',
+        'cd92dd57938d52fcfbb04cdebc289c6a3a4bc424b24a6e983fd5c7a4627dfb0b',
     },
   ],
 };

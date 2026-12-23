@@ -51,8 +51,8 @@ const GOLDEN: Record<string, string[]> = {
     '--libc',
     'glibc',
   ],
-  'x86_64-pc-windows-msvc': ['--os', 'win32', '--cpu', 'x64'],
-  'aarch64-pc-windows-msvc': ['--os', 'win32', '--cpu', 'arm64'],
+  'x86_64-pc-windows-gnu': ['--os', 'win32', '--cpu', 'x64'],
+  'aarch64-pc-windows-gnullvm': ['--os', 'win32', '--cpu', 'arm64'],
 };
 
 describe('buildPnpmInstallArgs', () => {

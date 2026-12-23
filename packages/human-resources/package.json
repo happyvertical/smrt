@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-human-resources",
-  "version": "0.79.8",
+  "version": "0.80.2",
   "smrtJsdoc": "strict",
   "description": "HR records for the SMRT framework: who works for an organization, as what, and with what standing — employment with dated terms, and qualifications with expiry",
   "type": "module",
@@ -75,8 +75,8 @@
     "svelte": "^5.57.1",
     "svelte-check": "^4.7.6",
     "typescript": "6.0.3",
-    "vite": "8.1.6",
-    "vitest": "4.1.11"
+    "vite": "8.1.7",
+    "vitest": "4.1.12"
   },
   "keywords": [
     "smrt",
