@@ -267,6 +267,41 @@ describe('runBundle layout', () => {
     }
   });
 
+  it('hands the product relay to the app shell, the CA relative to the sidecar cwd', async () => {
+    const url = 'wss://relay.example/';
+    const pem =
+      '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----\n';
+    for (const [workingDirectory, caFile] of [
+      [undefined, undefined],
+      [undefined, 'app/certs/relay.crt'],
+      ['app', 'certs/relay.crt'],
+    ] as const) {
+      const item = fixture({
+        config: {
+          relay: { url, ...(caFile ? { caFile: 'certs/relay.crt' } : {}) },
+          ...(caFile ? { runtimeFiles: ['certs/relay.crt'] } : {}),
+          ...(workingDirectory
+            ? { sidecar: { workingDirectory, args: ['build/index.js'] } }
+            : {}),
+        },
+      });
+      mkdirSync(join(item.appDir, 'certs'));
+      writeFileSync(join(item.appDir, 'certs/relay.crt'), pem);
+      await runBundle(await item.plan(), item.seams());
+      const { env } = parseSidecarManifest(
+        readFileSync(
+          join(item.outDir, 'resources/sidecar-manifest.json'),
+          'utf8',
+        ),
+      );
+      expect(env?.SMRT_APP_SHELL_RELAY_URL).toBe(url);
+      expect(env?.SMRT_APP_SHELL_RELAY_CA_FILE).toBe(caFile);
+      expect(readTree(item.outDir).has('resources/app/certs/relay.crt')).toBe(
+        caFile !== undefined,
+      );
+    }
+  });
+
   it('sets no accent or Help variable for a product without them', async () => {
     const item = fixture();
     await runBundle(await item.plan(), item.seams());
@@ -278,7 +313,7 @@ describe('runBundle layout', () => {
     );
     expect(
       Object.keys(sidecar.env ?? {}).filter((k) =>
-        /ACCENT|MANUAL|THEME/.test(k),
+        /ACCENT|MANUAL|RELAY|THEME/.test(k),
       ),
     ).toEqual([]);
   });

@@ -25,6 +25,7 @@ import {
   type NativeException,
   PRODUCT_CONFIG_FILE,
   type ProductConfig,
+  type ProductRelay,
   type ProductTheme,
   readProductConfig,
   resolveFeatures,
@@ -145,12 +146,13 @@ export interface BundlePlan {
     readonly channel: string;
   };
   readonly runtimeFiles?: readonly string[];
-  /** App shell appearance and Help, from the product configuration. */
+  /** App shell appearance, Help and relay, from the product configuration. */
   readonly shell?: {
     readonly accent?: string;
     readonly accentDark?: string;
     readonly theme?: ProductTheme;
     readonly manual?: string;
+    readonly relay?: ProductRelay;
   };
   readonly sidecar: {
     readonly workingDirectory?: 'app';
@@ -474,7 +476,8 @@ export async function createBundlePlan(
       : { runtimeFiles: config.runtimeFiles }),
     ...(config?.accent === undefined &&
     config?.theme === undefined &&
-    config?.manual === undefined
+    config?.manual === undefined &&
+    config?.relay === undefined
       ? {}
       : {
           shell: {
@@ -484,6 +487,7 @@ export async function createBundlePlan(
               : { accentDark: config.accentDark }),
             ...(config.theme === undefined ? {} : { theme: config.theme }),
             ...(config.manual === undefined ? {} : { manual: config.manual }),
+            ...(config.relay === undefined ? {} : { relay: config.relay }),
           },
         }),
     sidecar: {

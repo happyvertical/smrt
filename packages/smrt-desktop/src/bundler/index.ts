@@ -67,6 +67,7 @@ export type {
   FeatureDefinition,
   PrivateDocumentsPolicy,
   ProductConfig,
+  ProductRelay,
 } from './product-config.js';
 export {
   FEATURE_CATALOG,

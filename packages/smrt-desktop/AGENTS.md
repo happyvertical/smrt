@@ -111,7 +111,9 @@ replaced once it exists. `createPhoneAccess` is the one switch an app holds: the
 gate (`gate.ts`) admits only pairing or a paired phone's credential, whichever
 way it came in. `src/remote` (`./remote`) serves relayed phones through that same
 listener; `src/lan` loads it only for a granted, enabled relay, and a relay
-failure never stops the LAN. No entitlement logic here. See README "Phone access".
+failure never stops the LAN. No entitlement logic here. The app shell starts
+phone access itself (the bundler hands it `smrt-desktop.json` `relay`); the
+library is for it and for other hosts. See README "Phone access".
 
 From this directory, run `npm run build`, `npm run typecheck`, and
 `smrt test src`.

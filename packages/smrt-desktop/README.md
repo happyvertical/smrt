@@ -447,6 +447,20 @@ chapter) that is the product's Help; list its files in `runtimeFiles` so they
 ship. The bundler sets `SMRT_APP_SHELL_MANUAL_DIR` relative to the sidecar's
 working directory. A product with no `manual` has no Help.
 
+`relay` is the relay phone access may use, for a product that has one:
+
+```json
+"relay": { "url": "wss://relay.example/", "caFile": "certs/relay-ca.crt" }
+```
+
+`url` is `wss://` only, in serialized form and ending in `/`, with no
+credentials, query or fragment. `caFile` is optional, for a relay signed by a
+private CA: an app-relative `.crt` or `.cer` file also listed in
+`runtimeFiles` (a `.pem` name is refused by the secret deny-list). The bundler
+sets `SMRT_APP_SHELL_RELAY_URL` and `SMRT_APP_SHELL_RELAY_CA_FILE` for the
+sidecar; the app shell offers the relay only to an account that includes it.
+With no `relay`, the bundle sets neither.
+
 `sidecar.args` (default `["app/build/index.js"]`; see below), `sidecar.ownerClaimRoute`,
 `exclude` (extra package patterns to drop), `nativeExceptions`
 (`{path, reason}` globs under `app/node_modules`; a matching foreign native is
@@ -1140,10 +1154,13 @@ stops with a conflict and both data directories are preserved.
 
 ### Phone access
 
-The wrapper starts the sidecar on loopback only. An app that lets phones or
-tablets reach it opens phone access with the Node-only
-`@happyvertical/smrt-desktop/lan`, from its own sidecar entry (`sidecar.args`,
-for example `["app/server.js"]`):
+The wrapper starts the sidecar on loopback only. An app on
+`@happyvertical/smrt-app-shell` needs no code of its own: the shell starts
+phone access once the owner turns it on, using the Node-only
+`@happyvertical/smrt-desktop/lan`, and takes the relay from
+[`relay`](#product-configuration-smrt-desktopjson) in `smrt-desktop.json`.
+Any other host calls the library itself, from its own sidecar entry
+(`sidecar.args`, for example `["app/server.js"]`):
 
 ```js
 // server.js, beside build/

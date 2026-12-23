@@ -8,8 +8,10 @@ import {
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { isRelayUrl as isRuntimeRelayUrl } from '@happyvertical/smrt-connection-ticket';
 import { describe, expect, it } from 'vitest';
 import { makeKey } from '../../wrapper/scripts/minisign-fixture.mjs';
+import { isRelayUrl } from '../internal/grammar.js';
 import { isPackagePattern, matchPackageName } from './graph.js';
 import {
   DEFAULT_SIDECAR_ARGS,
@@ -138,6 +140,75 @@ describe('parseProductConfig', () => {
       { manual: '../help', runtimeFiles: ['../help/start.md'] },
     ])
       expect(failure(() => parse(bad)).code).toBe('config_invalid_field');
+  });
+
+  it('accepts a relay URL, with an optional CA certificate that ships', () => {
+    const url = 'wss://relay.example/';
+    expect(parse({ relay: { url } }).relay).toEqual({ url });
+    const relay = { url, caFile: 'certs/relay.crt' };
+    const config = parse({ relay, runtimeFiles: ['certs/relay.crt'] });
+    expect(config.relay).toEqual(relay);
+    expect(Object.isFrozen(config.relay)).toBe(true);
+    expect(parse(null).relay).toBeUndefined();
+  });
+
+  it('refuses any other relay shape', () => {
+    const url = 'wss://relay.example/';
+    for (const [field, relay, runtimeFiles] of [
+      ['relay', url],
+      ['relay', null],
+      ['relay', []],
+      ['relay', {}],
+      ['relay', { url, token: 'x' }],
+      ['relay.url', { url: 'https://relay.example/' }],
+      ['relay.url', { url: 'ws://relay.example/' }],
+      ['relay.url', { url: 'wss://relay.example' }],
+      ['relay.url', { url: 'wss://user@relay.example/' }],
+      ['relay.url', { url: `${url}?a=/` }],
+      ['relay.url', { url: `${url}#/` }],
+      ['relay.url', { url: 3 }],
+      ['relay.caFile', { url, caFile: 'relay.crt' }],
+      ['relay.caFile', { url, caFile: 'relay.crt' }, ['certs/relay.crt']],
+      ['relay.caFile', { url, caFile: '../relay.crt' }, ['../relay.crt']],
+      ['relay.caFile', { url, caFile: '/etc/relay.crt' }, ['/etc/relay.crt']],
+      ['relay.caFile', { url, caFile: 'relay.pem' }, ['relay.pem']],
+      ['relay.caFile', { url, caFile: 'ca.key/r.crt' }, ['ca.key/r.crt']],
+      ['relay.caFile', { url, caFile: null }],
+    ] as const) {
+      const error = failure(() =>
+        parse({ relay, ...(runtimeFiles ? { runtimeFiles } : {}) }),
+      );
+      expect(error.code, JSON.stringify(relay)).toBe('config_invalid_field');
+      expect(error.field, JSON.stringify(relay)).toBe(field);
+    }
+  });
+
+  it('accepts the same relay URLs as the desktop does at run time', () => {
+    const urls = [
+      'wss://relay.example/',
+      'wss://relay.example:8443/phones/',
+      'wss://127.0.0.1:9000/',
+      'wss://[::1]/',
+      'wss://relay.example',
+      'wss://relay.example:443/',
+      'wss://Relay.example/',
+      'WSS://relay.example/',
+      'wss://relay.example/a/../',
+      'wss://relay.example/a b/',
+      'wss://relay.example/\\/',
+      'wss://relay.example/é/',
+      'wss://u:p@relay.example/',
+      'wss://relay.example/?q=/',
+      'wss://relay.example/#/',
+      `wss://relay.example/${'a'.repeat(2048)}/`,
+      'https://relay.example/',
+      'ws://relay.example/',
+      'wss://',
+      '',
+    ];
+    for (const url of urls)
+      expect(isRelayUrl(url), url).toBe(isRuntimeRelayUrl(url));
+    expect(urls.filter(isRelayUrl)).toHaveLength(4);
   });
 
   it('accepts the minimal document and fills defaults', () => {

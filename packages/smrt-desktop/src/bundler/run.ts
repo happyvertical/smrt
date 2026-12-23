@@ -310,6 +310,10 @@ function sidecarEnv(
   workingDirectory: 'app' | undefined,
   workerBundle: boolean,
 ): Record<string, string> {
+  // A file the product ships is named relative to the sidecar's working
+  // directory (the resource root unless `workingDirectory` is `app`).
+  const appPath = (path: string) =>
+    workingDirectory === 'app' ? path : `app/${path}`;
   return {
     NODE_ENV: 'production',
     // The app shell boots app workers from the verified split bundle the
@@ -345,13 +349,20 @@ function sidecarEnv(
             : { SMRT_APP_SHELL_THEME_DENSITY: shell.theme.density }),
           SMRT_DESKTOP_WINDOW_MATERIAL: shell.theme.windowMaterial,
         }),
-    // The product's Help chapters, relative to the sidecar's working directory
-    // (the resource root unless `workingDirectory` is `app`).
+    // The product's Help chapters.
     ...(shell?.manual === undefined
       ? {}
+      : { SMRT_APP_SHELL_MANUAL_DIR: appPath(shell.manual) }),
+    // The product's relay. The app shell offers it only to an entitled account.
+    ...(shell?.relay === undefined
+      ? {}
       : {
-          SMRT_APP_SHELL_MANUAL_DIR:
-            workingDirectory === 'app' ? shell.manual : `app/${shell.manual}`,
+          SMRT_APP_SHELL_RELAY_URL: shell.relay.url,
+          ...(shell.relay.caFile === undefined
+            ? {}
+            : {
+                SMRT_APP_SHELL_RELAY_CA_FILE: appPath(shell.relay.caFile),
+              }),
         }),
   };
 }
