@@ -153,7 +153,10 @@ await replaceApplicationMasterKey({ db, oldKey, newKey, apply: true });
   `newKey` reverses it.
 - A process left running with the old key can still save an envelope **after**
   the commit: the lock cannot stop that. Run it again to find and repair it.
-- On PostgreSQL, connect as a role that row-level security does not restrict on
+- On PostgreSQL, the role needs `USAGE` on the schema and `SELECT` and `UPDATE`
+  on every one of these tables, all reachable through its `search_path`. A table
+  that exists but cannot be processed is refused, never skipped.
+- Connect as a role that row-level security does not restrict on
   these tables; otherwise it refuses, because hidden rows would be left behind.
 - `newAmkKeyId` also records a new AMK key id; pass it only if you also change
   `SecretServiceOptions.amkKeyId`.

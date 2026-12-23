@@ -93,6 +93,8 @@ export class AmkReplacementError extends Error {
   }
 }
 
+type Table = (typeof TABLES)[number];
+
 interface Row {
   id: string;
   tenantId: string;
@@ -102,7 +104,7 @@ interface Row {
 }
 
 interface Write {
-  table: (typeof TABLES)[number];
+  table: Table;
   id: string;
   stored: string;
   dataKey: Buffer;
@@ -180,9 +182,69 @@ function emptyCounts(): AmkTableCounts {
   ) as AmkTableCounts;
 }
 
+/**
+ * The relation an unqualified name resolves to on PostgreSQL, read from the
+ * catalogs. `tableExists()` reads `information_schema`, and name resolution
+ * skips schemas without USAGE; both hide tables the role has no privileges on,
+ * which would leave their keys under the old AMK. So look without privileges
+ * first, then refuse anything this role cannot fully process.
+ */
+async function postgresTableExists(
+  db: DatabaseInterface,
+  name: string,
+): Promise<boolean> {
+  const setting = await db.query(
+    `SELECT current_setting('search_path') AS path, current_user AS role`,
+  );
+  const { path, role } = setting.rows[0] as { path: string; role: string };
+  const searchPath = Array.from(
+    path.matchAll(/"((?:[^"]|"")*)"|([^,\s"]+)/g),
+    ([, quoted, bare]) =>
+      quoted === undefined ? bare.toLowerCase() : quoted.replaceAll('""', '"'),
+  ).map((schema) => (schema === '$user' ? role : schema));
+
+  const found = await db.query(
+    `SELECT n.nspname AS schema, c.relkind AS kind,
+       has_schema_privilege(n.oid, 'USAGE')
+         AND has_table_privilege(c.oid, 'SELECT')
+         AND has_table_privilege(c.oid, 'UPDATE') AS usable
+     FROM pg_catalog.pg_class c
+     JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+     WHERE c.relname = ? AND c.relkind IN ('r', 'p', 'v', 'm', 'f')
+       AND n.nspname <> 'information_schema' AND left(n.nspname, 3) <> 'pg_'`,
+    name,
+  );
+  const relations = found.rows as Array<{
+    schema: string;
+    kind: string;
+    usable: boolean;
+  }>;
+  if (relations.length === 0) return false;
+
+  const resolved = searchPath
+    .map((schema) => relations.find((relation) => relation.schema === schema))
+    .find((relation) => relation !== undefined);
+  if (!resolved) {
+    throw new AmkReplacementError(
+      `Table ${name} exists only in a schema outside search_path; nothing was written`,
+    );
+  }
+  if (resolved.kind !== 'r' && resolved.kind !== 'p') {
+    throw new AmkReplacementError(
+      `${name} is not an ordinary table; nothing was written`,
+    );
+  }
+  if (!resolved.usable) {
+    throw new AmkReplacementError(
+      `This role cannot process ${name}: it needs USAGE on its schema and SELECT and UPDATE on the table`,
+    );
+  }
+  return true;
+}
+
 async function readRows(
   db: DatabaseInterface,
-  table: (typeof TABLES)[number],
+  table: Table,
   id?: string,
 ): Promise<Row[]> {
   // `secrets` keeps the AMK key id inside the envelope, not in a column.
@@ -209,7 +271,7 @@ async function readRows(
  */
 async function plan(
   db: DatabaseInterface,
-  tables: ReadonlyArray<(typeof TABLES)[number]>,
+  tables: readonly Table[],
   oldKey: Buffer,
   newKey: Buffer,
   newAmkKeyId: string | undefined,
@@ -218,7 +280,8 @@ async function plan(
   const report: AmkReplacementReport = {
     applied: false,
     tables: emptyCounts(),
-    tenants: {},
+    // Tenant ids are row values: no inherited `constructor` or `__proto__`.
+    tenants: Object.create(null) as Record<string, AmkTableCounts>,
     unopenable: [],
   };
   const writes: Write[] = [];
@@ -410,18 +473,21 @@ export async function replaceApplicationMasterKey(
       throw new AmkReplacementError('oldKey and newKey are the same key');
     }
 
+    const postgres = usesPostgresDialect(db);
+
     // Before the transaction: a failed statement would abort it on PostgreSQL.
-    const tables: Array<(typeof TABLES)[number]> = [];
+    const tables: Table[] = [];
     for (const table of TABLES) {
-      if (await db.tableExists(table.name)) tables.push(table);
+      const exists = postgres
+        ? await postgresTableExists(db, table.name)
+        : await db.tableExists(table.name);
+      if (exists) tables.push(table);
       else if (!table.optional) {
         throw new AmkReplacementError(
           `Table ${table.name} does not exist; is this the application database?`,
         );
       }
     }
-
-    const postgres = usesPostgresDialect(db);
 
     return await withSystemContext(() =>
       withEmbeddedWriteTransaction(db, isEmbeddedDatabase(db), async (tx) => {

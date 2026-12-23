@@ -37,6 +37,11 @@ const TABLE_NAMES = ['tenant_encryption_keys', 'secrets', 'tenant_keys'];
 
 interface Fixture {
   db: DatabaseInterface;
+  postgres?: {
+    schema: string;
+    url: string;
+    open(url: string): Promise<DatabaseInterface>;
+  };
   /** A separate connection to the same database. */
   connect(): Promise<DatabaseInterface>;
   close(): Promise<void>;
@@ -81,6 +86,7 @@ async function postgresFixture(): Promise<Fixture> {
   });
   return {
     db,
+    postgres: { schema, url: scoped, open },
     connect: () => open(scoped),
     close: async () => {
       await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
@@ -478,6 +484,42 @@ for (const [backend, createFixture, enabled] of backends) {
       await expectAllRetrievable(nextKey);
     });
 
+    it('counts tenant ids that are Object property names', async () => {
+      const ids = ['constructor', 'toString', '__proto__', 'hasOwnProperty'];
+      const source = await db.query(
+        `SELECT wrapped_key FROM "tenant_encryption_keys" WHERE tenant_id = ?`,
+        tenantA,
+      );
+      for (const id of ids) {
+        await db.query(
+          `INSERT INTO "tenant_encryption_keys"
+             (id, tenant_id, wrapped_key, amk_key_id, created_at, updated_at)
+           VALUES (?, ?, ?, 'smrt-amk-v1', ?, ?)`,
+          randomUUID(),
+          id,
+          source.rows[0].wrapped_key,
+          new Date().toISOString(),
+          new Date().toISOString(),
+        );
+      }
+
+      const report = await replaceApplicationMasterKey({
+        db,
+        oldKey,
+        newKey: nextKey,
+        apply: true,
+      });
+      expect(report.applied).toBe(true);
+      for (const id of ids) {
+        expect(Object.keys(report.tenants)).toContain(id);
+        expect(report.tenants[id].tenant_encryption_keys).toMatchObject({
+          total: 1,
+          rewrite: 1,
+        });
+      }
+      expect(JSON.stringify(report.tenants)).toContain('"__proto__":');
+    });
+
     it('refuses unusable keys without repeating them', async () => {
       const short = oldKey.slice(0, 40);
       const error = await replaceApplicationMasterKey({
@@ -505,6 +547,106 @@ for (const [backend, createFixture, enabled] of backends) {
       expect(newBytes.toString('hex')).toBe(nextKey);
       await expectAllRetrievable(nextKey);
     });
+
+    describe.skipIf(backend !== 'PostgreSQL')(
+      'tables a role cannot see',
+      () => {
+        async function expectRefused(
+          handle: DatabaseInterface,
+          reason: string,
+        ) {
+          const before = await snapshot(db);
+          for (const apply of [false, true]) {
+            await expect(
+              replaceApplicationMasterKey({
+                db: handle,
+                oldKey,
+                newKey: nextKey,
+                apply,
+              }),
+            ).rejects.toThrow(reason);
+          }
+          expect(await snapshot(db)).toBe(before);
+        }
+
+        it('refuses when the role lacks privileges on an existing table', async (ctx) => {
+          const adminUrl = process.env.SMRT_TEST_POSTGRES_ADMIN_URL;
+          const { schema, url, open } = fixture.postgres as NonNullable<
+            Fixture['postgres']
+          >;
+          const admin = await open(adminUrl ?? (postgresUrl as string));
+          const can = await admin.query(
+            `SELECT rolsuper OR rolcreaterole AS create_role
+           FROM pg_roles WHERE rolname = current_user`,
+          );
+          if (!can.rows[0].create_role) ctx.skip();
+
+          const role = `amk_role_${randomUUID().replaceAll('-', '')}`;
+          const password = randomUUID();
+          await admin.query(`CREATE ROLE ${role} LOGIN PASSWORD '${password}'`);
+          try {
+            await admin.query(`GRANT USAGE ON SCHEMA "${schema}" TO ${role}`);
+            await admin.query(
+              `GRANT SELECT, UPDATE ON "${schema}".secrets,
+               "${schema}".tenant_encryption_keys TO ${role}`,
+            );
+            const restrictedUrl = new URL(url);
+            restrictedUrl.username = role;
+            restrictedUrl.password = password;
+            const restricted = await open(restrictedUrl.toString());
+
+            // The privilege-filtered lookup reports the table as absent.
+            expect(await restricted.tableExists('tenant_keys')).toBe(false);
+            await expectRefused(restricted, 'cannot process tenant_keys');
+
+            await admin.query(
+              `GRANT SELECT ON "${schema}".tenant_keys TO ${role}`,
+            );
+            await expectRefused(restricted, 'cannot process tenant_keys');
+
+            await admin.query(
+              `GRANT UPDATE ON "${schema}".tenant_keys TO ${role}`,
+            );
+            const report = await replaceApplicationMasterKey({
+              db: restricted,
+              oldKey,
+              newKey: nextKey,
+            });
+            expect(report.tables.tenant_keys.total).toBe(2);
+
+            // Without USAGE, name resolution skips the schema altogether.
+            await admin.query(
+              `REVOKE USAGE ON SCHEMA "${schema}" FROM ${role}`,
+            );
+            await expectRefused(restricted, 'cannot process');
+            await restricted.close?.();
+          } finally {
+            await admin.query(`DROP OWNED BY ${role}`);
+            await admin.query(`DROP ROLE ${role}`);
+          }
+        });
+
+        it('refuses when an existing table is outside search_path', async () => {
+          const elsewhere = `${fixture.postgres?.schema}_other`;
+          await db.query(`CREATE SCHEMA "${elsewhere}"`);
+          try {
+            await db.query(`ALTER TABLE tenant_keys SET SCHEMA "${elsewhere}"`);
+            for (const apply of [false, true]) {
+              await expect(
+                replaceApplicationMasterKey({
+                  db,
+                  oldKey,
+                  newKey: nextKey,
+                  apply,
+                }),
+              ).rejects.toThrow('tenant_keys exists only in a schema outside');
+            }
+          } finally {
+            await db.query(`DROP SCHEMA "${elsewhere}" CASCADE`);
+          }
+        });
+      },
+    );
 
     describe.skipIf(backend !== 'PostgreSQL')('concurrent writers', () => {
       it('waits for an uncommitted old-key write and rewraps it', async () => {
