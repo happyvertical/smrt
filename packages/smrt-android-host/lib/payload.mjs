@@ -59,6 +59,9 @@ export async function stagePayload({ bundleDir, stageDir, launcher }) {
   );
   if (manifest.version !== 1 || manifest.args?.length !== 1)
     throw new Error('Unsupported sidecar manifest');
+  const { workingDirectory = '' } = manifest;
+  if (workingDirectory !== '' && workingDirectory !== 'app')
+    throw new Error('Unsupported sidecar workingDirectory');
   if (!manifest.ownerClaimRoute)
     throw new Error('The app must set sidecar.ownerClaimRoute');
 
@@ -102,6 +105,7 @@ export async function stagePayload({ bundleDir, stageDir, launcher }) {
       files: files.length,
       bytes,
       entry: manifest.args[0],
+      workingDirectory,
       healthRoute: manifest.healthRoute,
       ownerClaimRoute: manifest.ownerClaimRoute,
       dataDirectory: manifest.dataDirectory,

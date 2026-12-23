@@ -12,7 +12,6 @@ import {
   stat,
   writeFile,
 } from 'node:fs/promises';
-import { createRequire } from 'node:module';
 import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { Readable } from 'node:stream';
@@ -99,23 +98,30 @@ const xml = (text) =>
     .replace(/</g, '&lt;')
     .replace(/(['"\\@?])/g, '\\$1');
 
+/** The two tools the bundler asks its caller for, as `smrt desktop bundle` does. */
+export const bundlerTools = {
+  bridgeFile: () =>
+    fileURLToPath(import.meta.resolve('@happyvertical/smrt-app-cli/mcp-bridge')),
+  loadEsbuild: () => import('esbuild'),
+};
+
 async function bundleApp({ appDir, outDir, log }) {
   const bundler = await import('@happyvertical/smrt-desktop/bundler');
-  const bridge = createRequire(join(appDir, 'package.json')).resolve(
-    '@happyvertical/smrt-app-cli/package.json',
-  );
   const plan = await bundler.createBundlePlan({
     appDir,
     outDir,
     // The closest supported target: the same processor, and JavaScript is the
     // same everywhere. `stagePayload` drops the two Linux binaries.
     target: 'aarch64-unknown-linux-gnu',
-    bridgeFile: join(dirname(bridge), 'dist', 'bin', 'smrt-mcp-bridge.mjs'),
+    bridgeFile: bundlerTools.bridgeFile(),
     force: true,
   });
   const { warnings } = await bundler.runBundle(
     plan,
-    bundler.createBundleSeams({ onStage: (stage) => log(`bundle: ${stage}`) }),
+    bundler.createBundleSeams({
+      loadEsbuild: bundlerTools.loadEsbuild,
+      onStage: (stage) => log(`bundle: ${stage}`),
+    }),
   );
   for (const warning of warnings) log(`warning: ${warning}`);
 }

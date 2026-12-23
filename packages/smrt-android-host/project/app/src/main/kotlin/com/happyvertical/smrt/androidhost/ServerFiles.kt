@@ -13,6 +13,7 @@ internal class ServerDescription(json: JSONObject) {
     val id: String = json.getString("id")
     val bytes: Long = json.getLong("bytes")
     val entry: String = json.getString("entry")
+    val workingDirectory: String = json.getString("workingDirectory")
     val healthRoute: String = json.getString("healthRoute")
     val ownerClaimRoute: String = json.getString("ownerClaimRoute")
     val dataDirectory: String = json.getString("dataDirectory")

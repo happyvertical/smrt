@@ -3892,9 +3892,15 @@ importers:
 
   packages/smrt-android-host:
     dependencies:
+      '@happyvertical/smrt-app-cli':
+        specifier: workspace:*
+        version: link:../app-cli
       '@happyvertical/smrt-desktop':
         specifier: workspace:*
         version: link:../smrt-desktop
+      esbuild:
+        specifier: 0.28.2
+        version: 0.28.2
 
   packages/smrt-app-mcp:
     dependencies:

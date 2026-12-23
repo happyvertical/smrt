@@ -92,7 +92,7 @@ class ServerService : Service() {
             val port = choosePort(files.lastPort)
             val secret = randomSecret()
             val origin = "http://$HOST:$port"
-            environment(server, files, port, origin, secret).forEach { (name, value) ->
+            environment(server, files, directory, port, origin, secret).forEach { (name, value) ->
                 Os.setenv(name, value, true)
             }
             thread(name = "ready") {
@@ -110,7 +110,7 @@ class ServerService : Service() {
             }
             val code = Native.runNode(
                 arrayOf("node", File(directory, "launch.mjs").path),
-                directory.path,
+                File(directory, server.workingDirectory).path,
                 files.log.path,
             )
             Log.e(TAG, "the server stopped with code $code")
@@ -119,6 +119,7 @@ class ServerService : Service() {
         private fun environment(
             server: ServerDescription,
             files: ServerFiles,
+            directory: File,
             port: Int,
             origin: String,
             secret: String,
@@ -138,6 +139,8 @@ class ServerService : Service() {
             "SMRT_ANDROID_READY_FILE" to files.ready.path,
             "SMRT_ANDROID_ENTRY" to server.entry,
             "SMRT_ANDROID_HEALTH_ROUTE" to server.healthRoute,
+            "SMRT_ANDROID_START_LIMIT_MS" to START_LIMIT_MS.toString(),
+            "SMRT_ANDROID_COMPILE_CACHE" to File(directory, "compile-cache").path,
         )
 
         /** The previous port when it is free, so the page keeps its settings. */
@@ -159,6 +162,7 @@ class ServerService : Service() {
     companion object {
         private const val TAG = "SmrtServer"
         private const val HOST = "127.0.0.1"
+        private const val START_LIMIT_MS = 90_000
         const val MSG_WATCH = 1
         const val MSG_UNPACKING = 2
         const val MSG_READY = 3

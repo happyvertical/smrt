@@ -8,7 +8,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { assertPageAligned, nodeArchive } from '../lib/build.mjs';
+import { assertPageAligned, bundlerTools, nodeArchive } from '../lib/build.mjs';
 import { parseConfig, versionCode } from '../lib/config.mjs';
 import { stagePayload } from '../lib/payload.mjs';
 
@@ -101,6 +101,21 @@ describe('payload', () => {
     assert.ok(!existsSync(join(dir, 'stage/app/node_modules/@libsql/linux-arm64-gnu')));
   });
 
+  it('keeps the working directory the manifest selects', async () => {
+    assert.equal((await stage()).server.workingDirectory, '');
+    const write = (change) =>
+      put(
+        'bundle/resources/sidecar-manifest.json',
+        JSON.stringify({ ...manifest, ...change }),
+      );
+    await write({ workingDirectory: 'app', args: ['build/index.js'] });
+    const { server } = await stage();
+    assert.equal(server.workingDirectory, 'app');
+    assert.equal(server.entry, 'build/index.js');
+    await write({ workingDirectory: '../x' });
+    await assert.rejects(stage(), /workingDirectory/);
+  });
+
   it('names a version by its content', async () => {
     const first = (await stage()).server.id;
     assert.equal((await stage()).server.id, first);
@@ -172,7 +187,7 @@ describe('launcher', () => {
     return port;
   }
 
-  function launch(port) {
+  function launch(port, limit = 60_000) {
     const child = spawn(process.execPath, [LAUNCHER], {
       cwd: dir,
       stdio: ['ignore', 'ignore', 'pipe'],
@@ -183,6 +198,8 @@ describe('launcher', () => {
         SMRT_ANDROID_READY_FILE: join(dir, 'ready'),
         SMRT_ANDROID_ENTRY: 'server.mjs',
         SMRT_ANDROID_HEALTH_ROUTE: '/health',
+        SMRT_ANDROID_START_LIMIT_MS: String(limit),
+        SMRT_ANDROID_COMPILE_CACHE: join(dir, 'cache'),
       },
     });
     child.stderr.resume();
@@ -238,5 +255,27 @@ createServer((q, r) => r.end()).listen(Number(process.env.PORT), process.env.HOS
     other.close();
     assert.notEqual(code, 0);
     assert.ok(!existsSync(join(dir, 'ready')));
+  });
+
+  it('ends a server that never becomes healthy', async () => {
+    await put(
+      'server.mjs',
+      `import { createServer } from 'node:http';
+createServer((_, r) => { r.statusCode = 503; r.end(); })
+  .listen(Number(process.env.PORT), process.env.HOST);`,
+    );
+    const child = launch(await freePort(), 1_000);
+    const code = await new Promise((done) => child.once('exit', done));
+    assert.equal(code, 1);
+    assert.ok(!existsSync(join(dir, 'ready')));
+  });
+});
+
+describe('bundler tools', () => {
+  it('finds the bridge and esbuild the way the bundler needs them', async () => {
+    assert.match(bundlerTools.bridgeFile(), /smrt-mcp-bridge\.mjs$/);
+    const esbuild = await bundlerTools.loadEsbuild();
+    assert.equal(typeof esbuild.build, 'function');
+    assert.equal(esbuild.version, '0.28.2');
   });
 });

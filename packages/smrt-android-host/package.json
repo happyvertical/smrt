@@ -20,7 +20,9 @@
     "test": "node --test test/*.test.mjs"
   },
   "dependencies": {
-    "@happyvertical/smrt-desktop": "workspace:*"
+    "@happyvertical/smrt-app-cli": "workspace:*",
+    "@happyvertical/smrt-desktop": "workspace:*",
+    "esbuild": "0.28.2"
   },
   "keywords": [
     "smrt",

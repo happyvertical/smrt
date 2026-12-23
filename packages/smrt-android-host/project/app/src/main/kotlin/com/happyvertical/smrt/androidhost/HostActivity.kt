@@ -31,6 +31,7 @@ import android.webkit.URLUtil
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
@@ -39,6 +40,7 @@ import android.widget.LinearLayout
 import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
+import java.io.ByteArrayInputStream
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.concurrent.thread
@@ -52,14 +54,18 @@ class HostActivity : Activity() {
     private lateinit var retry: Button
     private var web: WebView? = null
 
-    private var origin: String? = null
+    /** Read on the WebView's own thread too. */
+    @Volatile private var origin: String? = null
+    private var server: IBinder? = null
     private var signIn: String? = null
     private var resumePath: String? = null
     private var bound = false
     private var failures = 0
     private var readyAt: Long? = null
     private var fileCallback: ValueCallback<Array<Uri>>? = null
+    /** The path being saved, and the chosen file while no server is ready. */
     private var pendingDownload: String? = null
+    private var pendingTarget: Uri? = null
 
     private val replies = Messenger(
         Handler(Looper.getMainLooper()) { reply ->
@@ -74,6 +80,7 @@ class HostActivity : Activity() {
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName, service: IBinder) {
+            server = service
             val watch = Message.obtain(null, ServerService.MSG_WATCH).also { it.replyTo = replies }
             try {
                 Messenger(service).send(watch)
@@ -84,8 +91,12 @@ class HostActivity : Activity() {
 
         /** The server's process ended. Android starts and connects it again. */
         override fun onServiceDisconnected(name: ComponentName) {
-            // Nothing of ours listens on the port now, so leave its page.
+            // Nothing of ours listens on the port now, so leave its page and
+            // send nothing more to it until the next server reports ready.
             closePage()
+            server = null
+            origin = null
+            signIn = null
             if (mayRestart()) showProgress(R.string.starting) else fail(R.string.stopped)
         }
     }
@@ -157,6 +168,7 @@ class HostActivity : Activity() {
         origin = data.getString(ServerService.KEY_ORIGIN)
         signIn = data.getString(ServerService.KEY_SIGN_IN)
         openPage()
+        pendingTarget?.let(::save)
     }
 
     // --- page ---------------------------------------------------------------
@@ -209,15 +221,30 @@ class HostActivity : Activity() {
             }
         }
 
+        /**
+         * Android does not ask `shouldOverrideUrlLoading` about a submitted
+         * form. "No content" leaves the page where it is.
+         */
+        override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
+            if (!request.isForMainFrame) return null
+            val destination = HostPolicy.destination(request.url.toString(), origin)
+            if (destination == HostPolicy.Destination.APP) return null
+            return WebResourceResponse(null, null, 204, "No Content", emptyMap(), ByteArrayInputStream(ByteArray(0)))
+        }
+
         /** Not `onPageFinished`: a page with an open event stream may never finish. */
         override fun onPageCommitVisible(view: WebView, url: String) {
-            if (settled || view !== web || origin?.let { HostPolicy.pathWithin(url, it) } == null) return
+            val home = origin
+            if (settled || view !== web || home == null) return
+            if (HostPolicy.destination(url, home) != HostPolicy.Destination.APP) return
             settled = true
+            status.visibility = View.GONE
+            // An app that asks the owner to set up first stays on that page.
+            if (HostPolicy.pathWithin(url, home) == null) return
             // Sign-in always lands on the home page; go back to where we were.
             view.clearHistory()
-            resumePath?.takeIf { it != "/" }?.let { view.loadUrl(origin + it) }
+            resumePath?.takeIf { it != "/" }?.let { view.loadUrl(home + it) }
             resumePath = null
-            status.visibility = View.GONE
         }
 
         /** Without this, Android ends the whole app when a page crashes. */
@@ -267,8 +294,9 @@ class HostActivity : Activity() {
     }
 
     private fun startDownload(url: String, disposition: String?, type: String?) {
-        if (HostPolicy.destination(url, origin) != HostPolicy.Destination.APP) return
-        pendingDownload = url
+        val home = origin ?: return
+        if (HostPolicy.destination(url, home) != HostPolicy.Destination.APP) return
+        pendingDownload = url.removePrefix(home)
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT)
             .addCategory(Intent.CATEGORY_OPENABLE)
             .setType(type?.substringBefore(';')?.ifBlank { null } ?: "application/octet-stream")
@@ -278,12 +306,25 @@ class HostActivity : Activity() {
 
     /**
      * Fetch the file with the page's session. Android's own download manager
-     * runs as another user and is not signed in.
+     * runs as another user and is not signed in. The server may have stopped
+     * while the file was being chosen; then this waits for the next one, since
+     * another app could have taken the port.
      */
-    private fun save(url: String, target: Uri) {
+    private fun save(target: Uri) {
+        val path = pendingDownload ?: return
+        val home = origin
+        val alive = server
+        if (home == null || alive == null) {
+            pendingTarget = target
+            return
+        }
+        pendingDownload = null
+        pendingTarget = null
+        val url = home + path
         val cookie = CookieManager.getInstance().getCookie(url)
         thread(name = "save") {
             val saved = runCatching {
+                check(alive.pingBinder())
                 val request = URL(url).openConnection() as HttpURLConnection
                 request.instanceFollowRedirects = false
                 cookie?.let { request.setRequestProperty("Cookie", it) }
@@ -321,10 +362,8 @@ class HostActivity : Activity() {
                 fileCallback = null
             }
             REQUEST_SAVE -> {
-                val url = pendingDownload
-                pendingDownload = null
                 val target = data?.data
-                if (result == RESULT_OK && url != null && target != null) save(url, target)
+                if (result == RESULT_OK && target != null) save(target) else pendingDownload = null
             }
         }
     }
