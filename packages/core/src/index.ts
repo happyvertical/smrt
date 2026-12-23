@@ -818,6 +818,7 @@ export {
   type MatchedRow,
   type MayReplaceRow,
   mayUpdateMatchedRow,
+  writeForRequest,
 } from './request-create';
 // What an update body may set on a loaded object: declared fields and
 // settable accessors. Every request-facing update path assigns through

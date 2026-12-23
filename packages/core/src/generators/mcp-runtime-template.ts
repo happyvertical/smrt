@@ -282,11 +282,11 @@ ${indent}  // A field the caller may not write is compared with the loaded row: 
 ${indent}  // unchanged value is accepted, a changed one refused.
 ${indent}  const writable = prepareWriteInput(${JSON.stringify(lookup)}, updateData, existing, mayReadWritten(${JSON.stringify(lookup)}, existing) && PUBLIC_JSON_OPTIONS);
 ${indent}  const sent = structuredClone(writable);
-${indent}  await collection.withAuditMutation(existing, 'updated', async (bound) => {
+${indent}  await writeForRequest(existing, replaceDecisionOf(${JSON.stringify(lookup)}), () => collection.withAuditMutation(existing, 'updated', async (bound) => {
 ${indent}    // Arguments set declared fields and settable accessors only.
 ${indent}    applyUpdateInput(bound, writable, ${JSON.stringify(lookup)});
 ${indent}    await bound.save();
-${indent}  });
+${indent}  }));
 
 ${indent}  return successResult(writeResult(${JSON.stringify(lookup)}, existing, sent));
 ${indent}}`;
@@ -410,7 +410,7 @@ import { applyUpdateInput, assertCreateInput, assertCreateTargetSurface, assertQ
 import { COOKBOOK_TOOL_NAMES, getCookbookToolService } from '@happyvertical/smrt-core/cookbook/tools';
 import { loadConfig } from '@happyvertical/smrt-config';
 ${hasTaskActions ? "import { McpTaskStore, TaskRunner } from '@happyvertical/smrt-jobs';\n" : ''}
-import { assertToolPermission, createForRequest, ${hasTaskActions ? 'isBackgroundEligibleMethod, RequestPrincipalRefusal, ' : ''}type MatchedRow, runToolInRequestTenancy, toolMayReadLinkedLabel, toolMayReadRow, toolMayReplaceRow } from '@happyvertical/smrt-core';
+import { assertToolPermission, createForRequest, ${hasTaskActions ? 'isBackgroundEligibleMethod, RequestPrincipalRefusal, ' : ''}type MatchedRow, runToolInRequestTenancy, toolMayReadLinkedLabel, toolMayReadRow, toolMayReplaceRow, writeForRequest } from '@happyvertical/smrt-core';
 ${hasTenantScoped ? "import { enableTenancy } from '@happyvertical/smrt-tenancy';\n" : ''}
 // Server configuration
 const SERVER_NAME = ${JSON.stringify(name)};
@@ -506,10 +506,10 @@ function toolTenancyOf(name: string, model: string, action: string) {
 }
 
 // A create that matches a stored row replaces it only for a caller who may also
-// update that row. Unset permissions are the trusted operator's.
+// update that row, and a linked record is written as its own model allows. Unset permissions are the trusted operator's.
 function replaceDecisionOf(model: string) {
   const permissions = MCP_PERMISSIONS;
-  return permissions && ((row: MatchedRow) => toolMayReplaceRow({ model, row, permissions }));
+  return permissions && ((row: MatchedRow) => toolMayReplaceRow({ model, row, permissions, tenantId: MCP_TENANT_ID }));
 }
 
 // A create or update answers the stored row only to a caller who may read it,

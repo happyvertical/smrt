@@ -353,4 +353,12 @@ it('omits stale inline values when choosing an existing contact on create or rel
       { record: { profileId: 'current' } },
     ).values.name,
   ).toBe('Updated name');
+  // An unchanged linked value is not a write to the linked record.
+  const record = { profileId: 'current', name: 'Same name' };
+  expect(parseDraft(fields, { ...record }, { record }).values).toEqual({
+    profileId: 'current',
+  });
+  expect(
+    parseDraft(fields, { ...record, name: 'Changed' }, { record }).values.name,
+  ).toBe('Changed');
 });

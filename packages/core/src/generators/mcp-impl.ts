@@ -46,7 +46,11 @@ import type {
   RegisteredClass,
 } from '../registry/types.js';
 import { runToolInRequestTenancy } from '../request-actor';
-import { createForRequest, type MayReplaceRow } from '../request-create';
+import {
+  createForRequest,
+  type MayReplaceRow,
+  writeForRequest,
+} from '../request-create';
 import {
   applyUpdateInput,
   assertCreateInput,
@@ -1790,7 +1794,14 @@ export class MCPGeneratorImpl {
     const permissions = this.toolPermissions();
     if (!permissions) return undefined;
     return (row) =>
-      model ? toolMayReplaceRow({ model, row, permissions }) : false;
+      model
+        ? toolMayReplaceRow({
+            model,
+            row,
+            permissions,
+            tenantId: this.context.tenantId,
+          })
+        : false;
   }
 
   private async executeAction(
@@ -2123,22 +2134,23 @@ export class MCPGeneratorImpl {
             this.getPublicJsonOptions(),
         );
         const sent = structuredClone(updateData);
-        await collection.withAuditMutation(
+        await writeForRequest(
           existing,
-          'updated',
-          async (bound) => {
-            // Arguments set declared fields and settable accessors only.
-            applyUpdateInput(bound, updateData, objectName);
+          this.replaceDecisionOf(objectName),
+          () =>
+            collection.withAuditMutation(existing, 'updated', async (bound) => {
+              // Arguments set declared fields and settable accessors only.
+              applyUpdateInput(bound, updateData, objectName);
 
-            // Add user context. `updated_by` is a server-set audit column, not a
-            // declared model field, so assign it through a record view.
-            if (this.context.user) {
-              (bound as unknown as Record<string, unknown>).updated_by =
-                this.context.user.id;
-            }
+              // Add user context. `updated_by` is a server-set audit column, not a
+              // declared model field, so assign it through a record view.
+              if (this.context.user) {
+                (bound as unknown as Record<string, unknown>).updated_by =
+                  this.context.user.id;
+              }
 
-            await bound.save();
-          },
+              await bound.save();
+            }),
         );
 
         return this.toWriteResult(existing, sent, objectName);
@@ -2843,11 +2855,11 @@ ${indent}  // A field the caller may not write is compared with the loaded row: 
 ${indent}  // unchanged value is accepted, a changed one refused.
 ${indent}  const writable = prepareWriteInput(${JSON.stringify(lookup)}, updateData, existing, mayReadWritten(${JSON.stringify(lookup)}, existing) && PUBLIC_JSON_OPTIONS);
 ${indent}  const sent = structuredClone(writable);
-${indent}  await collection.withAuditMutation(existing, 'updated', async (bound) => {
+${indent}  await writeForRequest(existing, replaceDecisionOf(${JSON.stringify(lookup)}), () => collection.withAuditMutation(existing, 'updated', async (bound) => {
 ${indent}    // Arguments set declared fields and settable accessors only.
 ${indent}    applyUpdateInput(bound, writable, ${JSON.stringify(lookup)});
 ${indent}    await bound.save();
-${indent}  });
+${indent}  }));
 
 ${indent}  return successResult(writeResult(${JSON.stringify(lookup)}, existing, sent));
 ${indent}}`;
@@ -3011,7 +3023,7 @@ import { ObjectRegistry, normalizeCustomActionFailure, SMRT_CUSTOM_ACTION_ERROR_
 import { hasRuntimeExposureGate, isRuntimeModelEnabled } from '@happyvertical/smrt-core';
 import { applyUpdateInput, assertCreateInput, assertCreateTargetSurface, assertQueryAccess, identifierArgument, prepareWriteInput, publicSerializerOf, requireIdentifierArgument, toPublicJSONValue, writeReceipt } from '@happyvertical/smrt-core';
 import { COOKBOOK_TOOL_NAMES, getCookbookToolService } from '@happyvertical/smrt-core/cookbook/tools';
-import { assertToolPermission, createForRequest, type MatchedRow, runToolInRequestTenancy, toolMayReadLinkedLabel, toolMayReadRow, toolMayReplaceRow } from '@happyvertical/smrt-core';
+import { assertToolPermission, createForRequest, type MatchedRow, runToolInRequestTenancy, toolMayReadLinkedLabel, toolMayReadRow, toolMayReplaceRow, writeForRequest } from '@happyvertical/smrt-core';
 ${hasTenantScoped ? "import { enableTenancy } from '@happyvertical/smrt-tenancy';\n" : ''}${
   hasTenantScoped
     ? `
@@ -3095,10 +3107,10 @@ function requireToolPermission(name: string, model: string, action: string, row?
 }
 
 // A create that matches a stored row replaces it only for a caller who may also
-// update that row. Unset permissions are the trusted operator's.
+// update that row, and a linked record is written as its own model allows. Unset permissions are the trusted operator's.
 function replaceDecisionOf(model: string) {
   const permissions = MCP_PERMISSIONS;
-  return permissions && ((row: MatchedRow) => toolMayReplaceRow({ model, row, permissions }));
+  return permissions && ((row: MatchedRow) => toolMayReplaceRow({ model, row, permissions, tenantId: MCP_TENANT_ID }));
 }
 
 // A create or update answers the stored row only to a caller who may read it,

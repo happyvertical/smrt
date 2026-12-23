@@ -3381,7 +3381,7 @@ function generateFamilyAccessHelper(
   manifest: SmartObjectManifest | undefined,
   options: { rowAccess: boolean },
 ): string {
-  return `${options.rowAccess ? "\nimport { foreignRowModel, modelRoutePolicy, writeReceipt } from '@happyvertical/smrt-core';" : "\nimport { createForRequest, foreignRowModel, type MatchedRow, mayUpdateMatchedRow, modelRoutePolicy, RequestPrincipalRefusal, writeReceipt } from '@happyvertical/smrt-core';"}
+  return `${options.rowAccess ? "\nimport { foreignRowModel, type MatchedRow, mayUpdateMatchedRow, modelRoutePolicy, writeForRequest, writeReceipt } from '@happyvertical/smrt-core';" : "\nimport { createForRequest, foreignRowModel, type MatchedRow, mayUpdateMatchedRow, modelRoutePolicy, RequestPrincipalRefusal, writeReceipt } from '@happyvertical/smrt-core';"}
 
 // Policy of each STI family member the manifest lists (#5195).
 const FAMILY_POLICY: Record<string, { publicAccess: boolean | 'read'; permissionCollection: string; allowSuperAdminBypass: boolean; tenantColumns: string[] }> = ${JSON.stringify(familyPolicyOf(objectDef, manifest))};
@@ -3407,6 +3407,16 @@ function mayReadWritten(locals: unknown, row: object): boolean {
   if (model === null) return false;
   return !model || modelDecision(locals, model, 'get', undefined, false).allow;
 }
+
+// A create that matches a stored row replaces it only for a caller who may also
+// update that row through this route: its own model decides as well. A linked
+// record needs what a request on its own model does.
+function mayReplaceRow(locals: unknown, row: MatchedRow): Promise<boolean> {
+  return mayUpdateMatchedRow(TENANCY_MODEL, row, 'api', (model, op) =>
+    (row.linked !== undefined || routeDecision(locals, op, true).allow) && modelDecision(locals, model, op).allow,
+    { surface: 'rest', locals, tenantId: requestTenantOf(locals) },
+  );
+}
 ${
   options.rowAccess
     ? `
@@ -3423,14 +3433,6 @@ function requireRowAccess(locals: unknown, row: object, op: string, body?: unkno
 }
 `
     : `
-// A create that matches a stored row replaces it only for a caller who may also
-// update that row through this route: its own model decides as well.
-function mayReplaceRow(locals: unknown, row: MatchedRow): Promise<boolean> {
-  return mayUpdateMatchedRow(TENANCY_MODEL, row, 'api', (model) =>
-    routeDecision(locals, 'update', true).allow && modelDecision(locals, model, 'update').allow,
-  );
-}
-
 // The create target is decided inside the handler's try block, so a refusal is
 // thrown as the typed error the block answers, with REST's envelope and code.
 function requireCreateTargetAccess(locals: unknown, model: string, body: unknown): void {
@@ -3889,11 +3891,11 @@ ${generateNotFoundError(className)}
     // unchanged value is accepted, a changed one refused.
     const data = prepareWriteInput(${JSON.stringify(className)}, body, item, readable && publicJsonOptions);
     sent = structuredClone(data);
-    await collection.withAuditMutation(item, 'updated', async (bound) => {
+    await writeForRequest(item, (row) => mayReplaceRow(locals, row), () => collection.withAuditMutation(item, 'updated', async (bound) => {
       // The body sets declared fields and settable accessors, nothing else.
       applyUpdateInput(bound, data, ${JSON.stringify(className)});
       await bound.save();
-    });
+    }));
   } catch (cause) {
     return smrtRouteErrorResponse(cause, request);
   }

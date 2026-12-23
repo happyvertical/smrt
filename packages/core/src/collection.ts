@@ -4284,13 +4284,17 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
         'Automatic auditing requires transactional persistence; JSON export adapters are unsupported',
       );
     }
-    return await instance.withTransaction(async (bound) => {
-      const before = action === 'created' ? {} : auditSnapshot(bound);
-      const result = await mutate(bound);
-      const after = action === 'deleted' ? {} : auditSnapshot(bound);
-      await writeAudit(bound, action, before, after, audit);
-      return result;
-    });
+    // Taken once: a write repeated after a decision has assigned its input.
+    let before: Record<string, unknown> | undefined;
+    return await instance.settleReplacement(() =>
+      instance.withTransaction(async (bound) => {
+        before ??= action === 'created' ? {} : auditSnapshot(bound);
+        const result = await mutate(bound);
+        const after = action === 'deleted' ? {} : auditSnapshot(bound);
+        await writeAudit(bound, action, before, after, audit);
+        return result;
+      }),
+    );
   }
 
   /** Update registered mutable fields, with revision guards and optional audit. */

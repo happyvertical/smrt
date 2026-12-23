@@ -23,6 +23,15 @@ Bare legacy links retain their existing contract; these rules protect inline edi
 Blank scalar and virtual inputs preserve the selected target during create or
 relink. Clearing an inline field remains intentional when keeping the current link.
 
+A request needs on the linked model what a request on that model needs, for a
+create and an update of the source alike: its `create` operation open and
+permitted for a new linked record (otherwise 403), and its `update` for a stored
+one it matches or already links (otherwise 409 `CREATE_CONFLICT`). Nothing of the
+save is written on a refusal. A sync item is rejected as `forbidden` or
+`id_conflict`. `createForRequest()` and `writeForRequest()` carry the transport's
+one decision; in-process saves and the trusted operator are not asked. The shared
+edit form sends a linked value only when it was changed.
+
 The owning source model can implement `writeThroughDefaults()`,
 `readWriteThroughVirtual()` and `saveWriteThroughVirtual()` for declared
 `virtualFields`. The default virtual writer refuses unsupported input. Commerce

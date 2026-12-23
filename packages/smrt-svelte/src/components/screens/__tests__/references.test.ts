@@ -641,7 +641,8 @@ describe('inline contact prerequisites', () => {
       list: vi.fn(async () => [stored]),
       get: vi.fn(async () => stored),
       update: vi.fn(async (_id: string, values: Record<string, unknown>) => {
-        stored = { ...stored, ...values, displayLabel: String(values.name) };
+        const next = { ...stored, ...values };
+        stored = { ...next, displayLabel: String(next.name) };
         return stored;
       }),
     };

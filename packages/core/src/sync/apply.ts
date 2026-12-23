@@ -49,6 +49,7 @@
  */
 
 import { isUniqueViolationError } from '../db-errors.js';
+import type { MayReplaceRow } from '../request-create.js';
 import { isServiceOptionInput } from '../service-options.js';
 import { jsonValuesEqual } from '../utils/json-equal.js';
 import {
@@ -244,6 +245,14 @@ export interface SyncApplyTarget {
    */
   mayRead?: (row: SyncApplyRowLike) => boolean | Promise<boolean>;
   /**
+   * Whether the caller may write a linked record a create writes in the same
+   * save (`writeThrough`): asked as `createForRequest` asks. A refusal rejects
+   * the item, `forbidden` for a new record and `id_conflict` for a stored one.
+   * `mutate` decides those of an update (`writeForRequest`). Without the hook
+   * linked records are written, so a host whose models link must supply it.
+   */
+  mayReplaceRow?: MayReplaceRow;
+  /**
    * Refuse an update payload the row does not accept, without changing the
    * row: a key that is not a declared field or settable accessor throws
    * `WriteInputError` (the item is `rejected` / `invalid_payload`). Hosts with
@@ -360,6 +369,11 @@ function rejectionReasonOf(error: unknown): SyncApplyRejectionReason {
     error && typeof error === 'object'
       ? (error as { code?: unknown; status?: unknown })
       : { code: undefined, status: undefined };
+  // A linked record the item may not create, or a stored one it may not update.
+  if (code === 'PERMISSION_DENIED') {
+    return status === 401 ? 'auth_required' : 'forbidden';
+  }
+  if (code === 'CREATE_CONFLICT') return 'id_conflict';
   if (typeof code === 'string' && REQUEST_TENANCY_CODES.has(code)) {
     return status === 401 ? 'auth_required' : 'forbidden';
   }
@@ -757,6 +771,9 @@ async function applyAuthorizedItem(
           ...data,
           id: item.id,
           _insertOnly: true,
+          ...(target.mayReplaceRow
+            ? { _mayReplaceRow: target.mayReplaceRow }
+            : {}),
         });
         return {
           ...base,

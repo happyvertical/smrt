@@ -297,6 +297,7 @@ const NODE_ONLY_GROUPS: ReadonlyArray<{
       'toolMayReadLinkedLabel',
       'toolMayReadRow',
       'toolMayReplaceRow',
+      'writeForRequest',
       'writeReceipt',
     ],
   },

@@ -270,25 +270,35 @@ export async function toolMayReadLinkedLabel(input: {
 }
 
 /**
- * Whether the caller of an MCP create may replace the stored row it matched:
+ * Whether the caller of an MCP write may replace the stored row it matched:
  * the update tool is open and permitted for the tool's model and for the row's
- * own, as an update of that row through the same model requires.
+ * own, as an update of that row through the same model requires. A linked
+ * record needs its own model's create or update tool.
+ *
+ * @param input.tenantId - The caller's tenant, for the runtime exposure gate
  */
 export function toolMayReplaceRow(input: {
   model: string;
   row: MatchedRow;
   permissions: Iterable<string>;
+  tenantId?: string | null;
 }): Promise<boolean> {
   const permissions = [...input.permissions];
-  return mayUpdateMatchedRow(input.model, input.row, 'mcp', (model) => {
-    try {
-      assertToolPermission({ model, action: 'update', permissions });
-      return true;
-    } catch (error) {
-      if (error instanceof RequestPrincipalRefusal) return false;
-      throw error;
-    }
-  });
+  return mayUpdateMatchedRow(
+    input.model,
+    input.row,
+    'mcp',
+    (model, action) => {
+      try {
+        assertToolPermission({ model, action, permissions });
+        return true;
+      } catch (error) {
+        if (error instanceof RequestPrincipalRefusal) return false;
+        throw error;
+      }
+    },
+    { surface: 'mcp', tenantId: input.tenantId },
+  );
 }
 
 /**

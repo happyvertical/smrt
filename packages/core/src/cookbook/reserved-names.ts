@@ -92,6 +92,7 @@ export const SMRT_INSTANCE_MEMBERS: readonly string[] = [
   '_adoptNaturalKey',
   '_mayReplaceRow',
   '_replaceableRows',
+  '_settlingReplacement',
   '_replaceableRow',
   '_id',
   '_slug',
