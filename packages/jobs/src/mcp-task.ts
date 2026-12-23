@@ -1,7 +1,17 @@
+import { createLogger } from '@happyvertical/logger';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { createId } from '@happyvertical/utils';
+import {
+  BackgroundMethodNotEligibleError,
+  isBackgroundRefusalMessage,
+} from './background-policy.js';
 import { type SmrtJob, SmrtJobCollection } from './smrt-job.js';
 import { terminalSnapshot, transitionTerminalJob } from './terminal-outcome.js';
+
+const logger = createLogger({ level: 'info' });
+
+/** What a task caller reads instead of the class and method without a mark. */
+const TASK_NOT_AVAILABLE = 'This action cannot run as a task.';
 
 /** The MCP Tasks extension identifier implemented by this durable adapter. */
 export const MCP_TASKS_EXTENSION = 'io.modelcontextprotocol/tasks';
@@ -180,20 +190,28 @@ export class McpTaskStore {
       ...(input.agentConfig ? { _agentConfig: input.agentConfig } : {}),
     };
 
-    const job = await this.collection.enqueueJob({
-      tenantId: input.tenantId ?? null,
-      queue: 'mcp-tasks',
-      objectType: input.objectType,
-      objectId: input.objectId,
-      method: input.method,
-      args,
-      timeout: input.timeout,
-      ...(continuation || this.requireAuthorization ? { maxAttempts: 1 } : {}),
-      taskId,
-      taskOwnerId: this.ownerId,
-      taskInputRequests: null,
-      taskInputResponses: null,
-    });
+    const job = await this.collection
+      .enqueueJob({
+        tenantId: input.tenantId ?? null,
+        queue: 'mcp-tasks',
+        objectType: input.objectType,
+        objectId: input.objectId,
+        method: input.method,
+        args,
+        timeout: input.timeout,
+        ...(continuation || this.requireAuthorization
+          ? { maxAttempts: 1 }
+          : {}),
+        taskId,
+        taskOwnerId: this.ownerId,
+        taskInputRequests: null,
+        taskInputResponses: null,
+      })
+      .catch((error: unknown) => {
+        if (!(error instanceof BackgroundMethodNotEligibleError)) throw error;
+        logger.warn('MCP task refused', { reason: error.message });
+        throw new Error(TASK_NOT_AVAILABLE);
+      });
 
     return taskFromJob(job, { pollIntervalMs, ttlMs });
   }
@@ -526,7 +544,9 @@ export function taskFromJob(
     task.statusMessage = 'Waiting for required input';
   if (status === 'cancelled') task.statusMessage = 'Task cancelled';
   if (status === 'failed') {
-    task.statusMessage = job.lastError ?? 'Task failed';
+    task.statusMessage = isBackgroundRefusalMessage(job.lastError)
+      ? TASK_NOT_AVAILABLE
+      : (job.lastError ?? 'Task failed');
     task.error = { code: -32603, message: task.statusMessage };
   }
   if (status === 'completed' && job.taskResult) task.result = job.taskResult;

@@ -114,6 +114,11 @@ describe('generated MCP custom-action runtime (#2182)', () => {
     expect(enabled).toContain(
       "extensions: { 'io.modelcontextprotocol/tasks': {} }",
     );
+    // Marks are only known once the application's classes are registered.
+    expect(enabled).toContain(
+      'Object.keys(TASK_ACTIONS).some(taskActionMarked)',
+    );
+    expect(enabled).toContain("method === 'tools/call' && taskActionMarked(");
     expect(enabled).toContain('class McpTaskExtensionTransport');
     expect(enabled).toContain('new McpTaskExtensionTransport');
   });

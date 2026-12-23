@@ -10,6 +10,7 @@ import {
 
 import { mkdir, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
+import { createLogger } from '@happyvertical/logger';
 import { SmrtCollection } from '../collection';
 import { COOKBOOK_TOOL_NAMES } from '../cookbook/index.js';
 import type { CookbookToolService } from '../cookbook/tools.js';
@@ -19,6 +20,7 @@ function getCookbookToolService(): CookbookToolService | undefined {
     .__smrtCookbookToolService;
 }
 
+import { isBackgroundEligibleMethod } from '../background-eligibility.js';
 import {
   assertCreateTargetSurface,
   isCreateOpenOnSurface,
@@ -205,6 +207,20 @@ class CustomActionFailureError extends Error {
     super(failure.message);
     this.name = 'CustomActionFailureError';
   }
+}
+
+const logger = createLogger({ level: 'warn' });
+const warnedUnmarkedTasks = new Set<string>();
+
+/** Tell the developer, once, why a listed task is not offered. */
+function warnUnmarkedTask(objectType: string, method: string): void {
+  const target = `${objectType}.${method}`;
+  if (warnedUnmarkedTasks.has(target)) return;
+  warnedUnmarkedTasks.add(target);
+  logger.warn(
+    'MCP task not offered: mark the method with @backgroundEligible()',
+    { objectType, method },
+  );
 }
 
 /**
@@ -1430,6 +1446,15 @@ export class MCPGeneratorImpl {
       method,
       this.hasCollectionReceiver(classInfo),
     );
+    // Jobs refuse an unmarked method, so offer no task for one. A manifest
+    // stub carries no marks and cannot be judged here; the job store decides.
+    if (
+      ObjectRegistry.hasRuntimeConstructor(objectName) &&
+      !isBackgroundEligibleMethod(classInfo.constructor, methodName)
+    ) {
+      warnUnmarkedTask(classInfo.qualifiedName || objectName, methodName);
+      return null;
+    }
     // TaskRunner preserves the canonical persisted-object hydration invariant.
     // Collection/static receivers do not have that target and intentionally do
     // not claim Tasks support until a separate durable receiver contract exists.

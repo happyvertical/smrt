@@ -229,14 +229,22 @@ describe('generated write tools and principal scopes', () => {
         });
       }
     }
-    // A task needs both the permission and the background mark. The permission
-    // is decided first, so only its holder learns that the mark is missing.
-    await expect(start([slug('closeOut')], id, 'reopen')).rejects.toMatchObject(
-      { code: 'PERMISSION_DENIED' },
+    // A task needs both the permission and the background mark. No caller
+    // learns which class or method lacks the mark.
+    for (const scopes of [[slug('closeOut')], [slug('reopen')]]) {
+      const refusal = await start(scopes, id, 'reopen').catch(
+        (error: Error) => error.message,
+      );
+      expect(refusal).toBe(
+        'MCP task execution is not enabled for tool: appwritenote_reopen',
+      );
+    }
+    await expect(server.isTaskTool?.('appwritenote_closeout')).resolves.toBe(
+      true,
     );
-    await expect(start([slug('reopen')], id, 'reopen')).rejects.toMatchObject({
-      name: 'BackgroundMethodNotEligibleError',
-    });
+    await expect(server.isTaskTool?.('appwritenote_reopen')).resolves.toBe(
+      false,
+    );
     expect(await queued()).toBe(before);
   });
 });

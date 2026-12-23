@@ -405,7 +405,7 @@ import { applyUpdateInput, assertCreateInput, assertCreateTargetSurface, assertQ
 import { COOKBOOK_TOOL_NAMES, getCookbookToolService } from '@happyvertical/smrt-core/cookbook/tools';
 import { loadConfig } from '@happyvertical/smrt-config';
 ${hasTaskActions ? "import { McpTaskStore, TaskRunner } from '@happyvertical/smrt-jobs';\n" : ''}
-import { assertToolPermission, runToolInRequestTenancy, toolMayReadRow } from '@happyvertical/smrt-core';
+import { assertToolPermission, ${hasTaskActions ? 'isBackgroundEligibleMethod, ' : ''}runToolInRequestTenancy, toolMayReadRow } from '@happyvertical/smrt-core';
 ${hasTenantScoped ? "import { enableTenancy } from '@happyvertical/smrt-tenancy';\n" : ''}
 // Server configuration
 const SERVER_NAME = ${JSON.stringify(name)};
@@ -621,6 +621,19 @@ ${
 const MCP_TASKS_EXTENSION = 'io.modelcontextprotocol/tasks';
 let taskRuntime: Promise<{ store: McpTaskStore; runner: TaskRunner }> | undefined;
 
+// Jobs refuse a method without a background mark. Marks live on the class, so
+// they are known once the application's classes are registered.
+function taskActionMarked(toolName: any): boolean {
+  if (!Object.hasOwn(TASK_ACTIONS, toolName)) return false;
+  const taskAction: any = TASK_ACTIONS[toolName];
+  const model = taskAction.registryKey ?? taskAction.objectName;
+  if (!ObjectRegistry.hasRuntimeConstructor(model)) return true;
+  return isBackgroundEligibleMethod(
+    ObjectRegistry.getClass(model)?.constructor,
+    CUSTOM_ACTIONS[toolName]?.methodName || TOOL_TARGETS[toolName]?.action,
+  );
+}
+
 function clientSupportsTasks(message: any): boolean {
   return message?.params?._meta?.['io.modelcontextprotocol/clientCapabilities']
     ?.extensions?.[MCP_TASKS_EXTENSION] !== undefined;
@@ -732,7 +745,7 @@ async function handleTaskExtensionMessage(message: any): Promise<any | null> {
   if (!message || typeof message !== 'object' || message.id === undefined) return null;
   const method = message.method;
   const params = message.params ?? {};
-  const action = method === 'tools/call' ? TASK_ACTIONS[params.name] : undefined;
+  const action = method === 'tools/call' && taskActionMarked(params.name) ? TASK_ACTIONS[params.name] : undefined;
   const isTaskMethod = action || ['tasks/get', 'tasks/update', 'tasks/cancel'].includes(method);
   if (!isTaskMethod) return null;
   // A task-enabled tool retains its normal synchronous behaviour until its
@@ -886,7 +899,7 @@ ${
       {
         capabilities: {
           tools: { listChanged: true },
-          ${hasTaskActions ? "extensions: { 'io.modelcontextprotocol/tasks': {} }," : ''}
+          ${hasTaskActions ? "...(Object.keys(TASK_ACTIONS).some(taskActionMarked) ? { extensions: { 'io.modelcontextprotocol/tasks': {} } } : {})," : ''}
         },
         cacheHints: {
           'tools/list': (hasRuntimeExposureGate() || getCookbookToolService()) ? { ttlMs: 0, cacheScope: 'private' } : TOOL_LIST_CACHE_HINT,

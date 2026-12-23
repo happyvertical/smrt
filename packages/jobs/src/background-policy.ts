@@ -1,6 +1,8 @@
 import {
   type CompatibleMethodDecorator,
   type CompatibleMethodDecoratorContext,
+  getBackgroundEligibleMethods,
+  isBackgroundEligibleMethod,
   type LegacyPropertyDecoratorTarget,
   ObjectRegistry,
   registerCompatibleMethodDecorator,
@@ -182,33 +184,15 @@ export function backgroundEligible(): CompatibleMethodDecorator {
   }) as CompatibleMethodDecorator;
 }
 
-/**
- * Resolve the declared or inherited allowlist for a class, if any.
- *
- * @param ctor - The target object's constructor.
- * @returns A `Set` of allowed method names, or `null` when none is declared.
- */
-export function getBackgroundEligibleMethods(
-  ctor: unknown,
-): ReadonlySet<string> | null {
-  const declared = (ctor as BackgroundEligibleClass | undefined)
-    ?.backgroundEligibleMethods;
-  if (declared == null) return null;
-  return declared instanceof Set ? declared : new Set(declared);
-}
+export { getBackgroundEligibleMethods, isBackgroundEligibleMethod };
 
-/**
- * Whether a job may invoke a method on a given target class.
- *
- * @param ctor - Constructor of the resolved target class.
- * @param method - Method name from the job.
- * @returns `true` only when the method is marked on the class or a parent.
- */
-export function isBackgroundEligibleMethod(
-  ctor: unknown,
-  method: string,
+const REFUSAL_PREFIX = 'Method not background-eligible: ';
+
+/** Whether a stored job failure is a {@link BackgroundMethodNotEligibleError}. */
+export function isBackgroundRefusalMessage(
+  message: string | null | undefined,
 ): boolean {
-  return getBackgroundEligibleMethods(ctor)?.has(method) ?? false;
+  return message?.startsWith(REFUSAL_PREFIX) ?? false;
 }
 
 /**
@@ -223,10 +207,11 @@ export class BackgroundMethodNotEligibleError extends Error {
     public readonly method: string,
   ) {
     super(
-      `Method not background-eligible: ${objectType}.${method}. ` +
+      `${REFUSAL_PREFIX}${objectType}.${method}. ` +
         `Mark ${method} with @backgroundEligible() from ` +
         '@happyvertical/smrt-jobs, or list it in the class static ' +
-        'backgroundEligibleMethods.',
+        'backgroundEligibleMethods. Use the static list if the method is ' +
+        'already marked: the build emits no decorator metadata.',
     );
     this.name = 'BackgroundMethodNotEligibleError';
   }

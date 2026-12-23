@@ -12,13 +12,14 @@ import {
   smrt,
 } from '@happyvertical/smrt-core';
 import type { DatabaseInterface } from '@happyvertical/sql';
+import ts from 'typescript';
 import { afterEach, describe, expect, it } from 'vitest';
 import {
   BackgroundMethodNotEligibleError,
   backgroundEligible,
   isBackgroundEligibleMethod,
 } from '../background-policy.js';
-import { McpTaskStore } from '../mcp-task.js';
+import { McpTaskStore, taskFromJob } from '../mcp-task.js';
 import { withBackgroundJobs } from '../object-extension.js';
 import { createTaskRunner, type TaskRunner } from '../runner.js';
 import { createScheduleRunner } from '../schedule-runner.js';
@@ -119,7 +120,7 @@ for (const engine of ENGINES) {
         ).resolves.toMatchObject({ method: 'allowed' });
       });
 
-      it('refuses bg() and an MCP task the same way', async () => {
+      it('refuses bg() and an MCP task', async () => {
         const database = await openDb(engine);
         const Probe = withBackgroundJobs(DenyProbe);
         const probe = new Probe({ db: database });
@@ -128,14 +129,34 @@ for (const engine of ENGINES) {
           BackgroundMethodNotEligibleError,
         );
         const tasks = await McpTaskStore.create(database);
-        await expect(
-          tasks.createTask({
+        const refusal = await tasks
+          .createTask({
             objectType: probeType(),
             objectId: 'probe-1',
             method: 'unmarked',
             invocationArgs: [],
-          }),
-        ).rejects.toBeInstanceOf(BackgroundMethodNotEligibleError);
+          })
+          .catch((error: Error) => error.message);
+        // The caller of a tool is not told the class, the method or the fix.
+        expect(refusal).toBe('This action cannot run as a task.');
+      });
+
+      it('hides the class and method from a task whose job was refused', async () => {
+        const jobs = await SmrtJobCollection.create({
+          db: await openDb(engine),
+        });
+        const job = await jobs.create({
+          objectType: probeType(),
+          method: 'unmarked',
+          status: 'failed',
+          lastError: new BackgroundMethodNotEligibleError(
+            probeType(),
+            'unmarked',
+          ).message,
+        });
+        const task = taskFromJob(job, { pollIntervalMs: 1, ttlMs: 1 });
+        expect(task.error?.message).toBe('This action cannot run as a task.');
+        expect(JSON.stringify(task)).not.toContain('unmarked');
       });
 
       it('fails an already-queued unmarked row once, without constructing it', async () => {
@@ -288,6 +309,32 @@ describe('background marks and inheritance', () => {
     expect(() =>
       backgroundEligible()(Report.prototype.run, context(true)),
     ).toThrow(/instance methods/);
+  });
+
+  it('fails closed in a standard build that emits no decorator metadata', () => {
+    const { outputText } = ts.transpileModule(
+      `class Report {
+         @backgroundEligible() run() {}
+         other() {}
+       }
+       return Report;`,
+      { compilerOptions: { target: ts.ScriptTarget.ES2022 } },
+    );
+    // TypeScript emits metadata only where the host has `Symbol.metadata`.
+    expect((Symbol as { metadata?: symbol }).metadata).toBeUndefined();
+    const Report = new Function('backgroundEligible', outputText)(
+      backgroundEligible,
+    ) as new () => object;
+    expect(isBackgroundEligibleMethod(Report, 'run')).toBe(false);
+    expect(isBackgroundEligibleMethod(Report, 'other')).toBe(false);
+    expect(
+      new BackgroundMethodNotEligibleError('Report', 'run').message,
+    ).toContain('the build emits no decorator metadata');
+
+    new Report();
+    expect(isBackgroundEligibleMethod(Report, 'run')).toBe(true);
+    expect(isBackgroundEligibleMethod(Report, 'other')).toBe(false);
+    expect(isBackgroundEligibleMethod(class {}, 'run')).toBe(false);
   });
 
   it('rejects a static method, which would mark every class', () => {

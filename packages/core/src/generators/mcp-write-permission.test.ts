@@ -66,6 +66,8 @@ class LedgerNote extends SmrtObject {
   operationPermissions: { sendNow: { action: 'update' } },
 })
 class LedgerTask extends SmrtObject {
+  static backgroundEligibleMethods = ['markDone', 'sendNow'];
+
   async markDone(): Promise<{ done: boolean }> {
     return { done: true };
   }

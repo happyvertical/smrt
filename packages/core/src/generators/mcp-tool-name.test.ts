@@ -238,6 +238,10 @@ describe('canonical MCP tool identifiers (#3219)', () => {
 
   it('uses the original method and class identity for canonical task aliases', async () => {
     class Long_Task_Identifier_Protocol_Probe extends SmrtObject {
+      static backgroundEligibleMethods = [
+        'performLongRunningCanonicalProtocolAction',
+      ];
+
       async performLongRunningCanonicalProtocolAction(options: {
         prompt: string;
       }) {
