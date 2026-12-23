@@ -1,0 +1,636 @@
+/**
+ * Replacing the application master key (#6464).
+ *
+ * The same scenarios run on SQLite always and on PostgreSQL when
+ * `SMRT_TEST_POSTGRES_URL` is set. Every key is generated here, and no service
+ * reads the AMK from a real environment variable.
+ */
+
+import { randomBytes, randomUUID } from 'node:crypto';
+import { rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { MCPGenerator, ObjectRegistry } from '@happyvertical/smrt-core';
+import { getTestDatabase } from '@happyvertical/smrt-core/testing';
+import {
+  disableTenancy,
+  enableTenancy,
+  withTenant,
+} from '@happyvertical/smrt-tenancy';
+import { type DatabaseInterface, getDatabase } from '@happyvertical/sql';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { TenantKeyCollection } from '../collections/TenantKeyCollection.js';
+import * as publicApi from '../index.js';
+import {
+  AmkReplacementError,
+  replaceApplicationMasterKey,
+} from '../maintenance/replaceApplicationMasterKey.js';
+import { SecretService } from '../services/SecretService.js';
+
+const postgresUrl = process.env.SMRT_TEST_POSTGRES_URL;
+const UNSET_ENV = 'SMRT_TEST_AMK_NEVER_SET';
+const TABLE_NAMES = ['tenant_encryption_keys', 'secrets', 'tenant_keys'];
+
+interface Fixture {
+  db: DatabaseInterface;
+  /** A separate connection to the same database. */
+  connect(): Promise<DatabaseInterface>;
+  close(): Promise<void>;
+}
+
+async function sqliteFixture(): Promise<Fixture> {
+  const path = join(tmpdir(), `smrt-amk-${randomUUID()}.db`);
+  const db = await getTestDatabase({ type: 'sqlite', url: path });
+  return {
+    db,
+    connect: async () => db,
+    close: async () => {
+      await db.close?.();
+      for (const suffix of ['', '-wal', '-shm']) {
+        rmSync(`${path}${suffix}`, { force: true });
+      }
+    },
+  };
+}
+
+async function postgresFixture(): Promise<Fixture> {
+  const url = postgresUrl as string;
+  const schema = `amk_${randomUUID().replaceAll('-', '')}`;
+  const handles: DatabaseInterface[] = [];
+  const open = async (target: string) => {
+    const handle = await getDatabase({
+      type: 'postgres',
+      url: target,
+      dbid: `smrt-test-amk-${randomUUID()}`,
+      __smrtSkipVitestSchemaPreparation: true,
+    } as Parameters<typeof getDatabase>[0]);
+    handles.push(handle);
+    return handle;
+  };
+  const admin = await open(url);
+  await admin.query(`CREATE SCHEMA "${schema}"`);
+  const separator = url.includes('?') ? '&' : '?';
+  const scoped = `${url}${separator}options=-c%20search_path%3D${schema}`;
+  const db = await getTestDatabase({
+    db: await open(scoped),
+    classes: ['Secret', 'TenantKey', 'SecretAuditLog'],
+  });
+  return {
+    db,
+    connect: () => open(scoped),
+    close: async () => {
+      await admin.query(`DROP SCHEMA IF EXISTS "${schema}" CASCADE`);
+      for (const handle of handles) await handle.close?.();
+    },
+  };
+}
+
+/** A handle whose transaction queries pass through `intercept`. */
+function intercepted(
+  db: DatabaseInterface,
+  intercept: (sql: string) => Promise<'run' | 'skip'>,
+): DatabaseInterface {
+  const override = (target: DatabaseInterface, key: string, value: unknown) =>
+    new Proxy(target, {
+      get(object, property) {
+        if (property === key) return value;
+        const member = Reflect.get(object, property);
+        return typeof member === 'function' ? member.bind(object) : member;
+      },
+    });
+  return override(db, 'transaction', (callback: any) =>
+    (db.transaction as any).call(db, (tx: DatabaseInterface) =>
+      callback(
+        override(tx, 'query', async (sql: string, ...values: unknown[]) =>
+          (await intercept(sql)) === 'skip'
+            ? { rows: [], rowCount: 1 }
+            : tx.query(sql, ...values),
+        ),
+      ),
+    ),
+  );
+}
+
+const newKey = () => randomBytes(32).toString('hex');
+
+async function serviceFor(db: DatabaseInterface, key: string) {
+  return SecretService.create({
+    db,
+    amkEnvVar: UNSET_ENV,
+    masterKeyProvider: () => key,
+  });
+}
+
+async function snapshot(db: DatabaseInterface): Promise<string> {
+  const dump: unknown[] = [];
+  for (const table of TABLE_NAMES) {
+    const result = await db.query(`SELECT * FROM "${table}" ORDER BY id`);
+    dump.push(result.rows);
+  }
+  return JSON.stringify(dump);
+}
+
+async function column(
+  db: DatabaseInterface,
+  table: string,
+  name: string,
+  tenantId: string,
+  secretName: string,
+): Promise<{ id: string; value: string }> {
+  const result = await db.query(
+    `SELECT id, ${name} AS value FROM "${table}" WHERE tenant_id = ? AND name = ?`,
+    tenantId,
+    secretName,
+  );
+  return result.rows[0] as { id: string; value: string };
+}
+
+function expectNoKeyMaterial(text: string, ...keys: string[]) {
+  for (const key of keys) {
+    expect(text).not.toContain(key);
+    expect(text).not.toContain(Buffer.from(key, 'hex').toString('base64'));
+  }
+}
+
+const backends: Array<[string, () => Promise<Fixture>, boolean]> = [
+  ['SQLite', sqliteFixture, true],
+  ['PostgreSQL', postgresFixture, Boolean(postgresUrl)],
+];
+
+for (const [backend, createFixture, enabled] of backends) {
+  describe.skipIf(!enabled)(`replaceApplicationMasterKey (${backend})`, () => {
+    let fixture: Fixture;
+    let db: DatabaseInterface;
+    let oldKey: string;
+    let nextKey: string;
+    let tenantA: string;
+    let tenantB: string;
+    const values = new Map<string, [string, string]>();
+
+    beforeEach(async () => {
+      enableTenancy();
+      fixture = await createFixture();
+      db = fixture.db;
+      oldKey = newKey();
+      nextKey = newKey();
+      tenantA = randomUUID();
+      tenantB = randomUUID();
+      values.clear();
+
+      const service = await serviceFor(db, oldKey);
+      const store = async (tenantId: string, name: string) => {
+        const value = `value-${randomUUID()}`;
+        await service.storeForTenant(tenantId, name, value);
+        values.set(`${tenantId}/${name}`, [tenantId, value]);
+      };
+      await store(tenantA, 'one');
+      await store(tenantA, 'two');
+      await withTenant({ tenantId: tenantA }, () => service.rotateKey());
+      await store(tenantA, 'three'); // under the new data key; one and two stay under the retired one
+      await store(tenantB, 'one');
+      await withTenant({ tenantId: tenantB }, () => service.rotateKey());
+      await db.query(
+        `UPDATE "tenant_encryption_keys" SET status = 'compromised'
+         WHERE tenant_id = ? AND status = 'retired'`,
+        tenantB,
+      );
+
+      // SecretService does not fill the SMRT `tenant_keys` model table.
+      const active = await db.query(
+        `SELECT wrapped_key FROM "tenant_encryption_keys"
+         WHERE tenant_id = ? AND status = 'active'`,
+        tenantA,
+      );
+      const tenantKeys = await TenantKeyCollection.create({ db });
+      for (const wrappedKey of [String(active.rows[0].wrapped_key), '']) {
+        const row = await tenantKeys.create({
+          tenantId: tenantA,
+          wrappedKey,
+          amkKeyId: 'smrt-amk-v1',
+          status: wrappedKey ? 'active' : 'retired',
+          slug: randomUUID(),
+        });
+        await row.save();
+      }
+    });
+
+    afterEach(async () => {
+      disableTenancy();
+      await fixture.close();
+    });
+
+    async function expectAllRetrievable(key: string) {
+      const service = await serviceFor(db, key);
+      for (const [path, [tenantId, value]] of values) {
+        const name = path.split('/')[1];
+        const secret = await service.retrieveForTenant(tenantId, name);
+        expect(secret.value).toBe(value);
+      }
+    }
+
+    it('counts every table and tenant without writing by default', async () => {
+      const before = await snapshot(db);
+      const report = await replaceApplicationMasterKey({
+        db,
+        oldKey,
+        newKey: nextKey,
+      });
+
+      expect(report.applied).toBe(false);
+      expect(report.unopenable).toEqual([]);
+      expect(report.tables.tenant_encryption_keys).toMatchObject({
+        total: 4,
+        openedByOldKey: 4,
+        rewrite: 4,
+      });
+      expect(report.tables.secrets).toMatchObject({
+        total: 4,
+        openedByOldKey: 4,
+        rewrite: 4,
+        unmatched: 0,
+      });
+      expect(report.tables.tenant_keys).toMatchObject({
+        total: 2,
+        openedByOldKey: 1,
+        empty: 1,
+        rewrite: 1,
+      });
+      expect(report.tenants[tenantA].secrets.total).toBe(3);
+      expect(report.tenants[tenantB].secrets.total).toBe(1);
+      expect(report.tenants[tenantB].tenant_encryption_keys.total).toBe(2);
+      expect(await snapshot(db)).toBe(before);
+    });
+
+    it('rewraps every tenant from inside one tenant context, reruns as a no-op and reverses', async () => {
+      const report = await withTenant({ tenantId: tenantA }, () =>
+        replaceApplicationMasterKey({
+          db,
+          oldKey,
+          newKey: nextKey,
+          apply: true,
+        }),
+      );
+      expect(report.applied).toBe(true);
+      expect(report.tables.secrets.rewrite).toBe(4);
+      await expectAllRetrievable(nextKey);
+      const stale = await serviceFor(db, oldKey);
+      await expect(stale.retrieveForTenant(tenantB, 'one')).rejects.toThrow();
+
+      const after = await snapshot(db);
+      const again = await replaceApplicationMasterKey({
+        db,
+        oldKey,
+        newKey: nextKey,
+        apply: true,
+      });
+      expect(again.tables.tenant_encryption_keys.rewrite).toBe(0);
+      expect(again.tables.secrets).toMatchObject({
+        openedByNewKey: 4,
+        openedByOldKey: 0,
+        rewrite: 0,
+      });
+      expect(again.tables.tenant_keys.rewrite).toBe(0);
+      // The retrievals above only touched access tracking.
+      expect(await snapshot(db)).toBe(after);
+
+      await replaceApplicationMasterKey({
+        db,
+        oldKey: nextKey,
+        newKey: oldKey,
+        apply: true,
+      });
+      await expectAllRetrievable(oldKey);
+    });
+
+    it('supports rotateKey and reencryptAll afterwards', async () => {
+      await replaceApplicationMasterKey({
+        db,
+        oldKey,
+        newKey: nextKey,
+        apply: true,
+      });
+      const service = await serviceFor(db, nextKey);
+      const result = await withTenant({ tenantId: tenantA }, async () => {
+        await service.rotateKey();
+        return service.reencryptAll();
+      });
+      expect(result).toEqual({ success: 3, failed: 0 });
+      await expectAllRetrievable(nextKey);
+    });
+
+    it('writes nothing when the old key is wrong', async () => {
+      const before = await snapshot(db);
+      const wrong = newKey();
+      const dry = await replaceApplicationMasterKey({
+        db,
+        oldKey: wrong,
+        newKey: nextKey,
+      });
+      expect(dry.unopenable).toHaveLength(9);
+
+      const error = await replaceApplicationMasterKey({
+        db,
+        oldKey: wrong,
+        newKey: nextKey,
+        apply: true,
+      }).catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(AmkReplacementError);
+      expect((error as AmkReplacementError).report?.unopenable).toHaveLength(9);
+      expectNoKeyMaterial(
+        `${(error as Error).message} ${(error as Error).stack} ${JSON.stringify(error)}`,
+        oldKey,
+        wrong,
+        nextKey,
+      );
+      expect(await snapshot(db)).toBe(before);
+    });
+
+    it('writes nothing when a single row opens with neither key', async () => {
+      const row = await column(
+        db,
+        'secrets',
+        'encrypted_value',
+        tenantB,
+        'one',
+      );
+      await db.query(
+        'UPDATE "secrets" SET encrypted_value = ? WHERE id = ?',
+        'not-an-envelope',
+        row.id,
+      );
+      const before = await snapshot(db);
+      await expect(
+        replaceApplicationMasterKey({
+          db,
+          oldKey,
+          newKey: nextKey,
+          apply: true,
+        }),
+      ).rejects.toThrow('1 wrapped value(s) open with neither key');
+      expect(await snapshot(db)).toBe(before);
+    });
+
+    it('rolls back every table when a write fails part-way', async () => {
+      const before = await snapshot(db);
+      let secretWrites = 0;
+      const failing = intercepted(db, async (sql) => {
+        if (sql.startsWith('UPDATE "secrets"') && ++secretWrites === 2) {
+          throw new Error('injected write failure');
+        }
+        return 'run';
+      });
+      await expect(
+        replaceApplicationMasterKey({
+          db: failing,
+          oldKey,
+          newKey: nextKey,
+          apply: true,
+        }),
+      ).rejects.toThrow('injected write failure');
+      expect(secretWrites).toBe(2);
+      expect(await snapshot(db)).toBe(before);
+      await expectAllRetrievable(oldKey);
+    });
+
+    it('rolls back when a rewritten row does not verify', async () => {
+      const before = await snapshot(db);
+      const lossy = intercepted(db, async (sql) =>
+        sql.startsWith('UPDATE "secrets"') ? 'skip' : 'run',
+      );
+      await expect(
+        replaceApplicationMasterKey({
+          db: lossy,
+          oldKey,
+          newKey: nextKey,
+          apply: true,
+        }),
+      ).rejects.toThrow('Verification failed for secrets row');
+      expect(await snapshot(db)).toBe(before);
+    });
+
+    it('repairs an envelope written with the old key after the commit', async () => {
+      const stale = await column(
+        db,
+        'secrets',
+        'encrypted_value',
+        tenantA,
+        'one',
+      );
+      await replaceApplicationMasterKey({
+        db,
+        oldKey,
+        newKey: nextKey,
+        apply: true,
+      });
+      await db.query(
+        'UPDATE "secrets" SET encrypted_value = ? WHERE id = ?',
+        stale.value,
+        stale.id,
+      );
+
+      const dry = await replaceApplicationMasterKey({
+        db,
+        oldKey,
+        newKey: nextKey,
+      });
+      expect(dry.tables.secrets).toMatchObject({
+        openedByOldKey: 1,
+        openedByNewKey: 3,
+        rewrite: 1,
+        unmatched: 0,
+      });
+      await replaceApplicationMasterKey({
+        db,
+        oldKey,
+        newKey: nextKey,
+        apply: true,
+      });
+      await expectAllRetrievable(nextKey);
+    });
+
+    it('records a new AMK key id on rows and envelopes when asked', async () => {
+      const report = await replaceApplicationMasterKey({
+        db,
+        oldKey,
+        newKey: nextKey,
+        newAmkKeyId: 'smrt-amk-v2',
+        apply: true,
+      });
+      expect(report.applied).toBe(true);
+      for (const table of ['tenant_encryption_keys', 'tenant_keys']) {
+        const result = await db.query(
+          `SELECT DISTINCT amk_key_id FROM "${table}" WHERE wrapped_key <> ''`,
+        );
+        expect(result.rows).toEqual([{ amk_key_id: 'smrt-amk-v2' }]);
+      }
+      const row = await column(
+        db,
+        'secrets',
+        'encrypted_value',
+        tenantA,
+        'one',
+      );
+      expect(JSON.parse(row.value).amkKeyId).toBe('smrt-amk-v2');
+      await expectAllRetrievable(nextKey);
+    });
+
+    it('refuses unusable keys without repeating them', async () => {
+      const short = oldKey.slice(0, 40);
+      const error = await replaceApplicationMasterKey({
+        db,
+        oldKey: short,
+        newKey: nextKey,
+      }).catch((caught: unknown) => caught);
+      expect(error).toBeInstanceOf(AmkReplacementError);
+      expect((error as Error).message).not.toContain(short);
+      await expect(
+        replaceApplicationMasterKey({ db, oldKey, newKey: oldKey }),
+      ).rejects.toThrow('same key');
+    });
+
+    it('accepts raw key bytes and leaves the caller buffers alone', async () => {
+      const oldBytes = Buffer.from(oldKey, 'hex');
+      const newBytes = Buffer.from(nextKey, 'hex');
+      await replaceApplicationMasterKey({
+        db,
+        oldKey: oldBytes,
+        newKey: newBytes,
+        apply: true,
+      });
+      expect(oldBytes.toString('hex')).toBe(oldKey);
+      expect(newBytes.toString('hex')).toBe(nextKey);
+      await expectAllRetrievable(nextKey);
+    });
+
+    describe.skipIf(backend !== 'PostgreSQL')('concurrent writers', () => {
+      it('waits for an uncommitted old-key write and rewraps it', async () => {
+        const one = await column(
+          db,
+          'secrets',
+          'encrypted_value',
+          tenantA,
+          'one',
+        );
+        const two = await column(
+          db,
+          'secrets',
+          'encrypted_value',
+          tenantA,
+          'two',
+        );
+        const writer = await fixture.connect();
+        let wrote!: () => void;
+        let commit!: () => void;
+        const written = new Promise<void>((resolve) => {
+          wrote = resolve;
+        });
+        const release = new Promise<void>((resolve) => {
+          commit = resolve;
+        });
+        const writing = (writer.transaction as any)(
+          async (tx: DatabaseInterface) => {
+            await tx.query(
+              'UPDATE "secrets" SET encrypted_value = ? WHERE id = ?',
+              two.value,
+              one.id,
+            );
+            wrote();
+            await release;
+          },
+        );
+        await written;
+
+        const rotating = replaceApplicationMasterKey({
+          db,
+          oldKey,
+          newKey: nextKey,
+          apply: true,
+        });
+        await expect
+          .poll(async () => {
+            const result = await writer.query(
+              `SELECT COUNT(*) AS waiting FROM pg_locks
+               WHERE NOT granted AND relation = 'secrets'::regclass`,
+            );
+            return Number(result.rows[0].waiting);
+          })
+          .toBe(1);
+        commit();
+        await writing;
+        await rotating;
+
+        const expected = values.get(`${tenantA}/two`) as [string, string];
+        values.set(`${tenantA}/one`, expected);
+        await expectAllRetrievable(nextKey);
+      });
+
+      it('blocks writes while it runs', async () => {
+        const writer = await fixture.connect();
+        let blocked: unknown;
+        const probing = intercepted(db, async (sql) => {
+          if (sql.startsWith('UPDATE') && blocked === undefined) {
+            blocked = await (writer.transaction as any)(
+              async (tx: DatabaseInterface) => {
+                await tx.query("SET LOCAL lock_timeout = '200ms'");
+                await tx.query('UPDATE "secrets" SET name = name WHERE 1 = 0');
+              },
+            ).then(
+              () => null,
+              (error: unknown) => error,
+            );
+          }
+          return 'run';
+        });
+        await replaceApplicationMasterKey({
+          db: probing,
+          oldKey,
+          newKey: nextKey,
+          apply: true,
+        });
+        expect(String((blocked as Error | null)?.message)).toMatch(/lock/i);
+      });
+
+      it('refuses a role whose rows row-level security would hide', async (ctx) => {
+        const role = await db.query(
+          `SELECT rolsuper OR rolbypassrls AS bypass
+           FROM pg_roles WHERE rolname = current_user`,
+        );
+        if (role.rows[0].bypass) ctx.skip();
+        await db.query('ALTER TABLE "secrets" ENABLE ROW LEVEL SECURITY');
+        await db.query('ALTER TABLE "secrets" FORCE ROW LEVEL SECURITY');
+        await expect(
+          replaceApplicationMasterKey({ db, oldKey, newKey: nextKey }),
+        ).rejects.toThrow('Row-level security applies to secrets');
+      });
+    });
+  });
+}
+
+describe('replaceApplicationMasterKey exposure', () => {
+  it('is a plain export that no generated surface knows about', async () => {
+    expect(publicApi.replaceApplicationMasterKey).toBe(
+      replaceApplicationMasterKey,
+    );
+
+    const name = /replaceApplicationMasterKey|master[_-]?key|amk/i;
+    const tools = await new MCPGenerator().generateTools();
+    expect(tools.filter((tool) => name.test(tool.name))).toEqual([]);
+
+    // Not a method or custom action of any registered object or service, which
+    // is what REST, MCP, CLI and agent tools are generated from.
+    for (const qualified of ObjectRegistry.getQualifiedClassNames()) {
+      expect(
+        JSON.stringify([
+          [...ObjectRegistry.getMethods(qualified).keys()],
+          ObjectRegistry.getConfig(qualified),
+        ]),
+      ).not.toMatch(/replaceApplicationMasterKey/);
+    }
+    for (const exported of Object.values(publicApi)) {
+      if (typeof exported !== 'function' || !exported.prototype) continue;
+      expect(Object.getOwnPropertyNames(exported.prototype)).not.toContain(
+        'replaceApplicationMasterKey',
+      );
+    }
+  });
+});
