@@ -251,8 +251,9 @@ console.log('EMITTED_SERVER_RESULTS' + JSON.stringify(results));
     ];
     const readErrors = async (env: Record<string, string>) =>
       (await run(server, calls, env)).slice(1).map((r) => r.isError);
-    const slug = `${ObjectRegistry.getClass(MODEL_KEY)?.collection}.read`;
-    expect(await readErrors({ SMRT_MCP_PERMISSIONS: slug })).toEqual([
+    const collection = ObjectRegistry.getClass(MODEL_KEY)?.collection;
+    const granted = `${collection}.create,${collection}.read`;
+    expect(await readErrors({ SMRT_MCP_PERMISSIONS: granted })).toEqual([
       false,
       false,
     ]);

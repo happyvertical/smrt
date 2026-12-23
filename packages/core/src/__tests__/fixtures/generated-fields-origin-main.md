@@ -250,3 +250,11 @@ stderr when they start without `SMRT_MCP_PERMISSIONS`. In the STI case the
 advertised create and update output schemas also admit that shorter answer,
 which moves the modular tool list. Those digests were replaced by hand; every
 other digest is unchanged.
+
+### MCP writes need `<collection>.<action>`
+
+The emitted MCP servers (single file, and the modular entry and handlers) of
+both cases changed on purpose: started with `SMRT_MCP_PERMISSIONS`, every tool
+needs the permission its generated route needs, and a write through an STI base
+also needs the row's own. Six digests were replaced by hand; the tool list and
+every other digest are unchanged.

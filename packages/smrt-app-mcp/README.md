@@ -78,10 +78,17 @@ export const POST = mountMcpAppRoute({
   Migration: an app that kept `requiredScopes` equal to all advertised scopes
   now sees every tool 404 for narrowed tokens (it was 403 `insufficient_scope`);
   switch to `requiredScopes: []` plus a complete `toolScopes` map.
-- **Read permission** — a generated tool that reads a model (list, get, a
-  read-only custom tool) also needs the model's `<collection>.read` in the
-  principal's `scopes`, as its generated routes do. A caller without scopes
-  reads only models declared `api: { public: true }` or `public: 'read'`.
+- **Model permission** — a generated tool also needs, in the principal's
+  `scopes`, the permission its generated route needs: `<collection>.read` for
+  list, get and a read-only custom tool; `<collection>.create`, `.update` or
+  `.delete` for those; and `<collection>.<methodName>` (or the action's
+  `operationPermissions` alias) for any other custom tool, called directly or
+  started as a durable task. `requiredScopes` and `toolScopes` only narrow
+  this. An app that listed its own scope names there must also grant tokens and
+  roles the model's slugs, and for hosted OAuth advertise them in
+  `SMRT_MCP_SCOPES`; using the slugs in `toolScopes` hides a tool from a caller
+  who could not run it. A caller without scopes reaches only what a model
+  declares `api: { public: true }` or, for reads, `public: 'read'`.
 - **Effects** — `effects` (also on `createMcpAppServer`) limits the catalog to
   tools whose effect is listed: `'read'`, `'write'`, `'destructive'`, the
   WebMCP vocabulary. `mcpToolEffect` classifies with the existing read-only
@@ -321,7 +328,8 @@ Scoped credentials for external agents need no app-local policy parsing:
 createDefaultMcpAppServer({
   models, requiredScopes: [], principalKinds: ['agent', 'owner'],
   // glob pattern -> scopes the principal must hold (all of them)
-  toolScopes: { 'crm_*': ['crm.read'], mail_send: ['mail.send'] },
+  // use the model's permission slugs for generated tools
+  toolScopes: { contact_list: ['contacts.read'], contact_update: ['contacts.update'], mail_send: ['mail.send'] },
   // refuse unless arguments.confirm === true (also: workflowTool.requiresConfirm)
   confirmTools: ['*_send', '*_publish', '*_pay', '*_delete'],
   auditSink: createSmrtMcpAuditStore({ smrtOptions }), // from '@happyvertical/smrt-app-mcp/audit-store'

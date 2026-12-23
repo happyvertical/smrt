@@ -11,14 +11,16 @@ import type { ChangeFeedReadAccess } from '../change-feed-authz';
 import { GUEST_CALLER_KIND } from '../guest-request';
 import { ObjectRegistry } from '../registry';
 import { resolveRelationshipTargetName } from '../relationship-loader';
-import { modelOfInstance } from '../request-input';
+import { foreignRowModel, modelOfInstance } from '../request-input';
 import {
   DISPLAY_LABEL_FIELD,
   resolveDisplayLabelProjection,
 } from '../ui-metadata';
 import { toSnakeCase } from '../utils';
+import { isCrudOperation } from './custom-action';
 import {
   type APIRequestPrincipal,
+  customActionPermission,
   modelRoutePolicy,
   permissionDenied,
   readActionPermission,
@@ -177,23 +179,41 @@ export async function mayReadLinkedLabel(
 }
 
 /**
- * Refuse an MCP tool that reads `model` to a caller without the permission the
- * model's routes require: `<collection>.read`, or the declared
- * `operationPermissions` alias of a read-only custom action. A tool that
- * writes is not decided here.
+ * Refuse an MCP tool to a caller without the permission the model's routes
+ * require: `<collection>.read` for a read, `<collection>.<action>` for a write,
+ * or the action's declared `operationPermissions` alias. The one permission
+ * decision of every MCP tool, made by the same `authorize` as REST.
  *
+ * Call it before any lookup, so the refusal never says whether a row exists.
+ * A create through an STI base is asked again for the resolved target, and an
+ * update or delete again with the loaded `row`, whose own type decides too.
+ *
+ * @param input.action - A CRUD action, or the method name of a custom action
+ *   as declared (never the lowercased tool name: a slug keeps its case)
  * @param input.readOnly - A custom tool that declares the effect `read`
+ * @param input.permissions - The caller's grants; `undefined` is a caller with
+ *   none. A trusted operator is the host's to recognise, and is not asked.
+ * @param input.row - The loaded row. Only a row of a subtype of `model` is
+ *   decided; one whose own model cannot be resolved is refused.
  * @throws {RequestPrincipalRefusal} 403 `PERMISSION_DENIED`
  */
-export function assertToolReadPermission(input: {
+export function assertToolPermission(input: {
   model: string;
   action: string;
   readOnly?: boolean;
   permissions: Iterable<string> | undefined;
+  row?: object;
 }): void {
-  const { model, action } = input;
-  const crudRead = action === 'list' || action === 'get';
-  if (!crudRead && !input.readOnly) return;
+  const { action } = input;
+  let { model } = input;
+  if (input.row) {
+    const own = foreignRowModel(input.row, model);
+    if (own === null) throw permissionDenied();
+    if (own === undefined) return;
+    model = own;
+  }
+  const mutating =
+    action !== 'list' && action !== 'get' && input.readOnly !== true;
   const decision = authorize({
     principal: {
       tenantId: null,
@@ -203,10 +223,14 @@ export function assertToolReadPermission(input: {
       ...(input.permissions ? { permissions: input.permissions } : {}),
     },
     op: action,
-    mutating: false,
-    ...(crudRead
+    mutating,
+    ...(isCrudOperation(action)
       ? {}
-      : { permissionAction: readActionPermission(model, action) }),
+      : {
+          permissionAction: mutating
+            ? customActionPermission(model, action)
+            : readActionPermission(model, action),
+        }),
     ...modelRoutePolicy(model),
   });
   if (!decision.allow) throw permissionDenied();

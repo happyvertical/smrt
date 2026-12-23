@@ -588,7 +588,7 @@ describe('data never configures a service', () => {
     it('is written through MCP create and update', async () => {
       const generator = new MCPGenerator(
         { classNames: ['ServiceOptionReport'] } as never,
-        { db, user: { id: 'writer' } } as never,
+        { db, user: { id: 'writer' }, trustedOperator: true } as never,
       );
       const call = (name: string, args: Record<string, unknown>) =>
         generator.handleToolCall({
@@ -782,7 +782,7 @@ describe('data never configures a service', () => {
     beforeAll(() => {
       const generator = new MCPGenerator(
         { classNames: ['ServiceOptionNote'] } as never,
-        { db, user: { id: 'writer' } } as never,
+        { db, user: { id: 'writer' }, trustedOperator: true } as never,
       );
       call = (name, args) =>
         generator.handleToolCall({

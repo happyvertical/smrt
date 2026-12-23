@@ -177,9 +177,11 @@ layout that means declaring them, not relying on the CLI's own dependencies.
 
 The server speaks stdio and knows no caller: it acts for whoever starts it, with
 the database access of its environment. `SMRT_MCP_PERMISSIONS` (comma-separated
-slugs) states which reads and protected fields it may return; an empty value
-grants none. Unset, it runs as a trusted operator, does not check read
-permissions, and prints one warning to stderr at startup.
+slugs) states what the caller holds: `<collection>.read` to read,
+`<collection>.create`, `.update`, `.delete` or `.<action>` to write, and the
+permissions of any protected fields it may return. An empty value grants none.
+Unset, it runs as a trusted operator, checks no permission, and prints one
+warning to stderr at startup.
 
 ### Agent onboarding and discovery
 

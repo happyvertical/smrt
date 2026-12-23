@@ -68,7 +68,9 @@ const TENANT = randomUUID();
 const OTHER = randomUUID();
 const USER = randomUUID();
 /** The reads the MCP caller of these tests holds. */
-const MCP_READS = ['customers.read', 'projects.read', 'profiles.read'];
+const MCP_GRANTS = ['customers', 'projects', 'profiles'].flatMap((name) =>
+  ['read', 'create', 'update', 'delete'].map((action) => `${name}.${action}`),
+);
 const catalog: CookbookToolOptions['catalog'] = {
   models: [
     {
@@ -222,7 +224,7 @@ const mcp = () =>
       db,
       tenantId: TENANT,
       user: { id: USER },
-      permissions: MCP_READS,
+      permissions: MCP_GRANTS,
     },
   );
 async function approve(name: CookbookToolName, args: Record<string, unknown>) {
@@ -452,7 +454,7 @@ describe('app customization tools', () => {
         db,
         tenantId: TENANT,
         user: { id: USER },
-        permissions: MCP_READS,
+        permissions: MCP_GRANTS,
       },
     );
     await generator.generateTools();
@@ -806,7 +808,7 @@ describe('app customization tools', () => {
       nameField: 'Project title',
     });
     const live = await service.modelTools(context, {
-      permissions: MCP_READS,
+      permissions: MCP_GRANTS,
     });
     expect(live).toBeDefined();
     const create = (await live!.generateTools()).find(
@@ -1120,7 +1122,7 @@ describe('app customization tools', () => {
         db,
         tenantId: TENANT,
         user: { id: USER },
-        permissions: MCP_READS,
+        permissions: MCP_GRANTS,
       },
     );
     const created = await generator.handleToolCall({

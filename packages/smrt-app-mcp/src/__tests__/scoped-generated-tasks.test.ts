@@ -47,7 +47,7 @@ class ScopedTaskVaultCollection extends SmrtCollection<ScopedTaskVault> {
 let principal: McpAppPrincipal = {
   id: 'principal-a',
   tenantId: 'tenant-a',
-  scopes: ['vault.purge'],
+  scopes: ['scopedtaskvaults.purge'],
 };
 const TOOL = 'scopedtaskvault_purge';
 
@@ -93,7 +93,7 @@ function route(extra: Partial<CreateMcpAppServerOptions> = {}) {
       smrtOptions: () => ({ db }),
       serverInfo: { name: 'd2', version: '0' },
       allowedClassNames: ['ScopedTaskVault'],
-      toolScopes: { [TOOL]: ['vault.purge'] },
+      toolScopes: { [TOOL]: ['scopedtaskvaults.purge'] },
       confirmTools: [TOOL],
       ...extra,
     }),
@@ -154,13 +154,13 @@ afterAll(async () => {
 
 describe('generated tools: scopes, confirm and task lifecycle', () => {
   it('gates the generated task tool on confirm, strips it, and re-checks scopes on lifecycle calls', async () => {
-    principal = { ...principal, scopes: ['vault.purge'] };
+    principal = { ...principal, scopes: ['scopedtaskvaults.purge'] };
     const sink = createInMemoryMcpAuditSink();
     const app = createMcpAppServer({
       smrtOptions: () => ({ db }),
       serverInfo: { name: 'd2', version: '0' },
       allowedClassNames: ['ScopedTaskVault'],
-      toolScopes: { [TOOL]: ['vault.purge'] },
+      toolScopes: { [TOOL]: ['scopedtaskvaults.purge'] },
       confirmTools: [TOOL],
       auditSink: sink,
     });
@@ -216,7 +216,7 @@ describe('generated tools: scopes, confirm and task lifecycle', () => {
     }
 
     // Restored scopes can still finish the task.
-    principal = { ...principal, scopes: ['vault.purge'] };
+    principal = { ...principal, scopes: ['scopedtaskvaults.purge'] };
     expect(
       (await json(await handler(event('tasks/cancel', { taskId })))).result,
     ).toEqual({ resultType: 'complete' });

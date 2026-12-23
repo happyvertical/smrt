@@ -114,9 +114,10 @@ describe('tool identifier arguments', () => {
       {
         db,
         user: { id: 'user-1' },
-        permissions: [
-          `${ObjectRegistry.getClass('ToolIdItem')?.collection}.read`,
-        ],
+        permissions: ['read', 'create', 'update', 'delete', 'bump'].map(
+          (action) =>
+            `${ObjectRegistry.getClass('ToolIdItem')?.collection}.${action}`,
+        ),
       },
     );
     calls['in-process MCP'] = (name, args) =>

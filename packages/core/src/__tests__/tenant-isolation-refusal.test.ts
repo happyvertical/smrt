@@ -132,7 +132,10 @@ describe('tenant isolation refusals', () => {
       { basePath: '/api', authMiddleware: () => async (req) => req },
       { db },
     ).generateHandler();
-    const inProcess = new MCPGenerator({}, { db, user: { id: 'user-1' } });
+    const inProcess = new MCPGenerator(
+      {},
+      { db, user: { id: 'user-1' }, trustedOperator: true },
+    );
     tools['in-process MCP'] = async (args) =>
       (await inProcess.handleToolCall({
         method: 'tools/call',

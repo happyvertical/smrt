@@ -2310,10 +2310,17 @@ guest access are unchanged.
 5. Narrowed tokens need the reads too: MCP app tokens read with their scopes,
    and an emitted stdio MCP server with `SMRT_MCP_PERMISSIONS` set reads only
    the `.read` slugs it lists. Leave the variable unset for your own local
-   server: it reads everything and prints one warning to stderr.
+   server: it checks nothing and prints one warning to stderr.
 6. A create or update by a caller without the model's `.read` now answers the
    `id` and the fields that caller sent, not the stored row. Grant `.read` to a
    role whose client uses the returned row.
+7. MCP tools that write now need the permission the generated route needs, not
+   just sign-in: `<collection>.create`, `.update`, `.delete`, or
+   `<collection>.<action>` for a custom action, started directly or as a durable
+   task. Add those slugs to the roles, tokens and scopes of callers that write,
+   to `permissions` on an in-process `MCPGenerator` context, and to
+   `SMRT_MCP_PERMISSIONS`. `requiredScopes` and `toolScopes` of an app MCP
+   server do not replace them. Regenerate emitted MCP servers.
 
 These checks need to know the caller. A runtime REST handler set up with
 `authMiddleware` alone, and the generated CLI, have no principal and check no

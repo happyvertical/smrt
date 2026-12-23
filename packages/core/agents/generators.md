@@ -1196,7 +1196,7 @@ tool schemas (`fieldTypeToJsonSchema`, so MCP and WebMCP descriptors), OpenAPI
 collection `fields` map does not carry `enum` yet (it feeds the shape digest and
 three hand-mirrored d.ts files); tool inputs read it from the manifest field.
 
-## Read permission
+## Read and write permission
 
 A generated read of a non-public model needs `<collection>.read`, decided by the
 same `authorize` as a write and refused with the same 403 before any lookup, so
@@ -1223,12 +1223,18 @@ grants nothing.
   it is a 403. A public base publishes its label.
 - **Feeds**: `_changes` / `_events` ask sign-in alone, then serve the tables
   `changeFeedReadAccess` opens (`agents/change-feed.md`).
-- **MCP**: list, get and read-effect custom tools (`assertToolReadPermission`).
+- **MCP**: every tool, decided by `assertToolPermission` before any lookup:
+  `.read` for list, get and read-effect custom tools, `<collection>.create`,
+  `.update` or `.delete` for those writes, and `<collection>.<methodName>` (the
+  declared case, or the `operationPermissions` alias) for any other custom tool.
+  A create through an STI base also needs the subtype's `.create`; an update or
+  delete also needs the permission of the loaded row's own type. `createTask`
+  asks the same before it stores a task. `api.public: true` stays open.
   In process the caller's grants are `MCPContext.permissions`; absent means none.
   A host whose only caller is its operator passes `trustedOperator: true`.
   Emitted stdio servers ask `SMRT_MCP_PERMISSIONS`: unset is the operator's own
-  server, reads everything and says so once on stderr at startup (stdout
-  carries the protocol); set (even to nothing) reads only what it lists.
+  server, checks nothing and says so once on stderr at startup (stdout
+  carries the protocol); set (even to nothing) allows only what it lists.
 - **CLI**: the generated CLI runs in process with the operator's own database
   access. It has no caller and checks no permission; never expose it to users.
 

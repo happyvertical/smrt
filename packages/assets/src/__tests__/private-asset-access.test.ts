@@ -122,7 +122,7 @@ describe('private Asset access capability', () => {
         db,
         tenantId: TENANT_ID,
         user: { id: ACTOR_ID },
-        permissions: ['assets.read'],
+        permissions: ['assets.read', 'assets.update'],
       },
     );
   });

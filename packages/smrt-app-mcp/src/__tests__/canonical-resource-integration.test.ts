@@ -55,7 +55,11 @@ const base = {
   serverInfo: { name: 'identity-integration', version: '1' },
   allowedClassNames: ['$M3ResourceIdentity'],
 };
-const principal = { id: 'owner', tenantId: 'tenant-a' };
+const principal = {
+  id: 'owner',
+  tenantId: 'tenant-a',
+  scopes: [`$m3resourceidentities.${action}`],
+};
 const raw = `$m3resourceidentity_${action.toLowerCase()}`;
 
 const uri = 'ui://canonical/v1/review.html';

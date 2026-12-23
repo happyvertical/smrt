@@ -26,6 +26,17 @@ export function readOnlyToolNames(
     .map((tool) => tool.name);
 }
 
+/** The declared method name of each custom tool, by tool name. */
+export function customToolMethods(
+  customActions: Readonly<Record<string, { methodName?: string }>>,
+): Record<string, string> {
+  return Object.fromEntries(
+    Object.entries(customActions).flatMap(([tool, { methodName }]) =>
+      methodName ? [[tool, methodName]] : [],
+    ),
+  );
+}
+
 /**
  * Preserve valid aliases and deterministically name previously invalid ones.
  * Reserve all valid names before assigning hashes so registry order cannot

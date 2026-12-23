@@ -1153,6 +1153,54 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     expect(ObjectRegistry.getClass(PROFILE)?.constructor).toBe(Profile);
   });
 
+  it('serves the MCP writes a narrowed token holds and refuses the others', async () => {
+    const issue = (...scopes: string[]) => {
+      const token = randomUUID() + randomUUID();
+      tokens.set(token, { scopes });
+      return token;
+    };
+    const call = async (
+      token: string,
+      name: string,
+      args: Record<string, unknown>,
+    ) =>
+      (await mcp('tools/call', { name, arguments: args }, token)).body.result;
+    const offered = async (token: string) =>
+      (await mcp('tools/list', undefined, token)).body.result.tools
+        .map((tool: { name: string }) => tool.name)
+        .filter((name: string) => name.startsWith('customer_'))
+        .sort();
+
+    const writer = issue(
+      'customers.read',
+      'customers.create',
+      'customers.update',
+    );
+    const created = await call(writer, 'customer_create', { name: 'Ada' });
+    expect(created.isError, JSON.stringify(created)).not.toBe(true);
+    const { id } = JSON.parse(created.content[0].text);
+
+    const reader = issue('customers.read');
+    expect(await offered(reader)).toEqual(['customer_get', 'customer_list']);
+    for (const target of [id, randomUUID()]) {
+      const refused = await mcp(
+        'tools/call',
+        { name: 'customer_update', arguments: { id: target, notes: 'other' } },
+        reader,
+      );
+      expect(JSON.stringify(refused.body)).toContain('Unknown MCP tool');
+      expect(JSON.stringify(refused.body)).not.toContain('ada');
+    }
+
+    const updated = await call(writer, 'customer_update', {
+      id,
+      notes: 'spare',
+    });
+    expect(updated.isError, JSON.stringify(updated)).not.toBe(true);
+    const read = await call(reader, 'customer_get', { id });
+    expect(JSON.parse(read.content[0].text)).toMatchObject({ notes: 'spare' });
+  });
+
   it('offers cookbook list vocabulary and excludes unpublished identity helpers from a real assistant turn', async () => {
     const state = await createCookbookHostState(db, catalog, cookbook);
     await state.refresh(tenantId);

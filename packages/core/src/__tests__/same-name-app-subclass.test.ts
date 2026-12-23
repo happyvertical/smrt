@@ -526,7 +526,7 @@ export class Profile extends ProfileBase { badge = ''; }
       expect(response.status, await response.text()).toBe(201);
       const mcp = new MCPGenerator(
         { classNames: [`${APP}:Profile`] },
-        { db, user: { id: 'test' } },
+        { db, user: { id: 'test' }, trustedOperator: true },
       );
       for (const discriminator of [undefined, `${UP}:Person`]) {
         const result = await mcp.handleToolCall({
@@ -667,6 +667,7 @@ export class Profile extends ProfileBase { badge = ''; }
         { classNames: [effective] },
         {
           db,
+          trustedOperator: true,
           tenantId: TENANT_A,
           user: { id: 'test' },
         },

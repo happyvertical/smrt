@@ -137,7 +137,7 @@ export {
 // `<collection>.read` on the paths that return another model's rows: the change
 // feed, a linked display label and MCP tools.
 export {
-  assertToolReadPermission,
+  assertToolPermission,
   changeFeedReadAccess,
   mayReadLinkedLabel,
   toolMayReadRow,

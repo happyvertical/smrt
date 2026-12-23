@@ -312,6 +312,9 @@ export interface CreateMcpAppServerOptions {
    * A tool lacking them is hidden from discovery and denied on call, composed
    * (AND) with `toolPolicy` and with a workflow tool's own `requiredScopes`.
    * An unauthenticated caller holds none, so a scoped tool is never public.
+   * A generated tool also needs its model's own permission in the principal's
+   * scopes (`<collection>.read`, or `<collection>.<action>` to write), mapped
+   * here or not.
    */
   toolScopes?: Readonly<Record<string, readonly string[]>>;
   /**
@@ -677,7 +680,8 @@ export function createMcpAppServer(
     return new MCPGenerator(config, {
       ...options.smrtOptions(),
       user,
-      // Tools read a collection only with its `<collection>.read` slug.
+      // A tool needs its model's permission: `<collection>.read` to read,
+      // `<collection>.<action>` to write.
       permissions: principal?.scopes ?? [],
       tenantId: principal?.tenantId,
       allowCrossTenant: principal?.allowCrossTenant,

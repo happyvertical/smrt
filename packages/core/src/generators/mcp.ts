@@ -142,13 +142,14 @@ export interface MCPContext {
     roles?: string[];
   };
   /**
-   * Resolved permission slugs held by the caller. A tool that reads a
-   * collection needs its `<collection>.read`; absent, the caller holds none.
+   * Resolved permission slugs held by the caller. A tool needs what the
+   * model's generated route needs: `<collection>.read` to read, or
+   * `<collection>.<action>` to write; absent, the caller holds none.
    */
   permissions?: Iterable<string>;
   /**
    * The caller is the operator of this process (a local stdio server), whose
-   * access to the database the process already has, so reads need no
+   * access to the database the process already has, so tools need no
    * permission. Set it only from the host's own configuration, never from a
    * request. `permissions` still decide which protected fields are returned.
    */

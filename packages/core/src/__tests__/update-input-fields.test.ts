@@ -220,7 +220,11 @@ describe('update input', () => {
       {
         db,
         user: { id: 'user-1' },
-        permissions: [`${segment.key}.read`],
+        permissions: [
+          `${segment.key}.read`,
+          `${segment.key}.update`,
+          `${segment.article}.update`,
+        ],
       },
     );
 
