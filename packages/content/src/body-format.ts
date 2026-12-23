@@ -1,4 +1,13 @@
 import sanitize from 'sanitize-html';
+import {
+  forwardSearch,
+  isSpace,
+  markdownLinkMatcher,
+  replaceMarkdownLinks,
+  replaceTags,
+  skipSpace,
+  stripTags,
+} from './linear-scan';
 
 export type ContentBodyFormat = 'markdown' | 'html';
 export type ContentBodyImagePlacement =
@@ -27,8 +36,9 @@ export interface ContentBodyImage {
 
 export const DEFAULT_CONTENT_BODY_FORMAT: ContentBodyFormat = 'html';
 
-const HTML_TAG_PATTERN =
-  /<\/?(?:article|aside|blockquote|br|div|figure|figcaption|h[1-6]|hr|img|li|ol|p|pre|section|span|strong|em|b|i|u|a|ul|table|tbody|td|th|thead|tr)(?:\s[^>]*)?>/i;
+/** A known tag name followed by whitespace or `>`; a `>` must still follow. */
+const HTML_TAG_START_PATTERN =
+  /<\/?(?:article|aside|blockquote|br|div|figure|figcaption|h[1-6]|hr|img|li|ol|p|pre|section|span|strong|em|b|i|u|a|ul|table|tbody|td|th|thead|tr)(?=[\s>])/i;
 const BLOCK_TAGS = [
   'address',
   'article',
@@ -72,7 +82,11 @@ export function isContentBodyFormat(
 }
 
 export function looksLikeHtml(value: unknown): boolean {
-  return typeof value === 'string' && HTML_TAG_PATTERN.test(value);
+  if (typeof value !== 'string') {
+    return false;
+  }
+  const tag = HTML_TAG_START_PATTERN.exec(value);
+  return tag !== null && value.includes('>', tag.index + tag[0].length);
 }
 
 export function resolveBodyFormat(
@@ -117,32 +131,48 @@ export function escapeAttribute(value: string): string {
   return escapeHtml(value).replace(/`/g, '&#96;');
 }
 
+const NAMED_ENTITIES: Record<string, string> = {
+  nbsp: ' ',
+  quot: '"',
+  apos: "'",
+  lt: '<',
+  gt: '>',
+  amp: '&',
+};
+
 function decodeBasicEntities(value: string): string {
   const decodeCodePoint = (codePoint: number) =>
     Number.isFinite(codePoint) && codePoint >= 0 && codePoint <= 0x10ffff
       ? String.fromCodePoint(codePoint)
       : '';
 
-  return value
-    .replace(/&#x([0-9a-f]+);?/gi, (_match, hex: string) => {
-      const codePoint = Number.parseInt(hex, 16);
-      return decodeCodePoint(codePoint);
-    })
-    .replace(/&#(\d+);?/g, (_match, decimal: string) => {
-      const codePoint = Number.parseInt(decimal, 10);
-      return decodeCodePoint(codePoint);
-    })
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'")
-    .replace(/&apos;/gi, "'")
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&amp;/gi, '&');
+  // One pass, so what an entity decodes to is never read as another entity.
+  return value.replace(
+    /&(?:#x([0-9a-f]+);?|#(\d+);?|(nbsp|quot|apos|lt|gt|amp);)/gi,
+    (_match, hex?: string, decimal?: string, name?: string) => {
+      if (hex) return decodeCodePoint(Number.parseInt(hex, 16));
+      if (decimal) return decodeCodePoint(Number.parseInt(decimal, 10));
+      return NAMED_ENTITIES[(name as string).toLowerCase()];
+    },
+  );
 }
 
+/** Keeps an already decoded value intact through a final decoding pass. */
+function escapeForFinalDecode(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+/** For a URL still carrying its entities: decodes it, then filters it. */
 function sanitizeUrl(value: string): string {
-  const trimmed = decodeBasicEntities(value).trim();
+  return filterUrlScheme(decodeBasicEntities(value));
+}
+
+/** For an already decoded URL: the scheme is judged on the value returned. */
+function filterUrlScheme(value: string): string {
+  const trimmed = value.trim();
   if (!trimmed) {
     return '';
   }
@@ -154,6 +184,12 @@ function sanitizeUrl(value: string): string {
       continue;
     }
     compactScheme += char.toLowerCase();
+  }
+
+  // A Markdown renderer decodes entities in a target, so one still spelled
+  // where the scheme goes could turn into any scheme.
+  if (/^[a-z0-9+.-]*&(?:#x?[0-9a-f]|[a-z][a-z0-9]*;)/.test(compactScheme)) {
+    return '#';
   }
 
   if (/^(?:javascript|vbscript):/.test(compactScheme)) {
@@ -557,7 +593,10 @@ function sanitizeBodyHtml(
   // serializer's output: `<` and `>` never appear raw inside text or
   // attribute values there, so this can only match a real tag.
   return html
-    .replace(/<(img|br|hr|col)((?:\s+[^\s<>][^<>]*?)?)\s*\/>/g, '<$1$2>')
+    .replace(
+      /<(img|br|hr|col)(?=[\s/])([^<>]*)\/>/g,
+      (_match, tag: string, attrs: string) => `<${tag}${attrs.trimEnd()}>`,
+    )
     .trim();
 }
 
@@ -578,9 +617,10 @@ function renderInlineMarkdown(value: string): string {
 
   // Markdown is HTML-escaped before inline rendering, so an image title's
   // quotes arrive as `&quot;`; accept both spellings.
-  html = html.replace(
-    /!\[([^\]]*)\]\(([^)\s]+)(?:\s+(?:"|&quot;)(.*?)(?:"|&quot;))?\)/g,
-    (_match, alt: string, src: string, title = '') => {
+  html = replaceMarkdownLinks(
+    html,
+    { opener: '![', escapedTitle: true },
+    ({ label: alt, url: src, title = '' }) => {
       const safeSrc = sanitizeUrl(src);
       const safeAlt = escapeAttribute(decodeBasicEntities(alt));
       const decodedTitle = decodeBasicEntities(title);
@@ -600,9 +640,10 @@ function renderInlineMarkdown(value: string): string {
       return `<img src="${escapeAttribute(safeSrc)}" alt="${safeAlt}"${titleAttr}>`;
     },
   );
-  html = html.replace(
-    /\[([^\]]+)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/g,
-    (_match, label: string, href: string, title = '') => {
+  html = replaceMarkdownLinks(
+    html,
+    { opener: '[', minLabel: 1 },
+    ({ label, url: href, title = '' }) => {
       const titleAttr = title
         ? ` title="${escapeAttribute(decodeBasicEntities(title))}"`
         : '';
@@ -614,6 +655,21 @@ function renderInlineMarkdown(value: string): string {
   html = html.replace(/\*([^*]+)\*/g, '<em>$1</em>');
 
   return html;
+}
+
+/**
+ * The text after a block marker (`## `, `- `), or null when `line` does not
+ * start with it or the text spans a line terminator such as a bare `\r`.
+ */
+function textAfterMarker(line: string, marker: RegExp) {
+  const match = marker.exec(line);
+  if (!match) {
+    return null;
+  }
+  const text = line.slice(match[0].length);
+  return text && !/[\n\r\u2028\u2029]/.test(text)
+    ? { marker: match[1], text }
+    : null;
 }
 
 export function renderMarkdownToHtml(markdown: string): string {
@@ -649,25 +705,25 @@ export function renderMarkdownToHtml(markdown: string): string {
       continue;
     }
 
-    const headingMatch = /^(#{1,3})\s+(.+)$/.exec(trimmed);
+    const headingMatch = textAfterMarker(trimmed, /^(#{1,3})\s+/);
     if (headingMatch) {
       closeList();
       closeParagraph();
-      const level = headingMatch[1].length;
+      const level = headingMatch.marker.length;
       result.push(
-        `<h${level}>${renderInlineMarkdown(headingMatch[2])}</h${level}>`,
+        `<h${level}>${renderInlineMarkdown(headingMatch.text)}</h${level}>`,
       );
       continue;
     }
 
-    const listMatch = /^[-*]\s+(.+)$/.exec(trimmed);
+    const listMatch = textAfterMarker(trimmed, /^([-*])\s+/);
     if (listMatch) {
       closeParagraph();
       if (!inList) {
         result.push('<ul>');
         inList = true;
       }
-      result.push(`<li>${renderInlineMarkdown(listMatch[1])}</li>`);
+      result.push(`<li>${renderInlineMarkdown(listMatch.text)}</li>`);
       continue;
     }
 
@@ -690,7 +746,9 @@ export function renderMarkdownToHtml(markdown: string): string {
 function parseHtmlAttributes(value: string): Record<string, string> {
   const attributes: Record<string, string> = {};
   value.replace(
-    /([:\w-]+)\s*=\s*("([^"]*)"|'([^']*)'|([^\s"'>]+))/g,
+    // The lookbehind starts a name only at the head of its run, so a long run
+    // without `=` is read once.
+    /(?<![:\w-])([:\w-]+)\s*=\s*("([^"]*)"|'([^']*)'|([^\s"'>]+))/g,
     (
       _match,
       name: string,
@@ -754,7 +812,7 @@ function fallbackHtmlToMarkdown(html: string): string {
 
   markdown = markdown.replace(/<img\b([^>]*)>/gi, (_match, attrs: string) => {
     const parsed = parseHtmlAttributes(attrs);
-    const src = sanitizeUrl(parsed.src || '');
+    const src = filterUrlScheme(parsed.src || '');
     if (!src) {
       return '';
     }
@@ -764,14 +822,17 @@ function fallbackHtmlToMarkdown(html: string): string {
       assetId: parsed['data-smrt-asset-id'],
       main: parsed[BODY_MAIN_IMAGE_ATTRIBUTE],
     });
-    return `\n\n![${parsed.alt || ''}](${src}${thumbnailTitle})\n\n`;
+    const alt = escapeForFinalDecode(parsed.alt || '');
+    return `\n\n![${alt}](${escapeForFinalDecode(src)}${thumbnailTitle})\n\n`;
   });
   markdown = markdown.replace(
     /<a\b([^>]*)>([\s\S]*?)<\/a>/gi,
     (_match, attrs: string, label: string) => {
       const parsed = parseHtmlAttributes(attrs);
-      const href = sanitizeUrl(parsed.href || '');
-      const text = stripHtml(label).trim() || href;
+      // The final pass decodes everything once: the label still carries its
+      // entities, and the decoded target is re-escaped to come through intact.
+      const href = escapeForFinalDecode(filterUrlScheme(parsed.href || ''));
+      const text = stripTags(label, '').trim() || href;
       return href ? `[${text}](${href})` : text;
     },
   );
@@ -795,13 +856,14 @@ function fallbackHtmlToMarkdown(html: string): string {
 }
 
 export function stripHtml(value: string): string {
-  return decodeBasicEntities(value.replace(/<[^>]*>/g, ''));
+  return decodeBasicEntities(stripTags(value, ''));
 }
 
+/** Tidies extracted text; both extraction paths have already decoded it. */
 function normalizeMarkdownWhitespace(value: string): string {
-  return decodeBasicEntities(value)
+  return value
     .replace(/\r\n?/g, '\n')
-    .replace(/[ \t]+\n/g, '\n')
+    .replace(/(?<![ \t])[ \t]+\n/g, '\n')
     .replace(/\n{3,}/g, '\n\n')
     .trim();
 }
@@ -852,11 +914,11 @@ function nodeToMarkdown(node: MarkdownDomNode): string {
     case 'code':
       return `\`${trimmedChildren}\``;
     case 'a': {
-      const href = sanitizeUrl(node.getAttribute?.('href') || '');
+      const href = filterUrlScheme(node.getAttribute?.('href') || '');
       return href ? `[${trimmedChildren || href}](${href})` : trimmedChildren;
     }
     case 'img': {
-      const src = sanitizeUrl(node.getAttribute?.('src') || '');
+      const src = filterUrlScheme(node.getAttribute?.('src') || '');
       if (!src) {
         return '';
       }
@@ -922,7 +984,7 @@ export function normalizeEditorHtml(html: string): string {
   return sanitized.replace(
     /<p>\s*((?:<br\s*\/?>\s*)?<img\b[^>]*>(?:\s*<br\s*\/?>)?)\s*<\/p>/gi,
     (_match, imageHtml: string) =>
-      imageHtml.replace(/^\s*<br\s*\/?>\s*|\s*<br\s*\/?>\s*$/gi, ''),
+      imageHtml.replace(/^\s*<br\s*\/?>\s*|(?<!\s)\s*<br\s*\/?>\s*$/gi, ''),
   );
 }
 
@@ -954,9 +1016,10 @@ export function extractBodyImages(
 
   if (format === 'markdown') {
     const images: ContentBodyImage[] = [];
-    body.replace(
-      /!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)/g,
-      (_match, alt: string, src: string, title = '') => {
+    replaceMarkdownLinks(
+      body,
+      { opener: '![' },
+      ({ label: alt, url: src, title = '' }) => {
         const safeSrc = sanitizeUrl(src);
         if (safeSrc) {
           const decodedTitle = decodeBasicEntities(title);
@@ -981,58 +1044,77 @@ export function extractBodyImages(
   }
 
   const images: ContentBodyImage[] = [];
-  const bodyWithoutFigures = body.replace(
-    /<figure\b([^>]*)>([\s\S]*?)<\/figure>/gi,
-    (_match, figureAttrs: string, figureContent: string) => {
-      const imageMatch = /<img\b([^>]*)>/i.exec(figureContent);
-      if (!imageMatch) {
-        return '';
-      }
+  const addFigure = (figureAttrs: string, figureContent: string) => {
+    let imageAttrs: string | null = null;
+    replaceTags(figureContent, /<img\b/gi, (tag, attrs) => {
+      imageAttrs ??= attrs;
+      return tag;
+    });
+    if (imageAttrs === null) {
+      return;
+    }
 
-      const parsedFigure = parseHtmlAttributes(figureAttrs);
-      const parsedImage = parseHtmlAttributes(imageMatch[1] || '');
-      const src = sanitizeUrl(parsedImage.src || '');
-      if (src) {
-        const placement = normalizeImagePlacement(
-          parsedFigure['data-smrt-placement'] ||
-            parsedImage['data-smrt-placement'],
-        );
-        const width =
-          parseImageWidth(
-            parsedFigure['data-smrt-width'] || parsedImage['data-smrt-width'],
-          ) ||
-          parseStyleWidth(parsedFigure.style) ||
-          parseStyleWidth(parsedImage.style);
-        images.push({
-          src,
-          alt: parsedImage.alt || '',
-          ...(parsedImage.title ? { title: parsedImage.title } : {}),
-          ...(parsedImage['data-smrt-asset-id']
-            ? { assetId: parsedImage['data-smrt-asset-id'] }
-            : {}),
-          ...(placement ? { placement } : {}),
-          ...(width ? { width } : {}),
-          ...(isThumbnailMarker(
-            parsedFigure[BODY_THUMBNAIL_ATTRIBUTE] ||
-              parsedImage[BODY_THUMBNAIL_ATTRIBUTE],
-          )
-            ? { thumbnail: true }
-            : {}),
-          ...(isThumbnailMarker(
-            parsedFigure[BODY_MAIN_IMAGE_ATTRIBUTE] ||
-              parsedImage[BODY_MAIN_IMAGE_ATTRIBUTE],
-          )
-            ? { main: true }
-            : {}),
-          index: images.length,
-        });
-      }
+    const parsedFigure = parseHtmlAttributes(figureAttrs);
+    const parsedImage = parseHtmlAttributes(imageAttrs);
+    const src = sanitizeUrl(parsedImage.src || '');
+    if (src) {
+      const placement = normalizeImagePlacement(
+        parsedFigure['data-smrt-placement'] ||
+          parsedImage['data-smrt-placement'],
+      );
+      const width =
+        parseImageWidth(
+          parsedFigure['data-smrt-width'] || parsedImage['data-smrt-width'],
+        ) ||
+        parseStyleWidth(parsedFigure.style) ||
+        parseStyleWidth(parsedImage.style);
+      images.push({
+        src,
+        alt: parsedImage.alt || '',
+        ...(parsedImage.title ? { title: parsedImage.title } : {}),
+        ...(parsedImage['data-smrt-asset-id']
+          ? { assetId: parsedImage['data-smrt-asset-id'] }
+          : {}),
+        ...(placement ? { placement } : {}),
+        ...(width ? { width } : {}),
+        ...(isThumbnailMarker(
+          parsedFigure[BODY_THUMBNAIL_ATTRIBUTE] ||
+            parsedImage[BODY_THUMBNAIL_ATTRIBUTE],
+        )
+          ? { thumbnail: true }
+          : {}),
+        ...(isThumbnailMarker(
+          parsedFigure[BODY_MAIN_IMAGE_ATTRIBUTE] ||
+            parsedImage[BODY_MAIN_IMAGE_ATTRIBUTE],
+        )
+          ? { main: true }
+          : {}),
+        index: images.length,
+      });
+    }
+  };
 
-      return '';
-    },
-  );
+  // Figures are read first, then the images outside them.
+  const closingFigure = forwardSearch(body, /<\/figure>/gi);
+  let bodyWithoutFigures = '';
+  let copied = 0;
+  for (const figure of body.matchAll(/<figure\b/gi)) {
+    if (figure.index < copied) {
+      continue;
+    }
+    const nameEnd = figure.index + figure[0].length;
+    const tagEnd = body.indexOf('>', nameEnd);
+    const close = tagEnd === -1 ? null : closingFigure(tagEnd + 1);
+    if (!close) {
+      break;
+    }
+    addFigure(body.slice(nameEnd, tagEnd), body.slice(tagEnd + 1, close.index));
+    bodyWithoutFigures += body.slice(copied, figure.index);
+    copied = close.end;
+  }
+  bodyWithoutFigures += body.slice(copied);
 
-  bodyWithoutFigures.replace(/<img\b([^>]*)>/gi, (_match, attrs: string) => {
+  replaceTags(bodyWithoutFigures, /<img\b/gi, (_tag, attrs) => {
     const parsed = parseHtmlAttributes(attrs);
     const src = sanitizeUrl(parsed.src || '');
     if (src) {
@@ -1248,16 +1330,177 @@ function markdownImageTitle(attributes: {
   return ` "smrt-image ${assetId}${isThumbnailMarker(attributes.main) ? ' main' : ''}"`;
 }
 
-const HTML_THUMBNAIL_FIGURE_PATTERN =
-  /\s*<figure\b[^>]*>(?:(?!<\/figure>)[\s\S])*?<img\b[^>]*\bdata-smrt-thumbnail\s*=[^>]*>[\s\S]*?<\/figure>\s*/gi;
-const HTML_THUMBNAIL_MARKED_FIGURE_PATTERN =
-  /\s*<figure\b[^>]*\bdata-smrt-thumbnail\s*=[^>]*>[\s\S]*?<\/figure>\s*/gi;
-const HTML_THUMBNAIL_PARAGRAPH_PATTERN =
-  /\s*<p\b[^>]*>\s*(?:<br\s*\/?>\s*)?<img\b[^>]*\bdata-smrt-thumbnail\s*=[^>]*>\s*(?:<br\s*\/?>\s*)?<\/p>\s*/gi;
-const HTML_THUMBNAIL_IMAGE_PATTERN =
-  /\s*<img\b[^>]*\bdata-smrt-thumbnail\s*=[^>]*>\s*/gi;
-const MARKDOWN_THUMBNAIL_LINE_PATTERN =
-  /^[ \t]*!\[[^\]]*\]\([^)\s]+\s+"smrt-thumbnail:(?:full|right)(?: [\w.:-]{1,128})?"\)[ \t]*(?:\n|$)/gm;
+const MARKDOWN_THUMBNAIL_BLOCK_TITLE_PATTERN =
+  /^smrt-thumbnail:(?:full|right)(?: [\w.:-]{1,128})?$/;
+
+/**
+ * Drop each block that starts at an `opening` match and that `blockEnd` can
+ * close, together with the whitespace around it, leaving one newline.
+ */
+function dropBlocks(
+  source: string,
+  opening: RegExp,
+  blockEnd: (nameEnd: number) => number,
+): string {
+  let out = '';
+  let copied = 0;
+  for (const match of source.matchAll(opening)) {
+    if (match.index < copied) {
+      continue;
+    }
+    const end = blockEnd(match.index + match[0].length);
+    if (end === -1) {
+      continue;
+    }
+    let start = match.index;
+    while (start > copied && isSpace(source[start - 1])) {
+      start--;
+    }
+    out += `${source.slice(copied, start)}\n`;
+    copied = skipSpace(source, end);
+  }
+  return out + source.slice(copied);
+}
+
+/** Reads the start tag at a name end; call with non-decreasing positions. */
+function startTagReader(source: string) {
+  const tagClose = forwardSearch(source, />/g);
+  const marker = forwardSearch(source, /\bdata-smrt-thumbnail\s*=/gi);
+  return (nameEnd: number) => {
+    const close = tagClose(nameEnd);
+    if (!close) {
+      return null;
+    }
+    const found = marker(nameEnd);
+    return {
+      end: close.end,
+      thumbnail: found !== null && found.index < close.index,
+    };
+  };
+}
+
+/** Every `<img>` carrying the thumbnail marker, keyed by start, in order. */
+function thumbnailImages(source: string): Map<number, number> {
+  const read = startTagReader(source);
+  const images = new Map<number, number>();
+  for (const match of source.matchAll(/<img\b/gi)) {
+    const tag = read(match.index + match[0].length);
+    if (tag?.thumbnail) {
+      images.set(match.index, tag.end);
+    }
+  }
+  return images;
+}
+
+/** `<figure data-smrt-thumbnail>…</figure>`. */
+function dropMarkedFigures(source: string): string {
+  const read = startTagReader(source);
+  const closing = forwardSearch(source, /<\/figure>/gi);
+  return dropBlocks(source, /<figure\b/gi, (nameEnd) => {
+    const tag = read(nameEnd);
+    return tag?.thumbnail ? (closing(tag.end)?.end ?? -1) : -1;
+  });
+}
+
+/** `<figure>` holding a marked image before it closes. */
+function dropFiguresAroundThumbnail(source: string): string {
+  const read = startTagReader(source);
+  const images = [...thumbnailImages(source)];
+  const firstClosing = forwardSearch(source, /<\/figure>/gi);
+  const closingAfterImage = forwardSearch(source, /<\/figure>/gi);
+  let next = 0;
+  return dropBlocks(source, /<figure\b/gi, (nameEnd) => {
+    const tag = read(nameEnd);
+    if (!tag) {
+      return -1;
+    }
+    while (next < images.length && images[next][0] < tag.end) {
+      next++;
+    }
+    const image = images[next];
+    const close = firstClosing(tag.end);
+    if (!image || (close && close.index < image[0])) {
+      return -1;
+    }
+    return closingAfterImage(image[1])?.end ?? -1;
+  });
+}
+
+/** `<p>` holding only the marked image (and at most one `<br>` each side). */
+function dropThumbnailParagraphs(source: string): string {
+  const images = thumbnailImages(source);
+  const tagClose = forwardSearch(source, />/g);
+  const skipBreak = (from: number) => {
+    const at = skipSpace(source, from);
+    const lineBreak = /<br\s*\/?>/iy;
+    lineBreak.lastIndex = at;
+    return lineBreak.test(source) ? skipSpace(source, lineBreak.lastIndex) : at;
+  };
+  let lastOpenEnd = -1;
+  let lastEnd = -1;
+  return dropBlocks(source, /<p\b/gi, (nameEnd) => {
+    const openEnd = tagClose(nameEnd)?.end ?? -1;
+    if (openEnd !== lastOpenEnd) {
+      lastOpenEnd = openEnd;
+      const imageEnd =
+        openEnd === -1 ? undefined : images.get(skipBreak(openEnd));
+      const at = imageEnd === undefined ? -1 : skipBreak(imageEnd);
+      lastEnd =
+        at !== -1 && source.slice(at, at + 4).toLowerCase() === '</p>'
+          ? at + 4
+          : -1;
+    }
+    return lastEnd;
+  });
+}
+
+/** A marked image on its own. */
+function dropThumbnailImages(source: string): string {
+  const read = startTagReader(source);
+  return dropBlocks(source, /<img\b/gi, (nameEnd) => {
+    const tag = read(nameEnd);
+    return tag?.thumbnail ? tag.end : -1;
+  });
+}
+
+/** Drop whole lines holding only a Markdown thumbnail image. */
+function dropMarkdownThumbnailLines(source: string): string {
+  const matcher = markdownLinkMatcher(source, {
+    opener: '![',
+    requireTitle: true,
+  });
+  let out = '';
+  let copied = 0;
+  let trailingFrom = -1;
+  let trailingEnd = -1;
+  for (const line of source.matchAll(/^[ \t]*(?=!\[)/gm)) {
+    if (line.index < copied) {
+      continue;
+    }
+    const image = matcher.at(line.index + line[0].length);
+    if (
+      !image ||
+      !MARKDOWN_THUMBNAIL_BLOCK_TITLE_PATTERN.test(image.title ?? '')
+    ) {
+      continue;
+    }
+    // Several line starts can share one image; read its trailing run once.
+    if (image.end !== trailingFrom) {
+      trailingFrom = image.end;
+      trailingEnd = image.end;
+      while (source[trailingEnd] === ' ' || source[trailingEnd] === '\t') {
+        trailingEnd++;
+      }
+    }
+    const next = source[trailingEnd];
+    if (next !== undefined && !/[\n\r\u2028\u2029]/.test(next)) {
+      continue;
+    }
+    out += source.slice(copied, line.index);
+    copied = next === '\n' ? trailingEnd + 1 : trailingEnd;
+  }
+  return out + source.slice(copied);
+}
 
 /** True when the body already contains a thumbnail block. */
 export function bodyHasThumbnail(
@@ -1283,20 +1526,18 @@ export function removeThumbnailFromBody(
   }
   const resolved = resolveBodyFormat(format, source);
   if (resolved === 'markdown') {
-    if (!source.match(MARKDOWN_THUMBNAIL_LINE_PATTERN)) {
+    const withoutLines = dropMarkdownThumbnailLines(source);
+    if (withoutLines === source) {
       return source;
     }
-    return source
-      .replace(MARKDOWN_THUMBNAIL_LINE_PATTERN, '')
-      .replace(/\n{3,}/g, '\n\n')
-      .replace(/^\n+/, '');
+    return withoutLines.replace(/\n{3,}/g, '\n\n').replace(/^\n+/, '');
   }
 
-  const stripped = source
-    .replace(HTML_THUMBNAIL_MARKED_FIGURE_PATTERN, '\n')
-    .replace(HTML_THUMBNAIL_FIGURE_PATTERN, '\n')
-    .replace(HTML_THUMBNAIL_PARAGRAPH_PATTERN, '\n')
-    .replace(HTML_THUMBNAIL_IMAGE_PATTERN, '\n');
+  const stripped = dropThumbnailImages(
+    dropThumbnailParagraphs(
+      dropFiguresAroundThumbnail(dropMarkedFigures(source)),
+    ),
+  );
   return stripped === source ? source : stripped.trim();
 }
 
@@ -1488,7 +1729,7 @@ export function resolveBodyMainPicture(
 }
 
 const MAIN_IMAGE_ATTRIBUTE_PATTERN =
-  /\s+data-smrt-main(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?/gi;
+  /(?<!\s)\s+data-smrt-main(?:\s*=\s*(?:"[^"]*"|'[^']*'|[^\s"'>]+))?/gi;
 
 function withoutMainMarker(tag: string): string {
   return tag.replace(MAIN_IMAGE_ATTRIBUTE_PATTERN, '');
@@ -1513,9 +1754,11 @@ export function setBodyMainImage(
   }
   if (resolveBodyFormat(format, source) === 'markdown') {
     let markedMarkdown = false;
-    return source.replace(
-      /!\[([^\]]*)\]\(([^)\s]+)\s+"([^"]*)"\)/g,
-      (image, alt: string, src: string, title: string) => {
+    return replaceMarkdownLinks(
+      source,
+      { opener: '![', requireTitle: true },
+      ({ start, end, label: alt, url: src, title = '' }) => {
+        const image = source.slice(start, end);
         const markers = parseMarkdownImageTitle(title);
         if (!markers?.assetId || markers.thumbnail) {
           return image;
@@ -1526,28 +1769,35 @@ export function setBodyMainImage(
       },
     );
   }
-  const cleared = source.replace(/<(img|figure)\b[^>]*>/gi, withoutMainMarker);
+  const cleared = replaceTags(source, /<(?:img|figure)\b/gi, withoutMainMarker);
   if (!assetId) {
     return cleared;
   }
   let marked = false;
-  return cleared.replace(
-    /<img\b([^>]*?)(\s*\/?)>/gi,
-    (tag, attrs: string, end: string) => {
-      if (marked) {
-        return tag;
-      }
-      const parsed = parseHtmlAttributes(attrs);
-      if (
-        parsed['data-smrt-asset-id'] !== assetId ||
-        isThumbnailMarker(parsed[BODY_THUMBNAIL_ATTRIBUTE])
-      ) {
-        return tag;
-      }
-      marked = true;
-      return `<img${attrs} ${BODY_MAIN_IMAGE_ATTRIBUTE}="true"${end}>`;
-    },
-  );
+  return replaceTags(cleared, /<img\b/gi, (tag, inner) => {
+    if (marked) {
+      return tag;
+    }
+    // Keep the marker ahead of a trailing ` /`.
+    let cut = inner.length;
+    if (inner[cut - 1] === '/') {
+      cut--;
+    }
+    while (cut > 0 && isSpace(inner[cut - 1])) {
+      cut--;
+    }
+    const attrs = inner.slice(0, cut);
+    const end = inner.slice(cut);
+    const parsed = parseHtmlAttributes(attrs);
+    if (
+      parsed['data-smrt-asset-id'] !== assetId ||
+      isThumbnailMarker(parsed[BODY_THUMBNAIL_ATTRIBUTE])
+    ) {
+      return tag;
+    }
+    marked = true;
+    return `<img${attrs} ${BODY_MAIN_IMAGE_ATTRIBUTE}="true"${end}>`;
+  });
 }
 
 /** True when the story contains the picture with this asset id (not the thumbnail block). */

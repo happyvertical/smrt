@@ -38,6 +38,12 @@ import {
 } from '../collections/UserCollection.js';
 import type { User } from '../models/User.js';
 import {
+  isOidcIssuerTooLong,
+  normalizeIssuer,
+  OidcResponseTooLargeError,
+  readBoundedJson,
+} from '../oidc-limits.js';
+import {
   DEFAULT_STEP_UP_MAX_AGE_SECONDS,
   requireRecentAuthentication,
   STEP_UP_MAX_AGE_CEILING_SECONDS,
@@ -390,10 +396,6 @@ export function getUsersOidcConfig(): UsersOidcConfig {
   return config.auth?.oidc ?? {};
 }
 
-function normalizeIssuer(issuer: string): string {
-  return issuer.replace(/\/+$/u, '');
-}
-
 function resolveDiscoveryUrl(provider: OidcProviderConfig): string {
   if (provider.discoveryUrl) return provider.discoveryUrl;
   return `${normalizeIssuer(provider.issuer)}${WELL_KNOWN_PATH}`;
@@ -723,6 +725,12 @@ export class OidcLoginService {
       );
     }
 
+    if (isOidcIssuerTooLong(provider.issuer)) {
+      throw new OidcLoginError(
+        `OIDC provider "${providerName}" issuer is too long.`,
+      );
+    }
+
     this.classOptions = classOptions;
     this.clockTolerance = clockTolerance ?? DEFAULT_CLOCK_TOLERANCE_SECONDS;
     this.fetchImpl = ensureFetch(fetchOverride);
@@ -801,16 +809,27 @@ export class OidcLoginService {
       );
     }
 
-    const metadata = await readJsonResponse<Partial<OidcProviderMetadata>>(
-      response,
-      'OIDC discovery',
-    );
+    let metadata: Partial<OidcProviderMetadata>;
+    try {
+      metadata = (await readBoundedJson(
+        response,
+      )) as Partial<OidcProviderMetadata>;
+    } catch (error) {
+      throw new OidcLoginError(
+        error instanceof OidcResponseTooLargeError
+          ? 'OIDC discovery response is too large.'
+          : 'OIDC discovery returned invalid JSON.',
+      );
+    }
     const issuer = requireString(
       metadata.issuer ?? this.provider.issuer,
       'issuer',
     );
 
-    if (normalizeIssuer(issuer) !== this.provider.issuer) {
+    if (
+      isOidcIssuerTooLong(issuer) ||
+      normalizeIssuer(issuer) !== this.provider.issuer
+    ) {
       throw new OidcLoginError(
         `OIDC discovery issuer mismatch for "${this.providerName}".`,
       );
@@ -1495,13 +1514,29 @@ export class OidcLoginService {
     );
   }
 
+  /** The key-set fetch `jose` performs, read within the response size limit. */
+  private async fetchKeySet(url: string, init: RequestInit): Promise<Response> {
+    const response = await this.fetchImpl(url, init);
+    // `jose` rejects any other status without reading the body.
+    if (response.status !== 200) return response;
+    try {
+      return Response.json(await readBoundedJson(response));
+    } catch (error) {
+      throw new OidcLoginError(
+        error instanceof OidcResponseTooLargeError
+          ? 'OIDC key set response is too large.'
+          : 'OIDC key set returned invalid JSON.',
+      );
+    }
+  }
+
   private async verifyIdToken(
     idToken: string,
     expectedNonce: string,
   ): Promise<{ claims: OidcClaims; authTime?: number }> {
     const metadata = await this.getMetadata();
     this.remoteJwks ??= createRemoteJWKSet(new URL(metadata.jwks_uri), {
-      [customFetch]: this.fetchImpl,
+      [customFetch]: (url, init) => this.fetchKeySet(url, init),
     });
 
     const { payload } = await jwtVerify(idToken, this.remoteJwks, {

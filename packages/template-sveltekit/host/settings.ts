@@ -235,9 +235,13 @@ export function createInferenceSettingsPage(
       );
     },
 
-    // Probes return a key-free result; they write nothing.
+    // Probes return a key-free result and write nothing, but they make the
+    // server request an address the caller typed: the same people who may
+    // save one may test one.
     testConnection: async ({ request, locals }) => {
       const session = requireSettingsSession(locals);
+      const refusal = customizeRefusal(session);
+      if (refusal) return refusal;
       const input = await readPayload<Payload<'testConnection'>>(request);
       return result(
         await inferenceSettingsController().testConnection(session, input),
@@ -246,6 +250,8 @@ export function createInferenceSettingsPage(
 
     testCandidate: async ({ request, locals }) => {
       const session = requireSettingsSession(locals);
+      const refusal = customizeRefusal(session);
+      if (refusal) return refusal;
       const candidate = await readPayload<Payload<'testCandidate'>>(request);
       return result(
         await inferenceSettingsController().testCandidate(session, candidate),

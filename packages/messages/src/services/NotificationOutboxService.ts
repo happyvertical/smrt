@@ -8,12 +8,14 @@ import { EmailCollection } from '../collections/EmailCollection.js';
 import { MessageCollection } from '../collections/MessageCollection.js';
 import { NotificationDeliveryCollection } from '../collections/NotificationDeliveryCollection.js';
 import {
+  assertNotificationMaintenanceHost,
   normalizeIdentityEmail,
   readNotificationProfile,
   withSystemContext,
   withTenant,
 } from '../host.js';
 import { assertNotificationProfileRecipientSchema } from '../migrations/profileRecipients.js';
+import type { Account } from '../models/Account.js';
 import { EmailAccount } from '../models/EmailAccount.js';
 import type { Message } from '../models/Message.js';
 import type {
@@ -21,7 +23,21 @@ import type {
   NotificationDeliveryChannel,
   NotificationDeliveryTransition,
 } from '../models/NotificationDelivery.js';
+import { NOTIFICATION_OPT_OUT_ALL_SCOPE } from '../models/NotificationOptOut.js';
 import { assertNotificationRecipientIdentity } from '../notification-recipient-identity.js';
+import {
+  type NotificationSmsAuthorization,
+  type NotificationSmsInput,
+  type NotificationSmsOptions,
+  type NotificationSmsPolicy,
+  type NotificationSmsReceipt,
+  type NotificationSmsTransportOutcome,
+  type NotificationSmsTransportRequest,
+  readNotificationSmsBinding,
+  SMS_DESTINATION,
+  SMS_OPAQUE_REF,
+  smsTransition,
+} from '../notification-sms.js';
 import {
   assertMessagingPermission,
   type MessagingPrincipal,
@@ -33,6 +49,7 @@ import {
   withProtectedNotificationHandoff,
 } from '../protected-notification-handoff.js';
 import type { SendEmailAttachment, SendEmailOptions } from '../types.js';
+import { NotificationOptOutService } from './NotificationOptOutService.js';
 
 // ─────────────────────────────────────────────────────────────────────────
 // Transport seam
@@ -240,6 +257,8 @@ export interface NotificationOutboxOptions {
   ): Promise<boolean> | boolean;
   /** Provider seam; defaults to {@link messageSendTransport}. */
   transport?: NotificationTransport;
+  /** Protected SMS policies and trusted normalized transport. */
+  sms?: NotificationSmsOptions;
   /**
    * Resolve and authorize current immutable document bytes before each fresh
    * provider handoff. A failure is a pre-handoff rejection, never a silent
@@ -306,6 +325,7 @@ export interface NotificationEnqueueResult {
 
 export type NotificationDispatchOutcome =
   | 'sent'
+  | 'accepted'
   | 'retry-scheduled'
   | 'failed'
   | 'uncertain'
@@ -342,6 +362,16 @@ const DEFAULT_LEASE_MS = 5 * 60_000;
 const DEFAULT_MAX_ATTEMPTS = 5;
 const DEFAULT_LIMIT = 25;
 const MAX_LIMIT = 200;
+const SMS_NOT_AUTHORIZED = 'The host did not authorize this SMS handoff.';
+const SMS_POLICY_UNAVAILABLE = 'Required SMS dispatch policy is unavailable.';
+const SMS_SUPPRESSED = 'Suppressed by recipient preference.';
+const SMS_UNKNOWN = 'The SMS provider did not confirm the outcome.';
+const SMS_REJECTED = 'The SMS provider refused the handoff.';
+const SMS_FINAL_FAILURE = 'The SMS provider reported delivery failure.';
+
+function isSmsProviderMessageId(value: unknown): value is string {
+  return typeof value === 'string' && SMS_OPAQUE_REF.test(value);
+}
 
 function defaultRetryDelayMs(attempts: number): number {
   return Math.min(60_000 * 2 ** Math.max(0, attempts - 1), 60 * 60_000);
@@ -455,6 +485,7 @@ export class NotificationOutboxService {
     requiredPolicy: true,
     protectedCanonicalSend: true,
     profileRecipients: true,
+    protectedSms: true,
   } as const);
   private readonly transport: NotificationTransport;
   private readonly leaseMs: number;
@@ -668,6 +699,190 @@ export class NotificationOutboxService {
   }
 
   /** Lease and deliver due rows; returns what happened to each leased row. */
+  /** Record one protected SMS intent. The text is materialized only after claiming the delivery. */
+  async enqueueSms(
+    input: NotificationSmsInput,
+  ): Promise<NotificationEnqueueResult> {
+    assertNotificationMaintenanceHost();
+    const tenantId = requireText(input.tenantId, 'tenant');
+    this.authorize(tenantId);
+    const recipientUserId = requireText(input.recipientUserId, 'recipient');
+    const sourceRef = requireText(input.sourceRef, 'sourceRef');
+    const policyId = requireText(
+      input.requiredDispatchPolicy,
+      'dispatch policy',
+    );
+    if (!SMS_OPAQUE_REF.test(sourceRef) || !SMS_OPAQUE_REF.test(policyId))
+      throw new Error('SMS requires opaque source and policy identifiers.');
+    const policy = this.smsPolicy(policyId);
+    if (!policy)
+      throw new NotificationOutboxDeniedError(
+        'permission',
+        SMS_POLICY_UNAVAILABLE,
+      );
+    const binding = readNotificationSmsBinding({
+      authorizationRef: input.authorizationRef,
+      optOutScope: input.optOutScope ?? NOTIFICATION_OPT_OUT_ALL_SCOPE,
+    });
+    if (!binding)
+      throw new Error(
+        'SMS requires an opaque authorization reference and a valid opt-out scope.',
+      );
+    const kind = `protected:${policyId}`;
+    const identity = {
+      tenantId,
+      recipientUserId,
+      recipientProfileId: null,
+      recipientKind: 'user' as const,
+      channel: 'sms' as const,
+      sourceRef,
+    };
+    assertNotificationRecipientIdentity({
+      ...identity,
+      kind,
+      requiredDispatchPolicy: policyId,
+    });
+
+    return withTenant({ tenantId }, async () => {
+      const deliveries = await this.collection();
+      const account = await this.smsAccount(tenantId);
+      const address = await this.smsRecipient(tenantId, recipientUserId);
+      const intent = Object.freeze({
+        tenantId,
+        recipientUserId,
+        sourceRef,
+        accountId: account.id as string,
+        recipientAddress: address,
+        ...binding,
+      });
+      if (
+        !(await this.principalMaySend(intent, true)) ||
+        !(await this.smsAuthorized(policy, intent))
+      )
+        throw new NotificationOutboxDeniedError(
+          'permission',
+          SMS_NOT_AUTHORIZED,
+        );
+      const suppressed = await this.smsSuppressed(intent, kind);
+      const existingResult = async () => {
+        const [delivery] = await deliveries.list({ where: identity, limit: 1 });
+        if (!delivery) return null;
+        const existingBinding = readNotificationSmsBinding(
+          delivery.dispatchPolicyBinding,
+        );
+        if (
+          delivery.requiredDispatchPolicy !== policyId ||
+          delivery.accountId !== account.id ||
+          delivery.recipientAddress !== address ||
+          existingBinding?.authorizationRef !== binding.authorizationRef ||
+          existingBinding?.optOutScope !== binding.optOutScope
+        )
+          throw new Error(
+            'The SMS idempotency key already belongs to a different intent.',
+          );
+        return { delivery, created: false };
+      };
+      const existing = await existingResult();
+      if (existing) return existing;
+      try {
+        const delivery = await deliveries.create({
+          ...identity,
+          _insertOnly: true,
+          kind,
+          accountId: intent.accountId,
+          recipientAddress: address,
+          requiredDispatchPolicy: policyId,
+          dispatchPolicyBinding: JSON.stringify(binding),
+          status: suppressed ? 'cancelled' : 'pending',
+          maxAttempts: this.maxAttempts,
+          nextAttemptAt: input.notBefore ?? this.now(),
+          lastError: suppressed ? SMS_SUPPRESSED : '',
+        });
+        return { delivery, created: true };
+      } catch (error) {
+        if (!isUniqueViolationError(error)) throw error;
+        const winner = await existingResult();
+        if (!winner) throw error;
+        return winner;
+      }
+    });
+  }
+
+  /**
+   * Apply trusted normalized provider evidence. The caller must establish the
+   * provider's verified tenant and Account context before invoking this entry.
+   * Returns true when a new state is applied.
+   */
+  async applySmsReceipt(receipt: NotificationSmsReceipt): Promise<boolean> {
+    assertNotificationMaintenanceHost();
+    if (this.options.principal)
+      throw new NotificationOutboxDeniedError(
+        'permission',
+        'SMS receipts require a trusted service.',
+      );
+    const { tenantId, accountId, providerMessageId, correlationId, status } =
+      receipt;
+    if (
+      !UUID_PATTERN.test(tenantId) ||
+      !UUID_PATTERN.test(accountId) ||
+      !isSmsProviderMessageId(providerMessageId) ||
+      (correlationId !== undefined && !UUID_PATTERN.test(correlationId)) ||
+      !['accepted', 'delivered', 'failed'].includes(status)
+    )
+      return false;
+
+    return withTenant({ tenantId }, async () => {
+      const deliveries = await this.collection();
+      // Acknowledgement, expired lease recovery and receipts all use this
+      // row's version CAS. On a competing write, re-evaluate exact identity and
+      // whether the new state still permits a transition.
+      for (;;) {
+        const [delivery] = await deliveries.list({
+          where: {
+            tenantId,
+            accountId,
+            channel: 'sms',
+            ...(correlationId
+              ? { smsCorrelationId: correlationId }
+              : { smsProviderMessageId: providerMessageId }),
+          },
+          cache: false,
+          limit: 1,
+        });
+        if (
+          !delivery?.handedOffAt ||
+          !['sending', 'uncertain', 'accepted'].includes(delivery.status) ||
+          (delivery.smsProviderMessageId !== null &&
+            delivery.smsProviderMessageId !== providerMessageId) ||
+          (delivery.status === 'accepted' && status === 'accepted')
+        )
+          return false;
+        const now = this.now();
+        try {
+          if (
+            await delivery.transition(
+              {
+                status,
+                smsProviderMessageId: providerMessageId,
+                smsAcceptedAt: delivery.smsAcceptedAt ?? now,
+                ...(status === 'delivered' ? { deliveredAt: now } : {}),
+                lastError: status === 'failed' ? SMS_FINAL_FAILURE : '',
+                leaseToken: null,
+                leaseExpiresAt: null,
+              },
+              { [smsTransition]: true },
+            )
+          )
+            return true;
+        } catch (error) {
+          // Another intent already bound this provider ID within the Account.
+          if (isUniqueViolationError(error)) return false;
+          throw error;
+        }
+      }
+    });
+  }
+
   async dispatchDue(
     options: NotificationDispatchOptions = {},
   ): Promise<NotificationDispatchReport> {
@@ -711,17 +926,29 @@ export class NotificationOutboxService {
     for await (const candidate of this.findDue(tenantIds, limit, deliveryIds)) {
       if (report.leased >= limit) break;
       this.authorize(candidate.tenantId);
+      const expiredSmsHandoff =
+        candidate.channel === 'sms' &&
+        candidate.status === 'sending' &&
+        candidate.handedOffAt !== null;
+      const policy =
+        candidate.channel === 'sms'
+          ? this.smsPolicy(candidate.requiredDispatchPolicy)
+          : this.dispatchPolicy(candidate.requiredDispatchPolicy);
       if (
-        (candidate.kind.startsWith('protected:') &&
+        !expiredSmsHandoff &&
+        ((candidate.kind.startsWith('protected:') &&
           candidate.kind !== `protected:${candidate.requiredDispatchPolicy}`) ||
-        (candidate.requiredDispatchPolicy &&
-          !this.dispatchPolicy(candidate.requiredDispatchPolicy))
+          ((candidate.channel === 'sms' || candidate.requiredDispatchPolicy) &&
+            !policy))
       ) {
         const lastError =
           'Blocked: required notification dispatch policy is unavailable.';
         if (candidate.lastError !== lastError)
           await withTenant({ tenantId: candidate.tenantId }, () =>
-            candidate.transition({ lastError }),
+            candidate.transition(
+              { lastError },
+              candidate.channel === 'sms' ? { [smsTransition]: true } : {},
+            ),
           );
         report.outcomes.push({
           deliveryId: candidate.id as string,
@@ -738,7 +965,10 @@ export class NotificationOutboxService {
         const lastError = `Blocked: ${errorText(cause)}`;
         if (candidate.lastError !== lastError)
           await withTenant({ tenantId: candidate.tenantId }, () =>
-            candidate.transition({ lastError }),
+            candidate.transition(
+              { lastError },
+              candidate.channel === 'sms' ? { [smsTransition]: true } : {},
+            ),
           );
         report.outcomes.push({
           deliveryId: candidate.id as string,
@@ -750,11 +980,19 @@ export class NotificationOutboxService {
       // Without a principal this is trusted worker code and the per-account
       // policy is lifted. With a principal, the tenant permission is only a
       // ceiling: the principal must also hold `send` on the sender account.
-      if (!(await this.principalMaySend(candidate))) {
-        const lastError = 'Blocked: mail access denied for scope send';
+      if (
+        !(await this.principalMaySend(candidate, candidate.channel === 'sms'))
+      ) {
+        const lastError =
+          candidate.channel === 'sms'
+            ? 'Blocked: SMS sender access denied.'
+            : 'Blocked: mail access denied for scope send';
         if (candidate.lastError !== lastError)
           await withTenant({ tenantId: candidate.tenantId }, () =>
-            candidate.transition({ lastError }),
+            candidate.transition(
+              { lastError },
+              candidate.channel === 'sms' ? { [smsTransition]: true } : {},
+            ),
           );
         report.outcomes.push({
           deliveryId: candidate.id as string,
@@ -764,7 +1002,9 @@ export class NotificationOutboxService {
         continue;
       }
       const outcome = await withTenant({ tenantId: candidate.tenantId }, () =>
-        runWithMailSystemAccess(() => this.dispatchOne(candidate)),
+        candidate.channel === 'sms'
+          ? this.dispatchOne(candidate)
+          : runWithMailSystemAccess(() => this.dispatchOne(candidate)),
       );
       if (!outcome) continue;
       report.leased += 1;
@@ -825,20 +1065,29 @@ export class NotificationOutboxService {
   }
 
   /** True without a principal (trusted worker); else needs `send` on the account. */
-  private async principalMaySend(delivery: {
-    tenantId: string;
-    accountId?: string;
-  }): Promise<boolean> {
+  private async principalMaySend(
+    delivery: { tenantId: string; accountId?: string },
+    protectedSms = false,
+  ): Promise<boolean> {
     const principal = this.options.principal;
     if (!principal) return true;
     const tenantId = delivery.tenantId;
     const userId = principal.userId ?? principal.id;
-    if (!delivery.accountId) return false;
+    if (
+      !delivery.accountId ||
+      (protectedSms &&
+        (principal.tenantId !== tenantId ||
+          (principal.scopes && !principal.scopes.includes('send')) ||
+          (principal.accountIds &&
+            !principal.accountIds.includes(delivery.accountId))))
+    )
+      return false;
     const account = await withTenant({ tenantId }, () =>
       runWithMailSystemAccess(async () =>
-        (await AccountCollection.create({ db: this.options.db })).get({
-          id: delivery.accountId,
-        }),
+        (await AccountCollection.create({ db: this.options.db })).get(
+          { id: delivery.accountId },
+          protectedSms ? { cache: false } : undefined,
+        ),
       ),
     );
     if (!account || account.tenantId !== tenantId) return false;
@@ -847,7 +1096,16 @@ export class NotificationOutboxService {
       decideMailAccess(
         account,
         'send',
-        userId ? { id: principal.id ?? userId, tenantId, userId } : null,
+        userId
+          ? {
+              id: principal.id ?? userId,
+              tenantId,
+              userId,
+              ...(protectedSms
+                ? { scopes: principal.scopes, accountIds: principal.accountIds }
+                : {}),
+            }
+          : null,
       ),
     );
     return decision.allowed;
@@ -870,7 +1128,8 @@ export class NotificationOutboxService {
           limit: 1,
         })
       )[0];
-      if (delivery?.status !== 'uncertain') return false;
+      if (delivery?.status !== 'uncertain' || delivery.channel === 'sms')
+        return false;
       const note = input.note?.trim();
       const now = this.now();
       switch (input.outcome) {
@@ -1163,14 +1422,27 @@ export class NotificationOutboxService {
     // A lapsed lease whose attempt already reached the provider is a crash or
     // lease loss mid-handoff: learn what we can before anything is resent.
     const priorHandoff = recovering && delivery.handedOffAt !== null;
-    const won = await delivery.transition({
-      status: 'sending',
-      leaseToken,
-      leaseExpiresAt,
-      attempts: priorHandoff ? delivery.attempts : delivery.attempts + 1,
-      ...(priorHandoff ? {} : { handedOffAt: null }),
-    });
+    const won = await delivery.transition(
+      {
+        status: 'sending',
+        leaseToken,
+        leaseExpiresAt,
+        attempts: priorHandoff ? delivery.attempts : delivery.attempts + 1,
+        ...(priorHandoff ? {} : { handedOffAt: null }),
+      },
+      delivery.channel === 'sms' ? { [smsTransition]: true } : {},
+    );
+
     if (!won) return null;
+
+    if (delivery.channel === 'sms') {
+      return priorHandoff
+        ? this.settle(delivery, leaseToken, {
+            status: 'uncertain',
+            lastError: SMS_UNKNOWN,
+          })
+        : this.dispatchSms(delivery, leaseToken);
+    }
 
     try {
       if (priorHandoff) {
@@ -1292,6 +1564,343 @@ export class NotificationOutboxService {
     }
   }
 
+  private smsPolicy(id: string): NotificationSmsPolicy | undefined {
+    const policies = this.options.sms?.dispatchPolicies;
+    if (!policies || !Object.hasOwn(policies, id)) return undefined;
+    const policy = policies[id];
+    return typeof policy?.authorize === 'function' &&
+      typeof policy.materialize === 'function'
+      ? policy
+      : undefined;
+  }
+
+  private async smsAccount(tenantId: string): Promise<Account> {
+    const accountId = await this.options.sms?.resolveSenderAccountId({
+      tenantId,
+    });
+    const account =
+      accountId && UUID_PATTERN.test(accountId)
+        ? await (await AccountCollection.create({ db: this.options.db })).get(
+            { id: accountId, tenantId },
+            { cache: false },
+          )
+        : null;
+    if (
+      !account ||
+      account.tenantId !== tenantId ||
+      account.channelType !== 'sms' ||
+      !account.providerType ||
+      !account.isActive ||
+      account.needsReconnect
+    )
+      throw new NotificationOutboxDeniedError(
+        'sender',
+        'No active SMS sender account is configured for this tenant.',
+      );
+    return account;
+  }
+
+  private async smsRecipient(
+    tenantId: string,
+    recipientUserId: string,
+  ): Promise<string> {
+    const recipient = await this.options.resolveRecipient({
+      tenantId,
+      recipientUserId,
+      channel: 'sms',
+    });
+    const address = recipient?.address;
+    if (typeof address !== 'string' || !SMS_DESTINATION.test(address))
+      throw new NotificationOutboxDeniedError(
+        'recipient',
+        'The host did not authorize an E.164 SMS destination.',
+      );
+    return address;
+  }
+
+  private async smsAuthorized(
+    policy: NotificationSmsPolicy,
+    intent: NotificationSmsAuthorization,
+  ) {
+    try {
+      return (await policy.authorize(intent)) === true;
+    } catch {
+      throw new NotificationOutboxDeniedError('permission', SMS_NOT_AUTHORIZED);
+    }
+  }
+
+  private async smsSuppressed(
+    intent: NotificationSmsAuthorization,
+    kind: string,
+  ) {
+    return (
+      (await new NotificationOptOutService({ db: this.options.db }).isOptedOut({
+        tenantId: intent.tenantId,
+        recipientUserId: intent.recipientUserId,
+        channel: 'sms',
+        scope: intent.optOutScope,
+      })) ||
+      (await this.isSuppressed({
+        tenantId: intent.tenantId,
+        recipientUserId: intent.recipientUserId,
+        sourceRef: intent.sourceRef,
+        kind,
+        channel: 'sms',
+      }))
+    );
+  }
+
+  private async dispatchSms(
+    delivery: NotificationDelivery,
+    leaseToken: string,
+  ): Promise<NotificationDispatchOutcome> {
+    const deadline = delivery.leaseExpiresAt?.getTime() ?? 0;
+    if (delivery.attempts > delivery.maxAttempts)
+      return this.settle(delivery, leaseToken, {
+        status: 'failed',
+        lastError: 'SMS handoff attempt budget exhausted.',
+      });
+    const sms = this.options.sms;
+    const policy = this.smsPolicy(delivery.requiredDispatchPolicy);
+    const binding = readNotificationSmsBinding(delivery.dispatchPolicyBinding);
+    if (!sms || !policy || !binding || !delivery.recipientUserId)
+      return this.settle(delivery, leaseToken, {
+        status: 'cancelled',
+        lastError: SMS_POLICY_UNAVAILABLE,
+      });
+    const intent = Object.freeze({
+      tenantId: delivery.tenantId,
+      recipientUserId: delivery.recipientUserId,
+      sourceRef: delivery.sourceRef,
+      accountId: delivery.accountId,
+      recipientAddress: delivery.recipientAddress,
+      ...binding,
+    });
+    const authorize = async () => {
+      this.authorize(intent.tenantId);
+      const account = await this.smsAccount(intent.tenantId);
+      if (
+        account.id !== intent.accountId ||
+        !(await this.principalMaySend(intent, true)) ||
+        intent.recipientAddress !==
+          (await this.smsRecipient(intent.tenantId, intent.recipientUserId)) ||
+        !(await this.smsAuthorized(policy, intent))
+      )
+        throw new NotificationOutboxDeniedError(
+          'permission',
+          SMS_NOT_AUTHORIZED,
+        );
+      if (await this.smsSuppressed(intent, delivery.kind)) return null;
+      return account;
+    };
+
+    let request: NotificationSmsTransportRequest;
+    let handoffOpen = false;
+    let sendDeadline = deadline;
+    function sameSender(current: Account, expected: Account): boolean {
+      return (
+        current.providerType === expected.providerType &&
+        current.configuration === expected.configuration &&
+        current.credentialSecretId === expected.credentialSecretId &&
+        current.settings === expected.settings
+      );
+    }
+    try {
+      if (!(await authorize()))
+        return this.settle(delivery, leaseToken, {
+          status: 'cancelled',
+          lastError: SMS_SUPPRESSED,
+        });
+      if (this.now().getTime() >= deadline) return 'lease-lost';
+      const text = await policy.materialize(intent);
+      if (typeof text !== 'string' || !text.trim() || text.includes('\0'))
+        throw new NotificationOutboxDeniedError(
+          'permission',
+          SMS_NOT_AUTHORIZED,
+        );
+      const account = await authorize();
+      if (!account)
+        return this.settle(delivery, leaseToken, {
+          status: 'cancelled',
+          lastError: SMS_SUPPRESSED,
+        });
+      const correlationId = crypto.randomUUID();
+      request = Object.freeze({
+        account,
+        to: intent.recipientAddress,
+        text,
+        idempotencyKey: correlationId,
+        correlationId,
+        isHandoffCurrent: async () => {
+          if (!handoffOpen) return false;
+          try {
+            const current = await authorize();
+            return (
+              !!current &&
+              sameSender(current, account) &&
+              (await this.smsLeaseIsCurrent(
+                delivery,
+                leaseToken,
+                sendDeadline,
+              )) &&
+              handoffOpen
+            );
+          } catch {
+            return false;
+          }
+        },
+      });
+    } catch (error) {
+      if (error instanceof NotificationOutboxDeniedError)
+        return this.settle(delivery, leaseToken, {
+          status: 'cancelled',
+          lastError: SMS_NOT_AUTHORIZED,
+        });
+      const lastError = 'Unable to prepare the authorized SMS handoff.';
+      return delivery.attempts < delivery.maxAttempts
+        ? this.scheduleRetry(delivery, leaseToken, lastError)
+        : this.settle(delivery, leaseToken, { status: 'failed', lastError });
+    }
+
+    const handedOffAt = this.now();
+    if (
+      handedOffAt.getTime() >= deadline ||
+      !(await delivery.transition(
+        { handedOffAt, smsCorrelationId: request.correlationId },
+        { leaseToken, [smsTransition]: true },
+      ))
+    )
+      return 'lease-lost';
+    if (this.now().getTime() >= deadline)
+      return this.settle(delivery, leaseToken, {
+        status: 'uncertain',
+        lastError: SMS_UNKNOWN,
+      });
+
+    const send = async (): Promise<NotificationSmsTransportOutcome> => {
+      handoffOpen = true;
+      try {
+        const outcome = await sms.transport.send(request);
+        if (
+          outcome?.status === 'accepted' &&
+          isSmsProviderMessageId(outcome.providerMessageId)
+        )
+          return {
+            status: 'accepted',
+            providerMessageId: outcome.providerMessageId,
+          };
+        if (
+          outcome?.status === 'rejected' &&
+          typeof outcome.retryable === 'boolean'
+        )
+          return {
+            status: 'rejected',
+            retryable: outcome.retryable,
+            retryAfterMs: outcome.retryAfterMs,
+            reason:
+              outcome.reason === 'provider-blocked'
+                ? outcome.reason
+                : undefined,
+          };
+        if (
+          outcome?.status === 'unknown' &&
+          Number.isFinite(outcome.replayUntil)
+        )
+          return { status: 'unknown', replayUntil: outcome.replayUntil };
+      } catch {
+        // Once handoff starts, a throw may hide a provider acceptance.
+      } finally {
+        handoffOpen = false;
+      }
+      return { status: 'unknown' };
+    };
+    let outcome = await send();
+    if (outcome.status === 'unknown' && outcome.replayUntil !== undefined) {
+      const replayDeadline = Math.min(outcome.replayUntil, deadline);
+      if (await this.smsLeaseIsCurrent(delivery, leaseToken, replayDeadline)) {
+        let sameAuthorizedRequest = false;
+        try {
+          const materialized = (await authorize())
+            ? await policy.materialize(intent)
+            : null;
+          const current =
+            materialized === request.text ? await authorize() : null;
+          sameAuthorizedRequest =
+            !!current && sameSender(current, request.account);
+        } catch {
+          // An authorization or rendering problem leaves the first outcome unknown.
+        }
+        if (
+          sameAuthorizedRequest &&
+          (await this.smsLeaseIsCurrent(delivery, leaseToken, replayDeadline))
+        ) {
+          sendDeadline = replayDeadline;
+          const replay = await send();
+          // A replay rejection alone cannot disprove a prior acceptance.
+          if (replay.status === 'accepted') outcome = replay;
+        }
+      }
+    }
+    if (outcome.status === 'accepted') {
+      try {
+        return await this.settle(delivery, leaseToken, {
+          status: 'accepted',
+          smsAcceptedAt: this.now(),
+          smsProviderMessageId: outcome.providerMessageId,
+          lastError: '',
+        });
+      } catch (error) {
+        if (!isUniqueViolationError(error)) throw error;
+      }
+    }
+    if (outcome.status === 'rejected') {
+      if (outcome.reason === 'provider-blocked')
+        return this.settle(delivery, leaseToken, {
+          status: 'failed',
+          lastError: 'The SMS provider blocked the recipient.',
+        });
+      return outcome.retryable && delivery.attempts < delivery.maxAttempts
+        ? this.scheduleRetry(
+            delivery,
+            leaseToken,
+            SMS_REJECTED,
+            outcome.retryAfterMs,
+          )
+        : this.settle(delivery, leaseToken, {
+            status: 'failed',
+            lastError: SMS_REJECTED,
+          });
+    }
+    return this.settle(delivery, leaseToken, {
+      status: 'uncertain',
+      lastError: SMS_UNKNOWN,
+    });
+  }
+
+  private async smsLeaseIsCurrent(
+    delivery: NotificationDelivery,
+    leaseToken: string,
+    deadline: number,
+  ): Promise<boolean> {
+    if (this.now().getTime() >= deadline) return false;
+    const [current] = await (await this.collection()).list({
+      where: {
+        id: delivery.id,
+        tenantId: delivery.tenantId,
+        accountId: delivery.accountId,
+        channel: 'sms',
+        status: 'sending',
+        leaseToken,
+      },
+      cache: false,
+      limit: 1,
+    });
+    return (
+      current?.stateVersion === delivery.stateVersion &&
+      this.now().getTime() < deadline
+    );
+  }
+
   private async recoverHandoff(
     delivery: NotificationDelivery,
     leaseToken: string,
@@ -1381,12 +1990,22 @@ export class NotificationOutboxService {
     delivery: NotificationDelivery,
     leaseToken: string,
     error: string,
+    retryAfterMs?: number,
   ): Promise<NotificationDispatchOutcome> {
-    const delay = this.retryDelayMs(delivery.attempts);
+    const now = this.now().getTime();
+    const providerDelay =
+      typeof retryAfterMs === 'number' &&
+      Number.isSafeInteger(retryAfterMs) &&
+      retryAfterMs >= 0 &&
+      retryAfterMs <= 8.64e15 - now
+        ? retryAfterMs
+        : 0;
+    const delay = Math.max(this.retryDelayMs(delivery.attempts), providerDelay);
     const won = await this.endLease(delivery, leaseToken, {
       status: 'pending',
-      nextAttemptAt: new Date(this.now().getTime() + Math.max(0, delay)),
+      nextAttemptAt: new Date(now + delay),
       handedOffAt: null,
+      ...(delivery.channel === 'sms' ? { smsCorrelationId: null } : {}),
       lastError: error,
     });
     return won ? 'retry-scheduled' : 'lease-lost';
@@ -1397,7 +2016,7 @@ export class NotificationOutboxService {
     delivery: NotificationDelivery,
     leaseToken: string,
     changes: NotificationDeliveryTransition & {
-      status: 'sent' | 'failed' | 'uncertain' | 'cancelled';
+      status: 'sent' | 'accepted' | 'failed' | 'uncertain' | 'cancelled';
     },
   ): Promise<NotificationDispatchOutcome> {
     const won = await this.endLease(delivery, leaseToken, changes);
@@ -1411,7 +2030,9 @@ export class NotificationOutboxService {
   ): Promise<boolean> {
     return delivery.transition(
       { ...changes, leaseToken: null, leaseExpiresAt: null },
-      { leaseToken },
+      delivery.channel === 'sms'
+        ? { leaseToken, [smsTransition]: true }
+        : { leaseToken },
     );
   }
 

@@ -6,6 +6,7 @@
  * SDKs resolve names and follow redirects themselves.
  */
 import { INFERENCE_PRESETS } from '@happyvertical/smrt-core';
+import { trimTrailingSlashes } from '../base-url.js';
 import type { UserInferenceResolver } from '../resolver.js';
 import {
   type InferenceProviderChoice,
@@ -45,7 +46,7 @@ export function normalizeInferenceBaseUrl(value: unknown): string | null {
       url.hash
     )
       return null;
-    return `${url.origin}${url.pathname.replace(/\/+$/, '')}`;
+    return `${url.origin}${trimTrailingSlashes(url.pathname)}`;
   } catch {
     return null;
   }

@@ -298,8 +298,49 @@ export class UserCollection extends SmrtCollection<User> {
       context.superAdminBypass
     )
       throw new Error('Owned Person identity is unavailable');
+    const profile = await this.loadOwnedPersonForTenant(userId, tenantId, true);
+    if (!profile) throw new Error('Owned Person identity is unavailable');
+    return profile;
+  }
+
+  /**
+   * Test an exact User/Person pair for an already-authorized server workflow.
+   * The active tenant must match the authority tenant. No identity is returned,
+   * and this check grants no authority over a resource or another tenant.
+   */
+  async matchesOwnedPersonForTenant(
+    userId: string,
+    profileId: string,
+    tenantId: string,
+  ): Promise<boolean> {
+    const context = getCurrentTenant();
+    if (
+      !userId ||
+      !profileId ||
+      context?.tenantId !== tenantId ||
+      context.superAdminBypass
+    )
+      return false;
+    try {
+      const profile = await this.loadOwnedPersonForTenant(
+        userId,
+        tenantId,
+        false,
+      );
+      return profile?.id === profileId;
+    } catch (cause) {
+      if (cause instanceof CanonicalPersonProfileError) return false;
+      throw cause;
+    }
+  }
+
+  private async loadOwnedPersonForTenant(
+    userId: string,
+    tenantId: string,
+    lock: boolean,
+  ): Promise<Profile | null> {
     const db = this.options.db as DatabaseInterface;
-    if (isPostgresDatabase(db)) {
+    if (lock && isPostgresDatabase(db)) {
       await db.query('SELECT id FROM users WHERE id = ? FOR UPDATE', userId);
       await db.query(
         'SELECT id FROM memberships WHERE user_id = ? AND tenant_id = ? FOR UPDATE',
@@ -315,8 +356,8 @@ export class UserCollection extends SmrtCollection<User> {
       { cache: false },
     );
     if (!membership?.isActive() || tenant?.status !== TenantStatus.ACTIVE)
-      throw new Error('Owned Person identity is unavailable');
-    return requireExistingOwnedPerson(db, userId);
+      return null;
+    return requireExistingOwnedPerson(db, userId, lock);
   }
 
   /**

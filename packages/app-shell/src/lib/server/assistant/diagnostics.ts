@@ -4,11 +4,13 @@
 // redacted: no keys or tokens, no credentials or query strings in URLs, no
 // request body, and a hard length cap. Nothing here reaches the browser.
 
+import { redactSecretValuesByName } from '@happyvertical/smrt-config';
+
 const MAX = 300;
 
 /** Remove anything that looks like a secret from provider text. */
 export function redact(text: string): string {
-  return text
+  const masked = text
     .replace(/https?:\/\/[^\s"'<>]+/gi, (raw) => {
       try {
         const u = new URL(raw);
@@ -18,11 +20,16 @@ export function redact(text: string): string {
       }
     })
     .replace(/\bBearer\s+[A-Za-z0-9._~+/=-]+/gi, 'Bearer [redacted]')
-    .replace(/\bsk-[A-Za-z0-9_-]{3,}/g, '[redacted-key]')
-    .replace(
-      /\b(x-api-key|api[-_ ]?key|authorization|token|secret|password)\b(\s*[:=]\s*)\S+/gi,
-      '$1$2[redacted]',
-    )
+    .replace(/\bsk-[A-Za-z0-9_-]{3,}/g, '[redacted-key]');
+  // Limit: `password=a, b` still shows `b`.
+  return redactSecretValuesByName(
+    masked,
+    '[redacted]',
+    /(?:api[-_]?key|authorization|token|secret|password)/i,
+    [
+      /(\b(?:x-api-key|api[-_ ]?key|authorization|token|secret|password)\b\s*[:=]\s*)\S+/gi,
+    ],
+  )
     .replace(/\b[A-Za-z0-9_-]{32,}\b/g, '[redacted]')
     .replace(/\s+/g, ' ')
     .trim()

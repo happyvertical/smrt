@@ -12,15 +12,15 @@
  * This package has no Svelte component-render harness (vitest runs in `node`
  * with no jsdom), so we assert the security invariant at the source level: the
  * dangerous `{@html}` directive must not exist, and the body must flow through
- * `<pre>` text interpolation. We also exercise the exact tag-stripping
- * transform against the known bypass payload to prove it is reduced to inert
- * text.
+ * `<pre>` text interpolation. We also run the transform the component uses
+ * against the known bypass payload to prove it is reduced to inert text.
  */
 
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { htmlToText } from '../html-to-text';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const componentPath = resolve(
@@ -28,11 +28,6 @@ const componentPath = resolve(
   '../svelte/components/MessageDetail.svelte',
 );
 const source = readFileSync(componentPath, 'utf8');
-
-// Mirror of the down-render transform used by the component for the HTML body.
-function toPlainText(html: string): string {
-  return html.replace(/<[^>]*>/g, '');
-}
 
 describe('MessageDetail XSS hardening', () => {
   it('does not inject provider HTML via {@html}', () => {
@@ -48,17 +43,16 @@ describe('MessageDetail XSS hardening', () => {
     );
   });
 
-  it('reduces an unclosed <script> payload to inert text', () => {
-    // The historical bypass: no closing tag, so a regex requiring </script>
-    // left it intact. Tag-stripping still neutralizes it.
-    const payload = 'hello <script>alert(1)';
-    const out = toPlainText(payload);
-    expect(out).not.toContain('<script');
-    expect(out).toBe('hello alert(1)');
+  it('down-renders the HTML body with the linear htmlToText', () => {
+    expect(source).toContain(
+      "import { htmlToText } from '../../html-to-text.js'",
+    );
+    expect(source).toContain('return htmlToText(message.htmlBody);');
   });
 
-  it('strips well-formed script/img-onerror payloads to text', () => {
-    expect(toPlainText('<script>steal()</script>')).toBe('steal()');
-    expect(toPlainText('<img src=x onerror=alert(1)>')).toBe('');
+  it('reduces script and img-onerror payloads to inert text', () => {
+    expect(htmlToText('hello <script>alert(1)')).toBe('hello');
+    expect(htmlToText('<script>steal()</script>')).toBe('');
+    expect(htmlToText('<img src=x onerror=alert(1)>')).toBe('');
   });
 });

@@ -21,6 +21,7 @@ import {
   isInferenceTier,
 } from '@happyvertical/smrt-core';
 import { SmrtError } from '@happyvertical/smrt-core/smrt-error';
+import { MAX_BASE_URL_LENGTH } from './base-url.js';
 
 /** The smrt-secrets category (and name prefix) of a stored provider config. */
 export const INFERENCE_PROVIDER_CONFIG_SECRET_TYPE =
@@ -363,6 +364,7 @@ export function parseInferenceProviderConfig(
 
 /** An http(s) URL with no userinfo, query or fragment (no hidden secrets). */
 function isPlainEndpoint(baseUrl: string): boolean {
+  if (baseUrl.length > MAX_BASE_URL_LENGTH) return false;
   try {
     const url = new URL(baseUrl);
     return (

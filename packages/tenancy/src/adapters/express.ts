@@ -17,6 +17,7 @@
  */
 
 import { enterTenantContext, type TenantContextData } from '../context.js';
+import { matchPath } from './match-path.js';
 
 /**
  * Express Request interface (minimal to avoid direct dependency)
@@ -106,7 +107,8 @@ export interface ExpressMiddlewareOptions {
   ) => Promise<boolean> | boolean;
 
   /**
-   * Paths to exclude from tenant context
+   * Paths to exclude from tenant context. `*` matches any run of characters
+   * (including `/`), `?` matches one character, and everything else is literal.
    */
   excludePaths?: string[];
 }
@@ -220,16 +222,4 @@ export function createExpressMiddleware(options: ExpressMiddlewareOptions) {
       next(error);
     }
   };
-}
-
-/**
- * Simple glob pattern matching for paths
- */
-function matchPath(path: string, pattern: string): boolean {
-  const regexPattern = pattern
-    .replace(/\*/g, '.*')
-    .replace(/\//g, '\\/')
-    .replace(/\?/g, '.');
-
-  return new RegExp(`^${regexPattern}$`).test(path);
 }

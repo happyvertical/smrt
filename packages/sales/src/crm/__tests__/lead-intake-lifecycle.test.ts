@@ -104,6 +104,28 @@ describe('Lead intake and conversion lifecycle', () => {
     });
   });
 
+  it('rejects an over-long intake email before pattern matching it', async () => {
+    const domain = '@example.com';
+    const attempt = (email: string) =>
+      run(() =>
+        service.createLead({
+          actorProfileId,
+          name: 'Long address',
+          email,
+          sourceKind: 'form',
+        }),
+      );
+
+    await expect(
+      attempt(`${'a'.repeat(255 - domain.length)}${domain}`),
+    ).rejects.toMatchObject({ reason: 'invalid_email' });
+    const started = performance.now();
+    await expect(attempt(`a@${'.'.repeat(300_000)} a`)).rejects.toMatchObject({
+      reason: 'invalid_email',
+    });
+    expect(performance.now() - started).toBeLessThan(2_000);
+  }, 120_000);
+
   it('persists retry identity, rejects changed intent, and emits one inbound audit per novel active-email intake', async () => {
     const profileId = randomUUID();
     const first = await intake({ idempotencyKey: 'submission-1', profileId });

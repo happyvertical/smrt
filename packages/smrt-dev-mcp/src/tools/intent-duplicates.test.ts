@@ -209,6 +209,22 @@ describe('duplicate detection fixtures', () => {
   });
 });
 
+describe('review summary table cells', () => {
+  it('keeps a finding with a backslash before a pipe in one cell', () => {
+    const summary = renderReviewSummary({
+      duplicateDetection: { indexPath: 'index.md', notes: [] },
+      findings: [
+        {
+          area: 'duplicate-detection',
+          file: 'src/a.ts',
+          title: String.raw`matches a\|b`,
+        },
+      ],
+    } as never);
+    expect(summary).toContain(String.raw`matches a\\\|b`);
+  });
+});
+
 describe('table-driven behaviour', () => {
   it('flags a NEW synthetic index row with no code change', async () => {
     const dir = await tempProject({

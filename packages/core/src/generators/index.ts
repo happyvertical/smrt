@@ -64,7 +64,6 @@ export {
   isCrudOperation,
   isCrudToolAction,
   type MethodDecoratorConfig,
-  normalizeCustomActionFailure,
   queryStringDecoderFor,
   type ResolveApiMethodExposureOptions,
   type ResolveCustomActionMetadataOptions,
@@ -83,6 +82,7 @@ export {
   type WireabilityVerdict,
   type WireableParameter,
 } from './custom-action';
+export { normalizeCustomActionFailure } from './custom-action-failure';
 // Live `_events` SSE route (#1763). The generated SvelteKit route imports
 // `buildChangeEventStream` from the package root, so the stream lifecycle is
 // written and tested once in core. `handleEventsRoute` stays internal (rest.ts

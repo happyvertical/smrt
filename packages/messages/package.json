@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-messages",
-  "version": "0.80.0",
+  "version": "0.80.1",
   "smrtJsdoc": "strict",
   "description": "Unified multi-channel messaging with STI-based hierarchies",
   "type": "module",
@@ -31,6 +31,10 @@
     "./providers/slack": {
       "types": "./dist/providers/slack.d.ts",
       "import": "./dist/providers/slack.js"
+    },
+    "./providers/telnyx": {
+      "types": "./dist/providers/telnyx.d.ts",
+      "import": "./dist/providers/telnyx.js"
     },
     "./providers/twitter": {
       "types": "./dist/providers/twitter.d.ts",

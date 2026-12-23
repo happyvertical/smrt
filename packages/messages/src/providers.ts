@@ -1,5 +1,6 @@
 import type { EmailClient, GetEmailClientOptions } from '@happyvertical/email';
 import type { Account } from './models/Account.js';
+import type { NotificationSmsOptions } from './notification-sms.js';
 import { TelegramSender } from './senders/TelegramSender.js';
 import { ZulipSender } from './senders/ZulipSender.js';
 import type {
@@ -41,6 +42,8 @@ export interface MessagingProviderDefinition {
   credentialFields: MessagingProviderField[];
   endpointFields: MessagingProviderField[];
   createSender?: (account: Account) => Promise<MessageSenderInterface>;
+  /** Explicit server registration for the protected SMS outbox. */
+  createSmsTransport?: () => NotificationSmsOptions['transport'];
   /**
    * Creates the SDK email client for this provider. Absent on the builtin
    * metadata-only definitions — registered by the explicit
@@ -63,6 +66,7 @@ export interface MessagingProviderDefinition {
  */
 export type MessagingProviderFunctionKey =
   | 'createSender'
+  | 'createSmsTransport'
   | 'createEmailClient'
   | 'createMessageClient';
 
@@ -121,6 +125,31 @@ function registerBuiltinMessagingProvider(
 export function ensureBuiltinMessagingProvidersRegistered(): void {
   if (builtinsRegistered) return;
   builtinsRegistered = true;
+
+  const phoneNumber: MessagingProviderField = {
+    id: 'to',
+    label: 'Phone number',
+    labelKey: 'messages.provider.phone_number',
+    type: 'string',
+    required: true,
+  };
+  registerBuiltinMessagingProvider({
+    id: 'telnyx',
+    label: 'Telnyx',
+    channel: 'sms',
+    available: false,
+    configurationFields: [{ ...phoneNumber, id: 'from' }],
+    credentialFields: [
+      {
+        id: 'apiKey',
+        label: 'API key',
+        labelKey: 'messages.provider.api_key',
+        type: 'password',
+        required: true,
+      },
+    ],
+    endpointFields: [phoneNumber],
+  });
 
   const emailEndpoint: MessagingProviderField[] = [
     {

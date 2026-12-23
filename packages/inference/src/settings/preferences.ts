@@ -14,6 +14,7 @@ import {
   type InferenceTier,
   isInferenceTier,
 } from '@happyvertical/smrt-core';
+import { MAX_BASE_URL_LENGTH } from '../base-url.js';
 import {
   findKeyMember,
   INFERENCE_MODES,
@@ -74,6 +75,7 @@ function issue(path: string, message: string): InferencePreferenceIssue {
 }
 
 function validBaseUrl(value: string): boolean {
+  if (value.length > MAX_BASE_URL_LENGTH) return false;
   try {
     const url = new URL(value);
     return (

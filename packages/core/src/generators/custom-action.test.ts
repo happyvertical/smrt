@@ -4,11 +4,11 @@ import {
   buildCustomActionInputSchema,
   buildCustomActionInvocationArgs,
   isFrameworkLifecycleMethod,
-  normalizeCustomActionFailure,
   readActionReceivesTenantScope,
   resolveCustomActionMetadata,
   resolveCustomActionNames,
 } from './custom-action.js';
+import { normalizeCustomActionFailure } from './custom-action-failure.js';
 
 describe('custom action conformance', () => {
   const itemMethod = {

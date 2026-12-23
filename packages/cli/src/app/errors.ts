@@ -93,9 +93,13 @@ export interface RedactSecretsOptions {
   strict?: boolean;
 }
 
-/** URL userinfo (`scheme://user:pass@`); group 2 is the credential span. */
+/**
+ * URL userinfo (`scheme://user:pass@`); group 2 is the credential span. Local
+ * rather than config's redactUrlUserinfo, which rewrites text: this redactor
+ * needs spans, and also stops at quotes. The lookbehind keeps the scan linear.
+ */
 const URL_USERINFO =
-  /\b([a-z][a-z0-9+.-]*:\/\/)([^\s/@:'"]*(?::[^\s/@'"]*)?)@/dgi;
+  /((?<![a-z0-9+.-])[0-9+.-]*[a-z][a-z0-9+.-]*:\/\/)([^\s/@:'"]*(?::[^\s/@'"]*)?)@/dgi;
 
 /** Query/parameter credential (`?token=…`); group 2 is the value span. */
 const QUERY_CREDENTIAL =

@@ -360,3 +360,42 @@ describe('validateRows', () => {
     expect(r.issues[0].value?.length).toBeLessThanOrEqual(201);
   });
 });
+
+describe('coerceCell on long cells', () => {
+  const email = field({ name: 'e', widget: 'email' });
+  const decimal = field({ name: 'd', type: 'decimal' });
+
+  it('accepts an email of at most 254 characters', () => {
+    const domain = '@example.com';
+    const longest = `${'a'.repeat(254 - domain.length)}${domain}`;
+    expect(coerceCell(longest, email)).toEqual({ ok: true, value: longest });
+    expect(coerceCell(`a${longest}`, email)).toMatchObject({
+      code: 'invalid-email',
+    });
+  });
+
+  it('keeps the accepted decimal forms', () => {
+    for (const raw of ['1', '1.', '1.5', '.5', '-2.5e-3', '+4E2']) {
+      expect(coerceCell(raw, decimal)).toEqual({
+        ok: true,
+        value: Number(raw),
+      });
+    }
+    for (const raw of ['.', '1..2', 'e3', '1e', '1x']) {
+      expect(coerceCell(raw, decimal)).toMatchObject({
+        code: 'invalid-decimal',
+      });
+    }
+  });
+
+  it('rejects long malformed cells in bounded time', () => {
+    const started = performance.now();
+    const results = [
+      coerceCell(`a@${'.'.repeat(300_000)} a`, email),
+      coerceCell(`${'1'.repeat(200_000)}x`, decimal),
+    ];
+
+    expect(performance.now() - started).toBeLessThan(2_000);
+    expect(results.map((r) => r.ok)).toEqual([false, false]);
+  }, 120_000);
+});

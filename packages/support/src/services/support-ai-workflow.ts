@@ -167,8 +167,13 @@ const HIGH_SEVERITY_MAX_RANK = 2;
  * high-severity trigger stays quiet for unknown vocabularies.
  */
 export function severityRank(severityKey: string | null | undefined): number {
-  const match = /(\d+)\s*$/.exec((severityKey ?? '').trim());
-  return match ? Number.parseInt(match[1] ?? '', 10) : Number.NaN;
+  const key = (severityKey ?? '').trim();
+  // Scanned by hand: an end-anchored digit regex backtracks on long runs.
+  let start = key.length;
+  while (start > 0 && key[start - 1] >= '0' && key[start - 1] <= '9') start--;
+  return start < key.length
+    ? Number.parseInt(key.slice(start), 10)
+    : Number.NaN;
 }
 
 /**

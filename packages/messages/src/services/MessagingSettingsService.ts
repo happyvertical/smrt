@@ -184,6 +184,7 @@ export class MessagingSettingsService {
     return listMessagingProviders(options).map(
       ({
         createSender: _createSender,
+        createSmsTransport: _createSmsTransport,
         createEmailClient: _createEmailClient,
         createMessageClient: _createMessageClient,
         ...provider
@@ -268,7 +269,11 @@ export class MessagingSettingsService {
       const collection = await AccountCollection.create({
         db: this.options.db,
       });
-      let account = input.id ? await collection.get({ id: input.id }) : null;
+      let account = input.id
+        ? provider.channel === 'sms'
+          ? await this.loadAccount(input.id)
+          : await collection.get({ id: input.id })
+        : null;
       const isNew = !account;
       if (account && account.tenantId !== this.options.tenantId) {
         throw messagingRefusal(

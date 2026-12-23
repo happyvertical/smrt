@@ -24,7 +24,9 @@ Consumer guide: [docs/content/inference-settings.md](../../../docs/content/infer
   and never probes another origin with a stored key; details pass
   `redactInferenceSecret()`. Binding rows, preference payloads and tested
   candidates refuse credential-shaped members (`findKeyMember()`; `key` is
-  allowed because #4753 fusions carry one).
+  allowed because #4753 fusions carry one). A `baseUrl` is at most 2048
+  characters: preferences, stored bindings and candidates refuse a longer one,
+  and it is never probed.
 - **Override table**: one row per `(binding, context)`, binding
   `tier:<tier> | default-tier | alias:<name> | fusion:<name>`, `context`
   `__app__` or the tenant id (the prompts pattern), `target` JSON,

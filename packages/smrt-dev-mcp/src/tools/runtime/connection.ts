@@ -99,6 +99,59 @@ const DEFAULT_CLI_DATABASE = {
   database: { type: 'sqlite', url: ':memory:' },
 };
 
+// Userinfo through a password: `scheme://user:PASSWORD@`. The lookbehind starts
+// a match only at the beginning of a run of scheme characters.
+const URL_PASSWORD_RE =
+  /((?<![a-z0-9+.-])[0-9+.-]*[a-z][a-z0-9+.-]*:\/\/[^:\s/@]*:)[^\n]*@/gi;
+
+/**
+ * Mask URL passwords in free text, one line at a time and only as far as the
+ * line's last `@`, so a line without one is not rescanned from every prefix.
+ * Mirrors smrt-config's `redactUrlPassword`: a standalone install of this
+ * package has no smrt-config to import at startup.
+ */
+function redactUrlPassword(text: string): string {
+  return text
+    .split('\n')
+    .map((line) => {
+      const end = line.lastIndexOf('@') + 1;
+      return (
+        line.slice(0, end).replace(URL_PASSWORD_RE, '$1***@') + line.slice(end)
+      );
+    })
+    .join('\n');
+}
+
+/** A maximal run of `/segment` parts, with an optional drive letter. */
+const PATH_RUN = /(?:[A-Za-z]:)?(?:[\\/][^\s\\/'"`]+)+/g;
+
+/** A segment's database file name, up to its last database extension. */
+const DATABASE_FILE_NAME = /^.+\.(?:db|sqlite3?|duckdb)/;
+
+/**
+ * Replace the directories in front of a database file name with `…/`.
+ *
+ * Each path run is matched once and then searched from its end. A single
+ * pattern requiring the extension would retry from every separator, which is
+ * quadratic on a long path that names no database.
+ */
+function redactDatabasePaths(text: string): string {
+  return text.replace(PATH_RUN, (run) => {
+    const parts = run.split(/[\\/]/);
+    // parts[0] is the drive letter or ''; parts[1] has no directory before it.
+    for (let i = parts.length - 1; i >= 2; i--) {
+      const file = DATABASE_FILE_NAME.exec(parts[i])?.[0];
+      if (!file) continue;
+      // Everything after the file name is kept, separators included.
+      let end = run.length;
+      for (let j = parts.length - 1; j > i; j--) end -= parts[j].length + 1;
+      end -= parts[i].length - file.length;
+      return `…/${file}${run.slice(end)}`;
+    }
+    return run;
+  });
+}
+
 /**
  * Redact a connection string so it can be shown to an agent without leaking
  * credentials. Mirrors smrt-core's `redactDatabaseUrlsInText` (#3527), which
@@ -136,18 +189,12 @@ export function redactConnectionString(value: string): string {
   // through the LAST `@` on the line, like smrt-core: a malformed password
   // (literal `@`, raw whitespace, scheme-like text) has no reliable end short
   // of that, and over-redaction is the safe failure.
-  redacted = redacted.replace(
-    /([a-z][a-z0-9+.-]*:\/\/[^:\s/@]*:)[^\n]*@/gi,
-    '$1***@',
-  );
+  redacted = redactUrlPassword(redacted);
 
   // Local database files: a `file:` URL or a driver error quoting the path
   // (POSIX or Windows separators) reveals the filesystem layout. Keep only
   // the basename.
-  redacted = redacted.replace(
-    /(?:[A-Za-z]:)?(?:[\\/][^\s\\/'"`]+)+[\\/]([^\s\\/'"`]+\.(?:db|sqlite3?|duckdb))/g,
-    '…/$1',
-  );
+  redacted = redactDatabasePaths(redacted);
 
   // Free-text pass: mask the value of any sensitive `key=value` pair the URL
   // parse above may have left intact (e.g. a URL quoted inside an error

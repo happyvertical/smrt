@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   bodyToEditorHtml,
   editorHtmlToBody,
@@ -274,5 +274,60 @@ describe('component-private image widths', () => {
         ),
       ).toBe('<img src="/image.png">');
     }
+  });
+});
+
+describe('htmlToMarkdown entity decoding', () => {
+  const decodesOnce = () => {
+    expect(htmlToMarkdown('<p>&amp;amp; &amp;lt;b&amp;gt;</p>')).toBe(
+      '&amp; &lt;b&gt;',
+    );
+    expect(htmlToMarkdown('<a href="/docs">&amp;amp;</a>')).toBe(
+      '[&amp;](/docs)',
+    );
+  };
+
+  const targetsDecodeOnce = () => {
+    expect(
+      htmlToMarkdown('<a href="/s?q=&amp;amp;lt;b&amp;amp;gt;">x</a>'),
+    ).toBe('[x](/s?q=&amp;lt;b&amp;gt;)');
+    // A link without text shows its target, decoded once like the target.
+    expect(htmlToMarkdown('<a href="/s?q=&amp;amp;lt;"></a>')).toBe(
+      '[/s?q=&amp;lt;](/s?q=&amp;lt;)',
+    );
+    expect(
+      htmlToMarkdown('<img src="/i?q=&amp;amp;lt;" alt="&amp;lt;b&amp;gt;">'),
+    ).toBe('![&lt;b&gt;](/i?q=&amp;lt;)');
+    // A numeric ampersand does not start a second entity.
+    expect(htmlToMarkdown('<p>&#38;lt;</p>')).toBe('&lt;');
+  };
+
+  const refusesLateSchemes = () => {
+    for (const html of [
+      '<a href="javascript&amp;#58;alert(1)">x</a>',
+      '<a href="javascript&amp;amp;#58;alert(1)">x</a>',
+      '<img src="javascript&amp;#58;alert(1)" alt="x">',
+      '<a href="javascript&amp;colon;alert(1)">x</a>',
+      '<img src="javascript&amp;colon;alert(1)" alt="x">',
+    ]) {
+      // A Markdown renderer decodes entities in a target once more.
+      expect(htmlToMarkdown(html)).not.toMatch(/\]\(javascript/i);
+    }
+  };
+
+  describe.each([
+    ['with a DOM parser', false],
+    ['without a DOM parser', true],
+  ])('%s', (_name, withoutParser) => {
+    beforeEach(() => {
+      if (withoutParser) vi.stubGlobal('DOMParser', undefined);
+    });
+    afterEach(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it('decodes each entity exactly once', decodesOnce);
+    it('decodes link targets and image attributes once', targetsDecodeOnce);
+    it('keeps a scheme hidden behind a second decode out', refusesLateSchemes);
   });
 });

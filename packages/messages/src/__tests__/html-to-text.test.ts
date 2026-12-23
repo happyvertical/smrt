@@ -74,4 +74,24 @@ describe('htmlToText', () => {
     ).toBe('abcdefghi');
     expect(htmlToText('keep\ttab\nline')).toBe('keep\ttab\nline');
   });
+
+  it('does not assemble a tag from the text around removed markup', () => {
+    for (const html of [
+      '<<b>script>alert(1)<<b>/script>',
+      '<<!-- -->img src=x onerror=alert(1)>',
+      '<<script></script>script>',
+      '<<i></i><i></i>!-- x',
+      '<\u200Bscript>',
+      '<<b>\u0007script>',
+    ]) {
+      expect(htmlToText(html)).not.toMatch(/<[a-z/!?]/i);
+    }
+    expect(htmlToText('<<b>b>')).toBe('< b>');
+  });
+
+  it('keeps entity-encoded and ordinary angle brackets as written', () => {
+    expect(htmlToText('&lt;b&gt; a < b <<span></span> c')).toBe(
+      '<b> a < b < c',
+    );
+  });
 });

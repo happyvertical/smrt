@@ -66,6 +66,9 @@ export interface DesktopErrorReporter {
 
 const FRAME_PATTERN = /^\s*at (?:(.+?) \()?(.+?):(\d+):(\d+)\)?\s*$/;
 
+/** Longer lines are not frames; the limit bounds `FRAME_PATTERN`'s work. */
+const MAX_STACK_LINE_LENGTH = 2048;
+
 /** Keep the file name only: absolute paths expose the person's home folder. */
 function baseName(path: string): string {
   return path.split(/[?#]/)[0].split(/[\\/]/).filter(Boolean).pop() ?? '';
@@ -75,6 +78,7 @@ function parseFrames(stack: string | undefined): DesktopErrorFrame[] {
   if (!stack) return [];
   const frames: DesktopErrorFrame[] = [];
   for (const line of stack.split('\n')) {
+    if (line.length > MAX_STACK_LINE_LENGTH) continue;
     const match = FRAME_PATTERN.exec(line);
     if (!match) continue;
     frames.push({

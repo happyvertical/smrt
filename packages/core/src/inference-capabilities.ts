@@ -235,7 +235,11 @@ export function inferenceCapabilitiesFromSdk(
 }
 
 function normalizeUrl(url: string): string {
-  return url.trim().replace(/\/+$/, '').toLowerCase();
+  // An index loop: a `/\/+$/` scan is quadratic on a long run of slashes.
+  const trimmed = url.trim();
+  let end = trimmed.length;
+  while (end > 0 && trimmed[end - 1] === '/') end -= 1;
+  return trimmed.slice(0, end).toLowerCase();
 }
 
 /** The preset a target names, or whose endpoint it uses. */

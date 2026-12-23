@@ -1,4 +1,6 @@
 import { SmrtObject } from '@happyvertical/smrt-core';
+import { withTenant } from '@happyvertical/smrt-tenancy';
+import { UserCollection } from '@happyvertical/smrt-users';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { snapshotObjectRegistryState } from '../../../core/src/test-utils.js';
 import { AccountCollection } from '../collections/AccountCollection.js';
@@ -7,6 +9,7 @@ import { EmailFolderCollection } from '../collections/EmailFolderCollection.js';
 import { MessagingEndpointCollection } from '../collections/MessagingEndpointCollection.js';
 import { NotificationOptOutCollection } from '../collections/NotificationOptOutCollection.js';
 import { PersonaMessageRouteCollection } from '../collections/PersonaMessageRouteCollection.js';
+import { VerifiedSmsEndpointCollection } from '../collections/VerifiedSmsEndpointCollection.js';
 import { Account } from '../models/Account.js';
 import { Email } from '../models/Email.js';
 import { EmailAccount } from '../models/EmailAccount.js';
@@ -16,6 +19,7 @@ import { MessagingEndpoint } from '../models/MessagingEndpoint.js';
 import { NotificationOptOut } from '../models/NotificationOptOut.js';
 import { PersonaMessageRoute } from '../models/PersonaMessageRoute.js';
 import { TelegramAccount } from '../models/TelegramAccount.js';
+import { VerifiedSmsEndpoint } from '../models/VerifiedSmsEndpoint.js';
 import { ZulipAccount } from '../models/ZulipAccount.js';
 import {
   MANAGE_MESSAGE_CREDENTIALS_PERMISSION,
@@ -26,6 +30,7 @@ import { registerMessagingProvider } from '../providers.js';
 import { MessagingSettingsService } from '../services/MessagingSettingsService.js';
 import { NotificationOptOutService } from '../services/NotificationOptOutService.js';
 import { PersonaMessagingService } from '../services/PersonaMessagingService.js';
+import { VerifiedSmsEndpointService } from '../services/VerifiedSmsEndpointService.js';
 
 const models = {
   EmailFolder,
@@ -37,6 +42,7 @@ const models = {
   NotificationOptOut,
   PersonaMessageRoute,
   TelegramAccount,
+  VerifiedSmsEndpoint,
   ZulipAccount,
 };
 const tenantId = '11111111-1111-4111-8111-111111111111';
@@ -150,6 +156,37 @@ describe.each([false, true])('#4931 messages app replacement=%s', (replace) => {
       address: {},
     });
     assertCreated('MessagingEndpoint');
+  });
+
+  it('verified SMS service creates the effective endpoint with one-use write authority', async () => {
+    const userId = '33333333-3333-4333-8333-333333333333';
+    const destination = '+12025550101';
+    vi.spyOn(UserCollection, 'create').mockResolvedValue({
+      requireOwnedPersonForTenant: async () => ({ id: personaId }),
+    } as never);
+    vi.spyOn(VerifiedSmsEndpointCollection, 'create').mockResolvedValue({
+      get: async () => null,
+    } as never);
+    const service = new VerifiedSmsEndpointService({
+      db,
+      verify: () => false,
+      authorizeResolution: () => false,
+    });
+
+    await withTenant({ tenantId, userId }, async () => {
+      const attempt = await service.begin({ destination });
+      const endpoint = assertCreated('VerifiedSmsEndpoint');
+      expect(endpoint).toMatchObject({
+        tenantId,
+        userId,
+        profileId: personaId,
+        revision: attempt.revision,
+        pendingDestination: destination,
+      });
+      await expect(endpoint?.save()).rejects.toThrow(
+        'Verified SMS endpoints are service-owned.',
+      );
+    });
   });
 
   it('settings creates the effective PersonaMessageRoute', async () => {

@@ -955,3 +955,22 @@ describe('SupportAiWorkflow', () => {
     expect(Number.isNaN(severityRank(null))).toBe(true);
   });
 });
+
+describe('severityRank', () => {
+  it('reads the numeric suffix', () => {
+    expect(severityRank('sev1')).toBe(1);
+    expect(severityRank('  p 12  ')).toBe(12);
+    expect(severityRank('3')).toBe(3);
+    expect(severityRank('sev1x')).toBeNaN();
+    expect(severityRank('urgent')).toBeNaN();
+    expect(severityRank(null)).toBeNaN();
+  });
+
+  it('rejects a long digit run without a suffix in bounded time', () => {
+    const started = performance.now();
+    const rank = severityRank(`${'1'.repeat(200_000)}x`);
+
+    expect(performance.now() - started).toBeLessThan(2_000);
+    expect(rank).toBeNaN();
+  }, 120_000);
+});

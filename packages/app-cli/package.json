@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-app-cli",
-  "version": "0.80.0",
+  "version": "0.80.1",
   "description": "Reusable CLI factory for SMRT apps \u2014 branded `<name> <resource> <command>` CLI + stdio MCP bridge with decorator-driven resource discovery",
   "type": "module",
   "main": "./dist/index.js",
@@ -44,6 +44,7 @@
     "@modelcontextprotocol/server": "2.3.1"
   },
   "devDependencies": {
+    "@happyvertical/smrt-config": "workspace:*",
     "@happyvertical/smrt-core": "workspace:*",
     "@types/node": "24.13.6",
     "typescript": "6.0.3",

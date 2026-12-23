@@ -1,9 +1,9 @@
-# Notification email outbox (#4237)
+# Notification outbox
 
 `NotificationOutboxService` turns a host event into at most one outbound email
 per recipient and delivers it from a crash-safe, leased outbox. It pairs with
 `UserNotificationService`: hosts that tell someone in-app and by email pass the
-same `sourceRef` to both.
+same `sourceRef` to both. It also supports [protected SMS](#protected-sms).
 
 Source: `src/models/NotificationDelivery.ts`,
 `src/services/NotificationOutboxService.ts`,
@@ -156,8 +156,8 @@ startup). Tests inject a fake; nothing in the outbox reaches a provider SDK.
 
 `NotificationOptOut` (`notification_opt_outs`, tenant-required, generated
 REST/MCP/CLI off) records one row per `(tenant_id, recipient_user_id, channel,
-scope)`: `channel` is `email`; `scope` is `*` (all notification email in the
-tenant) or a host key such as `project:<uuid>` (lowercase prefix, `:`, then
+scope)`: `channel` is `email` or `sms`; `scope` is `*` (all notifications on
+that channel in the tenant) or a host key such as `project:<uuid>` (lowercase prefix, `:`, then
 `[A-Za-z0-9._:-]{1,200}`; malformed scopes throw). `optedOutAt` is set while
 opted out and cleared by an opt-in (the row stays as history); `updatedBy` is
 the person's user id, or `system` for host code. It exists because
@@ -197,12 +197,117 @@ Because the outbox re-checks at dispatch, an opt-out recorded after enqueue
 cancels the pending delivery before handoff. Tests:
 `src/__tests__/notification-opt-out*.test.ts`.
 
+## Protected SMS
+
+Configure `NotificationOutboxService` on the server with `sms.resolveSenderAccountId`,
+`sms.dispatchPolicies` and `sms.transport`. The SMS sender resolver chooses an
+active, tenant-owned `Account` with `channelType: 'sms'`. Keep the deployment's
+provider account identity tied to its SMRT Account ID. `resolveRecipient`
+receives `channel: 'sms'` and resolves the current approved E.164 destination
+for the User. The recipient's User ID and destination are independent.
+
+```ts
+await outbox.enqueueSms({
+  tenantId,
+  recipientUserId,
+  sourceRef: `rfq:${rfqId}:issued`,
+  requiredDispatchPolicy: 'rfq.sms',
+  authorizationRef: `approval:${approvalId}`,
+  optOutScope: `project:${projectId}`,
+});
+```
+
+Use opaque identifiers for the source, policy and authorization reference.
+The authorization reference names the approved resource and revision and
+must be safe to persist. Each tenant, recipient, channel and source has one
+intent. Repeating the same intent returns its original delivery. Changes to
+the chosen sender, destination, policy, scope or approval reference require a
+new source key. An optional `notBefore` applies on creation.
+
+Each policy supplies `authorize(intent)` and `materialize(intent)`. The host
+authorizes the exact recipient, destination, sender and approved resource at
+enqueue and before handoff. It materializes text only under a live lease.
+The outbox always checks the public SMS opt-out ledger, including the global
+`*` opt-out, and also checks the host's optional `isSuppressed` hook. It checks
+authorization and suppression again after materialization.
+
+The outbox retains the approved intent, one destination snapshot, an opaque
+attempt UUID and normalized lifecycle metadata. The rendered SMS can contain
+a bearer link. Keep that content in the materializer and transport, and keep
+transport diagnostics private. The delivery row holds the complete SMS history.
+
+A normalized transport result of `accepted` binds its provider identifier
+within the tenant and Account. The row then exposes `smsProviderMessageId`
+and `smsAcceptedAt`, with `deliveredAt` set by a verified delivery receipt.
+A definitive retryable rejection schedules a new attempt. An unknown outcome
+may be replayed once inside the same lease when the adapter supplies a proven
+`replayUntil` deadline and the host still authorizes identical text and sender
+configuration. That replay uses the same request and key. A replay rejection
+leaves the original outcome uncertain. A restarted worker parks an expired
+handoff as `uncertain`, where it remains until trusted exact correlation.
+
+Call `applySmsReceipt` from a trusted server service after provider verification
+and mapping the receipt to its tenant and sending Account. Provide the exact
+provider message ID. A provider with authenticated echo of the supplied
+`correlationId` can also resolve a receipt that arrived before the send
+acknowledgment or for an uncertain attempt. An ID-only receipt requires an
+existing provider ID binding. The first terminal receipt wins; repetitions,
+stale attempts and foreign account receipts leave state untouched. SMS rows
+can be listed through `listUncertain`, and are settled through verified receipts.
+
+### Telnyx
+
+The explicit server entry `@happyvertical/smrt-messages/providers/telnyx`
+registers Telnyx for SMS. Configure its `from` E.164 sender through
+`MessagingSettingsService` and store the write-only `apiKey` in the
+Account's tenant secret. Use a sender number already assigned to a
+Telnyx messaging profile. The rollout, provider organization, sender
+and credential belong to the deployment.
+
+```ts
+import {
+  createTelnyxSmsTransport,
+  readTelnyxSmsReceipt,
+} from '@happyvertical/smrt-messages/providers/telnyx';
+
+// In NotificationOutboxService's sms options:
+const transport = createTelnyxSmsTransport();
+
+// Inside the trusted worker's withTenant({ tenantId }) callback:
+const receipt = await readTelnyxSmsReceipt({ db, tenantId, deliveryId });
+if (receipt) await outbox.applySmsReceipt(receipt);
+```
+
+The adapter uses the published `@happyvertical/messages` Telnyx factory.
+After preparing the client, it repeats the live-lease and authorization check
+at the send boundary. In-lease replay uses the exact request, API key and
+configured sender. A credential change prevents replay. Definitive throttling
+honors `Retry-After` when supplied. Telnyx recipient blocks end that send
+attempt; keep the application opt-out ledger in the host's consent flow.
+
+Readback uses the immutable Telnyx message UUID already stored on the delivery.
+The SDK verifies the configured outbound sender, and the outbox adapter
+matches the stored recipient. Queued and carrier-sent readbacks remain
+`accepted`. Confirmed delivery and explicit delivery failure settle the
+row. Unconfirmed or unavailable readback leaves the current state in place.
+The readback result carries only the tenant, Account, UUID and normalized
+status. Telnyx's replay window for successful submissions is up to 24 hours.
+Readback can retrieve messages up to 10 days after creation.
+[Send API](https://developers.telnyx.com/api-reference/messages/send-a-message)
+· [Readback API](https://developers.telnyx.com/api-reference/messages/retrieve-a-message)
+
+An unknown send without its provider UUID stays uncertain pending exact
+authenticated evidence. Hosts choose when to poll readback.
+
 ## Schema
 
 New tables `notification_opt_outs` (same rules) and `notification_deliveries` (tenant-required, generated REST/MCP/CLI
 off): consumers run `db:migrate`. `recipient_user_id` is a cross-package uuid
 ref to `smrt-users:User`; `account_id`/`message_id` are FKs to `accounts` and
-`messages`.
+`messages`. For SMS, normal migration adds three nullable fields and the
+provider identity and attempt correlation indexes. Migrate before activating
+the new dispatcher. Existing email keys, statuses and acceptance timestamps
+retain their original meaning.
 
 ## Protected canonical Message handoff
 

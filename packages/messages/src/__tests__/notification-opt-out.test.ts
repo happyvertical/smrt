@@ -196,7 +196,7 @@ describe('NotificationOptOutService', () => {
       true,
     );
     await expect(
-      service.optOut(key({ channel: 'sms' as never })),
+      service.optOut(key({ channel: 'fax' as never })),
     ).rejects.toThrow(/channel/);
     expect(await rowsIn(tenantA)).toHaveLength(0);
   });

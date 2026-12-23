@@ -33,7 +33,8 @@ const storage: Record<string, StoredRecord[]> = {
 
 // Middleware for logging
 app.use('/api/v1', (req, _res, next) => {
-  console.log(`${req.method} ${req.path}`, req.body || '');
+  // The path is request text, so it must not be part of the format string.
+  console.log('%s %s', req.method, req.path, req.body || '');
   next();
 });
 

@@ -118,7 +118,10 @@ export interface ShellNavPathItem {
 
 /** Drop trailing slashes (`/` stays `/`). */
 export function normalizeShellPath(path: string): string {
-  return path.replace(/\/+$/, '') || '/';
+  // Index loop: an end-anchored slash regex backtracks on long slash runs.
+  let end = path.length;
+  while (end > 0 && path[end - 1] === '/') end--;
+  return path.slice(0, end) || '/';
 }
 
 /** Whether `path` is the item's page or (unless `exact`) below it. */

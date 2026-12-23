@@ -108,6 +108,12 @@ describe('nav paths', () => {
   it('normalizes trailing slashes', () => {
     expect(normalizeShellPath('/a/b//')).toBe('/a/b');
     expect(normalizeShellPath('/')).toBe('/');
+    expect(normalizeShellPath('///')).toBe('/');
+    expect(normalizeShellPath('')).toBe('/');
+    const long = `a${'/'.repeat(200_000)}a`;
+    const started = performance.now();
+    expect(normalizeShellPath(long)).toBe(long);
+    expect(performance.now() - started).toBeLessThan(2_000);
   });
 
   it('finds the trail to the deepest matching item without the root swallowing everything', () => {

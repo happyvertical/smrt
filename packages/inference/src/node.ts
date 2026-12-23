@@ -40,6 +40,7 @@ import {
   isInferencePresetId,
   resolveInferenceCapabilities,
 } from '@happyvertical/smrt-core';
+import { MAX_BASE_URL_LENGTH, trimTrailingSlashes } from './base-url.js';
 import { candidateLabel, findInferenceConfigIssues } from './config.js';
 import { withInferencePresentation } from './i18n/presentation.js';
 import type { InferenceConfigIssue } from './types.js';
@@ -238,7 +239,6 @@ function probeRequest(
     (preset && isInferencePresetId(preset)
       ? INFERENCE_PRESETS[preset].baseUrl
       : undefined);
-  const trim = (url: string) => url.replace(/\/+$/, '');
   // A gateway has no public default endpoint: never send its key to OpenAI's.
   if (
     !preset &&
@@ -250,13 +250,13 @@ function probeRequest(
   }
   if (preset || OPENAI_COMPATIBLE.has(provider)) {
     return {
-      url: `${trim(baseUrl ?? OPENAI_DEFAULT_BASE)}/models`,
+      url: `${trimTrailingSlashes(baseUrl ?? OPENAI_DEFAULT_BASE)}/models`,
       headers: key ? { authorization: `Bearer ${key}` } : {},
     };
   }
   if (provider === 'anthropic') {
     return {
-      url: `${trim(baseUrl ?? ANTHROPIC_DEFAULT_BASE)}/models`,
+      url: `${trimTrailingSlashes(baseUrl ?? ANTHROPIC_DEFAULT_BASE)}/models`,
       headers: {
         'anthropic-version': '2023-06-01',
         ...(key ? { 'x-api-key': key } : {}),
@@ -265,13 +265,13 @@ function probeRequest(
   }
   if (provider === 'gemini') {
     return {
-      url: `${trim(baseUrl ?? GEMINI_DEFAULT_BASE)}/models`,
+      url: `${trimTrailingSlashes(baseUrl ?? GEMINI_DEFAULT_BASE)}/models`,
       headers: key ? { 'x-goog-api-key': key } : {},
     };
   }
   if (provider === 'ollama') {
     return {
-      url: `${trim(baseUrl ?? OLLAMA_DEFAULT_BASE)}/api/tags`,
+      url: `${trimTrailingSlashes(baseUrl ?? OLLAMA_DEFAULT_BASE)}/api/tags`,
       headers: {},
     };
   }
@@ -398,6 +398,16 @@ export async function probeInferenceCandidate(
         reachable: false,
         durationMs: 0,
         detail: `not probed: unknown preset "${preset}"`,
+      },
+      'detail',
+    );
+  }
+  if ((text(candidate.baseUrl)?.length ?? 0) > MAX_BASE_URL_LENGTH) {
+    return withInferencePresentation(
+      {
+        reachable: false,
+        durationMs: 0,
+        detail: `not probed: the baseUrl is longer than ${MAX_BASE_URL_LENGTH} characters`,
       },
       'detail',
     );
