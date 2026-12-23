@@ -1349,9 +1349,9 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
   });
 
   it('holds what a model on this computer’s own server adds or changes', async () => {
-    const { actions } = createInferenceSettingsPage(host.inferenceSettings);
     const save = (choices: object) =>
       request(event('/settings/inference'), async (e) => {
+        const { actions } = createInferenceSettingsPage(host.inferenceSettings);
         const form = new FormData();
         form.set('payload', JSON.stringify(choices));
         const post = new Request(e.url, { method: 'POST', body: form });
@@ -1374,45 +1374,76 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     };
     // The real local-server engine answers from here; nothing leaves the test.
     let asked = 0;
+    let offered: string[] = [];
     const network = globalThis.fetch;
-    vi.stubGlobal('fetch', async (input: string | URL | Request) => {
-      const url = new URL(input instanceof Request ? input.url : input);
-      if (url.origin !== 'http://127.0.0.1:11434') return network(input);
-      if (url.pathname === '/api/version') return json({ version: '0.40.22' });
-      if (url.pathname === '/api/show')
+    vi.stubGlobal(
+      'fetch',
+      async (input: string | URL | Request, init?: RequestInit) => {
+        const url = new URL(input instanceof Request ? input.url : input);
+        if (url.origin !== 'http://127.0.0.1:11434')
+          return network(input, init);
+        if (url.pathname === '/api/version')
+          return json({ version: '0.40.22' });
+        if (url.pathname === '/api/show')
+          return json({
+            capabilities: ['completion', 'tools'],
+            // biome-ignore lint/style/useNamingConvention: Ollama protocol field.
+            model_info: {
+              'general.architecture': 'fixture',
+              'fixture.context_length': 32768,
+            },
+          });
+        asked++;
+        const body = JSON.parse(String(init?.body ?? '{}'));
+        offered = (body.tools ?? []).map(
+          (t: { function: { name: string } }) => t.function.name,
+        );
+        const answer = response([], {}) as ReturnType<typeof tool>;
         return json({
-          capabilities: ['completion', 'tools'],
+          model: 'qwen3:4b',
+          done: true,
           // biome-ignore lint/style/useNamingConvention: Ollama protocol field.
-          model_info: {
-            'general.architecture': 'fixture',
-            'fixture.context_length': 32768,
+          done_reason: 'stop',
+          message: {
+            role: 'assistant',
+            content: answer.content,
+            // biome-ignore lint/style/useNamingConvention: Ollama protocol field.
+            tool_calls: answer.toolCalls?.map(({ function: call }) => ({
+              function: {
+                name: call.name,
+                arguments: JSON.parse(call.arguments),
+              },
+            })),
           },
         });
-      asked++;
-      const answer = response([], {}) as ReturnType<typeof tool>;
-      return json({
-        model: 'qwen3:4b',
-        done: true,
-        // biome-ignore lint/style/useNamingConvention: Ollama protocol field.
-        done_reason: 'stop',
-        message: {
-          role: 'assistant',
-          content: answer.content,
-          // biome-ignore lint/style/useNamingConvention: Ollama protocol field.
-          tool_calls: answer.toolCalls?.map(({ function: call }) => ({
-            function: {
-              name: call.name,
-              arguments: JSON.parse(call.arguments),
-            },
-          })),
-        },
-      });
-    });
+      },
+    );
     const add = { profileId: owner.profileId, paymentTerms: 'Net 30' };
     // Another service adds at once, as before.
     expect(await say('customers_create', add)).toBeUndefined();
     const before = await customers();
     expect(before.length).toBeGreaterThan(0);
+
+    // The app itself: its AI is the owner's choice, and lists can change.
+    const { runtime } = host;
+    await host.shutdown();
+    host.dispose();
+    host = createCookbookHost({
+      runtime,
+      cli,
+      packageName: '@fixture/host-app',
+      app: { cookbook, catalog },
+      nativeRecipes: { providers: [], installed: [] },
+    });
+    await host.init();
+    await request(event('/'), async (e) => json(await host.load(e)));
+    permissions = [
+      ...(
+        await (
+          await PermissionResolver.create({ db })
+        ).resolvePermissions(owner.id, tenantId)
+      ).permissions,
+    ];
 
     await save({
       mode: 'local',
@@ -1446,14 +1477,12 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       ['customers_delete', { id: before[0].id }],
     ] as const)
       expect(await say(name, args), name).toBeTruthy();
-    // Asking the owner, and reading what they decided, never waits for them.
-    for (const [name, args] of [
-      ['waiting_raise', { prompt: 'Which price list?', waiting: 'Two exist.' }],
-      ['waiting_list', {}],
-      ['waiting_read', { id: 'missing' }],
-      ['owner_approval_outcome', { id: 'missing' }],
-    ] as const)
-      expect(await say(name, args), name).toBeUndefined();
+    // The downloaded model's tools: lists and fields directly, no long planning.
+    expect(offered).toContain('customers_create');
+    expect(offered).toContain('lists_change');
+    expect(
+      offered.filter((name) => /^(recipes|cookbook|app|waiting)_/.test(name)),
+    ).toEqual([]);
     expect(await customers()).toEqual(before);
     const { id } = hold!.approval as { id: string };
     const decided = await chat(`approvals/${id}/decide`, { approve: true });

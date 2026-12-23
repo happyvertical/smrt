@@ -2959,36 +2959,24 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
     return choices?.mode === 'local';
   };
   /**
-   * Raising a question for the owner, and reading what they decided. These
-   * change no records, and each group shares one slug between its tools.
+   * Turns that a model on this computer answers, downloaded here or on the
+   * owner's own server, set as each turn's AI is resolved. Saved approvals are
+   * replayed outside a turn, with every tool the owner is allowed.
    */
-  const asksOwner = new Set(['app.waiting', 'app.approvals']);
-  /** The recipes' own operations that change something. */
-  const changeHolds = async (context: AssistantRequestContext) =>
-    Object.fromEntries(
-      (await extra(context))
-        .filter(
-          (tool) =>
-            !readOnlyExtras.has(tool) &&
-            !asksOwner.has(tool.slug) &&
-            !(COOKBOOK_TOOL_NAMES as readonly string[]).includes(tool.slug),
-        )
-        .map(({ slug }) => [slug, true]),
-    );
+  const localTurns = new WeakSet<Request>();
 
   const recordToolsets = new WeakMap<
     Request,
     ReturnType<typeof loadRecordTools>
   >();
   /**
-   * What a downloaded model is offered: the owner's records, their recipes'
+   * What a model on this computer is offered: the owner's records, their recipes'
    * operations, and the lists and fields themselves. Recipes, templates and
    * workflows stay with a larger AI.
    */
   function recordTools(context: AssistantRequestContext) {
-    const managed = nativeTextRoutes.get(context.event.request)?.managed;
-    if (!managed || isBuiltIn(managed)) return null;
     const { request } = context.event;
+    if (!localTurns.has(request)) return null;
     let loaded = recordToolsets.get(request);
     if (!loaded) {
       loaded = loadRecordTools(context);
@@ -3280,6 +3268,12 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       )
         throw unavailableNativeSelection();
       nativeTextRoutes.set(context.event.request, route);
+      if (
+        route.managed
+          ? !isBuiltIn(route.managed)
+          : !pinned && (await usesLocalServer(context.principal))
+      )
+        localTurns.add(context.event.request);
       return route.selection;
     }
     const binding = await readCookbookEngineBinding(
@@ -3296,6 +3290,8 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       } = pinned.execution;
       return selection;
     }
+    if (await usesLocalServer(context.principal))
+      localTurns.add(context.event.request);
     return engineSelection(
       binding.engine ?? 'api',
       await resolveChatAssistantTier({
@@ -3676,7 +3672,7 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
     resolveSelection,
     assistantSettings: async (context) => {
       const { settings } = await (await ready()).assistantSettings.read();
-      return nativeTextRoutes.get(context.event.request)?.managed
+      return localTurns.has(context.event.request) || answersOnly(context)
         ? { ...settings, escalateToWorkflow: false }
         : settings;
     },
@@ -3699,7 +3695,8 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
     // Onboarding asks for a change straight away: a workflow run, before any
     // model call. A workflow step itself never defers.
     deferWorkflowTurn: async (context) =>
-      !nativeTextRoutes.get(context.event.request)?.managed &&
+      !localTurns.has(context.event.request) &&
+      !answersOnly(context) &&
       !workflowSteps.has(context.event.request) &&
       (await onboardingActive(context)),
     onWorkflowEscalation: async (context, input) => {
@@ -3752,19 +3749,9 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
     // These tools hold in their own canonical service; never create a second chat hold.
     approvalPolicy: async (context) => {
       const records = await recordTools(context);
-      // A model on this computer's own server is no steadier than the
-      // downloaded one, so its changes wait for the owner too. A workflow step
-      // keeps the run's own review.
-      const serverHolds =
-        !records &&
-        !workflowSteps.has(context.event.request) &&
-        (await usesLocalServer(context.principal))
-          ? await changeHolds(context)
-          : undefined;
       return {
         allowRemovalsInChat:
           !records &&
-          !serverHolds &&
           (await (await ready()).assistantSettings.read()).settings
             .requireRemovalApproval === false,
         tools: {
@@ -3774,10 +3761,9 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
           ...Object.fromEntries(
             (recipeSurfaces?.setupSlugs() ?? []).map((slug) => [slug, true]),
           ),
-          ...serverHolds,
           ...records?.holds,
         },
-        ...(records || serverHolds
+        ...(records
           ? {
               operations: { create: true, update: true, delete: true },
               check: async (call) => {

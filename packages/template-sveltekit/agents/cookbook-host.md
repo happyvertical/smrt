@@ -1169,12 +1169,12 @@ assistant, an MCP client or a plugin-delegated token.
 
 ## Models on this computer
 
-Every model that runs on the owner's computer asks before each change it makes:
-the downloaded model and a model on a local server such as Ollama. The host's
-`approvalPolicy` holds creates, updates, removals and recipe operations for
-both, and `allowRemovalsInChat` never waives them. A local server keeps the full
-tool set; only the downloaded model gets the shortened one. Workflow steps keep
-the run's own review. Online services add and edit at once and hold removals.
+Every model that runs on the owner's computer, downloaded here or on a local
+server such as Ollama, gets the same turn (`localTurns` in `host/server.ts`): the
+owner's records, their recipes' operations, and lists and fields directly. It
+asks before each change, and `allowRemovalsInChat` never waives that. Recipes,
+templates and workflow runs stay with an online AI. Online services add and edit
+at once and hold removals.
 
 Connect AI always offers "Run a model on this computer" when the host can use a
 local server, even before one runs. Where no model can be downloaded (today
