@@ -293,11 +293,12 @@
   root; the writer lease record is unchanged. So do `vault-sync.json` and,
   only during a restore, `data-root-swap.json`: while that journal exists
   `acquireWriterLease` refuses every writer except `dataRootSwapRecovery`
-  (#4805; README "Vault primary writer and restore-latest").
+  (#4805; README "Vault primary writer and restore-latest"). `vault-writer.json`
+  records the running app's writer lease for the write gate (#4810).
 - A vault restart is orchestrated by `restartVault` in
   `@happyvertical/smrt-cli/app` (README "Restarting when the recovery secret is
-  lost"); it adds no state, only sequencing over `restartAccount`,
-  `switchVaultAccount` and `vault-sync.json`. The parked account is read only
+  lost"); it only sequences `restartAccount`, `switchVaultAccount` and
+  `vault-sync.json`, plus `vault-backup-owed.json` while a backup is owed. The parked account is read only
   through `openPreviousReadingKey`: it never seals, never writes, and refuses
   once `discardPreviousAccount` has run (#4838).
 - Tests that hook `node:fs` interleavings must live in this package: from a

@@ -16,6 +16,7 @@ import {
 } from '@happyvertical/smrt-config';
 import {
   computeSchemaFingerprint,
+  GlobalInterceptors,
   registerBuildSchema,
 } from '@happyvertical/smrt-core';
 import {
@@ -54,6 +55,8 @@ import {
   resolveApplicationId,
   resolveApplicationStateRoot,
   runtimeConfigurationFingerprint,
+  VAULT_WRITE_GATE_NAME,
+  VaultLeaseClient,
 } from './index.js';
 import {
   composeSmrtSvelteKitRuntime,
@@ -3115,5 +3118,91 @@ describe('app-scoped session cookies', () => {
       (await runHandle(apps[0].runtime.handle, invalidNew)).locals.user,
     ).toBeNull();
     expect(invalidNew.setCookies).toEqual([]);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Vault writer lease in the running app (#4810)
+// ---------------------------------------------------------------------------
+
+describe('vault writer lease in the running app', () => {
+  afterEach(() => {
+    GlobalInterceptors.unregister(VAULT_WRITE_GATE_NAME);
+  });
+
+  /** A relay that grants or refuses the lease as `held` says. */
+  function relayLease(state: { held: boolean }) {
+    return new VaultLeaseClient({
+      async send() {
+        return state.held
+          ? {
+              status: 200,
+              body: { fencingToken: 1, ttlMs: 600_000, headSequence: 0 },
+            }
+          : { status: 409, body: { error: 'must_restore_first' } };
+      },
+    });
+  }
+
+  async function claim(runtime: SmrtSvelteKitRuntime) {
+    await runtime.init();
+    const token = await bootstrapToken(runtime);
+    const event = testEvent(SETUP_URL, {
+      form: { token, name: 'Owner', email: 'owner@example.com' },
+    });
+    await runAction(createOwnerSetupPage(runtime), event);
+    return event.setCookies[0]?.value as string;
+  }
+
+  it('signs the owner in and serves reads, refusing writes until the lease is back', async () => {
+    const relay = { held: false };
+    const { runtime } = await localRuntime('vault-writer', {
+      vaultWriter: {
+        accountId: 'acct-a',
+        lease: relayLease(relay),
+        retryMs: 5,
+      },
+    });
+    // Owner setup writes identity records although the device is behind.
+    const sid = await claim(runtime);
+    const signedIn = await runHandle(
+      runtime.handle,
+      testEvent('http://127.0.0.1:5173/', { sid }),
+    );
+    expect(signedIn.locals.user).toBeTruthy();
+    const tenants = await TenantCollection.create(
+      runtime.classOptions('Tenant'),
+    );
+    const [tenant] = await tenants.list({});
+    expect(tenant).toBeTruthy();
+    tenant.name = 'Renamed';
+    await expect(tenant.save()).rejects.toMatchObject({
+      code: 'must_restore_first',
+      status: 409,
+    });
+    expect(await runtime.vaultWriterStatus()).toEqual({
+      configured: true,
+      state: 'must-restore',
+      writable: false,
+      action: 'restore-first',
+    });
+
+    relay.held = true;
+    await vi.waitFor(async () =>
+      expect((await runtime.vaultWriterStatus()).writable).toBe(true),
+    );
+    await tenant.save();
+  });
+
+  it('registers nothing without a vault account', async () => {
+    const { runtime } = await localRuntime('vault-none');
+    await claim(runtime);
+    expect(
+      GlobalInterceptors.getAll().map((entry) => entry.name),
+    ).not.toContain(VAULT_WRITE_GATE_NAME);
+    expect(await runtime.vaultWriterStatus()).toMatchObject({
+      configured: false,
+      writable: true,
+    });
   });
 });

@@ -218,6 +218,8 @@ export interface VaultLeaseKeeperOptions {
   safetyMarginMs?: number;
   /** Called on every state change, for a visible read-only indicator. */
   onChange?(state: VaultLeaseState, error?: VaultLeaseError): void;
+  /** Called on every grant and renewal with the wall-clock deadline. */
+  onGrant?(wallDeadline: number): void;
 }
 
 const defaultTimers: VaultLeaseTimers = {
@@ -299,6 +301,7 @@ export class VaultLeaseKeeper {
     this.token = granted.fencingToken;
     this.deadline = sentAt + granted.ttlMs - margin;
     this.wallDeadline = wallSentAt + granted.ttlMs - margin;
+    this.options.onGrant?.(this.wallDeadline);
     this.transition('held');
     const fraction = this.options.renewFraction ?? 1 / 3;
     this.schedule(Math.max(1_000, Math.floor(granted.ttlMs * fraction)));
