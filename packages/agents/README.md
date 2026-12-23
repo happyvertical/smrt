@@ -80,8 +80,8 @@ other with `@backgroundEligible()` from `@happyvertical/smrt-jobs`.
 On generic smrt collection and content surfaces a `like` filter matches its value as a
 substring; `%`, `_` and `\` are ordinary characters.
 
-Upgrade note: callers that sent wildcards (`%council%`) must send the text alone
-(`council`). Prefix and suffix patterns are no longer expressible here. The
+[Upgrade note](../../docs/content/access-hardening-migration.md#search-text):
+callers that sent wildcards (`%council%`) must send the text alone (`council`). Prefix and suffix patterns are no longer expressible here. The
 generated REST `[like]` operator is unchanged, as are surfaces that run their
 own query. The report surface is one: its `like` still takes SQL wildcards,
 because stored report saved views and export snapshots depend on them.

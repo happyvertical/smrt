@@ -37,7 +37,8 @@ with the server.
 
 ### Peppers
 
-Password and PIN services refuse to start without a pepper. Pass
+Password and PIN sign-in fail with an error until a pepper is set; the server
+itself still starts, so test a sign-in. Pass
 `password: { pepper }` and `pin: { pepper }` where you create the services or
 handlers, and the same password policy as app-runtime's `passwordPolicy`. To run
 without one, say so with `allowUnpepperedPasswords` or `allowUnpepperedPins`.
