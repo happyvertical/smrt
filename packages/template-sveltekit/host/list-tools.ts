@@ -98,8 +98,20 @@ interface AppList {
 }
 
 const invalid = (message: string) => new OperationError('invalid', message);
+/** A name as people write it: a model may say `deliveryDay` or `delivery_day`. */
+const tidy = (name: string) => {
+  const words = name
+    .trim()
+    .replace(/_+/g, ' ')
+    .replace(/^[a-z]{2,}(?:[A-Z][a-z]+)+$/, (word) =>
+      word.replace(/[A-Z]/g, (letter) => ` ${letter.toLowerCase()}`),
+    );
+  return words === words.toLowerCase()
+    ? words.charAt(0).toUpperCase() + words.slice(1)
+    : words;
+};
 const same = (a: string, b: string) =>
-  a.trim().toLowerCase() === b.trim().toLowerCase();
+  tidy(a).toLowerCase() === tidy(b).toLowerCase();
 /** The app's own spelling of a name, or the name as given. */
 const known = (entries: readonly { label: string }[], name: string) =>
   entries.find(({ label }) => same(label, name))?.label ?? name.trim();
@@ -114,7 +126,7 @@ function fieldInput(
   const kind = field.kind ?? 'text';
   const options = field.options?.map((option) => option.trim()).filter(Boolean);
   return {
-    label: label.trim(),
+    label: tidy(label),
     kind,
     ...(kind === 'choice' && options?.length
       ? { options: [...new Set(options)] }
@@ -142,7 +154,9 @@ export function listChange(
   };
   if (args.action === 'undo') return { tool, args: {} };
   if (args.action === 'add_list') {
-    const label = need(args.newName ?? args.list, 'newName, the list’s name');
+    const label = tidy(
+      need(args.newName ?? args.list, 'newName, the list’s name'),
+    );
     const fields = (args.fields ?? []).map((field) =>
       fieldInput(
         field,
@@ -166,7 +180,7 @@ export function listChange(
   const list = known(lists, need(args.list, 'list'));
   if (args.action === 'remove_list') return { tool, args: { list } };
   if (args.action === 'rename_list')
-    return { tool, args: { list, label: need(args.newName, 'newName') } };
+    return { tool, args: { list, label: tidy(need(args.newName, 'newName')) } };
   if (args.action === 'add_field') {
     const label = need(args.field ?? args.newName, 'field, its name');
     if (!args.kind) throw invalid(`add_field needs kind: ${KINDS.join(', ')}.`);
@@ -186,7 +200,7 @@ export function listChange(
       list,
       field,
       ...(args.action === 'rename_field'
-        ? { label: need(args.newName, 'newName') }
+        ? { label: tidy(need(args.newName, 'newName')) }
         : {}),
     },
   };
@@ -423,7 +437,16 @@ export async function createListTools(input: {
         if (result.status === 'ok')
           // The host holds every change made here; one that ran is a fault.
           throw new Error('A list change ran without the owner’s approval');
-        throw invalid(asked(result));
+        // A name no list here has belongs to a part that is not in use.
+        const hidden =
+          result.status === 'collision' &&
+          tool === 'app.addList' &&
+          !lists.some(({ label }) => same(label, String(change.label)));
+        throw invalid(
+          hidden
+            ? `The app already has its own ${change.label} list, which is not turned on. Do not add another. Tell the owner they can turn it on in Settings, with Review app setup again.`
+            : asked(result),
+        );
       }
       waiting = true;
       return {

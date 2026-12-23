@@ -628,6 +628,41 @@ describe('app customization tools', () => {
     expect((await lists()).some((l) => l.label === 'Jobs')).toBe(true);
   });
 
+  it('never asks the owner to approve a list name the app cannot use', async () => {
+    options.requiresApproval = () => true;
+    const taken = vi
+      .spyOn(editor, 'assertListAvailable')
+      .mockRejectedValueOnce(
+        new Error('MODEL_TABLE_COLLISION: prospects is taken'),
+      );
+    const add = () =>
+      write('app.addList', {
+        label: 'Prospects',
+        fields: [{ label: 'Name', kind: 'text' }],
+        nameField: 'Name',
+      });
+    const before = editor.snapshot();
+    const refused = await add();
+    expect(refused).toMatchObject({ status: 'collision' });
+    expect(refused).not.toHaveProperty('approvalId');
+    // The real check saves nothing, and a free name is held as before.
+    taken.mockRestore();
+    expect(await add()).toMatchObject({ status: 'approval_required' });
+    expect(editor.snapshot()).toEqual(before);
+    const list = {
+      label: 'Customers',
+      icon: 'users',
+      displayField: 'name',
+      fields: { name: { type: 'text' as const } },
+    };
+    await expect(editor.assertListAvailable('Customer', list)).rejects.toThrow(
+      /^MODEL_(NAME|TABLE)_COLLISION/,
+    );
+    await expect(
+      editor.assertListAvailable('Prospects', list),
+    ).resolves.toBeUndefined();
+  });
+
   it('returns structured ambiguity, safe names and collisions without partial changes', async () => {
     await write('app.addList', {
       label: 'Prospects',

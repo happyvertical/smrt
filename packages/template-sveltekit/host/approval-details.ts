@@ -27,6 +27,7 @@ const localTime = (value: string) =>
     minute: '2-digit',
     timeZoneName: 'short',
   });
+const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
 const MAX_ROWS = 40;
 const MAX_VALUE = 300;
 
@@ -63,7 +64,10 @@ export async function approvalDetails(
   unitsOf: (
     ids: readonly string[],
   ) => Promise<ReadonlyMap<string, string>> = async () => new Map(),
+  /** Fields of the owner's own that hold a record of another list. */
+  isLink: (field: string) => boolean = () => false,
 ): Promise<{ label: string; value: string }[]> {
+  const isRecord = (field: string) => isReference(field) || isLink(field);
   const found: {
     label: string;
     field: string;
@@ -97,7 +101,7 @@ export async function approvalDetails(
   };
   if (Object.keys(args).length) walk(args, '', '');
   const ids = found.flatMap(({ field, value }) =>
-    isReference(field) && typeof value === 'string' && value ? [value] : [],
+    isRecord(field) && typeof value === 'string' && value ? [value] : [],
   );
   const names = ids.length ? await namesOf(ids) : new Map<string, string>();
   const items = found.flatMap(({ field, item }) =>
@@ -115,7 +119,7 @@ export async function approvalDetails(
     if (typeof value === 'boolean')
       return { label, value: value ? 'Yes' : 'No' };
     const text =
-      isReference(field) && typeof value === 'string'
+      isRecord(field) && typeof value === 'string'
         ? (names.get(value) ?? `Unknown record (${value})`)
         : Array.isArray(value)
           ? value.join(', ')
@@ -182,6 +186,8 @@ export async function changeProblem(
     schema?: OperationSchema;
     /** The list a record's own `id` belongs to. */
     model?: string;
+    /** The owner's own link fields, with the list each one links to. */
+    links?: ReadonlyMap<string, string>;
   } = {},
 ): Promise<string | null> {
   const invalid = options.schema
@@ -194,6 +200,8 @@ export async function changeProblem(
   }));
   const modelsOf = (field: string) => {
     if (field === 'id') return options.model ? [options.model] : [];
+    const linked = options.links?.get(field);
+    if (linked) return [linked];
     // `fromLocationId` and `locationId` both mean an InventoryLocation.
     const kind = field.slice(0, -2).toLowerCase();
     const wanted = Object.hasOwn(ALIASES, kind) ? ALIASES[kind] : [kind];
@@ -210,7 +218,8 @@ export async function changeProblem(
     else if (value && typeof value === 'object')
       for (const [key, entry] of Object.entries(value)) walk(entry, key);
     else if (typeof value !== 'string' || !value) return;
-    else if (isReference(field)) references.push({ field, value });
+    else if (isReference(field) || options.links?.has(field))
+      references.push({ field, value });
     else if (options.schema && isTime(field) && !isInstant(value))
       date ??= field;
   };
@@ -223,7 +232,11 @@ export async function changeProblem(
     const found = await Promise.all(
       places.map((model) => find(model, [value])),
     );
-    if (found.some((ids) => !ids || ids.has(value))) continue;
+    // A name is never an id, even in a list that cannot be looked up here.
+    const isName = options.links?.has(field) && !UUID.test(value);
+    if (!isName && found.some((ids) => !ids || ids.has(value))) continue;
+    if (options.links?.has(field))
+      return `${field} links to a record in another list, and there is no such record. Look it up by name with a tool and use its id, or leave ${field} out.`;
     return `${field} is not the id of such a record in this app. Look the record up by name with a tool first, then use the id from that result.`;
   }
   return null;

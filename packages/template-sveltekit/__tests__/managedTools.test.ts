@@ -210,6 +210,31 @@ it('sends a change that could not succeed back to the model', async () => {
   await expect(check({ id: 'shed' }, { model })).resolves.toMatch(/^id/);
   await expect(check({ id: 'sku-1' }, { model })).resolves.toBeNull();
   await expect(check({ id: 'made-up' }, {})).resolves.toBeNull();
+  // The owner's own link fields are not named for the id they hold.
+  const uuid = '0f0f0f0f-1111-4222-8333-444444444444';
+  const links = new Map([
+    ['location', '@x/inventory:InventoryLocation'],
+    ['hive', '@app/lists:Beehive'],
+  ]);
+  await expect(check({ location: 'shed' })).resolves.toBeNull();
+  for (const made of [{ location: uuid }, { hive: 'North Field' }])
+    await expect(check(made, { links })).resolves.toMatch(
+      /links to a record in another list/,
+    );
+  // A list that cannot be looked up here is left to the save itself.
+  await expect(check({ hive: uuid }, { links })).resolves.toBeNull();
+  await expect(
+    approvalDetails(
+      { hive: uuid, location: '' },
+      async () => new Map([[uuid, 'North Field']]),
+      undefined,
+      undefined,
+      (name) => links.has(name),
+    ),
+  ).resolves.toEqual([
+    { label: 'Hive', value: 'North Field' },
+    { label: 'Location', value: '(empty)' },
+  ]);
 });
 
 it('tells the model the time, the usual currency, and when recording is off', () => {

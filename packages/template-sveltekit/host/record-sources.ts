@@ -124,8 +124,11 @@ function withNames(
   const taken = new Set(fields.map(({ name }) => name));
   const twins = new Map<string, string>();
   for (const { name, id } of fields) {
-    const twin = names[name] ?? name.replace(/Id$/, '');
-    if (!id || twin === name || taken.has(twin)) continue;
+    // The owner's own links have plain names: `location` and `locationName`.
+    const twin =
+      names[name] ??
+      (/Id$/.test(name) ? name.replace(/Id$/, '') : `${name}Name`);
+    if (!id || taken.has(twin)) continue;
     taken.add(twin);
     twins.set(name, twin);
   }

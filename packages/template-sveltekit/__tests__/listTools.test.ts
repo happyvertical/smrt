@@ -98,6 +98,25 @@ describe('what a change means', () => {
   });
 });
 
+it('writes new names the way people do', () => {
+  const named = (field: string) =>
+    listChange(
+      { action: 'add_field', list: 'customers', field, kind: 'text' },
+      lists,
+    ).args.label;
+  expect(named('deliveryDay')).toBe('Delivery day');
+  expect(named('delivery_day')).toBe('Delivery day');
+  expect(named('allergies')).toBe('Allergies');
+  for (const kept of ['iPhone', 'eBay ID', 'VAT number', 'Delivery Day'])
+    expect(named(kept)).toBe(kept);
+  expect(
+    listChange(
+      { action: 'hide_field', list: 'customers', field: 'paymentTerms' },
+      lists,
+    ).args.field,
+  ).toBe('Payment terms');
+});
+
 it('shows the owner the list, the field and its kind', () => {
   expect(
     listChangeDetails(
@@ -210,6 +229,23 @@ describe('asking the owner', () => {
       expect(error).toMatchObject({ status: 400 });
       expect(error.message).toContain(message);
     }
+  });
+  it('points to app setup when the name belongs to a part that is off', async () => {
+    const { ask } = await app(
+      () => ({ status: 'collision', summary: '“Orders” is already used' }),
+      ['app.describe', 'app.addList'],
+    );
+    await expect(ask({ action: 'add_list', newName: 'Orders' })).rejects.toThrow(
+      'Review app setup again',
+    );
+    await expect(
+      (
+        await app(
+          () => ({ status: 'collision', summary: '“Products” is used' }),
+          ['app.describe', 'app.addList'],
+        )
+      ).ask({ action: 'add_list', newName: 'products' }),
+    ).rejects.toThrow('“Products” is used');
   });
   it('treats a change that ran unasked as a fault', async () => {
     const { ask } = await app(() => ({ status: 'ok', summary: 'Added' }));

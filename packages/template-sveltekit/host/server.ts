@@ -2612,7 +2612,9 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       permissions,
     };
     const sources = await createRecordSources({
-      readers: recipeSurfaces ?? undefined,
+      readers: recipeSurfaces
+        ? { ...recipeSurfaces, recordNames: (ids) => recordNames(ids, locals) }
+        : undefined,
       lists: reads.map((tool) => ({
         tool,
         label:
@@ -3041,6 +3043,59 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       .then(({ sales }) => sales[0]?.currency)
       .catch(() => undefined));
 
+  const RecordId = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i;
+  /** What each record is called, in the app's lists and the owner's own. */
+  async function recordNames(
+    ids: readonly string[],
+    locals: { user: { id: string }; tenantId: string; permissions: string[] },
+  ): Promise<ReadonlyMap<string, string>> {
+    const names = new Map(await recipeSurfaces?.recordNames(ids, locals));
+    const { tenantId, permissions } = locals;
+    const models = (await ready()).state
+      .engineFor({ tenantId })
+      ?.cookbook().models;
+    const wanted = () =>
+      [...new Set(ids)].filter((id) => RecordId.test(id) && !names.has(id));
+    if (!models || !wanted().length) return names;
+    const readable = new Set(
+      (await manifest(tenantId, locals.user.id, permissions)).flatMap((tool) =>
+        tool.action === 'read' ? [tool.qualifiedName] : [],
+      ),
+    );
+    for (const [name, list] of Object.entries(models.lists)) {
+      const model = `${models.packageName}:${name}`;
+      const left = wanted();
+      if (!left.length) break;
+      if (!readable.has(model)) continue;
+      const collection = await ObjectRegistry.getCollection(model, {
+        ...runtime.classOptions(model),
+        db: await runtime.database(),
+      });
+      for (const row of await collection.list({
+        where: { 'id in': left, tenantId },
+      })) {
+        const label = (row as unknown as Record<string, unknown>)[
+          list.displayField
+        ];
+        if (row.id && typeof label === 'string' && label)
+          names.set(row.id, label);
+      }
+    }
+    return names;
+  }
+  /** The owner's own link fields, whose names do not say they hold an id. */
+  const linkFields = async (model: string) =>
+    new Map(
+      [...(await ObjectRegistry.getAllFields(model))].flatMap(
+        ([name, field]) => {
+          const { related } = field as { related?: unknown };
+          return typeof related === 'string' && !/[a-z\d]Id$/.test(name)
+            ? [[name, related] as const]
+            : [];
+        },
+      ),
+    );
+
   /** A change held in chat, with the values the owner is deciding on. */
   async function presentChatChange(
     record: import('@happyvertical/smrt-app-runtime').OwnerApproval,
@@ -3092,20 +3147,19 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
     };
     const model = tool?.qualifiedName ?? tool?.className;
     const fields = model ? await ObjectRegistry.getAllFields(model) : undefined;
+    const links = model ? await linkFields(model) : undefined;
     return {
       summary: summary ?? 'Review this change',
       details: await approvalDetails(
         args,
-        async (ids) =>
-          recipeSurfaces
-            ? recipeSurfaces.recordNames(ids, locals)
-            : new Map<string, string>(),
+        (ids) => recordNames(ids, locals),
         (field) =>
           fields ? isMoneyField(fields.get(field)) : OPERATION_MONEY.has(field),
         async (ids) =>
           recipeSurfaces
             ? recipeSurfaces.stockUnits(locals, ids)
             : new Map<string, string>(),
+        (field) => !!links?.has(field),
       ),
     };
   }
@@ -3671,6 +3725,10 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
                   principalKind: 'human',
                   permissions: [...(call.permissions ?? [])],
                 };
+                const links =
+                  'action' in tool && tool.qualifiedName
+                    ? await linkFields(tool.qualifiedName)
+                    : undefined;
                 const problem = await changeProblem(
                   call.args,
                   recipeSurfaces?.referenceModels() ?? [],
@@ -3684,6 +3742,7 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
                           tool.action === 'create'
                             ? undefined
                             : tool.qualifiedName,
+                        links,
                       }
                     : { schema: recipeOperations.get(tool) },
                 );

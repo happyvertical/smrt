@@ -758,7 +758,7 @@ export function createCookbookToolService(options: CookbookToolOptions) {
   ): Promise<CookbookToolResult> {
     const editor = options.modelEditorFor?.(context);
     if (!editor) return fail('unavailable', 'Your app editor is unavailable.');
-    const before = editor.snapshot();
+    let before = editor.snapshot();
     const hostBefore = options.engineFor?.(context)?.state();
     const read = async (result: CookbookToolResult) => {
       await options.audit({
@@ -829,6 +829,38 @@ export function createCookbookToolService(options: CookbookToolOptions) {
       };
       planned.summary = `Undid change ${previous.revision}: ${edit.summary?.replace(/[.!?]$/, '') ?? `${edit.type.replaceAll('_', ' ')}${edit.label || edit.name ? ` “${edit.label ?? edit.name}”` : ''}`}.`;
       planned.data = { undoneRevision: previous.revision, change: edit };
+    }
+    // The editor also checks installed models that are not loaded and tables
+    // the database keeps; report that as a naming collision.
+    const listNameTaken = (error: unknown) =>
+      planned.edit.type === 'create_list' &&
+      error instanceof Error &&
+      /^MODEL_(NAME|TABLE)_COLLISION\b/.test(error.message)
+        ? read({
+            status: 'collision',
+            summary: `“${planned.edit.list.label}” is already used; choose a different list name.`,
+            candidates: [],
+          })
+        : undefined;
+    if (planned.edit.type === 'create_list') {
+      try {
+        await editor.assertListAvailable?.(
+          planned.edit.name,
+          planned.edit.list,
+        );
+      } catch (error) {
+        const taken = listNameTaken(error);
+        if (taken) return taken;
+        // Anything else is reported by the edit itself.
+      }
+      // The check loads model details the snapshot shows, so compare from here.
+      const checked = editor.snapshot();
+      if (
+        checked.revision !== before.revision ||
+        !same(checked.cookbook, before.cookbook)
+      )
+        fail('conflict', 'Your app changed before this action could apply.');
+      before = checked;
     }
     let hold: string | undefined;
     if (
@@ -939,18 +971,8 @@ export function createCookbookToolService(options: CookbookToolOptions) {
         await options.approvals.complete(context.tenantId!, hold, false, {
           status: 'refused',
         });
-      // The editor also checks installed models that are not loaded and
-      // tables the database keeps; report that as a naming collision.
-      if (
-        planned.edit.type === 'create_list' &&
-        error instanceof Error &&
-        /^MODEL_(NAME|TABLE)_COLLISION\b/.test(error.message)
-      )
-        return read({
-          status: 'collision',
-          summary: `“${planned.edit.list.label}” is already used; choose a different list name.`,
-          candidates: [],
-        });
+      const taken = listNameTaken(error);
+      if (taken) return taken;
       throw error;
     }
   }
