@@ -160,6 +160,9 @@
       "@happyvertical/smrt-app-shell/shutdown": [
         "./packages/app-shell/src/lib/server/shutdown.ts"
       ],
+      "@happyvertical/smrt-app-shell/vault-backup": [
+        "./packages/app-shell/src/lib/server/vault-backup-host.ts"
+      ],
       "@happyvertical/smrt-app-shell/worker-bundle-recipe": [
         "./packages/app-shell/src/engine/worker-bundle-recipe.ts"
       ],
