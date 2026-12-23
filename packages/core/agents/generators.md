@@ -1232,7 +1232,8 @@ grants nothing.
   the member's own `.read`.
 - **Linked labels** (`display.label.via`): the label is joined only for a holder
   of the linked model's `.read` (`mayReadLinkedLabel`); filtering or sorting by
-  it is a 403. A public base publishes its label.
+  it is a 403, also in an MCP list and the assistant's read
+  (`toolMayReadLinkedLabel`). A public base publishes its label.
 - **Feeds**: `_changes` / `_events` ask sign-in alone, then serve the tables
   `changeFeedReadAccess` opens (`agents/change-feed.md`).
 - **MCP**: every tool, decided by `assertToolPermission` before any lookup:

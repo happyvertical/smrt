@@ -273,3 +273,10 @@ The emitted `sync/apply` route of both cases changed on purpose: a subtype's
 row needs the subtype's own permission, and a caller who may not read a row is
 answered without its state. Two digests were replaced by hand; every other
 digest is unchanged.
+
+### An MCP list asks before it filters by a linked label
+
+The emitted MCP servers (single file, and the modular handlers) of both cases
+changed on purpose: a list filtered or sorted by a linked record's field needs
+that model's read permission. Four digests were replaced by hand; every other
+digest is unchanged.

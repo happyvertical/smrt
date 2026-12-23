@@ -69,6 +69,7 @@ import {
   prepareWriteInput,
   type SmrtClassOptions,
   type SmrtObject,
+  toolMayReadLinkedLabel,
   toPublicResultValue,
   ValidationError,
 } from '@happyvertical/smrt-core';
@@ -1090,8 +1091,15 @@ export async function invokeManifestTool(
     case 'read': {
       assertReadArguments(tool.slug, args);
       const id = typeof args.id === 'string' ? args.id : undefined;
+      // A label that is a field of a linked record is joined only for a reader
+      // of that record's model, who alone may filter by it.
+      const displayLabel = await toolMayReadLinkedLabel({
+        model: registryKeyFor(tool),
+        permissions: run.permissions ?? [],
+        where: id ? undefined : args.where,
+      });
       if (id) {
-        const item = await collection.get(id, { displayLabel: true });
+        const item = await collection.get(id, { displayLabel });
         return item
           ? itemToObservation(
               item,
@@ -1109,7 +1117,7 @@ export async function invokeManifestTool(
         { permissions: run.permissions },
       );
       const items = await collection.list({
-        displayLabel: true,
+        displayLabel,
         where: asRecord(args.where),
         limit: typeof args.limit === 'number' ? args.limit : 50,
         offset: typeof args.offset === 'number' ? args.offset : 0,

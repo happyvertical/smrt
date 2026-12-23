@@ -117,6 +117,7 @@ import {
 } from './mcp-tool-name.js';
 import {
   assertToolPermission,
+  toolMayReadLinkedLabel,
   toolMayReadRow,
   toolMayReplaceRow,
 } from './read-access';
@@ -1923,6 +1924,14 @@ export class MCPGeneratorImpl {
           { where: args.where, orderBy: args.orderBy },
           this.getPublicJsonOptions(),
         );
+        if (objectName) {
+          await toolMayReadLinkedLabel({
+            model: objectName,
+            permissions: this.toolPermissions(),
+            where: args.where,
+            orderBy: args.orderBy,
+          });
+        }
 
         if (args.where) {
           listOptions.where = args.where as (typeof listOptions)['where'];
@@ -2662,6 +2671,8 @@ ${indent}  const offset = args.offset ?? 0;
 ${indent}  const where = args.where ?? {};
 ${indent}  // A filter may name only fields the configured permissions may read.
 ${indent}  assertQueryAccess(${JSON.stringify(lookup)}, { where: args.where }, PUBLIC_JSON_OPTIONS);
+${indent}  // Nor a linked record's field without that model's read permission.
+${indent}  await toolMayReadLinkedLabel({ model: ${JSON.stringify(lookup)}, permissions: MCP_PERMISSIONS, where: args.where });
 
 ${indent}  const collection = await ObjectRegistry.getCollection(${JSON.stringify(lookup)}, {
 ${indent}    persistence: { type: process.env.DATABASE_TYPE || 'sqlite', url: process.env.DATABASE_URL || ':memory:' },
@@ -2892,7 +2903,7 @@ import { ObjectRegistry, normalizeCustomActionFailure, SMRT_CUSTOM_ACTION_ERROR_
 import { hasRuntimeExposureGate, isRuntimeModelEnabled } from '@happyvertical/smrt-core';
 import { applyUpdateInput, assertCreateInput, assertCreateTargetSurface, assertQueryAccess, identifierArgument, prepareWriteInput, publicSerializerOf, requireIdentifierArgument, toPublicJSONValue, writeReceipt } from '@happyvertical/smrt-core';
 import { COOKBOOK_TOOL_NAMES, getCookbookToolService } from '@happyvertical/smrt-core/cookbook/tools';
-import { assertToolPermission, createForRequest, type MatchedRow, runToolInRequestTenancy, toolMayReadRow, toolMayReplaceRow } from '@happyvertical/smrt-core';
+import { assertToolPermission, createForRequest, type MatchedRow, runToolInRequestTenancy, toolMayReadLinkedLabel, toolMayReadRow, toolMayReplaceRow } from '@happyvertical/smrt-core';
 ${hasTenantScoped ? "import { enableTenancy } from '@happyvertical/smrt-tenancy';\n" : ''}${
   hasTenantScoped
     ? `

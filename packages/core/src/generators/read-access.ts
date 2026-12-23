@@ -238,6 +238,36 @@ export function assertToolPermission(input: {
   if (!decision.allow) throw permissionDenied();
 }
 
+/** The caller of a tool, whose host has decided sign-in already. */
+function toolPrincipal(permissions: Iterable<string>): APIRequestPrincipal {
+  return {
+    tenantId: null,
+    allowCrossTenant: false,
+    authenticated: true,
+    permissions: [...permissions],
+  };
+}
+
+/**
+ * {@link mayReadLinkedLabel} for a tool's read of `model`.
+ *
+ * @param input.permissions - The caller's grants; `undefined` is the trusted
+ *   operator of the process
+ * @throws {RequestPrincipalRefusal} 403 when the query filters or sorts by a
+ *   linked field the caller may not read
+ */
+export async function toolMayReadLinkedLabel(input: {
+  model: string;
+  permissions: Iterable<string> | undefined;
+  where?: unknown;
+  orderBy?: unknown;
+}): Promise<boolean> {
+  return (
+    !input.permissions ||
+    mayReadLinkedLabel(input.model, toolPrincipal(input.permissions), input)
+  );
+}
+
 /**
  * Whether the caller of an MCP create may replace the stored row it matched:
  * the update tool is open and permitted for the tool's model and for the row's
@@ -274,12 +304,7 @@ export function toolMayReadRow(input: {
   permissions: Iterable<string> | undefined;
 }): boolean {
   if (!input.permissions) return true;
-  const principal: APIRequestPrincipal = {
-    tenantId: null,
-    allowCrossTenant: false,
-    authenticated: true,
-    permissions: [...input.permissions],
-  };
+  const principal = toolPrincipal(input.permissions);
   const models = new Set([input.model, modelOfInstance(input.row)]);
   return [...models].every((model) => !model || mayRead(model, principal));
 }

@@ -140,6 +140,7 @@ export {
   assertToolPermission,
   changeFeedReadAccess,
   mayReadLinkedLabel,
+  toolMayReadLinkedLabel,
   toolMayReadRow,
   toolMayReplaceRow,
 } from './read-access';

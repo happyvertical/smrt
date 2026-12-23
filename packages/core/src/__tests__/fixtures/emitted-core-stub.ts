@@ -28,6 +28,7 @@ export const REQUEST_HELPER_NAMES = [
   'publicSerializerOf',
   'requireIdentifierArgument',
   'runToolInRequestTenancy',
+  'toolMayReadLinkedLabel',
   'toolMayReadRow',
   'toolMayReplaceRow',
   'toPublicJSONValue',

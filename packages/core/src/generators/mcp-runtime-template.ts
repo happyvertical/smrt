@@ -213,6 +213,8 @@ ${indent}  const where = args.where ?? {};
 ${indent}  // A filter or ordering may name only fields the configured permissions
 ${indent}  // may read.
 ${indent}  assertQueryAccess(${JSON.stringify(lookup)}, { where: args.where, orderBy: args.orderBy }, PUBLIC_JSON_OPTIONS);
+${indent}  // Nor a linked record's field without that model's read permission.
+${indent}  await toolMayReadLinkedLabel({ model: ${JSON.stringify(lookup)}, permissions: MCP_PERMISSIONS, where: args.where, orderBy: args.orderBy });
 
 ${indent}  const collection = await ObjectRegistry.getCollection(${JSON.stringify(lookup)}, {
 ${indent}    persistence: { type: process.env.DATABASE_TYPE || 'sqlite', url: process.env.DATABASE_URL || ':memory:' },
@@ -405,7 +407,7 @@ import { applyUpdateInput, assertCreateInput, assertCreateTargetSurface, assertQ
 import { COOKBOOK_TOOL_NAMES, getCookbookToolService } from '@happyvertical/smrt-core/cookbook/tools';
 import { loadConfig } from '@happyvertical/smrt-config';
 ${hasTaskActions ? "import { McpTaskStore, TaskRunner } from '@happyvertical/smrt-jobs';\n" : ''}
-import { assertToolPermission, createForRequest, ${hasTaskActions ? 'isBackgroundEligibleMethod, ' : ''}type MatchedRow, runToolInRequestTenancy, toolMayReadRow, toolMayReplaceRow } from '@happyvertical/smrt-core';
+import { assertToolPermission, createForRequest, ${hasTaskActions ? 'isBackgroundEligibleMethod, ' : ''}type MatchedRow, runToolInRequestTenancy, toolMayReadLinkedLabel, toolMayReadRow, toolMayReplaceRow } from '@happyvertical/smrt-core';
 ${hasTenantScoped ? "import { enableTenancy } from '@happyvertical/smrt-tenancy';\n" : ''}
 // Server configuration
 const SERVER_NAME = ${JSON.stringify(name)};

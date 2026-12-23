@@ -4,6 +4,7 @@
  */
 import {
   field,
+  foreignKey,
   getTestDatabase,
   ObjectRegistry,
   SmrtObject,
@@ -30,9 +31,29 @@ class AssistantRow extends SmrtObject {
   collection: 'assistant_row_specials',
 })
 class AssistantRowSpecial extends AssistantRow {}
+@smrt({
+  packageName: '@happyvertical/smrt-chat',
+  collection: 'assistant_owners',
+  tableName: 'assistant_owners',
+})
+class AssistantOwner extends SmrtObject {
+  @field() name = '';
+}
+@smrt({
+  packageName: '@happyvertical/smrt-chat',
+  collection: 'assistant_memos',
+  tableName: 'assistant_memos',
+  display: { label: { via: 'ownerId', field: 'name', fallback: 'No owner' } },
+})
+class AssistantMemo extends SmrtObject {
+  @foreignKey(AssistantOwner) ownerId = '';
+  @field() body = '';
+}
 
 const base = '@happyvertical/smrt-chat:AssistantRow';
 const special = '@happyvertical/smrt-chat:AssistantRowSpecial';
+const owner = '@happyvertical/smrt-chat:AssistantOwner';
+const memo = '@happyvertical/smrt-chat:AssistantMemo';
 const toolFor = (action: string): ManifestTool => ({
   slug: `assistant_rows.${action}`,
   collection: 'assistant_rows',
@@ -70,7 +91,7 @@ describe('assistant writes to a stored row', () => {
 
   beforeEach(async () => {
     restore = snapshotObjectRegistryState();
-    db = await getTestDatabase({ classes: [base, special] });
+    db = await getTestDatabase({ classes: [base, special, owner, memo] });
   });
   afterEach(async () => {
     await db?.close?.();
@@ -103,5 +124,36 @@ describe('assistant writes to a stored row', () => {
       args,
     );
     expect(await titles()).toEqual(['new']);
+  });
+
+  it('reads a linked label only with the read permission of its model', async () => {
+    const owners = await ObjectRegistry.getCollection(owner, { db });
+    const memos = await ObjectRegistry.getCollection(memo, { db });
+    const ada = await owners.create({ name: 'Ada' });
+    const id = String((await memos.create({ ownerId: String(ada.id) })).id);
+    const tool: ManifestTool = {
+      slug: 'assistant_memos.read',
+      collection: 'assistant_memos',
+      action: 'read',
+      className: 'AssistantMemo',
+      qualifiedName: memo,
+    };
+    const reader = runWith('assistant_memos.read');
+    const both = runWith('assistant_memos.read', 'assistant_owners.read');
+    for (const args of [{}, { id }]) {
+      const hidden = JSON.stringify(
+        await invokeManifestTool(reader, tool, args),
+      );
+      expect(hidden).toContain(id);
+      expect(hidden).not.toContain('Ada');
+      expect(
+        JSON.stringify(await invokeManifestTool(both, tool, args)),
+      ).toContain('Ada');
+    }
+    const byLabel = { where: { displayLabel: 'Ada' } };
+    await expect(
+      invokeManifestTool(reader, tool, byLabel),
+    ).rejects.toMatchObject({ status: 403 });
+    expect(await invokeManifestTool(both, tool, byLabel)).toHaveLength(1);
   });
 });
