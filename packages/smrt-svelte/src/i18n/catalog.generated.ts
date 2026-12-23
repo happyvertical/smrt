@@ -871,6 +871,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Download one and keep what you ask on this computer.',
     },
     {
+      key: 'ui.connect_ai.choice_local_setup',
+      locale: 'en',
+      template:
+        'Use {server}, a separate free app. What you ask stays on this computer.',
+    },
+    {
       key: 'ui.connect_ai.choice_tools',
       locale: 'en',
       template: 'Use {tools} instead',
@@ -1131,6 +1137,23 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.local_server_note',
       locale: 'en',
       template: 'Running at {address}.',
+    },
+    {
+      key: 'ui.connect_ai.local_setup',
+      locale: 'en',
+      template:
+        'This app cannot download a model for this computer. It can use one that runs in {server}, a separate free app.',
+    },
+    {
+      key: 'ui.connect_ai.local_setup_get',
+      locale: 'en',
+      template: 'Get {server}',
+    },
+    {
+      key: 'ui.connect_ai.local_setup_steps',
+      locale: 'en',
+      template:
+        'Install {server}, download a model in it and keep it open. Then come back here and check again.',
     },
     {
       key: 'ui.connect_ai.managed_accept',

@@ -123,6 +123,13 @@ export const M = defineMessages({
   'ui.connect_ai.choice_local_found':
     'Found {servers}. What you ask stays on this computer.',
   'ui.connect_ai.choice_local_downloading': 'A model is downloading.',
+  'ui.connect_ai.choice_local_setup':
+    'Use {server}, a separate free app. What you ask stays on this computer.',
+  'ui.connect_ai.local_setup':
+    'This app cannot download a model for this computer. It can use one that runs in {server}, a separate free app.',
+  'ui.connect_ai.local_setup_steps':
+    'Install {server}, download a model in it and keep it open. Then come back here and check again.',
+  'ui.connect_ai.local_setup_get': 'Get {server}',
   'ui.connect_ai.choice_key': 'I have an API key',
   'ui.connect_ai.choice_key_line':
     'Use an account you pay for with an AI company.',

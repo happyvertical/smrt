@@ -124,7 +124,7 @@ describe('the first screen', () => {
     [
       'no server running',
       servers([server('ollama', 'Ollama', false)]),
-      [CHATGPT, KEY],
+      [CHATGPT, LOCAL, KEY],
     ],
     [
       'downloads that need the desktop app',
@@ -157,6 +157,25 @@ describe('the first screen', () => {
     );
     expect(api.choose).not.toHaveBeenCalled();
     await expectNoA11yViolations(container);
+  });
+
+  it('offers a server on this computer before one runs, and says how to get it', async () => {
+    const found: ReturnType<typeof server>[] = [
+      server('ollama', 'Ollama', false),
+    ];
+    const connection = client(state(), servers(found));
+    const view = render(ConnectAi, { props: { client: connection } });
+    await userEvent.click(
+      await view.findByRole('button', { name: /Run a model on this computer/ }),
+    );
+    await view.findByText(/Install Ollama, download a model in it/);
+    expect(
+      view.getByRole('link', { name: /Get Ollama/ }).getAttribute('href'),
+    ).toBe('https://ollama.com/download');
+    found[0].available = true;
+    await userEvent.click(view.getByRole('button', { name: 'Check again' }));
+    await view.findByRole('button', { name: 'Use Ollama' });
+    expect(view.queryByText(/Install Ollama/)).toBeNull();
   });
 
   it('hosted: only the API key, and this computer is never read', async () => {

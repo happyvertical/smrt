@@ -216,7 +216,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'chat.approval.denied',
       locale: 'en',
-      template: 'Denied. The tool did not run.',
+      template: 'Denied. Nothing was changed.',
       packageName: '@happyvertical/smrt-chat',
     },
     {
@@ -240,7 +240,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'chat.approval.expired',
       locale: 'en',
-      template: 'Expired. The tool did not run.',
+      template: 'This request expired. Nothing was changed.',
       packageName: '@happyvertical/smrt-chat',
     },
     {
@@ -949,6 +949,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.feedback.adding',
       locale: 'en',
       template: 'Adding {name}',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.feedback.approval_waiting',
+      locale: 'en',
+      template: 'Waiting for your approval.',
       packageName: '@happyvertical/smrt-chat',
     },
     {
@@ -4597,6 +4603,20 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-chat',
     },
     {
+      key: 'chat.route_feedback.local_ai_conversation_too_long',
+      locale: 'en',
+      template:
+        'This conversation is now too long for the AI on this computer. Start a new conversation, or choose another AI in Settings.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.local_ai_message_too_long',
+      locale: 'en',
+      template:
+        'That message is too long for the AI on this computer. Send a shorter one, or choose another AI in Settings.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
       key: 'chat.route_feedback.method_not_allowed',
       locale: 'en',
       template: 'Method not allowed.',
@@ -6122,6 +6142,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.feedback.adding',
       locale: 'es',
       template: 'Añadiendo {name}',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.feedback.approval_waiting',
+      locale: 'es',
+      template: 'Esperando tu aprobación.',
       packageName: '@happyvertical/smrt-chat',
     },
     {
@@ -9780,6 +9806,20 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'chat.route_feedback.invalid_request_origin',
       locale: 'es',
       template: 'Origen de solicitud no válido.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.local_ai_conversation_too_long',
+      locale: 'es',
+      template:
+        'Esta conversación ya es demasiado larga para la IA de este equipo. Empieza una conversación nueva o elige otra IA en Configuración.',
+      packageName: '@happyvertical/smrt-chat',
+    },
+    {
+      key: 'chat.route_feedback.local_ai_message_too_long',
+      locale: 'es',
+      template:
+        'Ese mensaje es demasiado largo para la IA de este equipo. Envía uno más corto o elige otra IA en Configuración.',
       packageName: '@happyvertical/smrt-chat',
     },
     {

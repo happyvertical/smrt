@@ -2940,6 +2940,36 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
   const answersOnly = (context: AssistantRequestContext) =>
     isBuiltIn(nativeTextRoutes.get(context.event.request)?.managed);
 
+  /** The owner's saved AI is a model server on this computer. */
+  const usesLocalServer = async (principal: {
+    tenantId: string;
+    userId: string;
+  }) => {
+    const { tenantId, userId } = principal;
+    const { engine, localRevision } = await readCookbookEngineBinding(
+      await runtime.database(),
+      tenantId,
+      userId,
+    );
+    if (engine !== 'api') return false;
+    if (localRevision) return true;
+    const { choices } = await withTenant({ tenantId, userId }, () =>
+      resolveLocalChoice({ tenantId, userId }),
+    );
+    return choices?.mode === 'local';
+  };
+  /** The recipes' own operations that change something. */
+  const changeHolds = async (context: AssistantRequestContext) =>
+    Object.fromEntries(
+      (await extra(context))
+        .filter(
+          (tool) =>
+            !readOnlyExtras.has(tool) &&
+            !(COOKBOOK_TOOL_NAMES as readonly string[]).includes(tool.slug),
+        )
+        .map(({ slug }) => [slug, true]),
+    );
+
   const recordToolsets = new WeakMap<
     Request,
     ReturnType<typeof loadRecordTools>
@@ -3716,9 +3746,19 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
     // These tools hold in their own canonical service; never create a second chat hold.
     approvalPolicy: async (context) => {
       const records = await recordTools(context);
+      // A model on this computer's own server is no steadier than the
+      // downloaded one, so its changes wait for the owner too. A workflow step
+      // keeps the run's own review.
+      const serverHolds =
+        !records &&
+        !workflowSteps.has(context.event.request) &&
+        (await usesLocalServer(context.principal))
+          ? await changeHolds(context)
+          : undefined;
       return {
         allowRemovalsInChat:
           !records &&
+          !serverHolds &&
           (await (await ready()).assistantSettings.read()).settings
             .requireRemovalApproval === false,
         tools: {
@@ -3728,9 +3768,10 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
           ...Object.fromEntries(
             (recipeSurfaces?.setupSlugs() ?? []).map((slug) => [slug, true]),
           ),
+          ...serverHolds,
           ...records?.holds,
         },
-        ...(records
+        ...(records || serverHolds
           ? {
               operations: { create: true, update: true, delete: true },
               check: async (call) => {

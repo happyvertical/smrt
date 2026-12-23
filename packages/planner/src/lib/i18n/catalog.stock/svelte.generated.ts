@@ -871,6 +871,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Download one and keep what you ask on this computer.',
     },
     {
+      key: 'ui.connect_ai.choice_local_setup',
+      locale: 'en',
+      template:
+        'Use {server}, a separate free app. What you ask stays on this computer.',
+    },
+    {
       key: 'ui.connect_ai.choice_tools',
       locale: 'en',
       template: 'Use {tools} instead',
@@ -1018,16 +1024,48 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'You cannot change this setting.',
     },
     {
+      key: 'ui.connect_ai.key_model_back',
+      locale: 'en',
+      template: 'Back to your key',
+    },
+    {
       key: 'ui.connect_ai.key_model_invalid',
       locale: 'en',
       template:
         'Check the model name. It has no spaces. Then enter your key again.',
     },
     {
+      key: 'ui.connect_ai.key_model_label',
+      locale: 'en',
+      template: 'Which model should answer?',
+    },
+    {
       key: 'ui.connect_ai.key_model_needed',
       locale: 'en',
       template:
         'This service needs a model. Enter its name, then enter your key again.',
+    },
+    {
+      key: 'ui.connect_ai.key_model_note',
+      locale: 'en',
+      template:
+        'These are the models this service offers. Your key is saved when you choose one. You can choose another later.',
+    },
+    {
+      key: 'ui.connect_ai.key_model_title',
+      locale: 'en',
+      template: 'Choose a model',
+    },
+    {
+      key: 'ui.connect_ai.key_model_unlisted',
+      locale: 'en',
+      template:
+        'This service did not list its models. Enter the name of one, then enter your key again.',
+    },
+    {
+      key: 'ui.connect_ai.key_model_use',
+      locale: 'en',
+      template: 'Use this model',
     },
     {
       key: 'ui.connect_ai.key_name',
@@ -1064,6 +1102,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Other (OpenAI-compatible)',
     },
     {
+      key: 'ui.connect_ai.key_refused',
+      locale: 'en',
+      template:
+        'This service did not accept your key, so nothing has changed. Check the key, then enter it again.',
+    },
+    {
       key: 'ui.connect_ai.key_service',
       locale: 'en',
       template: 'Whose key is it?',
@@ -1093,6 +1137,23 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.local_server_note',
       locale: 'en',
       template: 'Running at {address}.',
+    },
+    {
+      key: 'ui.connect_ai.local_setup',
+      locale: 'en',
+      template:
+        'This app cannot download a model for this computer. It can use one that runs in {server}, a separate free app.',
+    },
+    {
+      key: 'ui.connect_ai.local_setup_get',
+      locale: 'en',
+      template: 'Get {server}',
+    },
+    {
+      key: 'ui.connect_ai.local_setup_steps',
+      locale: 'en',
+      template:
+        'Install {server}, download a model in it and keep it open. Then come back here and check again.',
     },
     {
       key: 'ui.connect_ai.managed_accept',
@@ -3501,6 +3562,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.onboarding.read',
       locale: 'en',
       template: 'read records',
+    },
+    {
+      key: 'ui.onboarding.records_only',
+      locale: 'en',
+      template:
+        'This AI works with your records, lists and fields. Bigger changes to the app need another AI.',
     },
     {
       key: 'ui.onboarding.restart',
@@ -6821,6 +6888,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Descarga uno y lo que preguntes se queda en este equipo.',
     },
     {
+      key: 'ui.connect_ai.choice_local_setup',
+      locale: 'es',
+      template:
+        'Usa {server}, una aplicación gratuita aparte. Lo que preguntas se queda en este equipo.',
+    },
+    {
       key: 'ui.connect_ai.choice_tools',
       locale: 'es',
       template: 'Usar {tools} en su lugar',
@@ -6970,16 +7043,48 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'No puedes cambiar este ajuste.',
     },
     {
+      key: 'ui.connect_ai.key_model_back',
+      locale: 'es',
+      template: 'Volver a tu clave',
+    },
+    {
       key: 'ui.connect_ai.key_model_invalid',
       locale: 'es',
       template:
         'Revisa el nombre del modelo. No lleva espacios. Después, vuelve a escribir tu clave.',
     },
     {
+      key: 'ui.connect_ai.key_model_label',
+      locale: 'es',
+      template: '¿Qué modelo debe responder?',
+    },
+    {
       key: 'ui.connect_ai.key_model_needed',
       locale: 'es',
       template:
         'Este servicio necesita un modelo. Escribe su nombre y vuelve a escribir tu clave.',
+    },
+    {
+      key: 'ui.connect_ai.key_model_note',
+      locale: 'es',
+      template:
+        'Estos son los modelos que ofrece este servicio. Tu clave se guarda cuando eliges uno. Puedes elegir otro más adelante.',
+    },
+    {
+      key: 'ui.connect_ai.key_model_title',
+      locale: 'es',
+      template: 'Elige un modelo',
+    },
+    {
+      key: 'ui.connect_ai.key_model_unlisted',
+      locale: 'es',
+      template:
+        'Este servicio no mostró sus modelos. Escribe el nombre de uno y vuelve a escribir tu clave.',
+    },
+    {
+      key: 'ui.connect_ai.key_model_use',
+      locale: 'es',
+      template: 'Usar este modelo',
     },
     {
       key: 'ui.connect_ai.key_name',
@@ -7016,6 +7121,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Otro (compatible con OpenAI)',
     },
     {
+      key: 'ui.connect_ai.key_refused',
+      locale: 'es',
+      template:
+        'Este servicio no aceptó tu clave, así que nada ha cambiado. Revisa la clave y vuelve a escribirla.',
+    },
+    {
       key: 'ui.connect_ai.key_service',
       locale: 'es',
       template: '¿De quién es la clave?',
@@ -7046,6 +7157,23 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.connect_ai.local_server_note',
       locale: 'es',
       template: 'En ejecución en {address}.',
+    },
+    {
+      key: 'ui.connect_ai.local_setup',
+      locale: 'es',
+      template:
+        'Esta aplicación no puede descargar un modelo para este equipo. Puede usar uno que funcione en {server}, una aplicación gratuita aparte.',
+    },
+    {
+      key: 'ui.connect_ai.local_setup_get',
+      locale: 'es',
+      template: 'Obtener {server}',
+    },
+    {
+      key: 'ui.connect_ai.local_setup_steps',
+      locale: 'es',
+      template:
+        'Instala {server}, descarga un modelo en ella y déjala abierta. Después vuelve aquí y comprueba de nuevo.',
     },
     {
       key: 'ui.connect_ai.managed_accept',
@@ -9472,6 +9600,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.onboarding.read',
       locale: 'es',
       template: 'leer registros',
+    },
+    {
+      key: 'ui.onboarding.records_only',
+      locale: 'es',
+      template:
+        'Esta IA trabaja con sus registros, listas y campos. Los cambios mayores en la aplicación necesitan otra IA.',
     },
     {
       key: 'ui.onboarding.restart',

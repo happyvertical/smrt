@@ -1166,3 +1166,16 @@ assistant, an MCP client or a plugin-delegated token.
   `cookbookIntake.integration.test.ts` and
   `cookbookIntake.review.integration.test.ts` (real boot: upload, list, load,
   close, stale decisions, every non-owner principal refused).
+
+## Models on this computer
+
+Every model that runs on the owner's computer asks before each change it makes:
+the downloaded model and a model on a local server such as Ollama. The host's
+`approvalPolicy` holds creates, updates, removals and recipe operations for
+both, and `allowRemovalsInChat` never waives them. A local server keeps the full
+tool set; only the downloaded model gets the shortened one. Workflow steps keep
+the run's own review. Online services add and edit at once and hold removals.
+
+Connect AI always offers "Run a model on this computer" when the host can use a
+local server, even before one runs. Where no model can be downloaded (today
+everything except Apple silicon Macs), the screen says to install Ollama.

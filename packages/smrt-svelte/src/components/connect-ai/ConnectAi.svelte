@@ -288,7 +288,8 @@ const choices = $derived.by(() => {
       ...servers.map((server) => server.label),
       ...(savedOllama ? [OLLAMA] : []),
     ];
-    if (managedWorks || found.length)
+    // A host that can use a server on this computer says so before one runs.
+    if (managedWorks || found.length || client.localServers)
       list.push({
         screen: 'local',
         title: t(M['ui.connect_ai.choice_local']),
@@ -298,7 +299,9 @@ const choices = $derived.by(() => {
             ? t(M['ui.connect_ai.choice_local_found'], {
                 servers: names(found),
               })
-            : t(M['ui.connect_ai.choice_local_line']),
+            : managedWorks
+              ? t(M['ui.connect_ai.choice_local_line'])
+              : t(M['ui.connect_ai.choice_local_setup'], { server: OLLAMA }),
       });
   }
   list.push({
@@ -831,6 +834,13 @@ onMount(() => {
     <ul class="smrt-connect-ai__choices">
       <ManagedLocalModel client={client.managedLocalModel} onUsed={async () => { signInChoice = null; await refresh(); await probe(); }} {pollMs} headingLevel={cardLevel} />
     </ul>
+  {:else if !found && probed && client.localServers}
+    <p role="status">{t(M['ui.connect_ai.local_setup'], { server: OLLAMA })}</p>
+    <p>{t(M['ui.connect_ai.local_setup_steps'], { server: OLLAMA })}</p>
+    <div class="smrt-connect-ai__actions">
+      <Button variant="secondary" href="https://ollama.com/download" target="_blank" rel="noopener noreferrer">{t(M['ui.connect_ai.local_setup_get'], { server: OLLAMA })}<span class="smrt-connect-ai__sr-only"> {t(M['ui.connect_ai.new_tab'])}</span></Button>
+      <Button disabled={busy} onclick={() => void refresh()}>{t(M['ui.connect_ai.retry'])}</Button>
+    </div>
   {:else if !found && probed}
     <p role="status">{t(M['ui.connect_ai.managed_none_usable'])}</p>
   {/if}

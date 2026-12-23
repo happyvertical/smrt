@@ -433,6 +433,13 @@ export const spanishMessages: Readonly<Record<string, string>> = {
   'ui.connect_ai.choice_local_found':
     'Se encontró {servers}. Lo que preguntes se queda en este equipo.',
   'ui.connect_ai.choice_local_downloading': 'Se está descargando un modelo.',
+  'ui.connect_ai.choice_local_setup':
+    'Usa {server}, una aplicación gratuita aparte. Lo que preguntas se queda en este equipo.',
+  'ui.connect_ai.local_setup':
+    'Esta aplicación no puede descargar un modelo para este equipo. Puede usar uno que funcione en {server}, una aplicación gratuita aparte.',
+  'ui.connect_ai.local_setup_steps':
+    'Instala {server}, descarga un modelo en ella y déjala abierta. Después vuelve aquí y comprueba de nuevo.',
+  'ui.connect_ai.local_setup_get': 'Obtener {server}',
   'ui.connect_ai.choice_key': 'Tengo una clave de API',
   'ui.connect_ai.choice_key_line':
     'Usa una cuenta que pagas en una empresa de IA.',

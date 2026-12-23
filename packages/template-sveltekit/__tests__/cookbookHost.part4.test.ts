@@ -1348,6 +1348,112 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     ).toBe(409);
   });
 
+  it('holds what a model on this computer’s own server adds or changes', async () => {
+    const { actions } = createInferenceSettingsPage(host.inferenceSettings);
+    const save = (choices: object) =>
+      request(event('/settings/inference'), async (e) => {
+        const form = new FormData();
+        form.set('payload', JSON.stringify(choices));
+        const post = new Request(e.url, { method: 'POST', body: form });
+        expect(
+          await actions.saveDefaults({ ...e, request: post }),
+        ).toMatchObject({ ok: true });
+        return new Response();
+      });
+    const status = async () =>
+      (await request(event('/api/connect-ai'), host.connectAi.GET)).json();
+    const customers = async () =>
+      (await db.query('SELECT id, payment_terms FROM customers ORDER BY id'))
+        .rows;
+    const say = async (name: string, args: object) => {
+      let round = 0;
+      response = () => (++round === 1 ? tool(name, args) : text());
+      return (await turn(await thread(), name)).find(
+        (e) => e.type === 'approval_needed',
+      );
+    };
+    // The real local-server engine answers from here; nothing leaves the test.
+    let asked = 0;
+    const network = globalThis.fetch;
+    vi.stubGlobal('fetch', async (input: string | URL | Request) => {
+      const url = new URL(input instanceof Request ? input.url : input);
+      if (url.origin !== 'http://127.0.0.1:11434') return network(input);
+      if (url.pathname === '/api/version') return json({ version: '0.40.22' });
+      if (url.pathname === '/api/show')
+        return json({
+          capabilities: ['completion', 'tools'],
+          // biome-ignore lint/style/useNamingConvention: Ollama protocol field.
+          model_info: {
+            'general.architecture': 'fixture',
+            'fixture.context_length': 32768,
+          },
+        });
+      asked++;
+      const answer = response([], {}) as ReturnType<typeof tool>;
+      return json({
+        model: 'qwen3:4b',
+        done: true,
+        // biome-ignore lint/style/useNamingConvention: Ollama protocol field.
+        done_reason: 'stop',
+        message: {
+          role: 'assistant',
+          content: answer.content,
+          // biome-ignore lint/style/useNamingConvention: Ollama protocol field.
+          tool_calls: answer.toolCalls?.map(({ function: call }) => ({
+            function: {
+              name: call.name,
+              arguments: JSON.parse(call.arguments),
+            },
+          })),
+        },
+      });
+    });
+    const add = { profileId: owner.profileId, paymentTerms: 'Net 30' };
+    // Another service adds at once, as before.
+    expect(await say('customers_create', add)).toBeUndefined();
+    const before = await customers();
+    expect(before.length).toBeGreaterThan(0);
+
+    await save({
+      mode: 'local',
+      provider: 'ollama',
+      baseUrl: 'http://127.0.0.1:11434',
+      model: 'qwen3:4b',
+    });
+    const chosen = await request(
+      event('/api/connect-ai', 'POST', {
+        action: 'select',
+        engine: 'api',
+        localRevision: (await status()).apiLocalRevision,
+      }),
+      host.connectAi.POST,
+    );
+    expect(chosen.status, await chosen.clone().text()).toBe(200);
+    // Removals wait even where the owner lets a larger AI remove in chat.
+    await request(event('/', 'POST', {}), async (e) => {
+      const saved = await host.assistantSettings.read(e);
+      await host.assistantSettings.write(e, {
+        settings: { ...saved.settings, requireRemovalApproval: false },
+        revision: saved.revision,
+      });
+      return new Response();
+    });
+    const hold = await say('customers_create', add);
+    expect(hold, JSON.stringify(errors)).toBeTruthy();
+    expect(asked).toBeGreaterThan(0);
+    for (const [name, args] of [
+      ['customers_update', { id: before[0].id, paymentTerms: 'Net 7' }],
+      ['customers_delete', { id: before[0].id }],
+    ] as const)
+      expect(await say(name, args), name).toBeTruthy();
+    expect(await customers()).toEqual(before);
+    const { id } = hold!.approval as { id: string };
+    const decided = await chat(`approvals/${id}/decide`, { approve: true });
+    expect(decided.status, await decided.clone().text()).toBe(200);
+    expect(await customers()).toHaveLength(before.length + 1);
+    vi.unstubAllGlobals();
+  });
+
   it('stops using exactly the shown AI, whichever it is, and keeps everything else', async () => {
     const state = await createCookbookHostState(db, catalog, cookbook);
     const read = () => readCookbookEngineBinding(db, tenantId, owner.id);
