@@ -179,7 +179,12 @@ export function backgroundEligible(): CompatibleMethodDecorator {
     registerCompatibleMethodDecorator(
       targetOrValue as LegacyPropertyDecoratorTarget | undefined,
       propertyKeyOrContext,
-      (ctor, methodName) => markBackgroundEligible(ctor, methodName),
+      // The mark belongs to the class that declares the method; subclasses read
+      // it through the static lookup, unless they declare their own list. A
+      // mark whose class cannot be established is not applied.
+      (_ctor, methodName, _isStatic, owner) => {
+        if (owner) markBackgroundEligible(owner, methodName);
+      },
     );
   }) as CompatibleMethodDecorator;
 }
