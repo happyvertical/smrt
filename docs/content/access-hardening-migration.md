@@ -280,7 +280,11 @@ one. The same steps help an owner who signs out later.
 
 ## What cannot be undone
 
-- **Schema.** The previous build refuses to start on the migrated database.
+- **Schema.** In a self-hosted or cloud application, app shell included, the
+  previous build refuses to start on the migrated database. Do not run its
+  `db:migrate` or `migrate-schema` there: that lets it start again and stops the
+  new build. In the `local` profile every start migrates, so a previous build
+  still opens the data folder; replace every copy of it.
 - **Sessions.** Ended sessions stay ended.
 - **Passwords and PINs.** One used after the upgrade is re-hashed with the
   pepper and can only be checked with that same pepper. Lose or change it and
