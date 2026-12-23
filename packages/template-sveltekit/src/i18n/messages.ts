@@ -164,23 +164,15 @@ export const M = defineMessages({
   'cookbook.attention.nav_count': '{count} waiting for you',
   'cookbook.attention.title': 'Needs your attention',
   'cookbook.attention.summary':
-    'An overview of everything waiting for you. Open an item to deal with it.',
+    'Everything waiting for you. Answer questions here; open anything else to deal with it.',
   'cookbook.attention.empty': 'You’re all caught up',
   'cookbook.attention.empty_hint':
     'Questions, approvals, documents and workbook imports show up here when they need you.',
   'cookbook.attention.unavailable':
     'Some items could not be loaded, so this list may be incomplete. Try again in a moment.',
   'cookbook.attention.list_label': 'Waiting for you',
-  'cookbook.waiting.nav': 'Questions',
-  'cookbook.waiting.title': 'Questions waiting on you',
-  'cookbook.waiting.intro':
-    'Questions the assistant needs you to answer. It recommends; you decide.',
-  'cookbook.waiting.empty': 'No questions waiting on you',
-  'cookbook.waiting.empty_hint':
-    'When the assistant needs an answer from you, the question appears here with its recommendation.',
-  'cookbook.waiting.unavailable':
-    'Your decisions could not be loaded, so this list may be incomplete. Try again in a moment.',
-  'cookbook.waiting.list_label': 'Decisions waiting on you',
+  'cookbook.attention.answered_title': 'Answered ({count})',
+  'cookbook.attention.answered_more': 'Show older',
   'cookbook.waiting.urgency_urgent': 'Urgent',
   'cookbook.waiting.urgency_high': 'High',
   'cookbook.waiting.urgency_normal': 'Normal',
@@ -216,7 +208,6 @@ export const M = defineMessages({
     'This changed or was already decided. Reload the page to review it again.',
   'cookbook.waiting.invalid': 'Choose an option or write an answer first.',
   'cookbook.waiting.failed': 'That did not go through. Try again in a moment.',
-  'cookbook.waiting.resolved_title': 'Recently decided',
   'cookbook.waiting.status_dismissed': 'Dismissed',
   'cookbook.waiting.your_answer': 'Your answer: {answer}',
   'cookbook.attention.kind_question': 'Waiting for your decision',
@@ -237,15 +228,15 @@ export const M = defineMessages({
   'cookbook.intake.share': 'Let online AI read it',
   'cookbook.intake.stop_sharing': 'Stop online AI reading it',
   'cookbook.intake.limits':
-    'PDF files only, up to {size} MB. Scanned documents are not supported yet.',
+    'PDF files only, up to {size} MB. Scanned pages are read on Apple silicon Macs with macOS 13 or later.',
   'cookbook.intake.refuse_too_large': 'That file is larger than {size} MB.',
   'cookbook.intake.refuse_unsupported': 'Choose a PDF file.',
   'cookbook.intake.refuse_invalid': 'Choose one PDF file.',
   'cookbook.intake.processing': 'Reading the text on this computer…',
   'cookbook.intake.reason_no_text':
-    'Needs attention: this PDF has no text to read. Scanned documents are not supported yet.',
+    'Needs attention: no text could be read from this PDF. Scanned pages are read only on Apple silicon Macs with macOS 13 or later.',
   'cookbook.intake.reason_some_pages':
-    'Some pages have no text to read. Scanned pages are not supported yet.',
+    'Some pages have no text that could be read. Scanned pages are read only on Apple silicon Macs with macOS 13 or later.',
   'cookbook.intake.reason_failed':
     'Needs attention: this document could not be read.',
   'cookbook.intake.back': 'All documents',

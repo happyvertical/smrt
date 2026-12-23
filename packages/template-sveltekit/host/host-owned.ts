@@ -7,7 +7,7 @@
  * Every installed dependency's manifest is otherwise read into the catalog, so
  * this explicit list is the only thing keeping them out.
  *
- * - smrt-projects: only its narrow questions set, behind "Waiting on you".
+ * - smrt-projects: only its narrow questions set, behind owner questions.
  * - smrt-ingestion: document intake. Its `ingestion.inbox` and
  *   `ingestion.review` recipes mount an inbox this host does not expose, and
  *   its models are registered deliberately by the host (see `intake.ts`).

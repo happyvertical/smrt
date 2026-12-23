@@ -261,6 +261,8 @@ type ModelRow = { id: string } & Record<
 const nativePageSize = 50;
 const maxNativeSelectedIds = 1_000;
 const maxNativeIdLength = 200;
+/** Stock settings for 1,000 products, with room for long unit names. */
+const maxNativeApprovalBytes = 1024 * 1024;
 const PAST_SALE_LINES = '@happyvertical/smrt-commerce:HistoricalSaleSourceRow';
 const maxNativeSearchLength = 100;
 
@@ -2011,7 +2013,8 @@ export function createNativeCookbookRecipes(options: {
 
       try {
         const text = await event.request.text();
-        if (text.length > 65_536) return json({ code: 'invalid_request' }, 413);
+        if (text.length > maxNativeApprovalBytes)
+          return json({ code: 'invalid_request' }, 413);
         const body: unknown = JSON.parse(text);
         if (!record(body)) return json({ code: 'invalid_request' }, 400);
         const expectedId = saved.approval?.id ?? null;

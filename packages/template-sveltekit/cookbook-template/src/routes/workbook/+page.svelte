@@ -24,6 +24,7 @@ let applyForm = $state<HTMLFormElement>();
 let reviewCard = $state<HTMLElement>();
 let problem = $state<HTMLElement>();
 let stopped = $state(false);
+let importPercent = $state<number | null>(null);
 const applying = $derived(working === 'import');
 const values = $derived(form?.values ?? data.values);
 const review = $derived(form?.review ?? (!data.upload && !data.refreshing ? data.saved?.review : undefined));
@@ -75,7 +76,7 @@ const regions = $derived((data.upload?.regions ?? []).map((region) => ({
 const failure = $derived(
   form?.message ? form.message
   : form?.invalidFile ? t(M['cookbook.workbook.upload_invalid'])
-  : form?.tooLarge ? t(M['cookbook.workbook.file_limit'])
+  : form?.tooLarge ? t(M['cookbook.workbook.file_limit'], { size: data.maxWorkbookBytes / (1024 * 1024) })
   : form?.missingRole ? t(M['cookbook.workbook.select_roles'])
   : form?.reviewFailed ? t(M['cookbook.workbook.review_failed'])
   : form?.applyFailed ? t(M['cookbook.workbook.apply_failed'])
@@ -133,14 +134,51 @@ const importReviewed: SubmitFunction = ({ cancel }) => {
     (failure ? problem : reviewCard)?.focus();
   };
 };
-const applySaved: SubmitFunction = ({ cancel }) => {
+/**
+ * Follow an import that outlives its request. The progress answer comes from
+ * memory, so it stays quick while the database is busy with the import.
+ */
+async function follow(proposalId: string) {
+  let misses = 0;
+  for (;;) {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    const response = await fetch('/workbook/progress?' + new URLSearchParams({ proposal: proposalId })).catch(() => null);
+    if (!response?.ok) {
+      if (++misses < 5) continue;
+      stopped = true;
+      return;
+    }
+    const run = await response.json();
+    importPercent = run.total ? Math.min(99, Math.floor((run.done * 100) / run.total)) : 0;
+    if (run.state === 'done') return goto('/workbook?' + new URLSearchParams({ proposal: run.proposalId }), { invalidateAll: true });
+    if (run.state === 'failed') {
+      const { status, message, recovery } = run.failure;
+      return applyAction({
+        type: 'failure',
+        status,
+        data: {
+          ...(message ? { message } : { applyFailed: true }),
+          showSavedImports: status === 409,
+          recoveryHref: recovery ? '/workbook?' + new URLSearchParams({ proposal: recovery }) : null,
+        },
+      });
+    }
+  }
+}
+
+const applySaved: SubmitFunction = ({ cancel, formData }) => {
   if (working) return cancel();
   working = 'import';
   stopped = false;
+  importPercent = null;
+  formData.set('waiting', t(M['cookbook.workbook.still_importing'], { percent: '{percent}' }));
   return async ({ result }) => {
     if (result.type === 'redirect') await goto(result.location, { invalidateAll: true });
     else if (result.type === 'error') stopped = true;
-    else await applyAction(result);
+    else if (result.type === 'success' && result.data?.running) {
+      importPercent = 0;
+      await follow((result.data.running as { proposalId: string }).proposalId);
+    } else await applyAction(result);
     working = null;
     await tick();
     (failure ? problem : reviewCard)?.focus();
@@ -263,7 +301,7 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
       <div class="next">
         {#if reviewingSaved && data.saved?.applied}{@render afterImport()}{:else}{@render nextStep()}{/if}
       </div>
-      {#if applying}<p role="status" class="working">{t(M['cookbook.workbook.importing'])}</p>{/if}
+      {#if applying}<p role="status" class="working">{importPercent === null ? t(M['cookbook.workbook.importing']) : t(M['cookbook.workbook.still_importing'], { percent: importPercent })}</p>{/if}
       {#if review.summary.openingRows}
         <h3>{t(M['cookbook.workbook.opening_rows'], { count: review.summary.openingRows })}</h3>
         {#if review.zeroOpeningRows}<p>{t(M['cookbook.workbook.zero_opening'], { count: review.zeroOpeningRows })}</p>{/if}

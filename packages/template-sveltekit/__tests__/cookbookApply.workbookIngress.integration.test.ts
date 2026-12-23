@@ -881,7 +881,7 @@ it('paginates and approves a full native stock catalog without bypassing authori
     };
     expect(Buffer.byteLength(JSON.stringify(legacy))).toBeGreaterThan(65_536);
     expect(Buffer.byteLength(JSON.stringify(draft))).toBeLessThan(65_536);
-    expect((await app.request(approvalPath, legacy)).status).toBe(413);
+    expect((await app.request(approvalPath, legacy)).status).toBe(200);
     const single = { locationId, skuUnits: { [skuId]: 'each' } };
     const smallShared = { targets, value: single };
     const ordinary = await app.dataOf<Review>(approvalPath, {
@@ -941,22 +941,26 @@ it('paginates and approves a full native stock catalog without bypassing authori
         })
       ).status,
     ).toBe(422);
-    const oversized = {
+    const named = (unit: string) => ({
       ...draft,
       sharedSettings: {
         targets,
         value: {
           locationId,
           skuUnits: Object.fromEntries(
-            Object.keys(value.skuUnits).map((id) => [id, 'x'.repeat(40)]),
+            Object.keys(value.skuUnits).map((id) => [id, unit]),
           ),
         },
       },
-    };
-    expect(Buffer.byteLength(JSON.stringify(oversized))).toBeGreaterThan(
-      65_536,
-    );
-    expect((await app.request(approvalPath, oversized)).status).toBe(413);
+    });
+    // 1,000 products with long unit names are reviewed; past 1 MiB is not read.
+    expect(Object.keys(value.skuUnits)).toHaveLength(1_000);
+    const long = named('x'.repeat(200));
+    expect(Buffer.byteLength(JSON.stringify(long))).toBeGreaterThan(200_000);
+    expect((await app.request(approvalPath, long)).status).toBe(200);
+    expect(
+      (await app.request(approvalPath, named('x'.repeat(1_100)))).status,
+    ).toBe(413);
     expect((await app.request(approvalPath, draft, false)).status).toBe(403);
 
     expect(
@@ -1012,6 +1016,23 @@ it('paginates and approves a full native stock catalog without bypassing authori
     );
     expect(laterPosted.movementId).toBeTruthy();
     expect(await app.dataOf(receiptRoute, laterReceipt)).toEqual(laterPosted);
+    // The long-named settings are not only reviewed but saved.
+    const now = await app.dataOf<{
+      revision: number;
+      savedApprovalId: string | null;
+    }>(approvalPath);
+    const replace = {
+      ...named('x'.repeat(200)),
+      expectedRevision: now.revision,
+      expectedApprovalId: now.savedApprovalId,
+    };
+    const review = await app.dataOf<Review>(approvalPath, replace);
+    await app.dataOf(approvalPath, {
+      ...replace,
+      action: 'approve',
+      revision: review.revision,
+      digest: review.digest,
+    });
   } finally {
     await app?.close();
     disableTenancy();

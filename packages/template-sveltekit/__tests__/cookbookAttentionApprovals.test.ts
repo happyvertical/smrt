@@ -545,7 +545,11 @@ describe('MCP and the assistant see counts, never contents', () => {
     await turn.text();
     expect(seen.messages.length).toBeGreaterThan(0);
     const offered = JSON.stringify(seen.tools);
-    expect(offered).not.toMatch(/attention|decide|approve_|reject/i);
+    // Names, not the whole list: a description may say "Attention".
+    const names = [...offered.matchAll(/"name":"([^"]+)"/g)].map((m) => m[1]);
+    expect(names.length).toBeGreaterThan(0);
+    for (const name of names)
+      expect(name).not.toMatch(/attention|decide|approve_|reject/i);
     expect(JSON.stringify(seen.messages)).not.toContain(CANARY);
     expect(offered).not.toContain(CANARY);
   });

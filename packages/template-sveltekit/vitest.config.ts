@@ -14,6 +14,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '#lib/server/cookbook.js': resolve(__dirname, 'cookbook-template/src/lib/server/cookbook.ts'),
+      '#lib/waiting.js': resolve(__dirname, 'cookbook-template/src/lib/waiting.ts'),
       '@happyvertical/smrt-template-sveltekit/i18n/catalogs': resolve(__dirname, 'src/i18n/catalogs.ts'),
       '@happyvertical/smrt-template-sveltekit/host/server': resolve(__dirname, 'host/server.ts'),
       '@happyvertical/smrt-template-sveltekit/host/settings': resolve(__dirname, 'host/settings.ts'),

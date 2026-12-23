@@ -259,7 +259,7 @@ onMount(() => { heading?.focus(); if (data.workbookAvailable) void connectAi.sta
 {#snippet uploadStatus()}
     {#if reading}<p role="status" class="reading">{t(M[readingSlowly ? 'cookbook.wizard.reading_slowly' : 'cookbook.wizard.reading'])}</p>{/if}
     {#if reading && readingSlowly}<Button variant="secondary" onclick={() => resend?.()}>{t(M['cookbook.wizard.reading_retry'])}</Button>{/if}
-    {#if fileError}<p role="alert">{t(M[fileError === 'size' ? 'cookbook.workbook.file_limit' : 'cookbook.wizard.invalid_file'])}</p>{/if}
+    {#if fileError}<p role="alert">{t(M[fileError === 'size' ? 'cookbook.workbook.file_limit' : 'cookbook.wizard.invalid_file'], { size: data.maxWorkbookBytes / (1024 * 1024) })}</p>{/if}
 {/snippet}
 
 <svelte:head><title>{t(M['cookbook.onboarding.title'])} {data.productName ?? t(M['template_sveltekit.onboarding.app_name'])}</title></svelte:head>

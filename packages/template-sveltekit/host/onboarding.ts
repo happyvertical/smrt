@@ -36,7 +36,8 @@ import {
 } from './workbook-revision.js';
 
 const TABLE = '_smrt_cookbook_onboarding';
-const CONSENT_LIFETIME_MS = 5 * 60_000;
+/** Read at the owner's own pace: what they agree to is pinned by its digest. */
+const CONSENT_LIFETIME_MS = 24 * 60 * 60_000;
 const initial: OnboardingProgress = {
   step: 'welcome',
   completed: false,

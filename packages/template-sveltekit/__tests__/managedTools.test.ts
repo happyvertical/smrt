@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { MINOR_UNITS_HINT } from '@happyvertical/smrt-chat';
+import { plainAmountsAI } from '../host/managed-local-model.js';
 import { approvalDetails, changeProblem } from '../host/approval-details.js';
 import {
   checkedAnswer,
@@ -27,6 +28,53 @@ const tool = (name: string, fields = 1) => ({
   },
 });
 const isRead = (name: string) => name.endsWith('_read');
+
+describe('what a downloaded model is shown of the lists', () => {
+  const field = (label: string, more = {}) => ({
+    name: label,
+    label,
+    type: 'text',
+    hidden: false,
+    ...more,
+  });
+  const described = (count: number) =>
+    JSON.stringify({
+      status: 'ok',
+      lists: [
+        ...Array.from({ length: count }, (_, at) => ({
+          id: `@pkg:Built${at}`,
+          label: `Built ${at}`,
+          origin: 'pre-built',
+          fields: Array.from({ length: 20 }, (_, n) => field(`Detail ${n}`)),
+        })),
+        {
+          id: '@app:Suppliers',
+          label: 'Suppliers',
+          origin: 'yours',
+          fields: [
+            field('Name'),
+            field('Profile Id'),
+            field('Kind', { options: ['Farm', 'Mill'] }),
+            field('Due', { type: 'datetime', hidden: true }),
+          ],
+        },
+      ],
+    });
+
+  it('names every list, the person\u2019s own first, within its room', () => {
+    const text = localToolResult(described(30), 3_000);
+    expect(text.length).toBeLessThanOrEqual(3_000);
+    const { lists } = JSON.parse(text);
+    expect(lists).toHaveLength(31);
+    expect(lists[0]).toEqual({
+      list: 'Suppliers',
+      fields: 'Name, Kind (Farm/Mill), Due (datetime, hidden)',
+    });
+    expect(lists[1].fields).toContain('Detail 19');
+    expect(lists.at(-1)).toEqual({ list: 'Built 29' });
+    expect(text).not.toContain('@app:');
+  });
+});
 
 describe('tools offered to a downloaded model', () => {
   it('keeps field names that look like keywords, and drops what the app checks itself', () => {
@@ -390,6 +438,31 @@ describe('amounts for a small model', () => {
     };
     expect(convertAmounts(yen, '{"price":500}', 'minor')).toBe('{"price":500}');
     expect(convert({ creditLimit: 'lots' })).toEqual({ creditLimit: 'lots' });
+  });
+  it('gives a model on the owner’s own server plain amounts too', async () => {
+    const made = (creditLimit: number) => ({
+      id: 'call',
+      type: 'function' as const,
+      function: { name: 'edit', arguments: JSON.stringify({ creditLimit }) },
+    });
+    const inner = vi.fn(async (_messages: unknown, _options?: unknown) => ({
+      content: '',
+      finishReason: 'tool_calls' as const,
+      toolCalls: [made(980)],
+    }));
+    const { toolCalls } = await plainAmountsAI({ chat: inner } as never).chat(
+      [
+        { role: 'user', content: 'Make it $980.' },
+        { role: 'assistant', content: '', tool_calls: [made(1250)] },
+      ] as never,
+      {
+        tools: [{ type: 'function', function: { name: 'edit', parameters } }],
+      } as never,
+    );
+    expect(toolCalls).toEqual([made(98_000)]);
+    const [messages, options] = inner.mock.calls[0];
+    expect(messages).toMatchObject([{}, { tool_calls: [made(12.5)] }]);
+    expect(JSON.stringify(options)).not.toContain('cents');
   });
   it('shows the model its own call back as it made it', () => {
     const made = JSON.stringify({ creditLimit: 12.5 });

@@ -669,7 +669,7 @@ import {${name} as Base} from '@happyvertical/smrt-${pkg}';
         const replayActivation = createActivationCoordinator({
           ...hostOptions.lazyActivation,
           // Same always-on set the host computes: its own plus the narrow
-          // questions models behind "Waiting on you".
+          // questions models behind owner questions.
           alwaysOn: [
             ...(hostOptions.lazyActivation!.alwaysOn ?? []),
             ...[...QUESTION_MODEL_IDS, ...INTAKE_MODEL_IDS].filter((id) =>

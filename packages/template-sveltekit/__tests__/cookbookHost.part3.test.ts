@@ -1057,13 +1057,16 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       ).status,
     ).toBe(200);
     // Disabling domain recipes leaves the owner's independent settings reads
-    // and the coarse attention count and decision tools (not recipes).
+    // and the coarse attention count, the documents the owner shared and the
+    // decision tools (not recipes).
     expect(
       (await mcp()).body.result.tools
         .map((tool: { name: string }) => tool.name)
         .sort(),
     ).toEqual([
       'attention_summary',
+      'documents_find',
+      'documents_read',
       'inference_prompt_compare',
       'inference_prompt_history',
       'inference_prompt_transcripts',

@@ -4,6 +4,11 @@ import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { messageCatalog } from '../../src/i18n/catalog.js';
 import Harness from './AttentionPagesHarness.svelte';
 
+vi.mock('$app/forms', () => ({
+  enhance: () => ({ destroy() {} }),
+  invalidateAll: async () => {},
+}));
+
 const messages = (locale: string) =>
   Object.fromEntries(
     messageCatalog.messages
@@ -30,6 +35,8 @@ afterEach(async () => {
 });
 
 async function render(page: 'attention' | 'approvals', data: unknown, locale = 'en') {
+  if (page === 'attention')
+    data = { openTotal: 0, history: [], historyTotal: 0, ...(data as object) };
   const store = createI18nContext({ locale, messages: messages(locale) });
   instance = mount(Harness, { target, props: { store, page, data: data as never } });
   await tick();
@@ -150,6 +157,11 @@ it('approvals: reject sends approve:false; a 409 is explained and nothing is cla
   expect(target.textContent).not.toContain('Approved and done.');
 });
 
+it('attention: the summary says where questions are answered', async () => {
+  await render('attention', { items: [], unavailable: [] }, 'es');
+  expect(target.textContent).toContain('Responde las preguntas aquí');
+});
+
 it('approvals and attention are translated', async () => {
   await render('approvals', { approvals: [approval], unavailable: false }, 'es');
   expect([...target.querySelectorAll('button')].map((b) => b.textContent?.trim())).toEqual(['Aprobar', 'Rechazar']);
@@ -200,7 +212,7 @@ it('approvals: a second press while a decision is being sent is ignored, and the
 it('attention and approvals each say what belongs there', async () => {
   await render('attention', { items: [], unavailable: [] });
   expect(target.querySelector('h1')?.textContent).toBe('Needs your attention');
-  expect(target.textContent).toContain('An overview of everything waiting for you.');
+  expect(target.textContent).toContain('waiting for you');
   await unmount(instance!);
   target.innerHTML = '';
   await render('approvals', { approvals: [], unavailable: false });

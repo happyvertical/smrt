@@ -63,9 +63,23 @@ the same no-tools path, saved choice and one-time owner offer through its own
 caller can select it. Readiness is the desktop app's helper answering
 (`SMRT_DESKTOP_APPLE_BRIDGE`), never the macOS version: requests wait at most
 two seconds and page loads use the last known answer. It takes 8 KiB of input,
-system text and history included, and replies with up to 512 tokens. Longer
+system text and history included, and replies with up to 512 tokens. That is
+Apple's limit, not a choice: the model holds 4,096 tokens, question and answer
+together (macOS 26.6: 9,032 bytes passed, 10,435 bytes were 4,214 tokens and
+refused), which also leaves no room for the app's tools. Longer
 input is refused in plain words and never cut. `BUILT_IN_ERRORS` lists the
 codes whose sentences chat shows as written and translates by exact text.
+
+Every model on this computer (downloaded or served by Ollama or another local
+server) gets every tool the owner's permissions allow. `host/model-grades.ts`
+decides only which changes wait for approval: `strong` works like an online AI,
+`good` adds and edits single records directly, `basic` or no grade asks before
+every change. The owner's `localAutonomy` setting overrides the grade. Unheld
+changes still pass `changeProblem` (`checkUnheld`), because a small model can
+make up an id. `pnpm grade:model` (`evals/`) grades a model against the real host
+by the data it leaves behind; one wrong write caps it at `basic`. Record the
+lower of its 16K and 32K grades under the SHA-256 of the weights, and raise
+`SUITE` when a case changes.
 
 An unconfigured host renders chat's `AiUnavailableNotice` with its existing
 `unconfigured` reason and a Connect AI link. It does not mount AssistantDock,

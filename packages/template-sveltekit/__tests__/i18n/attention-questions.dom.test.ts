@@ -2,7 +2,7 @@ import { createI18nContext } from '@happyvertical/smrt-ui/i18n';
 import { mount, tick, unmount } from 'svelte';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { messageCatalog } from '../../src/i18n/catalog.js';
-import Harness from './WaitingPageHarness.svelte';
+import Harness from './AttentionPagesHarness.svelte';
 
 type Submit = (input: { cancel: () => void; submitter: Element | null }) => unknown;
 const enhanced = new Map<HTMLFormElement, Submit>();
@@ -32,11 +32,27 @@ afterEach(async () => {
   target.remove();
 });
 
-async function render(data: unknown, form?: unknown, locale = 'en') {
+type Question = ReturnType<typeof item>;
+/** The page's data: each open question is a row of the one queue. */
+async function render(
+  { items = [] as Question[], history = [] as Question[], openTotal = items.length, unavailable = [] as string[] },
+  form?: unknown,
+  locale = 'en',
+) {
   const store = createI18nContext({ locale, messages: messages(locale) });
+  const data = {
+    items: items.map((question) => ({
+      key: `questions:${question.id}`,
+      data: { kind: 'question', question },
+    })),
+    openTotal,
+    history,
+    historyTotal: history.length,
+    unavailable,
+  };
   instance = mount(Harness, {
     target,
-    props: { store, data: data as never, form: form as never },
+    props: { store, page: 'attention', data: data as never, form: form as never },
   });
   await tick();
 }
@@ -65,25 +81,14 @@ const item = (over: Record<string, unknown> = {}) => ({
   ...over,
 });
 
-it('says so naturally when nothing is waiting', async () => {
-  await render({ items: [], resolved: [], unavailable: false });
-  expect(text('[data-testid="waiting-empty"]')).toContain('No questions waiting on you');
-  expect(target.querySelector('[data-testid="waiting-item"]')).toBeNull();
-  expect(target.querySelector('[data-testid="waiting-unavailable"]')).toBeNull();
-});
-
-it('an unreadable queue says so and is never shown as empty', async () => {
-  await render({ items: [], resolved: [], unavailable: true });
-  expect(target.querySelector('[data-testid="waiting-unavailable"]')).not.toBeNull();
-  expect(target.querySelector('[data-testid="waiting-empty"]')).toBeNull();
-});
-
 it('shows the question, brief, labelled recommendation, spend, link and the revision-bound form', async () => {
-  await render({ items: [item(), item({ id: 'q2', urgency: 'low', options: [], spend: null, link: '', raisedBy: { kind: 'client', name: 'Claude Desktop', task: '' } })], resolved: [], unavailable: false });
+  await render({ items: [item(), item({ id: 'q2', urgency: 'low', options: [], spend: null, link: '', raisedBy: { kind: 'client', name: 'Claude Desktop', task: '' } })] });
   const first = target.querySelector('[data-question-id="q1"]')!;
-  expect(first.querySelector('h2')?.textContent).toBe('Which supplier?');
+  // A deep link lands on the row.
+  expect(target.querySelector('#question-q1')?.contains(first)).toBe(true);
+  expect(first.querySelector('h3')?.textContent).toBe('Which supplier?');
   expect(first.textContent).toContain('Two quotes.');
-  expect(first.querySelector('[data-testid="waiting-recommendation"] h3')?.textContent).toBe('Recommendation');
+  expect(first.querySelector('[data-testid="waiting-recommendation"] h4')?.textContent).toBe('Recommendation');
   expect(first.querySelector('[data-testid="waiting-recommendation"]')?.textContent).toContain('Use Northfield.');
   expect(first.querySelector('[data-testid="waiting-spend"]')?.textContent).toContain('one time');
   expect(first.querySelector('[data-testid="waiting-spend"]')?.textContent).toContain('The Friday bake');
@@ -105,7 +110,7 @@ it('shows the question, brief, labelled recommendation, spend, link and the revi
 });
 
 it('an external link opens safely and shows the host it goes to; the answer form posts to the answer action', async () => {
-  await render({ items: [item({ link: 'https://example.com/x', linkHost: 'example.com' })], resolved: [], unavailable: false });
+  await render({ items: [item({ link: 'https://example.com/x', linkHost: 'example.com' })] });
   const a = target.querySelector('[data-question-id="q1"] a')!;
   expect(a.getAttribute('rel')).toBe('noopener noreferrer');
   expect(text('[data-question-id="q1"] [data-testid="waiting-link-host"]')).toBe('(example.com)');
@@ -113,53 +118,51 @@ it('an external link opens safely and shows the host it goes to; the answer form
   expect(target.querySelector('button[formaction="?/dismiss"]')).not.toBeNull();
 });
 
-it('after an answer: the item is gone, the outcome is announced, and it is in "recently decided"', async () => {
+it('after an answer: the row is gone, the outcome is announced, and it is under "Answered", closed', async () => {
   await render(
-    { items: [], resolved: [item({ status: 'answered', answer: 'Northfield', revision: 2 })], unavailable: false },
+    { history: [item({ status: 'answered', answer: 'Northfield', revision: 2 })] },
     { done: 'answered', id: 'q1' },
   );
-  expect(text('[data-testid="waiting-status"]')).toContain('Answered.');
-  expect(text('[data-testid="waiting-resolved"]')).toContain('Your answer: Northfield');
-  expect(target.querySelector('form[action="?/reopen"]')).not.toBeNull();
+  expect(text('[data-testid="attention-status"]')).toContain('Answered.');
+  expect(target.querySelector('[data-testid="attention-empty"]')).not.toBeNull();
+  const answered = target.querySelector<HTMLDetailsElement>('[data-testid="attention-answered"]')!;
+  expect(answered.open).toBe(false);
+  expect(answered.querySelector('summary')?.textContent).toContain('1');
+  expect(answered.textContent).toContain('Your answer: Northfield');
+  expect(answered.querySelector('form[action="?/reopen"] input[name="revision"]')).not.toBeNull();
 });
 
 it('a stale answer is explained on its own item', async () => {
-  await render({ items: [item()], resolved: [], unavailable: false }, { code: 'stale', id: 'q1' });
+  await render({ items: [item()] }, { code: 'stale', id: 'q1' });
   expect(text('[data-question-id="q1"] [role="alert"]')).toContain('already decided');
 });
 
 it('labels the task as the requester’s own in Spanish too', async () => {
-  await render({ items: [item()], resolved: [], unavailable: false }, undefined, 'es');
+  await render({ items: [item()] }, undefined, 'es');
   expect(text('[data-question-id="q1"]')).toContain('tarea indicada por quien lo planteó: Weekly reorder');
 });
 
-it('renders in Spanish', async () => {
-  await render({ items: [], resolved: [], unavailable: false }, undefined, 'es');
-  expect(text('h1')).toBe('Preguntas que esperan tu respuesta');
-  expect(text('[data-testid="waiting-empty"]')).toContain('Ninguna pregunta espera tu respuesta');
-});
-
 it('says how many are waiting when the page cannot show them all', async () => {
-  await render({ items: [item()], pendingTotal: 3, resolved: [], unavailable: false });
+  await render({ items: [item()], openTotal: 3 });
   expect(text('[data-testid="waiting-more"]')).toBe('Showing 1 of 3 waiting decisions. Decide some to see the rest.');
   await unmount(instance!);
   instance = undefined;
-  await render({ items: [item()], pendingTotal: 3, resolved: [], unavailable: false }, undefined, 'es');
+  await render({ items: [item()], openTotal: 3 }, undefined, 'es');
   expect(text('[data-testid="waiting-more"]')).toContain('1 de 3');
   await unmount(instance!);
   instance = undefined;
-  await render({ items: [item()], pendingTotal: 1, resolved: [], unavailable: false });
+  await render({ items: [item()], openTotal: 1 });
   expect(target.querySelector('[data-testid="waiting-more"]')).toBeNull();
 });
 
 it('labels an item raised before per-conversation roots as an earlier conversation', async () => {
-  await render({ items: [item({ raisedBy: { kind: 'earlier', name: '', task: '' } })], resolved: [], unavailable: false });
+  await render({ items: [item({ raisedBy: { kind: 'earlier', name: '', task: '' } })] });
   expect(text('[data-question-id="q1"]')).toContain('Raised in an earlier conversation');
   expect(text('[data-question-id="q1"]')).not.toContain('Raised by the assistant');
 });
 
 it('ignores a second press while the first answer is being saved, then frees the buttons', async () => {
-  await render({ items: [item()], resolved: [], unavailable: false });
+  await render({ items: [item()] });
   const form = target.querySelector('form')!;
   const [answer, dismiss] = [...form.querySelectorAll('button')];
   const cancel = vi.fn();

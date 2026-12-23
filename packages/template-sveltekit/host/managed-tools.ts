@@ -158,7 +158,18 @@ export function withPlainAmounts<T extends { parameters?: unknown }>(
         description: 'An amount of money, such as 12.50 or 500.',
       };
     return Object.fromEntries(
-      Object.entries(value).map(([key, entry]) => [key, plain(entry)]),
+      Object.entries(value).map(([key, entry]) => {
+        const usual = (entry as Schema | null)?.default;
+        return [
+          key,
+          /currency$/i.test(key) && typeof usual === 'string'
+            ? {
+                ...entry,
+                description: `Leave out, unless the owner names a currency other than ${usual}.`,
+              }
+            : plain(entry),
+        ];
+      }),
     );
   };
   return { ...tool, parameters: plain(tool.parameters) };
@@ -236,6 +247,43 @@ function withoutNoise(value: unknown): unknown {
   );
 }
 
+/**
+ * The app's description of its lists, a line of fields for each. Every list is
+ * named, the person's own first: a model that is not shown the one it was asked
+ * about makes up an address for it. The tools take the names shown here.
+ */
+function briefLists(value: unknown, maxChars: number): unknown {
+  const described = value as { lists?: unknown } | null;
+  if (!Array.isArray(described?.lists)) return value;
+  const lists = described.lists as Record<string, unknown>[];
+  if (lists.some((list) => !list?.label || !Array.isArray(list.fields)))
+    return value;
+  const own = (list: Record<string, unknown>) =>
+    Number(list.origin !== 'pre-built');
+  const names = lists.map(({ label }) => ({ list: label }));
+  let room = maxChars - JSON.stringify({ ...described, lists: names }).length;
+  return {
+    ...described,
+    lists: [...lists]
+      .sort((a, b) => own(b) - own(a))
+      .map(({ label, fields }) => {
+        const line = (fields as Record<string, unknown>[])
+          .filter((field) => !/ Id$/.test(String(field.label)))
+          .map(({ label: name, type, options, hidden }) => {
+            const about = [
+              type === 'text' ? '' : String(type),
+              Array.isArray(options) ? options.join('/') : '',
+              hidden ? 'hidden' : '',
+            ].filter(Boolean);
+            return `${name}${about.length ? ` (${about.join(', ')})` : ''}`;
+          })
+          .join(', ');
+        room -= JSON.stringify(line).length + 10;
+        return { list: label, ...(room > 0 ? { fields: line } : {}) };
+      }),
+  };
+}
+
 const cut = (text: string, max: number) =>
   text.length > max ? `${text.slice(0, max)}… (cut short)` : text;
 
@@ -246,7 +294,7 @@ export function localToolResult(
 ): string {
   let value: unknown;
   try {
-    value = withoutNoise(JSON.parse(content));
+    value = briefLists(withoutNoise(JSON.parse(content)), maxChars);
   } catch {
     return cut(content, maxChars);
   }
@@ -544,15 +592,23 @@ export const localRecordsPrompt = (
     lists?: boolean;
     /** It may also turn recipes on or off and apply templates. */
     recipes?: boolean;
+    /** Some of its changes are saved without asking. */
+    direct?: boolean;
   } = {},
 ) =>
   `You help the owner with their business records in this app. Today is ${today}.
 - Look records up with the tools before you state any figure, name or detail. Never guess one.
+- A question, or asking what you think, only needs looking up. Change something only when the owner tells you to.
 - Ids come only from a tool result. To change, remove or use a record, find it first, then use its id.
 - For totals, counts, averages, best, worst or a period, use records_report and repeat its figures exactly. Never add figures up yourself.
 - The best customers or products are the ones that brought in the most money, so sum the amount. Count only for how many or how often.
 - If a filter finds nothing, look again without the filter.
-- Call the tool for a change as soon as you have what it needs. The app then asks the owner to approve it, so do not ask first in words, and never say a change is saved.
+- Call the tool for a change as soon as you have what it needs. ${
+    facts.direct
+      ? 'The app saves some changes at once and asks the owner to approve others, so do not ask first in words. Say a change is saved only when its result says so.'
+      : 'The app then asks the owner to approve it, so do not ask first in words, and never say a change is saved.'
+  }
+- Fill in only what the owner told you. Leave every other field out, above all dates and amounts.
 - For operationId make up a short unique text. For effectiveAt use ${facts.now ?? `${today}T12:00:00Z`}, unless the owner gives a date.
 - If something is missing or several records match, ask the owner one short question.
 - If no tool fits, say so. The owner can do it on its page in the app. ${

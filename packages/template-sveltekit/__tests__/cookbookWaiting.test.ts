@@ -1,4 +1,4 @@
-// "Waiting on you": the assistant raises a decision, only the owner's own
+// Owner questions: the assistant raises a decision, only the owner's own
 // session resolves it. The matrix below drives every actor through the real
 // host surfaces (MCP, assistant catalog, owner session) and reads the
 // database back after each refusal.
@@ -9,7 +9,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   actorRoot,
   createCookbookQuestions,
-  MAX_OPEN_PER_RAISER,
   ownerAuthorizer,
   raiserActorId,
   toolAuthorizer,
@@ -24,6 +23,14 @@ import {
   OWNER_TOKEN,
   OWNER_TOKEN_2,
 } from './support/cookbookAttentionHarness.js';
+
+// The Attention page's own server module, against this file's host.
+const page = vi.hoisted(() => ({ host: undefined as unknown }));
+vi.mock('#lib/server/smrt.js', () => ({
+  get host() {
+    return page.host;
+  },
+}));
 
 let h: AttentionHarness;
 beforeEach(async () => {
@@ -71,7 +78,7 @@ const raise = async (args: unknown = RAISE, token = OWNER_TOKEN) => {
 };
 
 const ui = (actor: Actor = 'owner', origin = ORIGIN) =>
-  h.event('/waiting', { method: 'POST', actor, origin });
+  h.event('/attention', { method: 'POST', actor, origin });
 const list = (actor: Actor = 'owner', status: any = 'all') =>
   h.through(ui(actor), (e) => h.host.waiting.list(e, { status }));
 const answer = (
@@ -241,6 +248,14 @@ describe('raising: what the assistant can do', () => {
 });
 
 describe('actor × action matrix with state readback', () => {
+  it('keeps a question whose link names no record', async () => {
+    const { id } = await raise({
+      ...RAISE,
+      target: { type: 'owner', id: 'owner' },
+    } as never);
+    expect((await list()).items.map((item) => item.id)).toContain(id);
+  });
+
   it('owner UI: list, answer, dismiss and reopen work and are recorded', async () => {
     const a = await raise();
     const b = await raise({ ...RAISE, prompt: 'Second?' });
@@ -704,66 +719,55 @@ describe('raise input, caps and paging', () => {
     expect(viaMcp.result).toMatchObject({ error: { code: 'invalid' } });
   });
 
-  it('caps open items per raiser; others and a freed slot are unaffected', async () => {
+  it('does not limit open items per conversation; a retry stays a replay', async () => {
     const q = questions();
-    const a = thread('t-cap-a');
+    const a = thread('t-many');
     const raised: string[] = [];
-    for (let i = 0; i < MAX_OPEN_PER_RAISER; i++)
+    for (let i = 0; i < 30; i++)
       raised.push(
         (await q.tools.raise(principal(), a, { ...RAISE, requestKey: `k${i}` }))
           .id,
       );
-    const over = await q.tools
-      .raise(principal(), a, { ...RAISE, requestKey: 'k-over' })
-      .then(
-        () => null,
-        (error: { code?: string; message?: string }) => error,
-      );
-    expect(over).toMatchObject({ code: 'invalid' });
-    expect(over?.message).toMatch(/25 decisions waiting/);
-    // A retry of an already-created request is a replay, not a refusal.
     await expect(
       q.tools.raise(principal(), a, { ...RAISE, requestKey: 'k0' }),
     ).resolves.toMatchObject({ id: raised[0], replay: true });
-    // The same key with a different question is not a replay: still refused.
-    await expect(
-      q.tools.raise(principal(), a, {
-        ...RAISE,
-        prompt: 'A different question entirely?',
-        requestKey: 'k0',
-      }),
-    ).rejects.toBeTruthy();
-    // Neither created anything: still exactly at the cap.
     expect(
       (await q.tools.list(principal(), a, { status: 'pending' })).total,
-    ).toBe(MAX_OPEN_PER_RAISER);
-    // The task label does not dodge the cap; the root is what counts.
-    await expect(
-      q.tools.raise(principal(), a, {
-        ...RAISE,
-        requestKey: 'k-task',
-        task: 'another task',
-      }),
-    ).rejects.toMatchObject({ code: 'invalid' });
-    // Another conversation is unaffected.
-    await expect(
-      q.tools.raise(principal(), thread('t-cap-b'), {
-        ...RAISE,
-        requestKey: 'k-b',
-      }),
-    ).resolves.toMatchObject({ status: 'open' });
-    // Answering one frees a slot.
-    await answer(raised[0]!, 1, { selectedOptionId: 'cheap' });
-    await expect(
-      q.tools.raise(principal(), a, { ...RAISE, requestKey: 'k-after' }),
-    ).resolves.toMatchObject({ status: 'open' });
+    ).toBe(30);
+  }, 120_000);
+
+  it('history is the latest decided first, dismissed included, past one page', async () => {
+    const q = questions();
+    const ids: string[] = [];
+    for (let i = 0; i < 4; i++)
+      ids.push(
+        (
+          await q.tools.raise(principal(), thread('t-history'), {
+            ...RAISE,
+            requestKey: `h${i}`,
+          })
+        ).id,
+      );
+    // Decided in the reverse of the order raised, one of them dismissed.
+    await answer(ids[3]!, 1);
+    await new Promise((done) => setTimeout(done, 1100));
+    await dismiss(ids[2]!, 1);
+    await new Promise((done) => setTimeout(done, 1100));
+    await answer(ids[1]!, 1);
+    const read = (limit: number) =>
+      h.through(ui(), (e) => h.host.waiting.history(e, { limit }));
+    const all = await read(50);
+    expect(all.items.map((item) => item.id)).toEqual([ids[1], ids[2], ids[3]]);
+    const latest = await read(1);
+    expect(latest.items.map((item) => item.id)).toEqual([ids[1]]);
+    expect(latest.total).toBe(3);
   });
 
   it("a caller's own list is filtered in the query, past 200 items from other roots", async () => {
     const q = questions();
     // 9 other conversations x 25 = 225 higher-urgency items ahead of ours.
     for (let c = 0; c < 9; c++)
-      for (let i = 0; i < MAX_OPEN_PER_RAISER; i++)
+      for (let i = 0; i < 25; i++)
         await q.tools.raise(principal(), thread(`t-other-${c}`), {
           ...RAISE,
           requestKey: `o${c}-${i}`,
@@ -823,7 +827,7 @@ describe('raise input, caps and paging', () => {
     const page = readFileSync(
       join(
         import.meta.dirname,
-        '../cookbook-template/src/routes/waiting/+page.server.ts',
+        '../cookbook-template/src/routes/attention/+page.server.ts',
       ),
       'utf8',
     );
@@ -886,7 +890,7 @@ describe('attention', () => {
     h.through(h.event('/attention'), (e) => h.host.attention.list(e));
   const state = () => h.through(h.event('/'), (e) => h.host.attention.state(e));
 
-  it('lists a waiting item once, links it to /waiting and counts it in the badge', async () => {
+  it('lists a waiting item once, links to its row and counts it in the badge', async () => {
     expect(await state()).toMatchObject({ ok: true, count: 0 });
     const a = await raise();
     const items = (await read()).items.filter(
@@ -894,7 +898,7 @@ describe('attention', () => {
     );
     expect(items).toHaveLength(1);
     expect(items[0]).toMatchObject({
-      href: '/waiting',
+      href: `/attention#question-${a.id}`,
       data: { kind: 'question', questionId: a.id },
     });
     expect(await state()).toMatchObject({
@@ -906,10 +910,34 @@ describe('attention', () => {
     const routes = readdirSync(
       join(import.meta.dirname, '../cookbook-template/src/routes'),
     );
-    expect(routes).toContain('waiting');
+    expect(routes).toContain('attention');
     await answer(a.id, 1);
     expect(await state()).toMatchObject({ count: 0 });
     expect((await read()).items).toEqual([]);
+  });
+
+  it('the page lists each open question once, with history apart', async () => {
+    const open = await raise();
+    const done = await raise({ ...RAISE, requestKey: 'done' });
+    await answer(done.id, 1);
+    page.host = h.host;
+    const { load } = await import(
+      '../cookbook-template/src/routes/attention/+page.server.js'
+    );
+    const data = (await h.through(h.event('/attention'), (e) =>
+      load(
+        Object.assign(e, {
+          url: new URL('/attention', ORIGIN),
+          depends() {},
+        }) as never,
+      ),
+    )) as Record<string, any>;
+    expect(data.items.map((i: any) => i.data.question?.id)).toEqual([open.id]);
+    expect(data.items[0].data.kind).toBe('question');
+    expect(data.openTotal).toBe(1);
+    expect(data.history.map((i: any) => i.id)).toEqual([done.id]);
+    expect(data.historyTotal).toBe(1);
+    expect(data.unavailable).toEqual([]);
   });
 
   it('a question owned by someone else is not listed', async () => {
@@ -965,7 +993,7 @@ describe('invariants: nothing but the owner session can resolve', () => {
   const Allowed = new Set([
     'host/questions.ts', // defines both services
     'host/server.ts', // the owner-session `waiting` block
-    'cookbook-template/src/routes/waiting/+page.server.ts', // the owner's form actions
+    'cookbook-template/src/routes/attention/+page.server.ts', // the owner's form actions
   ]);
 
   it('only the owner-session files name a resolving call', () => {
@@ -991,12 +1019,18 @@ describe('invariants: nothing but the owner session can resolve', () => {
     const uses = [...server.matchAll(/questions\.owner\.(\w+)\(/g)].map(
       (m) => m[1],
     );
-    expect(uses.sort()).toEqual(['answer', 'dismiss', 'list', 'reopen']);
+    expect(uses.sort()).toEqual([
+      'answer',
+      'dismiss',
+      'history',
+      'list',
+      'reopen',
+    ]);
     const block = server.slice(
       server.indexOf('    waiting: {'),
       server.indexOf('    attention: {'),
     );
-    for (const method of ['list', 'answer', 'dismiss', 'reopen'])
+    for (const method of ['list', 'history', 'answer', 'dismiss', 'reopen'])
       expect(block).toContain(`questions.owner.${method}(`);
     // Every mention outside that block is the tool side or the attention source.
     const outside = server.replace(block, '');

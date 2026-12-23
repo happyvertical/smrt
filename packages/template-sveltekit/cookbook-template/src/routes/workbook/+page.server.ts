@@ -286,6 +286,7 @@ export const load: PageServerLoad = async (event) => {
     ]);
     if (proposalId && !saved) error(404);
     return {
+      maxWorkbookBytes: NATIVE_WORKBOOK_MAX_BYTES,
       upload: upload ? {
         uploadId: upload.uploadId,
         filename: upload.filename,
@@ -379,8 +380,13 @@ export const actions: Actions = {
   apply: async (event) => {
     const workbook = service();
     const proposalId = requiredId(event.url.searchParams.get('proposal'));
-    const value = (await event.request.formData()).get('digest');
+    const fields = await event.request.formData();
+    const value = fields.get('digest');
     if (typeof value !== 'string' || !value) return fail(400, { applyFailed: true });
+    // Pressed again while it runs: join, without waiting on the database.
+    const running = workbook.importRun(event, proposalId);
+    if (running?.state === 'running') return { running };
+    const waiting = String(fields.get('waiting') ?? '').slice(0, 300);
     let target = { proposalId, digest: value };
     try {
       const saved = await workbook.load({ event, proposalId });
@@ -393,8 +399,9 @@ export const actions: Actions = {
       const approved = saved.canReconfirm ? await workbook.reconfirm({ event, ...target }) : saved;
       target = { proposalId: approved.proposalId, digest: approved.digest };
       if (!approved.receipt) {
-        const applied = await workbook.apply({ event, ...target });
-        target.proposalId = applied.proposalId;
+        const run = await workbook.startApply({ event, ...target, waiting });
+        if (run.state === 'running') return { running: run };
+        target.proposalId = run.proposalId;
       }
     } catch (cause) {
       return failure(cause);

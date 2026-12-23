@@ -6,6 +6,7 @@ import { AssistantTurnUserError } from '@happyvertical/smrt-chat';
 import {
   bindAssistantAI,
   type configuredAssistantAI,
+  wrapAssistantAI,
 } from '@happyvertical/smrt-chat/sveltekit';
 import type {
   LocalChatReply,
@@ -80,6 +81,84 @@ export async function managedDesktopSession(
   }
 }
 
+/** The model sees its own earlier calls as it made them. */
+function withPlainCalls<M extends ReplayedMessage>(
+  message: M,
+  schemas: ReadonlyMap<string, unknown>,
+): M {
+  return message.tool_calls
+    ? {
+        ...message,
+        // biome-ignore lint/style/useNamingConvention: the AI client's own field
+        tool_calls: message.tool_calls.map((call) => ({
+          ...call,
+          function: {
+            ...call.function,
+            arguments: convertAmounts(
+              schemas.get(call.function.name),
+              call.function.arguments,
+              'plain',
+            ),
+          },
+        })),
+      }
+    : message;
+}
+
+type AssistantAI = Pick<
+  Awaited<ReturnType<typeof configuredAssistantAI>>,
+  'chat'
+>;
+
+/**
+ * A model on the owner's own server, such as Ollama, taking amounts as people
+ * say them. Asked for cents, a small model drops a zero and $980 becomes $98.
+ */
+export function plainAmountsAI<T extends AssistantAI>(ai: T): T {
+  return wrapAssistantAI(ai, (chat) => async (messages, options) => {
+    const schemas = new Map(
+      (options?.tools ?? []).map(({ function: tool }) => [
+        tool.name,
+        tool.parameters,
+      ]),
+    );
+    const reply = await chat(
+      (messages as ReplayedMessage[]).map((message) =>
+        withPlainCalls(message, schemas),
+      ) as typeof messages,
+      {
+        ...options,
+        ...(options?.tools
+          ? {
+              tools: options.tools.map((tool) => ({
+                ...tool,
+                function: withPlainAmounts(tool.function),
+              })),
+            }
+          : {}),
+      },
+    );
+    return {
+      ...reply,
+      ...(reply.toolCalls
+        ? {
+            toolCalls: reply.toolCalls.map((call) => ({
+              ...call,
+              function: {
+                ...call.function,
+                arguments: convertAmounts(
+                  schemas.get(call.function.name),
+                  call.function.arguments,
+                  'minor',
+                ),
+              },
+            })),
+          }
+        : {}),
+    };
+  });
+}
+
 /** Adapt the process-private text transport without inventing a provider socket URL. */
 export function managedCookbookAI(input: {
   model: string;
@@ -114,25 +193,8 @@ export function managedCookbookAI(input: {
         tool.parameters,
       ]),
     );
-    // The model sees its own earlier calls as it made them.
     const replayed = messages.map((message) =>
-      message.tool_calls
-        ? {
-            ...message,
-            // biome-ignore lint/style/useNamingConvention: the AI client's own field
-            tool_calls: message.tool_calls.map((call) => ({
-              ...call,
-              function: {
-                ...call.function,
-                arguments: convertAmounts(
-                  schemas.get(call.function.name),
-                  call.function.arguments,
-                  'plain',
-                ),
-              },
-            })),
-          }
-        : message,
+      withPlainCalls(message, schemas),
     );
     const format = options?.responseFormat;
     const schema =

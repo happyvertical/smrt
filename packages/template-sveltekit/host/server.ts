@@ -242,8 +242,16 @@ import {
   MANAGED_OUTPUT_TOKENS,
   managedCookbookAI,
   managedDesktopSession,
+  plainAmountsAI,
 } from './managed-local-model.js';
 import { localRecordsPrompt } from './managed-tools.js';
+import {
+  type DirectChanges,
+  directChanges,
+  gradeOf,
+  type ModelGrade,
+  ollamaWeights,
+} from './model-grades.js';
 import {
   createNativeCookbookRecipes,
   isFieldHidden,
@@ -420,6 +428,7 @@ export interface CookbookHostOptions {
   intake?: {
     now?: () => Date;
     adapter?: import('@happyvertical/smrt-ingestion/server').ExtractionAdapter;
+    recognizePages?: import('./page-text-recognition.js').PageTextRecognizer;
     maintenanceMs?: number;
     /**
      * Whether documents waiting on the owner join the attention queue
@@ -521,7 +530,7 @@ export function createCookbookApplication(
                 id,
               ),
             )),
-          // The narrow questions set behind "Waiting on you": five models, no
+          // The narrow questions set behind owner questions: five models, no
           // other part of smrt-projects. Additive; boot creates what is missing.
           ...QUESTION_MODEL_IDS.filter((id) =>
             Object.hasOwn(graph.manifest.models, id),
@@ -1041,6 +1050,9 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
     assetsDirectory: async () => (await runtime.localRuntime()).paths.assets,
     ...(options.intake?.now ? { now: options.intake.now } : {}),
     ...(options.intake?.adapter ? { adapter: options.intake.adapter } : {}),
+    ...(options.intake?.recognizePages
+      ? { recognizePages: options.intake.recognizePages }
+      : {}),
   });
   const currentModelOwner = async (principal: {
     userId: string;
@@ -3044,6 +3056,45 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
    * replayed outside a turn, with every tool the owner is allowed.
    */
   const localTurns = new WeakSet<Request>();
+  /** The grade of the model on this computer that the owner chose, if any. */
+  const localGrade = async (
+    principal: { tenantId: string; userId: string },
+    managedId?: string,
+  ): Promise<ModelGrade | null> => {
+    if (managedId) return gradeOf({ id: managedId });
+    const { choices } = await withTenant(principal, () =>
+      resolveLocalChoice(principal),
+    );
+    if (choices?.mode !== 'local' || !choices.model) return null;
+    return gradeOf({
+      weights: await ollamaWeights(
+        choices.baseUrl ?? COOKBOOK_OLLAMA_URL,
+        choices.model,
+      ),
+    });
+  };
+  /** Fixed for the turn, so its prompt and its approvals never disagree. */
+  const directByRequest = new WeakMap<Request, Promise<DirectChanges>>();
+  const directFor = ({
+    event,
+    principal,
+  }: AssistantRequestContext): Promise<DirectChanges> => {
+    let direct = directByRequest.get(event.request);
+    if (!direct) {
+      direct = (async () => {
+        const { settings } = await (await ready()).assistantSettings.read();
+        return directChanges(
+          settings.localAutonomy,
+          await localGrade(
+            { tenantId: principal.tenantId, userId: principal.userId },
+            nativeTextRoutes.get(event.request)?.managed?.id,
+          ).catch(() => null),
+        );
+      })();
+      directByRequest.set(event.request, direct);
+    }
+    return direct;
+  };
   /** Whether what this turn's AI reads leaves the computer. Unknown means yes. */
   const leavesComputer = (request?: Request) =>
     !request ||
@@ -3076,6 +3127,7 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       context.principal.permissions ??
         (context.event.locals as SmrtRuntimeLocals).permissions,
     );
+    const direct = await directFor(context);
     const every = await extra(context);
     const extraTools = every.filter(
       ({ slug }) =>
@@ -3123,10 +3175,40 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
         ...own,
       ],
       reads,
-      /** Everything that is not a lookup waits for the owner. */
+      /** Read by the lookups, not offered themselves. */
+      behind: lookups
+        ? [
+            ...manifestTools.filter(({ action }) => action === 'read'),
+            ...extraTools,
+          ]
+        : [],
+      direct,
+      /**
+       * What waits for the owner: everything that is not a lookup, less what
+       * this model may change directly. A tool left out follows the rules an
+       * online AI has.
+       */
       holds: Object.fromEntries([
-        ...manifestTools.map((tool) => [tool.slug, tool.action !== 'read']),
-        ...extraTools.map((tool) => [tool.slug, !readOnlyExtras.has(tool)]),
+        ...manifestTools.flatMap((tool) =>
+          tool.action === 'read'
+            ? [[tool.slug, false]]
+            : direct === 'online'
+              ? []
+              : [
+                  [
+                    tool.slug,
+                    direct === 'none' ||
+                      !['create', 'update'].includes(tool.action),
+                  ],
+                ],
+        ),
+        ...extraTools.flatMap((tool) =>
+          readOnlyExtras.has(tool)
+            ? [[tool.slug, false]]
+            : direct === 'online'
+              ? []
+              : [[tool.slug, true]],
+        ),
         ...lists.map(({ slug }) => [slug, slug !== LISTS_DESCRIBE]),
         ...own.map(({ slug }) => [slug, false]),
       ]) as Record<string, boolean>,
@@ -3439,9 +3521,27 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       const principal = resolveAssistantPrincipalFromLocals(event.locals);
       if (!principal) error(401, 'Sign in required');
       const saved = await (await ready()).assistantSettings.read();
+      const { tenantId, userId } = principal;
+      const { managedTarget } = await readCookbookEngineBinding(
+        await runtime.database(),
+        tenantId,
+        userId,
+      );
+      const managedId = managedTarget?.id;
+      const local =
+        !(builtIn && isBuiltIn(managedTarget)) &&
+        (!!managedId || (await usesLocalServer({ tenantId, userId })));
       return {
         settings: saved.settings,
         revision: saved.revision,
+        ...(local
+          ? {
+              localGrade:
+                (await localGrade({ tenantId, userId }, managedId).catch(
+                  () => null,
+                )) ?? ('ungraded' as const),
+            }
+          : {}),
         editable:
           typeof (event.locals as SmrtRuntimeLocals).sessionId === 'string' &&
           (await isOwner(principal.tenantId, principal.userId)),
@@ -3543,10 +3643,20 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
               if (route.managed)
                 return managedAI(context, route, await recordTools(context));
               if (!route.api) throw unavailableNativeSelection();
-              return route.api.connect();
+              const ai = await route.api.connect();
+              return localTurns.has(context.event.request)
+                ? plainAmountsAI(ai)
+                : ai;
             },
           }
-        : { api: chosenAssistantAI }),
+        : {
+            api: async (context: AssistantRequestContext) => {
+              const ai = await chosenAssistantAI(context);
+              return localTurns.has(context.event.request)
+                ? plainAmountsAI(ai)
+                : ai;
+            },
+          }),
     cli: (tool, context) => {
       // Protected models are safe here: unless the owner turned protection off,
       // the assistant has no tools of its own, only the ones this app offers it
@@ -3838,7 +3948,15 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
     allowedTools: async (context) => {
       if (answersOnly(context)) return [];
       const records = await recordTools(context);
-      return records ? Object.keys(records.holds) : allowed(context);
+      return records
+        ? [
+            ...new Set(
+              [...records.manifest, ...records.extra, ...records.behind].map(
+                ({ slug }) => slug,
+              ),
+            ),
+          ]
+        : allowed(context);
     },
     tools: async (context) =>
       answersOnly(context)
@@ -3860,7 +3978,7 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       const records = await recordTools(context);
       return {
         allowRemovalsInChat:
-          !records &&
+          (!records || records.direct === 'online') &&
           (await (await ready()).assistantSettings.read()).settings
             .requireRemovalApproval === false,
         tools: {
@@ -3874,7 +3992,15 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
         },
         ...(records
           ? {
-              operations: { create: true, update: true, delete: true },
+              ...(records.direct === 'none'
+                ? { operations: { create: true, update: true, delete: true } }
+                : {}),
+              // A model here can make up an id or shorten a date, so what it
+              // changes directly is checked like what the owner is asked.
+              checkUnheld: (tool) =>
+                'action' in tool
+                  ? tool.action !== 'read'
+                  : recipeOperations.has(tool),
               check: async (call) => {
                 const { tool } = call;
                 const locals = {
@@ -4050,6 +4176,7 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
               ({ slug }) => slug === 'recipes.enable',
             ),
             recordingOff: await recipeSurfaces?.stockLevelsWaiting(tenantId),
+            direct: (await directFor(context)) !== 'none',
           },
         );
       }
@@ -4985,9 +5112,10 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       };
     },
   });
-  const managedLocalModel = mountManagedLocalModelRoutes<RequestEvent>(
-    onDeviceModelRoutes(managedControl, 'managed'),
-  );
+  const managedLocalModel = mountManagedLocalModelRoutes<RequestEvent>({
+    ...onDeviceModelRoutes(managedControl, 'managed'),
+    grade: (id) => gradeOf({ id }),
+  });
   const builtInModel = mountManagedLocalModelRoutes<RequestEvent>(
     onDeviceModelRoutes(() => builtIn?.control ?? null, 'system'),
   );
@@ -5101,7 +5229,7 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       ...(options.nativeRecipes?.workbook
         ? [workbookAttentionSource(() => runtime.database())]
         : []),
-      // Decisions the assistant raised for the owner, each in /waiting.
+      // Decisions the assistant raised for the owner, answered on /attention.
       questions.attentionSource(),
       // Documents waiting on the owner. The title is one fixed phrase and the
       // data is the item id: never a file name or any extracted text, because
@@ -5180,7 +5308,7 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
     inferenceSettings,
     assistantSettings,
     /**
-     * "Waiting on you", for the owner's own browser session only. Every call
+     * Owner questions, for the owner's own browser session only. Every call
      * takes the verified session principal (never a token or a field) and
      * resolving also requires a same-origin request. No tool or MCP route
      * reaches these methods; see agents/ui-api-mcp-parity.md.
@@ -5191,10 +5319,16 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
         input: {
           status?: 'pending' | 'answered' | 'dismissed' | 'all';
           limit?: number;
+          offset?: number;
         } = {},
       ) {
         await ready();
         return questions.owner.list(await ownerSession(event, false), input);
+      },
+      /** Answered and dismissed, the latest decided first. */
+      async history(event: RequestEvent, input: { limit?: number } = {}) {
+        await ready();
+        return questions.owner.history(await ownerSession(event, false), input);
       },
       async answer(
         event: RequestEvent,

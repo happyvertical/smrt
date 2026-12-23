@@ -1,24 +1,6 @@
-// Ordering and link display for the "Waiting on you" page. Pure, so the page
-// shows decisions in a stable order whatever order the store returned them in.
-
-const URGENCY_RANK: Record<string, number> = {
-  urgent: 0,
-  high: 1,
-  normal: 2,
-  low: 3,
-};
-
-/** Most urgent first, then the oldest first; ties keep a stable id order. */
-export function byUrgencyThenAge<
-  T extends { id: string; urgency: string; askedAt: string | null },
->(a: T, b: T): number {
-  const rank = (urgency: string) => URGENCY_RANK[urgency] ?? URGENCY_RANK.normal;
-  return (
-    rank(a.urgency) - rank(b.urgency) ||
-    String(a.askedAt ?? '').localeCompare(String(b.askedAt ?? '')) ||
-    a.id.localeCompare(b.id)
-  );
-}
+// Owner questions on the Attention page: what a row needs and its link
+// display.
+import type { ProjectQuestionRecord } from '@happyvertical/smrt-projects/questions';
 
 /** The host an external link goes to (punycode as the browser sees it), or ''. */
 export function externalHost(link: string): string {
@@ -39,3 +21,41 @@ export function raiserKind(root: string | undefined) {
   if (root?.startsWith('client:') && root.includes('#')) return 'client' as const;
   return 'earlier' as const;
 }
+
+/** What the page needs of one decision; nothing the assistant could not already say. */
+export function shapeQuestion(question: ProjectQuestionRecord) {
+  const waiting = question.waiting;
+  const [root, ...task] = (question.askedBy?.id ?? '').split('/');
+  return {
+    id: question.id,
+    revision: question.revision,
+    status: question.status,
+    prompt: question.prompt,
+    options: question.options
+      .filter((option) => option.id !== 'other')
+      .map((option) => ({
+        id: option.id,
+        label: option.label,
+        description: option.description ?? '',
+        recommended: option.recommended === true,
+      })),
+    urgency: waiting?.urgency ?? 'normal',
+    brief: waiting?.brief ?? '',
+    recommendation: waiting?.recommendation ?? '',
+    link: waiting?.link ?? '',
+    linkHost: externalHost(waiting?.link ?? ''),
+    spend: waiting?.spend ?? null,
+    raisedBy: {
+      kind: raiserKind(root),
+      name:
+        raiserKind(root) === 'client'
+          ? root.slice('client:'.length).split('#')[0]
+          : '',
+      task: task.join('/'),
+    },
+    askedAt: question.askedAt,
+    answer: question.answer,
+  };
+}
+
+export type QuestionRow = ReturnType<typeof shapeQuestion>;

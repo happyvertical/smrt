@@ -16,8 +16,8 @@ import type {
   ItemReviewView,
 } from '@happyvertical/smrt-ingestion/svelte';
 
-/** The same 8 MiB the host accepts (host/intake.ts MAX_INTAKE_UPLOAD_BYTES; a test pins them equal). */
-export const INTAKE_MAX_UPLOAD_BYTES = 8 * 1024 * 1024;
+/** The same 50 MiB the host accepts (host/intake.ts MAX_INTAKE_UPLOAD_BYTES; a test pins them equal). */
+export const INTAKE_MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 
 /** Why a document needs the owner, as the host classifies it (never text). */
 export type IntakeReason = 'no_text' | 'some_pages_no_text' | 'failed';

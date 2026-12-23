@@ -87,9 +87,9 @@ it('inbox: states the privacy promise, the limits, and PDF-only, with no stray h
   answer({ 'GET /api/intake/items': list });
   await render('inbox');
   expect(text('[data-testid="intake-privacy"]')).toContain('stays on this computer');
-  expect(text('[data-testid="intake-privacy"]')).toContain('never sent anywhere');
-  expect(text('[data-testid="intake-limits"]')).toContain('8 MB');
-  expect(text('[data-testid="intake-limits"]')).toContain('Scanned documents are not supported yet');
+  expect(text('[data-testid="intake-privacy"]')).toContain('an online AI only when you allow it');
+  expect(text('[data-testid="intake-limits"]')).toContain('50 MB');
+  expect(text('[data-testid="intake-limits"]')).toContain('Scanned pages are read on Apple silicon Macs');
   expect(target.textContent).toContain('Choose a PDF file from this computer.');
   expect([...target.querySelectorAll('h1')].map((title) => title.textContent)).toEqual(['Documents']);
   // Nothing from the team intake queue: no assignee, state filter or refresh.
@@ -106,7 +106,7 @@ it('inbox: shows processing, needs attention (no text) and unresolved rows', asy
   expect(rows.map((row) => row.getAttribute('data-item-id'))).toEqual(['a', 'b', 'c']);
   expect(rows[0].textContent).toContain('Reading the text on this computer');
   expect(rows[1].textContent).toContain('Needs attention');
-  expect(rows[1].textContent).toContain('Scanned documents are not supported yet');
+  expect(rows[1].textContent).toContain('Scanned pages are read only on Apple silicon Macs');
   expect(rows[2].querySelector('[data-testid="intake-reason"]')).toBeNull();
 });
 
@@ -203,7 +203,7 @@ it('inbox: speaks Spanish, and the Spanish differs from the English', async () =
   await render('inbox', {}, 'es');
   expect(text('[data-testid="intake-privacy"]')).toContain('se queda en este equipo');
   expect(text('li[data-item-id="b"] [data-testid="intake-reason"]')).toContain(
-    'no son compatibles',
+    'solo se leen en los Mac',
   );
 });
 
@@ -223,7 +223,7 @@ it('item: names why it needs the owner, and offers only the close-without-action
     }),
   });
   await render('item', { id: ID });
-  expect(text('[data-testid="intake-reason"]')).toContain('Scanned documents are not supported yet');
+  expect(text('[data-testid="intake-reason"]')).toContain('Scanned pages are read only on Apple silicon Macs');
   expect(text('[data-testid="intake-privacy"]')).toContain('stays on this computer');
   expect(target.querySelector('a[href="/intake"]')).not.toBeNull();
   const buttons = [...target.querySelectorAll('button')].map((b) => b.textContent?.trim());

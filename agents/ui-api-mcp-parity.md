@@ -62,7 +62,7 @@ a model-driven caller must never make for the owner.
   approved record. `recordTools.test.ts`, `recordSources.test.ts` and
   `cookbookApply.nativeStockAssistant.integration.test.ts` pin this.
 
-- **Cookbook Waiting on you** (`template-sveltekit` `/waiting`, #6405): the
+- **Cookbook owner questions** (`template-sveltekit` `/attention`, #6405): the
   assistant (and an owner-token MCP client) can RAISE a decision and read the
   outcome; only the owner's browser session resolves it. Mounted on MCP and the
   assistant: `waiting_raise`, `waiting_list`, `waiting_read`, nothing else. The
@@ -74,7 +74,7 @@ a model-driven caller must never make for the owner.
   deliberately UI-only: they live on a second service whose authorizer accepts
   only the human owner, reachable only through `host.waiting` (verified session
   principal, never a bearer token; a resolving call needs `Origin` equal to the
-  server's, a missing one is refused) from `routes/waiting` form actions. The
+  server's, a missing one is refused) from `routes/attention` form actions. The
   tool-side authorizer allows raise/list/read for an `agent` actor only, and
   `raise` forces the owner to the human owner whatever the caller passes.
   On every surface list/read are coarse (id, status, urgency, the caller's own

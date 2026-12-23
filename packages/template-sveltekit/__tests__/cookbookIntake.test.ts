@@ -212,8 +212,8 @@ describe('what an upload may be', () => {
     expect(() => assertPdfUpload('a.pdf', big)).toThrow(/too large/);
   });
 
-  it('stays safely under the 9 MiB body limit', () => {
-    expect(MAX_INTAKE_UPLOAD_BYTES).toBeLessThan(9 * 1024 * 1024 - 512 * 1024);
+  it('stays safely under the 64 MiB body limit', () => {
+    expect(MAX_INTAKE_UPLOAD_BYTES).toBeLessThan(64 * 1024 * 1024 - 512 * 1024);
   });
 
   it('reads exactly one file from a multipart form', async () => {
@@ -373,9 +373,12 @@ describe('invariants: nothing but the owner session reaches a document', () => {
     expect(server).toMatch(
       /const verified = await intake\.session\(owner\);\s*return \(await intake\.owner\.pending\(verified\)\)\.map\(/,
     );
-    // The one other reach is the JSON transport, built once from the same
-    // session helper and living in its own module.
-    expect(server.match(/\bintake\.owner\b(?!\.)/g)?.length).toBe(1);
+    // Two modules take the owner side whole, each with a session helper: the
+    // JSON transport, and what the AI may read of documents the owner shared.
+    expect(server.match(/\bintake\.owner\b(?!\.)/g)?.length).toBe(2);
+    expect(server).toMatch(
+      /createDocumentTools\(\{\s*database: [^\n]+\s*owner: intake\.owner,\s*session: intake\.session,\s*\}\)/,
+    );
     expect(server).toMatch(
       /createIntakeApi\(\{\s*session: intakeSession,\s*owner: intake\.owner,\s*\}\)/,
     );
@@ -390,7 +393,7 @@ describe('invariants: nothing but the owner session reaches a document', () => {
     ).not.toMatch(/intake\.owner\./);
     // Every owner call takes a session from the helper, and the helper refuses a bearer.
     expect(block.match(/intakeSession\(event, (?:true|false)\)/g)?.length).toBe(
-      3,
+      5,
     );
     const helper = server.slice(
       server.indexOf('const intakeSession'),

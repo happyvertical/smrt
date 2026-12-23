@@ -309,6 +309,39 @@ describe('records_find', () => {
     ]);
   });
 
+  it('says which other list holds a name that is not in this one', async () => {
+    const list = (label: string, names: string[]) =>
+      source({
+        label,
+        fields: [{ name: 'name', type: 'text' }],
+        date: undefined,
+        load: async () => names.map((name) => ({ name })),
+      });
+    const broken = { ...list('Broken', []), load: async () => { throw new Error('x'); } };
+    const [find] = createRecordTools([
+      list('Customers', ['Café Roma']),
+      list('Suppliers', ['Hill Farm Dairy', 'Hill Farm Poultry']),
+      broken,
+    ]);
+    const look = (args: object) =>
+      find.execute({ run, args } as never) as Promise<Record<string, unknown>>;
+    const filters = [{ field: 'name', op: 'contains', value: 'Hill Farm' }];
+    for (const args of [{ search: 'hill farm' }, { filters }])
+      expect((await look({ list: 'Customers', ...args })).note).toBe(
+        'Not in Customers, but found in Suppliers: look there before you answer.',
+      );
+    expect(await look({ list: 'Customers', search: 'Nobody' })).not.toHaveProperty(
+      'note',
+    );
+    expect(await look({ list: 'Suppliers', filters })).toMatchObject({
+      found: 2,
+      severalMatch: expect.stringContaining('first ask the owner'),
+    });
+    expect(
+      await look({ list: 'Suppliers', search: 'Dairy' }),
+    ).not.toHaveProperty('severalMatch');
+  });
+
   it('says how many there are when it shows only some', async () => {
     const found = await call('find', { limit: 1 });
     expect(found).toMatchObject({ found: 4, showing: 1 });

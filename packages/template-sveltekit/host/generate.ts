@@ -175,7 +175,7 @@ export async function prepareCookbookHost(
     packageJson.smrtNativeProfile,
     manifests,
   );
-  // Host-owned models: the narrow questions set behind "Waiting on you", never
+  // Host-owned models: the narrow questions set behind owner questions, never
   // the whole of smrt-projects, and never part of the recipe catalog or the
   // hosted (REST, MCP) model list. The host imports it unconditionally, so an
   // app without it cannot build: say so here rather than fail later.
@@ -192,7 +192,7 @@ export async function prepareCookbookHost(
       )
     )
       throw new Error(
-        `[smrt] ${name.split('/').slice(0, 2).join('/')} must be installed: the cookbook host imports it for "Waiting on you".`,
+        `[smrt] ${name.split('/').slice(0, 2).join('/')} must be installed: the cookbook host imports it for owner questions.`,
       );
   // Document intake: the host registers smrt-ingestion's models and the assets
   // and tags behind them (never their recipes: `withoutHostOwned` above). The

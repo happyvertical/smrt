@@ -12,7 +12,8 @@
 //   takes either (see agents/ui-api-mcp-parity.md).
 // - Text only. No ai, vision, ocr, speech or proposals provider is configured,
 //   so document content cannot reach a model or the network. A page without
-//   embedded text is reported as unsupported, never recognised.
+//   embedded text is read on this Mac by the desktop helper when there is one
+//   (page-text-recognition.ts), and otherwise reported as unsupported.
 // - The service is created without handlers: nothing can be resolved, decided
 //   or applied through it in this slice.
 // - Bytes live under the profile's assets directory, nowhere else.
@@ -49,6 +50,11 @@ import {
 } from '@happyvertical/smrt-jobs';
 import { getTenantId, withTenant } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
+import {
+  desktopPageTextRecognizer,
+  type PageTextRecognizer,
+  withPageTextRecognition,
+} from './page-text-recognition.js';
 
 /**
  * Whether `userId` is the tenant's human owner. Inside an ingestion
@@ -90,22 +96,22 @@ export class IntakeError extends Error {
 // Limits. Every number below is a deliberate cap, not a library default.
 
 /**
- * Largest upload. Tricia's request body limit is 9 MiB; a multipart body adds
- * a little framing, so the file itself stays a full MiB under it.
+ * Largest upload. Tricia's request body limit is 64 MiB; a multipart body adds
+ * a little framing, so the file itself stays well under it.
  */
-export const MAX_INTAKE_UPLOAD_BYTES = 8 * 1024 * 1024;
+export const MAX_INTAKE_UPLOAD_BYTES = 50 * 1024 * 1024;
 
 /** Pages read from one PDF; a longer document is reported partial, never skipped silently. */
-export const MAX_INTAKE_PAGES = 100;
+export const MAX_INTAKE_PAGES = 1_000;
 
 /** Wall-clock cap on one extraction child. */
-export const INTAKE_EXTRACTION_TIMEOUT_MS = 120_000;
+export const INTAKE_EXTRACTION_TIMEOUT_MS = 10 * 60_000;
 
 /** V8 heap cap of the extraction child. Native memory is the host's promise: see below. */
-export const INTAKE_WORKER_HEAP_MB = 512;
+export const INTAKE_WORKER_HEAP_MB = 2048;
 
 /** Serialized extraction result cap (text of every page plus provenance). */
-export const MAX_INTAKE_OUTPUT_BYTES = 2 * 1024 * 1024;
+export const MAX_INTAKE_OUTPUT_BYTES = 16 * 1024 * 1024;
 
 /**
  * How long an intake receipt is kept. OWNER-DECISION PLACEHOLDER: the owner has
@@ -133,7 +139,7 @@ export const INTAKE_QUEUE = 'ingestion';
 const EXTRACTION_LIMITS: ExtractionLimits = Object.freeze({
   maxBytes: MAX_INTAKE_UPLOAD_BYTES,
   maxPages: MAX_INTAKE_PAGES,
-  // No raster is ever decoded (no OCR); the value still has to be positive.
+  // Ingestion decodes no raster here; the value still has to be positive.
   maxPixels: 10_000_000,
   maxOutputBytes: MAX_INTAKE_OUTPUT_BYTES,
   timeoutMs: INTAKE_EXTRACTION_TIMEOUT_MS,
@@ -149,7 +155,7 @@ const RECEIPT_LIMITS: IntakeLimits = Object.freeze({
   // needing attention; it never stays "running".
   maxAttempts: 3,
   // Longer than the extraction timeout, so a live attempt is never reclaimed.
-  leaseMs: 5 * 60_000,
+  leaseMs: INTAKE_EXTRACTION_TIMEOUT_MS + 5 * 60_000,
   maxOutputBytes: MAX_INTAKE_OUTPUT_BYTES,
 });
 
@@ -375,7 +381,7 @@ export function assertPdfUpload(filename: unknown, bytes: Uint8Array): void {
     throw new IntakeError('unsupported', 'Choose a PDF file.');
 }
 
-/** Header and framing allowance on top of the file itself (Tricia's body limit is 9 MiB). */
+/** Header and framing allowance on top of the file itself (Tricia's body limit is 64 MiB). */
 const MULTIPART_OVERHEAD = 512 * 1024;
 
 /**
@@ -431,7 +437,7 @@ export interface IntakeItemView {
   /** `queued`, `running`, `completed`, `partial`, `needs_attention`, `failed`, `cancelled`, `expired`. */
   state: string;
   pages: IntakeText[];
-  /** Pages with no embedded text (they are never recognised). */
+  /** Pages with no text: none embedded, and none recognised. */
   unsupportedPages: number[];
   errors: string[];
 }
@@ -445,6 +451,8 @@ export interface CookbookIntakeOptions {
   now?: () => Date;
   /** Test seam: replaces the extraction adapter (the default is unpdf, text only). */
   adapter?: ExtractionAdapter;
+  /** Test seam: reads pages with no embedded text; null for none. */
+  recognizePages?: PageTextRecognizer | null;
   /** Test seam: observes a handler run (never given content). */
   onRun?: (event: { itemId: string; outcome: string }) => void;
 }
@@ -899,8 +907,9 @@ export function createCookbookIntake(options: CookbookIntakeOptions) {
   // -------------------------------------------------------------------------
   // The worker: one dispatch is claim, extract, complete.
 
-  const extractionAdapter = () =>
-    (adapter ??=
+  const extractionAdapter = () => {
+    if (adapter) return adapter;
+    const text =
       options.adapter ??
       createSDKExtractionAdapter({
         // PDF text only. No ocr, vision or speech key is given, so none can run.
@@ -912,7 +921,14 @@ export function createCookbookIntake(options: CookbookIntakeOptions) {
         // V8 heap and the timeout are capped. The extraction child has no
         // OS-level memory ceiling in this app today; see cookbook-host.md.
         nativeMemoryIsolation: 'host-enforced',
-      }));
+      });
+    const recognize =
+      options.recognizePages === undefined
+        ? desktopPageTextRecognizer()
+        : options.recognizePages;
+    adapter = recognize ? withPageTextRecognition(text, recognize) : text;
+    return adapter;
+  };
 
   /** Run one dispatch under the host's own worker scope. */
   async function run(

@@ -140,6 +140,10 @@ export async function application(
      * booting a profile written by a newer one.
      */
     unknownModels?: () => readonly string[];
+    /** The downloaded model's control, for a model answering in its place. */
+    managedLocalModel?: Parameters<
+      typeof createCookbookApplication
+    >[0]['managedLocalModel'];
     /** Document intake seams: clock, extraction adapter, maintenance interval. */
     intake?: Parameters<typeof createCookbookApplication>[0]['intake'];
   } = {},
@@ -208,6 +212,9 @@ export async function application(
       app: data.app,
       ...(options.chatgpt ? { chatgpt: options.chatgpt } : {}),
       ...(options.cli ? { cli: options.cli } : {}),
+      ...(options.managedLocalModel
+        ? { managedLocalModel: options.managedLocalModel }
+        : {}),
       nativeRecipes,
       workflowBudget: { steps: 3 },
       ...(options.intake ? { intake: options.intake } : {}),

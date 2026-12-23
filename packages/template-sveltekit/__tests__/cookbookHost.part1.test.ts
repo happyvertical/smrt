@@ -1029,6 +1029,8 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       'customers_create',
       'customers_delete',
       'customers_update',
+      'documents_find',
+      'documents_read',
       'lists_change',
       'lists_describe',
       'recipes_configure',

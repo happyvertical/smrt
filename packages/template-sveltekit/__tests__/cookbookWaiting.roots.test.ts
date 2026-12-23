@@ -1,4 +1,4 @@
-// "Waiting on you": through the real host wiring, an item raised by the
+// Owner questions: through the real host wiring, an item raised by the
 // assistant is rooted on its own conversation, on both assistant paths: the
 // in-process run and the bound agent-CLI MCP turn. Two conversations never
 // list or read each other's items.

@@ -33,6 +33,12 @@ const legacyReviewVersion = 1;
 const counterpartyReviewVersion = 2;
 const uploadLimit = 4;
 const uploadLifetimeMs = 20 * 60 * 1000;
+// How long a request waits for an apply before the page follows it instead.
+// Webviews give up on a silent request after about 60 seconds.
+const applyAnswerMs = 5000;
+// Rows applied under one savepoint. The SQLite adapter tracks every query of a
+// scope until it ends, so one scope for a large workbook costs quadratic time.
+const applyBatch = 25;
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const digest = (value: unknown) =>
   createHash('sha256').update(JSON.stringify(value)).digest('hex');
@@ -216,24 +222,76 @@ type PriorWorkbookCatalog = {
   unitsBySku: Map<string, Set<string>>;
 };
 
-async function matchWorkbookSkus(
-  plan: WorkbookPlan,
-  scope: WorkbookWriteScope,
-) {
-  const matches = new Map<string, CatalogMatch>();
+export interface WorkbookImportRun {
+  proposalId: string;
+  state: 'running' | 'done' | 'failed';
+  /** Steps of the apply finished and expected; 0 until the plan is read. */
+  done: number;
+  total: number;
+  /** A failed run, worded as the direct apply would have answered. */
+  failure?: { status: number; message: string; recovery?: string };
+}
+
+interface Run extends WorkbookImportRun {
+  cookie: string | null;
+  digest: string;
+  /** Holding-page sentence in the person's language, with `{percent}`. */
+  waiting: string;
+  cause?: unknown;
+}
+
+type Progress = Pick<WorkbookImportRun, 'done' | 'total'>;
+
+const percent = ({ done, total }: Progress) =>
+  total ? Math.min(99, Math.floor((done * 100) / total)) : 0;
+
+const escaped = (text: string) =>
+  text.replace(/[&<>"]/g, (char) => `&#${char.charCodeAt(0)};`);
+
+/** Visit items in order, each batch with write access scoped to its savepoint. */
+type Batched = <T>(
+  items: Iterable<T>,
+  use: (item: T, scope: WorkbookWriteScope) => Promise<void>,
+) => Promise<void>;
+
+function batched(
+  tx: DatabaseInterface,
+  authority: (savepoint: DatabaseInterface) => Promise<WorkbookWriteScope>,
+  progress?: Progress,
+): Batched {
+  return async (items, use) => {
+    const all = [...items];
+    for (let start = 0; start < all.length; start += applyBatch) {
+      const run = async (savepoint: DatabaseInterface) => {
+        const scope = await authority(savepoint);
+        for (const item of all.slice(start, start + applyBatch)) {
+          await use(item, scope);
+          if (progress) progress.done++;
+        }
+      };
+      await (tx.transaction ? tx.transaction(run) : run(tx));
+    }
+  };
+}
+
+async function matchWorkbookSkus(plan: WorkbookPlan, batches: Batched) {
+  const rows = new Map<string, { product: string; unit: string }>();
   for (const { sku, product, unit } of [
     ...plan.preview.opening,
     ...plan.preview.sales,
   ]) {
-    if (sku && !matches.has(sku))
-      matches.set(sku, await scope.resolveProduct({ sku, product, unit }));
+    if (sku && !rows.has(sku)) rows.set(sku, { product, unit });
   }
+  const matches = new Map<string, CatalogMatch>();
+  await batches(rows, async ([sku, { product, unit }], scope) => {
+    matches.set(sku, await scope.resolveProduct({ sku, product, unit }));
+  });
   return matches;
 }
 
 async function applyPlan(
   plan: WorkbookPlan,
-  scope: WorkbookWriteScope,
+  batches: Batched,
   matchedSkus: CatalogMatches,
   priorSkus: PriorWorkbookCatalog,
 ): Promise<WorkbookReceipt> {
@@ -243,8 +301,13 @@ async function applyPlan(
   const locations = new Map<string, string>();
   const openings: WorkbookReceipt['openings'] = [];
   const sales: WorkbookReceipt['sales'] = [];
-  for (const row of [...preview.opening, ...preview.sales]) {
-    if (products.has(row.productKey)) continue;
+  const firstRows = new Map<
+    string,
+    NativeWorkbookPreview['opening' | 'sales'][number]
+  >();
+  for (const row of [...preview.opening, ...preview.sales])
+    if (!firstRows.has(row.productKey)) firstRows.set(row.productKey, row);
+  await batches(firstRows.values(), async (row, scope) => {
     const existing = row.sku ? matchedSkus.get(row.sku) : undefined;
     const prior = row.sku ? priorSkus.byCode.get(row.sku) : undefined;
     if (
@@ -265,7 +328,7 @@ async function applyPlan(
       );
     if (existing) {
       products.set(row.productKey, { key: row.productKey, ...existing });
-      continue;
+      return;
     }
     const product = await scope.invoke('product', {
       operationId: digest([
@@ -296,8 +359,8 @@ async function applyPlan(
         `SKU ${receipt.skuCode} could not be linked to its current catalog item. Reconcile the catalog before applying.`,
       );
     products.set(row.productKey, receipt);
-  }
-  for (const row of preview.opening) {
+  });
+  await batches(preview.opening, async (row, scope) => {
     let locationId = locations.get(row.location);
     if (!locationId) {
       const location = await scope.invoke('location', {
@@ -312,7 +375,7 @@ async function applyPlan(
       locationId = fromOperation(location, 'id');
       locations.set(row.location, locationId);
     }
-    if (row.quantity === 0) continue;
+    if (row.quantity === 0) return;
     const product = products.get(row.productKey);
     if (!product) throw new Error('Workbook product could not be resolved.');
     const result = await scope.invoke('opening', {
@@ -331,11 +394,11 @@ async function applyPlan(
       movementId: fromOperation(result, 'movementId'),
       effectiveAt: fromOperation(result, 'effectiveAt'),
     });
-  }
+  });
   const salesByRow = new Map(
     preview.sales.map((evidence) => [evidence.sourceRowId, evidence]),
   );
-  for (const group of groups.values()) {
+  await batches(groups.values(), async (group, scope) => {
     const lines = group.lines.map((line) => {
       const evidence = salesByRow.get(line.rowKey);
       const product = evidence && products.get(evidence.productKey);
@@ -346,7 +409,7 @@ async function applyPlan(
     const result = await scope.recordHistory({ ...group, lines });
     const { id, groupKey, currency, amountMinor, rowCount } = result;
     sales.push({ id, groupKey, currency, amountMinor, rowCount });
-  }
+  });
   return {
     appliedAt: new Date().toISOString(),
     products: [...products.values()],
@@ -380,6 +443,7 @@ export function createWorkbookApply(
   ) => Promise<readonly WorkbookMappingHint[]>,
 ) {
   const uploads = new Map<string, Upload>();
+  const runs = new Map<string, Run>();
   const store = (owner: WorkbookOwner, db = owner.database) =>
     workbookApplyStore(db, owner.tenantId, owner.actorId);
 
@@ -686,7 +750,24 @@ export function createWorkbookApply(
     return savedView(owner, match);
   }
 
-  return {
+  // Runs are matched by the whole cookie header, without a database read: an
+  // apply holds the only connection, so any read would wait for it to end.
+  function ownRun(event: RequestEvent, proposalId: string) {
+    const run = runs.get(proposalId);
+    return run?.cookie && run.cookie === event.request.headers.get('cookie')
+      ? run
+      : null;
+  }
+
+  const runView = ({
+    cookie: _cookie,
+    digest: _digest,
+    waiting: _waiting,
+    cause: _cause,
+    ...run
+  }: Run): WorkbookImportRun => run;
+
+  const service = {
     /** Internal composition proposal evidence. The caller supplies an already
      * authorized owner identity; no workbook bytes or cross-owner upload lookup. */
     compositionSource(
@@ -718,10 +799,7 @@ export function createWorkbookApply(
           !bytes.byteLength ||
           bytes.byteLength > parser.NATIVE_WORKBOOK_MAX_BYTES
         )
-          throw new OperationError(
-            'invalid',
-            'Choose an XLSX file up to 8 MB.',
-          );
+          throw new OperationError('invalid', parser.NATIVE_WORKBOOK_TOO_LARGE);
         const copy = new Uint8Array(bytes);
         return { copy, inspection: await parser.inspectNativeWorkbook(copy) };
       });
@@ -997,7 +1075,12 @@ export function createWorkbookApply(
       event,
       proposalId,
       digest: expected,
-    }: ScopedRequest & { proposalId: string; digest: string }) {
+      progress,
+    }: ScopedRequest & {
+      proposalId: string;
+      digest: string;
+      progress?: Progress;
+    }) {
       requireSameOrigin(event);
       const owner = await access(event);
       return withTenant(
@@ -1033,7 +1116,25 @@ export function createWorkbookApply(
             );
             if (replay) return replay;
             requireReviewedCounterparties(entry.plan);
-            const matchedSkus = await matchWorkbookSkus(entry.plan, scope);
+            if (progress) {
+              const rows = [
+                ...entry.plan.preview.opening,
+                ...entry.plan.preview.sales,
+              ];
+              progress.total =
+                new Set(rows.flatMap(({ sku }) => sku ?? [])).size +
+                new Set(rows.map(({ productKey }) => productKey)).size +
+                entry.plan.preview.opening.length +
+                new Set(
+                  entry.plan.preview.sales.map((row) => row.transactionKey),
+                ).size;
+            }
+            const batches = batched(
+              tx,
+              (savepoint) => owner.authority(savepoint, required(entry.plan)),
+              progress,
+            );
+            const matchedSkus = await matchWorkbookSkus(entry.plan, batches);
             const priorSkus = await checkDistinctEvidence(
               repository,
               entry.plan,
@@ -1041,7 +1142,7 @@ export function createWorkbookApply(
             );
             const receipt = await applyPlan(
               entry.plan,
-              scope,
+              batches,
               matchedSkus,
               priorSkus,
             );
@@ -1050,5 +1151,107 @@ export function createWorkbookApply(
           }),
       );
     },
+    /** This session's import of a review, if one is running or has ended. */
+    importRun(event: RequestEvent, proposalId: string) {
+      const run = ownRun(event, proposalId);
+      return run && runView(run);
+    },
+    /**
+     * Apply independently of the request: starts it, or joins the one already
+     * running, and answers within a few seconds either way. A failure that
+     * ends inside that time is thrown here, as `apply` throws it.
+     */
+    async startApply({
+      event,
+      proposalId,
+      digest: expected,
+      waiting = '',
+      answerMs = applyAnswerMs,
+    }: ScopedRequest & {
+      proposalId: string;
+      digest: string;
+      waiting?: string;
+      answerMs?: number;
+    }): Promise<WorkbookImportRun> {
+      requireSameOrigin(event);
+      let run = ownRun(event, proposalId);
+      if (run?.state !== 'running' || run.digest !== expected) {
+        const started: Run = {
+          proposalId,
+          digest: expected,
+          cookie: event.request.headers.get('cookie'),
+          waiting,
+          state: 'running',
+          done: 0,
+          total: 0,
+        };
+        run = started;
+        const settled = service
+          .apply({ event, proposalId, digest: expected, progress: started })
+          .then(
+            (saved) => {
+              started.proposalId = saved.proposalId;
+              started.state = 'done';
+            },
+            (cause) => {
+              const known = cause instanceof OperationError;
+              started.cause = cause;
+              started.failure = {
+                status: known ? cause.status : 500,
+                message: known ? cause.message : '',
+                ...(known &&
+                  'proposalId' in cause && {
+                    recovery: String(cause.proposalId),
+                  }),
+              };
+              started.state = 'failed';
+            },
+          );
+        runs.set(proposalId, started);
+        for (const [id, old] of runs)
+          if (runs.size > uploadLimit && old.state !== 'running')
+            runs.delete(id);
+        let timer: NodeJS.Timeout | undefined;
+        await Promise.race([
+          settled,
+          new Promise<void>((resolve) => {
+            timer = setTimeout(resolve, answerMs);
+          }),
+        ]);
+        clearTimeout(timer);
+        if (started.state === 'failed') {
+          runs.delete(proposalId);
+          throw started.cause;
+        }
+      }
+      return runView(run);
+    },
+    /**
+     * Answers that must not wait for the database while an import runs: the
+     * page's progress poll, and a reload of this session's own window.
+     */
+    whileImporting(event: RequestEvent): Response | null {
+      if (event.request.method !== 'GET') return null;
+      const { pathname, searchParams } = event.url;
+      const headers = { 'cache-control': 'private, no-store' };
+      if (pathname === '/workbook/progress') {
+        const run = ownRun(event, searchParams.get('proposal') ?? '');
+        return run && Response.json(runView(run), { headers });
+      }
+      if (!event.request.headers.get('accept')?.includes('text/html'))
+        return null;
+      const run = [...runs.values()].find(
+        (entry) => entry.state === 'running' && ownRun(event, entry.proposalId),
+      );
+      if (!run) return null;
+      const text = escaped(
+        run.waiting.replace('{percent}', String(percent(run))),
+      );
+      return new Response(
+        `<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="3"><meta name="color-scheme" content="light dark"><title>${text}</title><body style="font-family:system-ui;margin:3rem"><p role="status">${text}</p><progress max="100" value="${percent(run)}"></progress>`,
+        { headers: { ...headers, 'content-type': 'text/html; charset=utf-8' } },
+      );
+    },
   };
+  return service;
 }

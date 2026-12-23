@@ -1,4 +1,4 @@
-// Cookbook host "Waiting on you": decisions the owner has to make, raised by
+// Cookbook host owner questions (shown on Attention): decisions the owner has to make, raised by
 // the assistant (or a connected AI client) and answered only by the owner, in
 // the app. Built on smrt-projects' questions and waiting records; no model of
 // its own.
@@ -192,9 +192,6 @@ export const RAISE_INPUT_SCHEMA = {
   additionalProperties: false,
 } as const;
 
-/** Open items one raiser may have waiting on the owner at once. */
-export const MAX_OPEN_PER_RAISER = 25;
-
 /** A target when the assistant names none: the raising conversation or task. */
 const DEFAULT_TARGET_TYPE = '@happyvertical/smrt-template-sveltekit:Decision';
 
@@ -264,21 +261,6 @@ export function createCookbookQuestions(options: {
   const FromRaiser =
     'FROM project_questions q JOIN project_waiting_items w ON w.question_id = q.id AND w.tenant_id = ?';
 
-  /** Open or deferred items raised under one root (conversation or credential). */
-  const openFromRaiser = async (tenantId: string, root: string) => {
-    const db = (await build()).db;
-    const from = raiserFrom(root);
-    const { rows } = await withTenant({ tenantId }, () =>
-      db.query(
-        `SELECT COUNT(*) AS total ${FromRaiser} WHERE q.tenant_id = ? AND q.status IN ('open', 'deferred') AND ${from.clause}`,
-        tenantId,
-        tenantId,
-        ...from.params,
-      ),
-    );
-    return Number((rows[0] as { total?: unknown } | undefined)?.total ?? 0);
-  };
-
   /** Ids and total of one root's items, filtered in the query (not after a page). */
   const idsFromRaiser = async (
     tenantId: string,
@@ -319,36 +301,6 @@ export function createCookbookQuestions(options: {
     });
   };
 
-  /**
-   * Whether this raise would only replay an item the same root already
-   * raised under this request key (so the cap must not refuse a retry). The
-   * stock `ask` derives the item from tenant, target and key; a match on the
-   * root's own item for that target and prompt is the same request.
-   */
-  const isReplay = async (
-    tenantId: string,
-    actor: { type: 'agent'; id: string },
-    target: { type: string; id: string },
-    prompt: string,
-    requestKey: unknown,
-  ) => {
-    if (typeof requestKey !== 'string' || !requestKey) return false;
-    try {
-      const { items } = await (await toolService()).list(
-        { tenantId, actor },
-        { status: 'all', waitingOnly: true, target, limit: 200 },
-      );
-      return items.some(
-        (item) =>
-          item.prompt === prompt &&
-          item.askedBy?.type === 'agent' &&
-          actorRoot(item.askedBy.id) === actorRoot(actor.id),
-      );
-    } catch {
-      return false;
-    }
-  };
-
   const ownerContext = (principal: QuestionsPrincipal) => ({
     tenantId: principal.tenantId,
     actor: { type: 'user' as const, id: principal.userId },
@@ -385,27 +337,17 @@ export function createCookbookQuestions(options: {
         const waiting = input.waiting as Record<string, unknown> | undefined;
         if (!waiting || typeof waiting !== 'object')
           throw new QuestionsError('invalid', 'waiting details are required.');
-        const target = (input.target as { type: string; id: string }) ?? {
-          type: DEFAULT_TARGET_TYPE,
-          id: String(input.requestKey ?? actor.id),
-        };
-        // The cap is best-effort: the count and the insert are separate
-        // statements, so concurrent raises can overshoot it by a few.
-        if (
-          (await openFromRaiser(principal.tenantId, actorRoot(actor.id))) >=
-            MAX_OPEN_PER_RAISER &&
-          !(await isReplay(
-            principal.tenantId,
-            actor,
-            target,
-            String(input.prompt ?? '').trim(),
-            input.requestKey,
-          ))
-        )
-          throw new QuestionsError(
-            'invalid',
-            `You already have ${MAX_OPEN_PER_RAISER} decisions waiting on the owner. Wait for some to be answered before raising more.`,
-          );
+        // One that names no record is left out: the question matters more.
+        const named = input.target as
+          | { type?: string; id?: string }
+          | undefined;
+        const target =
+          named?.type?.includes(':') && named.id?.trim()
+            ? { type: named.type, id: named.id }
+            : {
+                type: DEFAULT_TARGET_TYPE,
+                id: String(input.requestKey ?? actor.id),
+              };
         const { question, replay } = await (await toolService()).ask(
           { tenantId: principal.tenantId, actor },
           {
@@ -513,6 +455,7 @@ export function createCookbookQuestions(options: {
       input: {
         status?: 'pending' | 'answered' | 'dismissed' | 'all';
         limit?: number;
+        offset?: number;
       } = {},
     ) {
       try {
@@ -520,7 +463,47 @@ export function createCookbookQuestions(options: {
           status: input.status ?? 'pending',
           waitingOnly: true,
           limit: Math.min(Math.max(input.limit ?? 200, 1), 200),
+          offset: input.offset ?? 0,
         });
+      } catch (error) {
+        throw questionsFailure(error);
+      }
+    },
+    /**
+     * Answered and dismissed, the latest decided first. The stock list orders
+     * by urgency then age, so a page of it would drop the newest answers.
+     */
+    async history(
+      principal: QuestionsPrincipal,
+      input: { limit?: number } = {},
+    ) {
+      try {
+        const service = await ownerService();
+        const db = (await build()).db;
+        const { tenantId, userId } = principal;
+        const limit = Math.min(Math.max(Math.trunc(input.limit ?? 20), 1), 500);
+        const from = `${FromRaiser} WHERE q.tenant_id = ? AND q.owner_type = 'user' AND q.owner_id = ? AND q.status IN ('answered', 'dismissed')`;
+        const params = [tenantId, tenantId, userId];
+        const [page, count] = await withTenant({ tenantId }, async () => [
+          await db.query(
+            `SELECT q.id AS id ${from} ORDER BY COALESCE(q.answered_at, q.updated_at) DESC, q.id LIMIT ${limit}`,
+            ...params,
+          ),
+          await db.query(`SELECT COUNT(*) AS total ${from}`, ...params),
+        ]);
+        const items: ProjectQuestionRecord[] = [];
+        // The authorizer checks the owner again for every record.
+        for (const row of page.rows)
+          items.push(
+            await service.get(
+              ownerContext(principal),
+              String((row as { id: unknown }).id),
+            ),
+          );
+        const total = Number(
+          (count.rows[0] as { total?: unknown })?.total ?? 0,
+        );
+        return { items, total };
       } catch (error) {
         throw questionsFailure(error);
       }
@@ -585,7 +568,7 @@ export function createCookbookQuestions(options: {
 
   /**
    * The attention source: pending questions owned by this owner, each linking
-   * to /waiting. A source that cannot be read throws (the stock source answers
+   * to its row on /attention. A source that cannot be read throws (the stock source answers
    * `null` for an invalid scope, which would otherwise read as "nothing").
    */
   const attentionSource = (): CookbookAttentionSourceDefinition => ({
@@ -600,16 +583,19 @@ export function createCookbookQuestions(options: {
         permissions: [],
       });
       if (rows === null) throw new Error('Questions scope was refused');
-      return rows.map((row) => ({
-        id: row.id,
-        title: row.title,
-        href: '/waiting',
-        data: {
-          kind: 'question' as const,
-          questionId: row.id.replace(/^project-question-/, ''),
-          ...(row.urgency ? { urgency: row.urgency } : {}),
-        },
-      }));
+      return rows.map((row) => {
+        const questionId = row.id.replace(/^project-question-/, '');
+        return {
+          id: row.id,
+          title: row.title,
+          href: `/attention#question-${questionId}`,
+          data: {
+            kind: 'question' as const,
+            questionId,
+            ...(row.urgency ? { urgency: row.urgency } : {}),
+          },
+        };
+      });
     },
   });
 
@@ -632,7 +618,7 @@ export const WAITING_TOOLS = [
   {
     name: 'waiting_raise',
     description:
-      'Raise a decision for the owner instead of guessing. Give the question, a two-line brief, and your recommendation. It lands in the owner’s Waiting on you list; only the owner can answer it. Returns the item id: call waiting_read later to see the decision.',
+      'Raise a decision for the owner instead of guessing. Give the question, a two-line brief, and your recommendation. It lands on the owner’s Attention page; only the owner can answer it. Returns the item id: call waiting_read later to see the decision.',
     inputSchema: RAISE_INPUT_SCHEMA as unknown as Record<string, unknown>,
     effect: 'write',
   },

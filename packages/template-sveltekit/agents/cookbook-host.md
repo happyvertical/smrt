@@ -979,10 +979,10 @@ callers reach the route's own refusals unchanged. MCP gets `attention_summary` (
 see `agents/ui-api-mcp-parity.md`. No schema is added: the sources read the
 approval store and `_smrt_cookbook_workbook_imports`.
 
-## Waiting on you (#6405)
+## Owner questions on Attention (#6405)
 
-`/waiting` is the owner's decision queue, on smrt-projects' questions and
-waiting records (`ProjectQuestion`, `ProjectWaitingItem`, `ProjectDecision`,
+`/attention` is the owner's one queue. A question is answered, dismissed and
+reopened there, on smrt-projects' questions and waiting records (`ProjectQuestion`, `ProjectWaitingItem`, `ProjectDecision`,
 `ProjectGovernanceEvent`, `ProjectQuestionEffect`): no model of its own. Boot
 activates exactly those five models (`QUESTION_MODEL_IDS`, added to `alwaysOn`
 when the generated activation manifest has them). `host/generate.ts` adds the
@@ -1000,9 +1000,9 @@ table (`cookbookWaiting.boot.integration.test.ts`).
   tenant's human owner; `raise` overwrites any caller-passed owner. The service
   marks every authorized actor a manager, so the authorizer is the whole gate:
   the stock `project_questions_*` tools and REST surface are never mounted.
-- the owner side (`host.waiting.list/answer/dismiss/reopen`) takes the verified
+- the owner side (`host.waiting.list/history/answer/dismiss/reopen`) takes the verified
   session principal, requires a same-origin `Origin` for a resolving call (a
-  missing one is refused), and is reached only from `routes/waiting`'s form
+  missing one is refused), and is reached only from `routes/attention`'s form
   actions. Each resolve names the revision the page showed (stale is a
   conflict, nothing changes) and a request key derived from it (a repeat is a
   replay with no second event).
@@ -1012,9 +1012,11 @@ assistant's actor root is `assistant:<threadId>` (the chat turn's server-set
 thread id, or the bound CLI turn's thread) and an MCP caller's is
 `client:<label>#<tokenId>`. A caller with neither id (an MCP session with no
 token, a turn with no thread) can raise but its `list` and `read` fail closed.
-`raise` checks its arguments against `RAISE_INPUT_SCHEMA` and refuses a raiser's
-26th open item. The owner page reads pending and resolved items separately so
-resolved ones never push a waiting one off the page.
+`raise` checks its arguments against `RAISE_INPUT_SCHEMA`; there is no limit on
+open items. The page reads open questions (up to 500, then says how many more)
+apart from history: answered and dismissed, latest decided first, in a closed
+"Answered" section that shows 20 more at a time. `/waiting` redirects to
+`/attention`, and `#question-<id>` names one row.
 
 What the assistant sees: `raise` returns id, revision and status; `list` and
 `read` return id, status and urgency, and only for items that conversation (or
@@ -1025,8 +1027,9 @@ so blocked work can continue on its next turn. Nothing is done on the owner's
 behalf. The answered `ProjectQuestion` (status, selected option, answer,
 governance events) is the recorded decision: answering does not also write a
 `ProjectDecision` row (that model is activated but unused by this page).
-`/attention` gets a third source, `questions` (kind `question`, each linking to
-`/waiting`); a source that fails reads "unavailable", never empty.
+Attention's third source is `questions` (kind `question`, each linking to
+`/attention#question-<id>`); a source that fails reads "unavailable", never
+empty.
 
 ## Document intake (#6405)
 
@@ -1076,18 +1079,30 @@ assistant, an MCP client or a plugin-delegated token.
   handler existed carry an empty ceiling and cannot be closed.
 - **Upload.** `POST` one multipart `file`; same origin required, session cookie
   only (any `authorization` header is refused), `%PDF-` signature and `.pdf`
-  extension, at most `MAX_INTAKE_UPLOAD_BYTES` (8 MiB, under the 9 MB body
+  extension, at most `MAX_INTAKE_UPLOAD_BYTES` (50 MiB, under Tricia's 64 MiB body
   limit). The client file name is display text only; bytes go to
   `<profile>/assets/intake` under generated names (`AssetRuntime`, real-path
   contained).
 - **Jobs.** A named handler on the `ingestion` queue, run by a second
   `TaskRunner` (concurrency 1) so `default` is never starved. It claims,
   extracts with unpdf (embedded text only; no OCR, vision or speech; pages
-  without text are `unsupported_type`) and completes. Limits: 100 pages, 120 s,
-  512 MB worker heap, 2 MiB output. A crash or timeout fails the analysis, so
+  without text are `unsupported_type`), reads those pages on the Mac where it
+  can (below) and completes. Limits: 1,000 pages, 10 minutes,
+  2 GiB worker heap, 16 MiB output; the lease is 5 minutes longer than the
+  timeout. A crash or timeout fails the analysis, so
   the item shows `needs_attention`, never a stuck state. A timer runs
   `repairDispatches`, `repairDeletions` and `sweepRetention` every minute.
   The child process has no OS native-memory cap (the host promises it).
+- **Scanned pages.** On an Apple silicon Mac (macOS 13 or later) whose desktop
+  app passes `SMRT_DESKTOP_APPLE_BRIDGE`, `host/page-text-recognition.ts`
+  wraps the extraction adapter: pages reported as having no text go to the
+  helper (`ocr`: PDFKit renders them, Vision reads them, on this Mac, with no
+  download). Recognised pages are ordinary page segments whose provenance is
+  `apple-vision`. A blank page, or one the helper did not answer,
+  stays `unsupported_type`. Extraction and recognition share
+  the one extraction deadline. Elsewhere (Intel Mac, Windows, Linux, no
+  desktop helper) scanned pages stay `unsupported_type`. Documents extracted
+  before the helper existed are not read again; upload them again.
 - **Retention.** `INTAKE_RETENTION_MS` is the longest ingestion permits (it has
   no cap; deadlines are ISO text, so the year must stay four digits). It is an
   owner-decision placeholder: the sweep never expires earlier.
@@ -1107,7 +1122,7 @@ assistant, an MCP client or a plugin-delegated token.
   | Route | |
   | --- | --- |
   | `GET /api/intake/items?state&cursor&limit` | the inbox page (`IntakeReviewHost.list`), with each row's `ETag` and why failed rows failed |
-  | `POST /api/intake/items` | one PDF in a multipart `file` (8 MiB; the body is checked before it is read) |
+  | `POST /api/intake/items` | one PDF in a multipart `file` (50 MiB; the body is checked before it is read) |
   | `GET /api/intake/items/:id?cursor` | `IntakeReviewHost.load` plus an `ETag` header and body field |
   | `POST /api/intake/items/:id/resolve` | "handled, no action"; JSON `{ "requestId", "reason"? }` (at most 4 KiB, counted as read; the reason at most 500 characters) and `If-Match` |
   | `GET /api/intake/items/:id/evidence/:evidenceId` | the stored original |
@@ -1136,12 +1151,12 @@ assistant, an MCP client or a plugin-delegated token.
   routes (never in attention, MCP or logs). The closing actor id is never
   sent: a closed item reads as closed by "Owner".
 - **Pages.** `/intake` (inbox: PDF-only picker, the plain statement that the
-  file stays on this computer and its text is read without OCR, the 8 MB limit,
+  file stays on this computer and its text is read on this computer, the 50 MB limit,
   rows for processing, needs attention and failed) and `/intake/:id` (the
-  published `IntakeReview`, with a banner when no text could be read:
-  "Scanned documents are not supported yet"). Both `load` functions only check
+  published `IntakeReview`, with a banner when pages have no text, saying that
+  scanned pages are read only on Apple silicon Macs with macOS 13 or later). Both `load` functions only check
   the owner; everything else is read through the routes above. The nav entry
-  "Documents" sits between Waiting on you and Attention and, like them, shows
+  "Documents" sits before Attention and, like it, shows
   only for the owner. `IntakeScope.svelte` replaces the one published help line
   that offers "documents, images, email, or audio" with "Choose a PDF file";
   no other published string is overridden. `@happyvertical/smrt-ingestion` is a
@@ -1171,8 +1186,10 @@ assistant, an MCP client or a plugin-delegated token.
 
 Every model that runs on the owner's computer, downloaded here or on a local
 server such as Ollama, gets the same turn (`localTurns` in `host/server.ts`): the
-owner's records, their recipes' operations, and lists and fields directly. It
-asks before each change, and `allowRemovalsInChat` never waives that. Both also
+owner's records, their recipes' operations, and lists and fields directly. Which
+of its changes wait for the owner follows the model's grade or the owner's
+`localAutonomy` setting (`host/model-grades.ts`, see `onboarding.md`);
+`allowRemovalsInChat` counts only at the level of an online AI. Both also
 get recipes, templates, questions and workflow runs, as any AI here does; only
 the app's own list and field tools stay out, because `lists.change` does that
 work without a planned run. Tool definitions and results are bounded by the

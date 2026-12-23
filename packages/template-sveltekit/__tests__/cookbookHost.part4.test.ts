@@ -727,6 +727,12 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       app,
     });
     await host.init();
+    // Nobody was at the computer for a month. It still waits, and still applies.
+    const later = Date.now() + 30 * 24 * 60 * 60_000;
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => later);
+    expect(
+      (await (await chat('approvals', undefined, 'GET')).json()).approvals,
+    ).toMatchObject([{ id: pending.approvalId, status: 'pending' }]);
     const decision = await chat(`approvals/${pending.approvalId}/decide`, {
       approve: true,
     });
@@ -735,6 +741,7 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     expect((await host.cookbookApp(tenantId)).cookbook.recipes).toEqual([
       'host.memos',
     ]);
+    clock.mockRestore();
   });
 
   it('publishes a live custom list and reference through gated dynamic REST and keeps later recipe changes', async () => {
@@ -1494,6 +1501,55 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     const decided = await chat(`approvals/${id}/decide`, { approve: true });
     expect(decided.status, await decided.clone().text()).toBe(200);
     expect(await customers()).toHaveLength(before.length + 1);
+
+    // The owner may let it act more freely. What it can do stays the same.
+    const allow = async (localAutonomy: string) => {
+      const next = { localGrade: '' };
+      await request(event('/', 'POST', {}), async (e) => {
+        const saved = await host.assistantSettings.read(e);
+        next.localGrade = String(saved.localGrade);
+        expect(
+          await host.assistantSettings.write(e, {
+            settings: { ...saved.settings, localAutonomy } as never,
+            revision: saved.revision,
+          }),
+        ).toMatchObject({ ok: true });
+        return new Response();
+      });
+      return next;
+    };
+    const tools = [...offered].sort();
+    const update = (paymentTerms: string, id = before[0].id) =>
+      say('customers_update', { id, paymentTerms });
+    const terms = async () =>
+      (await customers()).find(({ id }) => id === before[0].id)?.payment_terms;
+    expect((await allow('records')).localGrade).toBe('ungraded');
+    expect(await update('Net 14')).toBeUndefined();
+    expect(await terms()).toBe('Net 14');
+    expect([...offered].sort()).toEqual(tools);
+    expect(await say('customers_delete', { id: before[0].id })).toBeTruthy();
+    const field = { list: 'Customers', field: 'Region', kind: 'text' };
+    expect(
+      await say('lists_change', { action: 'add_field', ...field }),
+    ).toBeTruthy();
+    // Unasked is not unchecked: it changes nothing here, so it is sent back.
+    const unchanged = await customers();
+    expect(await say('customers_update', { id: before[0].id })).toBeUndefined();
+    expect(await customers()).toEqual(unchanged);
+
+    await allow('full');
+    expect(await update('Net 21')).toBeUndefined();
+    expect(await terms()).toBe('Net 21');
+    // As with an online AI, removals go by the owner's own setting for them.
+    const added = (await customers()).find(
+      ({ id }) => !before.some((row) => row.id === id),
+    )!;
+    expect(await say('customers_delete', { id: added.id })).toBeUndefined();
+    expect(await customers()).toHaveLength(before.length);
+
+    await allow('ask');
+    expect(await update('Net 28')).toBeTruthy();
+    expect(await terms()).toBe('Net 21');
 
     // Closed, it is still the owner's AI: the chat stays and says what to open.
     running = false;

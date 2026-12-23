@@ -40,7 +40,7 @@ function render(state: OnboardingState, workbookAvailable = true) {
   const page = mount(OnboardingPage, { target, props: { data: {
     onboarding: state, workbookAvailable, uploadId: state.proposal?.uploadId ?? null,
     filename: state.proposal ? 'example.xlsx' : null,
-    expired: false, returnToWorkbook: null, inference: null, accent: { light: '#1a1a1a', dark: '#e6e6e6' }, maxWorkbookBytes: 8 * 1024 * 1024,
+    expired: false, returnToWorkbook: null, inference: null, accent: { light: '#1a1a1a', dark: '#e6e6e6' }, maxWorkbookBytes: 32 * 1024 * 1024,
   } } });
   return { target, page };
 }

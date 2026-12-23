@@ -138,6 +138,7 @@
     "test:m5:part": "node e2e/support/gate.mjs part",
     "test:m5:part:postgres": "node ../../scripts/run-with-ci-postgres.mjs -- node e2e/support/gate.mjs part postgres",
     "test:postgres": "node ../../scripts/run-with-ci-postgres.mjs -- pnpm exec vitest run --no-file-parallelism __tests__/*.postgres.optional.test.ts",
+    "grade:model": "vitest run -c evals/vitest.config.ts",
     "test:watch": "vitest",
     "typecheck": "node ../../scripts/write-source-typecheck-config.mjs tsconfig.fixture.json .smrt/tsconfig.fixture-typecheck.json && tsc -p .smrt/tsconfig.fixture-typecheck.json && tsc -p tsconfig.host-typecheck.json"
   },

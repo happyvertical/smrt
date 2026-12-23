@@ -362,6 +362,44 @@ export function createRecordTools(
     from: { ...day, description: 'First day to include, as YYYY-MM-DD.' },
     to: { ...day, description: 'Last day to include, as YYYY-MM-DD.' },
   };
+  /** A name asked for in the wrong list is found in the right one. */
+  const otherLists = async (
+    source: RecordSource,
+    args: Record<string, unknown>,
+    run: Parameters<RecordSource['load']>[0]['run'],
+  ) => {
+    const wanted = [
+      args.search,
+      ...((args.filters ?? []) as Filter[])
+        .filter(({ op = 'is' }) => op === 'is' || op === 'contains')
+        .map(({ value }) => value),
+    ]
+      .filter((value) => typeof value === 'string')
+      .map(plain)
+      .filter((value) => value.length > 2);
+    if (!wanted.length) return '';
+    const holding: string[] = [];
+    for (const other of sources) {
+      if (other === source) continue;
+      // A hint only: a list that cannot be read now does not fail the lookup.
+      const rows = await other.load({ run }).catch(() => []);
+      const named = other.fields.filter(
+        ({ type, id }) => type === 'text' && !id,
+      );
+      if (
+        rows.some((row) =>
+          named.some(({ name }) => {
+            const text = plain(String(row[name] ?? ''));
+            return wanted.some((value) => text.includes(value));
+          }),
+        )
+      )
+        holding.push(other.label);
+    }
+    return holding.length
+      ? `Not in ${source.label}, but found in ${holding.join(', ')}: look there before you answer.`
+      : '';
+  };
   const define = (
     slug: string,
     name: string,
@@ -413,14 +451,20 @@ export function createRecordTools(
         if (all.length > MAX_RECORD_ROWS) throw tooManyRecords();
         const other = labels.includes(source.seeAlso ?? '');
         const kept = filtered(source, all, (args.filters ?? []) as Filter[]);
+        const result = execute(args, source, kept);
+        const elsewhere =
+          slug === RECORDS_FIND && result.found === 0
+            ? await otherLists(source, args, run)
+            : '';
         return {
-          ...execute(args, source, kept),
-          ...(kept.note || other
+          ...result,
+          ...(kept.note || other || elsewhere
             ? {
                 note: [
                   kept.note,
                   other &&
                     `${all.length ? '' : `${source.label} is empty. `}${source.seeAlso} is a separate list${all.length ? '' : ': look there before you answer'}.`,
+                  elsewhere,
                 ]
                   .filter(Boolean)
                   .join(' '),
@@ -479,9 +523,22 @@ export function createRecordTools(
           });
         }
         const limit = rowsWanted(args.limit, 25);
+        // A part of a name that fits several records names none of them.
+        const named =
+          wanted ||
+          ((args.filters ?? []) as Filter[]).some(
+            ({ op = 'is', value }) =>
+              typeof value === 'string' && (op === 'is' || op === 'contains'),
+          );
         return {
           list: source.label,
           found: found.length,
+          ...(named && found.length > 1
+            ? {
+                severalMatch:
+                  'To change or remove one, first ask the owner which of these they mean.',
+              }
+            : {}),
           ...(found.length > limit ? { showing: limit } : {}),
           records: found.slice(0, limit).map((row) =>
             Object.fromEntries(

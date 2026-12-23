@@ -128,6 +128,16 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Working…',
     },
     {
+      key: 'cookbook.attention.answered_more',
+      locale: 'en',
+      template: 'Show older',
+    },
+    {
+      key: 'cookbook.attention.answered_title',
+      locale: 'en',
+      template: 'Answered ({count})',
+    },
+    {
       key: 'cookbook.attention.document_title',
       locale: 'en',
       template: 'A document needs your review',
@@ -182,7 +192,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'cookbook.attention.summary',
       locale: 'en',
       template:
-        'An overview of everything waiting for you. Open an item to deal with it.',
+        'Everything waiting for you. Answer questions here; open anything else to deal with it.',
     },
     {
       key: 'cookbook.attention.title',
@@ -274,7 +284,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'cookbook.intake.limits',
       locale: 'en',
       template:
-        'PDF files only, up to {size} MB. Scanned documents are not supported yet.',
+        'PDF files only, up to {size} MB. Scanned pages are read on Apple silicon Macs with macOS 13 or later.',
     },
     {
       key: 'cookbook.intake.list',
@@ -302,6 +312,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Documents',
     },
     {
+      key: 'cookbook.intake.not_shared',
+      locale: 'en',
+      template:
+        'Online AI cannot read this document. If you allow it, its text is sent to that AI when it answers you.',
+    },
+    {
       key: 'cookbook.intake.open',
       locale: 'en',
       template: 'Open',
@@ -320,7 +336,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'cookbook.intake.privacy',
       locale: 'en',
       template:
-        'The file stays on this computer. Its text is read here and is never sent anywhere.',
+        'The file stays on this computer. An AI on this computer can read its text; an online AI only when you allow it on the document’s page.',
     },
     {
       key: 'cookbook.intake.processing',
@@ -336,13 +352,13 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'cookbook.intake.reason_no_text',
       locale: 'en',
       template:
-        'Needs attention: this PDF has no text to read. Scanned documents are not supported yet.',
+        'Needs attention: no text could be read from this PDF. Scanned pages are read only on Apple silicon Macs with macOS 13 or later.',
     },
     {
       key: 'cookbook.intake.reason_some_pages',
       locale: 'en',
       template:
-        'Some pages have no text to read. Scanned pages are not supported yet.',
+        'Some pages have no text that could be read. Scanned pages are read only on Apple silicon Macs with macOS 13 or later.',
     },
     {
       key: 'cookbook.intake.refuse_invalid',
@@ -381,6 +397,17 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'Only the documents shown so far are searched. Show more to search older ones.',
     },
     {
+      key: 'cookbook.intake.share',
+      locale: 'en',
+      template: 'Let online AI read it',
+    },
+    {
+      key: 'cookbook.intake.shared',
+      locale: 'en',
+      template:
+        'Online AI can read this document. Its text is sent to that AI when it answers you.',
+    },
+    {
       key: 'cookbook.intake.state_closed',
       locale: 'en',
       template: 'Closed',
@@ -394,6 +421,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'cookbook.intake.state_unresolved',
       locale: 'en',
       template: 'Ready to read',
+    },
+    {
+      key: 'cookbook.intake.stop_sharing',
+      locale: 'en',
+      template: 'Stop online AI reading it',
     },
     {
       key: 'cookbook.intake.text',
@@ -653,26 +685,9 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Reopened. It is waiting on you again.',
     },
     {
-      key: 'cookbook.waiting.empty',
-      locale: 'en',
-      template: 'No questions waiting on you',
-    },
-    {
-      key: 'cookbook.waiting.empty_hint',
-      locale: 'en',
-      template:
-        'When the assistant needs an answer from you, the question appears here with its recommendation.',
-    },
-    {
       key: 'cookbook.waiting.failed',
       locale: 'en',
       template: 'That did not go through. Try again in a moment.',
-    },
-    {
-      key: 'cookbook.waiting.intro',
-      locale: 'en',
-      template:
-        'Questions the assistant needs you to answer. It recommends; you decide.',
     },
     {
       key: 'cookbook.waiting.invalid',
@@ -685,20 +700,10 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: '({host})',
     },
     {
-      key: 'cookbook.waiting.list_label',
-      locale: 'en',
-      template: 'Decisions waiting on you',
-    },
-    {
       key: 'cookbook.waiting.more',
       locale: 'en',
       template:
         'Showing {shown} of {total} waiting decisions. Decide some to see the rest.',
-    },
-    {
-      key: 'cookbook.waiting.nav',
-      locale: 'en',
-      template: 'Questions',
     },
     {
       key: 'cookbook.waiting.open_link',
@@ -746,11 +751,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Reopen',
     },
     {
-      key: 'cookbook.waiting.resolved_title',
-      locale: 'en',
-      template: 'Recently decided',
-    },
-    {
       key: 'cookbook.waiting.spend',
       locale: 'en',
       template: 'Spend',
@@ -775,17 +775,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'cookbook.waiting.status_dismissed',
       locale: 'en',
       template: 'Dismissed',
-    },
-    {
-      key: 'cookbook.waiting.title',
-      locale: 'en',
-      template: 'Questions waiting on you',
-    },
-    {
-      key: 'cookbook.waiting.unavailable',
-      locale: 'en',
-      template:
-        'Your decisions could not be loaded, so this list may be incomplete. Try again in a moment.',
     },
     {
       key: 'cookbook.waiting.unblocks',

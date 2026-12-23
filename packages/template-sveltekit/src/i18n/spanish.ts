@@ -169,23 +169,15 @@ export const spanishMessages = {
   'cookbook.attention.nav_count': '{count} esperan tu respuesta',
   'cookbook.attention.title': 'Necesita tu atención',
   'cookbook.attention.summary':
-    'Un resumen de todo lo que espera tu respuesta. Abre un elemento para ocuparte de él.',
+    'Todo lo que espera por ti. Responde las preguntas aquí; abre lo demás para resolverlo.',
   'cookbook.attention.empty': 'Estás al día',
   'cookbook.attention.empty_hint':
     'Las preguntas, aprobaciones, documentos e importaciones de libros aparecen aquí cuando te necesitan.',
   'cookbook.attention.unavailable':
     'No se pudieron cargar algunos elementos, así que esta lista puede estar incompleta. Inténtalo de nuevo en un momento.',
   'cookbook.attention.list_label': 'Esperan tu respuesta',
-  'cookbook.waiting.nav': 'Preguntas',
-  'cookbook.waiting.title': 'Preguntas que esperan tu respuesta',
-  'cookbook.waiting.intro':
-    'Preguntas que el asistente necesita que respondas. Él recomienda; tú decides.',
-  'cookbook.waiting.empty': 'Ninguna pregunta espera tu respuesta',
-  'cookbook.waiting.empty_hint':
-    'Cuando el asistente necesite tu respuesta, la pregunta aparecerá aquí con su recomendación.',
-  'cookbook.waiting.unavailable':
-    'No se pudieron cargar tus decisiones, así que esta lista puede estar incompleta. Inténtalo de nuevo en un momento.',
-  'cookbook.waiting.list_label': 'Decisiones que esperan tu respuesta',
+  'cookbook.attention.answered_title': 'Respondidas ({count})',
+  'cookbook.attention.answered_more': 'Ver anteriores',
   'cookbook.waiting.urgency_urgent': 'Urgente',
   'cookbook.waiting.urgency_high': 'Alta',
   'cookbook.waiting.urgency_normal': 'Normal',
@@ -224,7 +216,6 @@ export const spanishMessages = {
     'Elige una opción o escribe una respuesta primero.',
   'cookbook.waiting.failed':
     'No se pudo completar. Inténtalo de nuevo en un momento.',
-  'cookbook.waiting.resolved_title': 'Decididas recientemente',
   'cookbook.waiting.status_dismissed': 'Descartada',
   'cookbook.waiting.your_answer': 'Tu respuesta: {answer}',
   'cookbook.attention.kind_question': 'Esperan tu decisión',
@@ -246,15 +237,15 @@ export const spanishMessages = {
   'cookbook.intake.share': 'Permitir que la IA en línea lo lea',
   'cookbook.intake.stop_sharing': 'No permitir que la IA en línea lo lea',
   'cookbook.intake.limits':
-    'Solo archivos PDF, de hasta {size} MB. Los documentos escaneados aún no son compatibles.',
+    'Solo archivos PDF, de hasta {size} MB. Las páginas escaneadas se leen en los Mac con chip de Apple y macOS 13 o posterior.',
   'cookbook.intake.refuse_too_large': 'Ese archivo pesa más de {size} MB.',
   'cookbook.intake.refuse_unsupported': 'Elige un archivo PDF.',
   'cookbook.intake.refuse_invalid': 'Elige un solo archivo PDF.',
   'cookbook.intake.processing': 'Leyendo el texto en este equipo…',
   'cookbook.intake.reason_no_text':
-    'Requiere atención: este PDF no tiene texto que leer. Los documentos escaneados aún no son compatibles.',
+    'Requiere atención: no se pudo leer texto en este PDF. Las páginas escaneadas solo se leen en los Mac con chip de Apple y macOS 13 o posterior.',
   'cookbook.intake.reason_some_pages':
-    'Algunas páginas no tienen texto que leer. Las páginas escaneadas aún no son compatibles.',
+    'Algunas páginas no tienen texto que se pueda leer. Las páginas escaneadas solo se leen en los Mac con chip de Apple y macOS 13 o posterior.',
   'cookbook.intake.reason_failed':
     'Requiere atención: no se pudo leer este documento.',
   'cookbook.intake.back': 'Todos los documentos',

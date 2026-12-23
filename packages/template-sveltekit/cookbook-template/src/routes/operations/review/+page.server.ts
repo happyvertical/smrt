@@ -83,7 +83,7 @@ async function scopedDraft(draft: StockDraft, locals: ReviewEvent['locals']) {
 type ScopedDraft = Awaited<ReturnType<typeof scopedDraft>>;
 
 function recoverDraft(scoped: ScopedDraft | null, expectedRevision: number, expectedApprovalId: string | null) {
-  const keep = scoped && JSON.stringify(scoped.draft).length <= 65_536;
+  const keep = scoped && JSON.stringify(scoped.draft).length <= 1024 * 1024;
   return fail(409, {
     expectedRevision,
     expectedApprovalId,

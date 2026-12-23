@@ -1,4 +1,4 @@
-// Boot and migration for "Waiting on you", through the real activation path
+// Boot and migration for owner questions, through the real activation path
 // (a compiled host with generated activation manifest, not the fake runtime of
 // the unit harness). The questions closure is five models, additive and
 // forward-only: booting a profile that does not have them creates them, leaves
