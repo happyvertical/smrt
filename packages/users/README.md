@@ -320,8 +320,10 @@ Guest callers (#5196) are configured beside them under `permissions.guest`
 (`collections`, and the subset `createCollections`); a malformed block means no
 guests. See [agents/permissions.md](agents/permissions.md#guest-callers-5196).
 
-Custom permissions merge with manifest-derived permissions by slug. If the same
-slug is registered with conflicting metadata, smrt throws so the mismatch is
+Custom permissions merge with manifest-derived permissions by slug. A name,
+description or category you declare for a model's permission replaces the
+generated one. If two declarations of a slug disagree, or a declaration names
+another class or collection than the model's, smrt throws so the mismatch is
 visible early.
 
 ### Runtime permission registration

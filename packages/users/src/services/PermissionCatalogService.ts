@@ -903,6 +903,7 @@ function mergeDefinitionSet(
   current: Map<string, PermissionDefinition>,
   incomingDefinitions: PermissionDefinition[],
   source: PermissionCatalogSource,
+  declaredLabels: Set<string>,
 ): void {
   for (const rawDefinition of incomingDefinitions) {
     const definition = normalizeDefinition(rawDefinition, source);
@@ -913,11 +914,21 @@ function mergeDefinitionSet(
       continue;
     }
 
-    mergeStringField('category', existing, definition, definition.slug);
+    for (const field of ['category', 'description', 'name'] as const) {
+      const label = `${field}:${definition.slug}`;
+      // The labels of a model's permission are generated from its collection
+      // name, so the first explicit declaration replaces them. A second one
+      // that disagrees is still a conflict.
+      if (existing.source === 'manifest' && !declaredLabels.has(label)) {
+        if (!rawDefinition[field]) continue;
+        existing[field] = definition[field];
+        declaredLabels.add(label);
+        continue;
+      }
+      mergeStringField(field, existing, definition, definition.slug);
+    }
     mergeStringField('className', existing, definition, definition.slug);
     mergeStringField('collection', existing, definition, definition.slug);
-    mergeStringField('description', existing, definition, definition.slug);
-    mergeStringField('name', existing, definition, definition.slug);
     mergeStringField('qualifiedName', existing, definition, definition.slug);
     mergeBindings(existing, definition);
   }
@@ -956,9 +967,10 @@ export class PermissionCatalogService {
     const runtimePermissions = this.getRuntimePermissionDefinitions();
 
     const merged = new Map<string, PermissionDefinition>();
-    mergeDefinitionSet(merged, manifestPermissions, 'manifest');
-    mergeDefinitionSet(merged, customPermissions, 'config');
-    mergeDefinitionSet(merged, runtimePermissions, 'runtime');
+    const labels = new Set<string>();
+    mergeDefinitionSet(merged, manifestPermissions, 'manifest', labels);
+    mergeDefinitionSet(merged, customPermissions, 'config', labels);
+    mergeDefinitionSet(merged, runtimePermissions, 'runtime', labels);
 
     return {
       customPermissions: customPermissions.map((definition) =>
