@@ -95,6 +95,7 @@ import {
   type MCPTool,
 } from '@happyvertical/smrt-core/generators/mcp';
 import { APIGenerator } from '@happyvertical/smrt-core/generators/rest';
+import { OperationError } from '@happyvertical/smrt-core/operation-surface';
 import {
   createCookbookRuntimeExposure,
   filterRuntimeCookbookSnapshot,
@@ -171,7 +172,7 @@ import {
 import type { RequestEvent, ServerLoad } from '@sveltejs/kit';
 import { error, redirect } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
-import { approvalDetails } from './approval-details.js';
+import { approvalDetails, changeProblem } from './approval-details.js';
 import {
   AttentionAccessError,
   type AttentionPrincipal,
@@ -2799,23 +2800,26 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
     );
     let summary: string | undefined;
     if (tool) {
+      // The list's own label, as the owner sees it in the app.
       const document = (await ready()).state
         .engineFor({ tenantId })
         ?.cookbook();
-      const noun = document
+      const list = document
         ? modelPlacement(
             buildCookbookShell({
               cookbook: document,
               catalog: (await ready()).catalog,
             }),
             tool.qualifiedName ?? tool.className,
-          )?.noun
+          )?.entry.label
         : undefined;
-      const verb = { create: 'Add', update: 'Update', delete: 'Delete' }[
-        tool.action
-      ];
-      if (noun && verb && personChangeSummary(`Added ${noun}.`))
-        summary = `${verb} ${noun}`;
+      const verb = {
+        create: 'Add to',
+        update: 'Change in',
+        delete: 'Delete from',
+      }[tool.action];
+      if (list && verb && personChangeSummary(`Added ${list}.`))
+        summary = `${verb} ${list}`;
     } else {
       const operation = (
         await extra({ principal: { tenantId, userId, permissions } })
@@ -3387,7 +3391,32 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
           ...records?.holds,
         },
         ...(records
-          ? { operations: { create: true, update: true, delete: true } }
+          ? {
+              operations: { create: true, update: true, delete: true },
+              check: async (call) => {
+                const problem = await changeProblem(
+                  call.args,
+                  recipeSurfaces?.referenceModels() ?? [],
+                  async (ids) =>
+                    (await recipeSurfaces?.recordNames(ids, {
+                      user: { id: context.principal.userId },
+                      tenantId: context.principal.tenantId,
+                      principalKind: 'human',
+                      permissions: [...(call.permissions ?? [])],
+                    })) ?? new Map(),
+                  {
+                    instants: !('action' in call.tool),
+                    id:
+                      'action' in call.tool &&
+                      !!call.tool.qualifiedName &&
+                      !!recipeSurfaces?.referenceLabelField(
+                        call.tool.qualifiedName,
+                      ),
+                  },
+                );
+                if (problem) throw new OperationError('invalid', problem);
+              },
+            }
           : {}),
       };
     },
@@ -3501,8 +3530,21 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       if (await recordTools(context)) {
         const now = new Date();
         const two = (value: number) => String(value).padStart(2, '0');
+        const { tenantId } = context.principal;
         return localRecordsPrompt(
           `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`,
+          {
+            now: `${now.toISOString().slice(0, 19)}Z`,
+            currency:
+              (await recipeSurfaces?.usualCurrency(
+                context.event.locals as object,
+              )) ??
+              (await workbookImport
+                ?.historyList({ event: context.event as RequestEvent })
+                .then(({ sales }) => sales[0]?.currency)
+                .catch(() => undefined)),
+            recordingOff: await recipeSurfaces?.stockLevelsWaiting(tenantId),
+          },
         );
       }
       if (answersOnly(context))

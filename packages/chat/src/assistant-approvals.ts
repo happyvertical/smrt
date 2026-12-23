@@ -20,6 +20,13 @@ export interface AssistantApprovalPolicy {
   allowRemovalsInChat?: boolean;
   tools?: Readonly<Record<string, boolean>>;
   operations?: Readonly<Record<string, boolean>>;
+  /**
+   * Runs before a call is held. Throw (with a 4xx `status`) to send the model
+   * back to correct a change that could not succeed; the owner never sees it.
+   */
+  check?: (
+    call: Pick<AssistantApprovalCall, 'tool' | 'args' | 'permissions'>,
+  ) => Promise<void>;
 }
 
 export function requiresOwnerApproval(

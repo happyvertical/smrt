@@ -456,6 +456,7 @@ export const L = defineMessages({
   'chat.feedback.turn_budget':
     'I reached the limit for this turn before finishing. Ask again to continue.',
   'chat.feedback.workflow_handoff': 'Thinking this through',
+  'chat.feedback.approval_waiting': 'Waiting for your approval.',
   'chat.route_feedback.the_assistant_sent_no_response':
     'The assistant sent no response.',
   'chat.route_feedback.the_assistant_failed': 'The assistant failed.',

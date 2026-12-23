@@ -960,7 +960,17 @@ it('answers authorized stock-level reads exactly as the Stock levels view shows 
     const everything = await lookup(app, {});
     expect(everything.body).toMatchObject({ status: 'ok', more: false });
     expect(everything.body.stock).toHaveLength(shown.length);
-    expect(everything.body.stock).toEqual(expect.arrayContaining(shown));
+    expect(everything.body.stock).toEqual(
+      expect.arrayContaining(
+        shown.map((row) =>
+          expect.objectContaining({
+            ...row,
+            skuId: skus[row.product as keyof typeof skus],
+            locationId: locations[row.location as keyof typeof locations],
+          }),
+        ),
+      ),
+    );
     expect((await lookup(app, { unknown: '1' })).status).toBe(400);
 
     // A role missing any of the three grants is neither offered nor served.

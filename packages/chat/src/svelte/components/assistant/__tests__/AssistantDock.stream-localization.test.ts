@@ -323,6 +323,15 @@ it('uses the existing assistant transcript marker without rewriting an identical
         createdAt: '2026-01-01T00:00:01Z',
         content: raw,
       },
+      {
+        // The approval card already says this, and then the outcome.
+        id: 'held',
+        threadId: 'thread',
+        role: 'assistant',
+        createdAt: '2026-01-01T00:00:02Z',
+        content: 'Waiting for owner approval.',
+        contentKey: 'chat.feedback.approval_waiting',
+      },
     ],
     sendMessage: vi.fn(),
   };
@@ -342,6 +351,7 @@ it('uses the existing assistant transcript marker without rewriting an identical
     await screen.findByText(snapshot('es').messages[contentKey]),
   ).toBeInTheDocument();
   expect(screen.getAllByText(raw)).toHaveLength(1);
+  expect(screen.queryByText(/Waiting for owner|Esperando/)).toBeNull();
 });
 
 it('shows fractional bytes without rounding and retains the binary scaled attachment precision', async () => {

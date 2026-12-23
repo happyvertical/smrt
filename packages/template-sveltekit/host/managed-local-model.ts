@@ -14,6 +14,7 @@ import type {
 import type { RequestEvent } from '@sveltejs/kit';
 import {
   fitLocalTools,
+  localAnswer,
   localConversation,
   type ReplayedMessage,
 } from './managed-tools.js';
@@ -145,7 +146,7 @@ export function managedCookbookAI(input: {
     if (options?.signal?.aborted || !(await input.permitted()))
       throw input.unavailable();
     return {
-      content: reply.text,
+      content: localAnswer(reply.text),
       model: input.model,
       ...(reply.toolCalls.length
         ? {

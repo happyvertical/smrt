@@ -1176,7 +1176,9 @@ export function createNativeCookbookRecipes(options: {
         return [
           {
             product,
+            skuId: String(row.skuId),
             location,
+            locationId: String(row.locationId),
             state: row.state,
             qty: Number(row.qty),
             ...(unit && !conflict ? { unit } : {}),
@@ -1383,6 +1385,31 @@ export function createNativeCookbookRecipes(options: {
       ids: readonly string[],
     ) {
       return (await readRows(model, locals, { ids })).rows;
+    },
+    /** The kinds of record this app can look up by id. */
+    referenceModels: () => Object.keys(installed.references ?? {}),
+    /** The app counts stock, but its owner has not turned recording on. */
+    async stockLevelsWaiting(tenantId: string) {
+      if (!stockLevels) return false;
+      const { state } = await options.ready();
+      const saved = await state.nativeState(tenantId);
+      return (
+        !!saved?.cookbook.recipes.includes(stockLevels.recipeId) &&
+        !(await current(tenantId))
+      );
+    },
+    /** The currency of the newest order this person may read. */
+    async usualCurrency(locals: object) {
+      const order = Object.keys(installed.references ?? {}).find((model) =>
+        model.endsWith(':Order'),
+      );
+      if (!order) return undefined;
+      const { rows } = await readRows(order, locals, {
+        page: 1,
+        search: '',
+      }).catch(() => ({ rows: [] as ModelRow[] }));
+      const currency = rows[0]?.currency;
+      return typeof currency === 'string' ? currency : undefined;
     },
     /** Names for record ids of any kind this app can name. */
     async recordNames(ids: readonly string[], locals: object) {

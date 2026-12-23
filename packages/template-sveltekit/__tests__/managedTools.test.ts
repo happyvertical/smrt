@@ -1,8 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { approvalDetails } from '../host/approval-details.js';
+import { approvalDetails, changeProblem } from '../host/approval-details.js';
 import {
   fitLocalTools,
+  localAnswer,
   localConversation,
+  localRecordsPrompt,
   localToolResult,
 } from '../host/managed-tools.js';
 
@@ -136,4 +138,63 @@ it('lists every value of a held change, by name', async () => {
     { label: 'Address', value: '(empty)' },
     { label: 'Note', value: `${'n'.repeat(300)}… (400 characters in all)` },
   ]);
+});
+
+it('sends a change that could not succeed back to the model', async () => {
+  const known = new Map([['sku-1', 'Eggs'], ['cust-1', 'Maple Cafe']]);
+  const check = (
+    args: Record<string, unknown>,
+    options: Parameters<typeof changeProblem>[3] = { instants: true },
+  ) =>
+    changeProblem(
+      args,
+      ['@x/products:Sku', '@x/inventory:Location', '@x/commerce:Customer'],
+      async () => known,
+      options,
+    );
+  const effectiveAt = '2026-12-22T10:00:00Z';
+  await expect(
+    check({ skuId: 'sku-1', effectiveAt, sourceId: 'DELIVERY-1', lotId: 'any' }),
+  ).resolves.toBeNull();
+  await expect(check({ skuId: 'EGG-001', effectiveAt })).resolves.toMatch(
+    /^skuId is not the id/,
+  );
+  await expect(
+    check({ customerId: 'cust-1', lines: [{ skuId: 'sku-1' }, { skuId: 'EGG' }] }),
+  ).resolves.toMatch(/^skuId/);
+  await expect(check({ fromLocationId: 'BARN' })).resolves.toMatch(
+    /^fromLocationId/,
+  );
+  await expect(
+    check({ skuId: 'sku-1', effectiveAt: '2026-12-22' }),
+  ).resolves.toMatch(/^effectiveAt must be a full UTC time/);
+  // A list record's own id is checked only where the app can look it up.
+  await expect(check({ id: 'made-up' }, { id: true })).resolves.toMatch(/^id/);
+  await expect(check({ id: 'made-up' }, {})).resolves.toBeNull();
+});
+
+it('tells the model the time, the usual currency, and when recording is off', () => {
+  const plain = localRecordsPrompt('2026-12-22');
+  expect(plain).not.toMatch(/recording is off|undefined/);
+  const told = localRecordsPrompt('2026-12-22', {
+    now: '2026-12-22T22:10:00Z',
+    currency: 'CAD',
+    recordingOff: true,
+  });
+  expect(told).toContain('For effectiveAt use 2026-12-22T22:10:00Z');
+  expect(told).toContain('Prices are in CAD');
+  expect(told).toContain('"Turn on recording"');
+});
+
+it('leaves record ids out of an answer', () => {
+  const id = '29f46dc6-e395-496f-98e6-1c7e268d5fe8';
+  expect(localAnswer(`No. It still exists with ID ${id}. Anything else?`)).toBe(
+    'No. It still exists. Anything else?',
+  );
+  expect(localAnswer(`Maple Cafe (${id}), Birch (ID: ${id})`)).toBe(
+    'Maple Cafe, Birch',
+  );
+  expect(localAnswer('Eggs (42 dozen) with labels')).toBe(
+    'Eggs (42 dozen) with labels',
+  );
 });

@@ -795,6 +795,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Adding {name}',
     },
     {
+      key: 'chat.feedback.approval_waiting',
+      locale: 'en',
+      template: 'Waiting for your approval.',
+    },
+    {
       key: 'chat.feedback.cancel',
       locale: 'en',
       template: 'Cancel',

@@ -158,6 +158,14 @@ export function localToolResult(
   });
 }
 
+const UUID = '[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}';
+const SHOWN_ID = new RegExp(
+  `\\s*(?:\\(\\s*(?:id:?\\s*)?${UUID}\\s*\\)|(?:,\\s*)?(?:with|under)\\s+(?:the\\s+)?id:?\\s+${UUID})`,
+  'gi',
+);
+/** An answer without the record ids a small model sometimes recites. */
+export const localAnswer = (text: string) => text.replace(SHOWN_ID, '');
+
 export interface ReplayedMessage {
   role: string;
   content: unknown;
@@ -252,13 +260,24 @@ export function localConversation(
 }
 
 /** What a downloaded model is told. `today` is the owner's local date. */
-export const localRecordsPrompt = (today: string) =>
+export const localRecordsPrompt = (
+  today: string,
+  facts: { now?: string; currency?: string; recordingOff?: boolean } = {},
+) =>
   `You help the owner with their business records in this app. Today is ${today}.
 - Look records up with the tools before you state any figure, name or detail. Never guess one.
 - Ids come only from a tool result. To change, remove or use a record, find it first, then use its id.
 - If a filter finds nothing, list the records without the filter.
 - Call the tool for a change as soon as you have what it needs. The app then asks the owner to approve it, so do not ask first in words, and never say a change is saved.
-- For operationId make up a short unique text. For effectiveAt use today's date.
+- For operationId make up a short unique text. For effectiveAt use ${facts.now ?? `${today}T12:00:00Z`}, unless the owner gives a date.
 - If something is missing or several records match, ask the owner one short question.
 - If no tool fits, say so. The owner can do it on its page in the app. You cannot add or change lists, fields or recipes; the owner can choose another AI in Settings for that.
-Answer briefly in plain words. Do not show ids or tool names.`;
+${
+  facts.currency
+    ? `- Prices are in ${facts.currency} unless the owner names another currency.\n`
+    : ''
+}${
+  facts.recordingOff
+    ? '- You cannot see stock yet: recording is off. If asked about stock, sales or deliveries, tell the owner to open Operations and choose "Turn on recording", then ask again. Stock levels are also on their own page.\n'
+    : ''
+}Answer briefly in plain words. Do not show ids or tool names.`;

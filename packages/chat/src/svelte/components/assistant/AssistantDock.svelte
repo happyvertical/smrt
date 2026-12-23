@@ -1104,7 +1104,8 @@ async function handleConfirmAction(requestId: string) {
           </div>
         {/if}
         <ul class="smrt-assistant-dock__messages" data-smrt-part="list">
-          {#each controller.messages as message (message.id)}
+          <!-- The approval card says what it is waiting for, and then the outcome. -->
+          {#each controller.messages.filter((m) => m.contentKey !== 'chat.feedback.approval_waiting') as message (message.id)}
             {@const ResultComponent = message.role === 'tool' ? toolResultComponent?.(message) : undefined}
             {@const question = message.role === 'assistant' ? assistantQuestionFromMessage(message) : null}
             <li data-role={message.role} data-smrt-part="row">

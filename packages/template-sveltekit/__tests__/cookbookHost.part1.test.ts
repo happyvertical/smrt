@@ -1055,7 +1055,7 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     expect(waiting).toMatchObject({
       status: 'pending',
       presentation: {
-        summary: 'Add Customers',
+        summary: 'Add to Customers',
         details: [
           {
             label: 'Profile',

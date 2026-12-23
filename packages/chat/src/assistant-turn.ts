@@ -1186,6 +1186,11 @@ async function runTurn<M>(
         )
           return;
         await authorize();
+        await (options.approvals?.policy ?? options.approvalPolicy)?.check?.({
+          tool,
+          args,
+          permissions,
+        });
         if (!options.approvals)
           throw new AssistantTurnUserError(
             'Owner approval is unavailable.',
@@ -1541,6 +1546,9 @@ async function runTurn<M>(
     ...replyMetadataFor(loop, reply),
     ...(reply.fallback && !options.emptyAnswerFallback?.trim()
       ? { _smrtInterfaceMessage: 'empty-answer' }
+      : {}),
+    ...(loop.stoppedReason === 'approval'
+      ? { _smrtInterfaceMessage: 'approval-waiting' }
       : {}),
     ...formatted?.metadata,
   };

@@ -1053,6 +1053,11 @@ export const spanishCatalog: ApplicationMessageCatalog = {
       template: 'Analizando la situación',
     },
     {
+      key: 'chat.feedback.approval_waiting',
+      locale: 'es',
+      template: 'Esperando tu aprobación.',
+    },
+    {
       key: 'chat.feedback.working_on',
       locale: 'es',
       template: 'Trabajando en {name}',

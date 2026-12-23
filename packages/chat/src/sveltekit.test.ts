@@ -4948,6 +4948,47 @@ describe('mountAssistantRoutes', () => {
       ),
     ).toBe(true);
   });
+  it('sends a change the host rejects back to the model, and holds only the corrected one', async () => {
+    const authority = await durableApprovals();
+    const ran: unknown[] = [];
+    const tool = deleteTool(ran);
+    const check = vi.fn(async ({ args }: { args: Record<string, unknown> }) => {
+      if (args.id !== 'real')
+        throw Object.assign(new Error('Look the record up first.'), {
+          status: 400,
+        });
+    });
+    const routes = mount({
+      ai: scriptedAI([
+        calls(['records-delete', { id: 'made-up' }]),
+        calls(['records-delete', { id: 'real' }]),
+      ]),
+      approvals: authority,
+      approvalPolicy: { check },
+      allowedTools: [tool.slug],
+      extraTools: [tool],
+    });
+    const threadId = await createThread(routes);
+    const result = await events(
+      await send(routes, threadId, {
+        content: 'Delete it',
+        clientRequestId: crypto.randomUUID(),
+      }),
+    );
+    expect(result.thrown).toBeNull();
+    expect(check).toHaveBeenCalledTimes(2);
+    expect(
+      result.seen.filter((event) => event.type === 'approval_needed'),
+    ).toHaveLength(1);
+    const held = await authority.list({ id: ownerA.user.id, tenantId });
+    expect(held.map(({ args }) => args)).toEqual([{ id: 'real' }]);
+    expect(ran).toEqual([]);
+    // The turn's own waiting line is marked, so a dock can leave it to the card.
+    expect((await listMessages(routes, threadId)).at(-1)).toMatchObject({
+      role: 'assistant',
+      contentKey: 'chat.feedback.approval_waiting',
+    });
+  });
   it('holds a built-in server delete durably, then approves once with the original principal and authors the result', async () => {
     const authority = await durableApprovals();
     const ran: unknown[] = [];
