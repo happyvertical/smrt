@@ -266,3 +266,10 @@ modular handlers) of both cases changed on purpose: a create goes through
 `createForRequest`, which replaces a stored row the new one matches only for a
 caller who may update it. Six digests were replaced by hand; every other digest
 is unchanged.
+
+### A sync item is decided for the row it names
+
+The emitted `sync/apply` route of both cases changed on purpose: a subtype's
+row needs the subtype's own permission, and a caller who may not read a row is
+answered without its state. Two digests were replaced by hand; every other
+digest is unchanged.

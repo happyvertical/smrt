@@ -94,6 +94,11 @@ import {
   type SyncApplyTarget,
 } from '../sync/apply';
 import {
+  admitSyncRow,
+  maySyncReadRow,
+  type SyncRowAccess,
+} from '../sync/row-access';
+import {
   DISPLAY_LABEL_FIELD,
   getDisplayLabelProjectionOrigin,
   resolveDisplayLabelProjection,
@@ -2823,6 +2828,29 @@ export class APIGeneratorImpl {
     // The request `authMiddleware` admitted for this item; the tenant gate
     // reads the caller's tenant from it.
     let admitted = req;
+    const rowAccess = (): SyncRowAccess => ({
+      model: resolvedName,
+      served: this.modelScope,
+      mayRead: (model) =>
+        model === resolvedName
+          ? !this.readRefused(principal, model)
+          : this.mayReadRowModel(admitted, resolvedName, model),
+      authorize: async (model, op) => {
+        const refusal = await this.authorizeRowModel(
+          new Request(admitted.url, {
+            method: op === 'update' ? 'PUT' : 'DELETE',
+            headers: admitted.headers,
+            body: op === 'update' ? rawBody : undefined,
+          }),
+          model,
+          op,
+          admitted,
+        );
+        if (!refusal) return 'ok';
+        if (refusal.status === 401) return 'auth_required';
+        return refusal.status === 404 ? 'not_found' : 'forbidden';
+      },
+    });
     return {
       objectName: resolvedName,
       // The row an item names is looked up as this route reads it: a row of
@@ -2871,55 +2899,8 @@ export class APIGeneratorImpl {
       },
       // A row through a base route: its type must be served on this route,
       // and its own model authorizes the write too.
-      admitRow: async (row, op) => {
-        const rowModel = modelOfInstance(row);
-        if (!rowModel || rowModel === resolvedName) return;
-        if (op === 'create') {
-          // A create's id names an existing row: a replay or a conflict is
-          // answered only to a caller that may read that row's own type
-          // (served through the route, and admitted by its own read gate),
-          // else it gets a hidden row's opaque `id_conflict`.
-          if (!(await this.mayReadRowModel(admitted, resolvedName, rowModel))) {
-            throw new SyncApplyRejection('id_conflict');
-          }
-          return;
-        }
-        // A row the route does not read is not found; a row it reads but
-        // whose own model refuses the operation is refused below.
-        if (
-          !isFamilyRowServed(
-            resolvedName,
-            rowModel,
-            'api',
-            'get',
-            this.modelScope,
-          )
-        ) {
-          throw new SyncApplyRejection('not_found');
-        }
-        if (!this.isApiActionEnabled(rowModel, op)) {
-          throw new SyncApplyRejection('op_not_allowed');
-        }
-        const refusal = await this.authorizeRowModel(
-          new Request(admitted.url, {
-            method: op === 'update' ? 'PUT' : 'DELETE',
-            headers: admitted.headers,
-            body: op === 'update' ? rawBody : undefined,
-          }),
-          rowModel,
-          op,
-          admitted,
-        );
-        if (refusal) {
-          throw new SyncApplyRejection(
-            refusal.status === 401
-              ? 'auth_required'
-              : refusal.status === 404
-                ? 'not_found'
-                : 'forbidden',
-          );
-        }
-      },
+      admitRow: (row, op) => admitSyncRow(row, op, rowAccess()),
+      mayRead: (row) => maySyncReadRow(row, rowAccess()),
       assertUpdate: (row, data) => assertUpdateInput(row, data, resolvedName),
       assertCreate: (data) =>
         assertCreateInput(resolvedName, data, resolvedCollection),
@@ -3005,7 +2986,7 @@ export class APIGeneratorImpl {
         }
         return 'ok';
       },
-      prepare: (payload, stored) => {
+      prepare: (payload, stored, readable) => {
         // A payload never chooses the tenant: naming another one rejects
         // the item.
         try {
@@ -3023,7 +3004,7 @@ export class APIGeneratorImpl {
           resolvedName,
           payload,
           stored,
-          (!stored || this.mayReadWritten(stored, req, resolvedName)) && {
+          (!stored || readable === true) && {
             permissions: principal.permissions,
           },
         );

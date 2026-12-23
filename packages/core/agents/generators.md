@@ -1214,7 +1214,9 @@ grants nothing.
   fields with the values they sent, never a stored value; a `serializers.item`
   is not run. A protected field they name is refused whatever its value. REST,
   SvelteKit, in-process MCP and emitted MCP servers share it; `sync/apply`
-  returns no row field but `updatedAt`. A custom action's result is the action's own: a
+  returns no row field but `updatedAt`, and to a non-reader not that either: a
+  create over a stored row is `id_conflict` and an update is never compared
+  with it (`maySyncReadRow`, `admitSyncRow`). A custom action's result is the action's own: a
   method that returns the model returns it to whoever may run the action.
 - **Create over a stored row**: in process, a save whose natural key matches a
   stored row updates it. A request-facing create (`createForRequest`) does so

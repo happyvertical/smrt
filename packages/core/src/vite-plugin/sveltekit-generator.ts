@@ -96,6 +96,7 @@ import { canonicalSvelteKitPath } from './sveltekit-path.js';
 import {
   collectSyncApplyTargets,
   generateSyncApplyRoute,
+  type SyncFamilyPolicy,
 } from './sync-apply-route.js';
 import {
   computeWebManifestHash,
@@ -1683,7 +1684,13 @@ export async function generateSvelteKitRoutes(
   }
 
   // Batch write contract route (#1759): {routesDir}/sync/apply/+server.ts.
-  generateSyncApplyRoute(projectRoot, utilityManifests.sync, options, plan);
+  generateSyncApplyRoute(
+    projectRoot,
+    utilityManifests.sync,
+    options,
+    plan,
+    familyPolicyOf,
+  );
   // Change-feed route (#1758) — cleanup rides the generated-route sweep.
   generateChangesRoute(projectRoot, utilityManifests.changes, options, plan);
   generateDevPlaneRoute(projectRoot, options, plan);
@@ -3343,16 +3350,8 @@ function smrtRouteErrorResponse(cause: unknown, request: Request) {
 function familyPolicyOf(
   objectDef: SmartObjectDefinition,
   manifest: SmartObjectManifest | undefined,
-): Record<
-  string,
-  {
-    publicAccess: boolean | 'read';
-    permissionCollection: string;
-    allowSuperAdminBypass: boolean;
-    tenantColumns: string[];
-  }
-> {
-  const policy: ReturnType<typeof familyPolicyOf> = {};
+): SyncFamilyPolicy {
+  const policy: SyncFamilyPolicy = {};
   if (!tenancyFamilyScope(objectDef, manifest)) return policy;
   for (const member of collectStiHierarchyObjects(objectDef, manifest)) {
     const entry = {

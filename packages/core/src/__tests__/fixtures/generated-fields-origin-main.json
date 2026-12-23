@@ -25,7 +25,7 @@
         "source/sveltekit/src/routes/api/_events/+server.ts": "c5ef5552735541c2eafa39dba5b2d29c995d425d8030065792db7c3310a70b4c",
         "source/sveltekit/src/routes/api/compat_plain/[id]/+server.ts": "8538e4eb4ecbb5d20757a62b3a7900f28836cd10a363d9a15b2f59b4c14f1dd9",
         "source/sveltekit/src/routes/api/compat_plain/+server.ts": "23755b97c037ceb1f49b0ca8de5ceafaae3b2e77ac114b7e51754b114096ad17",
-        "source/sveltekit/src/routes/api/sync/apply/+server.ts": "8550ec6cceea4a421e384fee6665cae3c7710c4ab3e973a06c4f21b4201332c6"
+        "source/sveltekit/src/routes/api/sync/apply/+server.ts": "96aaf2f0abfdba6d6251afa25b49df435816a93d011875a4167213fd07dc2ec8"
       }
     },
     "sti": {
@@ -56,7 +56,7 @@
         "source/sveltekit/src/routes/api/_events/+server.ts": "6fb8ebe41e04ca38aaaabe26d134d089a04bfee454e5968ca09edaa90274f8d3",
         "source/sveltekit/src/routes/api/compatroots/[id]/+server.ts": "bbbd5e0a25e2e75e77efe0dd4d0c424b10915a41e36df9b8b315d3affbbef1df",
         "source/sveltekit/src/routes/api/compatroots/+server.ts": "530986c40de5549e3de14553fee8b68051e446b2079b6b48a13b5aa3fea7a45d",
-        "source/sveltekit/src/routes/api/sync/apply/+server.ts": "c6d73b7b178ff92262e80b7ce4d3ba409ee4815918ddd626e8d663ca821f28f3"
+        "source/sveltekit/src/routes/api/sync/apply/+server.ts": "8f366fae96c00dbc77165e2132c0a5e0b675784bb65279a6267a4535b22a0812"
       }
     }
   }

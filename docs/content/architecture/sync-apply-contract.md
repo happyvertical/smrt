@@ -97,7 +97,9 @@ HTTP 200
 - `updatedAt` is the server row's `updated_at` **after** processing. It is
   present on applied creates/updates and on conflicts (so the client can
   rebase), and absent on deletes and rejections. Clients should persist it as
-  the new `baseUpdatedAt` for future edits of that row.
+  the new `baseUpdatedAt` for future edits of that row. It is also absent for
+  a caller who may not read the row (see
+  [Callers who may write but not read](#callers-who-may-write-but-not-read)).
 
 ### Status and reason reference
 
@@ -114,7 +116,7 @@ HTTP 200
 | `rejected` | `auth_required` | No authenticated principal (and the model is not `public: true`), or the auth middleware answered 401. Also an anonymous write to a tenant-scoped model with no tenant. |
 | `rejected` | `forbidden` | The auth middleware refused with a non-401 status, or (generated SvelteKit route) the principal lacks the `<collection>.<op>` permission. Also a signed-in caller with no tenant writing a tenant-scoped model, a tenant that does not match the active context, or an incomplete principal for an `api.principalContext` model. |
 | `rejected` | `not_found` | Update target does not exist — or is not visible in the caller's tenant. |
-| `rejected` | `id_conflict` | A create collides with an existing row: its id belongs to a row the caller cannot see (e.g. another tenant's, or a row of an STI subtype the route does not serve), a natural-key unique constraint (e.g. slug) matches a different row, or a concurrent writer won the race. Sync creates are strict inserts — the existing row is never adopted or overwritten. |
+| `rejected` | `id_conflict` | A create collides with an existing row: its id belongs to a row the caller cannot see (e.g. another tenant's, a row of an STI subtype the route does not serve, or a row the caller may write but not read, their own included), a natural-key unique constraint (e.g. slug) matches a different row, or a concurrent writer won the race. Sync creates are strict inserts — the existing row is never adopted or overwritten. |
 | `rejected` | `write_failed` | Unexpected error applying this item; the batch continued. Safe to retry. |
 | `rejected` | `rate_limited` | The host throttled this item (runtime REST: an `APIConfig.onRequest` answer of 429 for the item, before any of it was applied); the batch continued. Safe to retry later. A per-item `Retry-After` is not carried. |
 
@@ -174,6 +176,24 @@ Guarantees, precisely:
   `applied` or `create_conflict`. Both are terminal: a client must not read
   them as "the row exists". Before this contract, such a replay could answer `applied` or
   `create_conflict`.
+
+### Callers who may write but not read
+
+A result never tells a caller something about a row they may not read. Reading
+it takes `<collection>.read` of the segment's model and, for an STI subtype's
+row, the subtype's own. Without it:
+
+- a create whose id names an existing row is `id_conflict`, whether or not the
+  payload matches the row. That includes a replay of the caller's own create,
+  so a client that loses a response cannot tell its row was written;
+- an update is not compared with the row: a replay writes again (one more
+  `updated_at` change), and a stale one is `stale_write` even when its values
+  are already stored;
+- no result carries `updatedAt`.
+
+Database state is still safe to replay. Grant a role that syncs `.read` as well
+as its writes to get the replay guarantees above. A custom host opts in with
+`SyncApplyTarget.mayRead`; both built-in hosts supply it.
 
 ## Conflict policy v1 (server-authoritative LWW)
 
@@ -240,6 +260,10 @@ Every sync op is a mutation, so the fail-closed #1540 posture applies:
   `tenantScoped: { allowSuperAdminBypass: true }`. A missing snapshot or
   permission, or an item payload naming another tenant than the caller's,
   rejects that item with `forbidden`.
+- **Subtype rows**: an update or delete of an STI subtype's row through its
+  base's segment also needs the subtype's own `<collection>.<op>` permission,
+  on both hosts (`admitSyncRow`). A row whose model cannot be resolved is
+  refused.
 
 ## Tenant isolation
 

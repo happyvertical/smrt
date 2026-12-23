@@ -199,7 +199,7 @@ describe('generateSyncApplyRouteTemplate', () => {
   it('delegates to the shared core engine and policy helper', () => {
     expect(content).toContain('processSyncApplyBatch');
     expect(content).toContain(
-      'prepareWriteInput(target.registryKey, payload, stored, readable && getPublicJsonOptions(locals))',
+      'prepareWriteInput(target.registryKey, payload, stored, (!stored || readable === true) && getPublicJsonOptions(locals))',
     );
     expect(content).not.toContain('applySyncWritablePolicy');
     // One import: a second declaration fails to parse in the emitted route.
@@ -529,6 +529,10 @@ describe('generated sync-apply route runtime: operation permissions (#3011)', ()
         'export const assertUpdateInput = (row: object, data: Record<string, unknown>) => { resolveUpdateInput(row, data, STRUCTURAL_UPDATE_RULES); };',
         // The fixture models are structural; nothing is registered to check create input against.
         'export const assertCreateInput = () => {};',
+        // The fixture rows belong to no registered model: each is a row of the
+        // target's own (`generators/sync-row-permission.test.ts` runs the rest).
+        'export const admitSyncRow = () => {}; export const modelRoutePolicy = () => ({});',
+        'export const maySyncReadRow = (_row: unknown, access: { model: string; mayRead(model: string): boolean }) => access.mayRead(access.model);',
         // Request tenancy (#5375): core's actor rule and write gate over the
         // tenancy shim's context, for the tenancy each model has at request
         // time (from its manifest entry, or a run-time registration a test

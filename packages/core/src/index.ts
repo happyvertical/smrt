@@ -946,6 +946,11 @@ export {
 // Idempotent sync-apply batch write contract (#1759) — shared by the runtime
 // REST generator and the generated SvelteKit sync route
 export * from './sync/apply';
+export {
+  admitSyncRow,
+  maySyncReadRow,
+  type SyncRowAccess,
+} from './sync/row-access';
 export { setDatabaseSyncDeviceId } from './sync-device.js';
 // System tables and types (note-taking, migrations, registry, signals)
 export * from './system/index';
