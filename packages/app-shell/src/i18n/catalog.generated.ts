@@ -1015,7 +1015,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'app_shell.backup.last_value',
       locale: 'en',
-      template: '{when}, {size}',
+      template: '{when}, {size} in total',
     },
     {
       key: 'app_shell.backup.never',

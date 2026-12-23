@@ -1971,7 +1971,7 @@ export const M = defineMessages({
   'app_shell.backup.code_kept': 'The recovery code is confirmed.',
   'app_shell.backup.status_title': 'Status',
   'app_shell.backup.last': 'Last backup',
-  'app_shell.backup.last_value': '{when}, {size}',
+  'app_shell.backup.last_value': '{when}, {size} in total',
   'app_shell.backup.never': 'Never',
   'app_shell.backup.next': 'Next backup',
   'app_shell.backup.next_none': 'Not scheduled',

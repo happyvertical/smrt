@@ -2051,7 +2051,7 @@ export const spanishMessages = {
   'app_shell.backup.code_kept': 'El código de recuperación está confirmado.',
   'app_shell.backup.status_title': 'Estado',
   'app_shell.backup.last': 'Última copia',
-  'app_shell.backup.last_value': '{when}, {size}',
+  'app_shell.backup.last_value': '{when}, {size} en total',
   'app_shell.backup.never': 'Nunca',
   'app_shell.backup.next': 'Próxima copia',
   'app_shell.backup.next_none': 'Sin programar',

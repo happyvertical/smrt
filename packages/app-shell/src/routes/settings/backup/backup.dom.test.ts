@@ -208,7 +208,9 @@ describe('backup page', () => {
   it('says when and how large the last backup was, when the next one is, and runs one', async () => {
     vi.useFakeTimers();
     await show(kept);
-    expect(part('last')?.textContent?.trim()).toBe('2 hours ago, 12.3 MB');
+    expect(part('last')?.textContent?.trim()).toBe(
+      '2 hours ago, 12.3 MB in total',
+    );
     expect(part('next')?.textContent).toBe('in 5 hours');
     await press('Back up now');
     expect(calls.at(-1)?.path).toBe('/api/shell/backup/run');
