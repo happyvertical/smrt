@@ -11,7 +11,7 @@ with the application stopped. Rehearse them on a copy of the database.
 | --- | --- |
 | Self-hosted or cloud application | The code changes, then every step |
 | `local` profile (`smrt app start`) | The code changes and [the owner check](#local-owner), then [Local application](#local-application) in place of the steps |
-| App shell from the published package, hosted | Steps 1, 2 and 9, with `smrt-app-shell migrate-schema` for step 3. It ends old sessions in the same run |
+| App shell from the published package, hosted | Step 1, the backup of step 2 (the app shell reads no pepper) and step 9, with `smrt-app-shell migrate-schema` for step 3. It ends old sessions in the same run |
 | App shell from the published package, local | [The owner check](#local-owner). Then stop it, back up, install the new version and start it; [sign the owner in](#sign-the-local-owner-in) if needed |
 
 The app shell's own screens and tools check who owns an app, not role grants, and
@@ -102,7 +102,7 @@ SELECT DISTINCT u.id, u.email, u.created_at FROM memberships m
   ORDER BY u.created_at;
 ```
 
-- One row: nothing to do, however many workspaces that person owns.
+- One row: that person can sign in, however many workspaces they own.
 - Several rows: the link and `autoClaim` sign in the person who set the
   application up, normally the first row. The others need a password or another
   sign-in of their own.
@@ -195,7 +195,8 @@ servers with `smrt generate-mcp`.
    `users_cli_auth_requests`, the command stops unless its database role is
    exempt from it. The generated policies do not cover those tables.
 
-5. **Seed the permissions of the built-in roles.** Save this as
+5. **Seed the permissions of the built-in roles.** Export `SMRT_RUNTIME_PROFILE`,
+   `DATABASE_TYPE` and `DATABASE_URL` as the deployment has them. Save this as
    `upgrade-permissions.mjs` in the application and run
    `node --import ./.smrt/runtime/register.js upgrade-permissions.mjs`:
 
@@ -225,7 +226,10 @@ servers with `smrt generate-mcp`.
      };
      const file = resolveLocalRuntimePaths(app).database;
      if (url && url !== file) {
-       throw new Error(`Unset DATABASE_URL: this local application uses ${file}`);
+       throw new Error(
+         `The profile is local, whose database is ${file}, but DATABASE_URL names another. ` +
+           'For the local application unset DATABASE_URL; for a hosted one set SMRT_RUNTIME_PROFILE.',
+       );
      }
      // Refuses while the application is running.
      lease = acquireWriterLease(prepareApplicationStateRoot(app));
@@ -356,6 +360,9 @@ variables. Then start it as usual:
 ```bash
 npx --package @happyvertical/smrt-cli smrt app recover
 ```
+
+That directory needs a `package.json`. If you start the server with `SMRT_APP_ID`
+and have none, create one that contains `{}`.
 
 `app:recover` shows a link on that terminal and nowhere else. Open it on the same
 machine once the application has started. It signs the existing owner in, in the
