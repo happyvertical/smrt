@@ -19,6 +19,13 @@ const testIdentity = {
 } as const;
 
 const operationPermissions = [
+  'contents.read',
+  'contentgovernancepolicies.read',
+  'contentgovernanceprofiles.read',
+  'contentgovernanceassignments.read',
+  'contentcontributiontypes.read',
+  'contentcontributors.read',
+  'contentcontributions.read',
   'contents.create',
   'contents.update',
   'contentgovernancepolicies.create',

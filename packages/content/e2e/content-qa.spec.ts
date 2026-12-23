@@ -19,9 +19,10 @@ test('content API denies an anonymous browser context', async ({ request }) => {
   expect(response.status()).toBe(401);
 });
 
-test('authenticated user without grants cannot persist content', async ({
+test('authenticated user without grants cannot read or persist content', async ({
   browser,
   baseURL,
+  page,
   unprivilegedSessionToken,
 }) => {
   const context = await browser.newContext({ baseURL });
@@ -35,7 +36,9 @@ test('authenticated user without grants cannot persist content', async ({
         sameSite: 'Lax',
       },
     ]);
-    const before = await context.request.get('/api/v1/contents');
+    const refused = await context.request.get('/api/v1/contents');
+    expect(refused.status()).toBe(403);
+    const before = await page.request.get('/api/v1/contents');
     expect(before.status()).toBe(200);
     const original = await before.json();
     const title = uniqueSlug('denied-write');
@@ -43,7 +46,7 @@ test('authenticated user without grants cannot persist content', async ({
       data: { type: 'article', title, slug: title, status: 'draft' },
     });
     expect(denied.status()).toBe(403);
-    const after = await context.request.get('/api/v1/contents');
+    const after = await page.request.get('/api/v1/contents');
     expect(after.status()).toBe(200);
     expect(await after.json()).toEqual(original);
   } finally {
