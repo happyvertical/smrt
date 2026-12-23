@@ -45,6 +45,10 @@
       "types": "./dist/lib/server/local-help-provider.d.ts",
       "import": "./dist/lib/server/local-help-provider.js"
     },
+    "./vault-backup": {
+      "types": "./dist/lib/server/vault-backup-host.d.ts",
+      "import": "./dist/lib/server/vault-backup-host.js"
+    },
     "./manifest": "./dist/manifest.json",
     "./i18n/catalog": {
       "types": "./dist/i18n/catalog.d.ts",
@@ -93,6 +97,7 @@
     "@happyvertical/smrt-app-runtime": "workspace:*",
     "@happyvertical/smrt-attention": "workspace:*",
     "@happyvertical/smrt-chat": "workspace:*",
+    "@happyvertical/smrt-cli": "workspace:*",
     "@happyvertical/smrt-config": "workspace:*",
     "@happyvertical/smrt-core": "workspace:*",
     "@happyvertical/smrt-desktop": "workspace:*",

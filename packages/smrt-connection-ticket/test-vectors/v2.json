@@ -1,0 +1,480 @@
+{
+  "format": "smrt-connection-ticket v2 (FORMAT.md)",
+  "warning": "TEST KEYS. Never use them for anything but these vectors.",
+  "keys": {
+    "issuer": {
+      "privateJwk": {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w",
+        "d": "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE"
+      },
+      "kid": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+    }
+  },
+  "issue": {
+    "input": {
+      "issuer": "desktop:4f2c",
+      "subject": "person:7a91",
+      "audience": "endpoint:lan-1",
+      "endpoints": [
+        "https://192.168.1.20:8443/",
+        "https://100.64.0.7:8443/",
+        "relay+wss://relay.example/v1/desktops/_RENMB0vB33hQUuPmfRBsUA_qyB7IFL70sBl5O6OfcI"
+      ],
+      "pin": "_RENMB0vB33hQUuPmfRBsUA_qyB7IFL70sBl5O6OfcI",
+      "scopes": [
+        "pair",
+        "sync.read"
+      ],
+      "lifetimeSeconds": 300,
+      "now": 1800000000000,
+      "ticketId": "AAECAwQFBgcICQoLDA0ODw"
+    },
+    "key": "issuer",
+    "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoyLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOlsiaHR0cHM6Ly8xOTIuMTY4LjEuMjA6ODQ0My8iLCJodHRwczovLzEwMC42NC4wLjc6ODQ0My8iLCJyZWxheSt3c3M6Ly9yZWxheS5leGFtcGxlL3YxL2Rlc2t0b3BzL19SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiXSwicGluIjoiX1JFTk1CMHZCMzNoUVV1UG1mUkJzVUFfcXlCN0lGTDcwc0JsNU82T2ZjSSIsInNjb3BlIjoicGFpciBzeW5jLnJlYWQiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDMwMCwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyJ9.pNdQhmNcHgWLedpvpxuRy_2bMEouaD7dl8m80eUnCG_Delmg7TctXO4Mn3Wps8gNWOFAO3qARDmozkOfP3mhDQ",
+    "header": "{\"alg\":\"EdDSA\",\"kid\":\"UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4\",\"typ\":\"smrt-connection-ticket+jwt\"}",
+    "payload": "{\"v\":2,\"iss\":\"desktop:4f2c\",\"sub\":\"person:7a91\",\"aud\":\"endpoint:lan-1\",\"ep\":[\"https://192.168.1.20:8443/\",\"https://100.64.0.7:8443/\",\"relay+wss://relay.example/v1/desktops/_RENMB0vB33hQUuPmfRBsUA_qyB7IFL70sBl5O6OfcI\"],\"pin\":\"_RENMB0vB33hQUuPmfRBsUA_qyB7IFL70sBl5O6OfcI\",\"scope\":\"pair sync.read\",\"iat\":1800000000,\"exp\":1800000300,\"jti\":\"AAECAwQFBgcICQoLDA0ODw\"}"
+  },
+  "relayEndpoint": {
+    "endpoint": "relay+wss://relay.example/v1/desktops/_RENMB0vB33hQUuPmfRBsUA_qyB7IFL70sBl5O6OfcI",
+    "relayUrl": "wss://relay.example/",
+    "desktopId": "_RENMB0vB33hQUuPmfRBsUA_qyB7IFL70sBl5O6OfcI"
+  },
+  "verify": [
+    {
+      "name": "valid",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoyLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOlsiaHR0cHM6Ly8xOTIuMTY4LjEuMjA6ODQ0My8iLCJodHRwczovLzEwMC42NC4wLjc6ODQ0My8iLCJyZWxheSt3c3M6Ly9yZWxheS5leGFtcGxlL3YxL2Rlc2t0b3BzL19SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiXSwicGluIjoiX1JFTk1CMHZCMzNoUVV1UG1mUkJzVUFfcXlCN0lGTDcwc0JsNU82T2ZjSSIsInNjb3BlIjoicGFpciBzeW5jLnJlYWQiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDMwMCwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyJ9.pNdQhmNcHgWLedpvpxuRy_2bMEouaD7dl8m80eUnCG_Delmg7TctXO4Mn3Wps8gNWOFAO3qARDmozkOfP3mhDQ",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": true,
+        "claims": {
+          "v": 2,
+          "iss": "desktop:4f2c",
+          "sub": "person:7a91",
+          "aud": "endpoint:lan-1",
+          "ep": [
+            "https://192.168.1.20:8443/",
+            "https://100.64.0.7:8443/",
+            "relay+wss://relay.example/v1/desktops/_RENMB0vB33hQUuPmfRBsUA_qyB7IFL70sBl5O6OfcI"
+          ],
+          "pin": "_RENMB0vB33hQUuPmfRBsUA_qyB7IFL70sBl5O6OfcI",
+          "scope": [
+            "pair",
+            "sync.read"
+          ],
+          "iat": 1800000000,
+          "exp": 1800000300,
+          "jti": "AAECAwQFBgcICQoLDA0ODw"
+        }
+      }
+    },
+    {
+      "name": "one endpoint",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoyLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOlsiaHR0cHM6Ly8xOTIuMTY4LjEuMjA6ODQ0My8iXSwicGluIjoiX1JFTk1CMHZCMzNoUVV1UG1mUkJzVUFfcXlCN0lGTDcwc0JsNU82T2ZjSSIsInNjb3BlIjoicGFpciBzeW5jLnJlYWQiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDMwMCwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyJ9.ibHJOpuvNVtFYkH7I4fRAxI9JFfQsrPRt4_P2UTNc4KNHrcD63DqKuTuwN-CxmCBbbLRv5-uZvDq--zkw3cfDQ",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": true,
+        "claims": {
+          "v": 2,
+          "iss": "desktop:4f2c",
+          "sub": "person:7a91",
+          "aud": "endpoint:lan-1",
+          "ep": [
+            "https://192.168.1.20:8443/"
+          ],
+          "pin": "_RENMB0vB33hQUuPmfRBsUA_qyB7IFL70sBl5O6OfcI",
+          "scope": [
+            "pair",
+            "sync.read"
+          ],
+          "iat": 1800000000,
+          "exp": 1800000300,
+          "jti": "AAECAwQFBgcICQoLDA0ODw"
+        }
+      }
+    },
+    {
+      "name": "eight endpoints",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoyLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOlsiaHR0cHM6Ly8xMC4wLjAuMC8iLCJodHRwczovLzEwLjAuMC4xLyIsImh0dHBzOi8vMTAuMC4wLjIvIiwiaHR0cHM6Ly8xMC4wLjAuMy8iLCJodHRwczovLzEwLjAuMC40LyIsImh0dHBzOi8vMTAuMC4wLjUvIiwiaHR0cHM6Ly8xMC4wLjAuNi8iLCJodHRwczovLzEwLjAuMC43LyJdLCJwaW4iOiJfUkVOTUIwdkIzM2hRVXVQbWZSQnNVQV9xeUI3SUZMNzBzQmw1TzZPZmNJIiwic2NvcGUiOiJwYWlyIHN5bmMucmVhZCIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAwMDAwMzAwLCJqdGkiOiJBQUVDQXdRRkJnY0lDUW9MREEwT0R3In0.j8YHjuMmdd0lV8mAV7VpztIIeVmtCtF4XhXpxiuhgxYZ4rbJ0DOih2oyBK-Y1oi4JloUAFnVdnfdFXbgtd3qBQ",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": true,
+        "claims": {
+          "v": 2,
+          "iss": "desktop:4f2c",
+          "sub": "person:7a91",
+          "aud": "endpoint:lan-1",
+          "ep": [
+            "https://10.0.0.0/",
+            "https://10.0.0.1/",
+            "https://10.0.0.2/",
+            "https://10.0.0.3/",
+            "https://10.0.0.4/",
+            "https://10.0.0.5/",
+            "https://10.0.0.6/",
+            "https://10.0.0.7/"
+          ],
+          "pin": "_RENMB0vB33hQUuPmfRBsUA_qyB7IFL70sBl5O6OfcI",
+          "scope": [
+            "pair",
+            "sync.read"
+          ],
+          "iat": 1800000000,
+          "exp": 1800000300,
+          "jti": "AAECAwQFBgcICQoLDA0ODw"
+        }
+      }
+    },
+    {
+      "name": "relay under a path and port",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoyLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOlsicmVsYXkrd3NzOi8vcmVsYXkuZXhhbXBsZTo4NDQzL3JlbW90ZS92MS9kZXNrdG9wcy9fUkVOTUIwdkIzM2hRVXVQbWZSQnNVQV9xeUI3SUZMNzBzQmw1TzZPZmNJIl0sInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.8Xds0mQGnA9otMeY2y2maVfdAQW8avd308_MuklQlVqbKcJ4wckxLOFu1Mwj7jl0KNP0t8Prg1HFCQjchrdjDQ",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": true,
+        "claims": {
+          "v": 2,
+          "iss": "desktop:4f2c",
+          "sub": "person:7a91",
+          "aud": "endpoint:lan-1",
+          "ep": [
+            "relay+wss://relay.example:8443/remote/v1/desktops/_RENMB0vB33hQUuPmfRBsUA_qyB7IFL70sBl5O6OfcI"
+          ],
+          "pin": "_RENMB0vB33hQUuPmfRBsUA_qyB7IFL70sBl5O6OfcI",
+          "scope": [
+            "pair",
+            "sync.read"
+          ],
+          "iat": 1800000000,
+          "exp": 1800000300,
+          "jti": "AAECAwQFBgcICQoLDA0ODw"
+        }
+      }
+    },
+    {
+      "name": "no endpoint",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoyLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOltdLCJwaW4iOiJfUkVOTUIwdkIzM2hRVXVQbWZSQnNVQV9xeUI3SUZMNzBzQmw1TzZPZmNJIiwic2NvcGUiOiJwYWlyIHN5bmMucmVhZCIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAwMDAwMzAwLCJqdGkiOiJBQUVDQXdRRkJnY0lDUW9MREEwT0R3In0.0PjbA3XbQq3ZeTlJCBLHPHQC0bZjIcoPvxyV0x6be0_F-LpPSxfv0VrCSM_klG_-qHE6zxSDSXgzajWd5n6ICA",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "nine endpoints",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoyLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOlsiaHR0cHM6Ly8xMC4wLjAuMC8iLCJodHRwczovLzEwLjAuMC4xLyIsImh0dHBzOi8vMTAuMC4wLjIvIiwiaHR0cHM6Ly8xMC4wLjAuMy8iLCJodHRwczovLzEwLjAuMC40LyIsImh0dHBzOi8vMTAuMC4wLjUvIiwiaHR0cHM6Ly8xMC4wLjAuNi8iLCJodHRwczovLzEwLjAuMC43LyIsImh0dHBzOi8vMTAuMC4wLjgvIl0sInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.Yzlejj6mh88pX7exqK8lWy_t1aNKAzbA-KjxHZjA4VvD-BQDwN4gR5FojGE9VFeRSiTBR1tH7UzbyOi_irb_DQ",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "repeated endpoint",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoyLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOlsiaHR0cHM6Ly8xOTIuMTY4LjEuMjA6ODQ0My8iLCJodHRwczovLzE5Mi4xNjguMS4yMDo4NDQzLyJdLCJwaW4iOiJfUkVOTUIwdkIzM2hRVXVQbWZSQnNVQV9xeUI3SUZMNzBzQmw1TzZPZmNJIiwic2NvcGUiOiJwYWlyIHN5bmMucmVhZCIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAwMDAwMzAwLCJqdGkiOiJBQUVDQXdRRkJnY0lDUW9MREEwT0R3In0.w6xmk4vgonHivyoum2xkdupDBkNA4POCkjBW0gd0Vkn1gu96aTWUxhwj4yQIW4tZ4Dxbpsy7c6Ui57omRUYnBw",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "endpoint as a string",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoyLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOiJodHRwczovLzE5Mi4xNjguMS4yMDo4NDQzLyIsInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.RbtiSpXlXoRPK_hdCdOkcsyX_85YYSHHV9_dr9SuKvdczQjtKeLS6ewZ-VGhPFLxJRkeCGEQ8nRw5fSPqjNKCA",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "endpoint list in version 1",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoxLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOlsiaHR0cHM6Ly8xOTIuMTY4LjEuMjA6ODQ0My8iXSwicGluIjoiX1JFTk1CMHZCMzNoUVV1UG1mUkJzVUFfcXlCN0lGTDcwc0JsNU82T2ZjSSIsInNjb3BlIjoicGFpciBzeW5jLnJlYWQiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDMwMCwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyJ9.aLKAd0Or7QAZujXwnw2Gd65CcFnJ4VXuL-vnJumnypjvEOCZvRYZ44tmLyn7wQfZaPlGFyEBDYxa43T2TLq0Dw",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "version 3",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjozLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOlsiaHR0cHM6Ly8xOTIuMTY4LjEuMjA6ODQ0My8iXSwicGluIjoiX1JFTk1CMHZCMzNoUVV1UG1mUkJzVUFfcXlCN0lGTDcwc0JsNU82T2ZjSSIsInNjb3BlIjoicGFpciBzeW5jLnJlYWQiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDMwMCwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyJ9.MVrDS8j93K4WtMzFt2UXEsvEaYN2lZOqwFPobvQrWwAtgHgTzQyN6x13pHh5WZPBBYjiT6XIG8gWenuFK5cDDA",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "whitespace in the list",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoyLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOlsiaHR0cHM6Ly8xOTIuMTY4LjEuMjA6ODQ0My8iLCAicmVsYXkrd3NzOi8vcmVsYXkuZXhhbXBsZS92MS9kZXNrdG9wcy9fUkVOTUIwdkIzM2hRVXVQbWZSQnNVQV9xeUI3SUZMNzBzQmw1TzZPZmNJIl0sInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.HavbpEUka7OTZq8q2oVwH07J14jyoWgObeJQqENUQ5CncT5Wf8C6K_SN6og1DndMLSS0vxauVl_xMDE5AhlhDg",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "escaped slash in the list",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoyLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOlsiaHR0cHM6XC9cL2EuZXhhbXBsZVwvIl0sInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.6Dim0V-pYCs7o1GES0XDKMmSYeeZyK7U3eSXmbMCkJzYsupgz_ajqxBQeKDdkSWDp8GhLwJUmQRKYKdOPfW2BQ",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "endpoint not in serialized form",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoyLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOlsiSFRUUFM6Ly8xOTIuMTY4LjEuMjA6ODQ0MyJdLCJwaW4iOiJfUkVOTUIwdkIzM2hRVXVQbWZSQnNVQV9xeUI3SUZMNzBzQmw1TzZPZmNJIiwic2NvcGUiOiJwYWlyIHN5bmMucmVhZCIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAwMDAwMzAwLCJqdGkiOiJBQUVDQXdRRkJnY0lDUW9MREEwT0R3In0.rp-r8mL3damk6pXdXBdGt6VMlIkb6buOaJNJEsxmHXoNZdmIJmFuy9Ghm9Q9hzHew6JAckWiY1njmHqZhKwlAA",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "relay host not in serialized form",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoyLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOlsiaHR0cHM6Ly8xOTIuMTY4LjEuMjA6ODQ0My8iLCJyZWxheSt3c3M6Ly9SRUxBWS5leGFtcGxlL3YxL2Rlc2t0b3BzL19SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiXSwicGluIjoiX1JFTk1CMHZCMzNoUVV1UG1mUkJzVUFfcXlCN0lGTDcwc0JsNU82T2ZjSSIsInNjb3BlIjoicGFpciBzeW5jLnJlYWQiLCJpYXQiOjE4MDAwMDAwMDAsImV4cCI6MTgwMDAwMDMwMCwianRpIjoiQUFFQ0F3UUZCZ2NJQ1FvTERBME9EdyJ9.X3IADT6Y9lB2RN23MPtiDH3n9L_mNo3dXThonk118bpBpkmlBFzoBug59st4av4qyPYB1khT6NRwAGif1lm_Dw",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "relay with the default port written out",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoyLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOlsiaHR0cHM6Ly8xOTIuMTY4LjEuMjA6ODQ0My8iLCJyZWxheSt3c3M6Ly9yZWxheS5leGFtcGxlOjQ0My92MS9kZXNrdG9wcy9fUkVOTUIwdkIzM2hRVXVQbWZSQnNVQV9xeUI3SUZMNzBzQmw1TzZPZmNJIl0sInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.qk1ddCqIhpYmw_qyCQUMK7r6W233dAhpJ5aeMimJph-sSgd4fEb8ktbIjv6elmy8lTu_O-jYVU8s0OnKbSuqBg",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "relay over another scheme",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoyLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOlsiaHR0cHM6Ly8xOTIuMTY4LjEuMjA6ODQ0My8iLCJyZWxheStodHRwczovL3JlbGF5LmV4YW1wbGUvdjEvZGVza3RvcHMvX1JFTk1CMHZCMzNoUVV1UG1mUkJzVUFfcXlCN0lGTDcwc0JsNU82T2ZjSSJdLCJwaW4iOiJfUkVOTUIwdkIzM2hRVXVQbWZSQnNVQV9xeUI3SUZMNzBzQmw1TzZPZmNJIiwic2NvcGUiOiJwYWlyIHN5bmMucmVhZCIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAwMDAwMzAwLCJqdGkiOiJBQUVDQXdRRkJnY0lDUW9MREEwT0R3In0.TND6EqRO3KYeP1wkKXV41EWwZNVm3_SrG1Lz52DADZO7_cOa283vP3psTHwyscYQ2MPPi6LoOPC77wRmhP8vAQ",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "relay with a query",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoyLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOlsiaHR0cHM6Ly8xOTIuMTY4LjEuMjA6ODQ0My8iLCJyZWxheSt3c3M6Ly9yZWxheS5leGFtcGxlL3YxL2Rlc2t0b3BzL19SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0k_YT0xIl0sInBpbiI6Il9SRU5NQjB2QjMzaFFVdVBtZlJCc1VBX3F5QjdJRkw3MHNCbDVPNk9mY0kiLCJzY29wZSI6InBhaXIgc3luYy5yZWFkIiwiaWF0IjoxODAwMDAwMDAwLCJleHAiOjE4MDAwMDAzMDAsImp0aSI6IkFBRUNBd1FGQmdjSUNRb0xEQTBPRHcifQ.ig4mZsTs1iASPJH0WnKpUGsFhG8_jP-1uPk630SJMAr6TG6HqjSduGvvHW9y42Wz7sZjj6nTAcFceWCY46hoAg",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "relay without a desktop id",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoyLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOlsiaHR0cHM6Ly8xOTIuMTY4LjEuMjA6ODQ0My8iLCJyZWxheSt3c3M6Ly9yZWxheS5leGFtcGxlLyJdLCJwaW4iOiJfUkVOTUIwdkIzM2hRVXVQbWZSQnNVQV9xeUI3SUZMNzBzQmw1TzZPZmNJIiwic2NvcGUiOiJwYWlyIHN5bmMucmVhZCIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAwMDAwMzAwLCJqdGkiOiJBQUVDQXdRRkJnY0lDUW9MREEwT0R3In0.vmJzlgt2RohEDE-Qg-7yq8GoiQwYw4M13yBsZN9v9XiOE5xq3yGuWDUt0ElqqxqRH_8UKP2FfpCUizaUCNF6CQ",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    },
+    {
+      "name": "relay with a short desktop id",
+      "ticket": "eyJhbGciOiJFZERTQSIsImtpZCI6IlVERFJlT1psMWlwWEFmcDl3WXNtMTNzREJNSzVvZy0tUVdkQmp6dWY2bzQiLCJ0eXAiOiJzbXJ0LWNvbm5lY3Rpb24tdGlja2V0K2p3dCJ9.eyJ2IjoyLCJpc3MiOiJkZXNrdG9wOjRmMmMiLCJzdWIiOiJwZXJzb246N2E5MSIsImF1ZCI6ImVuZHBvaW50Omxhbi0xIiwiZXAiOlsiaHR0cHM6Ly8xOTIuMTY4LjEuMjA6ODQ0My8iLCJyZWxheSt3c3M6Ly9yZWxheS5leGFtcGxlL3YxL2Rlc2t0b3BzL1JFTk1CMHZCMzNoUVV1UG1mUkJzVUFfcXlCN0lGTDcwc0JsNU82T2ZjSSJdLCJwaW4iOiJfUkVOTUIwdkIzM2hRVXVQbWZSQnNVQV9xeUI3SUZMNzBzQmw1TzZPZmNJIiwic2NvcGUiOiJwYWlyIHN5bmMucmVhZCIsImlhdCI6MTgwMDAwMDAwMCwiZXhwIjoxODAwMDAwMzAwLCJqdGkiOiJBQUVDQXdRRkJnY0lDUW9MREEwT0R3In0.wx8ZsvL9MMFWcM0PhtoxszW0Ker9tlEKoEe3U2bq3f9hvuaAXDvvTfoGnl8RiKs3x80umZIbjQ3I3GfaYsjYAg",
+      "verify": {
+        "issuer": "desktop:4f2c",
+        "audience": "endpoint:lan-1",
+        "keys": [
+          "issuer"
+        ],
+        "requiredScopes": [
+          "pair"
+        ],
+        "now": 1800000010
+      },
+      "expect": {
+        "ok": false,
+        "error": "malformed"
+      }
+    }
+  ]
+}

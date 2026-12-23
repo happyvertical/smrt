@@ -30,6 +30,19 @@ export function createLocalizedFormat(
       timeZone,
     }).format(date);
   }
+  /** A file's size in words, for example "12 MB". */
+  function fileSize(bytes: number): string {
+    const units = ['kilobyte', 'megabyte', 'gigabyte'] as const;
+    const step = Math.min(
+      units.length - 1,
+      Math.max(0, Math.floor(Math.log10(Math.max(bytes, 1)) / 3) - 1),
+    );
+    return new Intl.NumberFormat(locale, {
+      style: 'unit',
+      unit: units[step],
+      maximumSignificantDigits: 3,
+    }).format(Math.max(bytes, 1) / 1000 ** (step + 1));
+  }
   function fullTime(iso: string | null | undefined): string {
     if (!iso) return '';
     const date = new Date(iso);
@@ -49,7 +62,7 @@ export function createLocalizedFormat(
       ? owner.name?.trim() || t('app_shell.format.owner')
       : t('app_shell.format.owner');
   }
-  return { timeAgo, fullTime, authorName };
+  return { fileSize, timeAgo, fullTime, authorName };
 }
 export const { timeAgo, fullTime, authorName } = createLocalizedFormat();
 export function newestFirst<T extends { version: number }>(rows: T[]): T[] {

@@ -115,6 +115,17 @@ import {
   resolveApplicationStateRoot,
 } from '../state-root.js';
 import type { VaultKeyStore } from '../vault-key-store.js';
+import {
+  admitVaultWrite as admitWriteTo,
+  createVaultWriter,
+  followsVaultAccount,
+  installVaultWriteGate,
+  leaveVaultAccount as leaveAccountOf,
+  recordedVaultWriterStatus,
+  type VaultWriter,
+  type VaultWriterOptions,
+  type VaultWriterStatus,
+} from '../vault-write-gate.js';
 import { acquireWriterLease, type WriterLease } from '../writer-lease.js';
 import {
   createGuestAdmitter,
@@ -224,6 +235,9 @@ export type SmrtRuntimeSessionOptions = Omit<
 >;
 
 /** App-specific options for {@link createSmrtSvelteKitRuntime}. */
+/** How the running app reaches the vault writer lease. */
+export type VaultWriterConnection = Omit<VaultWriterOptions, 'stateRoot'>;
+
 export interface SmrtSvelteKitRuntimeOptions {
   /** Trusted server policy for hosted application authority. Default deny.
    * Called only for a validated session and within its persisted permission
@@ -331,6 +345,24 @@ export interface SmrtSvelteKitRuntimeOptions {
   readonly acquireWriterLease?:
     | ((context: WriterLeaseContext) => WriterLease)
     | false;
+  /**
+   * The vault account this installation writes for (#4810), for example
+   * `() => vaultTarget.restoreProvider()`. The running app then holds the
+   * relay writer lease. An unreachable relay or a lapsed plan never makes it
+   * read-only; saves and deletes are refused with `must_restore_first` only
+   * when the relay says another device writes or the account moved on, or
+   * before this device has any position in the account. Local profile only.
+   * Omit when no vault account is configured.
+   *
+   * A function answers `null` when the owner does not use the vault here (any
+   * more): a refusal the relay left behind is then forgotten, as
+   * {@link SmrtSvelteKitRuntime.leaveVaultAccount} does. `undefined`, or a
+   * rejection, means that nobody can ask the relay now; its last recorded
+   * answer stands.
+   */
+  readonly vaultWriter?:
+    | VaultWriterConnection
+    | (() => Promise<VaultWriterConnection | null | undefined>);
   /**
    * Deployed provider readiness probes for `self-hosted` and `cloud`. Omit to
    * use {@link createProviderReadinessProbe}: the module named by
@@ -644,6 +676,24 @@ export interface SmrtSvelteKitRuntime {
   signInLocalOwner(
     input: SignInLocalOwnerInput,
   ): Promise<LocalOwnerSignInResult | null>;
+  /**
+   * Vault writer state for the product shell: `action: 'restore-first'` while
+   * the app is read-only. `configured: false` without a vault account.
+   */
+  vaultWriterStatus(): Promise<VaultWriterStatus>;
+  /**
+   * Admit one write by the vault write gate's own rule, or reject with
+   * `VaultWriteRefusedError`. For data the gate does not see, such as an engine
+   * in a worker thread. Resolves at once without a vault account.
+   */
+  admitVaultWrite(): Promise<void>;
+  /**
+   * The owner stopped using the vault while the app runs: stop following the
+   * account, forget a refusal of the relay and keep counting writes as
+   * unpublished. Does not wait for the relay. Resolves at once without vault
+   * state.
+   */
+  leaveVaultAccount(): Promise<void>;
   /** The deployed runtime. Rejects in the `local` profile. */
   deployedRuntime(): Promise<DeployedApplicationRuntime>;
   /** Liveness body for the health route (awaits startup). */
@@ -849,6 +899,44 @@ export function composeSmrtSvelteKitRuntime(
   // The plaintext of the invitation this process issued; memory only.
   let startupInvitation: LocalOwnerBootstrapInvitation | undefined;
   let localLease: WriterLease | undefined;
+  let vaultWriter: VaultWriter | undefined;
+  /**
+   * Gate writes of a vault-following location (#4810). Installed after local
+   * startup, so schema and seed writes never count as the person's writes.
+   * Without a connection and without vault state nothing is registered.
+   */
+  const gateVaultWrites = async (appId: string): Promise<void> => {
+    let connection: VaultWriterConnection | null | undefined;
+    try {
+      connection =
+        typeof options.vaultWriter === 'function'
+          ? await options.vaultWriter()
+          : options.vaultWriter;
+    } catch {
+      // No signer or relay client: the recorded state decides.
+      connection = undefined;
+    }
+    const location = { appId, dataDirectory, sourceRoot };
+    if (connection) {
+      const stateRoot = prepareApplicationStateRoot(location);
+      await vaultWriter?.stop();
+      vaultWriter = createVaultWriter({ ...connection, stateRoot });
+      installVaultWriteGate({ stateRoot, writer: vaultWriter });
+      // Not awaited: reads never wait for the relay; writes do, in the gate.
+      void vaultWriter.start();
+      return;
+    }
+    const stateRoot = resolveApplicationStateRoot(location);
+    if (connection === null) {
+      try {
+        leaveAccountOf({ stateRoot });
+        return;
+      } catch {
+        // The state root cannot be written now: the next start tries again.
+      }
+    }
+    if (followsVaultAccount(stateRoot)) installVaultWriteGate({ stateRoot });
+  };
   const localRuntime = async (): Promise<LocalApplicationRuntime> => {
     const runtime = await resolvedRuntime();
     if (runtime.profile !== 'local') {
@@ -900,7 +988,8 @@ export function composeSmrtSvelteKitRuntime(
       confirmRemovedPackages: options.confirmRemovedPackages,
       now: options.now,
     })
-      .then(({ runtime: initialized, bootstrap }) => {
+      .then(async ({ runtime: initialized, bootstrap }) => {
+        await gateVaultWrites(id);
         if (bootstrap) {
           startupInvitation = bootstrap;
           try {
@@ -982,6 +1071,53 @@ export function composeSmrtSvelteKitRuntime(
       }
     }
     return result;
+  };
+
+  const vaultWriterStatus = async (): Promise<VaultWriterStatus> => {
+    const unconfigured: VaultWriterStatus = {
+      configured: false,
+      state: 'idle',
+      writable: true,
+      action: null,
+    };
+    if ((await resolvedRuntime()).profile !== 'local') return unconfigured;
+    await localRuntime();
+    if (vaultWriter) return vaultWriter.status();
+    return recordedVaultWriterStatus(
+      resolveApplicationStateRoot({
+        appId: applicationId(),
+        dataDirectory,
+        sourceRoot,
+      }),
+    );
+  };
+
+  const admitVaultWrite = async (): Promise<void> => {
+    if ((await resolvedRuntime()).profile !== 'local') return;
+    await localRuntime();
+    await admitWriteTo({
+      stateRoot: resolveApplicationStateRoot({
+        appId: applicationId(),
+        dataDirectory,
+        sourceRoot,
+      }),
+      writer: vaultWriter,
+    });
+  };
+
+  const leaveVaultAccount = async (): Promise<void> => {
+    if ((await resolvedRuntime()).profile !== 'local') return;
+    await localRuntime();
+    const writer = vaultWriter;
+    vaultWriter = undefined;
+    leaveAccountOf({
+      stateRoot: resolveApplicationStateRoot({
+        appId: applicationId(),
+        dataDirectory,
+        sourceRoot,
+      }),
+      writer,
+    });
   };
 
   let deployedPromise: Promise<DeployedApplicationRuntime> | undefined;
@@ -1786,6 +1922,9 @@ export function composeSmrtSvelteKitRuntime(
     secretMasterKey,
     ownerSetupLocation,
     signInLocalOwner,
+    vaultWriterStatus,
+    admitVaultWrite,
+    leaveVaultAccount,
     deployedRuntime,
     health,
     readDiagnostics,

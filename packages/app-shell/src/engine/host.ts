@@ -273,6 +273,16 @@ export interface HostOptions {
    */
   methodCode?: MethodCodeGate;
   /**
+   * Asked on the host before anything that may change the app's data or its
+   * definition, and before nothing else: reads, reports and copies (a backup)
+   * are never asked. A throw refuses the operation as thrown, with nothing
+   * changed. The app runs in a worker with its own registry, so an interceptor
+   * the host installed in this process never sees its writes. A draft forked
+   * from this host does not inherit it: a draft is a private working copy.
+   * Absent: every write is admitted.
+   */
+  admitWrite?: () => void | Promise<void>;
+  /**
    * Where method code runs (see `method-executor.ts`). Default: the sandbox in
    * this process for SQLite and PGlite; for a PostgreSQL server NOTHING, so a
    * host that holds database credentials never runs user code unless it was
@@ -657,6 +667,27 @@ const READ_ONLY_OPS: ReadonlySet<WorkerOp> = new Set<WorkerOp>([
   'pruneSnapshots',
 ]);
 
+/**
+ * Whether a caller's operation may change the app (`HostOptions.admitWrite`).
+ * Fails closed: only what is known to read is not a write. A method is one,
+ * because what it does is known only once it has run.
+ */
+function mayWrite(def: AppDefinition, op: WorkerOp, args: unknown[]): boolean {
+  if (op === 'rest') {
+    const { method } = args[0] as { method: string };
+    return method !== 'GET' && method !== 'HEAD';
+  }
+  if (op === 'callTool') {
+    const action = toolTarget(def, String(args[0]))?.action;
+    return action !== 'list' && action !== 'get';
+  }
+  return !(
+    READ_ONLY_OPS.has(op) ||
+    op === 'tools' ||
+    op === 'prepareDocumentIssue'
+  );
+}
+
 /** Did the server itself answer (a SQLSTATE that is not a connection failure)? */
 function serverAnswered(e: unknown): boolean {
   const code = String((e as { code?: unknown } | undefined)?.code ?? '');
@@ -681,6 +712,7 @@ export class AppHost extends EventEmitter {
   #onRequest: ((request: RestMeter) => void) | undefined;
   #requestCap: HostOptions['requestCap'];
   private methodCode: MethodCodeGate | undefined;
+  private admitWrite: HostOptions['admitWrite'];
   /** Where method code runs; never the sandbox on a PostgreSQL server unless given. */
   private methods: MethodExecutor;
   private database: DatabaseConfig;
@@ -761,6 +793,7 @@ export class AppHost extends EventEmitter {
       methodRunState: new Float64Array(new SharedArrayBuffer(16)),
     };
     this.methodCode = opts.methodCode;
+    this.admitWrite = opts.admitWrite;
     this.methods = opts.methods ?? defaultMethodExecutor(opts.database?.kind);
     this.#onRequest = opts.onRequest;
     this.#requestCap = opts.requestCap;
@@ -1680,6 +1713,8 @@ export class AppHost extends EventEmitter {
         )
           throw new ApprovalRequiredError(a.plan);
       }
+      // An export is the one command that changes nothing.
+      if (cmd.type !== 'exportTemplate') await this.admitWrite?.();
       this.currentRequest = opts.request ?? null;
       try {
         return await a.apply(opts.author);
@@ -3657,6 +3692,8 @@ export class AppHost extends EventEmitter {
       throw new PermissionDeniedError(
         'guests require PostgreSQL row-level security',
       );
+    if (this.admitWrite && mayWrite(this.def, op, args))
+      await this.admitWrite();
     // Never talk to an app that is being replaced: wait until the queue is
     // idle AND no change was queued while waiting. The check and the call below
     // run in one synchronous step, so no change can start in between.
@@ -3755,6 +3792,26 @@ export class AppHost extends EventEmitter {
   private async drainInflight() {
     while (this.inflight > 0)
       await new Promise<void>((r) => this.idleWaiters.push(r));
+  }
+
+  /**
+   * Write one consistent copy of this app's SQLite database to `path`, a new
+   * file, for a backup of the whole installation. Taken like a draft's copy: in
+   * the change queue, with no call in flight, and the app is only read.
+   * `alongside` runs before the next change, so what it copies (the versions,
+   * the snapshots) belongs to the same definition. It is the server's own
+   * upkeep and takes no principal: never pass it a caller's path.
+   */
+  copyDatabase(path: string, alongside?: () => Promise<void>): Promise<void> {
+    if (this.onServer)
+      return Promise.reject(
+        new EngineError('only a SQLite app has a file to copy', 'refused'),
+      );
+    return this.run(async () => {
+      await this.drainInflight();
+      await this.callApp('copyTo', path);
+      await alongside?.();
+    });
   }
 
   // ---------- drafts ----------
@@ -4308,7 +4365,10 @@ export class AppHost extends EventEmitter {
           preview: { digest: opts.expect },
         }),
       );
-    return this.run(() => this.doPublish(draft, opts));
+    return this.run(async () => {
+      await this.admitWrite?.();
+      return this.doPublish(draft, opts);
+    });
   }
 
   private async persistVersions(records: VersionRecord[], current: number) {

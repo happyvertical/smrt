@@ -323,6 +323,10 @@ async function skip() {
       <p id="look-intro">{shellT(ShellM["app_shell.appearance.intro"])}</p>
       <AppearancePicker accent={data?.accent ?? null} />
     </section>
+    {#if !hosted}
+      <!-- First: a person with a backup needs none of the steps. -->
+      <p><a href="/settings/backup">{shellT(ShellM['app_shell.backup.from_backup'])}</a></p>
+    {/if}
   {:else if step === 2}
     <section class="smrt-app-shell__card" aria-labelledby="connect-intro">
       {#if keyForm && data?.inference}

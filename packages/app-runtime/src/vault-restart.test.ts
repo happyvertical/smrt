@@ -90,6 +90,7 @@ function follow(account: string, baseSequence = 5) {
   writeVaultSyncRecord(stateRoot, {
     accountId: account,
     baseSequence,
+    lineage: [{ sequence: baseSequence, digest: 'a'.repeat(64) }],
     highestSeenSequence: baseSequence + 2,
     localWritesPending: false,
   });
@@ -127,6 +128,7 @@ describe('switchVaultAccount', () => {
     writeVaultSyncRecord(stateRoot, {
       accountId: NEW,
       baseSequence: 3,
+      lineage: [{ sequence: 3, digest: 'a'.repeat(64) }],
       highestSeenSequence: 3,
       localWritesPending: false,
     });
@@ -235,6 +237,7 @@ describe('switchVaultAccount', () => {
     writeVaultSyncRecord(stateRoot, {
       accountId: OLD,
       baseSequence: 5,
+      lineage: [{ sequence: 5, digest: 'a'.repeat(64) }],
       highestSeenSequence: 7,
       localWritesPending: false,
     });
@@ -312,6 +315,7 @@ describe('switchVaultAccount', () => {
     writeVaultSyncRecord(stateRoot, {
       accountId: OLD,
       baseSequence: 5,
+      lineage: [{ sequence: 5, digest: 'a'.repeat(64) }],
       highestSeenSequence: 7,
       localWritesPending: true,
     });

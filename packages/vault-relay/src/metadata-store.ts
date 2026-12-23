@@ -12,6 +12,7 @@
  * be lost on a crash; they only ever over-count, which denies rather than
  * grants, and {@link VaultRelayStore.reconcileUsage} repairs them.
  */
+import { randomUUID } from 'node:crypto';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { toSafeInteger } from './encoding.js';
 
@@ -253,6 +254,32 @@ function chunkFromRow(row: Row): ChunkRecord {
 const SNAPSHOT_COLUMNS =
   'account_id, sequence, upload_id, device_id, status, byte_size, chunk_size, chunk_count, sha256, created_at, committed_at';
 
+/**
+ * A fence row `f` whose snapshot row is gone while chunk rows remain. Chunk
+ * rows carry no account id, so the fence row is what names their account.
+ */
+const LEFTOVER_UPLOAD = `NOT EXISTS (SELECT 1 FROM vault_relay_snapshots AS s
+                           WHERE s.upload_id = f.upload_id)
+          AND EXISTS (SELECT 1 FROM vault_relay_chunks AS c
+                       WHERE c.upload_id = f.upload_id)`;
+
+/** Result of {@link VaultRelayStore.supersede}. */
+export type SupersedeResult =
+  | 'superseded'
+  | 'unchanged'
+  | 'already_superseded'
+  | 'account_is_target'
+  | 'target_not_ready'
+  | 'target_superseded';
+
+/** Who changed a supersession, and the hashed handles to audit it under. */
+export interface SupersessionAudit {
+  operator: string;
+  accountHandle: string;
+  /** Handle of the replacement; only needed when setting. */
+  targetHandle?: (targetAccountId: string) => string;
+}
+
 /** Typed access to the relay tables. */
 export class VaultRelayStore {
   readonly db: DatabaseInterface;
@@ -384,31 +411,6 @@ export class VaultRelayStore {
       : null;
   }
 
-  /**
-   * Record that `accountId` is replaced by `supersededBy`. One conditional
-   * insert: an existing record for the same target is `unchanged`, for
-   * another target a `conflict`; it is never overwritten.
-   */
-  async setSupersession(
-    accountId: string,
-    supersededBy: string,
-    now: number,
-  ): Promise<'superseded' | 'unchanged' | 'conflict'> {
-    const inserted = await this.db.query(
-      `INSERT INTO vault_relay_supersessions
-         (account_id, superseded_by, superseded_at)
-       VALUES (?, ?, ?)
-       ON CONFLICT (account_id) DO NOTHING
-       RETURNING account_id`,
-      accountId,
-      supersededBy,
-      now,
-    );
-    if (inserted.rows.length === 1) return 'superseded';
-    const existing = await this.getSupersession(accountId);
-    return existing?.supersededBy === supersededBy ? 'unchanged' : 'conflict';
-  }
-
   /** True when some account was replaced by `accountId`. */
   async isSupersessionTarget(accountId: string): Promise<boolean> {
     const found = await this.db.query(
@@ -419,15 +421,6 @@ export class VaultRelayStore {
     return found.rows.length > 0;
   }
 
-  async clearSupersession(accountId: string): Promise<boolean> {
-    const removed = await this.db.query(
-      `DELETE FROM vault_relay_supersessions WHERE account_id = ?
-        RETURNING account_id`,
-      accountId,
-    );
-    return removed.rows.length === 1;
-  }
-
   async countActiveDevices(accountId: string): Promise<number> {
     const found = await this.db.query(
       `SELECT COUNT(*) AS active FROM vault_relay_devices
@@ -435,6 +428,116 @@ export class VaultRelayStore {
       accountId,
     );
     return toSafeInteger(found.rows[0]?.active ?? 0, 'active');
+  }
+
+  /**
+   * Record that `accountId` is replaced by `supersededBy`, and audit it, in
+   * one transaction. There are no chains or loops: the check and the insert
+   * run while both account rows are locked (in id order, so two opposite
+   * calls cannot deadlock), so a concurrent call sees the other's record.
+   * An existing record is never overwritten.
+   */
+  async supersede(
+    accountId: string,
+    supersededBy: string,
+    now: number,
+    audit: SupersessionAudit,
+  ): Promise<SupersedeResult> {
+    return this.transaction(async (tx) => {
+      const store = new VaultRelayStore(tx);
+      await store.lockAccounts([accountId, supersededBy]);
+      const existing = await store.getSupersession(accountId);
+      if (existing) {
+        return existing.supersededBy === supersededBy
+          ? 'unchanged'
+          : 'already_superseded';
+      }
+      if (await store.isSupersessionTarget(accountId)) {
+        return 'account_is_target';
+      }
+      if ((await store.countActiveDevices(supersededBy)) < 1) {
+        return 'target_not_ready';
+      }
+      if (await store.getSupersession(supersededBy)) return 'target_superseded';
+      await tx.query(
+        `INSERT INTO vault_relay_supersessions
+           (account_id, superseded_by, superseded_at)
+         VALUES (?, ?, ?)`,
+        accountId,
+        supersededBy,
+        now,
+      );
+      await store.appendSupersessionAudit('supersession_set', now, audit, {
+        supersededAt: now,
+        supersededBy: audit.targetHandle?.(supersededBy),
+      });
+      return 'superseded';
+    });
+  }
+
+  /**
+   * Remove a supersession and audit it in the same transaction. The audit
+   * record keeps the original `superseded_at`.
+   */
+  async clearSupersession(
+    accountId: string,
+    now: number,
+    audit: SupersessionAudit,
+  ): Promise<boolean> {
+    return this.transaction(async (tx) => {
+      const store = new VaultRelayStore(tx);
+      await store.lockAccounts([accountId]);
+      const removed = await tx.query(
+        `DELETE FROM vault_relay_supersessions WHERE account_id = ?
+          RETURNING superseded_by, superseded_at`,
+        accountId,
+      );
+      const row = removed.rows[0];
+      if (!row) return false;
+      await store.appendSupersessionAudit('supersession_cleared', now, audit, {
+        supersededAt: toSafeInteger(row.superseded_at, 'superseded_at'),
+        supersededBy: audit.targetHandle?.(String(row.superseded_by)),
+      });
+      return true;
+    });
+  }
+
+  private transaction<T>(
+    work: (tx: DatabaseInterface) => Promise<T>,
+  ): Promise<T> {
+    if (!this.db.transaction) {
+      throw new Error('vault relay: the database has no transaction support');
+    }
+    return this.db.transaction(work);
+  }
+
+  /** Row-lock the accounts that exist, in id order, until the transaction ends. */
+  private async lockAccounts(accountIds: string[]): Promise<void> {
+    for (const accountId of [...accountIds].sort()) {
+      await this.db.query(
+        `UPDATE vault_relay_accounts SET created_at = created_at
+          WHERE account_id = ?`,
+        accountId,
+      );
+    }
+  }
+
+  private async appendSupersessionAudit(
+    action: string,
+    at: number,
+    audit: SupersessionAudit,
+    detail: { supersededAt: number; supersededBy: string | undefined },
+  ): Promise<void> {
+    await this.appendAudit({
+      id: randomUUID(),
+      at,
+      action,
+      operator: audit.operator,
+      accountHandle: audit.accountHandle,
+      snapshots: 0,
+      bytes: 0,
+      detail: JSON.stringify(detail),
+    });
   }
 
   // Lapse and audit (#4819) -------------------------------------------------
@@ -479,11 +582,19 @@ export class VaultRelayStore {
     return removed.rows.length === 1;
   }
 
-  /** Mark a lapse swept, once; `false` when it was swept or cleared. */
+  /**
+   * Mark a lapse swept, once; `false` when it was swept or cleared, or while
+   * a snapshot or an object still to be deleted remains.
+   */
   async markLapseSwept(accountId: string, now: number): Promise<boolean> {
     const updated = await this.db.query(
       `UPDATE vault_relay_lapses SET swept_at = ?
         WHERE account_id = ? AND swept_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM vault_relay_snapshots AS s
+                           WHERE s.account_id = vault_relay_lapses.account_id)
+          AND NOT EXISTS (SELECT 1 FROM vault_relay_upload_fences AS f
+                           WHERE f.account_id = vault_relay_lapses.account_id
+                             AND ${LEFTOVER_UPLOAD})
         RETURNING account_id`,
       now,
       accountId,
@@ -491,11 +602,97 @@ export class VaultRelayStore {
     return updated.rows.length === 1;
   }
 
-  /** Unswept lapses recorded at or before `cutoff`, oldest first. */
+  /**
+   * Remove every snapshot of a lapsed account, in one transaction that holds
+   * only while `lapse` still stands: it locks the lapse row first, so a
+   * `clearLapse` either comes before (`null`, nothing removed) or waits until
+   * the removal is complete. The chunk rows stay, with a fence row that names
+   * their account, until the store has deleted their objects, so no object is
+   * ever left without a record: see {@link listLeftoverUploads}.
+   */
+  async removeLapsedSnapshots(
+    lapse: Pick<LapseRecord, 'accountId' | 'lapsedAt'>,
+  ): Promise<SnapshotRecord[] | null> {
+    return this.transaction(async (tx) => {
+      const store = new VaultRelayStore(tx);
+      const standing = await tx.query(
+        `UPDATE vault_relay_lapses SET lapsed_at = lapsed_at
+          WHERE account_id = ? AND lapsed_at = ? AND swept_at IS NULL
+          RETURNING account_id`,
+        lapse.accountId,
+        lapse.lapsedAt,
+      );
+      if (standing.rows.length !== 1) return null;
+      const deleted = await tx.query(
+        `DELETE FROM vault_relay_snapshots
+          WHERE account_id = ?
+            AND EXISTS (SELECT 1 FROM vault_relay_lapses
+                         WHERE account_id = ? AND lapsed_at = ?
+                           AND swept_at IS NULL)
+          RETURNING ${SNAPSHOT_COLUMNS}`,
+        lapse.accountId,
+        lapse.accountId,
+        lapse.lapsedAt,
+      );
+      const removed = deleted.rows.map(snapshotFromRow);
+      // On SQLite the lock does not hold back a request on this connection,
+      // so the delete carries the condition too.
+      if (removed.length === 0) {
+        const now = await store.getLapse(lapse.accountId);
+        if (now?.lapsedAt !== lapse.lapsedAt) return null;
+      }
+      for (const record of removed) {
+        await store.release(record.accountId, record.byteSize);
+        // Commit drops the fence row, so a published upload has none.
+        await tx.query(
+          `INSERT INTO vault_relay_upload_fences (upload_id, account_id, fencing_token)
+           VALUES (?, ?, 0)
+           ON CONFLICT (upload_id) DO NOTHING`,
+          record.uploadId,
+          record.accountId,
+        );
+      }
+      return removed;
+    });
+  }
+
+  /** Accounts with objects an earlier lapse sweep could not delete. */
+  async listAccountsWithLeftoverUploads(limit: number): Promise<string[]> {
+    const found = await this.db.query(
+      `SELECT f.account_id FROM vault_relay_upload_fences AS f
+        WHERE ${LEFTOVER_UPLOAD}
+        GROUP BY f.account_id ORDER BY f.account_id LIMIT ?`,
+      limit,
+    );
+    return found.rows.map((row) => String(row.account_id));
+  }
+
+  /**
+   * Uploads of the account whose snapshot row is gone while chunk rows remain:
+   * each chunk row is an object that still has to be deleted.
+   */
+  async listLeftoverUploads(accountId: string): Promise<string[]> {
+    const found = await this.db.query(
+      `SELECT f.upload_id FROM vault_relay_upload_fences AS f
+        WHERE f.account_id = ? AND ${LEFTOVER_UPLOAD}
+        ORDER BY f.upload_id`,
+      accountId,
+    );
+    return found.rows.map((row) => String(row.upload_id));
+  }
+
+  /**
+   * Unswept lapses recorded at or before `cutoff`, oldest first. An account
+   * whose objects are still being deleted is not listed: its snapshots are
+   * gone, and it must not hold up the accounts after it.
+   */
   async listDueLapses(cutoff: number, limit: number): Promise<LapseRecord[]> {
     const found = await this.db.query(
       `SELECT account_id, lapsed_at, swept_at FROM vault_relay_lapses
         WHERE swept_at IS NULL AND lapsed_at <= ?
+          AND NOT EXISTS (SELECT 1 FROM vault_relay_upload_fences AS f
+                           WHERE f.account_id = vault_relay_lapses.account_id
+                             AND ${LEFTOVER_UPLOAD})
         ORDER BY lapsed_at, account_id LIMIT ?`,
       cutoff,
       limit,
@@ -515,7 +712,8 @@ export class VaultRelayStore {
 
   /**
    * Accounts above `afterAccountId` (ordered) that hold a committed snapshot
-   * and have no lapse record: the candidates for the sweep's discovery pass.
+   * and have no lapse record. For hosts that record lapses themselves; the
+   * sweep uses {@link listAccountsToCheck}.
    */
   async listUnrecordedAccounts(
     afterAccountId: string,
@@ -533,6 +731,36 @@ export class VaultRelayStore {
       limit,
     );
     return found.rows.map((row) => String(row.account_id));
+  }
+
+  /**
+   * Accounts above `afterAccountId` (ordered) that hold a committed snapshot
+   * and whose entitlement the sweep should look at: those with no lapse
+   * record (`lapsed: false`), and those with an unswept one recorded after
+   * `cutoff` (`lapsed: true`), which may have been renewed since.
+   */
+  async listAccountsToCheck(
+    afterAccountId: string,
+    cutoff: number,
+    limit: number,
+  ): Promise<Array<{ accountId: string; lapsed: boolean }>> {
+    const found = await this.db.query(
+      `SELECT s.account_id, MAX(l.lapsed_at) AS lapsed_at
+         FROM vault_relay_snapshots AS s
+         LEFT JOIN vault_relay_lapses AS l ON l.account_id = s.account_id
+        WHERE s.status = 'committed' AND s.account_id > ?
+          AND (l.account_id IS NULL
+               OR (l.swept_at IS NULL AND l.lapsed_at > ?))
+        GROUP BY s.account_id
+        ORDER BY s.account_id LIMIT ?`,
+      afterAccountId,
+      cutoff,
+      limit,
+    );
+    return found.rows.map((row) => ({
+      accountId: String(row.account_id),
+      lapsed: row.lapsed_at !== null && row.lapsed_at !== undefined,
+    }));
   }
 
   /** Append an audit record. The audit table is never updated or deleted. */
@@ -605,23 +833,44 @@ export class VaultRelayStore {
 
   // Quota counters ---------------------------------------------------------
 
-  /** Reserve bytes and one snapshot slot; `false` when it would exceed quota. */
+  /**
+   * Reserve bytes and one snapshot slot; `false` when it would exceed quota.
+   * The byte bound credits the committed snapshots retention will prune once
+   * this upload is published: those outside the newest `keepLast - 1` and
+   * committed before `committedBefore`. So a snapshot larger than half the
+   * quota fits when the old one is due to go, without removing anything
+   * first, and an account can briefly hold up to twice `maxBytes`. One
+   * statement, so concurrent reservations cannot claim the credit twice.
+   */
   async reserve(
     accountId: string,
     bytes: number,
     maxBytes: number,
     maxSnapshots: number,
+    prunable: { keepLast: number; committedBefore: number },
   ): Promise<boolean> {
     const updated = await this.db.query(
       `UPDATE vault_relay_accounts
           SET used_bytes = used_bytes + ?, used_snapshots = used_snapshots + 1
         WHERE account_id = ?
-          AND used_bytes + ? <= ?
+          AND used_bytes + ? - (
+                SELECT COALESCE(SUM(byte_size), 0) FROM vault_relay_snapshots
+                 WHERE account_id = ? AND status = 'committed'
+                   AND COALESCE(committed_at, created_at) < ?
+                   AND sequence NOT IN (
+                         SELECT sequence FROM vault_relay_snapshots
+                          WHERE account_id = ? AND status = 'committed'
+                          ORDER BY sequence DESC LIMIT ?)
+              ) <= ?
           AND used_snapshots + 1 <= ?
         RETURNING account_id`,
       bytes,
       accountId,
       bytes,
+      accountId,
+      prunable.committedBefore,
+      accountId,
+      prunable.keepLast - 1,
       maxBytes,
       maxSnapshots,
     );
@@ -854,11 +1103,9 @@ export class VaultRelayStore {
   /**
    * Delete a committed snapshot row only while another committed snapshot of
    * the account remains, in one statement. Returns the row when this call
-   * removed it, `null` when it is gone or is the account's last committed
-   * snapshot. Two devices deleting the final two snapshots at the same
-   * instant can still both pass on PostgreSQL (each sees the other), which
-   * the device API accepts as a residual risk; retention never goes through
-   * here and always keeps at least one.
+   * removed it. The device API does not use this: it deletes through
+   * `VaultRelayLeaseStore.deleteCommittedBelowHead`, which never removes the
+   * newest snapshot.
    */
   async deleteCommittedUnlessLast(
     accountId: string,

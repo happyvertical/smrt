@@ -109,6 +109,17 @@ owner). Writes must be same-origin `application/json`. Errors are
 | Route | Body | Response |
 |---|---|---|
 | `GET`/`PUT /api/shell/access` | owner only | `{ models, guestHosted, allowedOrigins }`; PUT accepts staff `{ model, action: 'read'\|'create'\|'update', allowed }`, guest `{ audience: 'guest', model, action: 'read'\|'create', allowed, allowedFields? }` (`TenantGuestGrantService` + `GuestModelConfig`), or `{ allowedOrigins: string[] }` (`TenantAllowedOrigin`) |
+| `GET`/`PUT /api/shell/backup` | owner only, desktop only; PUT `{ target?, folder?, schedule? }` | `{ target, folder, schedule, vaultOffered, code, running, nextRunAt, last, problem, vault, restore }`; see [Backup](#backup) |
+| `POST /api/shell/backup/run` | none | the backup state at once; `running` turns false when the backup is done |
+| `POST /api/shell/backup/code` | none | `{ code }`: the recovery code, a secret shown this once; 409 `code_exists` once one was confirmed |
+| `PUT /api/shell/backup/code` | `{ code }` | the backup state; the typed code proves that it was kept, or joins the vault account it belongs to; 400 `code_wrong` |
+| `POST /api/shell/backup/restore/find` | `{ folder }` | `{ sets: { id, needsCode, snapshots: { id, at, byteSize }[] }[] }` |
+| `POST /api/shell/backup/restore` | `{ source, folder?, set?, snapshot?, code?, originRetired?, expectHead?, acceptUnverifiedHead? }` | the backup state; the restore is checked now and put in place at the next start |
+| `DELETE /api/shell/backup/restore` | | the backup state, without the waiting restore |
+| `GET`/`PUT /api/shell/phone-access` | owner only, desktop only; PUT `{ enabled?, tailnetHost?, relayEnabled? }` | `{ available, enabled, running, problem, port, lan, tailnet, tailnetHost, relay, phones }`; see [Phone access](#phone-access) |
+| `POST /api/shell/phone-access/ticket` | none | `{ ticket, endpoints, expiresAt }`: a single-use pairing secret, valid 5 minutes; 409 `phone_access_off` or `no_endpoint` |
+| `POST /api/shell/phone-access/retry` | none | the phone access state, after starting it or trying the relay again |
+| `DELETE /api/shell/phone-access/phones/<id>` | | the phone access state; the phone is unpaired at once; 404 `phone_not_found` |
 | `GET /api/shell/describe` | | `{ mode: 'live'\|'draft', draft: DraftInfo \| null, frozen, name, version, recipes, models: { [Model]: { kind: 'app'\|'shipped-subclass', label, table, className, extends, fields: { [name]: FieldDef }, ownFields: string[], methods: { [name]: { description, params } } } }, pendingApprovals }` (see [Changes waiting](#changes-waiting-the-shell)) |
 | `GET /api/shell/history` | | `{ mode, versions: { version, parent, author, summary, createdAt, purged, current, publish: { draftId, name } \| null }[] }` oldest first |
 | `POST /api/shell/undo` | none | change result `{ version, summary, statements, appRestartMs, ... }`; 409 if purged; **202** `PendingApproval` (with `preview.replaced`, the rows that would be overwritten) when the change being undone converted a field's type |
@@ -301,6 +312,126 @@ assistant resolves through. The inference, preferences and secrets tables are
 created by `prepareShellSchema` on first start (`consumer.packages` in
 `smrt.config.ts` lists their packages). The load and writes are smrt-inference's
 `createInferenceSettingsController`, shared with the template.
+
+### Backup
+
+**Settings → Backup** (desktop only; the hosted app has no page, route or tool
+for it) keeps an encrypted copy of the whole data root somewhere else and
+restores it. The person chooses a folder, or the vault where the product offers
+it, creates a recovery code and types it back. From then on backups run by
+themselves: daily by default, weekly, or only when asked. The schedule is kept
+across restarts and catches up once after a sleep. A failed backup is a line on
+the page; it is tried again after 5 minutes, then less often, up to every 6
+hours. Nothing here expires, signs the person out or stops the app.
+
+- **Folder**: any folder only this user can write to, on another drive or one a
+  sync program (Google Drive, iCloud) uploads. No account and no service. Each
+  backup account has its own `smrt-backup-…` directory in it, with the newest 14
+  snapshots. A direct Google Drive target is not offered: the shell has no
+  Google sign-in.
+- **Vault**: offered only when `SMRT_APP_SHELL_VAULT_URL` names the product's
+  relay, the product installed its account host, and the account includes the
+  `backup.vault` feature. An unreachable relay or a lapsed plan is a line on the
+  page; the app stays writable. Only when the relay said that another device
+  writes, or that this one must restore first, are the person's app and the
+  shell read-only: writes answer 409 `must_restore_first` with the reason.
+  Settings then always shows both ways out, whatever the plan includes: restore
+  from the vault, or stop using it by choosing a folder or nowhere. The second
+  works at once and keeps this computer's data; its changes count as not in the
+  vault, and choosing the vault again is like joining it. A computer that
+  belongs to the account can restore from the vault also when it backs up
+  elsewhere or the plan ended (the relay keeps restores open for a while):
+  `restore.vault` is then not null, and `needsCode` says whether the recovery
+  code must be typed.
+
+The product's server code installs the account host before the shell starts. It
+signs relay requests as this device and keeps the account's public records (they
+open nothing without the recovery code):
+
+```ts
+import { installVaultBackupHost } from '@happyvertical/smrt-app-shell/vault-backup';
+
+installVaultBackupHost({
+  signer: async () => account.deviceSigner(), // undefined while signed out
+  readRecords: (accountId) => account.readRecords(accountId),
+  publishRecords: (accountId, records) =>
+    account.publishRecords(accountId, records),
+});
+```
+
+A restore is fetched, decrypted and checked while the app runs, and put in place
+at the next start, before anything opens the data. The desktop app starts again
+by itself; elsewhere the page asks to close and open the app. The replaced data
+is kept beside the data root. On a new computer, choose **Restore from a
+backup** on the first step of the welcome page. Vault restores run the CLI's
+`restore-latest` with all its refusals; a backup that cannot be proven to be the
+latest needs the person's explicit consent.
+
+Saved API keys are sealed with a key outside the data root: after a restore on
+another computer, enter them again.
+
+`problem.code` and the refusal codes are `BackupRefusalCode` in
+`src/lib/server/backup.ts`. MCP tools with the same effect: `app_getbackup`,
+`app_setbackup`, `app_runbackup`, `app_findbackups`, `app_restorebackup` and
+`app_cancelrestore`. `app_restorebackup` only asks: it answers
+`pending_approval`, and the restore is prepared when the owner approves it under
+**Approvals** (on a computer that is read-only because it must restore first,
+restore in Settings). A bearer client needs the `backup.customize` permission; the
+assistant has none of them. No tool creates, shows, confirms or takes a recovery
+code: it opens every backup, and tool arguments and results are kept in
+transcripts and sent to a model provider.
+
+### Phone access
+
+**Settings → Phone access** (desktop only; the hosted app has no page, route or
+tool for it) lets the owner's phone reach the app on this computer over the home
+network, their own tailnet or a relay. It is off by default: nothing then
+listens beyond loopback and nothing connects out. Turned on, the shell serves
+phones from its own process and does so again at every start, so a product's
+sidecar needs no code for it. A phone is paired by scanning the code on the page
+and stays paired until it is revoked there. A failure is a line on the page with
+**Try again**; it never stops the app from opening.
+
+A paired phone reaches paths under `/api/mobile/` and nothing else: every other
+path is a 404 before any handler runs. The shell serves the session of the
+mobile contract there (smrt-users `createMobileAuthHandlers`), and answers it to
+a paired phone only, 404 to anyone else:
+
+| Route | Answer |
+|---|---|
+| `GET /api/mobile/session` | who the phone acts as: `{ user, activeTenant, tenants }` |
+| `DELETE /api/mobile/session` | ends the phone's session; the phone stays paired and gets a new one with its next request |
+
+A paired phone acts as the owner. Its session does not expire, ends when the
+phone is revoked, and is never sent to the phone. It opens nothing without the
+phone listener: taken from this computer, it is a 401 as a cookie and as a
+bearer token. There is no `/api/mobile/auth/*`: scanning the code is the
+sign-in. Before the owner exists a phone gets 503 `app_not_ready` and stays
+paired. The records and pages of the app are not served to a phone yet.
+
+| Setting | Meaning |
+|---|---|
+| `SMRT_APP_SHELL_RELAY_URL` | The product's relay (`wss://…/`). Unset: no relay is mentioned or used |
+| `SMRT_APP_SHELL_RELAY_CA_FILE` | PEM file with an extra certificate authority for that relay |
+| `SMRT_APP_SHELL_PHONE_PORT` | The first port tried, default 47110. The one in use is saved, because paired phones return to it |
+
+The relay is offered only when it is configured and the account includes the
+`remote.access` feature, which the shell reads from the feature grant source the
+product registers (for example `registerDeviceEntitlementGrantSource()` from
+smrt-app-runtime). The home network and a tailnet need neither, and no account.
+For the tailnet steps see [Reach the desktop over your own
+tailnet](../smrt-desktop/README.md#reach-the-desktop-over-your-own-tailnet).
+
+`problem` is null or `settings_damaged`, `phones_damaged`, `identity_damaged`,
+`port_in_use` or `start_failed`. `relay` is null, or `{ enabled, desktopId,
+state, reason?, retryAt? }`; a product registers `desktopId` with the service
+that grants relay access.
+
+MCP tools with the same effect: `app_getphoneaccess`, `app_setphoneaccess`,
+`app_retryphoneaccess` and `app_revokephone`. A bearer client needs the
+`phone-access.customize` permission; the assistant has none of them. No tool
+makes a pairing ticket: it is a secret, and tool results are kept in transcripts
+and sent to a model provider.
 
 Recipes declare which business facts they use. Before applying a workbook
 proposal, the owner can confirm the relevant facts or defer optional details.

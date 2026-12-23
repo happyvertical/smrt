@@ -21,6 +21,7 @@
     "src/lib/server/shutdown.ts",
     "src/lib/server/embed.ts",
     "src/lib/server/local-help-provider.ts",
+    "src/lib/server/vault-backup-host.ts",
     "src/runner/wire.ts",
     "src/i18n/catalog.ts",
     "src/i18n/catalogs.ts"

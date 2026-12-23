@@ -9,27 +9,23 @@ import {
   createPrivateKey,
   generateKeyPairSync,
   type KeyObject,
-  randomBytes,
   X509Certificate,
 } from 'node:crypto';
-import { constants } from 'node:fs';
-import {
-  type FileHandle,
-  link,
-  lstat,
-  mkdir,
-  open,
-  rm,
-} from 'node:fs/promises';
+import { link, rm } from 'node:fs/promises';
 import { isAbsolute, join } from 'node:path';
 import { spkiPin } from '@happyvertical/smrt-connection-ticket';
 import { createLanCertificate } from './certificate.js';
+import {
+  ensureOwnerDirectory,
+  hasCode,
+  readOwnerFile,
+  writeOwnerTemporary,
+} from './owner-file.js';
 
 /** The identity file's name inside the directory given to {@link loadLanIdentity}. */
 export const LAN_IDENTITY_FILENAME = 'lan-identity.json';
 
 const MAX_IDENTITY_BYTES = 16_384;
-const NO_FOLLOW = constants.O_NOFOLLOW ?? 0;
 
 export interface LanIdentity {
   /** PEM, PKCS#8. Never log or send it. */
@@ -57,40 +53,7 @@ export class LanIdentityError extends Error {
   }
 }
 
-function hasCode(error: unknown, code: string): boolean {
-  return error instanceof Error && 'code' in error && error.code === code;
-}
-
-async function readIdentityFile(path: string): Promise<string | undefined> {
-  let handle: FileHandle;
-  try {
-    handle = await open(path, constants.O_RDONLY | NO_FOLLOW);
-  } catch (error) {
-    if (hasCode(error, 'ENOENT')) return undefined;
-    if (hasCode(error, 'ELOOP')) {
-      throw new LanIdentityError('the file is a symbolic link');
-    }
-    throw error;
-  }
-  try {
-    const stat = await handle.stat();
-    if (!stat.isFile()) throw new LanIdentityError('it is not a regular file');
-    if (
-      process.platform !== 'win32' &&
-      (stat.uid !== process.getuid?.() || (stat.mode & 0o077) !== 0)
-    ) {
-      throw new LanIdentityError(
-        'the file must be owned by this user and readable by no one else',
-      );
-    }
-    if (stat.size > MAX_IDENTITY_BYTES) {
-      throw new LanIdentityError('the file is too large');
-    }
-    return await handle.readFile('utf8');
-  } finally {
-    await handle.close();
-  }
-}
+const unusable = (reason: string) => new LanIdentityError(reason);
 
 async function parseIdentity(
   text: string,
@@ -142,18 +105,7 @@ async function parseIdentity(
  * first starts agree on one identity instead of each keeping its own.
  */
 async function publish(path: string, text: string): Promise<boolean> {
-  const temporary = `${path}.${randomBytes(8).toString('hex')}.tmp`;
-  const handle = await open(
-    temporary,
-    constants.O_WRONLY | constants.O_CREAT | constants.O_EXCL | NO_FOLLOW,
-    0o600,
-  );
-  try {
-    await handle.writeFile(text, 'utf8');
-    await handle.sync();
-  } finally {
-    await handle.close();
-  }
+  const temporary = await writeOwnerTemporary(path, text);
   try {
     await link(temporary, path);
     return true;
@@ -177,24 +129,12 @@ export async function loadLanIdentity(
   if (!isAbsolute(options.directory)) {
     throw new TypeError('the LAN identity directory must be absolute');
   }
-  await mkdir(options.directory, { recursive: true, mode: 0o700 });
-  const directory = await lstat(options.directory);
-  if (!directory.isDirectory()) {
-    throw new LanIdentityError('its directory is not a directory');
-  }
   // Someone else who can write here could remove the file and so make the
   // next start mint a new key, silently breaking every pairing.
-  if (
-    process.platform !== 'win32' &&
-    (directory.uid !== process.getuid?.() || (directory.mode & 0o022) !== 0)
-  ) {
-    throw new LanIdentityError(
-      'its directory must be owned by this user and writable by no one else',
-    );
-  }
+  await ensureOwnerDirectory(options.directory, unusable);
   const path = join(options.directory, LAN_IDENTITY_FILENAME);
 
-  const existing = await readIdentityFile(path);
+  const existing = await readOwnerFile(path, MAX_IDENTITY_BYTES, unusable);
   if (existing !== undefined) {
     return { ...(await parseIdentity(existing)), created: false };
   }
@@ -206,7 +146,7 @@ export async function loadLanIdentity(
   if (await publish(path, text)) {
     return { ...(await parseIdentity(text)), created: true };
   }
-  const winner = await readIdentityFile(path);
+  const winner = await readOwnerFile(path, MAX_IDENTITY_BYTES, unusable);
   if (winner === undefined) {
     throw new LanIdentityError('the file disappeared while it was created');
   }

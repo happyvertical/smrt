@@ -108,6 +108,7 @@ import {
   prepareApplicationStateRoot,
 } from './state-root.js';
 import type { VaultKeyStore } from './vault-key-store.js';
+import { allowVaultExemptWrites } from './vault-write-gate.js';
 import {
   validateWindowsApplicationId,
   validateWindowsPath,
@@ -168,8 +169,10 @@ export * from './runtime-diagnostics.js';
 export * from './stale-reclaim.js';
 export * from './state-root.js';
 export * from './vault-lease.js';
+export * from './vault-lineage.js';
 export * from './vault-restart.js';
 export * from './vault-sync-state.js';
+export * from './vault-write-gate.js';
 export * from './writer-lease.js';
 
 const DEFAULT_BIND_HOST = '127.0.0.1';
@@ -1129,15 +1132,16 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
   async claimOwner(
     input: ClaimLocalOwnerInput,
   ): Promise<LocalOwnerClaimResult> {
-    return this.claimOwnerRecords(input, false);
+    // A read-only device still has to be able to open its own app (#4810).
+    return allowVaultExemptWrites(() => this.claimOwnerRecords(input, false));
   }
 
   private ownerSignInQueue: Promise<unknown> = Promise.resolve();
 
   signInOwner(input: SignInLocalOwnerInput): Promise<LocalOwnerSignInResult> {
     const run = this.ownerSignInQueue.then(
-      () => this.signInOwnerSerialized(input),
-      () => this.signInOwnerSerialized(input),
+      () => allowVaultExemptWrites(() => this.signInOwnerSerialized(input)),
+      () => allowVaultExemptWrites(() => this.signInOwnerSerialized(input)),
     );
     this.ownerSignInQueue = run.catch(() => undefined);
     return run;

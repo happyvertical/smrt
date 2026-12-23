@@ -61,6 +61,7 @@ export {
   DEFAULT_VAULT_CHUNK_BYTES,
   normalizeRelayUrl,
   VAULT_FEATURE_KEY,
+  VAULT_LAPSED_ERROR_CODE,
   VAULT_SIGNATURE_PROTOCOL,
   type VaultDeviceSigner,
   type VaultEntitlementSource,
@@ -229,6 +230,9 @@ export {
   runReceiveOperation,
 } from './receive-transport.js';
 export {
+  type AdoptVaultPositionOptions,
+  type AdoptVaultPositionReport,
+  adoptVaultPosition,
   RESTORE_LATEST_USAGE,
   RestoreLatestError,
   type RestoreLatestOptions,
@@ -236,6 +240,7 @@ export {
   restoreLatest,
   runRestoreLatestOperation,
   type VaultAccountTrust,
+  type VaultHeadReport,
   type VaultRestoreProvider,
   type VaultSnapshotReference,
   type VaultSnapshotSource,
@@ -268,10 +273,13 @@ export {
   MAX_SNAPSHOT_TOTAL_BYTES,
   MIN_SNAPSHOT_CHUNK_BYTES,
   type OpenSnapshotOptions,
+  openSnapshotManifest,
   parseSnapshotHeader,
   readSnapshotHeader,
   SNAPSHOT_HEADER_BYTES,
   SNAPSHOT_SUBKEY_INFO,
+  type SnapshotByteSource,
+  type SnapshotChain,
   type SnapshotContext,
   type SnapshotHeader,
   type SnapshotKeyProvider,
@@ -297,10 +305,20 @@ export {
   runTokenOperation,
   TOKEN_USAGE,
 } from './tokens.js';
+export { VAULT_EXIT_CODES } from './vault-exit-codes.js';
+export {
+  checkVaultHead,
+  type VaultHeadCheck,
+  type VaultHeadState,
+} from './vault-head.js';
 export {
   inspectVaultRestart,
+  type ResumeVaultBackupOptions,
+  readVaultBackupOwed,
   restartVault,
+  resumeOwedVaultBackup,
   rotateVaultKeys,
+  VAULT_BACKUP_OWED_FILE,
   type VaultBackupAfterRotation,
   type VaultHostConfig,
   type VaultRestartInspection,

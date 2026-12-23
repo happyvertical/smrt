@@ -220,6 +220,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-users',
     },
     {
+      key: 'users.fields.AccessRequest.graduationReceipt.label',
+      locale: 'en',
+      template: 'Graduation receipt',
+      packageName: '@happyvertical/smrt-users',
+    },
+    {
       key: 'users.fields.AccessRequest.name.label',
       locale: 'en',
       template: 'Name',
@@ -3455,6 +3461,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'users.fields.AccessRequest.email.label',
       locale: 'es',
       template: 'Correo electrónico',
+      packageName: '@happyvertical/smrt-users',
+    },
+    {
+      key: 'users.fields.AccessRequest.graduationReceipt.label',
+      locale: 'es',
+      template: 'Comprobante de incorporación',
       packageName: '@happyvertical/smrt-users',
     },
     {

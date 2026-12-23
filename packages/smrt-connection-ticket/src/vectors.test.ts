@@ -1,6 +1,7 @@
 /**
- * Test vectors other implementations check against (test-vectors/v1.json).
- * Ed25519 signatures are deterministic, so the file is rebuilt here from
+ * Test vectors other implementations check against (test-vectors/v1.json and
+ * v2.json).
+ * Ed25519 signatures are deterministic, so the files are rebuilt here from
  * fixed TEST keys and must match byte for byte. Regenerate after a deliberate
  * format change with UPDATE_TICKET_VECTORS=1.
  */
@@ -14,9 +15,8 @@ import { type TicketIssuerKey, ticketIssuerKey } from './keys.js';
 import { spkiPin } from './pin.js';
 import { issueTicket, verifyTicket } from './ticket.js';
 
-const VECTORS = fileURLToPath(
-  new URL('../test-vectors/v1.json', import.meta.url),
-);
+const vectorsPath = (name: string) =>
+  fileURLToPath(new URL(`../test-vectors/${name}.json`, import.meta.url));
 
 /** An Ed25519 key from a fixed 32-byte seed. TEST ONLY. */
 async function seededKey(fill: number) {
@@ -393,9 +393,134 @@ async function buildVectors() {
   };
 }
 
-describe('test vectors (test-vectors/v1.json)', () => {
+/** Version 2: the list of endpoints. Everything else is as in version 1. */
+async function buildVectorsV2() {
+  const issuer = await seededKey(0x01);
+  const pin = await spkiPin(issuer.spki);
+  const lan = 'https://192.168.1.20:8443/';
+  const relay = `relay+wss://relay.example/v1/desktops/${pin}`;
+  const input = {
+    issuer: 'desktop:4f2c',
+    subject: 'person:7a91',
+    audience: 'endpoint:lan-1',
+    endpoints: [lan, 'https://100.64.0.7:8443/', relay],
+    pin,
+    scopes: ['pair', 'sync.read'],
+    lifetimeSeconds: 300,
+    now: NOW * 1000,
+    ticketId: 'AAECAwQFBgcICQoLDA0ODw',
+  };
+  const ticket = await issueTicket(input, issuer.key);
+  const header = `{"alg":"EdDSA","kid":"${issuer.key.kid}","typ":"smrt-connection-ticket+jwt"}`;
+  const withEp = (ep: string, v = 2) =>
+    `{"v":${v},"iss":"desktop:4f2c","sub":"person:7a91","aud":"endpoint:lan-1","ep":${ep},"pin":"${pin}","scope":"pair sync.read","iat":${NOW},"exp":${NOW + 300},"jti":"AAECAwQFBgcICQoLDA0ODw"}`;
+  const payload = withEp(JSON.stringify(input.endpoints));
+  const verify = {
+    issuer: input.issuer,
+    audience: input.audience,
+    keys: ['issuer'] as Array<'issuer' | 'other'>,
+    requiredScopes: ['pair'],
+    now: NOW + 10,
+  };
+  const claims = (ep: string[]) => ({
+    v: 2,
+    iss: input.issuer,
+    sub: input.subject,
+    aud: input.audience,
+    ep,
+    pin,
+    scope: input.scopes,
+    iat: NOW,
+    exp: NOW + 300,
+    jti: input.ticketId,
+  });
+  const accepted = async (name: string, ep: string[]): Promise<VerifyCase> => ({
+    name,
+    ticket: await signRaw(issuer.key, header, withEp(JSON.stringify(ep))),
+    verify,
+    expect: { ok: true, claims: claims(ep) },
+  });
+  const refused = async (name: string, body: string): Promise<VerifyCase> => ({
+    name,
+    ticket: await signRaw(issuer.key, header, body),
+    verify,
+    expect: { ok: false, error: 'malformed' },
+  });
+  const hosts = (count: number) =>
+    Array.from({ length: count }, (_, i) => `https://10.0.0.${i}/`);
+  const relayCase = (name: string, endpoint: string) =>
+    refused(name, withEp(JSON.stringify([lan, endpoint])));
+
+  return {
+    format: 'smrt-connection-ticket v2 (FORMAT.md)',
+    warning: 'TEST KEYS. Never use them for anything but these vectors.',
+    keys: {
+      issuer: { privateJwk: issuer.key.privateKey, kid: issuer.key.kid },
+    },
+    issue: { input, key: 'issuer', ticket, header, payload },
+    relayEndpoint: {
+      endpoint: relay,
+      relayUrl: 'wss://relay.example/',
+      desktopId: pin,
+    },
+    verify: [
+      await accepted('valid', input.endpoints),
+      await accepted('one endpoint', [lan]),
+      await accepted('eight endpoints', hosts(8)),
+      await accepted('relay under a path and port', [
+        `relay+wss://relay.example:8443/remote/v1/desktops/${pin}`,
+      ]),
+      await refused('no endpoint', withEp('[]')),
+      await refused('nine endpoints', withEp(JSON.stringify(hosts(9)))),
+      await refused('repeated endpoint', withEp(JSON.stringify([lan, lan]))),
+      await refused('endpoint as a string', withEp(`"${lan}"`)),
+      await refused('endpoint list in version 1', withEp(`["${lan}"]`, 1)),
+      await refused('version 3', withEp(`["${lan}"]`, 3)),
+      await refused('whitespace in the list', withEp(`["${lan}", "${relay}"]`)),
+      await refused(
+        'escaped slash in the list',
+        withEp('["https:\\/\\/a.example\\/"]'),
+      ),
+      await refused(
+        'endpoint not in serialized form',
+        withEp('["HTTPS://192.168.1.20:8443"]'),
+      ),
+      await relayCase(
+        'relay host not in serialized form',
+        `relay+wss://RELAY.example/v1/desktops/${pin}`,
+      ),
+      await relayCase(
+        'relay with the default port written out',
+        `relay+wss://relay.example:443/v1/desktops/${pin}`,
+      ),
+      await relayCase(
+        'relay over another scheme',
+        `relay+https://relay.example/v1/desktops/${pin}`,
+      ),
+      await relayCase(
+        'relay with a query',
+        `relay+wss://relay.example/v1/desktops/${pin}?a=1`,
+      ),
+      await relayCase(
+        'relay without a desktop id',
+        'relay+wss://relay.example/',
+      ),
+      await relayCase(
+        'relay with a short desktop id',
+        `relay+wss://relay.example/v1/desktops/${pin.slice(1)}`,
+      ),
+    ],
+  };
+}
+
+describe.each([
+  ['v1', buildVectors],
+  ['v2', buildVectorsV2],
+] as const)('test vectors (test-vectors/%s.json)', (name, build) => {
+  const VECTORS = vectorsPath(name);
+
   it('are reproduced byte for byte from the fixed test keys', async () => {
-    const text = `${JSON.stringify(await buildVectors(), null, 2)}\n`;
+    const text = `${JSON.stringify(await build(), null, 2)}\n`;
     if (process.env.UPDATE_TICKET_VECTORS === '1') writeFileSync(VECTORS, text);
     expect(readFileSync(VECTORS, 'utf8')).toBe(text);
   });

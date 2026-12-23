@@ -41,11 +41,18 @@ import {
   writeAppearance,
 } from './appearance.ts';
 import { collectIssuedApprovals, type PendingApproval } from './approvals.ts';
-import { runAppTool } from './builder.ts';
+import {
+  allowsBackupMcp,
+  BackupRefusal,
+  backupMcpTools,
+  isBackupTool,
+  runBackupTool,
+} from './backup.ts';
+import { requestBackupRestore, runAppTool } from './builder.ts';
 import { reviseChangeCard } from './changes.ts';
 import { currentHelpChapter } from './context-help.ts';
 import { ENGINE_TOOLS, isEngineTool, runEngineTool } from './engine-tools.ts';
-import { getShellDb, hostFor, shellDbSync } from './host.ts';
+import { getShellDb, hostFor, shellDbSync, shellProfile } from './host.ts';
 import { HttpError } from './http.ts';
 import { ownerSession, shellInferenceController } from './inference.ts';
 import { manualSearchToolFor } from './manual.ts';
@@ -57,6 +64,13 @@ import {
   staffPrincipalFor,
 } from './owner.ts';
 import { ownerSafe } from './owner-text.ts';
+import {
+  allowsPhoneAccessMcp,
+  isPhoneAccessTool,
+  PhoneAccessRefusal,
+  phoneAccessMcpTools,
+  runPhoneAccessTool,
+} from './phone-access.ts';
 import { recordSearchInputSchema, runRecordSearch } from './record-search.ts';
 import { ReportFailure } from './report-display.ts';
 import {
@@ -275,6 +289,10 @@ export async function listShellTools(
   return [
     ...generated,
     ...appearanceMcpTools,
+    // The desktop's own network listener and backups: the hosted app has none.
+    ...((await shellProfile()) === 'local'
+      ? [...phoneAccessMcpTools, ...backupMcpTools]
+      : []),
     // Help search: present only when the product ships a manual.
     ...(manualTool
       ? [
@@ -460,7 +478,13 @@ export async function listCatalog(
   ).filter((t) => !taken.has(t.name));
   const all = [...shell, ...app]
     .filter(
-      (tool) => !isAppearanceTool(tool.name) || scope.source !== 'assistant',
+      (tool) =>
+        scope.source !== 'assistant' ||
+        !(
+          isAppearanceTool(tool.name) ||
+          isPhoneAccessTool(tool.name) ||
+          isBackupTool(tool.name)
+        ),
     )
     .sort((a, b) => (a.name < b.name ? -1 : 1));
   // A comment turn is about ONE card: read tools and change_revise only. No
@@ -566,6 +590,41 @@ async function dispatchInner(
             return {
               content: [{ type: 'text', text: error.message }],
               isError: true,
+            };
+          }
+        }
+        const backup = isBackupTool(tool.name);
+        if (backup || isPhoneAccessTool(tool.name)) {
+          const allows = backup ? allowsBackupMcp : allowsPhoneAccessMcp;
+          if (scope.source === 'assistant' || !allows(principal))
+            throw new PolicyError(
+              403,
+              `${backup ? 'backup' : 'phone access'} tool unavailable`,
+            );
+          const owner = await requireOwner({
+            id: principal.id,
+            tenantId: principal.tenantId ?? '',
+          });
+          try {
+            const value = backup
+              ? await runBackupTool(tool.name, args, owner, (choice) =>
+                  requestBackupRestore(choice, owner),
+                )
+              : await runPhoneAccessTool(tool.name, args, owner);
+            return { content: asText(value), structuredContent: value };
+          } catch (error) {
+            if (!(error instanceof HttpError)) throw error;
+            const failure = {
+              error: error.message,
+              ...(error instanceof PhoneAccessRefusal ||
+              error instanceof BackupRefusal
+                ? { code: error.code }
+                : {}),
+            };
+            return {
+              isError: true,
+              content: asText(failure),
+              structuredContent: failure,
             };
           }
         }

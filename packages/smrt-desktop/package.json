@@ -61,6 +61,10 @@
       "types": "./dist/lan.d.ts",
       "import": "./dist/lan.js"
     },
+    "./remote": {
+      "types": "./dist/remote.d.ts",
+      "import": "./dist/remote.js"
+    },
     "./host": {
       "types": "./dist/host.d.ts",
       "import": "./dist/host.js"
@@ -97,6 +101,7 @@
     "prepack": "node ../../scripts/prepack-package.js"
   },
   "dependencies": {
+    "@happyvertical/smrt-access-relay": "workspace:*",
     "@happyvertical/smrt-app-runtime": "workspace:*",
     "@happyvertical/smrt-connection-ticket": "workspace:*"
   },

@@ -4,7 +4,8 @@
  * -> { approvals: { id, status, summary, preview, action, requestedBy,
  *      decidedBy, decidedAt, result, createdAt }[], pending: number }
  * `action` is { kind: 'command', command } | { kind: 'tool', name, args } |
- * { kind: 'rest', method, url } | { kind: 'record-delete', model, id }.
+ * { kind: 'rest', method, url } | { kind: 'record-delete', model, id } |
+ * { kind: 'restore-backup', choice }.
  */
 
 import {

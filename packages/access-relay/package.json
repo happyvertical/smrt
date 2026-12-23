@@ -1,0 +1,57 @@
+{
+  "name": "@happyvertical/smrt-access-relay",
+  "version": "0.80.4",
+  "description": "Blind relay between a paired phone and a desktop app: matches the two and forwards bytes it cannot read",
+  "type": "module",
+  "author": "HappyVertical",
+  "license": "MIT",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./client": {
+      "types": "./dist/client.d.ts",
+      "import": "./dist/client.js"
+    }
+  },
+  "files": [
+    "dist",
+    "AGENTS.md",
+    "CLAUDE.md"
+  ],
+  "scripts": {
+    "build": "vite build --mode library",
+    "clean": "rm -rf dist",
+    "prepack": "node ../../scripts/prepack-package.js",
+    "test": "vitest run",
+    "typecheck": "tsc -p tsconfig.typecheck.json && tsc -p tsconfig.test.json",
+    "verify:pack": "node ../../scripts/verify-package-types-exports.js ."
+  },
+  "dependencies": {
+    "@happyvertical/smrt-connection-ticket": "workspace:*",
+    "ws": "8.23.0"
+  },
+  "devDependencies": {
+    "@happyvertical/smrt-core": "workspace:*",
+    "@happyvertical/smrt-vitest": "workspace:*",
+    "@peculiar/x509": "2.2.0",
+    "@types/node": "24.13.6",
+    "@types/ws": "8.18.1",
+    "reflect-metadata": "0.2.2",
+    "typescript": "6.0.3",
+    "vite": "8.1.6",
+    "vitest": "4.1.11"
+  },
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org",
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/happyvertical/smrt.git",
+    "directory": "packages/access-relay"
+  }
+}

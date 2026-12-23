@@ -634,19 +634,37 @@ writes.
   the vault account, `baseSequence` (the snapshot this data root is at),
   `highestSeenSequence` (the downgrade floor, since the relay is untrusted;
   raised only from sequences this location published or restored, never from
-  a lease grant's head, which can be an uncommitted hole or a hostile claim)
-  and `localWritesPending`. It lives in the state root, so a copied data root
-  cannot carry a forged position.
+  a lease grant's head, which can be an uncommitted hole or a hostile claim),
+  `localWritesPending`, and the snapshot history below. It lives in the state root, so a copied data root
+  cannot carry a forged position. `writeVaultSyncRecord` never moves the
+  position, the floor or the history of the same account back, whatever its
+  caller read before, and refuses to replace a damaged record.
 - **Lease keeper** (`vault-lease.ts`): `VaultLeaseKeeper` acquires the relay
   lease with the local base when the app starts writing against a vault
   account, renews at a third of the granted lifetime, and treats the lease as
   lost at its monotonic send time plus `ttlMs` minus a safety margin, never by
   comparing the relay's `expiresAt` with local time. Its states are `held`
-  (writable), `must-restore`, `held-elsewhere`, `lost` and `unavailable`;
-  `assertWritable()` throws `VaultLeaseError` with code `vault_lease_lost`, and
-  `onChange` drives a visible read-only indicator. `recordPublished(sequence)`
-  advances the position after a publish. The relay transport is injected
+  (may publish), `must-restore`, `held-elsewhere`, `superseded`, `lost` and
+  `unavailable`; `assertWritable()` guards publishing and throws
+  `VaultLeaseError` with code `vault_lease_lost`. Local writes follow the wider
+  rule below. `recordPublished(sequence, manifestDigest)`
+  advances the position after a publish. `stop()` is final: a lease granted
+  after it is released and not recorded. The relay transport is injected
   (`VaultRelayTransport`), signed by the vault relay client.
+- **History** (`vault-lineage.ts`, #4811): `vault-sync.json` keeps the
+  manifest digests of the snapshot at `baseSequence` and up to 255 before it.
+  Every vault snapshot carries the same list inside its authenticated
+  manifest, and `compareVaultHead` accepts a head only when it extends the
+  recorded one, so the relay cannot roll a device back or fork it unnoticed.
+  A record of an earlier release (schema version 1) has no digest: it is read as
+  a `legacyPosition`, stays writable, and gets its digest from the next backup
+  or restore (`pinVaultPosition`), with no manual step.
+  `relayHighWater` and `acceptedHighWater` hold the relay's untrusted claim
+  about the newest sequence, and what a person accepted as missing.
+  `vaultChainStatus(stateRoot)` gives a screen the position and its
+  fingerprint (`vaultHeadFingerprint`), which a person compares on two
+  devices. What is verified when, and the limits:
+  [encrypted snapshots](../cli/agents/encrypted-snapshots.md#history-rollback-and-fork-detection-4811).
 - **Swap** (`data-root-swap.ts`): `swapDataRoot` replaces the live data root
   with a verified sibling candidate under an fsynced journal
   (`<state root>/data-root-swap.json`), rolling back to the previous root on
@@ -669,13 +687,106 @@ writes.
 
 `smrt app restore-latest` (CLI) composes these: writer lease, refusal of a
 retired or unverifiable location, of pending local writes and of downgrades, relay lease at the target sequence,
-authenticated decrypt into a candidate, SQLite integrity and installation
-checks, journalled swap, then the new position. Custody moves
+authenticated decrypt into a candidate, the history check, SQLite integrity
+and installation checks, journalled swap, then the new position. Custody moves
 (`restoreInstallation`) only on the operator's `--origin-retired`: releasing
 the relay lease does not stop the origin device. A live root with no recorded
 position counts as unpublished, and `removeStaleRestoreSiblings` clears
-plaintext a crash left before the journal existed. Open: the SvelteKit request layer does not yet consult the
-keeper; the desktop launcher wires `assertWritable()` into writes.
+plaintext a crash left before the journal existed.
+
+A follower cannot restore while the primary holds a live relay lease:
+restore-latest takes that lease before it downloads, so it ends with
+`lease_held`. Stop the app on the writing device and wait for its lease to
+lapse (a stopping app does not release it; it expires on the relay).
+
+**When the app is read-only** (`vault-write-gate.ts`, #4810). Every write of
+a vault-following install passes one `GlobalInterceptors` gate, which refuses
+`save()` and `delete()` with `VaultWriteRefusedError` (code
+`must_restore_first`, HTTP 409 in generated REST, the same code in MCP tool
+errors and generated CLI commands). Reads continue.
+
+| Situation | Writes |
+| --- | --- |
+| The lease is held | allowed |
+| The relay is unreachable, slow, failing (5xx, 429) or refuses the device (401, 403) | allowed |
+| The subscription lapsed (402) | allowed |
+| The relay has never answered this location, also after a restart | allowed until it answers; the answer then decides |
+| The lease ran out with no answer to the contrary | allowed; the app asks again at once |
+| The relay's head is below this device's own position | allowed (restoring could not help) |
+| The relay says another device holds the lease, the account moved past this device, or the account was replaced | refused, also offline and after a restart |
+| This location was told to restore first (`requireVaultRestore`: it joined an account that has data) | refused until a restore or a grant |
+| The owner stopped using the vault here | allowed; an earlier refusal is forgotten |
+
+A location has a position once `vault-sync.json` exists for the account. A
+damaged one (`vaultIssue: 'position-unreadable'`) does not stop writes, but
+backup and restore refuse on it. To recover, stop the app, delete that file and
+run either `smrt app vault-adopt --yes` (keep this device's data) or
+`smrt app restore-latest --discard-local` (take the vault's). The relay's refusal stays in force while it is unreachable and
+across restarts, until a grant or a restore settles it, or the owner stops
+using the vault.
+
+**Leaving the vault.** Without a vault to back up to nobody asks the relay any
+more, so a refusal kept on record could never be settled. The host therefore
+says when the owner moved away: `runtime.leaveVaultAccount()` while the app
+runs, and `null` from its `vaultWriter` function at the start (`undefined` means
+that the relay cannot be asked now, and the recorded answer stands). Both stop
+the writer, delete `vault-writer.json`, and keep the position in
+`vault-sync.json` marked as holding unpublished writes; the gate stays to mark
+later ones, but refuses nothing. CLI commands go by the same files. Coming back
+to the vault is like joining it: the relay's next answer decides, and a restore
+still asks before it replaces local changes.
+
+**The accepted cost.** An unreachable relay never blocks the app, so a device
+can keep writing offline while its lease lapses and another device restores
+the last backup and carries on. The two then hold different data, and there is
+no merge. When the first device reaches the relay again it is told to restore,
+turns read-only and keeps everything it has. To recover there:
+
+1. Look at (or `smrt app export`) what this device holds and the other lacks.
+2. Run `smrt app restore-latest --discard-local`. It installs the account's
+   latest snapshot and keeps the replaced data root beside it (`previousRoot`
+   in the output); nothing is deleted until `smrt app prune`.
+3. Enter the missing changes again from the kept copy.
+
+The same holds for a second device that starts to follow an existing account
+while the relay is away and nobody told it that the account has data: it writes
+until the relay's first answer, which is then `must-restore`. Nothing is merged
+and nothing is dropped. The device turns read-only and keeps its data; it has no
+position, so `restore-latest` counts all of its data as unpublished, refuses
+with `local_writes_pending` until `--discard-local` is given, and keeps the
+replaced data root. A host that knows about the account's data calls
+`requireVaultRestore` when it joins, and the device then never writes first.
+The app shell does, and its restore always replaces: its backup page says that
+there are changes that are not in the vault, asks before replacing, and then
+names the folder where the replaced data is kept.
+
+- Pass `vaultWriter` to `createSmrtSvelteKitRuntime()` (for example
+  `() => vaultTarget.restoreProvider()`). The runtime starts a
+  `VaultLeaseKeeper` and asks again, unattended, while the lease is not held
+  (every 30 s, backing off to 5 minutes while nobody answers).
+  `runtime.vaultWriterStatus()` gives
+  `{ configured, state, writable, action, vaultIssue? }` for a visible
+  indicator; `vaultIssue` is `subscription-lapsed`,
+  `relay-unavailable` or `position-unreadable`. Use
+  `writable`, not `state`, to decide whether to offer editing.
+- After startup, and after the lease ran out, a write waits at most 3 seconds
+  for the relay's answer (`readyTimeoutMs`).
+- Writes that do not pass this process's interceptors, such as an engine in a
+  worker thread, ask `runtime.admitVaultWrite()` first. It is the gate's own
+  step (`admitVaultWrite({ stateRoot, writer })`): the same wait, the same
+  refusal, the same unpublished mark.
+- The state is recorded in `<state root>/vault-writer.json`, which other
+  processes on the install (generated CLI commands, `smrt app import`) honour;
+  `recordedVaultWriterStatus(stateRoot)` reads it by the same rule.
+- A backup made in the same process publishes under the running app's lease
+  (`activeVaultKeeper`), since a second grant would fence it.
+- Admitted writes mark `localWritesPending`, so restore-latest asks for
+  `--discard-local` before replacing them.
+- Sign-in and owner setup stay allowed. An install with no vault account has no
+  gate and no `vault-writer.json`.
+- Limits: raw SQL, `_smrt_*` system tables and set-based cascade deletes do not
+  pass interceptors; a process that starts neither this runtime nor the
+  generated CLI (a standalone generated MCP server) installs no gate.
 
 ### Linking an installation to a hosted account
 
@@ -1815,9 +1926,11 @@ the first backup is the window in which losing the last device loses the
 history. The restart's last step is that backup, and a rotation goes through
 `rotateVaultKeys` (same module), which publishes and backs up at once. Both
 report `backupAfterRotation: 'done' | 'failed' | 'skipped'`; a failed backup
-is the distinct state `backup_failed`, never a quiet success, and the host
-must keep retrying until it clears. The backup counts only once
-`vault-sync.json` records the published sequence.
+is the distinct state `backup_failed`, never a quiet success. What is still
+owed is recorded in `<state root>/vault-backup-owed.json`; the host calls
+`resumeOwedVaultBackup({ stateRoot, publish, backup })` at start and on a timer
+until it answers `done` or `none-owed`. It never prompts. The backup counts
+only once `vault-sync.json` records the published sequence.
 
 **Rescuing the old account by hand.** While the account is parked,
 `openPreviousReadingKey({ accountId, generation, keyId })` opens one of its

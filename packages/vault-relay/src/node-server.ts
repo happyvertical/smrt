@@ -63,7 +63,11 @@ async function writeResponse(
 export interface NodeServerOptions {
   /** Whole-request deadline in milliseconds (slow-body protection). */
   requestTimeoutMs?: number;
+  /** Open TCP connections accepted at once; further ones are dropped. */
+  maxConnections?: number;
 }
+
+export const DEFAULT_MAX_CONNECTIONS = 256;
 
 /** Create (not start) an HTTP server around a fetch-style handler. */
 export function createRelayHttpServer(
@@ -83,5 +87,6 @@ export function createRelayHttpServer(
   });
   server.requestTimeout = options.requestTimeoutMs ?? 120_000;
   server.headersTimeout = 30_000;
+  server.maxConnections = options.maxConnections ?? DEFAULT_MAX_CONNECTIONS;
   return server;
 }
