@@ -48,6 +48,7 @@ import {
   applyUpdateInput,
   assertCreateInput,
   prepareWriteInput,
+  writeReceipt,
 } from '../request-input';
 import {
   isRuntimeModelEnabled,
@@ -110,7 +111,7 @@ import {
   type McpToolTarget,
   readOnlyToolNames,
 } from './mcp-tool-name.js';
-import { assertToolReadPermission } from './read-access';
+import { assertToolReadPermission, toolMayReadRow } from './read-access';
 import {
   buildToolInputSchema,
   describeAction,
@@ -1146,9 +1147,22 @@ export class MCPGeneratorImpl {
       });
     }
 
+    // A write answers a caller without `.read` a receipt (`writeReceipt`): the
+    // id and the fields sent, which carries no `_meta_type`.
+    const receipt: ToolJsonSchema = {
+      type: 'object',
+      properties: { id: { type: 'string' } },
+      required: ['id'],
+      additionalProperties: true,
+    };
+    const needsReceipt = action !== 'get' && 'oneOf' in itemSchema;
     return finalizeMcpJsonSchema({
       type: 'object',
-      anyOf: [itemSchema, { $ref: '#/$defs/error' }],
+      anyOf: [
+        itemSchema,
+        ...(needsReceipt ? [receipt] : []),
+        { $ref: '#/$defs/error' },
+      ],
       $defs: { error: errorSchema },
     });
   }
@@ -1617,6 +1631,22 @@ export class MCPGeneratorImpl {
     });
   }
 
+  /** Whether the caller of a write may read the row it names. */
+  private mayReadWritten(row: object, model: string | undefined): boolean {
+    return toolMayReadRow({ model, row, permissions: this.readPermissions() });
+  }
+
+  /** A create's or update's answer: the row, or a receipt without `.read`. */
+  private toWriteResult(
+    row: object,
+    sent: Record<string, unknown>,
+    model: string | undefined,
+  ): unknown {
+    return this.mayReadWritten(row, model)
+      ? this.toPublicData(row)
+      : writeReceipt(row, sent, this.getPublicJsonOptions());
+  }
+
   private async executeAction(
     collection: SmrtCollection<SmrtObject>,
     action: string,
@@ -1869,6 +1899,7 @@ export class MCPGeneratorImpl {
         );
         // Create input names declared fields and settable accessors only.
         if (objectName) assertCreateInput(objectName, createData, collection);
+        const sent = structuredClone(createData);
         // Server-set ownership context (not caller-controlled).
         if (this.context.user) {
           createData.created_by = this.context.user.id;
@@ -1881,7 +1912,7 @@ export class MCPGeneratorImpl {
           createData as Parameters<typeof collection.create>[0],
         );
 
-        return this.toPublicData(newItem);
+        return this.toWriteResult(newItem, sent, objectName);
       }
 
       case 'update': {
@@ -1903,8 +1934,10 @@ export class MCPGeneratorImpl {
           objectName,
           args,
           existing,
-          this.getPublicJsonOptions(),
+          this.mayReadWritten(existing, objectName) &&
+            this.getPublicJsonOptions(),
         );
+        const sent = structuredClone(updateData);
         await collection.withAuditMutation(
           existing,
           'updated',
@@ -1923,7 +1956,7 @@ export class MCPGeneratorImpl {
           },
         );
 
-        return this.toPublicData(existing);
+        return this.toWriteResult(existing, sent, objectName);
       }
 
       case 'delete': {
@@ -2588,9 +2621,10 @@ ${indent}  const { collection, objectName: targetObjectName, data } = await reso
 ${indent}  const createData = prepareWriteInput(targetObjectName, data);
 ${indent}  // Create input names declared fields and settable accessors only.
 ${indent}  assertCreateInput(targetObjectName, createData, collection);
+${indent}  const sent = structuredClone(createData);
 ${indent}  const newItem = await collection.create(createData);
 
-${indent}  return successResult(toPublicJSONValue(newItem, PUBLIC_JSON_OPTIONS));
+${indent}  return successResult(writeResult(${JSON.stringify(lookup)}, newItem, sent));
 ${indent}}`;
 
             case 'update':
@@ -2610,14 +2644,15 @@ ${indent}  }
 
 ${indent}  // A field the caller may not write is compared with the loaded row: an
 ${indent}  // unchanged value is accepted, a changed one refused.
-${indent}  const writable = prepareWriteInput(${JSON.stringify(lookup)}, updateData, existing, PUBLIC_JSON_OPTIONS);
+${indent}  const writable = prepareWriteInput(${JSON.stringify(lookup)}, updateData, existing, mayReadWritten(${JSON.stringify(lookup)}, existing) && PUBLIC_JSON_OPTIONS);
+${indent}  const sent = structuredClone(writable);
 ${indent}  await collection.withAuditMutation(existing, 'updated', async (bound) => {
 ${indent}    // Arguments set declared fields and settable accessors only.
 ${indent}    applyUpdateInput(bound, writable, ${JSON.stringify(lookup)});
 ${indent}    await bound.save();
 ${indent}  });
 
-${indent}  return successResult(toPublicJSONValue(existing, PUBLIC_JSON_OPTIONS));
+${indent}  return successResult(writeResult(${JSON.stringify(lookup)}, existing, sent));
 ${indent}}`;
 
             case 'delete':
@@ -2768,9 +2803,9 @@ ${indent}}`;
 
 import { ObjectRegistry, normalizeCustomActionFailure, SMRT_CUSTOM_ACTION_ERROR_METADATA_KEY } from '@happyvertical/smrt-core';
 import { hasRuntimeExposureGate, isRuntimeModelEnabled } from '@happyvertical/smrt-core';
-import { applyUpdateInput, assertCreateInput, assertCreateTargetSurface, assertQueryAccess, identifierArgument, prepareWriteInput, publicSerializerOf, requireIdentifierArgument, toPublicJSONValue } from '@happyvertical/smrt-core';
+import { applyUpdateInput, assertCreateInput, assertCreateTargetSurface, assertQueryAccess, identifierArgument, prepareWriteInput, publicSerializerOf, requireIdentifierArgument, toPublicJSONValue, writeReceipt } from '@happyvertical/smrt-core';
 import { COOKBOOK_TOOL_NAMES, getCookbookToolService } from '@happyvertical/smrt-core/cookbook/tools';
-import { assertToolReadPermission, runToolInRequestTenancy } from '@happyvertical/smrt-core';
+import { assertToolReadPermission, runToolInRequestTenancy, toolMayReadRow } from '@happyvertical/smrt-core';
 ${hasTenantScoped ? "import { enableTenancy } from '@happyvertical/smrt-tenancy';\n" : ''}${
   hasTenantScoped
     ? `
@@ -2845,6 +2880,17 @@ const READ_TOOLS: ReadonlySet<string> = new Set(${JSON.stringify(readOnlyToolNam
 function requireToolRead(name: string, model: string, action: string): void {
   if (!MCP_READ_PERMISSIONS) return;
   assertToolReadPermission({ model, action, readOnly: READ_TOOLS.has(name), permissions: MCP_READ_PERMISSIONS });
+}
+
+// A create or update answers the stored row only to a caller who may read it,
+// and otherwise the id with the fields the caller sent.
+function mayReadWritten(model: string, row: object): boolean {
+  return toolMayReadRow({ model, row, permissions: MCP_READ_PERMISSIONS });
+}
+function writeResult(model: string, row: object, sent: Record<string, unknown>): unknown {
+  return mayReadWritten(model, row)
+    ? toPublicJSONValue(row, PUBLIC_JSON_OPTIONS)
+    : writeReceipt(row, sent, PUBLIC_JSON_OPTIONS);
 }
 
 async function serializeGetResult(toolName: string, item: any): Promise<any> {
@@ -3096,6 +3142,10 @@ export async function createServer() {
 
 async function main() {
   try {
+    // stderr only: stdout carries the protocol.
+    if (process.env.SMRT_MCP_PERMISSIONS === undefined) {
+      console.error('[MCP] Warning: SMRT_MCP_PERMISSIONS is not set, so this server runs as a trusted operator and does not check read permissions. Set it to a comma-separated list of the permissions the caller holds (an empty value grants none).');
+    }
     const handle = serveStdio(() => createServer(), {
       onerror: (error) => console.error('[MCP] Protocol error:', error),
     });

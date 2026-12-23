@@ -287,6 +287,8 @@ const NODE_ONLY_GROUPS: ReadonlyArray<{
       'modelRoutePolicy',
       'RequestPrincipalRefusal',
       'stripTenantFilters',
+      'toolMayReadRow',
+      'writeReceipt',
     ],
   },
   {

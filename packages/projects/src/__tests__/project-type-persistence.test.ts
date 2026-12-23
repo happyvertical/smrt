@@ -135,7 +135,7 @@ describe.each([
           authenticated: true,
           userId: 'editor',
           tenantId: tenantA,
-          permissions: ['projects.create', 'projects.update'],
+          permissions: ['projects.read', 'projects.create', 'projects.update'],
         }),
       },
       { db },

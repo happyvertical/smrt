@@ -144,7 +144,8 @@ them for projection: runtime REST `APIContext.permissions`; in-process MCP
 (`apiPrincipalFromLocals`: the first defined of `locals.permissions`,
 `permissionSet`, `smrtPermissions`, `tenantContext.permissions`); emitted MCP servers the
 `SMRT_MCP_PERMISSIONS` environment list (they have no per-call principal;
-when it is set, reads also need `<collection>.read` in it);
+when it is set, reads also need `<collection>.read` in it, and when it is
+unset the server warns once on stderr);
 the assistant tool loop `run.permissions`. The CLI `list --where` is an
 operator surface that prints unredacted rows and does not apply the check.
 A new request-facing list must call `assertQueryAccess` too. Tests:

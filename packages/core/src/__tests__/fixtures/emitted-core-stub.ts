@@ -27,7 +27,9 @@ export const REQUEST_HELPER_NAMES = [
   'publicSerializerOf',
   'requireIdentifierArgument',
   'runToolInRequestTenancy',
+  'toolMayReadRow',
   'toPublicJSONValue',
+  'writeReceipt',
 ] as const;
 
 /**

@@ -238,3 +238,15 @@ permission, a feed serves the tables that permission opens, and an MCP server
 started with `SMRT_MCP_PERMISSIONS` holds its read tools to it. Those digests
 were replaced by hand; the manifest, schemas, DDL, migration diff, OpenAPI,
 configuration files and the MCP tool list are unchanged.
+
+### What a write answers without `<collection>.read`
+
+The emitted list, item and `sync/apply` routes and the emitted MCP servers
+(single file, and the modular entry and handlers) of both cases changed on
+purpose: a create or update returns the stored row only to a caller who may
+read it and otherwise the `id` with the fields sent, and a protected field is
+compared only for such a caller. The MCP servers also print one warning to
+stderr when they start without `SMRT_MCP_PERMISSIONS`. In the STI case the
+advertised create and update output schemas also admit that shorter answer,
+which moves the modular tool list. Those digests were replaced by hand; every
+other digest is unchanged.

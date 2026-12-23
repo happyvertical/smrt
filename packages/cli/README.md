@@ -2,6 +2,9 @@
 
 Developer CLI for the smrt framework. Provides introspection, code generation, database management, and auto-generated CRUD commands for smrt objects.
 
+It is an operator tool: every command runs in process with the database access
+of its configuration, has no signed-in caller, and checks no model permission.
+
 ## Installation
 
 ```bash
@@ -171,6 +174,12 @@ and `@happyvertical/smrt-config` at runtime (plus `@happyvertical/smrt-jobs` for
 task actions and `@happyvertical/smrt-tenancy` for tenant-scoped objects), so
 those have to be resolvable from the project you run it in — under pnpm's strict
 layout that means declaring them, not relying on the CLI's own dependencies.
+
+The server speaks stdio and knows no caller: it acts for whoever starts it, with
+the database access of its environment. `SMRT_MCP_PERMISSIONS` (comma-separated
+slugs) states which reads and protected fields it may return; an empty value
+grants none. Unset, it runs as a trusted operator, does not check read
+permissions, and prints one warning to stderr at startup.
 
 ### Agent onboarding and discovery
 

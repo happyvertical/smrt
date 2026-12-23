@@ -683,6 +683,10 @@ no tenant acts in that tenant, as each does outside a request, except in a
 request admitted under a cross-tenant read grant, which writes no
 tenant-scoped row whatever context its code enters.
 
+Without `resolvePrincipal` the server knows no caller. No permission is checked
+on any read or write, and `authMiddleware` alone decides who may do what. Use
+`resolvePrincipal` for a server with more than one kind of user.
+
 With `resolvePrincipal` configured the server also enforces, from that
 principal and from nothing in the request. Sign-in, `api.public`, the
 operation permission and the write-body tenant are one decision

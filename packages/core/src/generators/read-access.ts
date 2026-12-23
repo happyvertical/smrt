@@ -11,6 +11,7 @@ import type { ChangeFeedReadAccess } from '../change-feed-authz';
 import { GUEST_CALLER_KIND } from '../guest-request';
 import { ObjectRegistry } from '../registry';
 import { resolveRelationshipTargetName } from '../relationship-loader';
+import { modelOfInstance } from '../request-input';
 import {
   DISPLAY_LABEL_FIELD,
   resolveDisplayLabelProjection,
@@ -209,4 +210,28 @@ export function assertToolReadPermission(input: {
     ...modelRoutePolicy(model),
   });
   if (!decision.allow) throw permissionDenied();
+}
+
+/**
+ * Whether the caller of an MCP create or update may read the row it wrote:
+ * `<collection>.read` of the tool's model and of the row's own type. Without
+ * it the tool answers a `writeReceipt`, never the stored row.
+ *
+ * @param input.permissions - The caller's grants; `undefined` is the trusted
+ *   operator of the process
+ */
+export function toolMayReadRow(input: {
+  model: string | undefined;
+  row: object;
+  permissions: Iterable<string> | undefined;
+}): boolean {
+  if (!input.permissions) return true;
+  const principal: APIRequestPrincipal = {
+    tenantId: null,
+    allowCrossTenant: false,
+    authenticated: true,
+    permissions: [...input.permissions],
+  };
+  const models = new Set([input.model, modelOfInstance(input.row)]);
+  return [...models].every((model) => !model || mayRead(model, principal));
 }

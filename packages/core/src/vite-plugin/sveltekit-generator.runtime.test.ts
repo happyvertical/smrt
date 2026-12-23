@@ -53,7 +53,11 @@ import {
 } from '../public-json.js';
 import { assertQueryAccess, parseRestListWhere } from '../query-access.js';
 import { ObjectRegistry, smrt } from '../registry.js';
-import { assertCreateInput, foreignRowModel } from '../request-input.js';
+import {
+  assertCreateInput,
+  foreignRowModel,
+  writeReceipt,
+} from '../request-input.js';
 import type { EnterRequestTenantContext } from '../request-tenant-context.js';
 import { setRuntimeExposureGate } from '../runtime-exposure.js';
 import type { SmartObjectManifest } from '../scanner/types.js';
@@ -359,6 +363,7 @@ function writeWorkspaceCoreShim(projectRoot: string): void {
       'export const modelRoutePolicy = (model) => globalThis.__smrtGeneratedRequestHelpers.modelRoutePolicy(model);',
       // This fixture loads plain-object rows, which no model owns; the real helper refuses a row it cannot resolve (fails closed), so only they are treated as the route's own.
       'export const foreignRowModel = (row, model) => Object.getPrototypeOf(row) === Object.prototype ? undefined : globalThis.__smrtGeneratedRequestHelpers.foreignRowModel(row, model);',
+      'export const writeReceipt = (...args) => globalThis.__smrtGeneratedRequestHelpers.writeReceipt(...args);',
       'export const RequestPrincipalRefusal = globalThis.__smrtGeneratedRequestHelpers.RequestPrincipalRefusal;',
       'export const publicSerializerOf = (value) => globalThis.__smrtGeneratedRequestHelpers.publicSerializerOf(value);',
       'export const toPublicJSONProjection = (value, options) => globalThis.__smrtGeneratedRequestHelpers.toPublicJSONProjection(value, options);',
@@ -449,6 +454,7 @@ describe('generated SvelteKit helper runtime', () => {
       stripTenantFilters,
       modelRoutePolicy,
       foreignRowModel,
+      writeReceipt,
       RequestPrincipalRefusal,
       assertCreateInput,
       assertCreateTargetSurface,

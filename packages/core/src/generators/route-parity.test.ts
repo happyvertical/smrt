@@ -835,6 +835,62 @@ describe('route parity: a read needs <collection>.read', () => {
   });
 });
 
+describe('route parity: what a write answers without `.read`', () => {
+  const put = (path: string, body: unknown): ParityRequest => ({
+    method: 'PUT',
+    path,
+    body,
+  });
+  const own = () => `${segment.note}/${SEED.note.own}`;
+
+  it.each([
+    'rest',
+    'kit',
+  ] as const)('%s: the id and the fields sent, never the stored row', async (via) => {
+    const { writeOnly, writer } = principals();
+    expect((await fx.run(via, writeOnly, put(own(), {}))).body).toEqual({
+      id: SEED.note.own,
+    });
+    expect(
+      (await fx.run(via, writeOnly, put(own(), { title: 'sent' }))).body,
+    ).toEqual({ id: SEED.note.own, title: 'sent' });
+    const created = await fx.run(via, writeOnly, {
+      method: 'POST',
+      path: segment.note,
+      body: { title: 'sent' },
+    });
+    expect(created.status).toBe(201);
+    expect(created.body).toEqual({ id: expect.any(String), title: 'sent' });
+    // A reader still gets the row.
+    expect((await fx.run(via, writer, put(own(), {}))).body).toMatchObject({
+      secret: 's-own',
+    });
+  });
+
+  it.each([
+    'rest',
+    'kit',
+  ] as const)('%s: a protected field is refused whatever its value', async (via) => {
+    const send = (secret: string) =>
+      fx.run(via, principals().writeOnly, put(own(), { secret }));
+    const right = await send('s-own');
+    expect(right.status).toBe(400);
+    expect(await send('wrong')).toEqual(right);
+  });
+
+  it.each([
+    'rest',
+    'kit',
+  ] as const)("%s: a private subtype's row through its public base", async (via) => {
+    const truck = put(`${segment.vehicle}/${SEED.vehicle.truck}`, {});
+    const { writeOnly, writer } = principals();
+    expect((await fx.run(via, writeOnly, truck)).body).toEqual({
+      id: SEED.vehicle.truck,
+    });
+    expect((await fx.run(via, writer, truck)).body).toHaveProperty('title');
+  });
+});
+
 describe('route parity: custom actions', () => {
   const s = () => segment.note;
   const actions = (principal: string): Case[] => [

@@ -2310,7 +2310,15 @@ guest access are unchanged.
 5. Narrowed tokens need the reads too: MCP app tokens read with their scopes,
    and an emitted stdio MCP server with `SMRT_MCP_PERMISSIONS` set reads only
    the `.read` slugs it lists. Leave the variable unset for your own local
-   server.
+   server: it reads everything and prints one warning to stderr.
+6. A create or update by a caller without the model's `.read` now answers the
+   `id` and the fields that caller sent, not the stored row. Grant `.read` to a
+   role whose client uses the returned row.
+
+These checks need to know the caller. A runtime REST handler set up with
+`authMiddleware` alone, and the generated CLI, have no principal and check no
+permission: give the handler `resolvePrincipal`, and treat the CLI as an
+operator tool with full database access.
 
 A `display.label.via` label is served only to a caller who may read the linked
 model. A change-feed table whose models have no generated reads is served only

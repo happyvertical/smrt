@@ -180,10 +180,11 @@ console.log('EMITTED_SERVER_RESULTS' + JSON.stringify(results));
     calls: ToolCall[],
     env: Record<string, string> = {},
   ): Promise<ToolResult[]> => {
+    const { SMRT_MCP_PERMISSIONS: _inherited, ...inherited } = process.env;
     const { stdout } = await execFileAsync(process.execPath, ['probe.mjs'], {
       cwd: join(root, server),
       env: {
-        ...process.env,
+        ...inherited,
         DATABASE_TYPE: 'sqlite',
         DATABASE_URL: appDb,
         EMITTED_SERVER_CALLS: JSON.stringify(calls),
@@ -266,6 +267,69 @@ console.log('EMITTED_SERVER_RESULTS' + JSON.stringify(results));
     }
     // Unset: the operator's own local server.
     expect(await readErrors({})).toEqual([false, false]);
+  });
+
+  it.each([
+    'single',
+    'modular',
+  ] as const)('the %s server answers a write with the stored row only to a reader', async (server) => {
+    const collection = ObjectRegistry.getClass(MODEL_KEY)?.collection;
+    const writes = [`${collection}.create`, `${collection}.update`];
+    const calls: ToolCall[] = [
+      [`${TOOL}_create`, { label: `${server}-receipt` }],
+      [`${TOOL}_update`, { id: '$ID' }],
+    ];
+    const bodies = async (held?: string[]) => {
+      const env: Record<string, string> = held
+        ? { SMRT_MCP_PERMISSIONS: held.join(',') }
+        : {};
+      const results = await run(server, calls, env);
+      expect(results.map((result) => result.isError)).toEqual([false, false]);
+      return results.map((result) => JSON.parse(result.text));
+    };
+    const [created, updated] = await bodies(writes);
+    expect(created).toEqual({
+      id: expect.any(String),
+      label: `${server}-receipt`,
+    });
+    expect(updated).toEqual({ id: created.id });
+    // A reader, and the operator's own server.
+    for (const held of [[...writes, `${collection}.read`], undefined]) {
+      const [row, again] = await bodies(held);
+      expect(row).toHaveProperty('created_at');
+      expect(again).toMatchObject({ label: `${server}-receipt` });
+    }
+  });
+
+  it.each([
+    'single',
+    'modular',
+  ] as const)('the %s server warns once on stderr when SMRT_MCP_PERMISSIONS is unset', async (server) => {
+    const start = async (permissions?: string) => {
+      const { SMRT_MCP_PERMISSIONS: _inherited, ...env } = process.env;
+      return execFileAsync(process.execPath, ['index.mjs'], {
+        cwd: join(root, server),
+        env: {
+          ...env,
+          DATABASE_TYPE: 'sqlite',
+          DATABASE_URL: appDb,
+          ...(permissions === undefined
+            ? {}
+            : { SMRT_MCP_PERMISSIONS: permissions }),
+        },
+      });
+    };
+    const unset = await start();
+    expect(unset.stderr.match(/SMRT_MCP_PERMISSIONS is not set/g)).toHaveLength(
+      1,
+    );
+    // stdout carries the protocol.
+    expect(unset.stdout).toBe('');
+    for (const stated of ['', 'others.read']) {
+      expect((await start(stated)).stderr).not.toContain(
+        'SMRT_MCP_PERMISSIONS',
+      );
+    }
   });
 
   it.each([

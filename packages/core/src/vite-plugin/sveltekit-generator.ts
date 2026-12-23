@@ -3382,22 +3382,31 @@ function generateFamilyAccessHelper(
   manifest: SmartObjectManifest | undefined,
   options: { rowAccess: boolean },
 ): string {
-  return `${options.rowAccess ? "\nimport { foreignRowModel, modelRoutePolicy } from '@happyvertical/smrt-core';" : "\nimport { modelRoutePolicy, RequestPrincipalRefusal } from '@happyvertical/smrt-core';"}
+  return `${options.rowAccess ? "\nimport { foreignRowModel, modelRoutePolicy, writeReceipt } from '@happyvertical/smrt-core';" : "\nimport { foreignRowModel, modelRoutePolicy, RequestPrincipalRefusal, writeReceipt } from '@happyvertical/smrt-core';"}
 
 // Policy of each STI family member the manifest lists (#5195).
 const FAMILY_POLICY: Record<string, { publicAccess: boolean | 'read'; permissionCollection: string; allowSuperAdminBypass: boolean; tenantColumns: string[] }> = ${JSON.stringify(familyPolicyOf(objectDef, manifest))};
 
 // A write that lands in an STI subtype is decided under the subtype's own
 // policy, as the runtime REST handler does.
-function modelDecision(locals: unknown, model: string, op: string, body?: unknown) {
+function modelDecision(locals: unknown, model: string, op: string, body?: unknown, mutating = true) {
   const listed = FAMILY_POLICY[model];
   return authorize({
     principal: routePrincipal(locals),
     op,
-    mutating: true,
+    mutating,
     ...(listed ? { ...listed, tenantColumns: new Set(listed.tenantColumns) } : modelRoutePolicy(model)),
     ...(body === undefined ? {} : { body }),
   });
+}
+
+// A write answers the stored row only to a caller who may read it: \`.read\` of
+// the route's model and of the row's own type. Any other caller gets a receipt.
+function mayReadWritten(locals: unknown, row: object): boolean {
+  if (!routeDecision(locals, 'get', false).allow) return false;
+  const model = foreignRowModel(row, TENANCY_MODEL);
+  if (model === null) return false;
+  return !model || modelDecision(locals, model, 'get', undefined, false).allow;
 }
 ${
   options.rowAccess
@@ -3636,7 +3645,11 @@ ${routeGuardPreamble(objectDef, true, 'create', undefined, generateGuestCreateBr
     const collection = await getCollection${modelType.typeName ? `<${modelType.typeName}>` : ''}(target.collectionName);
     // Create input names declared fields and settable accessors only.
     assertCreateInput(target.collectionName, data, collection);
+    const sent = structuredClone(data);
     const item = await collection.create(data);
+    if (!mayReadWritten(locals, item)) {
+      return json(writeReceipt(item, sent, publicJsonOptions), { status: 201 });
+    }
 ${
   serializers.itemSerializerName
     ? `
@@ -3828,10 +3841,13 @@ ${generateNotFoundError(className)}
   const body: unknown = await request.json();
   requireRouteBody(locals, 'update', body);
   requireRowAccess(locals, item, 'update', body);
+  const readable = mayReadWritten(locals, item);
+  let sent: Record<string, unknown>;
   try {
     // A field the caller may not write is compared with the loaded row: an
     // unchanged value is accepted, a changed one refused.
-    const data = prepareWriteInput(${JSON.stringify(className)}, body, item, publicJsonOptions);
+    const data = prepareWriteInput(${JSON.stringify(className)}, body, item, readable && publicJsonOptions);
+    sent = structuredClone(data);
     await collection.withAuditMutation(item, 'updated', async (bound) => {
       // The body sets declared fields and settable accessors, nothing else.
       applyUpdateInput(bound, data, ${JSON.stringify(className)});
@@ -3840,6 +3856,7 @@ ${generateNotFoundError(className)}
   } catch (cause) {
     return smrtRouteErrorResponse(cause, request);
   }
+  if (!readable) return json(writeReceipt(item, sent, publicJsonOptions));
 ${
   serializers.itemSerializerName
     ? `

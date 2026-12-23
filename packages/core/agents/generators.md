@@ -1204,8 +1204,18 @@ the answer never says whether a row exists. A slug such as `<collection>.list`
 grants nothing.
 
 - **SvelteKit and REST** (with `resolvePrincipal`): list, get, count, GET custom
-  actions. REST without `resolvePrincipal` has no principal to ask: its
-  `authMiddleware` decides alone.
+  actions. REST without `resolvePrincipal` knows no caller and checks no
+  permission, for reads or writes: `authMiddleware` returns a request or a
+  refusal, not a principal, so it decides alone. Use `resolvePrincipal` for
+  anything serving more than one kind of user.
+- **What a write answers**: a create or update returns the row only to a caller
+  who may read it (`.read` of the route's model and of the row's own type).
+  Any other caller gets a receipt (`writeReceipt`): `id` plus the accepted
+  fields with the values they sent, never a stored value; a `serializers.item`
+  is not run. A protected field they name is refused whatever its value. REST,
+  SvelteKit, in-process MCP and emitted MCP servers share it; `sync/apply`
+  returns no row field but `updatedAt`. A custom action's result is the action's own: a
+  method that returns the model returns it to whoever may run the action.
 - **STI**: a base's list and get serve a member's rows only to a caller holding
   the member's own `.read`.
 - **Linked labels** (`display.label.via`): the label is joined only for a holder
@@ -1217,8 +1227,10 @@ grants nothing.
   In process the caller's grants are `MCPContext.permissions`; absent means none.
   A host whose only caller is its operator passes `trustedOperator: true`.
   Emitted stdio servers ask `SMRT_MCP_PERMISSIONS`: unset is the operator's own
-  server and reads everything, set (even to nothing) reads only what it lists.
-- **CLI**: the generated CLI runs in process as the operator and has no caller.
+  server, reads everything and says so once on stderr at startup (stdout
+  carries the protocol); set (even to nothing) reads only what it lists.
+- **CLI**: the generated CLI runs in process with the operator's own database
+  access. It has no caller and checks no permission; never expose it to users.
 
 A guest (below) keeps the guest rules.
 

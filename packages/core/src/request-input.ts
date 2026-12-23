@@ -204,6 +204,33 @@ function readabilityOf(
 }
 
 /**
+ * What a create or update answers a caller who may not read the row: its id
+ * and the input fields the write accepted, with the values the caller sent.
+ * No value is taken from the stored row but the id, so a default, a computed
+ * value or an untouched field is not disclosed. An input field the caller's
+ * own projection leaves out (`sensitive`, a `readPermission` they do not
+ * hold) stays out.
+ *
+ * @param row - The written object
+ * @param sent - A copy of the accepted input ({@link prepareWriteInput}),
+ *   taken before the save, which may change the values it was given
+ * @param read - Read projection of the caller
+ */
+export function writeReceipt(
+  row: object,
+  sent: Record<string, unknown>,
+  read?: PublicJsonOptions,
+): Record<string, unknown> {
+  const visible = readabilityOf(row, read);
+  return {
+    id: (row as { id?: unknown }).id,
+    ...Object.fromEntries(
+      Object.entries(sent).filter(([key]) => key !== 'id' && visible(key)),
+    ),
+  };
+}
+
+/**
  * The update rules of a model.
  *
  * @param instance - The loaded object the body will be assigned onto
@@ -287,7 +314,9 @@ export function updateInputRulesFor(
  *
  * @param stored - The loaded object an update targets; omit for a create
  * @param read - Read projection of the caller (their permissions), the one
- *   their responses are serialised with; omitted, no permission is held
+ *   their responses are serialised with; omitted, no permission is held.
+ *   `false`: the caller may not read the row at all, so no protected field is
+ *   compared
  * @throws {FieldNotWritableError} a typed 400 naming the first protected
  *   field the body would change or may not compare
  */
@@ -295,7 +324,7 @@ export function prepareWriteInput(
   model: string | undefined,
   data: unknown,
   stored?: object,
-  read?: PublicJsonOptions,
+  read?: PublicJsonOptions | false,
 ): Record<string, unknown> {
   const ownModel = stored ? modelOfInstance(stored) : undefined;
   const names = [ownModel, model].filter(
@@ -313,7 +342,11 @@ export function prepareWriteInput(
       isSkipped: (key) =>
         ObjectRegistry.isServiceOptionInput(serviceModel, key) ||
         policy.isEmittedOnly(key),
-      isReadable: stored ? readabilityOf(stored, read) : undefined,
+      isReadable: !stored
+        ? undefined
+        : read === false
+          ? () => false
+          : readabilityOf(stored, read),
       sameValue: policy.sameValue,
     },
     stored,

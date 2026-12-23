@@ -45,6 +45,7 @@ import {
   assertUpdateInput,
   modelOfInstance,
   prepareWriteInput,
+  writeReceipt,
 } from '../request-input';
 import {
   assertPrincipalScopeUsable,
@@ -2622,8 +2623,12 @@ export class APIGeneratorImpl {
     if (targetName) assertCreateInput(targetName, writable, collection);
     // A subtype the route does not admit (its tenancy differs) is refused
     // by the bound interceptor when the row is saved.
+    const sent = structuredClone(writable);
     const object = await collection.create({ ...writable, _skipLoad: true });
-    return this.createJsonResponse(this.toPublicData(object, req), 201);
+    return this.createJsonResponse(
+      this.toWriteResult(object, sent, req, objectName),
+      201,
+    );
   }
 
   /**
@@ -2667,15 +2672,19 @@ export class APIGeneratorImpl {
       objectName,
       body,
       object,
-      this.getPublicJsonOptions(req),
+      this.mayReadWritten(object, req, objectName) &&
+        this.getPublicJsonOptions(req),
     );
+    const sent = structuredClone(data);
     // The body sets declared fields and settable accessors, nothing else.
     await collection.withAuditMutation(object, 'updated', async (bound) => {
       applyUpdateInput(bound, data, objectName);
       await bound.save();
     });
 
-    return this.createJsonResponse(this.toPublicData(object, req));
+    return this.createJsonResponse(
+      this.toWriteResult(object, sent, req, objectName),
+    );
   }
 
   /**
@@ -2977,9 +2986,14 @@ export class APIGeneratorImpl {
           if (!normalizeTypedHttpError(error)) throw error;
           throw new SyncApplyRejection('forbidden');
         }
-        return prepareWriteInput(resolvedName, payload, stored, {
-          permissions: principal.permissions,
-        });
+        return prepareWriteInput(
+          resolvedName,
+          payload,
+          stored,
+          (!stored || this.mayReadWritten(stored, req, resolvedName)) && {
+            permissions: principal.permissions,
+          },
+        );
       },
     };
   }
@@ -3012,6 +3026,30 @@ export class APIGeneratorImpl {
       return toPublicJSONProjection(object, this.getPublicJsonOptions(req));
     const serialize = publicSerializerOf(object);
     return serialize ? serialize(this.getPublicJsonOptions(req)) : object;
+  }
+
+  /**
+   * Whether the caller of a write may read the row it names: `.read` of the
+   * route's model and of the row's own type. Without a host-resolved principal
+   * no permission is known and the write's own admission decides.
+   */
+  private mayReadWritten(row: object, req: Request, model?: string): boolean {
+    const principal = this.principalOf(req);
+    return [...new Set([model, modelOfInstance(row)])].every(
+      (name) => !name || !this.readRefused(principal, name),
+    );
+  }
+
+  /** A create's or update's answer: the row, or a receipt without `.read`. */
+  private toWriteResult(
+    row: object,
+    sent: Record<string, unknown>,
+    req: Request,
+    model?: string,
+  ): unknown {
+    return this.mayReadWritten(row, req, model)
+      ? this.toPublicData(row, req)
+      : writeReceipt(row, sent, this.getPublicJsonOptions(req));
   }
 
   /**
