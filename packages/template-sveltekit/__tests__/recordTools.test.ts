@@ -123,6 +123,31 @@ describe('records_report', () => {
     expect(daily.rows).toHaveLength(40);
   });
 
+  it('shows money beside a count, unless currencies would split the count', async () => {
+    const args = { groupBy: ['customer'], calculate: [{ what: 'count' }], limit: 1 };
+    const sale = (customer: string, amount: string, currency = 'CAD') => ({
+      ...rows[1],
+      saleId: `${customer}${amount}${currency}`,
+      customer,
+      amount,
+      currency,
+    });
+    const ofSales = (...sales: ReturnType<typeof sale>[]) =>
+      call('report', args, source({ load: async () => sales }));
+    const one = await ofSales(sale('A', '100'), sale('A', '200'), sale('B', '900'));
+    expect(one.rows).toEqual([{ customer: 'A', count: 2, 'sum amount': '3.00 CAD' }]);
+    const two = await ofSales(
+      sale('A', '100'),
+      sale('A', '200'),
+      sale('A', '100', 'USD'),
+      sale('A', '200', 'USD'),
+      sale('B', '100'),
+      sale('B', '200'),
+      sale('B', '300'),
+    );
+    expect(two.rows).toEqual([{ customer: 'A', count: 4 }]);
+  });
+
   it('adds up what was earned when not told what to add', async () => {
     const report = await call('report', { groupBy: ['month'] });
     expect(report).toEqual(

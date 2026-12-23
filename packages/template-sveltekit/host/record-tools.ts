@@ -586,9 +586,14 @@ export function createRecordTools(
           asked.some(({ field }) => typeOf(field) === 'number') &&
           !asked.some(({ field }) => typeOf(field) === 'money') &&
           unitsIn(rows) > 1;
-        // How often each one bought says little without what they spent.
+        // How often each one bought says little without what they spent. Several
+        // currencies would split the counts, so then they stay as asked.
+        const currency = worth && currencyOf(source, fieldNamed(source, worth));
         const onlyCounted =
-          groups.length > 0 && asked.every(({ what }) => what === 'count');
+          groups.length > 0 &&
+          asked.every(({ what }) => what === 'count') &&
+          (!currency ||
+            new Set(rows.map((row) => row[currency] ?? null)).size <= 1);
         const measures = [
           ...(unlike ? value : []),
           ...asked,
