@@ -53,6 +53,9 @@ pnpm knowledge:check --strict --format markdown
   tool names/schemas, and AI-operation compatibility.
 - Tenancy: nullable tenant semantics, tenant context propagation, and explicit
   cross-tenant exceptions.
+- Who may act: `can()` or `isInstallationOwner()` from
+  `@happyvertical/smrt-users`, never an owner count, email list, role name,
+  role table or `NODE_ENV`.
 - SDK usage: prefer HappyVertical SDK packages for AI, SQL, files, logging,
   secrets, jobs, and external capability adapters.
 - Agent docs: `AGENTS.md` is canonical; `CLAUDE.md` must remain exactly the

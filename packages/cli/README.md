@@ -26,6 +26,8 @@ The test project uses the repository's test-only TypeScript settings in
 | `smrt schema <object>` | Show detailed schema for an object |
 | `smrt status` | Show system status (database, AI, registry) |
 | `smrt doctor` | Run the umbrella project-health diagnostics (aliases: `check`, `diagnose`) |
+| `smrt users:grant-installation-owner --user-id <id> [--main-tenant-id <id>]` | Make an existing member of the main tenant an owner of the installation (see the smrt-users README) |
+| `smrt doctor --update-permission-baseline` | Record today's hand-written permission checks in `smrt-permission-baseline.json`, or drop the fixed ones |
 
 `smrt doctor` reports project-health and integration problems. Noun-scoped
 validators such as `smrt db:validate` retain their narrower contracts; do not

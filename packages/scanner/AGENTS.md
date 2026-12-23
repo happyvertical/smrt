@@ -57,6 +57,11 @@ executes the source.
   class (#5603); a plain `this.f = v` is not a read. Syntactic and direct only.
   `sourceMayContainSetterHiddenRead` is the pre-filter; `dev:knowledge-check`
   reports it as `setter-reads-hidden-field`.
+- `scanPermissionShortcuts(source, file)` / `checkProjectPermissionShortcuts(root)`
+  — server code that decides access without smrt-users' `can()` /
+  `isInstallationOwner()` (#6470). One file, three callers: core's `smrt()`
+  plugin, `smrt doctor`, and `scripts/check-permission-shortcuts.mjs`, which
+  runs the `.ts` under plain Node: no local imports, erasable syntax only.
 - `verifyManifestCompleteness({ packageDir })` — publish guard: re-scans `src/`
   and asserts every `@smrt()` object reached `dist/manifest.json` (issue #1483).
   Returns `ok` / `incomplete` / `missing-manifest` / `scan-error` / `skipped`.

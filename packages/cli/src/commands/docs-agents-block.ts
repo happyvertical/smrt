@@ -80,6 +80,7 @@ export function renderAgentsBlock(inputs: AgentsBlockInputs): string {
     `- [Start here for SMRT app work](${APP_START_GUIDE_URL}) for new apps and UI rebuilds. For ordinary edits, follow the app’s local guidance.`,
     '- Refresh this block and the references: `smrt docs:agents`.',
     '- Check for duplicated capability: `smrt-dev-mcp review --directory . --format summary`.',
+    '- Who may do what: `can(person, permission, tenant, { db })`; who runs this installation: `isInstallationOwner(person, { db })`, both from `@happyvertical/smrt-users`. Never decide by owner count, email, role name or `NODE_ENV`.',
     '',
     '_Generated; edit outside the markers only. Text between them is replaced on refresh._',
     AGENTS_BLOCK_END,
