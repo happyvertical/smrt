@@ -266,8 +266,9 @@ outcomes. Repeated outcome reads never replay an already completed call. MCP
 control aliases reuse core's public toSnakeCase helper and preserve canonical slugs.
 
 Publication reuses users' seedNewCatalogPermissions inside the existing embedded
-transaction helper, so newly registered list operations get owner grants without
-re-granting removed permissions. It runs before checkpoint publication. The host
+transaction helper, so newly registered operations get grants without
+re-granting removed permissions; a new owner-made list then follows the default
+role matrix (below). It runs before checkpoint publication. The host
 fixture resolves permissions from the real SQLite role mappings instead of
 injecting new-list scopes, and proves an old customers.create revocation stays
 removed. Reuse search: MCP users package review plus rg seedNew/catalog/created
@@ -277,10 +278,65 @@ permission algorithm or helper is added.
 The host's own `/api/<list>` route serves owner-made lists and packaged lists the
 owner has added a field to. It decides every method as the packaged routes do:
 `<list>.create`, `.update` and `.delete` for writes, `.read` for reads, and a
-writer without `.read` gets the `id` and the fields it sent. Publishing grants a
-new list's writes to `owner` alone; `admin`, `member` and `viewer` get `.read`.
-Before this rule any signed-in user could write to these lists, so grant the
-write permissions to each role that should keep doing so.
+writer without `.read` gets the `id` and the fields it sent.
+
+Publishing a new owner-made list gives the built-in roles the default matrix
+(`DEFAULT_ROLE_PERMISSION_PATTERNS`) for that list's own permissions:
+
+| Role | read | create | update | delete |
+| --- | --- | --- | --- | --- |
+| `owner`, `admin` | yes | yes | yes | yes |
+| `member` | yes | yes | no | no |
+| `viewer` | yes | no | no | no |
+| custom and tenant-owned roles | no | no | no | no |
+
+- Only permissions that publish catalogues for the first time get grants. A later
+  change, a republish and a restart leave a grant an operator removed removed.
+- Any other model that is new to the catalog at that moment gets the usual
+  upgrade grants: all for `owner`, `.read` for the other three.
+- A packaged list keeps the grants it has. Adding a field to it grants nothing.
+
+### Lists published before this rule
+
+Until now any signed-in user could write to these lists, and publishing granted
+their writes to `owner` alone. Their permissions are already catalogued, so
+nothing grants the rest on its own: `admin` and `member` get 403 on writes until
+you run this once per list, after a backup. It needs only the database, not a
+running host.
+
+```ts
+import {
+  DEFAULT_ROLE_PERMISSION_PATTERNS,
+  PermissionCollection,
+  RolePermissionCollection,
+} from '@happyvertical/smrt-users';
+
+const list = 'studio_keys'; // the name in /api/<name>
+const permissions = await PermissionCollection.create({ db });
+const grants = await RolePermissionCollection.create({ db });
+const definitions = (await permissions.list({}))
+  .filter(({ slug }) => slug?.startsWith(`${list}.`))
+  .map(({ slug }) => ({ slug: slug! }));
+const { added } = await grants.seedRolePermissions(
+  DEFAULT_ROLE_PERMISSION_PATTERNS,
+  {
+    catalog: {
+      permissions: definitions,
+      manifestPermissions: [],
+      customPermissions: [],
+      runtimePermissions: [],
+    },
+    syncCatalog: false,
+  },
+);
+console.log(added); // the permissions each role gained
+```
+
+It cannot tell a grant you removed from one that was never made, so **it
+restores every default grant you removed for that list**. Check `added` and
+remove those again with `removePermission(roleId, permissionId)`, or skip the
+script and add only the grants you want with `addPermission`. It touches no
+other list and no custom role, and a second run adds nothing.
 
 ## Rebased D1 verification (Node 26.8.1)
 

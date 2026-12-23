@@ -138,6 +138,8 @@ import { applyShellLayout } from '@happyvertical/smrt-svelte/workspace/layout';
 import { withTenant } from '@happyvertical/smrt-tenancy';
 import type { Cookbook } from '@happyvertical/smrt-types';
 import {
+  DEFAULT_ROLE_PERMISSION_PATTERNS,
+  PermissionCatalogService,
   PermissionResolver,
   RolePermissionCollection,
   registerPermissionDefinitions,
@@ -1359,15 +1361,45 @@ export function createCookbookHost(options: CookbookHostOptions) {
             authorize: (c) => isOwner(c.tenantId, c.actor),
             publish: async (snapshot) => {
               // Reuse the users upgrade rail; only newly catalogued slugs get
-              // grants: all of them for the owner, `.read` for the other default roles.
+              // grants: all of them for the owner, `.read` for the other default
+              // roles. A list the owner made then follows the whole default matrix
+              // (admin all, member read and create). That is limited to the slugs of
+              // those lists this publish introduced: other models may be new to the
+              // catalog too, and a slug that already had a row keeps the grants
+              // an operator left it with.
               // One transaction prevents a crash between permission creation and its role grant.
               await withEmbeddedWriteTransaction(
                 await runtime.database(),
                 true,
                 async (tx) => {
-                  await (
-                    await RolePermissionCollection.create({ db: tx })
-                  ).seedNewCatalogPermissions();
+                  const grants = await RolePermissionCollection.create({
+                    db: tx,
+                  });
+                  const introduced = new Set(
+                    await grants.seedNewCatalogPermissions(),
+                  );
+                  const { packageName, lists = {} } =
+                    snapshot.cookbook.models ?? {};
+                  const ownerMade = new Set(
+                    Object.keys(lists).map((name) => `${packageName}:${name}`),
+                  );
+                  const catalog = PermissionCatalogService.create({
+                    db: tx,
+                  }).getCatalog();
+                  const listPermissions = catalog.permissions.filter(
+                    ({ slug, qualifiedName }) =>
+                      introduced.has(slug) &&
+                      ownerMade.has(qualifiedName ?? ''),
+                  );
+                  if (listPermissions.length > 0)
+                    await grants.seedRolePermissions(
+                      DEFAULT_ROLE_PERMISSION_PATTERNS,
+                      {
+                        catalog: { ...catalog, permissions: listPermissions },
+                        syncCatalog: false,
+                        systemRolesOnly: true,
+                      },
+                    );
                 },
               );
               host.catalog.models = cookbookModelCatalog(

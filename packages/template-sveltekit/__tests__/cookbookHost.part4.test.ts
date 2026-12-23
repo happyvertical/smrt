@@ -42,6 +42,7 @@ import {
 } from '@happyvertical/smrt-tenancy';
 import type { Cookbook } from '@happyvertical/smrt-types';
 import {
+  DEFAULT_ROLE_PERMISSION_PATTERNS,
   MembershipCollection,
   MembershipStatus,
   PermissionCollection,
@@ -944,8 +945,8 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       viewer: await grantsOf('viewer'),
     }).toEqual({
       owner: ['create', 'delete', 'read', 'update'],
-      admin: ['read'],
-      member: ['read'],
+      admin: ['create', 'delete', 'read', 'update'],
+      member: ['create', 'read'],
       viewer: ['read'],
     });
 
@@ -1030,6 +1031,288 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       id: expect.any(String),
       name: 'Ada',
     });
+  });
+
+  it('gives an owner-made list the default role matrix and keeps what an operator removed', async () => {
+    const runtime = host.runtime;
+    let editor!: NonNullable<Awaited<ReturnType<typeof host.modelEditor>>>;
+    // Opening the editor publishes, so a restart is a republish.
+    const start = async () => {
+      host.dispose();
+      await host.shutdown();
+      host.dispose();
+      host = createCookbookHost({
+        runtime,
+        packageName: '@fixture/host-app',
+        app: { cookbook, catalog: structuredClone(catalog) },
+        activation: () => ({
+          boot: async () => {},
+          gate: (gate) => gate,
+          isReady: () => true,
+          activate: async () => {},
+        }),
+      });
+      await host.init();
+      await request(event('/'), async () => {
+        editor = (await host.modelEditor(tenantId))!;
+        return new Response();
+      });
+    };
+    await start();
+    const change = () => ({
+      actor: owner.id,
+      tenantId,
+      requestId: randomUUID(),
+      expectedRevision: editor.snapshot().revision,
+    });
+
+    // Compiled models the catalog has not seen yet, one in the app's package.
+    for (const [packageName, collection] of [
+      ['@fixture/late', 'late_notes'],
+      ['@fixture/host-app', 'late_entries'],
+    ])
+      ObjectRegistry.register(
+        collection === 'late_notes'
+          ? class LateNote extends SmrtObject {}
+          : class LateEntry extends SmrtObject {},
+        { packageName, collection, tableName: collection, api: true },
+      );
+
+    // The built-in roles, and custom ones, one named like a built-in role.
+    const roles = await RoleCollection.create({ db });
+    const memberships = await MembershipCollection.create({ db });
+    const users = await UserCollection.create({ db });
+    const profiles = await ObjectRegistry.getCollection(PROFILE, { db });
+    const auditor = await roles.create({
+      slug: 'auditor',
+      name: 'Auditor',
+      tenantId: null,
+    });
+    const tenantAdmin = await roles.create({
+      slug: 'admin',
+      name: 'Shop admin',
+      tenantId,
+    });
+    const roleIds: Record<string, string> = {
+      auditor: auditor.id!,
+      tenantAdmin: tenantAdmin.id!,
+    };
+    for (const slug of ['owner', 'admin', 'member', 'viewer'])
+      roleIds[slug] = (await roles.findSystemRoleBySlug(slug))!.id!;
+    const people: Record<string, string> = {};
+    for (const [role, roleId] of Object.entries(roleIds)) {
+      const profile = await profiles.create({
+        name: role,
+        typeId: profileTypeId,
+      });
+      await profile.save();
+      const user = await users.create({
+        profileId: profile.id!,
+        email: `${randomUUID()}@test.invalid`,
+        status: UserStatus.ACTIVE,
+      });
+      await user.save();
+      people[role] = user.id!;
+      const membership = await memberships.create({
+        userId: user.id!,
+        tenantId,
+        roleId,
+        status: MembershipStatus.ACTIVE,
+      });
+      await membership.save();
+    }
+    const held = async (role: string, collection: string) =>
+      [
+        ...(
+          await (
+            await PermissionResolver.create({ db })
+          ).resolvePermissions(people[role], tenantId)
+        ).permissions,
+      ]
+        .filter((slug) => slug.startsWith(`${collection}.`))
+        .map((slug) => slug.slice(collection.length + 1))
+        .sort();
+    const everyone = async (collection: string) =>
+      Object.fromEntries(
+        await Promise.all(
+          Object.keys(people).map(async (role) => [
+            role,
+            await held(role, collection),
+          ]),
+        ),
+      );
+    const all = ['create', 'delete', 'read', 'update'];
+
+    const create = async (name: string, label: string) =>
+      (
+        await editor.apply(
+          {
+            type: 'create_list',
+            name,
+            list: {
+              label,
+              icon: 'key',
+              displayField: 'label',
+              fields: { label: { type: 'text' } },
+            },
+          },
+          change(),
+        )
+      ).webDefinitions.find((d) => d.objectRef === `@fixture/host-app:${name}`)!
+        .name;
+    const packaged = await everyone('customers');
+    const list = await create('StudioKey', 'Studio keys');
+
+    const matrix = {
+      owner: all,
+      admin: all,
+      member: ['create', 'read'],
+      viewer: ['read'],
+      auditor: [],
+      tenantAdmin: [],
+    };
+    expect(await everyone(list)).toEqual(matrix);
+    for (const unrelated of ['late_notes', 'late_entries'])
+      expect(await everyone(unrelated), unrelated).toEqual({
+        owner: all,
+        admin: ['read'],
+        member: ['read'],
+        viewer: ['read'],
+        auditor: [],
+        tenantAdmin: [],
+      });
+    expect(await everyone('customers')).toEqual(packaged);
+
+    /** What each operation answers a role over the host's own route. */
+    const served = async (role: string) => {
+      const ownerGrants = permissions;
+      const as = async (
+        who: string,
+        path: string,
+        method: string,
+        body?: unknown,
+      ) => {
+        permissions = (await held(who, list)).map((a) => `${list}.${a}`);
+        const answer = await request(
+          event(path, method, body),
+          () => new Response(null, { status: 418 }),
+        );
+        return { status: answer.status, body: await answer.text() };
+      };
+      const row = await as('owner', `/api/${list}`, 'POST', { label: 'a' });
+      const path = `/api/${list}/${JSON.parse(row.body).id}`;
+      const statuses = {
+        create: (await as(role, `/api/${list}`, 'POST', { label: 'b' })).status,
+        read: (await as(role, path, 'GET')).status,
+        list: (await as(role, `/api/${list}`, 'GET')).status,
+        update: (await as(role, path, 'PUT', { label: 'c' })).status,
+        delete: (await as(role, path, 'DELETE')).status,
+      };
+      permissions = ownerGrants;
+      return statuses;
+    };
+    const full = {
+      create: 201,
+      read: 200,
+      list: 200,
+      update: 200,
+      delete: 204,
+    };
+    const none = {
+      create: 403,
+      read: 403,
+      list: 403,
+      update: 403,
+      delete: 403,
+    };
+    expect(await served('owner')).toEqual(full);
+    expect(await served('admin')).toEqual(full);
+    expect(await served('member')).toEqual({
+      ...full,
+      update: 403,
+      delete: 403,
+    });
+    expect(await served('viewer')).toEqual({ ...none, read: 200, list: 200 });
+    expect(await served('auditor')).toEqual(none);
+    expect(await served('tenantAdmin')).toEqual(none);
+
+    // What an operator removes stays removed: through later changes, a field
+    // added to the packaged list, and a restart.
+    const grants = await RolePermissionCollection.create({ db });
+    const permissionRows = await PermissionCollection.create({ db });
+    const remove = async (role: string, slug: string) =>
+      grants.removePermission(
+        roleIds[role],
+        (await permissionRows.findBySlug(slug))!.id!,
+      );
+    await remove('admin', `${list}.delete`);
+    await remove('member', `${list}.create`);
+    await remove('admin', 'customers.update');
+    await remove('member', 'customers.create');
+    const before = [await everyone(list), await everyone('customers')];
+    expect(before).toEqual([
+      { ...matrix, admin: ['create', 'read', 'update'], member: ['read'] },
+      {
+        ...packaged,
+        admin: packaged.admin.filter((a: string) => a !== 'update'),
+        member: packaged.member.filter((a: string) => a !== 'create'),
+      },
+    ]);
+    await editor.apply(
+      { type: 'relabel_list', name: 'StudioKey', label: 'Keys' },
+      change(),
+    );
+    await editor.apply(
+      {
+        type: 'add_field',
+        model: CUSTOMER,
+        name: 'extraNote',
+        field: { type: 'text' },
+        label: 'Extra note',
+        summary: 'Adds a note.',
+      },
+      change(),
+    );
+    const other = await create('StudioLamp', 'Studio lamps');
+    await start();
+    expect([await everyone(list), await everyone('customers')]).toEqual(before);
+    expect(await everyone(other)).toEqual(matrix);
+
+    // A list published when only the owner could write: the documented upgrade.
+    for (const slug of ['create', 'update'])
+      await remove('admin', `${list}.${slug}`);
+    await remove('admin', `${other}.delete`);
+    expect(await served('admin')).toEqual({ ...none, read: 200, list: 200 });
+    const upgrade = async () => {
+      const definitions = (await permissionRows.list({}))
+        .filter(({ slug }) => slug?.startsWith(`${list}.`))
+        .map(({ slug }) => ({ slug: slug! }));
+      const { added } = await grants.seedRolePermissions(
+        DEFAULT_ROLE_PERMISSION_PATTERNS,
+        {
+          catalog: {
+            permissions: definitions,
+            manifestPermissions: [],
+            customPermissions: [],
+            runtimePermissions: [],
+          },
+          syncCatalog: false,
+        },
+      );
+      return added;
+    };
+    // It cannot tell a removed grant from one never made, so both come back.
+    expect(await upgrade()).toEqual({
+      owner: [],
+      admin: ['create', 'delete', 'update'].map((a) => `${list}.${a}`),
+      member: [`${list}.create`],
+      viewer: [],
+    });
+    expect(await everyone(list)).toEqual(matrix);
+    expect(await served('admin')).toEqual(full);
+    expect((await everyone(other)).admin).toEqual(['create', 'read', 'update']);
+    expect(await everyone('customers')).toEqual(before[1]);
+    expect(Object.values(await upgrade()).flat()).toEqual([]);
   });
 
   it('awaits activation before publishing a recipe and leaves failed activation disabled', async () => {

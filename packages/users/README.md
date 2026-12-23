@@ -2321,6 +2321,11 @@ guest access are unchanged.
    to `permissions` on an in-process `MCPGenerator` context, and to
    `SMRT_MCP_PERMISSIONS`. `requiredScopes` and `toolScopes` of an app MCP
    server do not replace them. Regenerate emitted MCP servers.
+8. In an app on the cookbook template host, writes to lists the owner made now
+   need the list's permissions too. New lists follow the default role matrix;
+   for lists published earlier, run the one-time script in the template's
+   `agents/cookbook-host.md` ("Lists published before this rule"). It also
+   restores default grants you removed for that list.
 
 These checks need to know the caller. A runtime REST handler set up with
 `authMiddleware` alone, and the generated CLI, have no principal and check no
