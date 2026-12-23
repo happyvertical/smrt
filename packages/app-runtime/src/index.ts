@@ -71,6 +71,7 @@ import {
   defaultApplicationDataRoot,
   installationUnverified,
   isInside,
+  platformSecureFileCustody,
   preflightLocalApplicationRoot,
   prepareLocalFilesystem,
   preservePrimaryFailure,
@@ -78,7 +79,6 @@ import {
   sameFilesystemPath,
   validateApplicationSecret,
   validateLocalStorageCustody,
-  windowsSecureFileCustody,
   withLocalInitializationLock,
 } from './local-custody.js';
 import {
@@ -394,7 +394,7 @@ export async function openLocalMcpTokenStore(
       driver: 'node:sqlite',
       custody: 'trusted-parent',
       root: paths.root,
-      ...windowsSecureFileCustody(paths),
+      ...platformSecureFileCustody(paths),
     },
   });
   try {

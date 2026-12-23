@@ -20,11 +20,12 @@ import {
   readdir,
   readFile,
   realpath,
+  rename,
   rmdir,
   unlink,
 } from 'node:fs/promises';
 import { platform } from 'node:os';
-import { isAbsolute, parse, relative, resolve, sep, win32 } from 'node:path';
+import { isAbsolute, relative, resolve, win32 } from 'node:path';
 import { promisify } from 'node:util';
 import { Worker } from 'node:worker_threads';
 import { resolveDatabase } from '@happyvertical/smrt-core';
@@ -32,6 +33,7 @@ import type {
   DatabaseInterface,
   SecureSqliteWindowsCustody,
 } from '@happyvertical/sql';
+import { appPrivateRoot, custodyPathComponents } from './app-private-root.js';
 import { custodyContext } from './custody-context.js';
 import type {
   LocalRuntimePaths,
@@ -115,6 +117,7 @@ const INITIALIZATION_LOCK_WORKER = `
           driver: 'node:sqlite',
           custody: 'trusted-parent',
           root: workerData.custodyRoot,
+          ...workerData.secureFile,
         },
         transactionQueueTimeout: workerData.timeout,
       });
@@ -205,8 +208,11 @@ async function preflightLocalApplicationRootOnce(
     );
   }
 
+  // Inside an Android app's private directory everything belongs to the app;
+  // elsewhere the walk crosses directories the system owns.
+  const trustSystemOwner = appPrivateRoot() === undefined;
   let rootExists = true;
-  for (const component of absolutePathComponents(root)) {
+  for (const component of custodyPathComponents(root)) {
     let details: Awaited<ReturnType<typeof lstat>>;
     try {
       details = await lstat(component);
@@ -221,9 +227,10 @@ async function preflightLocalApplicationRootOnce(
       );
     }
     await assertCanonicalEntry(component, canonicalSourceRoot);
-    const sharedStickyRoot = details.uid === 0 && (details.mode & 0o1000) !== 0;
+    const systemOwned = trustSystemOwner && details.uid === 0;
+    const sharedStickyRoot = systemOwned && (details.mode & 0o1000) !== 0;
     if (
-      (details.uid !== currentUid && details.uid !== 0) ||
+      (details.uid !== currentUid && !systemOwned) ||
       ((details.mode & 0o022) !== 0 && !sharedStickyRoot)
     ) {
       throw unsafeFilesystemEntry(
@@ -349,7 +356,7 @@ export async function acquireLocalDatabase(
         driver: 'node:sqlite',
         custody: 'trusted-parent',
         root: paths.root,
-        ...windowsSecureFileCustody(paths),
+        ...platformSecureFileCustody(paths),
       },
     });
     await enforcePrivateDatabaseMode(paths.database, canonicalSourceRoot);
@@ -644,6 +651,20 @@ export async function acquireInitializationLock(
     lockKey,
     currentUid,
   );
+  if (appPrivateRoot() !== undefined) {
+    // Android: an app has no shared `/tmp`, and no older release that locks
+    // one ever ran here. The beside-data lease is the only one, so it must
+    // be available.
+    if (besideData === null) {
+      throw unsafeFilesystemEntry(
+        `Local runtime initialization cannot create its lease beside ${root}`,
+      );
+    }
+    return acquireInitializationDatabaseLease(
+      resolve(besideData, 'initialization.sqlite'),
+      besideData,
+    );
+  }
   // Legacy `/tmp/.smrt-<uid>` candidates, in this fixed order: the
   // in-namespace uid (what an older release running in this same namespace
   // locks), then that uid mapped through `/proc/self/uid_map` (what an older
@@ -934,7 +955,7 @@ async function acquireLegacyLeaseWithoutTrustedAncestry(
   lockKey: string,
   currentUid: number,
 ): Promise<LocalInitializationLock | null> {
-  for (const component of absolutePathComponents(resolve(lockRoot, '..'))) {
+  for (const component of custodyPathComponents(resolve(lockRoot, '..'))) {
     const details = await lstat(component);
     if (
       details.isSymbolicLink() ||
@@ -1011,7 +1032,7 @@ async function hasTrustedLeaseAncestry(
   path: string,
   currentUid: number,
 ): Promise<boolean> {
-  for (const component of absolutePathComponents(resolve(path, '..'))) {
+  for (const component of custodyPathComponents(resolve(path, '..'))) {
     const details = await lstat(component);
     if (details.isSymbolicLink() || !details.isDirectory()) return false;
     if (details.uid !== currentUid && details.uid !== 0) return false;
@@ -1042,6 +1063,9 @@ async function acquireInitializationDatabaseLease(
       custodyRoot,
       lockOnly,
       timeout: INITIALIZATION_LOCK_TIMEOUT_MS,
+      // Android only; the Windows lease has its own path and its verifier is
+      // a function, which cannot cross into the worker.
+      secureFile: { appPrivateRoot: appPrivateRoot() },
       sqlModuleUrl: import.meta.resolve('@happyvertical/sql'),
     },
   });
@@ -1110,7 +1134,7 @@ async function ensureSafeDirectoryTree(
   canonicalSourceRoot: string,
   dedicatedRoot = false,
 ): Promise<string[]> {
-  const components = absolutePathComponents(path);
+  const components = custodyPathComponents(path);
   const createdDirectories: string[] = [];
   for (const component of components) {
     let created = false;
@@ -1264,8 +1288,26 @@ async function removeCreatedDirectories(paths: string[]): Promise<void> {
 }
 
 /**
+ * Android refuses hard links, so the complete file is renamed into place after
+ * checking that nothing is there. The check and the rename are two steps: the
+ * caller must hold the data root's initialization lock, which every caller of
+ * {@link ensureApplicationSecret} does, and no other user can write here.
+ * Readers see no file or the complete one, never a partial one.
+ */
+async function renameIfAbsent(from: string, to: string): Promise<void> {
+  try {
+    await lstat(to);
+  } catch (error) {
+    if (!isMissingFile(error)) throw error;
+    await rename(from, to);
+    return;
+  }
+  throw Object.assign(new Error(`${to} already exists`), { code: 'EEXIST' });
+}
+
+/**
  * Publish the application secret if none exists; `true` only when this call
- * created it. `@internal`: exported for the tests.
+ * created it. Call it only while holding the initialization lock. `@internal`: exported for the tests.
  */
 export async function ensureApplicationSecret(
   path: string,
@@ -1297,7 +1339,8 @@ export async function ensureApplicationSecret(
     temporary = undefined;
 
     try {
-      await link(temporaryPath, path);
+      if (appPrivateRoot() === undefined) await link(temporaryPath, path);
+      else await renameIfAbsent(temporaryPath, path);
       created = true;
     } catch (error) {
       if (!isFileAlreadyExists(error)) throw error;
@@ -1468,7 +1511,7 @@ async function validateExistingPathChain(
   canonicalSourceRoot: string,
   leafType: 'directory' | 'file',
 ): Promise<void> {
-  const components = absolutePathComponents(path);
+  const components = custodyPathComponents(path);
   for (const [index, component] of components.entries()) {
     const details = await lstat(component);
     const expectedFile = index === components.length - 1 && leafType === 'file';
@@ -1499,17 +1542,6 @@ async function assertCanonicalEntry(
       'Local application data must remain outside the canonical source tree.',
     );
   }
-}
-
-function absolutePathComponents(path: string): string[] {
-  const absolute = resolve(path);
-  const root = parse(absolute).root;
-  const parts = absolute.slice(root.length).split(sep).filter(Boolean);
-  const components = [root];
-  for (const part of parts) {
-    components.push(resolve(components.at(-1) as string, part));
-  }
-  return components;
 }
 
 function requireNoFollowSupport(): void {
@@ -1698,17 +1730,20 @@ function isWindowsCustody(): boolean {
 }
 
 /**
- * The `windowsCustody` option of `@happyvertical/sql`'s `secureFile` for this
- * runtime: on Windows, the verifier that applies the runtime's own Windows
- * custody rule (W3/W4/W6 on the database's directory chain and file, see
- * {@link createWindowsDatabaseVerifier}); nothing elsewhere, so the option
- * object a macOS or Linux host passes the SDK is unchanged. Every place that
- * opens the secure database spreads this into its `secureFile`.
+ * What this platform adds to `@happyvertical/sql`'s `secureFile` for this
+ * runtime. On Windows, the `windowsCustody` verifier that applies the runtime's
+ * own custody rule (W3/W4/W6 on the database's directory chain and file, see
+ * {@link createWindowsDatabaseVerifier}); on Android, the app's private
+ * directory; nothing elsewhere, so the option object a macOS or Linux host
+ * passes the SDK is unchanged. Every place that opens the secure database
+ * spreads this into its `secureFile`.
  */
-export function windowsSecureFileCustody(paths: {
+export function platformSecureFileCustody(paths: {
   root: string;
   database: string;
-}): { windowsCustody?: SecureSqliteWindowsCustody } {
+}): { windowsCustody?: SecureSqliteWindowsCustody; appPrivateRoot?: string } {
+  const boundary = appPrivateRoot();
+  if (boundary !== undefined) return { appPrivateRoot: boundary };
   if (!isWindowsCustody()) return {};
   return {
     windowsCustody: {
@@ -1797,7 +1832,7 @@ async function acquireWindowsLocalDatabase(
         driver: 'node:sqlite',
         custody: 'trusted-parent',
         root: paths.root,
-        ...windowsSecureFileCustody(paths),
+        ...platformSecureFileCustody(paths),
       },
     });
   } catch (error) {
