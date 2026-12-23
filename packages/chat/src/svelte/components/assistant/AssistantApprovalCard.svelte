@@ -14,6 +14,7 @@ import {
 } from '../../../assistant-turn-events.js';
 import { M } from '../../i18n.js';
 import type { AssistantTransport } from './assistant-transport.js';
+import { sharedApprovals } from './shared-approvals.js';
 
 export interface Props {
   /** The pending request this card asks the owner to approve or deny. */
@@ -84,7 +85,7 @@ onMount(() => {
   let timer: ReturnType<typeof setTimeout>;
   const refresh = async () => {
     try {
-      const rows = await boundTransport.listApprovals?.(boundThread);
+      const rows = await sharedApprovals(boundTransport, boundThread);
       if (!active) return;
       const current = rows?.find((row) => row.id === boundApproval.id);
       if (current) {

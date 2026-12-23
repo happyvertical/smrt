@@ -2787,8 +2787,27 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
     };
   }
 
+  /** Decided changes keep the names they were decided under. */
+  const decidedChanges = new Map<
+    string,
+    Awaited<ReturnType<typeof describeChatChange>>
+  >();
   /** A change held in chat, with the values the owner is deciding on. */
   async function presentChatChange(
+    record: import('@happyvertical/smrt-app-runtime').OwnerApproval,
+  ) {
+    const key = `${record.tenantId}:${record.id}`;
+    const known = decidedChanges.get(key);
+    if (known) return known;
+    const described = await describeChatChange(record);
+    if (!['pending', 'approved', 'executing'].includes(record.status)) {
+      if (decidedChanges.size >= 500)
+        decidedChanges.delete(decidedChanges.keys().next().value as string);
+      decidedChanges.set(key, described);
+    }
+    return described;
+  }
+  async function describeChatChange(
     record: import('@happyvertical/smrt-app-runtime').OwnerApproval,
   ) {
     const { tenantId, requestedBy: userId, args } = record;

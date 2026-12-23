@@ -76,6 +76,7 @@ import {
   type AssistantRun,
   createAssistantDockControllerView,
 } from './create-assistant-dock-controller.svelte.js';
+import { followLatest } from './follow-latest.js';
 
 // AssistantMessage.role is 'user' | 'assistant' | 'system' | 'tool'.
 // MessageBubble's canonical styling axes are `variant` ('default' | 'agent' |
@@ -1030,7 +1031,7 @@ async function handleConfirmAction(requestId: string) {
         </p>
       {/if}
 
-      <div class="smrt-assistant-dock__scroll" data-smrt-part="body">
+      <div class="smrt-assistant-dock__scroll" data-smrt-part="body" use:followLatest={`${controller.activeThreadId}:${controller.pendingSends.length}`}>
         {#if presentation === 'full'}
         {#if conversations === 'single'}
           {#if !controller.activeThreadId && !controller.error}
