@@ -38,9 +38,9 @@ const level = '@happyvertical/smrt-inventory:StockLevel';
 const sku = '@happyvertical/smrt-products:Sku';
 const location = '@happyvertical/smrt-inventory:InventoryLocation';
 const heldPermissions = [
-  'stock_levels.read',
+  'stocklevels.read',
   'skus.read',
-  'inventory_locations.read',
+  'inventorylocations.read',
 ];
 
 let root: string;
@@ -201,6 +201,13 @@ it('answers authorized stock-level reads exactly as the Stock levels view shows 
     await app.close();
     app = await application(join(root, 'owner2'), fixtureData);
 
+    // Every read the profile names is a permission this app's owner holds.
+    const recipes = await fixtureData.createNativeRecipes(async () => null);
+    const granted = await ownerPermissions(app);
+    const named = Object.values(recipes?.references ?? {});
+    expect(named.length).toBeGreaterThan(0);
+    for (const { permission } of named) expect(granted).toContain(permission);
+
     const { skus, locations } = await stock(
       app,
       [
@@ -353,7 +360,7 @@ it('answers authorized stock-level reads exactly as the Stock levels view shows 
       permissions: owner,
     });
     assert(held);
-    expect(held.slug).toBe('stock_levels.read');
+    expect(held.slug).toBe('stocklevels.read');
     expect(held.tool.effect).toBe('read');
     expect(
       await held.tool.handler({

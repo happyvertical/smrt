@@ -137,7 +137,7 @@ describe(`stock-level reads (${pglite ? 'PGlite' : 'SQLite'})`, () => {
   it('is a separate read-only definition outside the approved stock operations', () => {
     expect(INVENTORY_STOCK_LEVELS_READ).toMatchObject({
       effect: 'read',
-      permission: 'stock_levels.read',
+      permission: 'stocklevels.read',
       http: { method: 'GET' },
     });
     expect(INVENTORY_STOCK_OPERATIONS.map(({ name }) => name)).not.toContain(
