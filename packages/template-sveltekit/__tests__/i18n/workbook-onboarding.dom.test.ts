@@ -197,3 +197,25 @@ it('shows evidence, supports destination remapping and requires a second explici
     expect(change.mock.calls.some(([action]) => action.action === 'apply')).toBe(false);
   } finally { await unmount(page); target.remove(); change.mockReset(); }
 });
+
+it('offers a way out when reading a workbook stalls', async () => {
+  const { target, page } = render({ ...start, step: 'template' });
+  const button = (label: string) => [...target.querySelectorAll('button')].find((item) => item.textContent?.includes(label));
+  try {
+    await tick();
+    button('Import data')!.click();
+    await tick();
+    const input = target.querySelector<HTMLInputElement>('input[type=file]')!;
+    Object.defineProperty(input, 'files', { value: [new File(['rows'], 'farm.xlsx')] });
+    vi.useFakeTimers();
+    input.form!.addEventListener('submit', (event) => event.preventDefault());
+    input.form!.requestSubmit();
+    await tick();
+    expect(target.textContent).toContain('Reading your workbook');
+    await vi.advanceTimersByTimeAsync(19_000);
+    expect(button('Try again')).toBeUndefined();
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(target.textContent).toContain('taking longer than usual');
+    expect(button('Try again')!.disabled).toBe(false);
+  } finally { vi.useRealTimers(); await unmount(page); target.remove(); }
+});

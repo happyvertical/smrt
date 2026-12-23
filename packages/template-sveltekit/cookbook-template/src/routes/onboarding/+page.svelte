@@ -70,6 +70,14 @@ let answersOnly = $state(false);
 let connectionSeen: string | null | undefined;
 let startView = $state<'options' | 'import'>(untrack(() => data.uploadId ? 'import' : 'options'));
 let dragging = $state(false);
+let reading = $state(false);
+let readingSlowly = $state(false);
+// The browser sends this form itself, so an upload that stalls never reports back.
+$effect(() => {
+  if (!reading) return;
+  const timer = setTimeout(() => (readingSlowly = true), 20_000);
+  return () => clearTimeout(timer);
+});
 let fileInput = $state<HTMLInputElement>();
 let uploadForm = $state<HTMLFormElement>();
 let fileError = $state<'invalid' | 'size' | null>(null);
@@ -94,6 +102,7 @@ function onUpload(event: SubmitEvent) {
   if (file.size > data.maxWorkbookBytes) { event.preventDefault(); fileError = 'size'; if (fileInput) fileInput.value = ''; return; }
   fileError = null;
   busy = true;
+  reading = true;
 }
 function drop(event: DragEvent) {
   event.preventDefault();
@@ -253,7 +262,8 @@ onMount(() => { heading?.focus(); if (data.workbookAvailable) void connectAi.sta
         <p>{t(M[dragging ? 'cookbook.wizard.drop_over' : 'cookbook.wizard.drop'])}</p>
         <Button loading={busy} onclick={() => fileInput?.click()}>{t(M['cookbook.wizard.file'])}</Button>
         <input bind:this={fileInput} class="file-input" type="file" name="workbook" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" tabindex="-1" aria-hidden="true" onchange={() => uploadForm?.requestSubmit()} />
-        {#if busy}<p role="status" class="reading">{t(M['cookbook.wizard.reading'])}</p>{/if}
+        {#if busy}<p role="status" class="reading">{t(M[readingSlowly ? 'cookbook.wizard.reading_slowly' : 'cookbook.wizard.reading'])}</p>{/if}
+        {#if readingSlowly}<Button variant="secondary" onclick={() => location.reload()}>{t(M['cookbook.wizard.reading_retry'])}</Button>{/if}
         {#if fileError}<p role="alert">{t(M[fileError === 'size' ? 'cookbook.workbook.file_limit' : 'cookbook.wizard.invalid_file'])}</p>{/if}
       </form>
     {/if}

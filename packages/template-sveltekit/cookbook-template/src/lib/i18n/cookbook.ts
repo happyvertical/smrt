@@ -206,6 +206,8 @@ export const M = defineMessages({
   "cookbook.native.reconcile_stock_settings": "These settings changed since you opened this page. Keep your choices, or use the current settings. If you turn on your choices, they replace the current settings, change the unit of {changed} products and remove {removed}.",
   "cookbook.native.reconcile_unavailable_stock_settings": "Some of your choices are no longer available. Keep the rest, or use the current settings. If you turn on your choices, they replace the current settings, change the unit of {changed} products and remove {removed}.",
   "cookbook.wizard.reading": "Reading your workbook. This can take a few seconds.",
+  "cookbook.wizard.reading_slowly": "This is taking longer than usual. You can keep waiting, or start again and choose the file once more.",
+  "cookbook.wizard.reading_retry": "Try again",
 "cookbook.wizard.density": "Density",
   "cookbook.wizard.mode_label": "Mode",
   "cookbook.wizard.light": "Light",
