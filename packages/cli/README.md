@@ -363,7 +363,7 @@ app's `package.json` scripts are one-liners:
 |---------|------------|
 | `smrt app install` | Local: setup, start, and open owner onboarding under one operation lock |
 | `smrt app setup` | Build, run `smrt db:migrate` explicitly, and prepare the private owner-onboarding handoff |
-| `smrt app recover` | Local: rotate the single-use owner onboarding invitation |
+| `smrt app recover` | Local: issue a single-use link for the owner: setup while unclaimed, sign-in once an owner exists |
 | `smrt app start` / `stop` | Local: run the production build on loopback; readiness is proven by app id, process instance, and configuration fingerprint |
 | `smrt app doctor` | Secret-free findings (`invalid-runtime-profile`, `unsafe-local-bind`, `runtime-path-unavailable`, `migration-required`, …); exits 1 on any error (default operation) |
 | `smrt app open` | Open the app, or the pending onboarding launch file |

@@ -11,10 +11,14 @@
  * bootstrap invitation (`ownerSetupLocation()`); this module issues,
  * stores, logs and returns nothing else, and single use stays enforced by
  * `claimOwner()`.
+ *
+ * `smrt app recover` prints this route with `?token=<recovery token>` instead,
+ * a single-use link that signs in the existing owner.
  */
 
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { RequestHandler } from '@sveltejs/kit';
+import type { SignInLocalOwnerInput } from '../index.js';
 import { isLoopbackAddress, isLoopbackHostname } from './owner-setup.js';
 import type { SmrtSvelteKitRuntime } from './runtime.js';
 
@@ -33,6 +37,9 @@ export const OWNER_LINK_SECRET_ENV = 'SMRT_DESKTOP_OWNER_LINK_SECRET';
 
 /** The query parameter that carries the secret on the wrapper's first URL. */
 export const OWNER_LINK_SECRET_PARAM = 'launch';
+
+/** The query parameter that carries the token of a `smrt app recover` link. */
+const RECOVERY_TOKEN_PARAM = 'token';
 
 export interface OwnerLinkHandlerOptions {
   /**
@@ -114,6 +121,34 @@ function isOwnOriginLoopbackRequest(event: {
   return site !== 'cross-site' && site !== 'same-site';
 }
 
+/** Sign the owner in through the runtime and set the session cookie. */
+async function signOwnerIn(
+  runtime: OwnerLinkRuntime,
+  event: Parameters<RequestHandler>[0],
+  input: Pick<
+    SignInLocalOwnerInput,
+    'name' | 'currentUserId' | 'recoveryToken'
+  >,
+): Promise<boolean> {
+  const cookie = runtime.sessionCookie;
+  if (!runtime.signInLocalOwner || !cookie) return false;
+  const result = await runtime.signInLocalOwner({
+    ...input,
+    userAgent: event.request.headers.get('user-agent') || undefined,
+    ipAddress: event.getClientAddress(),
+  });
+  if (!result?.sessionToken) return false;
+  event.cookies.set(cookie.name, result.sessionToken, {
+    path: cookie.path,
+    ...(cookie.domain ? { domain: cookie.domain } : {}),
+    httpOnly: true,
+    secure: cookie.secure ?? event.url.protocol === 'https:',
+    sameSite: cookie.sameSite,
+    maxAge: cookie.maxAgeSeconds,
+  });
+  return true;
+}
+
 /**
  * Mount as `src/routes/api/_runtime/owner-link/+server.ts`:
  * `export const GET = createOwnerLinkHandler(runtime);`
@@ -128,6 +163,10 @@ function isOwnOriginLoopbackRequest(event: {
  * {@link OwnerLinkHandlerOptions.autoClaim}) and always answers `302` to `/`. The body is always empty, the response is never cached,
  * and the token appears nowhere but the `Location` header. The secret and the
  * query string are never logged or echoed.
+ *
+ * The link `smrt app recover` prints carries `?token=` instead of the launch
+ * secret. It signs in the existing owner once and answers `302` to `/`; used,
+ * expired or unknown tokens answer 403.
  */
 export function createOwnerLinkHandler(
   runtime: OwnerLinkRuntime,
@@ -146,41 +185,38 @@ export function createOwnerLinkHandler(
       options.launchSecret !== undefined
         ? options.launchSecret
         : process.env[OWNER_LINK_SECRET_ENV];
+    const refused = () =>
+      new Response(null, { status: 403, headers: NO_STORE });
+    if (!isOwnOriginLoopbackRequest(event)) return refused();
+    const recoveryToken = event.url.searchParams.get(RECOVERY_TOKEN_PARAM);
+    if (recoveryToken) {
+      const signedIn = await signOwnerIn(runtime, event, {
+        recoveryToken,
+      }).catch(() => false);
+      return signedIn
+        ? new Response(null, {
+            status: 302,
+            headers: { ...NO_STORE, location: '/' },
+          })
+        : refused();
+    }
     if (
-      !isOwnOriginLoopbackRequest(event) ||
       !launchSecretMatches(
         secret,
         event.url.searchParams.get(OWNER_LINK_SECRET_PARAM),
       )
     ) {
-      return new Response(null, { status: 403, headers: NO_STORE });
+      return refused();
     }
     let location = '/';
-    if (
-      options.autoClaim &&
-      runtime.signInLocalOwner &&
-      runtime.sessionCookie
-    ) {
+    if (options.autoClaim) {
       try {
         const current = (event.locals as { user?: { id?: unknown } | null })
           .user?.id;
-        const result = await runtime.signInLocalOwner({
+        await signOwnerIn(runtime, event, {
           ...(options.ownerName ? { name: options.ownerName } : {}),
           currentUserId: typeof current === 'string' ? current : null,
-          userAgent: event.request.headers.get('user-agent') || undefined,
-          ipAddress: event.getClientAddress(),
         });
-        if (result?.sessionToken) {
-          const cookie = runtime.sessionCookie;
-          event.cookies.set(cookie.name, result.sessionToken, {
-            path: cookie.path,
-            ...(cookie.domain ? { domain: cookie.domain } : {}),
-            httpOnly: true,
-            secure: cookie.secure ?? event.url.protocol === 'https:',
-            sameSite: cookie.sameSite,
-            maxAge: cookie.maxAgeSeconds,
-          });
-        }
       } catch {
         // No or several active owners, or a store failure: no session is
         // issued and the person lands on the signed-out page.

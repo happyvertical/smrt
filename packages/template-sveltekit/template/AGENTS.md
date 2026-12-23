@@ -49,7 +49,9 @@ tools, WebMCP definitions, and agent/developer knowledge artifacts.
   keep their result beyond the request.
 - Recover an interrupted unclaimed owner invitation with `pnpm app:stop`, then
   `pnpm app:recover`, `pnpm app:start`, and `pnpm app:open`; never print or copy
-  its token.
+  its token. With an existing, signed-out owner the same command shows a
+  single-use sign-in link on the terminal, served by the
+  `/api/_runtime/owner-link` route; keep that route.
 - Treat `smrt.config.ts` `runtime.profile` as the only infrastructure selector.
 - Treat the local health route's configuration digest as a loopback-only
   identity; it must never contain or hash provider credentials. Deployed

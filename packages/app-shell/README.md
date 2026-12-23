@@ -60,7 +60,9 @@ then `smrt app open` lands on Create owner without `smrt app setup` (the server
 writes it to the app's state folder, 0600, only when none is saved or the saved
 one is older than the token's 10-minute life (a running server checks every minute and renews an expired, unclaimed link); the token is never logged and the claim removes it). The link is not
 in the data folder. If the link is lost, stop the
-server and run `smrt app recover` for a new one. Setup is loopback only and
+server and run `smrt app recover` for a new one. For a signed-out owner the same
+command shows a single-use sign-in link on the terminal; start the server and
+open it. Setup is loopback only and
 single use. Health: `GET /api/_runtime/health`.
 
 From the registry package (no checkout): `npx smrt-app-shell`; SIGTERM/SIGINT drain open apps and exit within `SMRT_APP_SHELL_SHUTDOWN_MS`. A host that owns its own listener imports `@happyvertical/smrt-app-shell/embed` (`handler`, `drain`) instead. See [deploy](agents/deploy.md), which also states the supported Node version.

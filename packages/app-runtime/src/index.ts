@@ -631,6 +631,11 @@ export interface SignInLocalOwnerInput {
    * owner, no new session is issued.
    */
   readonly currentUserId?: string | null;
+  /**
+   * The token of a recovery link. It is spent by this call, which then signs
+   * in the existing owner and never creates one.
+   */
+  readonly recoveryToken?: string;
   readonly userAgent?: string;
   readonly ipAddress?: string;
 }
@@ -980,7 +985,14 @@ export interface LocalApplicationRuntime {
   readonly backgroundJobsEnabled: boolean;
   readonly paidCapabilitiesEnabled: boolean;
   ensureBootstrapInvitation(): Promise<LocalOwnerBootstrapInvitation | null>;
-  rotateBootstrapInvitation(): Promise<LocalOwnerBootstrapInvitation>;
+  /**
+   * Replace the unclaimed setup invitation. With `existingOwner`, issue a
+   * single-use sign-in token for the sole active owner instead, which only
+   * {@link signInOwner} accepts (`smrt app recover`).
+   */
+  rotateBootstrapInvitation(options?: {
+    readonly existingOwner?: boolean;
+  }): Promise<LocalOwnerBootstrapInvitation>;
   claimOwner(input: ClaimLocalOwnerInput): Promise<LocalOwnerClaimResult>;
   /**
    * Desktop sign-in without a form: the caller has already proven it is the
@@ -1111,7 +1123,10 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
   }
 
   /** Explicit recovery when an installer lost the one-time plaintext token. */
-  async rotateBootstrapInvitation(): Promise<LocalOwnerBootstrapInvitation> {
+  async rotateBootstrapInvitation(
+    options: { readonly existingOwner?: boolean } = {},
+  ): Promise<LocalOwnerBootstrapInvitation> {
+    if (options.existingOwner) return this.issueOwnerRecovery();
     if (await findExistingOwner(this.db)) {
       throw new LocalRuntimeError(
         'bootstrap_claimed',
@@ -1164,11 +1179,7 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
   private async signInOwnerSerialized(
     input: SignInLocalOwnerInput,
   ): Promise<LocalOwnerSignInResult> {
-    const unavailable = () =>
-      new LocalRuntimeError(
-        'owner_unavailable',
-        'Exactly one active local owner is required.',
-      );
+    if (input.recoveryToken !== undefined) return this.redeemRecovery(input);
     let owners = await findActiveOwners(this.db);
     if (owners.length === 0) {
       // Reuse the claim transaction: a fresh invitation whose plaintext never
@@ -1186,7 +1197,7 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
       );
       owners = await findActiveOwners(this.db);
       if (owners.length !== 1 || owners[0]?.userId !== claimed.userId) {
-        throw unavailable();
+        throw ownerUnavailable();
       }
       return Object.freeze({
         outcome: 'claimed' as const,
@@ -1196,11 +1207,7 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
         sessionToken: claimed.sessionToken,
       });
     }
-    const owner = owners[0];
-    if (owners.length !== 1 || !owner) throw unavailable();
-    const users = await UserCollection.create({ db: this.db });
-    const user = await users.get(owner.userId);
-    if (!user || user.status !== UserStatus.ACTIVE) throw unavailable();
+    const owner = await requireSoleActiveOwner(this.db);
     if (input.currentUserId && input.currentUserId === owner.userId) {
       return Object.freeze({
         outcome: 'session_present' as const,
@@ -1210,7 +1217,80 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
         sessionToken: null,
       });
     }
-    const sessions = await SessionCollection.create({ db: this.db });
+    return this.issueOwnerSession(this.db, owner, input);
+  }
+
+  /**
+   * Store a recovery token's hash in the bootstrap record. `consumed_at` stays
+   * set, so the installation remains claimed and the token cannot claim it.
+   */
+  private async issueOwnerRecovery(): Promise<LocalOwnerBootstrapInvitation> {
+    await requireSoleActiveOwner(this.db);
+    const token = randomBytes(32).toString('base64url');
+    const now = this.now();
+    const expiresAt = new Date(
+      now.getTime() + this.bootstrapTtlSeconds * 1000,
+    ).toISOString();
+    await this.db.query(
+      `INSERT INTO ${BOOTSTRAP_TABLE}
+        (slot, token_hash, expires_at, consumed_at, created_at)
+       VALUES (1, ?, ?, ?, ?)
+       ON CONFLICT(slot) DO UPDATE SET
+         token_hash = excluded.token_hash,
+         expires_at = excluded.expires_at,
+         consumed_at = COALESCE(
+           ${BOOTSTRAP_TABLE}.consumed_at, excluded.consumed_at)`,
+      await this.hashRecoveryToken(token),
+      expiresAt,
+      now.toISOString(),
+      now.toISOString(),
+    );
+    return Object.freeze({ token, expiresAt });
+  }
+
+  /** Spend a recovery token and sign the owner in, in one transaction. */
+  private async redeemRecovery(
+    input: SignInLocalOwnerInput,
+  ): Promise<LocalOwnerSignInResult> {
+    const tokenHash = await this.hashRecoveryToken(input.recoveryToken ?? '');
+    if (typeof this.db.transaction !== 'function') {
+      throw new LocalRuntimeError(
+        'bootstrap_unavailable',
+        'Owner recovery requires a database adapter with transaction support.',
+      );
+    }
+    return this.db.transaction(async (tx) => {
+      const spent = await tx.query(
+        `UPDATE ${BOOTSTRAP_TABLE}
+         SET token_hash = ''
+         WHERE slot = 1
+           AND token_hash = ?
+           AND consumed_at IS NOT NULL
+           AND expires_at > ?
+         RETURNING slot`,
+        tokenHash,
+        this.now().toISOString(),
+      );
+      if (spent.rows.length === 0) {
+        throw new LocalRuntimeError(
+          'bootstrap_invalid',
+          'The owner recovery link is invalid, used or expired.',
+        );
+      }
+      return this.issueOwnerSession(
+        tx,
+        await requireSoleActiveOwner(tx),
+        input,
+      );
+    });
+  }
+
+  private async issueOwnerSession(
+    db: DatabaseInterface,
+    owner: ExistingOwner,
+    input: SignInLocalOwnerInput,
+  ): Promise<LocalOwnerSignInResult> {
+    const sessions = await SessionCollection.create({ db });
     const { session, token } = await sessions.createSession({
       userId: owner.userId,
       tenantId: owner.tenantId,
@@ -1455,6 +1535,11 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
     return Object.freeze({ token, expiresAt: expiresAt.toISOString() });
   }
 
+  /** Prefixed, so a setup token and a recovery token never share a hash. */
+  private hashRecoveryToken(token: string): Promise<string> {
+    return this.hashBootstrapToken(`owner-recovery:${token}`);
+  }
+
   private async hashBootstrapToken(token: string): Promise<string> {
     const secret = await validateApplicationSecret(
       this.paths.applicationSecret,
@@ -1696,6 +1781,24 @@ async function findActiveOwners(
       userId: membership.userId as string,
       tenantId: membership.tenantId as string,
     }));
+}
+
+function ownerUnavailable(): LocalRuntimeError {
+  return new LocalRuntimeError(
+    'owner_unavailable',
+    'Exactly one active local owner is required.',
+  );
+}
+
+/** The only active owner, whose user is active too; otherwise fails closed. */
+async function requireSoleActiveOwner(
+  db: DatabaseInterface,
+): Promise<ExistingOwner> {
+  const owner = await findExistingOwner(db, true);
+  const users = await UserCollection.create({ db });
+  const user = owner && (await users.get(owner.userId));
+  if (!owner || user?.status !== UserStatus.ACTIVE) throw ownerUnavailable();
+  return owner;
 }
 
 /**

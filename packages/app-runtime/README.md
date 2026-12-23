@@ -1038,6 +1038,22 @@ wrapper never reads or logs. The secret and the query string are never logged
 or echoed, and the runtime writes no access log. `runtime.ownerSetupLocation()`
 is the underlying method; never log or serialize its result.
 
+##### `smrt app recover`: a signed-out owner
+
+An owner without a password or a desktop wrapper can lose every session, for
+example after a sign-out. With the application stopped, `smrt app recover`
+issues a recovery token through
+`rotateBootstrapInvitation({ existingOwner: true })` and prints
+`OWNER_LINK_ROUTE?token=<token>` on the operator's terminal only. It needs an
+interactive terminal, the `local` profile, the data folder and exactly one
+active owner. The route accepts the token instead of the launch secret, behind
+the same loopback and own-origin checks, and signs that owner in through
+`signInLocalOwner()`. The link works once and expires after ten minutes; a newer
+one replaces it. Only a hash is stored, in the bootstrap record, which stays
+marked as claimed, so the token cannot create an owner and setup never reopens.
+Mount the route (the template does); `autoClaim` is not needed. While no owner
+exists the command still rotates the setup invitation.
+
 ##### `autoClaim`: no form, never locked out
 
 `createOwnerLinkHandler(runtime, { autoClaim: true })` (opt-in; default off, so

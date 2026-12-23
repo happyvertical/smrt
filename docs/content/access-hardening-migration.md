@@ -10,7 +10,7 @@ with the application stopped. Rehearse them on a copy of the database.
 | You run | Differences |
 | --- | --- |
 | Self-hosted or cloud application | Follow every step |
-| `local` profile (`smrt app start`) | `pnpm app:setup` migrates; the first start ends old sessions and grants newly added permissions. Do the code changes, first [give the owner a way back in](#local-owner), then steps 5 to 7 if people other than the owner use the application |
+| `local` profile (`smrt app start`) | `pnpm app:setup` migrates; the first start ends old sessions and grants newly added permissions. Do the code changes, including [the owner's route](#local-owner), then [sign the owner in](#sign-the-local-owner-in), then steps 5 to 7 if people other than the owner use the application |
 | App shell | `smrt-app-shell migrate-schema` migrates and ends old sessions in one run. Skip step 4 |
 
 ## Before the upgrade: change the code
@@ -67,31 +67,21 @@ needs its own `minLength`.
 
 ### Local owner
 
-The upgrade ends the owner's session too, and `smrt app recover` refuses once an
-owner exists, as it does after a sign-out. A desktop application with the owner link in `autoClaim` mode signs
-its owner in on the next launch, and an owner with a password uses that. Any
-other `local` application needs the route below before you upgrade, at
+The upgrade ends the owner's session too. A desktop application with the owner
+link in `autoClaim` mode signs its owner in on the next launch, and an owner with
+a password uses that. Any other owner signs in with
+[a recovery link](#sign-the-local-owner-in) after the upgrade. The app shell and
+new applications have the route it needs. In an older application add it at
 `src/routes/api/_runtime/owner-link/+server.ts`:
 
 ```ts
 import { createOwnerLinkHandler } from '@happyvertical/smrt-app-runtime/sveltekit';
 import { runtime } from '#lib/server/smrt.js';
 
-export const GET = createOwnerLinkHandler(runtime, { autoClaim: true });
+export const GET = createOwnerLinkHandler(runtime);
 ```
 
-After the upgrade start it once with a secret, open the printed address in the
-owner's browser, then stop it and start it as usual. Without the variable the
-route refuses every request.
-
-```bash
-export SMRT_DESKTOP_OWNER_LINK_SECRET=$(openssl rand -hex 32)
-pnpm app:start
-echo "$ORIGIN/api/_runtime/owner-link?launch=$SMRT_DESKTOP_OWNER_LINK_SECRET"
-```
-
-`ORIGIN` is the address the application runs on, such as
-`http://127.0.0.1:5173`.
+Keep a route that is already there, whatever its options.
 
 ### Background methods
 
@@ -257,6 +247,22 @@ servers with `smrt generate-mcp`.
 
 9. **Start** the new web processes, workers and schedulers, and release the new
    PIN client. Enrolled devices enrol again before anyone can use a PIN on them.
+
+### Sign the local owner in
+
+`local` profile only. In a terminal on the machine that holds the data folder:
+
+```bash
+pnpm app:stop
+pnpm app:recover
+pnpm app:start
+```
+
+`app:recover` shows a link on that terminal and nowhere else. Open it on the same
+machine once the application has started. It signs the existing owner in, works
+once and expires after ten minutes; run the command again for a new one. It
+refuses when there is not exactly one active owner, and never creates or replaces
+one. The same steps help an owner who signs out later.
 
 ## Checks
 

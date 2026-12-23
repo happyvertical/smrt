@@ -39,8 +39,12 @@ If installation is interrupted after the invitation is created, rerun
 `pnpm app:start` and `pnpm app:open`; the private state directory retains the
 loopback handoff without printing its token. If that invitation expired or was
 lost, run `pnpm app:stop`, then `pnpm app:recover`, start, and open again.
-Recovery rotates only an
-unclaimed invitation and cannot replace an existing owner.
+
+An owner who is signed out and has no password uses the same command. Run
+`pnpm app:stop`, then `pnpm app:recover` in a terminal, then `pnpm app:start`,
+and open the link the terminal shows on this device. It signs the existing owner
+in once and expires after ten minutes. It never replaces an owner, and the
+command refuses when there is not exactly one active owner.
 
 `pnpm db:migrate` first runs the Vite build so the manifest, runtime
 registration, generated routes, and types match the current objects; it then

@@ -3158,3 +3158,232 @@ describe('app-scoped session cookies', () => {
     expect(invalidNew.setCookies).toEqual([]);
   });
 });
+
+describe('signed-out owner recovery link', () => {
+  const NOW = new Date('2026-01-01T00:00:00.000Z');
+
+  /** An installation whose owner exists and lost every session. */
+  async function signedOutOwner(label: string) {
+    let now = NOW;
+    const directories = await localDirectories(label);
+    const open = async () => {
+      const runtime = createSmrtSvelteKitRuntime({
+        ...directories,
+        runtime: LOCAL,
+        env: { NODE_ENV: 'development' },
+        now: () => now,
+      });
+      openRuntimes.push(runtime);
+      return { runtime, local: await runtime.localRuntime() };
+    };
+    const { runtime, local } = await open();
+    const claim = await local.claimOwner({
+      token: (await local.rotateBootstrapInvitation()).token,
+      name: 'Owner',
+      email: 'owner@example.com',
+    });
+    await local.db.query('DELETE FROM sessions');
+    return {
+      runtime,
+      local,
+      claim,
+      open,
+      setNow: (next: Date) => {
+        now = next;
+      },
+      recover: async () =>
+        (await local.rotateBootstrapInvitation({ existingOwner: true })).token,
+      sessions: async () =>
+        (await local.db.query('SELECT id FROM sessions')).rows.length,
+    };
+  }
+
+  async function follow(
+    runtime: Parameters<typeof createOwnerLinkHandler>[0],
+    token: string,
+    request: {
+      headers?: Record<string, string>;
+      clientAddress?: string;
+      origin?: string;
+    } = {},
+  ) {
+    const url = `${request.origin ?? 'http://127.0.0.1:5173'}${OWNER_LINK_ROUTE}?token=${encodeURIComponent(token)}`;
+    const event = testEvent(url, {
+      headers: { host: new URL(url).host, ...request.headers },
+      clientAddress: request.clientAddress ?? '127.0.0.1',
+    });
+    const response = await createOwnerLinkHandler(runtime, {
+      launchSecret: null,
+    })(event as never);
+    expect(await response.text()).toBe('');
+    return {
+      status: response.status,
+      location: response.headers.get('location'),
+      cookies: event.setCookies,
+    };
+  }
+
+  it('signs the existing owner in once and refuses a second use', async () => {
+    const app = await signedOutOwner('recover-once');
+    const token = await app.recover();
+    const first = await follow(app.runtime, token);
+    expect(first).toMatchObject({ status: 302, location: '/' });
+    expect(first.cookies).toHaveLength(1);
+    expect(first.cookies[0]?.options).toMatchObject({ httpOnly: true });
+    expect(
+      (await app.local.restoreSession(first.cookies[0]?.value as string))?.user
+        .id,
+    ).toBe(app.claim.userId);
+
+    const second = await follow(app.runtime, token);
+    expect(second).toEqual({ status: 403, location: null, cookies: [] });
+    expect(await app.sessions()).toBe(1);
+  });
+
+  it('issues one session for concurrent uses of one link', async () => {
+    const app = await signedOutOwner('recover-concurrent');
+    const token = await app.recover();
+    const results = await Promise.all(
+      Array.from({ length: 5 }, () => follow(app.runtime, token)),
+    );
+    expect(results.map((result) => result.status).sort()).toEqual([
+      302, 403, 403, 403, 403,
+    ]);
+    expect(await app.sessions()).toBe(1);
+  });
+
+  it('refuses an expired link and one replaced by a later recovery', async () => {
+    const app = await signedOutOwner('recover-expiry');
+    const replaced = await app.recover();
+    const token = await app.recover();
+    expect((await follow(app.runtime, replaced)).status).toBe(403);
+    app.setNow(new Date(NOW.getTime() + 11 * 60_000));
+    expect((await follow(app.runtime, token)).status).toBe(403);
+    expect(await app.sessions()).toBe(0);
+  });
+
+  it('keeps the link unspent when the request is refused', async () => {
+    const app = await signedOutOwner('recover-refused');
+    const token = await app.recover();
+    for (const request of [
+      { headers: { host: 'evil.example' } },
+      { headers: { origin: 'https://evil.example' } },
+      { headers: { 'sec-fetch-site': 'cross-site' } },
+      { clientAddress: '10.0.0.5' },
+      { origin: 'http://203.0.113.7:5173' },
+    ]) {
+      expect((await follow(app.runtime, token, request)).status).toBe(403);
+    }
+    expect((await follow(app.runtime, 'wrong')).status).toBe(403);
+    expect((await follow(app.runtime, '')).status).toBe(403);
+    expect((await follow(app.runtime, token)).status).toBe(302);
+  });
+
+  it('survives a restart and never works as a setup invitation', async () => {
+    const app = await signedOutOwner('recover-restart');
+    const token = await app.recover();
+    await expect(
+      app.local.claimOwner({
+        token,
+        name: 'Other',
+        email: 'other@example.com',
+      }),
+    ).rejects.toMatchObject({ code: 'bootstrap_claimed' });
+    await app.local.db.close?.();
+    const restarted = await app.open();
+    expect((await restarted.local.diagnostics()).bootstrap.status).toBe(
+      'claimed',
+    );
+    expect((await follow(restarted.runtime, token)).status).toBe(302);
+  });
+
+  it('does not accept the spent setup invitation', async () => {
+    const directories = await localDirectories('recover-setup-token');
+    const runtime = createSmrtSvelteKitRuntime({
+      ...directories,
+      runtime: LOCAL,
+      env: { NODE_ENV: 'development' },
+    });
+    openRuntimes.push(runtime);
+    const local = await runtime.localRuntime();
+    const { token } = await local.rotateBootstrapInvitation();
+    expect((await follow(runtime, token)).status).toBe(403);
+    await local.claimOwner({
+      token,
+      name: 'Owner',
+      email: 'owner@example.com',
+    });
+    expect((await follow(runtime, token)).status).toBe(403);
+  });
+
+  it('refuses to issue or use a link without exactly one active owner', async () => {
+    const unclaimed = await localRuntime('recover-none');
+    await expect(
+      (await unclaimed.runtime.localRuntime()).rotateBootstrapInvitation({
+        existingOwner: true,
+      }),
+    ).rejects.toMatchObject({ code: 'owner_unavailable' });
+
+    const app = await signedOutOwner('recover-owners');
+    const { db } = app.local;
+    const token = await app.recover();
+    const refused = async () => {
+      expect((await follow(app.runtime, token)).status).toBe(403);
+      await expect(app.recover()).rejects.toMatchObject({
+        code: 'owner_unavailable',
+      });
+    };
+
+    await db.query("UPDATE users SET status = 'suspended'");
+    await refused();
+    await db.query("UPDATE users SET status = 'active'");
+
+    const membership = (await db.query('SELECT * FROM memberships'))
+      .rows[0] as Record<string, unknown>;
+    const second: Record<string, unknown> = {
+      ...membership,
+      id: '00000000-0000-4000-8000-0000000000aa',
+      user_id: '00000000-0000-4000-8000-0000000000bb',
+      slug: 'second-owner',
+    };
+    const columns = Object.keys(second);
+    // The second owner's user does not exist; ambiguity needs only the row.
+    await db.query('PRAGMA foreign_keys = OFF');
+    await db.query(
+      `INSERT INTO memberships (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`,
+      ...columns.map((column) => second[column]),
+    );
+    await db.query('PRAGMA foreign_keys = ON');
+    await refused();
+    await db.query('DELETE FROM memberships WHERE slug = ?', 'second-owner');
+
+    await db.query("UPDATE memberships SET status = 'inactive'");
+    await refused();
+    // The installation stays claimed: recovery never reopens setup.
+    await expect(app.local.rotateBootstrapInvitation()).rejects.toMatchObject({
+      code: 'bootstrap_claimed',
+    });
+    await db.query("UPDATE memberships SET status = 'active'");
+    expect((await follow(app.runtime, token)).status).toBe(302);
+  });
+
+  it('marks an owner without a bootstrap record as claimed', async () => {
+    const app = await signedOutOwner('recover-no-record');
+    await app.local.db.query('DELETE FROM _smrt_local_owner_bootstrap');
+    const token = await app.recover();
+    await app.local.db.query("UPDATE memberships SET status = 'inactive'");
+    await expect(app.local.rotateBootstrapInvitation()).rejects.toMatchObject({
+      code: 'bootstrap_claimed',
+    });
+    await app.local.db.query("UPDATE memberships SET status = 'active'");
+    expect((await follow(app.runtime, token)).status).toBe(302);
+  });
+
+  it('refuses outside the local profile', async () => {
+    const runtime = createSmrtSvelteKitRuntime({
+      runtime: resolveApplicationRuntime({ profile: 'self-hosted' }),
+      env: { NODE_ENV: 'development' },
+    });
+    expect((await follow(runtime, 'anything')).status).toBe(403);
+  });
+});

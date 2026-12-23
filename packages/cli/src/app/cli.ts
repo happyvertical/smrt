@@ -44,7 +44,7 @@ export const APP_RECOVERY =
 export const APP_COMMANDS: Readonly<Record<string, string>> = Object.freeze({
   install: 'Local: set up, start, and open owner onboarding in one step',
   setup: 'Build, apply migrations explicitly, and prepare owner onboarding',
-  recover: 'Local: issue a fresh single-use owner onboarding invitation',
+  recover: 'Local: issue a fresh single-use owner setup or sign-in link',
   start: 'Local: start the production build on loopback and prove readiness',
   stop: 'Local: stop the managed application process',
   doctor: 'Report runtime, storage, provider, and migration findings (default)',
