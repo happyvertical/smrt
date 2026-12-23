@@ -234,6 +234,32 @@ it('lists every value of a held change, by name', async () => {
   ]);
 });
 
+it('shows an amount in its own currency, then the field\'s', async () => {
+  const shown = async (args: Record<string, unknown>) =>
+    (
+      await approvalDetails(
+        args,
+        async () => new Map(),
+        (field) => field === 'creditLimit',
+        undefined,
+        undefined,
+        () => 'JPY',
+      )
+    ).find(({ label }) => label === 'Credit limit')?.value;
+  // Yen have no minor unit; dollars have two digits of it.
+  expect(await shown({ creditLimit: 125000 })).toBe('125000 JPY');
+  expect(await shown({ creditLimit: 125000, currency: 'CAD' })).toBe(
+    '1250.00 CAD',
+  );
+  expect(
+    await shown({
+      creditLimit: 125000,
+      creditLimitCurrency: 'USD',
+      currency: 'CAD',
+    }),
+  ).toBe('1250.00 USD');
+});
+
 it('sends a change that could not succeed back to the model', async () => {
   const records: Record<string, string[] | null> = {
     '@x/products:Sku': ['sku-1'],

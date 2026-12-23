@@ -17,6 +17,7 @@ import { Customer } from '@happyvertical/smrt-commerce';
 import {
   field,
   ObjectRegistry,
+  readAiRunCheckpoint,
   resolveInferenceTarget,
   SmrtCollection,
   SmrtObject,
@@ -1574,6 +1575,37 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     expect(await approve(old)).toBe('failed');
     expect(await terms()).toBe('Net 45');
 
+    // A planned run by a model that must ask shows its changes first, even
+    // where the owner turned that off for the others.
+    await request(event('/', 'POST', {}), async (e) => {
+      const saved = await host.assistantSettings.read(e);
+      await host.assistantSettings.write(e, {
+        settings: { ...saved.settings, previewBeforeApply: false },
+        revision: saved.revision,
+      });
+      return new Response();
+    });
+    const previews = async () => {
+      response = () => text();
+      const started = await chat('runs', {
+        threadId: await thread(),
+        content: 'Add a list',
+      });
+      expect(started.status, await started.clone().text()).toBe(202);
+      const { run } = await started.json();
+      const checkpoint = await readAiRunCheckpoint(db, run.runId);
+      await chat(`runs/${run.runId}/stop`);
+      return (
+        checkpoint!.state as {
+          input: { execution: { previewBeforeApply: boolean } };
+        }
+      ).input.execution.previewBeforeApply;
+    };
+    await allow('full');
+    expect(await previews()).toBe(false);
+    await allow('ask');
+    expect(await previews()).toBe(true);
+
     // A finished delete has no name left to show, and never an id.
     await allow('ask');
     const removal = (await say('customers_delete', { id: before[0].id }))!
@@ -1601,6 +1633,31 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     expect(refused.status).toBe(503);
     expect(await refused.text()).toContain('such as Ollama');
     vi.unstubAllGlobals();
+  });
+
+  it('keeps an earlier answer from an online AI when it used a document the owner did not share', async () => {
+    let sent = '';
+    const say = async (id: string, content: string, reply: string) => {
+      response = (messages) => {
+        sent = JSON.stringify(messages);
+        return { ...text(), content: reply };
+      };
+      await turn(id, content);
+      return sent;
+    };
+    const id = await thread();
+    await say(id, 'What is the rent?', 'The rent is 1,200.');
+    expect(await say(id, 'Hi', 'Hello.')).toContain('The rent is 1,200.');
+    // As a model on this computer leaves it after reading that document.
+    await db.query(
+      `UPDATE chat_messages SET metadata = ? WHERE content = ?`,
+      JSON.stringify({ usedDocuments: [randomUUID()] }),
+      'The rent is 1,200.',
+    );
+    const later = await say(id, 'And now?', 'Fine.');
+    expect(later).not.toContain('1,200');
+    expect(later).toContain('What is the rent?');
+    expect(later).toContain('Hello.');
   });
 
   it('stops using exactly the shown AI, whichever it is, and keeps everything else', async () => {
