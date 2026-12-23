@@ -109,6 +109,13 @@ owner). Writes must be same-origin `application/json`. Errors are
 | Route | Body | Response |
 |---|---|---|
 | `GET`/`PUT /api/shell/access` | owner only | `{ models, guestHosted, allowedOrigins }`; PUT accepts staff `{ model, action: 'read'\|'create'\|'update', allowed }`, guest `{ audience: 'guest', model, action: 'read'\|'create', allowed, allowedFields? }` (`TenantGuestGrantService` + `GuestModelConfig`), or `{ allowedOrigins: string[] }` (`TenantAllowedOrigin`) |
+| `GET`/`PUT /api/shell/backup` | owner only, desktop only; PUT `{ target?, folder?, schedule? }` | `{ target, folder, schedule, vaultOffered, code, running, nextRunAt, last, problem, vault, restore }`; see [Backup](#backup) |
+| `POST /api/shell/backup/run` | none | the backup state at once; `running` turns false when the backup is done |
+| `POST /api/shell/backup/code` | none | `{ code }`: the recovery code, a secret shown this once; 409 `code_exists` once one was confirmed |
+| `PUT /api/shell/backup/code` | `{ code }` | the backup state; the typed code proves that it was kept, or joins the vault account it belongs to; 400 `code_wrong` |
+| `POST /api/shell/backup/restore/find` | `{ folder }` | `{ sets: { id, needsCode, snapshots: { id, at, byteSize }[] }[] }` |
+| `POST /api/shell/backup/restore` | `{ source, folder?, set?, snapshot?, code?, originRetired?, expectHead?, acceptUnverifiedHead? }` | the backup state; the restore is checked now and put in place at the next start |
+| `DELETE /api/shell/backup/restore` | | the backup state, without the waiting restore |
 | `GET`/`PUT /api/shell/phone-access` | owner only, desktop only; PUT `{ enabled?, tailnetHost?, relayEnabled? }` | `{ available, enabled, running, problem, port, lan, tailnet, tailnetHost, relay, phones }`; see [Phone access](#phone-access) |
 | `POST /api/shell/phone-access/ticket` | none | `{ ticket, endpoints, expiresAt }`: a single-use pairing secret, valid 5 minutes; 409 `phone_access_off` or `no_endpoint` |
 | `POST /api/shell/phone-access/retry` | none | the phone access state, after starting it or trying the relay again |
@@ -305,6 +312,61 @@ assistant resolves through. The inference, preferences and secrets tables are
 created by `prepareShellSchema` on first start (`consumer.packages` in
 `smrt.config.ts` lists their packages). The load and writes are smrt-inference's
 `createInferenceSettingsController`, shared with the template.
+
+### Backup
+
+**Settings → Backup** (desktop only; the hosted app has no page, route or tool
+for it) keeps an encrypted copy of the whole data root somewhere else and
+restores it. The person chooses a folder, or the vault where the product offers
+it, creates a recovery code and types it back. From then on backups run by
+themselves: daily by default, weekly, or only when asked. The schedule is kept
+across restarts and catches up once after a sleep. A failed backup is a line on
+the page; it is tried again after 5 minutes, then less often, up to every 6
+hours. Nothing here expires, signs the person out or stops the app.
+
+- **Folder**: any folder only this user can write to, on another drive or one a
+  sync program (Google Drive, iCloud) uploads. No account and no service. Each
+  backup account has its own `smrt-backup-…` directory in it, with the newest 14
+  snapshots. A direct Google Drive target is not offered: the shell has no
+  Google sign-in.
+- **Vault**: offered only when `SMRT_APP_SHELL_VAULT_URL` names the product's
+  relay, the product installed its account host, and the account includes the
+  `backup.vault` feature. An unreachable relay or a lapsed plan is a line on the
+  page; the app stays writable.
+
+The product's server code installs the account host before the shell starts. It
+signs relay requests as this device and keeps the account's public records (they
+open nothing without the recovery code):
+
+```ts
+import { installVaultBackupHost } from '@happyvertical/smrt-app-shell/vault-backup';
+
+installVaultBackupHost({
+  signer: async () => account.deviceSigner(), // undefined while signed out
+  readRecords: (accountId) => account.readRecords(accountId),
+  publishRecords: (accountId, records) =>
+    account.publishRecords(accountId, records),
+});
+```
+
+A restore is fetched, decrypted and checked while the app runs, and put in place
+at the next start, before anything opens the data. The desktop app starts again
+by itself; elsewhere the page asks to close and open the app. The replaced data
+is kept beside the data root. On a new computer, choose **Restore from a
+backup** on the first step of the welcome page. Vault restores run the CLI's
+`restore-latest` with all its refusals; a backup that cannot be proven to be the
+latest needs the person's explicit consent.
+
+Saved API keys are sealed with a key outside the data root: after a restore on
+another computer, enter them again.
+
+`problem.code` and the refusal codes are `BackupRefusalCode` in
+`src/lib/server/backup.ts`. MCP tools with the same effect: `app_getbackup`,
+`app_setbackup`, `app_runbackup`, `app_findbackups`, `app_restorebackup` and
+`app_cancelrestore`. A bearer client needs the `backup.customize` permission; the
+assistant has none of them. No tool creates, shows, confirms or takes a recovery
+code: it opens every backup, and tool arguments and results are kept in
+transcripts and sent to a model provider.
 
 ### Phone access
 

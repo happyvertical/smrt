@@ -93,6 +93,8 @@ process exits only after all of them returned:
 
 `SMRT_APP_SHELL_PREDRAIN_MS` (whole milliseconds, default 0 = today's behaviour) keeps `./start`'s listener open and serving for that long after the signal, before step 1; the deadline below starts after it. Use it when a load balancer needs time to stop sending traffic (the shell's health endpoint stays 200 during the delay: readiness is the host's to flip, see Embedding).
 
+A backup in progress (desktop, only if the owner chose a target) finishes in step 3; one that does not fit the deadline is made again at the next start.
+
 The phone access listener (desktop, only if the owner turned it on) also stops in step 3; its open connections are dropped.
 
 Deadline: `SMRT_APP_SHELL_SHUTDOWN_MS` (whole milliseconds, default 30000),

@@ -8847,5 +8847,15 @@
       "@happyvertical/smrt-core#./runtime"
     ],
     "reason": "The app-shell app worker needs 16 runtime names (registry, SmrtObject, runtime-model, embedded write queue, guest create, db-error classifier, managed-database declaration). The package root loads every subsystem including manifest generation, the REST/MCP generators and migration planners, which an app worker never uses (about 130 files, 9 MiB heap per worker). ./runtime is the unrelated process-runtime utilities. This leaf re-exports the same bindings from their defining modules and adds no logic."
+  },
+  {
+    "kind": "entry-point",
+    "name": "@happyvertical/smrt-app-shell#./vault-backup",
+    "issue": 6445,
+    "nearest": [
+      "@happyvertical/smrt-app-shell#./local-help",
+      "@happyvertical/smrt-app-shell#./embed"
+    ],
+    "reason": "Registers the product's vault account (signer and published key records) before start; neither existing entry can carry a host account."
   }
 ]

@@ -549,6 +549,7 @@ describe('what a phone reaches', () => {
         '/api/shell/access',
         '/api/shell/phone-access',
         '/api/shell/phone-access/ticket',
+        '/api/shell/backup/code',
         '/api/shell/approvals/x',
         '/api/shell/records/x',
         '/api/app/x',
@@ -662,7 +663,7 @@ describe('the hosted app', () => {
     const listen = vi.spyOn(Server.prototype, 'listen');
     await servePhones(handler as never);
     expect(listen).not.toHaveBeenCalled();
-    expect(await (menuLoad as Handler)(event(null))).toEqual({
+    expect(await (menuLoad as Handler)(event(null))).toMatchObject({
       phoneAccess: false,
     });
     for (const who of [null, cloud.a])

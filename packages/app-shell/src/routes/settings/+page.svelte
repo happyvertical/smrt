@@ -42,6 +42,15 @@ const extraSections = $derived([
       ],
     ),
   },
+  ...(data.backup
+    ? [
+        {
+          id: 'backup',
+          label: shellT(ShellM['app_shell.backup.title']),
+          description: shellT(ShellM['app_shell.backup.description']),
+        },
+      ]
+    : []),
   ...(data.phoneAccess
     ? [
         {

@@ -8,6 +8,7 @@ import {
   type McpAppServer,
 } from '@happyvertical/smrt-app-mcp';
 import { allowsAppearanceMcp, isAppearanceTool } from './appearance.ts';
+import { allowsBackupMcp, isBackupTool } from './backup.ts';
 import { dispatchTool, shellMcpServer } from './catalog.ts';
 import { shellProfile } from './host.ts';
 import { HttpError } from './http.ts';
@@ -96,6 +97,11 @@ export function createShellMcpServer(
             !isPhoneAccessTool(tool.name) ||
             (principal && allowsPhoneAccessMcp(principal)),
         )
+        .filter(
+          (tool) =>
+            !isBackupTool(tool.name) ||
+            (principal && allowsBackupMcp(principal)),
+        )
         .map(({ name, description, inputSchema, annotations }) => ({
           name,
           description,
@@ -143,6 +149,8 @@ export function createShellMcpServer(
           !allowsPhoneAccessMcp(principal)
         )
           throw new PolicyError(403, 'phone access tool unavailable');
+        if (principal && isBackupTool(name) && !allowsBackupMcp(principal))
+          throw new PolicyError(403, 'backup tool unavailable');
         scope = who ? await resolveScope(who) : LIVE_SCOPE;
         tool = await authorizeCall(who, name, scope);
       } catch (e) {

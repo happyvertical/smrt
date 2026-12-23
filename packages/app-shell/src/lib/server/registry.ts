@@ -12,3 +12,4 @@ import './inference-registry.ts';
 import './agent-cli/settings.ts';
 import './import-settings.ts';
 import './phone-access.ts';
+import './backup.ts';

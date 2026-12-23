@@ -1,4 +1,4 @@
-# Attention, Help, phone access and product accent
+# Attention, Help, backup, phone access and product accent
 
 Four product-facing surfaces of the shell. Their user-facing contracts are in the
 README ("Needs your attention", "Help and `manual_search`", "Phone access", "Product accent").
@@ -66,6 +66,32 @@ README ("Needs your attention", "Help and `manual_search`", "Phone access", "Pro
   ownership. The assistant and workbook-planning tool catalogs omit these
   tools. Layout passes a saved density ahead of localStorage in both
   `themeScript` and `AppShell`; legacy rows retain the browser fallback.
+
+## Backup (`@happyvertical/smrt-cli/app`, #6445)
+
+- `src/lib/server/backup.ts` owns the owner's choice, the schedule, the code
+  step and the operations the routes and MCP tools share. Snapshot format,
+  targets, retention and every restore refusal are the CLI's: never copy or
+  relax one here. Contracts: README "Backup".
+- `backup-copy.ts` makes the private copy a backup reads. Each open database is
+  written by the connection that owns it (`VACUUM INTO`, `AppHost.copyDatabase`);
+  **never open a live database file with a second SQLite library**.
+- `backup-restore.ts`: a running app never replaces its own data.
+  `prepareRestore` leaves a checked request without secrets;
+  `settlePendingRestore` acts on it in `hooks.server.ts` **before**
+  `runtime.ready()`, never rejects, and is skipped for operator commands.
+  Nothing slow may be added there: the desktop's health probe gives up after
+  60 s, which is why the vault's snapshot is downloaded beforehand.
+- Settings and results are `backup-settings.json` (0600) in the **state root**,
+  not the data root: a restore must not replace them.
+- **Never log, store or return a recovery code** except from
+  `POST /api/shell/backup/code`. No MCP tool takes or makes one, and the tools
+  are in `ASSISTANT_DENIED_TOOLS`.
+- No backup runs before the code was confirmed; vault account records are
+  published only then.
+- `vaultWriter` in `smrt.ts` gives the runtime the writer lease. A vault chosen
+  while the app runs is leased from the next start. Screens use
+  `VaultWriterStatus.writable`, never `state`.
 
 ## Phone access (`@happyvertical/smrt-desktop/lan`, #6447)
 

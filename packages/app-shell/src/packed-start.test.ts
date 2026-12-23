@@ -270,6 +270,110 @@ it('serves a paired phone with this process’s own handler, again after a resta
   expect(await s.exited, s.log()).toBe(0);
 });
 
+it('backs up a running app, and restores it on another computer that then opens (#6445)', async () => {
+  const secret = 'f'.repeat(64);
+  const drive = join(dataRoot, 'drive');
+  const start = async (computer: string) => {
+    const port = await freePort();
+    const origin = `http://127.0.0.1:${port}`;
+    const home = join(dataRoot, computer);
+    mkdirSync(home, { recursive: true, mode: 0o700 });
+    const s = await startPacked(
+      {
+        HOME: home,
+        SMRT_DATA_DIR: join(home, 'data'),
+        SMRT_DESKTOP_OWNER_LINK_SECRET: secret,
+        ORIGIN: origin,
+      },
+      port,
+    );
+    const link = await fetch(
+      `${origin}/api/_runtime/owner-link?launch=${secret}`,
+      { redirect: 'manual' },
+    );
+    const cookie = link.headers
+      .getSetCookie()
+      .map((value) => value.split(';', 1)[0])
+      .join('; ');
+    const api = async (
+      path: string,
+      method = 'GET',
+      body?: unknown,
+      status = 200,
+    ) => {
+      const response = await fetch(`${origin}/api/shell/${path}`, {
+        method,
+        headers: { cookie, origin, 'content-type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      const text = await response.text();
+      expect(response.status, `${path} ${text} ${s.log()}`).toBe(status);
+      return JSON.parse(text);
+    };
+    const stop = async () => {
+      s.proc.kill('SIGTERM');
+      expect(await s.exited, s.log()).toBe(0);
+    };
+    const page = await fetch(`${origin}/settings/backup`, {
+      headers: { cookie },
+    });
+    expect(page.status, s.log()).toBe(200);
+    expect(await page.text()).toContain('AppShellBackupSettings');
+    return { ...s, api, stop };
+  };
+
+  const one = await start('one');
+  // An app with one record in it, made as the owner makes it.
+  await one.api('templates', 'POST', { id: 'contacts' });
+  let waiting = await one.api('changes');
+  for (let i = 0; i < 120 && !waiting.canApply; i++) {
+    await new Promise((r) => setTimeout(r, 500));
+    waiting = await one.api('changes');
+  }
+  await one.api('changes/apply', 'POST', { expect: waiting.digest });
+  const name = 'Restored Goods';
+  await one.api('records/Contact', 'POST', { name }, 201);
+  await one.api('backup', 'PUT', { target: 'folder', folder: drive });
+  const { code } = await one.api('backup/code', 'POST', {});
+  await one.api('backup/code', 'PUT', { code });
+  let state = await one.api('backup');
+  for (let i = 0; i < 120 && !state.last && !state.problem; i++) {
+    await new Promise((r) => setTimeout(r, 500));
+    state = await one.api('backup');
+  }
+  expect(state, one.log()).toMatchObject({
+    problem: null,
+    last: { target: 'folder' },
+  });
+  await one.stop();
+  expect(one.log()).not.toContain(code);
+  rmSync(join(dataRoot, 'one'), { recursive: true });
+
+  const two = await start('two');
+  const { sets } = await two.api('backup/restore/find', 'POST', {
+    folder: drive,
+  });
+  expect(sets).toMatchObject([{ needsCode: true, snapshots: [{}] }]);
+  await two.api('backup/restore', 'POST', {
+    source: 'folder',
+    folder: drive,
+    code,
+    originRetired: true,
+  });
+  // Under the desktop wrapper the app ends by itself, to be started again.
+  expect(await two.exited, two.log()).toBe(0);
+  expect(two.log()).not.toContain(code);
+  const again = await start('two');
+  expect(await again.api('backup'), again.log()).toMatchObject({
+    target: 'folder',
+    code: 'kept',
+    restore: { prepared: null, result: { problem: null } },
+  });
+  // The person's app opens with its record.
+  expect(JSON.stringify(await again.api('records/Contact'))).toContain(name);
+  await again.stop();
+});
+
 it.each([
   ['an uncaught exception', "throw new Error('packed crash');"],
   ['an unhandled rejection', "Promise.reject(new Error('packed crash'));"],

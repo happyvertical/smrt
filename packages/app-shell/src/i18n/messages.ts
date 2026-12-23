@@ -1937,6 +1937,132 @@ export const M = defineMessages({
     'Remove transaction view for {model}',
   'app_shell.transaction_detail.configure':
     'Configure transaction view for {model}',
+  'app_shell.backup.title': 'Backup',
+  'app_shell.backup.description':
+    'Keep a copy of everything in the app, and restore it.',
+  'app_shell.backup.intro':
+    'Keep an encrypted copy of everything in the app somewhere else. Backups run by themselves while the app is open.',
+  'app_shell.backup.where_title': 'Where and when',
+  'app_shell.backup.target': 'Back up to',
+  'app_shell.backup.target_none': 'Nowhere',
+  'app_shell.backup.target_folder': 'A folder',
+  'app_shell.backup.target_vault': 'Vault',
+  'app_shell.backup.folder': 'Folder',
+  'app_shell.backup.folder_help':
+    'The full path of a folder on another drive, or one that a sync program such as Google Drive keeps in the cloud. Backups are encrypted before they are written.',
+  'app_shell.backup.schedule': 'How often',
+  'app_shell.backup.schedule_daily': 'Every day',
+  'app_shell.backup.schedule_weekly': 'Every week',
+  'app_shell.backup.schedule_off': 'Only when I ask',
+  'app_shell.backup.save': 'Save',
+  'app_shell.backup.saved': 'Saved.',
+  'app_shell.backup.code_title': 'Recovery code',
+  'app_shell.backup.code_why':
+    'The recovery code opens your backups on another computer. Without it nobody can open them there, and it cannot be shown again. Keep it on paper or in a password manager, not on this computer.',
+  'app_shell.backup.code_create': 'Create a recovery code',
+  'app_shell.backup.code_new': 'Create another code',
+  'app_shell.backup.code_shown':
+    'Your recovery code. This is the only time it is shown:',
+  'app_shell.backup.code_type': 'Type the code to confirm that you kept it',
+  'app_shell.backup.code_enter_why':
+    'This vault already has backups. Enter its recovery code to use them on this computer.',
+  'app_shell.backup.code_enter': 'Recovery code',
+  'app_shell.backup.code_confirm': 'Confirm',
+  'app_shell.backup.code_kept': 'The recovery code is confirmed.',
+  'app_shell.backup.status_title': 'Status',
+  'app_shell.backup.last': 'Last backup',
+  'app_shell.backup.last_value': '{when}, {size}',
+  'app_shell.backup.never': 'Never',
+  'app_shell.backup.next': 'Next backup',
+  'app_shell.backup.next_none': 'Not scheduled',
+  'app_shell.backup.next_soon': 'Shortly',
+  'app_shell.backup.running': 'Backing up…',
+  'app_shell.backup.run': 'Back up now',
+  'app_shell.backup.failed_at': 'The last backup did not run ({when}).',
+  'app_shell.backup.retries': 'It is tried again by itself.',
+  'app_shell.backup.chain_unfollowed':
+    'Nothing has been backed up to the vault from this computer yet.',
+  'app_shell.backup.chain_unreadable':
+    'This computer’s record of the vault’s history could not be read. Restore from the vault to repair it.',
+  'app_shell.backup.fingerprint': 'Fingerprint of the latest backup',
+  'app_shell.backup.fingerprint_help':
+    'Another device with the same fingerprint here has the same history.',
+  'app_shell.backup.pending':
+    'There are changes that are not in the vault yet.',
+  'app_shell.backup.read_only':
+    'Another device has newer data in the vault, so changes made on this computer cannot be backed up.',
+  'app_shell.backup.action_restore':
+    'Restore the latest backup below to continue here.',
+  'app_shell.backup.issue_lapsed':
+    'The plan no longer includes the vault. The app works as usual and changes stay on this computer. Renew the plan, or choose a folder.',
+  'app_shell.backup.issue_unavailable':
+    'The vault cannot be reached right now. The app works as usual and backs up when it answers again. Check the internet connection if this lasts.',
+  'app_shell.backup.issue_position':
+    'This computer’s place in the vault’s history could not be read. Restore from the vault to repair it.',
+  'app_shell.backup.restore_title': 'Restore',
+  'app_shell.backup.restore_help':
+    'Replace everything in the app on this computer with a backup. What is replaced is kept beside it.',
+  'app_shell.backup.restore_from': 'Restore from',
+  'app_shell.backup.find': 'Find backups',
+  'app_shell.backup.which': 'Backup',
+  'app_shell.backup.expect':
+    'Fingerprint shown on your other device (optional)',
+  'app_shell.backup.retired':
+    'The computer that made this backup is no longer used with this app',
+  'app_shell.backup.accept':
+    'Restore it even though it cannot be proven to be the latest',
+  'app_shell.backup.restore': 'Restore…',
+  'app_shell.backup.restore_confirm': 'Replace everything with this backup?',
+  'app_shell.backup.restore_confirm_body':
+    'Changes made after the backup are not in it. The replaced data is kept on this computer.',
+  'app_shell.backup.restore_do': 'Restore',
+  'app_shell.backup.restarting':
+    'The backup is ready. The app is starting again…',
+  'app_shell.backup.reopen':
+    'The backup is ready. Close the app and open it again to finish.',
+  'app_shell.backup.cancel': 'Do not restore',
+  'app_shell.backup.restored': 'Restored ({when}).',
+  'app_shell.backup.previous':
+    'The replaced data is in {path}. Delete it when you no longer need it.',
+  'app_shell.backup.not_restored':
+    'The restore did not happen ({when}), and nothing was changed.',
+  'app_shell.backup.from_backup': 'Restore from a backup',
+  'app_shell.backup.refused': 'That did not work. Try again.',
+  'app_shell.backup.p_settings':
+    'The saved backup settings could not be read, so nothing is backed up. Choose again and save.',
+  'app_shell.backup.p_folder':
+    'This folder cannot be used. Check that the drive is connected, that the folder is yours alone to write to, and that it is not the app’s own.',
+  'app_shell.backup.p_sign_in':
+    'Nobody is signed in to the vault account. Sign in, then try again.',
+  'app_shell.backup.p_busy':
+    'A backup or a restore is running. Try again when it is done.',
+  'app_shell.backup.p_vault_busy':
+    'Another device is using the vault. Try again shortly.',
+  'app_shell.backup.p_refused':
+    'The vault’s answer could not be trusted, so nothing was changed. If this lasts, contact support.',
+  'app_shell.backup.p_not_offered': 'The vault is not available.',
+  'app_shell.backup.p_code_needed': 'These backups need their recovery code.',
+  'app_shell.backup.p_code_wrong':
+    'This recovery code does not match. Check it and try again.',
+  'app_shell.backup.p_code_not_kept':
+    'Create a recovery code and confirm it first.',
+  'app_shell.backup.p_code_exists': 'The recovery code was already confirmed.',
+  'app_shell.backup.p_no_target': 'Choose where to back up first.',
+  'app_shell.backup.p_damaged':
+    'This backup is damaged or incomplete. Choose another one.',
+  'app_shell.backup.p_none': 'No backup of this app was found there.',
+  'app_shell.backup.p_other':
+    'This backup is from another computer. If that one is no longer used with this app, say so below and restore again.',
+  'app_shell.backup.p_newer':
+    'A newer backup existed and is missing. Compare the fingerprint with another device, or accept this one below.',
+  'app_shell.backup.p_unverified':
+    'This backup cannot be proven to be the latest. Compare the fingerprint with another device, or accept it below.',
+  'app_shell.backup.p_mismatch':
+    'The vault’s latest backup has another fingerprint, so it was not restored.',
+  'app_shell.backup.p_rolled_back':
+    'The vault offers an older backup than this computer has already seen, so it was not used. Contact support.',
+  'app_shell.backup.p_forked':
+    'The vault’s history is not the one this computer followed, so it was not used. Contact support.',
   'app_shell.phone_access.title': 'Phone access',
   'app_shell.phone_access.description':
     'Use the app from your phone, at home or away.',

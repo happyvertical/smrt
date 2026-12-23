@@ -858,6 +858,467 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: ' by ',
     },
     {
+      key: 'app_shell.backup.accept',
+      locale: 'en',
+      template: 'Restore it even though it cannot be proven to be the latest',
+    },
+    {
+      key: 'app_shell.backup.action_restore',
+      locale: 'en',
+      template: 'Restore the latest backup below to continue here.',
+    },
+    {
+      key: 'app_shell.backup.cancel',
+      locale: 'en',
+      template: 'Do not restore',
+    },
+    {
+      key: 'app_shell.backup.chain_unfollowed',
+      locale: 'en',
+      template:
+        'Nothing has been backed up to the vault from this computer yet.',
+    },
+    {
+      key: 'app_shell.backup.chain_unreadable',
+      locale: 'en',
+      template:
+        'This computer’s record of the vault’s history could not be read. Restore from the vault to repair it.',
+    },
+    {
+      key: 'app_shell.backup.code_confirm',
+      locale: 'en',
+      template: 'Confirm',
+    },
+    {
+      key: 'app_shell.backup.code_create',
+      locale: 'en',
+      template: 'Create a recovery code',
+    },
+    {
+      key: 'app_shell.backup.code_enter',
+      locale: 'en',
+      template: 'Recovery code',
+    },
+    {
+      key: 'app_shell.backup.code_enter_why',
+      locale: 'en',
+      template:
+        'This vault already has backups. Enter its recovery code to use them on this computer.',
+    },
+    {
+      key: 'app_shell.backup.code_kept',
+      locale: 'en',
+      template: 'The recovery code is confirmed.',
+    },
+    {
+      key: 'app_shell.backup.code_new',
+      locale: 'en',
+      template: 'Create another code',
+    },
+    {
+      key: 'app_shell.backup.code_shown',
+      locale: 'en',
+      template: 'Your recovery code. This is the only time it is shown:',
+    },
+    {
+      key: 'app_shell.backup.code_title',
+      locale: 'en',
+      template: 'Recovery code',
+    },
+    {
+      key: 'app_shell.backup.code_type',
+      locale: 'en',
+      template: 'Type the code to confirm that you kept it',
+    },
+    {
+      key: 'app_shell.backup.code_why',
+      locale: 'en',
+      template:
+        'The recovery code opens your backups on another computer. Without it nobody can open them there, and it cannot be shown again. Keep it on paper or in a password manager, not on this computer.',
+    },
+    {
+      key: 'app_shell.backup.description',
+      locale: 'en',
+      template: 'Keep a copy of everything in the app, and restore it.',
+    },
+    {
+      key: 'app_shell.backup.expect',
+      locale: 'en',
+      template: 'Fingerprint shown on your other device (optional)',
+    },
+    {
+      key: 'app_shell.backup.failed_at',
+      locale: 'en',
+      template: 'The last backup did not run ({when}).',
+    },
+    {
+      key: 'app_shell.backup.find',
+      locale: 'en',
+      template: 'Find backups',
+    },
+    {
+      key: 'app_shell.backup.fingerprint',
+      locale: 'en',
+      template: 'Fingerprint of the latest backup',
+    },
+    {
+      key: 'app_shell.backup.fingerprint_help',
+      locale: 'en',
+      template:
+        'Another device with the same fingerprint here has the same history.',
+    },
+    {
+      key: 'app_shell.backup.folder',
+      locale: 'en',
+      template: 'Folder',
+    },
+    {
+      key: 'app_shell.backup.folder_help',
+      locale: 'en',
+      template:
+        'The full path of a folder on another drive, or one that a sync program such as Google Drive keeps in the cloud. Backups are encrypted before they are written.',
+    },
+    {
+      key: 'app_shell.backup.from_backup',
+      locale: 'en',
+      template: 'Restore from a backup',
+    },
+    {
+      key: 'app_shell.backup.intro',
+      locale: 'en',
+      template:
+        'Keep an encrypted copy of everything in the app somewhere else. Backups run by themselves while the app is open.',
+    },
+    {
+      key: 'app_shell.backup.issue_lapsed',
+      locale: 'en',
+      template:
+        'The plan no longer includes the vault. The app works as usual and changes stay on this computer. Renew the plan, or choose a folder.',
+    },
+    {
+      key: 'app_shell.backup.issue_position',
+      locale: 'en',
+      template:
+        'This computer’s place in the vault’s history could not be read. Restore from the vault to repair it.',
+    },
+    {
+      key: 'app_shell.backup.issue_unavailable',
+      locale: 'en',
+      template:
+        'The vault cannot be reached right now. The app works as usual and backs up when it answers again. Check the internet connection if this lasts.',
+    },
+    {
+      key: 'app_shell.backup.last',
+      locale: 'en',
+      template: 'Last backup',
+    },
+    {
+      key: 'app_shell.backup.last_value',
+      locale: 'en',
+      template: '{when}, {size}',
+    },
+    {
+      key: 'app_shell.backup.never',
+      locale: 'en',
+      template: 'Never',
+    },
+    {
+      key: 'app_shell.backup.next',
+      locale: 'en',
+      template: 'Next backup',
+    },
+    {
+      key: 'app_shell.backup.next_none',
+      locale: 'en',
+      template: 'Not scheduled',
+    },
+    {
+      key: 'app_shell.backup.next_soon',
+      locale: 'en',
+      template: 'Shortly',
+    },
+    {
+      key: 'app_shell.backup.not_restored',
+      locale: 'en',
+      template: 'The restore did not happen ({when}), and nothing was changed.',
+    },
+    {
+      key: 'app_shell.backup.p_busy',
+      locale: 'en',
+      template: 'A backup or a restore is running. Try again when it is done.',
+    },
+    {
+      key: 'app_shell.backup.p_code_exists',
+      locale: 'en',
+      template: 'The recovery code was already confirmed.',
+    },
+    {
+      key: 'app_shell.backup.p_code_needed',
+      locale: 'en',
+      template: 'These backups need their recovery code.',
+    },
+    {
+      key: 'app_shell.backup.p_code_not_kept',
+      locale: 'en',
+      template: 'Create a recovery code and confirm it first.',
+    },
+    {
+      key: 'app_shell.backup.p_code_wrong',
+      locale: 'en',
+      template: 'This recovery code does not match. Check it and try again.',
+    },
+    {
+      key: 'app_shell.backup.p_damaged',
+      locale: 'en',
+      template: 'This backup is damaged or incomplete. Choose another one.',
+    },
+    {
+      key: 'app_shell.backup.p_folder',
+      locale: 'en',
+      template:
+        'This folder cannot be used. Check that the drive is connected, that the folder is yours alone to write to, and that it is not the app’s own.',
+    },
+    {
+      key: 'app_shell.backup.p_forked',
+      locale: 'en',
+      template:
+        'The vault’s history is not the one this computer followed, so it was not used. Contact support.',
+    },
+    {
+      key: 'app_shell.backup.p_mismatch',
+      locale: 'en',
+      template:
+        'The vault’s latest backup has another fingerprint, so it was not restored.',
+    },
+    {
+      key: 'app_shell.backup.p_newer',
+      locale: 'en',
+      template:
+        'A newer backup existed and is missing. Compare the fingerprint with another device, or accept this one below.',
+    },
+    {
+      key: 'app_shell.backup.p_no_target',
+      locale: 'en',
+      template: 'Choose where to back up first.',
+    },
+    {
+      key: 'app_shell.backup.p_none',
+      locale: 'en',
+      template: 'No backup of this app was found there.',
+    },
+    {
+      key: 'app_shell.backup.p_not_offered',
+      locale: 'en',
+      template: 'The vault is not available.',
+    },
+    {
+      key: 'app_shell.backup.p_other',
+      locale: 'en',
+      template:
+        'This backup is from another computer. If that one is no longer used with this app, say so below and restore again.',
+    },
+    {
+      key: 'app_shell.backup.p_refused',
+      locale: 'en',
+      template:
+        'The vault’s answer could not be trusted, so nothing was changed. If this lasts, contact support.',
+    },
+    {
+      key: 'app_shell.backup.p_rolled_back',
+      locale: 'en',
+      template:
+        'The vault offers an older backup than this computer has already seen, so it was not used. Contact support.',
+    },
+    {
+      key: 'app_shell.backup.p_settings',
+      locale: 'en',
+      template:
+        'The saved backup settings could not be read, so nothing is backed up. Choose again and save.',
+    },
+    {
+      key: 'app_shell.backup.p_sign_in',
+      locale: 'en',
+      template:
+        'Nobody is signed in to the vault account. Sign in, then try again.',
+    },
+    {
+      key: 'app_shell.backup.p_unverified',
+      locale: 'en',
+      template:
+        'This backup cannot be proven to be the latest. Compare the fingerprint with another device, or accept it below.',
+    },
+    {
+      key: 'app_shell.backup.p_vault_busy',
+      locale: 'en',
+      template: 'Another device is using the vault. Try again shortly.',
+    },
+    {
+      key: 'app_shell.backup.pending',
+      locale: 'en',
+      template: 'There are changes that are not in the vault yet.',
+    },
+    {
+      key: 'app_shell.backup.previous',
+      locale: 'en',
+      template:
+        'The replaced data is in {path}. Delete it when you no longer need it.',
+    },
+    {
+      key: 'app_shell.backup.read_only',
+      locale: 'en',
+      template:
+        'Another device has newer data in the vault, so changes made on this computer cannot be backed up.',
+    },
+    {
+      key: 'app_shell.backup.refused',
+      locale: 'en',
+      template: 'That did not work. Try again.',
+    },
+    {
+      key: 'app_shell.backup.reopen',
+      locale: 'en',
+      template:
+        'The backup is ready. Close the app and open it again to finish.',
+    },
+    {
+      key: 'app_shell.backup.restarting',
+      locale: 'en',
+      template: 'The backup is ready. The app is starting again…',
+    },
+    {
+      key: 'app_shell.backup.restore',
+      locale: 'en',
+      template: 'Restore…',
+    },
+    {
+      key: 'app_shell.backup.restore_confirm',
+      locale: 'en',
+      template: 'Replace everything with this backup?',
+    },
+    {
+      key: 'app_shell.backup.restore_confirm_body',
+      locale: 'en',
+      template:
+        'Changes made after the backup are not in it. The replaced data is kept on this computer.',
+    },
+    {
+      key: 'app_shell.backup.restore_do',
+      locale: 'en',
+      template: 'Restore',
+    },
+    {
+      key: 'app_shell.backup.restore_from',
+      locale: 'en',
+      template: 'Restore from',
+    },
+    {
+      key: 'app_shell.backup.restore_help',
+      locale: 'en',
+      template:
+        'Replace everything in the app on this computer with a backup. What is replaced is kept beside it.',
+    },
+    {
+      key: 'app_shell.backup.restore_title',
+      locale: 'en',
+      template: 'Restore',
+    },
+    {
+      key: 'app_shell.backup.restored',
+      locale: 'en',
+      template: 'Restored ({when}).',
+    },
+    {
+      key: 'app_shell.backup.retired',
+      locale: 'en',
+      template:
+        'The computer that made this backup is no longer used with this app',
+    },
+    {
+      key: 'app_shell.backup.retries',
+      locale: 'en',
+      template: 'It is tried again by itself.',
+    },
+    {
+      key: 'app_shell.backup.run',
+      locale: 'en',
+      template: 'Back up now',
+    },
+    {
+      key: 'app_shell.backup.running',
+      locale: 'en',
+      template: 'Backing up…',
+    },
+    {
+      key: 'app_shell.backup.save',
+      locale: 'en',
+      template: 'Save',
+    },
+    {
+      key: 'app_shell.backup.saved',
+      locale: 'en',
+      template: 'Saved.',
+    },
+    {
+      key: 'app_shell.backup.schedule',
+      locale: 'en',
+      template: 'How often',
+    },
+    {
+      key: 'app_shell.backup.schedule_daily',
+      locale: 'en',
+      template: 'Every day',
+    },
+    {
+      key: 'app_shell.backup.schedule_off',
+      locale: 'en',
+      template: 'Only when I ask',
+    },
+    {
+      key: 'app_shell.backup.schedule_weekly',
+      locale: 'en',
+      template: 'Every week',
+    },
+    {
+      key: 'app_shell.backup.status_title',
+      locale: 'en',
+      template: 'Status',
+    },
+    {
+      key: 'app_shell.backup.target',
+      locale: 'en',
+      template: 'Back up to',
+    },
+    {
+      key: 'app_shell.backup.target_folder',
+      locale: 'en',
+      template: 'A folder',
+    },
+    {
+      key: 'app_shell.backup.target_none',
+      locale: 'en',
+      template: 'Nowhere',
+    },
+    {
+      key: 'app_shell.backup.target_vault',
+      locale: 'en',
+      template: 'Vault',
+    },
+    {
+      key: 'app_shell.backup.title',
+      locale: 'en',
+      template: 'Backup',
+    },
+    {
+      key: 'app_shell.backup.where_title',
+      locale: 'en',
+      template: 'Where and when',
+    },
+    {
+      key: 'app_shell.backup.which',
+      locale: 'en',
+      template: 'Backup',
+    },
+    {
       key: 'app_shell.brand.application_title',
       locale: 'en',
       template: 's-m-r-t app',

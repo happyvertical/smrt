@@ -8,6 +8,8 @@
 
 import { sequence } from '@sveltejs/kit/hooks';
 import { appsRestHandle } from '#lib/server/apps-rest.js';
+import { localPlace, startBackups, stopBackups } from '#lib/server/backup.js';
+import { settlePendingRestore } from '#lib/server/backup-restore.js';
 import { installChangeReview } from '#lib/server/change-review.js';
 import { registerEmbeddedDrain } from '#lib/server/embed-slot.js';
 import { installErrorReporting } from '#lib/server/error-reporting.js';
@@ -64,6 +66,17 @@ export const init = async () => {
   // (#5912). Unset: nothing runs and the SDK is never imported. Before the
   // gate, so a startup failure is reported too.
   if (!building) await installErrorReporting();
+  // A restore the owner prepared, or a swap that was cut off, is settled while
+  // nothing is open yet (#6445). It never rejects: the app opens either way.
+  // Not in an operator command, which runs beside the app.
+  if (
+    !building &&
+    process.env.SMRT_APP_SHELL_OPERATOR !== '1' &&
+    (await shellProfile()) === 'local'
+  )
+    await settlePendingRestore(localPlace(runtime), {
+      warn: (line) => process.stderr.write(`${line}\n`),
+    });
   await runtime.ready();
   // The ordered drain (end streams, wait for imports, close every open app),
   // handed to whoever owns the listener through the build's entries: `./start`
@@ -85,6 +98,8 @@ export const init = async () => {
             drainMethodRunner(),
             // Phones have their own listener in this process (#6447).
             stopPhoneAccess(),
+            // A backup in progress finishes; what is due waits (#6445).
+            stopBackups(),
           ]);
         },
       }),
@@ -133,6 +148,8 @@ export const init = async () => {
   // Also renew a link an earlier boot or `smrt app setup` saved, while no owner has claimed it.
   await ensureOwnerHandoff(runtime);
   keepOwnerHandoffFresh(runtime);
+  // Backups run by themselves from here on (#6445). Nothing waits for them.
+  if (!building) void startBackups(runtime);
   await shellImports().catch(() => {
     process.stderr.write(
       'Workbook imports are unavailable. Opening Import will try again.\n',

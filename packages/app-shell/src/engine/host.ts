@@ -3757,6 +3757,26 @@ export class AppHost extends EventEmitter {
       await new Promise<void>((r) => this.idleWaiters.push(r));
   }
 
+  /**
+   * Write one consistent copy of this app's SQLite database to `path`, a new
+   * file, for a backup of the whole installation. Taken like a draft's copy: in
+   * the change queue, with no call in flight, and the app is only read.
+   * `alongside` runs before the next change, so what it copies (the versions,
+   * the snapshots) belongs to the same definition. It is the server's own
+   * upkeep and takes no principal: never pass it a caller's path.
+   */
+  copyDatabase(path: string, alongside?: () => Promise<void>): Promise<void> {
+    if (this.onServer)
+      return Promise.reject(
+        new EngineError('only a SQLite app has a file to copy', 'refused'),
+      );
+    return this.run(async () => {
+      await this.drainInflight();
+      await this.callApp('copyTo', path);
+      await alongside?.();
+    });
+  }
+
   // ---------- drafts ----------
 
   /**

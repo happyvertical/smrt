@@ -41,6 +41,13 @@ import {
   writeAppearance,
 } from './appearance.ts';
 import { collectIssuedApprovals, type PendingApproval } from './approvals.ts';
+import {
+  allowsBackupMcp,
+  BackupRefusal,
+  backupMcpTools,
+  isBackupTool,
+  runBackupTool,
+} from './backup.ts';
 import { runAppTool } from './builder.ts';
 import { reviseChangeCard } from './changes.ts';
 import { currentHelpChapter } from './context-help.ts';
@@ -282,8 +289,10 @@ export async function listShellTools(
   return [
     ...generated,
     ...appearanceMcpTools,
-    // The desktop's own network listener: the hosted app has none.
-    ...((await shellProfile()) === 'local' ? phoneAccessMcpTools : []),
+    // The desktop's own network listener and backups: the hosted app has none.
+    ...((await shellProfile()) === 'local'
+      ? [...phoneAccessMcpTools, ...backupMcpTools]
+      : []),
     // Help search: present only when the product ships a manual.
     ...(manualTool
       ? [
@@ -471,7 +480,11 @@ export async function listCatalog(
     .filter(
       (tool) =>
         scope.source !== 'assistant' ||
-        !(isAppearanceTool(tool.name) || isPhoneAccessTool(tool.name)),
+        !(
+          isAppearanceTool(tool.name) ||
+          isPhoneAccessTool(tool.name) ||
+          isBackupTool(tool.name)
+        ),
     )
     .sort((a, b) => (a.name < b.name ? -1 : 1));
   // A comment turn is about ONE card: read tools and change_revise only. No
@@ -580,21 +593,29 @@ async function dispatchInner(
             };
           }
         }
-        if (isPhoneAccessTool(tool.name)) {
-          if (scope.source === 'assistant' || !allowsPhoneAccessMcp(principal))
-            throw new PolicyError(403, 'phone access tool unavailable');
+        const backup = isBackupTool(tool.name);
+        if (backup || isPhoneAccessTool(tool.name)) {
+          const allows = backup ? allowsBackupMcp : allowsPhoneAccessMcp;
+          if (scope.source === 'assistant' || !allows(principal))
+            throw new PolicyError(
+              403,
+              `${backup ? 'backup' : 'phone access'} tool unavailable`,
+            );
           const owner = await requireOwner({
             id: principal.id,
             tenantId: principal.tenantId ?? '',
           });
           try {
-            const value = await runPhoneAccessTool(tool.name, args, owner);
+            const value = backup
+              ? await runBackupTool(tool.name, args, owner)
+              : await runPhoneAccessTool(tool.name, args, owner);
             return { content: asText(value), structuredContent: value };
           } catch (error) {
             if (!(error instanceof HttpError)) throw error;
             const failure = {
               error: error.message,
-              ...(error instanceof PhoneAccessRefusal
+              ...(error instanceof PhoneAccessRefusal ||
+              error instanceof BackupRefusal
                 ? { code: error.code }
                 : {}),
             };

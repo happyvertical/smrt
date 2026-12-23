@@ -2016,6 +2016,133 @@ export const spanishMessages = {
     'Quitar la vista de transacción de {model}',
   'app_shell.transaction_detail.configure':
     'Configurar la vista de transacciones para {model}',
+  'app_shell.backup.title': 'Copia de seguridad',
+  'app_shell.backup.description':
+    'Guarda una copia de todo lo que hay en la aplicación y restáurala.',
+  'app_shell.backup.intro':
+    'Guarda en otro lugar una copia cifrada de todo lo que hay en la aplicación. Las copias se hacen solas mientras la aplicación está abierta.',
+  'app_shell.backup.where_title': 'Dónde y cuándo',
+  'app_shell.backup.target': 'Guardar en',
+  'app_shell.backup.target_none': 'Ningún lugar',
+  'app_shell.backup.target_folder': 'Una carpeta',
+  'app_shell.backup.target_vault': 'Bóveda',
+  'app_shell.backup.folder': 'Carpeta',
+  'app_shell.backup.folder_help':
+    'La ruta completa de una carpeta en otra unidad, o de una que un programa de sincronización como Google Drive guarda en la nube. Las copias se cifran antes de escribirse.',
+  'app_shell.backup.schedule': 'Frecuencia',
+  'app_shell.backup.schedule_daily': 'Cada día',
+  'app_shell.backup.schedule_weekly': 'Cada semana',
+  'app_shell.backup.schedule_off': 'Solo cuando lo pida',
+  'app_shell.backup.save': 'Guardar',
+  'app_shell.backup.saved': 'Guardado.',
+  'app_shell.backup.code_title': 'Código de recuperación',
+  'app_shell.backup.code_why':
+    'El código de recuperación abre tus copias en otro equipo. Sin él nadie puede abrirlas allí, y no se puede volver a mostrar. Guárdalo en papel o en un gestor de contraseñas, no en este equipo.',
+  'app_shell.backup.code_create': 'Crear un código de recuperación',
+  'app_shell.backup.code_new': 'Crear otro código',
+  'app_shell.backup.code_shown':
+    'Tu código de recuperación. Solo se muestra esta vez:',
+  'app_shell.backup.code_type':
+    'Escribe el código para confirmar que lo has guardado',
+  'app_shell.backup.code_enter_why':
+    'Esta bóveda ya tiene copias. Introduce su código de recuperación para usarlas en este equipo.',
+  'app_shell.backup.code_enter': 'Código de recuperación',
+  'app_shell.backup.code_confirm': 'Confirmar',
+  'app_shell.backup.code_kept': 'El código de recuperación está confirmado.',
+  'app_shell.backup.status_title': 'Estado',
+  'app_shell.backup.last': 'Última copia',
+  'app_shell.backup.last_value': '{when}, {size}',
+  'app_shell.backup.never': 'Nunca',
+  'app_shell.backup.next': 'Próxima copia',
+  'app_shell.backup.next_none': 'Sin programar',
+  'app_shell.backup.next_soon': 'En breve',
+  'app_shell.backup.running': 'Haciendo la copia…',
+  'app_shell.backup.run': 'Hacer una copia ahora',
+  'app_shell.backup.failed_at': 'La última copia no se hizo ({when}).',
+  'app_shell.backup.retries': 'Se vuelve a intentar automáticamente.',
+  'app_shell.backup.chain_unfollowed':
+    'Todavía no se ha guardado nada en la bóveda desde este equipo.',
+  'app_shell.backup.chain_unreadable':
+    'No se pudo leer el registro de este equipo sobre el historial de la bóveda. Restaura desde la bóveda para repararlo.',
+  'app_shell.backup.fingerprint': 'Huella de la última copia',
+  'app_shell.backup.fingerprint_help':
+    'Otro dispositivo que muestre la misma huella tiene el mismo historial.',
+  'app_shell.backup.pending': 'Hay cambios que aún no están en la bóveda.',
+  'app_shell.backup.read_only':
+    'Otro dispositivo tiene datos más recientes en la bóveda, así que los cambios hechos en este equipo no se pueden guardar en ella.',
+  'app_shell.backup.action_restore':
+    'Restaura la última copia más abajo para seguir aquí.',
+  'app_shell.backup.issue_lapsed':
+    'El plan ya no incluye la bóveda. La aplicación funciona como siempre y los cambios se quedan en este equipo. Renueva el plan o elige una carpeta.',
+  'app_shell.backup.issue_unavailable':
+    'Ahora no se puede acceder a la bóveda. La aplicación funciona como siempre y hará la copia cuando responda. Revisa la conexión a internet si persiste.',
+  'app_shell.backup.issue_position':
+    'No se pudo leer la posición de este equipo en el historial de la bóveda. Restaura desde la bóveda para repararla.',
+  'app_shell.backup.restore_title': 'Restaurar',
+  'app_shell.backup.restore_help':
+    'Sustituye todo lo que hay en la aplicación de este equipo por una copia. Lo sustituido se conserva al lado.',
+  'app_shell.backup.restore_from': 'Restaurar desde',
+  'app_shell.backup.find': 'Buscar copias',
+  'app_shell.backup.which': 'Copia',
+  'app_shell.backup.expect':
+    'Huella que muestra tu otro dispositivo (opcional)',
+  'app_shell.backup.retired':
+    'El equipo que hizo esta copia ya no se usa con esta aplicación',
+  'app_shell.backup.accept':
+    'Restaurarla aunque no se pueda demostrar que es la última',
+  'app_shell.backup.restore': 'Restaurar…',
+  'app_shell.backup.restore_confirm': '¿Sustituir todo por esta copia?',
+  'app_shell.backup.restore_confirm_body':
+    'Los cambios posteriores a la copia no están en ella. Los datos sustituidos se conservan en este equipo.',
+  'app_shell.backup.restore_do': 'Restaurar',
+  'app_shell.backup.restarting':
+    'La copia está lista. La aplicación se está reiniciando…',
+  'app_shell.backup.reopen':
+    'La copia está lista. Cierra la aplicación y vuelve a abrirla para terminar.',
+  'app_shell.backup.cancel': 'No restaurar',
+  'app_shell.backup.restored': 'Restaurada ({when}).',
+  'app_shell.backup.previous':
+    'Los datos sustituidos están en {path}. Elimínalos cuando ya no los necesites.',
+  'app_shell.backup.not_restored':
+    'La restauración no se hizo ({when}) y no se cambió nada.',
+  'app_shell.backup.from_backup': 'Restaurar desde una copia',
+  'app_shell.backup.refused': 'No ha funcionado. Inténtalo de nuevo.',
+  'app_shell.backup.p_settings':
+    'No se pudieron leer los ajustes guardados, así que no se hace ninguna copia. Elige de nuevo y guarda.',
+  'app_shell.backup.p_folder':
+    'No se puede usar esta carpeta. Comprueba que la unidad esté conectada, que solo tú puedas escribir en la carpeta y que no sea la de la propia aplicación.',
+  'app_shell.backup.p_sign_in':
+    'Nadie ha iniciado sesión en la cuenta de la bóveda. Inicia sesión e inténtalo de nuevo.',
+  'app_shell.backup.p_busy':
+    'Hay una copia o una restauración en curso. Inténtalo cuando termine.',
+  'app_shell.backup.p_vault_busy':
+    'Otro dispositivo está usando la bóveda. Inténtalo en unos momentos.',
+  'app_shell.backup.p_refused':
+    'La respuesta de la bóveda no es fiable, así que no se cambió nada. Si persiste, contacta con el soporte.',
+  'app_shell.backup.p_not_offered': 'La bóveda no está disponible.',
+  'app_shell.backup.p_code_needed':
+    'Estas copias necesitan su código de recuperación.',
+  'app_shell.backup.p_code_wrong':
+    'Este código de recuperación no coincide. Revísalo e inténtalo de nuevo.',
+  'app_shell.backup.p_code_not_kept':
+    'Primero crea un código de recuperación y confírmalo.',
+  'app_shell.backup.p_code_exists': 'El código de recuperación ya se confirmó.',
+  'app_shell.backup.p_no_target': 'Primero elige dónde guardar la copia.',
+  'app_shell.backup.p_damaged':
+    'Esta copia está dañada o incompleta. Elige otra.',
+  'app_shell.backup.p_none': 'No se encontró ninguna copia de esta aplicación.',
+  'app_shell.backup.p_other':
+    'Esta copia es de otro equipo. Si ese ya no se usa con esta aplicación, indícalo abajo y vuelve a restaurar.',
+  'app_shell.backup.p_newer':
+    'Existía una copia más reciente y falta. Compara la huella con otro dispositivo o acepta esta abajo.',
+  'app_shell.backup.p_unverified':
+    'No se puede demostrar que esta copia sea la última. Compara la huella con otro dispositivo o acéptala abajo.',
+  'app_shell.backup.p_mismatch':
+    'La última copia de la bóveda tiene otra huella, así que no se restauró.',
+  'app_shell.backup.p_rolled_back':
+    'La bóveda ofrece una copia más antigua que la que este equipo ya vio, así que no se usó. Contacta con el soporte.',
+  'app_shell.backup.p_forked':
+    'El historial de la bóveda no es el que seguía este equipo, así que no se usó. Contacta con el soporte.',
   'app_shell.phone_access.title': 'Acceso desde el teléfono',
   'app_shell.phone_access.description':
     'Usa la aplicación desde tu teléfono, en casa o fuera.',
