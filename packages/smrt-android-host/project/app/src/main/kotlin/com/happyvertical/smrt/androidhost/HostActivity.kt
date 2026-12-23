@@ -58,7 +58,6 @@ class HostActivity : Activity() {
     private var signIn: String? = null
     private var resumePath: String? = null
     private var bound = false
-    private var away = false
     private var failures = 0
     private var readyAt: Long? = null
     private var fileCallback: ValueCallback<Array<Uri>>? = null
@@ -129,14 +128,13 @@ class HostActivity : Activity() {
      */
     override fun onPause() {
         super.onPause()
-        if (isFinishing || !bound) return
-        away = tellServer(ServerService.ACTION_AWAY)
+        if (!isFinishing) tellServer(ServerService.ACTION_AWAY)
     }
 
+    /** Every time: this activity may be new while the service is not. */
     override fun onResume() {
         super.onResume()
-        if (away) tellServer(ServerService.ACTION_BACK)
-        away = false
+        tellServer(ServerService.ACTION_BACK)
     }
 
     override fun onStop() {
@@ -174,11 +172,13 @@ class HostActivity : Activity() {
     }
 
     /** Commands, unlike messages, arrive in the order they were sent. */
-    private fun tellServer(action: String): Boolean = try {
-        startService(Intent(this, ServerService::class.java).setAction(action)) != null
-    } catch (_: IllegalStateException) {
-        // Android already counts the app as in the background.
-        false
+    private fun tellServer(action: String) {
+        if (!bound) return
+        try {
+            startService(Intent(this, ServerService::class.java).setAction(action))
+        } catch (_: IllegalStateException) {
+            // Android already counts the app as in the background.
+        }
     }
 
     /** Count one failure; a long healthy run before it clears earlier ones. */

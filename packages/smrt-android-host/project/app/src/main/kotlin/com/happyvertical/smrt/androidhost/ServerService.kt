@@ -51,13 +51,18 @@ class ServerService : Service() {
 
     override fun onBind(intent: Intent): IBinder = messenger.binder
 
+    private val deadline = Handler(Looper.getMainLooper())
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_AWAY) keepWorking() else rest()
         // Only the activity starts this; a stopped server waits for it.
         return START_NOT_STICKY
     }
 
-    /** Android's limit for a short service. Staying longer would be a crash. */
+    /**
+     * Android's own limit, on 14 and newer. Staying longer would be a crash.
+     * Older versions have none, so `keepWorking` sets a slightly shorter one.
+     */
     override fun onTimeout(startId: Int) = rest()
 
     /** The owner closed the app. */
@@ -66,6 +71,8 @@ class ServerService : Service() {
     private fun keepWorking() {
         try {
             startForeground(NOTIFICATION_ID, notification())
+            deadline.removeCallbacksAndMessages(null)
+            deadline.postDelayed(::rest, WORK_LIMIT_MS)
         } catch (error: IllegalStateException) {
             // Not allowed from the background; carry on without it.
             Log.w(TAG, "the server may lose its network", error)
@@ -73,7 +80,13 @@ class ServerService : Service() {
         }
     }
 
+    override fun onDestroy() {
+        deadline.removeCallbacksAndMessages(null)
+        super.onDestroy()
+    }
+
     private fun rest() {
+        deadline.removeCallbacksAndMessages(null)
         stopForeground(STOP_FOREGROUND_REMOVE)
         // The activity's binding, if any, still keeps the service.
         stopSelf()
@@ -272,6 +285,7 @@ class ServerService : Service() {
         private const val HOST = "127.0.0.1"
         private const val CHANNEL = "working"
         private const val NOTIFICATION_ID = 1
+        private const val WORK_LIMIT_MS = 170_000L
         private const val START_LIMIT_MS = 90_000
         /** The owner went to another app, or came back. */
         const val ACTION_AWAY = "away"
