@@ -154,7 +154,7 @@ it('sends a change that could not succeed back to the model', async () => {
   ) =>
     changeProblem(
       args,
-      ['@x/products:Sku', '@x/inventory:Location', '@x/commerce:Customer'],
+      ['@x/products:Sku', '@x/inventory:InventoryLocation', '@x/commerce:Customer'],
       async () => known,
       options,
     );
@@ -168,9 +168,7 @@ it('sends a change that could not succeed back to the model', async () => {
   await expect(
     check({ customerId: 'cust-1', lines: [{ skuId: 'sku-1' }, { skuId: 'EGG' }] }),
   ).resolves.toMatch(/^skuId/);
-  await expect(check({ fromLocationId: 'BARN' })).resolves.toMatch(
-    /^fromLocationId/,
-  );
+  await expect(check({ locationId: 'HENHOUSE' })).resolves.toMatch(/^locationId/);
   await expect(
     check({ skuId: 'sku-1', effectiveAt: '2026-12-22' }),
   ).resolves.toMatch(/^effectiveAt must be a full UTC time/);

@@ -126,8 +126,12 @@ export async function changeProblem(
       for (const [key, entry] of Object.entries(value)) walk(entry, key);
     else if (typeof value !== 'string' || !value) return;
     else if (field === 'id' ? options.id : /[a-z\d]Id$/.test(field)) {
+      // `fromLocationId` and `locationId` both mean an InventoryLocation.
       const kind = field.slice(0, -2).toLowerCase();
-      if (field === 'id' || kinds.some((name) => kind.endsWith(name)))
+      if (
+        field === 'id' ||
+        kinds.some((name) => kind.endsWith(name) || name.endsWith(kind))
+      )
         references.push({ field, value });
     } else if (options.instants && /[a-z]At$/.test(field))
       if (!INSTANT.test(value) || Number.isNaN(Date.parse(value)))

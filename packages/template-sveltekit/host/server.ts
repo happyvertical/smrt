@@ -3427,6 +3427,8 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
                     instants: !('action' in call.tool),
                     id:
                       'action' in call.tool &&
+                      // A new record has no id to look up.
+                      call.tool.action !== 'create' &&
                       !!call.tool.qualifiedName &&
                       !!recipeSurfaces?.referenceLabelField(
                         call.tool.qualifiedName,

@@ -18,6 +18,7 @@ import {
 } from '@happyvertical/smrt-tenancy';
 import type { RequestEvent } from '@sveltejs/kit';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { changeProblem } from '../host/approval-details.js';
 import {
   type App,
   application,
@@ -972,6 +973,27 @@ it('answers authorized stock-level reads exactly as the Stock levels view shows 
       ),
     );
     expect((await lookup(app, { unknown: '1' })).status).toBe(400);
+
+    // A change naming a record this app does not have never reaches the owner.
+    const problem = (args: Record<string, unknown>) =>
+      changeProblem(
+        args,
+        surface.referenceModels(),
+        (ids) => surface.recordNames(ids, localsFor(app, owner)),
+        { instants: true },
+      );
+    const receipt = {
+      skuId: skus.Kale,
+      locationId: locations.Shed,
+      sourceId: 'DELIVERY-1',
+      effectiveAt: '2026-12-22T10:00:00Z',
+    };
+    expect(await problem(receipt)).toBeNull();
+    expect(await problem({ ...receipt, skuId: 'KALE-1' })).toMatch(/^skuId/);
+    expect(await problem({ ...receipt, locationId: 'SHED' })).toMatch(
+      /^locationId/,
+    );
+    expect(await problem({ customerId: 'made-up' })).toMatch(/^customerId/);
 
     // A role missing any of the three grants is neither offered nor served.
     for (const missing of heldPermissions) {
