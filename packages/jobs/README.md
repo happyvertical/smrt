@@ -178,24 +178,14 @@ class Document extends SmrtObject {
 
 ### Upgrade note: mark your background methods
 
-Before upgrading, list what your app queues or schedules and mark each method:
+The [upgrade guide](../../docs/content/access-hardening-migration.md#background-methods)
+has the SQL that lists the methods in use and what else to search for.
 
-```sql
-SELECT DISTINCT object_type, method FROM _smrt_jobs
-  WHERE object_type NOT LIKE 'handler:%';
-SELECT DISTINCT agent_type, COALESCE(method, 'run') FROM _smrt_agent_schedules;
-```
-
-Job rows only show what has run recently, so also search your code for `.bg(`,
-`.background(`, `enqueueJob(`, `createTask(`, `jobTarget`, schedule definitions
-and `mcp: { tasks: [...] }` (every listed task action needs the mark). Named
-job handlers (`registerJobHandler`) need none.
-
-After the upgrade, a queued job with an unmarked method fails on its first
-claim without retrying, and a due schedule moves to `status = 'error'`. Both
-record `Method not background-eligible: <Class>.<method>` in `last_error`. Mark
-the method and deploy to every producer and worker, then retry the failed jobs
-and re-enable the schedules (`AgentSchedule.enable()`).
+A queued job with an unmarked method fails on its first claim without retrying,
+and a due schedule moves to `status = 'error'`. Both record
+`Method not background-eligible: <Class>.<method>` in `last_error`. Mark the
+method and deploy to every producer and worker, then retry the failed jobs and
+re-enable the schedules (`AgentSchedule.enable()`).
 
 ## Usage
 

@@ -1,0 +1,232 @@
+# Upgrading sessions, credentials, permissions and background jobs
+
+This release changes how sessions and credentials are stored, which permission a
+generated read or MCP write needs, which methods may run in the background, and
+how search text is matched. Everyone signs in again after it.
+
+Do the code changes first, on a branch. Then follow the upgrade steps in order,
+with the application stopped. Rehearse them on a copy of the database.
+
+| You run | Differences |
+| --- | --- |
+| Self-hosted or cloud application | Follow every step |
+| `local` profile (`smrt app start`) | `pnpm app:setup` migrates; the first start ends old sessions and grants newly added permissions. Do the code changes, then steps 5 to 7 if people other than the owner use the application |
+| App shell | `smrt-app-shell migrate-schema` migrates and ends old sessions in one run. Skip step 4 |
+
+## Before the upgrade: change the code
+
+### Sessions
+
+`createSession()` returns `{ sessionId, token }`. Only `token` goes in a cookie
+or an `Authorization` header; `sessionId` is a reference to the row and signs
+nobody in.
+
+| Before | Now |
+| --- | --- |
+| `createSession()` → id string | `createSession()` → `{ sessionId, token }` |
+| `loadSessionContext(id)` | `loadSessionContextByToken(token)` for client input, `loadSessionContextById(id)` for `locals.sessionId` |
+| `isSessionTenantRefused(id)` | `isSessionTenantRefusedByToken(token)` |
+| `destroySession(cookie)` | `destroySessionByToken(cookie)` |
+| `withSessionPermissionContext({ sessionId })` | `withSessionPermissionContext({ sessionToken })` |
+| set the cookie from `result.sessionId` | set it from `result.sessionToken` (`SwitchTenantResult.token` after a tenant switch) |
+| `replaceSessionId` on sign-in | `replaceSessionToken` |
+
+A tablet or other client of the PIN endpoints must send the response's
+`sessionToken` as its bearer, not `sessionId`. Ship that client change together
+with the server.
+
+### Peppers
+
+Password and PIN services refuse to start without a pepper. Pass
+`password: { pepper }` and `pin: { pepper }` where you create the services or
+handlers, and the same password policy as app-runtime's `passwordPolicy`. To run
+without one, say so with `allowUnpepperedPasswords` or `allowUnpepperedPins`.
+See [Peppers](../../packages/users/README.md#peppers) for builds that do not
+have the secret. If you already use a pepper, keep its value.
+
+New PINs need 6 to 8 digits. Shorter PINs that exist keep working. To keep
+accepting 4 for new ones, set `pin.minLength: 4`; a `pin.maxLength` below 6
+needs its own `minLength`.
+
+### Permissions
+
+- Generated reads need `<collection>.read`: list, get, count, GET custom
+  actions, the collection's rows in `_changes` and `_events`, and MCP read
+  tools. Models with `api: { public: true }` or `public: 'read'` are unchanged.
+- MCP tools that write need the permission of the matching route:
+  `<collection>.create`, `.update`, `.delete` or `.<action>`, also when started
+  as a task. `requiredScopes` and `toolScopes` do not replace it.
+- Publish the caller's permissions wherever you serve generated operations:
+  `locals.permissions` (the session handler does this), `permissions` from REST
+  `resolvePrincipal`, or `permissions` on an in-process `MCPGenerator` context.
+- A caller who may write but not read gets back the `id` and the fields it sent.
+- A `deviceCeiling` for PIN sign-in must list the reads the device needs, not
+  only the writes. A ceiling without `.read` leaves the person unable to list
+  anything.
+
+### Background methods
+
+Only marked methods run as jobs, schedules or MCP tasks. List what is in use:
+
+```sql
+SELECT DISTINCT object_type, method FROM _smrt_jobs
+  WHERE object_type NOT LIKE 'handler:%';
+SELECT DISTINCT agent_type, COALESCE(method, 'run') FROM _smrt_agent_schedules;
+```
+
+Also search the code for `.bg(`, `.background(`, `enqueueJob(`, `createTask(`,
+`jobTarget`, schedule definitions and `mcp: { tasks: [...] }`. Mark each method
+that should stay available:
+
+```ts
+import { backgroundEligible } from '@happyvertical/smrt-jobs';
+
+class Report extends SmrtObject {
+  @backgroundEligible()
+  async refresh() {}
+}
+```
+
+Named job handlers and `Agent.run()` need no mark. See
+[Background methods are default-deny](../../packages/jobs/README.md#background-methods-are-default-deny).
+
+### Search text
+
+In chat, assistant and content search `%`, `_` and `\` are ordinary characters.
+Callers that sent `%council%` must send `council`. Report filters and the
+generated REST `[like]` operator still take wildcards.
+
+### Regenerate
+
+Build the application again so its SvelteKit routes are regenerated; older
+`_changes` and `_events` routes answer 403 until then. Regenerate emitted MCP
+servers with `smrt generate-mcp`.
+
+## Upgrade steps
+
+1. **Stop every old process**: web, workers, schedulers and MCP servers. An old
+   process left running cannot check a password or PIN that a new one has
+   re-hashed, and it creates sessions the new version refuses.
+
+2. **Back up the database, then set the secrets.** Generate each pepper once and
+   give every process the same value:
+
+   ```bash
+   openssl rand -base64 32   # SMRT_PASSWORD_PEPPER
+   openssl rand -base64 32   # SMRT_PIN_PEPPER
+   ```
+
+   Keep them with your other permanent secrets, outside the database. The
+   variables only take effect where your code reads them, except that
+   `smrt users:provision-owner` reads `SMRT_PASSWORD_PEPPER` itself (or takes
+   `--allow-unpeppered-password`).
+
+3. **Migrate the schema** with the new build. This and the next steps use the
+   application's compiled registration, so run them in its directory:
+
+   ```bash
+   alias smrt-app='node --import ./.smrt/runtime/register.js node_modules/@happyvertical/smrt-cli/bin/smrt.js'
+   smrt-app db:migrate
+   ```
+
+4. **End old sessions:**
+
+   ```bash
+   smrt-app users:expire-unhashed-sessions
+   ```
+
+   It ends every session created before this release and withdraws terminal
+   sign-ins that were approved but not collected. It runs once per database; a
+   repeat changes nothing.
+
+5. **Seed the permissions of the built-in roles.** Save this as
+   `upgrade-permissions.mjs` in the application and run
+   `node --import ./.smrt/runtime/register.js upgrade-permissions.mjs`:
+
+   ```js
+   import { RolePermissionCollection } from '@happyvertical/smrt-users';
+   import { getDatabase } from '@happyvertical/sql';
+
+   const db = await getDatabase({
+     type: process.env.DATABASE_TYPE ?? 'postgres',
+     url: process.env.DATABASE_URL,
+   });
+   const grants = await RolePermissionCollection.create({ db });
+   // This order matters: the second call catalogues every slug, after which the
+   // first finds nothing new to give the owner.
+   console.log('new:', await grants.seedNewCatalogPermissions());
+   const { added } = await grants.seedDefaultRoleReadPermissions();
+   console.log('reads added:', added);
+   await db.close?.();
+   ```
+
+   The first call gives `owner` everything new, and `admin`, `member` and
+   `viewer` the new reads. The second gives those four roles every `.read` they
+   lack, **including one you removed on purpose**; remove it again afterwards.
+   Run this before anything else calls `syncPermissionCatalog()`.
+
+   Earlier builds could catalogue a model with a two-word name under another
+   name than its routes use: `work_orders.*` for the routes' `workorders.*`. The
+   new names appear in the `new:` list. The old rows and grants stay and do
+   nothing; move grants you made on them in step 6.
+
+6. **Grant what the seed does not.** Nothing changes these for you:
+
+   - custom and tenant-owned roles: the `.read` of every list they show, and the
+     write permissions of any MCP tool they use
+   - `admin` and `member`, for writes on models that are new to the catalog
+   - MCP tokens limited by scopes: mint them again with
+     `smrt app token --scopes ...`, listing reads and writes
+   - hosted OAuth: advertise the slugs in `SMRT_MCP_SCOPES` and authorize again
+   - emitted MCP servers that set `SMRT_MCP_PERMISSIONS`: list reads and writes.
+     Unset, a server checks no permission and prints one warning
+
+   `smrt-app doctor --db` lists the roles that lack a `.read`.
+
+   ```js
+   // roleId: the role to extend
+   const permissions = await PermissionCollection.create({ db });
+   const [permission] = await permissions.list({
+     where: { slug: 'workorders.read' },
+   });
+   await grants.addPermission(roleId, permission.id);
+   ```
+
+7. **Lists made by owners** (applications on the cookbook template host only):
+   run the script in
+   [Lists published before this rule](../../packages/template-sveltekit/agents/cookbook-host.md#lists-published-before-this-rule)
+   once for each list published before the upgrade. Until then only `owner` can
+   write to it.
+
+8. **PostgreSQL row-level security**, if you apply the generated policies: run
+   `applyPostgresPermissionPolicies()` again, with the new build loaded.
+
+9. **Start** the new web processes, workers and schedulers, and release the new
+   PIN client. Enrolled devices enrol again before anyone can use a PIN on them.
+
+## Checks
+
+- A cookie or bearer from before the upgrade is refused with 401.
+- Someone signs in with an existing password, and with an existing PIN on a
+  newly enrolled device. The first sign-in re-hashes the stored value.
+- Each role can open the lists it should, and gets 403 on the others.
+- One permitted and one refused write, through the application and through MCP.
+- `SELECT object_type, method, last_error FROM _smrt_jobs WHERE status = 'failed'`
+  shows no `Method not background-eligible`. A queued job with an unmarked method
+  fails once, without a retry, and a due schedule moves to `status = 'error'`.
+  Mark the method, deploy it to producers and workers, then call `retry()` on the
+  job and `enable()` on the schedule.
+- A search for text that contains `%` or `_` finds only that text.
+
+## What cannot be undone
+
+- **Schema.** The previous build refuses to start on the migrated database.
+- **Sessions.** Ended sessions stay ended.
+- **Passwords and PINs.** One used after the upgrade is re-hashed with the
+  pepper and can only be checked with that same pepper. Lose or change it and
+  each person needs a reset.
+- **Permissions.** The seed does not record what it added, other than in its
+  output. Keep that output; removing the grants again is manual.
+
+To return to the previous version, restore the backup from step 2. Work done
+since then is lost, so check the upgrade before you let people in.

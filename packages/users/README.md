@@ -2333,52 +2333,14 @@ restoring the pre-upgrade schema/database backup.
 
 ### Upgrade to read permissions on generated reads (breaking)
 
-Generated reads used to need only a session. They now need
-`<collection>.read`, as writes need `<collection>.<action>`: list, get, count
-and GET custom actions on SvelteKit and REST routes, the collection's rows in
-`_changes` and `_events`, and MCP read tools. A caller without it gets 403
-`PERMISSION_DENIED`. Models with `api: { public: true }` or `public: 'read'` and
-guest access are unchanged.
-
-1. Publish the caller's permissions wherever you serve generated reads:
-   `locals.permissions` (the session handler does this), `permissions` from REST
-   `resolvePrincipal`, or `permissions` on an in-process `MCPGenerator` context.
-   A caller with none reads nothing that is not public.
-2. Regenerate the SvelteKit routes. Older `_changes` and `_events` routes answer
-   403 until you do.
-3. Give the built-in roles any `.read` they lack, once per database:
-
-   ```typescript
-   import { RolePermissionCollection } from '@happyvertical/smrt-users';
-
-   const grants = await RolePermissionCollection.create({ db });
-   const { added } = await grants.seedDefaultRoleReadPermissions();
-   ```
-
-   It is additive and idempotent, syncs the catalog first, and re-adds a `.read`
-   you removed from `owner`, `admin`, `member` or `viewer`; remove it again if
-   that was deliberate.
-4. Grant custom and tenant-owned roles the reads they need yourself. Nothing
-   changes them for you.
-5. Narrowed tokens need the reads too: MCP app tokens read with their scopes,
-   and an emitted stdio MCP server with `SMRT_MCP_PERMISSIONS` set reads only
-   the `.read` slugs it lists. Leave the variable unset for your own local
-   server: it checks nothing and prints one warning to stderr.
-6. A create or update by a caller without the model's `.read` now answers the
-   `id` and the fields that caller sent, not the stored row. Grant `.read` to a
-   role whose client uses the returned row.
-7. MCP tools that write now need the permission the generated route needs, not
-   just sign-in: `<collection>.create`, `.update`, `.delete`, or
-   `<collection>.<action>` for a custom action, started directly or as a durable
-   task. Add those slugs to the roles, tokens and scopes of callers that write,
-   to `permissions` on an in-process `MCPGenerator` context, and to
-   `SMRT_MCP_PERMISSIONS`. `requiredScopes` and `toolScopes` of an app MCP
-   server do not replace them. Regenerate emitted MCP servers.
-8. In an app on the cookbook template host, writes to lists the owner made now
-   need the list's permissions too. New lists follow the default role matrix;
-   for lists published earlier, run the one-time script in the template's
-   `agents/cookbook-host.md` ("Lists published before this rule"). It also
-   restores default grants you removed for that list.
+Generated reads need `<collection>.read` and MCP writes need the permission of
+the matching route. Follow
+[Upgrading sessions, credentials, permissions and background jobs](../../docs/content/access-hardening-migration.md)
+for the ordered steps. `RolePermissionCollection.seedDefaultRoleReadPermissions()`
+gives the built-in roles every `.read` they lack. It is additive and idempotent,
+syncs the catalog first, and re-adds a `.read` you removed from `owner`, `admin`,
+`member` or `viewer`. Run `seedNewCatalogPermissions()` before it: once the
+catalog is synced, no slug counts as new.
 
 These checks need to know the caller. A runtime REST handler set up with
 `authMiddleware` alone, and the generated CLI, have no principal and check no
@@ -2474,43 +2436,17 @@ migration complete.
 
 ### Upgrade to hashed session tokens (breaking)
 
-Sessions used to be looked up by row id, so the `sessions` table held working
-cookies. Now only a SHA-256 of a separate random token is stored.
-
-1. Run `smrt db:migrate` with the app stopped. It adds the nullable, unique
-   `sessions.token_hash` column.
-2. Run `smrt users:expire-unhashed-sessions`. It expires every session without
-   a hash and clears pending CLI sign-ins, in one transaction; a repeat changes
-   nothing. Such sessions cannot sign in even before this step.
-3. Everyone signs in again: browsers, CLI and mobile clients, and enrolled
-   devices. An old cookie or bearer reads as signed out.
-
-Code changes:
-
-| Before | Now |
-|--------|-----|
-| `createSession()` → id string | `createSession()` → `{ sessionId, token }` |
-| `loadSessionContext(id)` | `loadSessionContextByToken(token)` for client input, `loadSessionContextById(id)` for `locals.sessionId` |
-| `isSessionTenantRefused(id)` | `isSessionTenantRefusedByToken(token)` |
-| `destroySession(cookie)` | `destroySessionByToken(cookie)` |
-| `withSessionPermissionContext({ sessionId })` | `withSessionPermissionContext({ sessionToken })` |
-| set the cookie from `result.sessionId` | set it from `result.sessionToken` (`SwitchTenantResult.token` after a tenant switch) |
-| `replaceSessionId` on sign-in | `replaceSessionToken` |
-
-A tablet using the PIN endpoints must send the response's `sessionToken`, not
-`sessionId`, as its bearer.
+Only a SHA-256 of a separate random token is stored in `sessions.token_hash`;
+the row id signs nobody in. Everyone signs in again after the upgrade. The
+renamed APIs and the ordered steps, including
+`smrt users:expire-unhashed-sessions`, are in
+[Upgrading sessions, credentials, permissions and background jobs](../../docs/content/access-hardening-migration.md).
 
 ### Upgrade to mandatory peppers (breaking)
 
-1. Generate the peppers and add them to every process that signs people in
-   (see "Peppers"), or pass the opt-out. A service that already had a pepper
-   needs no change.
-2. Stop old processes before starting new ones. A process still running without
-   the pepper cannot verify a hash the new one has upgraded.
-3. Pass the same policy to app-runtime's `passwordPolicy`. Set
-   `SMRT_PASSWORD_PEPPER` for `smrt users:provision-owner`.
-4. New PINs need 6 digits. To keep 4, set `pin.minLength: 4`; a
-   `pin.maxLength` below 6 needs its own `minLength`.
+See [Peppers](#peppers) and the
+[upgrade guide](../../docs/content/access-hardening-migration.md). A service
+that already had a pepper needs no change.
 
 ## Hosted OAuth authorization
 
