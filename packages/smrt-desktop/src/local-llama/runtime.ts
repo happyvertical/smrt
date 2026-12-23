@@ -7,6 +7,7 @@ import {
   type LocalChatReply,
   type LocalChatRequest,
   LocalContextExceededError,
+  LocalIncompleteReplyError,
   type LocalInferenceAvailability,
   type LocalInferenceReadiness,
   type LocalInferenceReason,
@@ -42,6 +43,9 @@ import {
   proveReadiness,
   toolChat,
 } from './transport.js';
+
+/** A long reply on a slow computer. The person can stop it sooner. */
+const REPLY_MS = 15 * 60_000;
 
 export interface ManagedLlamaSelection {
   /** Existing callers without a model keep their Qwen4 binding. New hosts
@@ -389,7 +393,7 @@ export class LlamaRuntime implements ManagedLlamaProvider {
       Buffer.byteLength(input.prompt) + Buffer.byteLength(input.system) <=
         16 * 1024,
     );
-    return this.exclusive(input.signal, 60_000, (endpoint, signal) =>
+    return this.exclusive(input.signal, REPLY_MS, (endpoint, signal) =>
       chat(endpoint, input, signal),
     );
   }
@@ -403,7 +407,7 @@ export class LlamaRuntime implements ManagedLlamaProvider {
         Buffer.byteLength(JSON.stringify([input.messages, input.tools])) <=
           256 * 1024,
     );
-    return this.exclusive(input.signal, 180_000, (endpoint, signal) =>
+    return this.exclusive(input.signal, REPLY_MS, (endpoint, signal) =>
       toolChat(endpoint, input, signal),
     );
   }
@@ -443,7 +447,11 @@ export class LlamaRuntime implements ManagedLlamaProvider {
         ]),
       );
     } catch (error) {
-      if (error instanceof LocalContextExceededError) throw error;
+      if (
+        error instanceof LocalContextExceededError ||
+        error instanceof LocalIncompleteReplyError
+      )
+        throw error;
       throw new Error('Local inference did not complete.');
     } finally {
       run.completing = false;

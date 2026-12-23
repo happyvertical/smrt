@@ -107,6 +107,15 @@ export class LocalContextExceededError extends Error {
   }
 }
 
+/** The model stopped at its limit or said nothing usable. No tool has run. */
+export class LocalIncompleteReplyError extends Error {
+  readonly code = 'incomplete-reply';
+  constructor() {
+    super('Local inference returned no complete reply.');
+    this.name = 'LocalIncompleteReplyError';
+  }
+}
+
 export interface LocalTextProvider extends LocalInferenceProvider {
   complete(input: LocalTextRequest): Promise<{ text: string }>;
   /** Tokens the model holds at once on this computer, once that is known. */

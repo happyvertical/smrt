@@ -8,6 +8,7 @@ import {
   type LocalChatReply,
   type LocalChatRequest,
   LocalContextExceededError,
+  LocalIncompleteReplyError,
   type LocalTextRequest,
   type LocalToolCall,
 } from '../local-inference/index.js';
@@ -266,7 +267,7 @@ export async function toolChat(
     !Array.isArray(calls) ||
     (!calls.length && !text.trim())
   )
-    throw new Error('Local inference returned no complete reply.');
+    throw new LocalIncompleteReplyError();
   const seen = new Set<string>();
   const toolCalls = calls.map((value): LocalToolCall => {
     const call = record(value);

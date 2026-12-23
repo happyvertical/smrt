@@ -220,7 +220,10 @@ describe('pinned managed llama.cpp', () => {
       },
     ]);
     // A call cut off at the output limit, or not well formed, never runs.
-    for (const bad of ['Cut call', 'Same ids', 'Bad call'])
+    await expect(ask('Cut call')).rejects.toMatchObject({
+      code: 'incomplete-reply',
+    });
+    for (const bad of ['Same ids', 'Bad call'])
       await expect(ask(bad)).rejects.toThrow('did not complete');
     await expect(ask('Too long')).rejects.toMatchObject({
       code: 'context-exceeded',

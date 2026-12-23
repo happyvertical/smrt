@@ -29,6 +29,8 @@ import {
 export const MANAGED_INPUT_BYTES = 16 * 1024;
 /** The most the model's runtime takes: a reply cut short is refused whole. */
 export const MANAGED_OUTPUT_TOKENS = 4096;
+const ANSWER_NOW =
+  'Answer now from the results above, without calling tools. A change was saved only if a result above says so. If you cannot finish what was asked, say so.';
 /** The code of the sentences below, which chat shows as written. */
 export const LOCAL_TOO_LONG = 'local_ai_too_long';
 
@@ -260,11 +262,11 @@ export function managedCookbookAI(input: {
         .map(({ content }) => content)
         .join('\n'),
     );
-    const ask = (request: typeof conversation) =>
+    const ask = (request: typeof conversation, offered = tools) =>
       // biome-ignore lint/style/noNonNullAssertion: checked just above.
       provider.chat!({
         messages: request.messages,
-        tools,
+        tools: offered,
         ...(schema ? { schema } : {}),
         maxOutputTokens: Math.min(
           options?.maxTokens ?? outputTokens,
@@ -272,11 +274,25 @@ export function managedCookbookAI(input: {
         ),
         signal: options?.signal,
       });
-    const exceeded = (error: unknown) =>
-      (error as { code?: unknown } | null)?.code === 'context-exceeded';
+    const codeOf = (error: unknown) =>
+      (error as { code?: unknown } | null)?.code;
+    const exceeded = (error: unknown) => codeOf(error) === 'context-exceeded';
     let reply: LocalChatReply;
     try {
       reply = await ask(conversation).catch((error: unknown) => {
+        // A small model can talk itself in circles over its tools until it is
+        // cut off. Nothing of that ran, so let it answer from what it has.
+        if (codeOf(error) === 'incomplete-reply' && tools.length)
+          return ask(
+            {
+              ...conversation,
+              messages: [
+                ...conversation.messages,
+                { role: 'user', content: ANSWER_NOW },
+              ],
+            },
+            [],
+          );
         // Once more without the notes and with short results, then say so.
         const shorter = exceeded(error)
           ? localConversation(replayed, { notes: false, short: true })

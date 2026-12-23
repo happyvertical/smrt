@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { MINOR_UNITS_HINT } from '@happyvertical/smrt-chat';
-import { plainAmountsAI } from '../host/managed-local-model.js';
+import { managedCookbookAI, plainAmountsAI } from '../host/managed-local-model.js';
 import { approvalDetails, changeProblem } from '../host/approval-details.js';
 import {
   checkedAnswer,
@@ -599,4 +599,45 @@ it('writes a report plainly', () => {
 - Honey: 499.70 CAD, 35 jar 500g (1 record)
 - Kale, bunch: average 9.00 CAD
 - Total: 508.70 CAD (38 records)`);
+});
+
+it('lets a model that was cut off answer without its tools', async () => {
+  const asked: { tools: unknown[]; last: string }[] = [];
+  const provider = {
+    chat: async (request: {
+      messages: { content: string }[];
+      tools: unknown[];
+    }) => {
+      asked.push({
+        tools: request.tools,
+        last: request.messages.at(-1)!.content,
+      });
+      if (request.tools.length)
+        throw Object.assign(new Error('cut'), { code: 'incomplete-reply' });
+      return { text: 'You have two suppliers.', toolCalls: [] };
+    },
+  };
+  const ai = managedCookbookAI({
+    model: 'local',
+    selected: async () => provider as never,
+    permitted: async () => true,
+    unavailable: () => new Error('unavailable'),
+    tools: { isRead: () => true },
+  });
+  const messages = [{ role: 'user' as const, content: 'Which suppliers?' }];
+  const reply = await ai.chat(messages, {
+    tools: [
+      {
+        type: 'function',
+        function: { name: 'suppliers_read', parameters: { type: 'object' } },
+      },
+    ],
+  });
+  expect(reply.content).toBe('You have two suppliers.');
+  expect(asked.map(({ tools }) => tools.length)).toEqual([1, 0]);
+  expect(asked[1].last).toContain('only if a result above says so');
+  // Cut off again, it fails; it is never asked in circles.
+  asked.length = 0;
+  await expect(ai.chat(messages, {})).resolves.toBeTruthy();
+  expect(asked).toHaveLength(1);
 });
