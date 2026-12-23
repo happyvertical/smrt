@@ -995,8 +995,18 @@ it('answers authorized stock-level reads exactly as the Stock levels view shows 
     expect(await problem({ ...receipt, skuId: locations.Shed })).toMatch(
       /^skuId/,
     );
-    // Kinds this person may not look up are left to the operation.
-    expect(await problem({ customerId: 'made-up', lotId: 'any' })).toBeNull();
+    expect(await problem({ customerId: 'made-up' })).toMatch(/^customerId/);
+    expect(await problem({ contractId: 'made-up' })).toMatch(/^contractId/);
+    // Kinds the app cannot look up, or this person may not, are left alone.
+    expect(await problem({ ...receipt, lotId: 'any' })).toBeNull();
+    const cannotLook = localsFor(app, []);
+    expect(
+      await changeProblem(
+        { skuId: 'made-up' },
+        surface.referenceModels(),
+        (model, ids) => surface.findRecords(model, ids, cannotLook),
+      ),
+    ).toBeNull();
 
     // A role missing any of the three grants is neither offered nor served.
     for (const missing of heldPermissions) {
