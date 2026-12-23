@@ -1,6 +1,6 @@
 /**
  * The vault account through the CLI: generated object commands are read-only
- * without the writer lease (#4810); refusals have their own exit codes, and
+ * once the relay said another device writes, and only then (#4810); refusals have their own exit codes, and
  * `vault-adopt` and `prune` (#4826).
  */
 
@@ -23,6 +23,7 @@ import { getTestDatabase } from '@happyvertical/smrt-core/testing';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { CLIGenerator } from '../../cli-generator.js';
 import { runAppCommand } from '../cli.js';
+import { installCliVaultWriteGate } from '../vault-cli-gate.js';
 import { VAULT_EXIT_CODES } from '../vault-exit-codes.js';
 import {
   ACCOUNT,
@@ -82,14 +83,14 @@ describe('generated CLI commands of a vault-following app', () => {
       highestSeenSequence: 1,
       localWritesPending: false,
     });
-    // Another device has published since, and this one lost the lease.
+    // Another device has published since, and the relay said so.
     await h.relay.publish(laptop, 'device-desktop', h.keys);
     writeFileSync(
       join(stateRoot, VAULT_WRITER_FILE),
       JSON.stringify({
         schemaVersion: 1,
         accountId: ACCOUNT,
-        state: 'lost',
+        state: 'must-restore',
         pid: process.pid,
         validUntil: null,
       }),
@@ -131,6 +132,71 @@ describe('generated CLI commands of a vault-following app', () => {
       code: 'operation-failed',
       runtimeCode: 'local_writes_pending',
     });
+  });
+});
+
+describe('the CLI gate while the relay is away', () => {
+  const positioned = {
+    accountId: ACCOUNT,
+    baseSequence: 0,
+    highestSeenSequence: 0,
+    localWritesPending: false,
+  };
+
+  it.each([
+    ['no record of the app at all', null, true, true],
+    ['relay unreachable after a prior hold', 'unavailable', true, true],
+    ['lease ran out', 'lost', true, true],
+    ['app crashed while holding', 'held', true, true],
+    ['relay unreachable, never held', 'unavailable', false, false],
+    ['another device holds the lease', 'held-elsewhere', true, false],
+    ['the account moved on', 'must-restore', true, false],
+  ])('%s', async (_name, state, position, allowed) => {
+    const h = await harness();
+    const laptop = join(h.root, 'laptop');
+    await h.boot(laptop, 'v1');
+    const stateRoot = h.stateRootOf(laptop);
+    if (position) writeVaultSyncRecord(stateRoot, positioned);
+    if (state) {
+      writeFileSync(
+        join(stateRoot, VAULT_WRITER_FILE),
+        JSON.stringify({
+          schemaVersion: 1,
+          accountId: ACCOUNT,
+          state,
+          pid: process.pid,
+          // Long past: a lease that ended is no refusal.
+          validUntil: state === 'held' ? 1 : null,
+        }),
+        { mode: 0o600 },
+      );
+    }
+    const refusals: string[] = [];
+    const uninstall = installCliVaultWriteGate(h.app, (error) =>
+      refusals.push(error.vaultState),
+    );
+    expect(uninstall).toBeTypeOf('function');
+    try {
+      const db = await getTestDatabase({
+        type: 'sqlite',
+        url: ':memory:',
+        classes: ['VaultCliNote'],
+      });
+      const note = new VaultCliNote({ db, title: 'a' } as never);
+      await note.initialize();
+      if (allowed) {
+        await note.save();
+        expect(readVaultSyncRecord(stateRoot)?.localWritesPending).toBe(true);
+      } else {
+        await expect(note.save()).rejects.toMatchObject({
+          code: 'must_restore_first',
+        });
+      }
+      expect(refusals).toEqual(allowed ? [] : [state]);
+      await db.close?.();
+    } finally {
+      uninstall?.();
+    }
   });
 });
 

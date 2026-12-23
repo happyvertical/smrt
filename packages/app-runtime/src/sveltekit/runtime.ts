@@ -119,7 +119,7 @@ import {
   createVaultWriter,
   followsVaultAccount,
   installVaultWriteGate,
-  readVaultWriterRecord,
+  recordedVaultWriterStatus,
   type VaultWriter,
   type VaultWriterOptions,
   type VaultWriterStatus,
@@ -346,9 +346,11 @@ export interface SmrtSvelteKitRuntimeOptions {
   /**
    * The vault account this installation writes for (#4810), for example
    * `() => vaultTarget.restoreProvider()`. The running app then holds the
-   * relay writer lease and is read-only without it: saves and deletes are
-   * refused with `must_restore_first` until it is regained. Local profile
-   * only. Omit when no vault account is configured.
+   * relay writer lease. An unreachable relay or a lapsed plan never makes it
+   * read-only; saves and deletes are refused with `must_restore_first` only
+   * when the relay says another device writes or the account moved on, or
+   * before this device has any position in the account. Local profile only.
+   * Omit when no vault account is configured.
    */
   readonly vaultWriter?:
     | VaultWriterConnection
@@ -1052,21 +1054,13 @@ export function composeSmrtSvelteKitRuntime(
     if ((await resolvedRuntime()).profile !== 'local') return unconfigured;
     await localRuntime();
     if (vaultWriter) return vaultWriter.status();
-    const record = readVaultWriterRecord(
+    return recordedVaultWriterStatus(
       resolveApplicationStateRoot({
         appId: applicationId(),
         dataDirectory,
         sourceRoot,
       }),
     );
-    if (record === null) return unconfigured;
-    const state = record === 'damaged' ? 'unavailable' : record.state;
-    return {
-      configured: true,
-      state,
-      writable: state === 'held',
-      action: state === 'held' ? null : 'restore-first',
-    };
   };
 
   let deployedPromise: Promise<DeployedApplicationRuntime> | undefined;

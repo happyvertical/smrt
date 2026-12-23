@@ -1,7 +1,9 @@
 /**
  * The vault write gate of generated CLI object commands and `smrt app import`
- * (#4810): a CLI process has no relay signer, so it honours the writer state
- * the running app recorded, and marks its writes as unpublished.
+ * (#4810): a CLI process has no relay signer, so it honours the relay's last
+ * answer as the running app recorded it, and marks its writes as unpublished.
+ * Only a recorded refusal, or a location without a vault position, refuses a
+ * write; an unreachable relay or a lapsed subscription does not.
  */
 
 import {

@@ -21,6 +21,7 @@ import {
   type VaultSyncRecord,
   writeVaultSyncRecord,
 } from './vault-sync-state.js';
+import { requireVaultRestore } from './vault-write-gate.js';
 import { acquireWriterLease } from './writer-lease.js';
 
 export type VaultAccountSwitchErrorCode =
@@ -148,6 +149,9 @@ export async function switchVaultAccount(
         throw new VaultAccountSwitchError('account_not_fresh');
       }
     }
+    // A follower holds none of the new account's data. Recorded first, so a
+    // crash in between never leaves it writable at a position it never had.
+    if (follower) requireVaultRestore(stateRoot, to);
     return writeVaultSyncRecord(stateRoot, {
       accountId: to,
       baseSequence: 0,

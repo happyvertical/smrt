@@ -642,9 +642,10 @@ writes.
   account, renews at a third of the granted lifetime, and treats the lease as
   lost at its monotonic send time plus `ttlMs` minus a safety margin, never by
   comparing the relay's `expiresAt` with local time. Its states are `held`
-  (writable), `must-restore`, `held-elsewhere`, `lost` and `unavailable`;
-  `assertWritable()` throws `VaultLeaseError` with code `vault_lease_lost`, and
-  `onChange` drives a visible read-only indicator. `recordPublished(sequence)`
+  (may publish), `must-restore`, `held-elsewhere`, `superseded`, `lost` and
+  `unavailable`; `assertWritable()` guards publishing and throws
+  `VaultLeaseError` with code `vault_lease_lost`. Local writes follow the wider
+  rule below. `recordPublished(sequence)`
   advances the position after a publish. The relay transport is injected
   (`VaultRelayTransport`), signed by the vault relay client.
 - **Swap** (`data-root-swap.ts`): `swapDataRoot` replaces the live data root
@@ -681,24 +682,57 @@ restore-latest takes that lease before it downloads, so it ends with
 `lease_held`. Stop the app on the writing device and wait for its lease to
 lapse (a stopping app does not release it; it expires on the relay).
 
-**Read-only without the lease** (`vault-write-gate.ts`, #4810). Every write of
+**When the app is read-only** (`vault-write-gate.ts`, #4810). Every write of
 a vault-following install passes one `GlobalInterceptors` gate, which refuses
 `save()` and `delete()` with `VaultWriteRefusedError` (code
 `must_restore_first`, HTTP 409 in generated REST, the same code in MCP tool
 errors and generated CLI commands). Reads continue.
 
+| Situation | Writes |
+| --- | --- |
+| The lease is held | allowed |
+| The relay is unreachable, slow, failing (5xx, 429) or refuses the device (401, 403) | allowed when this location has a vault position |
+| The subscription lapsed (402) | allowed when this location has a vault position |
+| The lease ran out with no answer to the contrary | allowed; the app asks again at once |
+| The relay's head is below this device's own position | allowed (restoring could not help) |
+| The relay says another device holds the lease, the account moved past this device, or the account was replaced | refused |
+| This location never held the lease and never published, restored or adopted | refused until the relay answers or a restore |
+
+A location has a position once `vault-sync.json` exists for the account. A
+damaged one (`vaultIssue: 'position-unreadable'`) does not stop writes, but
+backup and restore refuse on it. To recover, stop the app, delete that file and
+run either `smrt app vault-adopt --yes` (keep this device's data) or
+`smrt app restore-latest --discard-local` (take the vault's). The relay's refusal stays in force while it is unreachable and
+across restarts, until a grant or a restore settles it.
+
+**The accepted cost.** An unreachable relay never blocks the app, so a device
+can keep writing offline while its lease lapses and another device restores
+the last backup and carries on. The two then hold different data, and there is
+no merge. When the first device reaches the relay again it is told to restore,
+turns read-only and keeps everything it has. To recover there:
+
+1. Look at (or `smrt app export`) what this device holds and the other lacks.
+2. Run `smrt app restore-latest --discard-local`. It installs the account's
+   latest snapshot and keeps the replaced data root beside it (`previousRoot`
+   in the output); nothing is deleted until `smrt app prune`.
+3. Enter the missing changes again from the kept copy.
+
 - Pass `vaultWriter` to `createSmrtSvelteKitRuntime()` (for example
   `() => vaultTarget.restoreProvider()`). The runtime starts a
-  `VaultLeaseKeeper`, retries while the lease is not held, and
-  `runtime.vaultWriterStatus()` gives `{ configured, state, writable, action }`
-  for a visible indicator. Only `held` is writable, so an unreachable relay is
-  read-only until it answers.
+  `VaultLeaseKeeper` and asks again, unattended, while the lease is not held
+  (every 30 s, backing off to 5 minutes while nobody answers).
+  `runtime.vaultWriterStatus()` gives
+  `{ configured, state, writable, action, vaultIssue? }` for a visible
+  indicator; `vaultIssue` is `subscription-lapsed`,
+  `relay-unavailable` or `position-unreadable`. Use
+  `writable`, not `state`, to decide whether to offer editing.
+- After startup, and after the lease ran out, a write waits at most 3 seconds
+  for the relay's answer.
 - The state is recorded in `<state root>/vault-writer.json`, which other
-  processes on the install (generated CLI commands, `smrt app import`) honour.
+  processes on the install (generated CLI commands, `smrt app import`) honour;
+  `recordedVaultWriterStatus(stateRoot)` reads it by the same rule.
 - A backup made in the same process publishes under the running app's lease
   (`activeVaultKeeper`), since a second grant would fence it.
-- A recorded refusal outlives the process that wrote it: CLI commands stay
-  read-only until the app holds the lease again or a restore settles it.
 - Admitted writes mark `localWritesPending`, so restore-latest asks for
   `--discard-local` before replacing them.
 - Sign-in and owner setup stay allowed. An install with no vault account has no

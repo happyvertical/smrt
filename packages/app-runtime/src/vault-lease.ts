@@ -180,7 +180,11 @@ export class VaultLeaseClient {
   }
 }
 
-/** What the keeper currently allows. Only `held` is writable. */
+/**
+ * What the keeper knows. Only `held` may publish. Whether the app may write
+ * locally is a wider question, answered by the write gate
+ * (`vault-write-gate.ts`): an unreachable relay never makes the app read-only.
+ */
 export type VaultLeaseState =
   | 'idle'
   | 'held'
@@ -246,6 +250,8 @@ export class VaultLeaseKeeper {
   private deadline = 0;
   private wallDeadline = 0;
   private timer: unknown = null;
+  private starting: Promise<VaultLeaseState> | null = null;
+  private failure: VaultLeaseError | undefined;
 
   constructor(options: VaultLeaseKeeperOptions) {
     this.options = options;
@@ -264,6 +270,11 @@ export class VaultLeaseKeeper {
       this.transition('lost', new VaultLeaseError('vault_lease_lost'));
     }
     return this.currentState;
+  }
+
+  /** Why the lease is not held, from the last failed request. */
+  get lastFailure(): VaultLeaseError | undefined {
+    return this.currentState === 'held' ? undefined : this.failure;
   }
 
   /** The token to send with publishes; `null` unless writable. */
@@ -315,15 +326,30 @@ export class VaultLeaseKeeper {
     }, delayMs);
   }
 
-  private fail(error: unknown): void {
+  /** `baseSequence` is the position an acquire was refused at. */
+  private fail(error: unknown, baseSequence?: number): void {
+    const cause = (error as { code?: unknown } | null)?.code;
     const lease =
       error instanceof VaultLeaseError
         ? error
-        : new VaultLeaseError('relay_error');
+        : new VaultLeaseError(
+            'relay_error',
+            typeof cause === 'string' ? { cause } : {},
+          );
+    this.failure = lease;
     switch (lease.code) {
-      case 'must_restore_first':
-        this.transition('must-restore', lease);
+      case 'must_restore_first': {
+        // A head at or below this device's own position is not "the account
+        // moved on": the relay lost or hides snapshots. Restoring could not
+        // help, so it must not make the app read-only.
+        const head = lease.detail.headSequence;
+        const behind =
+          typeof head !== 'number' ||
+          baseSequence === undefined ||
+          head > baseSequence;
+        this.transition(behind ? 'must-restore' : 'unavailable', lease);
         return;
+      }
       case 'lease_held':
       case 'publish_in_progress':
         this.transition('held-elsewhere', lease);
@@ -345,8 +371,16 @@ export class VaultLeaseKeeper {
   /**
    * Acquire with this location's base sequence. Marks local writes pending
    * once held, because the app may write from then on until a publish.
+   * Concurrent calls share one request: a second grant would fence the first.
    */
-  async start(): Promise<VaultLeaseState> {
+  start(): Promise<VaultLeaseState> {
+    this.starting ??= this.acquire().finally(() => {
+      this.starting = null;
+    });
+    return this.starting;
+  }
+
+  private async acquire(): Promise<VaultLeaseState> {
     const sync = vaultSyncFor(this.options.stateRoot, this.options.accountId);
     const sentAt = this.now();
     const wallSentAt = this.wallNow();
@@ -354,7 +388,7 @@ export class VaultLeaseKeeper {
     try {
       granted = await this.options.client.acquire(sync.baseSequence);
     } catch (error) {
-      this.fail(error);
+      this.fail(error, sync.baseSequence);
       return this.currentState;
     }
     try {

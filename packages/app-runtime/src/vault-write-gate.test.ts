@@ -1,10 +1,11 @@
 /**
- * The vault write gate (#4810): every object write of a device without the
- * writer lease is refused with `must_restore_first` through the generated
- * REST API and MCP; reads continue; regaining the lease re-enables writes.
+ * The vault write gate (#4810): when the relay says another device writes,
+ * every object write is refused with `must_restore_first` through the
+ * generated REST API and MCP; reads continue; regaining the lease re-enables
+ * writes. An unreachable relay or a lapsed plan refuses nothing.
  */
 
-import { mkdtempSync, realpathSync, rmSync } from 'node:fs';
+import { mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -17,9 +18,10 @@ import {
 } from '@happyvertical/smrt-core';
 import { getTestDatabase } from '@happyvertical/smrt-core/testing';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { VaultLeaseClient } from './vault-lease.js';
+import { VaultLeaseClient, type VaultRelayResponse } from './vault-lease.js';
 import {
   readVaultSyncRecord,
+  VAULT_SYNC_FILE,
   writeVaultSyncRecord,
 } from './vault-sync-state.js';
 import {
@@ -28,6 +30,8 @@ import {
   followsVaultAccount,
   installVaultWriteGate,
   readVaultWriterRecord,
+  recordedVaultWriterStatus,
+  requireVaultRestore,
   VAULT_WRITE_GATE_NAME,
 } from './vault-write-gate.js';
 
@@ -92,7 +96,7 @@ function relayWriter() {
               status: 200,
               body: { fencingToken: 1, ttlMs: 600_000, headSequence: 3 },
             }
-          : { status: 409, body: { error: 'lease_lost' } };
+          : { status: 409, body: { error: 'lease_held', holder: 'other' } };
       },
     }),
   });
@@ -218,7 +222,269 @@ describe('vault write gate', () => {
     await lost.writer.start();
     await lost.lose();
     await lost.writer.stop();
-    expect(readVaultWriterRecord(stateRoot)).toMatchObject({ state: 'lost' });
+    expect(readVaultWriterRecord(stateRoot)).toMatchObject({
+      state: 'held-elsewhere',
+    });
     expect(followsVaultAccount(stateRoot)).toBe(true);
+  });
+});
+
+describe('an unreachable relay never blocks a device that has a position', () => {
+  const HELD: VaultRelayResponse = {
+    status: 200,
+    body: { fencingToken: 1, ttlMs: 600_000, headSequence: 3 },
+  };
+  type Answer = VaultRelayResponse | 'offline' | 'hangs';
+
+  /** A writer whose relay gives `answer.now` to every request. */
+  function scripted(now: Answer, readyTimeoutMs = 20) {
+    const answer = { now, asked: 0 };
+    const delays: number[] = [];
+    let retry: (() => void) | undefined;
+    let renew: (() => void) | undefined;
+    const wall = { now: 1_700_000_000_000 };
+    const writer = createVaultWriter({
+      stateRoot,
+      accountId: 'acct-a',
+      retryMs: 7,
+      readyTimeoutMs,
+      wallNow: () => wall.now,
+      timers: {
+        set(callback, delayMs) {
+          if (delayMs === 200_000) renew = callback;
+          else {
+            delays.push(delayMs);
+            retry = callback;
+          }
+          return callback;
+        },
+        clear() {},
+      },
+      lease: new VaultLeaseClient({
+        async send() {
+          answer.asked += 1;
+          if (answer.now === 'hangs') return new Promise(() => undefined);
+          if (answer.now === 'offline') throw new TypeError('fetch failed');
+          return answer.now;
+        },
+      }),
+    });
+    const settle = () => new Promise((resolve) => setImmediate(resolve));
+    return {
+      writer,
+      answer,
+      delays,
+      wall,
+      async retry() {
+        retry?.();
+        await settle();
+      },
+      async renew() {
+        renew?.();
+        await settle();
+      },
+    };
+  }
+
+  /** The status of a create through REST, and whether MCP refused one. */
+  async function writeBoth() {
+    const handler = new APIGenerator(
+      { basePath: '/api/v1' },
+      { db, user: { id: 'owner' } },
+    ).generateHandler();
+    const rest = await handler(
+      new Request('http://127.0.0.1/api/v1/vaultgatenotes', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ title: 'a' }),
+      }),
+    );
+    const mcp = await new MCPGenerator(
+      { classNames: ['VaultGateNote'] },
+      { db, user: { id: 'owner' }, permissions: [] },
+    ).handleToolCall({
+      method: 'tools/call',
+      params: { name: 'vaultgatenote_create', arguments: { title: 'b' } },
+    });
+    return { rest: rest.status, mcpRefused: mcp.isError === true };
+  }
+  const WRITTEN = { rest: 201, mcpRefused: false };
+  const REFUSED = { rest: 409, mcpRefused: true };
+
+  it.each<[string, Answer]>([
+    ['no network', 'offline'],
+    ['a relay that hangs', 'hangs'],
+    ['a server error', { status: 503, body: {} }],
+    ['a rate limit', { status: 429, body: {} }],
+  ])('writes from the start after a prior hold: %s', async (_name, now) => {
+    record(false);
+    const relay = scripted(now);
+    installVaultWriteGate({ stateRoot, writer: relay.writer });
+    void relay.writer.start();
+    expect(await writeBoth()).toEqual(WRITTEN);
+    expect(relay.writer.status().writable).toBe(true);
+    // The write is still accounted for as unpublished.
+    expect(readVaultSyncRecord(stateRoot)?.localWritesPending).toBe(true);
+  });
+
+  it('a lapsed subscription is shown, and does not stop writes', async () => {
+    record(false);
+    const relay = scripted({
+      status: 402,
+      body: { error: 'entitlement_lapsed' },
+    });
+    installVaultWriteGate({ stateRoot, writer: relay.writer });
+    await relay.writer.start();
+    expect(await writeBoth()).toEqual(WRITTEN);
+    expect(relay.writer.status()).toMatchObject({
+      writable: true,
+      vaultIssue: 'subscription-lapsed',
+    });
+    // CLI commands read the same verdict from the record.
+    expect(recordedVaultWriterStatus(stateRoot)).toMatchObject({
+      state: 'unavailable',
+      writable: true,
+    });
+  });
+
+  it('refuses a device that never held the lease while the relay is away', async () => {
+    const relay = scripted('offline');
+    installVaultWriteGate({ stateRoot, writer: relay.writer });
+    await relay.writer.start();
+    expect(await writeBoth()).toEqual(REFUSED);
+    expect(relay.writer.status()).toMatchObject({
+      state: 'unavailable',
+      writable: false,
+      vaultIssue: 'relay-unavailable',
+    });
+    relay.answer.now = HELD;
+    await relay.retry();
+    expect(await writeBoth()).toEqual(WRITTEN);
+  });
+
+  it('stays writable after its lease ran out, and asks again at once', async () => {
+    record(false);
+    const relay = scripted(HELD);
+    installVaultWriteGate({ stateRoot, writer: relay.writer });
+    await relay.writer.start();
+    relay.answer.now = 'offline';
+    relay.wall.now += 600_000;
+    const asked = relay.answer.asked;
+    expect(await writeBoth()).toEqual(WRITTEN);
+    expect(relay.answer.asked).toBe(asked + 1);
+    expect(relay.writer.status()).toMatchObject({ writable: true });
+  });
+
+  it('a damaged position record is shown, and does not stop writes', async () => {
+    writeFileSync(join(stateRoot, VAULT_SYNC_FILE), '{}', { mode: 0o600 });
+    const relay = scripted(HELD);
+    installVaultWriteGate({ stateRoot, writer: relay.writer });
+    await relay.writer.start();
+    expect(await writeBoth()).toEqual(WRITTEN);
+    expect(relay.writer.status()).toMatchObject({
+      writable: true,
+      vaultIssue: 'position-unreadable',
+    });
+    expect(relay.answer.asked).toBe(0);
+  });
+
+  it('asks before the first write after the lease ran out', async () => {
+    record(false);
+    const relay = scripted(HELD, 3_000);
+    installVaultWriteGate({ stateRoot, writer: relay.writer });
+    await relay.writer.start();
+    // The machine slept; another device took over meanwhile.
+    relay.wall.now += 600_000;
+    relay.answer.now = { status: 409, body: { error: 'lease_held' } };
+    expect(await writeBoth()).toEqual(REFUSED);
+    await relay.writer.stop();
+    expect(relay.writer.writable()).toBe(false);
+  });
+
+  it('refuses once the relay names another holder, also offline and after a restart', async () => {
+    record(false);
+    const relay = scripted(HELD);
+    installVaultWriteGate({ stateRoot, writer: relay.writer });
+    await relay.writer.start();
+    // The renewal is refused; the immediate new request says who writes.
+    relay.answer.now = {
+      status: 409,
+      body: { error: 'lease_held', holder: 'device-b' },
+    };
+    await relay.renew();
+    expect(await writeBoth()).toEqual(REFUSED);
+
+    relay.answer.now = 'offline';
+    await relay.retry();
+    expect(relay.writer.status()).toMatchObject({ state: 'held-elsewhere' });
+    expect(await writeBoth()).toEqual(REFUSED);
+    await relay.writer.stop();
+
+    const restarted = scripted('offline');
+    installVaultWriteGate({ stateRoot, writer: restarted.writer });
+    await restarted.writer.start();
+    expect(await writeBoth()).toEqual(REFUSED);
+    expect(recordedVaultWriterStatus(stateRoot).writable).toBe(false);
+  });
+
+  it('recovers by itself after a reconnect, or reports the divergence', async () => {
+    record(false);
+    const relay = scripted('offline');
+    installVaultWriteGate({ stateRoot, writer: relay.writer });
+    await relay.writer.start();
+    expect(await writeBoth()).toEqual(WRITTEN);
+    // Unattended attempts back off while nobody answers.
+    await relay.retry();
+    await relay.retry();
+    await relay.retry();
+    expect(relay.delays).toEqual([7, 14, 28, 56]);
+
+    relay.answer.now = HELD;
+    await relay.retry();
+    expect(relay.writer.status()).toEqual({
+      configured: true,
+      state: 'held',
+      writable: true,
+      action: null,
+    });
+    await relay.writer.stop();
+
+    // The same, but another device published meanwhile.
+    const behind = scripted('offline');
+    installVaultWriteGate({ stateRoot, writer: behind.writer });
+    await behind.writer.start();
+    expect(await writeBoth()).toEqual(WRITTEN);
+    behind.answer.now = {
+      status: 409,
+      body: { error: 'must_restore_first', headSequence: 4 },
+    };
+    await behind.retry();
+    expect(await writeBoth()).toEqual(REFUSED);
+    expect(behind.writer.status()).toMatchObject({
+      state: 'must-restore',
+      action: 'restore-first',
+    });
+    // So restore-latest asks for --discard-local.
+    expect(readVaultSyncRecord(stateRoot)?.localWritesPending).toBe(true);
+  });
+
+  it('a relay whose head is behind this device does not make it read-only', async () => {
+    record(false);
+    const relay = scripted({
+      status: 409,
+      body: { error: 'must_restore_first', headSequence: 2 },
+    });
+    installVaultWriteGate({ stateRoot, writer: relay.writer });
+    await relay.writer.start();
+    expect(await writeBoth()).toEqual(WRITTEN);
+  });
+
+  it('a location told to restore stays read-only without a position of its own', async () => {
+    requireVaultRestore(stateRoot, 'acct-a');
+    record(true);
+    installVaultWriteGate({ stateRoot });
+    expect(await writeBoth()).toEqual(REFUSED);
+    clearVaultWriterRecord(stateRoot);
+    expect(await writeBoth()).toEqual(WRITTEN);
   });
 });

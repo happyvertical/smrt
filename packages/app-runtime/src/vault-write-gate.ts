@@ -7,11 +7,16 @@
  * location that has a vault account; without one nothing is registered and
  * nothing changes.
  *
- * - The process that holds the relay lease (the web app, through
- *   {@link createVaultWriter}) refuses writes unless it is `held`, and records
- *   every state in `<state root>/vault-writer.json`.
- * - Other processes on the same location (CLI commands) have no relay signer;
- *   they honour that record.
+ * - Offline is not read-only. A location with a vault position (it held the
+ *   lease, published, restored or adopted) stays writable while the relay is
+ *   unreachable, the subscription lapsed, or its lease just ran out.
+ * - Writes are refused only on the relay's own word ({@link REFUSALS}: another
+ *   device holds the lease, the account moved past this device, or the account
+ *   was replaced), or on a location that has no position yet. That word stays
+ *   in force, across restarts, until a grant or a restore settles it.
+ * - The web app decides through {@link createVaultWriter} and records its
+ *   state in `<state root>/vault-writer.json`. Other processes on the location
+ *   (CLI commands) have no relay signer; they honour that record.
  * - Every admitted write marks `vault-sync.json` as holding unpublished
  *   writes, so restore-latest never replaces them without `--discard-local`.
  *
@@ -40,8 +45,12 @@ import {
 export const VAULT_WRITER_FILE = 'vault-writer.json';
 /** Name of the registered interceptor. */
 export const VAULT_WRITE_GATE_NAME = 'smrt-vault-write-gate';
-/** How often a writer without the lease tries to get it back. */
+/** First delay before a writer without the lease asks for it again. */
 export const DEFAULT_VAULT_RETRY_MS = 30_000;
+/** Longest delay between attempts while the relay does not answer. */
+export const MAX_VAULT_RETRY_MS = 5 * 60_000;
+/** Longest a write waits for the relay's first answer after startup. */
+export const DEFAULT_VAULT_READY_TIMEOUT_MS = 3_000;
 
 /**
  * Framework bookkeeping a read-only device still needs: without it nobody
@@ -64,6 +73,13 @@ const STATES = new Set<VaultLeaseState>([
   'stopped',
 ]);
 
+/** Answers of the relay that forbid local writes; nothing else does. */
+const REFUSALS = new Set<VaultLeaseState>([
+  'must-restore',
+  'held-elsewhere',
+  'superseded',
+]);
+
 /** What would make the device writable again, which depends on why it is not. */
 function refusalRemedy(state: VaultLeaseState): string {
   if (state === 'must-restore') {
@@ -75,7 +91,7 @@ function refusalRemedy(state: VaultLeaseState): string {
   if (state === 'superseded') {
     return 'This vault account was replaced; follow the new account.';
   }
-  return 'The vault has not confirmed the lease; writing resumes once it does.';
+  return 'This device has no position in the vault account yet; writing starts once the vault relay answers, or after restoring the latest snapshot (smrt app restore-latest).';
 }
 
 /**
@@ -88,7 +104,7 @@ export class VaultWriteRefusedError extends SmrtError {
   readonly publicMessage: string;
 
   constructor(readonly vaultState: VaultLeaseState) {
-    const message = `This device does not hold the vault writer lease, so it is read-only. ${refusalRemedy(vaultState)}`;
+    const message = `This device may not write to its vault account's data, so it is read-only. ${refusalRemedy(vaultState)}`;
     super(message, 'must_restore_first', 'runtime', { vaultState });
     this.name = 'VaultWriteRefusedError';
     this.publicMessage = message;
@@ -142,36 +158,102 @@ export function followsVaultAccount(stateRoot: string): boolean {
   );
 }
 
-function alive(pid: number): boolean {
+/**
+ * True when the location has a position in the account: every way to get one
+ * (a grant, a publish, a restore, an adoption) writes `vault-sync.json`. One
+ * that cannot be verified counts: a damaged file is no answer of the relay, so
+ * it must not make the app read-only. Restore and backup do refuse on it.
+ */
+function hasPosition(stateRoot: string, accountId?: string): boolean {
   try {
-    process.kill(pid, 0);
+    const sync = readVaultSyncRecord(stateRoot);
+    return (
+      sync !== null && (accountId === undefined || sync.accountId === accountId)
+    );
+  } catch {
     return true;
-  } catch (error) {
-    return errorCode(error) === 'EPERM';
   }
 }
 
-/** The state that refuses a write, or `null` when the record allows it. */
-function recordedRefusal(stateRoot: string): VaultLeaseState | null {
+/**
+ * The one local-write rule, shared by the web app, CLI processes and the
+ * status: the state that refuses writes, or `null` when they are allowed.
+ */
+function writeRefusal(
+  state: VaultLeaseState,
+  positioned: () => boolean,
+): VaultLeaseState | null {
+  if (REFUSALS.has(state)) return state;
+  return state === 'held' || positioned() ? null : state;
+}
+
+/** The state recorded for the account this location follows. */
+function recordedState(stateRoot: string): VaultLeaseState | null {
   const record = readVaultWriterRecord(stateRoot);
   if (record === null) return null;
+  // Not an answer of the relay, so it refuses nothing by itself.
   if (record === 'damaged') return 'unavailable';
-  let followed: string | undefined;
-  try {
-    followed = readVaultSyncRecord(stateRoot)?.accountId;
-  } catch {
-    followed = undefined;
+  // A record of an account the location no longer follows says nothing, and a
+  // grant whose lifetime passed proves nothing; the position decides.
+  const foreign =
+    hasPosition(stateRoot) && !hasPosition(stateRoot, record.accountId);
+  const ended =
+    record.state === 'held' && Date.now() >= (record.validUntil ?? 0);
+  return foreign || ended ? 'idle' : record.state;
+}
+
+/** Writer status of a location for a process without a relay signer. */
+export function recordedVaultWriterStatus(
+  stateRoot: string,
+): VaultWriterStatus {
+  if (!followsVaultAccount(stateRoot)) {
+    return { configured: false, state: 'idle', writable: true, action: null };
   }
-  // A record of an account the location no longer follows says nothing.
-  if (followed !== undefined && followed !== record.accountId) return null;
-  if (record.state !== 'held') return record.state;
-  // A holder that exited released or abandoned its lease; a live one whose
-  // lifetime passed (it slept) has lost it.
-  return alive(record.pid) &&
-    record.validUntil !== null &&
-    Date.now() >= record.validUntil
-    ? 'lost'
-    : null;
+  return statusOf(recordedState(stateRoot) ?? 'idle', () =>
+    hasPosition(stateRoot),
+  );
+}
+
+function statusOf(
+  state: VaultLeaseState,
+  positioned: () => boolean,
+): VaultWriterStatus {
+  const writable = writeRefusal(state, positioned) === null;
+  return {
+    configured: true,
+    state,
+    writable,
+    action: state === 'must-restore' ? 'restore-first' : null,
+  };
+}
+
+/**
+ * Record that `accountId` must be restored here before anything is written,
+ * for a location that starts to follow an account which already has data.
+ */
+export function requireVaultRestore(
+  stateRoot: string,
+  accountId: string,
+): void {
+  writeWriterRecord(stateRoot, accountId, 'must-restore', null);
+}
+
+function writeWriterRecord(
+  stateRoot: string,
+  accountId: string,
+  state: VaultLeaseState,
+  validUntil: number | null,
+): void {
+  writePrivateFileAtomicSync(
+    join(stateRoot, VAULT_WRITER_FILE),
+    `${JSON.stringify({
+      schemaVersion: 1,
+      accountId,
+      state,
+      pid: process.pid,
+      validUntil,
+    })}\n`,
+  );
 }
 
 /**
@@ -206,6 +288,15 @@ export interface VaultWriterStatus {
   writable: boolean;
   /** `restore-first` when only a restore makes the device writable. */
   action: 'restore-first' | null;
+  /**
+   * Why the vault cannot be used right now although the app keeps working:
+   * the subscription lapsed, the relay did not answer, or this location's
+   * position record is damaged. Absent otherwise.
+   */
+  vaultIssue?:
+    | 'subscription-lapsed'
+    | 'relay-unavailable'
+    | 'position-unreadable';
 }
 
 export interface VaultWriterOptions {
@@ -215,8 +306,13 @@ export interface VaultWriterOptions {
   accountId: string;
   /** Lease client over the relay client's signed transport. */
   lease: VaultLeaseClient;
-  /** Delay before asking again for a lease it does not hold. */
+  /**
+   * Delay before asking again for a lease it does not hold. Doubles up to
+   * {@link MAX_VAULT_RETRY_MS} while the relay does not answer.
+   */
   retryMs?: number;
+  /** Longest a write waits for the relay in {@link VaultWriter.ready}. */
+  readyTimeoutMs?: number;
   timers?: VaultLeaseTimers;
   monotonicNow?: () => number;
   wallNow?: () => number;
@@ -226,8 +322,13 @@ export interface VaultWriterOptions {
 export interface VaultWriter {
   /** Ask for the lease; resolves with the resulting state, never throws. */
   start(): Promise<VaultLeaseState>;
-  /** Resolves once the first request for the lease has settled. */
+  /**
+   * Resolves once the first request for the lease, or the one after the lease
+   * ran out, has settled, or after `readyTimeoutMs`: a relay that hangs never
+   * holds up the app.
+   */
   ready(): Promise<void>;
+  /** True when local writes are allowed (not only while the lease is held). */
   writable(): boolean;
   status(): VaultWriterStatus;
   /** Record a snapshot this device published under the lease. */
@@ -282,21 +383,31 @@ export function createVaultWriter(options: VaultWriterOptions): VaultWriter {
   let retry: unknown = null;
   let starting: Promise<VaultLeaseState> | null = null;
   let first: Promise<VaultLeaseState> | null = null;
+  /** The bounded wait for one attempt, shared by every write it delays. */
+  let waited: { for: Promise<unknown>; done: Promise<void> } | null = null;
   let failed = false;
   let stopped = false;
   let validUntil: number | null = null;
+  let unanswered = 0;
+  // The relay's last refusal outlives a lost connection and a restart.
+  const recorded = readVaultWriterRecord(options.stateRoot);
+  let refusal: VaultLeaseState | null =
+    recorded !== null &&
+    recorded !== 'damaged' &&
+    recorded.accountId === options.accountId &&
+    REFUSALS.has(recorded.state)
+      ? recorded.state
+      : null;
+  const positioned = () => hasPosition(options.stateRoot, options.accountId);
 
-  const persist = (state: VaultLeaseState) => {
+  const persist = () => {
+    const state = current();
     try {
-      writePrivateFileAtomicSync(
-        join(options.stateRoot, VAULT_WRITER_FILE),
-        `${JSON.stringify({
-          schemaVersion: 1,
-          accountId: options.accountId,
-          state,
-          pid: process.pid,
-          validUntil: state === 'held' ? validUntil : null,
-        })}\n`,
+      writeWriterRecord(
+        options.stateRoot,
+        options.accountId,
+        state,
+        state === 'held' ? validUntil : null,
       );
     } catch {
       // The in-process gate still holds; only other processes miss it.
@@ -312,35 +423,57 @@ export function createVaultWriter(options: VaultWriterOptions): VaultWriter {
     timers: options.timers,
     onGrant: (deadline) => {
       validUntil = deadline;
-      if (!stopped) persist('held');
+      refusal = null;
+      failed = false;
+      if (!stopped) persist();
     },
     onChange: (state) => {
       if (stopped) return;
-      persist(state);
+      if (REFUSALS.has(state)) refusal = state;
+      else if (state === 'held') refusal = null;
+      persist();
       options.onChange?.(status());
-      if (state !== 'held' && state !== 'superseded') schedule();
+      // A lease that ended says nothing about who writes now: ask at once.
+      if (state === 'lost') void start();
+      else if (state !== 'held' && state !== 'superseded') schedule();
     },
   });
 
-  const current = (): VaultLeaseState =>
-    failed && !stopped ? 'unavailable' : keeper.state;
+  const current = (): VaultLeaseState => {
+    const state = keeper.state;
+    if (refusal !== null || stopped) return refusal ?? state;
+    return failed ? 'unavailable' : state;
+  };
 
   function status(): VaultWriterStatus {
     const state = current();
+    const failure = keeper.lastFailure;
+    const lapsed =
+      failure?.detail.status === 402 ||
+      failure?.detail.cause === 'subscription_lapsed';
     return {
-      configured: true,
-      state,
-      writable: state === 'held',
-      action: state === 'must-restore' ? 'restore-first' : null,
+      ...statusOf(state, positioned),
+      ...(failed
+        ? { vaultIssue: 'position-unreadable' as const }
+        : lapsed
+          ? { vaultIssue: 'subscription-lapsed' as const }
+          : keeper.state === 'unavailable'
+            ? { vaultIssue: 'relay-unavailable' as const }
+            : {}),
     };
   }
 
   function schedule(): void {
     if (stopped || retry !== null) return;
+    const base = options.retryMs ?? DEFAULT_VAULT_RETRY_MS;
+    const delay = Math.min(
+      base * 2 ** Math.min(Math.max(0, unanswered - 1), 16),
+      Math.max(base, MAX_VAULT_RETRY_MS),
+    );
     retry = timers.set(() => {
       retry = null;
       void start();
-    }, options.retryMs ?? DEFAULT_VAULT_RETRY_MS);
+    }, delay);
   }
 
   function start(): Promise<VaultLeaseState> {
@@ -353,12 +486,19 @@ export function createVaultWriter(options: VaultWriterOptions): VaultWriter {
       try {
         const state = keeper.writable() ? 'held' : await keeper.start();
         failed = false;
+        // The keeper reports only changes; count and keep every answer.
+        unanswered = state === 'unavailable' ? unanswered + 1 : 0;
+        if (REFUSALS.has(state) && refusal !== state && !stopped) {
+          refusal = state;
+          persist();
+        }
         // The same refusal again is no transition: ask later all the same.
         if (state !== 'held' && state !== 'superseded') schedule();
         return state;
       } catch {
         failed = true;
-        persist('unavailable');
+        unanswered += 1;
+        if (!stopped) persist();
         schedule();
         return 'unavailable' as const;
       } finally {
@@ -371,10 +511,27 @@ export function createVaultWriter(options: VaultWriterOptions): VaultWriter {
 
   return {
     start,
-    async ready() {
-      await (first ?? start());
+    ready() {
+      // Reading the state notices a lease that ran out, for example while the
+      // machine slept, and asks for it again before the write goes on.
+      const lost = keeper.state === 'lost';
+      const attempt = (lost ? starting : first) ?? start();
+      if (waited?.for !== attempt) {
+        const done = new Promise<void>((resolve) => {
+          const timer = setTimeout(
+            resolve,
+            options.readyTimeoutMs ?? DEFAULT_VAULT_READY_TIMEOUT_MS,
+          );
+          void attempt.finally(() => {
+            clearTimeout(timer);
+            resolve();
+          });
+        });
+        waited = { for: attempt, done };
+      }
+      return waited.done;
     },
-    writable: () => current() === 'held',
+    writable: () => writeRefusal(current(), positioned) === null,
     status,
     recordPublished: (sequence) => keeper.recordPublished(sequence),
     async stop() {
@@ -423,7 +580,8 @@ export function installVaultWriteGate(
       await writer.ready();
       refused = writer.writable() ? null : writer.status().state;
     } else {
-      refused = recordedRefusal(stateRoot);
+      const recorded = recordedVaultWriterStatus(stateRoot);
+      refused = recorded.writable ? null : recorded.state;
     }
     if (refused !== null) {
       const error = new VaultWriteRefusedError(refused);

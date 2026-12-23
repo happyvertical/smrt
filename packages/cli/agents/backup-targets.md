@@ -111,6 +111,13 @@ because the relay needs the digest before the first byte.
     also needs the `accountTrust` option (revoked devices and the key
     generation floor of the adopted head); without it restore fails closed.
 
+Writing offline (#4810): an unreachable relay or a lapsed subscription only
+stops backups, never the app. If another device took over meanwhile, the next
+contact turns this one read-only with `must_restore_first`; there is no merge.
+Export or note what only this device has, then run
+`smrt app restore-latest --discard-local`: the replaced data root is kept
+beside the new one (`previousRoot`) until `smrt app prune`.
+
 A lapsed `backup.vault` subscription (#4819): the relay refuses `begin`,
 chunk upload, commit and device delete with `402 entitlement_lapsed`, which
 the vault target reports as `subscription_lapsed` (renew the subscription).
