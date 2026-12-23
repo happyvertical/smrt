@@ -58,6 +58,7 @@ class HostActivity : Activity() {
     private var signIn: String? = null
     private var resumePath: String? = null
     private var bound = false
+    private var away = false
     private var failures = 0
     private var readyAt: Long? = null
     private var fileCallback: ValueCallback<Array<Uri>>? = null
@@ -122,6 +123,22 @@ class HostActivity : Activity() {
         state.putString(STATE_TARGET, pendingTarget)
     }
 
+    /**
+     * Still visible here, which is when Android allows it: by `onStop` the app
+     * may count as in the background.
+     */
+    override fun onPause() {
+        super.onPause()
+        if (isFinishing || !bound) return
+        away = tellServer(ServerService.ACTION_AWAY)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        if (away) tellServer(ServerService.ACTION_BACK)
+        away = false
+    }
+
     override fun onStop() {
         super.onStop()
         CookieManager.getInstance().flush()
@@ -154,6 +171,14 @@ class HostActivity : Activity() {
     private fun disconnect() {
         if (bound) unbindService(connection)
         bound = false
+    }
+
+    /** Commands, unlike messages, arrive in the order they were sent. */
+    private fun tellServer(action: String): Boolean = try {
+        startService(Intent(this, ServerService::class.java).setAction(action)) != null
+    } catch (_: IllegalStateException) {
+        // Android already counts the app as in the background.
+        false
     }
 
     /** Count one failure; a long healthy run before it clears earlier ones. */
