@@ -2807,6 +2807,16 @@
   },
   {
     "kind": "entry-point",
+    "name": "@happyvertical/smrt-messages#./providers/telnyx",
+    "issue": 6440,
+    "nearest": [
+      "@happyvertical/smrt-messages#./providers/slack",
+      "@happyvertical/smrt-messages#./providers/all"
+    ],
+    "reason": "Hosts opt in to the Telnyx SDK and authenticated SMS readback through one provider entry that registers in the existing messaging provider registry. The neighboring provider entries do not offer protected SMS and the general runtime root stays provider-neutral."
+  },
+  {
+    "kind": "entry-point",
     "name": "@happyvertical/smrt-messages#./providers/twitter",
     "grandfathered": true
   },

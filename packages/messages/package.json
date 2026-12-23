@@ -32,6 +32,10 @@
       "types": "./dist/providers/slack.d.ts",
       "import": "./dist/providers/slack.js"
     },
+    "./providers/telnyx": {
+      "types": "./dist/providers/telnyx.d.ts",
+      "import": "./dist/providers/telnyx.js"
+    },
     "./providers/twitter": {
       "types": "./dist/providers/twitter.d.ts",
       "import": "./dist/providers/twitter.js"

@@ -2433,6 +2433,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-messages',
     },
     {
+      key: 'messages.fields.NotificationDelivery.channel.values.sms.label',
+      locale: 'en',
+      template: 'SMS',
+      packageName: '@happyvertical/smrt-messages',
+    },
+    {
       key: 'messages.fields.NotificationDelivery.deliveredAt.label',
       template: 'Delivered at',
       locale: 'en',
@@ -2571,9 +2577,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-messages',
     },
     {
+      key: 'messages.fields.NotificationDelivery.status.values.accepted.label',
+      locale: 'en',
+      template: 'Accepted',
+      packageName: '@happyvertical/smrt-messages',
+    },
+    {
       key: 'messages.fields.NotificationDelivery.status.values.cancelled.label',
       locale: 'en',
       template: 'Cancelled',
+      packageName: '@happyvertical/smrt-messages',
+    },
+    {
+      key: 'messages.fields.NotificationDelivery.status.values.delivered.label',
+      locale: 'en',
+      template: 'Delivered',
       packageName: '@happyvertical/smrt-messages',
     },
     {
@@ -2634,6 +2652,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'messages.fields.NotificationOptOut.channel.values.email.label',
       locale: 'en',
       template: 'Email',
+      packageName: '@happyvertical/smrt-messages',
+    },
+    {
+      key: 'messages.fields.NotificationOptOut.channel.values.sms.label',
+      locale: 'en',
+      template: 'SMS',
       packageName: '@happyvertical/smrt-messages',
     },
     {
@@ -7871,6 +7895,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-messages',
     },
     {
+      key: 'messages.fields.NotificationDelivery.channel.values.sms.label',
+      locale: 'es',
+      template: 'SMS',
+      packageName: '@happyvertical/smrt-messages',
+    },
+    {
       key: 'messages.fields.NotificationDelivery.deliveredAt.label',
       template: 'Fecha de entrega',
       locale: 'es',
@@ -8009,9 +8039,21 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-messages',
     },
     {
+      key: 'messages.fields.NotificationDelivery.status.values.accepted.label',
+      locale: 'es',
+      template: 'Aceptado',
+      packageName: '@happyvertical/smrt-messages',
+    },
+    {
       key: 'messages.fields.NotificationDelivery.status.values.cancelled.label',
       locale: 'es',
       template: 'Cancelado',
+      packageName: '@happyvertical/smrt-messages',
+    },
+    {
+      key: 'messages.fields.NotificationDelivery.status.values.delivered.label',
+      locale: 'es',
+      template: 'Entregado',
       packageName: '@happyvertical/smrt-messages',
     },
     {
@@ -8072,6 +8114,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'messages.fields.NotificationOptOut.channel.values.email.label',
       locale: 'es',
       template: 'Correo electrónico',
+      packageName: '@happyvertical/smrt-messages',
+    },
+    {
+      key: 'messages.fields.NotificationOptOut.channel.values.sms.label',
+      locale: 'es',
+      template: 'SMS',
       packageName: '@happyvertical/smrt-messages',
     },
     {

@@ -1,8 +1,8 @@
 {
   "schemaVersion": 1,
   "fields": 436,
-  "values": 1665,
-  "translated": 1655,
+  "values": 1669,
+  "translated": 1659,
   "blanks": 10,
   "rows": [
     {
@@ -4855,12 +4855,14 @@
       "objectRef": "@happyvertical/smrt-messages:NotificationDelivery",
       "field": "channel",
       "sourcePath": "packages/messages/src/models/NotificationDelivery.ts",
-      "sourceSha256": "1dc716516e04fa5625334c615eef11e84103446e7899276685e0113e1457641f",
+      "sourceSha256": "38ba90f5c677c252db63cccad2439529d2413bf4bfa410ec5a1a60db7d47ffa1",
       "values": [
-        "email"
+        "email",
+        "sms"
       ],
       "keys": [
-        "messages.fields.NotificationDelivery.channel.values.email.label"
+        "messages.fields.NotificationDelivery.channel.values.email.label",
+        "messages.fields.NotificationDelivery.channel.values.sms.label"
       ]
     },
     {
@@ -4868,7 +4870,7 @@
       "objectRef": "@happyvertical/smrt-messages:NotificationDelivery",
       "field": "recipientKind",
       "sourcePath": "packages/messages/src/models/NotificationDelivery.ts",
-      "sourceSha256": "1dc716516e04fa5625334c615eef11e84103446e7899276685e0113e1457641f",
+      "sourceSha256": "38ba90f5c677c252db63cccad2439529d2413bf4bfa410ec5a1a60db7d47ffa1",
       "values": [
         "user",
         "profile"
@@ -4883,11 +4885,13 @@
       "objectRef": "@happyvertical/smrt-messages:NotificationDelivery",
       "field": "status",
       "sourcePath": "packages/messages/src/models/NotificationDelivery.ts",
-      "sourceSha256": "1dc716516e04fa5625334c615eef11e84103446e7899276685e0113e1457641f",
+      "sourceSha256": "38ba90f5c677c252db63cccad2439529d2413bf4bfa410ec5a1a60db7d47ffa1",
       "values": [
         "pending",
         "sending",
         "sent",
+        "accepted",
+        "delivered",
         "failed",
         "uncertain",
         "cancelled"
@@ -4896,6 +4900,8 @@
         "messages.fields.NotificationDelivery.status.values.pending.label",
         "messages.fields.NotificationDelivery.status.values.sending.label",
         "messages.fields.NotificationDelivery.status.values.sent.label",
+        "messages.fields.NotificationDelivery.status.values.accepted.label",
+        "messages.fields.NotificationDelivery.status.values.delivered.label",
         "messages.fields.NotificationDelivery.status.values.failed.label",
         "messages.fields.NotificationDelivery.status.values.uncertain.label",
         "messages.fields.NotificationDelivery.status.values.cancelled.label"
@@ -4908,10 +4914,12 @@
       "sourcePath": "packages/messages/src/models/NotificationOptOut.ts",
       "sourceSha256": "f2c1291e5a1d4d6c4d867500286c58fb571e654c062f007b5b5d39b672ed3515",
       "values": [
-        "email"
+        "email",
+        "sms"
       ],
       "keys": [
-        "messages.fields.NotificationOptOut.channel.values.email.label"
+        "messages.fields.NotificationOptOut.channel.values.email.label",
+        "messages.fields.NotificationOptOut.channel.values.sms.label"
       ]
     },
     {

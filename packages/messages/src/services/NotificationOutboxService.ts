@@ -1695,6 +1695,16 @@ export class NotificationOutboxService {
     };
 
     let request: NotificationSmsTransportRequest;
+    let handoffOpen = false;
+    let sendDeadline = deadline;
+    function sameSender(current: Account, expected: Account): boolean {
+      return (
+        current.providerType === expected.providerType &&
+        current.configuration === expected.configuration &&
+        current.credentialSecretId === expected.credentialSecretId &&
+        current.settings === expected.settings
+      );
+    }
     try {
       if (!(await authorize()))
         return this.settle(delivery, leaseToken, {
@@ -1721,6 +1731,24 @@ export class NotificationOutboxService {
         text,
         idempotencyKey: correlationId,
         correlationId,
+        isHandoffCurrent: async () => {
+          if (!handoffOpen) return false;
+          try {
+            const current = await authorize();
+            return (
+              !!current &&
+              sameSender(current, account) &&
+              (await this.smsLeaseIsCurrent(
+                delivery,
+                leaseToken,
+                sendDeadline,
+              )) &&
+              handoffOpen
+            );
+          } catch {
+            return false;
+          }
+        },
       });
     } catch (error) {
       if (error instanceof NotificationOutboxDeniedError)
@@ -1750,6 +1778,7 @@ export class NotificationOutboxService {
       });
 
     const send = async (): Promise<NotificationSmsTransportOutcome> => {
+      handoffOpen = true;
       try {
         const outcome = await sms.transport.send(request);
         if (
@@ -1764,7 +1793,15 @@ export class NotificationOutboxService {
           outcome?.status === 'rejected' &&
           typeof outcome.retryable === 'boolean'
         )
-          return { status: 'rejected', retryable: outcome.retryable };
+          return {
+            status: 'rejected',
+            retryable: outcome.retryable,
+            retryAfterMs: outcome.retryAfterMs,
+            reason:
+              outcome.reason === 'provider-blocked'
+                ? outcome.reason
+                : undefined,
+          };
         if (
           outcome?.status === 'unknown' &&
           Number.isFinite(outcome.replayUntil)
@@ -1772,13 +1809,15 @@ export class NotificationOutboxService {
           return { status: 'unknown', replayUntil: outcome.replayUntil };
       } catch {
         // Once handoff starts, a throw may hide a provider acceptance.
+      } finally {
+        handoffOpen = false;
       }
       return { status: 'unknown' };
     };
     let outcome = await send();
     if (outcome.status === 'unknown' && outcome.replayUntil !== undefined) {
       const replayDeadline = Math.min(outcome.replayUntil, deadline);
-      if (await this.smsMayReplay(delivery, leaseToken, replayDeadline)) {
+      if (await this.smsLeaseIsCurrent(delivery, leaseToken, replayDeadline)) {
         let sameAuthorizedRequest = false;
         try {
           const materialized = (await authorize())
@@ -1787,18 +1826,15 @@ export class NotificationOutboxService {
           const current =
             materialized === request.text ? await authorize() : null;
           sameAuthorizedRequest =
-            !!current &&
-            current.providerType === request.account.providerType &&
-            current.configuration === request.account.configuration &&
-            current.credentialSecretId === request.account.credentialSecretId &&
-            current.settings === request.account.settings;
+            !!current && sameSender(current, request.account);
         } catch {
           // An authorization or rendering problem leaves the first outcome unknown.
         }
         if (
           sameAuthorizedRequest &&
-          (await this.smsMayReplay(delivery, leaseToken, replayDeadline))
+          (await this.smsLeaseIsCurrent(delivery, leaseToken, replayDeadline))
         ) {
+          sendDeadline = replayDeadline;
           const replay = await send();
           // A replay rejection alone cannot disprove a prior acceptance.
           if (replay.status === 'accepted') outcome = replay;
@@ -1818,8 +1854,18 @@ export class NotificationOutboxService {
       }
     }
     if (outcome.status === 'rejected') {
+      if (outcome.reason === 'provider-blocked')
+        return this.settle(delivery, leaseToken, {
+          status: 'failed',
+          lastError: 'The SMS provider blocked the recipient.',
+        });
       return outcome.retryable && delivery.attempts < delivery.maxAttempts
-        ? this.scheduleRetry(delivery, leaseToken, SMS_REJECTED)
+        ? this.scheduleRetry(
+            delivery,
+            leaseToken,
+            SMS_REJECTED,
+            outcome.retryAfterMs,
+          )
         : this.settle(delivery, leaseToken, {
             status: 'failed',
             lastError: SMS_REJECTED,
@@ -1831,7 +1877,7 @@ export class NotificationOutboxService {
     });
   }
 
-  private async smsMayReplay(
+  private async smsLeaseIsCurrent(
     delivery: NotificationDelivery,
     leaseToken: string,
     deadline: number,
@@ -1944,11 +1990,20 @@ export class NotificationOutboxService {
     delivery: NotificationDelivery,
     leaseToken: string,
     error: string,
+    retryAfterMs?: number,
   ): Promise<NotificationDispatchOutcome> {
-    const delay = this.retryDelayMs(delivery.attempts);
+    const now = this.now().getTime();
+    const providerDelay =
+      typeof retryAfterMs === 'number' &&
+      Number.isSafeInteger(retryAfterMs) &&
+      retryAfterMs >= 0 &&
+      retryAfterMs <= 8.64e15 - now
+        ? retryAfterMs
+        : 0;
+    const delay = Math.max(this.retryDelayMs(delivery.attempts), providerDelay);
     const won = await this.endLease(delivery, leaseToken, {
       status: 'pending',
-      nextAttemptAt: new Date(this.now().getTime() + Math.max(0, delay)),
+      nextAttemptAt: new Date(now + delay),
       handedOffAt: null,
       ...(delivery.channel === 'sms' ? { smsCorrelationId: null } : {}),
       lastError: error,

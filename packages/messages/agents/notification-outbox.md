@@ -255,6 +255,50 @@ existing provider ID binding. The first terminal receipt wins; repetitions,
 stale attempts and foreign account receipts leave state untouched. SMS rows
 can be listed through `listUncertain`, and are settled through verified receipts.
 
+### Telnyx
+
+The explicit server entry `@happyvertical/smrt-messages/providers/telnyx`
+registers Telnyx for SMS. Configure its `from` E.164 sender through
+`MessagingSettingsService` and store the write-only `apiKey` in the
+Account's tenant secret. Use a sender number already assigned to a
+Telnyx messaging profile. The rollout, provider organization, sender
+and credential belong to the deployment.
+
+```ts
+import {
+  createTelnyxSmsTransport,
+  readTelnyxSmsReceipt,
+} from '@happyvertical/smrt-messages/providers/telnyx';
+
+// In NotificationOutboxService's sms options:
+const transport = createTelnyxSmsTransport();
+
+// Inside the trusted worker's withTenant({ tenantId }) callback:
+const receipt = await readTelnyxSmsReceipt({ db, tenantId, deliveryId });
+if (receipt) await outbox.applySmsReceipt(receipt);
+```
+
+The adapter uses the published `@happyvertical/messages` Telnyx factory.
+After preparing the client, it repeats the live-lease and authorization check
+at the send boundary. In-lease replay uses the exact request, API key and
+configured sender. A credential change prevents replay. Definitive throttling
+honors `Retry-After` when supplied. Telnyx recipient blocks end that send
+attempt; keep the application opt-out ledger in the host's consent flow.
+
+Readback uses the immutable Telnyx message UUID already stored on the delivery.
+The SDK verifies the configured outbound sender, and the outbox adapter
+matches the stored recipient. Queued and carrier-sent readbacks remain
+`accepted`. Confirmed delivery and explicit delivery failure settle the
+row. Unconfirmed or unavailable readback leaves the current state in place.
+The readback result carries only the tenant, Account, UUID and normalized
+status. Telnyx's replay window for successful submissions is up to 24 hours.
+Readback can retrieve messages up to 10 days after creation.
+[Send API](https://developers.telnyx.com/api-reference/messages/send-a-message)
+· [Readback API](https://developers.telnyx.com/api-reference/messages/retrieve-a-message)
+
+An unknown send without its provider UUID stays uncertain pending exact
+authenticated evidence. Hosts choose when to poll readback.
+
 ## Schema
 
 New tables `notification_opt_outs` (same rules) and `notification_deliveries` (tenant-required, generated REST/MCP/CLI

@@ -225,6 +225,7 @@ reachable only through explicit entry points, imported once at server startup:
 ```ts
 import '@happyvertical/smrt-messages/providers/email';   // smtp/imap/pop3/gmail
 import '@happyvertical/smrt-messages/providers/slack';
+import '@happyvertical/smrt-messages/providers/telnyx';
 import '@happyvertical/smrt-messages/providers/twitter';
 import '@happyvertical/smrt-messages/providers/all';     // all of the above
 ```
@@ -235,7 +236,7 @@ import '@happyvertical/smrt-messages/providers/all';     // all of the above
   fetch-based and always work from the root.
 - Builtin registry definitions stay metadata-only (setup fields for UIs); the
   entries upgrade them with `createEmailClient`/`createMessageClient`/
-  `createSender` hooks. Never import a provider SDK from any module reachable
+  `createSender`/`createSmsTransport` hooks. Never import a provider SDK from any module reachable
   from `src/index.ts` — the consumer bundle gate (`packages/bundle-gate`)
   fails CI when one becomes reachable.
 - `Attachment.readContent()` reads with `node:fs` through `host.ts` (stubbed

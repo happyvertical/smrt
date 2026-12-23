@@ -40,11 +40,20 @@ export interface NotificationSmsTransportRequest {
   readonly idempotencyKey: string;
   /** Only forward when the provider can echo it through an authenticated receipt. */
   readonly correlationId: string;
+  /** Check the live lease and current consent after transport preparation, before sending. */
+  readonly isHandoffCurrent: () => Promise<boolean>;
 }
 
 export type NotificationSmsTransportOutcome =
   | { status: 'accepted'; providerMessageId: string }
-  | { status: 'rejected'; retryable: boolean }
+  | {
+      status: 'rejected';
+      retryable: boolean;
+      /** Minimum retry delay requested by the provider. */
+      retryAfterMs?: number;
+      /** A definitive provider block, such as a provider-level opt-out. */
+      reason?: 'provider-blocked';
+    }
   | {
       status: 'unknown';
       /**
