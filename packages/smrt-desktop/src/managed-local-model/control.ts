@@ -270,6 +270,7 @@ export function managedLocalModelControl(options: {
             return runtime.complete(input);
           });
         },
+        contextTokens: () => runtime.contextTokens?.(),
         async chat(input) {
           requirePack(targetId, pack.revision);
           return answer(targetId, async () => {

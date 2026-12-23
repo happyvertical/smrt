@@ -1022,15 +1022,25 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       role: 'user',
       content: 'Hello privately',
     });
-    // The records, and one held way to change the lists themselves.
+    // Everything its permissions allow; one held way to change the lists.
     expect(offered.tools.map(({ name }) => name).sort()).toEqual([
+      'cookbook_apply',
+      'cookbook_list_templates',
       'customers_create',
       'customers_delete',
       'customers_update',
       'lists_change',
       'lists_describe',
+      'recipes_configure',
+      'recipes_describe',
+      'recipes_disable',
+      'recipes_enable',
+      'recipes_search',
       'records_find',
       'records_report',
+      'waiting_list',
+      'waiting_raise',
+      'waiting_read',
     ]);
 
     // It looks up at once; every change waits for the owner.
@@ -1295,13 +1305,29 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       }),
       host.assistant.handle,
     );
-    expect(workflow.status).toBe(409);
-    await expect(workflow.json()).resolves.toMatchObject({
-      code: 'managed_workflow_unsupported',
-      message: expect.stringContaining(
-        'Choose another AI in Settings to run a workflow',
-      ),
-    });
+    expect(workflow.status).toBe(202);
+    // Its background steps reach the same model. An answer in prose is asked
+    // for once more in the step's form, without tools.
+    const steps = () => localChat.mock.calls.map(([asked]) => asked);
+    await vi.waitFor(
+      () => expect(steps().some(({ schema }) => schema)).toBe(true),
+      { timeout: 20_000 },
+    );
+    const shaped = steps().find(({ schema }) => schema);
+    expect(shaped?.tools).toEqual([]);
+    expect(shaped?.schema).toMatchObject({ type: 'object' });
+    await vi.waitFor(
+      async () => {
+        const status = await request(
+          desktopEvent(`/api/assistant/runs?threadId=${id}`),
+          host.assistant.handle,
+        );
+        expect(JSON.stringify(await status.json())).toMatch(
+          /"status":"(failed|error|completed|cancelled)"/,
+        );
+      },
+      { timeout: 20_000 },
+    );
     // Choosing the downloaded model keeps it; any other choice frees it.
     const { unload } = managedLocalModel;
     expect(unload).toHaveBeenCalled();

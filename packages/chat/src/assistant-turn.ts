@@ -478,6 +478,8 @@ export interface AssistantTurnOptions<M = Record<string, unknown>>
    * time spent waiting on the browser). Same ending as `maxTurnTokens`.
    */
   maxTurnMs?: number;
+  /** The reply must be one JSON object of this schema (see the tool loop). */
+  replySchema?: Record<string, unknown>;
   model?: string;
   temperature?: number;
   maxTokens?: number;
@@ -1247,6 +1249,7 @@ async function runTurn<M>(
       ...(options.maxTurnMs !== undefined
         ? { deadline: startedAt + options.maxTurnMs, now }
         : {}),
+      ...(options.replySchema ? { replySchema: options.replySchema } : {}),
       model: options.model,
       temperature: options.temperature,
       maxTokens: options.maxTokens,

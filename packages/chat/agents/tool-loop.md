@@ -106,6 +106,11 @@
   the same protection as the conversation. It is never persisted and never
   the answer unless the host opts in with `answerFromReasoning` — which
   stores raw chain-of-thought as the reply (`contentFromReasoning: true`).
+- **Reply schema.** With `replySchema`, a final answer that is not one JSON
+  object with the schema's required keys is put to the model once more without
+  tools: `json_schema` first, then `json_object`, then the first answer stands.
+  Providers such as Ollama refuse an enforced format while tools are offered.
+  The caller still validates. A cookbook workflow step uses it.
 - **Budgets on the persona path.** `runPersonaConversationTurn` forwards
   `maxTotalTokens`, `deadline`, `toolChoice` and `requestTimeoutMs`
   (`runAssistantTurn` exposes them as `maxTurnTokens`/`maxTurnMs`).

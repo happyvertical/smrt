@@ -13,8 +13,18 @@ import { currencyDigits } from './record-tools.js';
 
 /** Bytes of tool definitions offered: under half of the smallest context. */
 export const LOCAL_TOOL_BYTES = 12_000;
-/** Characters of one tool result shown to the model. */
+/** Characters of one tool result shown to the model, at the smallest context. */
 export const LOCAL_RESULT_CHARS = 3_000;
+const SMALLEST_CONTEXT = 8_192;
+
+/** The same shares of the context the model really has on this computer. */
+export function localRoom(contextTokens: number = SMALLEST_CONTEXT) {
+  const share = Math.max(1, contextTokens / SMALLEST_CONTEXT);
+  return {
+    toolBytes: Math.floor(LOCAL_TOOL_BYTES * share),
+    resultChars: Math.floor(LOCAL_RESULT_CHARS * share),
+  };
+}
 const SHORT_RESULT_CHARS = 400;
 const NOTE_CHARS = 300;
 const LAST_ANSWER_CHARS = 1_000;
@@ -129,8 +139,10 @@ type Schema = {
   properties?: Record<string, Schema>;
   items?: Schema;
 };
+// A field may itself be called "description", so this need not be a text.
 const isMinorUnits = (schema?: Schema) =>
-  !!schema?.description?.includes(MINOR_UNITS_HINT);
+  typeof schema?.description === 'string' &&
+  schema.description.includes(MINOR_UNITS_HINT);
 
 /** The same tool, taking amounts as people say them: 12.50, not 1250. */
 export function withPlainAmounts<T extends { parameters?: unknown }>(
@@ -445,7 +457,7 @@ export interface ReplayedMessage {
  */
 export function localConversation(
   messages: readonly ReplayedMessage[],
-  options: { notes?: boolean; short?: boolean } = {},
+  options: { notes?: boolean; short?: boolean; resultChars?: number } = {},
 ): { messages: LocalChatMessage[]; latest: string } | null {
   if (messages.some((message) => typeof message.content !== 'string'))
     return null;
@@ -488,7 +500,9 @@ export function localConversation(
         toolCallId: message.tool_call_id,
         content: localToolResult(
           text(message),
-          options.short ? SHORT_RESULT_CHARS : LOCAL_RESULT_CHARS,
+          options.short
+            ? SHORT_RESULT_CHARS
+            : (options.resultChars ?? LOCAL_RESULT_CHARS),
         ),
       };
     }

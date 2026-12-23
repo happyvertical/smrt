@@ -42,6 +42,7 @@ export function withOnDemandStart(
       await started(input.signal);
       return runtime.complete(input);
     },
+    contextTokens: () => runtime.contextTokens?.(),
     async chat(input) {
       await started(input.signal);
       return runtime.chat(input);

@@ -67,11 +67,14 @@ export const VERIFIED_CONFIGURATIONS: ReadonlyMap<
   // Context 16384 MEASURED 2026-12-22 on the same host and files: 5 minutes,
   // 112 requests with 16 tools, prompts to 13,538 tokens, no failures,
   // peak RSS 3.7 GB, 95 tok/s.
+  // Context 32768 MEASURED 2026-12-23 on the same host and files: prompts of
+  // 27,535 and 31,302 tokens answered in 24 and 28 s, footprint 1.6 GB beside
+  // the weights.
   [
     'fac2b1567e5ad734819fb2d30287d7e64721255d:e87f176479d0855a907a41277aca2f8ee7a09523:Mac16,9:25.6.0',
     Object.freeze({
       device: 'MTL0',
-      contextTokens: 16_384,
+      contextTokens: 32_768,
       memoryBytes: 68_719_476_736,
     }),
   ],
@@ -104,9 +107,15 @@ export function checkHostProfile(
   if (measured && measured.memoryBytes !== memoryBytes) measured = undefined;
   // ESTIMATE unless `measured` matched.
   const weightBytes = loadedWeightBytes(pack.files);
+  const bytesPerToken = pack.requirements.contextBytesPerToken;
   const contextTokens =
-    measured?.contextTokens ?? preferredContextTokens(weightBytes, memoryBytes);
-  const estimate = estimateLocalModelMemory(weightBytes, contextTokens);
+    measured?.contextTokens ??
+    preferredContextTokens(weightBytes, memoryBytes, bytesPerToken);
+  const estimate = estimateLocalModelMemory(
+    weightBytes,
+    contextTokens,
+    bytesPerToken,
+  );
   const verdict = fitVerdict(estimate.requiredBytes, memoryBytes);
   if (
     verdict === 'too-large' ||
@@ -243,6 +252,7 @@ export function llamaPackFit(
     arch: process.arch,
     weightBytes: loadedWeightBytes(pack.files),
     contextTokens,
+    bytesPerToken: pack.requirements.contextBytesPerToken,
     totalMemoryBytes: memoryBytes,
     availableMemoryBytes: available,
     freeDiskBytes: disk.freeBytes,

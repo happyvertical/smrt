@@ -18,12 +18,15 @@ import {
   fitLocalTools,
   localAnswer,
   localConversation,
+  localRoom,
   type ReplayedMessage,
   withPlainAmounts,
 } from './managed-tools.js';
 
 export const MANAGED_INPUT_BYTES = 16 * 1024;
 export const MANAGED_OUTPUT_TOKENS = 1024;
+/** A reply in a set form, such as a workflow step's proposal, runs longer. */
+const SCHEMA_OUTPUT_TOKENS = 4096;
 /** The code of the sentences below, which chat shows as written. */
 export const LOCAL_TOO_LONG = 'local_ai_too_long';
 
@@ -131,32 +134,36 @@ export function managedCookbookAI(input: {
           }
         : message,
     );
-    const conversation = localConversation(replayed);
-    if (!conversation || options?.responseFormat || options?.signal?.aborted)
+    const format = options?.responseFormat;
+    const schema =
+      format?.type === 'json_schema' ? format.json_schema.schema : undefined;
+    if ((format && !schema) || options?.signal?.aborted)
       throw input.unavailable();
+    const provider = await input.selected().catch(() => null);
+    if (!provider?.chat || options?.signal?.aborted) throw input.unavailable();
+    const { toolBytes, resultChars } = localRoom(provider.contextTokens?.());
+    const conversation = localConversation(replayed, { resultChars });
+    if (!conversation) throw input.unavailable();
     const tools = fitLocalTools(
       (options?.tools ?? []).map(({ function: tool }) =>
         withPlainAmounts(tool),
       ),
       isRead,
-      undefined,
+      toolBytes,
       messages
         .filter(({ role }) => role === 'user')
         .slice(-4)
         .map(({ content }) => content)
         .join('\n'),
     );
-    const provider = await input.selected().catch(() => null);
-    if (!provider?.chat || options?.signal?.aborted) throw input.unavailable();
+    const mostTokens = schema ? SCHEMA_OUTPUT_TOKENS : outputTokens;
     const ask = (request: typeof conversation) =>
       // biome-ignore lint/style/noNonNullAssertion: checked just above.
       provider.chat!({
         messages: request.messages,
         tools,
-        maxOutputTokens: Math.min(
-          options?.maxTokens ?? outputTokens,
-          outputTokens,
-        ),
+        ...(schema ? { schema } : {}),
+        maxOutputTokens: Math.min(options?.maxTokens ?? mostTokens, mostTokens),
         signal: options?.signal,
       });
     const exceeded = (error: unknown) =>
@@ -183,9 +190,11 @@ export function managedCookbookAI(input: {
     if (options?.signal?.aborted || !(await input.permitted()))
       throw input.unavailable();
     return {
-      content: reply.toolCalls.length
-        ? localAnswer(reply.text)
-        : checkedAnswer(localAnswer(reply.text), messages),
+      content: schema
+        ? reply.text
+        : reply.toolCalls.length
+          ? localAnswer(reply.text)
+          : checkedAnswer(localAnswer(reply.text), messages),
       model: input.model,
       ...(reply.toolCalls.length
         ? {

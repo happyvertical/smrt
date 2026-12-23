@@ -296,7 +296,7 @@ describe('pinned managed llama.cpp', () => {
         () => 'different-host',
         measured,
       ),
-    ).toMatchObject({ verified: false, contextTokens: 16_384 });
+    ).toMatchObject({ verified: false, contextTokens: 32_768 });
     expect(checkHost('darwin', 'arm64', 64e9, 50e9, host, measured)).toEqual({
       device: 'MTL0',
       contextTokens: 4096,
@@ -489,7 +489,7 @@ describe('pinned managed llama.cpp', () => {
       provider.complete({ ...input, prompt: 'Truncated' }),
     ).rejects.toThrow('did not complete');
     await expect(
-      provider.complete({ ...input, maxOutputTokens: 1025 }),
+      provider.complete({ ...input, maxOutputTokens: 4097 }),
     ).rejects.toThrow('exceeds');
     await provider.stop();
     await expect(stat(first.socket)).rejects.toMatchObject({ code: 'ENOENT' });

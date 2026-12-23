@@ -87,6 +87,8 @@ export interface LocalChatRequest {
   messages: readonly LocalChatMessage[];
   tools: readonly LocalChatTool[];
   maxOutputTokens: number;
+  /** Without tools: the reply must be JSON of this schema. */
+  schema?: Record<string, unknown>;
   signal?: AbortSignal;
 }
 
@@ -107,6 +109,8 @@ export class LocalContextExceededError extends Error {
 
 export interface LocalTextProvider extends LocalInferenceProvider {
   complete(input: LocalTextRequest): Promise<{ text: string }>;
+  /** Tokens the model holds at once on this computer, once that is known. */
+  contextTokens?(): number | undefined;
   /** Present when the model can call tools. */
   chat?(input: LocalChatRequest): Promise<LocalChatReply>;
 }

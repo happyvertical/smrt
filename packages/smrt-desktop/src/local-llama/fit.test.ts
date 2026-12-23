@@ -40,8 +40,14 @@ describe('estimateLocalModelMemory', () => {
   });
 
   it('takes the larger context unless that alone makes the model too large', () => {
-    expect(preferredContextTokens(qwen35, 16 * GIB)).toBe(16_384);
+    // Without a measured figure, the generous estimate.
+    expect(preferredContextTokens(qwen35, 16 * GIB)).toBe(32_768);
     expect(preferredContextTokens(qwen35, 8 * GIB)).toBe(8192);
+    const measured = QWEN35_MODEL_PACK.requirements.contextBytesPerToken;
+    expect(preferredContextTokens(qwen35, 16 * GIB, measured)).toBe(32_768);
+    expect(preferredContextTokens(qwen35, 8 * GIB, measured)).toBe(16_384);
+    // Nothing is known of this one beyond the estimate; it fits at 48 GiB.
+    expect(preferredContextTokens(qwen4, 48 * GIB)).toBe(32_768);
   });
 
   it('takes only bytes and a context, for a file with no pin', () => {
@@ -58,7 +64,7 @@ describe('estimateLocalModelMemory', () => {
 
   it('derives the pinned packs memory requirement from the estimate', () => {
     expect(QWEN35_MODEL_PACK.requirements.minimumMemoryBytes).toBe(
-      8_120_963_674,
+      estimateLocalModelMemory(qwen35, 8192, 48 * 1024).requiredBytes,
     );
     expect(QWEN4_MODEL_PACK.requirements.minimumMemoryBytes).toBe(
       47_053_342_656,

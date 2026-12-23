@@ -26,18 +26,25 @@ export const FIT_SYSTEM_RESERVE_BYTES = 3 * 1024 ** 3;
 export const FIT_COMFORTABLE_SHARE = 2 / 3;
 /** Context used when nothing more specific is known. */
 export const DEFAULT_CONTEXT_TOKENS = 8192;
-/** Room for the app's tools, their results and a conversation, where it fits. */
-export const TOOL_CONTEXT_TOKENS = 16_384;
+/**
+ * Room for all the app's tools, their results and a conversation or a workflow
+ * step, largest first.
+ */
+export const TOOL_CONTEXT_TOKENS = [32_768, 16_384] as const;
 
-/** The larger context, unless it alone would make the model too large here. */
+/** The largest context that does not make the model too large here. */
 export function preferredContextTokens(
   weightBytes: number,
   totalMemoryBytes: number,
+  bytesPerToken?: number,
 ): number {
-  return estimateLocalModelMemory(weightBytes, TOOL_CONTEXT_TOKENS)
-    .requiredBytes > totalMemoryBytes
-    ? DEFAULT_CONTEXT_TOKENS
-    : TOOL_CONTEXT_TOKENS;
+  return (
+    TOOL_CONTEXT_TOKENS.find(
+      (tokens) =>
+        estimateLocalModelMemory(weightBytes, tokens, bytesPerToken)
+          .requiredBytes <= totalMemoryBytes,
+    ) ?? DEFAULT_CONTEXT_TOKENS
+  );
 }
 
 export type LocalModelFitVerdict = 'comfortable' | 'tight' | 'too-large';
@@ -48,6 +55,8 @@ export interface LocalModelFitInput {
   /** Bytes of the weights the runtime loads (a vision projector excluded when not loaded). */
   weightBytes: number;
   contextTokens: number;
+  /** The model's own measured figure, where there is one. */
+  bytesPerToken?: number;
   totalMemoryBytes: number;
   /** `'unreadable'` fails the momentary check closed. */
   availableMemoryBytes: number | 'unreadable';
@@ -93,12 +102,13 @@ function bytes(value: number): number {
 export function estimateLocalModelMemory(
   weightBytes: number,
   contextTokens: number = DEFAULT_CONTEXT_TOKENS,
+  bytesPerToken: number = FIT_BYTES_PER_CONTEXT_TOKEN,
 ): LocalModelFitEstimate {
   if (!Number.isSafeInteger(contextTokens) || contextTokens < 1)
     throw new Error('Invalid context.');
   const modelBytes = bytes(
     bytes(weightBytes) * FIT_WEIGHT_FACTOR +
-      contextTokens * FIT_BYTES_PER_CONTEXT_TOKEN +
+      contextTokens * bytes(bytesPerToken) +
       FIT_RUNTIME_OVERHEAD_BYTES,
   );
   return {
@@ -126,6 +136,7 @@ export function assessLocalModelFit(input: LocalModelFitInput): LocalModelFit {
   const estimate = estimateLocalModelMemory(
     input.weightBytes,
     input.contextTokens,
+    input.bytesPerToken,
   );
   const verdict = fitVerdict(estimate.requiredBytes, input.totalMemoryBytes);
   const blocked: LocalModelFitBlock | undefined = !llamaRuntimeSupported(

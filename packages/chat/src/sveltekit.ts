@@ -503,6 +503,8 @@ export interface MountAssistantRoutesOptions {
   maxTurnTokens?: AssistantRouteValue<number | undefined>;
   /** The loop's time limit for the turn; per request when a function. */
   maxTurnMs?: AssistantRouteValue<number | undefined>;
+  /** The turn's reply must be one JSON object of this schema. */
+  replySchema?: AssistantRouteValue<Record<string, unknown> | undefined>;
   /** Per-model-call timeout in ms (see `AssistantTurnOptions`, #4379). */
   requestTimeoutMs?: number;
   /** Reply stored when the turn produced no answer (#4379). */
@@ -2064,6 +2066,9 @@ export function mountAssistantRoutes(
         )),
         ...(await resolveValue(options.maxTurnMs, context).then((maxTurnMs) =>
           maxTurnMs !== undefined ? { maxTurnMs } : {},
+        )),
+        ...(await resolveValue(options.replySchema, context).then(
+          (replySchema) => (replySchema ? { replySchema } : {}),
         )),
         ...(options.requestTimeoutMs !== undefined
           ? { requestTimeoutMs: options.requestTimeoutMs }

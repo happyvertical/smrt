@@ -226,7 +226,14 @@ export async function toolChat(
             },
           })),
         }
-      : {}),
+      : input.schema
+        ? {
+            response_format: {
+              type: 'json_schema',
+              json_schema: { name: 'reply', schema: input.schema },
+            },
+          }
+        : {}),
     max_tokens: input.maxOutputTokens,
     temperature: 0,
     stream: false,

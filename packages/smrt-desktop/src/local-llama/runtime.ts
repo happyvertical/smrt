@@ -170,6 +170,12 @@ export class LlamaRuntime implements ManagedLlamaProvider {
     this.target = config.pack.target;
   }
 
+  /** What the model is, or would be, started with on this computer. */
+  contextTokens(): number | undefined {
+    const settings = this.qualification('host');
+    return typeof settings === 'string' ? undefined : settings.contextTokens;
+  }
+
   private availability(
     readiness: LocalInferenceReadiness,
   ): LocalInferenceAvailability {
@@ -411,7 +417,7 @@ export class LlamaRuntime implements ManagedLlamaProvider {
     if (
       !Number.isSafeInteger(input.maxOutputTokens) ||
       input.maxOutputTokens < 1 ||
-      input.maxOutputTokens > 1024 ||
+      input.maxOutputTokens > 4096 ||
       !withinSize
     )
       throw new Error('Local inference request exceeds its limits.');

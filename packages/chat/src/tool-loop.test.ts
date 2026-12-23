@@ -2934,6 +2934,92 @@ describe('runToolLoop', () => {
       expect(result).not.toHaveProperty('emptyRetried');
     });
 
+    describe('replySchema', () => {
+      const replySchema = {
+        type: 'object',
+        required: ['ready'],
+        properties: { ready: { type: 'boolean' } },
+      };
+      const ask = async (ai: AIInterface) =>
+        runToolLoop({
+          ai,
+          db,
+          principal: { ...principal(), allowedTools: ['note.read'] },
+          tools: [],
+          extraTools: [
+            {
+              slug: 'note.read',
+              aiTool: {
+                type: 'function',
+                function: {
+                  name: 'note_read',
+                  description: 'Read a note',
+                  parameters: { type: 'object', properties: {} },
+                },
+              },
+              execute: async () => ({}),
+            },
+          ],
+          messages: [{ role: 'user', content: 'Propose it' }],
+          replySchema,
+        });
+
+      it('puts prose to the model once more, without tools and with the format enforced', async () => {
+        const seen: (ChatOptions | undefined)[] = [];
+        const result = await ask(
+          makeAI((_messages, options, call) => {
+            seen.push(options);
+            return {
+              content: call === 0 ? 'It is ready.' : '{"ready":true}',
+            } as AIResponse;
+          }),
+        );
+        expect(result.content).toBe('{"ready":true}');
+        expect(seen).toHaveLength(2);
+        expect(seen[0]?.tools?.length).toBeGreaterThan(0);
+        expect(seen[0]?.responseFormat).toBeUndefined();
+        expect(seen[1]?.tools).toBeUndefined();
+        expect(seen[1]?.responseFormat).toMatchObject({
+          type: 'json_schema',
+          json_schema: { schema: replySchema },
+        });
+      });
+
+      it('accepts an answer already in the form without another call', async () => {
+        let calls = 0;
+        const result = await ask(
+          makeAI(() => {
+            calls++;
+            return { content: '{"ready":false}' } as AIResponse;
+          }),
+        );
+        expect(result.content).toBe('{"ready":false}');
+        expect(calls).toBe(1);
+      });
+
+      it('falls back to plain JSON, then keeps the first answer', async () => {
+        const formats: unknown[] = [];
+        const run = (last: string) =>
+          ask(
+            makeAI((_messages, options) => {
+              const type = (options?.responseFormat as { type?: string })?.type;
+              if (!type) return { content: 'It is ready.' } as AIResponse;
+              formats.push(type);
+              if (type === 'json_schema') throw new Error('no such format');
+              return { content: last } as AIResponse;
+            }),
+          );
+        expect((await run('{"ready":true}')).content).toBe('{"ready":true}');
+        expect((await run('still prose')).content).toBe('It is ready.');
+        expect(formats).toEqual([
+          'json_schema',
+          'json_object',
+          'json_schema',
+          'json_object',
+        ]);
+      });
+    });
+
     it('forwards requestTimeoutMs as the per-call timeout', async () => {
       const timeouts: Array<number | undefined> = [];
       await runToolLoop({

@@ -26,6 +26,8 @@ export interface ModelPackManifest {
   requirements: {
     backend: string;
     minimumMemoryBytes: number;
+    /** Measured memory per token of context; absent, a generous estimate. */
+    contextBytesPerToken?: number;
     platforms?: readonly NodeJS.Platform[];
     architectures?: readonly string[];
   };
@@ -91,6 +93,8 @@ function curatePack(manifest: ModelPackManifest): CuratedPack {
     !portableName(revision, identifier) ||
     !identifier.test(requirements.backend) ||
     !isPositiveBytes(requirements.minimumMemoryBytes) ||
+    (requirements.contextBytesPerToken !== undefined &&
+      !isPositiveBytes(requirements.contextBytesPerToken)) ||
     pinnedUrl(origin).origin !== origin ||
     !files.length
   ) {
@@ -143,6 +147,9 @@ function curatePack(manifest: ModelPackManifest): CuratedPack {
     requirements: {
       backend: requirements.backend,
       minimumMemoryBytes: requirements.minimumMemoryBytes,
+      ...(requirements.contextBytesPerToken
+        ? { contextBytesPerToken: requirements.contextBytesPerToken }
+        : {}),
       platforms: requirements.platforms && [...requirements.platforms],
       architectures: requirements.architectures && [
         ...requirements.architectures,

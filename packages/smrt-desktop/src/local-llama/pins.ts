@@ -15,10 +15,14 @@ export function loadedWeightBytes(
 }
 
 /** The pack's estimated total-memory requirement at the default context. */
-function requiredMemory(files: readonly { name: string; bytes: number }[]) {
+function requiredMemory(
+  files: readonly { name: string; bytes: number }[],
+  bytesPerToken?: number,
+) {
   return estimateLocalModelMemory(
     loadedWeightBytes(files),
     DEFAULT_CONTEXT_TOKENS,
+    bytesPerToken,
   ).requiredBytes;
 }
 
@@ -128,6 +132,12 @@ const qwen35Files = [
   },
 ];
 
+/**
+ * MEASURED 2026-12-23, b13016 Metal: 32 KB a token when reserved (contexts of
+ * 8K to 64K), 41 KB with a 31,302-token prompt in a 32K context.
+ */
+const QWEN35_CONTEXT_BYTES = 48 * 1024;
+
 /** Lightweight default; the fit estimate decides which machines are offered it. */
 export const QWEN35_MODEL_PACK = deepFreeze({
   target: {
@@ -146,7 +156,8 @@ export const QWEN35_MODEL_PACK = deepFreeze({
   requirements: {
     backend: 'llama.cpp',
     // Estimated total-memory requirement (fit.ts), not a measured value.
-    minimumMemoryBytes: requiredMemory(qwen35Files),
+    minimumMemoryBytes: requiredMemory(qwen35Files, QWEN35_CONTEXT_BYTES),
+    contextBytesPerToken: QWEN35_CONTEXT_BYTES,
     platforms: ['darwin', 'linux', 'win32'],
     architectures: ['arm64', 'x64'],
   },
