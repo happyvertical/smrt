@@ -16,7 +16,11 @@ import {
 import { homedir, platform, tmpdir, userInfo } from 'node:os';
 import { basename, dirname, join } from 'node:path';
 import { promisify } from 'node:util';
-import { JobHandle, SmrtJobCollection } from '@happyvertical/smrt-jobs';
+import {
+  JobHandle,
+  registerJobHandler,
+  SmrtJobCollection,
+} from '@happyvertical/smrt-jobs';
 import { Person, ProfileTypeCollection } from '@happyvertical/smrt-profiles';
 import { withSystemContext, withTenant } from '@happyvertical/smrt-tenancy';
 import {
@@ -2781,16 +2785,12 @@ describe('local application runtime', () => {
       name: 'Owner',
       email: 'owner@example.com',
     });
-    const roles = await enabled.runtime.db.query(
-      "SELECT id FROM roles WHERE slug = 'owner' AND tenant_id IS NULL LIMIT 1",
-    );
-    const roleId = (roles.rows[0] as { id: string }).id;
+    const handler = '@happyvertical/smrt-app-runtime:embedded-runner-probe';
+    registerJobHandler(handler, async () => ({ ran: true }));
     const jobs = await SmrtJobCollection.create({ db: enabled.runtime.db });
-    const job = await jobs.enqueueJob({
-      objectType: 'Role',
-      objectId: roleId,
-      method: 'isSystemRole',
-      args: {},
+    const job = await jobs.enqueueHandlerJob({
+      handler,
+      payload: {},
       maxAttempts: 1,
     });
     const runner = await enabled.runtime.createEmbeddedJobRunner({
