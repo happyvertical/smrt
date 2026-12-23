@@ -636,7 +636,9 @@ writes.
   raised only from sequences this location published or restored, never from
   a lease grant's head, which can be an uncommitted hole or a hostile claim),
   `localWritesPending`, and the snapshot history below. It lives in the state root, so a copied data root
-  cannot carry a forged position.
+  cannot carry a forged position. `writeVaultSyncRecord` never moves the
+  position, the floor or the history of the same account back, whatever its
+  caller read before, and refuses to replace a damaged record.
 - **Lease keeper** (`vault-lease.ts`): `VaultLeaseKeeper` acquires the relay
   lease with the local base when the app starts writing against a vault
   account, renews at a third of the granted lifetime, and treats the lease as
@@ -646,7 +648,8 @@ writes.
   `unavailable`; `assertWritable()` guards publishing and throws
   `VaultLeaseError` with code `vault_lease_lost`. Local writes follow the wider
   rule below. `recordPublished(sequence, manifestDigest)`
-  advances the position after a publish. The relay transport is injected
+  advances the position after a publish. `stop()` is final: a lease granted
+  after it is released and not recorded. The relay transport is injected
   (`VaultRelayTransport`), signed by the vault relay client.
 - **History** (`vault-lineage.ts`, #4811): `vault-sync.json` keeps the
   manifest digests of the snapshot at `baseSequence` and up to 255 before it.

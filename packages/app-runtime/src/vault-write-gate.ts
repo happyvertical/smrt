@@ -380,6 +380,8 @@ export function createVaultWriter(options: VaultWriterOptions): VaultWriter {
       : null;
 
   const persist = () => {
+    // Another writer may keep its own record here by now.
+    if (stopped) return;
     const state = current();
     try {
       writeWriterRecord(
@@ -404,7 +406,7 @@ export function createVaultWriter(options: VaultWriterOptions): VaultWriter {
       validUntil = deadline;
       refusal = null;
       failed = false;
-      if (!stopped) persist();
+      persist();
     },
     onChange: (state) => {
       if (stopped) return;
@@ -467,7 +469,7 @@ export function createVaultWriter(options: VaultWriterOptions): VaultWriter {
         failed = false;
         // The keeper reports only changes; count and keep every answer.
         unanswered = state === 'unavailable' ? unanswered + 1 : 0;
-        if (REFUSALS.has(state) && refusal !== state && !stopped) {
+        if (REFUSALS.has(state) && refusal !== state) {
           refusal = state;
           persist();
         }
@@ -477,7 +479,7 @@ export function createVaultWriter(options: VaultWriterOptions): VaultWriter {
       } catch {
         failed = true;
         unanswered += 1;
-        if (!stopped) persist();
+        persist();
         schedule();
         return 'unavailable' as const;
       } finally {
@@ -525,8 +527,10 @@ export function createVaultWriter(options: VaultWriterOptions): VaultWriter {
       // A released lease makes no claim; a refusal stays on record. Before the
       // relay is told: by then another writer may keep its own record here.
       if (last === 'held') clearVaultWriterRecord(options.stateRoot);
+      // Before anything is awaited: an answer still on its way records nothing.
+      const released = keeper.stop();
       await starting?.catch(() => undefined);
-      await keeper.stop();
+      await released;
     },
   };
 }

@@ -378,6 +378,66 @@ describe('leaving the vault', () => {
     });
   });
 
+  it('an acquisition answered after leaving and coming back changes nothing the new writer recorded', async () => {
+    record(false);
+    const released: unknown[] = [];
+    const armed: number[] = [];
+    let answerFirst: (reply: VaultRelayResponse) => void = () => undefined;
+    const granted = (fencingToken: number): VaultRelayResponse => ({
+      status: 200,
+      body: { fencingToken, ttlMs: 600_000, headSequence: 3 },
+    });
+    const writerOf = (
+      name: number,
+      acquire: () => Promise<VaultRelayResponse>,
+    ) =>
+      createVaultWriter({
+        stateRoot,
+        accountId: 'acct-a',
+        timers: { set: () => armed.push(name), clear() {} },
+        lease: new VaultLeaseClient({
+          async send(_method, path, body) {
+            if (path === '/v1/lease/acquire') return acquire();
+            released.push(body?.fencingToken);
+            return { status: 204, body: null };
+          },
+        }),
+      });
+    const first = writerOf(
+      1,
+      () =>
+        new Promise((resolve) => {
+          answerFirst = resolve;
+        }),
+    );
+    const starting = first.start();
+    // Returns although the relay has not answered.
+    leaveVaultAccount({ stateRoot, writer: first });
+
+    const second = writerOf(2, async () => granted(2));
+    expect(await second.start()).toBe('held');
+    second.recordPublished(4, 'b'.repeat(64));
+    const position = readVaultSyncRecord(stateRoot);
+    const holder = readVaultWriterRecord(stateRoot);
+    expect(position).toMatchObject({
+      baseSequence: 4,
+      highestSeenSequence: 4,
+      localWritesPending: false,
+      lineage: [{ sequence: 4 }, { sequence: 3 }],
+    });
+
+    answerFirst(granted(1));
+    const late = await starting;
+    await first.stop();
+    expect(readVaultSyncRecord(stateRoot)).toEqual(position);
+    expect(late).toBe('stopped');
+    expect(readVaultWriterRecord(stateRoot)).toEqual(holder);
+    expect(released).toEqual([1]);
+    expect(armed).toEqual([2]);
+    expect(second.status()).toMatchObject({ state: 'held' });
+    await second.stop();
+  });
+
   it('leaves no gate and no file where there never was a vault', () => {
     leaveVaultAccount({ stateRoot });
     expect(gated()).toBe(false);

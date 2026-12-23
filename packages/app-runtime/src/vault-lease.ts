@@ -253,6 +253,11 @@ export class VaultLeaseKeeper {
   private timer: unknown = null;
   private starting: Promise<VaultLeaseState> | null = null;
   private failure: VaultLeaseError | undefined;
+  /**
+   * Set as soon as `stop()` is called, and final: another keeper may own the
+   * location from then on, so this one records nothing more.
+   */
+  private stopped = false;
 
   constructor(options: VaultLeaseKeeperOptions) {
     this.options = options;
@@ -373,8 +378,10 @@ export class VaultLeaseKeeper {
    * Acquire with this location's base sequence. Marks local writes pending
    * once held, because the app may write from then on until a publish.
    * Concurrent calls share one request: a second grant would fence the first.
+   * A stopped keeper stays stopped.
    */
   start(): Promise<VaultLeaseState> {
+    if (this.stopped) return Promise.resolve(this.currentState);
     this.starting ??= this.acquire().finally(() => {
       this.starting = null;
     });
@@ -389,7 +396,14 @@ export class VaultLeaseKeeper {
     try {
       granted = await this.options.client.acquire(sync.baseSequence);
     } catch (error) {
-      this.fail(error, sync.baseSequence);
+      if (!this.stopped) this.fail(error, sync.baseSequence);
+      return this.currentState;
+    }
+    if (this.stopped) {
+      // Nobody uses this lease: give it back and record nothing.
+      await this.options.client
+        .release(granted.fencingToken)
+        .catch(() => undefined);
       return this.currentState;
     }
     try {
@@ -400,8 +414,9 @@ export class VaultLeaseKeeper {
       // device at the latest committed sequence acquire past) or a number a
       // hostile relay chose; raising the floor to it would make the real
       // latest snapshot look like a downgrade at the next restore.
+      // Read again: the position may have moved while the relay answered.
       writeVaultSyncRecord(this.options.stateRoot, {
-        ...sync,
+        ...vaultSyncFor(this.options.stateRoot, this.options.accountId),
         localWritesPending: true,
       });
     } catch (error) {
@@ -451,9 +466,12 @@ export class VaultLeaseKeeper {
    * Record a snapshot this device published under the lease: the location
    * is now at `sequence` with nothing unpublished. `manifestDigest` is the
    * snapshot's `EncryptedSnapshotSummary.manifestDigest`; the next snapshot
-   * links to it.
+   * links to it. Throws once the keeper was stopped.
    */
   recordPublished(sequence: number, manifestDigest: string): void {
+    if (this.stopped) {
+      throw new VaultLeaseError('vault_lease_lost', { state: 'stopped' });
+    }
     const sync = vaultSyncFor(this.options.stateRoot, this.options.accountId);
     if (!Number.isSafeInteger(sequence) || sequence <= sync.baseSequence) {
       throw new Error('A published sequence must advance the vault position.');
@@ -477,8 +495,13 @@ export class VaultLeaseKeeper {
     });
   }
 
-  /** Stop renewing and release the lease if held. */
+  /**
+   * Stop for good and release the lease if held. Takes effect before this
+   * returns its promise, which waits for the relay: a lease that an
+   * outstanding request is still granted is released, not recorded.
+   */
   async stop(): Promise<void> {
+    this.stopped = true;
     if (this.timer !== null) this.timers.clear(this.timer);
     this.timer = null;
     const token = this.token;
@@ -486,5 +509,6 @@ export class VaultLeaseKeeper {
     if (token !== null) {
       await this.options.client.release(token).catch(() => undefined);
     }
+    await this.starting?.catch(() => undefined);
   }
 }

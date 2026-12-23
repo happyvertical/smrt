@@ -186,12 +186,55 @@ export function readVaultSyncRecord(stateRoot: string): VaultSyncRecord | null {
   }
 }
 
-/** Atomically replace the location's record (0600, fsynced). */
+/**
+ * `next` without going back behind `current`, the record on disk: a caller may
+ * have read its position before another writer moved it. Within one account
+ * the position and the marks only rise; a different account is a new line
+ * (`switchVaultAccount`), which replaces the record.
+ */
+function advanced(
+  current: VaultSyncRecord | null,
+  next: VaultSyncRecord,
+): VaultSyncRecord {
+  if (current === null || current.accountId !== next.accountId) return next;
+  const max = (
+    key: 'highestSeenSequence' | 'relayHighWater' | 'acceptedHighWater',
+  ) => Math.max(current[key], next[key]);
+  const behind = next.baseSequence < current.baseSequence;
+  // At the same snapshot the known digest stands, with the longer history.
+  const known = current.lineage[0]?.digest;
+  const lessKnown =
+    next.baseSequence === current.baseSequence &&
+    known !== undefined &&
+    (next.lineage[0]?.digest !== known ||
+      next.lineage.length < current.lineage.length);
+  const { legacyPosition: _, ...rest } = next;
+  const position = behind || lessKnown ? current : next;
+  return {
+    ...rest,
+    baseSequence: position.baseSequence,
+    lineage: position.lineage,
+    ...(position.legacyPosition ? { legacyPosition: true as const } : {}),
+    highestSeenSequence: max('highestSeenSequence'),
+    // A stale view cannot say that nothing is unpublished.
+    localWritesPending:
+      next.localWritesPending || (behind && current.localWritesPending),
+    relayHighWater: max('relayHighWater'),
+    acceptedHighWater: max('acceptedHighWater'),
+  };
+}
+
+/**
+ * Atomically write the location's record (0600, fsynced) and return what was
+ * stored. Never moves the position of the same account back; see
+ * {@link advanced}. Throws when the record on disk is unsafe or damaged, since
+ * its position would be lost.
+ */
 export function writeVaultSyncRecord(
   stateRoot: string,
   record: VaultSyncRecordInput,
 ): VaultSyncRecord {
-  const complete = parse(
+  const valid = parse(
     JSON.stringify({
       relayHighWater: 0,
       acceptedHighWater: 0,
@@ -199,7 +242,8 @@ export function writeVaultSyncRecord(
       schemaVersion: 2,
     }),
   );
-  if (!complete) throw new Error('Invalid vault sync record.');
+  if (!valid) throw new Error('Invalid vault sync record.');
+  const complete = advanced(readVaultSyncRecord(stateRoot), valid);
   const path = join(stateRoot, VAULT_SYNC_FILE);
   const temporary = `${path}.tmp-${randomBytes(8).toString('hex')}`;
   let descriptor: number | undefined;
