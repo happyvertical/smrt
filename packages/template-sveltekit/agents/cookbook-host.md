@@ -338,6 +338,17 @@ remove those again with `removePermission(roleId, permissionId)`, or skip the
 script and add only the grants you want with `addPermission`. It touches no
 other list and no custom role, and a second run adds nothing.
 
+### Custom actions over `/mcp`
+
+`/mcp` offers a custom action to a caller holding the one permission its route
+asks for: the `operationPermissions` alias, else `<collection>.read` for a
+read-only action, else `<collection>.<method>` as declared. Exception: a pending
+owner approval is saved under that permission, so when the permission is not the
+tool's own (an alias, or a method name with capitals) an action that needs
+approval is not offered. That includes every such action without a declared
+effect, because those count as destructive: declare `effect: 'write'` on one
+that is safe to run without asking.
+
 ## Rebased D1 verification (Node 26.8.1)
 
 Base: `fcf069448e6144578bee8b5bfe01165cb56ff670`. Generated knowledge was

@@ -1484,6 +1484,90 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     expect(JSON.parse(read.content[0].text)).toMatchObject({ notes: 'spare' });
   });
 
+  it('opens a custom action over MCP with the permission its route asks for', async () => {
+    const runtime = host.runtime;
+    host.dispose();
+    await host.shutdown();
+    host.dispose();
+    host = createCookbookHost({
+      runtime,
+      app: {
+        cookbook,
+        catalog: {
+          ...catalog,
+          models: [
+            ...catalog.models,
+            {
+              id: DESK_TICKET,
+              name: 'DeskTicket',
+              packageId: 'host',
+              exposed: true,
+            },
+          ],
+          recipes: catalog.recipes.map((recipe) =>
+            recipe.id === 'host.customers'
+              ? { ...recipe, models: [...recipe.models, DESK_TICKET] }
+              : recipe,
+          ),
+        },
+      },
+    });
+    await host.init();
+    const ticket = await (await DeskTickets.create({ db })).create({
+      label: 'open',
+    });
+    await ticket.save();
+    const label = async () =>
+      (await (await DeskTickets.create({ db })).get(ticket.id!))?.label;
+    const issue = (...scopes: string[]) => {
+      const token = randomUUID() + randomUUID();
+      tokens.set(token, { scopes });
+      return token;
+    };
+    const offered = async (token: string) =>
+      (await mcp('tools/list', undefined, token)).body.result.tools
+        .map((tool: { name: string }) => tool.name)
+        .filter((name: string) => name.startsWith('desk'))
+        .sort();
+    const call = async (token: string, name: string) =>
+      JSON.stringify(
+        (await mcp('tools/call', { name, arguments: { id: ticket.id } }, token))
+          .body,
+      );
+    const holder = issue('desk_tickets.update');
+    expect(await offered(holder)).toEqual(['deskticket_closeout']);
+    // The alias alone opens the action, and the method's own name does not.
+    expect(await call(holder, 'deskticket_closeout')).toContain('closed');
+    expect(await label()).toBe('closed');
+    for (const scopes of [
+      [],
+      ['desk_tickets.read'],
+      ['desk_tickets.closeOut', 'desk_tickets.create'],
+    ])
+      expect(await call(issue(...scopes), 'deskticket_closeout')).toContain(
+        'Unknown MCP tool',
+      );
+    // An action without an alias uses its declared name, and a read `.read`.
+    const named = issue('desk_tickets.markDone');
+    expect(await offered(named)).toEqual(['deskticket_markdone']);
+    expect(await call(named, 'deskticket_markdone')).toContain('done');
+    expect(await label()).toBe('done');
+    const reader = issue('desk_tickets.read');
+    expect(await offered(reader)).toEqual([
+      'deskticket_get',
+      'deskticket_peek',
+    ]);
+    expect(await call(reader, 'deskticket_peek')).toContain('done');
+    // An approval is saved under the permission it needs, here an ordinary
+    // update's, so an action that waits for one is not offered at all.
+    const every = issue(...permissions);
+    for (const name of ['deskticket_purgenotes', 'deskticket_reopen']) {
+      expect(await offered(every)).not.toContain(name);
+      expect(await call(every, name)).toContain('Unknown MCP tool');
+    }
+    expect(await label()).toBe('done');
+  });
+
   it('offers cookbook list vocabulary and excludes unpublished identity helpers from a real assistant turn', async () => {
     const state = await createCookbookHostState(db, catalog, cookbook);
     await state.refresh(tenantId);
@@ -2160,6 +2244,68 @@ describe('onboarding over real cookbook tools and owner ledger', () => {
     ]);
   });
 });
+
+const DESK_TICKET = '@fixture/host:DeskTicket';
+@smrt({
+  packageName: '@fixture/host',
+  tableName: 'desk_tickets',
+  collection: 'desk_tickets',
+  api: true,
+  mcp: {
+    include: ['get', 'closeOut', 'markDone', 'peek', 'purgeNotes', 'reopen'],
+  },
+  operationPermissions: {
+    closeOut: { action: 'update' },
+    purgeNotes: { action: 'update' },
+    reopen: { action: 'update' },
+  },
+})
+class DeskTicket extends SmrtObject {
+  @field() label = '';
+
+  private async relabel(label: string) {
+    this.label = label;
+    await this.save();
+    return { label };
+  }
+  async closeOut(): Promise<{ label: string }> {
+    return this.relabel('closed');
+  }
+  async markDone(): Promise<{ label: string }> {
+    return this.relabel('done');
+  }
+  async peek(): Promise<{ label: string }> {
+    return { label: this.label };
+  }
+  // No declared effect, so an owner approves each call.
+  async reopen(): Promise<{ label: string }> {
+    return this.relabel('reopened');
+  }
+  async purgeNotes(): Promise<{ label: string }> {
+    return this.relabel('purged');
+  }
+}
+class DeskTickets extends SmrtCollection<DeskTicket> {
+  static readonly _itemClass = DeskTicket;
+}
+ObjectRegistry.registerCollection(DESK_TICKET, DeskTickets);
+// A built app reads these from its manifest; this suite is not scanned.
+for (const [name, effect] of [
+  ['closeOut', 'write'],
+  ['markDone', 'write'],
+  ['peek', 'read'],
+  ['purgeNotes', 'write'],
+  ['reopen', undefined],
+] as const)
+  ObjectRegistry.getClass(DESK_TICKET)?.methods.set(name, {
+    name,
+    async: true,
+    isPublic: true,
+    isStatic: false,
+    parameters: [],
+    returnType: 'Promise<{ label: string }>',
+    ...(effect ? { decoratorConfig: { effect } } : {}),
+  });
 
 const NATIVE_TIMELINE = '@fixture/host:NativeTimeline';
 @TenantScoped({ mode: 'required' })
