@@ -1,3 +1,4 @@
+import { isPostgresDatabase } from '@happyvertical/smrt-core';
 import { runBackfillOnceInTransaction } from '@happyvertical/smrt-core/migrations';
 import { withSystemContext } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
@@ -13,6 +14,25 @@ export interface ExpireUnhashedSessionsResult {
   sessions: number;
   /** Terminal approvals withdrawn because their device had not signed in yet. */
   approvals: number;
+}
+
+/**
+ * Row-level security would hide sessions from the update, which would then
+ * report success and never run again.
+ */
+async function assertSeesEveryRow(db: DatabaseInterface): Promise<void> {
+  if (!isPostgresDatabase(db)) return;
+  for (const table of ['sessions', 'users_cli_auth_requests']) {
+    const { rows } = await db.query(
+      'SELECT row_security_active(?::text) AS active',
+      table,
+    );
+    if (rows[0]?.active) {
+      throw new Error(
+        `${table}: row-level security applies to this database role and could hide old sessions. Run this once with a role that has BYPASSRLS, or as the table owner without FORCE ROW LEVEL SECURITY.`,
+      );
+    }
+  }
 }
 
 /**
@@ -36,6 +56,7 @@ export async function expireUnhashedSessions(
       db,
       EXPIRE_UNHASHED_SESSIONS_NAME,
       async (tx) => {
+        await assertSeesEveryRow(tx);
         const now = new Date().toISOString();
         const sessions = await tx.query(
           `UPDATE sessions

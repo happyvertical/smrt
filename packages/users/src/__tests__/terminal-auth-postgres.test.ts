@@ -11,6 +11,7 @@ import { RoleCollection } from '../collections/RoleCollection.js';
 import { SessionCollection } from '../collections/SessionCollection.js';
 import { TenantCollection } from '../collections/TenantCollection.js';
 import { UserCollection } from '../collections/UserCollection.js';
+import { expireUnhashedSessions } from '../migrations/expireUnhashedSessions.js';
 import {
   TerminalAuthError,
   TerminalAuthRateLimitError,
@@ -81,6 +82,22 @@ describePostgres('TerminalAuthService on PostgreSQL', () => {
       roleIdForCleanup = undefined;
       userCodeForCleanup = undefined;
     }
+  });
+
+  it('ends no session, and records nothing, under row-level security that could hide some', async () => {
+    isolated = await createIsolatedTestDbFromManifest({
+      includeObjects: enrollmentTestObjects,
+    });
+    const { db } = isolated;
+    // The test role owns the table and does not bypass row-level security.
+    await db.query('ALTER TABLE sessions ENABLE ROW LEVEL SECURITY');
+    await db.query('ALTER TABLE sessions FORCE ROW LEVEL SECURITY');
+    for (let run = 0; run < 2; run += 1)
+      await expect(expireUnhashedSessions(db)).rejects.toThrow(
+        'sessions: row-level security applies to this database role',
+      );
+    await db.query('ALTER TABLE sessions NO FORCE ROW LEVEL SECURITY');
+    expect((await expireUnhashedSessions(db)).ran).toBe(true);
   });
 
   it('only grants the exact approved device enrollment scope under concurrent approval', async () => {

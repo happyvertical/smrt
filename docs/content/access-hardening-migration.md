@@ -145,6 +145,10 @@ servers with `smrt generate-mcp`.
    sign-ins that were approved but not collected. It runs once per database; a
    repeat changes nothing.
 
+   If you put row-level security of your own on `sessions` or
+   `users_cli_auth_requests`, the command stops unless its database role is
+   exempt from it. The generated policies do not cover those tables.
+
 5. **Seed the permissions of the built-in roles.** Save this as
    `upgrade-permissions.mjs` in the application and run
    `node --import ./.smrt/runtime/register.js upgrade-permissions.mjs`:
