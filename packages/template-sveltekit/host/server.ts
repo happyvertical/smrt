@@ -243,6 +243,7 @@ import {
   managedCookbookAI,
   managedDesktopSession,
   plainAmountsAI,
+  type SavedRecord,
 } from './managed-local-model.js';
 import { localRecordsPrompt } from './managed-tools.js';
 import {
@@ -1325,6 +1326,20 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
                   })
                 ).find((t) => t.tool.slug === record.tool)?.tool;
           if (!offered) throw new Error('Approved tool is no longer offered');
+          if (
+            typeof record.context.replaces === 'string' &&
+            record.context.replaces !==
+              (await replacedValues(
+                {
+                  tenantId: record.tenantId,
+                  userId: record.requestedBy,
+                  permissions: [...run.permissions],
+                },
+                record.tool,
+                record.args,
+              ))
+          )
+            throw new Error('The record changed after this was asked for');
           return invokeManifestTool(run, offered, record.args, {
             db: run.context.database ?? runtime.databaseConfig(),
           });
@@ -2583,12 +2598,22 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
                 run.context.tenantId !== tenantId
               )
                 throw new Error('Documents principal changed');
-              return documents.run(
+              const request = context.event?.request;
+              const offDevice = leavesComputer(request);
+              const found = await documents.run(
                 name,
                 { tenantId, userId },
                 args as Record<string, unknown>,
-                leavesComputer(context.event?.request),
+                offDevice,
               );
+              if (request && !offDevice)
+                noteDocuments(
+                  request,
+                  Array.isArray(found.documents)
+                    ? found.documents.map(({ id }) => String(id))
+                    : [String(found.id)],
+                );
+              return found;
             },
           }),
         );
@@ -2989,6 +3014,7 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
         : { tooLong: localTooLong }),
       ...(records
         ? {
+            saved: savedFor(context),
             tools: {
               // The one tool for every list is as basic as a lookup.
               isRead: (name: string) =>
@@ -3056,6 +3082,17 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
    * replayed outside a turn, with every tool the owner is allowed.
    */
   const localTurns = new WeakSet<Request>();
+  /**
+   * Documents a turn on this computer read, kept with its answer: an online AI
+   * chosen later is not sent that answer unless the owner shared them all.
+   */
+  const documentsRead = new WeakMap<Request, Set<string>>();
+  const noteDocuments = (request: Request, ids: readonly string[]) => {
+    if (!ids.length) return;
+    const read = documentsRead.get(request) ?? new Set();
+    for (const id of ids) read.add(id);
+    documentsRead.set(request, read);
+  };
   /** The grade of the model on this computer that the owner chose, if any. */
   const localGrade = async (
     principal: { tenantId: string; userId: string },
@@ -3306,6 +3343,64 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
     }
     return names;
   }
+  /** One record as it is saved now, within this tenant. */
+  const savedRecord = (tenantId: string, model: string, id: string) =>
+    withTenant({ tenantId }, async () => {
+      const collection = await ObjectRegistry.getCollection(model, {
+        ...runtime.classOptions(model),
+        db: await runtime.database(),
+      });
+      const [row] = await collection.list({ where: { id }, limit: 1 });
+      const values = row as unknown as Record<string, unknown> | undefined;
+      return values && (values.tenantId ?? tenantId) === tenantId
+        ? values
+        : undefined;
+    });
+  /** The record a model here is about to change, by the name it calls the tool. */
+  const savedFor =
+    (context: AssistantRequestContext): SavedRecord =>
+    async (name, id) => {
+      const tool = (await recordTools(context))?.manifest.find(
+        (entry) =>
+          manifestToolToAITool(entry, context.principal.tenantId).function
+            .name === name,
+      );
+      const model = tool?.qualifiedName ?? tool?.className;
+      return model && RecordId.test(id)
+        ? savedRecord(context.principal.tenantId, model, id)
+        : undefined;
+    };
+  /**
+   * What a held change would replace. Only the values it sets: two changes to
+   * different fields of one record do not get in each other's way.
+   */
+  const replacedValues = async (
+    principal: { tenantId: string; userId: string; permissions?: string[] },
+    slug: string,
+    { id, ...args }: Record<string, unknown>,
+  ): Promise<string | undefined> => {
+    if (typeof id !== 'string' || !RecordId.test(id)) return undefined;
+    const tool = (
+      await manifest(
+        principal.tenantId,
+        principal.userId,
+        principal.permissions ?? [],
+      )
+    ).find((entry) => entry.slug === slug);
+    const model = tool?.qualifiedName ?? tool?.className;
+    if (!model || tool?.action !== 'update') return undefined;
+    const row = await savedRecord(principal.tenantId, model, id);
+    return createHash('sha256')
+      .update(
+        JSON.stringify(
+          Object.keys(args)
+            .sort()
+            .map((key) => [key, row?.[key] ?? null]),
+        ),
+      )
+      .digest('hex');
+  };
+
   /** The owner's own link fields, whose names do not say they hold an id. */
   const linkFields = async (model: string) =>
     new Map(
@@ -3371,11 +3466,33 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
     const model = tool?.qualifiedName ?? tool?.className;
     const fields = model ? await ObjectRegistry.getAllFields(model) : undefined;
     const links = model ? await linkFields(model) : undefined;
+    const row =
+      model && typeof args.id === 'string' && RecordId.test(args.id)
+        ? await savedRecord(tenantId, model, args.id)
+        : undefined;
+    const usual = tool
+      ? (manifestToolToAITool(tool, tenantId).function.parameters as {
+          properties?: Record<string, { default?: unknown }>;
+        })
+      : undefined;
+    // As the change itself reads an amount that came without a currency.
+    const currencyOf = (field: string) => {
+      const beside = (name: string) =>
+        row?.[name] || usual?.properties?.[name]?.default;
+      return beside(`${field}Currency`) || beside('currency');
+    };
     return {
       summary: summary ?? 'Review this change',
       details: await approvalDetails(
         args,
-        (ids) => recordNames(ids, locals),
+        async (ids) => {
+          const names = new Map(await recordNames(ids, locals));
+          // Once an approved delete has run, there is no name left to read.
+          if (tool?.action === 'delete' && record.status !== 'pending')
+            for (const id of ids)
+              if (!names.has(id)) names.set(id, 'Deleted record');
+          return names;
+        },
         (field) =>
           fields ? isMoneyField(fields.get(field)) : OPERATION_MONEY.has(field),
         async (ids) =>
@@ -3383,6 +3500,7 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
             ? recipeSurfaces.stockUnits(locals, ids)
             : new Map<string, string>(),
         (field) => !!links?.has(field),
+        currencyOf,
       ),
     };
   }
@@ -3500,9 +3618,12 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
     return {
       ...selection,
       ...(route ? { bindingRevision: route.revision } : {}),
+      // A model here that must ask first still does, whatever else is set.
       previewBeforeApply:
+        (localTurns.has(context.event.request) &&
+          (await directFor(context)) !== 'online') ||
         (await host.assistantSettings.read()).settings.previewBeforeApply !==
-        false,
+          false,
     };
   }
 
@@ -3645,7 +3766,7 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
               if (!route.api) throw unavailableNativeSelection();
               const ai = await route.api.connect();
               return localTurns.has(context.event.request)
-                ? plainAmountsAI(ai)
+                ? plainAmountsAI(ai, savedFor(context))
                 : ai;
             },
           }
@@ -3653,7 +3774,7 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
             api: async (context: AssistantRequestContext) => {
               const ai = await chosenAssistantAI(context);
               return localTurns.has(context.event.request)
-                ? plainAmountsAI(ai)
+                ? plainAmountsAI(ai, savedFor(context))
                 : ai;
             },
           }),
@@ -3973,10 +4094,49 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
         ? []
         : ((await recordTools(context))?.extra ?? extra(context)),
     approvalContinuations: async () => (await ready()).continuations,
+    approvalTtlMs: APPROVAL_LIFETIME_MS,
+    withheldReplies: async (context, _threadId, messages) => {
+      const { request } = context.event;
+      const used = messages.map((message) => {
+        const ids = message.getMetadata().usedDocuments;
+        return {
+          id: String(message.id),
+          documents: Array.isArray(ids) ? ids.map(String) : [],
+        };
+      });
+      if (!leavesComputer(request)) {
+        // An answer built on an earlier one carries what that one used.
+        for (const { documents: ids } of used) noteDocuments(request, ids);
+        return new Set();
+      }
+      if (!used.some((entry) => entry.documents.length)) return new Set();
+      const shared = await documents.sharedIds({
+        tenantId: context.principal.tenantId,
+        userId: context.principal.userId,
+      });
+      return new Set(
+        used
+          .filter((entry) => entry.documents.some((id) => !shared.has(id)))
+          .map(({ id }) => id),
+      );
+    },
     // These tools hold in their own canonical service; never create a second chat hold.
     approvalPolicy: async (context) => {
       const records = await recordTools(context);
       return {
+        replaces: (tool, args) =>
+          replacedValues(
+            {
+              tenantId: context.principal.tenantId,
+              userId: context.principal.userId,
+              permissions: [
+                ...(context.principal.permissions ??
+                  (context.event.locals as SmrtRuntimeLocals).permissions),
+              ],
+            },
+            tool,
+            args,
+          ),
         allowRemovalsInChat:
           (!records || records.direct === 'online') &&
           (await (await ready()).assistantSettings.read()).settings
@@ -4192,7 +4352,12 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       return prompt;
     },
     formatAssistantReply: (content, context) => {
-      if (!workflowSteps.has(context.event.request)) return { content };
+      const read = documentsRead.get(context.event.request);
+      if (!workflowSteps.has(context.event.request))
+        return {
+          content,
+          ...(read?.size ? { metadata: { usedDocuments: [...read] } } : {}),
+        };
       let output: unknown;
       try {
         output = JSON.parse(content);
@@ -4674,7 +4839,6 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
             /** An AI without the app's tools: it answers and changes nothing. */
             textOnly?: boolean;
             /** Works with records, lists and fields, but not recipes or workflows. */
-            recordsOnly?: boolean;
           }
         | undefined;
       embed: boolean;
@@ -4699,7 +4863,6 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       : null;
     const connection = connectStatus?.ok ? await connectStatus.json() : null;
     const managed = connection?.managedModelActive === true;
-    const localServer = !managed && !!p && (await usesLocalServer(p));
     // This Mac's built-in AI answers only; a downloaded model has the records.
     const textOnly = managed && connection.builtInModelActive === true;
     const allowedSlugs =
@@ -4780,11 +4943,7 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
             ],
             configured: connected,
             // Text only: this AI is offered none of the app's tools.
-            ...(textOnly
-              ? { textOnly: true }
-              : managed || localServer
-                ? { recordsOnly: true }
-                : {}),
+            ...(textOnly ? { textOnly: true } : {}),
             ...(connection?.builtInModelActive === false
               ? { unavailable: 'built-in' as const }
               : {}),
@@ -5762,6 +5921,11 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
             ) => {
               const id = principal.id!;
               const tenantId = principal.tenantId!;
+              const replaces = await replacedValues(
+                { tenantId, userId: id, permissions: [...permissions] },
+                call.slug,
+                call.args,
+              );
               const hold = await host.continuations.capture(
                 {
                   id,
@@ -5778,23 +5942,26 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
                     callId: randomUUID(),
                     args: call.args,
                     summary,
-                    context: binding?.turn.thread
-                      ? {
-                          principal: binding.context.principal,
-                          cliTurnId: binding.id,
-                          threadId: binding.turn.thread.id,
-                          agentSessionId: binding.turn.thread.agentSessionId,
-                          originMessageId: binding.turn.originMessageId,
-                          allowedTools:
-                            binding.turn.principal.allowedTools ?? [],
-                          permissionCeiling: binding.turn.permissions ?? [
-                            ...scope,
-                          ],
-                          driver: 'external',
-                        }
-                      : pluginDelegated
-                        ? { pluginMode: true }
-                        : {},
+                    context: {
+                      ...(replaces === undefined ? {} : { replaces }),
+                      ...(binding?.turn.thread
+                        ? {
+                            principal: binding.context.principal,
+                            cliTurnId: binding.id,
+                            threadId: binding.turn.thread.id,
+                            agentSessionId: binding.turn.thread.agentSessionId,
+                            originMessageId: binding.turn.originMessageId,
+                            allowedTools:
+                              binding.turn.principal.allowedTools ?? [],
+                            permissionCeiling: binding.turn.permissions ?? [
+                              ...scope,
+                            ],
+                            driver: 'external',
+                          }
+                        : pluginDelegated
+                          ? { pluginMode: true }
+                          : {}),
+                    },
                   }),
               );
               const result = {

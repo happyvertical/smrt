@@ -235,6 +235,8 @@ export const M = defineMessages({
   'cookbook.intake.processing': 'Reading the text on this computer…',
   'cookbook.intake.reason_no_text':
     'Needs attention: no text could be read from this PDF. Scanned pages are read only on Apple silicon Macs with macOS 13 or later.',
+  'cookbook.intake.reason_cut_short':
+    'This document is very long, so part of it was not read. Split it into smaller files to add the rest.',
   'cookbook.intake.reason_some_pages':
     'Some pages have no text that could be read. Scanned pages are read only on Apple silicon Macs with macOS 13 or later.',
   'cookbook.intake.reason_failed':

@@ -27,6 +27,14 @@ A restored pending external hold may be denied/expire, but approval without its
 live driver cannot restart that driver. The low-level engine/MCP adapter still
 owns enforcement of live tool permissions for external effects.
 
+`approvalTtlMs` sets how long the default authority keeps a request (15 minutes
+otherwise). A host that lets requests wait for days gives its policy `replaces`:
+the values a call would overwrite, as one opaque text, saved with the hold. An
+approval whose values differ by then fails without running.
+
+`withheldReplies` names earlier replies a turn's model must not be sent; a fixed
+marker replaces them in the replayed history.
+
 The SQLite default uses migrated smrt-approvals application schema plus a runtime
 system envelope table. Do not create approval model schema on request. Other
 storage engines require a host authority/store integration and its own tests.

@@ -83,6 +83,7 @@ const failure = $derived(
   : form?.mustFinishSetup ? t(M['cookbook.workbook.finish_saved_setup'])
   : data.expired || form?.expired ? t(M['cookbook.workbook.expired'])
   : stopped ? t(M['cookbook.workbook.connection_lost'])
+  : data.importFailure && !working ? data.importFailure.message ?? t(M['cookbook.workbook.apply_failed'])
   : null,
 );
 const importRows = $derived((review?.summary.openingRows ?? 0) + (review?.summary.saleLines ?? 0));
@@ -156,6 +157,7 @@ async function follow(proposalId: string) {
       return applyAction({
         type: 'failure',
         status,
+        location: location.href,
         data: {
           ...(message ? { message } : { applyFailed: true }),
           showSavedImports: status === 409,
@@ -217,7 +219,7 @@ function post(name: 'inspect' | 'preview' | 'save' | 'apply' | 'buyers') {
     <div bind:this={problem} tabindex="-1" class="problem">
       <Alert variant="error">
         {failure}
-        {#if form?.recoveryHref}<a href={form.recoveryHref}>{t(M['cookbook.workbook.open_receipt'])}</a>{/if}
+        {#if form?.recoveryHref ?? data.importFailure?.recoveryHref}<a href={form?.recoveryHref ?? data.importFailure?.recoveryHref}>{t(M['cookbook.workbook.open_receipt'])}</a>{/if}
         {#if form?.showSavedImports}<a href="/workbook#saved-imports">{t(M['cookbook.workbook.previous'])}</a>{/if}
       </Alert>
     </div>

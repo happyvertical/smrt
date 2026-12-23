@@ -261,8 +261,8 @@ type ModelRow = { id: string } & Record<
 const nativePageSize = 50;
 const maxNativeSelectedIds = 1_000;
 const maxNativeIdLength = 200;
-/** Stock settings for 1,000 products, with room for long unit names. */
-const maxNativeApprovalBytes = 1024 * 1024;
+/** Stock settings for 20,000 products, with room for long unit names. */
+const maxNativeApprovalBytes = 8 * 1024 * 1024;
 const PAST_SALE_LINES = '@happyvertical/smrt-commerce:HistoricalSaleSourceRow';
 const maxNativeSearchLength = 100;
 

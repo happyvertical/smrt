@@ -36,7 +36,9 @@
         ? M['cookbook.intake.reason_no_text']
         : reason === 'some_pages_no_text'
           ? M['cookbook.intake.reason_some_pages']
-          : M['cookbook.intake.reason_failed'],
+          : reason === 'cut_short'
+            ? M['cookbook.intake.reason_cut_short']
+            : M['cookbook.intake.reason_failed'],
     ),
   );
 </script>

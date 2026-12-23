@@ -1548,18 +1548,52 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     expect(await customers()).toHaveLength(before.length);
 
     await allow('ask');
-    expect(await update('Net 28')).toBeTruthy();
+    const waiting = await update('Net 28');
     expect(await terms()).toBe('Net 21');
+    const other = await say('customers_update', {
+      id: before[0].id,
+      creditLimit: 500,
+    });
+    const approve = async (held: typeof waiting) => {
+      const { id } = held!.approval as { id: string };
+      const answer = await chat(`approvals/${id}/decide`, { approve: true });
+      expect(answer.status, await answer.clone().text()).toBe(200);
+      return (await answer.json()).approval.status;
+    };
+    // Held in the conversation for a month, both still wait and still apply.
+    const later = Date.now() + 30 * 24 * 60 * 60_000;
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => later);
+    expect(await approve(waiting)).toBe('succeeded');
+    expect(await approve(other)).toBe('succeeded');
+    clock.mockRestore();
+    expect(await terms()).toBe('Net 28');
+    // One that would now overwrite a newer value does not run.
+    const old = await update('Net 30');
+    await allow('records');
+    expect(await update('Net 45')).toBeUndefined();
+    expect(await approve(old)).toBe('failed');
+    expect(await terms()).toBe('Net 45');
+
+    // A finished delete has no name left to show, and never an id.
+    await allow('ask');
+    const removal = (await say('customers_delete', { id: before[0].id }))!
+      .approval as { id: string };
+    const removed = await chat(`approvals/${removal.id}/decide`, {
+      approve: true,
+    });
+    const shown = await removed.text();
+    expect(shown).toContain('"succeeded"');
+    expect(shown).toContain('Deleted record');
+    expect(shown).not.toContain('Unknown record');
 
     // Closed, it is still the owner's AI: the chat stays and says what to open.
     running = false;
     const page = await request(event('/'), async (e) =>
       json(await host.load(e)),
     );
-    expect((await page.json()).assistantIntroduction).toMatchObject({
-      configured: true,
-      recordsOnly: true,
-    });
+    const { assistantIntroduction } = await page.json();
+    expect(assistantIntroduction).toMatchObject({ configured: true });
+    expect(assistantIntroduction).not.toHaveProperty('textOnly');
     const refused = await chat(`threads/${await thread()}/messages`, {
       content: 'Hello',
       clientRequestId: randomUUID(),

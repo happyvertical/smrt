@@ -8,7 +8,7 @@ let { data }: PageProps = $props();
 const { t } = useI18n();
 const description = $derived(
   !data.workbookAvailable ? 'cookbook.fresh.description'
-    : data.assistantIntroduction?.configured && !data.assistantIntroduction.textOnly && !data.assistantIntroduction.recordsOnly ? 'cookbook.fresh.workbook_description'
+    : data.assistantIntroduction?.configured && !data.assistantIntroduction.textOnly ? 'cookbook.fresh.workbook_description'
       : 'cookbook.fresh.answers_only_description',
 );
 </script>

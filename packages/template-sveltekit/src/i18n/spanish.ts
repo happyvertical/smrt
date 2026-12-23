@@ -244,6 +244,8 @@ export const spanishMessages = {
   'cookbook.intake.processing': 'Leyendo el texto en este equipo…',
   'cookbook.intake.reason_no_text':
     'Requiere atención: no se pudo leer texto en este PDF. Las páginas escaneadas solo se leen en los Mac con chip de Apple y macOS 13 o posterior.',
+  'cookbook.intake.reason_cut_short':
+    'Este documento es muy largo, así que no se leyó una parte. Divídelo en archivos más pequeños para añadir el resto.',
   'cookbook.intake.reason_some_pages':
     'Algunas páginas no tienen texto que se pueda leer. Las páginas escaneadas solo se leen en los Mac con chip de Apple y macOS 13 o posterior.',
   'cookbook.intake.reason_failed':

@@ -94,6 +94,13 @@ it('shows what went wrong, and keeps the review, when the app cannot be reached'
   expect(button(/Import 9 rows/).disabled).toBe(false);
 });
 
+it('says that an import which went on after a reload did not finish', async () => {
+  const saved = { filename: 'farm.xlsx', applied: false, canApply: true, digest: 'd1', review, receipt: null };
+  await open({ data: { ...base, saved, importFailure: { message: 'The workbook changed.', recoveryHref: '/workbook?proposal=p2' } } });
+  expect(target.querySelector('.problem')?.textContent).toContain('The workbook changed.');
+  expect(target.querySelector('.problem a[href="/workbook?proposal=p2"]')).toBeTruthy();
+});
+
 it('leads to the imported stock', async () => {
   await open({ data: { ...base, saved: { filename: 'farm.xlsx', applied: true, review, receipt: { verified: true, products: 9, openings: 8, sales: 0, salesRows: 0, salesTotals: [] } } } });
   expect(target.querySelector('a[href="/m/inventory/StockLevel"]')?.textContent).toContain('See your stock');

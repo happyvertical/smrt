@@ -6,7 +6,7 @@ import { nativePage } from '../../../lib/native-operations/paging.js';
 import { scopeModels } from '../../../lib/native-operations/profile-models.js';
 import { nativeRecordSetupForms, nativeSetupOperation, nativeStockSelections } from '../../../lib/server/native-recipes.js';
 import type { Actions, PageServerLoad } from './$types';
-import { importedUnits } from '../../../lib/imported-units.js';
+import { importedUnits, MAX_STOCK_PRODUCTS } from '../../../lib/imported-units.js';
 
 const endpoint = '/api/recipes/approval';
 const setupEndpoint = '/api/recipes/setup';
@@ -21,11 +21,14 @@ type ApprovalStatus = {
 type Settings = Record<string, Record<string, unknown>>;
 type ReferenceRow = { id: string; [key: string]: string | number | boolean | null };
 
+/** Reads of the selected products, this many at a time. */
+const ID_PAGE = 1000;
+
 function stockDraft(value: unknown): StockDraft | null {
   if (!value || typeof value !== 'object' || !('locationId' in value) || typeof value.locationId !== 'string' || value.locationId.length > 200
     || !('skuUnits' in value) || !value.skuUnits || typeof value.skuUnits !== 'object' || Array.isArray(value.skuUnits)) return null;
   const entries = Object.entries(value.skuUnits);
-  if (entries.length > 1000 || entries.some(([id, unit]) =>
+  if (entries.length > MAX_STOCK_PRODUCTS || entries.some(([id, unit]) =>
     id.length === 0 || id.length > 200 || typeof unit !== 'string' || !unit.trim())) return null;
   return { locationId: value.locationId, skuUnits: Object.fromEntries(entries) };
 }
@@ -58,13 +61,20 @@ function parseDraft(raw: FormDataEntryValue | null): StockDraft | null {
 
 type ReviewEvent = Parameters<NonNullable<Actions['review']>>[0];
 
+async function productsByIds(ids: string[], locals: ReviewEvent['locals']) {
+  const rows: ReferenceRow[] = [];
+  for (let at = 0; at < ids.length; at += ID_PAGE)
+    rows.push(...await host.recipeSurfaces!.modelRowsByIds(scopeModels.product, locals, ids.slice(at, at + ID_PAGE)));
+  return rows;
+}
+
 async function scopedDraft(draft: StockDraft, locals: ReviewEvent['locals']) {
   const surface = host.recipeSurfaces;
   if (!surface) error(404);
   const skuIds = Object.keys(draft.skuUnits);
   const [locationRows, productRows] = await Promise.all([
     draft.locationId ? surface.modelRowsByIds(scopeModels.location, locals, [draft.locationId]) : [],
-    surface.modelRowsByIds(scopeModels.product, locals, skuIds),
+    productsByIds(skuIds, locals),
   ]);
   const location = labels(locationRows)[0];
   const products = labels(productRows);
@@ -83,7 +93,7 @@ async function scopedDraft(draft: StockDraft, locals: ReviewEvent['locals']) {
 type ScopedDraft = Awaited<ReturnType<typeof scopedDraft>>;
 
 function recoverDraft(scoped: ScopedDraft | null, expectedRevision: number, expectedApprovalId: string | null) {
-  const keep = scoped && JSON.stringify(scoped.draft).length <= 1024 * 1024;
+  const keep = scoped && JSON.stringify(scoped.draft).length <= 8 * 1024 * 1024;
   return fail(409, {
     expectedRevision,
     expectedApprovalId,
@@ -192,7 +202,7 @@ export const actions: Actions = {
     const draft = parseDraft(form.get('draft'));
     if (!draft) {
       if (stale) return recoverDraft(null, expectedRevision, expectedApprovalId);
-      return fail(400, { message: 'The stock settings are invalid. Enter units for up to 1,000 products.' });
+      return fail(400, { message: 'The stock settings are invalid. Enter units for up to 20,000 products.' });
     }
     const scoped = await scopedDraft(draft, locals);
     if (stale || scoped.omittedProducts || scoped.omittedLocation) return recoverDraft(scoped, expectedRevision, expectedApprovalId);

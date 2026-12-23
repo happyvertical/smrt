@@ -396,17 +396,19 @@ export async function reportHistoricalSales(
   const cap = 250_000;
   const page = 5_000;
   const sales = await HistoricalSaleCollection.create({ db });
+  const where = { tenantId: scope.tenantId, ...period(lower, upper) };
   const totals = new Map<
     string,
     { amount: bigint; saleCount: number; rowCount: number }
   >();
   // Read by identity in pages, so only one page of sales is held at a time.
   let after: string | undefined;
-  for (let read = 0; ; ) {
+  let read = 0;
+  let attempts = 0;
+  for (;;) {
     const rows = await sales.list({
       where: {
-        tenantId: scope.tenantId,
-        ...period(lower, upper),
+        ...where,
         ...(after && { 'id >': after }),
       },
       orderBy: 'id ASC',
@@ -429,8 +431,20 @@ export async function reportHistoricalSales(
       total.rowCount += sale.rowCount;
       totals.set(sale.currency, total);
     }
-    if (rows.length < page) break;
-    after = rows[rows.length - 1].id ?? undefined;
+    if (rows.length === page) {
+      after = rows[rows.length - 1].id ?? undefined;
+      continue;
+    }
+    // Sales added between two pages would leave a total of neither state.
+    if (read <= page || (await sales.count({ where })) === read) break;
+    if (++attempts === 3)
+      throw new OperationError(
+        'conflict',
+        'Sales are being added right now. Run the report again in a moment.',
+      );
+    totals.clear();
+    after = undefined;
+    read = 0;
   }
   return {
     from: lower,

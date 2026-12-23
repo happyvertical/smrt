@@ -6,6 +6,7 @@ import type { Actions, PageServerLoad } from './$types';
 /** The most open questions one page draws; the attention count stops here too. */
 const OPEN_SHOWN = 500;
 const HISTORY_STEP = 20;
+const HISTORY_MOST = 10_000;
 
 /** Every open question, a store page at a time, and how many there are. */
 async function openQuestions(event: Parameters<PageServerLoad>[0]) {
@@ -36,7 +37,7 @@ export const load: PageServerLoad = async (event) => {
       Math.trunc(Number(event.url.searchParams.get('answered'))) || 0,
       HISTORY_STEP,
     ),
-    500,
+    HISTORY_MOST,
   );
   try {
     const read = await host.attention.list(event);
@@ -64,10 +65,9 @@ export const load: PageServerLoad = async (event) => {
       // what it is, and its exact action stays on its own page.
       items: read.items.flatMap((item) => {
         const { kind } = item.data;
-        if (item.data.kind !== 'question')
-          return [{ ...item, data: { kind, question: undefined } }];
-        const question = asked.get(item.data.questionId);
-        return question ? [{ ...item, data: { kind, question } }] : [];
+        const question =
+          item.data.kind === 'question' ? asked.get(item.data.questionId) : undefined;
+        return kind === 'question' && !question ? [] : [{ ...item, data: { kind, question } }];
       }),
       openTotal: open.total,
       history: history.items,

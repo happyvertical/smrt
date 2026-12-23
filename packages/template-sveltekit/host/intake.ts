@@ -297,7 +297,11 @@ function executionOptions(
 // What the owner's inbox pages read.
 
 /** Why an item needs the owner's eyes, in words the page can translate. */
-export type IntakeReason = 'no_text' | 'some_pages_no_text' | 'failed';
+export type IntakeReason =
+  | 'no_text'
+  | 'some_pages_no_text'
+  | 'cut_short'
+  | 'failed';
 
 export interface IntakeListView {
   items: InboxEntry[];
@@ -442,6 +446,13 @@ export interface IntakeItemView {
   errors: string[];
 }
 
+/** Some of it was read, but not all: too many pages, too much text or time. */
+export const cutShort = (view: IntakeItemView) =>
+  view.pages.length > 0 &&
+  view.errors.some(
+    (category) => category === 'limit' || category === 'timeout',
+  );
+
 export interface CookbookIntakeOptions {
   database: () => Promise<DatabaseInterface>;
   isOwner: IntakeOwnerCheck;
@@ -566,6 +577,7 @@ export function createCookbookIntake(options: CookbookIntakeOptions) {
     itemId: string,
   ): Promise<IntakeReason | undefined> {
     const view = await owner.get(principal, itemId);
+    if (cutShort(view)) return 'cut_short';
     if (view.unsupportedPages.length)
       return view.pages.length ? 'some_pages_no_text' : 'no_text';
     return view.state === 'failed' || view.state === 'needs_attention'

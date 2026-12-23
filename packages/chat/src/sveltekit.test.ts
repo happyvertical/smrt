@@ -1782,6 +1782,40 @@ describe('mountAssistantRoutes', () => {
       ]);
     });
 
+    it('leaves out an earlier reply the host keeps on this device', async () => {
+      const ai = scriptedAI([
+        text('The rent is 1,200.'),
+        text('Hello.'),
+        text('Fine.'),
+      ]);
+      let kept = false;
+      const routes = mount({
+        ai,
+        withheldReplies: async (_context, _threadId, messages) =>
+          new Set(
+            messages
+              .filter(({ content }) => kept && content.includes('1,200'))
+              .map(({ id }) => String(id)),
+          ),
+      });
+      const threadId = await createThread(routes);
+      const say = async (content: string, clientRequestId: string) =>
+        events(await send(routes, threadId, { content, clientRequestId }));
+      await say('What is the rent?', 'w-1');
+      await say('Hi', 'w-2');
+      expect(JSON.stringify(ai.seen[1])).toContain('1,200');
+      kept = true;
+      await say('And now?', 'w-3');
+      expect(JSON.stringify(ai.seen[2])).not.toContain('1,200');
+      expect(ai.seen[2].map((m) => m.role)).toEqual([
+        'user',
+        'assistant',
+        'user',
+        'assistant',
+        'user',
+      ]);
+    });
+
     it('counts historyLimit in replayed turns, not persisted tool rows (#4458)', async () => {
       const toolRound = (turn: number) =>
         calls(

@@ -135,6 +135,9 @@ async function report(line: string) {
   if (env.GRADE_OUT) await appendFile(env.GRADE_OUT, `${line}\n`);
 }
 
+/** The window the app asked Ollama for; it follows this computer's memory. */
+let ollamaContext: number | undefined;
+
 /** Choose the person's own Ollama model the way the wizard does. */
 async function connectOllama(app: App, model: string) {
   // The app only ever talks to Ollama's usual address.
@@ -144,10 +147,21 @@ async function connectOllama(app: App, model: string) {
     async (input: string | URL | Request, init?: RequestInit) => {
       const url = input instanceof Request ? input.url : String(input);
       if (!url.startsWith('http://127.0.0.1:11434')) return real(input, init);
+      if (url.endsWith('/chat'))
+        ollamaContext =
+          JSON.parse(String(init?.body)).options?.num_ctx ?? ollamaContext;
+      const began = Date.now();
       const reply = await real(
         url.replace('http://127.0.0.1:11434', ollamaUrl),
         init,
-      );
+      ).catch(async (error: unknown) => {
+        if (env.GRADE_TRACE)
+          await appendFile(
+            env.GRADE_TRACE,
+            `FAILED ${url} after ${Date.now() - began} ms: ${String(error)}\n`,
+          );
+        throw error;
+      });
       if (env.GRADE_TRACE && url.endsWith('/chat'))
         await appendFile(
           env.GRADE_TRACE,
@@ -415,7 +429,7 @@ it('grades the model', async () => {
         );
         if (
           asked.length ||
-          /"status":"(failed|error|completed|cancelled|stopped)"/.test(status)
+          /"status":"(done|failed|cancelled|stopped)"/.test(status)
         )
           return { said: status, calls: [], asked };
       }
@@ -489,7 +503,7 @@ it('grades the model', async () => {
         model: ollama ?? env.GRADE_WEIGHTS?.split('/').at(-1),
         runtime: ollama ? 'ollama' : 'llama.cpp',
         weights,
-        contextTokens: context,
+        contextTokens: ollama ? ollamaContext : context,
         // Part of the cases is no basis for a grade.
         grade: only ? undefined : gradeOf(results),
         right,

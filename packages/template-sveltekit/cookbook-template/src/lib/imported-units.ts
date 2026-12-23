@@ -1,3 +1,6 @@
+/** As many products as one workbook sheet can hold. */
+export const MAX_STOCK_PRODUCTS = 20_000;
+
 interface Row {
   productKey: string;
   unit: string;
@@ -25,6 +28,6 @@ export function importedUnits(
     saved.receipt.products.flatMap(({ key, skuId }) => {
       const unit = units.get(key);
       return unit ? [[skuId, unit]] : [];
-    }),
+    }).slice(0, MAX_STOCK_PRODUCTS),
   );
 }

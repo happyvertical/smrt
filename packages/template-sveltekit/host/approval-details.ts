@@ -66,6 +66,8 @@ export async function approvalDetails(
   ) => Promise<ReadonlyMap<string, string>> = async () => new Map(),
   /** Fields of the owner's own that hold a record of another list. */
   isLink: (field: string) => boolean = () => false,
+  /** The currency of an amount that names none. */
+  currencyOf: (field: string) => unknown = () => undefined,
 ): Promise<{ label: string; value: string }[]> {
   const isRecord = (field: string) => isReference(field) || isLink(field);
   const found: {
@@ -128,7 +130,9 @@ export async function approvalDetails(
             : isMoney(field) && Number.isFinite(Number(value))
               ? moneyText(
                   Number(value),
-                  args[`${field}Currency`] ?? args.currency,
+                  args[`${field}Currency`] ??
+                    args.currency ??
+                    currencyOf(field),
                 )
               : isQuantity(field) && item && units.has(item)
                 ? `${String(value)} ${units.get(item)}`

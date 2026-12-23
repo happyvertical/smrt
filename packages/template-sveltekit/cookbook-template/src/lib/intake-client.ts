@@ -20,7 +20,11 @@ import type {
 export const INTAKE_MAX_UPLOAD_BYTES = 50 * 1024 * 1024;
 
 /** Why a document needs the owner, as the host classifies it (never text). */
-export type IntakeReason = 'no_text' | 'some_pages_no_text' | 'failed';
+export type IntakeReason =
+  | 'no_text'
+  | 'some_pages_no_text'
+  | 'cut_short'
+  | 'failed';
 
 /** Reasons an upload was refused, worded by the caller (so they pass through the catalogs). */
 export interface IntakeRefusalTexts {

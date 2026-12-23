@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { disableTenancy } from '@happyvertical/smrt-tenancy';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import type { PageTextRecognizer } from '../host/page-text-recognition.js';
-import { readItem, uploadFile } from './support/intakeRequests.js';
+import { intakeApi, readItem, uploadFile } from './support/intakeRequests.js';
 import {
   application,
   compileFixture,
@@ -36,8 +36,8 @@ it('merges recognised pages beside embedded text, leaving blank and unread ones'
   const recognizePages = vi.fn<PageTextRecognizer>(
     async () =>
       new Map([
-        [1, 'Scanned words'],
-        [3, ''],
+        [1, { text: 'Scanned words', cut: true }],
+        [3, { text: '' }],
       ]),
   );
   const app = await application(join(root, 'profile'), fixtureData, {
@@ -67,7 +67,10 @@ it('merges recognised pages beside embedded text, leaving blank and unread ones'
     expect(view.pages[0].text).toBe('Scanned words');
     expect(view.pages[1].text).toMatch(/Typed words/);
     expect(view.unsupportedPages).toEqual([3, 4]);
-    expect(view.errors).toEqual(['unsupported_type']);
+    // Page 1 held more than was read: the owner is told, not left to find out.
+    expect(view.errors.sort()).toEqual(['limit', 'unsupported_type']);
+    const shown = await intakeApi(app, `/api/intake/items/${id}`);
+    expect(await shown.json()).toMatchObject({ reason: 'cut_short' });
   } finally {
     await app.close();
   }
@@ -77,7 +80,7 @@ it('a fully scanned PDF completes when every page is recognised', async () => {
   const app = await application(join(root, 'profile-all'), fixtureData, {
     intake: {
       recognizePages: async (_bytes, pages) =>
-        new Map(pages.map((page) => [page, `Scanned page ${page}`])),
+        new Map(pages.map((page) => [page, { text: `Scanned page ${page}` }])),
     },
   });
   try {

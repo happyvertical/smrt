@@ -51,6 +51,31 @@ export interface AssistantApprovalPolicy {
   ) => Promise<void>;
   /** Calls that run without approval but still go through `check` first. */
   checkUnheld?: (tool: ManifestTool | PrincipalTool) => boolean;
+  /**
+   * The saved values a call would replace, as one opaque text. Kept with a
+   * held call and compared when it is approved: one whose values changed in
+   * between does not run. Undefined when the call replaces nothing.
+   */
+  replaces?: (
+    tool: string,
+    args: Record<string, unknown>,
+  ) => Promise<string | undefined>;
+}
+
+/** Whether a held call would now overwrite values its owner never saw. */
+export async function approvalIsStale(
+  record: { tool: string; args: unknown; context: Record<string, unknown> },
+  policy?: AssistantApprovalPolicy,
+): Promise<boolean> {
+  const { replaces } = record.context;
+  return (
+    typeof replaces === 'string' &&
+    !!policy?.replaces &&
+    (await policy.replaces(
+      record.tool,
+      record.args as Record<string, unknown>,
+    )) !== replaces
+  );
 }
 
 export function requiresOwnerApproval(
@@ -153,6 +178,10 @@ export function createAssistantApprovalBridge(options: {
   return {
     policy: options.policy,
     async request(call) {
+      const replaces = await options.policy?.replaces?.(
+        call.tool.slug,
+        call.args,
+      );
       const record = await options.authority.request({
         tenantId: options.tenantId,
         requestedBy: options.requestedBy,
@@ -170,6 +199,7 @@ export function createAssistantApprovalBridge(options: {
           ...(call.originMessageId
             ? { originMessageId: call.originMessageId }
             : {}),
+          ...(replaces === undefined ? {} : { replaces }),
         },
       });
       return {
@@ -196,6 +226,12 @@ export function createAssistantApprovalBridge(options: {
       if (context.signal.aborted || record?.status !== 'approved')
         return { approved: false, reason: record?.status ?? 'cancelled' };
       await options.authority.consume(options.tenantId, request.id);
+      if (await approvalIsStale(record, options.policy)) {
+        await options.authority.complete(options.tenantId, request.id, false, {
+          error: 'This record changed after the change was asked for.',
+        });
+        return { approved: false, reason: 'stale' };
+      }
       return { approved: true };
     },
   };

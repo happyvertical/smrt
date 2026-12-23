@@ -481,7 +481,10 @@ export function createCookbookQuestions(options: {
         const service = await ownerService();
         const db = (await build()).db;
         const { tenantId, userId } = principal;
-        const limit = Math.min(Math.max(Math.trunc(input.limit ?? 20), 1), 500);
+        const limit = Math.min(
+          Math.max(Math.trunc(input.limit ?? 20), 1),
+          10_000,
+        );
         const from = `${FromRaiser} WHERE q.tenant_id = ? AND q.owner_type = 'user' AND q.owner_id = ? AND q.status IN ('answered', 'dismissed')`;
         const params = [tenantId, tenantId, userId];
         const [page, count] = await withTenant({ tenantId }, async () => [

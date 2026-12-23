@@ -368,8 +368,8 @@
     },
     "smrt-svelte": {
       "kind": "interface",
-      "english": 1185,
-      "spanish": 1185
+      "english": 1184,
+      "spanish": 1184
     },
     "smrt-ui": {
       "kind": "interface",
@@ -418,8 +418,8 @@
     },
     "template-sveltekit": {
       "kind": "interface",
-      "english": 224,
-      "spanish": 224
+      "english": 225,
+      "spanish": 225
     },
     "tenancy": {
       "kind": "interface",

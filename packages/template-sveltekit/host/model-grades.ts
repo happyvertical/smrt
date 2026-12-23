@@ -64,7 +64,7 @@ export function ollamaWeights(baseUrl: string, model: string) {
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ model }),
         redirect: 'error',
-        signal: AbortSignal.timeout(3_000),
+        signal: AbortSignal.timeout(30_000),
       });
       if (!response.ok) return undefined;
       const { modelfile } = (await response.json()) as { modelfile?: unknown };

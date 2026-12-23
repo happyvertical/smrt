@@ -249,6 +249,8 @@ private struct RecognitionRequest: Decodable {
 private struct PageText: Encodable {
     let page: Int
     let text: String
+    /// The page holds more text than one answer carries.
+    let cut: Bool
 }
 
 private func render(_ page: PDFPage) -> CGImage? {
@@ -270,14 +272,15 @@ private func render(_ page: PDFPage) -> CGImage? {
 }
 
 @available(macOS 13, *)
-private func recognize(_ image: CGImage) throws -> String {
+private func recognize(_ image: CGImage) throws -> (text: String, cut: Bool) {
     let request = VNRecognizeTextRequest()
     request.recognitionLevel = .accurate
     request.usesLanguageCorrection = true
     request.automaticallyDetectsLanguage = true
     try VNImageRequestHandler(cgImage: image).perform([request])
     let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
-    return String(lines.joined(separator: "\n").prefix(maximumPageTextCharacters))
+    let text = lines.joined(separator: "\n")
+    return (String(text.prefix(maximumPageTextCharacters)), text.count > maximumPageTextCharacters)
 }
 
 /// Exit status: 0 every page answered, 2 bad request, 3 unreadable PDF,
@@ -303,8 +306,8 @@ private func recognizeDocument() -> Int32 {
     for number in request.pages {
         autoreleasepool {
             guard number >= 1, let page = document.page(at: number - 1), let image = render(page),
-                let text = try? recognize(image),
-                var line = try? JSONEncoder().encode(PageText(page: number, text: text))
+                let found = try? recognize(image),
+                var line = try? JSONEncoder().encode(PageText(page: number, text: found.text, cut: found.cut))
             else { return status = 4 }
             line.append(0x0A)
             if (try? FileHandle.standardOutput.write(contentsOf: line)) == nil { status = 4 }

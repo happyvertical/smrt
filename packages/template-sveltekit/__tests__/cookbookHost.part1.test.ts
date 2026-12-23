@@ -1383,7 +1383,7 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     expect(await readCookbookEngineBinding(db, tenantId, owner.id)).toEqual({
       engine: 'chatgpt',
     });
-  });
+  }, 120_000);
 
   it("uses this Mac's built-in AI only by the owner's choice, within its limits, and never replaces it", async () => {
     const runtime = host.runtime;

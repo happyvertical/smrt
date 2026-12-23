@@ -76,7 +76,11 @@ decides only which changes wait for approval: `strong` works like an online AI,
 `good` adds and edits single records directly, `basic` or no grade asks before
 every change. The owner's `localAutonomy` setting overrides the grade. Unheld
 changes still pass `changeProblem` (`checkUnheld`), because a small model can
-make up an id. `pnpm grade:model` (`evals/`) grades a model against the real host
+make up an id. These models take money as people say it; the host turns it into
+minor units with the currency in the call, else the changed record's own, else
+the field's usual one. A reply keeps the ids of documents it was built on
+(`usedDocuments`), and an online AI chosen later is not sent it unless all of
+them are shared. `pnpm grade:model` (`evals/`) grades a model against the real host
 by the data it leaves behind; one wrong write caps it at `basic`. Record the
 lower of its 16K and 32K grades under the SHA-256 of the weights, and raise
 `SUITE` when a case changes.

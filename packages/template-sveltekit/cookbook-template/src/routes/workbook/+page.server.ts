@@ -285,7 +285,14 @@ export const load: PageServerLoad = async (event) => {
       listing ? workbook.list({ event, before: event.url.searchParams.get('before') ?? undefined }) : { entries: [], next: null },
     ]);
     if (proposalId && !saved) error(404);
+    // It went on after its page was reloaded, so nobody was told how it ended.
+    const run = proposalId ? workbook.importRun(event, proposalId) : null;
+    const failed = run?.state === 'failed' ? run.failure : undefined;
     return {
+      importFailure: failed ? {
+        message: failed.message || null,
+        recoveryHref: failed.recovery ? query({ proposal: failed.recovery }) : null,
+      } : null,
       maxWorkbookBytes: NATIVE_WORKBOOK_MAX_BYTES,
       upload: upload ? {
         uploadId: upload.uploadId,

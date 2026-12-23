@@ -27,7 +27,13 @@ export type PageTextRecognizer = (
   bytes: Uint8Array,
   pages: number[],
   options: { signal?: AbortSignal; timeoutMs: number },
-) => Promise<Map<number, string>>;
+) => Promise<Map<number, RecognizedPage>>;
+
+export interface RecognizedPage {
+  text: string;
+  /** The page holds more text than one answer carries. */
+  cut?: boolean;
+}
 
 /** The helper the desktop app passed in, on macOS 13 (Darwin 22) or later. */
 export function desktopPageTextRecognizer(
@@ -43,7 +49,7 @@ export function desktopPageTextRecognizer(
     return null;
   return (bytes, pages, { signal, timeoutMs }) =>
     new Promise((resolve) => {
-      const found = new Map<number, string>();
+      const found = new Map<number, RecognizedPage>();
       if (signal?.aborted) return resolve(found);
       const child = spawn(executable, ['ocr'], {
         env: {},
@@ -73,9 +79,9 @@ export function desktopPageTextRecognizer(
         const lines = Buffer.concat(chunks).toString('utf8').split('\n');
         for (const line of lines.slice(0, -1)) {
           try {
-            const { page, text } = JSON.parse(line);
+            const { page, text, cut } = JSON.parse(line);
             if (pages.includes(page) && typeof text === 'string')
-              found.set(page, text);
+              found.set(page, { text, cut: cut === true });
           } catch {
             // Not a page line.
           }
@@ -114,13 +120,24 @@ export function withPageTextRecognition(
         timeoutMs,
       });
       for (const page of pages) {
-        const text = found.get(page);
+        const { text, cut } = found.get(page) ?? { text: '' };
         // Blank or unread: the page keeps its "no text" error and banner.
-        if (!text?.trim()) continue;
+        if (!text.trim()) continue;
         const at = result.errors.findIndex(
           ({ location }) => location.kind === 'page' && location.page === page,
         );
-        result.errors.splice(at, 1);
+        result.errors.splice(
+          at,
+          1,
+          ...(cut
+            ? [
+                {
+                  category: 'limit' as const,
+                  location: { kind: 'page' as const, page },
+                },
+              ]
+            : []),
+        );
         result.omitted = result.omitted.filter(
           (location) => location.kind !== 'page' || location.page !== page,
         );

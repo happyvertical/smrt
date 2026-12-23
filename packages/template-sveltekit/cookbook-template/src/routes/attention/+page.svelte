@@ -161,7 +161,7 @@
           </li>
         {/each}
       </ul>
-      {#if data.history.length < data.historyTotal && data.history.length < 500}
+      {#if data.history.length < data.historyTotal}
         <p><a href={`?answered=${data.history.length + 20}`} data-sveltekit-noscroll data-sveltekit-keepfocus>{t(M['cookbook.attention.answered_more'])}</a></p>
       {/if}
     </details>

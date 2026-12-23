@@ -5,8 +5,11 @@ const purchase = { recipeId: 'commerce.purchase-stock', bindingId: 'stock' };
 vi.mock('#lib/server/smrt.js', () => ({
   host: {
     recipeSurfaces: {
-      modelRowsByIds: async (_model: string, _locals: unknown, ids: string[]) =>
-        ids.map((id) => ({ id, name: `Name ${id}` })),
+      modelRowsByIds: async (_model: string, _locals: unknown, ids: string[]) => {
+        // As the host refuses it.
+        if (ids.length > 1000) throw new Error('Check the selected records.');
+        return ids.map((id) => ({ id, name: `Name ${id}` }));
+      },
       modelRecord: async (_model: string, id: string) => ({ id, name: id }),
     },
   },
@@ -70,4 +73,18 @@ it('says so when the app has nothing that changes stock', async () => {
   );
   expect(result).toMatchObject({ status: 400 });
   expect(sent).toEqual([]);
+});
+
+it('takes every product a workbook can bring', async () => {
+  const skuUnits = Object.fromEntries(
+    Array.from({ length: 20_000 }, (_, index) => [`s${index}`, 'dozen']),
+  );
+  const result = await actions.review(
+    event(['commerce.market-stock'], {
+      expectedRevision: '1',
+      draft: JSON.stringify({ locationId: 'l1', skuUnits }),
+    }),
+  );
+  expect(result).toMatchObject({ review: { digest: 'd' } });
+  expect((result as { review: { units: unknown[] } }).review.units).toHaveLength(20_000);
 });

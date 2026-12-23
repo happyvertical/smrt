@@ -105,7 +105,8 @@ export async function boundLocalOllamaChat(
   let modelDefault: number | undefined;
   let problem: 'closed' | 'outdated' | 'model' = 'closed';
   try {
-    const signal = AbortSignal.timeout(3000);
+    // A closed Ollama refuses at once; a busy computer can take many seconds.
+    const signal = AbortSignal.timeout(30_000);
     const version = await fetch(`${policy.endpoint}/api/version`, {
       redirect: 'error',
       signal,

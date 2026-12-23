@@ -318,12 +318,12 @@ export function workbookAttentionSource(
         ).listPending()
       ).map((entry) => ({
         id: entry.proposalId,
-        title: entry.plan.filename,
+        title: entry.filename,
         href: `/workbook?proposal=${encodeURIComponent(entry.proposalId)}`,
         data: {
           kind: 'change' as const,
           proposalId: entry.proposalId,
-          filename: entry.plan.filename,
+          filename: entry.filename,
         },
       })),
   };

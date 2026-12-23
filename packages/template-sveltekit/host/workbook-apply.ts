@@ -1033,10 +1033,10 @@ export function createWorkbookApply(
         before ? decodeCursor(before) : undefined,
       );
       return {
-        entries: entries.map(({ proposalId, plan, receipt }) => ({
+        entries: entries.map(({ proposalId, filename, applied }) => ({
           proposalId,
-          filename: plan.filename,
-          receipt: !!receipt,
+          filename,
+          receipt: applied,
         })),
         next: next ? encodeCursor(next) : null,
       };
@@ -1195,6 +1195,10 @@ export function createWorkbookApply(
             },
             (cause) => {
               const known = cause instanceof OperationError;
+              // The page can only say that it failed; this says why.
+              if (!known)
+                // biome-ignore lint/suspicious/noConsole: the owner's local log.
+                console.error('Workbook import failed', cause);
               started.cause = cause;
               started.failure = {
                 status: known ? cause.status : 500,

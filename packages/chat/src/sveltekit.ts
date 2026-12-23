@@ -41,6 +41,7 @@ import {
 import {
   type AssistantApprovalBridge,
   type AssistantApprovalPolicy,
+  approvalIsStale,
   createAssistantApprovalBridge,
 } from './assistant-approvals.js';
 import { sendAgentReply } from './services/ChatService.js';
@@ -403,6 +404,18 @@ export interface MountAssistantRoutesOptions {
   waitForApproval?: AssistantApprovalWaiter;
   /** Host authority override; default uses the runtime database and live owner membership. */
   approvals?: AssistantRouteValue<OwnerApprovalAuthority>;
+  /** How long the default authority keeps a request open for the owner. */
+  approvalTtlMs?: number;
+  /**
+   * Ids of earlier replies this turn's model must not be sent, such as ones a
+   * model on this device wrote from something the owner has not shared online.
+   * A fixed marker takes their place.
+   */
+  withheldReplies?(
+    context: AssistantRequestContext,
+    threadId: string,
+    messages: readonly ChatMessage[],
+  ): Promise<ReadonlySet<string>>;
   /** Shared non-thread tool continuations; the host binds original-principal executors. */
   approvalContinuations?: AssistantRouteValue<
     import('@happyvertical/smrt-app-runtime').OwnerApprovalContinuations
@@ -697,6 +710,8 @@ export interface AssistantDuplicateSendWire {
 export const DEFAULT_ASSISTANT_AGENT_ID = 'smrt-assistant';
 
 /** The roles the assistant route replays as history (#4458). */
+const WITHHELD_HISTORY_PLACEHOLDER =
+  '(This answer used something the owner keeps on this computer, so it is not shown here.)';
 const HISTORY_REPLAY_ROLES: readonly ChatMessageRole[] = ['user', 'assistant'];
 /** Session key isolating the dock's session from other uses of the agent id. */
 export const ASSISTANT_DOCK_SESSION_KEY = 'assistant-dock';
@@ -2902,6 +2917,11 @@ export function mountAssistantRoutes(
               roles: HISTORY_REPLAY_ROLES,
             })
           : [];
+      const withheld = await options.withheldReplies?.(
+        context,
+        threadId,
+        earlier,
+      );
       const history: AIMessage[] = earlier
         .filter(
           (message) => message.role === 'user' || message.role === 'assistant',
@@ -2911,7 +2931,9 @@ export function mountAssistantRoutes(
           content:
             message.role === 'assistant' && isFallbackReply(message)
               ? FALLBACK_HISTORY_PLACEHOLDER
-              : message.content,
+              : withheld?.has(String(message.id))
+                ? WITHHELD_HISTORY_PLACEHOLDER
+                : message.content,
         }));
       return respondWithTurn(
         context,
@@ -3036,6 +3058,11 @@ export function mountAssistantRoutes(
             limit: historyLimit + 1,
             roles: HISTORY_REPLAY_ROLES,
           });
+          const withheld = await options.withheldReplies?.(
+            context,
+            threadId,
+            earlier,
+          );
           for (const message of earlier) {
             if (String(message.id) === userWire.id) continue;
             if (message.role !== 'user' && message.role !== 'assistant') {
@@ -3049,7 +3076,9 @@ export function mountAssistantRoutes(
               content:
                 message.role === 'assistant' && isFallbackReply(message)
                   ? FALLBACK_HISTORY_PLACEHOLDER
-                  : message.content,
+                  : withheld?.has(String(message.id))
+                    ? WITHHELD_HISTORY_PLACEHOLDER
+                    : message.content,
             });
           }
         }
@@ -3298,6 +3327,8 @@ export function mountAssistantRoutes(
     return new OwnerApprovalAuthority(
       await createSqliteOwnerApprovalStore(db),
       (actor) => isApprovalOwner(db, actor),
+      Date.now,
+      options.approvalTtlMs ? { ttlMs: options.approvalTtlMs } : {},
     );
   };
   const approvalActor = (context: AssistantRequestContext) => ({
@@ -3472,7 +3503,13 @@ export function mountAssistantRoutes(
       let result: unknown;
       let ok = false;
       let refused = false;
+      let stale = false;
       try {
+        stale = await approvalIsStale(
+          record,
+          await resolveValue(options.approvalPolicy, originalContext),
+        );
+        if (stale) throw new Error('The approved values changed.');
         // Re-resolve offerings and permissions: the original ceiling can only shrink.
         const allowed = (await allowedToolsFor(originalContext)).filter(
           (name) =>
@@ -3539,7 +3576,9 @@ export function mountAssistantRoutes(
         refused = error instanceof PrincipalToolNotAllowedError;
         result = {
           ...(refused ? { status: 'refused' } : {}),
-          error: 'The approved tool could not run.',
+          error: stale
+            ? 'This record changed after the change was asked for, so nothing was done. Ask again to change it.'
+            : 'The approved tool could not run.',
         };
       }
       // Complete before authoring: transcript failure must never make effects retryable.

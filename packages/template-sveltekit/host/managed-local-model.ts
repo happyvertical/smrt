@@ -14,6 +14,7 @@ import type {
 } from '@happyvertical/smrt-desktop/local-inference';
 import type { RequestEvent } from '@sveltejs/kit';
 import {
+  amountsRecord,
   checkedAnswer,
   convertAmounts,
   fitLocalTools,
@@ -81,28 +82,60 @@ export async function managedDesktopSession(
   }
 }
 
-/** The model sees its own earlier calls as it made them. */
-function withPlainCalls<M extends ReplayedMessage>(
-  message: M,
-  schemas: ReadonlyMap<string, unknown>,
-): M {
-  return message.tool_calls
-    ? {
-        ...message,
-        // biome-ignore lint/style/useNamingConvention: the AI client's own field
-        tool_calls: message.tool_calls.map((call) => ({
-          ...call,
-          function: {
-            ...call.function,
-            arguments: convertAmounts(
-              schemas.get(call.function.name),
-              call.function.arguments,
-              'plain',
+/** A record as it is saved now, for the tool about to change it. */
+export type SavedRecord = (
+  tool: string,
+  id: string,
+) => Promise<Readonly<Record<string, unknown>> | undefined>;
+
+type OfferedTools = readonly {
+  function: { name: string; parameters?: unknown };
+}[];
+
+/** One turn's calls, between the amounts a model says and those the app stores. */
+function amounts(tools: OfferedTools | undefined, saved?: SavedRecord) {
+  const schemas = new Map(
+    (tools ?? []).map(({ function: tool }) => [tool.name, tool.parameters]),
+  );
+  const convert = async (name: string, json: string, to: 'minor' | 'plain') => {
+    const parameters = schemas.get(name);
+    const id = saved && amountsRecord(parameters, json);
+    return convertAmounts(
+      parameters,
+      json,
+      to,
+      id ? await saved(name, id) : undefined,
+    );
+  };
+  return {
+    /**
+     * The name the call runs under. The app also knows its tools by a dotted
+     * name; one sent that way was never converted, so it must not run.
+     */
+    nameOf: (name: string) => (schemas.has(name) ? name : `unknown_${name}`),
+    toMinor: (name: string, json: string) => convert(name, json, 'minor'),
+    /** The model sees its own earlier calls as it made them. */
+    replay: async <M extends ReplayedMessage>(message: M): Promise<M> =>
+      message.tool_calls
+        ? {
+            ...message,
+            // biome-ignore lint/style/useNamingConvention: the AI client's own field
+            tool_calls: await Promise.all(
+              message.tool_calls.map(async (call) => ({
+                ...call,
+                function: {
+                  ...call.function,
+                  arguments: await convert(
+                    call.function.name,
+                    call.function.arguments,
+                    'plain',
+                  ),
+                },
+              })),
             ),
-          },
-        })),
-      }
-    : message;
+          }
+        : message,
+  };
 }
 
 type AssistantAI = Pick<
@@ -114,18 +147,16 @@ type AssistantAI = Pick<
  * A model on the owner's own server, such as Ollama, taking amounts as people
  * say them. Asked for cents, a small model drops a zero and $980 becomes $98.
  */
-export function plainAmountsAI<T extends AssistantAI>(ai: T): T {
+export function plainAmountsAI<T extends AssistantAI>(
+  ai: T,
+  saved?: SavedRecord,
+): T {
   return wrapAssistantAI(ai, (chat) => async (messages, options) => {
-    const schemas = new Map(
-      (options?.tools ?? []).map(({ function: tool }) => [
-        tool.name,
-        tool.parameters,
-      ]),
-    );
+    const money = amounts(options?.tools, saved);
     const reply = await chat(
-      (messages as ReplayedMessage[]).map((message) =>
-        withPlainCalls(message, schemas),
-      ) as typeof messages,
+      (await Promise.all(
+        (messages as ReplayedMessage[]).map(money.replay),
+      )) as typeof messages,
       {
         ...options,
         ...(options?.tools
@@ -142,17 +173,19 @@ export function plainAmountsAI<T extends AssistantAI>(ai: T): T {
       ...reply,
       ...(reply.toolCalls
         ? {
-            toolCalls: reply.toolCalls.map((call) => ({
-              ...call,
-              function: {
-                ...call.function,
-                arguments: convertAmounts(
-                  schemas.get(call.function.name),
-                  call.function.arguments,
-                  'minor',
-                ),
-              },
-            })),
+            toolCalls: await Promise.all(
+              reply.toolCalls.map(async (call) => ({
+                ...call,
+                function: {
+                  ...call.function,
+                  name: money.nameOf(call.function.name),
+                  arguments: await money.toMinor(
+                    call.function.name,
+                    call.function.arguments,
+                  ),
+                },
+              })),
+            ),
           }
         : {}),
     };
@@ -177,6 +210,7 @@ export function managedCookbookAI(input: {
   failed?(error: unknown): Error | undefined;
   /** The model may call the app's tools; says which of them only read. */
   tools?: { isRead(name: string): boolean };
+  saved?: SavedRecord;
 }): Pick<Awaited<ReturnType<typeof configuredAssistantAI>>, 'chat'> {
   const { inputBytes, outputTokens } = input.limits ?? {
     inputBytes: MANAGED_INPUT_BYTES,
@@ -187,15 +221,8 @@ export function managedCookbookAI(input: {
     options: Parameters<ReturnType<typeof managedCookbookAI>['chat']>[1],
     isRead: (name: string) => boolean,
   ) => {
-    const schemas = new Map(
-      (options?.tools ?? []).map(({ function: tool }) => [
-        tool.name,
-        tool.parameters,
-      ]),
-    );
-    const replayed = messages.map((message) =>
-      withPlainCalls(message, schemas),
-    );
+    const money = amounts(options?.tools, input.saved);
+    const replayed = await Promise.all(messages.map(money.replay));
     const format = options?.responseFormat;
     const schema =
       format?.type === 'json_schema' ? format.json_schema.schema : undefined;
@@ -261,18 +288,16 @@ export function managedCookbookAI(input: {
       ...(reply.toolCalls.length
         ? {
             finishReason: 'tool_calls' as const,
-            toolCalls: reply.toolCalls.map((call) => ({
-              id: call.id,
-              type: 'function' as const,
-              function: {
-                name: call.name,
-                arguments: convertAmounts(
-                  schemas.get(call.name),
-                  call.arguments,
-                  'minor',
-                ),
-              },
-            })),
+            toolCalls: await Promise.all(
+              reply.toolCalls.map(async (call) => ({
+                id: call.id,
+                type: 'function' as const,
+                function: {
+                  name: money.nameOf(call.name),
+                  arguments: await money.toMinor(call.name, call.arguments),
+                },
+              })),
+            ),
           }
         : { finishReason: 'stop' as const }),
     };

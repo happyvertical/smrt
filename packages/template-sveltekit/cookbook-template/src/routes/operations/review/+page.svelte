@@ -6,6 +6,7 @@ import { PageHeader } from '@happyvertical/smrt-ui/layout';
 import { Button, Card } from '@happyvertical/smrt-ui/ui';
 import { tick, untrack } from 'svelte';
 import { M } from '../../../lib/i18n/cookbook.js';
+import { MAX_STOCK_PRODUCTS } from '../../../lib/imported-units.js';
 import NativeRecordPager from '../../../lib/native-operations/NativeRecordPager.svelte';
 import type { NativePageState } from '../../../lib/native-operations/paging.js';
 import type { PageProps } from './$types';
@@ -38,7 +39,7 @@ let omittedLocation = $state(untrack(() => form?.omittedLocation ?? data.omitted
 const setupOperationId = untrack(() => form?.setupOperationId ?? data.setupOperationId);
 let ready = $state(false);
 $effect(() => { ready = true; });
-const tooManyUnits = $derived(Object.keys(units).length > 1000);
+const tooManyUnits = $derived(Object.keys(units).length > MAX_STOCK_PRODUCTS);
 const stale = $derived(staleReview || expectedRevision !== data.revision || expectedApprovalId !== data.approvalId);
 const changedUnits = $derived(Object.entries(data.draft?.skuUnits ?? {})
   .filter(([id, unit]) => Object.hasOwn(units, id) && units[id].trim() !== unit).length);

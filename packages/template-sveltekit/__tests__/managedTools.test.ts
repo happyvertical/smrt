@@ -464,6 +464,54 @@ describe('amounts for a small model', () => {
     expect(messages).toMatchObject([{}, { tool_calls: [made(12.5)] }]);
     expect(JSON.stringify(options)).not.toContain('cents');
   });
+  it('reads an amount in the currency the changed record already has', async () => {
+    const price = {
+      properties: {
+        id: {},
+        price: money,
+        priceCurrency: { type: 'string', default: 'USD' },
+      },
+    };
+    const ask = (name: string, args: unknown) =>
+      plainAmountsAI(
+        {
+          chat: async () => ({
+            content: '',
+            toolCalls: [
+              {
+                id: 'call',
+                type: 'function',
+                function: { name, arguments: JSON.stringify(args) },
+              },
+            ],
+          }),
+        } as never,
+        async (tool, id) =>
+          tool === 'edit' && id === 'tokyo'
+            ? { priceCurrency: 'JPY' }
+            : undefined,
+      )
+        .chat(
+          [{ role: 'user', content: 'Make it 500.' }] as never,
+          {
+            tools: [
+              { type: 'function', function: { name: 'edit', parameters: price } },
+            ],
+          } as never,
+        )
+        .then(({ toolCalls }) => toolCalls![0].function);
+    const stored = async (args: unknown) =>
+      JSON.parse((await ask('edit', args)).arguments).price;
+    expect(await stored({ id: 'tokyo', price: 500 })).toBe(500);
+    expect(await stored({ id: 'boston', price: 500 })).toBe(50_000);
+    expect(
+      await stored({ id: 'tokyo', price: 500, priceCurrency: 'USD' }),
+    ).toBe(50_000);
+    // The app also knows it as `shop.edit`; unconverted, that must not run.
+    expect((await ask('shop.edit', { id: 'boston', price: 500 })).name).toBe(
+      'unknown_shop.edit',
+    );
+  });
   it('shows the model its own call back as it made it', () => {
     const made = JSON.stringify({ creditLimit: 12.5 });
     const kept = convertAmounts(parameters, made, 'minor');

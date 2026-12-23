@@ -1,6 +1,7 @@
 import type { DatabaseInterface } from '@happyvertical/sql';
 import {
   type CookbookIntake,
+  cutShort,
   IntakeError,
   type IntakePrincipal,
 } from './intake.js';
@@ -92,6 +93,8 @@ export function createDocumentTools(options: {
     );
 
   return {
+    /** The documents the owner lets online AI read. */
+    sharedIds,
     async shared(principal: IntakePrincipal, itemId: string) {
       await options.session(principal);
       return (await sharedIds(principal)).has(itemId);
@@ -176,6 +179,9 @@ export function createDocumentTools(options: {
         state: view.state,
         text: text.slice(from, end),
         ...(end < text.length ? { next: end } : {}),
+        ...(cutShort(view)
+          ? { note: 'Only part of this document was read. Say so.' }
+          : {}),
         ...(view.unsupportedPages.length
           ? { pagesWithoutText: view.unsupportedPages }
           : {}),

@@ -183,6 +183,8 @@ export function convertAmounts(
   parameters: unknown,
   json: string,
   to: 'minor' | 'plain',
+  /** The record being changed, for the currency it already has. */
+  saved?: Readonly<Record<string, unknown>>,
 ): string {
   let args: unknown;
   try {
@@ -203,9 +205,10 @@ export function convertAmounts(
           typeof entry === 'string' && entry.trim() ? Number(entry) : entry;
         if (typeof amount !== 'number' || !Number.isFinite(amount))
           return [key, entry];
-        // Left out, the currency is the one the owner set for the field.
+        // Left out, the currency is the record's own, else the usual one.
         const beside = (name: string) =>
           top[name] ??
+          (saved?.[name] || undefined) ??
           (parameters as Schema | undefined)?.properties?.[name]?.default;
         const digits = currencyDigits(
           beside(`${key}Currency`) ?? beside('currency') ?? 'USD',
@@ -221,6 +224,28 @@ export function convertAmounts(
     );
   };
   return JSON.stringify(walk(parameters as Schema, args));
+}
+
+/** The record a call changes whose own currency decides what its amounts mean. */
+export function amountsRecord(
+  parameters: unknown,
+  json: string,
+): string | undefined {
+  try {
+    const args = JSON.parse(json) as Record<string, unknown> | null;
+    const fields = (parameters as Schema | undefined)?.properties ?? {};
+    return typeof args?.id === 'string' &&
+      Object.keys(args).some(
+        (key) =>
+          isMinorUnits(fields[key]) &&
+          !args[`${key}Currency`] &&
+          !args.currency,
+      )
+      ? args.id
+      : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Bookkeeping that costs room and answers nothing. */
@@ -616,10 +641,10 @@ export const localRecordsPrompt = (
       ? `${
           facts.recipes
             ? 'To turn a recipe on or off or apply a template, search for it first, then use its tool.'
-            : 'You cannot turn recipes on or off; the owner can choose another AI in Settings for that.'
+            : 'You cannot turn recipes on or off; the owner can do that in Settings.'
         }
 - A field is a column every record in a list has, such as Phone. To add, rename, hide, show or remove a list or a field, use lists_change, one change at a time. To fill in or correct one record, change that record instead.`
-      : 'You cannot add or change lists, fields or recipes; the owner can choose another AI in Settings for that.'
+      : 'You cannot add or change lists, fields or recipes; the owner can do that in Settings.'
   }
 ${
   facts.currency

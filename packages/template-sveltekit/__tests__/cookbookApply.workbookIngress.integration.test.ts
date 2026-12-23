@@ -953,13 +953,13 @@ it('paginates and approves a full native stock catalog without bypassing authori
         },
       },
     });
-    // 1,000 products with long unit names are reviewed; past 1 MiB is not read.
+    // 1,000 products with long unit names are reviewed; past 8 MiB is not read.
     expect(Object.keys(value.skuUnits)).toHaveLength(1_000);
     const long = named('x'.repeat(200));
     expect(Buffer.byteLength(JSON.stringify(long))).toBeGreaterThan(200_000);
     expect((await app.request(approvalPath, long)).status).toBe(200);
     expect(
-      (await app.request(approvalPath, named('x'.repeat(1_100)))).status,
+      (await app.request(approvalPath, named('x'.repeat(9_000)))).status,
     ).toBe(413);
     expect((await app.request(approvalPath, draft, false)).status).toBe(403);
 

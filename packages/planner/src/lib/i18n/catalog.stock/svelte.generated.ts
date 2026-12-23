@@ -3586,12 +3586,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'read records',
     },
     {
-      key: 'ui.onboarding.records_only',
-      locale: 'en',
-      template:
-        'This AI works with your records, lists and fields. Bigger changes to the app need another AI.',
-    },
-    {
       key: 'ui.onboarding.restart',
       locale: 'en',
       template: 'Start over from a template',
@@ -9645,12 +9639,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.onboarding.read',
       locale: 'es',
       template: 'leer registros',
-    },
-    {
-      key: 'ui.onboarding.records_only',
-      locale: 'es',
-      template:
-        'Esta IA trabaja con sus registros, listas y campos. Los cambios mayores en la aplicación necesitan otra IA.',
     },
     {
       key: 'ui.onboarding.restart',

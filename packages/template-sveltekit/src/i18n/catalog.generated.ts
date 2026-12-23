@@ -344,6 +344,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Reading the text on this computer…',
     },
     {
+      key: 'cookbook.intake.reason_cut_short',
+      locale: 'en',
+      template:
+        'This document is very long, so part of it was not read. Split it into smaller files to add the rest.',
+    },
+    {
       key: 'cookbook.intake.reason_failed',
       locale: 'en',
       template: 'Needs attention: this document could not be read.',
