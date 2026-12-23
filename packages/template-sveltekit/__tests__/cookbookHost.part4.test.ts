@@ -2607,6 +2607,13 @@ it('persists owner-confirmed native recipes and excludes protected generic model
     'not-a-date',
     timeline.id,
   );
+  // One value too long to be a record must not cost the others their names.
+  expect(
+    await native.recordNames(
+      ['x'.repeat(201), String(registered.id)],
+      referenceLocals,
+    ),
+  ).toEqual(new Map([[registered.id, 'Net 30']]));
   expect(await native.modelRows(NATIVE_TIMELINE, referenceLocals)).toEqual([
     {
       id: timeline.id,
