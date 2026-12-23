@@ -400,6 +400,85 @@ describe('runBundle layout', () => {
     ]);
   });
 
+  describe('packages declared for another C library', () => {
+    const muslAddon = elf({ needed: ['libc.musl-x86_64.so.1'] });
+    // The shape of sharp: `a` probes each platform package by literal name, and
+    // each has a JavaScript entry that loads the addon beside it.
+    const bundle = async (
+      musl: Record<string, string | Buffer>,
+      dependencyField: 'optionalDependencies' | 'dependencies',
+    ) => {
+      const addon = (libc: string, files: Record<string, string | Buffer>) => ({
+        name: `addon-${libc}`,
+        main: 'index.js',
+        manifest: { os: ['linux'], cpu: ['x64'], libc: [libc] },
+        files: { 'index.js': "import './lib/addon.node';", ...files },
+      });
+      const item = fixture({
+        dependencies: { a: '^1.0.0' },
+        packages: [
+          {
+            name: 'a',
+            [dependencyField]: {
+              'addon-glibc': '^1.0.0',
+              'addon-musl': '^1.0.0',
+            },
+            files: {
+              'index.js':
+                "try { await import('addon-glibc'); } catch { await import('addon-musl'); } export default 1;",
+            },
+          },
+          addon('glibc', { 'lib/addon.node': elf({ needed: ['libc.so.6'] }) }),
+          addon('musl', musl),
+        ],
+      });
+      const plan = await item.plan({ target: 'x86_64-unknown-linux-gnu' });
+      return { item, run: runBundle(plan, item.seams({ arch: 'x64' })) };
+    };
+
+    it('drops the ones for musl from a glibc bundle', async () => {
+      const { item, run } = await bundle(
+        { 'lib/addon.node': muslAddon },
+        'optionalDependencies',
+      );
+      const { report } = await run;
+      const files = [...readTree(item.outDir).keys()];
+      expect(files.some((path) => path.includes('/addon-musl/'))).toBe(false);
+      expect(files).toContain(
+        'resources/app/node_modules/addon-glibc/lib/addon.node',
+      );
+      expect(report.packages.map((pkg) => pkg.name)).toEqual([
+        'a',
+        'addon-glibc',
+      ]);
+    });
+
+    it('still refuses one the app requires', async () => {
+      const { run } = await bundle(
+        { 'lib/addon.node': muslAddon },
+        'dependencies',
+      );
+      const error = await failure(run);
+      expect(error.failures).toEqual([
+        {
+          path: 'resources/app/node_modules/addon-musl/lib/addon.node',
+          reason: 'wrong_libc',
+        },
+      ]);
+    });
+
+    it('still refuses one whose files disagree with the declaration', async () => {
+      const { run } = await bundle(
+        {
+          'lib/addon.node': muslAddon,
+          'lib/other.node': elf({ needed: ['libc.so.6'] }),
+        },
+        'optionalDependencies',
+      );
+      expect((await failure(run)).stage).toBe('natives');
+    });
+  });
+
   it.each([
     'required',
     'direct',

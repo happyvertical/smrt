@@ -394,6 +394,23 @@ function prebuildMatches(
   return true;
 }
 
+/**
+ * True when a package's declared `libc` list rules `libc` out, by the rules
+ * package managers use for `os`, `cpu` and `libc`: a `!name` entry excludes
+ * that name, and any plain entry excludes the names not listed.
+ */
+export function declaresForeignLibc(
+  declared: readonly string[],
+  libc: string | undefined,
+): boolean {
+  if (libc === undefined || declared.length === 0) return false;
+  if (declared.includes(`!${libc}`)) return true;
+  const allowed = declared.filter((name) => !name.startsWith('!'));
+  return (
+    allowed.length > 0 && !allowed.includes(libc) && !allowed.includes('any')
+  );
+}
+
 /** True when `dir` is a `prebuilds/` or `napi-vN/` subdirectory for another target. */
 function isForeignNativeDir(
   inner: readonly string[],

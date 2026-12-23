@@ -127,6 +127,7 @@ import {
   createBuildFilter,
   createContentScan,
   createNodeModulesFilter,
+  declaresForeignLibc,
 } from './prune.js';
 import { assertNoMissingRelativeImports, scanReachable } from './reach.js';
 import {
@@ -1114,6 +1115,28 @@ export async function runBundle(
           !optional.has(pkg.id)
         )
           continue;
+        // pnpm applies `--libc` only on a Linux host, so a Linux bundle built
+        // on macOS or Windows also gets the packages declared for the other C
+        // library (sharp's musl builds). On the target they would never have
+        // been installed, so a literal import of one is a platform probe and
+        // does not protect it. The headers must still agree.
+        if (declaresForeignLibc(pkg.libc ?? [], spec.pnpm.libc)) {
+          const { natives, failures } = await verifyTreeNatives(
+            createWalker(
+              fs,
+              platform,
+              at(installModules, ...pkg.dir.split('/')),
+            ),
+            spec,
+          );
+          if (
+            natives.length === 0 &&
+            failures.length > 0 &&
+            failures.every((failure) => failure.reason === 'wrong_libc')
+          )
+            foreignNativeDirs.add(pkg.dir);
+          continue;
+        }
         if (
           pkg.entryPaths.length !== 1 ||
           !pkg.entryPaths[0]?.endsWith('.node')
