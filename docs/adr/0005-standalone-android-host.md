@@ -40,6 +40,9 @@ same app.
   desktop (command-line AI tools, local model processes) are unavailable.
 - Each install carries Node and the server: about 150 MB to download and as much
   again unpacked.
+- The phone holds the only copy of its data. Android's backup would copy the
+  application secret and restore an installation that smrt refuses, so it is
+  off; the app shell needs its own encrypted backup before a public release.
 - LibSQL has no Android build, so databases open with Node's SQLite there.
 - nodejs.org has no Android build. Test builds use a pinned community build; a
   public release needs one we build and can update for security fixes.

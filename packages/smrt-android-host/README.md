@@ -49,7 +49,8 @@ into `~/.cache/smrt-android` and checked against a pinned SHA-256.
 - **Storage** is `<data dir>/smrt`, open to this app only. smrt checks
   everything inside it as strictly as on a desktop and refuses anything outside.
   Android backup and device transfer are off, because a copied installation would
-  fail smrt's ownership check. Use the app's own export.
+  fail smrt's ownership check. **There is no backup yet**: uninstalling the app or
+  losing the phone loses its data.
 - **Sign-in** uses a new secret for each start. Another app on the phone can
   reach the port but cannot sign in.
 - **In the background** Android may stop the server to free memory. Saved data

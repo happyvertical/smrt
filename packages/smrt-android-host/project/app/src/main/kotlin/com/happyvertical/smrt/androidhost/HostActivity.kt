@@ -121,6 +121,8 @@ class HostActivity : Activity() {
         super.onDestroy()
     }
 
+    // Newer versions use the callback registered in `onCreate`.
+    @SuppressLint("GestureBackNavigation")
     @Deprecated("Used by Android 12 and older only")
     override fun onBackPressed() = goBack()
 

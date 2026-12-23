@@ -4,7 +4,7 @@
     <uses-permission android:name="android.permission.INTERNET" />
 
     <!-- Backup is off: a copy restored on another phone would fail SMRT's
-         installation check. The app's own export moves data instead. -->
+         installation check. The app shell has no backup of its own yet. -->
     <application
         android:allowBackup="false"
         android:dataExtractionRules="@xml/data_extraction"
