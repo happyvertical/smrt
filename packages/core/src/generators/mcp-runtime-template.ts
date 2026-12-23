@@ -255,7 +255,7 @@ ${indent}  const createData = prepareWriteInput(targetObjectName, data);
 ${indent}  // Create input names declared fields and settable accessors only.
 ${indent}  assertCreateInput(targetObjectName, createData, collection);
 ${indent}  const sent = structuredClone(createData);
-${indent}  const newItem = await collection.create(createData);
+${indent}  const newItem = await createForRequest(collection, createData, replaceDecisionOf(${JSON.stringify(lookup)}));
 
 ${indent}  return successResult(writeResult(${JSON.stringify(lookup)}, newItem, sent));
 ${indent}}`;
@@ -405,7 +405,7 @@ import { applyUpdateInput, assertCreateInput, assertCreateTargetSurface, assertQ
 import { COOKBOOK_TOOL_NAMES, getCookbookToolService } from '@happyvertical/smrt-core/cookbook/tools';
 import { loadConfig } from '@happyvertical/smrt-config';
 ${hasTaskActions ? "import { McpTaskStore, TaskRunner } from '@happyvertical/smrt-jobs';\n" : ''}
-import { assertToolPermission, ${hasTaskActions ? 'isBackgroundEligibleMethod, ' : ''}runToolInRequestTenancy, toolMayReadRow } from '@happyvertical/smrt-core';
+import { assertToolPermission, createForRequest, ${hasTaskActions ? 'isBackgroundEligibleMethod, ' : ''}type MatchedRow, runToolInRequestTenancy, toolMayReadRow, toolMayReplaceRow } from '@happyvertical/smrt-core';
 ${hasTenantScoped ? "import { enableTenancy } from '@happyvertical/smrt-tenancy';\n" : ''}
 // Server configuration
 const SERVER_NAME = ${JSON.stringify(name)};
@@ -494,6 +494,13 @@ function requirePermission(model: string, action: string, readOnly = false, row?
 }
 function requireToolPermission(name: string, model: string, action: string): void {
   requirePermission(model, TOOL_METHODS[name] ?? action, READ_TOOLS.has(name));
+}
+
+// A create that matches a stored row replaces it only for a caller who may also
+// update that row. Unset permissions are the trusted operator's.
+function replaceDecisionOf(model: string) {
+  const permissions = MCP_PERMISSIONS;
+  return permissions && ((row: MatchedRow) => toolMayReplaceRow({ model, row, permissions }));
 }
 
 // A create or update answers the stored row only to a caller who may read it,

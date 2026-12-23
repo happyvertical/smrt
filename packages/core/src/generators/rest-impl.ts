@@ -40,6 +40,11 @@ import type {
 } from '../registry/types';
 import { resolveRequestActor } from '../request-actor';
 import {
+  createForRequest,
+  type MayReplaceRow,
+  mayUpdateMatchedRow,
+} from '../request-create';
+import {
   applyUpdateInput,
   assertCreateInput,
   assertUpdateInput,
@@ -2624,11 +2629,39 @@ export class APIGeneratorImpl {
     // A subtype the route does not admit (its tenancy differs) is refused
     // by the bound interceptor when the row is saved.
     const sent = structuredClone(writable);
-    const object = await collection.create({ ...writable, _skipLoad: true });
+    const object = await createForRequest(
+      collection,
+      { ...writable, _skipLoad: true },
+      this.replaceDecisionOf(req, objectName ?? targetName, rawBody),
+    );
     return this.createJsonResponse(
       this.toWriteResult(object, sent, req, objectName),
       201,
     );
+  }
+
+  /**
+   * Whether this create's caller may replace the stored row it matched: asked
+   * as an update of that row through the same route.
+   */
+  private replaceDecisionOf(
+    req: Request,
+    objectName: string | undefined,
+    rawBody: string,
+  ): MayReplaceRow {
+    return async (row) => {
+      if (!objectName) return false;
+      return mayUpdateMatchedRow(objectName, row, 'api', async (model) => {
+        const url = new URL(req.url);
+        url.pathname = `${url.pathname.replace(/\/$/, '')}/${row.id}`;
+        const update = new Request(url, {
+          method: 'PUT',
+          headers: req.headers,
+          body: rawBody,
+        });
+        return !(await this.authorizeRowModel(update, model, 'update', req));
+      });
+    };
   }
 
   /**

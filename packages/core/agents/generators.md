@@ -1216,6 +1216,16 @@ grants nothing.
   SvelteKit, in-process MCP and emitted MCP servers share it; `sync/apply`
   returns no row field but `updatedAt`. A custom action's result is the action's own: a
   method that returns the model returns it to whoever may run the action.
+- **Create over a stored row**: in process, a save whose natural key matches a
+  stored row updates it. A request-facing create (`createForRequest`) does so
+  only when the caller may also update that row: `update` is open on the surface
+  and allowed, for the model the request names and for the row's own. Otherwise
+  it answers 409 `CREATE_CONFLICT` with nothing of the row, as it does for any
+  other unique constraint and for another tenant's row. The save decides on the
+  row its write matched, outside its transaction, and a linked record a
+  `writeThrough` create makes is decided the same way. Emitted servers without
+  `SMRT_MCP_PERMISSIONS`, the CLI and in-process `create()` keep replacing.
+  `sync/apply` only ever inserts.
 - **STI**: a base's list and get serve a member's rows only to a caller holding
   the member's own `.read`.
 - **Linked labels** (`display.label.via`): the label is joined only for a holder

@@ -46,6 +46,7 @@ import type {
   RegisteredClass,
 } from '../registry/types.js';
 import { runToolInRequestTenancy } from '../request-actor';
+import { createForRequest, type MayReplaceRow } from '../request-create';
 import {
   applyUpdateInput,
   assertCreateInput,
@@ -114,7 +115,11 @@ import {
   type McpToolTarget,
   readOnlyToolNames,
 } from './mcp-tool-name.js';
-import { assertToolPermission, toolMayReadRow } from './read-access';
+import {
+  assertToolPermission,
+  toolMayReadRow,
+  toolMayReplaceRow,
+} from './read-access';
 import {
   buildToolInputSchema,
   describeAction,
@@ -1696,6 +1701,20 @@ export class MCPGeneratorImpl {
       : writeReceipt(row, sent, this.getPublicJsonOptions());
   }
 
+  /**
+   * Whether the caller of a create may replace the stored row it matched, asked
+   * as an update of that row through the same model. The trusted operator's
+   * create is an in-process one.
+   */
+  private replaceDecisionOf(
+    model: string | undefined,
+  ): MayReplaceRow | undefined {
+    const permissions = this.toolPermissions();
+    if (!permissions) return undefined;
+    return (row) =>
+      model ? toolMayReplaceRow({ model, row, permissions }) : false;
+  }
+
   private async executeAction(
     collection: SmrtCollection<SmrtObject>,
     action: string,
@@ -1739,7 +1758,13 @@ export class MCPGeneratorImpl {
     // tenant-scoped model refuses a call with neither; the bound decision
     // holds every collection call of the tool.
     const run = () =>
-      this.runAction(targetCollection, action, args, targetObjectName);
+      this.runAction(
+        targetCollection,
+        action,
+        args,
+        targetObjectName,
+        objectName,
+      );
     if (!targetObjectName) return run();
     const modelScope = this.resolveClassScope(ObjectRegistry.getAllClasses());
     const permissions = this.toolPermissions();
@@ -1872,6 +1897,8 @@ export class MCPGeneratorImpl {
     action: string,
     args: ToolArgs,
     objectName?: string,
+    /** The tool's own model, when `objectName` is a subtype it creates. */
+    routeModel?: string,
   ): Promise<unknown> {
     switch (action) {
       case 'list': {
@@ -1959,10 +1986,10 @@ export class MCPGeneratorImpl {
           createData.owner_id = this.context.user.id;
         }
 
-        // The writable-policy output is a dynamically-shaped record of caller
-        // data; cast to the collection's create input at this boundary.
-        const newItem = await collection.create(
-          createData as Parameters<typeof collection.create>[0],
+        const newItem = await createForRequest(
+          collection,
+          createData,
+          this.replaceDecisionOf(routeModel ?? objectName),
         );
 
         return this.toWriteResult(newItem, sent, objectName);
@@ -2677,7 +2704,7 @@ ${indent}  const createData = prepareWriteInput(targetObjectName, data);
 ${indent}  // Create input names declared fields and settable accessors only.
 ${indent}  assertCreateInput(targetObjectName, createData, collection);
 ${indent}  const sent = structuredClone(createData);
-${indent}  const newItem = await collection.create(createData);
+${indent}  const newItem = await createForRequest(collection, createData, replaceDecisionOf(${JSON.stringify(lookup)}));
 
 ${indent}  return successResult(writeResult(${JSON.stringify(lookup)}, newItem, sent));
 ${indent}}`;
@@ -2865,7 +2892,7 @@ import { ObjectRegistry, normalizeCustomActionFailure, SMRT_CUSTOM_ACTION_ERROR_
 import { hasRuntimeExposureGate, isRuntimeModelEnabled } from '@happyvertical/smrt-core';
 import { applyUpdateInput, assertCreateInput, assertCreateTargetSurface, assertQueryAccess, identifierArgument, prepareWriteInput, publicSerializerOf, requireIdentifierArgument, toPublicJSONValue, writeReceipt } from '@happyvertical/smrt-core';
 import { COOKBOOK_TOOL_NAMES, getCookbookToolService } from '@happyvertical/smrt-core/cookbook/tools';
-import { assertToolPermission, runToolInRequestTenancy, toolMayReadRow } from '@happyvertical/smrt-core';
+import { assertToolPermission, createForRequest, type MatchedRow, runToolInRequestTenancy, toolMayReadRow, toolMayReplaceRow } from '@happyvertical/smrt-core';
 ${hasTenantScoped ? "import { enableTenancy } from '@happyvertical/smrt-tenancy';\n" : ''}${
   hasTenantScoped
     ? `
@@ -2946,6 +2973,13 @@ function requirePermission(model: string, action: string, readOnly = false, row?
 }
 function requireToolPermission(name: string, model: string, action: string): void {
   requirePermission(model, TOOL_METHODS[name] ?? action, READ_TOOLS.has(name));
+}
+
+// A create that matches a stored row replaces it only for a caller who may also
+// update that row. Unset permissions are the trusted operator's.
+function replaceDecisionOf(model: string) {
+  const permissions = MCP_PERMISSIONS;
+  return permissions && ((row: MatchedRow) => toolMayReplaceRow({ model, row, permissions }));
 }
 
 // A create or update answers the stored row only to a caller who may read it,

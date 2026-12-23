@@ -59,8 +59,11 @@ import {
   assertCreateInput,
   assertCreateTargetSurface,
   assertQueryAccess,
+  createForRequest,
   fieldTypeToJsonSchema,
   isCreateOpenOnSurface,
+  mayUpdateMatchedRow,
+  modelRoutePolicy,
   ObjectRegistry,
   type PublicJsonOptions,
   prepareWriteInput,
@@ -667,6 +670,24 @@ function registryKeyFor(tool: ManifestTool): string {
   return tool.qualifiedName ?? tool.className;
 }
 
+/** Whether the principal holds `action` on a model's own collection. */
+async function holdsOperation(
+  run: PrincipalRun,
+  model: string,
+  action: string,
+): Promise<boolean> {
+  try {
+    await run.assertOperation(
+      modelRoutePolicy(model).permissionCollection,
+      action,
+    );
+    return true;
+  } catch (error) {
+    if (error instanceof OperationPermissionError) return false;
+    throw error;
+  }
+}
+
 /**
  * Resolve the generated CRUD write policy for a manifest tool.
  *
@@ -1102,8 +1123,13 @@ export async function invokeManifestTool(
       const createData = prepareWriteInput(createModel, target?.data ?? args);
       // Create input names declared fields and settable accessors only.
       assertCreateInput(createModel, createData, collection);
-      const item = (await collection.create(
-        createData,
+      const item = (await createForRequest(collection, createData, (row) =>
+        mayUpdateMatchedRow(
+          registryKeyFor(tool),
+          row,
+          ASSISTANT_CREATE_SURFACE,
+          (model) => holdsOperation(run, model, 'update'),
+        ),
       )) as unknown as OperableItem;
       await item.save();
       return itemToObservation(item, run);

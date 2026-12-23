@@ -363,6 +363,8 @@ function writeWorkspaceCoreShim(projectRoot: string): void {
       'export const modelRoutePolicy = (model) => globalThis.__smrtGeneratedRequestHelpers.modelRoutePolicy(model);',
       // This fixture loads plain-object rows, which no model owns; the real helper refuses a row it cannot resolve (fails closed), so only they are treated as the route's own.
       'export const foreignRowModel = (row, model) => Object.getPrototypeOf(row) === Object.prototype ? undefined : globalThis.__smrtGeneratedRequestHelpers.foreignRowModel(row, model);',
+      // The fixture collections are fakes with no stored row to match; the real rule is tested over a database in `create-replace-permission.test.ts`.
+      'export const createForRequest = (collection, data) => collection.create(data); export const mayUpdateMatchedRow = async () => false;',
       'export const writeReceipt = (...args) => globalThis.__smrtGeneratedRequestHelpers.writeReceipt(...args);',
       'export const RequestPrincipalRefusal = globalThis.__smrtGeneratedRequestHelpers.RequestPrincipalRefusal;',
       'export const publicSerializerOf = (value) => globalThis.__smrtGeneratedRequestHelpers.publicSerializerOf(value);',

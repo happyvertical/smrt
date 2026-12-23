@@ -258,3 +258,11 @@ both cases changed on purpose: started with `SMRT_MCP_PERMISSIONS`, every tool
 needs the permission its generated route needs, and a write through an STI base
 also needs the row's own. Six digests were replaced by hand; the tool list and
 every other digest are unchanged.
+
+### A create over a stored row needs its update permission
+
+The emitted list routes and the emitted MCP servers (single file, and the
+modular handlers) of both cases changed on purpose: a create goes through
+`createForRequest`, which replaces a stored row the new one matches only for a
+caller who may update it. Six digests were replaced by hand; every other digest
+is unchanged.

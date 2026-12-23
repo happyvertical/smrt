@@ -11,6 +11,7 @@ import type { ChangeFeedReadAccess } from '../change-feed-authz';
 import { GUEST_CALLER_KIND } from '../guest-request';
 import { ObjectRegistry } from '../registry';
 import { resolveRelationshipTargetName } from '../relationship-loader';
+import { type MatchedRow, mayUpdateMatchedRow } from '../request-create';
 import { foreignRowModel, modelOfInstance } from '../request-input';
 import {
   DISPLAY_LABEL_FIELD,
@@ -23,6 +24,7 @@ import {
   customActionPermission,
   modelRoutePolicy,
   permissionDenied,
+  RequestPrincipalRefusal,
   readActionPermission,
 } from './request-principal';
 import { authorize } from './route-authz';
@@ -234,6 +236,28 @@ export function assertToolPermission(input: {
     ...modelRoutePolicy(model),
   });
   if (!decision.allow) throw permissionDenied();
+}
+
+/**
+ * Whether the caller of an MCP create may replace the stored row it matched:
+ * the update tool is open and permitted for the tool's model and for the row's
+ * own, as an update of that row through the same model requires.
+ */
+export function toolMayReplaceRow(input: {
+  model: string;
+  row: MatchedRow;
+  permissions: Iterable<string>;
+}): Promise<boolean> {
+  const permissions = [...input.permissions];
+  return mayUpdateMatchedRow(input.model, input.row, 'mcp', (model) => {
+    try {
+      assertToolPermission({ model, action: 'update', permissions });
+      return true;
+    } catch (error) {
+      if (error instanceof RequestPrincipalRefusal) return false;
+      throw error;
+    }
+  });
 }
 
 /**

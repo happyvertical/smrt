@@ -65,6 +65,7 @@ import {
   resolveOneToManyInverse,
   resolveRelationshipTargetName,
 } from './relationship-loader';
+import type { MayReplaceRow } from './request-create';
 import {
   isReservedInstanceField,
   warnReservedInstanceField,
@@ -420,6 +421,12 @@ export type SmrtCreateInput<T extends SmrtObject> = Partial<
    * @internal
    */
   _adoptNaturalKey?: boolean;
+  /**
+   * Whether the caller of a request-facing create may replace the stored row
+   * its natural key matches. Set by `createForRequest()`.
+   * @internal
+   */
+  _mayReplaceRow?: MayReplaceRow;
   /** Allow arbitrary additional fields for dynamic usage */
   [key: string]: unknown;
 };
@@ -4404,6 +4411,9 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
       if (options._adoptNaturalKey === true) {
         instance.adoptNaturalKeyOnSave();
       }
+      if (typeof options._mayReplaceRow === 'function') {
+        instance.requireReplaceDecisionOnSave(options._mayReplaceRow);
+      }
       return instance;
     }
 
@@ -4439,6 +4449,9 @@ export class SmrtCollection<ModelType extends SmrtObject> extends SmrtClass {
     }
     if (options._adoptNaturalKey === true) {
       instance.adoptNaturalKeyOnSave();
+    }
+    if (typeof options._mayReplaceRow === 'function') {
+      instance.requireReplaceDecisionOnSave(options._mayReplaceRow);
     }
     return instance;
   }

@@ -810,6 +810,15 @@ export {
   type SettledRequestPrincipal,
   tenancyReadScope,
 } from './request-actor';
+// A create that acts for a request replaces a stored row only for a caller who
+// may also update it.
+export {
+  CreateConflictError,
+  createForRequest,
+  type MatchedRow,
+  type MayReplaceRow,
+  mayUpdateMatchedRow,
+} from './request-create';
 // What an update body may set on a loaded object: declared fields and
 // settable accessors. Every request-facing update path assigns through
 // `applyUpdateInput`.

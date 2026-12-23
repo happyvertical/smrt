@@ -141,6 +141,7 @@ export {
   changeFeedReadAccess,
   mayReadLinkedLabel,
   toolMayReadRow,
+  toolMayReplaceRow,
 } from './read-access';
 // Request metering sink shared by REST and generated SvelteKit routes (#5199)
 export {
