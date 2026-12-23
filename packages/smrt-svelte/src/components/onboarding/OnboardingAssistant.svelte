@@ -73,6 +73,8 @@ let {
     configured: boolean;
     unavailable?: 'built-in';
     textOnly?: boolean;
+    /** Works with the records but does not change the app's lists. */
+    recordsOnly?: boolean;
   };
   /** On-device speech source for the composer's microphone; none shows no microphone. */
   dictation?: DictationSourceProvider | null;
@@ -261,8 +263,8 @@ const help = $derived(
     <Button type="button" size="sm" variant="secondary" onclick={dictationSetup.download}>{t(M[dictationSetup.state === 'failed' ? 'ui.onboarding.dictation_retry' : 'ui.onboarding.dictation_download'])}</Button>
   {/if}
 </div>
-{#if introduction?.textOnly}
-  <p class="smrt-onboarding-assistant__limit">{t(M['ui.onboarding.text_only'])} <a href="/settings#connect-ai">{t(M['ui.onboarding.choose_other_ai'])}</a></p>
+{#if introduction?.textOnly || introduction?.recordsOnly}
+  <p class="smrt-onboarding-assistant__limit">{t(M[introduction.textOnly ? 'ui.onboarding.text_only' : 'ui.onboarding.records_only'])} <a href="/settings#connect-ai">{t(M['ui.onboarding.choose_other_ai'])}</a></p>
 {/if}
 {/if}
 </div>

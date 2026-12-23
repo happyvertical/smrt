@@ -39,6 +39,8 @@ export const M = defineMessages({
   'ui.onboarding.cancel': 'Keep my current app',
   'ui.onboarding.connect_prompt': 'Connect an AI to chat',
   'ui.onboarding.text_only': "This AI can't make changes in the app.",
+  'ui.onboarding.records_only':
+    "This AI works with your records. It can't change the app's lists.",
   'ui.onboarding.choose_other_ai': 'Choose another AI',
   'ui.onboarding.speak_replies': 'Speak replies',
   'ui.onboarding.stop_speaking': 'Stop speaking',

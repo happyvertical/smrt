@@ -3,6 +3,7 @@ import {
   assessLocalModelFit,
   estimateLocalModelMemory,
   type LocalModelFitInput,
+  preferredContextTokens,
 } from './fit.js';
 import {
   loadedWeightBytes,
@@ -36,6 +37,11 @@ describe('estimateLocalModelMemory', () => {
     });
     expect(estimate.modelBytes / measuredTextOnlyPeakRss).toBeGreaterThan(1.4);
     expect(estimate.modelBytes).toBeGreaterThan(measuredWithProjectorPeakRss);
+  });
+
+  it('takes the larger context unless that alone makes the model too large', () => {
+    expect(preferredContextTokens(qwen35, 16 * GIB)).toBe(16_384);
+    expect(preferredContextTokens(qwen35, 8 * GIB)).toBe(8192);
   });
 
   it('takes only bytes and a context, for a file with no pin', () => {

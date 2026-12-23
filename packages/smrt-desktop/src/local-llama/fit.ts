@@ -26,6 +26,19 @@ export const FIT_SYSTEM_RESERVE_BYTES = 3 * 1024 ** 3;
 export const FIT_COMFORTABLE_SHARE = 2 / 3;
 /** Context used when nothing more specific is known. */
 export const DEFAULT_CONTEXT_TOKENS = 8192;
+/** Room for the app's tools, their results and a conversation, where it fits. */
+export const TOOL_CONTEXT_TOKENS = 16_384;
+
+/** The larger context, unless it alone would make the model too large here. */
+export function preferredContextTokens(
+  weightBytes: number,
+  totalMemoryBytes: number,
+): number {
+  return estimateLocalModelMemory(weightBytes, TOOL_CONTEXT_TOKENS)
+    .requiredBytes > totalMemoryBytes
+    ? DEFAULT_CONTEXT_TOKENS
+    : TOOL_CONTEXT_TOKENS;
+}
 
 export type LocalModelFitVerdict = 'comfortable' | 'tight' | 'too-large';
 

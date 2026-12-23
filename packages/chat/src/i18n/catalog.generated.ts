@@ -2857,6 +2857,18 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Invalid request origin.',
     },
     {
+      key: 'chat.route_feedback.local_ai_conversation_too_long',
+      locale: 'en',
+      template:
+        'This conversation is now too long for the AI on this computer. Start a new conversation, or choose another AI in Settings.',
+    },
+    {
+      key: 'chat.route_feedback.local_ai_message_too_long',
+      locale: 'en',
+      template:
+        'That message is too long for the AI on this computer. Send a shorter one, or choose another AI in Settings.',
+    },
+    {
       key: 'chat.route_feedback.method_not_allowed',
       locale: 'en',
       template: 'Method not allowed.',

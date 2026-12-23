@@ -171,6 +171,7 @@ import {
 import type { RequestEvent, ServerLoad } from '@sveltejs/kit';
 import { error, redirect } from '@sveltejs/kit';
 import type { Handle } from '@sveltejs/kit/hooks';
+import { approvalDetails } from './approval-details.js';
 import {
   AttentionAccessError,
   type AttentionPrincipal,
@@ -215,11 +216,14 @@ import {
 } from './local-inference.js';
 import { localSessionSeconds, renewingOwnerLink } from './local-session.js';
 import {
+  LOCAL_TOO_LONG,
+  localTooLong,
   MANAGED_INPUT_BYTES,
   MANAGED_OUTPUT_TOKENS,
   managedCookbookAI,
   managedDesktopSession,
 } from './managed-local-model.js';
+import { localRecordsPrompt } from './managed-tools.js';
 import {
   createNativeCookbookRecipes,
   type NativeCookbookRecipeOptions,
@@ -2300,7 +2304,7 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
           )
         )
           continue;
-        tools.push({
+        const tool: PrincipalTool = {
           slug,
           aiTool: {
             type: 'function',
@@ -2331,7 +2335,8 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
               arguments: args,
             });
           },
-        });
+        };
+        tools.push(operation.effect === 'read' ? readOnlyExtra(tool) : tool);
       }
       // Read-only stock levels over the approved Stock levels projection.
       const levels = await recipeSurfaces.stockLevels(principal);
@@ -2671,7 +2676,12 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       : null;
   }
 
-  function managedAI(context: AssistantRequestContext, route: NativeTextRoute) {
+  /** Text only unless the chat passes the record tools it offers. */
+  function managedAI(
+    context: AssistantRequestContext,
+    route: NativeTextRoute,
+    records: Awaited<ReturnType<typeof recordTools>> = null,
+  ) {
     const expected = route.managed;
     if (!expected) throw unavailableNativeSelection();
     return managedCookbookAI({
@@ -2684,6 +2694,9 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
             tooLong: builtInTooLong,
             failed: builtInFailure,
           }
+        : { tooLong: localTooLong }),
+      ...(records
+        ? { tools: { isRead: (name: string) => records.reads.has(name) } }
         : {}),
       async selected() {
         const control = managedControl();
@@ -2715,6 +2728,115 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
         return canManageModel(context.event as RequestEvent, context.principal);
       },
     });
+  }
+
+  /** An on-device model that answers only: this Mac's built-in AI. */
+  const answersOnly = (context: AssistantRequestContext) =>
+    isBuiltIn(nativeTextRoutes.get(context.event.request)?.managed);
+
+  const recordToolsets = new WeakMap<
+    Request,
+    ReturnType<typeof loadRecordTools>
+  >();
+  /**
+   * What a downloaded model is offered: the owner's lists and their recipes'
+   * operations. Building the app stays with a larger AI.
+   */
+  function recordTools(context: AssistantRequestContext) {
+    const managed = nativeTextRoutes.get(context.event.request)?.managed;
+    if (!managed || isBuiltIn(managed)) return null;
+    const { request } = context.event;
+    let loaded = recordToolsets.get(request);
+    if (!loaded) {
+      loaded = loadRecordTools(context);
+      recordToolsets.set(request, loaded);
+    }
+    return loaded;
+  }
+  async function loadRecordTools(context: AssistantRequestContext) {
+    const manifestTools = await manifest(
+      context.principal.tenantId,
+      context.principal.userId,
+      context.principal.permissions ??
+        (context.event.locals as SmrtRuntimeLocals).permissions,
+    );
+    const extraTools = (await extra(context)).filter(
+      ({ slug }) =>
+        !slug.startsWith('app.') &&
+        !(COOKBOOK_TOOL_NAMES as readonly string[]).includes(slug),
+    );
+    const reads = new Set([
+      ...manifestTools
+        .filter(({ action }) => action === 'read')
+        .map((tool) => manifestToolToAITool(tool, context.principal.tenantId))
+        .map((tool) => tool.function.name),
+      ...extraTools
+        .filter((tool) => readOnlyExtras.has(tool))
+        .map((tool) => tool.aiTool.function.name),
+    ]);
+    return {
+      manifest: manifestTools,
+      extra: extraTools,
+      reads,
+      /** Everything that is not a lookup waits for the owner. */
+      holds: Object.fromEntries([
+        ...manifestTools.map((tool) => [tool.slug, tool.action !== 'read']),
+        ...extraTools.map((tool) => [tool.slug, !readOnlyExtras.has(tool)]),
+      ]) as Record<string, boolean>,
+    };
+  }
+
+  /** A change held in chat, with the values the owner is deciding on. */
+  async function presentChatChange(
+    record: import('@happyvertical/smrt-app-runtime').OwnerApproval,
+  ) {
+    const { tenantId, requestedBy: userId, args } = record;
+    const permissions = Array.isArray(record.context.permissionCeiling)
+      ? record.context.permissionCeiling.map(String)
+      : [];
+    const tool = (await manifest(tenantId, userId, permissions)).find(
+      ({ slug }) => slug === record.tool,
+    );
+    let summary: string | undefined;
+    if (tool) {
+      const document = (await ready()).state
+        .engineFor({ tenantId })
+        ?.cookbook();
+      const noun = document
+        ? modelPlacement(
+            buildCookbookShell({
+              cookbook: document,
+              catalog: (await ready()).catalog,
+            }),
+            tool.qualifiedName ?? tool.className,
+          )?.noun
+        : undefined;
+      const verb = { create: 'Add', update: 'Update', delete: 'Delete' }[
+        tool.action
+      ];
+      if (noun && verb && personChangeSummary(`Added ${noun}.`))
+        summary = `${verb} ${noun}`;
+    } else {
+      const operation = (
+        await extra({ principal: { tenantId, userId, permissions } })
+      ).find(({ slug }) => slug === record.tool);
+      const said = operation?.aiTool.function.description?.split(/\.(\s|$)/)[0];
+      if (said && said.length <= 120) summary = said;
+    }
+    const locals = {
+      user: { id: userId },
+      tenantId,
+      principalKind: 'human',
+      permissions,
+    };
+    return {
+      summary: summary ?? 'Review this change',
+      details: await approvalDetails(args, async (ids) =>
+        recipeSurfaces
+          ? recipeSurfaces.recordNames(ids, locals)
+          : new Map<string, string>(),
+      ),
+    };
   }
 
   function unavailableNativeSelection(
@@ -2819,7 +2941,7 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
         'managed_workflow_unsupported',
         isBuiltIn(route.managed)
           ? BUILT_IN_NO_CHANGES
-          : 'The on-device model supports text and Workbook Designer. Choose another AI to run a workflow.',
+          : 'The on-device model works with your records and Workbook Designer. Choose another AI to run a workflow.',
       );
     return {
       ...selection,
@@ -2946,7 +3068,8 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
         ? {
             api: async (context: AssistantRequestContext) => {
               const route = await verifyNativeTextRoute(context);
-              if (route.managed) return managedAI(context, route);
+              if (route.managed)
+                return managedAI(context, route, await recordTools(context));
               if (!route.api) throw unavailableNativeSelection();
               return route.api.connect();
             },
@@ -3229,36 +3352,48 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
         name,
       ),
     ),
-    allowedTools: (context) =>
-      nativeTextRoutes.get(context.event.request)?.managed
+    allowedTools: async (context) => {
+      if (answersOnly(context)) return [];
+      const records = await recordTools(context);
+      return records ? Object.keys(records.holds) : allowed(context);
+    },
+    tools: async (context) =>
+      answersOnly(context)
         ? []
-        : allowed(context),
-    tools: (context) =>
-      nativeTextRoutes.get(context.event.request)?.managed
-        ? []
-        : manifest(
+        : ((await recordTools(context))?.manifest ??
+          manifest(
             context.principal.tenantId,
             context.principal.userId,
             context.principal.permissions ??
               (context.event.locals as SmrtRuntimeLocals).permissions,
-          ),
-    extraTools: (context) =>
-      nativeTextRoutes.get(context.event.request)?.managed
+          )),
+    extraTools: async (context) =>
+      answersOnly(context)
         ? []
-        : extra(context),
+        : ((await recordTools(context))?.extra ?? extra(context)),
     approvalContinuations: async () => (await ready()).continuations,
     // These tools hold in their own canonical service; never create a second chat hold.
-    approvalPolicy: async () => ({
-      allowRemovalsInChat:
-        (await (await ready()).assistantSettings.read()).settings
-          .requireRemovalApproval === false,
-      tools: Object.fromEntries(
-        COOKBOOK_TOOL_NAMES.map((name) => [name, false]),
-      ),
-    }),
+    approvalPolicy: async (context) => {
+      const records = await recordTools(context);
+      return {
+        allowRemovalsInChat:
+          !records &&
+          (await (await ready()).assistantSettings.read()).settings
+            .requireRemovalApproval === false,
+        tools: {
+          ...Object.fromEntries(
+            COOKBOOK_TOOL_NAMES.map((name) => [name, false]),
+          ),
+          ...records?.holds,
+        },
+        ...(records
+          ? { operations: { create: true, update: true, delete: true } }
+          : {}),
+      };
+    },
     ...options.assistant,
     toolPresentation: 'generic',
-    publicTurnErrors: BUILT_IN_ERRORS,
+    publicTurnErrors: [...BUILT_IN_ERRORS, LOCAL_TOO_LONG],
     approvalRevision,
     presentApproval: async (record) => {
       const binding = record.continuation?.principal;
@@ -3296,6 +3431,8 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
           ? { summary: client ? `${client}: ${summary}` : summary }
           : undefined;
       }
+      if (!record.continuation && record.context.threadId)
+        return presentChatChange(record);
       if (record.continuation?.executor !== 'model' || !binding)
         return undefined;
       if (!binding.allowedTools.includes(record.tool)) return undefined;
@@ -3361,7 +3498,14 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
     },
     describeTool: describePublicAssistantTool,
     systemPrompt: async (context) => {
-      if (nativeTextRoutes.get(context.event.request)?.managed)
+      if (await recordTools(context)) {
+        const now = new Date();
+        const two = (value: number) => String(value).padStart(2, '0');
+        return localRecordsPrompt(
+          `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`,
+        );
+      }
+      if (answersOnly(context))
         return 'Help the owner with general questions. This on-device model has no app tools or access to records. Do not claim to read or change app data. The owner can use the app directly or choose another AI to run workflows.';
       const base = options.assistant?.systemPrompt;
       const prompt =
@@ -3851,6 +3995,8 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
             configured: boolean;
             /** An AI without the app's tools: it answers and changes nothing. */
             textOnly?: boolean;
+            /** Works with the records but does not change the app's lists. */
+            recordsOnly?: boolean;
           }
         | undefined;
       embed: boolean;
@@ -3875,14 +4021,16 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       : null;
     const connection = connectStatus?.ok ? await connectStatus.json() : null;
     const managed = connection?.managedModelActive === true;
+    // This Mac's built-in AI answers only; a downloaded model has the records.
+    const textOnly = managed && connection.builtInModelActive === true;
     const allowedSlugs =
-      p && !managed
+      p && !textOnly
         ? new Set(
             await allowed({ event, principal: p } as AssistantRequestContext),
           )
         : new Set<string>();
     const offered =
-      p && !managed
+      p && !textOnly
         ? (await manifest(p.tenantId, p.userId, [...allowedSlugs])).filter(
             (t) => allowedSlugs.has(t.slug),
           )
@@ -3903,7 +4051,7 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       tenantId,
     );
     const introductionShell =
-      !managed && engine && visible ? buildCookbookShell(cookbookApp) : null;
+      !textOnly && engine && visible ? buildCookbookShell(cookbookApp) : null;
     const navigation = introductionShell
       ? applyShellLayout(
           [],
@@ -3953,7 +4101,11 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
             ],
             configured: connected,
             // Text only: this AI is offered none of the app's tools.
-            ...(managed ? { textOnly: true } : {}),
+            ...(textOnly
+              ? { textOnly: true }
+              : managed
+                ? { recordsOnly: true }
+                : {}),
             ...(connection?.builtInModelActive === false
               ? { unavailable: 'built-in' as const }
               : {}),

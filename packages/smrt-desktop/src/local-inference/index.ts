@@ -65,8 +65,50 @@ export interface LocalTextRequest {
   signal?: AbortSignal;
 }
 
+export interface LocalToolCall {
+  id: string;
+  name: string;
+  /** The model's arguments: a JSON object, as text. */
+  arguments: string;
+}
+
+export type LocalChatMessage =
+  | { role: 'system' | 'user'; content: string }
+  | { role: 'assistant'; content: string; toolCalls?: LocalToolCall[] }
+  | { role: 'tool'; content: string; toolCallId: string };
+
+export interface LocalChatTool {
+  name: string;
+  description?: string;
+  parameters?: Record<string, unknown>;
+}
+
+export interface LocalChatRequest {
+  messages: readonly LocalChatMessage[];
+  tools: readonly LocalChatTool[];
+  maxOutputTokens: number;
+  signal?: AbortSignal;
+}
+
+/** A reply carries text, tool calls, or both. The caller runs the tools. */
+export interface LocalChatReply {
+  text: string;
+  toolCalls: LocalToolCall[];
+}
+
+/** The conversation and its tools do not fit the loaded model's context. */
+export class LocalContextExceededError extends Error {
+  readonly code = 'context-exceeded';
+  constructor() {
+    super('The conversation is too long for the local model.');
+    this.name = 'LocalContextExceededError';
+  }
+}
+
 export interface LocalTextProvider extends LocalInferenceProvider {
   complete(input: LocalTextRequest): Promise<{ text: string }>;
+  /** Present when the model can call tools. */
+  chat?(input: LocalChatRequest): Promise<LocalChatReply>;
 }
 
 export interface ManagedLocalInferenceAvailability

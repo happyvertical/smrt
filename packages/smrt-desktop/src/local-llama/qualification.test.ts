@@ -38,16 +38,16 @@ const PACK = 'e87f176479d0855a907a41277aca2f8ee7a09523';
 const KEY = `${LLAMA}:${PACK}:Mac16,9:25.6.0`;
 const MEASURED = {
   device: 'MTL0',
-  contextTokens: 8192,
+  contextTokens: 16_384,
   memoryBytes: 68_719_476_736,
 };
 const GIB = 1024 ** 3;
 const TOTAL = 68_719_476_736;
 const FREE = 4 * GIB;
-// fit.ts estimate for Qwen3.5 text weights at context 8192.
+// fit.ts estimate for Qwen3.5 text weights at context 16,384.
 const QWEN35 = {
-  minimumMemoryBytes: 8_120_963_674,
-  minimumAvailableMemoryBytes: 2_449_869_101,
+  minimumMemoryBytes: 9_194_705_498,
+  minimumAvailableMemoryBytes: 2_986_740_013,
 };
 
 const platform = Object.getOwnPropertyDescriptor(process, 'platform');
@@ -88,7 +88,7 @@ it('keys the measured configuration to the revisions this branch pins', () => {
 it('marks the measured Mac16,9 on Darwin 25.6.0 verified with its device', () => {
   expect(qualifiedLlamaSettings(QWEN35_MODEL_PACK)).toEqual({
     device: 'MTL0',
-    contextTokens: 8192,
+    contextTokens: 16_384,
     ...QWEN35,
     verdict: 'comfortable',
     verified: true,
@@ -103,7 +103,7 @@ it('marks the measured Mac16,9 on Darwin 25.6.0 verified with its device', () =>
 // gets the offer with general defaults and no badge.
 it('offers every other Apple silicon Mac with general defaults and no badge', () => {
   const general = {
-    contextTokens: 8192,
+    contextTokens: 16_384,
     ...QWEN35,
     verdict: 'comfortable',
     verified: false,
@@ -251,10 +251,10 @@ it('discloses the fit, the estimate and the machine figures per pack', () => {
   const disk = { freeBytes: 100e9, requiredBytes: 3_413_361_504 };
   expect(llamaPackFit(QWEN35_MODEL_PACK, disk)).toEqual({
     verdict: 'comfortable',
-    estimatedBytes: 4_899_738_202,
+    estimatedBytes: 5_973_480_026,
     requiredBytes: QWEN35.minimumMemoryBytes,
     availableFloorBytes: QWEN35.minimumAvailableMemoryBytes,
-    contextTokens: 8192,
+    contextTokens: 16_384,
     totalMemoryBytes: TOTAL,
     availableMemoryBytes: FREE,
     freeDiskBytes: disk.freeBytes,

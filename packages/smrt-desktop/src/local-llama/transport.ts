@@ -1,6 +1,12 @@
 import { request } from 'node:http';
 import { setTimeout as delay } from 'node:timers/promises';
-import type { LocalTextRequest } from '../local-inference/index.js';
+import {
+  type LocalChatReply,
+  type LocalChatRequest,
+  LocalContextExceededError,
+  type LocalTextRequest,
+  type LocalToolCall,
+} from '../local-inference/index.js';
 
 export interface LlamaEndpoint {
   socketPath: string;
@@ -110,6 +116,95 @@ export async function chat(
     throw new Error('Local inference returned no complete text.');
   }
   return { text: message.content };
+}
+
+/**
+ * One round of a conversation with tools. It never runs a tool: the caller
+ * checks each call's name and arguments against what it offered.
+ */
+export async function toolChat(
+  endpoint: LlamaEndpoint,
+  input: LocalChatRequest,
+  signal: AbortSignal,
+): Promise<LocalChatReply> {
+  const response = await jsonRequest(endpoint, '/v1/chat/completions', signal, {
+    model: endpoint.model,
+    messages: input.messages.map((message) =>
+      message.role === 'tool'
+        ? {
+            role: 'tool',
+            tool_call_id: message.toolCallId,
+            content: message.content,
+          }
+        : {
+            role: message.role,
+            content: message.content,
+            ...(message.role === 'assistant' && message.toolCalls?.length
+              ? {
+                  tool_calls: message.toolCalls.map((call) => ({
+                    id: call.id,
+                    type: 'function',
+                    function: { name: call.name, arguments: call.arguments },
+                  })),
+                }
+              : {}),
+          },
+    ),
+    ...(input.tools.length
+      ? {
+          tools: input.tools.map((tool) => ({
+            type: 'function',
+            function: {
+              name: tool.name,
+              ...(tool.description ? { description: tool.description } : {}),
+              parameters: tool.parameters ?? { type: 'object', properties: {} },
+            },
+          })),
+        }
+      : {}),
+    max_tokens: input.maxOutputTokens,
+    temperature: 0,
+    stream: false,
+  });
+  const body = record(response.body);
+  if (record(body.error).type === 'exceed_context_size_error')
+    throw new LocalContextExceededError();
+  const choices = Array.isArray(body.choices) ? body.choices : [];
+  const choice = record(choices[0]);
+  const message = record(choice.message);
+  const text = message.content ?? '';
+  const calls = message.tool_calls ?? [];
+  // A reply cut at its limit is refused: a partial call must never run.
+  if (
+    response.status !== 200 ||
+    body.model !== endpoint.model ||
+    choices.length !== 1 ||
+    (choice.finish_reason !== 'stop' &&
+      choice.finish_reason !== 'tool_calls') ||
+    message.role !== 'assistant' ||
+    message.function_call != null ||
+    typeof text !== 'string' ||
+    !Array.isArray(calls) ||
+    (!calls.length && !text.trim())
+  )
+    throw new Error('Local inference returned no complete reply.');
+  const seen = new Set<string>();
+  const toolCalls = calls.map((value): LocalToolCall => {
+    const call = record(value);
+    const target = record(call.function);
+    if (
+      call.type !== 'function' ||
+      typeof call.id !== 'string' ||
+      !call.id ||
+      seen.has(call.id) ||
+      typeof target.name !== 'string' ||
+      typeof target.arguments !== 'string'
+    )
+      throw new Error('Local inference returned an invalid tool call.');
+    seen.add(call.id);
+    return { id: call.id, name: target.name, arguments: target.arguments };
+  });
+  return { text, toolCalls };
 }
 
 export async function proveReadiness(

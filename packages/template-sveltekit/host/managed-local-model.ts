@@ -2,15 +2,35 @@ import type {
   SmrtRuntimeLocals,
   SmrtSvelteKitRuntime,
 } from '@happyvertical/smrt-app-runtime/sveltekit';
+import { AssistantTurnUserError } from '@happyvertical/smrt-chat';
 import {
   bindAssistantAI,
   type configuredAssistantAI,
 } from '@happyvertical/smrt-chat/sveltekit';
-import type { LocalTextProvider } from '@happyvertical/smrt-desktop/local-inference';
+import type {
+  LocalChatReply,
+  LocalTextProvider,
+} from '@happyvertical/smrt-desktop/local-inference';
 import type { RequestEvent } from '@sveltejs/kit';
+import {
+  fitLocalTools,
+  localConversation,
+  type ReplayedMessage,
+} from './managed-tools.js';
 
 export const MANAGED_INPUT_BYTES = 16 * 1024;
 export const MANAGED_OUTPUT_TOKENS = 1024;
+/** The code of the sentences below, which chat shows as written. */
+export const LOCAL_TOO_LONG = 'local_ai_too_long';
+
+export function localTooLong(part: 'message' | 'conversation') {
+  return new AssistantTurnUserError(
+    part === 'message'
+      ? 'That message is too long for the AI on this computer. Send a shorter one, or choose another AI in Settings.'
+      : 'This conversation is now too long for the AI on this computer. Start a new conversation, or choose another AI in Settings.',
+    LOCAL_TOO_LONG,
+  );
+}
 
 /** A normal browser owner can view status; a direct desktop session can operate the installer. */
 export async function managedDesktopSession(
@@ -69,15 +89,81 @@ export function managedCookbookAI(input: {
   tooLong?(part: 'message' | 'conversation'): Error;
   /** Names what a failed completion means to the person, by its fixed code. */
   failed?(error: unknown): Error | undefined;
+  /** The model may call the app's tools; says which of them only read. */
+  tools?: { isRead(name: string): boolean };
 }): Pick<Awaited<ReturnType<typeof configuredAssistantAI>>, 'chat'> {
   const { inputBytes, outputTokens } = input.limits ?? {
     inputBytes: MANAGED_INPUT_BYTES,
     outputTokens: MANAGED_OUTPUT_TOKENS,
   };
+  const withTools = async (
+    messages: readonly ReplayedMessage[],
+    options: Parameters<ReturnType<typeof managedCookbookAI>['chat']>[1],
+    isRead: (name: string) => boolean,
+  ) => {
+    const conversation = localConversation(messages);
+    if (!conversation || options?.responseFormat || options?.signal?.aborted)
+      throw input.unavailable();
+    const tools = fitLocalTools(
+      (options?.tools ?? []).map(({ function: tool }) => tool),
+      isRead,
+    );
+    const provider = await input.selected().catch(() => null);
+    if (!provider?.chat || options?.signal?.aborted) throw input.unavailable();
+    const ask = (request: typeof conversation) =>
+      // biome-ignore lint/style/noNonNullAssertion: checked just above.
+      provider.chat!({
+        messages: request.messages,
+        tools,
+        maxOutputTokens: Math.min(
+          options?.maxTokens ?? outputTokens,
+          outputTokens,
+        ),
+        signal: options?.signal,
+      });
+    const exceeded = (error: unknown) =>
+      (error as { code?: unknown } | null)?.code === 'context-exceeded';
+    let reply: LocalChatReply;
+    try {
+      reply = await ask(conversation).catch((error: unknown) => {
+        // Once more without the notes and with short results, then say so.
+        const shorter = exceeded(error)
+          ? localConversation(messages, { notes: false, short: true })
+          : null;
+        if (!shorter) throw error;
+        return ask(shorter);
+      });
+    } catch (error) {
+      throw (
+        (exceeded(error)
+          ? input.tooLong?.(
+              conversation.latest.length > 4_000 ? 'message' : 'conversation',
+            )
+          : input.failed?.(error)) ?? input.unavailable()
+      );
+    }
+    if (options?.signal?.aborted || !(await input.permitted()))
+      throw input.unavailable();
+    return {
+      content: reply.text,
+      model: input.model,
+      ...(reply.toolCalls.length
+        ? {
+            finishReason: 'tool_calls' as const,
+            toolCalls: reply.toolCalls.map((call) => ({
+              id: call.id,
+              type: 'function' as const,
+              function: { name: call.name, arguments: call.arguments },
+            })),
+          }
+        : { finishReason: 'stop' as const }),
+    };
+  };
   const chat: ReturnType<typeof managedCookbookAI>['chat'] = async (
     messages,
     options,
   ) => {
+    if (input.tools) return withTools(messages, options, input.tools.isRead);
     if (
       options?.tools?.length ||
       options?.responseFormat ||

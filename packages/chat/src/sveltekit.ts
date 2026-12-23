@@ -157,7 +157,10 @@ export {
 } from './configured-service.js';
 export { bindAssistantAI } from './turn-tracking.js';
 
-import type { AssistantTurnEvent } from './assistant-turn-events.js';
+import type {
+  AssistantApprovalView,
+  AssistantTurnEvent,
+} from './assistant-turn-events.js';
 import { MAX_CHAT_STREAM_CONTENT_LENGTH } from './chat-stream.js';
 import {
   type AssistantService,
@@ -548,7 +551,9 @@ export interface MountAssistantRoutesOptions {
   /** Trusted presentation of an authorized canonical hold; never reads model-selected UI flags. */
   presentApproval?(
     record: import('@happyvertical/smrt-app-runtime').OwnerApproval,
-  ): { summary: string } | undefined | Promise<{ summary: string } | undefined>;
+  ):
+    | AssistantApprovalView['presentation']
+    | Promise<AssistantApprovalView['presentation']>;
   /**
    * Persist a successful server tool invocation (default: short summary). Its
    * tool name must be on `allowedTools`, which is mirrored onto the session.
@@ -3290,7 +3295,14 @@ export function mountAssistantRoutes(
           ? (presentation?.summary ?? 'Review this change')
           : record.summary,
       ...(presentation
-        ? { presentation: { summary: presentation.summary } }
+        ? {
+            presentation: {
+              summary: presentation.summary,
+              ...(presentation.details?.length
+                ? { details: presentation.details }
+                : {}),
+            },
+          }
         : {}),
       status: record.status,
       decidedBy: record.decidedBy,

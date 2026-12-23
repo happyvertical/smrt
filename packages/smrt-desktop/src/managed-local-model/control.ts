@@ -234,10 +234,7 @@ export function managedLocalModelControl(options: {
       running = targetId;
     });
   /** Answer on this pack. Later changes of pack wait until it has ended. */
-  const answer = (
-    targetId: string,
-    run: () => ReturnType<LocalTextProvider['complete']>,
-  ) =>
+  const answer = <T>(targetId: string, run: () => Promise<T>): Promise<T> =>
     inTurn(async () => {
       if (running !== targetId) await leave();
       running = targetId;
@@ -271,6 +268,14 @@ export function managedLocalModelControl(options: {
             requirePack(targetId, pack.revision);
             input.signal?.throwIfAborted();
             return runtime.complete(input);
+          });
+        },
+        async chat(input) {
+          requirePack(targetId, pack.revision);
+          return answer(targetId, async () => {
+            requirePack(targetId, pack.revision);
+            input.signal?.throwIfAborted();
+            return runtime.chat(input);
           });
         },
       };

@@ -1,0 +1,264 @@
+import type {
+  LocalChatMessage,
+  LocalChatTool,
+} from '@happyvertical/smrt-desktop/local-inference';
+
+/**
+ * Request shaping for a downloaded model, which has a small context (8,192
+ * tokens on a Mac with little memory) and follows the examples in front of it.
+ */
+
+/** Bytes of tool definitions offered: under half of the smallest context. */
+export const LOCAL_TOOL_BYTES = 12_000;
+/** Characters of one tool result shown to the model. */
+export const LOCAL_RESULT_CHARS = 3_000;
+const SHORT_RESULT_CHARS = 400;
+const NOTE_CHARS = 300;
+const LAST_ANSWER_CHARS = 1_000;
+const NOTES = 8;
+
+/** Schema keywords the app checks itself and the model does not need. */
+const UNUSED_KEYWORDS = new Set([
+  '$schema',
+  'additionalProperties',
+  'default',
+  'examples',
+  'maxItems',
+  'maxLength',
+  'minItems',
+  'minLength',
+  'title',
+]);
+
+function compactSchema(value: unknown, describe: boolean): unknown {
+  if (Array.isArray(value))
+    return value.map((entry) => compactSchema(entry, describe));
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value).flatMap(([key, entry]) => {
+      if (UNUSED_KEYWORDS.has(key) || (!describe && key === 'description'))
+        return [];
+      // The keys here are field names, never keywords.
+      if (key === 'properties' && entry && typeof entry === 'object')
+        return [
+          [
+            key,
+            Object.fromEntries(
+              Object.entries(entry).map(([name, schema]) => [
+                name,
+                compactSchema(schema, describe),
+              ]),
+            ),
+          ],
+        ];
+      return [[key, compactSchema(entry, describe)]];
+    }),
+  );
+}
+
+const size = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
+
+/**
+ * The tools that fit, in their own order. Field descriptions go first when
+ * room is short, then removals, then other changes; lookups stay longest.
+ */
+export function fitLocalTools(
+  tools: readonly LocalChatTool[],
+  isRead: (name: string) => boolean,
+  maxBytes: number = LOCAL_TOOL_BYTES,
+): LocalChatTool[] {
+  const compact = (describe: boolean) =>
+    tools.map((tool) => ({
+      ...tool,
+      parameters: compactSchema(tool.parameters ?? {}, describe) as Record<
+        string,
+        unknown
+      >,
+    }));
+  let offered = compact(true);
+  if (size(offered) > maxBytes) offered = compact(false);
+  if (size(offered) <= maxBytes) return offered;
+  const rank = ({ name }: LocalChatTool) =>
+    isRead(name) ? 0 : /_delete$/.test(name) ? 2 : 1;
+  const kept = new Set<LocalChatTool>();
+  let used = 2;
+  for (const tool of [...offered].sort((a, b) => rank(a) - rank(b))) {
+    const bytes = size(tool) + 1;
+    if (used + bytes > maxBytes) continue;
+    used += bytes;
+    kept.add(tool);
+  }
+  return offered.filter((tool) => kept.has(tool));
+}
+
+/** Bookkeeping that costs room and answers nothing. */
+const NOISE = new Set([
+  'context',
+  'created_at',
+  'createdAt',
+  'slug',
+  'tenant_id',
+  'tenantId',
+  'updated_at',
+  'updatedAt',
+]);
+
+function withoutNoise(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(withoutNoise);
+  if (!value || typeof value !== 'object') return value;
+  return Object.fromEntries(
+    Object.entries(value).flatMap(([key, entry]) =>
+      NOISE.has(key) || entry === null || entry === ''
+        ? []
+        : [[key, withoutNoise(entry)]],
+    ),
+  );
+}
+
+const cut = (text: string, max: number) =>
+  text.length > max ? `${text.slice(0, max)}… (cut short)` : text;
+
+/** Whole rows while they fit, then how many are missing. */
+export function localToolResult(
+  content: string,
+  maxChars: number = LOCAL_RESULT_CHARS,
+): string {
+  let value: unknown;
+  try {
+    value = withoutNoise(JSON.parse(content));
+  } catch {
+    return cut(content, maxChars);
+  }
+  const text = JSON.stringify(value);
+  if (text.length <= maxChars) return text;
+  const entries =
+    value && typeof value === 'object' && !Array.isArray(value)
+      ? Object.entries(value)
+      : [];
+  const [field, rows] = Array.isArray(value)
+    ? ['rows', value as unknown[]]
+    : (entries.find((entry): entry is [string, unknown[]] =>
+        Array.isArray(entry[1]),
+      ) ?? []);
+  if (!field || !rows) return cut(text, maxChars);
+  const rest = Object.fromEntries(entries.filter(([key]) => key !== field));
+  const shown: unknown[] = [];
+  let used = JSON.stringify(rest).length + 120;
+  for (const row of rows) {
+    used += JSON.stringify(row).length + 1;
+    if (used > maxChars) break;
+    shown.push(row);
+  }
+  if (!shown.length) return cut(text, maxChars);
+  return JSON.stringify({
+    ...rest,
+    [field]: shown,
+    notShown: rows.length - shown.length,
+    note: 'More rows exist. Say so, or narrow the lookup.',
+  });
+}
+
+export interface ReplayedMessage {
+  role: string;
+  content: unknown;
+  // biome-ignore lint/style/useNamingConvention: the AI client's own field
+  tool_calls?: {
+    id: string;
+    function: { name: string; arguments: string };
+  }[];
+  // biome-ignore lint/style/useNamingConvention: the AI client's own field
+  tool_call_id?: string;
+}
+
+/**
+ * The current exchange as messages, and everything before it as notes. Chat
+ * replays earlier turns without their tool calls; given those as examples, a
+ * small model learns to answer "Added" without calling anything.
+ */
+export function localConversation(
+  messages: readonly ReplayedMessage[],
+  options: { notes?: boolean; short?: boolean } = {},
+): { messages: LocalChatMessage[]; latest: string } | null {
+  if (messages.some((message) => typeof message.content !== 'string'))
+    return null;
+  const text = (message: ReplayedMessage) => message.content as string;
+  const system = messages.filter(({ role }) => role === 'system').map(text);
+  const talk = messages.filter(({ role }) => role !== 'system');
+  // Stored turns hold no tool messages, so the first one is this exchange's.
+  const firstTool = talk.findIndex(
+    ({ role, tool_calls }) => role === 'tool' || tool_calls?.length,
+  );
+  const start = talk
+    .slice(0, firstTool < 0 ? undefined : firstTool)
+    .map(({ role }) => role)
+    .lastIndexOf('user');
+  if (start < 0) return null;
+  const earlier = talk
+    .slice(0, start)
+    .filter(({ role }) => role === 'user' || role === 'assistant')
+    .slice(-NOTES);
+  const lastAnswer = earlier.map(({ role }) => role).lastIndexOf('assistant');
+  const notes = earlier.flatMap((message, index) =>
+    message.role === 'user'
+      ? [`Owner: ${cut(text(message), NOTE_CHARS)}`]
+      : index === lastAnswer
+        ? [`You: ${cut(text(message), LAST_ANSWER_CHARS)}`]
+        : [],
+  );
+  if (notes.length && options.notes !== false)
+    system.push(
+      `Earlier in this chat, for reference only. A change mentioned here may not have been saved: call the tool for each new request, and look a record up again before you say anything about it.\n${notes.join('\n')}`,
+    );
+  const current = talk.slice(start);
+  const asked = new Set<string>();
+  const exchange = current.map((message): LocalChatMessage | null => {
+    if (message.role === 'tool') {
+      if (!message.tool_call_id || !asked.has(message.tool_call_id))
+        return null;
+      return {
+        role: 'tool',
+        toolCallId: message.tool_call_id,
+        content: localToolResult(
+          text(message),
+          options.short ? SHORT_RESULT_CHARS : LOCAL_RESULT_CHARS,
+        ),
+      };
+    }
+    if (message.role === 'user')
+      return { role: 'user', content: text(message) };
+    if (message.role !== 'assistant') return null;
+    const toolCalls = (message.tool_calls ?? []).map((call) => {
+      asked.add(call.id);
+      return {
+        id: call.id,
+        name: call.function.name,
+        arguments: call.function.arguments,
+      };
+    });
+    return {
+      role: 'assistant',
+      content: text(message),
+      ...(toolCalls.length ? { toolCalls } : {}),
+    };
+  });
+  if (exchange.some((message) => !message)) return null;
+  return {
+    latest: text(current[0]),
+    messages: [
+      { role: 'system', content: system.join('\n\n') },
+      ...(exchange as LocalChatMessage[]),
+    ],
+  };
+}
+
+/** What a downloaded model is told. `today` is the owner's local date. */
+export const localRecordsPrompt = (today: string) =>
+  `You help the owner with their business records in this app. Today is ${today}.
+- Look records up with the tools before you state any figure, name or detail. Never guess one.
+- Ids come only from a tool result. To change, remove or use a record, find it first, then use its id.
+- If a filter finds nothing, list the records without the filter.
+- Call the tool for a change as soon as you have what it needs. The app then asks the owner to approve it, so do not ask first in words, and never say a change is saved.
+- For operationId make up a short unique text. For effectiveAt use today's date.
+- If something is missing or several records match, ask the owner one short question.
+- If no tool fits, say so. The owner can do it on its page in the app. You cannot add or change lists, fields or recipes; the owner can choose another AI in Settings for that.
+Answer briefly in plain words. Do not show ids or tool names.`;

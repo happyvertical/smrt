@@ -1114,12 +1114,84 @@ export function createNativeCookbookRecipes(options: {
     )
       return null;
     const { definition } = stockLevels;
+    /** Every stock row, named; the lookup itself answers for one product. */
+    const allStock = async (
+      args: Record<string, unknown>,
+      locals: object,
+      units: Awaited<ReturnType<NativeStockLevelsRead['units']>>,
+    ): Promise<Record<string, unknown>> => {
+      const invalid = validateOperationInput(definition.inputSchema, args);
+      if (invalid) throw new OperationError('invalid', invalid);
+      const levels: ModelRow[] = [];
+      let more = true;
+      for (let n = 1; more && n <= 10; n++) {
+        const read = await readRows(models.level, locals, {
+          page: n,
+          search: '',
+        });
+        levels.push(...read.rows);
+        more = read.more;
+      }
+      const names = async (model: string, field: string) => {
+        const ids = [
+          ...new Set(
+            levels.flatMap((row) =>
+              typeof row[field] === 'string' ? [row[field] as string] : [],
+            ),
+          ),
+        ];
+        const found = new Map<string, string>();
+        for (let at = 0; at < ids.length; at += maxNativeSelectedIds) {
+          const { rows } = await readRows(model, locals, {
+            ids: ids.slice(at, at + maxNativeSelectedIds),
+          });
+          for (const { id, label } of labelled(model, rows))
+            found.set(id, label);
+        }
+        return found;
+      };
+      const products = await names(models.sku, 'skuId');
+      const places = await names(models.location, 'locationId');
+      const wanted =
+        typeof args.location === 'string'
+          ? args.location.trim().toLocaleLowerCase()
+          : undefined;
+      const stock = levels.flatMap((row) => {
+        const product = products.get(String(row.skuId));
+        const location = places.get(String(row.locationId));
+        // A record the caller may not read is omitted, not shown as an id.
+        if (
+          !product ||
+          !location ||
+          !Number.isFinite(Number(row.qty)) ||
+          (args.state !== undefined && row.state !== args.state) ||
+          (args.locationId !== undefined &&
+            row.locationId !== args.locationId) ||
+          (wanted !== undefined &&
+            !location.toLocaleLowerCase().includes(wanted))
+        )
+          return [];
+        const { unit, conflict } = units(String(row.skuId));
+        return [
+          {
+            product,
+            location,
+            state: row.state,
+            qty: Number(row.qty),
+            ...(unit && !conflict ? { unit } : {}),
+          },
+        ];
+      });
+      stock.sort((a, b) => a.product.localeCompare(b.product));
+      return { status: 'ok', stock, more };
+    };
     return {
       slug: stockLevels.requires[0],
       requires: stockLevels.requires,
       tool: {
         name: definition.tool,
-        description: definition.description,
+        description:
+          'Read current stock quantities and units. Give a product name (or its id) for one product, or leave it out to list everything in stock. Optionally give a location name (or id). When several products or locations match, the result lists them so the user can choose; never guess.',
         effect: 'read',
         idempotent: true,
         openWorld: false,
@@ -1143,6 +1215,8 @@ export function createNativeCookbookRecipes(options: {
             tenantId,
             database: await runtime.database(),
           });
+          if (args.product === undefined && args.skuId === undefined)
+            return allStock(args, locals, units);
           const page = async (model: string, n: number) => {
             const read = await readRows(model, locals, { page: n, search: '' });
             return { rows: labelled(model, read.rows), more: read.more };
@@ -1308,6 +1382,34 @@ export function createNativeCookbookRecipes(options: {
       ids: readonly string[],
     ) {
       return (await readRows(model, locals, { ids })).rows;
+    },
+    /** Names for record ids of any kind this app can name. */
+    async recordNames(ids: readonly string[], locals: object) {
+      const names = new Map<string, string>();
+      const find = async (wanted: readonly string[], hops: number) => {
+        for (const model of Object.keys(installed.references ?? {})) {
+          const left = wanted
+            .filter((id) => !names.has(id))
+            .slice(0, maxNativeSelectedIds);
+          if (!left.length) return;
+          const field = own(installed.references, model)?.labelField ?? 'name';
+          const { rows } = await readRows(model, locals, { ids: left }).catch(
+            () => ({ rows: [] as ModelRow[] }),
+          );
+          for (const row of rows) {
+            const label = row[field];
+            if (typeof label !== 'string' || !label) continue;
+            // A customer is named by its contact, a stock row by its item.
+            if (field.endsWith('Id')) {
+              if (hops) await find([label], hops - 1);
+              const name = names.get(label);
+              if (name) names.set(row.id, name);
+            } else names.set(row.id, label);
+          }
+        }
+      };
+      await find([...new Set(ids)], 1);
+      return names;
     },
     referenceLabelField(model: string) {
       return own(installed.references, model)?.labelField;

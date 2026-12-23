@@ -1,10 +1,13 @@
 import type {
+  LocalChatReply,
+  LocalChatRequest,
   LocalInferenceReadiness,
   LocalTextProvider,
 } from '../local-inference/index.js';
 import type { ManagedLlamaProvider } from './runtime.js';
 
 export interface OnDemandLlamaProvider extends LocalTextProvider {
+  chat(input: LocalChatRequest): Promise<LocalChatReply>;
   stop(): Promise<void>;
 }
 
@@ -15,6 +18,11 @@ export function withOnDemandStart(
   // A catalog or Help screen can poll while verification is in progress.
   // Concurrent callers can share verification without caching file readiness.
   let checking: Promise<LocalInferenceReadiness> | undefined;
+  const started = async (signal?: AbortSignal) => {
+    const { readiness } = await runtime.start(signal);
+    if (readiness.state !== 'ready')
+      throw new Error('Local inference is unavailable.');
+  };
   return {
     target: runtime.target,
     async status() {
@@ -31,11 +39,12 @@ export function withOnDemandStart(
       return { target: runtime.target, readiness: { ...(await checking) } };
     },
     async complete(input) {
-      const started = await runtime.start(input.signal);
-      if (started.readiness.state !== 'ready') {
-        throw new Error('Local inference is unavailable.');
-      }
+      await started(input.signal);
       return runtime.complete(input);
+    },
+    async chat(input) {
+      await started(input.signal);
+      return runtime.chat(input);
     },
     stop: () => runtime.stop(),
   };

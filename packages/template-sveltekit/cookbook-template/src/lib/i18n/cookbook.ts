@@ -238,7 +238,7 @@ export const M = defineMessages({
   "cookbook.wizard.import_line": "Bring in a spreadsheet you already have.",
   "cookbook.wizard.blank": "Start blank and chat with the assistant",
   "cookbook.wizard.blank_line": "Tell it what you need and build with your assistant.",
-  "cookbook.wizard.blank_answers_only_line": "Choose what your app does yourself. The AI you connected answers questions but can't build for you.",
+  "cookbook.wizard.blank_answers_only_line": "Choose what your app does yourself. The AI you connected can't build it for you.",
   "cookbook.wizard.drop_label": "Spreadsheet drop zone",
   "cookbook.wizard.drop": "Drop a spreadsheet here, or choose a file",
   "cookbook.wizard.drop_over": "Drop to import",

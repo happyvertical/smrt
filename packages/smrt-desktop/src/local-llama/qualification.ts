@@ -14,6 +14,7 @@ import {
   type LocalModelFitVerdict,
   type LocalModelFitView,
   llamaRuntimeSupported,
+  preferredContextTokens,
 } from './fit.js';
 import {
   LLAMA_DARWIN_ARM64_RELEASE,
@@ -63,11 +64,14 @@ export const VERIFIED_CONFIGURATIONS: ReadonlyMap<
   // run (~110 tok/s, peak RSS 3.43 GB text-only, 4.23 GB with projector),
   // restart after a killed server, all 33 layers on MTL0. Not run: sleep
   // and resume, a cold uncached load, the signed installer.
+  // Context 16384 MEASURED 2026-12-22 on the same host and files: 5 minutes,
+  // 112 requests with 16 tools, prompts to 13,538 tokens, no failures,
+  // peak RSS 3.7 GB, 95 tok/s.
   [
     'fac2b1567e5ad734819fb2d30287d7e64721255d:e87f176479d0855a907a41277aca2f8ee7a09523:Mac16,9:25.6.0',
     Object.freeze({
       device: 'MTL0',
-      contextTokens: 8192,
+      contextTokens: 16_384,
       memoryBytes: 68_719_476_736,
     }),
   ],
@@ -98,12 +102,11 @@ export function checkHostProfile(
     // An unreadable hardware model only loses the badge.
   }
   if (measured && measured.memoryBytes !== memoryBytes) measured = undefined;
-  // ESTIMATE unless `measured` matched; the default context is 8192.
-  const contextTokens = measured?.contextTokens ?? DEFAULT_CONTEXT_TOKENS;
-  const estimate = estimateLocalModelMemory(
-    loadedWeightBytes(pack.files),
-    contextTokens,
-  );
+  // ESTIMATE unless `measured` matched.
+  const weightBytes = loadedWeightBytes(pack.files);
+  const contextTokens =
+    measured?.contextTokens ?? preferredContextTokens(weightBytes, memoryBytes);
+  const estimate = estimateLocalModelMemory(weightBytes, contextTokens);
   const verdict = fitVerdict(estimate.requiredBytes, memoryBytes);
   if (
     verdict === 'too-large' ||

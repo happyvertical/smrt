@@ -42,6 +42,28 @@ describe('AssistantApprovalCard', () => {
       /PRIVATE|TenantId|ProfileId|@fixture/,
     );
   });
+  it('shows the values being approved', async () => {
+    const shown = {
+      ...approval,
+      presentation: {
+        summary: 'Add customer',
+        details: [
+          { label: 'Name', value: 'Maple Cafe' },
+          { label: 'Tax exempt', value: 'No' },
+        ],
+      },
+    };
+    const transport = createInMemoryAssistantTransport();
+    transport.listApprovals = async () => [shown];
+    render(AssistantApprovalCard, {
+      props: { approval, transport, toolPresentation: 'generic' },
+    });
+    expect(await screen.findByText('Maple Cafe')).toBeTruthy();
+    expect(screen.getAllByRole('term').map((term) => term.textContent)).toEqual(
+      ['Name', 'Tax exempt'],
+    );
+  });
+
   it.each([
     undefined,
     't1',

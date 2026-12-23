@@ -3,12 +3,15 @@ import { randomBytes } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type {
-  LocalInferenceAvailability,
-  LocalInferenceReadiness,
-  LocalInferenceReason,
-  LocalTextProvider,
-  LocalTextRequest,
+import {
+  type LocalChatReply,
+  type LocalChatRequest,
+  LocalContextExceededError,
+  type LocalInferenceAvailability,
+  type LocalInferenceReadiness,
+  type LocalInferenceReason,
+  type LocalTextProvider,
+  type LocalTextRequest,
 } from '../local-inference/index.js';
 import type { ModelBank, ModelPackManifest } from '../model-bank/index.js';
 import {
@@ -27,7 +30,12 @@ import {
   type QualificationScope,
   qualifiedLlamaSettings,
 } from './qualification.js';
-import { chat, type LlamaEndpoint, proveReadiness } from './transport.js';
+import {
+  chat,
+  type LlamaEndpoint,
+  proveReadiness,
+  toolChat,
+} from './transport.js';
 
 export interface ManagedLlamaSelection {
   /** Existing callers without a model keep their Qwen4 binding. New hosts
@@ -45,6 +53,7 @@ export interface ManagedLlamaOptions extends ManagedLlamaSelection {
 }
 
 export interface ManagedLlamaProvider extends LocalTextProvider {
+  chat(input: LocalChatRequest): Promise<LocalChatReply>;
   start(signal?: AbortSignal): Promise<LocalInferenceAvailability>;
   stop(): Promise<void>;
 }
@@ -326,32 +335,66 @@ export class LlamaRuntime implements ManagedLlamaProvider {
   }
 
   async complete(input: LocalTextRequest): Promise<{ text: string }> {
-    const run = this.run;
-    if (!run?.endpoint || run.stopping || input.signal?.aborted) {
+    this.assertRequest(
+      input,
+      Buffer.byteLength(input.prompt) + Buffer.byteLength(input.system) <=
+        16 * 1024,
+    );
+    return this.exclusive(input.signal, 60_000, (endpoint, signal) =>
+      chat(endpoint, input, signal),
+    );
+  }
+
+  /** The model's context is the real limit; this only bounds the request. */
+  async chat(input: LocalChatRequest): Promise<LocalChatReply> {
+    this.assertRequest(
+      input,
+      input.messages.length > 0 &&
+        input.tools.length <= 128 &&
+        Buffer.byteLength(JSON.stringify([input.messages, input.tools])) <=
+          256 * 1024,
+    );
+    return this.exclusive(input.signal, 180_000, (endpoint, signal) =>
+      toolChat(endpoint, input, signal),
+    );
+  }
+
+  private assertRequest(
+    input: { maxOutputTokens: number; signal?: AbortSignal },
+    withinSize: boolean,
+  ): void {
+    if (!this.run?.endpoint || this.run.stopping || input.signal?.aborted)
       throw new Error('Local inference is unavailable.');
-    }
     if (
       !Number.isSafeInteger(input.maxOutputTokens) ||
       input.maxOutputTokens < 1 ||
       input.maxOutputTokens > 1024 ||
-      Buffer.byteLength(input.prompt) + Buffer.byteLength(input.system) >
-        16 * 1024
-    ) {
+      !withinSize
+    )
       throw new Error('Local inference request exceeds its limits.');
-    }
+  }
+
+  /** One answer at a time, ended by the caller, the timeout or a stop. */
+  private async exclusive<T>(
+    caller: AbortSignal | undefined,
+    timeoutMs: number,
+    ask: (endpoint: LlamaEndpoint, signal: AbortSignal) => Promise<T>,
+  ): Promise<T> {
+    const run = this.run;
+    if (!run?.endpoint) throw new Error('Local inference is unavailable.');
     if (run.completing) throw new Error('Local inference is busy.');
     run.completing = true;
     try {
-      return await chat(
+      return await ask(
         run.endpoint,
-        input,
         AbortSignal.any([
           run.controller.signal,
-          AbortSignal.timeout(60_000),
-          ...(input.signal ? [input.signal] : []),
+          AbortSignal.timeout(timeoutMs),
+          ...(caller ? [caller] : []),
         ]),
       );
-    } catch {
+    } catch (error) {
+      if (error instanceof LocalContextExceededError) throw error;
       throw new Error('Local inference did not complete.');
     } finally {
       run.completing = false;

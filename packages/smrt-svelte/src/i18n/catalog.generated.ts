@@ -3541,6 +3541,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'read records',
     },
     {
+      key: 'ui.onboarding.records_only',
+      locale: 'en',
+      template:
+        "This AI works with your records. It can't change the app's lists.",
+    },
+    {
       key: 'ui.onboarding.restart',
       locale: 'en',
       template: 'Start over from a template',

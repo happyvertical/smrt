@@ -120,7 +120,11 @@ export interface AssistantApprovalRequest {
   callId: string;
   summary: string;
   /** Optional host-authored business preview, supplied by the authenticated presentation seam. */
-  presentation?: { summary: string };
+  presentation?: {
+    summary: string;
+    /** The values being decided, named for the person: "Email", "Quantity". */
+    details?: readonly { label: string; value: string }[];
+  };
 }
 
 // Public projection only: never send the principal/arguments recovery envelope to the browser.

@@ -481,6 +481,10 @@ export const L = defineMessages({
     'Select an organization to use the assistant.',
   'chat.route_feedback.conversation_not_found': 'Conversation not found.',
   'chat.route_feedback.the_request_is_too_large': 'The request is too large.',
+  'chat.route_feedback.local_ai_message_too_long':
+    'That message is too long for the AI on this computer. Send a shorter one, or choose another AI in Settings.',
+  'chat.route_feedback.local_ai_conversation_too_long':
+    'This conversation is now too long for the AI on this computer. Start a new conversation, or choose another AI in Settings.',
   'chat.route_feedback.built_in_ai_no_changes':
     "This Mac's built-in AI can't make changes in the app for you. Choose another AI in Settings to do that.",
   'chat.route_feedback.built_in_ai_off':

@@ -28,6 +28,8 @@ import {
   snapshotObjectRegistryState,
 } from '@happyvertical/smrt-core/testing';
 import type {
+  LocalChatReply,
+  LocalChatRequest,
   LocalInferenceReadiness,
   LocalTextProvider,
   ManagedLocalInferenceAvailability,
@@ -846,6 +848,11 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       readiness: { state: 'license-required' },
     };
     const complete = vi.fn(async () => ({ text: 'Local greeting' }));
+    const replies: LocalChatReply[] = [];
+    const localChat = vi.fn(
+      async (_request: LocalChatRequest): Promise<LocalChatReply> =>
+        replies.shift() ?? { text: 'Local greeting', toolCalls: [] },
+    );
     const managedLocalModel = {
       status: async () => structuredClone(availability),
       acknowledgeLicense: vi.fn(async () => {}),
@@ -869,6 +876,7 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
               target: availability.target,
               status: async () => availability,
               complete,
+              chat: localChat,
             }
           : null,
       unload: vi.fn(async (_keep?: string) => {}),
@@ -985,10 +993,10 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       managedModelActive: true,
     });
     const id = await thread();
-    const send = () =>
+    const send = (content = 'Hello privately') =>
       request(
         desktopEvent(`/api/assistant/threads/${id}/messages`, 'POST', {
-          content: 'Hello privately',
+          content,
           clientRequestId: randomUUID(),
         }),
         host.assistant.handle,
@@ -996,12 +1004,115 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     const chat = await send();
     expect(chat.status).toBe(200);
     await chat.text();
-    expect(complete).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({
-        prompt: 'Hello privately',
-        maxOutputTokens: 1024,
+    expect(complete).not.toHaveBeenCalled();
+    expect(localChat).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ maxOutputTokens: 1024 }),
+    );
+    const offered = localChat.mock.calls[0][0];
+    expect(offered.messages.at(-1)).toEqual({
+      role: 'user',
+      content: 'Hello privately',
+    });
+    // The records, and nothing that changes the app itself.
+    expect(offered.tools.map(({ name }) => name).sort()).toEqual([
+      'customers_create',
+      'customers_delete',
+      'customers_read',
+      'customers_update',
+    ]);
+
+    // It looks up at once; every change waits for the owner.
+    const customers = async () =>
+      (await db.query('SELECT id, payment_terms FROM customers')).rows;
+    const before = await customers();
+    const call = (name: string, args: object) => ({
+      text: '',
+      toolCalls: [{ id: randomUUID(), name, arguments: JSON.stringify(args) }],
+    });
+    replies.push(
+      call('customers_read', {}),
+      call('customers_create', {
+        profileId: owner.profileId,
+        paymentTerms: 'Net 30',
       }),
     );
+    const held = await (await send('Add Maple Cafe')).text();
+    expect(held).toContain('approval_needed');
+    expect(localChat.mock.calls.at(-1)?.[0].messages.at(-1)).toMatchObject({
+      role: 'tool',
+    });
+    expect(await customers()).toEqual(before);
+    const approvals = async () =>
+      (
+        await (
+          await request(
+            desktopEvent(`/api/assistant/threads/${id}/approvals`),
+            host.assistant.handle,
+          )
+        ).json()
+      ).approvals;
+    const [waiting] = await approvals();
+    expect(waiting).toMatchObject({
+      status: 'pending',
+      presentation: {
+        summary: 'Add Customers',
+        details: [
+          {
+            label: 'Profile',
+            value: `Unknown record (${owner.profileId})`,
+          },
+          { label: 'Payment terms', value: 'Net 30' },
+        ],
+      },
+    });
+    const decide = (
+      approve: boolean,
+      approval: { id: string; revision: string },
+    ) =>
+      request(
+        desktopEvent(`/api/assistant/approvals/${approval.id}/decide`, 'POST', {
+          approve,
+          expectedRevision: approval.revision,
+        }),
+        host.assistant.handle,
+      );
+    expect(await (await decide(true, waiting)).json()).toMatchObject({
+      approval: { status: 'succeeded' },
+    });
+    const added = (await customers()).filter(
+      (row) => !before.some(({ id }) => id === row.id),
+    );
+    expect(added).toHaveLength(1);
+    // An update and a removal wait too, even where removals in chat do not.
+    await request(desktopEvent('/', 'POST', {}), async (e) => {
+      const saved = await host.assistantSettings.read(e);
+      await host.assistantSettings.write(e, {
+        settings: { ...saved.settings, requireRemovalApproval: false },
+        revision: saved.revision,
+      });
+      return new Response();
+    });
+    for (const [name, args] of [
+      ['customers_update', { id: added[0].id, paymentTerms: 'Net 7' }],
+      ['customers_delete', { id: added[0].id }],
+    ] as const) {
+      replies.push(call(name, args));
+      expect(await (await send(name)).text()).toContain('approval_needed');
+      const pending = (await approvals()).find(
+        ({ status }: { status: string }) => status === 'pending',
+      );
+      expect((await decide(false, pending)).status).toBe(200);
+    }
+    expect((await customers()).filter(({ id }) => id === added[0].id)).toEqual(
+      added,
+    );
+    // A tool it was not offered is refused, not run.
+    replies.push(call('app_add_list', { name: 'Notes' }));
+    await (await send('Add a list')).text();
+    expect(localChat.mock.calls.at(-1)?.[0].messages.at(-1)).toMatchObject({
+      role: 'tool',
+      content: expect.stringContaining('not permitted'),
+    });
     const workflow = await request(
       desktopEvent('/api/assistant/runs', 'POST', {
         threadId: id,
@@ -1034,23 +1145,24 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       await connect({ action: 'stop', selection });
     };
     unload.mockClear();
-    let finish = (_reply: { text: string }) => {};
-    complete.mockImplementationOnce(
+    let finish = (_reply: LocalChatReply) => {};
+    const asked = localChat.mock.calls.length;
+    localChat.mockImplementationOnce(
       () =>
         new Promise((resolve) => {
           finish = resolve;
         }),
     );
     const answering = send();
-    await vi.waitFor(() => expect(complete).toHaveBeenCalledTimes(2));
+    await vi.waitFor(() => expect(localChat).toHaveBeenCalledTimes(asked + 1));
     await stopUsing();
     expect(unload).toHaveBeenCalledExactlyOnceWith(undefined);
-    finish({ text: 'The answer already asked for' });
+    finish({ text: 'The answer already asked for', toolCalls: [] });
     await expect((await answering).text()).resolves.toContain(
       'The answer already asked for',
     );
     expect((await send()).status).toBe(503);
-    expect(complete).toHaveBeenCalledTimes(2);
+    expect(localChat).toHaveBeenCalledTimes(asked + 1);
     expect((await post('use', (await get()).offer)).status).toBe(200);
     unload.mockClear();
     await connect({ action: 'select', engine: 'claude-code' });
@@ -1061,7 +1173,7 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
 
     availability.readiness = { state: 'incompatible' };
     expect((await send()).status).toBe(503);
-    expect(complete).toHaveBeenCalledTimes(2);
+    expect(localChat).toHaveBeenCalledTimes(asked + 1);
     await state.select(tenantId, owner.id, 'chatgpt');
     expect(await readCookbookEngineBinding(db, tenantId, owner.id)).toEqual({
       engine: 'chatgpt',

@@ -74,6 +74,22 @@ if (behavior === 'stalled' || behavior === 'ignores-stop') {
     for await (const chunk of req) chunks.push(chunk);
     const input = JSON.parse(Buffer.concat(chunks).toString());
     const prompt = input.messages[1].content;
+    if (prompt === 'Too long') return output({ error: { code: 400, type: 'exceed_context_size_error' } }, 400);
+    if (input.tools) {
+      writeFileSync(model + '.request', JSON.stringify(input));
+      const call = { id: 'call-1', type: 'function', function: { name: 'customers_read', arguments: '{"limit":5}' } };
+      return output({
+        model: input.model,
+        choices: [{
+          finish_reason: prompt === 'Cut call' ? 'length' : 'tool_calls',
+          message: {
+            role: 'assistant',
+            content: null,
+            tool_calls: prompt === 'Same ids' ? [call, call] : prompt === 'Bad call' ? [{ ...call, function: { name: 7 } }] : [call],
+          },
+        }],
+      });
+    }
     if (prompt === 'Crash') process.exit(2);
     if (prompt === 'Hang') {
       res.on('close', () => writeFileSync(model + '.cancelled', 'cancelled'));
@@ -153,6 +169,65 @@ afterEach(async () => {
 });
 
 describe('pinned managed llama.cpp', () => {
+  it('returns tool calls and sends their results back', async () => {
+    const { provider, paths } = await fixture();
+    await provider.start();
+    const tools = [{ name: 'customers_read', description: 'List customers' }];
+    const ask = (content: string) =>
+      provider.chat({
+        messages: [
+          { role: 'system', content: 's' },
+          { role: 'user', content },
+          {
+            role: 'assistant',
+            content: '',
+            toolCalls: [{ id: 'a', name: 'customers_read', arguments: '{}' }],
+          },
+          { role: 'tool', toolCallId: 'a', content: '[]' },
+        ],
+        tools,
+        maxOutputTokens: 1024,
+      });
+    await expect(ask('Who?')).resolves.toEqual({
+      text: '',
+      toolCalls: [
+        { id: 'call-1', name: 'customers_read', arguments: '{"limit":5}' },
+      ],
+    });
+    const sent = JSON.parse(await readFile(`${paths[0]}.request`, 'utf8'));
+    expect(sent.messages.slice(2)).toEqual([
+      {
+        role: 'assistant',
+        content: '',
+        tool_calls: [
+          {
+            id: 'a',
+            type: 'function',
+            function: { name: 'customers_read', arguments: '{}' },
+          },
+        ],
+      },
+      { role: 'tool', tool_call_id: 'a', content: '[]' },
+    ]);
+    expect(sent.tools).toEqual([
+      {
+        type: 'function',
+        function: {
+          ...tools[0],
+          parameters: { type: 'object', properties: {} },
+        },
+      },
+    ]);
+    // A call cut off at the output limit, or not well formed, never runs.
+    for (const bad of ['Cut call', 'Same ids', 'Bad call'])
+      await expect(ask(bad)).rejects.toThrow('did not complete');
+    await expect(ask('Too long')).rejects.toMatchObject({
+      code: 'context-exceeded',
+    });
+    await expect(ask('x'.repeat(256 * 1024))).rejects.toThrow('limits');
+    await expect(ask('Who?')).resolves.toMatchObject({ text: '' });
+  });
+
   it('pins the optional exact two-shard artifact and a platform release', () => {
     const bankCatalog = curateCatalog({
       version: 1,
@@ -220,7 +295,7 @@ describe('pinned managed llama.cpp', () => {
         () => 'different-host',
         measured,
       ),
-    ).toMatchObject({ verified: false, contextTokens: 8192 });
+    ).toMatchObject({ verified: false, contextTokens: 16_384 });
     expect(checkHost('darwin', 'arm64', 64e9, 50e9, host, measured)).toEqual({
       device: 'MTL0',
       contextTokens: 4096,
