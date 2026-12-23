@@ -494,7 +494,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'cookbook.settings.ai_online',
       locale: 'en',
       template:
-        'An online service. What you ask, and the app data needed to answer, leaves this computer.',
+        'An online service. What you ask, your conversation so far and the app data needed to answer leave this computer.',
     },
     {
       key: 'cookbook.settings.ai_own_key',

@@ -142,7 +142,7 @@ export const spanishMessages = {
   'cookbook.settings.ai_server': 'Un servidor de modelos que configuraste',
   'cookbook.settings.ai_model': 'Modelo: {model}',
   'cookbook.settings.ai_online':
-    'Un servicio en línea. Lo que preguntas, y los datos de la aplicación necesarios para responder, salen de este equipo.',
+    'Un servicio en línea. Lo que preguntas, la conversación hasta ahora y los datos de la aplicación necesarios para responder salen de este equipo.',
   'cookbook.settings.ai_more': 'Más ajustes de IA',
   'cookbook.settings.ai_unselected':
     'No hay nada seleccionado en «Cómo conectar» porque la IA en uso no se configuró ahí. Déjalo vacío salvo que quieras configurar otra.',

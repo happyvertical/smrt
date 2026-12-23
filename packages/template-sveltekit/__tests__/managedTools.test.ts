@@ -355,3 +355,30 @@ it('shows the unit a quantity is counted in', async () => {
   expect(await quantity({})).toBe('24 dozen');
   expect(await quantity({ unit: 'each' })).toBe('24');
 });
+
+it('writes a report plainly', () => {
+  const answer = checkedAnswer('Honey 1, Eggs 2, Kale 3', [
+    { role: 'user', content: 'How many of each?' },
+    {
+      role: 'tool',
+      content: JSON.stringify({
+        list: 'Past sales',
+        rows: [
+          {
+            product: 'Honey',
+            unit: 'jar 500g',
+            'sum amount': '499.70 CAD',
+            'sum quantity': '35 jar 500g',
+            count: 1,
+          },
+          { product: 'Kale', unit: 'bunch', 'average amount': '9.00 CAD' },
+        ],
+        overall: [{ 'sum amount': '508.70 CAD', count: 38 }],
+      }),
+    },
+  ]);
+  expect(answer).toBe(`Past sales:
+- Honey: 499.70 CAD, 35 jar 500g (1 record)
+- Kale, bunch: average 9.00 CAD
+- Total: 508.70 CAD (38 records)`);
+});

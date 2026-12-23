@@ -274,16 +274,35 @@ const labelOf = (line: Line) =>
     .filter(([key]) => !isMeasure(key))
     .map(([, value]) => said(value));
 
+const WORDS: Record<string, string> = {
+  average: 'average',
+  min: 'lowest',
+  max: 'highest',
+};
+
 /** A report in the app's own words, so no figure passes through the model. */
 function writtenReport(report: Report): string {
-  const write = (line: Line, name: string) => {
+  const write = (line: Line, total = false) => {
     const measures = Object.entries(line).filter(([key]) => isMeasure(key));
-    const values = measures.map(([key, value]) =>
-      measures.length === 1 && key !== 'count'
-        ? said(value)
-        : `${key === 'count' ? 'number' : key.replace(/^sum /, 'total ')} ${said(value)}`,
+    const counted = measures.find(([key]) => key === 'count')?.[1];
+    const values = measures
+      .filter(([key]) => key !== 'count')
+      .map(([key, value]) =>
+        key.startsWith('sum ')
+          ? said(value)
+          : `${WORDS[key.split(' ')[0]]} ${said(value)}`,
+      );
+    const number =
+      counted === undefined
+        ? ''
+        : `${said(counted)} ${counted === 1 ? 'record' : 'records'}`;
+    // "Honey, jar 500g: 35 jar 500g" says the unit twice.
+    const name = [...(total ? ['Total'] : []), ...labelOf(line)].filter(
+      (label) => !values.some((value) => value.endsWith(` ${label}`)),
     );
-    return `- ${name}: ${values.join(', ')}`;
+    return `- ${name.join(', ') || 'Total'}: ${
+      values.length ? `${values.join(', ')}${number && ` (${number})`}` : number
+    }`;
   };
   const days =
     report.from && report.to
@@ -295,13 +314,9 @@ function writtenReport(report: Report): string {
           : '';
   return [
     `${report.list}${days}:`,
-    ...report.rows.map((line) =>
-      write(line, labelOf(line).join(', ') || 'Total'),
-    ),
+    ...report.rows.map((line) => write(line)),
     ...(report.rowsNotShown ? [`- ${report.rowsNotShown} more not shown`] : []),
-    ...(report.overall ?? []).map((line) =>
-      write(line, ['Total', ...labelOf(line)].join(', ')),
-    ),
+    ...(report.overall ?? []).map((line) => write(line, true)),
   ].join('\n');
 }
 

@@ -144,6 +144,11 @@ describe('records_report', () => {
     expect(Object.keys(report.rows[0])).toEqual(
       expect.arrayContaining(['sum amount', 'sum quantity']),
     );
+    // One total of what was earned, and none of kilograms plus dozens.
+    for (const line of report.overall) {
+      expect(line).not.toHaveProperty('unit');
+      expect(line).not.toHaveProperty('sum quantity');
+    }
     const single = await call(
       'report',
       { calculate: sum('quantity') },

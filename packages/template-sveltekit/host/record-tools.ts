@@ -699,11 +699,25 @@ export function createRecordTools(
             ? Number(x) - Number(y)
             : Number(y) - Number(x);
         });
+        // Money adds up across units; kilograms and dozens do not.
+        const totals = () => {
+          const mixed =
+            !!unit &&
+            separators.includes(unit) &&
+            measures.some(({ field }) => field?.type !== 'number');
+          return summarize(
+            rows,
+            mixed ? separators.filter((key) => key !== unit) : separators,
+          ).map(({ written }) => {
+            if (!mixed) return written;
+            const kept: RecordRow = { ...written };
+            for (const { name, field } of measures)
+              if (field?.type === 'number') delete kept[name];
+            return kept;
+          });
+        };
         const limit = rowsWanted(args.limit, 50);
-        const overall =
-          lines.length > 1
-            ? summarize(rows, separators).map(({ written }) => written)
-            : [];
+        const overall = lines.length > 1 ? totals() : [];
         return {
           list: source.label,
           ...(args.from ? { from: args.from } : {}),

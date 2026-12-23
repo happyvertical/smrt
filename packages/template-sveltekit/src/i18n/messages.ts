@@ -138,7 +138,7 @@ export const M = defineMessages({
   'cookbook.settings.ai_server': 'A model server you set up',
   'cookbook.settings.ai_model': 'Model: {model}',
   'cookbook.settings.ai_online':
-    'An online service. What you ask, and the app data needed to answer, leaves this computer.',
+    'An online service. What you ask, your conversation so far and the app data needed to answer leave this computer.',
   'cookbook.settings.ai_more': 'More AI settings',
   'cookbook.settings.ai_unselected':
     'Nothing is selected under “How to connect” because the AI in use was not set up there. Leave it empty unless you want to set up another one.',
