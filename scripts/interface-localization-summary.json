@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "packageCount": 92,
+  "packageCount": 93,
   "catalogCount": 64,
   "aggregateCount": 68,
-  "english": 20597,
-  "spanish": 20597,
+  "english": 20679,
+  "spanish": 20679,
   "packages": {
     "ads": {
       "kind": "interface",
@@ -78,8 +78,8 @@
     },
     "chat": {
       "kind": "interface",
-      "english": 852,
-      "spanish": 852
+      "english": 855,
+      "spanish": 855
     },
     "cli": {
       "kind": "interface",
@@ -213,8 +213,8 @@
     },
     "messages": {
       "kind": "interface",
-      "english": 898,
-      "spanish": 898
+      "english": 902,
+      "spanish": 902
     },
     "personas": {
       "kind": "interface",
@@ -306,6 +306,11 @@
       "english": 0,
       "spanish": 0
     },
+    "smrt-android-host": {
+      "kind": "framework",
+      "english": 0,
+      "spanish": 0
+    },
     "smrt-app-mcp": {
       "kind": "interface",
       "english": 15,
@@ -363,8 +368,8 @@
     },
     "smrt-svelte": {
       "kind": "interface",
-      "english": 1169,
-      "spanish": 1169
+      "english": 1181,
+      "spanish": 1181
     },
     "smrt-ui": {
       "kind": "interface",
@@ -413,8 +418,8 @@
     },
     "template-sveltekit": {
       "kind": "interface",
-      "english": 163,
-      "spanish": 163
+      "english": 226,
+      "spanish": 226
     },
     "tenancy": {
       "kind": "interface",
