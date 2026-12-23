@@ -131,32 +131,48 @@ export function escapeAttribute(value: string): string {
   return escapeHtml(value).replace(/`/g, '&#96;');
 }
 
+const NAMED_ENTITIES: Record<string, string> = {
+  nbsp: ' ',
+  quot: '"',
+  apos: "'",
+  lt: '<',
+  gt: '>',
+  amp: '&',
+};
+
 function decodeBasicEntities(value: string): string {
   const decodeCodePoint = (codePoint: number) =>
     Number.isFinite(codePoint) && codePoint >= 0 && codePoint <= 0x10ffff
       ? String.fromCodePoint(codePoint)
       : '';
 
-  return value
-    .replace(/&#x([0-9a-f]+);?/gi, (_match, hex: string) => {
-      const codePoint = Number.parseInt(hex, 16);
-      return decodeCodePoint(codePoint);
-    })
-    .replace(/&#(\d+);?/g, (_match, decimal: string) => {
-      const codePoint = Number.parseInt(decimal, 10);
-      return decodeCodePoint(codePoint);
-    })
-    .replace(/&nbsp;/gi, ' ')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#39;/gi, "'")
-    .replace(/&apos;/gi, "'")
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&amp;/gi, '&');
+  // One pass, so what an entity decodes to is never read as another entity.
+  return value.replace(
+    /&(?:#x([0-9a-f]+);?|#(\d+);?|(nbsp|quot|apos|lt|gt|amp);)/gi,
+    (_match, hex?: string, decimal?: string, name?: string) => {
+      if (hex) return decodeCodePoint(Number.parseInt(hex, 16));
+      if (decimal) return decodeCodePoint(Number.parseInt(decimal, 10));
+      return NAMED_ENTITIES[(name as string).toLowerCase()];
+    },
+  );
 }
 
+/** Keeps an already decoded value intact through a final decoding pass. */
+function escapeForFinalDecode(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+/** For a URL still carrying its entities: decodes it, then filters it. */
 function sanitizeUrl(value: string): string {
-  const trimmed = decodeBasicEntities(value).trim();
+  return filterUrlScheme(decodeBasicEntities(value));
+}
+
+/** For an already decoded URL: the scheme is judged on the value returned. */
+function filterUrlScheme(value: string): string {
+  const trimmed = value.trim();
   if (!trimmed) {
     return '';
   }
@@ -168,6 +184,12 @@ function sanitizeUrl(value: string): string {
       continue;
     }
     compactScheme += char.toLowerCase();
+  }
+
+  // A Markdown renderer decodes entities in a target, so one still spelled
+  // where the scheme goes could turn into any scheme.
+  if (/^[a-z0-9+.-]*&(?:#x?[0-9a-f]|[a-z][a-z0-9]*;)/.test(compactScheme)) {
+    return '#';
   }
 
   if (/^(?:javascript|vbscript):/.test(compactScheme)) {
@@ -790,7 +812,7 @@ function fallbackHtmlToMarkdown(html: string): string {
 
   markdown = markdown.replace(/<img\b([^>]*)>/gi, (_match, attrs: string) => {
     const parsed = parseHtmlAttributes(attrs);
-    const src = sanitizeUrl(parsed.src || '');
+    const src = filterUrlScheme(parsed.src || '');
     if (!src) {
       return '';
     }
@@ -800,14 +822,16 @@ function fallbackHtmlToMarkdown(html: string): string {
       assetId: parsed['data-smrt-asset-id'],
       main: parsed[BODY_MAIN_IMAGE_ATTRIBUTE],
     });
-    return `\n\n![${parsed.alt || ''}](${src}${thumbnailTitle})\n\n`;
+    const alt = escapeForFinalDecode(parsed.alt || '');
+    return `\n\n![${alt}](${escapeForFinalDecode(src)}${thumbnailTitle})\n\n`;
   });
   markdown = markdown.replace(
     /<a\b([^>]*)>([\s\S]*?)<\/a>/gi,
     (_match, attrs: string, label: string) => {
       const parsed = parseHtmlAttributes(attrs);
-      const href = sanitizeUrl(parsed.href || '');
-      // Entities are left for the final pass, which decodes everything once.
+      // The final pass decodes everything once: the label still carries its
+      // entities, and the decoded target is re-escaped to come through intact.
+      const href = escapeForFinalDecode(filterUrlScheme(parsed.href || ''));
       const text = stripTags(label, '').trim() || href;
       return href ? `[${text}](${href})` : text;
     },
@@ -890,11 +914,11 @@ function nodeToMarkdown(node: MarkdownDomNode): string {
     case 'code':
       return `\`${trimmedChildren}\``;
     case 'a': {
-      const href = sanitizeUrl(node.getAttribute?.('href') || '');
+      const href = filterUrlScheme(node.getAttribute?.('href') || '');
       return href ? `[${trimmedChildren || href}](${href})` : trimmedChildren;
     }
     case 'img': {
-      const src = sanitizeUrl(node.getAttribute?.('src') || '');
+      const src = filterUrlScheme(node.getAttribute?.('src') || '');
       if (!src) {
         return '';
       }
