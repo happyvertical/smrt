@@ -46,8 +46,14 @@ describePostgres(
         postgresSafe: true,
         requireComplete: true,
       };
+      // Fixture releases can run within one second. Distinct migration IDs keep
+      // the legacy and upgrade SQL from sharing the default timestamp name.
       assertMigrationAccepted(
-        await migrateSmrtSchemas({ ...migrations, tables: legacyTables }),
+        await migrateSmrtSchemas({
+          ...migrations,
+          name: 'verified_sms_endpoint_legacy',
+          tables: legacyTables,
+        }),
       );
       const identity = await seedVerifiedSmsIdentity(db, 'postgres-supplier');
       const { tenantId, userId, profileId } = identity;
@@ -70,7 +76,11 @@ describePostgres(
       const oldRow = await db.get('messaging_endpoints', { id: legacy.id });
 
       const tables = [...legacyTables, 'verified_sms_endpoints'];
-      const upgraded = await migrateSmrtSchemas({ ...migrations, tables });
+      const upgraded = await migrateSmrtSchemas({
+        ...migrations,
+        name: 'verified_sms_endpoint_upgrade',
+        tables,
+      });
       assertMigrationAccepted(upgraded);
       expect(
         upgraded.statements.some((statement) =>
@@ -80,7 +90,11 @@ describePostgres(
       expect(await db.get('messaging_endpoints', { id: legacy.id })).toEqual(
         oldRow,
       );
-      const replay = await migrateSmrtSchemas({ ...migrations, tables });
+      const replay = await migrateSmrtSchemas({
+        ...migrations,
+        name: 'verified_sms_endpoint_replay',
+        tables,
+      });
       assertMigrationAccepted(replay);
       expect(replay.statements).toEqual([]);
 
