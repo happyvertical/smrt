@@ -223,13 +223,7 @@ export function deriveOperationPermissionCollectionName(
 
   // The catalog's resolution (explicit collection, manifest entry, STI base),
   // so an STI subtype never derives a slug the catalog does not list (#3125).
-  // Only the last-resort fallback stays the guard's own: the registration's
-  // collection.
-  return resolveCollectionName(
-    registered,
-    manifestEntryFor(registered),
-    (target) => target.collection ?? deriveCollectionName(target.name),
-  );
+  return resolveCatalogCollectionName(registered, manifestEntryFor(registered));
 }
 
 export function deriveOperationPermissionSlug(
@@ -348,13 +342,14 @@ function registeredStiBase(
 /**
  * The permission collection of a registered class, shared by the catalog and
  * the operation guards (#3125). Core resolves configured and manifest
- * namespaces. For an STI subtype decorated before its manifest loads, use
- * the STI base's. `fallback` retains the callers' historical last resorts.
+ * namespaces. For an STI subtype decorated before its manifest
+ * loads, use the STI base's. A built app registers its own classes without a
+ * loaded manifest; its generated routes check the registration's collection,
+ * so that is the fallback.
  */
-function resolveCollectionName(
+function resolveCatalogCollectionName(
   registered: RegisteredCatalogClass,
   manifestEntry: SmartObjectDefinition | undefined,
-  fallback: (registered: RegisteredCatalogClass) => string,
 ): string {
   const collection = resolvePermissionCollection({
     collection: manifestEntry?.collection ?? '',
@@ -364,17 +359,8 @@ function resolveCollectionName(
   if (collection) return collection;
   const stiBase = registeredStiBase(registered);
   return stiBase
-    ? resolveCollectionName(stiBase, manifestEntryFor(stiBase), fallback)
-    : fallback(registered);
-}
-
-function resolveCatalogCollectionName(
-  registered: RegisteredCatalogClass,
-  manifestEntry: SmartObjectDefinition | undefined,
-): string {
-  return resolveCollectionName(registered, manifestEntry, (target) =>
-    deriveCollectionName(target.name),
-  );
+    ? resolveCatalogCollectionName(stiBase, manifestEntryFor(stiBase))
+    : (registered.collection ?? deriveCollectionName(registered.name));
 }
 
 interface CatalogAncestor {
