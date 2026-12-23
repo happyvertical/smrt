@@ -9,6 +9,7 @@ import {
   SmrtObject,
   smrt,
 } from '@happyvertical/smrt-core';
+import { mayReadLinkedLabel } from '@happyvertical/smrt-core/generators';
 import { Bot, Profile } from '@happyvertical/smrt-profiles';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { snapshotObjectRegistryState } from '../../../core/src/test-utils.js';
@@ -487,7 +488,7 @@ describe('PermissionCatalogService', () => {
     }
   });
 
-  it('catalogs <collection>.read for every way generated surfaces read a collection', () => {
+  it('catalogs <collection>.read for every way generated surfaces read a collection', async () => {
     const restoreBaseline = snapshotObjectRegistryState();
     const packageName = '@catalog/reads';
     const method = (name: string) => ({ [name]: { isPublic: true, name } });
@@ -559,6 +560,20 @@ describe('PermissionCatalogService', () => {
           },
         },
       ),
+      // The same through a text field that `display.references` points.
+      TextLabelSource: model('TextLabelSource', 'read_text_label', {}),
+      TextLabelled: model(
+        'TextLabelled',
+        'read_text_labelled',
+        {
+          api: { include: ['list'] },
+          display: {
+            label: { via: 'sourceKey', field: 'name', fallback: 'None' },
+            references: { sourceKey: `${packageName}:TextLabelSource` },
+          },
+        },
+        { fields: { sourceKey: { type: 'text' } } },
+      ),
       Closed: model('Closed', 'read_closed', {}),
     };
     const manifestDir = mkdtempSync(join(tmpdir(), 'catalog-reads-'));
@@ -582,7 +597,23 @@ describe('PermissionCatalogService', () => {
         'read_labelled.read',
         'read_mcp.read',
         'read_report.read',
+        'read_text_label.read',
+        'read_text_labelled.read',
       ]);
+      // The slug the generated reads ask for before they join the label.
+      const labelled = `${packageName}:TextLabelled`;
+      const caller = (permissions: string[]) =>
+        ({
+          tenantId: null,
+          allowCrossTenant: false,
+          authenticated: true,
+          callerKind: 'user',
+          permissions,
+        }) as const;
+      expect(await mayReadLinkedLabel(labelled, caller([]))).toBe(false);
+      expect(
+        await mayReadLinkedLabel(labelled, caller(['read_text_label.read'])),
+      ).toBe(true);
     } finally {
       restoreBaseline();
       rmSync(manifestDir, { force: true, recursive: true });
