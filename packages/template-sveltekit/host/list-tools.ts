@@ -395,7 +395,7 @@ export async function createListTools(input: {
   if (!actions.length) return [lookup];
   const shape = define(
     LISTS_CHANGE,
-    'Change the app’s lists or their fields, not the records in them. A field is a column on every record. add_list takes newName and fields. add_field takes list, field and kind. Renaming takes newName. undo reverses the last such change.',
+    'Change the app’s lists or their fields, not the records in them. A field is a column on every record. add_list takes newName and fields. add_field takes list, field and kind. Use kind date unless the time of day matters. Renaming takes newName. undo reverses the last such change.',
     {
       action: { type: 'string', enum: actions },
       list: words,
