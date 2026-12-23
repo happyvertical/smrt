@@ -461,6 +461,19 @@ sets `SMRT_APP_SHELL_RELAY_URL` and `SMRT_APP_SHELL_RELAY_CA_FILE` for the
 sidecar; the app shell offers the relay only to an account that includes it.
 With no `relay`, the bundle sets neither.
 
+`vault` is the relay for vault backup, for a product that has one:
+
+```json
+"vault": { "url": "https://vault.example" }
+```
+
+`url` is an `https://` origin (`http://` on `localhost`, `127.0.0.1` or `[::1]`
+only) with no path, query, fragment or credentials; the bundle keeps its
+normalized origin. There is no CA file setting. The bundler sets
+`SMRT_APP_SHELL_VAULT_URL` for the sidecar; the app shell offers the vault only
+when the product also installs its account host and the account includes it.
+With no `vault`, the bundle does not set it.
+
 `sidecar.args` (default `["app/build/index.js"]`; see below), `sidecar.ownerClaimRoute`,
 `exclude` (extra package patterns to drop), `nativeExceptions`
 (`{path, reason}` globs under `app/node_modules`; a matching foreign native is

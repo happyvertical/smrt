@@ -143,3 +143,30 @@ export function isRelayUrl(value: unknown): value is string {
   const url = URL.parse(value);
   return url !== null && url.href === value && !url.username && !url.password;
 }
+
+/**
+ * The origin of a vault backup relay: `https:`, or `http:` on a loopback host,
+ * with no path, query, fragment or credentials. Undefined for anything else.
+ * The same rule as `normalizeRelayUrl` of `@happyvertical/smrt-cli`, which the
+ * app shell applies at run time (a parity test holds them together); copied
+ * because the bundler imports Node built-ins only and the CLI depends on us.
+ */
+export function vaultRelayOrigin(value: unknown): string | undefined {
+  const url = typeof value === 'string' ? URL.parse(value) : null;
+  if (url === null) return undefined;
+  const loopback =
+    url.hostname === 'localhost' ||
+    url.hostname === '127.0.0.1' ||
+    url.hostname === '[::1]';
+  if (
+    (url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback)) ||
+    url.username ||
+    url.password ||
+    url.search ||
+    url.hash ||
+    (url.pathname !== '/' && url.pathname !== '')
+  ) {
+    return undefined;
+  }
+  return url.origin;
+}

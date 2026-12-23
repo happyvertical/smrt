@@ -353,6 +353,11 @@ function sidecarEnv(
     ...(shell?.manual === undefined
       ? {}
       : { SMRT_APP_SHELL_MANUAL_DIR: appPath(shell.manual) }),
+    // The product's vault backup relay. The app shell also needs an account
+    // host and an entitled account to offer it.
+    ...(shell?.vault === undefined
+      ? {}
+      : { SMRT_APP_SHELL_VAULT_URL: shell.vault.url }),
     // The product's relay. The app shell offers it only to an entitled account.
     ...(shell?.relay === undefined
       ? {}

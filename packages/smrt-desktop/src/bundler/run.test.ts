@@ -302,6 +302,21 @@ describe('runBundle layout', () => {
     }
   });
 
+  it('hands the product vault relay to the app shell', async () => {
+    const item = fixture({
+      config: { vault: { url: 'https://vault.example/' } },
+    });
+    await runBundle(await item.plan(), item.seams());
+    const { env } = parseSidecarManifest(
+      readFileSync(
+        join(item.outDir, 'resources/sidecar-manifest.json'),
+        'utf8',
+      ),
+    );
+    expect(env?.SMRT_APP_SHELL_VAULT_URL).toBe('https://vault.example');
+    expect(env?.SMRT_APP_SHELL_RELAY_URL).toBeUndefined();
+  });
+
   it('sets no accent or Help variable for a product without them', async () => {
     const item = fixture();
     await runBundle(await item.plan(), item.seams());
@@ -313,7 +328,7 @@ describe('runBundle layout', () => {
     );
     expect(
       Object.keys(sidecar.env ?? {}).filter((k) =>
-        /ACCENT|MANUAL|RELAY|THEME/.test(k),
+        /ACCENT|MANUAL|RELAY|THEME|VAULT_URL/.test(k),
       ),
     ).toEqual([]);
   });

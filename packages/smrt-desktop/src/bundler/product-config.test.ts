@@ -10,8 +10,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { isRelayUrl as isRuntimeRelayUrl } from '@happyvertical/smrt-connection-ticket';
 import { describe, expect, it } from 'vitest';
+import { normalizeRelayUrl } from '../../../cli/src/app/backup-target-vault.js';
 import { makeKey } from '../../wrapper/scripts/minisign-fixture.mjs';
-import { isRelayUrl } from '../internal/grammar.js';
+import { isRelayUrl, vaultRelayOrigin } from '../internal/grammar.js';
 import { isPackagePattern, matchPackageName } from './graph.js';
 import {
   DEFAULT_SIDECAR_ARGS,
@@ -209,6 +210,72 @@ describe('parseProductConfig', () => {
     for (const url of urls)
       expect(isRelayUrl(url), url).toBe(isRuntimeRelayUrl(url));
     expect(urls.filter(isRelayUrl)).toHaveLength(4);
+  });
+
+  it('accepts a vault relay, kept as its origin', () => {
+    const config = parse({ vault: { url: 'HTTPS://Vault.Example:443/' } });
+    expect(config.vault).toEqual({ url: 'https://vault.example' });
+    expect(Object.isFrozen(config.vault)).toBe(true);
+    expect(parse(null).vault).toBeUndefined();
+  });
+
+  it('refuses any other vault shape', () => {
+    const url = 'https://vault.example';
+    for (const [field, vault] of [
+      ['vault', url],
+      ['vault', null],
+      ['vault', []],
+      ['vault', {}],
+      ['vault', { url, caFile: 'certs/vault.crt' }],
+      ['vault.url', { url: 'http://vault.example' }],
+      ['vault.url', { url: `${url}/backups` }],
+      ['vault.url', { url: [url] }],
+    ] as const) {
+      const error = failure(() => parse({ vault }));
+      expect(error.code, JSON.stringify(vault)).toBe('config_invalid_field');
+      expect(error.field, JSON.stringify(vault)).toBe(field);
+    }
+  });
+
+  it('reads a vault relay URL as the app shell does at run time', () => {
+    const runtime = (url: string) => {
+      try {
+        return normalizeRelayUrl(url);
+      } catch {
+        return undefined;
+      }
+    };
+    const urls = [
+      'https://vault.example',
+      'https://vault.example/',
+      'https://vault.example:8443',
+      'HTTPS://Vault.Example:443',
+      'https://vault.example/?',
+      'https://vault.example/#',
+      'https://:@vault.example',
+      'https://vault.example/a/..',
+      'https://vault.exa\tmple',
+      'https://bücher.example',
+      'http://localhost:8787',
+      'http://127.0.0.1',
+      'http://127.1',
+      'http://[::1]:9000',
+      'http://vault.example',
+      'http://app.localhost',
+      'https://u@vault.example',
+      'https://u:p@vault.example',
+      'https://vault.example/a',
+      'https://vault.example//',
+      'https://vault.example/?q=1',
+      'https://vault.example/#part',
+      'wss://vault.example/',
+      'file:///vault',
+      'vault.example',
+      '',
+    ];
+    for (const url of urls)
+      expect(vaultRelayOrigin(url), url).toBe(runtime(url));
+    expect(urls.filter((url) => vaultRelayOrigin(url))).toHaveLength(14);
   });
 
   it('accepts the minimal document and fills defaults', () => {
