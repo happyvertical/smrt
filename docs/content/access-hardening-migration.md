@@ -7,11 +7,16 @@ how search text is matched. Everyone signs in again after it.
 Do the code changes first, on a branch. Then follow the upgrade steps in order,
 with the application stopped. Rehearse them on a copy of the database.
 
-| You run | Differences |
+| You run | Follow |
 | --- | --- |
-| Self-hosted or cloud application | Follow every step |
-| `local` profile (`smrt app start`) | `pnpm app:setup` migrates; the first start ends old sessions and grants newly added permissions. Do the code changes, including [the owner's route](#local-owner), then [sign the owner in](#sign-the-local-owner-in), then steps 5 to 7 if people other than the owner use the application |
-| App shell | `smrt-app-shell migrate-schema` migrates and ends old sessions in one run. Skip step 4 |
+| Self-hosted or cloud application | The code changes, then every step |
+| `local` profile (`smrt app start`) | The code changes and [the owner check](#local-owner), then [Local application](#local-application) in place of the steps |
+| App shell from the published package, hosted | Steps 1, 2 and 9, with `smrt-app-shell migrate-schema` for step 3. It ends old sessions in the same run |
+| App shell from the published package, local | [The owner check](#local-owner). Then stop it, back up, install the new version and start it; [sign the owner in](#sign-the-local-owner-in) if needed |
+
+The app shell's own screens and tools check who owns an app, not role grants, and
+its package has no `.smrt/runtime/register.js`. Steps 4 to 8 therefore do not
+apply to it and cannot be run there.
 
 ## Before the upgrade: change the code
 
@@ -37,8 +42,10 @@ with the server.
 
 ### Peppers
 
-Password and PIN sign-in fail with an error until a pepper is set; the server
-itself still starts, so test a sign-in. Pass
+Password and PIN sign-in fail with an error until a pepper is set. A hosted
+application still starts without one, so test a sign-in. A `local` application
+that sets a `passwordPolicy` without a pepper does not start
+(`password_pepper_required`); one that sets no `passwordPolicy` does. Pass
 `password: { pepper }` and `pin: { pepper }` where you create the services or
 handlers, and the same password policy as app-runtime's `passwordPolicy`. To run
 without one, say so with `allowUnpepperedPasswords` or `allowUnpepperedPins`.
@@ -82,6 +89,27 @@ export const GET = createOwnerLinkHandler(runtime);
 ```
 
 Keep a route that is already there, whatever its options.
+
+**Check who the owners are before you upgrade.** With the application stopped,
+run this on `application.sqlite` in the data folder:
+
+```sql
+SELECT DISTINCT u.id, u.email, u.created_at FROM memberships m
+  JOIN roles r ON r.id = m.role_id
+  JOIN users u ON u.id = m.user_id
+  WHERE r.slug = 'owner' AND r.tenant_id IS NULL
+    AND m.status = 'active' AND u.status = 'active'
+  ORDER BY u.created_at;
+```
+
+- One row: nothing to do, however many workspaces that person owns.
+- Several rows: the link and `autoClaim` sign in the person who set the
+  application up, normally the first row. The others need a password or another
+  sign-in of their own.
+- Several rows without that person: the link and `autoClaim` refuse, because they
+  never pick someone. Before you upgrade, give the owner role to one person only,
+  or make sure that one of them can sign in with a password.
+- No row: nobody can be signed in. Make a user active and owner again first.
 
 ### Background methods
 
@@ -172,26 +200,60 @@ servers with `smrt generate-mcp`.
    `node --import ./.smrt/runtime/register.js upgrade-permissions.mjs`:
 
    ```js
+   import {
+     acquireWriterLease,
+     prepareApplicationStateRoot,
+     resolveApplicationId,
+     resolveLocalRuntimePaths,
+   } from '@happyvertical/smrt-app-runtime';
+   import {
+     loadConfig,
+     resolveEffectiveApplicationRuntime,
+   } from '@happyvertical/smrt-config';
    import { RolePermissionCollection } from '@happyvertical/smrt-users';
    import { getDatabase } from '@happyvertical/sql';
 
-   const db = await getDatabase({
-     type: process.env.DATABASE_TYPE ?? 'postgres',
-     url: process.env.DATABASE_URL,
-   });
-   const grants = await RolePermissionCollection.create({ db });
-   // This order matters: the second call catalogues every slug, after which the
-   // first finds nothing new to give the owner.
-   console.log('new:', await grants.seedNewCatalogPermissions());
-   const { added } = await grants.seedDefaultRoleReadPermissions();
-   console.log('reads added:', added);
-   await db.close?.();
+   // The database `smrt app` would use. Nothing else is assumed.
+   const { profile } = resolveEffectiveApplicationRuntime(await loadConfig());
+   let { DATABASE_TYPE: type, DATABASE_URL: url } = process.env;
+   let lease;
+   if (profile === 'local') {
+     const app = {
+       appId: resolveApplicationId({ explicitId: process.env.SMRT_APP_ID }),
+       dataDirectory: process.env.SMRT_DATA_DIR,
+       sourceRoot: process.cwd(),
+     };
+     const file = resolveLocalRuntimePaths(app).database;
+     if (url && url !== file) {
+       throw new Error(`Unset DATABASE_URL: this local application uses ${file}`);
+     }
+     // Refuses while the application is running.
+     lease = acquireWriterLease(prepareApplicationStateRoot(app));
+     [type, url] = ['sqlite', file];
+   } else if (!type || !url) {
+     throw new Error('Set DATABASE_TYPE and DATABASE_URL to the database to change.');
+   }
+   console.log(`profile ${profile}, ${type}${lease ? ` ${url}` : ''}`);
+
+   try {
+     const db = await getDatabase({ type, url });
+     const grants = await RolePermissionCollection.create({ db });
+     // This order matters: the second call catalogues every slug, after which
+     // the first finds nothing new to give the owner.
+     console.log('new:', await grants.seedNewCatalogPermissions());
+     const { added } = await grants.seedDefaultRoleReadPermissions();
+     console.log('reads added:', added);
+     await db.close?.();
+   } finally {
+     lease?.release();
+   }
    ```
 
    The first call gives `owner` everything new, and `admin`, `member` and
    `viewer` the new reads. The second gives those four roles every `.read` they
    lack, **including one you removed on purpose**; remove it again afterwards.
-   Run this before anything else calls `syncPermissionCatalog()`.
+   Run this before anything else calls `syncPermissionCatalog()`. If it is
+   interrupted, run it again: it makes the grants that are missing.
 
    Earlier builds could catalogue a model with a two-word name under another
    name than its routes use: `work_orders.*` for the routes' `workorders.*`. The
@@ -248,6 +310,35 @@ servers with `smrt generate-mcp`.
 9. **Start** the new web processes, workers and schedulers, and release the new
    PIN client. Enrolled devices enrol again before anyone can use a PIN on them.
 
+### Local application
+
+`local` profile only, in the application's directory. Set the peppers first if
+you use passwords or PINs. `app:setup` migrates the database, ends old sessions
+and gives `owner` every new permission and the other built-in roles the new reads.
+
+```bash
+pnpm app:stop
+pnpm app:backup
+pnpm install && pnpm build
+pnpm app:setup
+pnpm app:start
+```
+
+If anyone but the owner uses the application, do this before `app:start`:
+
+1. Save the script of step 5 and run it, with `DATABASE_URL` unset. It finds the
+   database in the data folder, prints its path and refuses while the application
+   runs. `new:` is empty, because `app:setup` has granted those.
+2. List what is still missing, with that path:
+
+   ```bash
+   DATABASE_TYPE=sqlite DATABASE_URL="<printed path>" smrt-app doctor --db
+   ```
+
+   `smrt-app` is the alias from step 3. Then do step 6, and step 7 if it applies.
+
+Steps 4 and 8 do not apply. Then [sign the owner in](#sign-the-local-owner-in).
+
 ### Sign the local owner in
 
 `local` profile only. In a terminal on the machine that holds the data folder:
@@ -258,11 +349,31 @@ pnpm app:recover
 pnpm app:start
 ```
 
+For the app shell from the published package, stop the server and run this in the
+directory you start it from, with the same `SMRT_*`, `PORT` and `ORIGIN`
+variables. Then start it as usual:
+
+```bash
+npx --package @happyvertical/smrt-cli smrt app recover
+```
+
 `app:recover` shows a link on that terminal and nowhere else. Open it on the same
-machine once the application has started. It signs the existing owner in, works
-once and expires after ten minutes; run the command again for a new one. It
-refuses when there is not exactly one active owner, and never creates or replaces
-one. The same steps help an owner who signs out later.
+machine once the application has started. It signs the existing owner in, in the
+workspace the application was set up with, works once and expires after ten
+minutes; run the command again for a new one. It never creates or replaces an
+owner. The same steps help an owner who signs out later.
+
+It refuses when nobody is an active owner, or when several people are and the one
+who set the application up is not among them. If one of those people can sign in
+another way, let them leave the owner role to one person. If nobody can, take a
+backup, find the ids with [the owner query](#local-owner), and with the
+application stopped end the ownership of each person who should not be the owner:
+
+```sql
+UPDATE memberships SET status = 'suspended'
+  WHERE user_id = '<id>' AND role_id IN
+    (SELECT id FROM roles WHERE slug = 'owner' AND tenant_id IS NULL);
+```
 
 ## Checks
 
