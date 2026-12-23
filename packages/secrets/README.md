@@ -155,7 +155,9 @@ await replaceApplicationMasterKey({ db, oldKey, newKey, apply: true });
   the commit: the lock cannot stop that. Run it again to find and repair it.
 - On PostgreSQL, the role needs `USAGE` on the schema and `SELECT` and `UPDATE`
   on every one of these tables, all reachable through its `search_path`. A table
-  that exists but cannot be processed is refused, never skipped.
+  that exists but cannot be processed is refused, never skipped. A `tenant_keys`
+  table in a schema outside `search_path` is taken to be another application's
+  and ignored, so the path must include this application's schemas.
 - Connect as a role that row-level security does not restrict on
   these tables; otherwise it refuses, because hidden rows would be left behind.
 - `newAmkKeyId` also records a new AMK key id; pass it only if you also change

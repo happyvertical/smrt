@@ -554,8 +554,9 @@ for (const [backend, createFixture, enabled] of backends) {
         async function expectRefused(
           handle: DatabaseInterface,
           reason: string,
+          reader: DatabaseInterface = db,
         ) {
-          const before = await snapshot(db);
+          const before = await snapshot(reader);
           for (const apply of [false, true]) {
             await expect(
               replaceApplicationMasterKey({
@@ -566,7 +567,7 @@ for (const [backend, createFixture, enabled] of backends) {
               }),
             ).rejects.toThrow(reason);
           }
-          expect(await snapshot(db)).toBe(before);
+          expect(await snapshot(reader)).toBe(before);
         }
 
         it('refuses when the role lacks privileges on an existing table', async (ctx) => {
@@ -626,23 +627,124 @@ for (const [backend, createFixture, enabled] of backends) {
           }
         });
 
-        it('refuses when an existing table is outside search_path', async () => {
+        async function inOtherSchema(
+          run: (elsewhere: string) => Promise<void>,
+        ) {
           const elsewhere = `${fixture.postgres?.schema}_other`;
           await db.query(`CREATE SCHEMA "${elsewhere}"`);
           try {
-            await db.query(`ALTER TABLE tenant_keys SET SCHEMA "${elsewhere}"`);
-            for (const apply of [false, true]) {
-              await expect(
-                replaceApplicationMasterKey({
-                  db,
-                  oldKey,
-                  newKey: nextKey,
-                  apply,
-                }),
-              ).rejects.toThrow('tenant_keys exists only in a schema outside');
-            }
+            await run(elsewhere);
           } finally {
             await db.query(`DROP SCHEMA "${elsewhere}" CASCADE`);
+          }
+        }
+
+        /** A connection whose search_path is the given schemas, in order. */
+        function onPath(...schemas: string[]) {
+          const { url, open } = fixture.postgres as NonNullable<
+            Fixture['postgres']
+          >;
+          const target = new URL(url);
+          target.searchParams.set(
+            'options',
+            `-c search_path=${schemas.join(',')}`,
+          );
+          return open(target.toString().replaceAll('+', '%20'));
+        }
+
+        it('ignores a tenant_keys table in an unrelated schema', async () => {
+          await inOtherSchema(async (elsewhere) => {
+            await db.query(
+              `CREATE TABLE "${elsewhere}".tenant_keys (id TEXT, note TEXT)`,
+            );
+            await db.query('DROP TABLE tenant_keys');
+            for (const apply of [false, true]) {
+              const report = await replaceApplicationMasterKey({
+                db,
+                oldKey,
+                newKey: nextKey,
+                apply,
+              });
+              expect(report.applied).toBe(apply);
+              expect(report.tables.tenant_keys.total).toBe(0);
+            }
+          });
+        });
+
+        it('processes a tenant_keys table elsewhere on the path', async () => {
+          await inOtherSchema(async (elsewhere) => {
+            await db.query(`ALTER TABLE tenant_keys SET SCHEMA "${elsewhere}"`);
+            const both = await onPath(
+              fixture.postgres?.schema as string,
+              elsewhere,
+            );
+            const report = await replaceApplicationMasterKey({
+              db: both,
+              oldKey,
+              newKey: nextKey,
+              apply: true,
+            });
+            expect(report.tables.tenant_keys.rewrite).toBe(1);
+          });
+        });
+
+        it('refuses when an earlier schema hides the tenant_keys beside the key tables', async () => {
+          await inOtherSchema(async (elsewhere) => {
+            await db.query(
+              `CREATE TABLE "${elsewhere}".tenant_keys (LIKE tenant_keys)`,
+            );
+            const shadowed = await onPath(
+              elsewhere,
+              fixture.postgres?.schema as string,
+            );
+            await expectRefused(shadowed, 'is hidden by one earlier');
+          });
+        });
+
+        it('refuses a hidden tenant_keys in a "$user" schema on the path', async (ctx) => {
+          const adminUrl = process.env.SMRT_TEST_POSTGRES_ADMIN_URL;
+          const { schema, url, open } = fixture.postgres as NonNullable<
+            Fixture['postgres']
+          >;
+          const admin = await open(adminUrl ?? (postgresUrl as string));
+          const can = await admin.query(
+            `SELECT rolsuper OR rolcreaterole AS create_role
+           FROM pg_roles WHERE rolname = current_user`,
+          );
+          if (!can.rows[0].create_role) ctx.skip();
+
+          const role = `amk_role_${randomUUID().replaceAll('-', '')}`;
+          const password = randomUUID();
+          await admin.query(`CREATE ROLE ${role} LOGIN PASSWORD '${password}'`);
+          try {
+            // The role's own schema, without USAGE: current_schemas() omits it.
+            await db.query(`CREATE SCHEMA ${role}`);
+            await db.query(`ALTER TABLE tenant_keys SET SCHEMA ${role}`);
+            await admin.query(`GRANT USAGE ON SCHEMA "${schema}" TO ${role}`);
+            await admin.query(
+              `GRANT SELECT, UPDATE ON "${schema}".secrets,
+               "${schema}".tenant_encryption_keys TO ${role}`,
+            );
+            const restrictedUrl = new URL(url);
+            restrictedUrl.username = role;
+            restrictedUrl.password = password;
+            restrictedUrl.searchParams.set(
+              'options',
+              `-c search_path="$user",${schema}`,
+            );
+            const restricted = await open(
+              restrictedUrl.toString().replaceAll('+', '%20'),
+            );
+            await expectRefused(
+              restricted,
+              'cannot process tenant_keys',
+              await onPath(schema, role),
+            );
+            await restricted.close?.();
+          } finally {
+            await db.query(`DROP SCHEMA IF EXISTS ${role} CASCADE`);
+            await admin.query(`DROP OWNED BY ${role}`);
+            await admin.query(`DROP ROLE ${role}`);
           }
         });
       },

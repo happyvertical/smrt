@@ -183,16 +183,22 @@ function emptyCounts(): AmkTableCounts {
 }
 
 /**
- * The relation an unqualified name resolves to on PostgreSQL, read from the
- * catalogs. `tableExists()` reads `information_schema`, and name resolution
- * skips schemas without USAGE; both hide tables the role has no privileges on,
- * which would leave their keys under the old AMK. So look without privileges
- * first, then refuse anything this role cannot fully process.
+ * The schema an unqualified table name resolves to on PostgreSQL, read from the
+ * catalogs; `null` when there is no table for this app. `tableExists()` reads
+ * `information_schema`, and name resolution skips schemas without USAGE; both
+ * hide tables the role has no privileges on, which would leave their keys under
+ * the old AMK. So look without privileges first, then refuse anything this role
+ * cannot fully process.
+ *
+ * A same-named table in a schema outside the configured `search_path` belongs to
+ * something else when the table is optional. `appSchemas` are those holding the
+ * required tables (all on the path): a table there must be the one processed.
  */
-async function postgresTableExists(
+async function findPostgresTable(
   db: DatabaseInterface,
-  name: string,
-): Promise<boolean> {
+  { name, optional }: Table,
+  appSchemas: ReadonlySet<string>,
+): Promise<string | null> {
   const setting = await db.query(
     `SELECT current_setting('search_path') AS path, current_user AS role`,
   );
@@ -219,14 +225,23 @@ async function postgresTableExists(
     kind: string;
     usable: boolean;
   }>;
-  if (relations.length === 0) return false;
+  if (relations.length === 0) return null;
 
   const resolved = searchPath
     .map((schema) => relations.find((relation) => relation.schema === schema))
     .find((relation) => relation !== undefined);
   if (!resolved) {
+    if (optional) return null;
     throw new AmkReplacementError(
       `Table ${name} exists only in a schema outside search_path; nothing was written`,
+    );
+  }
+  const shadowed = relations.some(
+    ({ schema }) => schema !== resolved.schema && appSchemas.has(schema),
+  );
+  if (optional && shadowed) {
+    throw new AmkReplacementError(
+      `${name} beside the other key tables is hidden by one earlier on search_path; nothing was written`,
     );
   }
   if (resolved.kind !== 'r' && resolved.kind !== 'p') {
@@ -239,7 +254,7 @@ async function postgresTableExists(
       `This role cannot process ${name}: it needs USAGE on its schema and SELECT and UPDATE on the table`,
     );
   }
-  return true;
+  return resolved.schema;
 }
 
 async function readRows(
@@ -477,10 +492,16 @@ export async function replaceApplicationMasterKey(
 
     // Before the transaction: a failed statement would abort it on PostgreSQL.
     const tables: Table[] = [];
+    const appSchemas = new Set<string>();
     for (const table of TABLES) {
-      const exists = postgres
-        ? await postgresTableExists(db, table.name)
-        : await db.tableExists(table.name);
+      let exists: boolean;
+      if (postgres) {
+        const schema = await findPostgresTable(db, table, appSchemas);
+        exists = schema !== null;
+        if (schema !== null && !table.optional) appSchemas.add(schema);
+      } else {
+        exists = await db.tableExists(table.name);
+      }
       if (exists) tables.push(table);
       else if (!table.optional) {
         throw new AmkReplacementError(
