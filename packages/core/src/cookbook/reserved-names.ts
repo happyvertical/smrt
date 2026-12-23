@@ -91,6 +91,7 @@ export const SMRT_INSTANCE_MEMBERS: readonly string[] = [
   '_derivedSlugBase',
   '_adoptNaturalKey',
   '_mayReplaceRow',
+  '_replaceableRows',
   '_replaceableRow',
   '_id',
   '_slug',

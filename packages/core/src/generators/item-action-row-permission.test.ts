@@ -20,10 +20,13 @@ import { type MCPContext, MCPGenerator } from './mcp.js';
 @smrt({
   tableStrategy: 'sti',
   api: {
-    include: ['list', 'get', 'markDone', 'countWords'],
+    include: ['list', 'get', 'update', 'markDone', 'countWords'],
     routes: { countWords: { method: 'GET' } },
   },
-  mcp: { include: ['markDone', 'countWords'], tasks: ['markDone'] },
+  mcp: {
+    include: ['list', 'update', 'markDone', 'countWords'],
+    tasks: ['markDone'],
+  },
 })
 class ActionBase extends SmrtObject {
   static backgroundEligibleMethods = ['markDone'];

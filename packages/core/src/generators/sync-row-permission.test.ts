@@ -222,7 +222,7 @@ describe('a sync item is decided for the row it names', () => {
 
     it('answers a create over a stored row alike whatever was guessed', async () => {
       const id = await seed('SyncNote');
-      const answers = [];
+      const answers: SyncApplyItemResult[] = [];
       for (const value of ['stored', 'guess']) {
         answers.push(
           await apply(
@@ -249,7 +249,7 @@ describe('a sync item is decided for the row it names', () => {
       const object = segmentOf('SyncNote');
       const held = grants('SyncNote', 'update', 'delete', 'create');
       const id = await seed('SyncNote');
-      const stale = [];
+      const stale: SyncApplyItemResult[] = [];
       for (const value of ['stored', 'guess']) {
         stale.push(
           await apply(
