@@ -1,5 +1,9 @@
 package com.happyvertical.smrt.androidhost
 
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.net.Uri
@@ -27,9 +31,12 @@ import kotlin.concurrent.thread
 /**
  * Runs the app's server, in a process of its own.
  *
- * Bound and never started: Android keeps the process as long as it keeps the
- * activity, and may stop both in the background. Everything the server has
- * saved is on disk by then, and the activity starts it again when it returns.
+ * Bound, so Android keeps the process as long as it keeps the activity. When
+ * another app covers the activity, Android soon cuts this app's network, and
+ * signing in happens in the browser. So the service then also runs in the
+ * foreground as a "short service": about three minutes to finish a sign-in or a
+ * reply. After that Android may stop it. Everything the server has saved is on
+ * disk by then, and the activity starts it again when it returns.
  */
 class ServerService : Service() {
     private val messenger = Messenger(
@@ -43,6 +50,68 @@ class ServerService : Service() {
     )
 
     override fun onBind(intent: Intent): IBinder = messenger.binder
+
+    private val deadline = Handler(Looper.getMainLooper())
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_AWAY) keepWorking() else rest()
+        // Only the activity starts this; a stopped server waits for it.
+        return START_NOT_STICKY
+    }
+
+    /**
+     * Android's own limit, on 14 and newer. Staying longer would be a crash.
+     * Older versions have none, so `keepWorking` sets a slightly shorter one.
+     */
+    override fun onTimeout(startId: Int) = rest()
+
+    /** The owner closed the app. */
+    override fun onTaskRemoved(rootIntent: Intent?) = rest()
+
+    private fun keepWorking() {
+        try {
+            startForeground(NOTIFICATION_ID, notification())
+            deadline.removeCallbacksAndMessages(null)
+            deadline.postDelayed(::rest, WORK_LIMIT_MS)
+        } catch (error: IllegalStateException) {
+            // Not allowed from the background; carry on without it.
+            Log.w(TAG, "the server may lose its network", error)
+            stopSelf()
+        }
+    }
+
+    override fun onDestroy() {
+        deadline.removeCallbacksAndMessages(null)
+        super.onDestroy()
+    }
+
+    private fun rest() {
+        deadline.removeCallbacksAndMessages(null)
+        stopForeground(STOP_FOREGROUND_REMOVE)
+        // The activity's binding, if any, still keeps the service.
+        stopSelf()
+    }
+
+    /**
+     * Android 13 and newer keep this out of sight unless the owner allows
+     * notifications, which the app never asks for.
+     */
+    private fun notification(): Notification {
+        getSystemService(NotificationManager::class.java).createNotificationChannel(
+            NotificationChannel(CHANNEL, getString(R.string.working_channel), NotificationManager.IMPORTANCE_LOW),
+        )
+        val open = PendingIntent.getActivity(
+            this,
+            0,
+            Intent(this, HostActivity::class.java),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
+        return Notification.Builder(this, CHANNEL)
+            .setSmallIcon(android.R.drawable.stat_notify_sync)
+            .setContentTitle(getString(R.string.working))
+            .setContentIntent(open)
+            .build()
+    }
 
     private fun watch(client: Messenger?) {
         if (client == null) return
@@ -214,7 +283,13 @@ class ServerService : Service() {
     companion object {
         private const val TAG = "SmrtServer"
         private const val HOST = "127.0.0.1"
+        private const val CHANNEL = "working"
+        private const val NOTIFICATION_ID = 1
+        private const val WORK_LIMIT_MS = 170_000L
         private const val START_LIMIT_MS = 90_000
+        /** The owner went to another app, or came back. */
+        const val ACTION_AWAY = "away"
+        const val ACTION_BACK = "back"
         const val MSG_WATCH = 1
         const val MSG_UNPACKING = 2
         const val MSG_READY = 3

@@ -7,5 +7,7 @@
     <string name="retry">Reintentar</string>
     <string name="saved">Guardado</string>
     <string name="save_failed">No se pudo guardar el archivo</string>
+    <string name="working">Terminando lo que empezaste</string>
+    <string name="working_channel">Terminar en segundo plano</string>
     <string name="no_app">Ninguna aplicación de este teléfono puede abrir eso</string>
 </resources>

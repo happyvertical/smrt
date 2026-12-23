@@ -53,8 +53,10 @@ into `~/.cache/smrt-android` and checked against a pinned SHA-256.
   losing the phone loses its data.
 - **Sign-in** uses a new secret for each start. Another app on the phone can
   reach the port but cannot sign in.
-- **In the background** Android may stop the server to free memory. Saved data
-  is on disk, and the app starts again where it was.
+- **In the background** the server keeps working for about three minutes, enough
+  for a sign-in in the browser or a reply. Then Android cuts its network and may
+  stop it to free memory. Saved data is on disk, and the app starts again where
+  it was.
 - **Files**: uploads use the system file picker, downloads are saved through it,
   and links to other sites open in the browser.
 
