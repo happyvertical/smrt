@@ -523,6 +523,8 @@ describe('builder routes as staff', () => {
     '/api/shell/reports/[name]',
     '/api/_runtime/',
     '/api/shell/app/receive/',
+    // a paired phone's only: 404 for everybody else (phone-access.test.ts)
+    '/api/mobile/',
   ];
 
   it('requires authentication and keeps builder routes owner-only', async () => {

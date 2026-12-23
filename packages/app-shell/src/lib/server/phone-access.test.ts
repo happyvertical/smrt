@@ -1,6 +1,7 @@
 // Phone access through the shell's own API (#6447). A real HTTPS listener and
-// a real pinned client; the app's handler is a recorder. The packed test
-// (`packed-start.test.ts`) runs the same path against the built server.
+// a real pinned client; the app's handler is a recorder. `phone-sessions.test.ts`
+// serves the real routes, and the packed test (`packed-start.test.ts`) runs the
+// same path against the built server.
 import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import type { IncomingMessage } from 'node:http';
 import { createServer, Server, Socket } from 'node:net';
@@ -514,7 +515,7 @@ describe('what a phone reaches', () => {
     return [...new Set(out)];
   }
 
-  it('no route of the shell: each answers a paired phone 404 before any handler runs', async () => {
+  it('no route of the shell but the pinned ones: each other answers a paired phone 404 before any handler runs', async () => {
     install();
     const { body } = await ask(statePUT, h.owner, 'PUT', { enabled: true });
     const service = services.at(-1) as PhoneAccessService;
@@ -557,10 +558,11 @@ describe('what a phone reaches', () => {
       ]),
     );
     // Whatever is put under /api/mobile/ is reachable by a paired phone, so
-    // adding the first route there is a decision: review it, then pin it here.
-    expect(all.filter((path) => path.startsWith('/api/mobile'))).toEqual([]);
+    // adding a route there is a decision: review it, then pin it here.
+    const served = all.filter((path) => path.startsWith('/api/mobile'));
+    expect(served).toEqual(['/api/mobile/session']);
     for (const path of [
-      ...all,
+      ...all.filter((path) => !served.includes(path)),
       '/_app/version.json',
       '/api/mobile/../shell/phone-access',
       '/api/mobile/%2e%2e/mcp',

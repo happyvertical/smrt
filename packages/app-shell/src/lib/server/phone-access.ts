@@ -24,6 +24,7 @@ import { EngineError } from '../../engine/index.ts';
 import { dataRoot, requireLocalProfile } from './host.ts';
 import { HttpError, json } from './http.ts';
 import type { Principal } from './owner.ts';
+import { createPhoneSessions, type PhoneSessions } from './phone-sessions.ts';
 
 /** The first port tried. It is then saved: a paired phone returns to it. */
 export const DEFAULT_PHONE_PORT = 47110;
@@ -176,6 +177,8 @@ export interface PhoneAccessServiceOptions {
   directory: string;
   /** This process's request handler; undefined under `vite dev`. */
   handler?: LanRequestHandler;
+  /** The owner's session each paired phone acts with. */
+  sessions?: PhoneSessions;
   /** The product's relay, if it has one. */
   relay?: { url: string; ca?: string };
   /**
@@ -228,7 +231,7 @@ function problemOf(error: unknown): PhoneAccessProblem {
 export function createPhoneAccessService(
   options: PhoneAccessServiceOptions,
 ): PhoneAccessService {
-  const { directory, handler, relay } = options;
+  const { directory, handler, relay, sessions } = options;
   const warn = options.warn ?? (() => undefined);
   const path = join(directory, PHONE_ACCESS_FILENAME);
   let saved: Saved | undefined;
@@ -295,6 +298,7 @@ export function createPhoneAccessService(
       directory,
       // Never used without one: `start` refuses first.
       handler: handler ?? ((_request, response) => response.end()),
+      bearerFor: sessions?.bearerFor,
       port: port ?? current.port ?? options.port ?? DEFAULT_PHONE_PORT,
       host: options.host,
       interfaces: options.interfaces,
@@ -476,6 +480,11 @@ export function createPhoneAccessService(
           throw new PhoneAccessRefusal('not_saved');
         });
         if (!revoked) throw new PhoneAccessRefusal('phone_not_found');
+        // Already unusable: only the listener could present it, and the phone
+        // is refused there. So a failure here does not undo the revocation.
+        await sessions
+          ?.end(phoneId)
+          .catch(() => warn('The session of a revoked phone was not ended'));
         return stateNow();
       }),
 
@@ -540,6 +549,7 @@ export async function phoneAccess(): Promise<PhoneAccessService> {
     createPhoneAccessService({
       directory: join(await dataRoot(), 'lan'),
       handler,
+      sessions: createPhoneSessions(),
       relay: await relayFromEnv(),
       granted: relayGrantedTo,
       port: portFromEnv(),

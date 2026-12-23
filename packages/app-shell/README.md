@@ -380,8 +380,21 @@ and stays paired until it is revoked there. A failure is a line on the page with
 **Try again**; it never stops the app from opening.
 
 A paired phone reaches paths under `/api/mobile/` and nothing else: every other
-path is a 404 before any handler runs. **The shell has no routes there yet**, so
-a phone can pair and connect, but has nothing of the app to show.
+path is a 404 before any handler runs. The shell serves the session of the
+mobile contract there (smrt-users `createMobileAuthHandlers`), and answers it to
+a paired phone only, 404 to anyone else:
+
+| Route | Answer |
+|---|---|
+| `GET /api/mobile/session` | who the phone acts as: `{ user, activeTenant, tenants }` |
+| `DELETE /api/mobile/session` | ends the phone's session; the phone stays paired and gets a new one with its next request |
+
+A paired phone acts as the owner. Its session does not expire, ends when the
+phone is revoked, and is never sent to the phone. It opens nothing without the
+phone listener: taken from this computer, it is a 401 as a cookie and as a
+bearer token. There is no `/api/mobile/auth/*`: scanning the code is the
+sign-in. Before the owner exists a phone gets 503 `app_not_ready` and stays
+paired. The records and pages of the app are not served to a phone yet.
 
 | Setting | Meaning |
 |---|---|

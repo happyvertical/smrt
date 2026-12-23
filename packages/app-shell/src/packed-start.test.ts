@@ -35,7 +35,8 @@ import {
 import { createServer as createHttpServer } from 'node:http';
 import { createServer, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { readTicketUnverified } from '../../smrt-connection-ticket/src/index.ts';
@@ -139,6 +140,24 @@ function shellEnv(port: number, extra: Record<string, string> = {}) {
   };
 }
 
+/** The active phone sessions in the shell database under `root`. */
+function phoneSessions(root: string): string[] {
+  const file = readdirSync(root, { recursive: true, encoding: 'utf8' }).find(
+    (name) => basename(name) === 'application.sqlite',
+  );
+  const db = new DatabaseSync(join(root, file as string), { readOnly: true });
+  try {
+    return db
+      .prepare(
+        "SELECT id FROM sessions WHERE auth_method = 'mobile' AND status = 'active'",
+      )
+      .all()
+      .map((row) => String(row.id));
+  } finally {
+    db.close();
+  }
+}
+
 /** Start the packed server through the bin and wait for health. */
 async function startPacked(extra: Record<string, string> = {}, at?: number) {
   const port = at ?? (await freePort());
@@ -212,7 +231,7 @@ it('serves a paired phone with this process’s own handler, again after a resta
       expect(response.status, `${path} ${s.log()}`).toBe(200);
       return response.json();
     };
-    return { ...s, api };
+    return { ...s, api, origin, cookie };
   };
   const send = async (
     to: { port: number; pin: string },
@@ -245,26 +264,117 @@ it('serves a paired phone with this process’s own handler, again after a resta
   );
   const token = /"accessToken":"([^"]+)"/.exec(paired)?.[1];
   expect(token, paired).toBeTruthy();
-  const open = (path: string) =>
+  const open = (path: string, method = 'GET') =>
     send(
       desktop,
-      `GET ${path} HTTP/1.1\r\nAccept: application/json\r\nAuthorization: Bearer ${token}`,
+      `${method} ${path} HTTP/1.1\r\nAccept: application/json\r\nAuthorization: Bearer ${token}`,
     );
-  // The allowlisted prefix reaches SvelteKit, which has no route there yet:
-  // its own JSON 404, not the listener's plain text one.
+  // The allowlisted prefix reaches SvelteKit, which has no such route: its own
+  // JSON 404, not the listener's plain text one.
   expect(await open('/api/mobile/x')).toMatch(/ 404 [\s\S]*"message"/);
-  expect(await open('/api/shell/describe')).toMatch(/ 404 [\s\S]*Not found\n/);
+
+  // The phone opens the app as this computer's owner (the desktop contract).
+  const session = await open('/api/mobile/session');
+  expect(session, s.log()).toMatch(/^HTTP\/1\.1 200 /);
+  expect(session).toMatch(/"user":\{"id":"[^"]+"[\s\S]*"activeTenant":\{/);
+
+  // Owner-only and loopback-trusting routes: refused by the listener, before
+  // the app, whatever the phone sends.
+  for (const path of [
+    '/',
+    '/mcp',
+    '/setup',
+    '/api/_runtime/owner-link',
+    `/api/_runtime/owner-link?launch=${secret}`,
+    '/api/shell/describe',
+    '/api/shell/backup',
+    '/api/shell/backup/restore',
+    '/api/shell/phone-access',
+    '/api/shell/phone-access/ticket',
+    '/api/mobile/../shell/backup',
+  ])
+    for (const method of ['GET', 'POST', 'PUT'])
+      expect(await open(path, method), `${method} ${path}`).toMatch(
+        /^HTTP\/1\.1 404 [\s\S]*Not found\n/,
+      );
+  // Not paired: refused before the app.
+  for (const other of ['', 'Authorization: Bearer nobody\r\n'])
+    expect(
+      await send(desktop, `GET /api/mobile/session HTTP/1.1\r\n${other}X-A: b`),
+    ).toMatch(/^HTTP\/1\.1 401 /);
+
+  // The session behind the phone, taken from this computer's disk, opens
+  // nothing on the loopback server: not as a cookie, not as a bearer.
+  const active = () => phoneSessions(join(dataRoot, 'phones'));
+  const [stolen, ...more] = active();
+  expect(stolen).toBeTruthy();
+  expect(more).toEqual([]);
+  expect(session).not.toContain(stolen);
+  const cookieName = s.cookie.split('=', 1)[0];
+  for (const path of [
+    '/',
+    '/api/shell/describe',
+    '/api/shell/backup',
+    '/api/shell/phone-access',
+    '/api/mobile/session',
+  ])
+    for (const headers of [
+      { cookie: `${cookieName}=${stolen}` },
+      { cookie: `sid=${stolen}` },
+    ])
+      expect(
+        (await fetch(`${s.origin}${path}`, { headers, redirect: 'manual' }))
+          .status,
+        path,
+      ).toBe(401);
+  const bearer = { authorization: `Bearer ${stolen}` };
+  for (const [path, status] of [
+    ['/api/shell/describe', 401],
+    ['/api/shell/backup', 401],
+    ['/api/shell/phone-access', 401],
+    // Not even its own route, without the phone listener.
+    ['/api/mobile/session', 404],
+  ] as const)
+    expect(
+      (await fetch(`${s.origin}${path}`, { headers: bearer })).status,
+      path,
+    ).toBe(status);
+  for (const headers of [bearer, { cookie: `${cookieName}=${stolen}` }])
+    expect(
+      (
+        await fetch(`${s.origin}/mcp`, {
+          method: 'POST',
+          headers: {
+            ...headers,
+            origin: s.origin,
+            accept: 'application/json, text/event-stream',
+            'content-type': 'application/json',
+          },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+        })
+      ).status,
+    ).toBe(401);
 
   // The owner's choice, the port and the phone outlive the process.
   s.proc.kill('SIGTERM');
   expect(await s.exited, s.log()).toBe(0);
   expect(s.log()).not.toContain(ticket);
   expect(s.log()).not.toContain(token);
+  expect(s.log()).not.toContain(stolen);
   s = await start();
   expect(await s.api()).toMatchObject({ running: true, port: on.port });
   expect(await open('/api/mobile/x')).toMatch(/ 404 [\s\S]*"message"/);
+  expect(await open('/api/mobile/session')).toMatch(/^HTTP\/1\.1 200 /);
+  // A new session after the restart; the old one ended.
+  expect(active()).toHaveLength(1);
+  expect(active()).not.toContain(stolen);
+  // Revoked: refused, and its session is over.
+  const [{ id }] = (await s.api()).phones;
+  expect((await s.api(`/phones/${id}`, 'DELETE')).phones).toEqual([]);
+  expect(await open('/api/mobile/session')).toMatch(/^HTTP\/1\.1 401 /);
+  expect(active()).toEqual([]);
   const off = await s.api('', 'PUT', { enabled: false });
-  expect(off).toMatchObject({ running: false, phones: [{ name: 'Pixel' }] });
+  expect(off).toMatchObject({ running: false, phones: [] });
   await expect(open('/api/mobile/x')).rejects.toThrow();
   s.proc.kill('SIGTERM');
   expect(await s.exited, s.log()).toBe(0);
