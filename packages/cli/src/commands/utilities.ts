@@ -4074,8 +4074,11 @@ export default testManifest;
         console.log();
 
         // Generated reads require `<collection>.read`: roles that lack one.
-        const { runReadPermissionCheck, formatReadPermissionCheck } =
-          await import('./doctor-read-permissions.js');
+        const {
+          runReadPermissionCheck,
+          formatReadPermissionCheck,
+          formatRenamedPermissions,
+        } = await import('./doctor-read-permissions.js');
         const reads = await runReadPermissionCheck();
         if (reads.error || reads.roles) {
           console.log('🔑 Read Permissions\n');
@@ -4093,6 +4096,15 @@ export default testManifest;
             );
           } else {
             passed.push('Role read permissions');
+          }
+          if (reads.renamed.length > 0) {
+            console.log();
+            for (const line of formatRenamedPermissions(reads.renamed)) {
+              console.log(line);
+            }
+            warnings.push(
+              `renamed permissions: ${reads.renamed.length} grant(s) or denial(s) use an earlier name`,
+            );
           }
           console.log();
         }

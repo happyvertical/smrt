@@ -1,5 +1,6 @@
 /**
- * `smrt doctor --db`: roles that lack a catalogued `<collection>.read`.
+ * `smrt doctor --db`: roles that lack a catalogued `<collection>.read`, and
+ * grants and denials on a permission name that no route checks any more.
  *
  * Generated reads require that slug, so a role seeded before a collection was
  * catalogued cannot list or get it. A built-in system role is expected to hold
@@ -25,9 +26,19 @@ export interface RoleMissingReads {
   missing: string[];
 }
 
+/** A grant or denial on an earlier spelling, not repeated on the current one. */
+export interface RenamedPermission {
+  /** `role dispatcher`, `tenant <id>` or `membership <id>`. */
+  holder: string;
+  effect: string;
+  held: string;
+  needed: string;
+}
+
 export interface ReadPermissionOutcome {
   /** `null` when the database has no smrt-users role tables, or on failure. */
   roles: RoleMissingReads[] | null;
+  renamed: RenamedPermission[];
   error: string | null;
 }
 
@@ -68,6 +79,52 @@ export async function findRolesMissingReads(
   return [...byRole.values()];
 }
 
+const PERMISSION_LINKS = [
+  { table: 'role_permissions', key: 'role_id', kind: 'role' },
+  { table: 'tenant_permission_overrides', key: 'tenant_id', kind: 'tenant' },
+  { table: 'membership_overrides', key: 'membership_id', kind: 'membership' },
+] as const;
+
+/**
+ * Grants and denials on `work_orders.*`, which earlier builds could catalogue,
+ * where the routes check `workorders.*`. Only a pair present in `permissions`
+ * is listed.
+ */
+export async function findRenamedPermissions(
+  db: DatabaseInterface,
+): Promise<RenamedPermission[]> {
+  const found: RenamedPermission[] = [];
+  for (const { table, key, kind } of PERMISSION_LINKS) {
+    if (db.tableExists && !(await db.tableExists(table))) continue;
+    const role = kind === 'role';
+    const { rows } = await db.query(
+      `SELECT DISTINCT ${role ? 'r.slug' : `l.${key}`} AS holder,
+              ${role ? "'grant'" : 'l.effect'} AS effect,
+              old.slug AS held, cur.slug AS needed
+         FROM ${table} l
+         ${role ? 'JOIN roles r ON r.id = l.role_id' : ''}
+         JOIN permissions old ON old.id = l.permission_id
+         JOIN permissions cur
+           ON cur.slug = REPLACE(old.slug, '_', '') AND cur.slug <> old.slug
+        WHERE NOT EXISTS (
+                SELECT 1 FROM ${table} have
+                 WHERE have.${key} = l.${key} AND have.permission_id = cur.id
+              )
+              ${role ? '' : "AND l.effect <> 'inherit'"}
+        ORDER BY 1, 3`,
+    );
+    for (const row of rows as Array<Record<string, unknown>>) {
+      found.push({
+        holder: `${kind} ${String(row.holder)}`,
+        effect: String(row.effect),
+        held: String(row.held),
+        needed: String(row.needed),
+      });
+    }
+  }
+  return found;
+}
+
 /** Run the check on the configured database. Never throws. */
 export async function runReadPermissionCheck(
   options: { db?: DatabaseInterface } = {},
@@ -91,10 +148,16 @@ export async function runReadPermissionCheck(
       });
       db = owned;
     }
-    return { roles: await findRolesMissingReads(db), error: null };
+    const roles = await findRolesMissingReads(db);
+    return {
+      roles,
+      renamed: roles ? await findRenamedPermissions(db) : [],
+      error: null,
+    };
   } catch (error) {
     return {
       roles: null,
+      renamed: [],
       error: redactDatabaseUrlsInText(
         error instanceof Error ? error.message : String(error),
       ),
@@ -102,6 +165,17 @@ export async function runReadPermissionCheck(
   } finally {
     await closeDatabaseConnection(owned);
   }
+}
+
+/** The lines `smrt doctor --db` prints for permissions on an earlier spelling. */
+export function formatRenamedPermissions(
+  renamed: RenamedPermission[],
+): string[] {
+  return renamed.map(({ holder, effect, held, needed }) =>
+    effect === 'deny'
+      ? `   ⚠️  ${holder} denies ${held}, which no route checks: deny ${needed} too, or it no longer applies`
+      : `   ⚠️  ${holder} is granted ${held}, which no route checks: grant ${needed} if it is still wanted`,
+  );
 }
 
 /** The lines `smrt doctor --db` prints for the check. */
