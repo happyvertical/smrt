@@ -790,7 +790,11 @@ export function createBackupService(
       vault: chain && {
         chain: chain.state,
         fingerprint: chain.head?.fingerprint ?? null,
-        pending: chain.localWritesPending,
+        // Without a place in an account that has data, all of this computer's
+        // data is unpublished, as `restore-latest` counts it.
+        pending:
+          chain.localWritesPending ||
+          (chain.state === 'unfollowed' && writer?.action === 'restore-first'),
         writable: writer?.writable ?? true,
         action: writer?.action ?? null,
         issue: writer?.vaultIssue ?? null,
@@ -1077,6 +1081,7 @@ export interface BackupRuntime {
   applicationId(): string;
   applicationStateRoot(): string;
   vaultWriterStatus(): Promise<VaultWriterStatus>;
+  admitVaultWrite(): Promise<void>;
 }
 
 /** Where this installation lives, known before anything is opened. */

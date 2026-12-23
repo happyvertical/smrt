@@ -19,6 +19,8 @@ import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
   acquireWriterLease,
+  admitVaultWrite,
+  clearVaultWriterRecord,
   dataRootSiblingPath,
   dataRootSwapPending,
   initializeLocalApplicationRuntime,
@@ -950,6 +952,7 @@ describe('the vault', () => {
         applicationStateRoot: () => place.stateRoot,
         vaultWriterStatus: async () =>
           recordedVaultWriterStatus(place.stateRoot),
+        admitVaultWrite: () => admitVaultWrite({ stateRoot: place.stateRoot }),
       };
       return {
         write: () => admitAppWrite(runtime),
@@ -1032,6 +1035,7 @@ describe('the vault', () => {
     const runtime = {
       applicationStateRoot: () => one.stateRoot,
       vaultWriterStatus: async () => recordedVaultWriterStatus(one.stateRoot),
+      admitVaultWrite: () => admitVaultWrite({ stateRoot: one.stateRoot }),
     };
     const service = serve(one, {
       vault,
@@ -1047,7 +1051,8 @@ describe('the vault', () => {
     try {
       await admitAppWrite(runtime);
       // And the page does not claim that another device has newer data.
-      expect(recordedVaultWriterStatus(one.stateRoot).writable).toBe(false);
+      // Nor would the next start, still without an answer.
+      expect(recordedVaultWriterStatus(one.stateRoot).writable).toBe(true);
       expect((await settled(service)).vault).toMatchObject({
         writable: true,
         action: null,
@@ -1057,6 +1062,77 @@ describe('the vault', () => {
       await stopFollowing();
       product.net.down = false;
     }
+  });
+
+  it('keeps what a joined computer wrote before the relay first answered, and says so', async () => {
+    const one = computer('one');
+    await boot(one);
+    write(one, 'mine');
+    const service = vaultOf(one, await product.device('dev-1'));
+    await service.update(TENANT, { target: 'vault' });
+    const { code } = await service.createCode(TENANT);
+    await service.confirmCode(TENANT, code);
+    await settled(service);
+    await service.close();
+
+    const two = computer('two');
+    await boot(two);
+    const vault = await product.device('dev-2');
+    const runtime = {
+      applicationStateRoot: () => two.stateRoot,
+      vaultWriterStatus: async () => recordedVaultWriterStatus(two.stateRoot),
+      admitVaultWrite: () => admitVaultWrite({ stateRoot: two.stateRoot }),
+    };
+    const follow = () =>
+      followChosenVault(two, () => vaultWriterConnection(two, vault));
+    const other = serve(two, {
+      vault,
+      granted,
+      writerStatus: () => vaultStatusNow(runtime),
+    });
+    await other.update(TENANT, { target: 'vault' });
+    await other.confirmCode(TENANT, code);
+    await settled(other);
+    // As if nobody had seen yet that the account has data.
+    clearVaultWriterRecord(two.stateRoot);
+    product.net.down = true;
+    try {
+      await follow();
+      await admitAppWrite(runtime);
+      write(two, 'only here');
+    } finally {
+      await stopFollowing();
+      product.net.down = false;
+    }
+    // The next start reaches the relay.
+    try {
+      await follow();
+      await expect(admitAppWrite(runtime)).rejects.toMatchObject({
+        vaultState: 'must-restore',
+      });
+      expect((await other.state(TENANT)).vault).toMatchObject({
+        chain: 'unfollowed',
+        writable: false,
+        action: 'restore-first',
+        pending: true,
+      });
+      expect(note(two)).toBe('only here');
+      await other.prepareRestore(TENANT, {
+        source: 'vault',
+        originRetired: true,
+      });
+    } finally {
+      await stopFollowing();
+    }
+    await other.close();
+    await boot(two, vault);
+    expect(note(two)).toBe('mine');
+    // The page names the place of what was replaced.
+    const { result } = (await vaultOf(two, vault).state(TENANT)).restore;
+    expect(result).toMatchObject({ problem: null });
+    expect(note({ ...two, dataRoot: result?.previous as string })).toBe(
+      'only here',
+    );
   });
 
   it('refuses another head and an undeclared move, and treats an unreachable relay as a state', async () => {

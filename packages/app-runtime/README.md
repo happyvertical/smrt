@@ -705,12 +705,13 @@ errors and generated CLI commands). Reads continue.
 | Situation | Writes |
 | --- | --- |
 | The lease is held | allowed |
-| The relay is unreachable, slow, failing (5xx, 429) or refuses the device (401, 403) | allowed when this location has a vault position |
-| The subscription lapsed (402) | allowed when this location has a vault position |
+| The relay is unreachable, slow, failing (5xx, 429) or refuses the device (401, 403) | allowed |
+| The subscription lapsed (402) | allowed |
+| The relay has never answered this location, also after a restart | allowed until it answers; the answer then decides |
 | The lease ran out with no answer to the contrary | allowed; the app asks again at once |
 | The relay's head is below this device's own position | allowed (restoring could not help) |
-| The relay says another device holds the lease, the account moved past this device, or the account was replaced | refused |
-| This location never held the lease and never published, restored or adopted | refused until the relay answers or a restore |
+| The relay says another device holds the lease, the account moved past this device, or the account was replaced | refused, also offline and after a restart |
+| This location was told to restore first (`requireVaultRestore`: it joined an account that has data) | refused until a restore or a grant |
 
 A location has a position once `vault-sync.json` exists for the account. A
 damaged one (`vaultIssue: 'position-unreadable'`) does not stop writes, but
@@ -731,6 +732,18 @@ turns read-only and keeps everything it has. To recover there:
    in the output); nothing is deleted until `smrt app prune`.
 3. Enter the missing changes again from the kept copy.
 
+The same holds for a second device that starts to follow an existing account
+while the relay is away and nobody told it that the account has data: it writes
+until the relay's first answer, which is then `must-restore`. Nothing is merged
+and nothing is dropped. The device turns read-only and keeps its data; it has no
+position, so `restore-latest` counts all of its data as unpublished, refuses
+with `local_writes_pending` until `--discard-local` is given, and keeps the
+replaced data root. A host that knows about the account's data calls
+`requireVaultRestore` when it joins, and the device then never writes first.
+The app shell does, and its restore always replaces: its backup page says that
+there are changes that are not in the vault, asks before replacing, and then
+names the folder where the replaced data is kept.
+
 - Pass `vaultWriter` to `createSmrtSvelteKitRuntime()` (for example
   `() => vaultTarget.restoreProvider()`). The runtime starts a
   `VaultLeaseKeeper` and asks again, unattended, while the lease is not held
@@ -741,7 +754,11 @@ turns read-only and keeps everything it has. To recover there:
   `relay-unavailable` or `position-unreadable`. Use
   `writable`, not `state`, to decide whether to offer editing.
 - After startup, and after the lease ran out, a write waits at most 3 seconds
-  for the relay's answer.
+  for the relay's answer (`readyTimeoutMs`).
+- Writes that do not pass this process's interceptors, such as an engine in a
+  worker thread, ask `runtime.admitVaultWrite()` first. It is the gate's own
+  step (`admitVaultWrite({ stateRoot, writer })`): the same wait, the same
+  refusal, the same unpublished mark.
 - The state is recorded in `<state root>/vault-writer.json`, which other
   processes on the install (generated CLI commands, `smrt app import`) honour;
   `recordedVaultWriterStatus(stateRoot)` reads it by the same rule.

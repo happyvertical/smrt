@@ -95,7 +95,10 @@ README ("Needs your attention", "Help and `manual_search`", "Phone access", "Pro
   app, and `followChosenVault` for a vault chosen while it runs (another account
   than the one already followed waits for the next start). The runtime's gate
   covers this process's registry only; the person's app runs in a worker, so
-  its engine asks `admitAppWrite` through `HostOptions.admitWrite`. Both refuse
+  its engine asks `admitAppWrite` through `HostOptions.admitWrite`, which runs
+  the gate's own step (`runtime.admitVaultWrite()`), including its wait of at
+  most 3 seconds for the relay's first answer. Only an answer of the relay (or
+  joining an account that has data) makes the app read-only. Both refuse
   with `VaultWriteRefusedError` (409 `must_restore_first`). Not gated: reads,
   the private draft copy, repairs when the app opens, sign-in, and backup and
   restore settings (files). Screens use `VaultWriterStatus.writable`, never

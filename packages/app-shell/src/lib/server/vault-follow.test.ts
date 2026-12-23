@@ -3,10 +3,14 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
+  admitVaultWrite,
+  createVaultWriter,
   installVaultWriteGate,
   readVaultSyncRecord,
   recordedVaultWriterStatus,
   VAULT_WRITER_FILE,
+  VaultLeaseClient,
+  type VaultWriter,
   writeVaultSyncRecord,
 } from '@happyvertical/smrt-app-runtime';
 import { SessionService } from '@happyvertical/smrt-users';
@@ -22,6 +26,8 @@ import { admitAppWrite } from './vault-follow.ts';
 let h: ShellHarness;
 let state = '';
 let ungate = () => {};
+/** The runtime's own writer; absent: only the record is known. */
+let writer: VaultWriter | undefined;
 
 /** The relay's last answer, as the runtime records it. */
 const answered = (value: string) =>
@@ -64,6 +70,7 @@ beforeEach(async () => {
       admitAppWrite({
         applicationStateRoot: () => state,
         vaultWriterStatus: async () => recordedVaultWriterStatus(state),
+        admitVaultWrite: () => admitVaultWrite({ stateRoot: state, writer }),
       }),
   });
   state = h.dir;
@@ -77,6 +84,8 @@ beforeEach(async () => {
 afterEach(async () => {
   ungate();
   ungate = () => {};
+  await writer?.stop();
+  writer = undefined;
   await h.close();
 });
 
@@ -114,6 +123,39 @@ describe('the person’s app follows the vault', () => {
     expect(await count()).toBe(2);
     // A restore asks before it replaces this.
     expect(pending()).toBe(true);
+  });
+
+  it('waits for the first answer of the relay after the app started', async () => {
+    positioned();
+    let answer: () => void = () => undefined;
+    writer = createVaultWriter({
+      stateRoot: state,
+      accountId: 'acct-a',
+      lease: new VaultLeaseClient({
+        send: () =>
+          new Promise((resolve) => {
+            answer = () =>
+              resolve({
+                status: 409,
+                body: { error: 'must_restore_first', headSequence: 4 },
+              });
+          }),
+      }),
+    });
+    void writer.start();
+    const refused = expect(add('lost')).rejects.toMatchObject({
+      vaultState: 'must-restore',
+    });
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    answer();
+    await refused;
+    expect(await count()).toBe(1);
+  });
+
+  it('is written while the relay never answered, and after a restart', async () => {
+    answered('unavailable');
+    await add('more');
+    expect(await count()).toBe(2);
   });
 
   it('says why to a route, a tool and an MCP client, and still signs in', async () => {

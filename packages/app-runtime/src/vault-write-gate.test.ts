@@ -25,6 +25,7 @@ import {
   writeVaultSyncRecord,
 } from './vault-sync-state.js';
 import {
+  admitVaultWrite,
   clearVaultWriterRecord,
   createVaultWriter,
   followsVaultAccount,
@@ -268,7 +269,7 @@ describe('vault write gate', () => {
   });
 });
 
-describe('an unreachable relay never blocks a device that has a position', () => {
+describe('an unreachable relay never blocks a device', () => {
   const HELD: VaultRelayResponse = {
     status: 200,
     body: { fencingToken: 1, ttlMs: 600_000, headSequence: 3 },
@@ -386,19 +387,84 @@ describe('an unreachable relay never blocks a device that has a position', () =>
     });
   });
 
-  it('refuses a device that never held the lease while the relay is away', async () => {
+  it.each<[string, Answer]>([
+    ['grants the lease', HELD],
+    [
+      'says the account has newer data',
+      { status: 409, body: { error: 'must_restore_first', headSequence: 4 } },
+    ],
+  ])('a device the relay never answered writes, also after a restart, until it %s', async (_name, answer) => {
+    const chosen = scripted('offline');
+    installVaultWriteGate({ stateRoot, writer: chosen.writer });
+    await chosen.writer.start();
+    expect(await writeBoth()).toEqual(WRITTEN);
+    expect(chosen.writer.status()).toMatchObject({
+      state: 'unavailable',
+      writable: true,
+      vaultIssue: 'relay-unavailable',
+    });
+    await chosen.writer.stop();
+    // Another process of the location, between the two runs.
+    expect(recordedVaultWriterStatus(stateRoot).writable).toBe(true);
+
     const relay = scripted('offline');
     installVaultWriteGate({ stateRoot, writer: relay.writer });
     await relay.writer.start();
-    expect(await writeBoth()).toEqual(REFUSED);
-    expect(relay.writer.status()).toMatchObject({
-      state: 'unavailable',
-      writable: false,
-      vaultIssue: 'relay-unavailable',
-    });
-    relay.answer.now = HELD;
-    await relay.retry();
     expect(await writeBoth()).toEqual(WRITTEN);
+    // No position is invented: restore-latest counts such a location as
+    // unpublished, and vault-adopt can still keep its data.
+    expect(readVaultSyncRecord(stateRoot)).toBeNull();
+
+    relay.answer.now = answer;
+    await relay.retry();
+    expect(await writeBoth()).toEqual(answer === HELD ? WRITTEN : REFUSED);
+    if (answer === HELD) {
+      expect(readVaultSyncRecord(stateRoot)?.localWritesPending).toBe(true);
+      return;
+    }
+    // The answer holds without a position, offline and after a restart.
+    expect(readVaultSyncRecord(stateRoot)).toBeNull();
+    await relay.writer.stop();
+    const restarted = scripted('offline');
+    installVaultWriteGate({ stateRoot, writer: restarted.writer });
+    await restarted.writer.start();
+    expect(await writeBoth()).toEqual(REFUSED);
+    expect(recordedVaultWriterStatus(stateRoot)).toMatchObject({
+      writable: false,
+      action: 'restore-first',
+    });
+  });
+
+  it('admitVaultWrite waits for the first answer, as the gate does, and no longer than the bound', async () => {
+    let reply: (response: VaultRelayResponse) => void = () => undefined;
+    const late = createVaultWriter({
+      stateRoot,
+      accountId: 'acct-a',
+      lease: new VaultLeaseClient({
+        send: () =>
+          new Promise((resolve) => {
+            reply = resolve;
+          }),
+      }),
+    });
+    void late.start();
+    const refused = expect(
+      admitVaultWrite({ stateRoot, writer: late }),
+    ).rejects.toMatchObject({
+      code: 'must_restore_first',
+      vaultState: 'held-elsewhere',
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    reply({ status: 409, body: { error: 'lease_held' } });
+    await refused;
+    await late.stop();
+    clearVaultWriterRecord(stateRoot);
+
+    record(false);
+    const silent = scripted('hangs');
+    void silent.writer.start();
+    await admitVaultWrite({ stateRoot, writer: silent.writer });
+    expect(readVaultSyncRecord(stateRoot)?.localWritesPending).toBe(true);
   });
 
   it('stays writable after its lease ran out, and asks again at once', async () => {
@@ -518,9 +584,12 @@ describe('an unreachable relay never blocks a device that has a position', () =>
     expect(await writeBoth()).toEqual(WRITTEN);
   });
 
-  it('a location told to restore stays read-only without a position of its own', async () => {
+  it.each([
+    true,
+    false,
+  ])('a location told to restore stays read-only (with a position: %s)', async (positioned) => {
     requireVaultRestore(stateRoot, 'acct-a');
-    record(true);
+    if (positioned) record(true);
     installVaultWriteGate({ stateRoot });
     expect(await writeBoth()).toEqual(REFUSED);
     clearVaultWriterRecord(stateRoot);

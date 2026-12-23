@@ -150,7 +150,7 @@ describe('the CLI gate while the relay is away', () => {
     ['relay unreachable after a prior hold', 'unavailable', true, true],
     ['lease ran out', 'lost', true, true],
     ['app crashed while holding', 'held', true, true],
-    ['relay unreachable, never held', 'unavailable', false, false],
+    ['relay unreachable, never held', 'unavailable', false, true],
     ['another device holds the lease', 'held-elsewhere', true, false],
     ['the account moved on', 'must-restore', true, false],
   ])('%s', async (_name, state, position, allowed) => {
@@ -188,7 +188,10 @@ describe('the CLI gate while the relay is away', () => {
       await note.initialize();
       if (allowed) {
         await note.save();
-        expect(readVaultSyncRecord(stateRoot)?.localWritesPending).toBe(true);
+        // Without a position there is nothing to mark; restore-latest counts it all.
+        expect(readVaultSyncRecord(stateRoot)?.localWritesPending).toBe(
+          position ? true : undefined,
+        );
       } else {
         await expect(note.save()).rejects.toMatchObject({
           code: 'must_restore_first',

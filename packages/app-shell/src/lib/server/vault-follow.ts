@@ -7,10 +7,9 @@
 // - a vault chosen while the app runs is followed at once, not from the next
 //   start on (`followChosenVault`).
 import {
+  admitVaultWrite,
   createVaultWriter,
   installVaultWriteGate,
-  markVaultWritesPending,
-  VaultWriteRefusedError,
   type VaultWriter,
   type VaultWriterStatus,
 } from '@happyvertical/smrt-app-runtime';
@@ -21,7 +20,7 @@ import { vaultWriterConnection } from './backup-vault.ts';
 /** True once the runtime itself follows an account; it then keeps doing so. */
 let followedByRuntime = false;
 /** The writer started here, for a vault chosen while the app runs. */
-let chosen: { writer: VaultWriter; gated: boolean } | undefined;
+let chosen: VaultWriter | undefined;
 let following: Promise<void> | undefined;
 
 /** The runtime's `vaultWriter`: asked once, when the app starts. */
@@ -49,20 +48,9 @@ export function followChosenVault(
     const connection = await connect();
     if (!connection) return;
     const { stateRoot } = place;
-    // Not before the relay's first answer: until then this computer has no
-    // place in the account, which the gate refuses, and the app was writable.
-    const gate = ({ state, writable }: VaultWriterStatus) => {
-      if (!own || own.gated || (state === 'unavailable' && !writable)) return;
-      own.gated = true;
-      installVaultWriteGate({ stateRoot, writer: own.writer });
-    };
-    const writer = createVaultWriter({
-      ...connection,
-      stateRoot,
-      onChange: gate,
-    });
-    const own = { writer, gated: false };
-    chosen = own;
+    const writer = createVaultWriter({ ...connection, stateRoot });
+    chosen = writer;
+    installVaultWriteGate({ stateRoot, writer });
     void writer.start();
     await writer.ready();
   })()
@@ -79,38 +67,32 @@ export async function stopFollowing(): Promise<void> {
   await following;
   const last = chosen;
   chosen = undefined;
-  await last?.writer.stop();
+  await last?.stop();
 }
 
 export interface WriterSource {
   applicationStateRoot(): string;
   vaultWriterStatus(): Promise<VaultWriterStatus>;
+  admitVaultWrite(): Promise<void>;
 }
 
-/**
- * What the vault allows here now, for the write rule and for the screen alike.
- * A vault chosen a moment ago whose relay has not answered yet takes nothing
- * away; a refusal of the relay on record does stand.
- */
+/** What the vault allows here now, for the screen. */
 export async function vaultStatusNow(
   runtime: WriterSource,
 ): Promise<VaultWriterStatus> {
-  if (chosen?.gated) return chosen.writer.status();
-  const status = await runtime.vaultWriterStatus();
-  return chosen && ['idle', 'unavailable'].includes(status.state)
-    ? { ...status, writable: true, vaultIssue: 'relay-unavailable' }
-    : status;
+  return chosen ? chosen.status() : runtime.vaultWriterStatus();
 }
 
 /**
- * Admit one write to the person's app, or refuse it with the error the
- * runtime's gate throws for every other write. An admitted write is noted, so
- * a later restore knows that this computer has unpublished changes.
+ * Admit one write to the person's app, or refuse it, by the step the runtime's
+ * gate takes for every other write: the same wait for the relay's first
+ * answer, the same error, the same note of an unpublished change.
  */
 export async function admitAppWrite(runtime: WriterSource): Promise<void> {
-  if (chosen?.gated) await chosen.writer.ready();
-  const status = await vaultStatusNow(runtime);
-  if (!status.configured) return;
-  if (!status.writable) throw new VaultWriteRefusedError(status.state);
-  markVaultWritesPending(runtime.applicationStateRoot());
+  await (chosen
+    ? admitVaultWrite({
+        stateRoot: runtime.applicationStateRoot(),
+        writer: chosen,
+      })
+    : runtime.admitVaultWrite());
 }

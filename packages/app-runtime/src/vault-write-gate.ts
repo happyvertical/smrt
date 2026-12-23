@@ -7,18 +7,20 @@
  * location that has a vault account; without one nothing is registered and
  * nothing changes.
  *
- * - Offline is not read-only. A location with a vault position (it held the
- *   lease, published, restored or adopted) stays writable while the relay is
- *   unreachable, the subscription lapsed, or its lease just ran out.
+ * - Offline is not read-only. A location stays writable while the relay is
+ *   unreachable, the subscription lapsed, or its lease just ran out, and also
+ *   when the relay has never answered it yet.
  * - Writes are refused only on the relay's own word ({@link REFUSALS}: another
  *   device holds the lease, the account moved past this device, or the account
- *   was replaced), or on a location that has no position yet. That word stays
- *   in force, across restarts, until a grant or a restore settles it.
+ *   was replaced). That word stays in force, across restarts, until a grant or
+ *   a restore settles it.
  * - The web app decides through {@link createVaultWriter} and records its
  *   state in `<state root>/vault-writer.json`. Other processes on the location
  *   (CLI commands) have no relay signer; they honour that record.
  * - Every admitted write marks `vault-sync.json` as holding unpublished
  *   writes, so restore-latest never replaces them without `--discard-local`.
+ *   A location without that file has no position to mark; restore-latest counts
+ *   all its data as unpublished.
  *
  * Reads are never gated. Set-based cascade deletes, raw SQL and the `_smrt_*`
  * system tables do not run interceptors and are not gated.
@@ -88,10 +90,7 @@ function refusalRemedy(state: VaultLeaseState): string {
   if (state === 'held-elsewhere') {
     return 'Another device is writing; try again once it has finished.';
   }
-  if (state === 'superseded') {
-    return 'This vault account was replaced; follow the new account.';
-  }
-  return 'This device has no position in the vault account yet; writing starts once the vault relay answers, or after restoring the latest snapshot (smrt app restore-latest).';
+  return 'This vault account was replaced; follow the new account.';
 }
 
 /**
@@ -158,33 +157,15 @@ export function followsVaultAccount(stateRoot: string): boolean {
   );
 }
 
-/**
- * True when the location has a position in the account: every way to get one
- * (a grant, a publish, a restore, an adoption) writes `vault-sync.json`. One
- * that cannot be verified counts: a damaged file is no answer of the relay, so
- * it must not make the app read-only. Restore and backup do refuse on it.
- */
-function hasPosition(stateRoot: string, accountId?: string): boolean {
+/** True when the location's position belongs to another account. */
+function followsAnotherAccount(stateRoot: string, accountId: string): boolean {
   try {
     const sync = readVaultSyncRecord(stateRoot);
-    return (
-      sync !== null && (accountId === undefined || sync.accountId === accountId)
-    );
+    return sync !== null && sync.accountId !== accountId;
   } catch {
-    return true;
+    // Damaged: it does not say which account, so the record stands.
+    return false;
   }
-}
-
-/**
- * The one local-write rule, shared by the web app, CLI processes and the
- * status: the state that refuses writes, or `null` when they are allowed.
- */
-function writeRefusal(
-  state: VaultLeaseState,
-  positioned: () => boolean,
-): VaultLeaseState | null {
-  if (REFUSALS.has(state)) return state;
-  return state === 'held' || positioned() ? null : state;
 }
 
 /** The state recorded for the account this location follows. */
@@ -194,9 +175,8 @@ function recordedState(stateRoot: string): VaultLeaseState | null {
   // Not an answer of the relay, so it refuses nothing by itself.
   if (record === 'damaged') return 'unavailable';
   // A record of an account the location no longer follows says nothing, and a
-  // grant whose lifetime passed proves nothing; the position decides.
-  const foreign =
-    hasPosition(stateRoot) && !hasPosition(stateRoot, record.accountId);
+  // grant whose lifetime passed proves nothing.
+  const foreign = followsAnotherAccount(stateRoot, record.accountId);
   const ended =
     record.state === 'held' && Date.now() >= (record.validUntil ?? 0);
   return foreign || ended ? 'idle' : record.state;
@@ -209,20 +189,18 @@ export function recordedVaultWriterStatus(
   if (!followsVaultAccount(stateRoot)) {
     return { configured: false, state: 'idle', writable: true, action: null };
   }
-  return statusOf(recordedState(stateRoot) ?? 'idle', () =>
-    hasPosition(stateRoot),
-  );
+  return statusOf(recordedState(stateRoot) ?? 'idle');
 }
 
-function statusOf(
-  state: VaultLeaseState,
-  positioned: () => boolean,
-): VaultWriterStatus {
-  const writable = writeRefusal(state, positioned) === null;
+/**
+ * The one local-write rule, shared by the web app, CLI processes and the
+ * status: only an answer of the relay takes writing away.
+ */
+function statusOf(state: VaultLeaseState): VaultWriterStatus {
   return {
     configured: true,
     state,
-    writable,
+    writable: !REFUSALS.has(state),
     action: state === 'must-restore' ? 'restore-first' : null,
   };
 }
@@ -398,7 +376,6 @@ export function createVaultWriter(options: VaultWriterOptions): VaultWriter {
     REFUSALS.has(recorded.state)
       ? recorded.state
       : null;
-  const positioned = () => hasPosition(options.stateRoot, options.accountId);
 
   const persist = () => {
     const state = current();
@@ -452,7 +429,7 @@ export function createVaultWriter(options: VaultWriterOptions): VaultWriter {
       failure?.detail.status === 402 ||
       failure?.detail.cause === 'subscription_lapsed';
     return {
-      ...statusOf(state, positioned),
+      ...statusOf(state),
       ...(failed
         ? { vaultIssue: 'position-unreadable' as const }
         : lapsed
@@ -531,7 +508,7 @@ export function createVaultWriter(options: VaultWriterOptions): VaultWriter {
       }
       return waited.done;
     },
-    writable: () => writeRefusal(current(), positioned) === null,
+    writable: () => !REFUSALS.has(current()),
     status,
     recordPublished: (sequence, manifestDigest) =>
       keeper.recordPublished(sequence, manifestDigest),
@@ -551,11 +528,30 @@ export function createVaultWriter(options: VaultWriterOptions): VaultWriter {
   };
 }
 
-export interface VaultWriteGateOptions {
+export interface VaultWriteAdmission {
   /** Private state root of the location. */
   stateRoot: string;
   /** The lease holder in this process; without it the record decides. */
   writer?: VaultWriter;
+}
+
+/**
+ * Admit one write, or throw {@link VaultWriteRefusedError}: the gate's own
+ * step, for writes that do not pass this process's interceptors. Waits for the
+ * relay's first answer as {@link VaultWriter.ready} does, and marks an admitted
+ * write as unpublished.
+ */
+export async function admitVaultWrite({
+  stateRoot,
+  writer,
+}: VaultWriteAdmission): Promise<void> {
+  await writer?.ready();
+  const status = writer?.status() ?? recordedVaultWriterStatus(stateRoot);
+  if (!status.writable) throw new VaultWriteRefusedError(status.state);
+  if (status.configured) markVaultWritesPending(stateRoot);
+}
+
+export interface VaultWriteGateOptions extends VaultWriteAdmission {
   /** Told about each refusal (a CLI maps it to its exit code). */
   onRefuse?(error: VaultWriteRefusedError): void;
 }
@@ -575,21 +571,12 @@ export function installVaultWriteGate(
     if (EXEMPT_CLASSES.has(context.qualifiedClassName ?? context.className)) {
       return;
     }
-    const { writer, stateRoot } = options;
-    let refused: VaultLeaseState | null;
-    if (writer) {
-      await writer.ready();
-      refused = writer.writable() ? null : writer.status().state;
-    } else {
-      const recorded = recordedVaultWriterStatus(stateRoot);
-      refused = recorded.writable ? null : recorded.state;
-    }
-    if (refused !== null) {
-      const error = new VaultWriteRefusedError(refused);
-      options.onRefuse?.(error);
+    try {
+      await admitVaultWrite(options);
+    } catch (error) {
+      if (error instanceof VaultWriteRefusedError) options.onRefuse?.(error);
       throw error;
     }
-    markVaultWritesPending(stateRoot);
   };
   const interceptor = {
     name: VAULT_WRITE_GATE_NAME,

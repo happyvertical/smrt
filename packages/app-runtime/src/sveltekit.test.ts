@@ -3186,17 +3186,46 @@ describe('vault writer lease in the running app', () => {
       writable: false,
       action: 'restore-first',
     });
+    // The same rule for writes that do not pass this process's registry.
+    await expect(runtime.admitVaultWrite()).rejects.toMatchObject({
+      code: 'must_restore_first',
+    });
 
     relay.held = true;
     await vi.waitFor(async () =>
       expect((await runtime.vaultWriterStatus()).writable).toBe(true),
     );
     await tenant.save();
+    await runtime.admitVaultWrite();
+  });
+
+  it('admitVaultWrite waits for the first answer of the relay after startup', async () => {
+    let answer: () => void = () => undefined;
+    const { runtime } = await localRuntime('vault-writer-late', {
+      vaultWriter: {
+        accountId: 'acct-a',
+        lease: new VaultLeaseClient({
+          send: () =>
+            new Promise((resolve) => {
+              answer = () =>
+                resolve({ status: 409, body: { error: 'must_restore_first' } });
+            }),
+        }),
+      },
+    });
+    await runtime.init();
+    const admitted = expect(runtime.admitVaultWrite()).rejects.toMatchObject({
+      code: 'must_restore_first',
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    answer();
+    await admitted;
   });
 
   it('registers nothing without a vault account', async () => {
     const { runtime } = await localRuntime('vault-none');
     await claim(runtime);
+    await runtime.admitVaultWrite();
     expect(
       GlobalInterceptors.getAll().map((entry) => entry.name),
     ).not.toContain(VAULT_WRITE_GATE_NAME);

@@ -116,6 +116,7 @@ import {
 } from '../state-root.js';
 import type { VaultKeyStore } from '../vault-key-store.js';
 import {
+  admitVaultWrite as admitWriteTo,
   createVaultWriter,
   followsVaultAccount,
   installVaultWriteGate,
@@ -673,6 +674,12 @@ export interface SmrtSvelteKitRuntime {
    * the app is read-only. `configured: false` without a vault account.
    */
   vaultWriterStatus(): Promise<VaultWriterStatus>;
+  /**
+   * Admit one write by the vault write gate's own rule, or reject with
+   * `VaultWriteRefusedError`. For data the gate does not see, such as an engine
+   * in a worker thread. Resolves at once without a vault account.
+   */
+  admitVaultWrite(): Promise<void>;
   /** The deployed runtime. Rejects in the `local` profile. */
   deployedRuntime(): Promise<DeployedApplicationRuntime>;
   /** Liveness body for the health route (awaits startup). */
@@ -1061,6 +1068,19 @@ export function composeSmrtSvelteKitRuntime(
         sourceRoot,
       }),
     );
+  };
+
+  const admitVaultWrite = async (): Promise<void> => {
+    if ((await resolvedRuntime()).profile !== 'local') return;
+    await localRuntime();
+    await admitWriteTo({
+      stateRoot: resolveApplicationStateRoot({
+        appId: applicationId(),
+        dataDirectory,
+        sourceRoot,
+      }),
+      writer: vaultWriter,
+    });
   };
 
   let deployedPromise: Promise<DeployedApplicationRuntime> | undefined;
@@ -1866,6 +1886,7 @@ export function composeSmrtSvelteKitRuntime(
     ownerSetupLocation,
     signInLocalOwner,
     vaultWriterStatus,
+    admitVaultWrite,
     deployedRuntime,
     health,
     readDiagnostics,
