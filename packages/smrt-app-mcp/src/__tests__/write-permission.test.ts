@@ -10,6 +10,7 @@ import {
   SmrtObject,
   smrt,
 } from '@happyvertical/smrt-core';
+import { backgroundEligible } from '@happyvertical/smrt-jobs';
 import {
   CLIENT_CAPABILITIES_META_KEY,
   CLIENT_INFO_META_KEY,
@@ -21,17 +22,31 @@ import { mountMcpAppRoute } from '../sveltekit.js';
 
 @smrt({
   mcp: {
-    include: ['list', 'get', 'create', 'update', 'delete', 'closeOut'],
-    tasks: ['closeOut'],
+    include: [
+      'list',
+      'get',
+      'create',
+      'update',
+      'delete',
+      'closeOut',
+      'reopen',
+    ],
+    tasks: ['closeOut', 'reopen'],
   },
 })
 class AppWriteNote extends SmrtObject {
   title = '';
 
+  @backgroundEligible()
   async closeOut(): Promise<{ closed: boolean }> {
     this.title = 'closed';
     await this.save();
     return { closed: true };
+  }
+
+  /** Listed as a task, but never marked for background execution. */
+  async reopen(): Promise<{ open: boolean }> {
+    return { open: true };
   }
 }
 class AppWriteNoteCollection extends SmrtCollection<AppWriteNote> {
@@ -197,9 +212,9 @@ describe('generated write tools and principal scopes', () => {
     });
     const queued = async () =>
       (await db.query('SELECT id FROM _smrt_jobs')).rows.length;
-    const start = (scopes: string[], target: string) =>
+    const start = (scopes: string[], target: string, tool = 'closeout') =>
       server.callTask({
-        name: 'appwritenote_closeout',
+        name: `appwritenote_${tool}`,
         arguments: { id: target },
         principal: { id: 'member', tenantId: 'tenant-a', scopes },
       });
@@ -214,6 +229,14 @@ describe('generated write tools and principal scopes', () => {
         });
       }
     }
+    // A task needs both the permission and the background mark. The permission
+    // is decided first, so only its holder learns that the mark is missing.
+    await expect(start([slug('closeOut')], id, 'reopen')).rejects.toMatchObject(
+      { code: 'PERMISSION_DENIED' },
+    );
+    await expect(start([slug('reopen')], id, 'reopen')).rejects.toMatchObject({
+      name: 'BackgroundMethodNotEligibleError',
+    });
     expect(await queued()).toBe(before);
   });
 });
