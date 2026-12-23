@@ -1,4 +1,6 @@
 import { request } from 'node:http';
+import type { Socket } from 'node:net';
+import { Duplex } from 'node:stream';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { TLSSocket } from 'node:tls';
 import { connectPinned } from '@happyvertical/smrt-connection-ticket/node';
@@ -93,7 +95,12 @@ async function jsonRequest(
             ? {
                 host: '127.0.0.1',
                 port: endpoint.tls?.port,
-                createConnection: () => tls,
+                // Node 26.15 hangs up on a given socket that already has
+                // unread bytes, and the server's TLS session ticket is often
+                // there by now. This connection is new and its peer proven, so
+                // hand it over as a stream, without the handle Node looks at.
+                createConnection: () =>
+                  Duplex.from({ readable: tls, writable: tls }) as Socket,
               }
             : { socketPath: endpoint.socketPath, agent: false }),
           path,
