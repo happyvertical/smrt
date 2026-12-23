@@ -11,6 +11,7 @@ import type { ChangeFeedReadAccess } from '../change-feed-authz';
 import { GUEST_CALLER_KIND } from '../guest-request';
 import { ObjectRegistry } from '../registry';
 import { resolveRelationshipTargetName } from '../relationship-loader';
+import { type MatchedRow, mayUpdateMatchedRow } from '../request-create';
 import { foreignRowModel, modelOfInstance } from '../request-input';
 import {
   DISPLAY_LABEL_FIELD,
@@ -23,6 +24,7 @@ import {
   customActionPermission,
   modelRoutePolicy,
   permissionDenied,
+  RequestPrincipalRefusal,
   readActionPermission,
 } from './request-principal';
 import { authorize } from './route-authz';
@@ -186,7 +188,8 @@ export async function mayReadLinkedLabel(
  *
  * Call it before any lookup, so the refusal never says whether a row exists.
  * A create through an STI base is asked again for the resolved target, and an
- * update or delete again with the loaded `row`, whose own type decides too.
+ * update, delete or item action again with the loaded `row`, whose own type
+ * decides too, by the alias that type declares.
  *
  * @param input.action - A CRUD action, or the method name of a custom action
  *   as declared (never the lowercased tool name: a slug keeps its case)
@@ -236,6 +239,58 @@ export function assertToolPermission(input: {
   if (!decision.allow) throw permissionDenied();
 }
 
+/** The caller of a tool, whose host has decided sign-in already. */
+function toolPrincipal(permissions: Iterable<string>): APIRequestPrincipal {
+  return {
+    tenantId: null,
+    allowCrossTenant: false,
+    authenticated: true,
+    permissions: [...permissions],
+  };
+}
+
+/**
+ * {@link mayReadLinkedLabel} for a tool's read of `model`.
+ *
+ * @param input.permissions - The caller's grants; `undefined` is the trusted
+ *   operator of the process
+ * @throws {RequestPrincipalRefusal} 403 when the query filters or sorts by a
+ *   linked field the caller may not read
+ */
+export async function toolMayReadLinkedLabel(input: {
+  model: string;
+  permissions: Iterable<string> | undefined;
+  where?: unknown;
+  orderBy?: unknown;
+}): Promise<boolean> {
+  return (
+    !input.permissions ||
+    mayReadLinkedLabel(input.model, toolPrincipal(input.permissions), input)
+  );
+}
+
+/**
+ * Whether the caller of an MCP create may replace the stored row it matched:
+ * the update tool is open and permitted for the tool's model and for the row's
+ * own, as an update of that row through the same model requires.
+ */
+export function toolMayReplaceRow(input: {
+  model: string;
+  row: MatchedRow;
+  permissions: Iterable<string>;
+}): Promise<boolean> {
+  const permissions = [...input.permissions];
+  return mayUpdateMatchedRow(input.model, input.row, 'mcp', (model) => {
+    try {
+      assertToolPermission({ model, action: 'update', permissions });
+      return true;
+    } catch (error) {
+      if (error instanceof RequestPrincipalRefusal) return false;
+      throw error;
+    }
+  });
+}
+
 /**
  * Whether the caller of an MCP create or update may read the row it wrote:
  * `<collection>.read` of the tool's model and of the row's own type. Without
@@ -250,12 +305,7 @@ export function toolMayReadRow(input: {
   permissions: Iterable<string> | undefined;
 }): boolean {
   if (!input.permissions) return true;
-  const principal: APIRequestPrincipal = {
-    tenantId: null,
-    allowCrossTenant: false,
-    authenticated: true,
-    permissions: [...input.permissions],
-  };
+  const principal = toolPrincipal(input.permissions);
   const models = new Set([input.model, modelOfInstance(input.row)]);
   return [...models].every((model) => !model || mayRead(model, principal));
 }

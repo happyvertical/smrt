@@ -973,8 +973,13 @@ export function createNativeCookbookRecipes(options: {
                   limit: nativePageSize + 1,
                   offset: (read.page - 1) * nativePageSize,
                   orderBy: 'id ASC',
+                  // Typed text is searched for as it is, wildcards included.
                   ...(read.search
-                    ? { where: { [searchKey]: `%${read.search}%` } }
+                    ? {
+                        where: {
+                          [searchKey]: `%${read.search.replace(/[\\%_]/g, '\\$&')}%`,
+                        },
+                      }
                     : {}),
                 })
               : await collection.list({

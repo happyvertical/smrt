@@ -1466,7 +1466,9 @@ export function createMcpAppServer(
   async function taskOrigin(
     taskId: string,
     principal: McpAppPrincipal & { id: string },
-  ): Promise<{ objectType: string; method: string } | undefined> {
+  ): Promise<
+    { objectType: string; objectId: string; method: string } | undefined
+  > {
     const db = options.smrtOptions().db as DatabaseInterface;
     const jobs = await SmrtJobCollection.create({ db });
     const [job] = await jobs.list({
@@ -1476,7 +1478,11 @@ export function createMcpAppServer(
     if (!job || (job.tenantId ?? null) !== (principal.tenantId ?? null)) {
       return undefined;
     }
-    return { objectType: job.objectType, method: job.method };
+    return {
+      objectType: job.objectType,
+      objectId: job.objectId ?? '',
+      method: job.method,
+    };
   }
 
   /**
@@ -1517,7 +1523,8 @@ export function createMcpAppServer(
    * allow-list and `effects` filter, judged on the generated tool for the
    * class and method its job persists. A task whose action is excluded (or
    * maps to no allow-listed generated tool) is indistinguishable from an
-   * unknown task.
+   * unknown task. So is one the principal could not start now: the action's
+   * model permission is decided again, for a workflow's task too.
    *
    * The per-tool `toolPolicy` is not re-applied here: a task created by an
    * application workflow records only the class and method, not the
@@ -1543,6 +1550,15 @@ export function createMcpAppServer(
         if (
           scopes.length > 0 &&
           (!Array.isArray(held) || !scopes.every((s) => held.includes(s)))
+        ) {
+          continue;
+        }
+        // So is the model's own permission, which starting the task needs.
+        if (
+          !(await makeGenerator(principal).mayAccessTask(
+            tool.name,
+            origin.objectId,
+          ))
         ) {
           continue;
         }

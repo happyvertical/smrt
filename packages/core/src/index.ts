@@ -810,6 +810,15 @@ export {
   type SettledRequestPrincipal,
   tenancyReadScope,
 } from './request-actor';
+// A create that acts for a request replaces a stored row only for a caller who
+// may also update it.
+export {
+  CreateConflictError,
+  createForRequest,
+  type MatchedRow,
+  type MayReplaceRow,
+  mayUpdateMatchedRow,
+} from './request-create';
 // What an update body may set on a loaded object: declared fields and
 // settable accessors. Every request-facing update path assigns through
 // `applyUpdateInput`.
@@ -937,6 +946,11 @@ export {
 // Idempotent sync-apply batch write contract (#1759) — shared by the runtime
 // REST generator and the generated SvelteKit sync route
 export * from './sync/apply';
+export {
+  admitSyncRow,
+  maySyncReadRow,
+  type SyncRowAccess,
+} from './sync/row-access';
 export { setDatabaseSyncDeviceId } from './sync-device.js';
 // System tables and types (note-taking, migrations, registry, signals)
 export * from './system/index';

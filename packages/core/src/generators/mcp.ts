@@ -447,6 +447,18 @@ export class MCPGenerator {
     return delegate.createTask(request);
   }
 
+  /**
+   * Whether the caller holds, now, what starting a stored task needs. A task
+   * server asks before it answers for, resumes or cancels the task.
+   *
+   * @param toolName - The generated tool for the class and method the task runs
+   * @param objectId - The id of the row it runs on
+   */
+  async mayAccessTask(toolName: string, objectId: string): Promise<boolean> {
+    const delegate = await this.ensureDelegate();
+    return delegate.mayAccessTask(toolName, objectId);
+  }
+
   getServerInfo() {
     return {
       name: this.config.server?.name,

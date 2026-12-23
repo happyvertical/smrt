@@ -96,6 +96,31 @@ describe('MCP Tasks durable jobs adapter', () => {
     expect(isRunnerExecutionContext(forged)).toBe(false);
   });
 
+  it('tells what a stored task runs to its own principal only', async () => {
+    const { db, probe } = await createProbe();
+    const store = (ownerId: string, tenantId: string | null = null) =>
+      McpTaskStore.create(db, { ownerId, tenantId });
+    const origin = {
+      objectType: 'McpTaskProbe',
+      objectId: probe.id ?? '',
+      method: 'slow',
+    };
+    const owner = await store('principal-a');
+    const { taskId } = await owner.createTask({
+      ...origin,
+      invocationArgs: [],
+    });
+    expect(await owner.getTaskOrigin(taskId)).toEqual(origin);
+    for (const other of [
+      await store('principal-b'),
+      await store('principal-a', 'tenant-b'),
+    ]) {
+      await expect(other.getTaskOrigin(taskId)).rejects.toThrow(
+        `MCP task not found: ${taskId}`,
+      );
+    }
+  });
+
   it('persists one correlated job, runs it, and returns its CallToolResult', async () => {
     const { db, probe } = await createProbe();
     const store = await McpTaskStore.create(db, { ownerId: 'principal-a' });

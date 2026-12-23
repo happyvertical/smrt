@@ -347,4 +347,141 @@ describe('background marks and inheritance', () => {
     }).toThrow(/instance methods/);
     expect(isBackgroundEligibleMethod(class {}, 'sweep')).toBe(false);
   });
+
+  // One source, compiled as each decorator build a consumer may use. `@model`
+  // stands in for `@smrt()`, which is what applies the queued marks.
+  const FAMILY = `
+    class Base {
+      @backgroundEligible() shared() {}
+      purge() {}
+    }
+    @model class First extends Base {
+      @backgroundEligible() purge() {}
+    }
+    @model class Second extends Base {
+      purge() {}
+    }
+    @model class Replaced extends Base {
+      static backgroundEligibleMethods = ['purge'];
+    }
+    @model class BelowReplaced extends Replaced {}
+    @model class Overriding extends Base {
+      shared() {}
+    }
+    return { Base, First, Second, Replaced, BelowReplaced, Overriding };`;
+
+  type FamilyClass = new () => object;
+  type Family = Record<
+    'Base' | 'First' | 'Second' | 'Replaced' | 'BelowReplaced' | 'Overriding',
+    FamilyClass
+  >;
+
+  function compileFamily(build: 'legacy' | 'standard'): Family {
+    const { outputText } = ts.transpileModule(FAMILY, {
+      compilerOptions: {
+        target: ts.ScriptTarget.ES2022,
+        experimentalDecorators: build === 'legacy',
+        useDefineForClassFields: false,
+      },
+    });
+    const model = (ctor: Function, context?: ClassDecoratorContext) =>
+      applyPendingDecoratorRegistrations(ctor, context);
+    return new Function('backgroundEligible', 'model', outputText)(
+      backgroundEligible,
+      model,
+    ) as Family;
+  }
+
+  function withMetadataSymbol<T>(run: () => T): T {
+    const holder = Symbol as { metadata?: symbol };
+    expect(holder.metadata).toBeUndefined();
+    holder.metadata = Symbol('Symbol.metadata');
+    try {
+      return run();
+    } finally {
+      delete holder.metadata;
+    }
+  }
+
+  function marksOf(family: Family): Record<string, string[]> {
+    return Object.fromEntries(
+      Object.entries(family).map(([name, ctor]) => [
+        name,
+        ['shared', 'purge'].filter((method) =>
+          isBackgroundEligibleMethod(ctor, method),
+        ),
+      ]),
+    );
+  }
+
+  const OWN_MARKS_ONLY = {
+    Base: ['shared'],
+    First: ['shared', 'purge'],
+    Second: ['shared'],
+    Replaced: ['purge'],
+    BelowReplaced: ['purge'],
+    Overriding: ['shared'],
+  };
+
+  it('keeps marks on their own class under legacy decorators', () => {
+    expect(marksOf(compileFamily('legacy'))).toEqual(OWN_MARKS_ONLY);
+  });
+
+  it('keeps marks on their own class under standard decorators with metadata', () => {
+    expect(
+      marksOf(withMetadataSymbol(() => compileFamily('standard'))),
+    ).toEqual(OWN_MARKS_ONLY);
+  });
+
+  it('leaves a parent queue in place for a class registered without a context', () => {
+    withMetadataSymbol(() => {
+      const { outputText } = ts.transpileModule(
+        `class Base {
+           @backgroundEligible() shared() {}
+         }
+         return { Base, First: class extends Base {}, Second: class extends Base {} };`,
+        { compilerOptions: { target: ts.ScriptTarget.ES2022 } },
+      );
+      const { Base, First, Second } = new Function(
+        'backgroundEligible',
+        outputText,
+      )(backgroundEligible) as Record<string, FamilyClass>;
+      for (const Class of [First, Second]) {
+        applyPendingDecoratorRegistrations(Class);
+        expect(isBackgroundEligibleMethod(Class, 'shared')).toBe(true);
+        expect(Object.hasOwn(Class, 'backgroundEligibleMethods')).toBe(false);
+      }
+      expect(isBackgroundEligibleMethod(Base, 'shared')).toBe(true);
+    });
+  });
+
+  it('keeps marks on their own class under standard decorators without metadata', () => {
+    for (const reverse of [false, true]) {
+      const family = compileFamily('standard');
+      const classes = Object.values(family);
+      for (const Class of reverse ? classes.reverse() : classes) new Class();
+      expect(marksOf(family)).toEqual(OWN_MARKS_ONLY);
+    }
+  });
+
+  it('marks the declaring class of a method another decorator wraps', () => {
+    const { outputText } = ts.transpileModule(
+      `class Wrapped {
+         @wrap @backgroundEligible() run() {}
+       }
+       class Replaced extends Wrapped {
+         static backgroundEligibleMethods = [];
+       }
+       return { Wrapped, Replaced };`,
+      { compilerOptions: { target: ts.ScriptTarget.ES2022 } },
+    );
+    const { Wrapped, Replaced } = new Function(
+      'backgroundEligible',
+      'wrap',
+      outputText,
+    )(backgroundEligible, () => () => {}) as Record<string, FamilyClass>;
+    new Replaced();
+    expect(isBackgroundEligibleMethod(Wrapped, 'run')).toBe(true);
+    expect(isBackgroundEligibleMethod(Replaced, 'run')).toBe(false);
+  });
 });

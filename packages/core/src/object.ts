@@ -100,6 +100,12 @@ import {
   resolveOneToManyInverse,
   resolveRelationshipTargetName,
 } from './relationship-loader';
+import {
+  CreateConflictError,
+  type MatchedRow,
+  type MayReplaceRow,
+  UndecidedReplacement,
+} from './request-create';
 import { assertAdoptableStoredRow } from './request-tenancy';
 import {
   isReservedInstanceField,
@@ -1010,6 +1016,14 @@ export class SmrtObject extends SmrtClass {
           ...scalar,
           ...(await this.writeThroughDefaults(via)),
           tenantId: own.tenantId,
+          // A linked record that matches a stored one replaces it under the
+          // same decision, made once this save's transaction has ended.
+          ...(this._mayReplaceRow
+            ? {
+                _mayReplaceRow: (row: MatchedRow) =>
+                  this.requireReplaceable(row),
+              }
+            : {}),
         });
         own[via] = target.id;
       }
@@ -1082,6 +1096,16 @@ export class SmrtObject extends SmrtClass {
    * to update in place, as an explicit key does, instead of moving.
    */
   private _adoptNaturalKey = false;
+
+  /**
+   * Set by a request-facing create ({@link createForRequest}): whether the
+   * caller may replace the stored row the natural key matches. Unset, the row
+   * is adopted.
+   */
+  private _mayReplaceRow: MayReplaceRow | null = null;
+
+  /** The matched rows `_mayReplaceRow` allowed: each id, of that model. */
+  private _replaceableRows: MatchedRow[] = [];
 
   /**
    * Override options with SmrtObjectOptions type for proper type narrowing.
@@ -1419,6 +1443,43 @@ export class SmrtObject extends SmrtClass {
    */
   public adoptNaturalKeyOnSave(): void {
     this._adoptNaturalKey = true;
+  }
+
+  /**
+   * Requires `mayReplaceRow` to allow the stored row the natural key of the
+   * initial `save()` matches, before that row is updated in place. A row it
+   * does not allow raises {@link CreateConflictError} and stays unchanged.
+   * Set via `collection.create({ _mayReplaceRow })`; no effect once persisted.
+   * @internal
+   */
+  public requireReplaceDecisionOnSave(mayReplaceRow: MayReplaceRow): void {
+    this._mayReplaceRow = mayReplaceRow;
+  }
+
+  /**
+   * Run a save's write, and settle the decision on a stored row it matched.
+   *
+   * The write stops at the row it matched, inside the write queue or the
+   * transaction that found it. The caller's decision may itself use the
+   * database, so it is made here, after the write has let go of both, and the
+   * write then runs again. It accepts the allowed row only: another row
+   * matched meanwhile is decided in turn.
+   */
+  private async settleReplacement<T>(write: () => Promise<T>): Promise<T> {
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      try {
+        return await write();
+      } catch (error) {
+        if (!(error instanceof UndecidedReplacement)) throw error;
+        // A write-through save repeats its whole transaction instead.
+        if (this._writingThrough) throw error;
+        if ((await this._mayReplaceRow?.(error.row)) !== true) {
+          throw new CreateConflictError();
+        }
+        this._replaceableRows.push(error.row);
+      }
+    }
+    throw new CreateConflictError();
   }
 
   protected async verifyStorageReady(): Promise<void> {
@@ -4278,13 +4339,18 @@ export class SmrtObject extends SmrtClass {
       );
       const previous = Object.fromEntries(links.map((via) => [via, own[via]]));
       try {
-        const result = await this.withTransaction(async () => {
-          this._writingThrough = true;
-          try {
-            return await this.save(options);
-          } finally {
-            this._writingThrough = false;
-          }
+        let repeated = false;
+        const result = await this.settleReplacement(() => {
+          if (repeated) Object.assign(own, previous);
+          repeated = true;
+          return this.withTransaction(async () => {
+            this._writingThrough = true;
+            try {
+              return await this.save(options);
+            } finally {
+              this._writingThrough = false;
+            }
+          });
         });
         Object.assign(this._writeThroughRead, this._writeThroughDraft);
         this._writeThroughDraft = {};
@@ -4519,44 +4585,46 @@ export class SmrtObject extends SmrtClass {
             500,
           );
         });
-      if (
-        explicitNewId &&
-        this.getDatabaseEngineHint() !== 'json' &&
-        !isJsonAdapterHandle(this.db)
-      ) {
-        const guardedWrite = async (tx: DatabaseInterface) => {
-          const rowId = this.normalizeSyncRowId(explicitNewId);
-          const filter = { table_name: this.tableName, row_id: rowId };
-          await lockSyncRowIdentity(tx, this.tableName, rowId);
-          if (await tx.get(SYNC_TOMBSTONES_TABLE, filter))
-            throw syncRevisionConflict(rowId);
-          await this.withDatabase(tx, write);
-          // A concurrent ordinary delete may finish while an INSERT is
-          // blocked on the live row's primary-key index.
-          if (
-            isPostgresDatabase(tx) &&
-            (await tx.get(SYNC_TOMBSTONES_TABLE, filter))
-          ) {
-            throw syncRevisionConflict(rowId);
+      await this.settleReplacement(async () => {
+        if (
+          explicitNewId &&
+          this.getDatabaseEngineHint() !== 'json' &&
+          !isJsonAdapterHandle(this.db)
+        ) {
+          const guardedWrite = async (tx: DatabaseInterface) => {
+            const rowId = this.normalizeSyncRowId(explicitNewId);
+            const filter = { table_name: this.tableName, row_id: rowId };
+            await lockSyncRowIdentity(tx, this.tableName, rowId);
+            if (await tx.get(SYNC_TOMBSTONES_TABLE, filter))
+              throw syncRevisionConflict(rowId);
+            await this.withDatabase(tx, write);
+            // A concurrent ordinary delete may finish while an INSERT is
+            // blocked on the live row's primary-key index.
+            if (
+              isPostgresDatabase(tx) &&
+              (await tx.get(SYNC_TOMBSTONES_TABLE, filter))
+            ) {
+              throw syncRevisionConflict(rowId);
+            }
+          };
+          const embedded = usesEmbeddedRevisionFallback(this.db);
+          if (embedded && isKnownDatabaseTransaction(this.db)) {
+            await withEmbeddedWriteQueue(this.db, true, () =>
+              guardedWrite(this.db),
+            );
+          } else {
+            // An unmarked no-savepoint handle may still join on typed refusal.
+            await withEmbeddedWriteTransaction(
+              this.db,
+              serializeEmbeddedWrite,
+              guardedWrite,
+              embedded,
+            );
           }
-        };
-        const embedded = usesEmbeddedRevisionFallback(this.db);
-        if (embedded && isKnownDatabaseTransaction(this.db)) {
-          await withEmbeddedWriteQueue(this.db, true, () =>
-            guardedWrite(this.db),
-          );
         } else {
-          // An unmarked no-savepoint handle may still join on typed refusal.
-          await withEmbeddedWriteTransaction(
-            this.db,
-            serializeEmbeddedWrite,
-            guardedWrite,
-            embedded,
-          );
+          await write();
         }
-      } else {
-        await write();
-      }
+      });
 
       if (!revisionMatched) {
         throw new RuntimeError(
@@ -4974,6 +5042,13 @@ export class SmrtObject extends SmrtClass {
 
     const idConflict =
       conflictColumns.length === 1 && conflictColumns[0] === 'id';
+    // A caller whose replace decision is required never reaches an
+    // unconditional upsert: a row that is not adopted above is a plain INSERT,
+    // which raises when another writer takes the key first.
+    const insertsOnly = this._mayReplaceRow !== null && !this._persisted;
+    if (insertsOnly && idConflict && !existing) {
+      return this.db.insert(this.tableName, data);
+    }
     // A new object whose id collides with a stored row updates that row only
     // when both have the same owner on every ownership column (an owner the
     // save leaves unset counts as NULL), exactly as a natural-key adoption.
@@ -5061,6 +5136,8 @@ export class SmrtObject extends SmrtClass {
         });
       });
     }
+
+    if (insertsOnly && !existing) return this.db.insert(this.tableName, data);
 
     const unchanged = await this.unchangedIndexedColumnsOf(data, existing);
     if (!existing || unchanged.size === 0 || existing.id == null) {
@@ -5384,18 +5461,26 @@ export class SmrtObject extends SmrtClass {
     conflictFilter: Record<string, unknown>,
     adopted: AdoptedNaturalKeyRow,
   ): void {
-    // A key shared across an STI family's types can match a stored row of a
-    // type the bound request does not admit: never adopt it (#5375).
-    assertAdoptableStoredRow(this.getResolvedQualifiedName(), existing);
-    this.assertSameNaturalKeyOwner(
-      data,
-      existing,
-      conflictColumns,
-      conflictFilter,
-    );
-    if (existing._sync_origin_device_id != null) {
-      throw this.trackedIdentityWriteError(existing.id);
+    try {
+      // A key shared across an STI family's types can match a stored row of a
+      // type the bound request does not admit: never adopt it (#5375).
+      assertAdoptableStoredRow(this.getResolvedQualifiedName(), existing);
+      this.assertSameNaturalKeyOwner(
+        data,
+        existing,
+        conflictColumns,
+        conflictFilter,
+      );
+      if (existing._sync_origin_device_id != null) {
+        throw this.trackedIdentityWriteError(existing.id);
+      }
+    } catch (error) {
+      // Which rule kept the row would say what kind of row it is.
+      if (this._mayReplaceRow) throw new CreateConflictError();
+      throw error;
     }
+    if (this._mayReplaceRow)
+      this.requireReplaceable(this.matchedRowOf(existing));
     const existingId = existing.id;
     if (typeof existingId === 'string' && existingId !== '') {
       data.id = existingId;
@@ -5406,6 +5491,33 @@ export class SmrtObject extends SmrtClass {
       }
     }
     adopted.existing = existing;
+  }
+
+  /** Stop the write at a matched row that was not allowed yet. */
+  private requireReplaceable(row: MatchedRow): true {
+    if (
+      !this._replaceableRows.some(
+        ({ id, model }) => id === row.id && model === row.model,
+      )
+    ) {
+      throw new UndecidedReplacement(row);
+    }
+    return true;
+  }
+
+  /** A stored row as the caller's replace decision sees it. */
+  private matchedRowOf(stored: Record<string, unknown>): MatchedRow {
+    let model: string | undefined = this.getResolvedQualifiedName();
+    if (ObjectRegistry.getTableStrategy(model) === 'sti') {
+      const type = stored._meta_type;
+      const info =
+        typeof type === 'string' && type
+          ? (ObjectRegistry.getClassByQualifiedName(type) ??
+            ObjectRegistry.getClass(type))
+          : undefined;
+      model = info?.qualifiedName || info?.name;
+    }
+    return { id: String(stored.id), model };
   }
 
   private scopePartialConflictFilter(
