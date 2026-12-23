@@ -8,6 +8,8 @@ import { SmrtJobCollection } from '../smrt-job.js';
 
 @smrt()
 class PortableJobTenantProbe extends SmrtObject {
+  static backgroundEligibleMethods = ['captureTenant'];
+
   async captureTenant(): Promise<string | null> {
     return getTenantId() ?? null;
   }

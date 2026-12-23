@@ -120,7 +120,10 @@ export class ChatMessageCollection extends SmrtCollection<ChatMessage> {
       where.senderProfileId = filters.senderProfileId;
     if (filters.messageType) where.messageType = filters.messageType;
     if (filters.role) where.role = filters.role;
-    if (filters.query) where['content like'] = `%${filters.query}%`;
+    // Search text is literal: the SQL layer binds LIKE with ESCAPE '\'.
+    if (filters.query) {
+      where['content like'] = `%${filters.query.replace(/[\\%_]/g, '\\$&')}%`;
+    }
     if (filters.sinceDate) where['created_at >='] = filters.sinceDate;
     if (filters.beforeDate) where['created_at <'] = filters.beforeDate;
 

@@ -66,7 +66,8 @@ export class ChatRoomCollection extends SmrtCollection<ChatRoom> {
     options?: { limit?: number },
   ): Promise<ChatRoom[]> {
     const limit = options?.limit ?? 50;
-    const like = `%${query}%`;
+    // Search text is literal: the SQL layer binds LIKE with ESCAPE '\'.
+    const like = `%${query.replace(/[\\%_]/g, '\\$&')}%`;
     const columns = ['name', 'description', 'topic'] as const;
 
     const merged = new Map<string, ChatRoom>();

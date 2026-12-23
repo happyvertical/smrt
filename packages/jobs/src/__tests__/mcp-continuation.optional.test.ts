@@ -23,6 +23,8 @@ let beforeApply: (() => Promise<void>) | undefined;
 
 @smrt()
 class DurableContinuationProbe extends SmrtObject {
+  static backgroundEligibleMethods = ['legacy', 'plain', 'review'];
+
   name = '';
   async legacy(_options: unknown, context?: JobExecutionContext) {
     const answer = await context?.task?.requestInput({

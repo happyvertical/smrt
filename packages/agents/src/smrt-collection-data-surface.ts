@@ -793,11 +793,21 @@ function inverseOperator(
     case 'isNotNull':
       return 'isNull';
     case 'like':
+    case 'startsWith':
+    case 'endsWith':
       return queryFail(
         'Data queries cannot negate a like predicate',
         'DATA_QUERY_UNSUPPORTED',
       );
   }
+}
+
+/**
+ * A `like` value is caller text, never a pattern: escape the SQL layer's
+ * metacharacters (it binds LIKE with `ESCAPE '\'`) and match it as a substring.
+ */
+function containsPattern(value: string): string {
+  return `%${value.replace(/[\\%_]/g, '\\$&')}%`;
 }
 
 /** Lower one condition to bounded DNF (see content-query.ts for the full rationale). */
@@ -846,8 +856,19 @@ function conditionToDnf(
     return [[{ [field]: null }], [{ [key('!=')]: value }]];
   }
 
+  // This adapter declares no anchored operator; fail closed rather than lower one.
+  if (operator === 'startsWith' || operator === 'endsWith') {
+    return queryFail(
+      `Data query ${operator} is not supported here`,
+      'DATA_QUERY_UNSUPPORTED',
+    );
+  }
+
   const suffixes: Record<
-    Exclude<DataQueryFilterOperator, 'in' | 'notIn' | 'isNull' | 'isNotNull'>,
+    Exclude<
+      DataQueryFilterOperator,
+      'in' | 'notIn' | 'isNull' | 'isNotNull' | 'startsWith' | 'endsWith'
+    >,
     string
   > = {
     eq: '',
@@ -869,7 +890,10 @@ function conditionToDnf(
     return [[{ [field]: null }], [{ [key(suffixes[operator])]: value }]];
   }
 
-  return single(key(suffixes[operator]), value);
+  return single(
+    key(suffixes[operator]),
+    operator === 'like' ? containsPattern(String(value)) : value,
+  );
 }
 
 function crossProduct(left: WhereDnf, right: WhereDnf): WhereDnf {

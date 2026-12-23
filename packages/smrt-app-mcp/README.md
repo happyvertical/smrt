@@ -461,7 +461,9 @@ endpoint. It serves `server/discover`, `tools/list`, and `tools/call` with the S
 `io.modelcontextprotocol/tasks` extension only when an allowed object enables
 MCP tasks (`mcp: { tasks: [...] }`); task-aware clients can then call
 `tasks/get`, `tasks/update`, and `tasks/cancel`. Application deployments must
-run a `TaskRunner` for the `mcp-tasks` queue. Task lifecycle operations require
+run a `TaskRunner` for the `mcp-tasks` queue. Mark every task action
+`@backgroundEligible()` (from `@happyvertical/smrt-jobs`); an unmarked action is
+refused when the task is created. Task lifecycle operations require
 a stable authenticated principal id; include its `tenantId` in the principal
 when the application uses tenant-scoped objects. Tool discovery is deterministically
 ordered by name. Stock MCP clients send the required

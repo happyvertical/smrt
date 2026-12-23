@@ -21,6 +21,8 @@ import { SmrtJobCollection } from '../smrt-job.js';
 
 @smrt()
 class LazyConfigProbe extends SmrtObject {
+  static backgroundEligibleMethods = ['ping'];
+
   // Capture the constructor options for the test to assert against.
   static lastConstructorOptions: Record<string, unknown> | null = null;
 

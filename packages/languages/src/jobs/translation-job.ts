@@ -84,6 +84,9 @@ definePrompt({
   mcp: { include: [] },
 })
 export class LanguageTranslationTask extends SmrtObject {
+  /** The only method a persisted job row may invoke. */
+  static backgroundEligibleMethods: ReadonlyArray<string> = ['execute'];
+
   /**
    * Job-runner entrypoint. Reads the translation payload, calls
    * `@happyvertical/ai`, and upserts a `LanguageOverride` row.

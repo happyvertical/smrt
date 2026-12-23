@@ -17,6 +17,8 @@ import { SmrtWorkerCollection } from '../smrt-worker.js';
 
 @smrt()
 class JobTenantProbe extends SmrtObject {
+  static backgroundEligibleMethods = ['captureTenantId'];
+
   async captureTenantId(): Promise<string | null> {
     return getTenantId() ?? null;
   }

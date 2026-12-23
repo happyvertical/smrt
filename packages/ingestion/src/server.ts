@@ -15,7 +15,10 @@ import {
   ObjectRegistry,
   withEmbeddedWriteTransaction,
 } from '@happyvertical/smrt-core';
-import { SmrtJobCollection } from '@happyvertical/smrt-jobs';
+import {
+  BackgroundMethodNotEligibleError,
+  SmrtJobCollection,
+} from '@happyvertical/smrt-jobs';
 import { withTenant } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import type {
@@ -1554,20 +1557,28 @@ export class IngestionService {
         return result.rows.length === 1;
       });
       if (!allocation) continue;
-      const job = await withTenant({ tenantId: this.scope.tenantId }, () =>
-        jobs.enqueueJob({
-          tenantId: this.scope.tenantId,
-          objectType: this.dispatchTarget.objectType,
-          method: this.dispatchTarget.method,
-          args: {
-            itemId: intent.item_id,
-            revision: Number(intent.revision),
-            dispatchId: intent.id,
-          },
-          queue: 'ingestion',
-          maxAttempts: 1,
-        }),
-      );
+      let job: Awaited<ReturnType<SmrtJobCollection['enqueueJob']>>;
+      try {
+        job = await withTenant({ tenantId: this.scope.tenantId }, () =>
+          jobs.enqueueJob({
+            tenantId: this.scope.tenantId,
+            objectType: this.dispatchTarget.objectType,
+            method: this.dispatchTarget.method,
+            args: {
+              itemId: intent.item_id,
+              revision: Number(intent.revision),
+              dispatchId: intent.id,
+            },
+            queue: 'ingestion',
+            maxAttempts: 1,
+          }),
+        );
+      } catch (error) {
+        // An unmarked method cannot succeed on redelivery; other faults can.
+        if (!(error instanceof BackgroundMethodNotEligibleError)) throw error;
+        await this.failDispatch(String(item.id), String(intent.id), error);
+        continue;
+      }
       await this.point('enqueued');
       await this.tx((db) =>
         db.query(
@@ -1581,6 +1592,32 @@ export class IngestionService {
       repaired++;
     }
     return repaired;
+  }
+  private async failDispatch(
+    itemId: string,
+    intentId: string,
+    error: BackgroundMethodNotEligibleError,
+  ): Promise<void> {
+    await this.tx(async (db) => {
+      await this.lock(db, itemId);
+      const [intent] = await this.rows(db, 'intake_dispatches', 'id=?', [
+        intentId,
+      ]);
+      if (!intent || intent.state === 'completed') return;
+      await db.query(
+        "UPDATE intake_dispatches SET state='completed',data=? WHERE tenant_id=? AND confidential_scope_id=? AND id=?",
+        canonical({ ...object(intent.data), failure: error.message }),
+        this.scope.tenantId,
+        this.scope.confidentialScopeId,
+        intentId,
+      );
+      await db.query(
+        "UPDATE intake_items SET processing_state='needs_attention' WHERE tenant_id=? AND confidential_scope_id=? AND id=?",
+        this.scope.tenantId,
+        this.scope.confidentialScopeId,
+        itemId,
+      );
+    });
   }
   /**
    * One authorized inbox page, newest receipt first with the id as tiebreak.
@@ -2025,7 +2062,17 @@ export class IngestionService {
       'item_id=? ORDER BY id LIMIT 1',
       [item.id],
     );
-    return this.itemDTO(item, disposition?.created_at);
+    const [refused] = await this.rows(
+      this.db,
+      'intake_dispatches',
+      "item_id=? AND revision=? AND stage='analyze'",
+      [id, Math.max(1, Number(item.analysis_revision))],
+    );
+    const failure = refused ? object(refused.data).failure : undefined;
+    return {
+      ...this.itemDTO(item, disposition?.created_at),
+      ...(typeof failure === 'string' ? { dispatchFailure: failure } : {}),
+    };
   }
   /** Authorized immutable delivery identity for domain-owned retention/recovery. */
   async getReceiptSource(itemId: string): Promise<{
@@ -2294,6 +2341,24 @@ export class IngestionService {
       },
       'tenant_id,item_id,stage,revision',
     );
+    // The first analysis reuses the receipt's revision-1 intent. A refused one
+    // is reopened so that a corrected deployment can deliver it.
+    const [refused] = await this.rows(
+      db,
+      'intake_dispatches',
+      "item_id=? AND revision=? AND stage='analyze' AND state='completed'",
+      [itemId, revision],
+    );
+    if (refused && object(refused.data).failure !== undefined) {
+      const { failure: _failure, ...retained } = object(refused.data);
+      await db.query(
+        "UPDATE intake_dispatches SET state='pending',job_id='',deliveries=0,data=? WHERE tenant_id=? AND confidential_scope_id=? AND id=?",
+        canonical(retained),
+        this.scope.tenantId,
+        this.scope.confidentialScopeId,
+        refused.id,
+      );
+    }
     return { id: String(analysis.id), revision };
   }
   /** Run one fenced stage in-process and reload its terminal projection. */

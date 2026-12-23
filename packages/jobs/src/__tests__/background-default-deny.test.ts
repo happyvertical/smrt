@@ -1,0 +1,267 @@
+/**
+ * Background execution is default-deny (S5 audit #1402): only a marked method
+ * may be enqueued, scheduled or dispatched, and a job or schedule written
+ * before the mark existed fails visibly instead of retrying or vanishing.
+ */
+import {
+  getTestDatabase,
+  ObjectRegistry,
+  SmrtObject,
+  type SmrtObjectOptions,
+  smrt,
+} from '@happyvertical/smrt-core';
+import type { DatabaseInterface } from '@happyvertical/sql';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  BackgroundMethodNotEligibleError,
+  backgroundEligible,
+  isBackgroundEligibleMethod,
+} from '../background-policy.js';
+import { McpTaskStore } from '../mcp-task.js';
+import { withBackgroundJobs } from '../object-extension.js';
+import { createTaskRunner, type TaskRunner } from '../runner.js';
+import { createScheduleRunner } from '../schedule-runner.js';
+import { SmrtJobCollection } from '../smrt-job.js';
+import { enablePgliteJobs } from '../worker-liveness.js';
+
+let constructed = 0;
+let calls = 0;
+
+@smrt({ api: false, cli: false, mcp: false })
+class DenyProbe extends SmrtObject {
+  constructor(options: SmrtObjectOptions = {}) {
+    super(options);
+    constructed++;
+  }
+
+  @backgroundEligible()
+  async allowed(): Promise<void> {
+    calls++;
+  }
+
+  async unmarked(): Promise<void> {
+    calls++;
+  }
+}
+
+const ENGINES = ['sqlite', 'pglite'] as const;
+type Engine = (typeof ENGINES)[number];
+
+let db: DatabaseInterface | undefined;
+let runner: TaskRunner | undefined;
+
+afterEach(async () => {
+  await runner?.stop();
+  runner = undefined;
+  await (db as { close?: () => Promise<void> } | undefined)?.close?.();
+  db = undefined;
+  constructed = 0;
+  calls = 0;
+});
+
+async function openDb(engine: Engine): Promise<DatabaseInterface> {
+  db =
+    engine === 'sqlite'
+      ? await getTestDatabase({ type: 'sqlite', url: ':memory:' })
+      : await getTestDatabase({
+          type: 'pglite',
+          classes: [
+            'SmrtJob',
+            'SmrtJobEvent',
+            'SmrtJobDedupeSlot',
+            'SmrtWorker',
+            'DenyProbe',
+          ],
+        });
+  if (engine === 'pglite') enablePgliteJobs(db);
+  return db;
+}
+
+function probeType(): string {
+  return ObjectRegistry.getClass('DenyProbe')?.qualifiedName ?? DenyProbe.name;
+}
+
+async function until(check: () => Promise<boolean>): Promise<void> {
+  const deadline = Date.now() + 10_000;
+  while (!(await check())) {
+    if (Date.now() > deadline) throw new Error('Condition did not settle');
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+}
+
+function expectHowToMark(text: unknown): void {
+  expect(text).toContain(`${probeType()}.unmarked`);
+  expect(text).toContain('@backgroundEligible()');
+  expect(text).toContain('@happyvertical/smrt-jobs');
+}
+
+for (const engine of ENGINES) {
+  describe.skipIf(engine === 'pglite' && !process.env.SMRT_TEST_PGLITE_MODULE)(
+    `background default-deny (${engine})`,
+    () => {
+      it('refuses an unmarked method at enqueue and queues nothing', async () => {
+        const jobs = await SmrtJobCollection.create({
+          db: await openDb(engine),
+        });
+        for (const method of ['unmarked', 'delete', 'save']) {
+          await expect(
+            jobs.enqueueJob({ objectType: probeType(), method }),
+          ).rejects.toBeInstanceOf(BackgroundMethodNotEligibleError);
+        }
+        const refusal = await jobs
+          .enqueueJob({ objectType: probeType(), method: 'unmarked' })
+          .catch((error: Error) => error.message);
+        expectHowToMark(refusal);
+        expect(await jobs.count({})).toBe(0);
+        await expect(
+          jobs.enqueueJob({ objectType: probeType(), method: 'allowed' }),
+        ).resolves.toMatchObject({ method: 'allowed' });
+      });
+
+      it('refuses bg() and an MCP task the same way', async () => {
+        const database = await openDb(engine);
+        const Probe = withBackgroundJobs(DenyProbe);
+        const probe = new Probe({ db: database });
+        await probe.initialize();
+        await expect(probe.bg('unmarked')).rejects.toBeInstanceOf(
+          BackgroundMethodNotEligibleError,
+        );
+        const tasks = await McpTaskStore.create(database);
+        await expect(
+          tasks.createTask({
+            objectType: probeType(),
+            objectId: 'probe-1',
+            method: 'unmarked',
+            invocationArgs: [],
+          }),
+        ).rejects.toBeInstanceOf(BackgroundMethodNotEligibleError);
+      });
+
+      it('fails an already-queued unmarked row once, without constructing it', async () => {
+        const database = await openDb(engine);
+        const jobs = await SmrtJobCollection.create({ db: database });
+        // A row written before the policy existed, or around enqueueJob().
+        const row = await jobs.create({
+          objectType: probeType(),
+          method: 'unmarked',
+          maxAttempts: 3,
+        });
+        await row.save();
+
+        runner = createTaskRunner({ concurrency: 1, pollInterval: 10 });
+        await runner.initialize(database);
+        await runner.start();
+        const read = async () => jobs.get({ id: row.id as string });
+        await until(async () => (await read())?.status === 'failed');
+
+        const failed = await read();
+        expect(failed?.attempts).toBe(1);
+        expectHowToMark(failed?.lastError);
+        expect(constructed).toBe(0);
+        expect(calls).toBe(0);
+      });
+
+      it('parks a schedule targeting an unmarked method in error', async () => {
+        const database = await openDb(engine);
+        await SmrtJobCollection.create({ db: database });
+        await database.query(`
+        CREATE TABLE _smrt_agent_schedules (
+          id TEXT PRIMARY KEY, agent_type TEXT, agent_id TEXT, tenant_id TEXT,
+          agent_config TEXT, cron TEXT, timezone TEXT DEFAULT 'UTC',
+          method TEXT, method_args TEXT, timeout INTEGER,
+          enabled BOOLEAN DEFAULT TRUE, status TEXT DEFAULT 'active',
+          next_run TEXT, running_count INTEGER DEFAULT 0,
+          max_concurrent INTEGER DEFAULT 1, last_run TEXT, last_status TEXT,
+          last_error TEXT, run_count INTEGER DEFAULT 0,
+          success_count INTEGER DEFAULT 0, failure_count INTEGER DEFAULT 0
+        )`);
+        const nextRun = '2026-06-22T00:00:00.000Z';
+        await database.query(
+          `INSERT INTO _smrt_agent_schedules (id, agent_type, cron, method, next_run)
+         VALUES (?, ?, ?, ?, ?)`,
+          'sched-unmarked',
+          probeType(),
+          '0 * * * *',
+          'unmarked',
+          nextRun,
+        );
+
+        const scheduler = createScheduleRunner({});
+        await scheduler.initialize(database);
+        const errors: Error[] = [];
+        scheduler.on('schedule:error', (_schedule, error: Error) =>
+          errors.push(error),
+        );
+        const poll = () =>
+          (scheduler as unknown as { poll: () => Promise<void> }).poll();
+        await poll();
+        await poll();
+
+        const { rows } = await database.query(
+          'SELECT status, last_error, next_run, running_count FROM _smrt_agent_schedules',
+        );
+        expect(rows[0].status).toBe('error');
+        expectHowToMark(rows[0].last_error);
+        expect(rows[0].next_run).toBe(nextRun);
+        expect(Number(rows[0].running_count)).toBe(0);
+        expect(errors).toHaveLength(1);
+        expect(
+          (await database.query('SELECT id FROM _smrt_jobs')).rows,
+        ).toEqual([]);
+      });
+    },
+  );
+}
+
+describe('background marks and inheritance', () => {
+  class Parent {
+    @backgroundEligible()
+    run(): void {}
+    other(): void {}
+  }
+
+  it('is inherited, and a subclass mark never widens its parent', () => {
+    class Child extends Parent {
+      override run(): void {}
+      @backgroundEligible()
+      extra(): void {}
+    }
+    expect(isBackgroundEligibleMethod(Child, 'run')).toBe(true);
+    expect(isBackgroundEligibleMethod(Child, 'extra')).toBe(true);
+    expect(isBackgroundEligibleMethod(Child, 'other')).toBe(false);
+    expect(isBackgroundEligibleMethod(Parent, 'extra')).toBe(false);
+  });
+
+  it('is replaced by a subclass that declares its own static list', () => {
+    class Child extends Parent {
+      static backgroundEligibleMethods = ['other'];
+    }
+    expect(isBackgroundEligibleMethod(Child, 'other')).toBe(true);
+    expect(isBackgroundEligibleMethod(Child, 'run')).toBe(false);
+  });
+
+  it('follows a same-name subclass, which keeps the inherited marks', () => {
+    const Base = Parent;
+    const Replacement = (() => class Parent extends Base {})();
+    expect(Replacement.name).toBe('Parent');
+    expect(isBackgroundEligibleMethod(Replacement, 'run')).toBe(true);
+    expect(isBackgroundEligibleMethod(Replacement, 'other')).toBe(false);
+  });
+
+  it('does not follow a class name to an unrelated class', () => {
+    const Unrelated = (() => class Parent {})();
+    expect(Unrelated.name).toBe('Parent');
+    expect(isBackgroundEligibleMethod(Unrelated, 'run')).toBe(false);
+  });
+
+  it('rejects a static method, which would mark every class', () => {
+    expect(() => {
+      class Static {
+        @backgroundEligible()
+        static sweep(): void {}
+      }
+      return Static;
+    }).toThrow(/instance methods/);
+    expect(isBackgroundEligibleMethod(class {}, 'sweep')).toBe(false);
+  });
+});

@@ -19,7 +19,9 @@ export type SmrtWebDataQueryFilterOperator =
   | 'lte'
   | 'in'
   | 'notIn'
-  | 'like';
+  | 'like'
+  | 'startsWith'
+  | 'endsWith';
 
 export type SmrtWebDataQueryFilter =
   | {

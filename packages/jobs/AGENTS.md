@@ -116,12 +116,7 @@ Mixin that adds `bg()` and `background()` to any SmrtObject. Uses WeakMap for co
 
 ## Background policy (`background-policy.ts`, S5 audit #1402)
 
-Three opt-in guards, all owned **and enforced here**. Other packages apply the
-eligibility marker (`reports`, `support`, `fields`, the MCP conformance
-fixture), but nothing outside this package acts on it — `TaskRunner` is the only
-reader. In particular `@happyvertical/smrt-agents` has no reference to any of
-these guards and does not depend on this package, so marking a method does not
-change what the agents runtime will dispatch.
+Three guards, all owned **and enforced here**:
 
 - `clampRetries()` / `MAX_JOB_RETRIES` (25): a requested retry count above the
   ceiling is clamped, not rejected.
@@ -132,13 +127,15 @@ change what the agents runtime will dispatch.
   point for the builder and `ScheduleRunner`; a `null` tenant and a `cap <= 0`
   both skip the check. Deliberately not serialized — concurrent enqueues can
   overshoot by the number of in-flight creators (see the method's own comment).
-- `@backgroundEligible()` / `markBackgroundEligible()` /
-  `isBackgroundEligibleMethod()`: an allowlist of methods `TaskRunner` may
-  dispatch, enforced at exactly one call site (`runner.ts`, after the method
-  lookup). **Restrictive, not enabling** — a class with no marked methods allows
-  any of its methods, and the first mark makes the set exhaustive, excluding
-  every sibling method. Adding the decorator to one method of an existing class
-  is therefore a behaviour change for the rest of it.
+- `@backgroundEligible()` / `markBackgroundEligible()` / static
+  `backgroundEligibleMethods`: **default-deny**. An unmarked model method is
+  refused at `enqueueJob()` (when this process has the runtime class), by
+  `ScheduleRunner` (row moves to `status='error'`) and, authoritatively, by
+  `TaskRunner` before the target is constructed. All three raise
+  `BackgroundMethodNotEligibleError` (`retryable = false`). Marks are inherited
+  statics; static methods cannot be marked. Every new enqueue site needs its
+  target marked; never mark CRUD without a real caller. Upgrade steps:
+  [README](README.md#background-methods-are-default-deny).
 
 ## Terminal outcomes (#3696)
 

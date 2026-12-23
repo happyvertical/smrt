@@ -30,7 +30,10 @@ import {
 } from './extraction-fixtures.js';
 import { dropExecutionDatabase } from './postgres-cleanup.js';
 
-export function extractionServiceSuite(dialect: 'sqlite' | 'postgres') {
+export function extractionServiceSuite(
+  dialect: 'sqlite' | 'postgres',
+  workerType: string,
+) {
   describe(`extraction authority and publication on ${dialect}`, () => {
     let db: DatabaseInterface,
       admin: DatabaseInterface | undefined,
@@ -98,7 +101,7 @@ export function extractionServiceSuite(dialect: 'sqlite' | 'postgres') {
           confidentialScopeId: 'private',
         },
         authorize: async ({ scope }) => allowed && scope.actorId === 'owner',
-        jobTarget: { objectType: 'IntakeItem', method: 'process' },
+        jobTarget: { objectType: workerType, method: 'process' },
         purgeDerived: async () => {},
         now: () => clock,
       };

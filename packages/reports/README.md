@@ -387,6 +387,10 @@ download token; before serving it, call `validateReportExportArtifact()` to
 reject expiry, definition drift, and out-of-bounds progress, then apply the
 host's current authorization and snapshot validation again.
 
+A data-query `like` filter on a report takes SQL wildcards (`%council%`), unlike
+content and record-collection surfaces, which match text literally. Stored saved
+views and export snapshots hold these patterns and rely on that meaning.
+
 ## Runtime reports
 
 A report can also be defined at runtime as data. `RuntimeReportSpec` is a closed,

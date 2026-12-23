@@ -338,6 +338,16 @@ export abstract class Agent extends SmrtObject {
   static learning: AgentLearningDeclaration = false;
 
   /**
+   * `run()` is the framework's scheduled entry point (the `AgentSchedule`
+   * default), so it is the one method every agent allows in a background job.
+   * Mark other scheduled methods with `@backgroundEligible()`; a subclass that
+   * declares its own static list replaces this one.
+   */
+  static backgroundEligibleMethods:
+    | ReadonlyArray<string>
+    | ReadonlySet<string> = ['run'];
+
+  /**
    * Opt into multiple durable instances of this agent class per tenant (#1890).
    *
    * **Off by default** — a non-opted class is a **singleton** (the N=1 case) and

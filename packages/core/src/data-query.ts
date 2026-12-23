@@ -79,6 +79,8 @@ const FILTER_OPERATORS = new Set<DataQueryFilterOperator>([
   'in',
   'notIn',
   'like',
+  'startsWith',
+  'endsWith',
   'isNull',
   'isNotNull',
 ]);
@@ -860,11 +862,12 @@ function normalizeFilter(
     if (operator === 'eq' || operator === 'ne') {
       assertDeclaredValue(scalar, descriptor, `Data query ${operator} value`);
     }
-    if (operator === 'like' && descriptor.type !== 'string') {
-      return fail('Data query like is only available for string fields');
+    const isTextMatch = ['like', 'startsWith', 'endsWith'].includes(operator);
+    if (isTextMatch && descriptor.type !== 'string') {
+      return fail(`Data query ${operator} is only available for string fields`);
     }
-    if (operator === 'like' && typeof scalar !== 'string') {
-      return fail('Data query like value must be a string');
+    if (isTextMatch && typeof scalar !== 'string') {
+      return fail(`Data query ${operator} value must be a string`);
     }
     if (
       ['gt', 'gte', 'lt', 'lte'].includes(operator) &&
@@ -875,7 +878,7 @@ function normalizeFilter(
       );
     }
     if (
-      ['gt', 'gte', 'lt', 'lte', 'like'].includes(operator) &&
+      (isTextMatch || ['gt', 'gte', 'lt', 'lte'].includes(operator)) &&
       scalar === null
     ) {
       return fail(`Data query ${operator} value cannot be null`);

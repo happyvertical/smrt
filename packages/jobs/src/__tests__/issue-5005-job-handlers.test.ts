@@ -59,6 +59,8 @@ let invocations = 0;
 
 @smrt({ api: false, cli: false, mcp: false })
 class Issue5005ParityProbe extends SmrtObject {
+  static backgroundEligibleMethods = ['execute'];
+
   async execute(
     args: Record<string, unknown>,
     context: JobExecutionContext,

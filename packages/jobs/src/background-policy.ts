@@ -1,5 +1,7 @@
+import { ObjectRegistry } from '@happyvertical/smrt-core';
+
 /**
- * Opt-in policy controls for background job creation and dispatch.
+ * Policy controls for background job creation and dispatch.
  *
  * @remarks
  * These guards harden the background-jobs surface flagged by the S5 audit
@@ -10,18 +12,15 @@
  * - {@link assertWithinTenantCreationCap} bounds how many jobs a single tenant
  *   may hold in the queue at once, so one tenant cannot exhaust the shared
  *   worker pool (a cross-tenant denial of service).
- * - {@link isBackgroundEligibleMethod} / {@link backgroundEligible} provide an
- *   opt-in allowlist of methods that may be invoked by the runner. The runner's
- *   dispatch is already bounded to existing prototype methods (no eval / dynamic
- *   import), but a class can further restrict which of its methods are reachable
- *   from a persisted job row.
+ * - {@link isBackgroundEligibleMethod} / {@link backgroundEligible} form the
+ *   default-deny allowlist of methods a persisted job row may invoke. A method
+ *   nobody marked is refused when the job is enqueued and again when the runner
+ *   would dispatch it.
  *
  * All three live in and are enforced by this package (`@happyvertical/smrt-jobs`).
- * Other packages apply the marker (`smrt-reports`, `smrt-support`,
- * `smrt-fields`), but the only thing that reads it is `TaskRunner`'s dispatch in
- * `runner.ts`. `@happyvertical/smrt-agents` neither imports nor honours it (it depends on
- * this package only for the cron parser). Marking a method does **not** make it
- * background-eligible anywhere outside the jobs runner.
+ * Other packages only apply the marker; the readers are `enqueueJob()`,
+ * `ScheduleRunner` and `TaskRunner`. Marking a method does not change what
+ * anything outside the jobs package will call.
  */
 
 /**
@@ -91,14 +90,13 @@ export function assertWithinTenantCreationCap(
 }
 
 /**
- * Class shape that opts into a background-method allowlist by declaring a
- * static set/array of method names.
+ * Class shape that declares which methods may run as background jobs.
  */
 export interface BackgroundEligibleClass {
   /**
-   * Method names that may be invoked by `TaskRunner`. When present (even if
-   * empty), it is treated as an exhaustive allowlist. When absent, the runner
-   * falls back to its default behaviour (any existing method).
+   * Method names a persisted job row may invoke. A class that declares (and
+   * inherits) none allows none. Subclasses inherit the list through the static
+   * lookup; a subclass that declares its own static list replaces it.
    */
   backgroundEligibleMethods?: ReadonlyArray<string> | ReadonlySet<string>;
 }
@@ -106,13 +104,11 @@ export interface BackgroundEligibleClass {
 /**
  * Add method names to a class's background-eligible allowlist.
  *
- * Installs/extends a static `backgroundEligibleMethods` set on the constructor.
- * Once any method is marked, the runner refuses to dispatch a job whose
- * `method` is not in the set — turning the dispatch surface from "any prototype
- * method" into an explicit contract. Use this when applying the
- * {@link backgroundEligible} decorator is inconvenient. Non-decorator code can
- * skip the helper entirely and declare the static array directly, as
- * `smrt-fields` does in `usage-learning.ts`.
+ * Installs a static `backgroundEligibleMethods` set on the constructor, starting
+ * from whatever the class already declares or inherits, so marking a subclass
+ * never changes its parent. Use this when applying the
+ * {@link backgroundEligible} decorator is inconvenient. Code that must not
+ * import this package can declare the static array directly instead.
  *
  * @param ctor - The class constructor to annotate.
  * @param methods - Method names to allow.
@@ -122,28 +118,22 @@ export function markBackgroundEligible(
   ...methods: string[]
 ): void {
   const target = ctor as { backgroundEligibleMethods?: ReadonlySet<string> };
-  const existing = target.backgroundEligibleMethods;
-  const set =
-    existing instanceof Set
-      ? new Set<string>(existing)
-      : new Set<string>(existing ?? []);
+  const set = new Set<string>(target.backgroundEligibleMethods ?? []);
   for (const method of methods) set.add(method);
   target.backgroundEligibleMethods = set;
 }
 
 /**
- * Decorator: mark a method as background-eligible.
+ * Decorator: allow an instance method to run as a background job.
  *
- * This is **restrictive, not enabling**. Without it, `TaskRunner` will dispatch
- * any existing prototype method; the first `@backgroundEligible()` on a class
- * closes that surface and turns the set into an exhaustive allowlist, so every
- * *other* method on that class stops being reachable from a persisted job row.
- * Adding it to one method of an existing class is therefore a behaviour change
- * for its siblings — mark all the methods you dispatch, or none of them.
+ * Background execution is default-deny: `enqueueJob()` (and so `bg()`,
+ * `background()`, schedules and MCP tasks) and `TaskRunner` refuse any method
+ * that is not marked. Subclasses inherit their parent's marks, including for
+ * overrides of a marked method.
  *
- * This is a legacy (`experimentalDecorators`) method decorator — the mode the
- * SMRT monorepo compiles with. Applying it (one or more times) builds up the
- * static `backgroundEligibleMethods` allowlist on the owning class.
+ * This is a legacy (`experimentalDecorators`) method decorator, the mode the
+ * SMRT monorepo compiles with. Static methods are rejected: the runner only
+ * calls instance methods.
  *
  * @example
  * ```ts
@@ -161,8 +151,13 @@ export function backgroundEligible() {
     propertyKey: string | symbol,
     descriptor?: PropertyDescriptor,
   ): PropertyDescriptor | undefined => {
-    // Legacy method decorators receive the prototype as `target`; the class
-    // constructor (where we keep the static allowlist) is `target.constructor`.
+    // A static member passes the constructor itself; `target.constructor`
+    // would then be `Function` and every class would inherit the mark.
+    if (typeof target === 'function') {
+      throw new TypeError(
+        `@backgroundEligible() applies to instance methods, not static ${String(propertyKey)}`,
+      );
+    }
     const ctor = (target as { constructor: object }).constructor;
     markBackgroundEligible(ctor, String(propertyKey));
     return descriptor;
@@ -170,11 +165,10 @@ export function backgroundEligible() {
 }
 
 /**
- * Resolve the declared allowlist for a class, if any.
+ * Resolve the declared or inherited allowlist for a class, if any.
  *
  * @param ctor - The target object's constructor.
- * @returns A `Set` of allowed method names, or `null` when the class did not
- *   opt in (runner should fall back to default behaviour).
+ * @returns A `Set` of allowed method names, or `null` when none is declared.
  */
 export function getBackgroundEligibleMethods(
   ctor: unknown,
@@ -186,19 +180,53 @@ export function getBackgroundEligibleMethods(
 }
 
 /**
- * Whether a method may be invoked by the runner for a given target class.
+ * Whether a job may invoke a method on a given target class.
  *
  * @param ctor - Constructor of the resolved target class.
- * @param method - Method name from the persisted job row.
- * @returns `true` when the class declared no allowlist (default) or when the
- *   method is on the allowlist; `false` when an allowlist exists and excludes
- *   the method.
+ * @param method - Method name from the job.
+ * @returns `true` only when the method is marked on the class or a parent.
  */
 export function isBackgroundEligibleMethod(
   ctor: unknown,
   method: string,
 ): boolean {
-  const allow = getBackgroundEligibleMethods(ctor);
-  if (allow == null) return true;
-  return allow.has(method);
+  return getBackgroundEligibleMethods(ctor)?.has(method) ?? false;
+}
+
+/**
+ * A job or schedule targets a method that is not marked for background use.
+ * Never retried: only a code change can make the same job succeed.
+ */
+export class BackgroundMethodNotEligibleError extends Error {
+  readonly retryable = false;
+
+  constructor(
+    public readonly objectType: string,
+    public readonly method: string,
+  ) {
+    super(
+      `Method not background-eligible: ${objectType}.${method}. ` +
+        `Mark ${method} with @backgroundEligible() from ` +
+        '@happyvertical/smrt-jobs, or list it in the class static ' +
+        'backgroundEligibleMethods.',
+    );
+    this.name = 'BackgroundMethodNotEligibleError';
+  }
+}
+
+/**
+ * The refusal for a model target known to this process, or `null` when the
+ * method is marked or the class cannot be judged here.
+ *
+ * A producer may queue for a class only its workers load (unregistered, or a
+ * manifest stub carrying no marks); `TaskRunner` still refuses those.
+ */
+export function findBackgroundRefusal(
+  objectType: string,
+  method: string,
+): BackgroundMethodNotEligibleError | null {
+  if (!ObjectRegistry.hasRuntimeConstructor(objectType)) return null;
+  const ctor = ObjectRegistry.getClass(objectType)?.constructor;
+  if (isBackgroundEligibleMethod(ctor, method)) return null;
+  return new BackgroundMethodNotEligibleError(objectType, method);
 }
