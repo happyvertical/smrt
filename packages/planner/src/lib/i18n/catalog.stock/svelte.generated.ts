@@ -4028,6 +4028,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'The provider answered.',
     },
     {
+      key: 'ui.recipe_settings.read_only',
+      locale: 'en',
+      template: 'Read-only settings.',
+    },
+    {
       key: 'ui.recipe_settings.remove',
       locale: 'en',
       template: 'Remove',
@@ -9463,6 +9468,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'ui.recipe_settings.reachable',
       locale: 'es',
       template: 'El proveedor respondió.',
+    },
+    {
+      key: 'ui.recipe_settings.read_only',
+      locale: 'es',
+      template: 'Ajustes de solo lectura.',
     },
     {
       key: 'ui.recipe_settings.remove',

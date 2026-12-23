@@ -66,6 +66,18 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-features',
     },
     {
+      key: 'features.standard.remote_access.description',
+      locale: 'en',
+      template: 'Reach the desktop app from a phone through a relay.',
+      packageName: '@happyvertical/smrt-features',
+    },
+    {
+      key: 'features.standard.remote_access.label',
+      locale: 'en',
+      template: 'Phone access away from home',
+      packageName: '@happyvertical/smrt-features',
+    },
+    {
       key: 'features.standard.sync_devices.description',
       locale: 'en',
       template: 'Sync data between a member’s devices.',
@@ -205,6 +217,19 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'features.standard.plugins_remote.label',
       locale: 'es',
       template: 'Complementos remotos',
+      packageName: '@happyvertical/smrt-features',
+    },
+    {
+      key: 'features.standard.remote_access.description',
+      locale: 'es',
+      template:
+        'Usa la aplicación de escritorio desde un teléfono a través de un servicio de retransmisión.',
+      packageName: '@happyvertical/smrt-features',
+    },
+    {
+      key: 'features.standard.remote_access.label',
+      locale: 'es',
+      template: 'Acceso desde el teléfono fuera de casa',
       packageName: '@happyvertical/smrt-features',
     },
     {
