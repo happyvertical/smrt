@@ -29,11 +29,16 @@ export const enumSpanishMessages = {
     'Perfil',
   'messages.fields.NotificationDelivery.channel.values.email.label':
     'Correo electrónico',
+  'messages.fields.NotificationDelivery.channel.values.sms.label': 'SMS',
   'messages.fields.NotificationDelivery.status.values.pending.label':
     'Pendiente',
   'messages.fields.NotificationDelivery.status.values.sending.label':
     'Enviando',
   'messages.fields.NotificationDelivery.status.values.sent.label': 'Enviado',
+  'messages.fields.NotificationDelivery.status.values.accepted.label':
+    'Aceptado',
+  'messages.fields.NotificationDelivery.status.values.delivered.label':
+    'Entregado',
   'messages.fields.NotificationDelivery.status.values.failed.label': 'Fallido',
   'messages.fields.NotificationDelivery.status.values.uncertain.label':
     'Incierto',
@@ -41,6 +46,7 @@ export const enumSpanishMessages = {
     'Cancelado',
   'messages.fields.NotificationOptOut.channel.values.email.label':
     'Correo electrónico',
+  'messages.fields.NotificationOptOut.channel.values.sms.label': 'SMS',
   'messages.fields.SlackMessage.sendStatus.values.draft.label': 'Borrador',
   'messages.fields.SlackMessage.sendStatus.values.pending.label': 'Pendiente',
   'messages.fields.SlackMessage.sendStatus.values.sending.label': 'Enviando',
