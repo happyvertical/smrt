@@ -1213,7 +1213,7 @@ grants nothing.
   Any other caller gets a receipt (`writeReceipt`): `id` plus the accepted
   fields with the values they sent, never a stored value; a `serializers.item`
   is not run. A protected field they name is refused whatever its value. REST,
-  SvelteKit, in-process MCP and emitted MCP servers share it; `sync/apply`
+  SvelteKit, in-process MCP, emitted MCP servers and the assistant share it; `sync/apply`
   returns no row field but `updatedAt`, and to a non-reader not that either: a
   create over a stored row is `id_conflict` and an update is never compared
   with it (`maySyncReadRow`, `admitSyncRow`). A custom action's result is the action's own: a

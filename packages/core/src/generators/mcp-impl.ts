@@ -2001,7 +2001,9 @@ export class MCPGeneratorImpl {
           this.replaceDecisionOf(routeModel ?? objectName),
         );
 
-        return this.toWriteResult(newItem, sent, objectName);
+        // The row's own model is asked too: a subtype created through its base
+        // is answered to a reader of both.
+        return this.toWriteResult(newItem, sent, routeModel ?? objectName);
       }
 
       case 'update': {

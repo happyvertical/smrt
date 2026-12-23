@@ -61,6 +61,7 @@ import {
   assertQueryAccess,
   createForRequest,
   fieldTypeToJsonSchema,
+  foreignRowModel,
   isCreateOpenOnSurface,
   mayUpdateMatchedRow,
   modelRoutePolicy,
@@ -72,6 +73,7 @@ import {
   toolMayReadLinkedLabel,
   toPublicResultValue,
   ValidationError,
+  writeReceipt,
 } from '@happyvertical/smrt-core';
 import { isRuntimeModelEnabled } from '@happyvertical/smrt-core/runtime-exposure';
 import {
@@ -690,6 +692,36 @@ async function holdsOperation(
 }
 
 /**
+ * Whether the principal may read a row a write names: the read permission of
+ * the tool's model and of the row's own type, unless their reads are public.
+ */
+async function mayReadWrittenRow(
+  run: PrincipalRun,
+  model: string,
+  row: object,
+): Promise<boolean> {
+  const own = foreignRowModel(row, model);
+  if (own === null) return false;
+  for (const name of own ? [model, own] : [model]) {
+    if (modelRoutePolicy(name).publicAccess !== false) continue;
+    if (!(await holdsOperation(run, name, 'read'))) return false;
+  }
+  return true;
+}
+
+/** A write's answer: the row for its reader, else a receipt of what was sent. */
+async function writeObservation(
+  run: PrincipalRun,
+  model: string,
+  row: object,
+  sent: Record<string, unknown>,
+): Promise<unknown> {
+  return (await mayReadWrittenRow(run, model, row))
+    ? itemToObservation(row, run)
+    : writeReceipt(row as SmrtObject, sent, { permissions: run.permissions });
+}
+
+/**
  * Resolve the generated CRUD write policy for a manifest tool.
  *
  * This deliberately delegates filtering to core's public policy helper, which
@@ -1131,6 +1163,7 @@ export async function invokeManifestTool(
       const createData = prepareWriteInput(createModel, target?.data ?? args);
       // Create input names declared fields and settable accessors only.
       assertCreateInput(createModel, createData, collection);
+      const sent = structuredClone(createData);
       const item = (await createForRequest(collection, createData, (row) =>
         mayUpdateMatchedRow(
           registryKeyFor(tool),
@@ -1140,7 +1173,7 @@ export async function invokeManifestTool(
         ),
       )) as unknown as OperableItem;
       await item.save();
-      return itemToObservation(item, run);
+      return writeObservation(run, registryKeyFor(tool), item, sent);
     }
     case 'update': {
       const { id, ...rest } = args;
@@ -1154,15 +1187,18 @@ export async function invokeManifestTool(
       // A protected field is compared with the loaded row (unchanged is
       // accepted, changed refused), then arguments set declared fields and
       // settable accessors, nothing else: the rule REST and MCP apply.
-      applyUpdateInput(
-        item,
-        prepareWriteInput(registryKeyFor(tool), rest, item, {
-          permissions: run.permissions,
-        }),
+      const data = prepareWriteInput(
         registryKeyFor(tool),
+        rest,
+        item,
+        (await mayReadWrittenRow(run, registryKeyFor(tool), item)) && {
+          permissions: run.permissions,
+        },
       );
+      const sent = structuredClone(data);
+      applyUpdateInput(item, data, registryKeyFor(tool));
       await item.save();
-      return itemToObservation(item, run);
+      return writeObservation(run, registryKeyFor(tool), item, sent);
     }
     case 'delete': {
       const id = typeof args.id === 'string' ? args.id : undefined;

@@ -156,4 +156,36 @@ describe('assistant writes to a stored row', () => {
     ).rejects.toMatchObject({ status: 403 });
     expect(await invokeManifestTool(both, tool, byLabel)).toHaveLength(1);
   });
+
+  it('answers a write with the stored row for a reader only', async () => {
+    const ownRead = 'assistant_row_specials.read';
+    const writes = [
+      'assistant_rows.create',
+      'assistant_rows.update',
+      'assistant_row_specials.create',
+      'assistant_row_specials.update',
+    ];
+    const id = await seed(special, 'mine');
+    const calls: Array<[string, Record<string, unknown>]> = [
+      ['update', { id, code: 'mine' }],
+      ['create', { code: 'made', createType: special }],
+    ];
+    for (const [action, args] of calls) {
+      for (const held of [[], ['assistant_rows.read'], [ownRead]]) {
+        const receipt = await invokeManifestTool(
+          runWith(...writes, ...held),
+          toolFor(action),
+          args,
+        );
+        expect(receipt).toEqual({ id: expect.any(String), code: args.code });
+      }
+      expect(
+        await invokeManifestTool(
+          runWith(...writes, 'assistant_rows.read', ownRead),
+          toolFor(action),
+          args,
+        ),
+      ).toMatchObject({ code: args.code, title: expect.any(String) });
+    }
+  });
 });

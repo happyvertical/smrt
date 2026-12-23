@@ -3447,12 +3447,18 @@ describe('runToolLoop', () => {
       }
 
       // Negative control: the stored values sent back are accepted and the
-      // writable field changes.
-      const result = await update({
+      // writable field changes, for a caller who may read the note. Without
+      // that permission no value is compared with the stored one.
+      const unchanged = {
         title: 'Allowed title',
         calculatedTotal: 120,
         internalScore: 7,
+      };
+      expect((await update(unchanged)).invocations[0]).toMatchObject({
+        ok: false,
       });
+      await grant('tool_loop_notes.read');
+      const result = await update(unchanged);
       expect(result.invocations[0]).toMatchObject({ ok: true });
       const updated = await notes.get(seeded.id as string, { cache: false });
       expect(updated?.title).toBe('Allowed title');

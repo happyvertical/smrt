@@ -238,6 +238,33 @@ describe('a write answers the stored row only to a reader', () => {
       );
       expect(held.body).toMatchObject({ id, secret: 'hidden' });
     });
+
+    it('asks for both models of a subtype created through its base', async () => {
+      const grants = writes('ReceiptBase', 'ReceiptChild');
+      const reads = [slug('ReceiptBase', 'read'), slug('ReceiptChild', 'read')];
+      const data = {
+        title: 'made',
+        createType: ObjectRegistry.getClass('ReceiptChild')?.qualifiedName,
+      };
+      for (const held of [[], [reads[0]], [reads[1]]]) {
+        const made = await caller.write(
+          'ReceiptBase',
+          [...grants, ...held],
+          data,
+        );
+        expect(made.ok, made.text).toBe(true);
+        expect(made.body).toEqual({ id: expect.any(String), title: 'made' });
+      }
+      const full = await caller.write(
+        'ReceiptBase',
+        [...grants, ...reads],
+        data,
+      );
+      expect(full.body).toMatchObject({
+        title: 'made',
+        secret: 'stored-default',
+      });
+    });
   });
 
   it('answers the trusted operator of an MCP server with the row', async () => {
