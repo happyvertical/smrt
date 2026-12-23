@@ -41,8 +41,8 @@ paths = [
   # Connection ticket test vectors (#5962): sample tickets (JWS, which the jwt
   # rule matches) and Ed25519 private JWKs generated from fixed, published TEST
   # seeds in vectors.test.ts, which rebuilds the file byte for byte. They exist
-  # so other implementations can check against them. One file only.
-  '''^packages/smrt-connection-ticket/test-vectors/v1\.json$''',
+  # so other implementations can check against them. One file per format version.
+  '''^packages/smrt-connection-ticket/test-vectors/v[12]\.json$''',
   # This config documents example patterns; don't scan it.
   '''(^|/)\.gitleaks\.toml$''',
 ]
