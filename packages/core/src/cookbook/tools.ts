@@ -437,6 +437,8 @@ export function createCookbookToolService(options: CookbookToolOptions) {
       },
     }),
   );
+  // Never by the clock: it is bound to the exact document, revision and person,
+  // and an owner may approve the change days after it was previewed.
   type Preview = {
     tenantId: string;
     userId: string;
@@ -445,7 +447,6 @@ export function createCookbookToolService(options: CookbookToolOptions) {
     document: string;
     compositionIdentity?: string;
     templateIdentity?: string;
-    expires: number;
   };
   const previews = new Map<string, Preview>();
   const supportsWorkflowAction = (name: string): name is CookbookToolName =>
@@ -1139,8 +1140,6 @@ export function createCookbookToolService(options: CookbookToolOptions) {
           typeof args.previewToken === 'string' ||
           (await options.previewBeforeApply?.(context)) !== false;
         if (!context.workflowAction && args.apply !== true && requiresPreview) {
-          for (const [key, value] of previews)
-            if (value.expires <= Date.now()) previews.delete(key);
           if (previews.size >= 500)
             previews.delete(previews.keys().next().value!);
           const token = randomUUID();
@@ -1152,7 +1151,6 @@ export function createCookbookToolService(options: CookbookToolOptions) {
             document: digest(canonical(staged.cookbook())),
             compositionIdentity: options.compositionIdentity,
             templateIdentity: proposal?.identity,
-            expires: Date.now() + 15 * 60_000,
           });
           return read({
             status: 'preview',
@@ -1208,7 +1206,6 @@ export function createCookbookToolService(options: CookbookToolOptions) {
           !context.workflowAction &&
           requiresPreview &&
           (!preview ||
-            preview.expires <= Date.now() ||
             preview.tenantId !== context.tenantId ||
             preview.userId !== context.userId ||
             preview.revision !== before.revision ||
