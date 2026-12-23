@@ -4,6 +4,8 @@ export default createPackageConfig('messages', {
   entries: [
         { name: 'i18n/catalog', source: 'src/i18n/catalog.ts' },
     // Stable private host entries keep Node-only primitives outside browser graphs.
+    // Imported by path from the packaged MessageDetail component.
+    'html-to-text',
     'host',
     'host.browser',
     'ui',

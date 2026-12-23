@@ -14,8 +14,11 @@ const TRUE_WORDS = new Set(['true', 't', 'yes', 'y', '1', 'on']);
 const FALSE_WORDS = new Set(['false', 'f', 'no', 'n', '0', 'off']);
 
 const INTEGER = /^[+-]?\d+$/;
-const DECIMAL = /^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$/;
+// `\d+(\.\d*)?`, not `\d+\.?\d*`: the latter backtracks on long digit runs.
+const DECIMAL = /^[+-]?(\d+(\.\d*)?|\.\d+)([eE][+-]?\d+)?$/;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+/** RFC 5321 limit, checked before `EMAIL` runs. */
+const MAX_EMAIL_LENGTH = 254;
 const DATETIME =
   /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,9}))?)?(Z|[+-]\d{2}:?\d{2})?)?$/;
 
@@ -108,7 +111,10 @@ export function coerceCell(
         : { ok: true, value: raw };
     default: {
       const text = restoreNeutralized(raw);
-      if (field.widget === 'email' && !EMAIL.test(text)) {
+      if (
+        field.widget === 'email' &&
+        (text.length > MAX_EMAIL_LENGTH || !EMAIL.test(text))
+      ) {
         return { ok: false, code: 'invalid-email' };
       }
       if (field.widget === 'url') {

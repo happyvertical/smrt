@@ -36,15 +36,19 @@ describe('openSystemBrowser', () => {
     expect(unref).toHaveBeenCalledOnce();
   });
 
-  it('on Windows quotes the address for cmd, which would split it at "&"', async () => {
+  it('on Windows passes the address as one argument, with no shell', async () => {
     const { spawn, child } = stubSpawn();
-    const result = openSystemBrowser(URL_OK, { platform: 'win32', spawn });
+    const url = `${URL_OK}&q=" & calc & "%PATH%`;
+    const result = openSystemBrowser(url, { platform: 'win32', spawn });
     child.emit('exit', 0, null);
     expect(await result).toBe(true);
     expect(spawn).toHaveBeenCalledExactlyOnceWith(
-      'cmd',
-      ['/c', 'start', '""', `"${URL_OK}"`],
-      { detached: true, stdio: 'ignore', windowsVerbatimArguments: true },
+      'rundll32',
+      [
+        'url.dll,FileProtocolHandler',
+        `${URL_OK}&q=%22%20&%20calc%20&%20%22%PATH%`,
+      ],
+      { detached: true, stdio: 'ignore' },
     );
   });
 

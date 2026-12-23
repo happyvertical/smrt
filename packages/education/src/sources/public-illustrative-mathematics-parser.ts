@@ -1,4 +1,15 @@
 /** Strict first-edition hierarchy and public artifact parsing; never executes HTML. */
+import {
+  collapseWhitespace,
+  decodeEntities,
+  matchElements,
+  matchOpenTags,
+  matchTags,
+  removeComments,
+  removeScriptsAndStyles,
+  stripTags,
+} from './html-text.js';
+
 export const IM_ORIGIN = 'https://im.kendallhunt.com';
 export const IM_ASSET_ORIGIN = 'https://cms-assets.illustrativemathematics.org';
 export const IM_LICENSE = 'https://creativecommons.org/licenses/by/4.0/';
@@ -8,15 +19,17 @@ export const IM_ROOTS = [
   '/HS/index.html',
 ];
 
+const imEntities: Readonly<Record<string, string>> = {
+  '&nbsp;': ' ',
+  '&#160;': ' ',
+  '&amp;': '&',
+  '&#39;': "'",
+  '&apos;': "'",
+  '&quot;': '"',
+};
+
 export function imText(value: string): string {
-  return value
-    .replace(/<[^>]*>/g, ' ')
-    .replace(/&nbsp;|&#160;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&#39;|&apos;/g, "'")
-    .replace(/&quot;/g, '"')
-    .replace(/\s+/g, ' ')
-    .trim();
+  return collapseWhitespace(decodeEntities(stripTags(value), imEntities));
 }
 export interface ImPageIdentity {
   path: string;
@@ -172,26 +185,24 @@ function localArtifactLabels(html: string): Map<number, string> {
     'track',
     'wbr',
   ]);
-  const tokens =
-    /<\/?([a-zA-Z][\w:-]*)(?:\s+(?:[^>"']|"[^"]*"|'[^']*')*)?\s*\/?>/g;
   const invalidateOwners = () => {
     for (const owner of stack)
       if (owner.resource || owner.tag === 'tr') owner.malformed = true;
   };
   let tokenCount = 0;
   let consumedEnd = 0;
-  for (const token of html.matchAll(tokens)) {
+  for (const token of matchTags(html)) {
     if (++tokenCount > 50_000 || stack.length > 256)
       throw new Error('First-edition role structure exceeds parser bounds.');
     // Unconsumed markup starts are malformed descendants too (e.g. a tag
     // truncated before its '>' and then followed by an ancestor close).
     if (/<[/!]?[a-zA-Z]/.test(html.slice(consumedEnd, token.index)))
       invalidateOwners();
-    consumedEnd = token.index + token[0].length;
-    const malformed = malformedTagToken(token[0]);
+    consumedEnd = token.index + token.text.length;
+    const malformed = malformedTagToken(token.text);
     if (malformed) invalidateOwners();
-    const tag = token[1].toLowerCase();
-    if (token[0].startsWith('</')) {
+    const tag = token.name.toLowerCase();
+    if (token.text.startsWith('</')) {
       const index = stack.findLastIndex((node) => node.tag === tag);
       if (index < 0) {
         invalidateOwners();
@@ -242,13 +253,13 @@ function localArtifactLabels(html: string): Map<number, string> {
           kind: 'resource',
         });
     }
-    if (voidTags.has(tag) || token[0].endsWith('/>')) continue;
+    if (voidTags.has(tag) || token.text.endsWith('/>')) continue;
     const className =
-      /\sclass\s*=\s*["']([^"']*)["']/i.exec(token[0])?.[1] ?? '';
+      /\sclass\s*=\s*["']([^"']*)["']/i.exec(token.text)?.[1] ?? '';
     stack.push({
       tag,
       parent,
-      contentStart: token.index + token[0].length,
+      contentStart: token.index + token.text.length,
       resource:
         tag === 'div' &&
         className.split(/\s+/).includes('im-c-row__flex-resource'),
@@ -278,23 +289,26 @@ function localArtifactLabels(html: string): Map<number, string> {
   return labels;
 }
 
+function firstContent(html: string, name: string): string | undefined {
+  const [match] = matchElements(html, name, { closeSpace: false });
+  return match?.content;
+}
+
 export function parseImFirstEditionPage(
   rawHtml: string,
   path: string,
 ): ImParsedPage {
   const page = imPagePath(path);
-  const html = rawHtml
-    .replace(/<!--[\s\S]*?-->/g, '')
-    .replace(/<(script|style)\b[^>]*>[\s\S]*?<\/\1>/gi, '');
-  const footer = /<footer\b[^>]*>([\s\S]*?)<\/footer>/i.exec(html)?.[1] ?? '';
+  const html = removeScriptsAndStyles(removeComments(rawHtml));
+  const footer = firstContent(html, 'footer') ?? '';
   const licensed =
     /href=["']https:\/\/creativecommons\.org\/licenses\/by\/4\.0\/["']/i.test(
       footer,
     ) &&
     /Illustrative Mathematics/i.test(imText(footer)) &&
     !/licenses\/(?:by-nc|by-sa|by-nd)|all rights reserved/i.test(footer);
-  const paragraphs = [...footer.matchAll(/<p\b[^>]*>([\s\S]*?)<\/p>/gi)].map(
-    (x) => imText(x[1]),
+  const paragraphs = [...matchElements(footer, 'p', { closeSpace: false })].map(
+    (x) => imText(x.content),
   );
   const attribution = paragraphs
     .filter((s) => /copyright|©|licensed under/i.test(s))
@@ -306,11 +320,11 @@ export function parseImFirstEditionPage(
   const exclusions: ImParsedPage['exclusions'] = [];
   const artifacts = new Map<string, ImArtifact>();
   const localLabels = localArtifactLabels(html);
-  const anchors = [...html.matchAll(/<a\b([^>]*)>([\s\S]*?)<\/a\s*>/gi)];
+  const anchors = [...matchElements(html, 'a')];
   if (anchors.length > 4000)
     throw new Error('First-edition page has too many links.');
   for (const anchor of anchors) {
-    const href = /\bhref\s*=\s*["']([^"']+)["']/i.exec(anchor[1])?.[1];
+    const href = /\bhref\s*=\s*["']([^"']+)["']/i.exec(anchor.attributes)?.[1];
     if (!href) continue;
     let url: URL;
     try {
@@ -325,7 +339,7 @@ export function parseImFirstEditionPage(
     if (/oauth_im\/login/.test(url.pathname)) {
       exclusions.push({
         code: 'login_required',
-        message: imText(anchor[2]) || 'Login-gated material.',
+        message: imText(anchor.content) || 'Login-gated material.',
       });
       continue;
     }
@@ -428,7 +442,7 @@ export function parseImFirstEditionPage(
   if (children.size > 128 || artifacts.size > 128)
     throw new Error('First-edition page exceeds hierarchy/artifact bound.');
   let previewImage: ImParsedPage['previewImage'];
-  const main = /<main\b[^>]*>([\s\S]*?)<\/main>/i.exec(html)?.[1] ?? '';
+  const main = firstContent(html, 'main') ?? '';
   // Family instructional content carries the page license. Any additional image
   // credit/license/attribution makes its scope ambiguous, so omit the preview.
   if (
@@ -441,19 +455,18 @@ export function parseImFirstEditionPage(
       imText(main),
     )
   ) {
-    for (const figure of main.matchAll(
-      /<figure\b([^>]*)>([\s\S]*?)<\/figure>/gi,
-    )) {
+    for (const figure of matchElements(main, 'figure', { closeSpace: false })) {
       if (
-        !/class=["'][^"']*\bembedded-content-image-file\b/i.test(figure[1]) ||
-        !/data-record-model=["']ImageFile["']/i.test(figure[1])
+        !/class=["'][^"']*\bembedded-content-image-file\b/i.test(
+          figure.attributes,
+        ) ||
+        !/data-record-model=["']ImageFile["']/i.test(figure.attributes)
       )
         continue;
-      const caption = /<figcaption\b[^>]*>([\s\S]*?)<\/figcaption>/i.exec(
-        figure[2],
-      );
-      if (!caption || imText(caption[1])) continue;
-      const image = /<img\b([^>]*)>/i.exec(figure[2])?.[1] ?? '';
+      const caption = firstContent(figure.content, 'figcaption');
+      if (caption === undefined || imText(caption)) continue;
+      const [img] = matchOpenTags(figure.content, 'img');
+      const image = img?.attributes ?? '';
       const src = /\bsrc=["']([^"']+)["']/i.exec(image)?.[1];
       const alt = imText(/\balt=["']([^"']+)["']/i.exec(image)?.[1] ?? '');
       // Only publisher-authored instructional diagrams, never photographs or logos.
@@ -482,6 +495,6 @@ export function parseImFirstEditionPage(
     attribution,
     notices,
     licensed,
-    title: imText(/<title[^>]*>([\s\S]*?)<\/title>/i.exec(html)?.[1] ?? ''),
+    title: imText(firstContent(html, 'title') ?? ''),
   };
 }

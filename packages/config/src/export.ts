@@ -108,7 +108,7 @@ function isSecretKey(key: string): boolean {
  * written only under the same version. `secret-value-rules-ledger.test.ts`
  * pins the rules' source and output to each version. A safe integer, 1-999.
  */
-export const SECRET_VALUE_RULES_VERSION = 1;
+export const SECRET_VALUE_RULES_VERSION = 2;
 
 // secret-value-rules:begin
 // Credentials embedded in the *value* of an otherwise-benign key — most
@@ -120,7 +120,18 @@ export const SECRET_VALUE_RULES_VERSION = 1;
 // non-secret host so the value stays diagnosable. Not anchored/global so it
 // also catches a credential URL embedded mid-string (e.g. `dsn: postgres://u:p@h`)
 // or multiple URLs in one value (review #1549).
-const CREDENTIAL_URL_RE = /([a-z][a-z0-9+.-]*:\/\/)[^/?#@\s]+@/gi;
+// The lookbehind starts a match only at the beginning of a run of scheme
+// characters, which keeps the scan linear on long unseparated text.
+const CREDENTIAL_URL_RE =
+  /((?<![a-z0-9+.-])[0-9+.-]*[a-z][a-z0-9+.-]*:\/\/)[^/?#@\s]+@/gi;
+
+/**
+ * Replace URL userinfo (`scheme://user:pass@host`) with `mask`, keeping the
+ * scheme and host. Shared by the redactors in packages that depend on config.
+ */
+export function redactUrlUserinfo(value: string, mask: string): string {
+  return value.replace(CREDENTIAL_URL_RE, `$1${mask}@`);
+}
 
 /**
  * High-confidence secret *token* shapes that can appear in the value of an
@@ -143,11 +154,6 @@ const CREDENTIAL_URL_RE = /([a-z][a-z0-9+.-]*:\/\/)[^/?#@\s]+@/gi;
  * - PEM private-key blocks
  */
 const VALUE_SECRET_PATTERNS: Array<{ re: RegExp; replace: string }> = [
-  // PEM private key block (multi-line) — collapse the whole block.
-  {
-    re: /-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----[\s\S]*?-----END (?:[A-Z ]+ )?PRIVATE KEY-----/g,
-    replace: '***REDACTED PRIVATE KEY***',
-  },
   // OpenAI / Anthropic secret keys: sk-, sk-proj-, sk-ant-...
   { re: /\bsk-(?:proj-|ant-)?[A-Za-z0-9_-]{16,}/g, replace: '***' },
   // Stripe-style prefixed keys.
@@ -170,6 +176,12 @@ const VALUE_SECRET_PATTERNS: Array<{ re: RegExp; replace: string }> = [
   },
 ];
 
+// PEM private key block (multi-line) — collapse the whole block. The second
+// alternative consumes the rest of a value whose block never closes (and is
+// put back unchanged), so repeated BEGIN lines are not each rescanned.
+const PRIVATE_KEY_RE =
+  /-----BEGIN (?:[A-Z ]+ )?PRIVATE KEY-----(?:([\s\S]*?-----END (?:[A-Z ]+ )?PRIVATE KEY-----)|[\s\S]*)/g;
+
 /**
  * Redact credentials embedded in a string value: URL userinfo plus any
  * high-confidence secret-token shape (see {@link VALUE_SECRET_PATTERNS}).
@@ -177,7 +189,11 @@ const VALUE_SECRET_PATTERNS: Array<{ re: RegExp; replace: string }> = [
  * transcript redactor, #4780).
  */
 export function redactValueSecrets(value: string): string {
-  let out = value.replace(CREDENTIAL_URL_RE, '$1***@');
+  let out = redactUrlUserinfo(value, '***').replace(
+    PRIVATE_KEY_RE,
+    (match, closed: string | undefined) =>
+      closed === undefined ? match : '***REDACTED PRIVATE KEY***',
+  );
   for (const { re, replace } of VALUE_SECRET_PATTERNS) {
     out = out.replace(re, replace);
   }

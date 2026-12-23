@@ -232,7 +232,9 @@ function uri(v: string) {
     throw new TypeError('Invalid resource URI');
   const u = new URL(v);
   if (
-    ['javascript:', 'data:', 'file:'].includes(u.protocol) ||
+    ['javascript:', 'data:', 'vbscript:', 'file:', 'blob:', 'about:'].includes(
+      u.protocol,
+    ) ||
     u.username ||
     u.password
   )

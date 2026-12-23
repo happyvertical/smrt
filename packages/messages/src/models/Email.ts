@@ -315,7 +315,7 @@ export class Email extends Message {
    * Get a short preview of the email body
    */
   override getPreview(maxLength = 200): string {
-    const body = this.textBody || this.htmlBody?.replace(/<[^>]*>/g, '') || '';
+    const body = this.textBody || htmlToText(this.htmlBody || '');
     if (body.length <= maxLength) return body;
     return `${body.slice(0, maxLength)}...`;
   }

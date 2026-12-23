@@ -1,4 +1,5 @@
 import { XMLParser } from 'fast-xml-parser';
+import { forwardSearch, stripTags } from './linear-scan';
 
 export type ContentFeedFormat = 'rss' | 'atom';
 
@@ -51,18 +52,49 @@ function parseDate(value: unknown): Date | null {
   return Number.isNaN(parsed.getTime()) ? null : parsed;
 }
 
+/** Drop comments and script/style elements; an unclosed one drops the rest. */
+function removeHiddenContent(value: string): string {
+  const closers = {
+    script: forwardSearch(value, /<\/script(?=[\s/>])/gi),
+    style: forwardSearch(value, /<\/style(?=[\s/>])/gi),
+  };
+  let out = '';
+  let copied = 0;
+  for (const match of value.matchAll(/<!--|<(script|style)(?=[\s/>])/gi)) {
+    if (match.index < copied) continue;
+    const name = match[1]?.toLowerCase() as keyof typeof closers | undefined;
+    let end = -1;
+    if (name) {
+      const close = closers[name](match.index + match[0].length);
+      if (close) end = value.indexOf('>', close.end);
+    } else {
+      const close = value.indexOf('-->', match.index + 2);
+      if (close !== -1) end = close + 2;
+    }
+    out += value.slice(copied, match.index) + (name ? '' : ' ');
+    copied = end === -1 ? value.length : end + 1;
+  }
+  return out + value.slice(copied);
+}
+
+const ENTITIES: Record<string, string> = {
+  '&nbsp;': ' ',
+  '&amp;': '&',
+  '&quot;': '"',
+  '&#39;': "'",
+  '&apos;': "'",
+  '&lt;': '<',
+  '&gt;': '>',
+};
+
+/** Plain text of a feed field. The result is text, never safe-to-inject HTML. */
 function stripHtml(value: string): string {
-  return value
-    .replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '')
-    .replace(/<style\b[^<]*(?:(?!<\/style>)<[^<]*)*<\/style>/gi, '')
-    .replace(/<[^>]+>/g, ' ')
-    .replace(/&nbsp;/g, ' ')
-    .replace(/&amp;/g, '&')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&apos;/g, "'")
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
+  // Tags go first and entities are decoded once, so escaped text stays text.
+  return stripTags(removeHiddenContent(value), ' ', 1)
+    .replace(
+      /&(?:nbsp|amp|quot|#39|apos|lt|gt);/g,
+      (entity) => ENTITIES[entity],
+    )
     .replace(/\s+/g, ' ')
     .trim();
 }

@@ -12,6 +12,7 @@ const { t } = i18n;
 
 import { Button, Card } from '@happyvertical/smrt-ui/ui';
 import type { Snippet } from 'svelte';
+import { htmlToText } from '../../html-to-text.js';
 import type { AccountData, AttachmentData, MessageData } from '../types.js';
 import AttachmentChip from './AttachmentChip.svelte';
 import MessageStatusIndicator from './MessageStatusIndicator.svelte';
@@ -99,11 +100,11 @@ const _slackMeta = $derived.by(() => {
 // Body is always rendered as untrusted plain text — we never inject provider
 // HTML via {@html}. A regex "sanitizer" is bypassable (e.g. an unclosed
 // <script> survives), so when the caller opts into the HTML body we down-render
-// it to text by stripping tags. Real rich-HTML rendering, if ever needed, must
+// it to text with `htmlToText`. Real rich-HTML rendering, if ever needed, must
 // go through a vetted sanitizer or a sandboxed iframe (out of scope here).
 const _displayBody = $derived.by(() => {
   if (showHtml && message.htmlBody) {
-    return message.htmlBody.replace(/<[^>]*>/g, '');
+    return htmlToText(message.htmlBody);
   }
   return message.body;
 });

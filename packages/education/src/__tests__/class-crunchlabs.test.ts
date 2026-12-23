@@ -1885,3 +1885,20 @@ describe('lesson steps (SMRT #4656)', () => {
     ).toEqual(['1', '1a', '1b', '2', '10']);
   });
 });
+
+describe('classCrunchLabsUnitOfPlaylist on long titles', () => {
+  it.each([
+    ['whitespace', `a${' '.repeat(300_000)}b`],
+    ['open parentheses', '('.repeat(300_000)],
+  ])(
+    'handles a long %s run in bounded time',
+    (_kind, title) => {
+      const started = performance.now();
+      const unit = classCrunchLabsUnitOfPlaylist({ title });
+
+      expect(performance.now() - started).toBeLessThan(2_000);
+      expect(unit.length).toBeLessThanOrEqual(500);
+    },
+    120_000,
+  );
+});

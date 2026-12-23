@@ -148,6 +148,10 @@ host callback before allowing relationship changes.
 | `createExpressMiddleware(options)` | Express middleware |
 | `createCliContext(options)` | CLI context with `run()`, `runWithTenant()`, `runAsSystem()` |
 
+In `excludePaths`, `*` matches any run of characters (including `/`) and `?`
+matches exactly one. Every other character is literal; regular-expression syntax
+is not supported.
+
 ### Registry (Advanced)
 
 | Export | Description |
