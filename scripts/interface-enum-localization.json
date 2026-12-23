@@ -1058,7 +1058,7 @@
       "objectRef": "@happyvertical/smrt-commerce:ContractLineItem",
       "field": "discountType",
       "sourcePath": "packages/commerce/src/models/ContractLineItem.ts",
-      "sourceSha256": "27fad158b5829c3fc849a600b66740dec63497057998e51412674ffe3ab1d1ce",
+      "sourceSha256": "00725924dea71c84c46188a79f73e0a3aedc975fb99cb654b75e57ed2fd299cc",
       "values": [
         "none",
         "percent",
@@ -1075,7 +1075,7 @@
       "objectRef": "@happyvertical/smrt-commerce:ContractLineItem",
       "field": "taxMode",
       "sourcePath": "packages/commerce/src/models/ContractLineItem.ts",
-      "sourceSha256": "27fad158b5829c3fc849a600b66740dec63497057998e51412674ffe3ab1d1ce",
+      "sourceSha256": "00725924dea71c84c46188a79f73e0a3aedc975fb99cb654b75e57ed2fd299cc",
       "values": [
         "inherit",
         "override"
