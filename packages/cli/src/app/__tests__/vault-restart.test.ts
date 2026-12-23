@@ -19,7 +19,9 @@ import type { VaultKeyStore } from '@happyvertical/smrt-app-runtime/vault-key-st
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   inspectVaultRestart,
+  readVaultBackupOwed,
   restartVault,
+  resumeOwedVaultBackup,
   rotateVaultKeys,
   type VaultHostConfig,
 } from '../vault-restart.js';
@@ -294,6 +296,10 @@ describe('restartVault', () => {
         });
         expect(stopped.message).toContain('restartVault');
 
+        // A failed first backup stays on record for the unattended retry.
+        expect(await readVaultBackupOwed(stateRoot)).toEqual(
+          point.step === 'backup' ? { publishOwed: false } : null,
+        );
         const resumed = await restartVault(h.options);
         expect(resumed.state).toBe('resumed');
         expect(resumed.stores).toEqual({
@@ -465,6 +471,7 @@ describe('rotateVaultKeys', () => {
       publish,
       backup,
       options: {
+        stateRoot,
         lifecycle,
         recoverySecret: OLD_SECRET,
         publish,
@@ -506,6 +513,40 @@ describe('rotateVaultKeys', () => {
     expect(report.message).toMatch(/older generation are refused on restore/);
     expect(JSON.stringify(report)).not.toContain(OLD_SECRET);
     expect((await r.lifecycle.status())?.currentGeneration).toBe(2n);
+  });
+
+  it('remembers an owed backup and resumes it unattended (#4834)', async () => {
+    const r = await rotating();
+    r.backup.mockRejectedValueOnce(new Error('offline'));
+    await rotateVaultKeys(r.options);
+    expect(await readVaultBackupOwed(stateRoot)).toEqual({
+      publishOwed: false,
+    });
+    r.backup.mockRejectedValueOnce(new Error('still offline'));
+    const resume = { stateRoot, publish: r.publish, backup: r.backup };
+    expect(await resumeOwedVaultBackup(resume)).toBe('failed');
+    expect(await resumeOwedVaultBackup(resume)).toBe('done');
+    expect(await resumeOwedVaultBackup(resume)).toBe('none-owed');
+    // The rotation itself had been published: only the backup was repeated.
+    expect(r.publish).toHaveBeenCalledTimes(1);
+  });
+
+  it('publishes again first when publishing the rotation failed', async () => {
+    const r = await rotating();
+    r.publish.mockRejectedValueOnce(new Error('relay down'));
+    await rotateVaultKeys(r.options);
+    const order: string[] = [];
+    await resumeOwedVaultBackup({
+      stateRoot,
+      publish: async () => {
+        order.push('publish');
+      },
+      backup: async () => {
+        order.push('backup');
+      },
+    });
+    expect(order).toEqual(['publish', 'backup']);
+    expect(await readVaultBackupOwed(stateRoot)).toBeNull();
   });
 
   it('takes no backup when publishing the rotation fails, and says so', async () => {
