@@ -13,6 +13,8 @@ import {
   validateOperationInput,
 } from '@happyvertical/smrt-core/operation-surface';
 
+import { INTERNAL } from './record-sources.js';
+
 /**
  * The app's lists and fields for a downloaded model: one lookup and one change
  * in place of eleven tools, whose definitions alone would fill its context.
@@ -85,6 +87,7 @@ interface ChangeArgs extends FieldArgs {
   fields?: FieldArgs[];
 }
 interface AppField {
+  name: string;
   label: string;
   type: string;
   hidden: boolean;
@@ -115,6 +118,22 @@ const same = (a: string, b: string) =>
 /** The app's own spelling of a name, or the name as given. */
 const known = (entries: readonly { label: string }[], name: string) =>
   entries.find(({ label }) => same(label, name))?.label ?? name.trim();
+
+/** The fields an owner knows: not ids, a price's currency or housekeeping. */
+const ownerFields = (fields: readonly AppField[]) => {
+  const money = new Set(
+    fields.flatMap(({ name, type }) =>
+      type === 'money' ? [`${name}Currency`] : [],
+    ),
+  );
+  return fields.filter(
+    ({ name }) =>
+      !INTERNAL.has(name) &&
+      name !== 'displayLabel' &&
+      !money.has(name) &&
+      !/[a-z\d]Id$/.test(name),
+  );
+};
 
 /** One field as the app's service takes it, dropping what its kind ignores. */
 function fieldInput(
@@ -362,12 +381,14 @@ export async function createListTools(input: {
         );
       return {
         list: list.label,
-        fields: list.fields.map(({ label, type, hidden, options }) => ({
-          name: label,
-          kind: type,
-          ...(options ? { options } : {}),
-          ...(hidden ? { hidden } : {}),
-        })),
+        fields: ownerFields(list.fields).map(
+          ({ label, type, hidden, options }) => ({
+            name: label,
+            kind: type,
+            ...(options ? { options } : {}),
+            ...(hidden ? { hidden } : {}),
+          }),
+        ),
       };
     },
   };

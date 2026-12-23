@@ -14,6 +14,7 @@ import {
 } from '../host/list-tools.js';
 
 const field = (label: string, type = 'text', hidden = false) => ({
+  name: label.charAt(0).toLowerCase() + label.slice(1).replace(/ (.)/g, (_, c: string) => c.toUpperCase()),
   label,
   type,
   hidden,
@@ -23,7 +24,15 @@ const lists = [
   {
     label: 'Customers',
     origin: 'pre-built',
-    fields: [field('Name'), field('Payment terms', 'text', true)],
+    fields: [
+      field('Name'),
+      field('Payment terms', 'text', true),
+      field('Deposit', 'money'),
+      // Kept by the app; the model is not told of them.
+      field('Deposit currency'),
+      field('Tenant id'),
+      field('Display label'),
+    ],
   },
   { label: 'Products', origin: 'pre-built', fields: [field('Name')] },
 ];
@@ -322,6 +331,7 @@ it('describes lists in their labels only', async () => {
     fields: [
       { name: 'Name', kind: 'text' },
       { name: 'Payment terms', kind: 'text', hidden: true },
+      { name: 'Deposit', kind: 'money' },
     ],
   });
   await expect(

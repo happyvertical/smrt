@@ -80,7 +80,7 @@ const TYPES: Readonly<Record<string, RecordFieldType>> = {
   date: 'date',
 };
 /** Kept by the framework; an owner never sees them. */
-const INTERNAL = new Set([
+export const INTERNAL: ReadonlySet<string> = new Set([
   'id',
   'slug',
   'context',
