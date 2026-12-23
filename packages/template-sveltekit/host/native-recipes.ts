@@ -49,6 +49,7 @@ import type { DatabaseInterface } from '@happyvertical/sql';
 import { isTransactionHandle } from '@happyvertical/sql/query';
 import type { RequestEvent } from '@sveltejs/kit';
 import type { RecordField } from './record-tools.js';
+import { dayBounds } from './record-tools.js';
 import type { createCookbookHostState } from './state.js';
 import type {
   NativeWorkbookOperations,
@@ -1127,11 +1128,9 @@ export function createNativeCookbookRecipes(options: {
         const between: Record<string, string> = {};
         if ('page' in read && read.between) {
           const { field, from, to } = read.between;
-          // Days are local and rows are stored in UTC, so ask a little wider.
-          const near = (day: string, shift: number) =>
-            new Date(Date.parse(day) + shift * 86_400_000).toISOString();
-          if (from) between[`${field} >=`] = near(from, -1);
-          if (to) between[`${field} <=`] = near(to, 2);
+          const days = dayBounds(from, to);
+          if (days.from) between[`${field} >=`] = days.from;
+          if (days.before) between[`${field} <`] = days.before;
           if (!visible.includes(field) || !admitsWhere(between)) return empty;
         }
         const rows =

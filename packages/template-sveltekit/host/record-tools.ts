@@ -86,11 +86,35 @@ const two = (value: number) => String(value).padStart(2, '0');
 
 /** A moment as this computer's calendar shows it; a plain date as it is. */
 export function localMoment(value: unknown): string | null {
-  if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value))
-    return value;
+  // Midnight UTC is how the app stores a day without a time.
+  const only = /^(\d{4}-\d{2}-\d{2})(?:T00:00:00(?:\.0+)?Z)?$/.exec(
+    value instanceof Date && !Number.isNaN(value.getTime())
+      ? value.toISOString()
+      : String(value ?? ''),
+  );
+  if (only) return only[1];
   const at = value instanceof Date ? value : new Date(String(value ?? ''));
   if (blank(value) || Number.isNaN(at.getTime())) return null;
   return `${at.getFullYear()}-${two(at.getMonth() + 1)}-${two(at.getDate())} ${two(at.getHours())}:${two(at.getMinutes())}`;
+}
+
+/**
+ * The stored moments that can fall on these days: from the first midnight,
+ * here or in UTC, up to the last one. `localMoment` settles the exact edge.
+ */
+export function dayBounds(from?: string, to?: string) {
+  const midnights = (day: string, after: number) => {
+    const [year, month, date] = day.split('-').map(Number);
+    return [
+      new Date(year, month - 1, date + after).getTime(),
+      Date.UTC(year, month - 1, date + after),
+    ];
+  };
+  const text = (at: number) => new Date(at).toISOString();
+  return {
+    ...(from ? { from: text(Math.min(...midnights(from, 0))) } : {}),
+    ...(to ? { before: text(Math.max(...midnights(to, 1))) } : {}),
+  };
 }
 
 const numeric = (value: unknown): number | null => {
@@ -113,17 +137,32 @@ function decimal(value: unknown): { digits: bigint; places: number } | null {
   return { digits, places: Math.max(0, places) };
 }
 /** An exact sum: 0.1 + 0.2 is 0.3, and nothing small is rounded away. */
-export function addExactly(values: readonly unknown[]): number {
+export function addExactly(values: readonly unknown[]): number | string {
   const parts = values.flatMap((value) => decimal(value) ?? []);
   const places = parts.reduce((most, part) => Math.max(most, part.places), 0);
   const total = parts.reduce(
     (sum, part) => sum + part.digits * 10n ** BigInt(places - part.places),
     0n,
   );
-  return Number(`${total}e-${places}`);
+  const near = Number(`${total}e-${places}`);
+  const back = decimal(near);
+  if (
+    back &&
+    back.digits * 10n ** BigInt(Math.max(0, places - back.places)) ===
+      total * 10n ** BigInt(Math.max(0, back.places - places))
+  )
+    return near;
+  // More digits than a number holds are kept as text.
+  const digits = String(total < 0n ? -total : total).padStart(places + 1, '0');
+  const split = digits.length - places;
+  return `${total < 0n ? '-' : ''}${digits.slice(0, split)}${places ? `.${digits.slice(split)}` : ''}`.replace(
+    /(\.\d*?)0+$/,
+    '$1',
+  );
 }
 /** Without an exponent: 0.0000004, never 4e-7. */
-const written = (value: number) => {
+const written = (value: number | string) => {
+  if (typeof value === 'string') return value;
   const part = decimal(value);
   return part && /e/i.test(String(value))
     ? value.toFixed(part.places)
@@ -580,7 +619,7 @@ export function createRecordTools(
               const total = addExactly(members.map((m) => m[field.name]));
               return what === 'sum'
                 ? total
-                : Number((total / numbers.length).toPrecision(12));
+                : Number((Number(total) / numbers.length).toPrecision(12));
             });
             const unit = source.unit && members[0]?.[source.unit];
             return {
@@ -597,7 +636,7 @@ export function createRecordTools(
                         ? 'none'
                         : field?.type === 'money'
                           ? moneyText(
-                              value,
+                              Number(value),
                               members[0]?.[currencyOf(source, field) ?? ''],
                             )
                           : field && unit
@@ -620,7 +659,9 @@ export function createRecordTools(
           const [x, y] = [a.values[0], b.values[0]];
           if (x === null || y === null)
             return Number(x === null) - Number(y === null);
-          return args.order === 'lowest_first' ? x - y : y - x;
+          return args.order === 'lowest_first'
+            ? Number(x) - Number(y)
+            : Number(y) - Number(x);
         });
         const limit = rowsWanted(args.limit, 50);
         const overall =

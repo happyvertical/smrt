@@ -96,6 +96,7 @@ export function fitLocalTools(
 
 type Schema = {
   description?: string;
+  default?: unknown;
   properties?: Record<string, Schema>;
   items?: Schema;
 };
@@ -150,8 +151,12 @@ export function convertAmounts(
           typeof entry === 'string' && entry.trim() ? Number(entry) : entry;
         if (typeof amount !== 'number' || !Number.isFinite(amount))
           return [key, entry];
+        // Left out, the currency is the one the owner set for the field.
+        const beside = (name: string) =>
+          top[name] ??
+          (parameters as Schema | undefined)?.properties?.[name]?.default;
         const digits = currencyDigits(
-          top[`${key}Currency`] ?? top.currency ?? 'USD',
+          beside(`${key}Currency`) ?? beside('currency') ?? 'USD',
         );
         return [
           key,
@@ -359,28 +364,22 @@ export function checkedAnswer(
       isMeasure(key) ? figuresIn(String(value)) : [],
     );
   const totals = new Set((report.overall ?? []).flatMap(measuresOf));
-  const misplaced = stated.some((figure) => {
-    const lines = report.rows.filter((line) =>
-      measuresOf(line).includes(figure),
-    );
-    return (
-      lines.length > 0 &&
-      !totals.has(figure) &&
-      !lines.some((line) => {
-        const labels = labelOf(line);
-        return (
-          !labels.length ||
-          labels.some((label) => answer.includes(label.toLowerCase()))
-        );
-      })
-    );
-  });
-  const listed = report.rows.filter((line) =>
+  const amounts = stated.filter((figure) =>
+    report.rows.some((line) => measuresOf(line).includes(figure)),
+  );
+  const named = report.rows.filter((line) =>
     labelOf(line).some((label) => answer.includes(label.toLowerCase())),
-  ).length;
-  return unknown || misplaced || (listed > 2 && stated.length > 2)
-    ? writtenReport(report)
-    : text;
+  );
+  // Safe to repeat: only totals and no name, or one name with its own figures.
+  const [only] = named;
+  const kept =
+    named.length === 0
+      ? amounts.every((figure) => totals.has(figure)) ||
+        report.rows.length === 1
+      : named.length === 1 &&
+        amounts.every((figure) => measuresOf(only).includes(figure)) &&
+        (amounts.length > 0 || !stated.some((figure) => totals.has(figure)));
+  return unknown || (stated.length > 0 && !kept) ? writtenReport(report) : text;
 }
 
 export interface ReplayedMessage {

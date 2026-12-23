@@ -2,6 +2,7 @@ import type { PrincipalRun } from '@happyvertical/smrt-agents';
 import { describe, expect, it } from 'vitest';
 import {
   addExactly,
+  dayBounds,
   createRecordTools,
   localMoment,
   MAX_RECORD_ROWS,
@@ -94,6 +95,16 @@ describe('records_report', () => {
     ]);
   });
 
+  it('keeps a stored day on its own date, wherever this computer is', () => {
+    expect(localMoment('2026-12-23T00:00:00.000Z')).toBe('2026-12-23');
+    expect(localMoment(new Date('2026-12-23T00:00:00Z'))).toBe('2026-12-23');
+    const { from = '', before = '' } = dayBounds('2026-12-23', '2026-12-23');
+    const inside = (at: string) => at >= from && at < before;
+    expect(inside('2026-12-23T00:00:00.000Z')).toBe(true);
+    expect(inside(new Date(2026, 11, 23, 23, 59).toISOString())).toBe(true);
+    expect(inside('2026-12-25T00:00:00.000Z')).toBe(false);
+  });
+
   it('adds small and long quantities exactly', async () => {
     const tiny = ['0.0000004', '0.000000000001', 0.1, 0.2].map((quantity) => ({
       ...rows[1],
@@ -105,6 +116,11 @@ describe('records_report', () => {
       source({ load: async () => tiny }),
     );
     expect(report.rows).toEqual([{ 'sum quantity': '0.300000400001 kg' }]);
+        expect(addExactly(['1', '0.0000000000000001'])).toBe('1.0000000000000001');
+    expect(addExactly(['-90071992547409.93', '-0.0010'])).toBe(
+      '-90071992547409.931',
+    );
+    expect(addExactly(['1200', '34'])).toBe(1234);
     expect(addExactly(['0.0000004'])).toBe(4e-7);
     expect(addExactly([-1.5, '2', null, 'x'])).toBe(0.5);
   });

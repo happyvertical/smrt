@@ -7,6 +7,7 @@ import {
 import { ObjectRegistry } from '@happyvertical/smrt-core';
 import type { NativeListLookup } from './native-recipes.js';
 import {
+  dayBounds,
   MAX_RECORD_ROWS,
   type RecordField,
   type RecordFieldType,
@@ -192,115 +193,124 @@ export function createRecordSources(host: {
   const fromScreens = async (locals: object): Promise<RecordSource[]> => {
     const lists = (await readers?.readableLists(locals)) ?? [];
     return Promise.all(
-      lists.map(async ({ model, fields: names, lookup }) => {
-        const declared = await ObjectRegistry.getAllFields(model);
-        const typed = (name: string) =>
-          recordField(name, declared.get(name) as Declared | undefined);
-        const parents = lookup.parent
-          ? lists.filter((list) => lookup.parent?.models.includes(list.model))
-          : [];
-        const inherited = await Promise.all(
-          parents.map(async (list) => {
-            const all = await ObjectRegistry.getAllFields(list.model);
-            return (lookup.parent?.fields ?? [])
-              .filter((name) => list.fields.includes(name))
-              .map((name) =>
-                recordField(name, all.get(name) as Declared | undefined),
-              );
-          }),
-        );
-        const own = [
-          ...names.map(typed),
-          ...inherited.flat(),
-          ...(lookup.unitOf ? [{ name: 'unit', type: 'text' as const }] : []),
-          ...(lookup.derived ?? []),
-        ].filter((field) => !!field);
-        const { twins, fields } = withNames(
-          [...new Map(own.map((field) => [field.name, field])).values()],
-          lookup.names,
-        );
-        const has = (name?: string) =>
-          name && fields.some((field) => field.name === name)
-            ? name
-            : undefined;
-        return {
-          label: lookup.label,
-          about: lookup.about,
-          seeAlso: lookup.seeAlso,
-          fields,
-          date: has(lookup.date),
-          currency: has(lookup.currency),
-          unit: lookup.unitOf ? 'unit' : has(lookup.unit),
-          async load({ run, from, to }) {
-            const now = runLocals(run);
-            const date = has(lookup.date);
-            const between =
-              date && (from || to) ? { field: date, from, to } : undefined;
-            const read = async (
-              name: string,
-              only?: Parameters<RecordReaders['listRows']>[3],
-            ) => {
-              const found = await readers?.listRows(
-                name,
-                now,
-                MAX_RECORD_ROWS,
-                only,
-              );
-              if (!found) throw tooManyRecords();
-              return found;
-            };
-            let rows: RecordRow[] = [];
-            if (!lookup.parent) rows = await read(model, { between });
-            else {
-              const { field, fields: copied } = lookup.parent;
-              const above = new Map<unknown, RecordRow>();
-              for (const list of parents)
-                for (const row of await read(list.model, { between }))
-                  above.set(row.id, row);
-              if (between) {
-                const ids = [...above.keys()].map(String);
-                for (let at = 0; at < ids.length; at += 1000)
-                  rows.push(
-                    ...(await read(model, {
-                      among: { field, values: ids.slice(at, at + 1000) },
-                    })),
-                  );
-              } else rows = await read(model);
-              // A row whose record this person cannot see is left out too.
-              rows = rows.flatMap((row) => {
-                const parent = above.get(row[field]);
-                return parent
-                  ? [
-                      {
-                        ...Object.fromEntries(
-                          copied.map((name) => [name, parent[name]]),
-                        ),
-                        ...row,
-                      },
-                    ]
-                  : [];
-              });
-            }
-            if (lookup.unitOf && readers) {
-              const by = lookup.unitOf;
-              const units = await readers.stockUnits(now, [
-                ...new Set(rows.map((row) => String(row[by]))),
-              ]);
-              rows = rows.map((row) => ({
-                ...row,
-                unit: units.get(String(row[by])),
-              }));
-            }
-            const derive = lookup.derive;
-            if (derive) rows = rows.map((row) => ({ ...row, ...derive(row) }));
-            const result = await named(rows, twins, now);
-            const needed = lookup.namedBy && twins.get(lookup.namedBy);
-            return needed
-              ? result.filter((row: RecordRow) => !!row[needed])
-              : result;
-          },
-        } satisfies RecordSource;
-      }),
+      // Without the field that names them, its page shows no rows either.
+      lists
+        .filter(
+          ({ fields, lookup }) =>
+            !lookup.namedBy || fields.includes(lookup.namedBy),
+        )
+        .map(async ({ model, fields: names, lookup }) => {
+          const declared = await ObjectRegistry.getAllFields(model);
+          const typed = (name: string) =>
+            recordField(name, declared.get(name) as Declared | undefined);
+          const parents = lookup.parent
+            ? lists.filter((list) => lookup.parent?.models.includes(list.model))
+            : [];
+          const inherited = await Promise.all(
+            parents.map(async (list) => {
+              const all = await ObjectRegistry.getAllFields(list.model);
+              return (lookup.parent?.fields ?? [])
+                .filter((name) => list.fields.includes(name))
+                .map((name) =>
+                  recordField(name, all.get(name) as Declared | undefined),
+                );
+            }),
+          );
+          const own = [
+            ...names.map(typed),
+            ...inherited.flat(),
+            ...(lookup.unitOf ? [{ name: 'unit', type: 'text' as const }] : []),
+            ...(lookup.derived ?? []),
+          ].filter((field) => !!field);
+          const { twins, fields } = withNames(
+            [...new Map(own.map((field) => [field.name, field])).values()],
+            lookup.names,
+          );
+          const has = (name?: string) =>
+            name && fields.some((field) => field.name === name)
+              ? name
+              : undefined;
+          return {
+            label: lookup.label,
+            about: lookup.about,
+            seeAlso: lookup.seeAlso,
+            fields,
+            date: has(lookup.date),
+            currency: has(lookup.currency),
+            unit: lookup.unitOf ? 'unit' : has(lookup.unit),
+            async load({ run, from, to }) {
+              const now = runLocals(run);
+              const date = has(lookup.date);
+              const between =
+                date && (from || to) ? { field: date, from, to } : undefined;
+              const read = async (
+                name: string,
+                only?: Parameters<RecordReaders['listRows']>[3],
+              ) => {
+                const found = await readers?.listRows(
+                  name,
+                  now,
+                  MAX_RECORD_ROWS,
+                  only,
+                );
+                if (!found) throw tooManyRecords();
+                return found;
+              };
+              let rows: RecordRow[] = [];
+              if (!lookup.parent) rows = await read(model, { between });
+              else {
+                const { field, fields: copied } = lookup.parent;
+                const above = new Map<unknown, RecordRow>();
+                for (const list of parents)
+                  for (const row of await read(list.model, { between }))
+                    above.set(row.id, row);
+                if (between) {
+                  const ids = [...above.keys()].map(String);
+                  for (let at = 0; at < ids.length; at += 1000) {
+                    rows.push(
+                      ...(await read(model, {
+                        among: { field, values: ids.slice(at, at + 1000) },
+                      })),
+                    );
+                    if (rows.length > MAX_RECORD_ROWS) throw tooManyRecords();
+                  }
+                } else rows = await read(model);
+                // A row whose record this person cannot see is left out too.
+                rows = rows.flatMap((row) => {
+                  const parent = above.get(row[field]);
+                  return parent
+                    ? [
+                        {
+                          ...Object.fromEntries(
+                            copied.map((name) => [name, parent[name]]),
+                          ),
+                          ...row,
+                        },
+                      ]
+                    : [];
+                });
+              }
+              if (lookup.unitOf && readers) {
+                const by = lookup.unitOf;
+                const units = await readers.stockUnits(now, [
+                  ...new Set(rows.map((row) => String(row[by]))),
+                ]);
+                rows = rows.map((row) => ({
+                  ...row,
+                  unit: units.get(String(row[by])),
+                }));
+              }
+              const derive = lookup.derive;
+              if (derive)
+                rows = rows.map((row) => ({ ...row, ...derive(row) }));
+              const result = await named(rows, twins, now);
+              const needed = lookup.namedBy && twins.get(lookup.namedBy);
+              return needed
+                ? result.filter((row: RecordRow) => !!row[needed])
+                : result;
+            },
+          } satisfies RecordSource;
+        }),
     );
   };
 
@@ -353,22 +363,18 @@ export function createRecordSources(host: {
           date,
           currency: has('currency'),
           async load({ run, from, to }) {
-            const near = (day: string, shift: number) =>
-              new Date(Date.parse(day) + shift * 86_400_000).toISOString();
-            const read = async (where?: Record<string, string>) =>
-              (await invokeManifestTool(
-                run,
-                tool,
-                { limit: MAX_RECORD_ROWS + 1, ...(where ? { where } : {}) },
-                { db: (run.context.database ?? host.db) as never },
-              )) as RecordRow[];
-            let rows = await read();
-            // Only a list too long to read whole needs the narrower query.
-            if (rows.length > MAX_RECORD_ROWS && date && (from || to))
-              rows = await read({
-                ...(from ? { [`${date} >=`]: near(from, -1) } : {}),
-                ...(to ? { [`${date} <=`]: near(to, 2) } : {}),
-              });
+            const days = dayBounds(from, to);
+            const on = date === 'createdAt' ? 'created_at' : date;
+            const where = {
+              ...(on && days.from ? { [`${on} >=`]: days.from } : {}),
+              ...(on && days.before ? { [`${on} <`]: days.before } : {}),
+            };
+            const rows = (await invokeManifestTool(
+              run,
+              tool,
+              { limit: MAX_RECORD_ROWS + 1, where },
+              { db: (run.context.database ?? host.db) as never },
+            )) as RecordRow[];
             if (rows.length > MAX_RECORD_ROWS) throw tooManyRecords();
             return named(
               rows.map((row) => ({

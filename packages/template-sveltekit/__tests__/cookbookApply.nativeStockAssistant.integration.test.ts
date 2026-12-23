@@ -1192,6 +1192,16 @@ it('answers authorized stock-level reads exactly as the Stock levels view shows 
     expect(await moved(8, '2026-11-01', '2026-12-10')).toMatchObject({
       nothingMatched: true,
     });
+    const located = async (id: number, from: string) =>
+      (
+        await callMcp(id, 'records_find', {
+          list: 'Locations',
+          from,
+          to: '2099-12-31',
+        })
+      ).structuredContent;
+    expect((await located(9, '2020-01-01')).found).toBeGreaterThan(0);
+    expect(await located(10, '2099-01-01')).toMatchObject({ found: 0 });
     expect(await snapshot(app)).toBe(beforeMcp);
 
     // Adding a product waits for the owner, then runs once.

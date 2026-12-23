@@ -121,6 +121,22 @@ it('leaves out a supplier whose name this person may not read', async () => {
   ).toMatchObject({ found: 1, records: [{ name: 'Hill Farm' }] });
 });
 
+it('offers no suppliers when their naming field is hidden', async () => {
+  const [find] = createRecordTools(
+    await sources({
+      readableLists: async () => [
+        list('Suppliers', ['currency'], {
+          names: { profileId: 'name' },
+          namedBy: 'profileId',
+        }),
+      ],
+    }),
+  );
+  await expect(
+    find.execute({ run, args: { list: 'Suppliers' } } as never),
+  ).rejects.toThrow('list must be one of Past sales');
+});
+
 it('reads only the days asked for, so a long list still answers', async () => {
   const asked: unknown[] = [];
   const [find] = createRecordTools(

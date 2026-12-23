@@ -265,6 +265,14 @@ describe('checkedAnswer', () => {
   it('replaces a real figure given to the wrong month', () => {
     expect(check('You sold 297.70 CAD in July 2026.')).toBe(written);
   });
+    it('replaces swapped figures', () => {
+    for (const text of [
+      'June 2026 was 403.80 CAD and July 2026 was 297.70 CAD.',
+      'July 2026 was best with 1378.30 CAD, ahead of September 2026.',
+      'You sold 2,079.80 CAD in July 2026.',
+    ])
+      expect(check(text)).toBe(written);
+  });
   it('writes a list of figures itself', () => {
     expect(
       check('June 2026: 297.70, July 2026: 403.80, September 2026: 1,378.30'),
@@ -273,7 +281,7 @@ describe('checkedAnswer', () => {
   it('keeps a short answer that matches', () => {
     for (const text of [
       'Your best month was September 2026, with 1,378.30 CAD.',
-      'In all you sold 2,079.80 CAD, up to 30 September 2026.',
+      'In all you sold 2,079.80 CAD.',
       'Two months were slower than July 2026.',
     ])
       expect(check(text)).toBe(text);
@@ -319,6 +327,10 @@ describe('amounts for a small model', () => {
     expect(convert({ creditLimit: 500, currency: 'JPY' })).toMatchObject({
       creditLimit: 500,
     });
+        const yen = {
+      properties: { price: money, priceCurrency: { default: 'JPY' } },
+    };
+    expect(convertAmounts(yen, '{"price":500}', 'minor')).toBe('{"price":500}');
     expect(convert({ creditLimit: 'lots' })).toEqual({ creditLimit: 'lots' });
   });
   it('shows the model its own call back as it made it', () => {
