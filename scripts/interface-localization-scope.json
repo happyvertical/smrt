@@ -243,6 +243,10 @@
     "kind": "framework",
     "reason": "No shipped Svelte interface or defineMessages defaults. Runtime, generated schema/model data, SDK/protocol/CLI diagnostics and developer documentation are not interface templates. Recipe-authored library presentation keys are inventoried by the consuming interface boundary; native clients consume host-owned pack text."
   },
+  "smrt-android-host": {
+    "kind": "framework",
+    "reason": "No shipped Svelte interface or defineMessages defaults. The Kotlin host's few start-up and retry strings live in Android string resources, in English and Spanish; everything else on screen is the packaged app's own interface."
+  },
   "smrt-app-mcp": {
     "kind": "interface",
     "reason": "Shipped stock field-policy/generated screen presentation now has a pure owning en/es catalog. Stable concrete object/field identity selects only known keys; unknown host schemas and tenant overrides preserve their supplied labels and help."

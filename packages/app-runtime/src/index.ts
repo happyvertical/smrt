@@ -71,6 +71,7 @@ import {
   defaultApplicationDataRoot,
   installationUnverified,
   isInside,
+  platformSecureFileCustody,
   preflightLocalApplicationRoot,
   prepareLocalFilesystem,
   preservePrimaryFailure,
@@ -78,7 +79,6 @@ import {
   sameFilesystemPath,
   validateApplicationSecret,
   validateLocalStorageCustody,
-  windowsSecureFileCustody,
   withLocalInitializationLock,
 } from './local-custody.js';
 import {
@@ -397,7 +397,7 @@ export async function openLocalMcpTokenStore(
       driver: 'node:sqlite',
       custody: 'trusted-parent',
       root: paths.root,
-      ...windowsSecureFileCustody(paths),
+      ...platformSecureFileCustody(paths),
     },
   });
   try {
@@ -1700,6 +1700,8 @@ async function findExistingOwner(
  * email address; `Owner` when the account name cannot be read.
  */
 function defaultOwnerName(): string {
+  // Android names each app's account itself (`u0_a339`); that is nobody's name.
+  if (process.platform === 'android') return 'Owner';
   let raw = '';
   try {
     raw = userInfo().username;

@@ -37,6 +37,16 @@
   },
   {
     "kind": "package",
+    "name": "@happyvertical/smrt-android-host",
+    "issue": 6450,
+    "nearest": [
+      "@happyvertical/smrt-android",
+      "@happyvertical/smrt-desktop"
+    ],
+    "reason": "smrt-android is a Compose library for native clients of a remote SMRT and has no server or WebView; smrt-desktop packages the app shell's server for macOS, Linux and Windows with a Tauri wrapper. This package reuses the smrt-desktop bundler and runs its output inside an Android app, which needs an embedded Node, a Kotlin host and its own process and storage rules."
+  },
+  {
+    "kind": "package",
     "name": "@happyvertical/smrt-app-cli",
     "grandfathered": true
   },

@@ -101,6 +101,8 @@ export const WORKER_ENV_ALLOW: readonly string[] = [
   'SMRT_LOAD_LOG',
   'SMRT_APP_SHELL_WORKER',
   'SMRT_APP_SHELL_DB',
+  // Android: the folder app.db must be inside (a path, not a secret).
+  'SMRT_APP_PRIVATE_ROOT',
   'SMRT_VITEST_AUTO_SCHEMA',
   '__SMRT_TEST_MANIFEST_PATHS__',
   // Test harness: PGlite. Named, never a `SMRT_TEST_` prefix: that prefix also

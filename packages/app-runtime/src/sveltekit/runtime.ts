@@ -95,7 +95,7 @@ import {
   type SignInLocalOwnerInput,
   validateApplicationId,
 } from '../index.js';
-import { windowsSecureFileCustody } from '../local-custody.js';
+import { platformSecureFileCustody } from '../local-custody.js';
 import type { PrepareDatabaseContext } from '../local-schema.js';
 import { publishLocalOrigin } from '../origin-file.js';
 import {
@@ -834,7 +834,7 @@ export function composeSmrtSvelteKitRuntime(
           driver: 'node:sqlite',
           custody: 'trusted-parent',
           root: paths.root,
-          ...windowsSecureFileCustody(paths),
+          ...platformSecureFileCustody(paths),
         },
       };
     }
