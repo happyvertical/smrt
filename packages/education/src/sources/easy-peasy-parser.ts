@@ -458,8 +458,12 @@ function lessonMarkerText(segment: string): string | undefined {
   return undefined;
 }
 
-function parseLessonMarker(value: string): { day: number; worksheet: boolean } {
-  const match = /^lesson\s+(\d+)\s*(\*|\(\*\))?(?:\s*\(|\s*$)/i.exec(value);
+/** Package-internal; exported for tests. */
+export function parseLessonMarker(value: string): {
+  day: number;
+  worksheet: boolean;
+} {
+  const match = /^lesson\s+(\d+)\s*(?:(\*|\(\*\))\s*)?(?:\(|$)/i.exec(value);
   if (!match)
     throw new Error(`Easy Peasy lesson heading is malformed: ${value}`);
   return {

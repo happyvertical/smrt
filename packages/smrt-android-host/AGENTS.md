@@ -20,6 +20,10 @@ reimplemented for the phone. Decision record:
   starts once per process and the app's server exits its process on a fatal
   error. The activity shows a retry screen after three failures.
   `ServerService` ends a start that is not ready in 90 seconds.
+- **A covered app soon loses its network.** `HostActivity.onPause` makes
+  `ServerService` a foreground "short service" (about three minutes) so a browser
+  sign-in or a reply can finish. Anything longer needs another design, not
+  another service type.
 - **The session cookie stays in the server's process or the WebView.** Saving a
   file runs in `ServerService`, so nothing else can own the port meanwhile.
 - **Readiness comes from inside.** Any app on the phone can listen on a
