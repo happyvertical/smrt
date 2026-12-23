@@ -48,6 +48,10 @@ export const DEFAULT_MAX_CONCURRENT_REQUESTS_PER_ACCOUNT = 8;
 export const DEFAULT_REQUESTS_PER_MINUTE_PER_ACCOUNT = 1200;
 /** How long one `/readyz` result is reused. */
 export const DEFAULT_READINESS_CACHE_MS = 5000;
+/** Shortest account handle secret accepted, in UTF-8 bytes. */
+export const MIN_HANDLE_SECRET_BYTES = 32;
+/** Fewest distinct characters, so a padded or repeated filler is refused. */
+export const MIN_HANDLE_SECRET_DISTINCT_CHARACTERS = 8;
 /** Upper bound of a JSON request body (begin upload, device registration). */
 export const MAX_JSON_BODY_BYTES = 4096;
 
@@ -212,4 +216,22 @@ export function resolvePolicy(input: VaultRelayPolicyInput): VaultRelayPolicy {
     );
   }
   return { quota, retention, limits };
+}
+
+/**
+ * Validate the account handle secret and return it without surrounding
+ * whitespace. Configuration and library callers share this, so both derive the
+ * same handle from the same value. The error never carries the value.
+ */
+export function resolveHandleSecret(value: unknown): string {
+  const secret = typeof value === 'string' ? value.trim() : '';
+  if (
+    Buffer.byteLength(secret) < MIN_HANDLE_SECRET_BYTES ||
+    new Set(secret).size < MIN_HANDLE_SECRET_DISTINCT_CHARACTERS
+  ) {
+    throw new Error(
+      `vault relay: the account handle secret must be at least ${MIN_HANDLE_SECRET_BYTES} bytes with at least ${MIN_HANDLE_SECRET_DISTINCT_CHARACTERS} distinct characters (for example \`openssl rand -hex 32\`)`,
+    );
+  }
+  return secret;
 }

@@ -100,7 +100,8 @@ Rules the relay enforces:
 ### Retrying a begin
 
 A `begin` whose answer was lost is simply sent again (the device re-acquires
-the lease first if it has to):
+the lease first if it has to, which succeeds even when its own upload is
+pending at the head):
 
 - the same device, `sequence`, `byteSize`, `chunkSize` and `sha256` answer
   `201` with the same `uploadId` and `expiresAt`, under the caller's current
@@ -139,9 +140,16 @@ expiry on the relay clock, and `headSequence`, the sequence the account's
 data line is at. Every decision is one conditional statement on that row.
 
 - **Acquire** succeeds when the lease is free, expired, or already the
-  caller's, and `baseSequence` is the head with no upload pending at the head,
-  or, when the head's upload was abandoned (a *hole*), the latest committed
-  sequence. Every grant, including a re-acquire by the same device,
+  caller's, and `baseSequence` is the head with no upload pending at the head, or, when the head's upload was abandoned (a *hole*), the
+  latest committed sequence. The caller's own pending upload at the head (the
+  relay or the device failed between the head advance and the publish) is
+  treated as a hole for that device only (#4826), so it does not wait for the
+  upload TTL. Its next begin resumes or replaces the upload (at the head's
+  sequence) or publishes above it; a commit under the earlier token is
+  refused. If the relay had already raised the sequence high-water mark, a
+  begin at that sequence is `409 stale_sequence` and only a higher one
+  publishes. Every
+  grant, including a re-acquire by the same device,
   increments the fencing token, which fences an earlier process of that
   device too. Refusals: `must_restore_first { headSequence, latestSequence }`,
   `lease_held { holder, expiresAt }`, `publish_in_progress { headSequence }`.
@@ -150,7 +158,8 @@ data line is at. Every decision is one conditional statement on that row.
   any lease it holds and bumps the token.
 - **Publish.** Begin records the caller's token with the upload and refuses
   (`must_restore_first`) a caller that is not the unexpired holder with that
-  token or whose sequence is not above the head. That begin check is
+  token or whose sequence is not above the head (or at a head that is the
+  caller's own pending upload). That begin check is
   advisory; commit enforces: after the digest check it advances the head
   only for the holder with the recorded token, while the upload is still
   pending, forward under an unexpired lease (or, for a retried commit, a head
@@ -292,15 +301,17 @@ The same hooks are available in-process: `relay.registerDevice()`,
 Chunk bytes live in an object store under relay-derived keys,
 `v1/<account handle>/<upload uuid>/<index>.<random object id>`; no
 client string becomes part of a key. The account handle, also used in logs and
-audit records, is an HMAC of the account id under a random salt that the
-migration generates once (`vault_relay_settings`). Keep that row with the
-database: without it the stored objects cannot be located. Each write attempt gets its own object,
+audit records, is HMAC-SHA-256 of the account id keyed by
+`VAULT_RELAY_HANDLE_SECRET`. The relay never stores, logs or returns the secret.
+Give every replica the same value and keep it backed up with the database:
+**changing or losing it orphans every stored object**, because the relay can no
+longer derive the keys they are under. Each write attempt gets its own object,
 and a chunk row is recorded only while its upload is still pending, so a write
 that lands after an abort, expiry, or publish is deleted instead of counted. `FilesystemObjectStore` (atomic temp-and-rename writes) serves
 tests and single-node development. `createS3ObjectStore()` uses the
 `@happyvertical/files` S3 provider with path-style addressing for Garage.
 
-Metadata lives in the service database (PostgreSQL, or SQLite) in eleven
+Metadata lives in the service database (PostgreSQL, or SQLite) in ten
 `vault_relay_*` tables. `migrateVaultRelayV1(db)` and
 `migrateVaultRelayLeasesV1(db)` create them idempotently.
 Run it as the deployment's migration step (`node dist/cli.js migrate`); the
@@ -319,11 +330,14 @@ renew) fails.
 EXISTS`, no change to existing tables). Re-run the migration job before
 deploying this version; until then `/readyz` reports `schema_missing`.
 
-**Upgrading to the salted account handle and limits (#4819).**
-`migrateVaultRelayV1` also creates `vault_relay_settings`; re-run the migration
-job before deploying. Object keys written by earlier versions used an unsalted
-handle and are not readable afterwards (no deployment held data). A SQLite URL
-now needs `VAULT_RELAY_ALLOW_SQLITE=true`, and the admin listener needs
+**Upgrading to the keyed account handle and limits (#4819).** Set
+`VAULT_RELAY_HANDLE_SECRET` before deploying; the server does not start without
+it (the migration job does not need it). Object keys written by earlier versions
+used a different handle and are not readable afterwards (no deployment held
+data; a pre-release build keeps its objects only if the secret is set to its
+stored `account_handle_salt` value). A `vault_relay_settings` table left by a pre-release build is unused and
+may be dropped by the operator. A SQLite URL now needs
+`VAULT_RELAY_ALLOW_SQLITE=true`, and the admin listener needs
 `VAULT_RELAY_ADMIN_HOST` to be reachable from another host.
 
 ## Required configuration
@@ -344,6 +358,7 @@ without them (except the admin token, see its row). Values are not chosen here.
 | `VAULT_RELAY_QUOTA_MAX_SNAPSHOTS` | Per-account snapshot quota (committed plus pending). Must exceed `KEEP_LAST`. |
 | `VAULT_RELAY_RETENTION_KEEP_LAST` | Newest committed snapshots always kept (at least 1). |
 | `VAULT_RELAY_RETENTION_KEEP_WITHIN_DAYS` | Also keep snapshots committed within this many days (0 for none). |
+| `VAULT_RELAY_HANDLE_SECRET` | Key of the account handle. At least 32 bytes with at least 8 distinct characters, surrounding whitespace ignored; generate with `openssl rand -hex 32`. The same value on every replica; changing it orphans stored objects. Secret. |
 | `VAULT_RELAY_ADMIN_TOKEN` | Admin bearer token, at least 32 characters. Secret. Optional to the process: without it the admin listener does not start, so the account layer cannot register devices. |
 
 Optional technical settings: `VAULT_RELAY_PORT` (8080), `VAULT_RELAY_ADMIN_PORT`
@@ -392,7 +407,9 @@ as:
   Ingress.
 
 The relay keeps no state on local disk with S3 storage, so replicas can scale
-horizontally: every security check is a conditional database statement.
+horizontally: every security check is a conditional database statement. All of
+them need the same `VAULT_RELAY_HANDLE_SECRET`; rotating it is not supported,
+since stored objects would be orphaned.
 
 ## Security model
 
@@ -420,8 +437,8 @@ horizontally: every security check is a conditional database statement.
 | Path traversal in object keys | Keys derived from hash, server UUID, and index; regex and containment checks | `storage-and-config.test.ts` |
 
 Residual risks: a publish whose head advanced but whose commit was never
-retried blocks other devices' acquire (`publish_in_progress`) until the
-upload TTL expires; the relay is trusted to name the latest snapshot to a
+retried or replaced by its own device blocks other devices' acquire
+(`publish_in_progress`) until the upload TTL expires; the relay is trusted to name the latest snapshot to a
 device with no local history (a device with history refuses anything below
 the highest sequence it has seen). An operator can see ciphertext sizes, timing, and device ids
 (an HVSF snapshot also carries its producing device id, key id, generation, and

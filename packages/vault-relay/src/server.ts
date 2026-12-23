@@ -7,7 +7,7 @@ import type { Server } from 'node:http';
 import { FeatureResolver } from '@happyvertical/smrt-features';
 import { SubscriptionFeatureSource } from '@happyvertical/smrt-subscriptions';
 import { type DatabaseInterface, getDatabase } from '@happyvertical/sql';
-import type { VaultRelayPolicyInput } from './config.js';
+import { resolveHandleSecret, type VaultRelayPolicyInput } from './config.js';
 import { migrateVaultRelayLeasesV1 } from './lease-store.js';
 import { migrateVaultRelayV1, VaultRelayStore } from './metadata-store.js';
 import {
@@ -46,6 +46,8 @@ export interface VaultRelayServerConfig {
   port: number;
   adminPort: number;
   adminToken?: string;
+  /** Key of the account handle; see `VaultRelayOptions.handleSecret`. */
+  handleSecret: string;
   /** Admin listener address; loopback by default. */
   adminHost: string;
   /** TCP connections per listener. */
@@ -92,6 +94,17 @@ function positive(env: Env, name: string, fallback: number): number {
   return value;
 }
 
+function handleSecret(value: string): string {
+  try {
+    return resolveHandleSecret(value);
+  } catch (error) {
+    // Name the variable; the message never carries the value.
+    throw new VaultRelayConfigError(
+      `VAULT_RELAY_HANDLE_SECRET: ${(error as Error).message}`,
+    );
+  }
+}
+
 /** The database settings, which `migrate` reads without the rest. */
 export function loadDatabaseConfig(
   env: Env = process.env,
@@ -135,6 +148,7 @@ export function loadServerConfig(
   const adminToken = env.VAULT_RELAY_ADMIN_TOKEN?.trim();
   return {
     ...loadDatabaseConfig(env),
+    handleSecret: handleSecret(required(env, 'VAULT_RELAY_HANDLE_SECRET')),
     adminHost: env.VAULT_RELAY_ADMIN_HOST?.trim() || DEFAULT_ADMIN_HOST,
     maxConnections: positive(
       env,
@@ -292,6 +306,8 @@ export interface RunningVaultRelay {
 export async function startVaultRelayServer(
   config: VaultRelayServerConfig,
 ): Promise<RunningVaultRelay> {
+  // Before any database is opened, so a bad value leaves nothing running.
+  const secret = handleSecret(config.handleSecret);
   const databaseOptions = {
     allowSqlite: config.allowSqlite,
     maxConnections: config.databaseMaxConnections,
@@ -315,6 +331,7 @@ export async function startVaultRelayServer(
         SubscriptionFeatureSource.create({ db: entitlementsDb }),
     },
     policy: config.policy,
+    handleSecret: secret,
     ...(config.adminToken ? { adminToken: config.adminToken } : {}),
     logger: jsonLineLogger,
   });

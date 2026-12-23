@@ -20,6 +20,7 @@ import { VaultRelay } from '../relay.js';
 import {
   acquireRequest,
   captureLogger,
+  HANDLE_SECRET,
   type Harness,
   leaseStatus,
   leaseToken,
@@ -61,6 +62,7 @@ describe.skipIf(!url)('vault relay on PostgreSQL', () => {
         retention: { keepLast: 2, keepWithinMs: 0 },
         limits: { maxChunkBytes: 4096 },
       },
+      handleSecret: HANDLE_SECRET,
       logger,
       now: () => clock.now,
     });

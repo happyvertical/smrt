@@ -20,6 +20,7 @@ import {
 
 export const ADMIN_TOKEN = 'test-admin-token-0123456789abcdef0123456789';
 export const BASE = 'http://relay.test';
+export const HANDLE_SECRET = 'test-handle-secret-0123456789abcdef';
 
 export interface LogLine {
   level: string;
@@ -87,6 +88,7 @@ export async function createHarness(
   options: {
     policy?: VaultRelayPolicyInput;
     entitled?: string[];
+    handleSecret?: string;
     entitlements?: VaultRelayEntitlements;
     /** Wrap the filesystem store, e.g. to interleave a concurrent request. */
     wrapObjects?: (store: VaultObjectStore) => VaultObjectStore;
@@ -111,6 +113,7 @@ export async function createHarness(
     entitlements: options.entitlements ?? entitlements,
     policy: options.policy ?? DEFAULT_POLICY,
     adminToken: ADMIN_TOKEN,
+    handleSecret: options.handleSecret ?? HANDLE_SECRET,
     logger,
     now: () => clock.now,
   });

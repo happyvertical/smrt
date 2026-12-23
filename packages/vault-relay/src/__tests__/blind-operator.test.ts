@@ -21,6 +21,7 @@ import {
   adminRequest,
   createHarness,
   downloadSnapshot,
+  HANDLE_SECRET,
   type Harness,
   newDevice,
   registerDevice,
@@ -164,6 +165,12 @@ describe('blind operator', () => {
     ]) {
       expect(everything.includes(needle)).toBe(false);
     }
+    // The handle secret is in no table, object, log line or response.
+    expect(everything.includes(HANDLE_SECRET)).toBe(false);
+    const readiness = await h.relay.handle(
+      new Request('http://relay.test/readyz'),
+    );
+    expect(await readiness.text()).not.toContain(HANDLE_SECRET);
     // Storage holds the ciphertext verbatim and nothing derived from content.
     expect(storage.includes(Buffer.from(blob.subarray(0, 4096)))).toBe(true);
     // Logs never carry the account id itself, only its hash handle.
@@ -189,6 +196,8 @@ describe('blind operator', () => {
     const state = inspect(h.relay, { depth: 3 });
     // Only a hash of the admin token is retained, never the token itself.
     expect(state).not.toContain('test-admin-token');
+    expect(state).not.toContain(HANDLE_SECRET);
+    expect(JSON.stringify(h.relay)).not.toContain(HANDLE_SECRET);
     expect(Object.keys(h.relay.policy)).toEqual([
       'quota',
       'retention',

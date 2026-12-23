@@ -1,14 +1,14 @@
 /**
  * Deployment hardening (#4819): request limits, a cheap readiness probe,
  * connection bounds, loopback admin listener, explicit SQLite opt-in, a
- * salted account handle, and no local secrets in the image build.
+ * keyed account handle, and no local secrets in the image build.
  */
 import { readFile } from 'node:fs/promises';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { afterEach, describe, expect, it } from 'vitest';
 import { resolvePolicy } from '../config.js';
-import { sha256Hex } from '../encoding.js';
+import { accountHandle, sha256Hex } from '../encoding.js';
 import { migrateVaultRelayV1, VaultRelayStore } from '../metadata-store.js';
 import {
   loadDatabaseConfig,
@@ -21,6 +21,7 @@ import {
   BASE,
   createHarness,
   DEFAULT_POLICY,
+  HANDLE_SECRET,
   type Harness,
   newDevice,
   registerDevice,
@@ -160,6 +161,7 @@ const env = (root: string) => ({
   VAULT_RELAY_RETENTION_KEEP_LAST: '1',
   VAULT_RELAY_RETENTION_KEEP_WITHIN_DAYS: '0',
   VAULT_RELAY_ADMIN_TOKEN: 'x'.repeat(40),
+  VAULT_RELAY_HANDLE_SECRET: HANDLE_SECRET,
   VAULT_RELAY_PORT: '0',
   VAULT_RELAY_ADMIN_PORT: '0',
 });
@@ -203,17 +205,25 @@ describe('deployment', () => {
     ).toBe(false);
   });
 
-  it('salts the account handle once, shared and stable across migrations', async () => {
+  it('derives the same account handle from the same secret', async () => {
     h = await createHarness();
     const handle = await h.relay.accountHandle('acct-a');
     expect(handle).toMatch(/^[0-9a-f]{64}$/);
+    expect(handle).toBe(accountHandle('acct-a', HANDLE_SECRET));
     expect(handle).not.toBe(sha256Hex('smrt-vault-relay:account:acct-a'));
-    await migrateVaultRelayV1(h.db);
-    expect(await h.relay.accountHandle('acct-a')).toBe(handle);
-    const other = await createHarness();
+    expect(await h.db.tableExists('vault_relay_settings')).toBe(false);
+    // Separate databases: only the secret is shared.
+    const replica = await createHarness({
+      handleSecret: ` ${HANDLE_SECRET}\n`,
+    });
+    const other = await createHarness({
+      handleSecret: `other-${HANDLE_SECRET}`,
+    });
     try {
+      expect(await replica.relay.accountHandle('acct-a')).toBe(handle);
       expect(await other.relay.accountHandle('acct-a')).not.toBe(handle);
     } finally {
+      await replica.close();
       await other.close();
     }
   });

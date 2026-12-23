@@ -33,6 +33,7 @@ import {
 import {
   MAX_CHUNKS_PER_SNAPSHOT,
   MAX_JSON_BODY_BYTES,
+  resolveHandleSecret,
   resolvePolicy,
   type VaultRelayPolicy,
   type VaultRelayPolicyInput,
@@ -114,6 +115,11 @@ export interface VaultRelayOptions {
   objects: VaultObjectStore;
   entitlements: VaultRelayEntitlements;
   policy: VaultRelayPolicyInput;
+  /**
+   * Key of {@link accountHandle}: at least 32 bytes, the same on every
+   * replica. Changing it orphans stored objects. Never logged or returned.
+   */
+  handleSecret: string;
   /**
    * Operator bearer token for {@link VaultRelay.handleAdmin}. Only its hash is
    * retained. Without it every admin route answers 404.
@@ -492,7 +498,8 @@ export class VaultRelay {
   private readonly logger: VaultRelayLogger;
   private readonly now: () => number;
   private lastNoncePrune = 0;
-  private handleSalt: Promise<string> | null = null;
+  /** Truly private, so inspecting or serializing the relay never shows it. */
+  readonly #handleSecret: string;
   private readiness: {
     at: number;
     result: Promise<{ ready: boolean; reason?: string }>;
@@ -503,6 +510,7 @@ export class VaultRelay {
 
   constructor(options: VaultRelayOptions) {
     this.policy = resolvePolicy(options.policy);
+    this.#handleSecret = resolveHandleSecret(options.handleSecret);
     this.store = options.store;
     this.leaseStore =
       options.leaseStore ?? new VaultRelayLeaseStore(options.store.db);
@@ -535,16 +543,7 @@ export class VaultRelay {
 
   /** The hashed handle of an account, as logs and audit records name it. */
   async accountHandle(accountId: string): Promise<string> {
-    return accountHandle(accountId, await this.salt());
-  }
-
-  /** The handle salt, read once; a failed read is retried. */
-  private salt(): Promise<string> {
-    this.handleSalt ??= this.store.accountHandleSalt().catch((error) => {
-      this.handleSalt = null;
-      throw error;
-    });
-    return this.handleSalt;
+    return accountHandle(accountId, this.#handleSecret);
   }
 
   // Health ------------------------------------------------------------------
@@ -1861,7 +1860,7 @@ export class VaultRelay {
     if (!(await this.store.getUsage(accountId))) {
       throw new RelayError(404, 'no_account');
     }
-    const salt = await this.salt();
+    const secret = this.#handleSecret;
     // The replacement must already be usable, and must not itself be
     // replaced, nor may the replaced account be someone's replacement (no
     // chains, so no cycles). Checked and written in one transaction.
@@ -1871,8 +1870,8 @@ export class VaultRelay {
       this.now(),
       {
         operator: options.operator ?? 'in-process',
-        accountHandle: accountHandle(accountId, salt),
-        targetHandle: (target) => accountHandle(target, salt),
+        accountHandle: accountHandle(accountId, secret),
+        targetHandle: (target) => accountHandle(target, secret),
       },
     );
     if (result !== 'superseded' && result !== 'unchanged') {
@@ -1880,8 +1879,8 @@ export class VaultRelay {
     }
     if (result === 'superseded') {
       this.logger.warn('account_superseded', {
-        account: accountHandle(accountId, salt),
-        supersededBy: accountHandle(supersededBy, salt),
+        account: accountHandle(accountId, secret),
+        supersededBy: accountHandle(supersededBy, secret),
       });
     }
     return result;
@@ -1893,15 +1892,15 @@ export class VaultRelay {
     options: { operator?: string } = {},
   ): Promise<boolean> {
     if (!isIdentifier(accountId)) return false;
-    const salt = await this.salt();
+    const secret = this.#handleSecret;
     const cleared = await this.store.clearSupersession(accountId, this.now(), {
       operator: options.operator ?? 'in-process',
-      accountHandle: accountHandle(accountId, salt),
-      targetHandle: (target) => accountHandle(target, salt),
+      accountHandle: accountHandle(accountId, secret),
+      targetHandle: (target) => accountHandle(target, secret),
     });
     if (cleared) {
       this.logger.warn('account_supersession_cleared', {
-        account: accountHandle(accountId, salt),
+        account: accountHandle(accountId, secret),
       });
     }
     return cleared;
