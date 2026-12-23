@@ -1,5 +1,18 @@
 # @happyvertical/smrt-products
 
+## 0.80.4
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.80.4
+  - @happyvertical/smrt-assets@0.80.4
+  - @happyvertical/smrt-svelte@0.80.4
+  - @happyvertical/smrt-web@0.80.4
+  - @happyvertical/smrt-tenancy@0.80.4
+  - @happyvertical/smrt-scanner@0.80.4
+  - @happyvertical/smrt-ui@0.80.4
+
 ## 0.80.3
 
 ### Patch Changes

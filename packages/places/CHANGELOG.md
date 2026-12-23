@@ -1,5 +1,14 @@
 # @happyvertical/smrt-places
 
+## 0.80.4
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.80.4
+  - @happyvertical/smrt-assets@0.80.4
+  - @happyvertical/smrt-tenancy@0.80.4
+
 ## 0.80.3
 
 ### Patch Changes
