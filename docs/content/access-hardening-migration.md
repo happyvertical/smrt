@@ -68,7 +68,7 @@ needs its own `minLength`.
 ### Local owner
 
 The upgrade ends the owner's session too, and `smrt app recover` refuses once an
-owner exists. A desktop application with the owner link in `autoClaim` mode signs
+owner exists, as it does after a sign-out. A desktop application with the owner link in `autoClaim` mode signs
 its owner in on the next launch, and an owner with a password uses that. Any
 other `local` application needs the route below before you upgrade, at
 `src/routes/api/_runtime/owner-link/+server.ts`:
@@ -224,8 +224,10 @@ servers with `smrt generate-mcp`.
    override, on an earlier name whose current name has none:
 
    - *is granted* `work_orders.update`: grant `workorders.update` if the role
-     still needs it. For the built-in roles this includes writes you added
-     yourself; step 5 gave `owner` everything and the others only reads.
+     still needs it, or remove the old grant to clear the warning. `admin` and
+     `member` appear here because an earlier seed gave them writes under the old
+     name. Routes never honoured those, so leaving them out changes nothing for
+     routes; the generated row-level security policies did use them.
    - *denies* `work_orders.read`: add the same denial on `workorders.read`.
      Otherwise the person now gets whatever their role holds.
 
