@@ -236,7 +236,7 @@ export async function changeProblem(
     const isName = options.links?.has(field) && !UUID.test(value);
     if (!isName && found.some((ids) => !ids || ids.has(value))) continue;
     if (options.links?.has(field))
-      return `${field} links to a record in another list, and there is no such record. Look it up by name with a tool and use its id, or leave ${field} out.`;
+      return `${field} links to a record in another list, and there is no such record. If the user did not name one, make this same change again without ${field}. If they did, look it up by name and use its id. Do not add a record for it.`;
     return `${field} is not the id of such a record in this app. Look the record up by name with a tool first, then use the id from that result.`;
   }
   return null;

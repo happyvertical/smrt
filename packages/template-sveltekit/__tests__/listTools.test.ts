@@ -96,6 +96,21 @@ describe('what a change means', () => {
       ],
     });
   });
+  it('does not name records by some other text field', () => {
+    const nameField = (newName: string, ...names: string[]) =>
+      listChange(
+        {
+          action: 'add_list',
+          newName,
+          fields: names.map((name) => ({ name, kind: 'text' })),
+        },
+        lists,
+      ).args.nameField;
+    expect(nameField('Beehives', 'location')).toBe('Name');
+    expect(nameField('Books', 'author', 'title')).toBe('Title');
+    expect(nameField('Staff', 'phone', 'full name')).toBe('Full name');
+    expect(nameField('Tasks', 'task')).toBe('Task');
+  });
   it('says what is missing', () => {
     for (const [args, message] of [
       [{ action: 'add_field', list: 'Products', field: 'Size' }, 'needs kind'],

@@ -184,15 +184,19 @@ export function listChange(
         currency,
       ),
     );
-    // Every record needs a name to show it by.
-    if (!fields.some(({ kind }) => kind === 'text'))
-      fields.unshift({ label: 'Name', kind: 'text' });
+    // Every record needs a name to show it by. Another text field, such as a
+    // location, would otherwise be where the names end up.
+    const names = ({ kind, label: field }: Record<string, unknown>) =>
+      kind === 'text' &&
+      (/\b(name|title|subject)\b/i.test(String(field)) ||
+        label.toLowerCase().startsWith(String(field).toLowerCase()));
+    if (!fields.some(names)) fields.unshift({ label: 'Name', kind: 'text' });
     return {
       tool,
       args: {
         label,
         fields,
-        nameField: fields.find(({ kind }) => kind === 'text')?.label,
+        nameField: fields.find(names)?.label,
       },
     };
   }
