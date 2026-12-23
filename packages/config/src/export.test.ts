@@ -494,3 +494,16 @@ describe('mergeExportedConfig — prototype pollution guard', () => {
     expect(({} as Record<string, unknown>).polluted2).toBeUndefined();
   });
 });
+
+describe('sanitizeConfig — pepper settings', () => {
+  it('strips pepper keys', () => {
+    expect(
+      sanitizeConfig({
+        pepper: 'a',
+        pinPepper: 'b',
+        SMRT_PIN_PEPPER: 'c',
+        name: 'kept',
+      }),
+    ).toEqual({ name: 'kept' });
+  });
+});

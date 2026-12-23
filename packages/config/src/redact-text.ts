@@ -35,10 +35,10 @@ export function redactUrlPassword(text: string, mask: string): string {
  */
 const IDENTIFIER_RE = /[A-Za-z0-9_-]+/g;
 const SECRET_NAME_RE =
-  /password|passwd|pwd|secret|api[_-]?key|access[_-]?key|private[_-]?key|token|credential|auth/i;
+  /password|passwd|pwd|secret|pepper|api[_-]?key|access[_-]?key|private[_-]?key|token|credential|auth/i;
 /** Keys whose values are machine-issued and so normally hold no spaces. */
 const MACHINE_KEY_RE = /api[_-]?key|access[_-]?key|token/i;
-const PASSPHRASE_KEY_RE = /password|passwd|pwd|secret|credential/i;
+const PASSPHRASE_KEY_RE = /password|passwd|pwd|secret|pepper|credential/i;
 /** A first word that is plainly a machine-issued value, not part of a phrase. */
 const OPAQUE_WORD_RE = /^(?=.{8})[^\s]*?[0-9_-]/;
 const MARKER_RE = /\[redacted(?:-key)?\]/iy;

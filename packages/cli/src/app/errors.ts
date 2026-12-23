@@ -79,7 +79,7 @@ const MIN_REDACTED_VALUE_LENGTH = 8;
 
 /** Environment names whose values must never reach operator output. */
 const SECRET_ENVIRONMENT_NAME =
-  /(?:^|_)(?:DATABASE_URL|URL|DSN|TOKEN|SECRET|PASSWORD|PASSWD|KEY|CREDENTIALS?|AUTH)(?:_|$)/i;
+  /(?:^|_)(?:DATABASE_URL|URL|DSN|TOKEN|SECRET|PASSWORD|PASSWD|PEPPER|KEY|CREDENTIALS?|AUTH)(?:_|$)/i;
 
 /** Options for {@link redactSecrets}. */
 export interface RedactSecretsOptions {

@@ -41,7 +41,7 @@ const AUTHORIZATION_HEADER_RE =
 
 /** A key containing one of these words holds a secret. */
 const SECRET_NAME_RE =
-  /password|passwd|pwd|secret|api[_-]?key|access[_-]?key|private[_-]?key|token|credential|auth/i;
+  /password|passwd|pwd|secret|pepper|api[_-]?key|access[_-]?key|private[_-]?key|token|credential|auth/i;
 
 /**
  * The least a secret-named `key=value` pair masks: a quoted value, or the text
@@ -50,11 +50,11 @@ const SECRET_NAME_RE =
  * keeps a long run of word characters from being rescanned.
  */
 const SECRET_KEY_VALUE_RE =
-  /((?<![A-Za-z0-9_-])(?=[A-Za-z0-9_-]*?(?:password|passwd|pwd|secret|api[_-]?key|access[_-]?key|private[_-]?key|token|credential|auth))[A-Za-z0-9_-]+\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;)]+)/gi;
+  /((?<![A-Za-z0-9_-])(?=[A-Za-z0-9_-]*?(?:password|passwd|pwd|secret|pepper|api[_-]?key|access[_-]?key|private[_-]?key|token|credential|auth))[A-Za-z0-9_-]+\s*[:=]\s*)(?:"[^"]*"|'[^']*'|[^\s,;)]+)/gi;
 
 /** The same minimum for a quoted JSON member, masking inside the quotes. */
 const JSON_SECRET_VALUE_RE =
-  /("(?=[A-Za-z0-9_-]*?(?:password|passwd|pwd|secret|api[_-]?key|access[_-]?key|private[_-]?key|token|credential|auth))[A-Za-z0-9_-]+"\s*:\s*")[^"]*(?=")/gi;
+  /("(?=[A-Za-z0-9_-]*?(?:password|passwd|pwd|secret|pepper|api[_-]?key|access[_-]?key|private[_-]?key|token|credential|auth))[A-Za-z0-9_-]+"\s*:\s*")[^"]*(?=")/gi;
 
 /**
  * Provider-recognizable standalone secrets that may appear without a key:

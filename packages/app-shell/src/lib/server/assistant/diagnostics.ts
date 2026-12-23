@@ -25,7 +25,7 @@ export function redact(text: string): string {
   return redactSecretValuesByName(
     masked,
     '[redacted]',
-    /(?:api[-_]?key|authorization|token|secret|password)/i,
+    /(?:api[-_]?key|authorization|token|secret|pepper|password)/i,
     [
       /(\b(?:x-api-key|api[-_ ]?key|authorization|token|secret|password)\b\s*[:=]\s*)\S+/gi,
     ],

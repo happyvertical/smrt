@@ -18,3 +18,14 @@ describe('URL userinfo scan', () => {
     expect(performance.now() - started).toBeLessThan(2_000);
   }, 120_000);
 });
+
+describe('pepper settings', () => {
+  it.each([
+    'SMRT_PIN_PEPPER',
+    'SMRT_PASSWORD_PEPPER',
+  ])('masks the configured value of %s', (name) => {
+    expect(
+      redactSecrets('child said abcdefgh12', { [name]: 'abcdefgh12' }),
+    ).toBe('child said [redacted]');
+  });
+});
