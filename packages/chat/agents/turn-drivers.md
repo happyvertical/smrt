@@ -210,6 +210,12 @@ whole proposed batch before executing any call. External drivers MUST call
 execution boundary**, before effects or approval creation. A later CLI
 tool-call stream event is too late. The refused call never executes.
 
+An extra tool with `requestApproval` (`ApprovingPrincipalTool`) asks the owner
+through its own service. The built-in loop shows the request it returns as the
+call's approval, never runs `execute`, and lets no approval policy waive it; the
+host's approval continuation replays the call. Throwing a 4xx error sends the
+model back to correct the call without asking the owner.
+
 The owner's assistant settings (`assistantSettings(context)`) decide what
 happens next. With `escalateToWorkflow` on (the default) and a host
 `onWorkflowEscalation(context, input)`, the request is handed to a workflow run:

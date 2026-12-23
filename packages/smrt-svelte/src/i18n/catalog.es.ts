@@ -825,7 +825,7 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     'Activa los componentes prediseñados en Configuración para elegir una plantilla.',
   'ui.onboarding.text_only': 'Esta IA no puede hacer cambios en la aplicación.',
   'ui.onboarding.records_only':
-    'Esta IA trabaja con sus registros. No puede cambiar las listas de la aplicación.',
+    'Esta IA trabaja con sus registros, listas y campos. Los cambios mayores en la aplicación necesitan otra IA.',
   'ui.onboarding.tools': 'Acciones disponibles: {actions}.',
   'ui.onboarding.unavailable':
     'Esta plantilla necesita componentes que no están instalados.',

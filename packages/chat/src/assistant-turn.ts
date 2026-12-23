@@ -1,6 +1,7 @@
 import {
   type AssistantApprovalBridge,
   type AssistantApprovalPolicy,
+  requestsOwnApproval,
   requiresOwnerApproval,
 } from './assistant-approvals.js';
 import {
@@ -1177,7 +1178,9 @@ async function runTurn<M>(
       clientTools,
       beforeToolExecution: (tool) => assertToolRunType(options, tool),
       holdTool: async ({ id, tool, args, permissions, authorize }) => {
+        const asks = requestsOwnApproval(tool);
         if (
+          !asks &&
           !requiresOwnerApproval(
             tool,
             args,
@@ -1196,13 +1199,15 @@ async function runTurn<M>(
             'Owner approval is unavailable.',
             'approval_unavailable',
           );
-        const request = await options.approvals.request({
-          id,
-          tool,
-          args,
-          permissions,
-          ...(originMessageId ? { originMessageId } : {}),
-        });
+        const request = asks
+          ? await tool.requestApproval({ callId: id, args, permissions })
+          : await options.approvals.request({
+              id,
+              tool,
+              args,
+              permissions,
+              ...(originMessageId ? { originMessageId } : {}),
+            });
         if (author && sendAgentReply) {
           const message = await sendAgentReply(author.chatService, {
             tenantId: author.tenantId,

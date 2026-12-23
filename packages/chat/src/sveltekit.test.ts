@@ -4989,6 +4989,44 @@ describe('mountAssistantRoutes', () => {
       contentKey: 'chat.feedback.approval_waiting',
     });
   });
+  it('shows the request of a tool that asks the owner itself, and never runs it', async () => {
+    const ran: unknown[] = [];
+    const tool = {
+      ...deleteTool(ran),
+      requestApproval: vi.fn(async ({ callId, args }) => {
+        if (args.id !== 'real')
+          throw Object.assign(new Error('Which one?'), { status: 400 });
+        return { id: 'own-1', tool: 'own', callId, summary: 'Remove real' };
+      }),
+    };
+    const routes = mount({
+      ai: scriptedAI([
+        calls(['records-delete', { id: 'made-up' }]),
+        calls(['records-delete', { id: 'real' }]),
+      ]),
+      approvals: await durableApprovals(),
+      // Its own request cannot be waived by a host's policy.
+      approvalPolicy: { tools: { [tool.slug]: false } },
+      allowedTools: [tool.slug],
+      extraTools: [tool],
+    });
+    const threadId = await createThread(routes);
+    const result = await events(
+      await send(routes, threadId, {
+        content: 'Remove it',
+        clientRequestId: crypto.randomUUID(),
+      }),
+    );
+    expect(
+      result.seen.filter((event) => event.type === 'approval_needed'),
+    ).toEqual([
+      expect.objectContaining({
+        approval: expect.objectContaining({ id: 'own-1' }),
+      }),
+    ]);
+    expect(tool.requestApproval).toHaveBeenCalledTimes(2);
+    expect(ran).toEqual([]);
+  });
   it('holds a built-in server delete durably, then approves once with the original principal and authors the result', async () => {
     const authority = await durableApprovals();
     const ran: unknown[] = [];

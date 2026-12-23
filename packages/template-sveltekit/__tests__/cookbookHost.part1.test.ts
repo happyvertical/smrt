@@ -885,11 +885,20 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     host = createCookbookHost({
       runtime,
       cli,
+      packageName: '@fixture/host-app',
       app: { cookbook, catalog },
       managedLocalModel,
       nativeRecipes: { providers: [], installed: [] },
     });
     await host.init();
+    await request(event('/'), async (e) => json(await host.load(e)));
+    permissions = [
+      ...(
+        await (
+          await PermissionResolver.create({ db })
+        ).resolvePermissions(owner.id, tenantId)
+      ).permissions,
+    ];
     const state = await createCookbookHostState(db, catalog, cookbook);
     await state.select(tenantId, owner.id, 'chatgpt');
     const route = '/api/connect-ai/managed-local-model';
@@ -1013,11 +1022,13 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       role: 'user',
       content: 'Hello privately',
     });
-    // The records, and nothing that changes the app itself.
+    // The records, and one held way to change the lists themselves.
     expect(offered.tools.map(({ name }) => name).sort()).toEqual([
       'customers_create',
       'customers_delete',
       'customers_update',
+      'lists_change',
+      'lists_describe',
       'records_find',
       'records_report',
     ]);
@@ -1107,6 +1118,87 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     expect((await customers()).filter(({ id }) => id === added[0].id)).toEqual(
       added,
     );
+    // A new field waits too, names what it adds, and applies once approved.
+    const describeCustomers = async () => {
+      replies.push(call('lists_describe', { list: 'Customers' }));
+      await (await send('What fields do customers have?')).text();
+      return String(
+        localChat.mock.calls.at(-1)?.[0].messages.at(-1)?.content ?? '',
+      );
+    };
+    const addField = (field: string) =>
+      call('lists_change', {
+        action: 'add_field',
+        list: 'customers',
+        field,
+        kind: 'choice',
+        options: ['None', 'Nuts'],
+      });
+    const pendingChange = async () =>
+      (await approvals()).filter(
+        ({ status }: { status: string }) => status === 'pending',
+      );
+    replies.push(addField('Allergies'));
+    expect(await (await send('Track allergies')).text()).toContain(
+      'approval_needed',
+    );
+    expect(await describeCustomers()).not.toContain('Allergies');
+    const [first] = await pendingChange();
+    expect(first.presentation).toEqual({
+      summary: 'Add Allergies to Customers.',
+      details: [
+        { label: 'List', value: 'Customers' },
+        { label: 'Field', value: 'Allergies' },
+        { label: 'Kind', value: 'Choice: None, Nuts' },
+      ],
+    });
+    // Asked for while the first still waits: it was planned on the old app.
+    replies.push(addField('Diet'));
+    await (await send('And diet')).text();
+    const second = (await pendingChange()).find(
+      ({ id }: { id: string }) => id !== first.id,
+    );
+    expect(await (await decide(true, first)).json()).toMatchObject({
+      approval: { status: 'succeeded' },
+    });
+    expect(await describeCustomers()).toContain('Allergies');
+    await (await decide(true, second)).text();
+    expect(
+      (await approvals()).find(({ id }: { id: string }) => id === second.id),
+    ).toMatchObject({ status: 'failed' });
+    expect(await describeCustomers()).not.toContain('Diet');
+    // Removing and undoing wait exactly once, and a denial changes nothing. A
+    // removed field is hidden with its data kept.
+    for (const [args, approve, hidden] of [
+      [{ action: 'remove_field', field: 'Allergies' }, false, false],
+      [{ action: 'hide_field', field: 'Allergies' }, true, true],
+      [{ action: 'undo' }, true, false],
+      [{ action: 'remove_field', field: 'Allergies' }, true, true],
+    ] as const) {
+      replies.push(call('lists_change', { list: 'Customers', ...args }));
+      await (await send(args.action)).text();
+      const waitingNow = await pendingChange();
+      expect(waitingNow).toHaveLength(1);
+      expect(await (await decide(approve, waitingNow[0])).json()).toMatchObject(
+        {
+          approval: { status: approve ? 'succeeded' : 'denied' },
+        },
+      );
+      const { fields } = JSON.parse(await describeCustomers());
+      expect(
+        fields.find(({ name }: { name: string }) => name === 'Allergies'),
+      ).toMatchObject(hidden ? { hidden: true } : { kind: 'choice' });
+      expect(
+        fields.some(
+          (field: { name: string; hidden?: boolean }) =>
+            field.name === 'Allergies' && !!field.hidden === hidden,
+        ),
+      ).toBe(true);
+    }
+    // A question goes back to the model; the owner is not asked to approve it.
+    replies.push(call('lists_change', { action: 'remove_list', list: 'Bees' }));
+    await (await send('Remove bees')).text();
+    expect(await pendingChange()).toEqual([]);
     // A tool it was not offered is refused, not run.
     replies.push(call('app_add_list', { name: 'Notes' }));
     await (await send('Add a list')).text();

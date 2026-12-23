@@ -216,6 +216,12 @@ import { createCookbookIntake, IntakeError, readPdfUpload } from './intake.js';
 import { createIntakeApi, intakeFailureResponse } from './intake-api.js';
 import { INTAKE_MODEL_IDS } from './intake-models.js';
 import {
+  createListTools,
+  LISTS_CHANGE,
+  LISTS_DESCRIBE,
+  listChangeDetails,
+} from './list-tools.js';
+import {
   COOKBOOK_OLLAMA_URL,
   cookbookOllamaModels,
   createCookbookLocalSelection,
@@ -1111,7 +1117,22 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       const action = record.context.workflowAction as
         | Record<string, unknown>
         | undefined;
-      if (!action) return {};
+      if (!action) {
+        if (typeof record.context.threadId !== 'string') return {};
+        // Proposed in a conversation: only the same person's may be replayed.
+        const user = await (await UserCollection.create({ db })).get({
+          id: record.requestedBy,
+        });
+        const asked = record.context.principal as
+          | Record<string, unknown>
+          | undefined;
+        if (!user?.profileId || asked?.profileId !== user.profileId)
+          throw new Error('Saved conversation principal changed');
+        return {
+          threadId: record.context.threadId,
+          profileId: user.profileId,
+        };
+      }
       if (
         action.application !== (options.application ?? options.packageName) ||
         typeof action.runId !== 'string' ||
@@ -1339,6 +1360,9 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
         return new Set(slugs.filter((slug) => held.has(slug)));
       },
       approvals: continuations.adapter('cookbook'),
+      // A change proposed in a conversation, by an on-device model, always
+      // waits for the owner. A workflow run keeps its own review setting.
+      requiresApproval: (_tool, c) => !!c.threadId && !c.workflowAction,
       previewBeforeApply: async (context) => {
         if (context.workflowAction && context.userId && context.tenantId) {
           // The run's pinned setting, captured when it started.
@@ -2913,8 +2937,9 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
     ReturnType<typeof loadRecordTools>
   >();
   /**
-   * What a downloaded model is offered: the owner's lists and their recipes'
-   * operations. Building the app stays with a larger AI.
+   * What a downloaded model is offered: the owner's records, their recipes'
+   * operations, and the lists and fields themselves. Recipes, templates and
+   * workflows stay with a larger AI.
    */
   function recordTools(context: AssistantRequestContext) {
     const managed = nativeTextRoutes.get(context.event.request)?.managed;
@@ -2951,23 +2976,70 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
     // One way to look things up: a small model picks better from fewer tools.
     // The lists behind it stay permitted, because it reads through them.
     const lookups = extraTools.some(({ slug }) => isRecordTool(slug));
+    const lists = await listTools(context);
+    if (lists.length) reads.add(lists[0].aiTool.function.name);
     return {
       manifest: lookups
         ? manifestTools.filter(({ action }) => action !== 'read')
         : manifestTools,
-      extra: lookups
-        ? extraTools.filter(
-            (tool) => isRecordTool(tool.slug) || !readOnlyExtras.has(tool),
-          )
-        : extraTools,
+      extra: [
+        ...(lookups
+          ? extraTools.filter(
+              (tool) => isRecordTool(tool.slug) || !readOnlyExtras.has(tool),
+            )
+          : extraTools),
+        ...lists,
+      ],
       reads,
       /** Everything that is not a lookup waits for the owner. */
       holds: Object.fromEntries([
         ...manifestTools.map((tool) => [tool.slug, tool.action !== 'read']),
         ...extraTools.map((tool) => [tool.slug, !readOnlyExtras.has(tool)]),
+        ...lists.map(({ slug }) => [slug, slug !== LISTS_DESCRIBE]),
       ]) as Record<string, boolean>,
     };
   }
+  /** Lists and fields, inside a saved conversation: a change is held there. */
+  async function listTools(
+    context: AssistantRequestContext,
+  ): Promise<PrincipalTool[]> {
+    const { tenantId, userId, profileId } = context.principal;
+    const threadId = /\/threads\/([^/]+)\//.exec(
+      context.event.url.pathname,
+    )?.[1];
+    if (!threadId || !profileId) return [];
+    const host = await ready();
+    return createListTools({
+      service: host.service,
+      context: {
+        surface: 'assistant',
+        tenantId,
+        userId,
+        profileId,
+        threadId: decodeURIComponent(threadId),
+      },
+      currency: () => usualCurrency(context),
+      capture: (tool, permissions, work) =>
+        host.continuations.capture(
+          {
+            id: userId,
+            tenantId,
+            permissions: [...permissions],
+            allowedTools: [tool],
+          },
+          work,
+        ),
+    });
+  }
+  /** The currency this owner's records use, once there are any. */
+  const usualCurrency = async (
+    context: AssistantRequestContext,
+  ): Promise<string | undefined> =>
+    (await recipeSurfaces?.usualCurrency(context.event.locals as object)) ??
+    (await workbookImport
+      ?.historyList({ event: context.event as RequestEvent })
+      .then(({ sales }) => sales[0]?.currency)
+      .catch(() => undefined));
 
   /** A change held in chat, with the values the owner is deciding on. */
   async function presentChatChange(
@@ -3657,8 +3729,18 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
               ? 'Reversed the last structure change'
               : 'Reverse the last structure change'
             : personChangeSummary(caption, record.status !== 'succeeded');
-        return summary
-          ? { summary: client ? `${client}: ${summary}` : summary }
+        const details = listChangeDetails(
+          record.tool,
+          record.args,
+          record.summary,
+        );
+        return summary || details.length
+          ? {
+              summary: client
+                ? `${client}: ${summary ?? 'Review this change'}`
+                : (summary ?? 'Review this change'),
+              ...(details.length ? { details } : {}),
+            }
           : undefined;
       }
       if (!record.continuation && record.context.threadId)
@@ -3742,14 +3824,10 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
           `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`,
           {
             now: `${now.toISOString().slice(0, 19)}Z`,
-            currency:
-              (await recipeSurfaces?.usualCurrency(
-                context.event.locals as object,
-              )) ??
-              (await workbookImport
-                ?.historyList({ event: context.event as RequestEvent })
-                .then(({ sales }) => sales[0]?.currency)
-                .catch(() => undefined)),
+            currency: await usualCurrency(context),
+            lists: (await recordTools(context))?.extra.some(
+              ({ slug }) => slug === LISTS_CHANGE,
+            ),
             recordingOff: await recipeSurfaces?.stockLevelsWaiting(tenantId),
           },
         );
@@ -4247,7 +4325,7 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
             configured: boolean;
             /** An AI without the app's tools: it answers and changes nothing. */
             textOnly?: boolean;
-            /** Works with the records but does not change the app's lists. */
+            /** Works with records, lists and fields, but not recipes or workflows. */
             recordsOnly?: boolean;
           }
         | undefined;
@@ -4288,7 +4366,7 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
           )
         : [];
     const extras =
-      p && !managed
+      p && !textOnly
         ? await host.service.list({
             surface: 'assistant',
             tenantId: p.tenantId,

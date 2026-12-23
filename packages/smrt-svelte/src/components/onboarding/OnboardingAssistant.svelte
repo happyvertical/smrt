@@ -73,7 +73,7 @@ let {
     configured: boolean;
     unavailable?: 'built-in';
     textOnly?: boolean;
-    /** Works with the records but does not change the app's lists. */
+    /** Works with records, lists and fields, but not recipes or workflows. */
     recordsOnly?: boolean;
   };
   /** On-device speech source for the composer's microphone; none shows no microphone. */

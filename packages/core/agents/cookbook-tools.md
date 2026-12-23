@@ -172,6 +172,14 @@ Structural write definitions expose the trusted annotation
 them, and `assistantTools()` preserves it so chat refuses the call in a `turn`
 run before execution (and may hand the request to a workflow run). Permissions,
 revision checks and durable owner approvals remain authoritative.
+
+One host exception: the cookbook host offers a downloaded on-device model, which
+cannot run workflows, `lists.change` in place of the `app.*` writes. It is not
+an alias a turn may run. It calls this service with the trusted `threadId` and
+`profileId`, and the host's `requiresApproval` holds every call that carries a
+thread without a `workflowAction`, so the edit is planned, pinned to the
+revision and held here before anything applies. Recipes and templates stay with
+workflow runs. No cloud, CLI or MCP caller is offered the tool.
 `previewBeforeApply(context)` is an optional owner-preference callback, default
 true. False permits cookbook application without a preview token but still
 requires the current `expectedRevision` and all destructive approval checks.

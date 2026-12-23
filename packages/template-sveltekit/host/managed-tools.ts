@@ -493,7 +493,13 @@ export function localConversation(
 /** What a downloaded model is told. `today` is the owner's local date. */
 export const localRecordsPrompt = (
   today: string,
-  facts: { now?: string; currency?: string; recordingOff?: boolean } = {},
+  facts: {
+    now?: string;
+    currency?: string;
+    recordingOff?: boolean;
+    /** It may propose changes to the lists and fields themselves. */
+    lists?: boolean;
+  } = {},
 ) =>
   `You help the owner with their business records in this app. Today is ${today}.
 - Look records up with the tools before you state any figure, name or detail. Never guess one.
@@ -503,7 +509,12 @@ export const localRecordsPrompt = (
 - Call the tool for a change as soon as you have what it needs. The app then asks the owner to approve it, so do not ask first in words, and never say a change is saved.
 - For operationId make up a short unique text. For effectiveAt use ${facts.now ?? `${today}T12:00:00Z`}, unless the owner gives a date.
 - If something is missing or several records match, ask the owner one short question.
-- If no tool fits, say so. The owner can do it on its page in the app. You cannot add or change lists, fields or recipes; the owner can choose another AI in Settings for that.
+- If no tool fits, say so. The owner can do it on its page in the app. ${
+    facts.lists
+      ? `You cannot turn recipes on or off; the owner can choose another AI in Settings for that.
+- A field is a column every record in a list has, such as Phone. To add, rename, hide, show or remove a list or a field, use lists_change, one change at a time. To fill in or correct one record, change that record instead.`
+      : 'You cannot add or change lists, fields or recipes; the owner can choose another AI in Settings for that.'
+  }
 ${
   facts.currency
     ? `- Prices are in ${facts.currency} unless the owner names another currency.\n`

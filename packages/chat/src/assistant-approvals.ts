@@ -14,6 +14,28 @@ export interface AssistantApprovalCall {
   args: Record<string, unknown>;
 }
 
+/**
+ * A tool that asks the owner itself, through a service that plans the change
+ * and pins what it applies to. Chat shows the request it returns as the call's
+ * approval and never runs `execute`: the host's continuation replays the call.
+ */
+export interface ApprovingPrincipalTool extends PrincipalTool {
+  /**
+   * Create the durable request. Throw (with a 4xx `status`) to send the model
+   * back to correct the call; the owner then never sees it.
+   */
+  requestApproval(call: {
+    callId: string;
+    args: Record<string, unknown>;
+    permissions: readonly string[];
+  }): Promise<AssistantApprovalRequest>;
+}
+
+export const requestsOwnApproval = (
+  tool: ManifestTool | PrincipalTool,
+): tool is ApprovingPrincipalTool =>
+  'requestApproval' in tool && typeof tool.requestApproval === 'function';
+
 /** Tool override, then operation override, then destructive-name default. */
 export interface AssistantApprovalPolicy {
   /** Trusted host choice for in-app chat only. Never read from tool arguments. */
