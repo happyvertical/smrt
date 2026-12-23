@@ -88,6 +88,11 @@ class Report extends SmrtObject {
 }
 ```
 
+A listed MCP task whose method has no mark is not offered as a task: the call
+runs at once instead, and the server log names the method. In a build with
+standard decorators and no decorator metadata, declare
+`static backgroundEligibleMethods = ['refresh']` in place of the decorator.
+
 Named job handlers and `Agent.run()` need no mark. See
 [Background methods are default-deny](../../packages/jobs/README.md#background-methods-are-default-deny).
 
@@ -168,9 +173,8 @@ servers with `smrt generate-mcp`.
 
    Earlier builds could catalogue a model with a two-word name under another
    name than its routes use: `work_orders.*` for the routes' `workorders.*`. The
-   new names appear in the `new:` list. The old rows and grants stay and do
-   nothing; move grants you made on them in step 6, and change code, token scopes
-   and handwritten policies that name the old form.
+   new names appear in the `new:` list. The old rows stay and do nothing, and no
+   grant or denial made on them is carried over: see step 6.
 
 6. **Grant what the seed does not.** Nothing changes these for you:
 
@@ -183,7 +187,19 @@ servers with `smrt generate-mcp`.
    - emitted MCP servers that set `SMRT_MCP_PERMISSIONS`: list reads and writes.
      Unset, a server checks no permission and prints one warning
 
-   `smrt-app doctor --db` lists the roles that lack a `.read`.
+   `smrt-app doctor --db` lists the roles that lack a `.read`. Run it after
+   step 5. It also lists every role grant, and every tenant or membership
+   override, on an earlier name whose current name has none:
+
+   - *is granted* `work_orders.update`: grant `workorders.update` if the role
+     still needs it. For the built-in roles this includes writes you added
+     yourself; step 5 gave `owner` everything and the others only reads.
+   - *denies* `work_orders.read`: add the same denial on `workorders.read`.
+     Otherwise the person now gets whatever their role holds.
+
+   It changes nothing. A model with its own table name can differ by more than
+   underscores; compare the `new:` list with the old names of that model. Change
+   code, token scopes and handwritten policies that use an old name too.
 
    ```js
    // roleId: the role to extend
@@ -201,7 +217,9 @@ servers with `smrt generate-mcp`.
    write to it.
 
 8. **PostgreSQL row-level security**, if you apply the generated policies: run
-   `applyPostgresPermissionPolicies()` again, with the new build loaded.
+   `applyPostgresPermissionPolicies()` again, with the new build loaded. Do it
+   after steps 5 to 7 and before step 9: the old policies still check the old
+   names, so until then the database and the routes disagree.
 
 9. **Start** the new web processes, workers and schedulers, and release the new
    PIN client. Enrolled devices enrol again before anyone can use a PIN on them.
