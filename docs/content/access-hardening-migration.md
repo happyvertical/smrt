@@ -10,7 +10,7 @@ with the application stopped. Rehearse them on a copy of the database.
 | You run | Differences |
 | --- | --- |
 | Self-hosted or cloud application | Follow every step |
-| `local` profile (`smrt app start`) | `pnpm app:setup` migrates; the first start ends old sessions and grants newly added permissions. Do the code changes, then steps 5 to 7 if people other than the owner use the application |
+| `local` profile (`smrt app start`) | `pnpm app:setup` migrates; the first start ends old sessions and grants newly added permissions. Do the code changes, first [give the owner a way back in](#local-owner), then steps 5 to 7 if people other than the owner use the application |
 | App shell | `smrt-app-shell migrate-schema` migrates and ends old sessions in one run. Skip step 4 |
 
 ## Before the upgrade: change the code
@@ -64,6 +64,34 @@ needs its own `minLength`.
 - A `deviceCeiling` for PIN sign-in must list the reads the device needs, not
   only the writes. A ceiling without `.read` leaves the person unable to list
   anything.
+
+### Local owner
+
+The upgrade ends the owner's session too, and `smrt app recover` refuses once an
+owner exists. A desktop application with the owner link in `autoClaim` mode signs
+its owner in on the next launch, and an owner with a password uses that. Any
+other `local` application needs the route below before you upgrade, at
+`src/routes/api/_runtime/owner-link/+server.ts`:
+
+```ts
+import { createOwnerLinkHandler } from '@happyvertical/smrt-app-runtime/sveltekit';
+import { runtime } from '#lib/server/smrt.js';
+
+export const GET = createOwnerLinkHandler(runtime, { autoClaim: true });
+```
+
+After the upgrade start it once with a secret, open the printed address in the
+owner's browser, then stop it and start it as usual. Without the variable the
+route refuses every request.
+
+```bash
+export SMRT_DESKTOP_OWNER_LINK_SECRET=$(openssl rand -hex 32)
+pnpm app:start
+echo "$ORIGIN/api/_runtime/owner-link?launch=$SMRT_DESKTOP_OWNER_LINK_SECRET"
+```
+
+`ORIGIN` is the address the application runs on, such as
+`http://127.0.0.1:5173`.
 
 ### Background methods
 
