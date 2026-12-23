@@ -185,7 +185,11 @@ describe('run-time model field policy', () => {
     ])('in-process MCP projects get and list %s', async (_label, permissions, holder) => {
       const generator = new MCPGenerator(
         { classNames: [models[name].key] },
-        { db, user: { id: 'user-1' }, permissions },
+        {
+          db,
+          user: { id: 'user-1' },
+          permissions: [`${models[name].segment}.read`, ...permissions],
+        },
       );
       for (const [action, args] of [
         ['get', { id: models[name].id }],
@@ -206,7 +210,10 @@ describe('run-time model field policy', () => {
         [[], false],
         [['hr.salary'], true],
       ] as const) {
-        const locals = { user: { id: 'user-1' }, permissions };
+        const locals = {
+          user: { id: 'user-1' },
+          permissions: [`${segment}.read`, ...permissions],
+        };
         const item = await emitted.http(`${segment}/[id]/+server.ts`, 'GET', {
           params: { id },
           locals,
@@ -232,7 +239,9 @@ describe('run-time model field policy', () => {
       ] as const) {
         const server = await emitted.mcp({
           modular,
-          env: { SMRT_MCP_PERMISSIONS: permissions },
+          env: {
+            SMRT_MCP_PERMISSIONS: `${models[name].segment}.read,${permissions}`,
+          },
         });
         for (const [action, args] of [
           ['get', { id: models[name].id }],

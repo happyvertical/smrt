@@ -228,3 +228,33 @@ anchor collection's `db` once (`const db = collection.db;`) and passes that
 handle to the subscriber slot, the start and the stream, because a shared
 collection can be rebound to a transaction between reads. Two digests were
 replaced by hand; every other digest is unchanged.
+
+### Generated reads need `<collection>.read`
+
+The emitted list, item, `_changes` and `_events` routes and the emitted MCP
+servers (single file, and the modular entry and handlers) of both cases changed
+on purpose: a signed-in, non-public read is decided by the collection's `.read`
+permission, a feed serves the tables that permission opens, and an MCP server
+started with `SMRT_MCP_PERMISSIONS` holds its read tools to it. Those digests
+were replaced by hand; the manifest, schemas, DDL, migration diff, OpenAPI,
+configuration files and the MCP tool list are unchanged.
+
+### What a write answers without `<collection>.read`
+
+The emitted list, item and `sync/apply` routes and the emitted MCP servers
+(single file, and the modular entry and handlers) of both cases changed on
+purpose: a create or update returns the stored row only to a caller who may
+read it and otherwise the `id` with the fields sent, and a protected field is
+compared only for such a caller. The MCP servers also print one warning to
+stderr when they start without `SMRT_MCP_PERMISSIONS`. In the STI case the
+advertised create and update output schemas also admit that shorter answer,
+which moves the modular tool list. Those digests were replaced by hand; every
+other digest is unchanged.
+
+### MCP writes need `<collection>.<action>`
+
+The emitted MCP servers (single file, and the modular entry and handlers) of
+both cases changed on purpose: started with `SMRT_MCP_PERMISSIONS`, every tool
+needs the permission its generated route needs, and a write through an STI base
+also needs the row's own. Six digests were replaced by hand; the tool list and
+every other digest are unchanged.

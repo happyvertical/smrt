@@ -59,7 +59,7 @@ class RuntimeRouteNoteCollection extends SmrtCollection<RuntimeRouteNote> {
   static readonly _itemClass = RuntimeRouteNote;
 }
 
-const READ = 'notes.read';
+const READ = 'runtimeroutenotes.read';
 const TOKEN = `smrt_mcp_${'a'.repeat(43)}`;
 const NARROW_TOKEN = `smrt_mcp_${'b'.repeat(43)}`;
 const REVOKED_TOKEN = `smrt_mcp_${'c'.repeat(43)}`;

@@ -194,7 +194,10 @@ export function describeProtectedFieldWrites(
       // left out" control below names the caller's tenant, not a foreign one.
       const principal = (model: Model) => ({
         user: { id: 'user-1', tenantId: 'other-tenant' },
-        permissions: [`${segment[model]}.create`, `${segment[model]}.update`],
+        // `.read` too: these callers send back records they fetched.
+        permissions: ['read', 'create', 'update'].map(
+          (action) => `${segment[model]}.${action}`,
+        ),
       });
       const fromHttp = (status: number, body: unknown): Outcome => {
         const error = (
@@ -345,7 +348,18 @@ export function describeProtectedFieldWrites(
         create: async (model, body) =>
           fromTool(await call(toolOf(model, 'create'), body)),
       });
-      const inProcess = new MCPGenerator({}, { db, user: { id: 'user-1' } });
+      const inProcess = new MCPGenerator(
+        {},
+        {
+          db,
+          user: { id: 'user-1' },
+          permissions: Object.values(segment).flatMap((name) => [
+            `${name}.read`,
+            `${name}.create`,
+            `${name}.update`,
+          ]),
+        },
+      );
       transports.set(
         'in-process MCP',
         toolTransport(

@@ -176,6 +176,7 @@ import { error, json } from '@sveltejs/kit';
 import {
   apiPrincipalFromLocals,
   authorize,
+  changeFeedReadAccess,
   enforceRouteLimits,
   getRequestTenantContext,
   getAuthorizedTenantScopedChangesSince,
@@ -186,13 +187,16 @@ ${collectionAccessImports}
 // Fail-closed authorization (#1540, #5195): the change feed spans every table,
 // so it is never public. The shared decision REST makes for \`_changes\` is asked
 // for the principal of \`locals\`: sign-in alone, on a collection that opens
-// nothing (401 AUTHENTICATION_REQUIRED).
+// nothing (401 AUTHENTICATION_REQUIRED). The tables it then serves are those
+// the principal's \`<collection>.read\` permissions open
+// (\`changeFeedReadAccess\`).
 function requireRouteAuth(locals: unknown): void {
   const decision = authorize({
     principal: apiPrincipalFromLocals(locals),
     op: 'read',
     permissionCollection: '_feed',
     publicAccess: false,
+    signInOnly: true,
   });
   if (!decision.allow) {
     // A variable, not a literal: SvelteKit types the body of error() as
@@ -256,6 +260,7 @@ export const GET: RequestHandler = async ({ locals, url, request, getClientAddre
     limit,
     locals,
     request,
+    readAccess: changeFeedReadAccess(apiPrincipalFromLocals(locals)),
   });
   return json(page);
 };

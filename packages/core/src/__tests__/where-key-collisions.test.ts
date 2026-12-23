@@ -628,7 +628,13 @@ describe('where key collisions', () => {
     it('reports a refused where as a tool failure and serves a range', async () => {
       const generator = new MCPGenerator(
         { classNames: ['CollisionTicket'] } as never,
-        { db, user: { id: 'reader' } } as never,
+        {
+          db,
+          user: { id: 'reader' },
+          permissions: [
+            `${ObjectRegistry.getClass('CollisionTicket')?.collection}.read`,
+          ],
+        } as never,
       );
       const tools = await generator.generateTools();
       const listTool = tools.find((tool) => tool.name.endsWith('_list'))?.name;

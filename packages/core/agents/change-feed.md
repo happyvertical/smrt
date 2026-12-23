@@ -147,8 +147,13 @@ the authoritative write-path check still verifies the instance's actual table.
 
 Scope note: the generated `_changes`/`_events` routes — both the SvelteKit
 routes and the runtime REST generator's — authorize on an authenticated
-principal plus tenant scoping (`getTenantScopedChangesSince`, fail-closed) by
-default. A consumer-supplied table/row authorization seam beyond that —
+principal plus tenant scoping (`getTenantScopedChangesSince`, fail-closed) and
+the principal's `<collection>.read` permissions (`changeFeedReadAccess`,
+`generators/read-access.ts`) by default. A table is served when the caller may
+read every model stored in it that has generated reads: an entry does not say
+which member of a shared STI table a row is. A table of no such model has no
+`.read` anyone could hold and is withheld. Runtime REST without
+`resolvePrincipal` has no principal and applies no read permission. A consumer-supplied table/row authorization seam beyond that —
 `change-feed-authz.ts` (#3020, below) — is optional and off until registered.
 
 ## Consumer table/row authorization seam (#3020)
@@ -186,8 +191,12 @@ REST-hosting consumer identifies the principal from `request` instead
 (whatever the `authMiddleware` attached — headers, a decoded token, etc.).
 Every generated route supplies `request`.
 
+The hooks narrow what `<collection>.read` opens. `authorizeChangeFeed` may also
+name a table that no read permission covers; it can never open one the caller
+was refused.
+
 Both hooks are optional and independent; unregistered, every transport
-behaves exactly as before (tenant-scoped only). A hook that throws or returns
+serves the tenant's rows of the tables the caller may read. A hook that throws or returns
 something other than the documented shape fails closed to "authorizes
 nothing" for that call — same posture as a throwing `resolveDispatchTenantScope`
 resolver, and the same 200-empty-page shape the sensitivity filter above

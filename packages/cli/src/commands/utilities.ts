@@ -4072,6 +4072,30 @@ export default testManifest;
           }
         }
         console.log();
+
+        // Generated reads require `<collection>.read`: roles that lack one.
+        const { runReadPermissionCheck, formatReadPermissionCheck } =
+          await import('./doctor-read-permissions.js');
+        const reads = await runReadPermissionCheck();
+        if (reads.error || reads.roles) {
+          console.log('🔑 Read Permissions\n');
+        }
+        if (reads.error) {
+          check('Role read permissions', false, reads.error);
+        } else if (reads.roles) {
+          for (const line of formatReadPermissionCheck(reads.roles)) {
+            console.log(line);
+          }
+          const builtIn = reads.roles.filter((role) => role.builtIn);
+          if (builtIn.length > 0) {
+            warnings.push(
+              `read permissions: ${builtIn.map(({ role }) => role).join(', ')} lack catalogued .read slugs`,
+            );
+          } else {
+            passed.push('Role read permissions');
+          }
+          console.log();
+        }
       }
 
       // ========== Inference Bindings (opt-in, #4752) ==========

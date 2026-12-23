@@ -21,12 +21,15 @@ export const REQUEST_HELPER_NAMES = [
   'assertCreateInput',
   'assertCreateTargetSurface',
   'assertQueryAccess',
+  'assertToolPermission',
   'identifierArgument',
   'prepareWriteInput',
   'publicSerializerOf',
   'requireIdentifierArgument',
   'runToolInRequestTenancy',
+  'toolMayReadRow',
   'toPublicJSONValue',
+  'writeReceipt',
 ] as const;
 
 /**

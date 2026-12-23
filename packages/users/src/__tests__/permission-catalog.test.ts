@@ -487,6 +487,108 @@ describe('PermissionCatalogService', () => {
     }
   });
 
+  it('catalogs <collection>.read for every way generated surfaces read a collection', () => {
+    const restoreBaseline = snapshotObjectRegistryState();
+    const packageName = '@catalog/reads';
+    const method = (name: string) => ({ [name]: { isPublic: true, name } });
+    const model = (
+      className: string,
+      collection: string,
+      decoratorConfig: Record<string, unknown>,
+      rest: Record<string, unknown> = {},
+    ) => ({
+      className,
+      collection,
+      decoratorConfig: {
+        api: false,
+        cli: false,
+        mcp: false,
+        collection,
+        ...decoratorConfig,
+      },
+      fields: {},
+      methods: {},
+      qualifiedName: `${packageName}:${className}`,
+      ...rest,
+    });
+    const report = (route: Record<string, unknown>) => ({
+      api: { include: ['report'], routes: { report: route } },
+    });
+    const objects = {
+      ListedByMcp: model('ListedByMcp', 'read_mcp', {
+        mcp: { include: ['list'] },
+      }),
+      // No list or get: a read-only action is the only read.
+      ReportOnly: model(
+        'ReportOnly',
+        'read_report',
+        report({ method: 'GET' }),
+        {
+          methods: method('report'),
+        },
+      ),
+      AliasedReport: model(
+        'AliasedReport',
+        'read_aliased',
+        {
+          ...report({ method: 'GET' }),
+          operationPermissions: { report: { action: 'update' } },
+        },
+        { methods: method('report') },
+      ),
+      WriteOnly: model('WriteOnly', 'read_write', report({ method: 'POST' }), {
+        methods: method('report'),
+      }),
+      // No surface of its own; its name labels another model's rows.
+      LabelSource: model('LabelSource', 'read_label', {}),
+      Labelled: model(
+        'Labelled',
+        'read_labelled',
+        {
+          api: { include: ['list'] },
+          display: {
+            label: { via: 'sourceId', field: 'name', fallback: 'None' },
+          },
+        },
+        {
+          fields: {
+            sourceId: {
+              type: 'foreignKey',
+              related: `${packageName}:LabelSource`,
+            },
+          },
+        },
+      ),
+      Closed: model('Closed', 'read_closed', {}),
+    };
+    const manifestDir = mkdtempSync(join(tmpdir(), 'catalog-reads-'));
+    const manifestPath = join(manifestDir, 'manifest.json');
+    writeFileSync(manifestPath, JSON.stringify({ objects, packageName }));
+    try {
+      loadManifestFromPathSync(manifestPath);
+      for (const [name, entry] of Object.entries(objects)) {
+        ObjectRegistry.registerFromManifest(
+          `${packageName}:${name}`,
+          entry as never,
+          packageName,
+        );
+      }
+      const reads = PermissionCatalogService.create()
+        .getCatalog()
+        .permissions.map((permission) => permission.slug)
+        .filter((slug) => slug.startsWith('read_') && slug.endsWith('.read'));
+      expect(reads).toEqual([
+        'read_label.read',
+        'read_labelled.read',
+        'read_mcp.read',
+        'read_report.read',
+      ]);
+    } finally {
+      restoreBaseline();
+      rmSync(manifestDir, { force: true, recursive: true });
+    }
+  });
+
   it('should derive CRUD and exposed custom permissions from the manifest', () => {
     const catalog = PermissionCatalogService.create().getCatalog();
     const matchingSlugs = catalog.permissions

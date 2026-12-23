@@ -38,6 +38,7 @@ import {
 } from '../registry.js';
 import {
   keyOf,
+  readsOf,
   TENANT_A,
   TENANT_B,
 } from './helpers/effective-tenancy-harness.js';
@@ -96,7 +97,12 @@ describe('MCP surfaces apply the tenancy a model has when a tool is called', () 
     (context: Record<string, unknown>) => (name: string, args: unknown) =>
       new MCPGenerator(
         {},
-        { db, user: { id: 'operator' }, ...context },
+        {
+          db,
+          user: { id: 'operator' },
+          permissions: readsOf(EffMcpMemo, EffMcpNote, EffMcpOwnedNote),
+          ...context,
+        },
       ).handleToolCall({
         method: 'tools/call',
         params: { name, arguments: args },

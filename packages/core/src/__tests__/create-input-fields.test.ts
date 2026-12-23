@@ -144,7 +144,10 @@ describe('create input fields', () => {
           })
         ).body,
       );
-    const inProcess = new MCPGenerator({}, { db, user: { id: 'user-1' } });
+    const inProcess = new MCPGenerator(
+      {},
+      { db, user: { id: 'user-1' }, trustedOperator: true },
+    );
     creates['in-process MCP'] = async (body) =>
       fromTool(
         (await inProcess.handleToolCall({

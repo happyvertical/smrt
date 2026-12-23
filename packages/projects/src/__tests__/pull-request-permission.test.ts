@@ -95,6 +95,9 @@ it('preserves legacy grants on the separate tenant-scoped PullRequest route', as
         403,
       );
     }
+    permissions = ['pullrequests.read'];
+    expect((await request('GET', prPath)).status).toBe(403);
+    permissions = ['issues.read'];
     expect(await (await request('GET', prPath)).json()).toMatchObject({
       id: pr.id,
       title: 'Original PR',
@@ -127,7 +130,12 @@ it('preserves legacy grants on the separate tenant-scoped PullRequest route', as
       id: pr.id,
       title: 'Updated PR',
     });
-    permissions = ['issues.create', 'issues.update', 'issues.delete'];
+    permissions = [
+      'issues.read',
+      'issues.create',
+      'issues.update',
+      'issues.delete',
+    ];
     expect((await request('DELETE', prPath)).status).toBe(405);
     expect((await request('GET', formerPrPath)).status).toBe(404);
     expect(

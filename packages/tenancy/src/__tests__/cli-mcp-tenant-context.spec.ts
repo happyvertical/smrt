@@ -103,7 +103,15 @@ describe('Generated MCP fail-closed tenant context (#1554)', () => {
 
   describe('MCP', () => {
     async function listViaMcp(context: Record<string, unknown>) {
-      const gen = new MCPGenerator({}, { db, user: { id: 'op' }, ...context });
+      const gen = new MCPGenerator(
+        {},
+        {
+          db,
+          user: { id: 'op' },
+          permissions: ['tenantdocs.read'],
+          ...context,
+        },
+      );
       return gen.handleToolCall({
         method: 'tools/call',
         params: { name: 'tenantdoc_list', arguments: {} },

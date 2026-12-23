@@ -67,6 +67,10 @@ const CUSTOMER = '@fixture/c6-upstream:Customer';
 const TENANT = randomUUID();
 const OTHER = randomUUID();
 const USER = randomUUID();
+/** The reads the MCP caller of these tests holds. */
+const MCP_GRANTS = ['customers', 'projects', 'profiles'].flatMap((name) =>
+  ['read', 'create', 'update', 'delete'].map((action) => `${name}.${action}`),
+);
 const catalog: CookbookToolOptions['catalog'] = {
   models: [
     {
@@ -216,7 +220,12 @@ const write = (name: CookbookToolName, args: Record<string, unknown> = {}) =>
 const mcp = () =>
   new MCPGenerator(
     { classNames: [CUSTOMER] },
-    { db, tenantId: TENANT, user: { id: USER } },
+    {
+      db,
+      tenantId: TENANT,
+      user: { id: USER },
+      permissions: MCP_GRANTS,
+    },
   );
 async function approve(name: CookbookToolName, args: Record<string, unknown>) {
   const bound = { ...args, expectedRevision: editor.snapshot().revision };
@@ -441,7 +450,12 @@ describe('app customization tools', () => {
   it('adds a named list, shows linked record names and publishes cookbook navigation', async () => {
     const generator = new MCPGenerator(
       {},
-      { db, tenantId: TENANT, user: { id: USER } },
+      {
+        db,
+        tenantId: TENANT,
+        user: { id: USER },
+        permissions: MCP_GRANTS,
+      },
     );
     await generator.generateTools();
     await write('app.addList', {
@@ -793,7 +807,9 @@ describe('app customization tools', () => {
       fields: [{ label: 'Project title', kind: 'text' }],
       nameField: 'Project title',
     });
-    const live = await service.modelTools(context);
+    const live = await service.modelTools(context, {
+      permissions: MCP_GRANTS,
+    });
     expect(live).toBeDefined();
     const create = (await live!.generateTools()).find(
       (tool) => tool.name === 'projects_create',
@@ -1102,7 +1118,12 @@ describe('app customization tools', () => {
     expect(ObjectRegistry.getClassByQualifiedName(PROFILE)).toBeUndefined();
     const generator = new MCPGenerator(
       { classNames: [PROFILE] },
-      { db, tenantId: TENANT, user: { id: USER } },
+      {
+        db,
+        tenantId: TENANT,
+        user: { id: USER },
+        permissions: MCP_GRANTS,
+      },
     );
     const created = await generator.handleToolCall({
       method: 'tools/call',

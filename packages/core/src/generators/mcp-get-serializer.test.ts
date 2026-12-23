@@ -9,6 +9,9 @@ import {
 } from './__tests__/fixtures/mcp-get-serializer.js';
 import { MCPGenerator } from './mcp.js';
 
+/** What the generated get and list tools require. */
+const READ = 'mcpserializedthings.read';
+
 @smrt({
   mcp: {
     include: ['list', 'get'],
@@ -62,7 +65,7 @@ describe('MCP get serializers (#3937)', () => {
     resetMcpGetSerializerCalls();
     const response = await new MCPGenerator(
       { classNames: ['McpSerializedThing'] },
-      { db, user: { id: 'reader' }, permissions: [] },
+      { db, user: { id: 'reader' }, permissions: [READ] },
     ).handleToolCall({
       method: 'tools/call',
       params: {
@@ -89,7 +92,7 @@ describe('MCP get serializers (#3937)', () => {
     resetMcpGetSerializerCalls();
     const authenticated = new MCPGenerator(
       { classNames: ['McpSerializedThing'] },
-      { db, user: { id: 'reader' } },
+      { db, user: { id: 'reader' }, permissions: [READ] },
     );
     await authenticated.handleToolCall({
       method: 'tools/call',
@@ -118,7 +121,7 @@ describe('MCP get serializers (#3937)', () => {
       {
         db,
         user: { id: 'reader' },
-        permissions: ['things.private.read'],
+        permissions: [READ, 'things.private.read'],
       },
     ).handleToolCall({
       method: 'tools/call',
@@ -136,7 +139,7 @@ describe('MCP get serializers (#3937)', () => {
   it('preserves explicitly public serializer error codes', async () => {
     const response = await new MCPGenerator(
       { classNames: ['McpSerializedThing'] },
-      { db, user: { id: 'reader' } },
+      { db, user: { id: 'reader' }, permissions: [READ] },
     ).handleToolCall({
       method: 'tools/call',
       params: {

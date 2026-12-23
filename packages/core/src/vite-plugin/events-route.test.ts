@@ -138,7 +138,7 @@ describe('generateEventsRoute (#1763)', () => {
 
     // The stream lifecycle lives in core — the route imports and delegates.
     expect(content).toContain(
-      "import {\n  apiPrincipalFromLocals,\n  authorize,\n  buildChangeEventStream,\n  enforceRouteLimits,\n  eventStreamCapacityExceededResponse,\n  eventStreamStartFailedResponse,\n  getRequestTenantContext,\n  resolveChangeEventStartCursor,\n  resolveDispatchTenantScope,\n  tryReserveChangeEventSubscriberSlot,\n} from '@happyvertical/smrt-core'",
+      "import {\n  apiPrincipalFromLocals,\n  authorize,\n  buildChangeEventStream,\n  changeFeedReadAccess,\n  enforceRouteLimits,\n  eventStreamCapacityExceededResponse,\n  eventStreamStartFailedResponse,\n  getRequestTenantContext,\n  resolveChangeEventStartCursor,\n  resolveDispatchTenantScope,\n  tryReserveChangeEventSubscriberSlot,\n} from '@happyvertical/smrt-core'",
     );
     expect(content).toContain('const MANIFEST_HASH = undefined;');
     // The handle is read once (#5291): the shared collection can be bound to
@@ -152,7 +152,7 @@ describe('generateEventsRoute (#1763)', () => {
       'startCursor = await resolveChangeEventStartCursor(db, cursor, request.signal);',
     );
     expect(content).toContain(
-      'buildChangeEventStream(db, {\n      cursor: startCursor,\n      tenantScope,\n      manifestHash: MANIFEST_HASH,\n      releaseSubscriberSlot,\n      locals,\n      request,\n    })',
+      'buildChangeEventStream(db, {\n      cursor: startCursor,\n      tenantScope,\n      manifestHash: MANIFEST_HASH,\n      releaseSubscriberSlot,\n      locals,\n      request,\n      readAccess: changeFeedReadAccess(apiPrincipalFromLocals(locals)),\n    })',
     );
     // It streams over an event-stream response.
     expect(content).toContain("'Content-Type': 'text/event-stream'");

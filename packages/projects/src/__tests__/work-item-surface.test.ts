@@ -256,7 +256,7 @@ it('preserves generated Issue reads without exposing a generated mutation route'
         authenticated: true,
         userId: caller.userId,
         tenantId: caller.tenantId,
-        permissions: new Set(['issues.update']),
+        permissions: new Set(['issues.read', 'issues.update']),
       }),
     },
     { db },

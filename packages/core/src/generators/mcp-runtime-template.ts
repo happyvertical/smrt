@@ -18,7 +18,11 @@ import {
 import type { ApiSerializerReference } from '../registry/types.js';
 import type { CustomActionScope } from './custom-action.js';
 import type { MCPConfig, MCPContext } from './mcp.js';
-import type { McpToolTarget } from './mcp-tool-name.js';
+import {
+  customToolMethods,
+  type McpToolTarget,
+  readOnlyToolNames,
+} from './mcp-tool-name.js';
 
 /**
  * Helper function to capitalize first letter
@@ -173,6 +177,7 @@ export function generateRuntimeBootstrap(options: RuntimeOptions = {}): string {
   // Generate static tool array as TypeScript code
   const toolsCode = tools.length > 0 ? JSON.stringify(tools, null, 2) : '[]';
   const hasTaskActions = Object.keys(taskActions).length > 0;
+  const toolMethods = customToolMethods(customActions);
 
   // Fail-closed tenant context (#1554): only wire the tenancy gate when at
   // least one exposed object is tenant-scoped, so apps without tenancy never
@@ -249,9 +254,10 @@ ${indent}  const { collection, objectName: targetObjectName, data } = await reso
 ${indent}  const createData = prepareWriteInput(targetObjectName, data);
 ${indent}  // Create input names declared fields and settable accessors only.
 ${indent}  assertCreateInput(targetObjectName, createData, collection);
+${indent}  const sent = structuredClone(createData);
 ${indent}  const newItem = await collection.create(createData);
 
-${indent}  return successResult(toPublicJSONValue(newItem, PUBLIC_JSON_OPTIONS));
+${indent}  return successResult(writeResult(${JSON.stringify(lookup)}, newItem, sent));
 ${indent}}`;
 
           case 'update':
@@ -268,17 +274,19 @@ ${indent}  const existing = await collection.get(id);
 ${indent}  if (!existing) {
 ${indent}    throw new Error('Object not found');
 ${indent}  }
+${indent}  requirePermission(${JSON.stringify(lookup)}, 'update', false, existing);
 
 ${indent}  // A field the caller may not write is compared with the loaded row: an
 ${indent}  // unchanged value is accepted, a changed one refused.
-${indent}  const writable = prepareWriteInput(${JSON.stringify(lookup)}, updateData, existing, PUBLIC_JSON_OPTIONS);
+${indent}  const writable = prepareWriteInput(${JSON.stringify(lookup)}, updateData, existing, mayReadWritten(${JSON.stringify(lookup)}, existing) && PUBLIC_JSON_OPTIONS);
+${indent}  const sent = structuredClone(writable);
 ${indent}  await collection.withAuditMutation(existing, 'updated', async (bound) => {
 ${indent}    // Arguments set declared fields and settable accessors only.
 ${indent}    applyUpdateInput(bound, writable, ${JSON.stringify(lookup)});
 ${indent}    await bound.save();
 ${indent}  });
 
-${indent}  return successResult(toPublicJSONValue(existing, PUBLIC_JSON_OPTIONS));
+${indent}  return successResult(writeResult(${JSON.stringify(lookup)}, existing, sent));
 ${indent}}`;
 
           case 'delete':
@@ -294,6 +302,7 @@ ${indent}  const toDelete = await collection.get(id);
 ${indent}  if (!toDelete) {
 ${indent}    throw new Error('Object not found');
 ${indent}  }
+${indent}  requirePermission(${JSON.stringify(lookup)}, 'delete', false, toDelete);
 
 ${indent}  await collection.delete(id);
 
@@ -392,11 +401,11 @@ import { pathToFileURL } from 'node:url';
 import { ObjectRegistry } from '@happyvertical/smrt-core';
 import { hasRuntimeExposureGate, isRuntimeModelEnabled, subscribeRuntimeExposure } from '@happyvertical/smrt-core';
 import { normalizeCustomActionFailure, SMRT_CUSTOM_ACTION_ERROR_METADATA_KEY } from '@happyvertical/smrt-core';
-import { applyUpdateInput, assertCreateInput, assertCreateTargetSurface, assertQueryAccess, identifierArgument, prepareWriteInput, publicSerializerOf, requireIdentifierArgument, toPublicJSONValue } from '@happyvertical/smrt-core';
+import { applyUpdateInput, assertCreateInput, assertCreateTargetSurface, assertQueryAccess, identifierArgument, prepareWriteInput, publicSerializerOf, requireIdentifierArgument, toPublicJSONValue, writeReceipt } from '@happyvertical/smrt-core';
 import { COOKBOOK_TOOL_NAMES, getCookbookToolService } from '@happyvertical/smrt-core/cookbook/tools';
 import { loadConfig } from '@happyvertical/smrt-config';
 ${hasTaskActions ? "import { McpTaskStore, TaskRunner } from '@happyvertical/smrt-jobs';\n" : ''}
-import { runToolInRequestTenancy } from '@happyvertical/smrt-core';
+import { assertToolPermission, runToolInRequestTenancy, toolMayReadRow } from '@happyvertical/smrt-core';
 ${hasTenantScoped ? "import { enableTenancy } from '@happyvertical/smrt-tenancy';\n" : ''}
 // Server configuration
 const SERVER_NAME = ${JSON.stringify(name)};
@@ -467,6 +476,37 @@ const PUBLIC_JSON_OPTIONS = {
 };
 const GET_SERIALIZERS: Record<string, { importPath: string; exportName: string }> = ${JSON.stringify(getSerializers)};
 
+// Every tool needs the permission its generated route needs (\`<collection>.read\`
+// for a read, \`<collection>.<action>\` for a write) once SMRT_MCP_PERMISSIONS
+// states what the caller holds (an empty value states nothing). Unset, this
+// server runs as the operator of its own process and checks no permission.
+const MCP_PERMISSIONS = process.env.SMRT_MCP_PERMISSIONS === undefined
+  ? undefined
+  : PUBLIC_JSON_OPTIONS.permissions;
+// Custom tools that declare the effect \`read\`.
+const READ_TOOLS: ReadonlySet<string> = new Set(${JSON.stringify(readOnlyToolNames(tools))});
+// The method each custom tool runs: a permission is named after the method, and
+// a tool name is lowercased.
+const TOOL_METHODS: Record<string, string> = ${JSON.stringify(toolMethods)};
+function requirePermission(model: string, action: string, readOnly = false, row?: object): void {
+  if (!MCP_PERMISSIONS) return;
+  assertToolPermission({ model, action, readOnly, permissions: MCP_PERMISSIONS, ...(row ? { row } : {}) });
+}
+function requireToolPermission(name: string, model: string, action: string): void {
+  requirePermission(model, TOOL_METHODS[name] ?? action, READ_TOOLS.has(name));
+}
+
+// A create or update answers the stored row only to a caller who may read it,
+// and otherwise the id with the fields the caller sent.
+function mayReadWritten(model: string, row: object): boolean {
+  return toolMayReadRow({ model, row, permissions: MCP_PERMISSIONS });
+}
+function writeResult(model: string, row: object, sent: Record<string, unknown>): unknown {
+  return mayReadWritten(model, row)
+    ? toPublicJSONValue(row, PUBLIC_JSON_OPTIONS)
+    : writeReceipt(row, sent, PUBLIC_JSON_OPTIONS);
+}
+
 async function serializeGetResult(toolName: string, item: any): Promise<any> {
   const reference = GET_SERIALIZERS[toolName];
   if (!reference) return toPublicJSONValue(item, PUBLIC_JSON_OPTIONS);
@@ -505,6 +545,7 @@ async function resolveCreateTarget(baseObjectName: string, args: Record<string, 
   });
   // A subtype whose own surface closes create is not a target here.
   assertCreateTargetSurface(baseObjectName, target, 'mcp');
+  requirePermission(target.collectionName, 'create');
   const objectName = target.collectionName;
   const collection = await ObjectRegistry.getCollection(target.collectionName, {
     persistence: { type: process.env.DATABASE_TYPE || 'sqlite', url: process.env.DATABASE_URL || ':memory:' },
@@ -719,6 +760,8 @@ async function handleTaskExtensionMessage(message: any): Promise<any | null> {
         return jsonRpcError(message.id, -32602, 'Task-enabled custom actions require an id');
       }
       const actionMeta = CUSTOM_ACTIONS[params.name];
+      const taskTarget = TOOL_TARGETS[params.name];
+      if (taskTarget) requireToolPermission(params.name, taskTarget.registryKey || taskTarget.objectName, taskTarget.action);
       const task = await store.createTask({
         objectType: action.objectType,
         objectId: params.arguments.id,
@@ -863,7 +906,7 @@ ${
         console.error(\`[MCP] ListTools request received\`);
       }
 
-      const live = await getCookbookToolService()?.modelTools?.({surface: 'mcp', tenantId: process.env.SMRT_MCP_TENANT_ID, userId: process.env.SMRT_MCP_USER_ID}, {ai: aiConfig, permissions: PUBLIC_JSON_OPTIONS.permissions});
+      const live = await getCookbookToolService()?.modelTools?.({surface: 'mcp', tenantId: process.env.SMRT_MCP_TENANT_ID, userId: process.env.SMRT_MCP_USER_ID}, {ai: aiConfig, permissions: PUBLIC_JSON_OPTIONS.permissions, trustedOperator: MCP_PERMISSIONS === undefined});
       if (live) return {tools: await live.generateTools()};
       return {
         tools: [...TOOLS.filter((tool) => runtimeToolEnabled(tool.name)), ...(await getCookbookToolService()?.list({ surface: 'mcp', tenantId: process.env.SMRT_MCP_TENANT_ID, userId: process.env.SMRT_MCP_USER_ID }) ?? [])].sort((left, right) => left.name < right.name ? -1 : left.name > right.name ? 1 : 0),
@@ -886,7 +929,7 @@ ${
           const result = await cookbook.invoke(recipeName, args, { surface: 'mcp', tenantId: process.env.SMRT_MCP_TENANT_ID, userId: process.env.SMRT_MCP_USER_ID });
           return { content: [{ type: 'text', text: result.summary }], structuredContent: result };
         }
-        const live = await cookbook?.modelTools?.({surface: 'mcp', tenantId: process.env.SMRT_MCP_TENANT_ID, userId: process.env.SMRT_MCP_USER_ID}, {ai: aiConfig, permissions: PUBLIC_JSON_OPTIONS.permissions});
+        const live = await cookbook?.modelTools?.({surface: 'mcp', tenantId: process.env.SMRT_MCP_TENANT_ID, userId: process.env.SMRT_MCP_USER_ID}, {ai: aiConfig, permissions: PUBLIC_JSON_OPTIONS.permissions, trustedOperator: MCP_PERMISSIONS === undefined});
         if (live && !Object.hasOwn(TASK_ACTIONS, toolName)) return live.handleToolCall({method: 'tools/call', params: {name: toolName, arguments: args}});
         if (!runtimeToolEnabled(toolName)) throw new Error('Unknown tool');
         // Static switch statement for tool execution
@@ -902,10 +945,11 @@ ${switchCases}
         // The request tenancy of the tool's model, resolved per call (#5375).
         const toolTarget = TOOL_TARGETS[toolName];
         const toolModel = toolTarget?.registryKey || toolTarget?.objectName;
+        if (toolModel) requireToolPermission(toolName, toolModel, toolTarget.action);
         if (toolModel) await ensureToolTenancy(toolModel);
         const result = toolModel
           ? await runToolInRequestTenancy(
-              { model: toolModel, action: toolTarget.action, principal: { tenantId: MCP_TENANT_ID, allowCrossTenant: MCP_ALLOW_CROSS_TENANT, userId: process.env.SMRT_MCP_USER_ID, authenticated: true }, modelScope: SERVED_MODELS },
+              { model: toolModel, action: toolTarget.action, principal: { tenantId: MCP_TENANT_ID, allowCrossTenant: MCP_ALLOW_CROSS_TENANT, userId: process.env.SMRT_MCP_USER_ID, authenticated: true }, modelScope: SERVED_MODELS, readOnly: READ_TOOLS.has(toolName), readPermissions: MCP_PERMISSIONS },
               runToolBody,
             )
           : await runToolBody();
@@ -932,6 +976,10 @@ ${switchCases}
 
 async function main() {
   try {
+    // stderr only: stdout carries the protocol.
+    if (process.env.SMRT_MCP_PERMISSIONS === undefined) {
+      console.error('[MCP] Warning: SMRT_MCP_PERMISSIONS is not set, so this server runs as a trusted operator and does not check permissions. Set it to a comma-separated list of the permissions the caller holds (an empty value grants none).');
+    }
     // Initialize the registry before accepting an intercepted task call. The
     // SDK would normally invoke this factory for the first regular message,
     // but task calls can be the first message on a stdio connection.

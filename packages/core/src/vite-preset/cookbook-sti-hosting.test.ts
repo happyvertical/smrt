@@ -479,7 +479,8 @@ describe('cookbook hosting of STI siblings (#3749)', () => {
       );
       const url = `http://localhost/api/${segment}`;
       const response = await mod.GET({
-        locals: { smrtAuth: true },
+        // The base's grant covers its subclasses (#3770).
+        locals: { smrtAuth: true, permissions: ['docs.read'] },
         url: new URL(url),
         request: new Request(url),
       });
@@ -612,8 +613,11 @@ describe('cookbook hosting of STI siblings (#3749)', () => {
           )
         ).status,
       ).toBeGreaterThanOrEqual(400);
-      // Reads need no operation slug; the list stays discriminator-scoped.
-      const list = await call('invoices', 'GET', []);
+      // Reads need the base's `.read`; the list stays discriminator-scoped.
+      for (const permissions of [[], ['invoices.read'], holder]) {
+        expect((await call('invoices', 'GET', permissions)).status).toBe(403);
+      }
+      const list = await call('invoices', 'GET', ['docs.read']);
       expect(list.status).toBe(200);
       const rows = await list.json();
       const listed = (

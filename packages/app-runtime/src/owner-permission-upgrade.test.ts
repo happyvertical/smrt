@@ -1,7 +1,8 @@
 /**
  * An owner claimed before a permission was registered gains it on the next
  * start (the upgrade case behind the shell's "assistant could not start"),
- * without re-granting a removed grant or touching other roles.
+ * without re-granting a removed grant; other built-in roles gain only the
+ * `.read` of a newly catalogued collection.
  * Everything runs on the real local runtime and SQLite.
  */
 import { createHash, randomUUID } from 'node:crypto';
@@ -201,6 +202,51 @@ describe('owner permission seeding on start', () => {
     await expect(mint(second.local, slug)).resolves.toMatchObject({
       token: expect.stringMatching(/^smrt_mcp_/),
     });
+  });
+
+  it('upgrade: built-in roles keep the reads they were seeded with, and gain one catalogued without a grant by the explicit call', async () => {
+    define('upgrade_seeded.read');
+    const directories = await localDirectories('existing-read');
+    const first = await start(directories);
+    await claim(first.local);
+    // As earlier releases did for a collection added after the claim: a
+    // Permission row, granted to the owner alone.
+    define('upgrade_ungranted.read');
+    await (
+      await RolePermissionCollection.create({ db: first.local.db })
+    ).seedNewCatalogPermissions({ roleSlugs: [DEFAULT_ROLE_SLUGS.OWNER] });
+    await first.local.db.close?.();
+
+    const { local } = await start(directories);
+    for (const role of ['admin', 'member', 'viewer']) {
+      expect(await roleHolds(local.db, role, 'upgrade_seeded.read')).toBe(true);
+      expect(await roleHolds(local.db, role, 'upgrade_ungranted.read')).toBe(
+        false,
+      );
+    }
+    await (
+      await RolePermissionCollection.create({ db: local.db })
+    ).seedDefaultRoleReadPermissions();
+    for (const role of ['admin', 'member', 'viewer']) {
+      expect(await roleHolds(local.db, role, 'upgrade_ungranted.read')).toBe(
+        true,
+      );
+    }
+  });
+
+  it('upgrade: every built-in role gains the read of a collection catalogued later', async () => {
+    const directories = await localDirectories('later-read');
+    const first = await start(directories);
+    await claim(first.local);
+    await first.local.db.close?.();
+
+    define('upgrade_later.read');
+    const second = await start(directories);
+    for (const role of ['owner', 'admin', 'member', 'viewer']) {
+      expect(await roleHolds(second.local.db, role, 'upgrade_later.read')).toBe(
+        true,
+      );
+    }
   });
 
   it('restart is idempotent and never re-grants a removed owner grant', async () => {

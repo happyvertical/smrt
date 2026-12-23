@@ -319,7 +319,7 @@ ${scopeConstant}
 ${generateRoutePrincipalHelper()}
 // One shared decision per item (#5195): sign-in, the \`<collection>.<op>\`
 // permission and the tenant the payload names, as REST decides them.
-function decideItem(locals: unknown, target: SyncTargetConfig, op: SyncApplyOp, body?: unknown) {
+function decideItem(locals: unknown, target: SyncTargetConfig, op: SyncApplyOp | 'get', body?: unknown) {
   return authorize({
     principal: routePrincipal(locals),
     op,
@@ -417,7 +417,9 @@ export const POST: RequestHandler = async ({ locals, request, getClientAddress }
         prepare: (payload: Record<string, unknown>, stored) => {
           const decision = decideItem(locals, target, stored ? 'update' : 'create', payload);
           if (!decision.allow) throw new SyncApplyRejection('forbidden');
-          return prepareWriteInput(target.registryKey, payload, stored, getPublicJsonOptions(locals));
+          // A caller who may not read the row has no protected field compared.
+          const readable = !stored || decideItem(locals, target, 'get').allow;
+          return prepareWriteInput(target.registryKey, payload, stored, readable && getPublicJsonOptions(locals));
         },
       };
     },

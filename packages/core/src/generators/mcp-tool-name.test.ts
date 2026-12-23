@@ -64,7 +64,10 @@ function generator() {
       });
   }
   ObjectRegistry.invalidateAllInheritanceCaches();
-  return new MCPGenerator({}, { user: { id: 'test-user' } });
+  return new MCPGenerator(
+    {},
+    { user: { id: 'test-user' }, trustedOperator: true },
+  );
 }
 
 describe('canonical MCP tool identifiers (#3219)', () => {
@@ -263,6 +266,7 @@ describe('canonical MCP tool identifiers (#3219)', () => {
         {},
         {
           user: { id: 'test-user' },
+          trustedOperator: true,
           taskStore: {
             async createTask(input) {
               invocation = input;

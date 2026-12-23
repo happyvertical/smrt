@@ -52,7 +52,11 @@ const base = {
   serverInfo: { name: 'identity-integration', version: '1' },
   allowedClassNames: ['$M1Identity'],
 };
-const principal = { id: 'owner', tenantId: 'tenant-a' };
+const principal = {
+  id: 'owner',
+  tenantId: 'tenant-a',
+  scopes: [`$m1identities.${action}`],
+};
 const raw = `$m1identity_${action.toLowerCase()}`;
 
 describe('real canonical generator composed with authored workflows', () => {

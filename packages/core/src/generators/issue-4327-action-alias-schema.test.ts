@@ -71,7 +71,13 @@ describe('#4327 captured aliases in custom action parameter schemas', () => {
   let generator: MCPGenerator;
 
   beforeEach(() => {
-    generator = new MCPGenerator({}, { user: { id: 'test-user' } });
+    generator = new MCPGenerator(
+      {},
+      {
+        user: { id: 'test-user' },
+        trustedOperator: true,
+      },
+    );
     (generator as any).getCollection = vi.fn().mockReturnValue({
       get: vi.fn(),
     });

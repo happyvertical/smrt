@@ -37,7 +37,10 @@
 import { createLogger } from '@happyvertical/logger';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { ensureChangeFeedTable } from '../change-feed.js';
-import { getAuthorizedTenantScopedChangesSince } from '../change-feed-authz.js';
+import {
+  type ChangeFeedReadAccess,
+  getAuthorizedTenantScopedChangesSince,
+} from '../change-feed-authz.js';
 import { getDatabase } from '../host.js';
 import {
   applyPostgresRuntimeTimeouts,
@@ -74,6 +77,12 @@ export interface FeedAuthenticationOptions {
    * `authMiddleware` must be configured and decides alone.
    */
   principalAuthenticated?: boolean;
+  /**
+   * What that principal's `<collection>.read` permissions open on the feed.
+   * Set with `principalAuthenticated`; without a host-resolved principal the
+   * `authMiddleware` decides alone.
+   */
+  readAccess?: ChangeFeedReadAccess;
 }
 
 /**
@@ -258,6 +267,7 @@ export async function handleChangesRoute(
       // principal from the authMiddleware-processed request instead.
       locals: undefined,
       request: authResult,
+      ...(options.readAccess ? { readAccess: options.readAccess } : {}),
     });
     return jsonResponse(page);
   } catch (error) {

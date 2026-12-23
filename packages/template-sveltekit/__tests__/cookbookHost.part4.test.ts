@@ -42,6 +42,7 @@ import {
 } from '@happyvertical/smrt-tenancy';
 import type { Cookbook } from '@happyvertical/smrt-types';
 import {
+  DEFAULT_ROLE_PERMISSION_PATTERNS,
   MembershipCollection,
   MembershipStatus,
   PermissionCollection,
@@ -797,6 +798,29 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       () => new Response(null, { status: 404 }),
     );
     expect(created.status, await created.clone().text()).toBe(201);
+    // An owner-made list is read by its own permission, like a packaged one.
+    const { id: matId } = await created.json();
+    const missing = () => new Response(null, { status: 404 });
+    const reads = [
+      `/api/${definition.name}`,
+      `/api/${definition.name}/${matId}`,
+      `/api/${definition.name}/${randomUUID()}`,
+    ];
+    expect(
+      await Promise.all(
+        reads.map(async (path) => (await request(event(path), missing)).status),
+      ),
+    ).toEqual([200, 200, 404]);
+    const granted = permissions;
+    permissions = granted.filter((slug) => slug !== `${definition.name}.read`);
+    for (const path of reads) {
+      const refused = await request(event(path), missing);
+      expect(refused.status, path).toBe(403);
+      expect(await refused.json()).toMatchObject({
+        error: { code: 'PERMISSION_DENIED' },
+      });
+    }
+    permissions = granted;
     const load = await request(event('/'), async (e) =>
       json(await host.load(e)),
     ).then((r) => r.json());
@@ -851,6 +875,444 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     ).then((r) => r.json());
     expect(projected.enabledModels).toContain('@fixture/host-app:LoanerMat');
     expect(projected.enabledModels).not.toContain(CUSTOMER);
+  });
+
+  it('decides every method of an owner-made list and an edited packaged list by permission', async () => {
+    const runtime = host.runtime;
+    host.dispose();
+    await host.shutdown();
+    host.dispose();
+    host = createCookbookHost({
+      runtime,
+      packageName: '@fixture/host-app',
+      app: { cookbook, catalog: structuredClone(catalog) },
+      activation: () => ({
+        boot: async () => {},
+        gate: (gate) => gate,
+        isReady: () => true,
+        activate: async () => {},
+      }),
+    });
+    await host.init();
+    let editor: Awaited<ReturnType<typeof host.modelEditor>>;
+    await request(event('/'), async () => {
+      editor = await host.modelEditor(tenantId);
+      return new Response();
+    });
+    const change = () => ({
+      actor: owner.id,
+      tenantId,
+      requestId: randomUUID(),
+      expectedRevision: editor!.snapshot().revision,
+    });
+    const added = await editor!.apply(
+      {
+        type: 'create_list',
+        name: 'StudioKey',
+        list: {
+          label: 'Studio keys',
+          icon: 'key',
+          displayField: 'label',
+          fields: { label: { type: 'text' }, note: { type: 'text' } },
+        },
+      },
+      change(),
+    );
+    const list = added.webDefinitions.find(
+      (d) => d.objectRef === '@fixture/host-app:StudioKey',
+    )!.name;
+
+    // What publishing the list grants each default role.
+    const roles = await RoleCollection.create({ db });
+    const rolePermissions = await RolePermissionCollection.create({ db });
+    const permissionRows = await PermissionCollection.create({ db });
+    const grantsOf = async (roleSlug: string) => {
+      const role = await roles.findSystemRoleBySlug(roleSlug);
+      const held: string[] = [];
+      for (const action of ['create', 'delete', 'read', 'update']) {
+        const permission = await permissionRows.findBySlug(`${list}.${action}`);
+        const rows = await rolePermissions.list({
+          where: { roleId: role!.id, permissionId: permission!.id },
+        });
+        if (rows.length > 0) held.push(action);
+      }
+      return held;
+    };
+    expect({
+      owner: await grantsOf('owner'),
+      admin: await grantsOf('admin'),
+      member: await grantsOf('member'),
+      viewer: await grantsOf('viewer'),
+    }).toEqual({
+      owner: ['create', 'delete', 'read', 'update'],
+      admin: ['create', 'delete', 'read', 'update'],
+      member: ['create', 'read'],
+      viewer: ['read'],
+    });
+
+    const passed = () => new Response(null, { status: 418 });
+    const call = async (path: string, method: string, body?: unknown) => {
+      const answer = await request(event(path, method, body), passed);
+      return { status: answer.status, text: await answer.text() };
+    };
+    const slug = (action: string) => `${list}.${action}`;
+
+    // Each write needs its own permission; the answer follows `.read`.
+    permissions = [slug('create')];
+    const created = await call(`/api/${list}`, 'POST', { label: 'front' });
+    expect(created.status, created.text).toBe(201);
+    const { id } = JSON.parse(created.text);
+    expect(JSON.parse(created.text)).toEqual({ id, label: 'front' });
+    permissions = [slug('update')];
+    const updated = await call(`/api/${list}/${id}`, 'PUT', { note: 'spare' });
+    expect(updated.status, updated.text).toBe(200);
+    expect(JSON.parse(updated.text)).toEqual({ id, note: 'spare' });
+    permissions = [slug('update'), slug('read')];
+    expect(
+      JSON.parse((await call(`/api/${list}/${id}`, 'PUT', {})).text),
+    ).toMatchObject({ id, label: 'front', note: 'spare' });
+
+    for (const held of [
+      [],
+      [slug('read')],
+      [slug('read'), 'customers.create', 'customers.update'],
+    ]) {
+      permissions = held;
+      const absent = randomUUID();
+      const refusals = [
+        await call(`/api/${list}`, 'POST', { label: 'other' }),
+        await call(`/api/${list}/${id}`, 'PUT', { label: 'other' }),
+        await call(`/api/${list}/${absent}`, 'PUT', { label: 'other' }),
+        await call(`/api/${list}/${id}`, 'DELETE'),
+        await call(`/api/${list}/${absent}`, 'DELETE'),
+      ];
+      expect(refusals.map(({ status }) => status)).toEqual([
+        403, 403, 403, 403, 403,
+      ]);
+      // An id that exists is refused as one that does not.
+      expect(new Set(refusals.map(({ text: body }) => body)).size).toBe(1);
+      expect(refusals[0].text).toContain('PERMISSION_DENIED');
+      expect(refusals[0].text).not.toContain('front');
+    }
+
+    permissions = [slug('read')];
+    expect(
+      JSON.parse((await call(`/api/${list}/${id}`, 'GET')).text),
+    ).toMatchObject({ label: 'front', note: 'spare' });
+    permissions = [slug('delete')];
+    expect((await call(`/api/${list}/${id}`, 'DELETE')).status).toBe(204);
+
+    // A packaged list goes to its generated route until the owner adds a
+    // field; from then on this handler decides it by the same permissions.
+    permissions = [];
+    const customer = { name: 'Ada' };
+    expect((await call('/api/customers', 'POST', customer)).status).toBe(418);
+    await editor!.apply(
+      {
+        type: 'add_field',
+        model: CUSTOMER,
+        name: 'extraNote',
+        field: { type: 'text' },
+        label: 'Extra note',
+        summary: 'Adds a note.',
+      },
+      change(),
+    );
+    for (const held of [[], ['customers.read'], [slug('create')]]) {
+      permissions = held;
+      const refused = await call('/api/customers', 'POST', customer);
+      expect(refused.status, refused.text).toBe(403);
+      expect(refused.text).toContain('PERMISSION_DENIED');
+    }
+    permissions = ['customers.create'];
+    const holder = await call('/api/customers', 'POST', customer);
+    expect(holder.status, holder.text).toBe(201);
+    expect(JSON.parse(holder.text)).toEqual({
+      id: expect.any(String),
+      name: 'Ada',
+    });
+  });
+
+  it('gives an owner-made list the default role matrix and keeps what an operator removed', async () => {
+    const runtime = host.runtime;
+    let editor!: NonNullable<Awaited<ReturnType<typeof host.modelEditor>>>;
+    // Opening the editor publishes, so a restart is a republish.
+    const start = async () => {
+      host.dispose();
+      await host.shutdown();
+      host.dispose();
+      host = createCookbookHost({
+        runtime,
+        packageName: '@fixture/host-app',
+        app: { cookbook, catalog: structuredClone(catalog) },
+        activation: () => ({
+          boot: async () => {},
+          gate: (gate) => gate,
+          isReady: () => true,
+          activate: async () => {},
+        }),
+      });
+      await host.init();
+      await request(event('/'), async () => {
+        editor = (await host.modelEditor(tenantId))!;
+        return new Response();
+      });
+    };
+    await start();
+    const change = () => ({
+      actor: owner.id,
+      tenantId,
+      requestId: randomUUID(),
+      expectedRevision: editor.snapshot().revision,
+    });
+
+    // Compiled models the catalog has not seen yet, one in the app's package.
+    for (const [packageName, collection] of [
+      ['@fixture/late', 'late_notes'],
+      ['@fixture/host-app', 'late_entries'],
+    ])
+      ObjectRegistry.register(
+        collection === 'late_notes'
+          ? class LateNote extends SmrtObject {}
+          : class LateEntry extends SmrtObject {},
+        { packageName, collection, tableName: collection, api: true },
+      );
+
+    // The built-in roles, and custom ones, one named like a built-in role.
+    const roles = await RoleCollection.create({ db });
+    const memberships = await MembershipCollection.create({ db });
+    const users = await UserCollection.create({ db });
+    const profiles = await ObjectRegistry.getCollection(PROFILE, { db });
+    const auditor = await roles.create({
+      slug: 'auditor',
+      name: 'Auditor',
+      tenantId: null,
+    });
+    const tenantAdmin = await roles.create({
+      slug: 'admin',
+      name: 'Shop admin',
+      tenantId,
+    });
+    const roleIds: Record<string, string> = {
+      auditor: auditor.id!,
+      tenantAdmin: tenantAdmin.id!,
+    };
+    for (const slug of ['owner', 'admin', 'member', 'viewer'])
+      roleIds[slug] = (await roles.findSystemRoleBySlug(slug))!.id!;
+    const people: Record<string, string> = {};
+    for (const [role, roleId] of Object.entries(roleIds)) {
+      const profile = await profiles.create({
+        name: role,
+        typeId: profileTypeId,
+      });
+      await profile.save();
+      const user = await users.create({
+        profileId: profile.id!,
+        email: `${randomUUID()}@test.invalid`,
+        status: UserStatus.ACTIVE,
+      });
+      await user.save();
+      people[role] = user.id!;
+      const membership = await memberships.create({
+        userId: user.id!,
+        tenantId,
+        roleId,
+        status: MembershipStatus.ACTIVE,
+      });
+      await membership.save();
+    }
+    const held = async (role: string, collection: string) =>
+      [
+        ...(
+          await (
+            await PermissionResolver.create({ db })
+          ).resolvePermissions(people[role], tenantId)
+        ).permissions,
+      ]
+        .filter((slug) => slug.startsWith(`${collection}.`))
+        .map((slug) => slug.slice(collection.length + 1))
+        .sort();
+    const everyone = async (collection: string) =>
+      Object.fromEntries(
+        await Promise.all(
+          Object.keys(people).map(async (role) => [
+            role,
+            await held(role, collection),
+          ]),
+        ),
+      );
+    const all = ['create', 'delete', 'read', 'update'];
+
+    const create = async (name: string, label: string) =>
+      (
+        await editor.apply(
+          {
+            type: 'create_list',
+            name,
+            list: {
+              label,
+              icon: 'key',
+              displayField: 'label',
+              fields: { label: { type: 'text' } },
+            },
+          },
+          change(),
+        )
+      ).webDefinitions.find((d) => d.objectRef === `@fixture/host-app:${name}`)!
+        .name;
+    const packaged = await everyone('customers');
+    const list = await create('StudioKey', 'Studio keys');
+
+    const matrix = {
+      owner: all,
+      admin: all,
+      member: ['create', 'read'],
+      viewer: ['read'],
+      auditor: [],
+      tenantAdmin: [],
+    };
+    expect(await everyone(list)).toEqual(matrix);
+    for (const unrelated of ['late_notes', 'late_entries'])
+      expect(await everyone(unrelated), unrelated).toEqual({
+        owner: all,
+        admin: ['read'],
+        member: ['read'],
+        viewer: ['read'],
+        auditor: [],
+        tenantAdmin: [],
+      });
+    expect(await everyone('customers')).toEqual(packaged);
+
+    /** What each operation answers a role over the host's own route. */
+    const served = async (role: string) => {
+      const ownerGrants = permissions;
+      const as = async (
+        who: string,
+        path: string,
+        method: string,
+        body?: unknown,
+      ) => {
+        permissions = (await held(who, list)).map((a) => `${list}.${a}`);
+        const answer = await request(
+          event(path, method, body),
+          () => new Response(null, { status: 418 }),
+        );
+        return { status: answer.status, body: await answer.text() };
+      };
+      const row = await as('owner', `/api/${list}`, 'POST', { label: 'a' });
+      const path = `/api/${list}/${JSON.parse(row.body).id}`;
+      const statuses = {
+        create: (await as(role, `/api/${list}`, 'POST', { label: 'b' })).status,
+        read: (await as(role, path, 'GET')).status,
+        list: (await as(role, `/api/${list}`, 'GET')).status,
+        update: (await as(role, path, 'PUT', { label: 'c' })).status,
+        delete: (await as(role, path, 'DELETE')).status,
+      };
+      permissions = ownerGrants;
+      return statuses;
+    };
+    const full = {
+      create: 201,
+      read: 200,
+      list: 200,
+      update: 200,
+      delete: 204,
+    };
+    const none = {
+      create: 403,
+      read: 403,
+      list: 403,
+      update: 403,
+      delete: 403,
+    };
+    expect(await served('owner')).toEqual(full);
+    expect(await served('admin')).toEqual(full);
+    expect(await served('member')).toEqual({
+      ...full,
+      update: 403,
+      delete: 403,
+    });
+    expect(await served('viewer')).toEqual({ ...none, read: 200, list: 200 });
+    expect(await served('auditor')).toEqual(none);
+    expect(await served('tenantAdmin')).toEqual(none);
+
+    // What an operator removes stays removed: through later changes, a field
+    // added to the packaged list, and a restart.
+    const grants = await RolePermissionCollection.create({ db });
+    const permissionRows = await PermissionCollection.create({ db });
+    const remove = async (role: string, slug: string) =>
+      grants.removePermission(
+        roleIds[role],
+        (await permissionRows.findBySlug(slug))!.id!,
+      );
+    await remove('admin', `${list}.delete`);
+    await remove('member', `${list}.create`);
+    await remove('admin', 'customers.update');
+    await remove('member', 'customers.create');
+    const before = [await everyone(list), await everyone('customers')];
+    expect(before).toEqual([
+      { ...matrix, admin: ['create', 'read', 'update'], member: ['read'] },
+      {
+        ...packaged,
+        admin: packaged.admin.filter((a: string) => a !== 'update'),
+        member: packaged.member.filter((a: string) => a !== 'create'),
+      },
+    ]);
+    await editor.apply(
+      { type: 'relabel_list', name: 'StudioKey', label: 'Keys' },
+      change(),
+    );
+    await editor.apply(
+      {
+        type: 'add_field',
+        model: CUSTOMER,
+        name: 'extraNote',
+        field: { type: 'text' },
+        label: 'Extra note',
+        summary: 'Adds a note.',
+      },
+      change(),
+    );
+    const other = await create('StudioLamp', 'Studio lamps');
+    await start();
+    expect([await everyone(list), await everyone('customers')]).toEqual(before);
+    expect(await everyone(other)).toEqual(matrix);
+
+    // A list published when only the owner could write: the documented upgrade.
+    for (const slug of ['create', 'update'])
+      await remove('admin', `${list}.${slug}`);
+    await remove('admin', `${other}.delete`);
+    expect(await served('admin')).toEqual({ ...none, read: 200, list: 200 });
+    const upgrade = async () => {
+      const definitions = (await permissionRows.list({}))
+        .filter(({ slug }) => slug?.startsWith(`${list}.`))
+        .map(({ slug }) => ({ slug: slug! }));
+      const { added } = await grants.seedRolePermissions(
+        DEFAULT_ROLE_PERMISSION_PATTERNS,
+        {
+          catalog: {
+            permissions: definitions,
+            manifestPermissions: [],
+            customPermissions: [],
+            runtimePermissions: [],
+          },
+          syncCatalog: false,
+        },
+      );
+      return added;
+    };
+    // It cannot tell a removed grant from one never made, so both come back.
+    expect(await upgrade()).toEqual({
+      owner: [],
+      admin: ['create', 'delete', 'update'].map((a) => `${list}.${a}`),
+      member: [`${list}.create`],
+      viewer: [],
+    });
+    expect(await everyone(list)).toEqual(matrix);
+    expect(await served('admin')).toEqual(full);
+    expect((await everyone(other)).admin).toEqual(['create', 'read', 'update']);
+    expect(await everyone('customers')).toEqual(before[1]);
+    expect(Object.values(await upgrade()).flat()).toEqual([]);
   });
 
   it('awaits activation before publishing a recipe and leaves failed activation disabled', async () => {
@@ -972,6 +1434,138 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     expect(row._meta_type).toBe('@fixture/host:Profile');
     expect(ObjectRegistry.getClassByQualifiedName(PROFILE)).toBeUndefined();
     expect(ObjectRegistry.getClass(PROFILE)?.constructor).toBe(Profile);
+  });
+
+  it('serves the MCP writes a narrowed token holds and refuses the others', async () => {
+    const issue = (...scopes: string[]) => {
+      const token = randomUUID() + randomUUID();
+      tokens.set(token, { scopes });
+      return token;
+    };
+    const call = async (
+      token: string,
+      name: string,
+      args: Record<string, unknown>,
+    ) =>
+      (await mcp('tools/call', { name, arguments: args }, token)).body.result;
+    const offered = async (token: string) =>
+      (await mcp('tools/list', undefined, token)).body.result.tools
+        .map((tool: { name: string }) => tool.name)
+        .filter((name: string) => name.startsWith('customer_'))
+        .sort();
+
+    const writer = issue(
+      'customers.read',
+      'customers.create',
+      'customers.update',
+    );
+    const created = await call(writer, 'customer_create', { name: 'Ada' });
+    expect(created.isError, JSON.stringify(created)).not.toBe(true);
+    const { id } = JSON.parse(created.content[0].text);
+
+    const reader = issue('customers.read');
+    expect(await offered(reader)).toEqual(['customer_get', 'customer_list']);
+    for (const target of [id, randomUUID()]) {
+      const refused = await mcp(
+        'tools/call',
+        { name: 'customer_update', arguments: { id: target, notes: 'other' } },
+        reader,
+      );
+      expect(JSON.stringify(refused.body)).toContain('Unknown MCP tool');
+      expect(JSON.stringify(refused.body)).not.toContain('ada');
+    }
+
+    const updated = await call(writer, 'customer_update', {
+      id,
+      notes: 'spare',
+    });
+    expect(updated.isError, JSON.stringify(updated)).not.toBe(true);
+    const read = await call(reader, 'customer_get', { id });
+    expect(JSON.parse(read.content[0].text)).toMatchObject({ notes: 'spare' });
+  });
+
+  it('opens a custom action over MCP with the permission its route asks for', async () => {
+    const runtime = host.runtime;
+    host.dispose();
+    await host.shutdown();
+    host.dispose();
+    host = createCookbookHost({
+      runtime,
+      app: {
+        cookbook,
+        catalog: {
+          ...catalog,
+          models: [
+            ...catalog.models,
+            {
+              id: DESK_TICKET,
+              name: 'DeskTicket',
+              packageId: 'host',
+              exposed: true,
+            },
+          ],
+          recipes: catalog.recipes.map((recipe) =>
+            recipe.id === 'host.customers'
+              ? { ...recipe, models: [...recipe.models, DESK_TICKET] }
+              : recipe,
+          ),
+        },
+      },
+    });
+    await host.init();
+    const ticket = await (await DeskTickets.create({ db })).create({
+      label: 'open',
+    });
+    await ticket.save();
+    const label = async () =>
+      (await (await DeskTickets.create({ db })).get(ticket.id!))?.label;
+    const issue = (...scopes: string[]) => {
+      const token = randomUUID() + randomUUID();
+      tokens.set(token, { scopes });
+      return token;
+    };
+    const offered = async (token: string) =>
+      (await mcp('tools/list', undefined, token)).body.result.tools
+        .map((tool: { name: string }) => tool.name)
+        .filter((name: string) => name.startsWith('desk'))
+        .sort();
+    const call = async (token: string, name: string) =>
+      JSON.stringify(
+        (await mcp('tools/call', { name, arguments: { id: ticket.id } }, token))
+          .body,
+      );
+    const holder = issue('desk_tickets.update');
+    expect(await offered(holder)).toEqual(['deskticket_closeout']);
+    // The alias alone opens the action, and the method's own name does not.
+    expect(await call(holder, 'deskticket_closeout')).toContain('closed');
+    expect(await label()).toBe('closed');
+    for (const scopes of [
+      [],
+      ['desk_tickets.read'],
+      ['desk_tickets.closeOut', 'desk_tickets.create'],
+    ])
+      expect(await call(issue(...scopes), 'deskticket_closeout')).toContain(
+        'Unknown MCP tool',
+      );
+    // An action without an alias uses its declared name, and a read `.read`.
+    const named = issue('desk_tickets.markDone');
+    expect(await offered(named)).toEqual(['deskticket_markdone']);
+    expect(await call(named, 'deskticket_markdone')).toContain('done');
+    expect(await label()).toBe('done');
+    const reader = issue('desk_tickets.read');
+    expect(await offered(reader)).toEqual([
+      'deskticket_get',
+      'deskticket_peek',
+    ]);
+    expect(await call(reader, 'deskticket_peek')).toContain('done');
+    // An approval is saved under the permission it needs, here an ordinary
+    // update's, so an action that waits for one is not offered at all.
+    const every = issue(...permissions);
+    for (const name of ['deskticket_purgenotes', 'deskticket_reopen']) {
+      expect(await offered(every)).not.toContain(name);
+      expect(await call(every, name)).toContain('Unknown MCP tool');
+    }
+    expect(await label()).toBe('done');
   });
 
   it('offers cookbook list vocabulary and excludes unpublished identity helpers from a real assistant turn', async () => {
@@ -1650,6 +2244,68 @@ describe('onboarding over real cookbook tools and owner ledger', () => {
     ]);
   });
 });
+
+const DESK_TICKET = '@fixture/host:DeskTicket';
+@smrt({
+  packageName: '@fixture/host',
+  tableName: 'desk_tickets',
+  collection: 'desk_tickets',
+  api: true,
+  mcp: {
+    include: ['get', 'closeOut', 'markDone', 'peek', 'purgeNotes', 'reopen'],
+  },
+  operationPermissions: {
+    closeOut: { action: 'update' },
+    purgeNotes: { action: 'update' },
+    reopen: { action: 'update' },
+  },
+})
+class DeskTicket extends SmrtObject {
+  @field() label = '';
+
+  private async relabel(label: string) {
+    this.label = label;
+    await this.save();
+    return { label };
+  }
+  async closeOut(): Promise<{ label: string }> {
+    return this.relabel('closed');
+  }
+  async markDone(): Promise<{ label: string }> {
+    return this.relabel('done');
+  }
+  async peek(): Promise<{ label: string }> {
+    return { label: this.label };
+  }
+  // No declared effect, so an owner approves each call.
+  async reopen(): Promise<{ label: string }> {
+    return this.relabel('reopened');
+  }
+  async purgeNotes(): Promise<{ label: string }> {
+    return this.relabel('purged');
+  }
+}
+class DeskTickets extends SmrtCollection<DeskTicket> {
+  static readonly _itemClass = DeskTicket;
+}
+ObjectRegistry.registerCollection(DESK_TICKET, DeskTickets);
+// A built app reads these from its manifest; this suite is not scanned.
+for (const [name, effect] of [
+  ['closeOut', 'write'],
+  ['markDone', 'write'],
+  ['peek', 'read'],
+  ['purgeNotes', 'write'],
+  ['reopen', undefined],
+] as const)
+  ObjectRegistry.getClass(DESK_TICKET)?.methods.set(name, {
+    name,
+    async: true,
+    isPublic: true,
+    isStatic: false,
+    parameters: [],
+    returnType: 'Promise<{ label: string }>',
+    ...(effect ? { decoratorConfig: { effect } } : {}),
+  });
 
 const NATIVE_TIMELINE = '@fixture/host:NativeTimeline';
 @TenantScoped({ mode: 'required' })

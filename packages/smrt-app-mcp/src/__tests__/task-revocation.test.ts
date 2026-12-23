@@ -53,7 +53,7 @@ class LaneRevocableVaultCollection extends SmrtCollection<LaneRevocableVault> {
   static readonly _itemClass = LaneRevocableVault;
 }
 
-const SCOPE = 'vault.purge';
+const SCOPE = 'lanerevocablevaults.purge';
 const TOOL = 'lanerevocablevault_purge';
 const bearer = {
   id: 'bearer-user',

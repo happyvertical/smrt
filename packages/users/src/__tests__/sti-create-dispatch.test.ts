@@ -205,7 +205,7 @@ describe('STI generated create paths', () => {
         } else if (path === 'MCP') {
           const response = await new MCPGenerator(
             { classNames: [key] },
-            { db, user: { id: 'test' } },
+            { db, user: { id: 'test' }, trustedOperator: true },
           ).handleToolCall({
             method: 'tools/call',
             params: {

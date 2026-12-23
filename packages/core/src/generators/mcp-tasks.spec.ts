@@ -42,7 +42,10 @@ describe('MCP Tasks extension eligibility', () => {
         };
       },
     };
-    const generator = new MCPGenerator({}, { taskStore });
+    const generator = new MCPGenerator(
+      {},
+      { taskStore, trustedOperator: true },
+    );
 
     const result = await generator.createTask({
       method: 'tools/call',

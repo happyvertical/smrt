@@ -171,7 +171,12 @@ import {
   methodRunnerUnavailable,
 } from './method-executor.ts';
 import { validateWrites } from './method-writes.ts';
-import { appPermissionSlugs, slugFor, toolTarget } from './permissions.ts';
+import {
+  appPermissionSlugs,
+  coreReadSlugs,
+  slugFor,
+  toolTarget,
+} from './permissions.ts';
 import {
   currentOpPrincipal,
   DESKTOP_TENANT,
@@ -1553,11 +1558,14 @@ export class AppRuntime {
 
   // ---------- SMRT's generated surfaces ----------
 
-  /** The permission slugs the running operation's caller acts with. */
+  /**
+   * The permission slugs the running operation's caller acts with in core:
+   * its own, and the `.read` they amount to there.
+   */
   private callerSlugs(p: EnginePrincipal): string[] {
-    return p.kind === 'system'
-      ? appPermissionSlugs(this.def)
-      : [...p.permissions];
+    const slugs =
+      p.kind === 'system' ? appPermissionSlugs(this.def) : p.permissions;
+    return [...slugs, ...coreReadSlugs(this.def, slugs)];
   }
 
   /** The generated MCP surface, acting as the running operation's caller (#5188). */

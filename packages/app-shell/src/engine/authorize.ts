@@ -1,7 +1,8 @@
 // What a principal may ask of an app worker (#5188), decided in the worker
-// before any operation runs. Core's REST server enforces sign-in and write
-// slugs itself (`resolvePrincipal`), but it gates reads only on sign-in and the
-// direct record, report, count and tool ops never reach it, so this module
+// before any operation runs. Core's REST server enforces sign-in, write slugs
+// and `<collection>.read` itself (`resolvePrincipal`), but it does not know the
+// app's separate `.list` and `.get`, and the direct record, report, count and
+// tool ops never reach it, so this module
 // gates every op on the `<collection>.<action>` slug of the model it touches.
 //
 // - `system` (the engine's own authority) may do everything.

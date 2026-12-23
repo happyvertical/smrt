@@ -56,8 +56,10 @@ import {
 import {
   type AiRunBudget,
   type AiRunContext,
+  apiPrincipalFromLocals,
   type InferenceTier,
   ObjectRegistry,
+  resolveOperationPermissionAlias,
   toSnakeCase,
   withEmbeddedWriteTransaction,
 } from '@happyvertical/smrt-core';
@@ -81,7 +83,10 @@ import {
   createCookbookToolService,
   setCookbookToolService,
 } from '@happyvertical/smrt-core/cookbook/tools';
-import { resolveApiMethodExposure } from '@happyvertical/smrt-core/generators/custom-action';
+import {
+  isCrudToolAction,
+  resolveApiMethodExposure,
+} from '@happyvertical/smrt-core/generators/custom-action';
 import {
   MCPGenerator,
   type MCPTool,
@@ -137,6 +142,8 @@ import { applyShellLayout } from '@happyvertical/smrt-svelte/workspace/layout';
 import { withTenant } from '@happyvertical/smrt-tenancy';
 import type { Cookbook } from '@happyvertical/smrt-types';
 import {
+  DEFAULT_ROLE_PERMISSION_PATTERNS,
+  PermissionCatalogService,
   PermissionResolver,
   RolePermissionCollection,
   registerPermissionDefinitions,
@@ -1357,15 +1364,46 @@ export function createCookbookHost(options: CookbookHostOptions) {
               : {}),
             authorize: (c) => isOwner(c.tenantId, c.actor),
             publish: async (snapshot) => {
-              // Reuse the users upgrade rail; only newly catalogued slugs get owner grants.
+              // Reuse the users upgrade rail; only newly catalogued slugs get
+              // grants: all of them for the owner, `.read` for the other default
+              // roles. A list the owner made then follows the whole default matrix
+              // (admin all, member read and create). That is limited to the slugs of
+              // those lists this publish introduced: other models may be new to the
+              // catalog too, and a slug that already had a row keeps the grants
+              // an operator left it with.
               // One transaction prevents a crash between permission creation and its role grant.
               await withEmbeddedWriteTransaction(
                 await runtime.database(),
                 true,
                 async (tx) => {
-                  await (
-                    await RolePermissionCollection.create({ db: tx })
-                  ).seedNewCatalogPermissions();
+                  const grants = await RolePermissionCollection.create({
+                    db: tx,
+                  });
+                  const introduced = new Set(
+                    await grants.seedNewCatalogPermissions(),
+                  );
+                  const { packageName, lists = {} } =
+                    snapshot.cookbook.models ?? {};
+                  const ownerMade = new Set(
+                    Object.keys(lists).map((name) => `${packageName}:${name}`),
+                  );
+                  const catalog = PermissionCatalogService.create({
+                    db: tx,
+                  }).getCatalog();
+                  const listPermissions = catalog.permissions.filter(
+                    ({ slug, qualifiedName }) =>
+                      introduced.has(slug) &&
+                      ownerMade.has(qualifiedName ?? ''),
+                  );
+                  if (listPermissions.length > 0)
+                    await grants.seedRolePermissions(
+                      DEFAULT_ROLE_PERMISSION_PATTERNS,
+                      {
+                        catalog: { ...catalog, permissions: listPermissions },
+                        syncCatalog: false,
+                        systemRolesOnly: true,
+                      },
+                    );
                 },
               );
               host.catalog.models = cookbookModelCatalog(
@@ -1559,11 +1597,41 @@ export function createCookbookHost(options: CookbookHostOptions) {
           : (entry.noun ?? entry.label)),
     };
   };
+  // The declared name of a generated tool's custom method (tool ids are
+  // lowercased) and the action its permission is named after, as the generated
+  // routes resolve it: the `operationPermissions` alias, else `read` for a
+  // read-only method, else the method itself.
+  const customMcpAction = async (
+    model: string,
+    toolAction: string,
+    readOnly: boolean,
+  ): Promise<{ method: string; permissionAction: string }> => {
+    const method =
+      [...(await ObjectRegistry.getAllMethods(model)).keys()].find(
+        (name) => name.toLowerCase() === toolAction.toLowerCase(),
+      ) ?? toolAction;
+    const alias = resolveOperationPermissionAlias(
+      ObjectRegistry.getConfig(model),
+      method,
+    );
+    return {
+      method,
+      permissionAction: alias?.action ?? (readOnly ? 'read' : method),
+    };
+  };
+  /**
+   * The generated MCP tools a principal's permissions open. Saved approvals and
+   * assistant turns find a tool again by its permission slug, so a custom
+   * action whose permission is another operation's is left out unless
+   * `sharedPermissions` asks for it; such an entry names its `customAction`.
+   */
   const mcpModels = async (
     principal: McpAppPrincipal,
     placedOnly = false,
+    sharedPermissions = false,
   ): Promise<
     Array<{
+      customAction?: string;
       descriptor: MCPTool;
       tool: ManifestTool;
       generator: MCPGenerator;
@@ -1593,10 +1661,27 @@ export function createCookbookHost(options: CookbookHostOptions) {
     const manifestTools = buildManifestToolCatalog({ all: true }).filter(
       (tool) => isManifestToolEnabled(tool, principal.tenantId!),
     );
-    const tools = await generator.generateTools();
+    const tools = (await generator.generateTools()).filter(
+      ({ name }) => !(COOKBOOK_TOOL_NAMES as readonly string[]).includes(name),
+    );
+    const customActions = new Map<
+      MCPTool,
+      { method: string; permissionAction: string }
+    >();
+    if (sharedPermissions)
+      for (const descriptor of tools) {
+        const identity = generator.getToolIdentity(descriptor);
+        if (!isCrudToolAction(identity.action))
+          customActions.set(
+            descriptor,
+            await customMcpAction(
+              identity.qualifiedName ?? identity.objectName,
+              identity.action,
+              descriptor.annotations?.readOnlyHint === true,
+            ),
+          );
+      }
     return tools.flatMap((descriptor) => {
-      if ((COOKBOOK_TOOL_NAMES as readonly string[]).includes(descriptor.name))
-        return [];
       const identity = generator.getToolIdentity(descriptor);
       const placement = modelPlacement(
         shell,
@@ -1606,9 +1691,10 @@ export function createCookbookHost(options: CookbookHostOptions) {
       if (placedOnly && !entry) return [];
       if (placedOnly && entry)
         descriptor.description += ` App list label (data): ${JSON.stringify(entry.label)}.`;
+      const custom = customActions.get(descriptor);
       const action = ['list', 'get'].includes(identity.action)
         ? 'read'
-        : identity.action;
+        : (custom?.permissionAction ?? identity.action);
       const tool = manifestTools.find(
         (t) =>
           t.action === action &&
@@ -1618,9 +1704,25 @@ export function createCookbookHost(options: CookbookHostOptions) {
               identity.qualifiedName ?? identity.objectName,
             )?.qualifiedName,
       );
+      const customAction =
+        custom && action !== identity.action ? custom.method : undefined;
+      // An approval would be saved under the shared permission and later run
+      // that operation instead, so an action that needs one is not offered.
+      if (
+        tool &&
+        customAction &&
+        requiresOwnerApproval(
+          { ...tool, action: customAction },
+          {},
+          undefined,
+          descriptor.annotations?.destructiveHint === true,
+        )
+      )
+        return [];
       return tool && principal.scopes?.includes(tool.slug)
         ? [
             {
+              ...(customAction ? { customAction } : {}),
               descriptor,
               tool:
                 entry && tool.action === 'delete'
@@ -2662,13 +2764,11 @@ export function createCookbookHost(options: CookbookHostOptions) {
             return new APIGenerator(
               {
                 basePath: '/api',
-                authMiddleware: () => async (request) => request,
                 // The session hook verified this principal. Its tenant is the
-                // one every operation of this request runs in.
-                resolveTenant: () => ({
-                  tenantId: locals.tenantId,
-                  authenticated: true,
-                }),
+                // one every operation of this request runs in, and each
+                // operation needs the list's own permission, as on the
+                // packaged routes.
+                resolvePrincipal: () => apiPrincipalFromLocals(locals),
               },
               {
                 tenantId: locals.tenantId,
@@ -3274,6 +3374,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
                 : await mcpModels(
                     { ...principal, scopes: [...scope] },
                     !!binding,
+                    true,
                   )
             ).filter(
               (t) =>
@@ -3299,6 +3400,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
                       ai: manifestToolToAITool(tool, principal.tenantId),
                       model: tool,
                       generator: undefined,
+                      customAction: undefined,
                       annotations: {
                         readOnlyHint: tool.action === 'read',
                         destructiveHint: requiresOwnerApproval(tool, {}),
@@ -3307,19 +3409,22 @@ export function createCookbookHost(options: CookbookHostOptions) {
                       },
                     }))
                 : []),
-              ...modelTools.map(({ tool, descriptor, generator }) => ({
-                name: descriptor.name,
-                slug: tool.slug,
-                ai: {
-                  function: {
-                    description: descriptor.description,
-                    parameters: descriptor.inputSchema,
+              ...modelTools.map(
+                ({ customAction, tool, descriptor, generator }) => ({
+                  customAction,
+                  name: descriptor.name,
+                  slug: tool.slug,
+                  ai: {
+                    function: {
+                      description: descriptor.description,
+                      parameters: descriptor.inputSchema,
+                    },
                   },
-                },
-                model: tool,
-                generator,
-                annotations: descriptor.annotations,
-              })),
+                  model: tool,
+                  generator,
+                  annotations: descriptor.annotations,
+                }),
+              ),
               ...recipeTools
                 .filter(
                   (t) =>
@@ -3338,6 +3443,7 @@ export function createCookbookHost(options: CookbookHostOptions) {
                   },
                   model: undefined,
                   generator: undefined,
+                  customAction: undefined,
                   annotations: tool.annotations,
                 })),
             ];
@@ -3414,7 +3520,9 @@ export function createCookbookHost(options: CookbookHostOptions) {
                   if (
                     tool &&
                     (requiresOwnerApproval(
-                      tool,
+                      spec.customAction
+                        ? { ...tool, action: spec.customAction }
+                        : tool,
                       args,
                       approvalPolicy,
                       spec.annotations?.destructiveHint === true,
@@ -3424,6 +3532,12 @@ export function createCookbookHost(options: CookbookHostOptions) {
                       (!!binding?.turn.thread &&
                         binding.turn.requiresApproval(spec.slug, args)))
                   ) {
+                    // Arguments can ask for a purge too; see `mcpModels`.
+                    if (spec.customAction)
+                      throw new CookbookToolError(
+                        'approval_unavailable',
+                        'This action cannot wait for approval here. Use the app.',
+                      );
                     const input = {
                       tenantId: caller.tenantId,
                       requestedBy: caller.id,

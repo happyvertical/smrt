@@ -2,6 +2,9 @@
 
 Developer CLI for the smrt framework. Provides introspection, code generation, database management, and auto-generated CRUD commands for smrt objects.
 
+It is an operator tool: every command runs in process with the database access
+of its configuration, has no signed-in caller, and checks no model permission.
+
 ## Installation
 
 ```bash
@@ -72,6 +75,8 @@ The four snapshot options are atomic: supplying any one requires all four.
 For separate migration-owner, runtime, and monitoring roles, see the
 [PostgreSQL permissions guide](../../docs/content/postgres-permissions.md).
 `doctor --db` includes read-only permission diagnostics when configured.
+It also lists roles that lack a catalogued `<collection>.read`, which generated
+reads require: a warning for the built-in roles, information for custom ones.
 
 File-backed SQL/TypeScript migration generation is not supported. smrt schema
 migrations are manifest-driven; model schema with smrt objects and apply changes
@@ -169,6 +174,14 @@ and `@happyvertical/smrt-config` at runtime (plus `@happyvertical/smrt-jobs` for
 task actions and `@happyvertical/smrt-tenancy` for tenant-scoped objects), so
 those have to be resolvable from the project you run it in — under pnpm's strict
 layout that means declaring them, not relying on the CLI's own dependencies.
+
+The server speaks stdio and knows no caller: it acts for whoever starts it, with
+the database access of its environment. `SMRT_MCP_PERMISSIONS` (comma-separated
+slugs) states what the caller holds: `<collection>.read` to read,
+`<collection>.create`, `.update`, `.delete` or `.<action>` to write, and the
+permissions of any protected fields it may return. An empty value grants none.
+Unset, it runs as a trusted operator, checks no permission, and prints one
+warning to stderr at startup.
 
 ### Agent onboarding and discovery
 

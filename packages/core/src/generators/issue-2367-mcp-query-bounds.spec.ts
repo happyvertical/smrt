@@ -36,7 +36,10 @@ class McpBoundsWidget extends SmrtObject {
 async function callList(args: Record<string, unknown>) {
   // Authenticated context: the MCP auth gate runs before the bounds parser, so
   // an anonymous call would fail for an unrelated reason.
-  const generator = new MCPGenerator({}, { user: { id: 'test-user' } });
+  const generator = new MCPGenerator(
+    {},
+    { user: { id: 'test-user' }, permissions: ['mcpboundswidgets.read'] },
+  );
   const calls: Array<Record<string, unknown>> = [];
   const collection = {
     count: vi.fn().mockResolvedValue(0),

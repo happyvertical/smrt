@@ -1704,18 +1704,17 @@ async function findActiveOwners(
  * permission an app registers in a later release (the shell's `assistant.use`,
  * a template's `prompts.customize`) had no Permission row and no owner grant,
  * and nothing granted it on later starts. Each start now adds the catalog
- * slugs that have no Permission row yet to the system `owner` role. Slugs that
- * already have a row are never re-granted (a removal stays removed) and no
- * other role is touched. Registrations must run before the runtime starts.
+ * slugs that have no Permission row yet to the system `owner` role, and each new
+ * collection's `.read` to the other default roles, which generated reads
+ * require. Slugs that already have a row are never re-granted (a removal stays
+ * removed) and no custom role is touched. Registrations must run before the runtime starts.
  */
 async function grantNewPermissionsToExistingOwner(
   db: DatabaseInterface,
 ): Promise<void> {
   if (!(await findExistingOwner(db))) return;
   const grants = await RolePermissionCollection.create({ db });
-  await grants.seedNewCatalogPermissions({
-    roleSlugs: [DEFAULT_ROLE_SLUGS.OWNER],
-  });
+  await grants.seedNewCatalogPermissions();
 }
 
 async function findExistingOwner(

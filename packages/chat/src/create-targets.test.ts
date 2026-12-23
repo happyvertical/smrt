@@ -94,7 +94,12 @@ for (const replace of [false, true]) {
       if (path === 'MCP') {
         const result = await new MCPGenerator(
           { classNames: [root] },
-          { db, user: { id: 'owner' }, tenantId: 'tenant-a' },
+          {
+            db,
+            user: { id: 'owner' },
+            tenantId: 'tenant-a',
+            permissions: ['create_targets.create'],
+          },
         ).handleToolCall({
           method: 'tools/call',
           params: { name: 'createtargetroot_create', arguments: input },

@@ -44,6 +44,7 @@ import {
   type EmittedApp,
   emitApp,
   keyOf,
+  readsOf,
   restCall,
   segmentOf,
   TENANT_A,
@@ -372,7 +373,19 @@ describe('an STI route serves a member only under an equal tenancy', () => {
         expect(point.status).toBe(404);
       }
     }
-    const emittedLocals = { user: { id: 'reader' }, tenantId: TENANT_A };
+    const emittedLocals = {
+      user: { id: 'reader' },
+      tenantId: TENANT_A,
+      permissions: readsOf(
+        EffNote,
+        EffOwnedNote,
+        EffLateNote,
+        EffMidNote,
+        EffDeepNote,
+        EffMemo,
+        EffInheritedMemo,
+      ),
+    };
     const emitted = await app.call('GET', notes(), { locals: emittedLocals });
     expect(titlesOf(emitted.body)).toEqual(['base note', 'mid note']);
     expect((emitted.body as { count: number }).count).toBe(2);
@@ -439,7 +452,19 @@ describe('an STI route serves a member only under an equal tenancy', () => {
     const listed = await restCall(handler, 'GET', memos(), as('user-of-a'));
     expect(titlesOf(listed.body)).toEqual(['inherited by a', 'memo by a']);
     const emitted = await app.call('GET', memos(), {
-      locals: { user: { id: 'reader' }, tenantId: TENANT_A },
+      locals: {
+        user: { id: 'reader' },
+        tenantId: TENANT_A,
+        permissions: readsOf(
+          EffNote,
+          EffOwnedNote,
+          EffLateNote,
+          EffMidNote,
+          EffDeepNote,
+          EffMemo,
+          EffInheritedMemo,
+        ),
+      },
     });
     expect(titlesOf(emitted.body)).toEqual(['inherited by a', 'memo by a']);
   });
@@ -521,7 +546,19 @@ describe('an STI route serves a member only under an equal tenancy', () => {
     );
     expect((restCount.body as { result: unknown }).result).toBe(2);
     const emittedCount = await app.call('GET', `${notes()}/count-every`, {
-      locals: { user: { id: 'reader' }, tenantId: TENANT_A },
+      locals: {
+        user: { id: 'reader' },
+        tenantId: TENANT_A,
+        permissions: readsOf(
+          EffNote,
+          EffOwnedNote,
+          EffLateNote,
+          EffMidNote,
+          EffDeepNote,
+          EffMemo,
+          EffInheritedMemo,
+        ),
+      },
     });
     expect((emittedCount.body as { result: unknown }).result).toBe(2);
     // An item operation through the base by a member row's id.

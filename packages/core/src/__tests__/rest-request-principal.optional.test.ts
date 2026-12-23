@@ -153,8 +153,8 @@ function principals(): Record<string, APIRequestPrincipal> {
     callerKind: 'user',
     permissions,
   });
-  const noteWrites = ['create', 'update', 'delete', 'archive'].map((action) =>
-    slug('PrincipalNote', action),
+  const noteWrites = ['create', 'read', 'update', 'delete', 'archive'].map(
+    (action) => slug('PrincipalNote', action),
   );
   return {
     writer: signedIn([
@@ -163,13 +163,18 @@ function principals(): Record<string, APIRequestPrincipal> {
       slug('PrincipalDoc', 'update'),
       slug('PrincipalSecretDoc', 'update'),
     ]),
-    reader: signedIn([]),
+    reader: signedIn([slug('PrincipalNote', 'read')]),
+    /** Signed in, granted nothing. */
+    member: signedIn([]),
     creator: signedIn([
       slug('PrincipalNote', 'create'),
       slug('PrincipalNote', 'update'),
     ]),
     docEditor: signedIn([slug('PrincipalDoc', 'update')]),
-    secretReader: signedIn(['principalnotes.read.secret']),
+    secretReader: signedIn([
+      slug('PrincipalNote', 'read'),
+      'principalnotes.read.secret',
+    ]),
     guest: {
       tenantId: TENANT_A,
       allowCrossTenant: false,
@@ -473,6 +478,33 @@ for (const type of ['sqlite', 'postgres'] as const) {
         );
       });
 
+      it('refuses every read to a signed-in caller without the read permission, whether or not the row exists', async () => {
+        const api = handler();
+        const id = await seedNote('unseen', TENANT_A);
+        const answers: unknown[] = [];
+        for (const path of [
+          noteSegment(),
+          `${noteSegment()}/count`,
+          `${noteSegment()}/tally`,
+          `${noteSegment()}/${id}`,
+          `${noteSegment()}/ffffffff-0000-4000-8000-00000000000f`,
+        ]) {
+          const response = await send(api, 'member', 'GET', path);
+          expect(response.status, path).toBe(403);
+          answers.push(await response.json());
+        }
+        expect(answers[0]).toMatchObject({
+          error: { code: 'PERMISSION_DENIED', status: 403 },
+        });
+        expect(answers.at(-1)).toEqual(answers.at(-2));
+        expect(JSON.stringify(answers)).not.toContain('unseen');
+        const feed = await send(api, 'member', 'GET', '_changes?since=0');
+        expect(feed.status).toBe(200);
+        expect(((await feed.json()) as { changes: unknown[] }).changes).toEqual(
+          [],
+        );
+      });
+
       it('opens the reads of a public-read model and nothing else', async () => {
         const api = handler();
         const segment = segmentOf('PrincipalBulletin');
@@ -628,8 +660,8 @@ for (const type of ['sqlite', 'postgres'] as const) {
             return undefined;
           },
         });
-        // The reader holds no permission; its hook tries to add one.
-        const created = await send(api, 'reader', 'POST', noteSegment(), {
+        // The member holds no permission; its hook tries to add one.
+        const created = await send(api, 'member', 'POST', noteSegment(), {
           title: 'new',
         });
         expect(created.status).toBe(403);

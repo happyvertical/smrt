@@ -8,6 +8,8 @@ import {
   findManifestEntryByQualifiedName,
   inheritedCollectionSurface,
   ObjectRegistry,
+  resolveDisplayLabelProjection,
+  resolveEffectiveActionMetadata,
   resolveOperationPermissionAlias,
   resolvePermissionCollection,
   type SmartObjectDefinition,
@@ -493,7 +495,7 @@ function getCollectionClassActionDefinitions(
   );
   return getPublicCustomMethodNames(methodEntries, standardActions)
     .filter((methodName) => isOperationEnabled(catalogApi, methodName))
-    .map((methodName) => {
+    .flatMap((methodName) => {
       const alias = resolveOperationPermissionAlias(objectConfig, methodName);
       const action = alias?.action ?? methodName;
       const definition: PermissionDefinition = {
@@ -505,8 +507,62 @@ function getCollectionClassActionDefinitions(
         slug: `${collection}.${action}`,
       };
       addAliasDatabaseBindings(definition, alias, item, itemEntry);
-      return definition;
+      const reads = isReadAction(
+        objectConfig,
+        methodName,
+        manifestEntry.methods?.[methodName] ??
+          registered.methods.get(methodName),
+      );
+      return reads
+        ? [
+            definition,
+            {
+              className: item.name,
+              collection,
+              qualifiedName: item.qualifiedName,
+              slug: `${collection}.read`,
+            },
+          ]
+        : [definition];
     });
+}
+
+/** The model whose row supplies this model's declared `display.label.via`. */
+function linkedLabelTarget(
+  registered: RegisteredCatalogClass,
+): RegisteredCatalogClass | undefined {
+  const config = manifestEntryFor(registered)?.decoratorConfig;
+  const label = (config ?? registered.config)?.display?.label;
+  const projection = resolveDisplayLabelProjection(label);
+  if (!projection) return undefined;
+  const target = ObjectRegistry.resolveRelationshipTarget(
+    registered.qualifiedName ?? registered.name,
+    projection.via,
+  );
+  return target ? ObjectRegistry.getClass(target) : undefined;
+}
+
+type CatalogMethodDefinition = NonNullable<
+  Parameters<typeof resolveEffectiveActionMetadata>[0]['method']
+>;
+
+/**
+ * Whether a custom action is a read the generated surfaces gate on
+ * `<collection>.read`: a GET route or a tool declaring the effect `read`, with
+ * no `operationPermissions` alias naming another grant.
+ */
+function isReadAction(
+  config: { api?: unknown } | undefined,
+  methodName: string,
+  method: unknown,
+): boolean {
+  if (resolveOperationPermissionAlias(config, methodName)) return false;
+  const effective = resolveEffectiveActionMetadata({
+    actionName: methodName,
+    ...(method ? { method: method as CatalogMethodDefinition } : {}),
+    apiConfig: config?.api,
+  });
+  return effective.httpMethod === 'GET' || effective.effect === 'read';
 }
 
 /**
@@ -1036,7 +1092,7 @@ export class PermissionCatalogService {
   private getManifestPermissionDefinitions(): PermissionDefinition[] {
     const standardActions = ['list', 'get', 'create', 'update', 'delete'];
     const definitions = new Map<string, PermissionDefinition>();
-    const seenRegistrations = new Set<object>();
+    const seenRegistrations = new Set<RegisteredCatalogClass>();
 
     for (const [, registered] of ObjectRegistry.getAllClasses()) {
       // A source registration can retain its simple key while manifest
@@ -1209,7 +1265,45 @@ export class PermissionCatalogService {
         };
         addAliasDatabaseBindings(definition, alias, registered, manifestEntry);
         definitions.set(slug, definition);
+        // A read-only custom action is gated on `<collection>.read`, which a
+        // model with no generated list or get would otherwise not catalogue.
+        if (
+          !definitions.has(readSlug) &&
+          isReadAction(
+            objectConfig,
+            methodName,
+            manifestEntry?.methods?.[methodName] ??
+              registered.methods.get(methodName),
+          )
+        ) {
+          definitions.set(readSlug, {
+            className,
+            collection,
+            qualifiedName,
+            slug: readSlug,
+          });
+        }
       }
+    }
+
+    // A label declared through `display.label.via` is a field of the linked
+    // model, so generated reads join it only for a caller holding that model's
+    // `.read`. Catalogue it even when the linked model has no surface itself.
+    for (const registered of seenRegistrations) {
+      const target = linkedLabelTarget(registered);
+      if (!target) continue;
+      const collection = resolveCatalogCollectionName(
+        target,
+        manifestEntryFor(target),
+      );
+      const slug = `${collection}.read`;
+      if (definitions.has(slug)) continue;
+      definitions.set(slug, {
+        className: target.name,
+        collection,
+        qualifiedName: target.qualifiedName,
+        slug,
+      });
     }
 
     return Array.from(definitions.values()).sort((left, right) =>
