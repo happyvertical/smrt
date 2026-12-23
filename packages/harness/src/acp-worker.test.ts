@@ -406,6 +406,7 @@ describe('configured ACP worker', () => {
     'slow-cancel',
     'error-cancel',
     'bad-stop-cancel',
+    'null-cancel',
   ])('ends only the turn, then takes a follow-up and finishes (%s)', async (mode) => {
     const { run, events, send, waitEvent } = await started();
     await send('prompt', 'cancelled-turn', mode);
@@ -494,6 +495,48 @@ describe('configured ACP worker', () => {
       kind: 'failed',
       turnId: 'stuck',
       message: 'cancel-timeout',
+    });
+  });
+
+  it('names a rejected final event', async () => {
+    const { run, events, host, send } = await started();
+    vi.mocked(host.send).mockImplementation(async (event) => {
+      if (event.kind === 'closed') throw new Error('rejected');
+      events.push(event);
+    });
+    await send('finish', 'finish');
+    await expect(run).resolves.toEqual({
+      status: 'failed',
+      feedback: [],
+      detail: 'event-delivery-failed',
+    });
+    expect(events.at(-1)).toMatchObject({
+      kind: 'failed',
+      message: 'event-delivery-failed',
+    });
+  });
+
+  it('still delivers why after the event queue overflows', async () => {
+    const { run, events, host, send } = await started();
+    const release = Promise.withResolvers<void>();
+    vi.mocked(host.send).mockImplementation(async (event) => {
+      await release.promise;
+      events.push(event);
+    });
+    await send('prompt', 'held', 'hold');
+    const busy = Array.from({ length: 40 }, (_, index) =>
+      send('prompt', `busy-${index}`, 'x').catch(() => {}),
+    );
+    // Let the overflow happen and the terminal event queue behind the backlog.
+    await new Promise((resolve) => setTimeout(resolve, 500));
+    release.resolve();
+    await Promise.all(busy);
+    await expect(run).resolves.toMatchObject({
+      detail: 'event-delivery-failed',
+    });
+    expect(events.at(-1)).toMatchObject({
+      kind: 'failed',
+      message: 'event-delivery-failed',
     });
   });
 

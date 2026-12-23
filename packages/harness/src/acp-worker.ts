@@ -148,7 +148,9 @@ async function runSession(
       return events;
     }
     pendingUpdate = event.kind === 'update' ? event : undefined;
-    if (++queued > maxPendingEvents) {
+    // The terminal event is exempt: it is the one that says why the queue filled.
+    const last = event.kind === 'failed' || event.kind === 'disconnected';
+    if (++queued > maxPendingEvents && !last) {
       queued--;
       fail('failed', 'event-delivery-failed');
       return Promise.resolve();
@@ -160,6 +162,8 @@ async function runSession(
         await whileActive(signal, () =>
           host.send({ ...binding, sequence: ++outbound, ...event }),
         ).catch((error) => {
+          // Also set while finishing, when `fail` no longer acts.
+          detail ??= 'event-delivery-failed';
           fail('failed', 'event-delivery-failed');
           throw error;
         });
@@ -353,7 +357,10 @@ async function runSession(
           kind: 'closed',
           turnId: result.turnId,
         }),
-      );
+      ).catch((error) => {
+        detail ??= 'event-delivery-failed';
+        throw error;
+      });
       return { status: 'completed', artifacts };
     }
     await terminal(result.kind);

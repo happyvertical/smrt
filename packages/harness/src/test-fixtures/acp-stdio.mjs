@@ -51,7 +51,7 @@ for await (const line of input) {
       continue;
     }
     if (text === 'prompt-error') { send({ id, error: { code: -32603, message: 'provider text that must not travel' } }); continue; }
-    if (['slow-cancel', 'error-cancel', 'bad-stop-cancel', 'ignore-cancel'].includes(text)) {
+    if (['slow-cancel', 'error-cancel', 'bad-stop-cancel', 'null-cancel', 'ignore-cancel'].includes(text)) {
       active = { id, cancel: text };
       update('holding');
       continue;
@@ -71,6 +71,7 @@ for await (const line of input) {
     if (cancel === 'slow-cancel') setTimeout(() => settle(() => result(pending, { stopReason: 'cancelled' })), 6_000);
     else if (cancel === 'error-cancel') settle(() => send({ id: pending, error: { code: -32603, message: 'interrupted badly' } }));
     else if (cancel === 'bad-stop-cancel') settle(() => result(pending, { stopReason: 'error' }));
+    else if (cancel === 'null-cancel') settle(() => result(pending, null));
     else settle(() => result(pending, { stopReason: 'cancelled' }));
   } else process.exit(46);
 }

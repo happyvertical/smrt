@@ -223,7 +223,7 @@ export class AcpSession {
         throw new AcpTurnError();
       throw error;
     }
-    if (!stopReasons.includes(response.stopReason)) throw new AcpTurnError();
+    if (!stopReasons.includes(response?.stopReason)) throw new AcpTurnError();
     return response.stopReason;
   }
 
