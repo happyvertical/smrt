@@ -51,8 +51,15 @@ export function excludesAndroid(os) {
   if (names.includes('!android')) return true;
   const allowed = names.filter((name) => !name.startsWith('!'));
   return (
-    allowed.length > 0 && !allowed.includes('android') && !allowed.includes('any')
+    allowed.length > 0 &&
+    !allowed.includes('android') &&
+    !(names.length === 1 && names[0] === 'any')
   );
+}
+
+async function declaredOs(manifest) {
+  const text = await readFile(manifest, 'utf8');
+  return JSON.parse(text.replace(/^\uFEFF/, '')).os;
 }
 
 /**
@@ -93,9 +100,8 @@ export async function stagePayload({ bundleDir, stageDir, launcher }) {
     const format = await nativeFormat(path);
     if (format) {
       const root = PACKAGE_ROOT.exec(name)?.[0];
-      const declared =
-        root && JSON.parse(await readFile(join(stageDir, root, 'package.json'), 'utf8'));
-      if (!declared || !excludesAndroid(declared.os))
+      const os = root && (await declaredOs(join(stageDir, root, 'package.json')));
+      if (!root || !excludesAndroid(os))
         throw new Error(`The bundle contains ${format} code Android cannot run: ${name}`);
       omitted.add(root);
     }

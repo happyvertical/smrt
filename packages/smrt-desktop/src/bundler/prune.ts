@@ -397,7 +397,8 @@ function prebuildMatches(
 /**
  * True when a package's declared `libc` list rules `libc` out, by the rules
  * package managers use for `os`, `cpu` and `libc`: a `!name` entry excludes
- * that name, and any plain entry excludes the names not listed.
+ * that name, any plain entry excludes the names not listed, and `any` alone
+ * allows all.
  */
 export function declaresForeignLibc(
   declared: readonly string[],
@@ -407,7 +408,9 @@ export function declaresForeignLibc(
   if (declared.includes(`!${libc}`)) return true;
   const allowed = declared.filter((name) => !name.startsWith('!'));
   return (
-    allowed.length > 0 && !allowed.includes(libc) && !allowed.includes('any')
+    allowed.length > 0 &&
+    !allowed.includes(libc) &&
+    !(declared.length === 1 && declared[0] === 'any')
   );
 }
 

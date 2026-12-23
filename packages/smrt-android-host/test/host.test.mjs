@@ -136,7 +136,7 @@ describe('payload', () => {
     // Sorts before the native file, so it is seen first.
     await put(`${addon}/a.js`);
     await put(`${addon}/lib/z.so`, '\x7fELF');
-    await put(`${addon}/package.json`, '{"os":["linux"]}');
+    await put(`${addon}/package.json`, '\uFEFF{"os":["linux"]}');
     // A similar name, and an `os` list without native code, are kept.
     await put(`${addon}-extra/index.js`);
     await put(`${modules}/plain/package.json`, '{"os":["linux","darwin"]}');
@@ -159,7 +159,7 @@ describe('payload', () => {
   });
 
   it('reads `os` as package managers do', () => {
-    for (const os of [['linux'], 'linux', ['!android'], ['darwin', 'linux']])
+    for (const os of [['linux'], 'linux', ['!android'], ['linux', 'any']])
       assert.equal(excludesAndroid(os), true);
     for (const os of [undefined, [], ['android', 'linux'], ['!win32'], ['any']])
       assert.equal(excludesAndroid(os), false);

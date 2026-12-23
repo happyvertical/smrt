@@ -407,6 +407,8 @@ describe('runBundle layout', () => {
     const bundle = async (
       musl: Record<string, string | Buffer>,
       dependencyField: 'optionalDependencies' | 'dependencies',
+      appManifest: Record<string, unknown> = {},
+      afterInstall: (nodeModules: string) => void = () => {},
     ) => {
       const addon = (libc: string, files: Record<string, string | Buffer>) => ({
         name: `addon-${libc}`,
@@ -416,6 +418,7 @@ describe('runBundle layout', () => {
       });
       const item = fixture({
         dependencies: { a: '^1.0.0' },
+        appManifest,
         packages: [
           {
             name: 'a',
@@ -433,7 +436,16 @@ describe('runBundle layout', () => {
         ],
       });
       const plan = await item.plan({ target: 'x86_64-unknown-linux-gnu' });
-      return { item, run: runBundle(plan, item.seams({ arch: 'x64' })) };
+      const seams = item.seams({ arch: 'x64' });
+      const run = runBundle(plan, {
+        ...seams,
+        runPnpm: async (request) => {
+          const result = await seams.runPnpm(request);
+          afterInstall(join(request.cwd, 'node_modules'));
+          return result;
+        },
+      });
+      return { item, run };
     };
 
     it('drops the ones for musl from a glibc bundle', async () => {
@@ -451,6 +463,50 @@ describe('runBundle layout', () => {
         'a',
         'addon-glibc',
       ]);
+    });
+
+    it('drops one the app itself lists as optional', async () => {
+      const { item, run } = await bundle(
+        { 'lib/addon.node': muslAddon },
+        'optionalDependencies',
+        { optionalDependencies: { 'addon-musl': '^1.0.0' } },
+      );
+      await run;
+      expect(
+        [...readTree(item.outDir).keys()].some((path) =>
+          path.includes('/addon-musl/'),
+        ),
+      ).toBe(false);
+    });
+
+    it.skipIf(process.platform === 'win32')(
+      'ignores the links pnpm keeps in a nested .bin',
+      async () => {
+        const { item, run } = await bundle(
+          { 'lib/addon.node': muslAddon },
+          'optionalDependencies',
+          {},
+          (nodeModules) => {
+            const bin = join(nodeModules, 'addon-musl/node_modules/.bin');
+            mkdirSync(bin, { recursive: true });
+            symlinkSync('../../index.js', join(bin, 'tool'));
+          },
+        );
+        await run;
+        expect(
+          [...readTree(item.outDir).keys()].some((path) =>
+            path.includes('/addon-musl/'),
+          ),
+        ).toBe(false);
+      },
+    );
+
+    it('still refuses one whose C library the header does not name', async () => {
+      const { run } = await bundle(
+        { 'lib/addon.node': elf({ needed: ['libother.so'] }) },
+        'optionalDependencies',
+      );
+      expect((await failure(run)).stage).toBe('natives');
     });
 
     it('still refuses one the app requires', async () => {

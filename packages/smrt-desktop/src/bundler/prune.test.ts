@@ -852,6 +852,7 @@ describe('declaresForeignLibc', () => {
     [['musl'], 'glibc', true],
     [['musl', 'glibc'], 'glibc', false],
     [['any'], 'glibc', false],
+    [['musl', 'any'], 'glibc', true],
     [['!glibc'], 'glibc', true],
     [['!musl'], 'glibc', false],
     [['musl'], undefined, false],

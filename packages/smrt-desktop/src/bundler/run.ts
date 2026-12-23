@@ -527,10 +527,11 @@ function createWalker(
   fs: TreeFs,
   platform: NodeJS.Platform,
   root: string,
+  filter: (entry: FilterEntry) => FilterDecision = () => 'keep',
 ): NativeTreeWalker {
   return {
     async *entries(): AsyncGenerator<NativeTreeEntry> {
-      const walk = await walkTree({ root, fs, platform });
+      const walk = await walkTree({ root, fs, platform, filter });
       for (const entry of walk.entries) {
         if (entry.kind !== 'file') continue;
         const absolute = resolveInside(root, entry.rel.split('/'), platform);
@@ -1088,10 +1089,19 @@ export async function runBundle(
 
       // Some native-only optional packages omit libc metadata (libsql), so
       // pnpm installs both variants. Use actual headers, never package names
-      // or native exceptions. Direct roots, required/peer edges and ambiguous
+      // or native exceptions. Required roots, required/peer edges and ambiguous
       // binaries stay in the tree and must pass the unchanged native gate.
-      const required = new Set(segmentation.graph.roots);
-      const optional = new Set<string>();
+      const direct = new Set(
+        Object.keys(stringMap(inputs.manifest.dependencies)).map(
+          (name) => `node_modules/${name}`,
+        ),
+      );
+      const required = new Set(
+        segmentation.graph.roots.filter((id) => direct.has(id)),
+      );
+      const optional = new Set(
+        segmentation.graph.roots.filter((id) => !direct.has(id)),
+      );
       for (const pkg of segmentation.packages) {
         if (!segmentation.result.keep.has(pkg.id)) continue;
         for (const name of Object.keys(pkg.optionalDependencies)) {
@@ -1121,20 +1131,33 @@ export async function runBundle(
         // been installed, so a literal import of one is a platform probe and
         // does not protect it. The headers must still agree.
         if (declaresForeignLibc(pkg.libc ?? [], spec.pnpm.libc)) {
-          const { natives, failures } = await verifyTreeNatives(
-            createWalker(
-              fs,
-              platform,
-              at(installModules, ...pkg.dir.split('/')),
-            ),
-            spec,
+          const walker = createWalker(
+            fs,
+            platform,
+            at(installModules, ...pkg.dir.split('/')),
+            normalizationFilter,
           );
-          if (
-            natives.length === 0 &&
-            failures.length > 0 &&
-            failures.every((failure) => failure.reason === 'wrong_libc')
-          )
-            foreignNativeDirs.add(pkg.dir);
+          let foreign = false;
+          let undecided = false;
+          for await (const entry of walker.entries()) {
+            const reader = await entry.open();
+            try {
+              const verdict = await verifyNativeFile(reader, spec, {
+                requireNative: entry.path.endsWith('.node'),
+              });
+              if (verdict.kind === 'not-native' && verdict.ok) continue;
+              if (
+                !verdict.ok &&
+                verdict.reason === 'wrong_libc' &&
+                verdict.info?.libc !== 'unknown'
+              )
+                foreign = true;
+              else undecided = true;
+            } finally {
+              await reader.close();
+            }
+          }
+          if (foreign && !undecided) foreignNativeDirs.add(pkg.dir);
           continue;
         }
         if (
