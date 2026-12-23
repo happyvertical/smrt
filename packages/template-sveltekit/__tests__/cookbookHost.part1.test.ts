@@ -1298,7 +1298,9 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     expect(workflow.status).toBe(409);
     await expect(workflow.json()).resolves.toMatchObject({
       code: 'managed_workflow_unsupported',
-      message: expect.stringContaining('Choose another AI to run a workflow'),
+      message: expect.stringContaining(
+        'Choose another AI in Settings to run a workflow',
+      ),
     });
     // Choosing the downloaded model keeps it; any other choice frees it.
     const { unload } = managedLocalModel;

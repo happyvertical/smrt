@@ -1479,12 +1479,16 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       ['customers_delete', { id: before[0].id }],
     ] as const)
       expect(await say(name, args), name).toBeTruthy();
-    // The downloaded model's tools: lists and fields directly, no long planning.
+    // Lists and fields directly, not through a planned run. Recipes, templates
+    // and questions for the owner stay available.
     expect(offered).toContain('customers_create');
     expect(offered).toContain('lists_change');
-    expect(
-      offered.filter((name) => /^(recipes|cookbook|app|waiting)_/.test(name)),
-    ).toEqual([]);
+    expect(offered.filter((name) => /^app_(add|rename)/.test(name))).toEqual(
+      [],
+    );
+    expect(offered).toEqual(
+      expect.arrayContaining(['recipes_enable', 'cookbook_apply']),
+    );
     expect(await customers()).toEqual(before);
     const { id } = hold!.approval as { id: string };
     const decided = await chat(`approvals/${id}/decide`, { approve: true });

@@ -519,7 +519,7 @@ export function localConversation(
   };
 }
 
-/** What a downloaded model is told. `today` is the owner's local date. */
+/** What a model on this computer is told. `today` is the owner's local date. */
 export const localRecordsPrompt = (
   today: string,
   facts: {
@@ -528,6 +528,8 @@ export const localRecordsPrompt = (
     recordingOff?: boolean;
     /** It may propose changes to the lists and fields themselves. */
     lists?: boolean;
+    /** It may also turn recipes on or off and apply templates. */
+    recipes?: boolean;
   } = {},
 ) =>
   `You help the owner with their business records in this app. Today is ${today}.
@@ -541,7 +543,11 @@ export const localRecordsPrompt = (
 - If something is missing or several records match, ask the owner one short question.
 - If no tool fits, say so. The owner can do it on its page in the app. ${
     facts.lists
-      ? `You cannot turn recipes on or off; the owner can choose another AI in Settings for that.
+      ? `${
+          facts.recipes
+            ? 'To turn a recipe on or off or apply a template, search for it first, then use its tool.'
+            : 'You cannot turn recipes on or off; the owner can choose another AI in Settings for that.'
+        }
 - A field is a column every record in a list has, such as Phone. To add, rename, hide, show or remove a list or a field, use lists_change, one change at a time. To fill in or correct one record, change that record instead.`
       : 'You cannot add or change lists, fields or recipes; the owner can choose another AI in Settings for that.'
   }

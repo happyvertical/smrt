@@ -1172,8 +1172,9 @@ assistant, an MCP client or a plugin-delegated token.
 Every model that runs on the owner's computer, downloaded here or on a local
 server such as Ollama, gets the same turn (`localTurns` in `host/server.ts`): the
 owner's records, their recipes' operations, and lists and fields directly. It
-asks before each change, and `allowRemovalsInChat` never waives that. Recipes,
-templates and workflow runs stay with an online AI. Online services add and edit
+asks before each change, and `allowRemovalsInChat` never waives that. A model on
+the owner's own server also gets recipes, templates and workflow runs; the
+downloaded model does not, because their definitions fill its context. Online services add and edit
 at once and hold removals.
 
 Connect AI always offers "Run a model on this computer" when the host can use a

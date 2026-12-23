@@ -81,7 +81,10 @@ import {
   createAppModelEditor,
   createSqliteAppModelHistory,
 } from '@happyvertical/smrt-core/app-models';
-import { validateCookbook } from '@happyvertical/smrt-core/cookbook';
+import {
+  APP_TOOL_NAMES,
+  validateCookbook,
+} from '@happyvertical/smrt-core/cookbook';
 import {
   BUNDLED_COOKBOOK_TEMPLATES,
   COOKBOOK_TOOL_NAMES,
@@ -2963,7 +2966,7 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
    * owner's own server, set as each turn's AI is resolved. Saved approvals are
    * replayed outside a turn, with every tool the owner is allowed.
    */
-  const localTurns = new WeakSet<Request>();
+  const localTurns = new WeakMap<Request, 'downloaded' | 'server'>();
 
   const recordToolsets = new WeakMap<
     Request,
@@ -2971,8 +2974,9 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
   >();
   /**
    * What a model on this computer is offered: the owner's records, their recipes'
-   * operations, and the lists and fields themselves. Recipes, templates and
-   * workflows stay with a larger AI.
+   * operations, and the lists and fields themselves. A model on the owner's own
+   * server also keeps recipes, templates and workflows; the downloaded one has
+   * too little context for their definitions.
    */
   function recordTools(context: AssistantRequestContext) {
     const { request } = context.event;
@@ -2991,7 +2995,8 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       context.principal.permissions ??
         (context.event.locals as SmrtRuntimeLocals).permissions,
     );
-    const extraTools = (await extra(context)).filter(
+    const every = await extra(context);
+    const extraTools = every.filter(
       ({ slug }) =>
         !slug.startsWith('app.') &&
         !(COOKBOOK_TOOL_NAMES as readonly string[]).includes(slug),
@@ -3010,6 +3015,19 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
     const lookups = extraTools.some(({ slug }) => isRecordTool(slug));
     const lists = await listTools(context);
     if (lists.length) reads.add(lists[0].aiTool.function.name);
+    // These hold or ask in their own service. The app's own list and field
+    // tools stay out while `lists` does that work: they start a workflow run.
+    const own =
+      localTurns.get(context.event.request) === 'server'
+        ? every.filter(
+            (tool) =>
+              !extraTools.includes(tool) &&
+              !(
+                lists.length &&
+                (APP_TOOL_NAMES as readonly string[]).includes(tool.slug)
+              ),
+          )
+        : [];
     return {
       manifest: lookups
         ? manifestTools.filter(({ action }) => action !== 'read')
@@ -3021,6 +3039,7 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
             )
           : extraTools),
         ...lists,
+        ...own,
       ],
       reads,
       /** Everything that is not a lookup waits for the owner. */
@@ -3028,6 +3047,7 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
         ...manifestTools.map((tool) => [tool.slug, tool.action !== 'read']),
         ...extraTools.map((tool) => [tool.slug, !readOnlyExtras.has(tool)]),
         ...lists.map(({ slug }) => [slug, slug !== LISTS_DESCRIBE]),
+        ...own.map(({ slug }) => [slug, false]),
       ]) as Record<string, boolean>,
     };
   }
@@ -3274,12 +3294,11 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       )
         throw unavailableNativeSelection();
       nativeTextRoutes.set(context.event.request, route);
-      if (
-        route.managed
-          ? !isBuiltIn(route.managed)
-          : !pinned && (await usesLocalServer(context.principal))
-      )
-        localTurns.add(context.event.request);
+      if (route.managed) {
+        if (!isBuiltIn(route.managed))
+          localTurns.set(context.event.request, 'downloaded');
+      } else if (!pinned && (await usesLocalServer(context.principal)))
+        localTurns.set(context.event.request, 'server');
       return route.selection;
     }
     const binding = await readCookbookEngineBinding(
@@ -3297,7 +3316,7 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       return selection;
     }
     if (await usesLocalServer(context.principal))
-      localTurns.add(context.event.request);
+      localTurns.set(context.event.request, 'server');
     return engineSelection(
       binding.engine ?? 'api',
       await resolveChatAssistantTier({
@@ -3320,7 +3339,7 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
         'managed_workflow_unsupported',
         isBuiltIn(route.managed)
           ? BUILT_IN_NO_CHANGES
-          : 'The on-device model works with your records and Workbook Designer. Choose another AI to run a workflow.',
+          : 'The AI on this computer works with your records, lists and workbooks. Choose another AI in Settings to run a workflow.',
       );
     return {
       ...selection,
@@ -3678,7 +3697,8 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
     resolveSelection,
     assistantSettings: async (context) => {
       const { settings } = await (await ready()).assistantSettings.read();
-      return localTurns.has(context.event.request) || answersOnly(context)
+      return localTurns.get(context.event.request) === 'downloaded' ||
+        answersOnly(context)
         ? { ...settings, escalateToWorkflow: false }
         : settings;
     },
@@ -3942,6 +3962,9 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
             currency: await usualCurrency(context),
             lists: (await recordTools(context))?.extra.some(
               ({ slug }) => slug === LISTS_CHANGE,
+            ),
+            recipes: (await recordTools(context))?.extra.some(
+              ({ slug }) => slug === 'recipes.enable',
             ),
             recordingOff: await recipeSurfaces?.stockLevelsWaiting(tenantId),
           },
