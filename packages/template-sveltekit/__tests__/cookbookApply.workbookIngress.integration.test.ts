@@ -778,19 +778,29 @@ it('paginates and approves a full native stock catalog without bypassing authori
       async ({ locals }) => {
         const surface = catalogApp.surface();
         assert(surface);
-        const [first, second, match, exact, last, denied] = await Promise.all([
-          surface.modelPage(skuModel, locals, 1),
-          surface.modelPage(skuModel, locals, 2),
-          surface.modelPage(skuModel, locals, 1, later.name),
-          surface.modelRowsByIds(skuModel, locals, [
-            later.skuId,
-            'missing',
-            later.skuId,
-          ]),
-          surface.modelPage(skuModel, locals, 20),
-          surface.modelPage(skuModel, {}, 1, later.name),
-        ]);
-        return Response.json({ first, second, match, exact, last, denied });
+        const [first, second, match, wildcard, exact, last, denied] =
+          await Promise.all([
+            surface.modelPage(skuModel, locals, 1),
+            surface.modelPage(skuModel, locals, 2),
+            surface.modelPage(skuModel, locals, 1, later.name),
+            surface.modelPage(skuModel, locals, 1, 'Catalog_product'),
+            surface.modelRowsByIds(skuModel, locals, [
+              later.skuId,
+              'missing',
+              later.skuId,
+            ]),
+            surface.modelPage(skuModel, locals, 20),
+            surface.modelPage(skuModel, {}, 1, later.name),
+          ]);
+        return Response.json({
+          first,
+          second,
+          match,
+          wildcard,
+          exact,
+          last,
+          denied,
+        });
       },
     );
     const pages = await result.json();
@@ -808,6 +818,8 @@ it('paginates and approves a full native stock catalog without bypassing authori
     expect(pages.match.rows).toContainEqual(
       expect.objectContaining({ id: later.skuId, name: later.name }),
     );
+    // Typed text is searched for as it is: `_` is not a wildcard.
+    expect(pages.wildcard).toMatchObject({ rows: [], searchable: true });
     expect(pages.exact).toEqual([expect.objectContaining({ id: later.skuId })]);
     expect(pages.last).toMatchObject({
       more: false,

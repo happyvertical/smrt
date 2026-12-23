@@ -500,6 +500,21 @@ describe('generated REST screen source', () => {
     );
     expect(await source.get!('other')).toBeUndefined();
   });
+  it('searches for typed text as it is, wildcards included', async () => {
+    const fetchMock = vi.fn<typeof fetch>(async () => Response.json([]));
+    const map = createRecipeScreenReferences({ people }, { fetch: fetchMock });
+    await map.people.source.search?.({
+      query: 'a_b%c\\d',
+      offset: 0,
+      limit: 2,
+    });
+    const url = new URL(
+      String(fetchMock.mock.calls[0]?.[0]),
+      'https://app.example',
+    );
+    expect(url.searchParams.get('name[like]')).toBe('%a\\_b\\%c\\\\d%');
+  });
+
   it('searches the declared display field with stable paging and respects allowed actions', async () => {
     const fetcher = vi.fn(
       async () => new Response(JSON.stringify({ data: [ada, grace] })),
