@@ -77,6 +77,10 @@ export {
 } from './ai-transcripts';
 export * from './audit.js';
 export { withAuditContext } from './audit-context.js';
+export {
+  getBackgroundEligibleMethods,
+  isBackgroundEligibleMethod,
+} from './background-eligibility';
 // App-side referential integrity applied by `SmrtObject.delete()` (#2371)
 export {
   buildCascadePlan,
