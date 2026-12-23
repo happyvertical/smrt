@@ -32,6 +32,11 @@ const writable = new WeakSet<VerifiedSmsEndpoint>();
   ],
 })
 export class VerifiedSmsEndpoint extends SmrtObject {
+  static readonly commandWriteContract = {
+    owner: 'VerifiedSmsEndpointService',
+    refusal: 'Verified SMS endpoints are service-owned.',
+  } as const;
+
   @tenantId()
   tenantId = '';
 
