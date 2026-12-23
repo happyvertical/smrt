@@ -826,6 +826,29 @@ const routeConfiguredUsage = new WeakMap<
 >();
 
 /**
+ * The same assistant client with another `chat` around its own, for a host
+ * that translates what a model is sent and answers. Its attribution and usage
+ * recording stay with it.
+ */
+export function wrapAssistantAI<T extends Pick<AIInterface, 'chat'>>(
+  ai: T,
+  wrap: (chat: T['chat']) => T['chat'],
+): T {
+  const chat = wrap(ai.chat.bind(ai) as T['chat']);
+  const wrapped = new Proxy(ai, {
+    get(target, property) {
+      if (property === 'chat') return chat;
+      const value = Reflect.get(target, property, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  const record = routeConfiguredUsage.get(ai);
+  if (record) routeConfiguredUsage.set(wrapped, record);
+  const provenance = getAssistantAiProvenance(ai);
+  return provenance ? bindAssistantAI(wrapped, provenance) : wrapped;
+}
+
+/**
  * The default AI factory: the principal's stored inference binding (a
  * per-user / per-tenant resolver registered with core, #4756) over the
  * `smrt.config` `ai` block (plus its key variable) through the shared
