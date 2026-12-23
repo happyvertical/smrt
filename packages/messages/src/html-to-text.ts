@@ -178,8 +178,11 @@ export function htmlToText(html: string): string {
     }
     if (BLOCK.has(name)) out.push('\n');
   }
-  const lines = stripUnsafe(decodeEntities(out.join('')))
-
+  // Removed markup can leave a literal `<` against text that would make it a
+  // tag (`<<b>script>`), so part them. Entities are still encoded here, so
+  // `&lt;b&gt;` stays as written.
+  const literal = stripUnsafe(out.join('')).replace(/<(?=[a-z/!?])/gi, '< ');
+  const lines = stripUnsafe(decodeEntities(literal))
     .split('\n')
     .map((l) => l.trimEnd());
   // Collapse runs of blank lines to at most one, linearly.

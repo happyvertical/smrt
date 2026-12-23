@@ -172,8 +172,8 @@ export function validateRemoteSandboxProfile(
     !identifier(value.id) ||
     !identifier(value.imageRef) ||
     typeof value.executable !== 'string' ||
-    !/^(?:\/[\w.+-]+)*\/?[\w.+-]+$/.test(value.executable) ||
     value.executable.length > 256 ||
+    !/^(?:\/[\w.+-]+)*\/?[\w.+-]+$/.test(value.executable) ||
     value.executable.startsWith('-') ||
     value.executable
       .split('/')

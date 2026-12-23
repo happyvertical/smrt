@@ -33,6 +33,7 @@ import type {
   PrincipalTool,
 } from '@happyvertical/smrt-agents';
 import type { SmrtClassOptions } from '@happyvertical/smrt-core';
+import { reportUnexpectedHttpError } from '@happyvertical/smrt-core/generators';
 import { chatUnavailableBody } from './ai-unavailable.js';
 import type { ChatUnavailableStatus } from './client.js';
 import type { AgentSession } from './models/AgentSession.js';
@@ -123,6 +124,8 @@ export type ChatStreamEvent =
       code?: string;
       /** Core's `InferenceStatus` for an `ai_unavailable` error. */
       unavailable?: ChatUnavailableStatus;
+      /** Server log reference for an unexpected error. */
+      requestId?: string;
     };
 
 /** The JSON body of a streaming request. */
@@ -214,13 +217,25 @@ export interface RunChatConversationStreamOptions {
   context: ChatStreamContext;
   /** The conversation so far; the last user message is this turn's prompt. */
   messages: ChatStreamMessage[];
+  /** The HTTP request being served; names it in the server error log. */
+  request?: Request;
+}
+
+/** Stands in for the request when the engine is driven without one. */
+function engineRequest(): Request {
+  return new Request('http://localhost/chat-stream', { method: 'POST' });
 }
 
 /**
  * The in-band `error` event for a failed turn; an `AI_UNAVAILABLE` error
- * (#4757) carries `code: 'ai_unavailable'` and the status, no stack.
+ * (#4757) carries `code: 'ai_unavailable'` and the status, no stack. Only a
+ * {@link ChatStreamError} message reaches the client: any other error is
+ * logged server-side and answered with a generic text and a `requestId`.
  */
-function streamErrorEvent(error: unknown): ChatStreamEvent {
+function streamErrorEvent(
+  error: unknown,
+  request: Request = engineRequest(),
+): ChatStreamEvent {
   const unavailable = chatUnavailableBody(error);
   if (unavailable) {
     return {
@@ -230,7 +245,17 @@ function streamErrorEvent(error: unknown): ChatStreamEvent {
       unavailable: unavailable.unavailable as ChatUnavailableStatus,
     };
   }
-  return { type: 'error', error: toErrorMessage(error) };
+  if (error instanceof ChatStreamError) {
+    return { type: 'error', error: error.message };
+  }
+  const report = reportUnexpectedHttpError(error, request);
+  return {
+    type: 'error',
+    error: isModelTimeoutError(error)
+      ? CHAT_STREAM_TIMEOUT_ERROR
+      : report.error,
+    requestId: report.requestId,
+  };
 }
 
 /** Base error carrying an HTTP status + code for the handler to render. */
@@ -287,9 +312,15 @@ export async function* runChatConversationStream(
       context.binding,
       history,
       userMessage,
+      options.request,
     );
   } else {
-    yield* streamPlainConversation(context, history, userMessage);
+    yield* streamPlainConversation(
+      context,
+      history,
+      userMessage,
+      options.request,
+    );
   }
 }
 
@@ -303,6 +334,7 @@ async function* streamPersonaConversation(
   binding: ChatStreamPersonaBinding,
   history: AIMessage[],
   userMessage: string,
+  request?: Request,
 ): AsyncGenerator<ChatStreamEvent> {
   // The producer (the turn's onToken) enqueues without awaiting the consumer, so
   // a slow client lets `queue` grow — but only up to ONE turn's emitted tokens,
@@ -362,7 +394,7 @@ async function* streamPersonaConversation(
       });
       emit({ type: 'done', message: resolvePersonaDoneMessage(turn) });
     } catch (error) {
-      emit(streamErrorEvent(error));
+      emit(streamErrorEvent(error, request));
     } finally {
       finished = true;
       wake();
@@ -392,6 +424,7 @@ async function* streamPlainConversation(
   context: ChatStreamContext,
   history: AIMessage[],
   userMessage: string,
+  request?: Request,
 ): AsyncGenerator<ChatStreamEvent> {
   const messages: AIMessage[] = [];
   if (context.systemPrompt) {
@@ -431,9 +464,10 @@ async function* streamPlainConversation(
         }
       }
     } catch (error) {
+      // The plain path's timeout answer is expected, not a server fault.
       yield isModelTimeoutError(error)
         ? { type: 'error', error: CHAT_STREAM_TIMEOUT_ERROR }
-        : streamErrorEvent(error);
+        : streamErrorEvent(error, request);
       return;
     }
     if (content.trim()) break;
@@ -549,12 +583,17 @@ export function createChatStreamHandler(
       if (unavailable) {
         return jsonResponse(unavailable, 503, cors(request));
       }
-      const status = error instanceof ChatStreamError ? error.status : 500;
-      const code =
-        error instanceof ChatStreamError ? error.code : 'chat_stream_error';
+      if (error instanceof ChatStreamError) {
+        return jsonResponse(
+          { error: error.message, code: error.code },
+          error.status,
+          cors(request),
+        );
+      }
+      const report = reportUnexpectedHttpError(error, request);
       return jsonResponse(
-        { error: toErrorMessage(error), code },
-        status,
+        { ...report, code: 'chat_stream_error' },
+        500,
         cors(request),
       );
     }
@@ -562,9 +601,13 @@ export function createChatStreamHandler(
     const messages = Array.isArray(body.messages)
       ? (body.messages as ChatStreamMessage[])
       : [];
-    const events = runChatConversationStream({ context, messages });
+    const events = runChatConversationStream({
+      context,
+      messages,
+      request,
+    });
 
-    return new Response(sseBody(events, options.heartbeatMs), {
+    return new Response(sseBody(events, request, options.heartbeatMs), {
       status: 200,
       headers: {
         ...cors(request),
@@ -598,6 +641,7 @@ const HEARTBEAT_FRAME = encoder.encode(': heartbeat\n\n');
  */
 function sseBody(
   events: AsyncGenerator<ChatStreamEvent>,
+  request: Request,
   heartbeatMs = DEFAULT_CHAT_STREAM_HEARTBEAT_MS,
 ): ReadableStream<Uint8Array> {
   let heartbeat: ReturnType<typeof setInterval> | null = null;
@@ -638,7 +682,9 @@ function sseBody(
         closed = true;
         stopHeartbeat();
         controller.enqueue(
-          encoder.encode(encodeChatStreamEvent(streamErrorEvent(error))),
+          encoder.encode(
+            encodeChatStreamEvent(streamErrorEvent(error, request)),
+          ),
         );
         controller.close();
       }
@@ -787,10 +833,6 @@ function toIsoString(value: unknown): string {
   if (value instanceof Date) return value.toISOString();
   if (typeof value === 'string' && value) return value;
   return new Date().toISOString();
-}
-
-function toErrorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
 
 function jsonResponse(

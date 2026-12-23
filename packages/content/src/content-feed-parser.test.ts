@@ -88,3 +88,51 @@ describe('parseContentFeed', () => {
     );
   });
 });
+
+describe('parseContentFeed summaries from hostile markup', () => {
+  const summaryOf = (description: string) =>
+    parseContentFeed(`<rss version="2.0"><channel><title>t</title><item>
+      <title>a</title><link>https://example.com/a</link>
+      <description><![CDATA[${description}]]></description>
+    </item></channel></rss>`).items[0]?.summary;
+
+  it('decodes entities exactly once', () => {
+    expect(summaryOf('&amp;lt;script&amp;gt; &amp;amp; &amp;#39;')).toBe(
+      '&lt;script&gt; &amp; &#39;',
+    );
+    expect(
+      summaryOf('<p>Fish &amp; chips&nbsp;&#39;n&#39; &lt;b&gt;</p>'),
+    ).toBe("Fish & chips 'n' <b>");
+  });
+
+  it.each([
+    '<<b>script>alert(1)<</b>/script>',
+    '<scr<script></script>ipt>alert(1)</scr<script></script>ipt>',
+    '<<script>script>alert(1)<</script>/script>',
+    '<sty<style></style>le>x</style >',
+    '<!-- <b> --> <<!-- -->img src=x onerror=alert(1)>',
+  ])('leaves no tag behind in %s', (markup) => {
+    expect(summaryOf(`ok ${markup}`) ?? '').not.toMatch(/<[^>]+>/);
+  });
+
+  it('drops script, style and comment content', () => {
+    expect(
+      summaryOf(
+        'a<script>x()</script >b<STYLE>p{}</style\n>c<!-- <p>n</p> -->d',
+      ),
+    ).toBe('abc d');
+    expect(summaryOf('kept<script>never closed')).toBe('kept');
+  });
+
+  it.each([
+    ['unclosed scripts', '<script>'],
+    ['unclosed styles', '<style '],
+    ['unclosed comments', '<!--'],
+    ['bare openers', '<'],
+  ])('stays fast on %s', (_name, unit) => {
+    const description = unit.repeat(400_000 / unit.length);
+    const started = performance.now();
+    summaryOf(description);
+    expect(performance.now() - started).toBeLessThan(1500);
+  });
+});

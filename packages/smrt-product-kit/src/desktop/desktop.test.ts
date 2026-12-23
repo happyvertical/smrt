@@ -128,6 +128,31 @@ function boom() {
 }
 
 describe('desktop error reporter', () => {
+  it('skips over-long stack lines without matching them', async () => {
+    const sent: DesktopErrorReport[] = [];
+    const optIn = createMemoryOptInStore();
+    optIn.set(true);
+    const error = new Error('x');
+    error.stack = [
+      'Error: x',
+      `    at ${' ('.repeat(100_000)}`,
+      '    at run (/app/main.ts:3:7)',
+    ].join('\n');
+
+    const started = performance.now();
+    await createDesktopErrorReporter({
+      optIn,
+      sink: (report) => {
+        sent.push(report);
+      },
+    }).captureException(error);
+
+    expect(performance.now() - started).toBeLessThan(2_000);
+    expect(sent[0]?.exception.values[0]?.stacktrace?.frames).toMatchObject([
+      { filename: 'main.ts', lineno: 3, colno: 7 },
+    ]);
+  }, 120_000);
+
   it('sends nothing by default', async () => {
     const sink = vi.fn();
     expect(

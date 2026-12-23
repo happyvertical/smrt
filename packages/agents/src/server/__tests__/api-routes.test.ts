@@ -156,6 +156,19 @@ describe('resolveAPIRoute', () => {
     }),
   ]);
 
+  it('ignores leading and trailing slashes', () => {
+    expect(resolveAPIRoute('//performers/abc//', routes)?.id).toBe('abc');
+    expect(resolveAPIRoute('///', routes)).toBeNull();
+  });
+
+  it('handles a long inner slash run in bounded time', () => {
+    const started = performance.now();
+    const result = resolveAPIRoute(`a${'/'.repeat(200_000)}a`, routes);
+
+    expect(performance.now() - started).toBeLessThan(2_000);
+    expect(result).toBeNull();
+  }, 120_000);
+
   it('resolves collection path (1 segment)', () => {
     const result = resolveAPIRoute('performers', routes);
     expect(result).toEqual({

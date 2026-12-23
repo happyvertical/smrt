@@ -15,6 +15,7 @@ import {
   type RemoteSandboxBackend,
   type RemoteSandboxHandle,
   remoteScopeId,
+  validateRemoteSandboxProfile,
 } from './remote-sandbox.js';
 
 const fixture = fileURLToPath(
@@ -265,6 +266,24 @@ describe('configured remote CLI worker', () => {
     ).toThrow();
     expect(host.backend.start).not.toHaveBeenCalled();
   });
+
+  it('rejects an over-long executable path before matching it', () => {
+    const profile = {
+      id: 'worker',
+      imageRef: 'image',
+      executable: `/${'a'.repeat(300_000)}!`,
+      argv: [],
+      workspaceMode: 'read-only',
+      timeoutMs: 1,
+      maxOutputBytes: 1,
+    };
+
+    const started = performance.now();
+    expect(() => validateRemoteSandboxProfile(profile)).toThrow(
+      'Invalid remote sandbox profile',
+    );
+    expect(performance.now() - started).toBeLessThan(2_000);
+  }, 120_000);
 
   it.each([
     'foreign-attempt',

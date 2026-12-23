@@ -426,6 +426,9 @@ importers:
         specifier: 2.3.1
         version: 2.3.1
     devDependencies:
+      '@happyvertical/smrt-config':
+        specifier: workspace:*
+        version: link:../config
       '@happyvertical/smrt-core':
         specifier: workspace:*
         version: link:../core

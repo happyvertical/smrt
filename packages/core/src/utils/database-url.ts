@@ -46,8 +46,29 @@ export function isSensitiveConnectionParam(name: string): boolean {
 // `[^\n]*@`: it backtracks to the LAST `@` on the line, because a malformed
 // password (literal `@`, raw whitespace, scheme-like text) has no reliable end
 // short of that. The match never crosses a newline, so other stack frames
-// survive. Over-redaction is the accepted, safe failure.
-const USERINFO_PATTERN = /([a-z][a-z0-9+.-]*:\/\/[^:\s/@]*:)[^\n]*@/gi;
+// survive. Over-redaction is the accepted, safe failure. The lookbehind starts
+// a match only at the beginning of a run of scheme characters; apply the
+// pattern through {@link maskUserinfo}.
+const USERINFO_PATTERN =
+  /((?<![a-z0-9+.-])[0-9+.-]*[a-z][a-z0-9+.-]*:\/\/[^:\s/@]*:)[^\n]*@/gi;
+
+/**
+ * Apply {@link USERINFO_PATTERN} one line at a time, only as far as the line's
+ * last `@`, so a line with many `user:` prefixes and no `@` is not rescanned
+ * from each of them.
+ */
+function maskUserinfo(text: string): string {
+  return text
+    .split('\n')
+    .map((line) => {
+      const end = line.lastIndexOf('@') + 1;
+      return (
+        line.slice(0, end).replace(USERINFO_PATTERN, `$1${MASK}@`) +
+        line.slice(end)
+      );
+    })
+    .join('\n');
+}
 
 // A `key=value` pair in free text, a query string, or a libpq keyword DSN.
 // Boundary: start, `?`, `&`, `;`, `,`, `(`, or whitespace. The value may be
@@ -156,7 +177,7 @@ export function redactDatabaseUrl(value: string): string {
   // The parser rejected it (an unencoded `#`, whitespace or `@` in the
   // password): mask the userinfo through the last `@` on the line and parse
   // again. Everything before that `@` is masked, so nothing of it is shown.
-  const stripped = tryParseUrl(value.replace(USERINFO_PATTERN, `$1${MASK}@`));
+  const stripped = tryParseUrl(maskUserinfo(value));
   if (stripped && !hasStrayAt(stripped)) {
     return renderParsedUrl(stripped);
   }
@@ -179,7 +200,7 @@ export function redactDatabaseUrlsInText(text: string): string {
   if (typeof text !== 'string' || text === '') {
     return typeof text === 'string' ? text : '';
   }
-  return maskKeyValuePairs(text.replace(USERINFO_PATTERN, `$1${MASK}@`));
+  return maskKeyValuePairs(maskUserinfo(text));
 }
 
 /**
