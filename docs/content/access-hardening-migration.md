@@ -168,7 +168,8 @@ servers with `smrt generate-mcp`.
    Earlier builds could catalogue a model with a two-word name under another
    name than its routes use: `work_orders.*` for the routes' `workorders.*`. The
    new names appear in the `new:` list. The old rows and grants stay and do
-   nothing; move grants you made on them in step 6.
+   nothing; move grants you made on them in step 6, and change code, token scopes
+   and handwritten policies that name the old form.
 
 6. **Grant what the seed does not.** Nothing changes these for you:
 
