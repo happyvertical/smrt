@@ -170,6 +170,7 @@ type ModelRow = { id: string } & Record<
 
 const nativePageSize = 50;
 const maxNativeSelectedIds = 1_000;
+const maxNativeIdLength = 200;
 const maxNativeSearchLength = 100;
 
 type RowRead =
@@ -898,7 +899,7 @@ export function createNativeCookbookRecipes(options: {
     if (
       'ids' in read &&
       (read.ids.length > maxNativeSelectedIds ||
-        read.ids.some((id) => !id || id.length > 200))
+        read.ids.some((id) => !id || id.length > maxNativeIdLength))
     )
       throw new OperationError('invalid', 'Check the selected records.');
     if (
@@ -1408,7 +1409,9 @@ export function createNativeCookbookRecipes(options: {
           }
         }
       };
-      await find([...new Set(ids)], 1);
+      // One value too long to be a record must not cost the others their names.
+      const possible = ids.filter((id) => id && id.length <= maxNativeIdLength);
+      await find([...new Set(possible)], 1);
       return names;
     },
     referenceLabelField(model: string) {

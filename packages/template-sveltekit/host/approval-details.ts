@@ -66,9 +66,12 @@ export async function approvalDetails(
       return { label, value: '(empty)' };
     if (typeof value === 'boolean')
       return { label, value: value ? 'Yes' : 'No' };
-    if (isReference(field) && typeof value === 'string')
-      return { label, value: names.get(value) ?? `Unknown record (${value})` };
-    const text = Array.isArray(value) ? value.join(', ') : String(value);
+    const text =
+      isReference(field) && typeof value === 'string'
+        ? (names.get(value) ?? `Unknown record (${value})`)
+        : Array.isArray(value)
+          ? value.join(', ')
+          : String(value);
     return {
       label,
       value:
