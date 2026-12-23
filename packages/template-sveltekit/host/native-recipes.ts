@@ -349,6 +349,12 @@ export function createNativeCookbookRecipes(options: {
       provider,
     ]),
   );
+  /** Bound to the open database: a cached one may outlive a restart here. */
+  const liveCollection = async (name: string) =>
+    ObjectRegistry.getCollection(name, {
+      ...runtime.classOptions(name),
+      db: await runtime.database(),
+    });
   // A setup that is also an everyday operation stays behind its approval.
   const proposable = (installed.setupOperations ?? []).filter(
     ({ addsRecord }) => addsRecord,
@@ -1103,7 +1109,7 @@ export function createNativeCookbookRecipes(options: {
         );
         const { qualifiedName: registeredName } = model;
         const declared = await ObjectRegistry.getAllFields(registeredName);
-        const collection = await runtime.getCollection(qualifiedName);
+        const collection = await liveCollection(qualifiedName);
         if (filter && filter.field !== 'id' && !visible.includes(filter.field))
           return empty;
         function admitsWhere(where: Record<string, unknown>) {
@@ -1665,7 +1671,7 @@ export function createNativeCookbookRecipes(options: {
             cursor = page.nextCursor ?? undefined;
           } while (cursor && !probe && sales.size <= most);
           if (probe || sales.size > most) return { sales, lines: [] };
-          const collection = await runtime.getCollection(PAST_SALE_LINES);
+          const collection = await liveCollection(PAST_SALE_LINES);
           const ids = [...sales.keys()];
           const lines: Record<string, unknown>[] = [];
           for (let at = 0; at < ids.length; at += 500) {

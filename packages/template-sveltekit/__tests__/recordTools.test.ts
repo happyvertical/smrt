@@ -115,12 +115,41 @@ describe('records_report', () => {
     }));
     const long = source({ load: async () => many });
     const groupBy = [long.date as string];
-    expect((await call('report', { groupBy }, long)).rows).toEqual([
+    expect((await call('report', { groupBy, calculate: [{ what: 'count' }] }, long)).rows).toEqual([
       { month: '2026-06', count: 20 },
       { month: '2026-07', count: 20 },
     ]);
     const daily = await call('report', { groupBy, period: 'day' }, long);
     expect(daily.rows).toHaveLength(40);
+  });
+
+  it('adds up what was earned when not told what to add', async () => {
+    const report = await call('report', { groupBy: ['month'] });
+    expect(report).toEqual(
+      await call('report', {
+        period: 'month',
+        calculate: [...sum('amount'), { what: 'count' }],
+      }),
+    );
+    expect(report.rows[0]).toHaveProperty('month');
+    expect(report.rows[0]).toHaveProperty('sum amount');
+  });
+
+  it('ranks things counted in different units by what they earned', async () => {
+    const report = await call('report', {
+      groupBy: ['product'],
+      calculate: sum('quantity'),
+      order: 'highest_first',
+    });
+    expect(Object.keys(report.rows[0])).toEqual(
+      expect.arrayContaining(['sum amount', 'sum quantity']),
+    );
+    const single = await call(
+      'report',
+      { calculate: sum('quantity') },
+      source({ load: async () => [rows[1]] }),
+    );
+    expect(Object.keys(single.rows[0])).toEqual(['sum quantity']);
   });
 
   it('adds small and long quantities exactly', async () => {
@@ -144,18 +173,18 @@ describe('records_report', () => {
   });
 
   it('counts a sale once, however many products it held', async () => {
-    expect((await call('report', {})).rows).toEqual([{ count: 3 }]);
+    expect((await call('report', { calculate: [{ what: 'count' }] })).rows).toEqual([{ count: 3 }]);
   });
 
   it('splits by period in time order, whole days included', async () => {
-    const months = await call('report', { period: 'month' });
+    const months = await call('report', { period: 'month', calculate: [{ what: 'count' }] });
     expect(months.rows).toEqual([
       { month: '2026-05', count: 1 },
       { month: '2026-06', count: 2 },
     ]);
-    const june = await call('report', { from: '2026-06-01', to: '2026-06-30' });
+    const june = await call('report', { calculate: [{ what: 'count' }], from: '2026-06-01', to: '2026-06-30' });
     expect(june.rows).toEqual([{ count: 2 }]);
-    const weeks = await call('report', { period: 'week', from: '2026-06-01' });
+    const weeks = await call('report', { calculate: [{ what: 'count' }], period: 'week', from: '2026-06-01' });
     // 1 June 2026 is a Monday.
     expect(weeks.rows[0]).toEqual({ week: 'week of 2026-06-01', count: 1 });
   });

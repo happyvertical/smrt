@@ -532,30 +532,53 @@ export function createRecordTools(
         limit: amount,
       },
       (args, source, { rows }) => {
-        const measures = (
-          (args.calculate as { what: Measure; field?: string }[]) ?? [
-            { what: 'count' },
-          ]
-        ).map(({ what, field: name }) => {
-          if (what === 'count') return { what, name: 'count' as string };
-          if (!name) throw invalid(`Say which field to ${what}.`);
-          const field = fieldNamed(source, name);
-          if (field.type !== 'number' && field.type !== 'money')
-            throw invalid(
-              `${field.name} is not a number. Numbers here: ${
-                source.fields
-                  .filter(({ type }) => type === 'number' || type === 'money')
-                  .map((entry) => entry.name)
-                  .join(', ') || 'none'
-              }.`,
-            );
-          return { what, field, name: `${what} ${field.name}` };
-        });
+        // What each row is worth, for a report that does not say.
+        const worth = source.fields.find(
+          ({ name, type }) => type === 'money' && /amount$/i.test(name),
+        )?.name;
+        const value = worth ? [{ what: 'sum' as Measure, field: worth }] : [];
+        const asked = (args.calculate as {
+          what: Measure;
+          field?: string;
+        }[]) ?? [...value, { what: 'count' }];
+        const typeOf = (name?: string) =>
+          name ? fieldNamed(source, name).type : undefined;
+        const unit = source.unit;
+        // Kilograms and dozens cannot be ranked together; what they earned can.
+        const unlike =
+          !!unit &&
+          !!(args.groupBy as string[] | undefined)?.length &&
+          asked.some(({ field }) => typeOf(field) === 'number') &&
+          !asked.some(({ field }) => typeOf(field) === 'money') &&
+          new Set(rows.map((row) => row[unit] ?? null)).size > 1;
+        const measures = [...(unlike ? value : []), ...asked].map(
+          ({ what, field: name }) => {
+            if (what === 'count') return { what, name: 'count' as string };
+            if (!name) throw invalid(`Say which field to ${what}.`);
+            const field = fieldNamed(source, name);
+            if (field.type !== 'number' && field.type !== 'money')
+              throw invalid(
+                `${field.name} is not a number. Numbers here: ${
+                  source.fields
+                    .filter(({ type }) => type === 'number' || type === 'money')
+                    .map((entry) => entry.name)
+                    .join(', ') || 'none'
+                }.`,
+              );
+            return { what, field, name: `${what} ${field.name}` };
+          },
+        );
+        // "month" among the fields means the period, unless a field has the name.
+        const isPeriod = (name: string): name is Period =>
+          !!source.date &&
+          PERIODS.includes(name as Period) &&
+          !source.fields.some((field) => plain(field.name) === name);
+        const by = (args.groupBy as string[]) ?? [];
         const named = [
           ...new Set(
-            ((args.groupBy as string[]) ?? []).map(
-              (name) => fieldNamed(source, name).name,
-            ),
+            by
+              .filter((name) => !isPeriod(name))
+              .map((name) => fieldNamed(source, name).name),
           ),
         ];
         // "By month" is sometimes asked for as the date field itself.
@@ -586,6 +609,7 @@ export function createRecordTools(
           : [];
         const period =
           (args.period as Period | undefined) ??
+          by.find(isPeriod) ??
           (byDate ? (new Set(days).size > 14 ? 'month' : 'day') : undefined);
         const summarize = (
           part: readonly RecordRow[],
@@ -661,7 +685,8 @@ export function createRecordTools(
           });
         };
         const lines = summarize(rows, split, period);
-        const inTime = period && !args.order;
+        // Time runs in order, unless only the best or worst are wanted.
+        const inTime = period && !(args.order && args.limit);
         lines.sort((a, b) => {
           if (inTime) {
             const [x, y] = [String(a.row[period]), String(b.row[period])];
