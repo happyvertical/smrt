@@ -23,6 +23,18 @@ describe.each([
     expect(await readFile(join(directory, 'file'), 'utf8')).toBe('new');
   });
 
+  it('lets one of two concurrent calls win', async () => {
+    await writeFile(join(directory, 'other'), 'other');
+    const results = await Promise.allSettled([
+      publish(),
+      publishFile(join(directory, 'other'), join(directory, 'file'), platform),
+    ]);
+    expect(results.map((result) => result.status).sort()).toEqual([
+      'fulfilled',
+      'rejected',
+    ]);
+  });
+
   it('never replaces a file', async () => {
     await writeFile(join(directory, 'file'), 'old');
     await expect(publish()).rejects.toMatchObject({ code: 'EEXIST' });

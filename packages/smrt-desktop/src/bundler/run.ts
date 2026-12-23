@@ -85,6 +85,7 @@ import {
   type NativeTreeEntry,
   type NativeTreeVerification,
   type NativeTreeWalker,
+  nativeRoleOfPath,
   verifyNativeFile,
   verifyTreeNatives,
 } from './native/classify.js';
@@ -1091,10 +1092,12 @@ export async function runBundle(
       // pnpm installs both variants. Use actual headers, never package names
       // or native exceptions. Required roots, required/peer edges and ambiguous
       // binaries stay in the tree and must pass the unchanged native gate.
+      // pnpm treats a package listed in both fields as optional.
+      const appOptional = stringMap(inputs.manifest.optionalDependencies);
       const direct = new Set(
-        Object.keys(stringMap(inputs.manifest.dependencies)).map(
-          (name) => `node_modules/${name}`,
-        ),
+        Object.keys(stringMap(inputs.manifest.dependencies))
+          .filter((name) => !(name in appOptional))
+          .map((name) => `node_modules/${name}`),
       );
       const required = new Set(
         segmentation.graph.roots.filter((id) => direct.has(id)),
@@ -1143,7 +1146,7 @@ export async function runBundle(
             const reader = await entry.open();
             try {
               const verdict = await verifyNativeFile(reader, spec, {
-                requireNative: entry.path.endsWith('.node'),
+                requireNative: nativeRoleOfPath(entry.path) !== undefined,
               });
               if (verdict.kind === 'not-native' && verdict.ok) continue;
               if (
@@ -1187,6 +1190,7 @@ export async function runBundle(
           fs,
           platform,
           at(installModules, ...pkg.dir.split('/')),
+          normalizationFilter,
         );
         for await (const entry of walker.entries()) {
           if (entry.path !== pkg.entryPaths[0] || entry.type !== 'file')

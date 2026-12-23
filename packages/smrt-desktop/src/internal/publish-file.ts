@@ -1,4 +1,5 @@
-import { link, lstat, rename } from 'node:fs/promises';
+import { lstatSync, renameSync } from 'node:fs';
+import { link } from 'node:fs/promises';
 
 /**
  * Move a complete file to `path`, or throw `EEXIST` when `path` exists. The
@@ -14,17 +15,12 @@ export async function publishFile(
   platform: NodeJS.Platform = process.platform,
 ): Promise<void> {
   if (platform !== 'android') return link(temporary, path);
-  const exists = await lstat(path).then(
-    () => true,
-    (error: NodeJS.ErrnoException) => {
-      if (error.code === 'ENOENT') return false;
-      throw error;
-    },
-  );
+  // Synchronous, so no other call in this process runs between the two steps.
+  const exists = lstatSync(path, { throwIfNoEntry: false }) !== undefined;
   if (exists) {
     throw Object.assign(new Error('the file already exists'), {
       code: 'EEXIST',
     });
   }
-  await rename(temporary, path);
+  renameSync(temporary, path);
 }

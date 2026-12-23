@@ -465,11 +465,14 @@ describe('runBundle layout', () => {
       ]);
     });
 
-    it('drops one the app itself lists as optional', async () => {
+    it.each([
+      {},
+      { dependencies: { a: '^1.0.0', 'addon-musl': '^1.0.0' } },
+    ])('drops one the app itself lists as optional', async (fields) => {
       const { item, run } = await bundle(
         { 'lib/addon.node': muslAddon },
         'optionalDependencies',
-        { optionalDependencies: { 'addon-musl': '^1.0.0' } },
+        { optionalDependencies: { 'addon-musl': '^1.0.0' }, ...fields },
       );
       await run;
       expect(
@@ -529,6 +532,14 @@ describe('runBundle layout', () => {
           'lib/addon.node': muslAddon,
           'lib/other.node': elf({ needed: ['libc.so.6'] }),
         },
+        'optionalDependencies',
+      );
+      expect((await failure(run)).stage).toBe('natives');
+    });
+
+    it('still refuses one with a library that has no native header', async () => {
+      const { run } = await bundle(
+        { 'lib/addon.node': muslAddon, 'lib/libextra.so': 'text' },
         'optionalDependencies',
       );
       expect((await failure(run)).stage).toBe('natives');
