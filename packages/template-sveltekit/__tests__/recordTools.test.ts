@@ -157,6 +157,44 @@ describe('records_report', () => {
     expect(Object.keys(single.rows[0])).toEqual(['sum quantity']);
   });
 
+  it('keeps one row for a customer who bought in several units', async () => {
+    const line = (product: string, unit: string, quantity: string) => ({
+      ...rows[1],
+      customer: 'Farm gate',
+      product,
+      unit,
+      quantity,
+      amount: 500,
+      currency: 'CAD',
+    });
+    const bought = source({
+      load: async () => [
+        line('Eggs', 'dozen', '2'),
+        line('Garlic', 'kg', '1.5'),
+        line('Potatoes', 'kg', '3'),
+      ],
+    });
+    const calculate = sum('quantity');
+    expect(
+      (await call('report', { groupBy: ['customer'], calculate }, bought)).rows,
+    ).toEqual([
+      {
+        customer: 'Farm gate',
+        'sum amount': '15.00 CAD',
+        'sum quantity': '2 dozen + 4.5 kg',
+      },
+    ]);
+    // Asked only "by product", each has one unit, so it is counted as well.
+    const each = await call('report', { groupBy: ['product'] }, bought);
+    expect(each.rows).toContainEqual({
+      product: 'Garlic',
+      'sum amount': '5.00 CAD',
+      'sum quantity': '1.5 kg',
+      count: 1,
+    });
+    expect(each.overall).toEqual([{ 'sum amount': '15.00 CAD', count: 1 }]);
+  });
+
   it('adds small and long quantities exactly', async () => {
     const tiny = ['0.0000004', '0.000000000001', 0.1, 0.2].map((quantity) => ({
       ...rows[1],

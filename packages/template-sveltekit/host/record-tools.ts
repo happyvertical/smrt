@@ -532,25 +532,60 @@ export function createRecordTools(
         limit: amount,
       },
       (args, source, { rows }) => {
+        // "month" among the fields means the period, unless a field has the name.
+        const isPeriod = (name: string): name is Period =>
+          !!source.date &&
+          PERIODS.includes(name as Period) &&
+          !source.fields.some((field) => plain(field.name) === name);
+        const by = (args.groupBy as string[]) ?? [];
+        const named = [
+          ...new Set(
+            by
+              .filter((name) => !isPeriod(name))
+              .map((name) => fieldNamed(source, name).name),
+          ),
+        ];
+        // "By month" is sometimes asked for as the date field itself.
+        const byDate = !!source.date && named.includes(source.date);
+        const groups = named.filter((name) => name !== source.date);
         // What each row is worth, for a report that does not say.
         const worth = source.fields.find(
           ({ name, type }) => type === 'money' && /amount$/i.test(name),
         )?.name;
         const value = worth ? [{ what: 'sum' as Measure, field: worth }] : [];
+        const unit = source.unit;
+        const groupOf = (row: RecordRow) =>
+          JSON.stringify(groups.map((name) => row[name] ?? null));
+        const unitsIn = (part: readonly RecordRow[]) =>
+          unit ? new Set(part.map((row) => row[unit] ?? null)).size : 0;
+        // Things each counted in one unit are worth counting too.
+        const amount = source.fields.find(
+          ({ name, type }) =>
+            type === 'number' && (name === 'quantity' || name === 'qty'),
+        )?.name;
+        const countable =
+          !!amount &&
+          !!unit &&
+          groups.length > 0 &&
+          new Set(rows.map((row) => `${groupOf(row)}${row[unit] ?? ''}`))
+            .size === new Set(rows.map(groupOf)).size;
         const asked = (args.calculate as {
           what: Measure;
           field?: string;
-        }[]) ?? [...value, { what: 'count' }];
+        }[]) ?? [
+          ...value,
+          ...(countable ? [{ what: 'sum' as Measure, field: amount }] : []),
+          { what: 'count' },
+        ];
         const typeOf = (name?: string) =>
           name ? fieldNamed(source, name).type : undefined;
-        const unit = source.unit;
         // Kilograms and dozens cannot be ranked together; what they earned can.
         const unlike =
           !!unit &&
-          !!(args.groupBy as string[] | undefined)?.length &&
+          groups.length > 0 &&
           asked.some(({ field }) => typeOf(field) === 'number') &&
           !asked.some(({ field }) => typeOf(field) === 'money') &&
-          new Set(rows.map((row) => row[unit] ?? null)).size > 1;
+          unitsIn(rows) > 1;
         const measures = [...(unlike ? value : []), ...asked].map(
           ({ what, field: name }) => {
             if (what === 'count') return { what, name: 'count' as string };
@@ -568,22 +603,6 @@ export function createRecordTools(
             return { what, field, name: `${what} ${field.name}` };
           },
         );
-        // "month" among the fields means the period, unless a field has the name.
-        const isPeriod = (name: string): name is Period =>
-          !!source.date &&
-          PERIODS.includes(name as Period) &&
-          !source.fields.some((field) => plain(field.name) === name);
-        const by = (args.groupBy as string[]) ?? [];
-        const named = [
-          ...new Set(
-            by
-              .filter((name) => !isPeriod(name))
-              .map((name) => fieldNamed(source, name).name),
-          ),
-        ];
-        // "By month" is sometimes asked for as the date field itself.
-        const byDate = !!source.date && named.includes(source.date);
-        const groups = named.filter((name) => name !== source.date);
         // Unlike amounts are kept apart, never added together.
         const separators = [
           ...new Set(
@@ -600,7 +619,10 @@ export function createRecordTools(
             }),
           ),
         ];
-        const split = [...new Set([...groups, ...separators])];
+        // Beside an amount, quantities in several units are listed together.
+        const beside = measures.some(({ field }) => field?.type === 'money');
+        const apart = separators.filter((key) => !beside || key !== unit);
+        const split = [...new Set([...groups, ...apart])];
         const days = byDate
           ? rows.flatMap(
               (row) =>
@@ -656,14 +678,28 @@ export function createRecordTools(
                 ? total
                 : Number((Number(total) / numbers.length).toPrecision(12));
             });
-            const unit = source.unit && members[0]?.[source.unit];
+            const sumsByUnit = (name: string) => {
+              const units = new Map<unknown, unknown[]>();
+              for (const member of members) {
+                const key = member[unit as string] ?? '';
+                units.set(key, [...(units.get(key) ?? []), member[name]]);
+              }
+              return [...units]
+                .map(([key, each]) =>
+                  `${written(addExactly(each))} ${String(key)}`.trim(),
+                )
+                .join(' + ');
+            };
+            const several = unitsIn(members) > 1;
+            const only = unit && members[0]?.[unit];
+
             return {
               row,
               values,
               written: {
                 ...row,
                 ...Object.fromEntries(
-                  measures.map(({ name, field }, index) => {
+                  measures.map(({ what, name, field }, index) => {
                     const value = values[index];
                     return [
                       name,
@@ -674,9 +710,13 @@ export function createRecordTools(
                               Number(value),
                               members[0]?.[currencyOf(source, field) ?? ''],
                             )
-                          : field && unit
-                            ? `${written(value)} ${String(unit)}`
-                            : value,
+                          : field && several
+                            ? what === 'sum'
+                              ? sumsByUnit(field.name)
+                              : 'differs by unit'
+                            : field && only
+                              ? `${written(value)} ${String(only)}`
+                              : value,
                     ];
                   }),
                 ),
@@ -699,23 +739,15 @@ export function createRecordTools(
             ? Number(x) - Number(y)
             : Number(y) - Number(x);
         });
-        // Money adds up across units; kilograms and dozens do not.
-        const totals = () => {
-          const mixed =
-            !!unit &&
-            separators.includes(unit) &&
-            measures.some(({ field }) => field?.type !== 'number');
-          return summarize(
-            rows,
-            mixed ? separators.filter((key) => key !== unit) : separators,
-          ).map(({ written }) => {
-            if (!mixed) return written;
+        // The whole is what was earned; a sum in every unit says little.
+        const totals = () =>
+          summarize(rows, apart).map(({ written }) => {
             const kept: RecordRow = { ...written };
-            for (const { name, field } of measures)
-              if (field?.type === 'number') delete kept[name];
+            if (beside && unitsIn(rows) > 1)
+              for (const { name, field } of measures)
+                if (field?.type === 'number') delete kept[name];
             return kept;
           });
-        };
         const limit = rowsWanted(args.limit, 50);
         const overall = lines.length > 1 ? totals() : [];
         return {
