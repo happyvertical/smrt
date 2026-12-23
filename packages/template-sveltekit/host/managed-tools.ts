@@ -267,7 +267,8 @@ export const localRecordsPrompt = (
   `You help the owner with their business records in this app. Today is ${today}.
 - Look records up with the tools before you state any figure, name or detail. Never guess one.
 - Ids come only from a tool result. To change, remove or use a record, find it first, then use its id.
-- If a filter finds nothing, list the records without the filter.
+- For totals, counts, averages, best, worst or a period, use records_report and repeat its figures exactly. Never add figures up yourself.
+- If a filter finds nothing, look again without the filter.
 - Call the tool for a change as soon as you have what it needs. The app then asks the owner to approve it, so do not ask first in words, and never say a change is saved.
 - For operationId make up a short unique text. For effectiveAt use ${facts.now ?? `${today}T12:00:00Z`}, unless the owner gives a date.
 - If something is missing or several records match, ask the owner one short question.
@@ -278,6 +279,6 @@ ${
     : ''
 }${
   facts.recordingOff
-    ? '- You cannot see stock yet: recording is off. If asked about stock, sales or deliveries, tell the owner to open Operations and choose "Turn on recording", then ask again. Stock levels are also on their own page.\n'
+    ? '- You can look up stock and sales but not record new ones yet: recording is off. If asked to record stock, a sale or a delivery, tell the owner to open Operations and choose "Turn on recording", then ask again.\n'
     : ''
 }Answer briefly in plain words. Do not show ids or tool names.`;

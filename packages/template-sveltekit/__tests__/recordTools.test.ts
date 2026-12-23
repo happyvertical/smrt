@@ -1,0 +1,180 @@
+import type { PrincipalRun } from '@happyvertical/smrt-agents';
+import { describe, expect, it } from 'vitest';
+import {
+  createRecordTools,
+  localMoment,
+  MAX_RECORD_ROWS,
+  moneyText,
+  type RecordRow,
+  type RecordSource,
+} from '../host/record-tools.js';
+
+const run = { assertToolAllowed() {} } as unknown as PrincipalRun;
+const sale = (
+  saleId: string,
+  soldOn: string,
+  product: string,
+  quantity: string,
+  unit: string,
+  amount: number,
+  currency = 'CAD',
+  customer?: string,
+) => ({ saleId, soldOn, product, quantity, unit, amount, currency, customer });
+const rows: RecordRow[] = [
+  sale('a', '2026-05-30', 'Eggs', '2', 'dozen', 1200, 'CAD', 'Café Roma'),
+  sale('a', '2026-05-30', 'Kale', '0.1', 'kg', 101, 'CAD', 'Café Roma'),
+  sale('b', '2026-06-01', 'Eggs', '3', 'dozen', 1800),
+  sale('c', '2026-06-30', 'Kale', '0.2', 'kg', 202, 'USD'),
+];
+const source = (over: Partial<RecordSource> = {}): RecordSource => ({
+  label: 'Past sales',
+  fields: [
+    { name: 'soldOn', type: 'date' },
+    { name: 'product', type: 'text' },
+    { name: 'skuId', type: 'text', id: true },
+    { name: 'quantity', type: 'number' },
+    { name: 'unit', type: 'text' },
+    { name: 'amount', type: 'money' },
+    { name: 'currency', type: 'text' },
+    { name: 'customer', type: 'text' },
+  ],
+  date: 'soldOn',
+  currency: 'currency',
+  unit: 'unit',
+  countBy: 'saleId',
+  load: async () => rows,
+  ...over,
+});
+const call = async (
+  name: 'find' | 'report',
+  args: Record<string, unknown>,
+  from = source(),
+) =>
+  (await createRecordTools([from])[name === 'find' ? 0 : 1].execute({
+    run,
+    args: { list: 'Past sales', ...args },
+  } as never)) as Record<string, any>;
+const sum = (field: string) => [{ what: 'sum', field }];
+
+describe('records_report', () => {
+  it('never adds up different currencies or units', async () => {
+    const money = await call('report', { calculate: sum('amount') });
+    expect(money.rows).toEqual([
+      { currency: 'CAD', 'sum amount': '31.01 CAD' },
+      { currency: 'USD', 'sum amount': '2.02 USD' },
+    ]);
+    const stock = await call('report', { calculate: sum('quantity') });
+    expect(stock.rows).toEqual([
+      { unit: 'dozen', 'sum quantity': '5 dozen' },
+      { unit: 'kg', 'sum quantity': '0.3 kg' },
+    ]);
+  });
+
+  it('groups, orders, limits and still gives the whole total', async () => {
+    const best = await call('report', {
+      calculate: sum('amount'),
+      groupBy: ['product'],
+      filters: [{ field: 'currency', value: 'cad' }],
+      limit: 1,
+    });
+    expect(best.rows).toEqual([{ product: 'Eggs', 'sum amount': '30.00 CAD' }]);
+    expect(best.rowsNotShown).toBe(1);
+    expect(best.overall).toEqual([{ 'sum amount': '31.01 CAD' }]);
+  });
+
+  it('counts a sale once, however many products it held', async () => {
+    expect((await call('report', {})).rows).toEqual([{ count: 3 }]);
+  });
+
+  it('splits by period in time order, whole days included', async () => {
+    const months = await call('report', { period: 'month' });
+    expect(months.rows).toEqual([
+      { month: '2026-05', count: 1 },
+      { month: '2026-06', count: 2 },
+    ]);
+    const june = await call('report', { from: '2026-06-01', to: '2026-06-30' });
+    expect(june.rows).toEqual([{ count: 2 }]);
+    const weeks = await call('report', { period: 'week', from: '2026-06-01' });
+    // 1 June 2026 is a Monday.
+    expect(weeks.rows[0]).toEqual({ week: 'week of 2026-06-01', count: 1 });
+  });
+
+  it('says so when nothing matched, with the values there are', async () => {
+    const none = await call('report', {
+      filters: [{ field: 'product', value: 'Honey' }],
+      calculate: sum('amount'),
+    });
+    expect(none).toMatchObject({
+      nothingMatched: true,
+      rows: [],
+      choices: { product: ['Eggs', 'Kale'] },
+    });
+  });
+
+  it('refuses what it cannot work out, in words a model can act on', async () => {
+    await expect(call('report', { calculate: sum('product') })).rejects.toThrow(
+      /not a number.*quantity, amount/,
+    );
+    await expect(call('report', { calculate: sum('nope') })).rejects.toThrow(
+      /no field "nope".*soldOn/,
+    );
+    await expect(call('report', { from: '2026-02-30' })).rejects.toThrow(
+      /dates such as/,
+    );
+    await expect(
+      call('report', { period: 'month' }, source({ date: undefined })),
+    ).rejects.toThrow(/no date/);
+    await expect(call('report', { list: 'Secrets' })).rejects.toThrow(
+      /must be one of Past sales/,
+    );
+    const many = Array(MAX_RECORD_ROWS + 1).fill(rows[0]);
+    await expect(
+      call('report', {}, source({ load: async () => many })),
+    ).rejects.toThrow(/too many records/);
+  });
+});
+
+describe('records_find', () => {
+  it('searches without regard to case or accents typed the same way', async () => {
+    const found = await call('find', { search: 'café' });
+    expect(found.found).toBe(2);
+    expect(found.records[0]).toMatchObject({ customer: 'Café Roma' });
+  });
+
+  it('compares money in whole currency and sorts newest first', async () => {
+    const found = await call('find', {
+      filters: [{ field: 'amount', op: 'at_least', value: 12 }],
+    });
+    expect(found.records.map((r: RecordRow) => r.amount)).toEqual([
+      '18.00 CAD',
+      '12.00 CAD',
+    ]);
+  });
+
+  it('says how many there are when it shows only some', async () => {
+    const found = await call('find', { limit: 1 });
+    expect(found).toMatchObject({ found: 4, showing: 1 });
+    expect(found.records).toHaveLength(1);
+  });
+
+  it('names a loose match instead of passing it off as exact', async () => {
+    const found = await call('find', {
+      filters: [{ field: 'product', value: 'egg' }],
+    });
+    expect(found.found).toBe(2);
+    expect(found.note).toContain('included Eggs');
+  });
+});
+
+it('writes amounts with the currency’s own decimals', () => {
+  expect(moneyText(650, 'CAD')).toBe('6.50 CAD');
+  expect(moneyText(650, 'JPY')).toBe('650 JPY');
+  expect(moneyText(-5)).toBe('-0.05');
+});
+
+it('keeps a plain date and reads a moment in local time', () => {
+  expect(localMoment('2026-06-01')).toBe('2026-06-01');
+  const at = new Date(2026, 5, 1, 23, 30);
+  expect(localMoment(at.toISOString())).toBe('2026-06-01 23:30');
+  expect(localMoment('soon')).toBeNull();
+});

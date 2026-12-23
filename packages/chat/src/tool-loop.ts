@@ -771,6 +771,24 @@ export function buildManifestToolCatalog(
  * / update schemas are enriched with the object's declared field names (tool arg
  * schemas come from field metadata) when the registry can supply them.
  */
+/** Told to a model wherever it writes an amount. */
+export const MINOR_UNITS_HINT =
+  'In minor units (cents): for 12.50 send 1250, for 500 send 50000.';
+
+/** Whether a declared field holds an amount in integer minor units. */
+export function isMoneyField(field: unknown): boolean {
+  const { ui, _meta, type } = (field ?? {}) as {
+    type?: string;
+    ui?: { format?: string; widget?: string };
+    _meta?: { ui?: { format?: string; widget?: string } };
+  };
+  const hint = ui ?? _meta?.ui;
+  return (
+    hint?.format === 'money' ||
+    (hint?.widget === 'currency' && type === 'integer')
+  );
+}
+
 function toolParameters(
   tool: ManifestTool,
   tenantId?: string | null,
@@ -789,15 +807,19 @@ function toolParameters(
         if (!(name in applySyncWritablePolicy({ [name]: true }, policy))) {
           continue;
         }
+        const description =
+          field.description ??
+          field._meta?.description ??
+          (field as { options?: { description?: string | null } }).options
+            ?.description ??
+          undefined;
         props[name] = fieldTypeToJsonSchema({
           name,
           type: field.type,
-          description:
-            field.description ??
-            field._meta?.description ??
-            (field as { options?: { description?: string | null } }).options
-              ?.description ??
-            undefined,
+          // Said here because "500" for $500.00 saves $5.00.
+          description: isMoneyField(field)
+            ? [description, MINOR_UNITS_HINT].filter(Boolean).join(' ')
+            : description,
           default: field.default ?? field._meta?.default,
           maxLength: field.maxLength,
           minLength: field.minLength,

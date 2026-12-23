@@ -36,6 +36,7 @@ import {
   chatUnconfiguredBody,
   describeAssistantTool,
   invokeManifestTool,
+  isMoneyField,
   type ManifestTool,
   manifestToolToAITool,
   requiresOwnerApproval,
@@ -98,6 +99,7 @@ import { APIGenerator } from '@happyvertical/smrt-core/generators/rest';
 import {
   OperationError,
   type OperationSchema,
+  validateOperationInput,
 } from '@happyvertical/smrt-core/operation-surface';
 import {
   createCookbookRuntimeExposure,
@@ -230,7 +232,9 @@ import {
 import { localRecordsPrompt } from './managed-tools.js';
 import {
   createNativeCookbookRecipes,
+  isFieldHidden,
   type NativeCookbookRecipeOptions,
+  OPERATION_MONEY,
 } from './native-recipes.js';
 import { createCookbookOnboarding } from './onboarding.js';
 import { asPageRead } from './page-read.js';
@@ -249,6 +253,8 @@ import {
   runWaitingTool,
   WAITING_TOOLS,
 } from './questions.js';
+import { createRecordSources } from './record-sources.js';
+import { createRecordTools, isRecordTool } from './record-tools.js';
 import type { ApiKeySettingsController } from './settings.js';
 import { requireSettingsSession } from './settings.js';
 import {
@@ -1223,6 +1229,21 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       },
       model: async (record) =>
         executeSaved(record, async (run) => {
+          if (recipeSurfaces?.setupSlugs().includes(record.tool)) {
+            const setup = (
+              await setupTools({
+                principal: {
+                  userId: record.requestedBy,
+                  tenantId: record.tenantId,
+                  permissions: [...run.permissions],
+                },
+              })
+            ).find(({ slug }) => slug === record.tool);
+            if (!setup) throw new Error('Approved tool is no longer offered');
+            return setup.execute({ run, args: record.args } as Parameters<
+              PrincipalTool['execute']
+            >[0]);
+          }
           const offered =
             record.context.pluginMode === true || record.context.threadId
               ? (
@@ -2472,7 +2493,150 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
         tools.push(spec.effect === 'read' ? readOnlyExtra(tool) : tool);
       }
     }
+    const records = await recordLookups(context);
+    tools.push(...records.tools.map(readOnlyExtra));
+    if (!workflow)
+      tools.push(
+        ...(await setupTools(context)).filter(
+          ({ slug }) => !tools.some((tool) => tool.slug === slug),
+        ),
+      );
     return tools;
+  };
+  /** Adding a product or supplier: always held for the owner, on any AI. */
+  const setupTools = async (context: {
+    principal: Pick<
+      AssistantRequestContext['principal'],
+      'userId' | 'tenantId' | 'permissions'
+    >;
+    event?: AssistantRequestContext['event'];
+  }): Promise<PrincipalTool[]> => {
+    const { userId, tenantId } = context.principal;
+    if (!recipeSurfaces || !(await isOwner(tenantId, userId))) return [];
+    const surfaces = recipeSurfaces;
+    const offered = await surfaces.setupTools({
+      user: { id: userId },
+      tenantId,
+      principalKind: 'human',
+      permissions:
+        context.principal.permissions ??
+        (context.event?.locals as SmrtRuntimeLocals | undefined)?.permissions ??
+        [],
+    });
+    return offered.map(({ recipeId, operation }) => {
+      const slug = operation.permission;
+      const tool: PrincipalTool = {
+        slug,
+        aiTool: {
+          type: 'function',
+          function: {
+            name: operation.tool,
+            description: operation.description,
+            parameters: operation.inputSchema as unknown as Record<
+              string,
+              unknown
+            >,
+          },
+        },
+        execute: async ({ run, args }) => {
+          run.assertToolAllowed(slug);
+          if (
+            run.context.userId !== userId ||
+            run.context.tenantId !== tenantId
+          )
+            throw new Error('Setup principal changed');
+          return surfaces.invokeSetup(
+            { userId, tenantId },
+            recipeId,
+            operation.name,
+            args as Record<string, unknown>,
+          );
+        },
+      };
+      recipeOperations.set(tool, operation.inputSchema);
+      return tool;
+    });
+  };
+  /** Lookups and reports over every list this person's pages show. */
+  const recordLookups = async (context: {
+    principal: Pick<
+      AssistantRequestContext['principal'],
+      'userId' | 'tenantId' | 'permissions'
+    >;
+    event?: AssistantRequestContext['event'];
+  }) => {
+    const { userId, tenantId } = context.principal;
+    const permissions = [
+      ...(context.principal.permissions ??
+        (context.event?.locals as SmrtRuntimeLocals | undefined)?.permissions ??
+        []),
+    ];
+    const host = await ready();
+    const document = host.state.engineFor({ tenantId })?.cookbook();
+    if (!document) return { tools: [], reads: [], requires: [] };
+    const shell = buildCookbookShell({
+      cookbook: document,
+      catalog: host.catalog,
+    });
+    const reads = (await manifest(tenantId, userId, permissions)).filter(
+      ({ action }) => action === 'read',
+    );
+    const locals = {
+      user: { id: userId },
+      tenantId,
+      principalKind: 'human',
+      permissions,
+    };
+    const sources = await createRecordSources({
+      readers: recipeSurfaces ?? undefined,
+      lists: reads.map((tool) => ({
+        tool,
+        label:
+          modelPlacement(shell, tool.qualifiedName ?? tool.className)?.entry
+            .label ?? tool.collection.replaceAll('_', ' '),
+      })),
+      isHidden: (model, field) => {
+        const exposure = ObjectRegistry.getExposureModel(model);
+        return isFieldHidden(
+          document,
+          host.catalog.recipes,
+          new Set([
+            model,
+            ...(exposure?.qualifiedName ? [exposure.qualifiedName] : []),
+            ...(exposure?.replacedQualifiedNames ?? []),
+          ]),
+          field,
+        );
+      },
+      db: runtime.databaseConfig(),
+    })(locals);
+    return {
+      tools: createRecordTools(sources).map(
+        (tool): PrincipalTool => ({
+          ...tool,
+          execute: async (input) => {
+            const { run } = input;
+            if (
+              run.context.userId !== userId ||
+              run.context.tenantId !== tenantId
+            )
+              throw new Error('Lookup principal changed');
+            return tool.execute(input);
+          },
+        }),
+      ),
+      reads: reads.map(({ slug }) => slug),
+      /** What a delegated token must keep for these lookups to answer. */
+      requires: [
+        ...reads.map(({ slug }) => slug),
+        ...((await recipeSurfaces?.readableLists(locals)) ?? []).map(
+          ({ permission }) => permission,
+        ),
+        ...(history && permissions.includes(history.readPermission.slug)
+          ? [history.readPermission.slug]
+          : []),
+      ],
+    };
   };
   const approvalOutcome = async (caller: McpAppPrincipal, id: string) => {
     if (!caller.id || !caller.tenantId)
@@ -2784,9 +2948,18 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
         .filter((tool) => readOnlyExtras.has(tool))
         .map((tool) => tool.aiTool.function.name),
     ]);
+    // One way to look things up: a small model picks better from fewer tools.
+    // The lists behind it stay permitted, because it reads through them.
+    const lookups = extraTools.some(({ slug }) => isRecordTool(slug));
     return {
-      manifest: manifestTools,
-      extra: extraTools,
+      manifest: lookups
+        ? manifestTools.filter(({ action }) => action !== 'read')
+        : manifestTools,
+      extra: lookups
+        ? extraTools.filter(
+            (tool) => isRecordTool(tool.slug) || !readOnlyExtras.has(tool),
+          )
+        : extraTools,
       reads,
       /** Everything that is not a lookup waits for the owner. */
       holds: Object.fromEntries([
@@ -2799,11 +2972,14 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
   /** A change held in chat, with the values the owner is deciding on. */
   async function presentChatChange(
     record: import('@happyvertical/smrt-app-runtime').OwnerApproval,
+    held?: readonly string[],
   ) {
     const { tenantId, requestedBy: userId, args } = record;
-    const permissions = Array.isArray(record.context.permissionCeiling)
-      ? record.context.permissionCeiling.map(String)
-      : [];
+    const permissions = held
+      ? [...held]
+      : Array.isArray(record.context.permissionCeiling)
+        ? record.context.permissionCeiling.map(String)
+        : [];
     const tool = (await manifest(tenantId, userId, permissions)).find(
       ({ slug }) => slug === record.tool,
     );
@@ -2842,12 +3018,18 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       principalKind: 'human',
       permissions,
     };
+    const model = tool?.qualifiedName ?? tool?.className;
+    const fields = model ? await ObjectRegistry.getAllFields(model) : undefined;
     return {
       summary: summary ?? 'Review this change',
-      details: await approvalDetails(args, async (ids) =>
-        recipeSurfaces
-          ? recipeSurfaces.recordNames(ids, locals)
-          : new Map<string, string>(),
+      details: await approvalDetails(
+        args,
+        async (ids) =>
+          recipeSurfaces
+            ? recipeSurfaces.recordNames(ids, locals)
+            : new Map<string, string>(),
+        (field) =>
+          fields ? isMoneyField(fields.get(field)) : OPERATION_MONEY.has(field),
       ),
     };
   }
@@ -3397,6 +3579,9 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
           ...Object.fromEntries(
             COOKBOOK_TOOL_NAMES.map((name) => [name, false]),
           ),
+          ...Object.fromEntries(
+            (recipeSurfaces?.setupSlugs() ?? []).map((slug) => [slug, true]),
+          ),
           ...records?.holds,
         },
         ...(records
@@ -3477,6 +3662,12 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       if (record.continuation?.executor !== 'model' || !binding)
         return undefined;
       if (!binding.allowedTools.includes(record.tool)) return undefined;
+      if (recipeSurfaces?.setupSlugs().includes(record.tool)) {
+        const shown = await presentChatChange(record, binding.permissions);
+        return client
+          ? { ...shown, summary: `${client}: ${shown.summary}` }
+          : shown;
+      }
       // Match the continuation executor's catalog. Plugin/thread tools use the
       // app manifest; an API-native action need not also be a generated MCP tool.
       const native =
@@ -3957,7 +4148,10 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
             )?.recipeId ?? undefined,
         })),
         ...(await extra(context))
-          .filter((tool) => scopes.includes(tool.slug))
+          .filter(
+            // Each list behind a lookup checks its own permission.
+            (tool) => scopes.includes(tool.slug) || isRecordTool(tool.slug),
+          )
           .map((tool) => ({
             definition: tool.aiTool.function,
             annotations:
@@ -5000,6 +5194,15 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
               } as AssistantRequestContext)
             ).map((tool) => tool.slug),
             ...(levels?.requires ?? []),
+            ...(
+              await recordLookups({
+                principal: {
+                  userId: verified.id,
+                  tenantId: verified.tenantId,
+                  permissions: [...held],
+                },
+              })
+            ).requires,
           ]);
           return {
             ...verified,
@@ -5103,6 +5306,66 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
                   annotations: tool.annotations,
                 })),
             ];
+            /** Asks the owner; the approved call later runs from this record. */
+            const holdForOwner = async (
+              call: { slug: string; args: Record<string, unknown> },
+              summary: string,
+              permissions: readonly string[] = [],
+            ) => {
+              const id = principal.id!;
+              const tenantId = principal.tenantId!;
+              const hold = await host.continuations.capture(
+                {
+                  id,
+                  tenantId,
+                  permissions: [...permissions],
+                  allowedTools: [call.slug],
+                  ...(clientName ? { clientName } : {}),
+                },
+                () =>
+                  host.continuations.adapter('model', 'continuation').request({
+                    tenantId,
+                    requestedBy: id,
+                    tool: call.slug,
+                    callId: randomUUID(),
+                    args: call.args,
+                    summary,
+                    context: binding?.turn.thread
+                      ? {
+                          principal: binding.context.principal,
+                          cliTurnId: binding.id,
+                          threadId: binding.turn.thread.id,
+                          agentSessionId: binding.turn.thread.agentSessionId,
+                          originMessageId: binding.turn.originMessageId,
+                          allowedTools:
+                            binding.turn.principal.allowedTools ?? [],
+                          permissionCeiling: binding.turn.permissions ?? [
+                            ...scope,
+                          ],
+                          driver: 'external',
+                        }
+                      : pluginDelegated
+                        ? { pluginMode: true }
+                        : {},
+                  }),
+              );
+              const result = {
+                status: 'approval_required',
+                message: `Waiting for the owner's approval in ${options.title ?? 'this app'}.`,
+                approvalId: hold.id,
+                summary: hold.summary,
+                ...(!binding ? { outcomeTool: 'owner_approval_outcome' } : {}),
+              };
+              // Publish the canonical persisted hold before the fast MCP
+              // response can outrun the background status poll.
+              binding?.approvalRequired(hold.id);
+              return {
+                content: [
+                  { type: 'text' as const, text: JSON.stringify(result) },
+                ],
+                structuredContent: result,
+              };
+            };
             const names = new Set<string>();
             workflows = specs.map((spec) => {
               const name = spec.name;
@@ -5186,65 +5449,16 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
                       (!!binding?.turn.thread &&
                         binding.turn.requiresApproval(spec.slug, args)))
                   ) {
-                    const input = {
-                      tenantId: caller.tenantId,
-                      requestedBy: caller.id,
-                      tool: spec.slug,
-                      callId: randomUUID(),
-                      args,
-                      summary: describeAssistantTool(
+                    return holdForOwner(
+                      { slug: spec.slug, args },
+                      describeAssistantTool(
                         tool.functionName
                           ? `${tool.functionName.slice(0, -(wireName(tool.action).length + 1))}.${tool.action}`
                           : spec.slug,
                         args,
                       ),
-                      context: binding?.turn.thread
-                        ? {
-                            principal: binding.context.principal,
-                            cliTurnId: binding.id,
-                            threadId: binding.turn.thread.id,
-                            agentSessionId: binding.turn.thread.agentSessionId,
-                            originMessageId: binding.turn.originMessageId,
-                            allowedTools:
-                              binding.turn.principal.allowedTools ?? [],
-                            permissionCeiling: binding.turn.permissions ?? [
-                              ...scope,
-                            ],
-                            driver: 'external',
-                          }
-                        : pluginDelegated
-                          ? { pluginMode: true }
-                          : {},
-                    };
-                    const hold = await host.continuations.capture(
-                      {
-                        id: caller.id,
-                        tenantId: caller.tenantId,
-                        permissions: [...(caller.scopes ?? [])],
-                        allowedTools: [spec.slug],
-                        ...(clientName ? { clientName } : {}),
-                      },
-                      () =>
-                        host.continuations
-                          .adapter('model', 'continuation')
-                          .request(input),
+                      caller.scopes,
                     );
-                    const result = {
-                      status: 'approval_required',
-                      message: `Waiting for the owner's approval in ${options.title ?? 'this app'}.`,
-                      approvalId: hold.id,
-                      summary: hold.summary,
-                      ...(!binding
-                        ? { outcomeTool: 'owner_approval_outcome' }
-                        : {}),
-                    };
-                    // Publish the canonical persisted hold before the fast MCP
-                    // response can outrun the background status poll.
-                    binding?.approvalRequired(hold.id);
-                    return {
-                      content: [{ type: 'text', text: JSON.stringify(result) }],
-                      structuredContent: result,
-                    };
                   }
                   if (tool)
                     return executeAsPrincipal(
@@ -5367,6 +5581,112 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
                   ))
               )
                 workflows.push(toMcpWorkflowTool(levels.tool));
+            }
+            const records = await recordLookups({
+              principal: {
+                userId: principal.id!,
+                tenantId: principal.tenantId!,
+                permissions: [...scope],
+              },
+            });
+            for (const tool of records.tools) {
+              const { name, description, parameters } = tool.aiTool.function;
+              if (
+                workflows.some((other) => other.name === name) ||
+                (binding &&
+                  !binding.turn.extraTools.some(
+                    ({ slug }) => slug === tool.slug,
+                  ))
+              )
+                continue;
+              workflows.push({
+                name,
+                description: description ?? name,
+                inputSchema: parameters ?? { type: 'object' },
+                outputSchema: { type: 'object', additionalProperties: true },
+                effect: 'read',
+                idempotent: true,
+                openWorld: false,
+                mapError: (error) =>
+                  error instanceof OperationError
+                    ? { code: error.code, message: error.message }
+                    : undefined,
+                execute: async ({ arguments: args, principal: caller }) => {
+                  if (!caller?.id || !caller.tenantId)
+                    throw new Error('Authentication required');
+                  const result = (await executeAsPrincipal(
+                    {
+                      principal: {
+                        runAsUserId: caller.id,
+                        tenantId: caller.tenantId,
+                        allowedTools: [tool.slug, ...records.reads],
+                      },
+                      db: runtime.databaseConfig(),
+                      permissions: caller.scopes,
+                    },
+                    (run) =>
+                      tool.execute({
+                        run,
+                        args: args as Record<string, unknown>,
+                      } as Parameters<PrincipalTool['execute']>[0]),
+                  )) as Record<string, unknown>;
+                  return {
+                    content: [{ type: 'text', text: JSON.stringify(result) }],
+                    structuredContent: result,
+                  };
+                },
+              });
+            }
+            // Adding a product or supplier never runs here: it waits for the
+            // owner, and the approved call runs once from its own record.
+            for (const tool of await setupTools({
+              principal: {
+                userId: principal.id!,
+                tenantId: principal.tenantId!,
+                permissions: [...scope],
+              },
+            })) {
+              const { name, description, parameters } = tool.aiTool.function;
+              if (
+                workflows.some((other) => other.name === name) ||
+                (binding &&
+                  !binding.turn.extraTools.some(
+                    ({ slug }) => slug === tool.slug,
+                  ))
+              )
+                continue;
+              workflows.push({
+                name,
+                description: description ?? name,
+                inputSchema: parameters ?? { type: 'object' },
+                outputSchema: { type: 'object', additionalProperties: true },
+                effect: 'write',
+                idempotent: true,
+                openWorld: false,
+                mapError: (error) =>
+                  error instanceof OperationError
+                    ? { code: error.code, message: error.message }
+                    : undefined,
+                execute: async ({ arguments: args, principal: caller }) => {
+                  if (
+                    !caller ||
+                    caller.id !== principal.id ||
+                    caller.tenantId !== principal.tenantId
+                  )
+                    throw new Error('Principal changed');
+                  const input = args as Record<string, unknown>;
+                  const invalid = validateOperationInput(
+                    recipeOperations.get(tool)!,
+                    input,
+                  );
+                  if (invalid) throw new OperationError('invalid', invalid);
+                  return holdForOwner(
+                    { slug: tool.slug, args: input },
+                    `${description ?? name}`.split(/\.(\s|$)/)[0],
+                    caller.scopes,
+                  );
+                },
+              });
             }
             // Raise, list and read decisions for the owner: the only waiting
             // tools. No tool answers, dismisses or reopens (owner UI only).

@@ -1,0 +1,131 @@
+import type { PrincipalRun } from '@happyvertical/smrt-agents';
+import { ObjectRegistry } from '@happyvertical/smrt-core';
+import { expect, it, vi } from 'vitest';
+import {
+  createRecordSources,
+  type RecordReaders,
+  recordField,
+} from '../host/record-sources.js';
+import { createRecordTools } from '../host/record-tools.js';
+
+const run = {
+  assertToolAllowed() {},
+  context: { userId: 'owner', tenantId: 'farm' },
+  permissions: new Set(['history.read']),
+} as unknown as PrincipalRun;
+
+const readers = (over: Partial<RecordReaders> = {}): RecordReaders => ({
+  readableLists: async () => [],
+  listRows: async () => [],
+  recordNames: async () => new Map([['sku-1', 'Eggs']]),
+  stockUnits: async () => new Map(),
+  pastSales: async () => ({
+    sales: new Map([
+      [
+        's1',
+        {
+          id: 's1',
+          soldOn: '2026-06-04',
+          currency: 'CAD',
+          reference: null,
+          customerId: null,
+          counterparty: 'Saturday market',
+        },
+      ],
+    ]),
+    lines: [
+      line('s1', 'Eggs (old name)', 'sku-1', 1200),
+      line('s1', 'Delivery', null, 500),
+      line('not-permitted', 'Secret', null, 99_900),
+    ],
+  }),
+  ...over,
+});
+const line = (
+  saleId: string,
+  description: string,
+  skuId: string | null,
+  amountMinor: number,
+) => ({
+  saleId,
+  description,
+  skuId,
+  amountMinor,
+  quantity: '1',
+  unit: 'each',
+  unitPriceMinor: amountMinor,
+});
+const sources = (over?: Partial<RecordReaders>) =>
+  createRecordSources({
+    readers: readers(over),
+    lists: [],
+    isHidden: () => false,
+    db: {},
+  })({});
+
+it('reads past sales by product, and only lines of sales it may see', async () => {
+  const [, report] = createRecordTools(await sources());
+  const result = await report.execute({
+    run,
+    args: {
+      list: 'Past sales',
+      calculate: [{ what: 'sum', field: 'amount' }, { what: 'count' }],
+      groupBy: ['product', 'customer'],
+    },
+  } as never);
+  expect(result).toMatchObject({
+    rows: [
+      {
+        product: 'Eggs',
+        customer: 'Saturday market',
+        'sum amount': '12.00 CAD',
+        count: 1,
+      },
+      { product: 'Delivery', 'sum amount': '5.00 CAD', count: 1 },
+    ],
+    // One sale, though it held two products.
+    overall: [{ 'sum amount': '17.00 CAD', count: 1 }],
+  });
+});
+
+it('offers no lookups to someone who can see no lists', async () => {
+  expect(createRecordTools(await sources({ pastSales: async () => null }))).toEqual(
+    [],
+  );
+});
+
+it('asks for a shorter period rather than totalling part of a list', async () => {
+  vi.spyOn(ObjectRegistry, 'getAllFields').mockResolvedValue(
+    new Map([['name', { type: 'text' }]]) as never,
+  );
+  const [, report] = createRecordTools(
+    await sources({
+      readableLists: async () => [
+        {
+          model: 'missing:Model',
+          fields: ['name'],
+          permission: 'x',
+          lookup: { label: 'Things' },
+        },
+      ],
+      listRows: async () => null,
+    }),
+  );
+  await expect(
+    report.execute({ run, args: { list: 'Things' } } as never),
+  ).rejects.toThrow(/too many records/);
+});
+
+it('never offers a sensitive field, and treats ids as links', () => {
+  expect(recordField('taxId', { type: 'text', sensitive: true })).toBeNull();
+  expect(
+    recordField('pin', { type: 'text', _meta: { sensitive: true } }),
+  ).toBeNull();
+  expect(recordField('customerId', { type: 'text' })).toMatchObject({
+    id: true,
+  });
+  expect(
+    recordField('total', { type: 'integer', ui: { format: 'money' } }),
+  ).toEqual({ name: 'total', type: 'money' });
+  expect(recordField('contacts', { type: 'json' })).toBeNull();
+});

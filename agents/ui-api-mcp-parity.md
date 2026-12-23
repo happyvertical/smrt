@@ -50,6 +50,18 @@ a model-driven caller must never make for the owner.
   `cookbookAttentionApprovals.test.ts` pins the tool list, the canary and the
   absence of a second `decide` caller.
 
+- **Cookbook lists, past sales and setup writes** (`template-sveltekit`,
+  #6405): `records_find` and `records_report` read every list a caller's pages
+  show, imported past sales included, through the pages' own permission,
+  hidden-field and tenant checks (`host/record-sources.ts`). They are offered to
+  every AI and on `/mcp`, need no permission of their own, and never write. A
+  list too long to read whole is refused, not totalled in part. Generic CRUD on
+  the recipes' protected models stays closed. Adding a product or supplier is
+  offered as the setup operation itself, always held: `POST /api/recipes/setup`
+  stays the owner's page, and an assistant or MCP call runs only from an
+  approved record. `recordTools.test.ts`, `recordSources.test.ts` and
+  `cookbookApply.nativeStockAssistant.integration.test.ts` pin this.
+
 - **Cookbook Waiting on you** (`template-sveltekit` `/waiting`, #6405): the
   assistant (and an owner-token MCP client) can RAISE a decision and read the
   outcome; only the owner's browser session resolves it. Mounted on MCP and the

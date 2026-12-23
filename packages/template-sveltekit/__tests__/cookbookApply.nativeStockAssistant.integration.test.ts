@@ -1143,6 +1143,84 @@ it('answers authorized stock-level reads exactly as the Stock levels view shows 
       totals: { available: 5 },
     });
     expect(await snapshot(app)).toBe(beforeMcp);
+
+    // Every other list its pages show can be looked up and totalled too.
+    const callMcp = async (
+      id: number,
+      name: string,
+      args: Record<string, unknown>,
+    ) =>
+      (
+        await mcpRpc({
+          jsonrpc: '2.0',
+          id,
+          method: 'tools/call',
+          params: { name, arguments: args, _meta: mcpMeta },
+        })
+      ).result;
+    const found = await callMcp(3, 'records_find', {
+      list: 'Stock levels',
+      filters: [{ field: 'product', value: 'kale' }],
+    });
+    expect(found.structuredContent).toMatchObject({ found: 2 });
+    expect(found.structuredContent.records[0]).toMatchObject({
+      product: 'Kale',
+      skuId: skus.Kale,
+      unit: 'kg',
+    });
+    // Kilograms and bunches are never added together.
+    const totals = await callMcp(4, 'records_report', {
+      list: 'Stock levels',
+      calculate: [{ what: 'sum', field: 'qty' }],
+    });
+    expect(totals.structuredContent.rows).toEqual([
+      { unit: 'kg', 'sum qty': '17.5 kg' },
+      { unit: 'bunch', 'sum qty': '4 bunch' },
+    ]);
+    expect(await snapshot(app)).toBe(beforeMcp);
+
+    // Adding a product waits for the owner, then runs once.
+    const productCount = async () =>
+      (await callMcp(5, 'records_report', { list: 'Products' }))
+        .structuredContent.rows[0].count as number;
+    const products = await productCount();
+    const proposed = await callMcp(6, 'products_simple_setup_stock_product', {
+      operationId: 'assistant-beets',
+      name: 'Beets',
+    });
+    expect(proposed.structuredContent, JSON.stringify(proposed)).toMatchObject({
+      status: 'approval_required',
+    });
+    expect(await productCount()).toBe(products);
+    const { approvalId } = proposed.structuredContent as { approvalId: string };
+    const { approvals } = await app.dataOf<{
+      approvals: {
+        id: string;
+        presentation?: { details?: { label: string; value: string }[] };
+      }[];
+    }>('/api/assistant/approvals');
+    const waiting = approvals.find(({ id }) => id === approvalId);
+    expect(waiting?.presentation?.details).toContainEqual({
+      label: 'Name',
+      value: 'Beets',
+    });
+    const decided = await app.request(
+      `/api/assistant/approvals/${approvalId}/decide`,
+      { approve: true },
+    );
+    expect(decided.ok, await decided.clone().text()).toBe(true);
+    expect(await productCount()).toBe(products + 1);
+
+    // A caller without a list's permission is not told the list exists.
+    const labels = async (permissions: readonly string[]) =>
+      (await surface.readableLists(localsFor(app as App, permissions))).map(
+        ({ lookup }) => lookup.label,
+      );
+    expect(await labels(owner)).toEqual(
+      expect.arrayContaining(['Products', 'Stock levels', 'Stock movements']),
+    );
+    expect(await labels(['skus.read'])).toEqual(['Products']);
+    expect(await labels([])).toEqual([]);
   } finally {
     await app?.close();
     disableTenancy();

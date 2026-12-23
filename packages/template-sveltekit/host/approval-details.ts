@@ -3,6 +3,8 @@ import {
   validateOperationInput,
 } from '@happyvertical/smrt-core/operation-surface';
 
+import { moneyText } from './record-tools.js';
+
 /** Keys that only stop the same request running twice; they save nothing. */
 const REPEAT_GUARDS = new Set(['idempotencyKey', 'operationId']);
 /** Names people know for the models' own field names. */
@@ -48,6 +50,8 @@ const isReference = (field: string) =>
 export async function approvalDetails(
   args: Readonly<Record<string, unknown>>,
   namesOf: (ids: readonly string[]) => Promise<ReadonlyMap<string, string>>,
+  /** Fields held in minor units, shown as the amount the owner would save. */
+  isMoney: (field: string) => boolean = () => false,
 ): Promise<{ label: string; value: string }[]> {
   const found: { label: string; field: string; value: unknown }[] = [];
   const walk = (value: unknown, field: string, prefix: string) => {
@@ -91,7 +95,12 @@ export async function approvalDetails(
           ? value.join(', ')
           : typeof value === 'string' && isTime(field) && isInstant(value)
             ? localTime(value)
-            : String(value);
+            : isMoney(field) && Number.isFinite(Number(value))
+              ? moneyText(
+                  Number(value),
+                  args[`${field}Currency`] ?? args.currency,
+                )
+              : String(value);
     return {
       label,
       value:
@@ -111,6 +120,7 @@ export async function approvalDetails(
 /** An order is called a contract by the operations that act on it. */
 const ALIASES: Record<string, readonly string[]> = {
   contract: ['order', 'purchaseorder'],
+  line: ['contractlineitem'],
 };
 
 /** A real moment in full UTC form: 30 February is not one. */
