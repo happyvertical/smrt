@@ -5,6 +5,8 @@ import {
   LLAMA_MODEL_CATALOG,
   llamaModelPack,
   QWEN4_MODEL_PACK,
+  QWEN35_9B_MODEL_PACK,
+  QWEN35_27B_MODEL_PACK,
   QWEN35_MODEL_PACK,
 } from './pins.js';
 import { checkHost } from './qualification.js';
@@ -21,10 +23,12 @@ const compact: ModelPackManifest = {
 };
 const key = () => 'fixture-host';
 
-it('curates Qwen3.5 first, then Qwen4, and resolves packs by id', () => {
+it('curates Qwen3.5 by size, then Qwen4, and resolves packs by id', () => {
   expect(LLAMA_MODEL_CATALOG.version).toBe(1);
   expect(LLAMA_MODEL_CATALOG.packs).toEqual([
     QWEN35_MODEL_PACK,
+    QWEN35_9B_MODEL_PACK,
+    QWEN35_27B_MODEL_PACK,
     QWEN4_MODEL_PACK,
   ]);
   expect(DEFAULT_LLAMA_MODEL_PACK).toBe(QWEN35_MODEL_PACK);
@@ -76,6 +80,41 @@ it('pins the Qwen3.5 pack to one upstream revision and exact file digests', () =
   expect(
     QWEN35_MODEL_PACK.files.reduce((total, file) => total + file.bytes, 0),
   ).toBe(3_413_361_504);
+});
+
+it('pins the larger Qwen3.5 packs and says which computers they suit', () => {
+  for (const [pack, size, revision] of [
+    [QWEN35_9B_MODEL_PACK, '9B', '3885219b6810b007914f3a7950a8d1b469d598a5'],
+    [QWEN35_27B_MODEL_PACK, '27B', '3221f178a6b842d04f1fb42f1c413534adcc0a6a'],
+  ] as const) {
+    expect(pack.revision).toBe(revision);
+    expect(pack.license.id).toBe('Apache-2.0');
+    expect(pack.files.map(({ name }) => name)).toEqual([
+      `Qwen3.5-${size}-Q4_K_M.gguf`,
+      'mmproj-F16.gguf',
+    ]);
+    for (const { name, url, sha256 } of pack.files) {
+      expect(url).toBe(
+        `https://huggingface.co/unsloth/Qwen3.5-${size}-GGUF/resolve/${revision}/${name}`,
+      );
+      expect(sha256).toMatch(/^[a-f0-9]{64}$/);
+    }
+    expect(llamaModelPack(pack.target.id)).toBe(pack);
+  }
+  const fits = (total: number, pack: ModelPackManifest) =>
+    checkHost(
+      'darwin',
+      'arm64',
+      total * GiB,
+      total * GiB,
+      key,
+      new Map(),
+      pack,
+    );
+  expect(fits(8, QWEN35_9B_MODEL_PACK)).toBe('insufficient-memory');
+  expect(fits(16, QWEN35_9B_MODEL_PACK)).toHaveProperty('verdict');
+  expect(fits(16, QWEN35_27B_MODEL_PACK)).toBe('insufficient-memory');
+  expect(fits(32, QWEN35_27B_MODEL_PACK)).toHaveProperty('verdict');
 });
 
 // Replaces "judges each pack against its own memory floor and never

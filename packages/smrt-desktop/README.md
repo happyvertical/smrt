@@ -922,6 +922,14 @@ Apple silicon, and an enabled and ready Apple Intelligence installation.
 macOS manages the model download and readiness. The provider reports setup,
 model availability, and Apple refusal separately and stays on device.
 
+The helper also reads PDF pages that have no text when started with the
+argument `ocr`: standard input is one JSON line (`{"pages":[1,3]}`, at most 1,000)
+then the PDF (at most 64 MiB), and standard output is one `{"page","text"}`
+JSON line per page. PDFKit renders and Vision reads them on this Mac. Exit
+status is 0, 2 (bad request), 3 (unreadable or locked PDF) or 4 (a page could
+not be read). It is built for macOS 13 or later, with FoundationModels and
+Speech weakly linked; the model and speech modes still need macOS 26.
+
 The same helper writes down speech when started with the argument `speech`. It
 reads one JSON line (`operation`: `speech-status`, `speech-install` or
 `speech-transcribe`, and `language`), then 16 kHz mono 16-bit PCM, and answers

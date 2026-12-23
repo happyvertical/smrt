@@ -363,6 +363,14 @@ export const spanishMessages: Readonly<Record<string, string>> = {
     'Cabe con holgura: necesita unos {memory} de memoria; este equipo tiene {total}.',
   'ui.connect_ai.managed_fit_tight':
     'Irá justo: necesita unos {memory} de memoria; este equipo tiene {total}. Otras aplicaciones pueden ir más lentas mientras se ejecuta.',
+  'ui.connect_ai.managed_grade_strong':
+    'Nota Fuerte: hace cambios como una IA en línea.',
+  'ui.connect_ai.managed_grade_good':
+    'Nota Buena: añade y edita registros por sí mismo y pregunta antes de algo mayor.',
+  'ui.connect_ai.managed_grade_basic':
+    'Nota Básica: puede hacerlo todo y pregunta antes de cada cambio.',
+  'ui.connect_ai.managed_grade_none':
+    'Aún sin nota: puede hacerlo todo y pregunta antes de cada cambio.',
   'ui.connect_ai.managed_fit_verified': 'Probado en este tipo de equipo.',
   'ui.connect_ai.managed_runtime_license': 'Licencia de {runtime}: {license}.',
   'ui.connect_ai.managed_accept_both': 'Acepto ambas licencias',

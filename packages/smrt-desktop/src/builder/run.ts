@@ -805,7 +805,7 @@ export async function runBuild(
             'swiftc',
             '-parse-as-library',
             '-target',
-            'arm64-apple-macosx26.0',
+            'arm64-apple-macosx13.0',
             '-O',
             'native/apple-foundation-models.swift',
             '-o',

@@ -152,6 +152,8 @@ export interface ConnectAiManagedPack {
   disk?: { requiredBytes: number; freeBytes: number };
   /** Page with the licence's full text; without it the notice is linked. */
   licenseTextUrl?: string;
+  /** How well it did in the application's own test, for a host that has one. */
+  grade?: 'strong' | 'good' | 'basic' | 'ungraded';
   /** Estimated fit on this computer, shown before download. */
   fit?: {
     verdict: 'comfortable' | 'tight' | 'too-large';

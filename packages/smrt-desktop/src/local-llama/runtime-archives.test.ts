@@ -25,6 +25,8 @@ it('recommends the light model and retains exact separate optional Qwen4 pins', 
   const catalog = curateCatalog(LLAMA_MODEL_CATALOG);
   expect([...catalog.keys()]).toEqual([
     DEFAULT_LLAMA_MODEL_PACK.target.id,
+    'qwen3.5-9b-q4-k-m',
+    'qwen3.5-27b-q4-k-m',
     QWEN4_MODEL_PACK.target.id,
   ]);
   const light = catalog.get(DEFAULT_LLAMA_MODEL_PACK.target.id);

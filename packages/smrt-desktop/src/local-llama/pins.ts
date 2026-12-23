@@ -164,11 +164,86 @@ export const QWEN35_MODEL_PACK = deepFreeze({
   files: qwen35Files,
 } satisfies ModelPackManifest);
 
+/**
+ * Larger models of the same family and architecture, for computers with room.
+ * Sizes, checksums and licence are the publisher's own; memory uses the general
+ * estimate (fit.ts), because neither has been measured.
+ */
+function largerQwen35<const Id extends string>(options: {
+  id: Id;
+  size: '9B' | '27B';
+  revision: string;
+  weights: { bytes: number; sha256: string };
+  projector: { bytes: number; sha256: string };
+}) {
+  const { id, size, revision, weights, projector } = options;
+  const source = `${modelOrigin}/unsloth/Qwen3.5-${size}-GGUF`;
+  const file = (name: string, pin: { bytes: number; sha256: string }) => ({
+    name,
+    url: `${source}/resolve/${revision}/${name}`,
+    ...pin,
+  });
+  const files = [
+    file(`Qwen3.5-${size}-Q4_K_M.gguf`, weights),
+    file('mmproj-F16.gguf', projector),
+  ];
+  return deepFreeze({
+    target: { id, label: `Qwen3.5-${size} (Q4_K_M)`, kind: 'managed' },
+    origin: modelOrigin,
+    revision,
+    license: {
+      id: 'Apache-2.0',
+      notice: `${source}/blob/${revision}/README.md`,
+      textUrl: `${modelOrigin}/Qwen/Qwen3.5-${size}/blob/main/LICENSE`,
+    },
+    requirements: {
+      backend: 'llama.cpp',
+      minimumMemoryBytes: requiredMemory(files),
+      platforms: ['darwin', 'linux', 'win32'],
+      architectures: ['arm64', 'x64'],
+    },
+    files,
+  } satisfies ModelPackManifest);
+}
+
+export const QWEN35_9B_MODEL_PACK = largerQwen35({
+  id: 'qwen3.5-9b-q4-k-m',
+  size: '9B',
+  revision: '3885219b6810b007914f3a7950a8d1b469d598a5',
+  weights: {
+    bytes: 5_680_522_464,
+    sha256: '03b74727a860a56338e042c4420bb3f04b2fec5734175f4cb9fa853daf52b7e8',
+  },
+  projector: {
+    bytes: 918_166_080,
+    sha256: 'f70dc3509053962b0d0d3ee8a7eacebf5d60aa560cad78254ae8698516ae029f',
+  },
+});
+
+export const QWEN35_27B_MODEL_PACK = largerQwen35({
+  id: 'qwen3.5-27b-q4-k-m',
+  size: '27B',
+  revision: '3221f178a6b842d04f1fb42f1c413534adcc0a6a',
+  weights: {
+    bytes: 16_740_812_704,
+    sha256: '84b5f7f112156d63836a01a69dc3f11a6ba63b10a23b8ca7a7efaf52d5a2d806',
+  },
+  projector: {
+    bytes: 927_607_040,
+    sha256: '458bc46d8f275866fde5d88c9c554d9d462a6e8e3a028090d9850e17ab6a1217',
+  },
+});
+
 /** Preferred managed-model catalog order for new desktop configurations. */
 export const DEFAULT_LLAMA_MODEL_PACK = QWEN35_MODEL_PACK;
 export const LLAMA_MODEL_CATALOG = deepFreeze({
   version: 1 as const,
-  packs: [DEFAULT_LLAMA_MODEL_PACK, QWEN4_MODEL_PACK],
+  packs: [
+    DEFAULT_LLAMA_MODEL_PACK,
+    QWEN35_9B_MODEL_PACK,
+    QWEN35_27B_MODEL_PACK,
+    QWEN4_MODEL_PACK,
+  ],
 });
 
 export type LlamaModelId =

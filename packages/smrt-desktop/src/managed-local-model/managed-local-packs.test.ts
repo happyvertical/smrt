@@ -1031,3 +1031,20 @@ it('invalidates outstanding reservations when the control stops', async () => {
   ).rejects.toThrow('selection changed');
   expect(f.download).not.toHaveBeenCalled();
 });
+
+it('states how each model did in the application’s own test, where it has one', async () => {
+  const f = await fixture();
+  const { control, read } = await f.assemble();
+  expect((await read()).availabilities[0]).not.toHaveProperty('grade');
+  const graded = mountManagedLocalModelRoutes({
+    authorize: async () => f.binding,
+    control: () => control,
+    grade: (id) => (id === small.target.id ? 'good' : null),
+  });
+  const { availabilities } = (await (
+    await graded.GET(event())
+  ).json()) as Envelope;
+  expect(
+    availabilities.map((pack) => (pack as { grade?: string }).grade),
+  ).toEqual(availabilities.map((_, index) => (index ? 'ungraded' : 'good')));
+});

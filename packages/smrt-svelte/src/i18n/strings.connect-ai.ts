@@ -61,6 +61,14 @@ export const M = defineMessages({
     'Fits comfortably: needs about {memory} of memory; this computer has {total}.',
   'ui.connect_ai.managed_fit_tight':
     'Will be tight: needs about {memory} of memory; this computer has {total}. Other apps may slow down while it runs.',
+  'ui.connect_ai.managed_grade_strong':
+    'Graded Strong: makes changes like an online AI.',
+  'ui.connect_ai.managed_grade_good':
+    'Graded Good: adds and edits records itself, and asks before anything bigger.',
+  'ui.connect_ai.managed_grade_basic':
+    'Graded Basic: can do everything, and asks before each change.',
+  'ui.connect_ai.managed_grade_none':
+    'Not graded yet: can do everything, and asks before each change.',
   'ui.connect_ai.managed_fit_verified': 'Tested on this kind of computer.',
   'ui.connect_ai.managed_runtime_license': 'License for {runtime}: {license}.',
   'ui.connect_ai.managed_accept_both': 'I accept both licenses',

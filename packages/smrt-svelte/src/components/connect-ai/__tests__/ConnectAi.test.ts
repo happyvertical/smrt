@@ -411,9 +411,9 @@ describe('managed model onboarding', () => {
     expect(sentence(/Fixture odd/)).toContain(
       'Not available on this computer right now.',
     );
-    // Only the ends of the range get a plain name.
-    expect(sentence(/Fixture odd/)).toContain('Smaller model');
-    expect(sentence(/Fixture big/)).toContain('Larger model');
+    // Among more than two, a plain name for some would only confuse.
+    expect(screen.queryByText('Smaller model')).toBeNull();
+    expect(screen.queryByText('Larger model')).toBeNull();
     // A blocked model offers no way to download, and says why in the panel too.
     await user.click(radios[1]);
     expect(
@@ -460,6 +460,7 @@ describe('managed model onboarding', () => {
           first,
           large('license-required', {
             fit: fit('tight', { requiredBytes: 12 * GiB }),
+            grade: 'basic',
           }),
         ]),
       ),
@@ -476,7 +477,7 @@ describe('managed model onboarding', () => {
     expect(
       within(group).getByRole('radio', { name: 'Larger model' }),
     ).toHaveAccessibleDescription(
-      'Fixture large 8B Will be tight: needs about 12 GB of memory; this computer has 16 GB. Other apps may slow down while it runs. Download: 5.2 GB. You have 200 GB free.',
+      'Fixture large 8B Will be tight: needs about 12 GB of memory; this computer has 16 GB. Other apps may slow down while it runs. Download: 5.2 GB. You have 200 GB free. Graded Basic: can do everything, and asks before each change.',
     );
     expect(
       screen.getByText(

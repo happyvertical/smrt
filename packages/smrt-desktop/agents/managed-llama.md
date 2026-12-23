@@ -82,7 +82,8 @@ shutdown to cancel pending transfers and stop the worker.
 
 ### Several packs and hardware disclosure
 
-`LLAMA_MODEL_CATALOG` lists every curated pack (Qwen3.5-4B, then Qwen4);
+`LLAMA_MODEL_CATALOG` lists every curated pack (Qwen3.5 4B, 9B
+and 27B, then Qwen4);
 `llamaModelPack(id)` resolves one and `ManagedLlamaSelection { modelId }` binds
 a runtime to it. The routes' top-level `availability`, `offer` and
 `blockedReason` still describe the owner's selected pack, else the first, with

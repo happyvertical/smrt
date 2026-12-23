@@ -1275,6 +1275,28 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'Runs on this computer: needs {memory} of memory; it has {total}.',
     },
     {
+      key: 'ui.connect_ai.managed_grade_basic',
+      locale: 'en',
+      template: 'Graded Basic: can do everything, and asks before each change.',
+    },
+    {
+      key: 'ui.connect_ai.managed_grade_good',
+      locale: 'en',
+      template:
+        'Graded Good: adds and edits records itself, and asks before anything bigger.',
+    },
+    {
+      key: 'ui.connect_ai.managed_grade_none',
+      locale: 'en',
+      template:
+        'Not graded yet: can do everything, and asks before each change.',
+    },
+    {
+      key: 'ui.connect_ai.managed_grade_strong',
+      locale: 'en',
+      template: 'Graded Strong: makes changes like an online AI.',
+    },
+    {
       key: 'ui.connect_ai.managed_interrupted',
       locale: 'en',
       template:
@@ -7293,6 +7315,29 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'es',
       template:
         'Se puede ejecutar en este equipo: necesita {memory} de memoria; tiene {total}.',
+    },
+    {
+      key: 'ui.connect_ai.managed_grade_basic',
+      locale: 'es',
+      template:
+        'Nota Básica: puede hacerlo todo y pregunta antes de cada cambio.',
+    },
+    {
+      key: 'ui.connect_ai.managed_grade_good',
+      locale: 'es',
+      template:
+        'Nota Buena: añade y edita registros por sí mismo y pregunta antes de algo mayor.',
+    },
+    {
+      key: 'ui.connect_ai.managed_grade_none',
+      locale: 'es',
+      template:
+        'Aún sin nota: puede hacerlo todo y pregunta antes de cada cambio.',
+    },
+    {
+      key: 'ui.connect_ai.managed_grade_strong',
+      locale: 'es',
+      template: 'Nota Fuerte: hace cambios como una IA en línea.',
     },
     {
       key: 'ui.connect_ai.managed_interrupted',

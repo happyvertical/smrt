@@ -213,6 +213,12 @@ function suitability(pack: ConnectAiManagedPack): string | undefined {
     : undefined;
 }
 
+const GRADES = {
+  strong: 'ui.connect_ai.managed_grade_strong',
+  good: 'ui.connect_ai.managed_grade_good',
+  basic: 'ui.connect_ai.managed_grade_basic',
+  ungraded: 'ui.connect_ai.managed_grade_none',
+} as const;
 /** One download size and the free space it needs, saying why if that is more. */
 function space(pack: ConnectAiManagedPack): string | undefined {
   if (stateOf(pack) === 'ready') return undefined;
@@ -232,14 +238,14 @@ function space(pack: ConnectAiManagedPack): string | undefined {
     },
   );
 }
-/** A plain name: only sizes are compared, since nothing else was measured. */
+/** Two are the smaller and the larger one. Among more, each keeps its name. */
 function plainName(pack: ConnectAiManagedPack): string {
   if (packs.length < 2) return t(M['ui.connect_ai.local_name']);
+  if (packs.length > 2) return pack.availability.target.label;
   const sizes = packs.map((item) => item.availability.model.expectedBytes);
-  const own = pack.availability.model.expectedBytes;
-  if (own === Math.min(...sizes)) return t(M['ui.connect_ai.managed_smaller']);
-  if (own === Math.max(...sizes)) return t(M['ui.connect_ai.managed_larger']);
-  return pack.availability.target.label;
+  if (pack.availability.model.expectedBytes === Math.min(...sizes))
+    return t(M['ui.connect_ai.managed_smaller']);
+  return t(M['ui.connect_ai.managed_larger']);
 }
 
 function reported(pack: ConnectAiManagedPack) {
@@ -488,6 +494,7 @@ onMount(() => {
   {#if plainName(pack) !== pack.availability.target.label}<p class="smrt-managed-model__exact">{pack.availability.target.label}</p>{/if}
   {#if suitability(pack)}<p>{suitability(pack)}</p>{/if}
   {#if space(pack)}<p>{space(pack)}</p>{/if}
+  {#if pack.grade}<p>{t(M[GRADES[pack.grade]])}</p>{/if}
 {/snippet}
 
 <style>

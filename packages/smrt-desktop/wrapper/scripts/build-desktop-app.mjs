@@ -659,7 +659,7 @@ export function buildNativeApp(bundle, root, target, closeBehavior = 'hide', pri
     const output = `${name}-${target}`;
     if (existsSync(join(stage, output))) throw new Error('reserved Apple Foundation Models helper path');
     run('xcrun', [
-      '--sdk', 'macosx', 'swiftc', '-parse-as-library', '-target', 'arm64-apple-macosx26.0',
+      '--sdk', 'macosx', 'swiftc', '-parse-as-library', '-target', 'arm64-apple-macosx13.0',
       '-O', 'native/apple-foundation-models.swift', '-o', output,
     ], { cwd: stage });
     externalBin.push(name);

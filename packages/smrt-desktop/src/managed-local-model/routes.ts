@@ -224,6 +224,8 @@ export function mountManagedLocalModelRoutes<E extends RouteEvent>(options: {
   authorize(event: E): Promise<OwnerBinding | null>;
   control?: () => DesktopManagedLocalModel | null;
   planned?: () => ManagedLocalModelPlan | undefined;
+  /** How well a model did in the application's own test, shown at the choice. */
+  grade?: (targetId: string) => 'strong' | 'good' | 'basic' | null;
   /** @deprecated Ignored. An offer has no time limit. */
   now?: () => number;
 }) {
@@ -293,6 +295,9 @@ export function mountManagedLocalModelRoutes<E extends RouteEvent>(options: {
           ...(packBlocked ? { blockedReason: packBlocked } : {}),
           ...(offer ? { offer } : {}),
           ...(disclosure ?? {}),
+          ...(options.grade
+            ? { grade: options.grade(availability.target.id) ?? 'ungraded' }
+            : {}),
         },
       });
     }

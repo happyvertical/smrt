@@ -1031,6 +1031,59 @@ export const spanishMessages: readonly ApplicationMessage[] = [
       'Se aplica al chat de esta aplicación. Los registros eliminados no se pueden restaurar. Las solicitudes externas y las eliminaciones definitivas siempre requieren la aprobación del propietario.',
   },
   {
+    key: 'inference.interface.local_autonomy',
+    locale: 'es',
+    template: 'Qué puede cambiar la IA de este equipo sin preguntar',
+  },
+  {
+    key: 'inference.interface.local_autonomy_ask',
+    locale: 'es',
+    template: 'Nada: preguntar antes de cada cambio',
+  },
+  {
+    key: 'inference.interface.local_autonomy_full',
+    locale: 'es',
+    template: 'Lo mismo que una IA en línea',
+  },
+  {
+    key: 'inference.interface.local_autonomy_graded',
+    locale: 'es',
+    template: 'Lo que corresponda a la nota del modelo',
+  },
+  {
+    key: 'inference.interface.local_autonomy_hint',
+    locale: 'es',
+    template:
+      'Esto nunca limita lo que puede hacer, solo lo que espera su aprobación.',
+  },
+  {
+    key: 'inference.interface.local_autonomy_records',
+    locale: 'es',
+    template: 'Añadir y editar registros; preguntar antes de algo mayor',
+  },
+  {
+    key: 'inference.interface.local_grade_basic',
+    locale: 'es',
+    template:
+      'La nota de este modelo es Básica: pregunta antes de cada cambio.',
+  },
+  {
+    key: 'inference.interface.local_grade_good',
+    locale: 'es',
+    template:
+      'La nota de este modelo es Buena: añade y edita registros por sí mismo y pregunta antes de algo mayor.',
+  },
+  {
+    key: 'inference.interface.local_grade_strong',
+    locale: 'es',
+    template: 'La nota de este modelo es Fuerte: trabaja como una IA en línea.',
+  },
+  {
+    key: 'inference.interface.local_grade_ungraded',
+    locale: 'es',
+    template: 'Este modelo aún no tiene nota: pregunta antes de cada cambio.',
+  },
+  {
     key: 'inference.interface.ask_before_deleting_or_removing',
     locale: 'es',
     template: 'Preguntar antes de borrar o eliminar',

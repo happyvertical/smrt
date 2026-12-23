@@ -1,7 +1,9 @@
 import AVFoundation
 import Foundation
 import FoundationModels
+import PDFKit
 import Speech
+import Vision
 
 private let maximumRequestBytes = 52 * 1024
 private let maximumPromptBytes = 8 * 1024
@@ -227,10 +229,98 @@ private func speechReply() async -> Reply {
     return await handleSpeech(request, audio)
 }
 
+// Text recognition: the same helper started with the one argument `ocr`, for PDF
+// pages that carry no text. Standard input is one JSON line naming the pages,
+// then the PDF. Standard output is one JSON line per page, written as each page
+// is read. PDFKit and Vision run on this Mac (macOS 13 or later); nothing is
+// downloaded and nothing is sent anywhere.
+
+private let maximumDocumentBytes = 64 * 1024 * 1024
+private let maximumDocumentHeaderBytes = 16 * 1024
+private let maximumDocumentPages = 1_000
+/// Longest side of a rendered page, about 270 dpi for a letter sheet.
+private let pageRenderPixels: CGFloat = 3000
+private let maximumPageTextCharacters = 32 * 1024
+
+private struct RecognitionRequest: Decodable {
+    let pages: [Int]
+}
+
+private struct PageText: Encodable {
+    let page: Int
+    let text: String
+}
+
+private func render(_ page: PDFPage) -> CGImage? {
+    let box = page.bounds(for: .cropBox)
+    let turned = page.rotation % 180 != 0
+    let size = turned ? CGSize(width: box.height, height: box.width) : box.size
+    guard size.width >= 1, size.height >= 1 else { return nil }
+    let scale = min(pageRenderPixels / max(size.width, size.height), 8)
+    guard let context = CGContext(
+        data: nil, width: max(1, Int(size.width * scale)), height: max(1, Int(size.height * scale)),
+        bitsPerComponent: 8, bytesPerRow: 0, space: CGColorSpaceCreateDeviceRGB(),
+        bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue)
+    else { return nil }
+    context.setFillColor(red: 1, green: 1, blue: 1, alpha: 1)
+    context.fill(CGRect(x: 0, y: 0, width: context.width, height: context.height))
+    context.scaleBy(x: scale, y: scale)
+    page.draw(with: .cropBox, to: context)
+    return context.makeImage()
+}
+
+@available(macOS 13, *)
+private func recognize(_ image: CGImage) throws -> String {
+    let request = VNRecognizeTextRequest()
+    request.recognitionLevel = .accurate
+    request.usesLanguageCorrection = true
+    request.automaticallyDetectsLanguage = true
+    try VNImageRequestHandler(cgImage: image).perform([request])
+    let lines = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }
+    return String(lines.joined(separator: "\n").prefix(maximumPageTextCharacters))
+}
+
+/// Exit status: 0 every page answered, 2 bad request, 3 unreadable PDF,
+/// 4 a page could not be read (the others are still answered).
+@available(macOS 13, *)
+private func recognizeDocument() -> Int32 {
+    let input = FileHandle.standardInput
+    let limit = maximumDocumentHeaderBytes + maximumDocumentBytes
+    var bytes = Data()
+    while true {
+        guard let part = try? input.read(upToCount: limit + 1 - bytes.count), !part.isEmpty else { break }
+        bytes.append(part)
+        if bytes.count > limit { return 2 }
+    }
+    guard let end = bytes.prefix(maximumDocumentHeaderBytes).firstIndex(of: 0x0A),
+        let request = try? JSONDecoder().decode(RecognitionRequest.self, from: bytes[..<end]),
+        (1...maximumDocumentPages).contains(request.pages.count)
+    else { return 2 }
+    guard let document = PDFDocument(data: Data(bytes[bytes.index(after: end)...])),
+        !document.isLocked
+    else { return 3 }
+    var status: Int32 = 0
+    for number in request.pages {
+        autoreleasepool {
+            guard number >= 1, let page = document.page(at: number - 1), let image = render(page),
+                let text = try? recognize(image),
+                var line = try? JSONEncoder().encode(PageText(page: number, text: text))
+            else { return status = 4 }
+            line.append(0x0A)
+            if (try? FileHandle.standardOutput.write(contentsOf: line)) == nil { status = 4 }
+        }
+    }
+    return status
+}
+
 @main
 private enum AppleFoundationModelsBridge {
     static func main() async throws {
         let reply: Reply
+        if CommandLine.arguments.dropFirst().first == "ocr" {
+            if #available(macOS 13, *) { exit(recognizeDocument()) }
+            exit(5)
+        }
         if CommandLine.arguments.dropFirst().first == "speech" {
             if #available(macOS 26, *) {
                 reply = await speechReply()

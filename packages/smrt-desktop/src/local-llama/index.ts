@@ -21,6 +21,8 @@ export {
   LLAMA_MODEL_CATALOG,
   type LlamaModelId,
   QWEN4_MODEL_PACK,
+  QWEN35_9B_MODEL_PACK,
+  QWEN35_27B_MODEL_PACK,
   QWEN35_MODEL_PACK,
 } from './pins.js';
 export type {

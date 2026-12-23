@@ -307,6 +307,70 @@ export const messageCatalog: ApplicationMessageCatalog = {
       packageName: '@happyvertical/smrt-inference',
     },
     {
+      key: 'inference.interface.local_autonomy',
+      locale: 'en',
+      template: 'What the AI on this computer may change without asking',
+      packageName: '@happyvertical/smrt-inference',
+    },
+    {
+      key: 'inference.interface.local_autonomy_ask',
+      locale: 'en',
+      template: 'Nothing: ask before every change',
+      packageName: '@happyvertical/smrt-inference',
+    },
+    {
+      key: 'inference.interface.local_autonomy_full',
+      locale: 'en',
+      template: 'The same as an online AI',
+      packageName: '@happyvertical/smrt-inference',
+    },
+    {
+      key: 'inference.interface.local_autonomy_graded',
+      locale: 'en',
+      template: 'Whatever suits the model’s grade',
+      packageName: '@happyvertical/smrt-inference',
+    },
+    {
+      key: 'inference.interface.local_autonomy_hint',
+      locale: 'en',
+      template: 'This never limits what it can do, only what waits for you.',
+      packageName: '@happyvertical/smrt-inference',
+    },
+    {
+      key: 'inference.interface.local_autonomy_records',
+      locale: 'en',
+      template: 'Add and edit records, ask before anything bigger',
+      packageName: '@happyvertical/smrt-inference',
+    },
+    {
+      key: 'inference.interface.local_grade_basic',
+      locale: 'en',
+      template:
+        'This model’s grade is Basic, which means asking before every change.',
+      packageName: '@happyvertical/smrt-inference',
+    },
+    {
+      key: 'inference.interface.local_grade_good',
+      locale: 'en',
+      template:
+        'This model’s grade is Good, which means adding and editing records itself and asking before anything bigger.',
+      packageName: '@happyvertical/smrt-inference',
+    },
+    {
+      key: 'inference.interface.local_grade_strong',
+      locale: 'en',
+      template:
+        'This model’s grade is Strong, which means it works like an online AI.',
+      packageName: '@happyvertical/smrt-inference',
+    },
+    {
+      key: 'inference.interface.local_grade_ungraded',
+      locale: 'en',
+      template:
+        'This model has no grade yet, which means asking before every change.',
+      packageName: '@happyvertical/smrt-inference',
+    },
+    {
       key: 'inference.interface.local_model_server',
       locale: 'en',
       template: 'Local model server',
@@ -2263,6 +2327,70 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'inference.interface.level_tenant',
       locale: 'es',
       template: 'Personalización del inquilino',
+      packageName: '@happyvertical/smrt-inference',
+    },
+    {
+      key: 'inference.interface.local_autonomy',
+      locale: 'es',
+      template: 'Qué puede cambiar la IA de este equipo sin preguntar',
+      packageName: '@happyvertical/smrt-inference',
+    },
+    {
+      key: 'inference.interface.local_autonomy_ask',
+      locale: 'es',
+      template: 'Nada: preguntar antes de cada cambio',
+      packageName: '@happyvertical/smrt-inference',
+    },
+    {
+      key: 'inference.interface.local_autonomy_full',
+      locale: 'es',
+      template: 'Lo mismo que una IA en línea',
+      packageName: '@happyvertical/smrt-inference',
+    },
+    {
+      key: 'inference.interface.local_autonomy_graded',
+      locale: 'es',
+      template: 'Lo que corresponda a la nota del modelo',
+      packageName: '@happyvertical/smrt-inference',
+    },
+    {
+      key: 'inference.interface.local_autonomy_hint',
+      locale: 'es',
+      template:
+        'Esto nunca limita lo que puede hacer, solo lo que espera su aprobación.',
+      packageName: '@happyvertical/smrt-inference',
+    },
+    {
+      key: 'inference.interface.local_autonomy_records',
+      locale: 'es',
+      template: 'Añadir y editar registros; preguntar antes de algo mayor',
+      packageName: '@happyvertical/smrt-inference',
+    },
+    {
+      key: 'inference.interface.local_grade_basic',
+      locale: 'es',
+      template:
+        'La nota de este modelo es Básica: pregunta antes de cada cambio.',
+      packageName: '@happyvertical/smrt-inference',
+    },
+    {
+      key: 'inference.interface.local_grade_good',
+      locale: 'es',
+      template:
+        'La nota de este modelo es Buena: añade y edita registros por sí mismo y pregunta antes de algo mayor.',
+      packageName: '@happyvertical/smrt-inference',
+    },
+    {
+      key: 'inference.interface.local_grade_strong',
+      locale: 'es',
+      template:
+        'La nota de este modelo es Fuerte: trabaja como una IA en línea.',
+      packageName: '@happyvertical/smrt-inference',
+    },
+    {
+      key: 'inference.interface.local_grade_ungraded',
+      locale: 'es',
+      template: 'Este modelo aún no tiene nota: pregunta antes de cada cambio.',
       packageName: '@happyvertical/smrt-inference',
     },
     {
