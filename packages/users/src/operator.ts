@@ -5,16 +5,24 @@
  * @packageDocumentation
  */
 import {
+  isEmbeddedDatabase,
   isPostgresDatabase,
+  usesPostgresDialect,
   withEmbeddedWriteTransaction,
 } from '@happyvertical/smrt-core';
 import { withSystemContext } from '@happyvertical/smrt-tenancy';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { MembershipCollection } from './collections/MembershipCollection.js';
+import { MembershipOverrideCollection } from './collections/MembershipOverrideCollection.js';
 import { UsersPasswordCredentialCollection } from './collections/PasswordCredentialCollection.js';
+import { PermissionCollection } from './collections/PermissionCollection.js';
 import { RoleCollection } from './collections/RoleCollection.js';
 import { TenantCollection } from './collections/TenantCollection.js';
 import { UserCollection } from './collections/UserCollection.js';
+import {
+  INSTALLATION_OWNER_PERMISSION,
+  INSTALLATION_OWNER_PERMISSION_DEFINITION,
+} from './installation-owner-permission.js';
 import {
   isValidEmail,
   normalizeEmail,
@@ -26,6 +34,10 @@ import {
   type PasswordPolicyOptions,
 } from './services/PasswordCredentialService.js';
 import { PermissionResolver } from './services/PermissionResolver.js';
+import {
+  configuredMainTenantId,
+  isInstallationOwner,
+} from './services/PersonPermissionService.js';
 import { MembershipStatus, TenantStatus, UserStatus } from './types/index.js';
 
 /** Explicit immutable identities make retries safe across operator processes. */
@@ -226,4 +238,122 @@ export async function provisionPasswordOwner(
   } catch {
     throw new OperatorProvisioningError();
   }
+}
+
+/** Who to make an installation owner. Ids only: never an email address. */
+export interface GrantInstallationOwnerInput {
+  userId: string;
+  /**
+   * The main tenant. Defaults to `packages.users.installation.mainTenantId`;
+   * refused when it names a different tenant than that setting.
+   */
+  mainTenantId?: string;
+}
+
+/** Outcome of {@link grantInstallationOwner}. */
+export interface GrantInstallationOwnerResult {
+  status: 'granted' | 'unchanged';
+  mainTenantId: string;
+  userId: string;
+}
+
+/** Why {@link grantInstallationOwner} changed nothing. Safe to print. */
+export class InstallationOwnerGrantError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'InstallationOwnerGrantError';
+  }
+}
+
+/**
+ * Give one person the installation-owner permission, in one transaction, as a
+ * grant on their own membership in the main tenant. Works on SQLite and
+ * PostgreSQL. Possession of the database connection is the authority: never
+ * call this from a request handler or a REST, MCP or browser surface.
+ *
+ * It creates no user, tenant, membership or role grant, never removes a
+ * denial, and changes nothing when the person already is an owner. Take the
+ * permission away with `MembershipOverrideCollection.removeOverride()`, or
+ * `denyPermission()` to also block a role that grants it.
+ */
+export async function grantInstallationOwner(
+  db: DatabaseInterface,
+  input: GrantInstallationOwnerInput,
+): Promise<GrantInstallationOwnerResult> {
+  const configured = configuredMainTenantId();
+  const mainTenantId = input.mainTenantId?.trim() || configured;
+  const userId = input.userId?.trim();
+  if (!mainTenantId) {
+    throw new InstallationOwnerGrantError(
+      'No main tenant: set packages.users.installation.mainTenantId or pass its id.',
+    );
+  }
+  if (configured && configured !== mainTenantId) {
+    throw new InstallationOwnerGrantError(
+      'The tenant given is not the configured main tenant.',
+    );
+  }
+  if (!userId) throw new InstallationOwnerGrantError('No user id given.');
+  if (
+    usesPostgresDialect(db) &&
+    !(UUID.test(mainTenantId) && UUID.test(userId))
+  )
+    throw new InstallationOwnerGrantError('Tenant and user ids must be UUIDs.');
+
+  return withSystemContext(() =>
+    withEmbeddedWriteTransaction(db, isEmbeddedDatabase(db), async (tx) => {
+      // First statement, before any snapshot: a denial being written now is
+      // either seen below or waits and then replaces this grant. SQLite
+      // already holds the write lock.
+      if (usesPostgresDialect(db))
+        await tx.query(
+          'LOCK TABLE membership_overrides IN SHARE ROW EXCLUSIVE MODE',
+        );
+      const options = { db: tx };
+      const owner = () =>
+        isInstallationOwner(userId, { ...options, mainTenant: mainTenantId });
+      if (await owner()) return { status: 'unchanged', mainTenantId, userId };
+
+      const tenant = await (await TenantCollection.create(options)).get({
+        id: mainTenantId,
+      });
+      if (!tenant?.isActive() || tenant.parentTenantId)
+        throw new InstallationOwnerGrantError(
+          'The main tenant must be an existing, active tenant with no parent.',
+        );
+      const user = await (await UserCollection.create(options)).get({
+        id: userId,
+      });
+      if (!user?.isActive() || !user.canHoldSession())
+        throw new InstallationOwnerGrantError(
+          'The user must be an existing, active person.',
+        );
+      const membership = await (
+        await MembershipCollection.create(options)
+      ).findByUserAndTenant(userId, mainTenantId);
+      if (!membership?.id || !membership.isActive())
+        throw new InstallationOwnerGrantError(
+          'The user must be an active member of the main tenant.',
+        );
+      const permissions = await PermissionCollection.create(options);
+      const permission = await permissions.findOrCreate(
+        INSTALLATION_OWNER_PERMISSION,
+        INSTALLATION_OWNER_PERMISSION_DEFINITION,
+      );
+      const overrides = await MembershipOverrideCollection.create(options);
+      const permissionId = permission.id as string;
+      if (
+        (await overrides.getDeniedPermissionIds(membership.id)).includes(
+          permissionId,
+        )
+      )
+        throw new InstallationOwnerGrantError(
+          'The user is explicitly denied this permission; remove the denial first.',
+        );
+      await overrides.grantPermission(membership.id, permissionId);
+      if (!(await owner()))
+        throw new InstallationOwnerGrantError('The grant did not take effect.');
+      return { status: 'granted', mainTenantId, userId };
+    }),
+  );
 }

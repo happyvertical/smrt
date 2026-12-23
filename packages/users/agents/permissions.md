@@ -460,3 +460,24 @@ assumed), no owner-scoped or extra binding, the per-model rule (a shared
 collection name drops the slug), relation-free allowed fields. The opt-in
 changes only the run-time exclusion. `guestCeilingTables` includes an opted-in
 run-time table so its RLS posture is verified like any other.
+
+## can() and isInstallationOwner() (#6470)
+
+`src/services/PersonPermissionService.ts`; the public contract is README's "May
+this person do this?".
+
+- One resolver: both load the user, tenant and raw membership, then call
+  `PermissionResolver.hasPermission`. Add no permission logic here.
+- `isInstallationOwner()` also requires a person (no service principal), a
+  direct membership and a parentless main tenant. Never fall back to the only
+  or first tenant, a role slug, an email or a count.
+- The caller's own request can only narrow the answer (REST principal, session
+  ceiling, principal run), and only when the caller is the person asked about.
+  A REST principal bound to another tenant caps it too unless
+  `callerKind === 'user'`.
+- `installation.owner` is outside the catalog until
+  `registerInstallationOwnerPermission()` runs or the operator grant creates
+  its row. `seedRolePermissions` never matches it by wildcard except for the
+  built-in system `owner` role.
+- `grantInstallationOwner()` (`./operator`) writes a membership GRANT. Keep it
+  off every REST, MCP and browser surface; it never removes a DENY.
