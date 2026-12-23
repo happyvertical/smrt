@@ -70,3 +70,8 @@ The original error is written to the server log under that `requestId`.
 Show the generic message, or your own, and keep the `requestId` for support.
 Do not match on the previous error text. `ChatStreamError` messages and the
 `ai_unavailable` response are unchanged.
+
+## `normalizeCustomActionFailure` import path
+
+`@happyvertical/smrt-core/generators/custom-action` no longer exports it. Import
+it from `@happyvertical/smrt-core` or `@happyvertical/smrt-core/generators`.
