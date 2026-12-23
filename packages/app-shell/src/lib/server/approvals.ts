@@ -17,6 +17,7 @@ import {
 import { type Approval, ApprovalCollection } from '../objects/Approval.ts';
 import { isWelcomeTemplateAttempt } from './agent-cli/settings.ts';
 import { shellApprovalAuthority } from './approval-store.ts';
+import type { RestoreChoice } from './backup.ts';
 import {
   type ApplyAction,
   type ApplyRequestOptions,
@@ -40,6 +41,8 @@ export type ApprovalAction =
   | { kind: 'tool'; name: string; args: Record<string, unknown> }
   | { kind: 'rest'; method: string; url: string; body?: string }
   | { kind: 'record-delete'; model: string; id: string }
+  /** Restore a backup a tool asked for; never with a recovery code (backup.ts). */
+  | { kind: 'restore-backup'; choice: RestoreChoice }
   /** Apply the changes waiting; pinned to the digest the owner reviewed (changes.ts). */
   | ApplyAction
   /** Legacy rows only (no longer produced): publish the open draft. Readable, never run. */
@@ -316,6 +319,8 @@ function isAction(v: unknown): v is ApprovalAction {
     return typeof a.method === 'string' && typeof a.url === 'string';
   if (a.kind === 'record-delete')
     return typeof a.model === 'string' && typeof a.id === 'string';
+  if (a.kind === 'restore-backup')
+    return !!a.choice && typeof a.choice === 'object' && !('code' in a.choice);
   if (a.kind === 'apply-batch')
     return (
       typeof a.batchId === 'string' &&
@@ -368,6 +373,20 @@ export function returnedFailure(
   return undefined;
 }
 
+/** Make the approved restore ready; it happens at the next start of the app. */
+async function restoreApproved(
+  action: ApprovalAction,
+  decider: Principal,
+): Promise<{ prepared: unknown }> {
+  if (action.kind !== 'restore-backup') throw new Error('not a restore');
+  // Loaded here: backup.ts reaches this module again through the host.
+  const { backups, parseRestoreChoice } = await import('./backup.ts');
+  const choice = parseRestoreChoice({ ...action.choice });
+  const service = await backups();
+  const { restore } = await service.prepareRestore(decider.tenantId, choice);
+  return { prepared: restore.prepared };
+}
+
 /**
  * Decide an approval. CALL ONLY FROM `Approval.decide` or `applyOwnBatch`
  * (both check the owner first): this is the single place the engine's
@@ -406,8 +425,12 @@ export async function decideApproval(
     try {
       // Approvals only ever run against the LIVE host: the draft host
       // approves its own risky changes (autoApprove), so none is ever asked.
-      const host = await getHost();
-      if (action.kind === 'apply-batch')
+      // A restore does not open the person's app, which may be what is broken.
+      const host =
+        action.kind === 'restore-backup' ? undefined : await getHost();
+      if (!host || action.kind === 'restore-backup')
+        result = await restoreApproved(action, decider);
+      else if (action.kind === 'apply-batch')
         result = await applyApproved(action, (live, draft, o) =>
           live.publishDraft(authorCaller(decider, live), draft, {
             author: row.requestedBy || decidedBy,

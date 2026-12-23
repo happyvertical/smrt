@@ -32,6 +32,7 @@ import { POST as findPOST } from '../../routes/api/shell/backup/restore/find/+se
 import { POST as runPOST } from '../../routes/api/shell/backup/run/+server.ts';
 import { load as menuLoad } from '../../routes/settings/+page.server.ts';
 import { load as pageLoad } from '../../routes/settings/backup/+page.server.ts';
+import { decideApproval, listApprovalViews } from './approvals.ts';
 import { assistantTools } from './assistant/index.ts';
 import { ASSISTANT_SCOPE } from './assistant/scope.ts';
 import {
@@ -47,7 +48,7 @@ import { type CloudHarness, openCloudShell } from './cloud-test-support.ts';
 import { dataRoot, getHost } from './host.ts';
 import { createShellMcpServer } from './mcp-server.ts';
 import type { Principal } from './owner.ts';
-import { openShell, type ShellHarness } from './test-support.ts';
+import { openShell, runAs, type ShellHarness } from './test-support.ts';
 
 type Handler = (event: never) => unknown;
 function event(who: Principal | null, method = 'GET', body?: unknown) {
@@ -175,14 +176,12 @@ describe('on the desktop', () => {
       structuredContent: { code: 'code_not_kept' },
     });
     await tool('app_findbackups', { folder: '/x' });
-    await tool('app_restorebackup', { source: 'vault' });
     await tool('app_cancelrestore');
     expect(calls.map(([name]) => name)).toEqual([
       'state',
       'update',
       'run',
       'look',
-      'prepareRestore',
       'cancelRestore',
     ]);
     calls = [];
@@ -192,6 +191,64 @@ describe('on the desktop', () => {
     expect(calls).toEqual([]);
     for (const { inputSchema } of backupMcpTools)
       expect(Object.keys(inputSchema.properties)).not.toContain('code');
+  });
+
+  it('a restore a tool asks for waits for the owner, once, and is never one with a code', async () => {
+    const server = createShellMcpServer();
+    const choice = { source: 'folder', folder: '/x', originRetired: true };
+    const request = async (args: object) =>
+      (await server.callTool({
+        principal: human(h.owner),
+        name: 'app_restorebackup',
+        arguments: args as never,
+      })) as { isError?: boolean; structuredContent: { approvalId: string } };
+    const first = await request(choice);
+    expect(first).toMatchObject({
+      structuredContent: { status: 'pending_approval' },
+    });
+    const { approvalId } = first.structuredContent;
+    expect((await request(choice)).structuredContent.approvalId).toBe(
+      approvalId,
+    );
+    expect(calls).toEqual([]);
+    const refused = await request({ ...choice, code: 'SECRET-CODE' });
+    expect(refused.isError).toBe(true);
+    const waiting = await listApprovalViews({ status: 'pending' });
+    expect(waiting).toMatchObject([
+      { id: approvalId, action: { kind: 'restore-backup', choice } },
+    ]);
+    expect(JSON.stringify(waiting)).not.toContain('SECRET-CODE');
+
+    await runAs(h.owner, () => decideApproval(approvalId, false, h.owner));
+    expect(calls).toEqual([]);
+    const again = (await request(choice)).structuredContent.approvalId;
+    expect(again).not.toBe(approvalId);
+    setBackups({
+      ...recorder(),
+      prepareRestore: async (...args: unknown[]) => {
+        calls.push(['prepareRestore', ...args]);
+        return { restore: { prepared: { restarts: true } } };
+      },
+    } as unknown as BackupService);
+    expect(
+      await runAs(h.owner, () => decideApproval(again, true, h.owner)),
+    ).toMatchObject({
+      status: 'approved',
+      result: { prepared: { restarts: true } },
+    });
+    expect(calls).toEqual([['prepareRestore', h.owner.tenantId, choice]]);
+
+    // A refused restore says so on the approval, and changes nothing.
+    setBackups({
+      ...recorder(),
+      prepareRestore: async () => {
+        throw new BackupRefusal('code_needed');
+      },
+    } as unknown as BackupService);
+    const third = (await request(choice)).structuredContent.approvalId;
+    expect(
+      await runAs(h.owner, () => decideApproval(third, true, h.owner)),
+    ).toMatchObject({ status: 'failed', error: expect.any(String) });
   });
 
   it('the tools are kept from the assistant, others and clients without the permission', async () => {

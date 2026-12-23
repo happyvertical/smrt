@@ -1258,7 +1258,7 @@ export const backupMcpTools = [
   {
     name: RESTORE_BACKUP_TOOL,
     description:
-      'Replace all data on this computer with a backup at the next start of the app (the desktop app starts again by itself). The replaced data is kept beside it. Ask the owner first. Backups that need the recovery code are restored in Settings.',
+      'Ask the owner to replace all data on this computer with a backup. Nothing happens until the owner approves it; the data is then replaced at the next start of the app (the desktop app starts again by itself) and the replaced data is kept beside it. Backups that need the recovery code are restored in Settings.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -1286,11 +1286,12 @@ export const backupMcpTools = [
     },
     annotations: {
       destructiveHint: true,
-      idempotentHint: false,
+      // An identical request that still waits is the same one.
+      idempotentHint: true,
       openWorldHint: true,
     },
     side: 'shell',
-    risky: false,
+    risky: true,
   },
   {
     name: CANCEL_RESTORE_TOOL,
@@ -1319,12 +1320,16 @@ export function allowsBackupMcp(principal: McpAppPrincipal): boolean {
   );
 }
 
-/** Run one tool as the verified owner; refusals are {@link BackupRefusal}. */
-export async function runBackupTool(
+/**
+ * Run one tool as the verified owner; refusals are {@link BackupRefusal}. A
+ * restore replaces everything, so the tool only asks for it (`askRestore`).
+ */
+export async function runBackupTool<T>(
   name: string,
   args: Record<string, unknown>,
   owner: Principal,
-): Promise<BackupState | FoundBackups> {
+  askRestore: (choice: RestoreChoice) => Promise<T>,
+): Promise<BackupState | FoundBackups | T> {
   const open = await backups();
   const { tenantId } = owner;
   if (name === SET_BACKUP_TOOL)
@@ -1336,7 +1341,7 @@ export async function runBackupTool(
   }
   if (name === RESTORE_BACKUP_TOOL) {
     if ('code' in args) throw new BackupRefusal('invalid');
-    return open.prepareRestore(tenantId, parseRestoreChoice(args));
+    return askRestore(parseRestoreChoice(args));
   }
   only(args, []);
   if (name === RUN_BACKUP_TOOL) return open.run(tenantId);

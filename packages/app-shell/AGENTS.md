@@ -72,9 +72,9 @@ Shared assistant adapters and legacy approval storage: [agents/shared-pieces.md]
   (the session handler sets it; routes and `dispatchTool` use `runAs`).
   `operationPermissions` only aliases the generated routes onto CRUD grants, a
   member role may hold those, so `assertOwner` is the rule.
-- **Approval gate.** A `<model>_delete` tool, REST `DELETE`, record delete, or
-  History's risky undo/clean up never runs: it becomes an `Approval`
-  (`pending_approval`, idempotent per identical pending action). Only
+- **Approval gate.** A `<model>_delete` tool, REST `DELETE`, record delete,
+  `app_restorebackup`, or History's risky undo/clean up never runs: it becomes
+  an `Approval` (`pending_approval`, idempotent per identical pending action). Only
   `decideApproval` passes the engine's `approved: true`, and it has exactly two
   callers: `Approval.decide` and `applyOwnBatch` (the owner's own Apply click,
   reachable only from the session route `POST /api/shell/changes/apply`);

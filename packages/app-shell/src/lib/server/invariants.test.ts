@@ -4,6 +4,8 @@ import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import ts from 'typescript';
 import { describe, expect, it } from 'vitest';
+import { ASSISTANT_DENIED_TOOLS } from './assistant/turn.ts';
+import { backupMcpTools } from './backup.ts';
 
 const root = join(import.meta.dirname, '..', '..');
 function walk(dir: string, out: string[] = []): string[] {
@@ -529,6 +531,21 @@ describe('approval gate invariants', () => {
       'lib/objects/Approval.ts',
       'lib/server/approvals.ts',
     ]);
+  });
+
+  it('a restore starts only from the owner’s own route or an approved request (#6445)', () => {
+    const users = files
+      .filter(([, t]) => /\.prepareRestore\s*\(/.test(t))
+      .map(([f]) => f)
+      .sort();
+    expect(users).toEqual([
+      'lib/server/approvals.ts',
+      'routes/api/shell/backup/restore/+server.ts',
+    ]);
+    // No tool can answer the approval, and the assistant has no backup tool.
+    for (const { name } of backupMcpTools)
+      expect(ASSISTANT_DENIED_TOOLS.has(name), name).toBe(true);
+    expect(ASSISTANT_DENIED_TOOLS.has('approval_decide')).toBe(true);
   });
 
   it('decideApproval has exactly two callers: Approval.decide and the owner-apply path', () => {

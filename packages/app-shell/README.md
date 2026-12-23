@@ -366,7 +366,10 @@ another computer, enter them again.
 `problem.code` and the refusal codes are `BackupRefusalCode` in
 `src/lib/server/backup.ts`. MCP tools with the same effect: `app_getbackup`,
 `app_setbackup`, `app_runbackup`, `app_findbackups`, `app_restorebackup` and
-`app_cancelrestore`. A bearer client needs the `backup.customize` permission; the
+`app_cancelrestore`. `app_restorebackup` only asks: it answers
+`pending_approval`, and the restore is prepared when the owner approves it under
+**Approvals** (on a computer that is read-only because it must restore first,
+restore in Settings). A bearer client needs the `backup.customize` permission; the
 assistant has none of them. No tool creates, shows, confirms or takes a recovery
 code: it opens every backup, and tool arguments and results are kept in
 transcripts and sent to a model provider.

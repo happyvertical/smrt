@@ -48,7 +48,7 @@ import {
   isBackupTool,
   runBackupTool,
 } from './backup.ts';
-import { runAppTool } from './builder.ts';
+import { requestBackupRestore, runAppTool } from './builder.ts';
 import { reviseChangeCard } from './changes.ts';
 import { currentHelpChapter } from './context-help.ts';
 import { ENGINE_TOOLS, isEngineTool, runEngineTool } from './engine-tools.ts';
@@ -607,7 +607,9 @@ async function dispatchInner(
           });
           try {
             const value = backup
-              ? await runBackupTool(tool.name, args, owner)
+              ? await runBackupTool(tool.name, args, owner, (choice) =>
+                  requestBackupRestore(choice, owner),
+                )
               : await runPhoneAccessTool(tool.name, args, owner);
             return { content: asText(value), structuredContent: value };
           } catch (error) {

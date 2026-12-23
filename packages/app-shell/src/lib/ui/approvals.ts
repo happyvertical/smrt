@@ -82,6 +82,8 @@ export function createLocalizedApprovals(
     const preview = obj(view.preview);
     if (view.action?.kind === 'command' && /^[a-z]/.test(view.summary))
       return commandSummary(view.action.command, undefined, undefined, preview);
+    if (view.action?.kind === 'restore-backup')
+      return shellTranslate('app_shell.backup.restore_confirm');
     if (
       view.action?.kind === 'record-delete' ||
       view.action?.kind === 'rest' ||
@@ -653,6 +655,32 @@ export function createLocalizedApprovals(
             ),
           ],
         };
+      case 'restore-backup': {
+        const { choice } = action;
+        return {
+          ...empty,
+          destructive: true,
+          lines: [
+            `${shellTranslate('app_shell.backup.restore_from')}: ${
+              choice.source === 'vault'
+                ? shellTranslate('app_shell.backup.target_vault')
+                : choice.folder
+            }`,
+            // Which one, when it is not simply the latest.
+            ...[choice.set, choice.snapshot, choice.expectHead].filter(
+              (value) => value !== undefined,
+            ),
+            // What the caller says the owner confirmed.
+            ...(choice.originRetired
+              ? [shellTranslate('app_shell.backup.retired')]
+              : []),
+            ...(choice.acceptUnverifiedHead
+              ? [shellTranslate('app_shell.backup.accept')]
+              : []),
+            shellTranslate('app_shell.backup.restore_confirm_body'),
+          ],
+        };
+      }
       case 'tool': {
         const kind = action.name.endsWith('_delete')
           ? shellTranslate('app_shell.approvals.deletes_e8e430', {

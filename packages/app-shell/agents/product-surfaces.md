@@ -86,7 +86,9 @@ README ("Needs your attention", "Help and `manual_search`", "Phone access", "Pro
   not the data root: a restore must not replace them.
 - **Never log, store or return a recovery code** except from
   `POST /api/shell/backup/code`. No MCP tool takes or makes one, and the tools
-  are in `ASSISTANT_DENIED_TOOLS`.
+  are in `ASSISTANT_DENIED_TOOLS`. `app_restorebackup` becomes a
+  `restore-backup` Approval; only `decideApproval` and the owner's own route
+  call `prepareRestore`.
 - No backup runs before the code was confirmed; vault account records are
   published only then.
 - `vault-follow.ts` (#4810): the runtime's `vaultWriter` at the start of the
