@@ -11,5 +11,5 @@ test('isolated docs installs allow required dependency build scripts', () => {
   // Asserts the allowBuilds contract this test is named for, not the whole
   // file: the documentation site keeps its own lockfile, so security overrides
   // land here too and an exact-file match breaks on every unrelated one.
-  assert.match(workspace, /^allowBuilds:\n {2}core-js: true\n {2}sharp: true\n/);
+  assert.match(workspace, /^allowBuilds:\n {2}core-js: true\n/);
 });

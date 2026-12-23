@@ -32,6 +32,10 @@
       "types": "./dist/providers/slack.d.ts",
       "import": "./dist/providers/slack.js"
     },
+    "./providers/telnyx": {
+      "types": "./dist/providers/telnyx.d.ts",
+      "import": "./dist/providers/telnyx.js"
+    },
     "./providers/twitter": {
       "types": "./dist/providers/twitter.d.ts",
       "import": "./dist/providers/twitter.js"
@@ -123,8 +127,8 @@
     "svelte": "^5.57.1",
     "svelte-check": "^4.7.6",
     "typescript": "6.0.3",
-    "vite": "8.1.6",
-    "vitest": "4.1.11"
+    "vite": "8.1.7",
+    "vitest": "4.1.12"
   },
   "keywords": [
     "email",

@@ -278,7 +278,7 @@
     "@oxc-project/runtime": "^0.150.0",
     "cheerio": "^1.2.0",
     "import-meta-resolve": "4.2.0",
-    "minimatch": "10.2.6",
+    "minimatch": "11.0.13",
     "oxc-transform": "0.150.0",
     "tsx": "^4.23.13",
     "yaml": "^2.9.1"
@@ -331,8 +331,8 @@
     "svelte": "^5.57.1",
     "svelte-check": "^4.7.6",
     "typescript": "6.0.3",
-    "vite": "8.1.6",
-    "vitest": "4.1.11"
+    "vite": "8.1.7",
+    "vitest": "4.1.12"
   },
   "publishConfig": {
     "registry": "https://registry.npmjs.org",

@@ -27,15 +27,21 @@ export const enumEnglishMessages = {
   'messages.fields.NotificationDelivery.recipientKind.values.profile.label':
     'Profile',
   'messages.fields.NotificationDelivery.channel.values.email.label': 'Email',
+  'messages.fields.NotificationDelivery.channel.values.sms.label': 'SMS',
   'messages.fields.NotificationDelivery.status.values.pending.label': 'Pending',
   'messages.fields.NotificationDelivery.status.values.sending.label': 'Sending',
   'messages.fields.NotificationDelivery.status.values.sent.label': 'Sent',
+  'messages.fields.NotificationDelivery.status.values.accepted.label':
+    'Accepted',
+  'messages.fields.NotificationDelivery.status.values.delivered.label':
+    'Delivered',
   'messages.fields.NotificationDelivery.status.values.failed.label': 'Failed',
   'messages.fields.NotificationDelivery.status.values.uncertain.label':
     'Uncertain',
   'messages.fields.NotificationDelivery.status.values.cancelled.label':
     'Cancelled',
   'messages.fields.NotificationOptOut.channel.values.email.label': 'Email',
+  'messages.fields.NotificationOptOut.channel.values.sms.label': 'SMS',
   'messages.fields.SlackMessage.sendStatus.values.draft.label': 'Draft',
   'messages.fields.SlackMessage.sendStatus.values.pending.label': 'Pending',
   'messages.fields.SlackMessage.sendStatus.values.sending.label': 'Sending',
