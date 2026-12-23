@@ -194,7 +194,9 @@ for (const dialect of ['sqlite', 'postgres'] as const) {
             resource: `${origin}/mcp`,
             jwksUri: `${origin}/jwks`,
             algorithms: ['RS256'],
-            scopes: ['workflow'],
+            // Reading, answering or cancelling the workflow's task needs the
+            // permission of the action that task runs.
+            scopes: ['workflow', 'iolausapplications.prepare'],
             resolvePrincipal: async ({ subject }) => {
               const principal = {
                 id: subject,
@@ -290,7 +292,7 @@ for (const dialect of ['sqlite', 'postgres'] as const) {
             }
           });
           const bearer = async (id: string) =>
-            new SignJWT({ scope: 'workflow' })
+            new SignJWT({ scope: 'workflow iolausapplications.prepare' })
               .setProtectedHeader({
                 alg: 'RS256',
                 kid: 'synthetic',
