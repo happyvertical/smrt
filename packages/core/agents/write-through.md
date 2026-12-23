@@ -29,7 +29,9 @@ permitted for a new linked record (otherwise 403), and its `update` for a stored
 one it matches or already links (otherwise 409 `CREATE_CONFLICT`). Nothing of the
 save is written on a refusal. A sync item is rejected as `forbidden` or
 `id_conflict`. `createForRequest()` and `writeForRequest()` carry the transport's
-one decision; in-process saves and the trusted operator are not asked. The shared
+one decision; in-process saves and the trusted operator are not asked. A host
+that narrows a credential to the tools it offers adds `linkedWritePermissions()` of
+those tools. The shared
 edit form sends a linked value only when it was changed.
 
 The owning source model can implement `writeThroughDefaults()`,

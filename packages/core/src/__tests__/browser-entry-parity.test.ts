@@ -287,6 +287,7 @@ const NODE_ONLY_GROUPS: ReadonlyArray<{
       'foreignRowModel',
       'isMutatingOperation',
       'isOperationPublic',
+      'linkedWritePermissions',
       'mayReadLinkedLabel',
       'maySyncReadRow',
       'mayUpdateMatchedRow',

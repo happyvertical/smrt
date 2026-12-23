@@ -19,6 +19,7 @@ import { SmrtObject } from '../object.js';
 import { ObjectRegistry, smrt } from '../registry.js';
 import { getTestDatabase } from '../testing/database.js';
 import { MCPGenerator } from './mcp.js';
+import { linkedWritePermissions } from './read-access.js';
 import { APIGenerator } from './rest.js';
 
 @smrt({ packageName: '@fixture/linked-write', conflictColumns: ['email'] })
@@ -524,6 +525,22 @@ describe('a request that writes a linked record', () => {
     withAuditContext({ actorId: 'member', writer: async () => {} }, () =>
       seed('LinkedAudited', {}),
     );
+
+  it('lists what an offered write needs on the linked models', async () => {
+    const needed = async (model: string, action: string) =>
+      (await linkedWritePermissions(model, action)).sort();
+    expect(await needed('LinkedMember', 'update')).toEqual(
+      [
+        ...grants('LinkedParty', 'create', 'update'),
+        ...grants('LinkedPerson', 'update'),
+      ].sort(),
+    );
+    expect(await needed('LinkedClient', 'create')).toEqual(
+      grants('LinkedContact', 'create', 'update'),
+    );
+    expect(await needed('LinkedClient', 'read')).toEqual([]);
+    expect(await needed('LinkedContact', 'update')).toEqual([]);
+  });
 
   it('leaves a trusted operator as it was', async () => {
     const address = email();
