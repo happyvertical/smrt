@@ -1,4 +1,7 @@
-import { isUniqueViolationError } from '@happyvertical/smrt-core';
+import {
+  isUniqueViolationError,
+  ObjectRegistry,
+} from '@happyvertical/smrt-core';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { VerifiedSmsEndpointCollection } from '../collections/VerifiedSmsEndpointCollection.js';
 import {
@@ -104,7 +107,9 @@ export class VerifiedSmsEndpointService<Evidence> {
     if (!destination || !E164.test(destination)) return refuse();
     let endpoint = await this.find(subject);
     if (!endpoint) {
-      endpoint = new VerifiedSmsEndpoint({ db: this.options.db });
+      endpoint = new (ObjectRegistry.resolveEffectiveConstructor(
+        VerifiedSmsEndpoint,
+      ))({ db: this.options.db });
       await endpoint.initialize();
       endpoint.tenantId = subject.tenantId;
       endpoint.userId = subject.userId;
