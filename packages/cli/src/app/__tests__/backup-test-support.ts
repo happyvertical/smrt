@@ -11,6 +11,7 @@ import {
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { extendVaultLineage } from '@happyvertical/smrt-app-runtime';
 import type { DriveFilesystem } from '../backup-target-gdrive.js';
 import type {
   VaultDeviceSigner,
@@ -19,6 +20,7 @@ import type {
 import type { BackupPutRequest } from '../backup-targets.js';
 import {
   MIN_SNAPSHOT_CHUNK_BYTES,
+  type SnapshotChain,
   type SnapshotKeyProvider,
   writeEncryptedSnapshot,
 } from '../snapshot-framing.js';
@@ -49,6 +51,7 @@ export interface Sealed {
   byteSize: number;
   sha256: string;
   plaintext: Buffer;
+  chain: SnapshotChain;
   request(overrides?: Partial<BackupPutRequest>): BackupPutRequest;
 }
 
@@ -57,13 +60,15 @@ export async function seal(
   directory: string,
   sequence: bigint,
   plaintext: Buffer = randomBytes(9000),
+  /** The snapshot it follows; none makes it the first of its line. */
+  after?: Sealed,
 ): Promise<Sealed> {
   mkdirSync(directory, { recursive: true });
   const destination = join(
     directory,
     `sealed-${sequence}-${randomBytes(4).toString('hex')}.hvsnap`,
   );
-  await writeEncryptedSnapshot({
+  const { chain } = await writeEncryptedSnapshot({
     destination,
     kind: 'export-bundle',
     totalLength: plaintext.length,
@@ -76,6 +81,12 @@ export async function seal(
       keyId: KEY_ID,
       key: new Uint8Array(KEY),
     },
+    lineage: after
+      ? extendVaultLineage(after.chain.lineage ?? [], {
+          sequence: Number(after.sequence),
+          digest: after.chain.manifestDigest,
+        })
+      : [],
     chunkSize: MIN_SNAPSHOT_CHUNK_BYTES,
   });
   const bytes = readFileSync(destination);
@@ -86,11 +97,13 @@ export async function seal(
     byteSize: bytes.length,
     sha256,
     plaintext,
+    chain,
     request: (overrides = {}) => ({
       sequence,
       byteSize: bytes.length,
       sha256,
       source: pieces(bytes),
+      chain,
       ...overrides,
     }),
   };
@@ -608,8 +621,22 @@ export class FakeRelay {
         snapshots: [...this.snapshots.values()]
           .sort((a, b) => b.sequence - a.sequence)
           .map((snapshot) => this.#view(snapshot)),
+        highWaterSequence: this.highWater,
       };
       return json(200, this.tamper.list?.(list) ?? list);
+    }
+    if (key === 'GET /v1/snapshots/latest') {
+      const latest = Math.max(0, ...this.snapshots.keys());
+      const snapshot = this.snapshots.get(latest);
+      return snapshot
+        ? json(200, {
+            ...this.#view(snapshot),
+            highWaterSequence: this.highWater,
+          })
+        : json(404, {
+            error: 'no_snapshot',
+            highWaterSequence: this.highWater,
+          });
     }
     const chunkDownload = /^\/v1\/snapshots\/(\d+)\/chunks\/(\d+)$/.exec(path);
     if (chunkDownload && method === 'GET') {

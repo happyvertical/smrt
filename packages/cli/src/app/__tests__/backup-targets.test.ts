@@ -41,9 +41,11 @@ import {
   planRetention,
   verifiedCiphertext,
 } from '../backup-targets.js';
-import { decryptSnapshot } from '../snapshot-framing.js';
+import { decryptSnapshot, openSnapshotManifest } from '../snapshot-framing.js';
 import {
+  ACCOUNT,
   collect,
+  DEVICE,
   driveError,
   entitled,
   FakeDrive,
@@ -688,7 +690,7 @@ describe('vault relay target', () => {
     const relay = relayWithSigner();
     const target = make(relay);
     const one = await seal(root, 1n);
-    const two = await seal(root, 2n);
+    const two = await seal(root, 2n, undefined, one);
     await target.put(one.request());
     const stored = await target.put(two.request());
     expect(stored).toMatchObject({
@@ -1164,8 +1166,9 @@ describe('vault relay target', () => {
       const root = tempRoot(roots);
       const relay = relayWithSigner();
       const target = make(relay);
-      await target.put((await seal(root, 1n)).request());
-      await target.put((await seal(root, 2n)).request());
+      const one = await seal(root, 1n);
+      await target.put(one.request());
+      await target.put((await seal(root, 2n, undefined, one)).request());
       relay.relay.tamper.list = (body) => ({
         snapshots: [...body.snapshots].reverse(),
       });
@@ -1212,7 +1215,7 @@ describe('vault relay target', () => {
       const relay = relayWithSigner();
       const target = make(relay);
       const one = await seal(root, 1n);
-      const two = await seal(root, 2n, randomBytes(9000));
+      const two = await seal(root, 2n, randomBytes(9000), one);
       await target.put(one.request());
       await target.put(two.request());
       const stored = relay.relay.snapshots;
@@ -1370,7 +1373,8 @@ describe('vault relay target', () => {
       const stateRoot = tempRoot(roots, 'smrt-vault-state-');
       const relay = relayWithSigner();
       const target = make(relay, { stateRoot });
-      await target.put((await seal(root, 1n)).request());
+      const one = await seal(root, 1n);
+      await target.put(one.request());
 
       const order = paths(relay);
       expect(order[0]).toBe('POST /v1/lease/acquire');
@@ -1386,9 +1390,75 @@ describe('vault relay target', () => {
       });
 
       // The next publish acquires at the new position, not at zero.
-      await target.put((await seal(root, 2n)).request());
+      await target.put((await seal(root, 2n, undefined, one)).request());
       expect(position(stateRoot).baseSequence).toBe(2);
       expect(relay.relay.snapshots.size).toBe(2);
+    });
+
+    it("links each snapshot to this installation's own position (#4811)", async () => {
+      const root = tempRoot(roots);
+      const stateRoot = tempRoot(roots, 'smrt-vault-state-');
+      const relay = relayWithSigner();
+      const target = make(relay, { stateRoot });
+      const one = await seal(root, 1n);
+      await target.put(one.request());
+      expect(await target.lineage()).toEqual([
+        { sequence: 1, digest: one.chain.manifestDigest },
+      ]);
+      await target.close();
+
+      // Sealed on no history, on another one, or without saying: refused
+      // before anything is sent, so the line cannot be broken by accident.
+      const stranger = await seal(root, 1n);
+      const uploads = relay.relay.calls.length;
+      for (const request of [
+        (await seal(root, 2n)).request(),
+        (await seal(root, 2n, undefined, stranger)).request(),
+        (await seal(root, 2n, undefined, one)).request({ chain: undefined }),
+      ]) {
+        expect((await failure(target.put(request))).code).toBe(
+          'invalid_snapshot',
+        );
+      }
+      expect(
+        relay.relay.calls
+          .slice(uploads)
+          .filter((call) => call.path.startsWith('/v1/uploads')),
+      ).toEqual([]);
+      expect(position(stateRoot).baseSequence).toBe(1);
+    });
+
+    it('reads a head and its high-water mark without downloading the content (#4811)', async () => {
+      const root = tempRoot(roots);
+      const relay = relayWithSigner();
+      const target = make(relay, { chunkBytes: 4096 });
+      const { snapshots } = await target.restoreProvider();
+      expect(await snapshots.latest()).toEqual({
+        snapshot: null,
+        highWaterSequence: 0,
+      });
+      const one = await seal(root, 1n, randomBytes(60_000));
+      await target.put(one.request());
+      expect(await snapshots.latest()).toEqual({
+        snapshot: { sequence: 1, deviceId: DEVICE },
+        highWaterSequence: 1,
+      });
+      relay.relay.calls.length = 0;
+      const { chain } = await openSnapshotManifest(await snapshots.open(1), {
+        context: { accountId: ACCOUNT },
+        keys: keyring(),
+      });
+      expect(chain).toEqual(one.chain);
+      const chunks = relay.relay.calls.filter((c) =>
+        c.path.includes('/chunks/'),
+      );
+      expect(chunks.length).toBeLessThan(Math.ceil(one.byteSize / 4096) / 2);
+
+      // A relay that keeps quiet about the mark is not believed.
+      relay.relay.fail.set('GET /v1/snapshots/latest', () =>
+        json(404, { error: 'no_snapshot' }),
+      );
+      expect((await failure(snapshots.latest())).code).toBe('protocol');
     });
 
     it('holds one lease from preflight through put until close', async () => {

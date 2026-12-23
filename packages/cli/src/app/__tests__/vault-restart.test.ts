@@ -79,6 +79,7 @@ async function harness() {
   writeVaultSyncRecord(stateRoot, {
     accountId: OLD,
     baseSequence: 5,
+    lineage: [{ sequence: 5, digest: 'a'.repeat(64) }],
     highestSeenSequence: 7,
     localWritesPending: false,
   });
@@ -104,6 +105,7 @@ async function harness() {
     writeVaultSyncRecord(stateRoot, {
       accountId: NEW,
       baseSequence: 1,
+      lineage: [{ sequence: 1, digest: 'a'.repeat(64) }],
       highestSeenSequence: 1,
       localWritesPending: false,
     });

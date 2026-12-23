@@ -6,7 +6,9 @@
  * (`highestSeenSequence`, the client-side downgrade floor: the relay is
  * untrusted, so a restore never goes below it), and whether writes may have
  * happened since the last publish (`localWritesPending`, so a restore never
- * silently discards them). The state root is never part of a data-root copy,
+ * silently discards them). `lineage` holds the manifest digests of the
+ * snapshot at `baseSequence` and those before it (#4811), so a head that does
+ * not extend them is refused. The state root is never part of a data-root copy,
  * so a copied data root cannot carry a forged position. Holds no secrets.
  */
 
@@ -24,21 +26,43 @@ import {
 } from 'node:fs';
 import { join } from 'node:path';
 import { errorCode } from './error-code.js';
+import {
+  isVaultLineage,
+  type VaultHeadView,
+  type VaultLineageEntry,
+  vaultHeadView,
+} from './vault-lineage.js';
 
 export const VAULT_SYNC_FILE = 'vault-sync.json';
 
 const NO_FOLLOW = constants.O_NOFOLLOW ?? 0;
-const MAX_RECORD_BYTES = 2048;
+const MAX_RECORD_BYTES = 64 * 1024;
 const ACCOUNT_PATTERN = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
 
 /** Persisted vault position of one location. */
 export interface VaultSyncRecord {
-  readonly schemaVersion: 1;
+  readonly schemaVersion: 2;
   readonly accountId: string;
   readonly baseSequence: number;
   readonly highestSeenSequence: number;
   readonly localWritesPending: boolean;
+  /**
+   * The chain up to this position, newest first; the first entry is the
+   * snapshot at `baseSequence`. Empty exactly when `baseSequence` is 0.
+   */
+  readonly lineage: readonly VaultLineageEntry[];
+  /** Highest sequence the relay ever claimed. Untrusted; a signal only. */
+  readonly relayHighWater: number;
+  /** Relay claim up to which a person accepted that snapshots are gone. */
+  readonly acceptedHighWater: number;
 }
+
+/** What a caller writes; the relay marks default to 0. */
+export type VaultSyncRecordInput = Omit<
+  VaultSyncRecord,
+  'schemaVersion' | 'relayHighWater' | 'acceptedHighWater'
+> &
+  Partial<Pick<VaultSyncRecord, 'relayHighWater' | 'acceptedHighWater'>>;
 
 function sequence(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
@@ -52,22 +76,32 @@ function parse(text: string): VaultSyncRecord | null {
     return null;
   }
   if (
-    value?.schemaVersion !== 1 ||
+    value?.schemaVersion !== 2 ||
     typeof value.accountId !== 'string' ||
     !ACCOUNT_PATTERN.test(value.accountId) ||
     !sequence(value.baseSequence) ||
     !sequence(value.highestSeenSequence) ||
     value.highestSeenSequence < value.baseSequence ||
-    typeof value.localWritesPending !== 'boolean'
+    typeof value.localWritesPending !== 'boolean' ||
+    !isVaultLineage(value.lineage) ||
+    (value.lineage[0]?.sequence ?? 0) !== value.baseSequence ||
+    !sequence(value.relayHighWater) ||
+    !sequence(value.acceptedHighWater)
   ) {
     return null;
   }
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     accountId: value.accountId,
     baseSequence: value.baseSequence,
     highestSeenSequence: value.highestSeenSequence,
     localWritesPending: value.localWritesPending,
+    lineage: value.lineage.map(({ sequence, digest }) => ({
+      sequence,
+      digest,
+    })),
+    relayHighWater: value.relayHighWater,
+    acceptedHighWater: value.acceptedHighWater,
   };
 }
 
@@ -105,9 +139,16 @@ export function readVaultSyncRecord(stateRoot: string): VaultSyncRecord | null {
 /** Atomically replace the location's record (0600, fsynced). */
 export function writeVaultSyncRecord(
   stateRoot: string,
-  record: Omit<VaultSyncRecord, 'schemaVersion'>,
+  record: VaultSyncRecordInput,
 ): VaultSyncRecord {
-  const complete = parse(JSON.stringify({ schemaVersion: 1, ...record }));
+  const complete = parse(
+    JSON.stringify({
+      relayHighWater: 0,
+      acceptedHighWater: 0,
+      ...record,
+      schemaVersion: 2,
+    }),
+  );
   if (!complete) throw new Error('Invalid vault sync record.');
   const path = join(stateRoot, VAULT_SYNC_FILE);
   const temporary = `${path}.tmp-${randomBytes(8).toString('hex')}`;
@@ -146,11 +187,54 @@ export function vaultSyncFor(
   }
   return (
     record ?? {
-      schemaVersion: 1,
+      schemaVersion: 2,
       accountId,
       baseSequence: 0,
       highestSeenSequence: 0,
       localWritesPending: false,
+      lineage: [],
+      relayHighWater: 0,
+      acceptedHighWater: 0,
     }
   );
+}
+
+/** What this device knows about its vault chain without asking the relay. */
+export interface VaultChainStatus {
+  /** `unreadable`: the position record exists but cannot be verified. */
+  state: 'unfollowed' | 'followed' | 'unreadable';
+  accountId: string | null;
+  /**
+   * The snapshot this device's data is based on, with the fingerprint a
+   * person compares with another device; `null` before the first one.
+   */
+  head: VaultHeadView | null;
+  /** The device may hold changes that were never published. */
+  localWritesPending: boolean;
+  /** Highest sequence the relay claimed, as far as this device recorded. */
+  relayHighWater: number;
+}
+
+/** Chain position and fingerprint for a screen. Never throws. */
+export function vaultChainStatus(stateRoot: string): VaultChainStatus {
+  const none = {
+    accountId: null,
+    head: null,
+    localWritesPending: false,
+    relayHighWater: 0,
+  };
+  let sync: VaultSyncRecord | null;
+  try {
+    sync = readVaultSyncRecord(stateRoot);
+  } catch {
+    return { state: 'unreadable', ...none };
+  }
+  if (!sync) return { state: 'unfollowed', ...none };
+  return {
+    state: 'followed',
+    accountId: sync.accountId,
+    head: vaultHeadView(sync.accountId, sync.lineage[0]),
+    localWritesPending: sync.localWritesPending,
+    relayHighWater: sync.relayHighWater,
+  };
 }

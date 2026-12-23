@@ -634,8 +634,8 @@ writes.
   the vault account, `baseSequence` (the snapshot this data root is at),
   `highestSeenSequence` (the downgrade floor, since the relay is untrusted;
   raised only from sequences this location published or restored, never from
-  a lease grant's head, which can be an uncommitted hole or a hostile claim)
-  and `localWritesPending`. It lives in the state root, so a copied data root
+  a lease grant's head, which can be an uncommitted hole or a hostile claim),
+  `localWritesPending`, and the snapshot history below. It lives in the state root, so a copied data root
   cannot carry a forged position.
 - **Lease keeper** (`vault-lease.ts`): `VaultLeaseKeeper` acquires the relay
   lease with the local base when the app starts writing against a vault
@@ -645,9 +645,20 @@ writes.
   (may publish), `must-restore`, `held-elsewhere`, `superseded`, `lost` and
   `unavailable`; `assertWritable()` guards publishing and throws
   `VaultLeaseError` with code `vault_lease_lost`. Local writes follow the wider
-  rule below. `recordPublished(sequence)`
+  rule below. `recordPublished(sequence, manifestDigest)`
   advances the position after a publish. The relay transport is injected
   (`VaultRelayTransport`), signed by the vault relay client.
+- **History** (`vault-lineage.ts`, #4811): `vault-sync.json` keeps the
+  manifest digests of the snapshot at `baseSequence` and up to 255 before it.
+  Every vault snapshot carries the same list inside its authenticated
+  manifest, and `compareVaultHead` accepts a head only when it extends the
+  recorded one, so the relay cannot roll a device back or fork it unnoticed.
+  `relayHighWater` and `acceptedHighWater` hold the relay's untrusted claim
+  about the newest sequence, and what a person accepted as missing.
+  `vaultChainStatus(stateRoot)` gives a screen the position and its
+  fingerprint (`vaultHeadFingerprint`), which a person compares on two
+  devices. What is verified when, and the limits:
+  [encrypted snapshots](../cli/agents/encrypted-snapshots.md#history-rollback-and-fork-detection-4811).
 - **Swap** (`data-root-swap.ts`): `swapDataRoot` replaces the live data root
   with a verified sibling candidate under an fsynced journal
   (`<state root>/data-root-swap.json`), rolling back to the previous root on
@@ -670,8 +681,8 @@ writes.
 
 `smrt app restore-latest` (CLI) composes these: writer lease, refusal of a
 retired or unverifiable location, of pending local writes and of downgrades, relay lease at the target sequence,
-authenticated decrypt into a candidate, SQLite integrity and installation
-checks, journalled swap, then the new position. Custody moves
+authenticated decrypt into a candidate, the history check, SQLite integrity
+and installation checks, journalled swap, then the new position. Custody moves
 (`restoreInstallation`) only on the operator's `--origin-retired`: releasing
 the relay lease does not stop the origin device. A live root with no recorded
 position counts as unpublished, and `removeStaleRestoreSiblings` clears

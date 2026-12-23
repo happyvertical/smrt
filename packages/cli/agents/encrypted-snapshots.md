@@ -1,4 +1,4 @@
-# Encrypted snapshots (HVSF v1, #4797)
+# Encrypted snapshots (HVSF v2, #4797, #4811)
 
 `smrt app backup --encrypted` and `smrt app export --encrypted` write one
 encrypted snapshot file so a backup can leave the machine (a file, the user's
@@ -24,7 +24,7 @@ restored device's next seal is above it.
 
 The raw vault data key is never used to seal or open an envelope. Each
 operation derives one purpose subkey, `HKDF-SHA256(dataKey, salt = empty, info =
-"smrt-hvsf-v1", 32 bytes)` (`deriveSnapshotSubkey`), uses it for every record
+"smrt-hvsf-v2", 32 bytes)` (`deriveSnapshotSubkey`), uses it for every record
 and zeroes it. An HVSF envelope therefore does not authenticate under the raw
 data key, under another HKDF label, or for any other consumer of the same data
 key; the key ID in the envelope still names the data key.
@@ -33,7 +33,7 @@ key; the key ID in the envelope still names the data key.
 
 ```text
 header (72 bytes fixed + device ID, clear)
-  "HVSF" | version 1 | kind (1 data-root, 2 export-bundle)
+  "HVSF" | version 2 | kind (1 data-root, 2 export-bundle)
   | device ID length u16 (1 to 255)
   generation u64 | sequence u64 | key ID (16) | snapshot ID (16, random)
   chunk size u32 | chunk count u32 | total length u64
@@ -47,8 +47,18 @@ sequence }`. Its payload is a copy of the 72-byte fixed header (which includes
 the device ID length; the device ID itself is authenticated by the envelope
 context), record type (1 chunk,
 2 manifest), record index u32, then the chunk bytes or, for the manifest,
-total length u64 and the SHA-256 of the plaintext. All chunks except the last
-are exactly the chunk size. Integers are big-endian.
+total length u64, the SHA-256 of the plaintext and the history below. All
+chunks except the last are exactly the chunk size. Integers are big-endian.
+
+```text
+history (in the manifest record, encrypted and authenticated)
+  1 linked, 2 standalone (u8) | entry count u16
+  256 slots × (sequence u64 | manifest digest 32), newest first, unused zero
+```
+
+Version 1 had no history. It was never used in production, so version 2
+replaces it: a version 1 file is refused with an error that says so, and a
+vault account whose latest snapshot is version 1 needs a vault restart.
 
 `data-root` plaintext is an HVSA v1 archive: `"HVSA" 0x01`, then entries
 `type u8 (1 dir, 2 file) | path length u16 | UTF-8 relative path |
@@ -77,7 +87,7 @@ The relay is blind to **content**, not to metadata or account activity:
 
 | Surface | Visible to the relay or storage operator |
 | --- | --- |
-| HVSF file | All clear fields above, record lengths/boundaries, encrypted record count, exact plaintext length and ciphertext length. Archived filenames, individual file sizes/counts, content and the plaintext digest stay encrypted. |
+| HVSF file | All clear fields above, record lengths/boundaries, encrypted record count, exact plaintext length and ciphertext length. The history has a fixed size and is encrypted, so neither its entries nor their count show. Archived filenames, individual file sizes/counts, content and the plaintext digest stay encrypted. |
 | Authenticated protocol | Account and device IDs, the device public key, request timestamps/nonces/signatures, snapshot sequences and upload IDs. The relay knows the account ID from authentication even though the HVSF file does not contain it. Storage keys and logs may use a derived account handle; hashing a handle does not hide linkage between that account's requests. |
 | Upload/storage | Transport chunk size/count/index, uploaded and retained byte/count totals, ciphertext SHA-256 digests, creation/expiry/retention/deletion times, and which sequence is latest. Transport chunks are independent of HVSF's encrypted records. |
 | Network/access | Request timing, sizes, frequency, download/delete activity, and any client network address/HTTP metadata exposed to the chosen deployment or its proxy. Devices and activity can be correlated within an account. |
@@ -119,8 +129,88 @@ file. Any failure removes the staging path; `destination` is never replaced and
 the live state root is never swapped (restore-latest is a later slice).
 Encrypted bundles cannot be passed to `smrt app import` yet; decrypt first.
 Writing uses an owner-only ciphertext temp file published with `link()` and
-removed on success or failure. Snapshot length is public; callers needing
-rollback protection track accepted sequences in trusted state.
+removed on success or failure. Snapshot length is public.
+
+## History: rollback and fork detection (#4811)
+
+The relay is blind and untrusted. It cannot make or change a snapshot, but it
+could present an old one, or one of two real histories. Each vault snapshot
+therefore names the snapshots before it.
+
+- A snapshot is identified by its **manifest digest**: SHA-256 over a domain
+  tag, account ID, device ID and the manifest payload (`chain.manifestDigest`).
+- Its manifest lists the predecessor and up to 256 snapshots in all, each with
+  sequence and digest. Links are by digest, not by "sequence minus one":
+  sequences may be skipped. The account's first snapshot is linked with no
+  entries.
+- The list comes from the publishing device's own `vault-sync.json` under the
+  writer lease (`target.lineage()`), never from the relay, and `put` refuses a
+  snapshot that does not follow it. File and Drive backups and exports are
+  `standalone`; they never restore as a vault head.
+- A device records the same list for its position in `vault-sync.json`.
+
+The head alone carries the proof, so the relay stores nothing new and
+retention may prune every older snapshot. What `restore-latest` verifies, on
+the bytes it is about to install (`up-to-date` reads only the header and
+manifest):
+
+| This device | Verified | Refused as |
+| --- | --- | --- |
+| At sequence N, offered N | The digests are equal | `chain_forked` |
+| At N, offered more | The head's list names N with the recorded digest | `chain_forked` when it names another digest, skips N, or starts after it |
+| At N, offered less, or nothing | | `downgrade_refused` |
+| At N, more than 256 snapshots behind | Nothing links the two | `chain_unverified` |
+| No position yet | The snapshot is authentic and linked; its age is **not** proven | `chain_missing` when it is standalone |
+
+`chain_forked` and `downgrade_refused` cannot be overridden. If the history is
+really lost (the relay's store was replaced), start a new line with a
+vault restart ([app-commands.md](app-commands.md)).
+
+**Newer snapshot missing.** The relay reports the highest sequence it ever
+committed (`highWaterSequence`). When that, or the highest value this device
+recorded, is above the latest snapshot, a newer one existed and is gone, or its
+commit is finishing at this moment or was cut off: `newer_snapshot_missing`. An
+upload still in progress does not raise the mark. Trying again shortly settles
+a commit that was finishing. `--accept-unverified-head` continues from the older
+snapshot, records the gap as accepted, and does not ask about it again. The
+mark is the relay's claim, so it only ever raises this question; a dishonest
+relay can lower it to hide a gap from a device that never saw more, or raise
+it: accepting an inflated mark silences the question up to that value. It never
+moves the downgrade floor. An answer without a mark is a protocol error.
+`--accept-unverified-head` also covers `chain_unverified`, and nothing else.
+
+**The head fingerprint.** A device with no position, given an old but
+consistent history by a relay that hides the rest, cannot notice. Neither can
+the recovery code help: it unlocks the account's keys and its signed device
+list, which say nothing about which snapshot is the latest. Compare the
+fingerprint (60 bits, `ABCD-EFGH-JKLM`) instead. It covers account, sequence
+and digest, so equal fingerprints mean the same snapshot and the same history.
+
+```text
+smrt app backups status                         on the device that has the data
+smrt app restore-latest --expect-head <code>    on the new one
+```
+
+A different head is refused with `head_mismatch`. Backup, restore and adoption
+print the fingerprint too. When no other device is left to compare with, the
+sequence and what the restored data contains are the only checks.
+
+**For a screen.** `vaultChainStatus(stateRoot)` from
+`@happyvertical/smrt-app-runtime` gives the local position and fingerprint
+without a request. `checkVaultHead({ stateRoot, vault, keys })` from
+`@happyvertical/smrt-cli/app` compares the relay's head: `unfollowed`,
+`in-sync`, `restore-available`, `no-snapshot`, `newer-snapshot-missing`,
+`rolled-back`, `forked`, `unverified`, `unauthenticated`, `untrusted` or
+`unreachable`. It takes no lease, records nothing and never throws, and reads
+the first and last transport chunks (up to 8 MiB by default), so run it on
+demand rather than on a short timer.
+
+Not covered: a device that holds the current key and the writer lease can
+publish any content; a relay can always withhold a new snapshot from a device
+that is behind, which looks like nobody having published.
+
+Tests: `vault-chain.test.ts` (one per attack), `vault-lineage.test.ts` in
+app-runtime.
 
 ### Filesystem durability and capability
 

@@ -11,6 +11,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   realpathSync,
   rmdirSync,
   rmSync,
@@ -20,10 +21,12 @@ import { platform, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
+  extendVaultLineage,
   initializeLocalApplicationRuntime,
   prepareApplicationStateRoot,
   VaultLeaseClient,
   type VaultLeaseTimers,
+  type VaultLineageEntry,
   type VaultRelayResponse,
 } from '@happyvertical/smrt-app-runtime';
 import { resolveApplicationRuntime } from '@happyvertical/smrt-config';
@@ -36,6 +39,7 @@ import type {
 } from '../restore-latest.js';
 import { planDataRootArchive } from '../snapshot-archive.js';
 import {
+  type SnapshotChain,
   type SnapshotKeyProvider,
   writeEncryptedSnapshot,
 } from '../snapshot-framing.js';
@@ -125,6 +129,19 @@ export function keyring(
 export interface Published {
   file: string;
   deviceId: string;
+  chain: SnapshotChain;
+}
+
+/** How a test publishes; the default is an honest next snapshot. */
+export interface PublishOptions {
+  accountId?: string;
+  generation?: bigint;
+  /** Seal with this history instead of the relay's own line. */
+  lineage?: readonly VaultLineageEntry[];
+  /** Seal outside any line, as a file or Drive backup is. */
+  standalone?: boolean;
+  /** Publish at this sequence instead of the next one. */
+  sequence?: number;
 }
 
 /** In-memory relay with the lease rules of `@happyvertical/smrt-vault-relay`. */
@@ -135,6 +152,10 @@ export function fakeRelay(root: string) {
     token: 0,
     snapshots: new Map<number, Published>(),
     latestOverride: null as number | null,
+    /** Highest committed sequence, as the relay reports it. */
+    highWater: 0,
+    /** The honest history, newest first. */
+    lineage: [] as VaultLineageEntry[],
     loseLeaseOnRenew: false,
     /** Head the lease grants report instead of the real one (a hole, or a lie). */
     headOverride: null as number | null,
@@ -215,16 +236,19 @@ export function fakeRelay(root: string) {
       dataRoot: string,
       deviceId: string,
       keys: SnapshotKeyProvider & { keyId?: string; key?: Buffer },
-      accountId = ACCOUNT,
-      generation = 1n,
+      options: PublishOptions = {},
     ) {
-      const sequence = state.head + 1;
+      const { accountId = ACCOUNT, generation = 1n } = options;
+      const sequence = options.sequence ?? state.head + 1;
+      const lineage =
+        options.lineage ??
+        state.lineage.filter((entry) => entry.sequence < sequence);
       const file = join(
         root,
         `snapshot-${sequence}-${randomBytes(4).toString('hex')}.hvsnap`,
       );
       const archive = planDataRootArchive(dataRoot);
-      await writeEncryptedSnapshot({
+      const { chain } = await writeEncryptedSnapshot({
         destination: file,
         kind: 'data-root',
         totalLength: archive.totalLength,
@@ -237,9 +261,15 @@ export function fakeRelay(root: string) {
           keyId: keys.keyId as string,
           key: new Uint8Array(keys.key as Buffer),
         },
+        ...(options.standalone ? {} : { lineage }),
       });
-      state.snapshots.set(sequence, { file, deviceId });
+      state.snapshots.set(sequence, { file, deviceId, chain });
       state.head = sequence;
+      state.highWater = Math.max(state.highWater, sequence);
+      state.lineage = extendVaultLineage(lineage, {
+        sequence,
+        digest: chain.manifestDigest,
+      });
       return sequence;
     },
     provider(
@@ -255,7 +285,20 @@ export function fakeRelay(root: string) {
           async latest() {
             const sequence = state.latestOverride ?? latestCommitted();
             const entry = state.snapshots.get(sequence);
-            return entry ? { sequence, deviceId: entry.deviceId } : null;
+            return {
+              snapshot: entry ? { sequence, deviceId: entry.deviceId } : null,
+              highWaterSequence: state.highWater,
+            };
+          },
+          async open(sequence) {
+            const entry = state.snapshots.get(sequence);
+            if (!entry) throw new Error('no snapshot');
+            const bytes = readFileSync(entry.file);
+            return {
+              size: bytes.length,
+              read: async (length, position) =>
+                bytes.subarray(position, position + length),
+            };
           },
           async download(sequence, destination, options) {
             await state.downloadGate?.();

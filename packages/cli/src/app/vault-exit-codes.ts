@@ -32,6 +32,11 @@ export const VAULT_EXIT_CODES: Readonly<Record<string, number>> = Object.freeze(
     account_state_unavailable: 42,
     relay_inconsistent: 43,
     position_exists: 44,
+    newer_snapshot_missing: 45,
+    chain_missing: 46,
+    chain_forked: 47,
+    chain_unverified: 48,
+    head_mismatch: 49,
     // Vault relay backup target
     subscription_lapsed: 50,
     retention_expired: 51,

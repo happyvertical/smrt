@@ -17,6 +17,7 @@ smrt app backups targets add <name> --kind vault  --url <https origin>    [reten
 smrt app backups targets [remove <name>]       list or forget (stored snapshots stay)
 smrt app backups list   [--target <name>]      snapshots per target, newest first
 smrt app backups prune  [--target <name>] [--dry-run]
+smrt app backups status                        vault head fingerprint and history check
 smrt app backup --encrypted --target <name>    seal and store
 ```
 
@@ -62,12 +63,18 @@ configured until they do. The local file target needs only `snapshotKeys`.
 
 `put`, `list` (newest first), `get` (streamed), `delete`, and `preflight`
 (entitlement, credentials, scope; runs **before** a snapshot sequence is spent).
-`put` takes `{ sequence, byteSize, sha256, source }`; every target streams it
+`put` takes `{ sequence, byteSize, sha256, source, chain? }`; every target streams it
 through `verifiedCiphertext`, which refuses anything whose clear HVSF header is
 not valid for the declared sequence and checks the byte count and SHA-256, so a
 plaintext archive can never reach a target. The backup stages ciphertext in a
 0600 file under `<state root>/backup-staging/` (removed on success and failure)
 because the relay needs the digest before the first byte.
+
+A target that keeps a verifiable line offers `lineage()` (only the vault relay
+does). Seal with exactly what it returns and pass the summary's `chain` to
+`put`; a snapshot that does not follow this installation's position is refused
+as `invalid_snapshot`, and one numbered at or below it as `stale_sequence`
+([history](encrypted-snapshots.md#history-rollback-and-fork-detection-4811)).
 
 - **File**: owner-only `.partial` sibling, fsync, size check, `link()` to
   `snapshot-<20-digit sequence>.hvsnap` (never replaces). The directory must
@@ -165,11 +172,12 @@ so the two cannot be told apart). Provider text is never forwarded.
 | Relay response confusion | Begin, chunk, commit and list answers checked against the request; downloads verified per chunk, whole digest, and header sequence; no redirects | `backup-targets.test.ts` relay response confusion |
 | Partial upload published | Staged-then-published (file, Drive); begin/chunk/commit with abort (vault) | per-target interrupted-upload cases; `backup-client.test.ts` (vault-relay) |
 | Publishing without, or after losing, the writer lease; a stale device overwriting a newer account | Fencing token in `begin`, renewal before commit, relay re-check at commit; `must_restore_first` publishes nothing and records nothing | `backup-targets.test.ts` primary-writer lease; `backup-client.test.ts` and `restore-e2e.test.ts` (vault-relay, real relay) |
+| The relay presents an old, alternative or cut history | Each snapshot names its predecessors by digest; restore compares them with this device's record | `vault-chain.test.ts` |
 | Entitlement bypass for the vault | Client check before any request or sequence; the relay gates the write routes (and, after a lapse, reads past the retention window) from server-side grants | `backup-targets.test.ts` entitlement; `backup-client.test.ts` |
 
 Residual risks: the client entitlement check is a courtesy (the relay is the
 gate); Drive and the relay operator see ciphertext sizes and timing; the
-relay's list and download answers are authenticated by TLS only, so rollback
-protection is the caller's trusted sequence record (restore-latest, next
-slice) and ciphertext authentication binds account, device and sequence; staged
+relay's list is authenticated by TLS only (a restore checks the snapshot
+itself); a new device needs the head fingerprint from another one to tell an
+old history from the current one; staged
 ciphertext briefly doubles disk use.

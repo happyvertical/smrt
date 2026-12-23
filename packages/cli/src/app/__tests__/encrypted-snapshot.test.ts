@@ -217,7 +217,7 @@ describe('encrypted snapshot framing', () => {
     const source = join(root, 'out', 'bundle.hvsnap');
     const written = await sealBytes(ring, source, plaintext);
     expect(written).toMatchObject({
-      format: 'hvsf-v1',
+      format: 'hvsf-v2',
       kind: 'export-bundle',
       generation: '1',
       sequence: '7',
@@ -407,9 +407,9 @@ describe('encrypted snapshot framing', () => {
       const derive = (info: string) =>
         new Uint8Array(hkdfSync('sha256', dataKey, Buffer.alloc(0), info, 32));
 
-      expect(SNAPSHOT_SUBKEY_INFO).toBe('smrt-hvsf-v1');
+      expect(SNAPSHOT_SUBKEY_INFO).toBe('smrt-hvsf-v2');
       expect(() => openWith(new Uint8Array(dataKey))).toThrow();
-      expect(() => openWith(derive('smrt-hvsf-v2'))).toThrow();
+      expect(() => openWith(derive('smrt-hvsf-v1'))).toThrow();
       expect(() => openWith(derive('smrt-other-purpose'))).toThrow();
       // Same info with a salt is a different key too.
       expect(() =>
@@ -419,18 +419,28 @@ describe('encrypted snapshot framing', () => {
               'sha256',
               dataKey,
               Buffer.from('salt'),
-              'smrt-hvsf-v1',
+              'smrt-hvsf-v2',
               32,
             ),
           ),
         ),
       ).toThrow();
       // Positive control: the derived subkey opens it, and HVSF restores.
-      expect(openWith(derive('smrt-hvsf-v1')).length).toBeGreaterThan(0);
-      expect(deriveSnapshotSubkey(dataKey)).toEqual(derive('smrt-hvsf-v1'));
+      expect(openWith(derive('smrt-hvsf-v2')).length).toBeGreaterThan(0);
+      expect(deriveSnapshotSubkey(dataKey)).toEqual(derive('smrt-hvsf-v2'));
       await expect(
         verifySnapshot({ source, context: ring.context, keys: ring }),
-      ).resolves.toMatchObject({ format: 'hvsf-v1' });
+      ).resolves.toMatchObject({ format: 'hvsf-v2' });
+    });
+
+    it('refuses the retired format version 1 and says so', async () => {
+      const { ring, source } = await fixture();
+      const bytes = readFileSync(source);
+      bytes[4] = 1;
+      writeFileSync(source, bytes);
+      await expect(
+        verifySnapshot({ source, context: ring.context, keys: ring }),
+      ).rejects.toThrow('format version 1');
     });
 
     it('restores on a new device from the file and the vault key alone', async () => {

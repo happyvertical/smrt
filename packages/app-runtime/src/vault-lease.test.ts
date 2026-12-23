@@ -116,6 +116,7 @@ describe('VaultLeaseKeeper', () => {
     writeVaultSyncRecord(stateRoot, {
       accountId: 'acct-a',
       baseSequence: 4,
+      lineage: [{ sequence: 4, digest: 'a'.repeat(64) }],
       highestSeenSequence: 4,
       localWritesPending: false,
     });
@@ -147,6 +148,7 @@ describe('VaultLeaseKeeper', () => {
     writeVaultSyncRecord(stateRoot, {
       accountId: 'acct-a',
       baseSequence: 4,
+      lineage: [{ sequence: 4, digest: 'a'.repeat(64) }],
       highestSeenSequence: 4,
       localWritesPending: false,
     });
@@ -249,13 +251,13 @@ describe('VaultLeaseKeeper', () => {
     replies.push(granted(1));
     const lease = keeper();
     await lease.start();
-    lease.recordPublished(1);
+    lease.recordPublished(1, 'b'.repeat(64));
     expect(readVaultSyncRecord(stateRoot)).toMatchObject({
       baseSequence: 1,
       highestSeenSequence: 1,
       localWritesPending: false,
     });
-    expect(() => lease.recordPublished(1)).toThrow('advance');
+    expect(() => lease.recordPublished(1, 'b'.repeat(64))).toThrow('advance');
   });
 
   it('releases the granted lease when the position cannot be recorded', async () => {
@@ -325,6 +327,7 @@ describe('vault sync record', () => {
     writeVaultSyncRecord(stateRoot, {
       accountId: 'acct-b',
       baseSequence: 0,
+      lineage: [],
       highestSeenSequence: 0,
       localWritesPending: false,
     });
@@ -340,7 +343,10 @@ describe('vault sync record', () => {
     writeFileSync(
       join(stateRoot, VAULT_SYNC_FILE),
       JSON.stringify({
-        schemaVersion: 1,
+        schemaVersion: 2,
+        lineage: [],
+        relayHighWater: 0,
+        acceptedHighWater: 0,
         accountId: 'acct-a',
         baseSequence: 0,
         highestSeenSequence: 0,

@@ -13,6 +13,7 @@
  * comparing the relay's `expiresAt` with the local wall clock.
  */
 
+import { extendVaultLineage } from './vault-lineage.js';
 import { vaultSyncFor, writeVaultSyncRecord } from './vault-sync-state.js';
 
 /** One relay response, already parsed. */
@@ -448,18 +449,24 @@ export class VaultLeaseKeeper {
 
   /**
    * Record a snapshot this device published under the lease: the location
-   * is now at `sequence` with nothing unpublished.
+   * is now at `sequence` with nothing unpublished. `manifestDigest` is the
+   * snapshot's `EncryptedSnapshotSummary.manifestDigest`; the next snapshot
+   * links to it.
    */
-  recordPublished(sequence: number): void {
+  recordPublished(sequence: number, manifestDigest: string): void {
     const sync = vaultSyncFor(this.options.stateRoot, this.options.accountId);
     if (!Number.isSafeInteger(sequence) || sequence <= sync.baseSequence) {
       throw new Error('A published sequence must advance the vault position.');
     }
     writeVaultSyncRecord(this.options.stateRoot, {
-      accountId: this.options.accountId,
+      ...sync,
       baseSequence: sequence,
       highestSeenSequence: Math.max(sync.highestSeenSequence, sequence),
       localWritesPending: false,
+      lineage: extendVaultLineage(sync.lineage, {
+        sequence,
+        digest: manifestDigest,
+      }),
     });
   }
 

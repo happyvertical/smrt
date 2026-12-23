@@ -1,5 +1,5 @@
 /**
- * Encrypted snapshot framing (HVSF v1, #4797).
+ * Encrypted snapshot framing (HVSF v2, #4797, chained since #4811).
  *
  * A v1 vault envelope from `@happyvertical/encryption/vault-snapshot` holds at
  * most 8 MiB, so a snapshot is a clear file header followed by
@@ -10,11 +10,12 @@
  * size, count and total length) plus the record type and index. Truncation,
  * reordering, duplication, cross-snapshot splicing, header edits and key
  * generation substitution therefore all fail authentication or a structural
- * check. Format, limits and failure modes: `agents/encrypted-snapshots.md`.
+ * check. The manifest also names the snapshots before this one, so a relay
+ * cannot present an older or alternative history unnoticed. Format, limits and failure modes: `agents/encrypted-snapshots.md`.
  *
  * Keys come from an injected {@link SnapshotKeyProvider}; this module never
  * stores or logs them. It derives one purpose subkey per operation
- * (HKDF-SHA256, info `smrt-hvsf-v1`) and seals and opens every envelope with
+ * (HKDF-SHA256, info `smrt-hvsf-v2`) and seals and opens every envelope with
  * that subkey only, so an HVSF envelope never authenticates under the raw
  * vault data key or for another consumer of the same data key.
  */
@@ -32,6 +33,12 @@ import {
   openVaultSnapshot,
   sealVaultSnapshot,
 } from '@happyvertical/encryption/vault-snapshot';
+import {
+  isVaultLineage,
+  MAX_VAULT_LINEAGE,
+  type VaultLineageEntry,
+  vaultManifestDigest,
+} from '@happyvertical/smrt-app-runtime';
 import { errorCode } from './errors.js';
 import { extractDataRootArchive } from './snapshot-archive.js';
 import { syncSnapshotParents } from './snapshot-storage.js';
@@ -131,8 +138,21 @@ const ENVELOPE_MAX_DECODED_BYTES = 8 * 1024 * 1024;
  * copied length bytes bind how much of the file it occupies.
  */
 const PAYLOAD_PREFIX_BYTES = SNAPSHOT_HEADER_BYTES + 1 + 4;
-/** Manifest payload: prefix, total length and SHA-256 digest. */
-const MANIFEST_PAYLOAD_BYTES = PAYLOAD_PREFIX_BYTES + 8 + 32;
+/** One chain entry: sequence u64 and manifest digest. */
+const LINEAGE_ENTRY_BYTES = 8 + 32;
+const MANIFEST_CHAIN_OFFSET = PAYLOAD_PREFIX_BYTES + 8 + 32;
+const MANIFEST_LINEAGE_OFFSET = MANIFEST_CHAIN_OFFSET + 1 + 2;
+/**
+ * Manifest payload: prefix, total length, SHA-256 digest, then the chain:
+ * kind, entry count and a fixed number of slots. The size never depends on
+ * the count, so the file length does not reveal it.
+ */
+const MANIFEST_PAYLOAD_BYTES =
+  MANIFEST_LINEAGE_OFFSET + MAX_VAULT_LINEAGE * LINEAGE_ENTRY_BYTES;
+/** Part of a vault account's line; no entries means its first snapshot. */
+const CHAIN_LINKED = 1;
+/** Sealed for a file or another target; never valid as a vault head. */
+const CHAIN_STANDALONE = 2;
 /** Largest plaintext chunk that still fits one envelope with its prefix. */
 export const MAX_SNAPSHOT_CHUNK_BYTES =
   ENVELOPE_MAX_DECODED_BYTES - PAYLOAD_PREFIX_BYTES;
@@ -151,7 +171,7 @@ const MAX_UINT64 = (1n << 64n) - 1n;
 const ENVELOPE_FIXED_BYTES = 47 + 16 + 47 + 1 + 1 + 8;
 const ENVELOPE_KEY_ID_OFFSET = 7;
 const MAGIC = Buffer.from('HVSF', 'ascii');
-const FORMAT_VERSION = 1;
+const FORMAT_VERSION = 2;
 const RECORD_CHUNK = 1;
 const RECORD_MANIFEST = 2;
 const KIND_CODES: Record<SnapshotKind, number> = {
@@ -160,12 +180,12 @@ const KIND_CODES: Record<SnapshotKind, number> = {
 };
 const KEY_ID_PATTERN = /^[0-9a-f]{32}$/;
 const KEY_BYTES = 32;
-/** HKDF `info` that binds the derived subkey to HVSF v1. */
-export const SNAPSHOT_SUBKEY_INFO = 'smrt-hvsf-v1';
+/** HKDF `info` that binds the derived subkey to HVSF v2. */
+export const SNAPSHOT_SUBKEY_INFO = 'smrt-hvsf-v2';
 
 /** Parsed clear header. Trust it only after {@link decryptSnapshot} succeeds. */
 export interface SnapshotHeader {
-  formatVersion: 1;
+  formatVersion: 2;
   kind: SnapshotKind;
   generation: bigint;
   sequence: bigint;
@@ -179,9 +199,20 @@ export interface SnapshotHeader {
   totalLength: number;
 }
 
+/** A snapshot's place in its vault account's line, from its manifest. */
+export interface SnapshotChain {
+  /** Identifies this snapshot; the next one links to it. */
+  manifestDigest: string;
+  /**
+   * The snapshots before it, newest first; empty for the account's first
+   * one, `null` for a snapshot sealed outside a vault line.
+   */
+  lineage: readonly VaultLineageEntry[] | null;
+}
+
 /** Summary of a written or verified snapshot. Carries no secret values. */
 export interface EncryptedSnapshotSummary {
-  format: 'hvsf-v1';
+  format: 'hvsf-v2';
   kind: SnapshotKind;
   generation: string;
   sequence: string;
@@ -193,6 +224,15 @@ export interface EncryptedSnapshotSummary {
   totalLength: number;
   /** SHA-256 of the plaintext, hex. */
   digest: string;
+  chain: SnapshotChain;
+}
+
+/** Snapshot details for command output: no plaintext digest, no chain. */
+export function snapshotReport(
+  snapshot: EncryptedSnapshotSummary,
+): Omit<EncryptedSnapshotSummary, 'digest' | 'chain'> {
+  const { digest: _digest, chain: _chain, ...report } = snapshot;
+  return report;
 }
 
 function contextIdBytes(value: unknown, label: string): number {
@@ -245,8 +285,8 @@ function assertKey(key: unknown): Uint8Array {
 }
 
 /**
- * Derive the HVSF v1 purpose subkey from a raw vault data key (HKDF-SHA256,
- * empty salt, info `smrt-hvsf-v1`). The caller zeroes the result.
+ * Derive the HVSF v2 purpose subkey from a raw vault data key (HKDF-SHA256,
+ * empty salt, info `smrt-hvsf-v2`). The caller zeroes the result.
  */
 export function deriveSnapshotSubkey(dataKey: Uint8Array): Uint8Array {
   return new Uint8Array(
@@ -323,6 +363,11 @@ export function parseSnapshotHeader(bytes: Uint8Array): SnapshotHeader {
   ) {
     throw new EncryptedSnapshotError('Not an encrypted SMRT snapshot');
   }
+  if (header[4] === 1) {
+    throw new EncryptedSnapshotError(
+      'This encrypted snapshot uses format version 1, which carries no history to verify and is no longer read; open it with the release that wrote it, or make a new backup',
+    );
+  }
   if (header[4] !== FORMAT_VERSION) {
     throw new EncryptedSnapshotError('Unsupported encrypted snapshot format');
   }
@@ -368,7 +413,7 @@ export function parseSnapshotHeader(bytes: Uint8Array): SnapshotHeader {
     );
   }
   return {
-    formatVersion: 1,
+    formatVersion: 2,
     kind,
     generation,
     sequence: header.readBigUInt64BE(16),
@@ -381,9 +426,78 @@ export function parseSnapshotHeader(bytes: Uint8Array): SnapshotHeader {
   };
 }
 
-function summary(header: SnapshotHeader, digest: string) {
+/** Encode the chain part of a manifest; unused slots stay zero. */
+function encodeChain(
+  manifest: Buffer,
+  sequence: bigint,
+  lineage: readonly VaultLineageEntry[] | undefined,
+): void {
+  if (lineage === undefined) {
+    manifest[MANIFEST_CHAIN_OFFSET] = CHAIN_STANDALONE;
+    return;
+  }
+  assertLineage(lineage, sequence);
+  manifest[MANIFEST_CHAIN_OFFSET] = CHAIN_LINKED;
+  manifest.writeUInt16BE(lineage.length, MANIFEST_CHAIN_OFFSET + 1);
+  lineage.forEach((entry, index) => {
+    const offset = MANIFEST_LINEAGE_OFFSET + index * LINEAGE_ENTRY_BYTES;
+    manifest.writeBigUInt64BE(BigInt(entry.sequence), offset);
+    Buffer.from(entry.digest, 'hex').copy(manifest, offset + 8);
+  });
+}
+
+function assertLineage(
+  lineage: readonly VaultLineageEntry[],
+  sequence: bigint,
+): void {
+  if (
+    !isVaultLineage(lineage) ||
+    (lineage[0] !== undefined && BigInt(lineage[0].sequence) >= sequence)
+  ) {
+    throw new EncryptedSnapshotError('Snapshot history is invalid');
+  }
+}
+
+/** Read the chain part of an authenticated manifest. */
+function decodeChain(
+  manifest: Buffer,
+  accountId: string,
+  header: SnapshotHeader,
+): SnapshotChain {
+  const manifestDigest = vaultManifestDigest(
+    accountId,
+    header.deviceId,
+    manifest,
+  );
+  const kind = manifest[MANIFEST_CHAIN_OFFSET];
+  const count = manifest.readUInt16BE(MANIFEST_CHAIN_OFFSET + 1);
+  if (
+    (kind !== CHAIN_LINKED && !(kind === CHAIN_STANDALONE && count === 0)) ||
+    count > MAX_VAULT_LINEAGE ||
+    manifest
+      .subarray(MANIFEST_LINEAGE_OFFSET + count * LINEAGE_ENTRY_BYTES)
+      .some((byte) => byte !== 0)
+  ) {
+    throw new EncryptedSnapshotError('Snapshot history is invalid');
+  }
+  if (kind === CHAIN_STANDALONE) return { manifestDigest, lineage: null };
+  const lineage: VaultLineageEntry[] = [];
+  for (let index = 0; index < count; index += 1) {
+    const offset = MANIFEST_LINEAGE_OFFSET + index * LINEAGE_ENTRY_BYTES;
+    lineage.push({
+      sequence: Number(manifest.readBigUInt64BE(offset)),
+      digest: manifest
+        .subarray(offset + 8, offset + LINEAGE_ENTRY_BYTES)
+        .toString('hex'),
+    });
+  }
+  assertLineage(lineage, header.sequence);
+  return { manifestDigest, lineage };
+}
+
+function summary(header: SnapshotHeader, digest: string, chain: SnapshotChain) {
   return {
-    format: 'hvsf-v1',
+    format: 'hvsf-v2',
     kind: header.kind,
     generation: header.generation.toString(),
     sequence: header.sequence.toString(),
@@ -393,6 +507,7 @@ function summary(header: SnapshotHeader, digest: string) {
     chunkCount: header.chunkCount,
     totalLength: header.totalLength,
     digest,
+    chain,
   } satisfies EncryptedSnapshotSummary;
 }
 
@@ -457,6 +572,12 @@ export interface WriteEncryptedSnapshotOptions {
   /** Plaintext, streamed. Buffers are copied; the caller may reuse them. */
   source: AsyncIterable<Uint8Array> | Iterable<Uint8Array>;
   sealing: SnapshotSealingKey;
+  /**
+   * The snapshots before this one in its vault account's line, newest first
+   * (`[]` for the first). Only a vault target knows it (`target.lineage()`);
+   * without it the snapshot is standalone and never restores as a vault head.
+   */
+  lineage?: readonly VaultLineageEntry[];
   chunkSize?: number;
   /** Label for the "already exists" error. */
   label?: string;
@@ -504,7 +625,7 @@ export async function writeEncryptedSnapshot(
       throw new EncryptedSnapshotError('Snapshot has too many chunks');
     }
     const header: SnapshotHeader = {
-      formatVersion: 1,
+      formatVersion: 2,
       kind: options.kind,
       generation,
       sequence: sealing.sequence,
@@ -518,6 +639,7 @@ export async function writeEncryptedSnapshot(
     if (!Object.hasOwn(KIND_CODES, options.kind)) {
       throw new EncryptedSnapshotError('Unsupported encrypted snapshot kind');
     }
+    if (options.lineage) assertLineage(options.lineage, header.sequence);
     const headerBytes = encodeHeader(header);
     const context = {
       accountId: sealing.accountId,
@@ -604,6 +726,7 @@ export async function writeEncryptedSnapshot(
       manifest.writeUInt32BE(chunkCount, SNAPSHOT_HEADER_BYTES + 1);
       manifest.writeBigUInt64BE(BigInt(totalLength), PAYLOAD_PREFIX_BYTES);
       digest.copy(manifest, PAYLOAD_PREFIX_BYTES + 8);
+      encodeChain(manifest, header.sequence, options.lineage);
       await writeRecord(manifest);
       await output.sync();
       if ((await output.stat()).size !== written) {
@@ -617,7 +740,11 @@ export async function writeEncryptedSnapshot(
         options.label ?? 'Snapshot destination',
         firstCreatedParent,
       );
-      return summary(header, digest.toString('hex'));
+      return summary(
+        header,
+        digest.toString('hex'),
+        decodeChain(manifest, sealing.accountId, header),
+      );
     } finally {
       payload.fill(0);
       key.fill(0);
@@ -667,6 +794,226 @@ async function readExact(
   return buffer;
 }
 
+/** Random access to one snapshot's ciphertext: a file, or a remote copy. */
+export interface SnapshotByteSource {
+  /** Exact ciphertext length. */
+  readonly size: number;
+  /** Exactly `length` bytes at `position`, or a rejection. */
+  read(length: number, position: number): Promise<Uint8Array>;
+}
+
+/** An opened snapshot: checked header, derived key, records on demand. */
+interface SnapshotReader {
+  header: SnapshotHeader;
+  /** Authenticate one record's payload; the caller zeroes it. */
+  record(index: number): Promise<Buffer>;
+  /** Authenticate the manifest record. */
+  manifest(): Promise<{ digest: Buffer; chain: SnapshotChain }>;
+  /** Zero the derived key. */
+  dispose(): void;
+}
+
+/** Check a snapshot's header, exact length and key before any record. */
+async function openSnapshotReader(
+  source: SnapshotByteSource,
+  options: Omit<OpenSnapshotOptions, 'source'>,
+): Promise<SnapshotReader> {
+  if (!options.context || typeof options.context !== 'object') {
+    throw new EncryptedSnapshotError('Snapshot context is required');
+  }
+  const { accountId } = options.context;
+  const accountBytes = contextIdBytes(accountId, 'account ID');
+  if (options.context.deviceId !== undefined) {
+    deviceIdBytes(options.context.deviceId);
+  }
+  if (options.context.sequence !== undefined) {
+    assertUint64(options.context.sequence, 'sequence');
+  }
+  const read = async (length: number, position: number): Promise<Buffer> => {
+    const bytes = await source.read(length, position);
+    if (bytes.length !== length) {
+      throw new EncryptedSnapshotError('Encrypted snapshot is truncated');
+    }
+    return Buffer.from(bytes.buffer, bytes.byteOffset, bytes.length);
+  };
+  if (source.size < SNAPSHOT_HEADER_BYTES) {
+    throw new EncryptedSnapshotError('Not an encrypted SMRT snapshot');
+  }
+  const headerBytes = await read(SNAPSHOT_HEADER_BYTES, 0);
+  const headerLength = snapshotHeaderLength(headerBytes);
+  if (source.size < headerLength) {
+    throw new EncryptedSnapshotError('Encrypted snapshot is truncated');
+  }
+  const header = parseSnapshotHeader(
+    Buffer.concat([
+      headerBytes,
+      await read(headerLength - SNAPSHOT_HEADER_BYTES, SNAPSHOT_HEADER_BYTES),
+    ]),
+  );
+  if (
+    options.context.deviceId !== undefined &&
+    options.context.deviceId !== header.deviceId
+  ) {
+    throw new EncryptedSnapshotError('Snapshot device does not match');
+  }
+  if (
+    options.context.sequence !== undefined &&
+    options.context.sequence !== header.sequence
+  ) {
+    throw new EncryptedSnapshotError('Snapshot sequence does not match');
+  }
+  if (
+    options.minimumGeneration !== undefined &&
+    header.generation < options.minimumGeneration
+  ) {
+    throw new EncryptedSnapshotError(
+      'Snapshot key generation is older than allowed',
+    );
+  }
+  if (options.expectedKind && header.kind !== options.expectedKind) {
+    throw new EncryptedSnapshotError('Snapshot kind does not match');
+  }
+  const envelopeOverhead =
+    ENVELOPE_FIXED_BYTES +
+    accountBytes +
+    Buffer.byteLength(header.deviceId, 'utf8');
+  const chunkOverhead = 4 + envelopeOverhead + PAYLOAD_PREFIX_BYTES;
+  const manifestPosition =
+    headerLength + header.chunkCount * chunkOverhead + header.totalLength;
+  // The exact length leaves no room for trailing or missing bytes.
+  if (
+    source.size !==
+    manifestPosition + 4 + envelopeOverhead + MANIFEST_PAYLOAD_BYTES
+  ) {
+    throw new EncryptedSnapshotError(
+      'Encrypted snapshot length does not match its header',
+    );
+  }
+
+  const key = await options.keys.openingKey({
+    accountId,
+    generation: header.generation,
+    keyId: header.keyId,
+  });
+  if (key === undefined) {
+    throw new EncryptedSnapshotError(
+      'No key is available for this snapshot generation',
+    );
+  }
+  let subkey: Uint8Array;
+  try {
+    subkey = deriveSnapshotSubkey(key);
+  } finally {
+    if (key instanceof Uint8Array) key.fill(0);
+  }
+  const keyIdBytes = headerBytes.subarray(24, 40);
+  // The clear device and sequence are only a starting point: the envelope
+  // context authenticates them, so an edited header fails to open.
+  const context = {
+    accountId,
+    deviceId: header.deviceId,
+    sequence: header.sequence,
+  };
+  const openRecord = async (
+    index: number,
+    position: number,
+    payloadLength: number,
+  ): Promise<Buffer> => {
+    const declared = (await read(4, position)).readUInt32BE(0);
+    if (declared !== envelopeOverhead + payloadLength) {
+      throw new EncryptedSnapshotError(
+        `Encrypted snapshot record ${index} has an invalid length`,
+      );
+    }
+    const envelope = await read(declared, position + 4);
+    if (
+      !envelope
+        .subarray(ENVELOPE_KEY_ID_OFFSET, ENVELOPE_KEY_ID_OFFSET + 16)
+        .equals(keyIdBytes)
+    ) {
+      throw new EncryptedSnapshotError(
+        `Encrypted snapshot record ${index} uses a different key`,
+      );
+    }
+    let opened: Uint8Array;
+    try {
+      opened = openVaultSnapshot(envelope, {
+        context,
+        resolveKey: (recordKeyId) =>
+          recordKeyId === header.keyId ? subkey : undefined,
+      });
+    } catch (error) {
+      throw new EncryptedSnapshotError(
+        `Encrypted snapshot record ${index} failed authentication`,
+        { cause: error },
+      );
+    }
+    const payload = Buffer.from(
+      opened.buffer,
+      opened.byteOffset,
+      opened.length,
+    );
+    if (
+      payload.length !== payloadLength ||
+      !payload.subarray(0, SNAPSHOT_HEADER_BYTES).equals(headerBytes)
+    ) {
+      payload.fill(0);
+      throw new EncryptedSnapshotError(
+        `Encrypted snapshot record ${index} belongs to a different snapshot`,
+      );
+    }
+    return payload;
+  };
+  return {
+    header,
+    async record(index) {
+      const payload = await openRecord(
+        index,
+        headerLength + index * (chunkOverhead + header.chunkSize),
+        PAYLOAD_PREFIX_BYTES + chunkLength(header, index),
+      );
+      if (
+        payload[SNAPSHOT_HEADER_BYTES] !== RECORD_CHUNK ||
+        payload.readUInt32BE(SNAPSHOT_HEADER_BYTES + 1) !== index
+      ) {
+        payload.fill(0);
+        throw new EncryptedSnapshotError(
+          `Encrypted snapshot chunk ${index} is out of order`,
+        );
+      }
+      return payload;
+    },
+    async manifest() {
+      const manifest = await openRecord(
+        header.chunkCount,
+        manifestPosition,
+        MANIFEST_PAYLOAD_BYTES,
+      );
+      if (
+        manifest[SNAPSHOT_HEADER_BYTES] !== RECORD_MANIFEST ||
+        manifest.readUInt32BE(SNAPSHOT_HEADER_BYTES + 1) !==
+          header.chunkCount ||
+        manifest.readBigUInt64BE(PAYLOAD_PREFIX_BYTES) !==
+          BigInt(header.totalLength)
+      ) {
+        throw new EncryptedSnapshotError(
+          'Encrypted snapshot manifest does not match its contents',
+        );
+      }
+      return {
+        digest: manifest.subarray(
+          PAYLOAD_PREFIX_BYTES + 8,
+          MANIFEST_CHAIN_OFFSET,
+        ),
+        chain: decodeChain(manifest, accountId, header),
+      };
+    },
+    dispose: () => {
+      subkey.fill(0);
+    },
+  };
+}
+
 /**
  * Authenticate a snapshot record by record. Yields plaintext chunks in order;
  * the manifest is verified when the iterator finishes, so a consumer must
@@ -675,172 +1022,28 @@ async function readExact(
 async function* openSnapshotChunks(
   options: OpenSnapshotOptions,
   onHeader: (header: SnapshotHeader) => void,
+  onChain: (chain: SnapshotChain) => void,
 ): AsyncGenerator<Buffer, string> {
-  if (!options.context || typeof options.context !== 'object') {
-    throw new EncryptedSnapshotError('Snapshot context is required');
-  }
-  const accountBytes = contextIdBytes(options.context.accountId, 'account ID');
-  if (options.context.deviceId !== undefined) {
-    deviceIdBytes(options.context.deviceId);
-  }
-  if (options.context.sequence !== undefined) {
-    assertUint64(options.context.sequence, 'sequence');
-  }
   const handle = await open(options.source, 'r');
-  let key: Uint8Array | undefined;
-  let openingKey: Uint8Array | undefined;
+  let reader: SnapshotReader | undefined;
   try {
     const stat = await handle.stat();
     if (!stat.isFile()) {
       throw new EncryptedSnapshotError('Encrypted snapshot must be a file');
     }
-    if (stat.size < SNAPSHOT_HEADER_BYTES) {
-      throw new EncryptedSnapshotError('Not an encrypted SMRT snapshot');
-    }
-    const fixedBytes = await readExact(handle, SNAPSHOT_HEADER_BYTES, 0);
-    const headerLength = snapshotHeaderLength(fixedBytes);
-    if (stat.size < headerLength) {
-      throw new EncryptedSnapshotError('Encrypted snapshot is truncated');
-    }
-    const header = parseSnapshotHeader(
-      Buffer.concat([
-        fixedBytes,
-        await readExact(
-          handle,
-          headerLength - SNAPSHOT_HEADER_BYTES,
-          SNAPSHOT_HEADER_BYTES,
-        ),
-      ]),
+    reader = await openSnapshotReader(
+      {
+        size: stat.size,
+        read: (length, position) => readExact(handle, length, position),
+      },
+      options,
     );
-    if (
-      options.context.deviceId !== undefined &&
-      options.context.deviceId !== header.deviceId
-    ) {
-      throw new EncryptedSnapshotError('Snapshot device does not match');
-    }
-    if (
-      options.context.sequence !== undefined &&
-      options.context.sequence !== header.sequence
-    ) {
-      throw new EncryptedSnapshotError('Snapshot sequence does not match');
-    }
-    const headerBytes = fixedBytes;
-    const contextBytes =
-      accountBytes + Buffer.byteLength(header.deviceId, 'utf8');
-    if (
-      options.minimumGeneration !== undefined &&
-      header.generation < options.minimumGeneration
-    ) {
-      throw new EncryptedSnapshotError(
-        'Snapshot key generation is older than allowed',
-      );
-    }
-    if (options.expectedKind && header.kind !== options.expectedKind) {
-      throw new EncryptedSnapshotError('Snapshot kind does not match');
-    }
-    const envelopeOverhead = ENVELOPE_FIXED_BYTES + contextBytes;
-    let expectedSize =
-      headerLength + 4 + envelopeOverhead + MANIFEST_PAYLOAD_BYTES;
-    if (header.chunkCount > 0) {
-      expectedSize +=
-        header.chunkCount * (4 + envelopeOverhead + PAYLOAD_PREFIX_BYTES) +
-        header.totalLength;
-    }
-    if (stat.size !== expectedSize) {
-      throw new EncryptedSnapshotError(
-        'Encrypted snapshot length does not match its header',
-      );
-    }
+    const { header } = reader;
     onHeader(header);
-
-    key = await options.keys.openingKey({
-      accountId: options.context.accountId,
-      generation: header.generation,
-      keyId: header.keyId,
-    });
-    if (key === undefined) {
-      throw new EncryptedSnapshotError(
-        'No key is available for this snapshot generation',
-      );
-    }
-    const subkey = deriveSnapshotSubkey(assertKey(key));
-    openingKey = subkey;
-    const keyIdBytes = headerBytes.subarray(24, 40);
-    // The clear device and sequence are only a starting point: the envelope
-    // context authenticates them, so an edited header fails to open.
-    const context = {
-      accountId: options.context.accountId,
-      deviceId: header.deviceId,
-      sequence: header.sequence,
-    };
-    let position = headerLength;
-    const openRecord = async (
-      index: number,
-      payloadLength: number,
-    ): Promise<Uint8Array> => {
-      const declared = (await readExact(handle, 4, position)).readUInt32BE(0);
-      const expectedLength = envelopeOverhead + payloadLength;
-      if (declared !== expectedLength) {
-        throw new EncryptedSnapshotError(
-          `Encrypted snapshot record ${index} has an invalid length`,
-        );
-      }
-      const envelope = await readExact(handle, declared, position + 4);
-      position += 4 + declared;
-      if (
-        !envelope
-          .subarray(ENVELOPE_KEY_ID_OFFSET, ENVELOPE_KEY_ID_OFFSET + 16)
-          .equals(keyIdBytes)
-      ) {
-        throw new EncryptedSnapshotError(
-          `Encrypted snapshot record ${index} uses a different key`,
-        );
-      }
-      let payload: Uint8Array;
-      try {
-        payload = openVaultSnapshot(envelope, {
-          context,
-          resolveKey: (recordKeyId) =>
-            recordKeyId === header.keyId ? subkey : undefined,
-        });
-      } catch (error) {
-        throw new EncryptedSnapshotError(
-          `Encrypted snapshot record ${index} failed authentication`,
-          { cause: error },
-        );
-      }
-      const prefix = Buffer.from(
-        payload.buffer,
-        payload.byteOffset,
-        payload.length,
-      );
-      if (
-        prefix.length !== payloadLength ||
-        !prefix.subarray(0, SNAPSHOT_HEADER_BYTES).equals(headerBytes)
-      ) {
-        payload.fill(0);
-        throw new EncryptedSnapshotError(
-          `Encrypted snapshot record ${index} belongs to a different snapshot`,
-        );
-      }
-      return payload;
-    };
-
     const hash = createHash('sha256');
     for (let index = 0; index < header.chunkCount; index += 1) {
-      const length = chunkLength(header, index);
-      const payload = Buffer.from(
-        await openRecord(index, PAYLOAD_PREFIX_BYTES + length),
-      );
+      const payload = await reader.record(index);
       try {
-        if (
-          payload[SNAPSHOT_HEADER_BYTES] !== RECORD_CHUNK ||
-          payload.readUInt32BE(SNAPSHOT_HEADER_BYTES + 1) !== index
-        ) {
-          throw new EncryptedSnapshotError(
-            `Encrypted snapshot chunk ${index} is out of order`,
-          );
-        }
         const data = payload.subarray(PAYLOAD_PREFIX_BYTES);
         hash.update(data);
         yield data;
@@ -848,29 +1051,35 @@ async function* openSnapshotChunks(
         payload.fill(0);
       }
     }
-    const manifest = Buffer.from(
-      await openRecord(header.chunkCount, MANIFEST_PAYLOAD_BYTES),
-    );
+    const manifest = await reader.manifest();
     const digest = hash.digest();
-    if (
-      manifest[SNAPSHOT_HEADER_BYTES] !== RECORD_MANIFEST ||
-      manifest.readUInt32BE(SNAPSHOT_HEADER_BYTES + 1) !== header.chunkCount ||
-      manifest.readBigUInt64BE(PAYLOAD_PREFIX_BYTES) !==
-        BigInt(header.totalLength) ||
-      !timingSafeEqual(manifest.subarray(PAYLOAD_PREFIX_BYTES + 8), digest)
-    ) {
+    if (!timingSafeEqual(manifest.digest, digest)) {
       throw new EncryptedSnapshotError(
         'Encrypted snapshot manifest does not match its contents',
       );
     }
-    if (position !== stat.size) {
-      throw new EncryptedSnapshotError('Encrypted snapshot has trailing bytes');
-    }
+    onChain(manifest.chain);
     return digest.toString('hex');
   } finally {
-    if (key instanceof Uint8Array) key.fill(0);
-    openingKey?.fill(0);
+    reader?.dispose();
     await handle.close();
+  }
+}
+
+/**
+ * Authenticate only a snapshot's header and manifest, which identify it and
+ * its history, without reading its content. Enough to judge a vault head;
+ * never enough to install it: {@link decryptSnapshot} checks the content.
+ */
+export async function openSnapshotManifest(
+  source: SnapshotByteSource,
+  options: Omit<OpenSnapshotOptions, 'source'>,
+): Promise<{ header: SnapshotHeader; chain: SnapshotChain }> {
+  const reader = await openSnapshotReader(source, options);
+  try {
+    return { header: reader.header, chain: (await reader.manifest()).chain };
+  } finally {
+    reader.dispose();
   }
 }
 
@@ -916,13 +1125,20 @@ export async function verifySnapshot(
   options: OpenSnapshotOptions,
 ): Promise<EncryptedSnapshotSummary> {
   let header: SnapshotHeader | undefined;
+  let chain: SnapshotChain | undefined;
   const digest = await drain(
-    openSnapshotChunks(options, (parsed) => {
-      header = parsed;
-    }),
+    openSnapshotChunks(
+      options,
+      (parsed) => {
+        header = parsed;
+      },
+      (parsed) => {
+        chain = parsed;
+      },
+    ),
     () => undefined,
   );
-  return summary(header as SnapshotHeader, digest);
+  return summary(header as SnapshotHeader, digest, chain as SnapshotChain);
 }
 
 /** Options for {@link decryptSnapshot}. */
@@ -947,9 +1163,16 @@ export async function decryptSnapshot(
   const { destination } = options;
   await assertAbsent(destination);
   let header: SnapshotHeader | undefined;
-  const chunks = openSnapshotChunks(options, (parsed) => {
-    header = parsed;
-  });
+  let chain: SnapshotChain | undefined;
+  const chunks = openSnapshotChunks(
+    options,
+    (parsed) => {
+      header = parsed;
+    },
+    (parsed) => {
+      chain = parsed;
+    },
+  );
   // Pull the header first so the staging shape follows the snapshot kind.
   const first = await chunks.next();
   const parsed = header as SnapshotHeader;
@@ -996,7 +1219,10 @@ export async function decryptSnapshot(
       await unlink(staging);
     }
     staged = false;
-    return { ...summary(parsed, digest), destination };
+    return {
+      ...summary(parsed, digest, chain as SnapshotChain),
+      destination,
+    };
   } catch (error) {
     await chunks.return('').catch(() => undefined);
     throw error;

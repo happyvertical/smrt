@@ -80,6 +80,7 @@ describe('generated CLI commands of a vault-following app', () => {
     writeVaultSyncRecord(stateRoot, {
       accountId: ACCOUNT,
       baseSequence: 1,
+      lineage: h.relay.state.lineage,
       highestSeenSequence: 1,
       localWritesPending: false,
     });
@@ -141,6 +142,7 @@ describe('the CLI gate while the relay is away', () => {
     baseSequence: 0,
     highestSeenSequence: 0,
     localWritesPending: false,
+    lineage: [],
   };
 
   it.each([

@@ -162,6 +162,8 @@ export async function switchVaultAccount(
       localWritesPending: follower
         ? (current?.localWritesPending ?? true)
         : true,
+      // A new account is a new chain.
+      lineage: [],
     });
   } finally {
     writer.release();

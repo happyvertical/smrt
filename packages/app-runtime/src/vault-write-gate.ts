@@ -332,7 +332,7 @@ export interface VaultWriter {
   writable(): boolean;
   status(): VaultWriterStatus;
   /** Record a snapshot this device published under the lease. */
-  recordPublished(sequence: number): void;
+  recordPublished(sequence: number, manifestDigest: string): void;
   stop(): Promise<void>;
 }
 
@@ -533,7 +533,8 @@ export function createVaultWriter(options: VaultWriterOptions): VaultWriter {
     },
     writable: () => writeRefusal(current(), positioned) === null,
     status,
-    recordPublished: (sequence) => keeper.recordPublished(sequence),
+    recordPublished: (sequence, manifestDigest) =>
+      keeper.recordPublished(sequence, manifestDigest),
     async stop() {
       const last = current();
       stopped = true;

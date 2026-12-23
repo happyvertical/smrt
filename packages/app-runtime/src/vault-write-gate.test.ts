@@ -62,6 +62,7 @@ function record(localWritesPending: boolean) {
   writeVaultSyncRecord(stateRoot, {
     accountId: 'acct-a',
     baseSequence: 3,
+    lineage: [{ sequence: 3, digest: 'a'.repeat(64) }],
     highestSeenSequence: 3,
     localWritesPending,
   });

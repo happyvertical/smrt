@@ -57,8 +57,8 @@ export const APP_COMMANDS: Readonly<Record<string, string>> = Object.freeze({
   open: 'Open the application or pending owner onboarding in a browser',
   'backup [--encrypted [--target <name>]] [destination]':
     'Local: copy the private data root to a new directory, one encrypted snapshot file, or a backup target',
-  'backups [targets|list|prune]':
-    'Local: configure backup targets, list their snapshots, apply retention',
+  'backups [targets|list|prune|status]':
+    'Local: configure backup targets, list their snapshots, apply retention, check the vault head',
   'export [--encrypted] [path]':
     'Write a logical, asset-aware export bundle (optionally as an encrypted snapshot)',
   'import <path>': 'Import a logical export bundle into an empty application',
@@ -68,9 +68,9 @@ export const APP_COMMANDS: Readonly<Record<string, string>> = Object.freeze({
     'Local: issue, list, or revoke a scoped bearer token for a local MCP client',
   'installation [status|restore|reseed|recover-seed|retire]':
     'Local: declare a restored move, an independent copy, or a recovered seed',
-  'restore-latest [--discard-local] [--replace-installation] [--origin-retired] [--recover]':
+  'restore-latest [--discard-local] [--replace-installation] [--origin-retired] [--expect-head <fingerprint>] [--accept-unverified-head] [--recover]':
     "Local: replace the data root with the vault account's latest snapshot",
-  'vault-adopt --yes':
+  'vault-adopt --yes [--expect-head <fingerprint>] [--accept-unverified-head]':
     "Local: declare this device's data as the vault account position",
   'prune [--keep <n>] [--older-than-days <d>] [--yes]':
     'Local: delete data roots that restores replaced (they hold plaintext seeds)',

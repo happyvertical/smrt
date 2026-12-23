@@ -19,10 +19,12 @@
 
 import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
+import type { VaultLineageEntry } from '@happyvertical/smrt-app-runtime';
 import {
   EncryptedSnapshotError,
   parseSnapshotHeader,
   SNAPSHOT_HEADER_BYTES,
+  type SnapshotChain,
   type SnapshotHeader,
   snapshotHeaderLength,
 } from './snapshot-framing.js';
@@ -110,6 +112,11 @@ export interface BackupPutRequest {
   sha256: string;
   /** The ciphertext, streamed. Consumed once. */
   source: AsyncIterable<Uint8Array>;
+  /**
+   * `EncryptedSnapshotSummary.chain` of the sealed snapshot. Required by a
+   * target with a {@link BackupTarget.lineage}, which records it (#4811).
+   */
+  chain?: SnapshotChain;
 }
 
 /** Storage for encrypted snapshots. */
@@ -143,6 +150,12 @@ export interface BackupTarget {
    * a key of another account must never land in this target's data line.
    */
   accountId?(): Promise<string>;
+  /**
+   * The snapshots the next one follows, newest first, for a target that keeps
+   * a verifiable line (the vault relay). Call after `preflight` and seal with
+   * exactly this value; `put` refuses a snapshot that does not follow it.
+   */
+  lineage?(): Promise<readonly VaultLineageEntry[]>;
 }
 
 /** Retention applied per target. */
@@ -260,7 +273,7 @@ function asBytes(chunk: Uint8Array): Uint8Array {
 /**
  * Pass `request.source` through while proving it is the declared encrypted
  * snapshot. Nothing is yielded until the first bytes parse as a complete
- * HVSF v1 header (fixed part plus device ID) whose sequence equals `request.sequence`, so a
+ * HVSF header (fixed part plus device ID) whose sequence equals `request.sequence`, so a
  * plaintext archive or export never reaches a target. After the last byte the
  * count and SHA-256 must match the declaration; the caller publishes only
  * after the generator finishes without throwing.

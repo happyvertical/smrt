@@ -191,7 +191,9 @@ describe('smrt app restore-latest', () => {
     await h.boot(other, 'other family');
     // Same key material and an equal-length account id: only the envelope's
     // authenticated account binding can tell the snapshots apart.
-    await h.relay.publish(other, 'device-other', h.keys, 'acct-others');
+    await h.relay.publish(other, 'device-other', h.keys, {
+      accountId: 'acct-others',
+    });
     const desktop = join(h.root, 'desktop');
     await h.boot(desktop, 'desktop local');
 
@@ -498,16 +500,12 @@ describe('smrt app restore-latest', () => {
       const laptop = join(h.root, 'laptop');
       await h.boot(laptop, 'honest');
       // The honest line: generation 2, sequence 1.
-      await h.relay.publish(laptop, 'device-laptop', h.keys, ACCOUNT, 2n);
+      await h.relay.publish(laptop, 'device-laptop', h.keys, {
+        generation: 2n,
+      });
       await h.boot(join(h.root, 'forged'), 'forged by the revoked device');
       // The revoked device's old key (generation 1) makes sequence 2.
-      await h.relay.publish(
-        join(h.root, 'forged'),
-        'device-lost',
-        h.keys,
-        ACCOUNT,
-        1n,
-      );
+      await h.relay.publish(join(h.root, 'forged'), 'device-lost', h.keys);
       h.relay.state.trust = {
         minimumGeneration: 2n,
         revokedDeviceIds: ['device-lost'],

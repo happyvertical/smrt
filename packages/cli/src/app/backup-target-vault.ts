@@ -40,7 +40,9 @@ import {
   VaultLeaseKeeper,
   type VaultLeaseState,
   type VaultLeaseTimers,
+  type VaultLineageEntry,
   type VaultRelayTransport,
+  vaultSyncFor,
   writePrivateFileAtomicSync,
 } from '@happyvertical/smrt-app-runtime';
 import {
@@ -56,7 +58,10 @@ import type {
   VaultAccountTrust,
   VaultRestoreProvider,
 } from './restore-latest.js';
-import { SNAPSHOT_HEADER_BYTES } from './snapshot-framing.js';
+import {
+  SNAPSHOT_HEADER_BYTES,
+  type SnapshotByteSource,
+} from './snapshot-framing.js';
 
 /** Feature key the relay gates every route on. */
 export const VAULT_FEATURE_KEY = 'backup.vault';
@@ -108,6 +113,8 @@ const LEASE_HELD_MESSAGE =
   'Another device is writing to this vault account, or is publishing a snapshot; try again shortly.';
 const SUPERSEDED_MESSAGE =
   'The relay reports that this vault account was replaced by a new one, so nothing was published or restored. If you did not start a vault restart, check the account with your administrator; nothing on this device was changed.';
+export const STALE_SEQUENCE_MESSAGE =
+  'The vault already holds a newer snapshot than this one; restore it before backing up from this device.';
 const LEASE_LOST_MESSAGE =
   'This device no longer holds the vault writer lease; nothing was published. Restore the latest snapshot (smrt app restore-latest) before backing up to the vault.';
 
@@ -729,10 +736,7 @@ export class VaultRelayBackupTarget implements BackupTarget {
       );
     }
     if (response.status === 409 && code === 'stale_sequence') {
-      return new BackupTargetError(
-        'stale_sequence',
-        'The vault already holds a newer snapshot than this one; restore it before backing up from this device.',
-      );
+      return new BackupTargetError('stale_sequence', STALE_SEQUENCE_MESSAGE);
     }
     if (response.status === 409 && code === 'must_restore_first') {
       return new BackupTargetError('must_restore_first', RESTORE_MESSAGE);
@@ -929,8 +933,25 @@ export class VaultRelayBackupTarget implements BackupTarget {
     return (await this.#deviceSigner()).accountId;
   }
 
+  /**
+   * This installation's own position is the predecessor, not whatever the
+   * relay lists: the held lease proves nothing was published after it, and
+   * the relay could otherwise choose which history is continued.
+   */
+  async lineage(): Promise<readonly VaultLineageEntry[]> {
+    await this.#holdLease();
+    return vaultSyncFor(this.#stateRoot, await this.accountId()).lineage;
+  }
+
   async put(request: BackupPutRequest): Promise<BackupObject> {
     await this.#requireEntitlement();
+    const { chain } = request;
+    if (!chain?.lineage) {
+      throw new BackupTargetError(
+        'invalid_snapshot',
+        'The snapshot was not sealed as part of the vault history, so other devices could not verify it; nothing was published.',
+      );
+    }
     if (
       request.sequence < 1n ||
       request.sequence > BigInt(Number.MAX_SAFE_INTEGER)
@@ -945,9 +966,25 @@ export class VaultRelayBackupTarget implements BackupTarget {
     const owned = this.#keeper === undefined;
     try {
       const keeper = await this.#holdLease();
+      const [previous] = vaultSyncFor(
+        this.#stateRoot,
+        await this.accountId(),
+      ).lineage;
+      if (previous && request.sequence <= BigInt(previous.sequence)) {
+        throw new BackupTargetError('stale_sequence', STALE_SEQUENCE_MESSAGE);
+      }
+      if (
+        chain.lineage[0]?.sequence !== previous?.sequence ||
+        chain.lineage[0]?.digest !== previous?.digest
+      ) {
+        throw new BackupTargetError(
+          'invalid_snapshot',
+          "The snapshot does not follow this installation's vault position; nothing was published. Run the backup again.",
+        );
+      }
       const committed = await this.#upload(request, keeper);
       try {
-        keeper.recordPublished(committed.sequence);
+        keeper.recordPublished(committed.sequence, chain.manifestDigest);
         // The app kept writing while this uploaded.
         if (this.#borrowed) markVaultWritesPending(this.#stateRoot);
       } catch {
@@ -1111,6 +1148,72 @@ export class VaultRelayBackupTarget implements BackupTarget {
     return objects;
   }
 
+  /** The relay's record of one snapshot. */
+  async #snapshotView(sequence: number): Promise<SnapshotView> {
+    const view = parseSnapshotView(
+      await readJson(
+        await this.#exchange('GET', `/v1/snapshots/${sequence}`, [200]),
+      ),
+    );
+    if (view.sequence !== sequence) throw protocolError();
+    return view;
+  }
+
+  /** One transport chunk, checked against the record and its digest. */
+  async #snapshotChunk(view: SnapshotView, index: number): Promise<Uint8Array> {
+    const expected = expectedChunkBytes(view, index);
+    const response = await this.#exchange(
+      'GET',
+      `/v1/snapshots/${view.sequence}/chunks/${index}`,
+      [200],
+    );
+    const bytes = await readBounded(response, expected);
+    if (
+      bytes.length !== expected ||
+      response.headers.get('x-vault-chunk-sha256') !==
+        createHash('sha256').update(bytes).digest('hex')
+    ) {
+      throw new BackupTargetError(
+        'integrity',
+        'The vault relay returned a chunk that does not match its record.',
+      );
+    }
+    return bytes;
+  }
+
+  /**
+   * Read parts of a stored snapshot without downloading it all: its header
+   * and manifest need the first and last transport chunks only.
+   */
+  async #openSnapshot(sequence: number): Promise<SnapshotByteSource> {
+    const view = await this.#snapshotView(sequence);
+    let held: { index: number; bytes: Uint8Array } | undefined;
+    return {
+      size: view.byteSize,
+      read: async (length, position) => {
+        if (position < 0 || length < 0 || position + length > view.byteSize) {
+          throw protocolError();
+        }
+        const parts: Uint8Array[] = [];
+        let offset = position;
+        while (offset < position + length) {
+          const index = Math.floor(offset / view.chunkSize);
+          if (held?.index !== index) {
+            held = { index, bytes: await this.#snapshotChunk(view, index) };
+          }
+          const from = offset - index * view.chunkSize;
+          const part = held.bytes.subarray(
+            from,
+            from + position + length - offset,
+          );
+          parts.push(part);
+          offset += part.length;
+        }
+        return Buffer.concat(parts, length);
+      },
+    };
+  }
+
   async *get(id: string): AsyncGenerator<Uint8Array> {
     if (typeof id !== 'string' || !OBJECT_ID.test(id)) {
       throw new BackupTargetError('not_found', 'Unknown snapshot.');
@@ -1119,33 +1222,12 @@ export class VaultRelayBackupTarget implements BackupTarget {
     if (!Number.isSafeInteger(sequence)) {
       throw new BackupTargetError('not_found', 'Unknown snapshot.');
     }
-    const meta = parseSnapshotView(
-      await readJson(
-        await this.#exchange('GET', `/v1/snapshots/${sequence}`, [200]),
-      ),
-    );
-    if (meta.sequence !== sequence) throw protocolError();
+    const meta = await this.#snapshotView(sequence);
     const whole = createHash('sha256');
     let head = Buffer.alloc(0);
     let headChecked = false;
     for (let index = 0; index < meta.chunkCount; index += 1) {
-      const expected = expectedChunkBytes(meta, index);
-      const response = await this.#exchange(
-        'GET',
-        `/v1/snapshots/${sequence}/chunks/${index}`,
-        [200],
-      );
-      const bytes = await readBounded(response, expected);
-      const digest = createHash('sha256').update(bytes).digest('hex');
-      if (
-        bytes.length !== expected ||
-        response.headers.get('x-vault-chunk-sha256') !== digest
-      ) {
-        throw new BackupTargetError(
-          'integrity',
-          'The vault relay returned a chunk that does not match its record.',
-        );
-      }
+      const bytes = await this.#snapshotChunk(meta, index);
       whole.update(bytes);
       if (!headChecked) {
         head = Buffer.concat([head, bytes]);
@@ -1233,15 +1315,35 @@ export class VaultRelayBackupTarget implements BackupTarget {
             '/v1/snapshots/latest',
             [200, 404],
           );
-          if (response.status === 404) return null;
           const view = await readJson(response);
+          const highWaterSequence = isRecord(view)
+            ? view.highWaterSequence
+            : undefined;
+          // A relay that leaves the mark out would hide a missing snapshot.
+          if (
+            !Number.isSafeInteger(highWaterSequence) ||
+            (highWaterSequence as number) < 0
+          ) {
+            throw protocolError();
+          }
+          const mark = highWaterSequence as number;
+          if (response.status === 404) {
+            if (!isRecord(view) || view.error !== 'no_snapshot') {
+              throw protocolError();
+            }
+            return { snapshot: null, highWaterSequence: mark };
+          }
           const parsed = parseSnapshotView(view);
           const deviceId = isRecord(view) ? view.deviceId : undefined;
           if (typeof deviceId !== 'string' || !IDENTIFIER.test(deviceId)) {
             throw protocolError();
           }
-          return { sequence: parsed.sequence, deviceId };
+          return {
+            snapshot: { sequence: parsed.sequence, deviceId },
+            highWaterSequence: mark,
+          };
         },
+        open: (sequence) => this.#openSnapshot(sequence),
         download: async (sequence, destination, downloadOptions) => {
           const file = await open(destination, 'wx', 0o600);
           try {
