@@ -187,11 +187,14 @@ export class VerifiedSmsEndpointService<Evidence> {
   /** Start and durably bind a trusted provider attempt to the signed-in recipient. */
   async beginExternal(input: {
     destination: string;
+    /** Refuse to replace an unexpired pending external attempt. Defaults to false. */
+    refuseIfPending?: boolean;
   }): Promise<VerifiedSmsEndpointAttempt> {
     const external = this.externalVerifier();
     const { endpoint, attempt } = await this.startAttempt(
       input.destination,
       STARTING,
+      input.refuseIfPending === true,
     );
     let reference: ExternalSmsAttemptReference | null;
     try {
@@ -206,11 +209,26 @@ export class VerifiedSmsEndpointService<Evidence> {
     return attempt;
   }
 
-  private async startAttempt(input: string, externalAttempt: string | null) {
+  private async startAttempt(
+    input: string,
+    externalAttempt: string | null,
+    refuseIfPending = false,
+  ) {
     const subject = await this.actor();
     const destination = typeof input === 'string' && input.trim();
     if (!destination || !E164.test(destination)) return refuse();
     let endpoint = await this.find(subject);
+    // The loaded row also supplies the conditional write below. A competing
+    // reservation after this read must win the CAS or strict insert first.
+    if (
+      refuseIfPending &&
+      endpoint &&
+      endpoint.externalAttempt !== null &&
+      endpoint.pendingDestination &&
+      endpoint.attemptExpiresAt &&
+      +endpoint.attemptExpiresAt > this.time()
+    )
+      return refuse();
     if (!endpoint) {
       endpoint = new (ObjectRegistry.resolveEffectiveConstructor(
         VerifiedSmsEndpoint,

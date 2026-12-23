@@ -291,6 +291,115 @@ describePostgres(
       expect(verify).toHaveBeenCalledTimes(1);
     });
 
+    it.each([
+      'absent',
+      'existing',
+    ] as const)('admits one protected provider start across connections with an %s row', async (row) => {
+      const primary = service(db);
+      const replica = service(otherDb);
+      if (row === 'existing') {
+        await asOwner(() => primary.begin({ destination }));
+      }
+      let entered = () => {};
+      let release = () => {};
+      const started = new Promise<void>((done) => {
+        entered = done;
+      });
+      const blocked = new Promise<void>((done) => {
+        release = done;
+      });
+      start.mockImplementationOnce(async ({ revision }) => {
+        entered();
+        await blocked;
+        return {
+          provider: 'synthetic-sms',
+          verificationProfileId: 'synthetic-profile',
+          attemptId: `attempt-${revision}`,
+        };
+      });
+      const first = asOwner(() =>
+        primary.beginExternal({ destination, refuseIfPending: true }),
+      );
+      const firstSettled = first.catch(() => undefined);
+      const beginOther = () =>
+        asOwner(() =>
+          replica.beginExternal({
+            destination: otherDestination,
+            refuseIfPending: true,
+          }),
+        );
+      try {
+        await Promise.race([started, first]);
+        expect(await getStoredEndpoint()).toMatchObject({
+          external_attempt: 'starting',
+        });
+        await expect(beginOther()).rejects.toThrow(
+          VerifiedSmsEndpointDeniedError,
+        );
+        expect(start).toHaveBeenCalledTimes(1);
+      } finally {
+        release();
+        await firstSettled;
+      }
+      const attempt = await first;
+      await expect(beginOther()).rejects.toThrow(
+        VerifiedSmsEndpointDeniedError,
+      );
+      expect(start).toHaveBeenCalledTimes(1);
+      expect(await getStoredEndpoint()).toMatchObject({
+        revision: attempt.revision,
+        pending_destination: destination,
+      });
+      await expect(check(replica, attempt.revision)).resolves.toMatchObject({
+        destination,
+      });
+      await expect(beginOther()).resolves.toMatchObject({
+        destination: otherDestination,
+      });
+      expect(start).toHaveBeenCalledTimes(2);
+    });
+
+    it('keeps failed or ambiguous protected starts reserved until expiry or revocation', async () => {
+      const primary = service(db);
+      const replica = service(otherDb);
+      const begin = (instance: VerifiedSmsEndpointService<string>) =>
+        asOwner(() =>
+          instance.beginExternal({ destination, refuseIfPending: true }),
+        );
+      start.mockRejectedValueOnce(new Error(diagnostic));
+      await expect(begin(primary)).rejects.toEqual(
+        new VerifiedSmsEndpointDeniedError(),
+      );
+      await expect(begin(replica)).rejects.toThrow(
+        VerifiedSmsEndpointDeniedError,
+      );
+      expect(start).toHaveBeenCalledTimes(1);
+
+      now += 5_000;
+      start.mockResolvedValueOnce(null);
+      await expect(begin(replica)).rejects.toThrow(
+        VerifiedSmsEndpointDeniedError,
+      );
+      await expect(begin(primary)).rejects.toThrow(
+        VerifiedSmsEndpointDeniedError,
+      );
+      expect(start).toHaveBeenCalledTimes(2);
+
+      await asOwner(() => primary.revoke());
+      const attempt = await begin(replica);
+      expect(start).toHaveBeenCalledTimes(3);
+      await expect(begin(primary)).rejects.toThrow(
+        VerifiedSmsEndpointDeniedError,
+      );
+      now += 5_000;
+      const replacement = await begin(primary);
+      expect(replacement.revision).not.toBe(attempt.revision);
+      await expect(check(replica, attempt.revision)).rejects.toThrow(
+        VerifiedSmsEndpointDeniedError,
+      );
+      expect(verify).not.toHaveBeenCalled();
+    });
+
     it('resumes after restart and checks a claimed attempt only once across connections', async () => {
       const attempt = await asOwner(() =>
         service(db).beginExternal({ destination }),
@@ -395,7 +504,9 @@ describePostgres(
             .revision;
         } else if (change === 'external rebind') {
           replacement = (
-            await asOwner(() => replica.beginExternal({ destination }))
+            await asOwner(() =>
+              replica.beginExternal({ destination, refuseIfPending: true }),
+            )
           ).revision;
         } else if (change === 'ownership lost') {
           await otherDb.update(

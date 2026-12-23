@@ -23,6 +23,12 @@ these identifiers to the recipient's current revision and expiry in storage.
 The recipient receives only the normal attempt envelope. The local `confirm`
 method refuses external attempts.
 
+Pass `refuseIfPending: true` to `beginExternal` to refuse another start while
+an external attempt is reserved or bound and unexpired. This includes a start
+whose provider result was uncertain. The database write arbitrates competing
+starts across server instances. Revocation, expiry, or a verification claim
+allows a new start. The default permits replacing a pending attempt.
+
 The `verify` callback receives the server-loaded reference and must
 authenticate the provider's result. It returns the exact provider,
 verification profile, attempt, channel and canonical destination with status
