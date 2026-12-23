@@ -34,6 +34,7 @@ import {
   ensureOwnerHandoff,
   keepOwnerHandoffFresh,
 } from '#lib/server/owner-handoff.js';
+import { servePhones, stopPhoneAccess } from '#lib/server/phone-access.js';
 import { installRequestCapGate } from '#lib/server/request-cap.js';
 import { createDrain } from '#lib/server/shutdown.js';
 import { runtime } from '#lib/server/smrt.js';
@@ -82,6 +83,8 @@ export const init = async () => {
             stopShellImports(),
             // Method runs in flight finish (at most 5 s); no new one starts.
             drainMethodRunner(),
+            // Phones have their own listener in this process (#6447).
+            stopPhoneAccess(),
           ]);
         },
       }),
@@ -94,6 +97,8 @@ export const init = async () => {
             err: (line) => process.stderr.write(`${line}\n`),
           }),
       },
+      // Desktop only: starts phone access again if the owner left it on (#6447).
+      servePhones,
     );
   // The assistant's review of the changes waiting runs after the exact checks.
   installChangeReview();

@@ -20,6 +20,8 @@ const mocks = vi.hoisted(() => ({
   methodCode: vi.fn(),
   requestCap: vi.fn(),
   errorReporting: vi.fn(),
+  servePhones: vi.fn(),
+  stopPhones: vi.fn(),
   env: { dev: false, building: false },
 }));
 // Isolate the actual owning final hook; external auth/metering hooks retain their own suites.
@@ -56,6 +58,11 @@ vi.mock('#lib/server/hosted-provisioning.js', () => ({
 vi.mock('#lib/server/owner-handoff.js', () => ({
   ensureOwnerHandoff: mocks.handoff,
   keepOwnerHandoffFresh: mocks.fresh,
+}));
+vi.mock('#lib/server/phone-access.js', () => ({
+  phoneAccessMcpTools: [],
+  servePhones: mocks.servePhones,
+  stopPhoneAccess: mocks.stopPhones,
 }));
 vi.mock('#lib/server/smrt.js', () => ({
   runtime: { ready: mocks.ready, handle: mocks.handle },
@@ -140,9 +147,14 @@ it('hands the ordered drain to the entries once the runtime is ready, not under 
   expect(mocks.stopProvisioning).toHaveBeenCalledOnce();
   expect(mocks.settleProvisioning).toHaveBeenCalledOnce();
   expect(mocks.stopImports).toHaveBeenCalledOnce();
-  expect(mocks.install).toHaveBeenCalledWith(drainFn, {
-    run: expect.any(Function),
-  });
+  expect(mocks.stopPhones).toHaveBeenCalledOnce();
+  // The entry starts phone access: only it has the handler (#6447).
+  expect(mocks.install).toHaveBeenCalledWith(
+    drainFn,
+    { run: expect.any(Function) },
+    mocks.servePhones,
+  );
+  expect(mocks.servePhones).not.toHaveBeenCalled();
   mocks.install.mockClear();
   mocks.env.dev = true;
   await init();

@@ -93,6 +93,8 @@ process exits only after all of them returned:
 
 `SMRT_APP_SHELL_PREDRAIN_MS` (whole milliseconds, default 0 = today's behaviour) keeps `./start`'s listener open and serving for that long after the signal, before step 1; the deadline below starts after it. Use it when a load balancer needs time to stop sending traffic (the shell's health endpoint stays 200 during the delay: readiness is the host's to flip, see Embedding).
 
+The phone access listener (desktop, only if the owner turned it on) also stops in step 3; its open connections are dropped.
+
 Deadline: `SMRT_APP_SHELL_SHUTDOWN_MS` (whole milliseconds, default 30000),
 or `installShutdown({ deadlineMs })`. The listener gets at most half of it; set
 adapter-node's `SHUTDOWN_TIMEOUT` (seconds) at or below the deadline, and the

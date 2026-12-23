@@ -1937,4 +1937,79 @@ export const M = defineMessages({
     'Remove transaction view for {model}',
   'app_shell.transaction_detail.configure':
     'Configure transaction view for {model}',
+  'app_shell.phone_access.title': 'Phone access',
+  'app_shell.phone_access.description':
+    'Use the app from your phone, at home or away.',
+  'app_shell.phone_access.intro':
+    'Let your phone reach the app on this computer. A phone you pair stays paired until you revoke it.',
+  'app_shell.phone_access.switch': 'Let paired phones connect to this computer',
+  'app_shell.phone_access.unavailable': 'This server cannot serve phones.',
+  'app_shell.phone_access.now_on': 'Phone access is on.',
+  'app_shell.phone_access.now_off': 'Phone access is off.',
+  'app_shell.phone_access.saved': 'Saved.',
+  'app_shell.phone_access.save': 'Save address',
+  'app_shell.phone_access.retry': 'Try again',
+  'app_shell.phone_access.refused': 'That did not work. Try again.',
+  'app_shell.phone_access.problem_settings':
+    'The saved phone access settings could not be read, so phone access is off. Turn it on to choose again.',
+  'app_shell.phone_access.problem_phones':
+    'The list of paired phones could not be read, so no phone can connect. The rest of the app works as usual.',
+  'app_shell.phone_access.problem_identity':
+    'This computer’s phone access key could not be read, so no phone can connect. The rest of the app works as usual.',
+  'app_shell.phone_access.problem_port':
+    'Another program is using the port your paired phones connect to. Close it, then try again.',
+  'app_shell.phone_access.problem_start': 'Phone access is not running.',
+  'app_shell.phone_access.pair_title': 'Pair a phone',
+  'app_shell.phone_access.pair_help':
+    'Scan this code with the app on your phone. Each code pairs one phone, and a new one appears by itself. Show it only to someone who may use this app.',
+  'app_shell.phone_access.qr_label': 'Pairing code for your phone',
+  'app_shell.phone_access.no_address':
+    'This computer is not on a network a phone can reach. Connect it to your network, then try again.',
+  'app_shell.phone_access.ways_title': 'How phones connect',
+  'app_shell.phone_access.home_title': 'Home network',
+  'app_shell.phone_access.home_none':
+    'This computer has no address on a home network now.',
+  'app_shell.phone_access.tailnet_title': 'Your tailnet',
+  'app_shell.phone_access.tailnet_none': 'No tailnet address was found.',
+  'app_shell.phone_access.tailnet_label':
+    'This computer’s tailnet name or address',
+  'app_shell.phone_access.tailnet_help':
+    'Optional. Only needed to use a name, or when the address is not found. Phones already paired must be paired again to learn it.',
+  'app_shell.phone_access.tailnet_link': 'How to set up a tailnet',
+  'app_shell.phone_access.tailnet_invalid':
+    'Enter only a name or address, such as my-mac or 100.64.0.7.',
+  'app_shell.phone_access.relay_title': 'Away from home',
+  'app_shell.phone_access.relay_help':
+    'A relay passes the encrypted connection between your phone and this computer. It cannot read it.',
+  'app_shell.phone_access.relay_switch': 'Connect through the relay',
+  'app_shell.phone_access.relay_not_offered':
+    'The relay is not available for your account.',
+  'app_shell.phone_access.relay_off': 'The relay is not in use.',
+  'app_shell.phone_access.relay_connecting': 'Connecting to the relay…',
+  'app_shell.phone_access.relay_connected': 'Connected to the relay.',
+  'app_shell.phone_access.relay_waiting':
+    'The relay cannot be reached. It is tried again by itself.',
+  'app_shell.phone_access.relay_failed': 'The relay could not be set up.',
+  'app_shell.phone_access.relay_refused_entitlement':
+    'The relay says your account does not include it.',
+  'app_shell.phone_access.relay_refused_limit':
+    'The relay has reached its limit for your account.',
+  'app_shell.phone_access.relay_refused_replaced':
+    'Another copy of this app took over the relay connection.',
+  'app_shell.phone_access.relay_refused_unauthorized':
+    'The relay did not accept this computer.',
+  'app_shell.phone_access.phones_title': 'Paired phones',
+  'app_shell.phone_access.phones_none': 'No phones are paired yet.',
+  'app_shell.phone_access.phone': 'Phone',
+  'app_shell.phone_access.paired': 'Paired',
+  'app_shell.phone_access.last_seen': 'Last seen',
+  'app_shell.phone_access.never': 'Never',
+  'app_shell.phone_access.actions': 'Actions',
+  'app_shell.phone_access.revoke': 'Revoke',
+  'app_shell.phone_access.revoke_named': 'Revoke {name}',
+  'app_shell.phone_access.revoke_title': 'Revoke {name}?',
+  'app_shell.phone_access.revoke_body':
+    'It is disconnected at once and must be paired again to connect.',
+  'app_shell.phone_access.revoked': '{name} was revoked.',
+  'app_shell.phone_access.phone_gone': 'This phone is no longer paired.',
 });

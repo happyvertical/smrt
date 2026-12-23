@@ -5001,6 +5001,291 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Your progress is saved. Resume to continue.',
     },
     {
+      key: 'app_shell.phone_access.actions',
+      locale: 'en',
+      template: 'Actions',
+    },
+    {
+      key: 'app_shell.phone_access.description',
+      locale: 'en',
+      template: 'Use the app from your phone, at home or away.',
+    },
+    {
+      key: 'app_shell.phone_access.home_none',
+      locale: 'en',
+      template: 'This computer has no address on a home network now.',
+    },
+    {
+      key: 'app_shell.phone_access.home_title',
+      locale: 'en',
+      template: 'Home network',
+    },
+    {
+      key: 'app_shell.phone_access.intro',
+      locale: 'en',
+      template:
+        'Let your phone reach the app on this computer. A phone you pair stays paired until you revoke it.',
+    },
+    {
+      key: 'app_shell.phone_access.last_seen',
+      locale: 'en',
+      template: 'Last seen',
+    },
+    {
+      key: 'app_shell.phone_access.never',
+      locale: 'en',
+      template: 'Never',
+    },
+    {
+      key: 'app_shell.phone_access.no_address',
+      locale: 'en',
+      template:
+        'This computer is not on a network a phone can reach. Connect it to your network, then try again.',
+    },
+    {
+      key: 'app_shell.phone_access.now_off',
+      locale: 'en',
+      template: 'Phone access is off.',
+    },
+    {
+      key: 'app_shell.phone_access.now_on',
+      locale: 'en',
+      template: 'Phone access is on.',
+    },
+    {
+      key: 'app_shell.phone_access.pair_help',
+      locale: 'en',
+      template:
+        'Scan this code with the app on your phone. Each code pairs one phone, and a new one appears by itself. Show it only to someone who may use this app.',
+    },
+    {
+      key: 'app_shell.phone_access.pair_title',
+      locale: 'en',
+      template: 'Pair a phone',
+    },
+    {
+      key: 'app_shell.phone_access.paired',
+      locale: 'en',
+      template: 'Paired',
+    },
+    {
+      key: 'app_shell.phone_access.phone',
+      locale: 'en',
+      template: 'Phone',
+    },
+    {
+      key: 'app_shell.phone_access.phone_gone',
+      locale: 'en',
+      template: 'This phone is no longer paired.',
+    },
+    {
+      key: 'app_shell.phone_access.phones_none',
+      locale: 'en',
+      template: 'No phones are paired yet.',
+    },
+    {
+      key: 'app_shell.phone_access.phones_title',
+      locale: 'en',
+      template: 'Paired phones',
+    },
+    {
+      key: 'app_shell.phone_access.problem_identity',
+      locale: 'en',
+      template:
+        'This computer’s phone access key could not be read, so no phone can connect. The rest of the app works as usual.',
+    },
+    {
+      key: 'app_shell.phone_access.problem_phones',
+      locale: 'en',
+      template:
+        'The list of paired phones could not be read, so no phone can connect. The rest of the app works as usual.',
+    },
+    {
+      key: 'app_shell.phone_access.problem_port',
+      locale: 'en',
+      template:
+        'Another program is using the port your paired phones connect to. Close it, then try again.',
+    },
+    {
+      key: 'app_shell.phone_access.problem_settings',
+      locale: 'en',
+      template:
+        'The saved phone access settings could not be read, so phone access is off. Turn it on to choose again.',
+    },
+    {
+      key: 'app_shell.phone_access.problem_start',
+      locale: 'en',
+      template: 'Phone access is not running.',
+    },
+    {
+      key: 'app_shell.phone_access.qr_label',
+      locale: 'en',
+      template: 'Pairing code for your phone',
+    },
+    {
+      key: 'app_shell.phone_access.refused',
+      locale: 'en',
+      template: 'That did not work. Try again.',
+    },
+    {
+      key: 'app_shell.phone_access.relay_connected',
+      locale: 'en',
+      template: 'Connected to the relay.',
+    },
+    {
+      key: 'app_shell.phone_access.relay_connecting',
+      locale: 'en',
+      template: 'Connecting to the relay…',
+    },
+    {
+      key: 'app_shell.phone_access.relay_failed',
+      locale: 'en',
+      template: 'The relay could not be set up.',
+    },
+    {
+      key: 'app_shell.phone_access.relay_help',
+      locale: 'en',
+      template:
+        'A relay passes the encrypted connection between your phone and this computer. It cannot read it.',
+    },
+    {
+      key: 'app_shell.phone_access.relay_not_offered',
+      locale: 'en',
+      template: 'The relay is not available for your account.',
+    },
+    {
+      key: 'app_shell.phone_access.relay_off',
+      locale: 'en',
+      template: 'The relay is not in use.',
+    },
+    {
+      key: 'app_shell.phone_access.relay_refused_entitlement',
+      locale: 'en',
+      template: 'The relay says your account does not include it.',
+    },
+    {
+      key: 'app_shell.phone_access.relay_refused_limit',
+      locale: 'en',
+      template: 'The relay has reached its limit for your account.',
+    },
+    {
+      key: 'app_shell.phone_access.relay_refused_replaced',
+      locale: 'en',
+      template: 'Another copy of this app took over the relay connection.',
+    },
+    {
+      key: 'app_shell.phone_access.relay_refused_unauthorized',
+      locale: 'en',
+      template: 'The relay did not accept this computer.',
+    },
+    {
+      key: 'app_shell.phone_access.relay_switch',
+      locale: 'en',
+      template: 'Connect through the relay',
+    },
+    {
+      key: 'app_shell.phone_access.relay_title',
+      locale: 'en',
+      template: 'Away from home',
+    },
+    {
+      key: 'app_shell.phone_access.relay_waiting',
+      locale: 'en',
+      template: 'The relay cannot be reached. It is tried again by itself.',
+    },
+    {
+      key: 'app_shell.phone_access.retry',
+      locale: 'en',
+      template: 'Try again',
+    },
+    {
+      key: 'app_shell.phone_access.revoke',
+      locale: 'en',
+      template: 'Revoke',
+    },
+    {
+      key: 'app_shell.phone_access.revoke_body',
+      locale: 'en',
+      template:
+        'It is disconnected at once and must be paired again to connect.',
+    },
+    {
+      key: 'app_shell.phone_access.revoke_named',
+      locale: 'en',
+      template: 'Revoke {name}',
+    },
+    {
+      key: 'app_shell.phone_access.revoke_title',
+      locale: 'en',
+      template: 'Revoke {name}?',
+    },
+    {
+      key: 'app_shell.phone_access.revoked',
+      locale: 'en',
+      template: '{name} was revoked.',
+    },
+    {
+      key: 'app_shell.phone_access.save',
+      locale: 'en',
+      template: 'Save address',
+    },
+    {
+      key: 'app_shell.phone_access.saved',
+      locale: 'en',
+      template: 'Saved.',
+    },
+    {
+      key: 'app_shell.phone_access.switch',
+      locale: 'en',
+      template: 'Let paired phones connect to this computer',
+    },
+    {
+      key: 'app_shell.phone_access.tailnet_help',
+      locale: 'en',
+      template:
+        'Optional. Only needed to use a name, or when the address is not found. Phones already paired must be paired again to learn it.',
+    },
+    {
+      key: 'app_shell.phone_access.tailnet_invalid',
+      locale: 'en',
+      template: 'Enter only a name or address, such as my-mac or 100.64.0.7.',
+    },
+    {
+      key: 'app_shell.phone_access.tailnet_label',
+      locale: 'en',
+      template: 'This computer’s tailnet name or address',
+    },
+    {
+      key: 'app_shell.phone_access.tailnet_link',
+      locale: 'en',
+      template: 'How to set up a tailnet',
+    },
+    {
+      key: 'app_shell.phone_access.tailnet_none',
+      locale: 'en',
+      template: 'No tailnet address was found.',
+    },
+    {
+      key: 'app_shell.phone_access.tailnet_title',
+      locale: 'en',
+      template: 'Your tailnet',
+    },
+    {
+      key: 'app_shell.phone_access.title',
+      locale: 'en',
+      template: 'Phone access',
+    },
+    {
+      key: 'app_shell.phone_access.unavailable',
+      locale: 'en',
+      template: 'This server cannot serve phones.',
+    },
+    {
+      key: 'app_shell.phone_access.ways_title',
+      locale: 'en',
+      template: 'How phones connect',
+    },
+    {
       key: 'app_shell.publish.add_calculated_field',
       locale: 'en',
       template: 'Add field {field}: calculated as {expression}.',

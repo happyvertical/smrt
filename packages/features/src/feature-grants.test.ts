@@ -82,6 +82,7 @@ describe('plan grants as feature flags (#4761)', () => {
       'cloud.hosted',
       'inference.hosted',
       'plugins.remote',
+      'remote.access',
       'sync.devices',
     ]);
     for (const definition of STANDARD_FEATURES) {

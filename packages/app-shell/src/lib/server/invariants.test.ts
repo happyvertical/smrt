@@ -877,6 +877,7 @@ describe('approval gate invariants', () => {
       'routes/setup/+page.server.ts#actions',
       'routes/setup/+page.server.ts#load',
       'routes/welcome/+page.server.ts#load',
+      'routes/settings/+page.server.ts#load',
       'routes/settings/assistant/+page.server.ts#load',
       // the home page only reads counts through the record routes (each is callerOf)
       'routes/+page.server.ts#load',

@@ -109,6 +109,10 @@ owner). Writes must be same-origin `application/json`. Errors are
 | Route | Body | Response |
 |---|---|---|
 | `GET`/`PUT /api/shell/access` | owner only | `{ models, guestHosted, allowedOrigins }`; PUT accepts staff `{ model, action: 'read'\|'create'\|'update', allowed }`, guest `{ audience: 'guest', model, action: 'read'\|'create', allowed, allowedFields? }` (`TenantGuestGrantService` + `GuestModelConfig`), or `{ allowedOrigins: string[] }` (`TenantAllowedOrigin`) |
+| `GET`/`PUT /api/shell/phone-access` | owner only, desktop only; PUT `{ enabled?, tailnetHost?, relayEnabled? }` | `{ available, enabled, running, problem, port, lan, tailnet, tailnetHost, relay, phones }`; see [Phone access](#phone-access) |
+| `POST /api/shell/phone-access/ticket` | none | `{ ticket, endpoints, expiresAt }`: a single-use pairing secret, valid 5 minutes; 409 `phone_access_off` or `no_endpoint` |
+| `POST /api/shell/phone-access/retry` | none | the phone access state, after starting it or trying the relay again |
+| `DELETE /api/shell/phone-access/phones/<id>` | | the phone access state; the phone is unpaired at once; 404 `phone_not_found` |
 | `GET /api/shell/describe` | | `{ mode: 'live'\|'draft', draft: DraftInfo \| null, frozen, name, version, recipes, models: { [Model]: { kind: 'app'\|'shipped-subclass', label, table, className, extends, fields: { [name]: FieldDef }, ownFields: string[], methods: { [name]: { description, params } } } }, pendingApprovals }` (see [Changes waiting](#changes-waiting-the-shell)) |
 | `GET /api/shell/history` | | `{ mode, versions: { version, parent, author, summary, createdAt, purged, current, publish: { draftId, name } \| null }[] }` oldest first |
 | `POST /api/shell/undo` | none | change result `{ version, summary, statements, appRestartMs, ... }`; 409 if purged; **202** `PendingApproval` (with `preview.replaced`, the rows that would be overwritten) when the change being undone converted a field's type |
@@ -301,6 +305,45 @@ assistant resolves through. The inference, preferences and secrets tables are
 created by `prepareShellSchema` on first start (`consumer.packages` in
 `smrt.config.ts` lists their packages). The load and writes are smrt-inference's
 `createInferenceSettingsController`, shared with the template.
+
+### Phone access
+
+**Settings → Phone access** (desktop only; the hosted app has no page, route or
+tool for it) lets the owner's phone reach the app on this computer over the home
+network, their own tailnet or a relay. It is off by default: nothing then
+listens beyond loopback and nothing connects out. Turned on, the shell serves
+phones from its own process and does so again at every start, so a product's
+sidecar needs no code for it. A phone is paired by scanning the code on the page
+and stays paired until it is revoked there. A failure is a line on the page with
+**Try again**; it never stops the app from opening.
+
+A paired phone reaches paths under `/api/mobile/` and nothing else: every other
+path is a 404 before any handler runs. **The shell has no routes there yet**, so
+a phone can pair and connect, but has nothing of the app to show.
+
+| Setting | Meaning |
+|---|---|
+| `SMRT_APP_SHELL_RELAY_URL` | The product's relay (`wss://…/`). Unset: no relay is mentioned or used |
+| `SMRT_APP_SHELL_RELAY_CA_FILE` | PEM file with an extra certificate authority for that relay |
+| `SMRT_APP_SHELL_PHONE_PORT` | The first port tried, default 47110. The one in use is saved, because paired phones return to it |
+
+The relay is offered only when it is configured and the account includes the
+`remote.access` feature, which the shell reads from the feature grant source the
+product registers (for example `registerDeviceEntitlementGrantSource()` from
+smrt-app-runtime). The home network and a tailnet need neither, and no account.
+For the tailnet steps see [Reach the desktop over your own
+tailnet](../smrt-desktop/README.md#reach-the-desktop-over-your-own-tailnet).
+
+`problem` is null or `settings_damaged`, `phones_damaged`, `identity_damaged`,
+`port_in_use` or `start_failed`. `relay` is null, or `{ enabled, desktopId,
+state, reason?, retryAt? }`; a product registers `desktopId` with the service
+that grants relay access.
+
+MCP tools with the same effect: `app_getphoneaccess`, `app_setphoneaccess`,
+`app_retryphoneaccess` and `app_revokephone`. A bearer client needs the
+`phone-access.customize` permission; the assistant has none of them. No tool
+makes a pairing ticket: it is a secret, and tool results are kept in transcripts
+and sent to a model provider.
 
 Recipes declare which business facts they use. Before applying a workbook
 proposal, the owner can confirm the relevant facts or defer optional details.

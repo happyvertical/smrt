@@ -6,6 +6,7 @@
  * bundle publishes its host controls under a registry symbol and the entries
  * read them after the handler has initialised.
  */
+import type { LanRequestHandler } from '@happyvertical/smrt-desktop/lan';
 import type { Drain } from './shutdown.js';
 
 /** `Symbol.for` key shared with `tools/embed-entry.js`. */
@@ -27,6 +28,12 @@ export interface EmbedSlot {
   operator?: {
     run(argv: readonly string[]): Promise<number>;
   };
+  /**
+   * Phone access (`phone-access.ts`), local profile only (#6447): the entry
+   * hands over adapter-node's handler, which the bundle cannot reach itself.
+   * Never rejects; the entry does not wait for it.
+   */
+  servePhones?(handler: LanRequestHandler): Promise<void>;
 }
 
 let desktopSupportMenu: DesktopSupportMenuOptions | undefined;
@@ -41,6 +48,7 @@ export function desktopSupportMenuOptions():
 export function registerEmbeddedDrain(
   drain: Drain,
   operator?: EmbedSlot['operator'],
+  servePhones?: EmbedSlot['servePhones'],
 ): void {
   (globalThis as Record<symbol, unknown>)[EMBED_SLOT] = {
     drain,
@@ -50,5 +58,6 @@ export function registerEmbeddedDrain(
       };
     },
     ...(operator ? { operator } : {}),
+    ...(servePhones ? { servePhones } : {}),
   } satisfies EmbedSlot;
 }

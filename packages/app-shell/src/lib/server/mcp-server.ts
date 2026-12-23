@@ -20,6 +20,7 @@ import {
 import { productManual } from './manual.ts';
 import { isOwner, PolicyError, type Principal } from './owner.ts';
 import { ownerError, ownerSafe } from './owner-text.ts';
+import { allowsPhoneAccessMcp, isPhoneAccessTool } from './phone-access.ts';
 import { authorizeCall, toolsFor } from './policy.ts';
 import { type CallScope, LIVE_SCOPE } from './target.ts';
 
@@ -90,6 +91,11 @@ export function createShellMcpServer(
             !isAppearanceTool(tool.name) ||
             (principal && allowsAppearanceMcp(principal)),
         )
+        .filter(
+          (tool) =>
+            !isPhoneAccessTool(tool.name) ||
+            (principal && allowsPhoneAccessMcp(principal)),
+        )
         .map(({ name, description, inputSchema, annotations }) => ({
           name,
           description,
@@ -131,6 +137,12 @@ export function createShellMcpServer(
           !allowsAppearanceMcp(principal)
         )
           throw new PolicyError(403, 'appearance tool unavailable');
+        if (
+          principal &&
+          isPhoneAccessTool(name) &&
+          !allowsPhoneAccessMcp(principal)
+        )
+          throw new PolicyError(403, 'phone access tool unavailable');
         scope = who ? await resolveScope(who) : LIVE_SCOPE;
         tool = await authorizeCall(who, name, scope);
       } catch (e) {

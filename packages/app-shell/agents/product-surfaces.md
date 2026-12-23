@@ -1,7 +1,7 @@
-# Attention, Help and product accent
+# Attention, Help, phone access and product accent
 
-Three product-facing surfaces of the shell. Their user-facing contracts are in the
-README ("Needs your attention", "Help and `manual_search`", "Product accent").
+Four product-facing surfaces of the shell. Their user-facing contracts are in the
+README ("Needs your attention", "Help and `manual_search`", "Phone access", "Product accent").
 
 ## Attention (`@happyvertical/smrt-attention`)
 
@@ -66,6 +66,32 @@ README ("Needs your attention", "Help and `manual_search`", "Product accent").
   ownership. The assistant and workbook-planning tool catalogs omit these
   tools. Layout passes a saved density ahead of localStorage in both
   `themeScript` and `AppShell`; legacy rows retain the browser fallback.
+
+## Phone access (`@happyvertical/smrt-desktop/lan`, #6447)
+
+- `src/lib/server/phone-access.ts` owns the owner's choice, start and stop, the
+  entitlement read, the routes' and the MCP tools' shared operations. The
+  listener, identity, tickets and paired phones are the library's. Contracts:
+  README "Phone access".
+- Only the build's entry has adapter-node's handler: `tools/embed-entry.js`
+  passes it to `servePhones` through the embed slot, for `./start` and `./embed`
+  alike, unawaited. Every failure becomes `problem`; nothing here may reject
+  into startup. `stopWork` in `hooks.server.ts` stops it. Under `vite dev` there
+  is no handler and `available` is false.
+- State is `<data root>/lan/phone-access.json` (0600, replaced whole) beside the
+  library's identity and phone list. It must be readable at start, before any
+  sign-in, so it is not a preference.
+- The entitlement comes from the registered grant source, not `FeatureResolver`:
+  the desktop database has no feature tables. The last answer is saved and
+  stands while a lookup fails.
+- **Never log, store or return a pairing ticket** except from
+  `POST /api/shell/phone-access/ticket`. No MCP tool makes one, and the tools
+  are in `ASSISTANT_DENIED_TOOLS`.
+- A phone reaches `/api/mobile/` only. Every route added there is reachable by
+  any paired phone, with no session: it must identify the phone itself
+  (`pairedDeviceOf(event.platform.req)`). `phone-access.test.ts` walks all
+  routes and pins that prefix as empty.
+- `src/lib/ui/qr.ts` draws the code; the ticket is never sent anywhere to be drawn.
 
 ## Product accent
 

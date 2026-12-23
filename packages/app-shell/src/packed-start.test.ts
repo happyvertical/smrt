@@ -33,11 +33,13 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createServer as createHttpServer } from 'node:http';
-import { createServer } from 'node:net';
+import { createServer, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, expect, it } from 'vitest';
+import { readTicketUnverified } from '../../smrt-connection-ticket/src/index.ts';
+import { connectPinned } from '../../smrt-connection-ticket/src/node.ts';
 
 const pkgRoot = fileURLToPath(new URL('..', import.meta.url));
 let work = '';
@@ -138,8 +140,8 @@ function shellEnv(port: number, extra: Record<string, string> = {}) {
 }
 
 /** Start the packed server through the bin and wait for health. */
-async function startPacked(extra: Record<string, string> = {}) {
-  const port = await freePort();
+async function startPacked(extra: Record<string, string> = {}, at?: number) {
+  const port = at ?? (await freePort());
   let log = '';
   child = spawn(process.execPath, [join(installed, 'bin/smrt-app-shell.mjs')], {
     cwd: work,
@@ -176,6 +178,96 @@ it('starts from the tarball, answers /api/_runtime/health, drains on SIGTERM and
   s.proc.kill('SIGTERM');
   expect(await s.exited, s.log()).toBe(0);
   expect(s.log()).toContain('[shutdown] SIGTERM: draining');
+});
+
+it('serves a paired phone with this process’s own handler, again after a restart, and nothing once turned off (#6447)', async () => {
+  const secret = 'e'.repeat(64);
+  const start = async () => {
+    const port = await freePort();
+    const origin = `http://127.0.0.1:${port}`;
+    const s = await startPacked(
+      {
+        SMRT_DATA_DIR: join(dataRoot, 'phones'),
+        SMRT_DESKTOP_OWNER_LINK_SECRET: secret,
+        SMRT_APP_SHELL_PHONE_PORT: String(await freePort()),
+        ORIGIN: origin,
+      },
+      port,
+    );
+    // Signed in as the desktop window is, by the wrapper's owner link.
+    const link = await fetch(
+      `${origin}/api/_runtime/owner-link?launch=${secret}`,
+      { redirect: 'manual' },
+    );
+    const cookie = link.headers
+      .getSetCookie()
+      .map((value) => value.split(';', 1)[0])
+      .join('; ');
+    const api = async (path = '', method = 'GET', body?: unknown) => {
+      const response = await fetch(`${origin}/api/shell/phone-access${path}`, {
+        method,
+        headers: { cookie, origin, 'content-type': 'application/json' },
+        body: body === undefined ? undefined : JSON.stringify(body),
+      });
+      expect(response.status, `${path} ${s.log()}`).toBe(200);
+      return response.json();
+    };
+    return { ...s, api };
+  };
+  const send = async (
+    to: { port: number; pin: string },
+    head: string,
+    body = '',
+  ) => {
+    const socket: Socket = await connectPinned({ host: '127.0.0.1', ...to });
+    socket.write(
+      `${head}\r\nHost: desktop.lan\r\nConnection: close\r\nContent-Length: ${body.length}\r\n\r\n${body}`,
+    );
+    let text = '';
+    for await (const chunk of socket) text += chunk;
+    return text;
+  };
+
+  let s = await start();
+  expect(await s.api()).toMatchObject({ available: true, running: false });
+  const on = await s.api('', 'PUT', {
+    enabled: true,
+    // So that the ticket has an endpoint on a machine with no network.
+    tailnetHost: 'my-mac',
+  });
+  expect(on, s.log()).toMatchObject({ running: true, problem: null });
+  const { ticket } = await s.api('/ticket', 'POST');
+  const desktop = { port: on.port, pin: readTicketUnverified(ticket).pin };
+  const paired = await send(
+    desktop,
+    'POST /api/mobile/pair HTTP/1.1\r\nContent-Type: application/json',
+    JSON.stringify({ ticket, deviceName: 'Pixel' }),
+  );
+  const token = /"accessToken":"([^"]+)"/.exec(paired)?.[1];
+  expect(token, paired).toBeTruthy();
+  const open = (path: string) =>
+    send(
+      desktop,
+      `GET ${path} HTTP/1.1\r\nAccept: application/json\r\nAuthorization: Bearer ${token}`,
+    );
+  // The allowlisted prefix reaches SvelteKit, which has no route there yet:
+  // its own JSON 404, not the listener's plain text one.
+  expect(await open('/api/mobile/x')).toMatch(/ 404 [\s\S]*"message"/);
+  expect(await open('/api/shell/describe')).toMatch(/ 404 [\s\S]*Not found\n/);
+
+  // The owner's choice, the port and the phone outlive the process.
+  s.proc.kill('SIGTERM');
+  expect(await s.exited, s.log()).toBe(0);
+  expect(s.log()).not.toContain(ticket);
+  expect(s.log()).not.toContain(token);
+  s = await start();
+  expect(await s.api()).toMatchObject({ running: true, port: on.port });
+  expect(await open('/api/mobile/x')).toMatch(/ 404 [\s\S]*"message"/);
+  const off = await s.api('', 'PUT', { enabled: false });
+  expect(off).toMatchObject({ running: false, phones: [{ name: 'Pixel' }] });
+  await expect(open('/api/mobile/x')).rejects.toThrow();
+  s.proc.kill('SIGTERM');
+  expect(await s.exited, s.log()).toBe(0);
 });
 
 it.each([

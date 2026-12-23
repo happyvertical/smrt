@@ -2016,4 +2016,89 @@ export const spanishMessages = {
     'Quitar la vista de transacción de {model}',
   'app_shell.transaction_detail.configure':
     'Configurar la vista de transacciones para {model}',
+  'app_shell.phone_access.title': 'Acceso desde el teléfono',
+  'app_shell.phone_access.description':
+    'Usa la aplicación desde tu teléfono, en casa o fuera.',
+  'app_shell.phone_access.intro':
+    'Permite que tu teléfono acceda a la aplicación de este equipo. Un teléfono vinculado sigue vinculado hasta que lo revoques.',
+  'app_shell.phone_access.switch':
+    'Permitir que los teléfonos vinculados se conecten a este equipo',
+  'app_shell.phone_access.unavailable':
+    'Este servidor no puede atender teléfonos.',
+  'app_shell.phone_access.now_on': 'El acceso desde el teléfono está activado.',
+  'app_shell.phone_access.now_off':
+    'El acceso desde el teléfono está desactivado.',
+  'app_shell.phone_access.saved': 'Guardado.',
+  'app_shell.phone_access.save': 'Guardar dirección',
+  'app_shell.phone_access.retry': 'Reintentar',
+  'app_shell.phone_access.refused': 'No ha funcionado. Inténtalo de nuevo.',
+  'app_shell.phone_access.problem_settings':
+    'No se ha podido leer la configuración guardada, así que el acceso desde el teléfono está desactivado. Actívalo para volver a elegir.',
+  'app_shell.phone_access.problem_phones':
+    'No se ha podido leer la lista de teléfonos vinculados, así que ningún teléfono puede conectarse. El resto de la aplicación funciona con normalidad.',
+  'app_shell.phone_access.problem_identity':
+    'No se ha podido leer la clave de acceso de este equipo, así que ningún teléfono puede conectarse. El resto de la aplicación funciona con normalidad.',
+  'app_shell.phone_access.problem_port':
+    'Otro programa usa el puerto al que se conectan tus teléfonos vinculados. Ciérralo y vuelve a intentarlo.',
+  'app_shell.phone_access.problem_start':
+    'El acceso desde el teléfono no está en funcionamiento.',
+  'app_shell.phone_access.pair_title': 'Vincular un teléfono',
+  'app_shell.phone_access.pair_help':
+    'Escanea este código con la aplicación de tu teléfono. Cada código vincula un teléfono y el siguiente aparece solo. Muéstralo únicamente a quien pueda usar esta aplicación.',
+  'app_shell.phone_access.qr_label': 'Código de vinculación para tu teléfono',
+  'app_shell.phone_access.no_address':
+    'Este equipo no está en una red a la que pueda llegar un teléfono. Conéctalo a tu red y vuelve a intentarlo.',
+  'app_shell.phone_access.ways_title': 'Cómo se conectan los teléfonos',
+  'app_shell.phone_access.home_title': 'Red doméstica',
+  'app_shell.phone_access.home_none':
+    'Este equipo no tiene ahora ninguna dirección en una red doméstica.',
+  'app_shell.phone_access.tailnet_title': 'Tu tailnet',
+  'app_shell.phone_access.tailnet_none':
+    'No se ha encontrado ninguna dirección de tailnet.',
+  'app_shell.phone_access.tailnet_label':
+    'Nombre o dirección de este equipo en la tailnet',
+  'app_shell.phone_access.tailnet_help':
+    'Opcional. Solo hace falta para usar un nombre o cuando no se encuentra la dirección. Los teléfonos ya vinculados deben vincularse otra vez para conocerla.',
+  'app_shell.phone_access.tailnet_link': 'Cómo configurar una tailnet',
+  'app_shell.phone_access.tailnet_invalid':
+    'Escribe solo un nombre o una dirección, como my-mac o 100.64.0.7.',
+  'app_shell.phone_access.relay_title': 'Fuera de casa',
+  'app_shell.phone_access.relay_help':
+    'Un servicio de retransmisión transmite la conexión cifrada entre tu teléfono y este equipo. No puede leerla.',
+  'app_shell.phone_access.relay_switch':
+    'Conectar mediante el servicio de retransmisión',
+  'app_shell.phone_access.relay_not_offered':
+    'El servicio de retransmisión no está disponible para tu cuenta.',
+  'app_shell.phone_access.relay_off':
+    'El servicio de retransmisión no se está usando.',
+  'app_shell.phone_access.relay_connecting':
+    'Conectando con el servicio de retransmisión…',
+  'app_shell.phone_access.relay_connected':
+    'Conectado al servicio de retransmisión.',
+  'app_shell.phone_access.relay_waiting':
+    'No se puede acceder al servicio de retransmisión. Se volverá a intentar automáticamente.',
+  'app_shell.phone_access.relay_failed':
+    'No se ha podido configurar el servicio de retransmisión.',
+  'app_shell.phone_access.relay_refused_entitlement':
+    'El servicio de retransmisión indica que tu cuenta no lo incluye.',
+  'app_shell.phone_access.relay_refused_limit':
+    'El servicio de retransmisión ha alcanzado el límite de tu cuenta.',
+  'app_shell.phone_access.relay_refused_replaced':
+    'Otra copia de esta aplicación ha ocupado la conexión de retransmisión.',
+  'app_shell.phone_access.relay_refused_unauthorized':
+    'El servicio de retransmisión no ha aceptado este equipo.',
+  'app_shell.phone_access.phones_title': 'Teléfonos vinculados',
+  'app_shell.phone_access.phones_none': 'Todavía no hay teléfonos vinculados.',
+  'app_shell.phone_access.phone': 'Teléfono',
+  'app_shell.phone_access.paired': 'Vinculado',
+  'app_shell.phone_access.last_seen': 'Última conexión',
+  'app_shell.phone_access.never': 'Nunca',
+  'app_shell.phone_access.actions': 'Acciones',
+  'app_shell.phone_access.revoke': 'Revocar',
+  'app_shell.phone_access.revoke_named': 'Revocar {name}',
+  'app_shell.phone_access.revoke_title': '¿Revocar {name}?',
+  'app_shell.phone_access.revoke_body':
+    'Se desconecta de inmediato y debe vincularse otra vez para conectarse.',
+  'app_shell.phone_access.revoked': 'Se ha revocado {name}.',
+  'app_shell.phone_access.phone_gone': 'Este teléfono ya no está vinculado.',
 };

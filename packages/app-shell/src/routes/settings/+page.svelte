@@ -6,6 +6,9 @@ const shellI18n = useShellI18n();
 const shellT = shellI18n.t;
 
 import { ShellSettingsPage } from '@happyvertical/smrt-svelte/app';
+import type { PageProps } from './$types';
+
+let { data }: PageProps = $props();
 
 // Host sections, each its own route under /settings.
 const extraSections = $derived([
@@ -39,6 +42,15 @@ const extraSections = $derived([
       ],
     ),
   },
+  ...(data.phoneAccess
+    ? [
+        {
+          id: 'phone-access',
+          label: shellT(ShellM['app_shell.phone_access.title']),
+          description: shellT(ShellM['app_shell.phone_access.description']),
+        },
+      ]
+    : []),
   {
     id: 'inference',
     label: shellT(ShellM['app_shell.page.inference_advanced']),
