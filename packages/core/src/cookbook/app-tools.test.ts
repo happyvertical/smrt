@@ -628,6 +628,35 @@ describe('app customization tools', () => {
     expect((await lists()).some((l) => l.label === 'Jobs')).toBe(true);
   });
 
+  it('still changes lists after a record of an earlier version of one was used', async () => {
+    await write('app.addList', {
+      label: 'Suppliers',
+      fields: [{ label: 'Name', kind: 'text' }],
+      nameField: 'Name',
+    });
+    const suppliers = () => {
+      const entry = ObjectRegistry.getClass(`${APP}:Suppliers`);
+      if (!entry) throw new Error('Suppliers is not registered');
+      return entry;
+    };
+    const Earlier = suppliers().constructor as new (options: object) => unknown;
+    await write('app.addField', {
+      list: 'Suppliers',
+      label: 'Phone',
+      kind: 'text',
+    });
+    expect(suppliers().constructor).not.toBe(Earlier);
+    // A collection opened before the change still builds these.
+    new Earlier({ db });
+    expect(suppliers().sourceFilePath).toMatch(/^runtime-model:/);
+    await write('app.addField', {
+      list: 'Customers',
+      label: 'Region',
+      kind: 'text',
+    });
+    expect((await lists()).some((l) => l.label === 'Suppliers')).toBe(true);
+  });
+
   it('never asks the owner to approve a list name the app cannot use', async () => {
     options.requiresApproval = () => true;
     const taken = vi
