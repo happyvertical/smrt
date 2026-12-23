@@ -87,6 +87,8 @@ function leaseFromRow(row: Row): LeaseRecord {
 const HEAD_ROW = `SELECT 1 FROM vault_relay_snapshots s
   WHERE s.account_id = vault_relay_leases.account_id
     AND s.sequence = vault_relay_leases.head_sequence`;
+/** A head row that is anything but a pending upload of the parameter device. */
+const HEAD_NOT_OWN_PENDING = `${HEAD_ROW} AND NOT (s.status = 'pending' AND s.device_id = ?)`;
 const LATEST_COMMITTED = `SELECT COALESCE(MAX(c.sequence), 0)
   FROM vault_relay_snapshots c
  WHERE c.account_id = vault_relay_leases.account_id
@@ -156,12 +158,30 @@ export class VaultRelayLeaseStore {
     return status === 'committed' ? 'committed' : 'pending';
   }
 
+  /** Device of the pending upload at `sequence`, or `null` when none. */
+  async pendingDeviceAt(
+    accountId: string,
+    sequence: number,
+  ): Promise<string | null> {
+    const found = await this.db.query(
+      `SELECT device_id FROM vault_relay_snapshots
+        WHERE account_id = ? AND sequence = ? AND status = 'pending'`,
+      accountId,
+      sequence,
+    );
+    const device = found.rows[0]?.device_id;
+    return device === undefined || device === null ? null : String(device);
+  }
+
   /**
    * Grant the lease to `deviceId`, in one statement, when it is free, expired
    * or already this device's, and the device's `baseSequence` is the head:
    * either the head itself with no publish in flight, or, for a hole, the
-   * latest committed sequence. Every grant increments the fencing token, so a
-   * re-acquire also fences an earlier process on the same device.
+   * latest committed sequence. This device's own pending upload at the head
+   * (the relay or the client failed between the head advance and the publish)
+   * counts as a hole for it, so it need not wait for the upload TTL; its next
+   * begin resumes or replaces that upload, or publishes above it. Every grant
+   * increments the fencing token, so a re-acquire also fences an earlier process on the same device.
    */
   async acquire(
     accountId: string,
@@ -183,7 +203,7 @@ export class VaultRelayLeaseStore {
             (head_sequence = ?
               AND NOT EXISTS (${HEAD_ROW} AND s.status = 'pending'))
             OR
-            (NOT EXISTS (${HEAD_ROW})
+            (NOT EXISTS (${HEAD_NOT_OWN_PENDING})
               AND ? = (${LATEST_COMMITTED}))
           )
         RETURNING fencing_token, expires_at, head_sequence`,
@@ -195,6 +215,7 @@ export class VaultRelayLeaseStore {
       now,
       deviceId,
       baseSequence,
+      deviceId,
       baseSequence,
     );
     const row = updated.rows[0];
@@ -268,7 +289,8 @@ export class VaultRelayLeaseStore {
 
   /**
    * Advisory begin-time check: this device holds an unexpired lease with this
-   * token and `sequence` is above the head. Begin is several statements, so
+   * token and `sequence` is above the head, or at a head that is this device's
+   * own pending upload. Begin is several statements, so
    * only {@link advanceHead} at commit enforces the lease.
    */
   async holds(
@@ -281,12 +303,18 @@ export class VaultRelayLeaseStore {
     const found = await this.db.query(
       `SELECT 1 AS ok FROM vault_relay_leases
         WHERE account_id = ? AND holder_device_id = ? AND fencing_token = ?
-          AND expires_at > ? AND head_sequence < ?`,
+          AND expires_at > ?
+          AND (head_sequence < ?
+               OR (head_sequence = ?
+                   AND EXISTS (${HEAD_ROW} AND s.status = 'pending'
+                                AND s.device_id = ?)))`,
       accountId,
       deviceId,
       fencingToken,
       now,
       sequence,
+      sequence,
+      deviceId,
     );
     return found.rows.length === 1;
   }
@@ -296,8 +324,9 @@ export class VaultRelayLeaseStore {
    * the holder with the token recorded at begin, only while the upload is
    * still pending, and only forward under an unexpired lease. A head already
    * at `sequence` (a commit retried after the relay failed between the head
-   * advance and the publish) is accepted without the expiry check: nobody
-   * else can have acquired while that upload is pending at the head.
+   * advance and the publish) is accepted without the expiry check: no other
+   * device can have acquired while that upload is pending at the head, and a
+   * re-acquire by this one bumped the token.
    */
   async advanceHead(
     accountId: string,

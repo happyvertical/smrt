@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { sha256Hex } from '../encoding.js';
 import { VaultRelayLeaseStore } from '../lease-store.js';
+import { VaultRelayStore } from '../metadata-store.js';
 import {
   acquireRequest,
   adminRequest,
@@ -256,6 +257,138 @@ describe('primary-writer lease', () => {
     expect((await commit(a1, uploadId)).status).toBe(201);
     expect((await acquire(a2, 0)).body.error).toBe('must_restore_first');
     expect((await acquire(a2, 1)).status).toBe(200);
+  });
+
+  describe("the owner's own pending upload at the head (#4826)", () => {
+    /** a1 publishes 1, then the relay fails after advancing the head to 2. */
+    async function pendingHead() {
+      const t1 = await token(a1, 0);
+      expect(
+        (await uploadSnapshot(h, a1, 1, randomBytes(10), 4096, t1)).status,
+      ).toBe(201);
+      const blob = randomBytes(20);
+      const started = await begin(a1, 2, t1, blob);
+      const uploadId = started.body.uploadId as string;
+      await put(a1, uploadId, blob);
+      const leases = new VaultRelayLeaseStore(h.db);
+      expect(
+        await leases.advanceHead(
+          'acct-a',
+          'device-a1',
+          uploadId,
+          t1,
+          2,
+          h.clock.now,
+        ),
+      ).toBe(true);
+      return { t1, blob, uploadId };
+    }
+
+    it('re-acquires from its last published base and finishes the upload', async () => {
+      const { t1, blob, uploadId } = await pendingHead();
+      // The process died: it knows neither the upload id nor its token.
+      const t2 = await token(a1, 1);
+      expect(t2).toBe(t1 + 1);
+      const resumed = await begin(a1, 2, t2, blob);
+      expect(resumed.status).toBe(201);
+      expect(resumed.body.uploadId).toBe(uploadId);
+      expect((await commit(a1, uploadId)).status).toBe(201);
+      expect(await leaseStatus(h, a1)).toMatchObject({
+        headSequence: 2,
+        latestCommittedSequence: 2,
+      });
+    });
+
+    it('replaces the pending upload with a different snapshot', async () => {
+      const { uploadId } = await pendingHead();
+      const t2 = await token(a1, 1);
+      expect(
+        (await uploadSnapshot(h, a1, 2, randomBytes(30), 4096, t2)).status,
+      ).toBe(201);
+      expect((await commit(a1, uploadId)).body.error).toBe('no_upload');
+    });
+
+    it('publishes above the pending head, which it drops', async () => {
+      await pendingHead();
+      const t2 = await token(a1, 1);
+      expect(
+        (await uploadSnapshot(h, a1, 3, randomBytes(30), 4096, t2)).status,
+      ).toBe(201);
+      const view = await h.relay.operatorView('acct-a');
+      expect(view.snapshots.map((s) => [s.sequence, s.status])).toEqual([
+        [3, 'committed'],
+        [1, 'committed'],
+      ]);
+    });
+
+    it('publishes above a head whose high-water mark already moved', async () => {
+      const { blob } = await pendingHead();
+      // The relay failed one step later, just before marking it committed.
+      expect(
+        await new VaultRelayStore(h.db).advanceHighWater('acct-a', 2, 1000),
+      ).toBe(true);
+      const t2 = await token(a1, 1);
+      expect((await begin(a1, 2, t2, blob)).body.error).toBe('stale_sequence');
+      expect(
+        (await uploadSnapshot(h, a1, 3, randomBytes(30), 4096, t2)).status,
+      ).toBe(201);
+    });
+
+    it('still refuses another device, at any base and after expiry', async () => {
+      await pendingHead();
+      await token(a1, 1);
+      expect((await acquire(a2, 1)).body.error).toBe('lease_held');
+      h.clock.now += 31_000;
+      for (const base of [1, 2]) {
+        const refused = await acquire(a2, base);
+        expect(refused.status).toBe(409);
+        expect(refused.body).toMatchObject({
+          error: 'publish_in_progress',
+          headSequence: 2,
+        });
+      }
+    });
+
+    it('still makes the owner restore from an older base', async () => {
+      await pendingHead();
+      // 2 is the unpublished head: no device publishes from it as a base.
+      for (const base of [0, 2]) {
+        expect((await acquire(a1, base)).body).toMatchObject({
+          error: 'must_restore_first',
+          headSequence: 2,
+          latestSequence: 1,
+        });
+      }
+    });
+
+    it('fences the earlier token: the stale holder cannot commit', async () => {
+      const { t1, blob, uploadId } = await pendingHead();
+      const t2 = await token(a1, 1);
+      expect(t2).toBeGreaterThan(t1);
+      expect((await begin(a1, 2, t1, blob)).body.error).toBe(
+        'must_restore_first',
+      );
+      const stale = await commit(a1, uploadId);
+      expect(stale.status).toBe(409);
+      expect(stale.body.error).toBe('must_restore_first');
+      expect((await leaseStatus(h, a1)).latestCommittedSequence).toBe(1);
+    });
+
+    it('does not admit a begin at a committed head', async () => {
+      const t1 = await token(a1, 0);
+      expect(
+        (await uploadSnapshot(h, a1, 1, randomBytes(10), 4096, t1)).status,
+      ).toBe(201);
+      expect(
+        await new VaultRelayLeaseStore(h.db).holds(
+          'acct-a',
+          'device-a1',
+          t1,
+          1,
+          h.clock.now,
+        ),
+      ).toBe(false);
+    });
   });
 
   it('treats an abandoned head as a hole and accepts the latest committed base', async () => {
