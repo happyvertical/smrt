@@ -174,6 +174,79 @@ describe(`reviewed historical sales on ${dialect}`, () => {
     });
   });
 
+  it('holds 1,000 lines on one sale and refuses a 1,001st', async () => {
+    const lines = Array.from({ length: 1001 }, (_, index) => ({
+      rowKey: `row-${String(index).padStart(4, '0')}`,
+      description: 'Flour',
+      amountMinor: 100,
+    }));
+    await expect(
+      inTenant(() =>
+        transaction((tx) =>
+          recordHistoricalSale(tx, scope, { ...input, lines }),
+        ),
+      ),
+    ).rejects.toThrow('between 1 and 1000');
+    const sale = await inTenant(() =>
+      transaction((tx) =>
+        recordHistoricalSale(tx, scope, {
+          ...input,
+          lines: lines.slice(0, 1000),
+        }),
+      ),
+    );
+    const read = await inTenant(() => getHistoricalSale(db, scope, sale.id));
+    expect(read?.lines).toHaveLength(1000);
+  });
+
+  // Seeds with SQLite's printf.
+  it.skipIf(dialect === 'pglite')(
+    'totals a period of more than 10,000 sales, and up to 250,000',
+    async () => {
+      await inTenant(() =>
+        transaction((tx) => recordHistoricalSale(tx, scope, input)),
+      );
+      const columns = (await db.query('SELECT * FROM historical_sales LIMIT 1'))
+        .rows[0] as Record<string, unknown>;
+      const names = Object.keys(columns);
+      const seed = async (from: number, to: number) => {
+        const values = names.map((name) =>
+          name === 'id'
+            ? "printf('10000000-0000-4000-8000-%012d', n)"
+            : name === 'slug' || name === 'group_key'
+              ? "'seeded-' || n"
+              : name,
+        );
+        await db.query(
+          `WITH RECURSIVE numbers(n) AS (SELECT ${from} UNION ALL SELECT n + 1 FROM numbers WHERE n < ${to})
+         INSERT INTO historical_sales (${names.join(', ')})
+         SELECT ${values.join(', ')} FROM numbers,
+           (SELECT * FROM historical_sales WHERE group_key = 'order-0001')`,
+        );
+      };
+      const report = () =>
+        inTenant(() =>
+          reportHistoricalSales(db, scope, {
+            from: '2022-01-01',
+            to: '2022-12-31',
+          }),
+        );
+      await seed(1, 249_999);
+      const started = performance.now();
+      const all = await report();
+      console.log(
+        '250,000-sale report ms',
+        Math.round(performance.now() - started),
+      );
+      expect(all.totals).toEqual([
+        expect.objectContaining({ currency: 'CAD', saleCount: 250_000 }),
+      ]);
+      await seed(250_000, 250_000);
+      await expect(report()).rejects.toThrow('at most 250,000');
+    },
+    300_000,
+  );
+
   it('rejects unauthorized or ambiguous records before writing and isolates overlapping source keys by tenant', async () => {
     const noWrite = {
       ...scope,

@@ -129,8 +129,13 @@ export async function extractWithProviders(
     }
     check();
   };
-  const report = () => {
+  let reported = 0;
+  // A snapshot copies everything read so far, so large ones are spaced out.
+  const report = (now = false) => {
     result.usage.elapsedMs = Date.now() - started;
+    if (!now && outputBytes > 256 * 1024 && Date.now() - reported < 1000)
+      return;
+    reported = Date.now();
     progress?.(structuredClone(result));
   };
   const add = (segment: ExtractionSegment) => {
@@ -480,15 +485,43 @@ export async function extractWithProviders(
       // omitted pages when it is hit, so completion is reported (#4452).
       capability(identity, false, false, 'page', 'reported');
       const pages = Math.min(metadata.pageCount, request.limits.maxPages);
+      // Lets a run that is cut short name the pages it did not reach.
+      result.usage.pageCount = metadata.pageCount;
+      // Each call opens the whole document again, so pages are read in groups.
+      // The reader separates the pages of one answer with a blank line.
+      const group = 50;
+      let texts: (string | null)[] | undefined;
       for (let page = 1; page <= pages; page++) {
         check();
         const location: EvidenceLocation = { kind: 'page', page };
         try {
-          await authorize();
-          const embedded = await client.extractText(request.bytes, {
-            pages: [page],
-            skipOCRFallback: true,
-          });
+          if ((page - 1) % group === 0) {
+            report(true);
+            texts = undefined;
+            const wanted = Array.from(
+              { length: Math.min(group, pages - page + 1) },
+              (_, index) => page + index,
+            );
+            if (wanted.length > 1) {
+              await authorize();
+              const answer = await client.extractText(request.bytes, {
+                pages: wanted,
+                skipOCRFallback: true,
+              });
+              const split =
+                typeof answer === 'string' ? answer.split('\n\n') : [];
+              if (split.length === wanted.length) texts = split;
+            }
+          }
+          let embedded = texts?.[(page - 1) % group];
+          // No usable group answer: read this page on its own.
+          if (embedded === undefined) {
+            await authorize();
+            embedded = await client.extractText(request.bytes, {
+              pages: [page],
+              skipOCRFallback: true,
+            });
+          }
           if (embedded !== null && typeof embedded !== 'string')
             fail('malformed_output');
           if (embedded?.trim()) add(segment(embedded, location, identity));
