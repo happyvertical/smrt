@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizeCustomActionFailure } from './custom-action';
+import { normalizeCustomActionFailure } from './custom-action-failure';
 
 // The redaction as it was before multi-word and quoted values were covered.
 function legacy(value: string): string {

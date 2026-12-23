@@ -336,7 +336,6 @@ export {
   isCrudOperation,
   isCrudToolAction,
   type MethodDecoratorConfig,
-  normalizeCustomActionFailure,
   queryStringDecoderFor,
   type ResolveApiMethodExposureOptions,
   type ResolveCustomActionMetadataOptions,
@@ -355,6 +354,7 @@ export {
   type WireabilityVerdict,
   type WireableParameter,
 } from './generators/custom-action';
+export { normalizeCustomActionFailure } from './generators/custom-action-failure';
 // Tenant entry-point gate (dependency-inversion hook filled by smrt-tenancy)
 export {
   runWithTenantGate,
