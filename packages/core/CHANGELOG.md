@@ -1,5 +1,21 @@
 # @happyvertical/smrt-core
 
+## 0.80.4
+
+### Patch Changes
+
+- ### Features
+  
+  - add an operation that replaces the application master key (#6465) (secrets)
+  
+  ### Bug Fixes
+  
+  - keep the server online behind another app (#6467) (android-host)
+  - match lesson labels in linear time (#6460) (education)
+- @happyvertical/smrt-config@0.80.4
+  - @happyvertical/smrt-scanner@0.80.4
+  - @happyvertical/smrt-types@0.80.4
+
 ## 0.80.3
 
 ### Patch Changes
