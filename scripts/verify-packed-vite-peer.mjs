@@ -70,7 +70,7 @@ try {
     dependencies: { vite: '5.4.21' },
   });
   writeFileSync(join(workspace, 'pnpm-workspace.yaml'), "packages:\n  - 'apps/*'\n");
-  const versions = ['5.4.21', '7.3.7', '8.1.6'];
+  const versions = ['5.4.21', '7.3.7', '8.1.7'];
   for (const version of versions) {
     const app = join(workspace, 'apps', `vite-${version}`);
     mkdirSync(app, { recursive: true });
