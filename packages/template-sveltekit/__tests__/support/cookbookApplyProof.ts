@@ -332,14 +332,15 @@ if (!existsSync(actorPath)) {
   const { withSystemContext } = await import('@happyvertical/smrt-tenancy');
   const {
     DEFAULT_ROLE_SLUGS, MembershipCollection, MembershipStatus, RoleCollection,
-    SessionCollection, TenantCollection, TenantStatus, UserCollection, UserStatus,
+    SessionCollection, SessionService, TenantCollection, TenantStatus, UserCollection, UserStatus,
   } = await import('@happyvertical/smrt-users');
   const db = await getDatabase({ type: 'sqlite', url: paths.database, cache: false });
   try {
-    const [cookieName, ownerSession] = cookie.split(';')[0].split('=');
+    const [cookieName, ownerToken] = cookie.split(';')[0].split('=');
     const actors = await withSystemContext(async () => {
-      const { rows: [owner] } = await db.query('SELECT tenant_id FROM sessions WHERE id = ?', [ownerSession]);
-      assert.ok(owner?.tenant_id, 'owner session has an active tenant');
+      // The cookie holds the session's token, never its row id.
+      const owner = await (await SessionService.create({ db })).loadSessionContextByToken(ownerToken);
+      assert.ok(owner?.tenantId, 'owner session has an active tenant');
       const viewer = await (await RoleCollection.create({ db })).findSystemRoleBySlug(DEFAULT_ROLE_SLUGS.VIEWER);
       assert.ok(viewer?.id, 'fixture provides a read-only role');
       const user = await (await UserCollection.create({ db })).create({
@@ -354,7 +355,7 @@ if (!existsSync(actorPath)) {
       const memberships = await MembershipCollection.create({ db });
       const sessions = await SessionCollection.create({ db });
       const cookies = [];
-      for (const tenantId of [owner.tenant_id, alternate.id]) {
+      for (const tenantId of [owner.tenantId, alternate.id]) {
         await memberships.create({ tenantId, userId: user.id, roleId: viewer.id, status: MembershipStatus.ACTIVE });
         const { token } = await sessions.createSession({ tenantId, userId: user.id, authMethod: 'password' });
         cookies.push(cookieName + '=' + token);
@@ -442,6 +443,7 @@ function proveGraduationRollback(root: string, env: NodeJS.ProcessEnv) {
   }));
   const build = () => execFileSync('pnpm', ['run', 'build'], {
     cwd: root,
+    env: { ...process.env, SMRT_ROOT: repository },
     timeout: 120_000,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
@@ -603,7 +605,12 @@ async function proveAppliedHost(name: string, production: boolean) {
       else process.env.SMRT_ROOT = oldRoot;
     }
     // Build alone does not check inherited route-to-layout data contracts.
-    execFileSync('pnpm', ['typecheck'], { cwd: root, stdio: 'inherit' });
+    // Without SMRT_ROOT pnpm sees changed settings and installs the release.
+    execFileSync('pnpm', ['typecheck'], {
+      cwd: root,
+      stdio: 'inherit',
+      env: { ...process.env, SMRT_ROOT: repository },
+    });
     for (const name of report.packages)
       expect(
         existsSync(join(root, 'node_modules', name, 'package.json')),
