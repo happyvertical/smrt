@@ -308,6 +308,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Title',
     },
     {
+      key: 'template_sveltekit.plugin_mode.main_workspace_only',
+      locale: 'en',
+      template:
+        'This app’s connections are managed from the main workspace. Switch to it to see or change them.',
+    },
+    {
       key: 'template_sveltekit.prompts.all_workspaces',
       locale: 'en',
       template: 'All workspaces',

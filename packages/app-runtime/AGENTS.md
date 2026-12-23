@@ -120,8 +120,8 @@
   widens the binding, so the two public APIs compose safely.
   Return bearer material only to the issuing operator or the authenticated
   desktop credential response. The opt-in `createLocalMcpCredentialHandler`
-  requires a direct loopback peer, matching Host and exact Origin, and the sole
-  active owner's first-class session. Desktop slots use a disjoint ID namespace,
+  requires a direct loopback peer, matching Host and exact Origin, and the
+  installation owner's first-class session in a tenant they own. Desktop slots use a disjoint ID namespace,
   atomic hash replacement and terminal revocation. See the desktop protocol in
   [README.md](README.md). The operator store opens an
   uncached connection and takes no writer lease (revocation is per request).

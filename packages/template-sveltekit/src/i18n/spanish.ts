@@ -108,5 +108,7 @@ export const spanishMessages = {
   'template_sveltekit.drilldown.caption':
     'Registros que contribuyen al informe',
   'template_sveltekit.prompts.workspace': 'Este espacio de trabajo',
+  'template_sveltekit.plugin_mode.main_workspace_only':
+    'Las conexiones de esta aplicación se gestionan desde el espacio de trabajo principal. Cambia a él para verlas o modificarlas.',
   'template_sveltekit.prompts.all_workspaces': 'Todos los espacios de trabajo',
 };

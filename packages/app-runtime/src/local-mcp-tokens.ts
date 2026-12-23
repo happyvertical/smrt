@@ -179,16 +179,30 @@ export interface LocalMcpDesktopOwnerSession {
 
 /** Owner-scoped local MCP token operations. */
 export interface LocalMcpTokenStore {
-  /** Read-only check for the exact sole active local owner, not any tenant owner. */
+  /**
+   * Read-only: is this session the installation's owner, in a tenant they own?
+   * True in every such tenant; false for any other person, tenant owner or not.
+   */
   isOwnerSession?(
     session: Pick<LocalMcpDesktopOwnerSession, 'userId' | 'tenantId'>,
   ): Promise<boolean>;
-  /** Mint a token bound to the local owner's user and tenant. */
+  /**
+   * Narrower than {@link isOwnerSession}: also requires the installation's own
+   * tenant. Use it for what the whole installation shares, such as one
+   * connection whose files every tenant would otherwise overwrite.
+   */
+  isInstallationTenantOwnerSession?(
+    session: Pick<LocalMcpDesktopOwnerSession, 'userId' | 'tenantId'>,
+  ): Promise<boolean>;
+  /**
+   * Mint a token bound to the local owner's user and tenant. With a session,
+   * it must pass {@link isOwnerSession} and the token gets that session's tenant.
+   */
   issue(
     input: IssueLocalMcpTokenInput,
     ownerSession?: Pick<LocalMcpDesktopOwnerSession, 'userId' | 'tenantId'>,
   ): Promise<IssuedLocalMcpToken>;
-  /** Manage one desktop slot as the sole active local owner. */
+  /** Manage one desktop slot in the session's tenant; needs {@link isOwnerSession}. */
   manageDesktopCredential?(
     session: LocalMcpDesktopOwnerSession,
     input: LocalMcpDesktopCredentialInput,
@@ -210,6 +224,15 @@ export interface LocalMcpTokenStore {
   verify(token: string): Promise<LocalMcpTokenPrincipal | null>;
 }
 
+/** @internal The person local sign-in acts for, and where they are an owner. */
+export interface LocalInstallationOwner {
+  readonly userId: string;
+  /** The installation's own tenant. */
+  readonly tenantId: string;
+  /** Every tenant they actively own, including `tenantId`. */
+  readonly ownedTenantIds: readonly string[];
+}
+
 /** @internal Collaborators supplied by the local runtime. */
 export interface LocalMcpTokenStoreDependencies {
   readonly db: DatabaseInterface;
@@ -219,8 +242,12 @@ export interface LocalMcpTokenStoreDependencies {
   /** The active local owner, or `null` before owner setup. */
   readonly findOwner: (
     db: DatabaseInterface,
-    requireUnique?: boolean,
   ) => Promise<{ userId: string; tenantId: string } | null>;
+  /**
+   * The installation's owner, or `null` when nobody can be named. Chosen
+   * without regard to the calling session, so an owner cannot pick themselves.
+   */
+  readonly findInstallationOwner: () => Promise<LocalInstallationOwner | null>;
   /** Build the stable, secret-free runtime error. */
   readonly fail: (
     code: 'invalid_scope' | 'owner_unavailable' | 'invalid_configuration',
@@ -380,18 +407,29 @@ export function createLocalMcpTokenStore(
     userId,
     tenantId,
   }: Pick<LocalMcpDesktopOwnerSession, 'userId' | 'tenantId'>) => {
-    const owner = await deps.findOwner(db, true);
-    if (!owner || owner.userId !== userId || owner.tenantId !== tenantId)
+    const owner = await deps.findInstallationOwner();
+    if (
+      !owner ||
+      owner.userId !== userId ||
+      !owner.ownedTenantIds.includes(tenantId)
+    )
       return null;
-    const users = await UserCollection.create({ db });
-    const user = await users.get({ id: owner.userId });
-    const held = await livePermissions(owner.userId, owner.tenantId);
-    return user?.isActive() && held ? { owner, held } : null;
+    const held = await livePermissions(userId, tenantId);
+    return held
+      ? {
+          owner: { userId, tenantId },
+          held,
+          ownTenant: owner.tenantId === tenantId,
+        }
+      : null;
   };
 
   return Object.freeze<LocalMcpTokenStore>({
     async isOwnerSession(session) {
       return (await resolveOwnerSession(session)) !== null;
+    },
+    async isInstallationTenantOwnerSession(session) {
+      return (await resolveOwnerSession(session))?.ownTenant === true;
     },
     async issue(input, ownerSession): Promise<IssuedLocalMcpToken> {
       // Own plain data only: inherited or poisoned fields never set scopes,

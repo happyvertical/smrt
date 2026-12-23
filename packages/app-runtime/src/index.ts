@@ -89,6 +89,7 @@ import {
 import {
   createLocalMcpTokenStore,
   ensureLocalMcpTokenTable,
+  type LocalInstallationOwner,
   type LocalMcpTokenStore,
 } from './local-mcp-tokens.js';
 import { LocalRuntimeError } from './local-runtime-error.js';
@@ -414,6 +415,13 @@ export async function openLocalMcpTokenStore(
     paths,
     canonicalSourceRoot,
     options.now ?? (() => new Date()),
+    async () =>
+      deriveLocalInstallationIdentity(
+        await validateApplicationSecret(
+          paths.applicationSecret,
+          canonicalSourceRoot,
+        ),
+      ),
   );
   return Object.freeze({
     issue: store.issue,
@@ -573,6 +581,7 @@ function localMcpTokenStore(
   paths: LocalRuntimePaths,
   canonicalSourceRoot: string,
   now: () => Date,
+  readIdentity: () => Promise<LocalInstallationIdentity>,
 ): LocalMcpTokenStore {
   return createLocalMcpTokenStore({
     db,
@@ -580,6 +589,18 @@ function localMcpTokenStore(
     readSecret: () =>
       validateApplicationSecret(paths.applicationSecret, canonicalSourceRoot),
     findOwner: findExistingOwner,
+    findInstallationOwner: async () => {
+      try {
+        return await resolveLocalOwner(db, await readIdentity());
+      } catch (error) {
+        if (
+          error instanceof LocalRuntimeError &&
+          error.code === 'owner_unavailable'
+        )
+          return null;
+        throw error;
+      }
+    },
     fail: (code, message) => new LocalRuntimeError(code, message),
   });
 }
@@ -627,7 +648,7 @@ export interface SignInLocalOwnerInput {
    */
   readonly name?: string;
   /**
-   * The user id of the request's valid session, if any. When it is the sole
+   * The user id of the request's valid session, if any. When it is an
    * owner, no new session is issued.
    */
   readonly currentUserId?: string | null;
@@ -644,7 +665,7 @@ export interface SignInLocalOwnerInput {
 export interface LocalOwnerSignInResult {
   /**
    * `claimed`: the owner did not exist and was created with a session.
-   * `session_issued`: the sole owner exists and got a new session.
+   * `session_issued`: the installation's owner exists and got a new session.
    * `session_present`: the caller's session already belongs to the owner.
    */
   readonly outcome: 'claimed' | 'session_issued' | 'session_present';
@@ -1087,6 +1108,7 @@ class InitializedLocalApplicationRuntime implements LocalApplicationRuntime {
       state.paths,
       state.canonicalSourceRoot,
       state.now,
+      async () => state.identity,
     );
   }
 
@@ -1819,7 +1841,7 @@ async function resolveLocalOwner(
   db: DatabaseInterface,
   identity: LocalInstallationIdentity,
   currentUserId?: string | null,
-): Promise<ExistingOwner> {
+): Promise<LocalInstallationOwner> {
   const users = await UserCollection.create({ db });
   const people = new Map<string, ActiveOwner[]>();
   for (const owner of await findActiveOwners(db)) {
@@ -1846,7 +1868,11 @@ async function resolveLocalOwner(
   const { userId, tenantId } =
     owned.find((owner) => owner.membershipId === identity.membershipId) ??
     (oldest as ActiveOwner);
-  return { userId, tenantId };
+  return {
+    userId,
+    tenantId,
+    ownedTenantIds: owned.map((owner) => owner.tenantId),
+  };
 }
 
 /**
@@ -1870,13 +1896,8 @@ async function grantNewPermissionsToExistingOwner(
 
 async function findExistingOwner(
   db: DatabaseInterface,
-  requireUnique = false,
 ): Promise<ExistingOwner | null> {
-  const activeOwners = await findActiveOwners(db);
-  const active = activeOwners[0];
-  return active && (!requireUnique || activeOwners.length === 1)
-    ? active
-    : null;
+  return (await findActiveOwners(db))[0] ?? null;
 }
 
 /**

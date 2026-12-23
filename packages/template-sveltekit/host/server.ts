@@ -2883,7 +2883,15 @@ export function createCookbookHost(options: CookbookHostOptions) {
         }))
       )
         return null;
-      return { id: p.userId, tenantId: p.tenantId };
+      return {
+        id: p.userId,
+        tenantId: p.tenantId,
+        managesConnections:
+          (await local.mcpTokens?.isInstallationTenantOwnerSession?.({
+            userId: p.userId,
+            tenantId: p.tenantId,
+          })) === true,
+      };
     },
   });
   function projectCookbookApp(

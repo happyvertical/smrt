@@ -16,6 +16,16 @@ export const PLUGIN_CLIENTS = {
   'claude-code': 'Claude Code',
   'claude-desktop': 'Claude Desktop',
 } as const;
+const MAIN_WORKSPACE_ONLY = 'main_workspace_only';
+export type PluginActor = {
+  id: string;
+  tenantId: string;
+  /**
+   * The installation has one connection per client, whose key, config and
+   * launcher every workspace would share: only its own workspace manages them.
+   */
+  managesConnections?: boolean;
+};
 export type PluginClient = keyof typeof PLUGIN_CLIENTS;
 export type PluginConnection = {
   client: PluginClient;
@@ -26,7 +36,10 @@ export type PluginConnection = {
 };
 export type PluginModeState = {
   embed: boolean;
+  /** Empty when `managedElsewhere` is set. */
   connections: PluginConnection[];
+  /** This workspace may not see or change the connections; say so instead. */
+  managedElsewhere?: { code: typeof MAIN_WORKSPACE_ONLY; message: string };
   chatgpt: string;
   /** The same live definitions supplied to the in-app assistant. */
   tools?: Array<{
@@ -48,9 +61,7 @@ export function createPluginMode(options: {
     id: string;
     tenantId: string;
   }) => Promise<PluginModeState['tools']>;
-  authorize(
-    event: RequestEvent,
-  ): Promise<{ id: string; tenantId: string } | null>;
+  authorize(event: RequestEvent): Promise<PluginActor | null>;
 }) {
   const { runtime } = options;
   const reply = (value: unknown, status = 200) =>
@@ -117,35 +128,51 @@ export function createPluginMode(options: {
       args: [launcher],
     });
   }
-  async function read(actor: {
-    id: string;
-    tenantId: string;
-  }): Promise<PluginModeState> {
+  function managedElsewhere(locals?: RequestEvent['locals']) {
+    const messages = (
+      locals as { i18n?: { messages: Record<string, string> } } | undefined
+    )?.i18n?.messages;
+    return {
+      code: MAIN_WORKSPACE_ONLY,
+      message:
+        messages?.['template_sveltekit.plugin_mode.main_workspace_only'] ??
+        'This app’s connections are managed from the main workspace. Switch to it to see or change them.',
+    } as const;
+  }
+  async function connections(): Promise<PluginConnection[]> {
     const local = await runtime.localRuntime();
     if (!local.mcpTokens) throw new Error('Local MCP token store unavailable');
     const records = await local.mcpTokens.list();
+    return Promise.all(
+      (Object.keys(PLUGIN_CLIENTS) as PluginClient[]).map(async (client) => {
+        const record =
+          records.find(
+            (r) =>
+              r.holder === `plugin-mode:${client}` && r.status === 'active',
+          ) ?? records.find((r) => r.holder === `plugin-mode:${client}`);
+        return {
+          client,
+          name: PLUGIN_CLIENTS[client],
+          status: record?.status ?? 'not_connected',
+          lastSeen: record?.lastUsedAt ?? null,
+          setup: record?.status === 'active' ? await setup(client) : null,
+        };
+      }),
+    );
+  }
+  async function read(
+    actor: PluginActor,
+    locals?: RequestEvent['locals'],
+  ): Promise<PluginModeState> {
     const { generateLocalMcpSetup } = await import(
       '@happyvertical/smrt-app-cli'
     );
     return {
       tools: await options.tools?.(actor),
       embed: await (await options.state()).embed(actor.tenantId, actor.id),
-      connections: await Promise.all(
-        (Object.keys(PLUGIN_CLIENTS) as PluginClient[]).map(async (client) => {
-          const record =
-            records.find(
-              (r) =>
-                r.holder === `plugin-mode:${client}` && r.status === 'active',
-            ) ?? records.find((r) => r.holder === `plugin-mode:${client}`);
-          return {
-            client,
-            name: PLUGIN_CLIENTS[client],
-            status: record?.status ?? 'not_connected',
-            lastSeen: record?.lastUsedAt ?? null,
-            setup: record?.status === 'active' ? await setup(client) : null,
-          };
-        }),
-      ),
+      ...(actor.managesConnections
+        ? { connections: await connections() }
+        : { connections: [], managedElsewhere: managedElsewhere(locals) }),
       chatgpt: generateLocalMcpSetup({
         name: options.name,
         command: process.execPath,
@@ -170,7 +197,8 @@ export function createPluginMode(options: {
       return reply({ code: 'not_allowed' }, 403);
     const actor = await options.authorize(event);
     if (!actor) return reply({ code: 'not_allowed' }, 403);
-    if (event.request.method === 'GET') return reply(await read(actor));
+    if (event.request.method === 'GET')
+      return reply(await read(actor, event.locals));
     if (event.request.method !== 'POST')
       return reply({ code: 'method_not_allowed' }, 405);
     if (event.request.headers.get('origin') !== event.url.origin)
@@ -224,6 +252,9 @@ export function createPluginMode(options: {
         (body.action !== 'connect' && body.action !== 'revoke')
       )
         return reply({ code: 'invalid_request' }, 400);
+      // Before any store or file access: the holder is installation-wide.
+      if (!actor.managesConnections)
+        return reply(managedElsewhere(event.locals), 403);
       const selected = client as PluginClient;
       const paths = await locations(selected);
       const holder = `plugin-mode:${selected}`;
@@ -259,7 +290,7 @@ export function createPluginMode(options: {
         }
       }
     }
-    return reply(await read(actor));
+    return reply(await read(actor, event.locals));
   }
   return { handle, read };
 }
