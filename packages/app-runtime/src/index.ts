@@ -588,7 +588,6 @@ function localMcpTokenStore(
     now,
     readSecret: () =>
       validateApplicationSecret(paths.applicationSecret, canonicalSourceRoot),
-    findOwner: findExistingOwner,
     findInstallationOwner: async () => {
       try {
         return await resolveLocalOwner(db, await readIdentity());

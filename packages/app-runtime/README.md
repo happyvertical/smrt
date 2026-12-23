@@ -738,6 +738,10 @@ installation shares, such as a connection whose files every tenant would
 otherwise overwrite. Legacy custom stores may omit both; treat that as refused.
 Pass that same actor as `issue(input, ownerSession)` to recheck the binding at
 issuance and avoid minting for a different owner if ownership changes meanwhile.
+Without a session, `issue(input)` uses the installation's owner and own tenant,
+and fails with `owner_unavailable` when nobody can be named. A request that acts
+in a tenant must pass its session, or its key would act in the installation's
+own tenant instead.
 
 `openLocalMcpTokenStore()` (and `smrt app token`) issue owner-bound, scoped
 bearer tokens; only a domain-separated HMAC keyed by the installation secret is

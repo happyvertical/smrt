@@ -196,7 +196,8 @@ export interface LocalMcpTokenStore {
   ): Promise<boolean>;
   /**
    * Mint a token bound to the local owner's user and tenant. With a session,
-   * it must pass {@link isOwnerSession} and the token gets that session's tenant.
+   * it must pass {@link isOwnerSession} and the token gets that session's tenant;
+   * without one, the installation's owner and own tenant.
    */
   issue(
     input: IssueLocalMcpTokenInput,
@@ -239,10 +240,6 @@ export interface LocalMcpTokenStoreDependencies {
   /** Read the local application secret (validated custody). */
   readonly readSecret: () => Promise<string>;
   readonly now: () => Date;
-  /** The active local owner, or `null` before owner setup. */
-  readonly findOwner: (
-    db: DatabaseInterface,
-  ) => Promise<{ userId: string; tenantId: string } | null>;
   /**
    * The installation's owner, or `null` when nobody can be named. Chosen
    * without regard to the calling session, so an owner cannot pick themselves.
@@ -476,11 +473,11 @@ export function createLocalMcpTokenStore(
         : null;
       if (ownerSession && !binding)
         throw fail('owner_unavailable', 'The local owner session is required.');
-      const owner = binding?.owner ?? (await deps.findOwner(db));
+      const owner = binding?.owner ?? (await deps.findInstallationOwner());
       if (!owner) {
         throw fail(
           'owner_unavailable',
-          'No local owner exists yet; finish owner setup before issuing MCP tokens.',
+          'No local owner can be named. Finish owner setup, or leave the owner role to one person, before issuing MCP tokens.',
         );
       }
       const held =

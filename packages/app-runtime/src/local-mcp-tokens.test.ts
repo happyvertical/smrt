@@ -288,6 +288,7 @@ describe('local MCP tokens', () => {
       permissions: [READ],
     }));
     const slots: string[] = [];
+    const keys: string[] = [];
     for (const session of sessions) {
       const issued = await store.issue({ scopes: [READ] }, session);
       expect(await runtime.verifyLocalMcpToken(issued.token)).toMatchObject({
@@ -303,6 +304,7 @@ describe('local MCP tokens', () => {
         expiresInSeconds: 3600,
       });
       if (!put || typeof put === 'string') throw new Error('slot not minted');
+      keys.push(put.token);
       expect(await runtime.verifyLocalMcpToken(put.token)).toMatchObject({
         tenantId: session.tenantId,
       });
@@ -334,6 +336,8 @@ describe('local MCP tokens', () => {
     // Losing one tenant stops only its keys.
     second.membership.status = MembershipStatus.INACTIVE;
     await second.membership.save();
+    expect(await runtime.verifyLocalMcpToken(keys[0])).not.toBeNull();
+    expect(await runtime.verifyLocalMcpToken(keys[1])).toBeNull();
     expect(
       await outcomeOf(
         store.manageDesktopCredential?.(other, {
@@ -351,6 +355,38 @@ describe('local MCP tokens', () => {
           id: slots[index],
         }),
       ).toBe('revoked');
+  });
+
+  it('issues without a session only for the installation owner and its own tenant', async () => {
+    const { runtime, local, owner } = await ownedRuntime('no-session');
+    const store = local.mcpTokens!;
+    const bound = async () => {
+      const { token } = await store.issue({ scopes: [READ] });
+      return runtime.verifyLocalMcpToken(token);
+    };
+    await joinNewTenant(local.db, owner.userId, 'second');
+    const own = { id: owner.userId, tenantId: owner.tenantId };
+    expect(await bound()).toMatchObject(own);
+    for (const name of ['one', 'two']) {
+      const other = await newUser(local.db, `${name}@example.test`);
+      const { tenantId } = await joinNewTenant(local.db, other.id!, name);
+      // Whatever order the owner memberships come back in.
+      await local.db.query(
+        `UPDATE memberships SET created_at = '2000-01-01T00:00:00.000Z'
+         WHERE tenant_id = ?`,
+        tenantId,
+      );
+    }
+    expect(await bound()).toMatchObject(own);
+
+    // Two people remain and neither set the installation up: name nobody.
+    const users = await UserCollection.create({ db: local.db });
+    const user = await users.get({ id: owner.userId });
+    user!.status = UserStatus.SUSPENDED;
+    await user!.save();
+    expect(await outcomeOf(store.issue({ scopes: [READ] }))).toBe(
+      'owner_unavailable',
+    );
   });
 
   it('refuses a second owner, through the runtime and the operator store', async () => {
@@ -1503,7 +1539,6 @@ describe('self-renewing local MCP tokens (#4874)', () => {
       db: local.db,
       now: () => clock.now,
       readSecret: async () => 'a-different-installation-seed',
-      findOwner: async () => owner,
       findInstallationOwner: async () => ({
         ...owner,
         ownedTenantIds: [owner.tenantId],
