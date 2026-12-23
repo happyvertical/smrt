@@ -5,7 +5,7 @@
 // library-mode lib bundle. createPackageConfig is library-mode only.
 
 import { defineConfig } from 'vite';
-import { cpSync, existsSync, readdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, readdirSync, readFileSync, renameSync, writeFileSync, rmSync } from 'node:fs';
 import { relative, resolve } from 'node:path';
 import { declarations } from '../../scripts/declarations.js';
 
@@ -120,6 +120,13 @@ export default defineConfig({
         // pnpm pack treats nested .gitignore as an exclusion list. Ship only
         // the renamed template, and keep authored routes tracked after apply.
         rmSync(resolve(target, '.gitignore'), { force: true });
+        // The desktop bundler refuses any file named `.env.*` in an app's
+        // dependencies, and an app that uses `./app` carries this package.
+        // Ship the examples under another name; `cookbook apply` restores it.
+        for (const name of readdirSync(target)) {
+          if (/^\.env(\..+)?\.example$/.test(name))
+            renameSync(resolve(target, name), resolve(target, `${name.slice(1)}.template`));
+        }
         const file = resolve(target, 'package.json');
         const pkg = JSON.parse(readFileSync(file, 'utf8'));
         pkg.smrt = { ...pkg.smrt, cookbookHost: true };
