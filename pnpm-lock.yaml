@@ -183,6 +183,43 @@ importers:
         specifier: ^2.9.1
         version: 2.9.1
 
+  packages/access-relay:
+    dependencies:
+      '@happyvertical/smrt-connection-ticket':
+        specifier: workspace:*
+        version: link:../smrt-connection-ticket
+      ws:
+        specifier: 8.23.0
+        version: 8.23.0
+    devDependencies:
+      '@happyvertical/smrt-core':
+        specifier: workspace:*
+        version: link:../core
+      '@happyvertical/smrt-vitest':
+        specifier: workspace:*
+        version: link:../vitest
+      '@peculiar/x509':
+        specifier: 2.2.0
+        version: 2.2.0
+      '@types/node':
+        specifier: 24.13.2
+        version: 24.13.2
+      '@types/ws':
+        specifier: 8.18.1
+        version: 8.18.1
+      reflect-metadata:
+        specifier: 0.2.2
+        version: 0.2.2
+      typescript:
+        specifier: 6.0.3
+        version: 6.0.3
+      vite:
+        specifier: 8.1.7
+        version: 8.1.7(@types/node@24.13.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1)
+      vitest:
+        specifier: 4.1.11
+        version: 4.1.11(@opentelemetry/api@1.9.1)(@types/node@24.13.2)(@vitest/coverage-v8@4.1.11)(happy-dom@21.0.4)(jsdom@29.1.1(@noble/hashes@2.4.0))(vite@8.1.7(@types/node@24.13.2)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.13)(yaml@2.9.1))
+
   packages/ads:
     dependencies:
       '@happyvertical/smrt-core':
@@ -3967,6 +4004,9 @@ importers:
 
   packages/smrt-desktop:
     dependencies:
+      '@happyvertical/smrt-access-relay':
+        specifier: workspace:*
+        version: link:../access-relay
       '@happyvertical/smrt-app-runtime':
         specifier: workspace:*
         version: link:../app-runtime
@@ -5087,6 +5127,9 @@ importers:
       '@happyvertical/files':
         specifier: ^0.124.3
         version: 0.124.3(supports-color@10.2.2)
+      '@happyvertical/smrt-core':
+        specifier: workspace:*
+        version: link:../core
       '@happyvertical/smrt-features':
         specifier: workspace:*
         version: link:../features
@@ -5109,9 +5152,6 @@ importers:
       '@happyvertical/smrt-config':
         specifier: workspace:*
         version: link:../config
-      '@happyvertical/smrt-core':
-        specifier: workspace:*
-        version: link:../core
       '@happyvertical/smrt-vitest':
         specifier: workspace:*
         version: link:../vitest
