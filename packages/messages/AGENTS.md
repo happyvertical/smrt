@@ -167,7 +167,7 @@ The in-app channel: one stored row per person, with read state.
 - Hosts decide who is told (e.g. `SocialPost.createdByUserId` for a failed
   post). New table: consumers run `db:migrate`.
 
-## Notification email outbox (`NotificationDelivery`)
+## Notification outbox (`NotificationDelivery`)
 
 `NotificationOutboxService` is the external-channel counterpart of
 `UserNotificationService`: `enqueueEmail()` stores one delivery per
@@ -180,6 +180,12 @@ under the lease, and settles sent/retry/failed/uncertain. Never resend an
 [agents/notification-outbox.md](agents/notification-outbox.md). New table:
 consumers run `db:migrate`.
 
+Protected SMS uses `enqueueSms()`, an explicit tenant SMS Account, a trusted
+approval/materialization policy, and the tenant/SMS opt-out ledger. Rendered
+text only travels through the live lease. Provider acceptance and verified
+delivery receipts are separate states on the same row. Apply the additive
+schema migration before dispatching SMS.
+
 `NotificationOptOut` (`notification_opt_outs`, tenant-required, generated
 surfaces off) is the per-recipient opt-out ledger for the outbox's
 `isSuppressed` hook, keyed `(tenant, recipient, channel, scope)` with scope `*`
@@ -189,6 +195,13 @@ change a row, and only in the principal's own `tenantId`, else
 `NotificationOptOutDeniedError`; no principal = trusted host code), trusted `isOptedOut` (a `*` row matches every scope), `listForRecipient`
 (principal required). `optOutSuppression(service, scopeOf)` builds the
 `isSuppressed` function. Details in the outbox doc; consumers run `db:migrate`.
+
+## Verified SMS destinations
+
+`VerifiedSmsEndpointService` owns the exact recipient's verified SMS binding.
+The table is closed to generated REST/MCP/CLI and independent of persona endpoint
+settings. Use the ordinary schema migration and a synthetic verifier in tests.
+See [the server contract](agents/verified-sms-endpoints.md).
 
 ## Credential Security
 
@@ -219,6 +232,7 @@ reachable only through explicit entry points, imported once at server startup:
 ```ts
 import '@happyvertical/smrt-messages/providers/email';   // smtp/imap/pop3/gmail
 import '@happyvertical/smrt-messages/providers/slack';
+import '@happyvertical/smrt-messages/providers/telnyx';
 import '@happyvertical/smrt-messages/providers/twitter';
 import '@happyvertical/smrt-messages/providers/all';     // all of the above
 ```
@@ -229,7 +243,7 @@ import '@happyvertical/smrt-messages/providers/all';     // all of the above
   fetch-based and always work from the root.
 - Builtin registry definitions stay metadata-only (setup fields for UIs); the
   entries upgrade them with `createEmailClient`/`createMessageClient`/
-  `createSender` hooks. Never import a provider SDK from any module reachable
+  `createSender`/`createSmsTransport` hooks. Never import a provider SDK from any module reachable
   from `src/index.ts` — the consumer bundle gate (`packages/bundle-gate`)
   fails CI when one becomes reachable.
 - `Attachment.readContent()` reads with `node:fs` through `host.ts` (stubbed

@@ -8,6 +8,7 @@ import { MessagingEndpoint as SmrtMessagingEndpoint } from '../models/MessagingE
 import { NotificationOptOut as SmrtNotificationOptOut } from '../models/NotificationOptOut.js';
 import { PersonaMessageRoute as SmrtPersonaMessageRoute } from '../models/PersonaMessageRoute.js';
 import { TelegramAccount as SmrtTelegramAccount } from '../models/TelegramAccount.js';
+import { VerifiedSmsEndpoint as SmrtVerifiedSmsEndpoint } from '../models/VerifiedSmsEndpoint.js';
 import { ZulipAccount as SmrtZulipAccount } from '../models/ZulipAccount.js';
 
 // Register only after the framework models and a registry snapshot are loaded.
@@ -22,6 +23,7 @@ export function registerAppModels(): {
   TelegramAccount: typeof SmrtTelegramAccount;
   ZulipAccount: typeof SmrtZulipAccount;
   NotificationOptOut: typeof SmrtNotificationOptOut;
+  VerifiedSmsEndpoint: typeof SmrtVerifiedSmsEndpoint;
 } {
   class Account extends SmrtAccount {}
   smrt({ replaceParent: true, packageName: '@local/issue-4931-messages' })(
@@ -63,6 +65,10 @@ export function registerAppModels(): {
   smrt({ replaceParent: true, packageName: '@local/issue-4931-messages' })(
     EmailFolder,
   );
+  class VerifiedSmsEndpoint extends SmrtVerifiedSmsEndpoint {}
+  smrt({ replaceParent: true, packageName: '@local/issue-4931-messages' })(
+    VerifiedSmsEndpoint,
+  );
   return {
     EmailFolder,
     Account,
@@ -74,5 +80,6 @@ export function registerAppModels(): {
     TelegramAccount,
     ZulipAccount,
     NotificationOptOut,
+    VerifiedSmsEndpoint,
   };
 }

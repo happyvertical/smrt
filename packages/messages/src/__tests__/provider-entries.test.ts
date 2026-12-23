@@ -40,6 +40,14 @@ describe('builtin provider registry stays metadata-only', () => {
     }
   });
 
+  it('keeps Telnyx metadata available without loading an SMS transport', () => {
+    expect(getMessagingProvider('telnyx')).toMatchObject({
+      channel: 'sms',
+      available: false,
+    });
+    expect(getMessagingProvider('telnyx')?.createSmsTransport).toBeUndefined();
+  });
+
   it('keeps fetch-based zulip/telegram senders functional from the root', () => {
     ensureBuiltinMessagingProvidersRegistered();
     expect(getMessagingProvider('zulip')?.createSender).toBeTypeOf('function');
@@ -126,6 +134,7 @@ describe('importing providers/email enables the email client boundary', () => {
     const serialized = listMessagingProviders({ includeUnavailable: true }).map(
       ({
         createSender: _createSender,
+        createSmsTransport: _createSmsTransport,
         createEmailClient: _createEmailClient,
         createMessageClient: _createMessageClient,
         ...provider
