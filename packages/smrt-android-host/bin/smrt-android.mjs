@@ -38,5 +38,8 @@ try {
   }
 } catch (error) {
   process.stderr.write(`smrt-android: ${error.message}\n`);
+  // The bundler names the native files it refused beside its fixed message.
+  for (const { path, reason } of error.failures ?? [])
+    process.stderr.write(`  ${path} (${reason})\n`);
   process.exitCode = 1;
 }

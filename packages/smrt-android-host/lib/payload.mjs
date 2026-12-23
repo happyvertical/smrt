@@ -12,12 +12,6 @@ import {
 } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 
-/**
- * The only native addon a SMRT app bundle carries: LibSQL's Linux prebuilt. On
- * Android the app uses Node's built-in SQLite, so it is dropped.
- */
-const LINUX_ADDON = /(^|\/)node_modules\/@libsql\/linux-[^/]+$/;
-
 const MAGIC = new Map([
   ['7f454c46', 'ELF'],
   ['cffaedfe', 'Mach-O'],
@@ -33,7 +27,7 @@ async function walk(root, visit, directory = root) {
     const name = posixPath(relative(root, path));
     if (entry.isSymbolicLink())
       throw new Error(`The bundle contains a symbolic link: ${name}`);
-    if ((await visit(path, name, entry)) === false) continue;
+    await visit(path, name, entry);
     if (entry.isDirectory()) await walk(root, visit, path);
   }
 }
@@ -48,9 +42,28 @@ async function nativeFormat(path) {
   }
 }
 
+/** The package a bundled file belongs to: its last `node_modules` entry. */
+const PACKAGE_ROOT = /^(?:.*\/)?node_modules\/(?:@[^/]+\/)?[^/]+(?=\/)/;
+
+/** True when `package.json` `os` rules Android out, as package managers read it. */
+export function excludesAndroid(os) {
+  const names = [os ?? []].flat();
+  if (names.includes('!android')) return true;
+  const allowed = names.filter((name) => !name.startsWith('!'));
+  return (
+    allowed.length > 0 && !allowed.includes('android') && !allowed.includes('any')
+  );
+}
+
 /**
  * Turn a `smrt desktop bundle` output into what the Android host unpacks: the
  * app and the launcher, without anything built for another system.
+ *
+ * The bundle is made for Linux, so it carries the Linux builds of native addons
+ * (LibSQL, sharp, resvg, canvas). A package that holds native code and declares
+ * it does not support Android is left out and listed in `omitted`; the package
+ * that loads it finds nothing for this system, as on any system it has no build
+ * for. All other native code is refused.
  */
 export async function stagePayload({ bundleDir, stageDir, launcher }) {
   const resources = join(bundleDir, 'resources');
@@ -73,20 +86,26 @@ export async function stagePayload({ bundleDir, stageDir, launcher }) {
   });
   await cp(launcher, join(stageDir, 'launch.mjs'));
 
-  const files = [];
+  const staged = [];
+  const omitted = new Set();
   await walk(stageDir, async (path, name, entry) => {
-    if (LINUX_ADDON.test(name)) {
-      await rm(path, { recursive: true });
-      return false;
-    }
-    if (!entry.isFile()) return true;
+    if (!entry.isFile()) return;
     const format = await nativeFormat(path);
-    if (format)
-      throw new Error(`The bundle contains ${format} code Android cannot run: ${name}`);
-    files.push(name);
-    return true;
+    if (format) {
+      const root = PACKAGE_ROOT.exec(name)?.[0];
+      const declared =
+        root && JSON.parse(await readFile(join(stageDir, root, 'package.json'), 'utf8'));
+      if (!declared || !excludesAndroid(declared.os))
+        throw new Error(`The bundle contains ${format} code Android cannot run: ${name}`);
+      omitted.add(root);
+    }
+    staged.push(name);
   });
-  files.sort();
+  for (const root of omitted)
+    await rm(join(stageDir, root), { recursive: true, force: true });
+  const files = staged
+    .filter((name) => ![...omitted].some((root) => name.startsWith(`${root}/`)))
+    .sort();
 
   let bytes = 0;
   const digest = createHash('sha256');
@@ -99,6 +118,7 @@ export async function stagePayload({ bundleDir, stageDir, launcher }) {
   }
   return {
     files,
+    omitted: [...omitted].sort(),
     server: {
       version: 1,
       id: digest.digest('hex').slice(0, 32),

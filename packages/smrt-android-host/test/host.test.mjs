@@ -8,9 +8,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { assertPageAligned, bundlerTools, nodeArchive } from '../lib/build.mjs';
+import { assertPageAligned, bundlerTools, gradle, nodeArchive } from '../lib/build.mjs';
 import { parseConfig, versionCode } from '../lib/config.mjs';
-import { stagePayload } from '../lib/payload.mjs';
+import { excludesAndroid, stagePayload } from '../lib/payload.mjs';
 
 const LAUNCHER = fileURLToPath(new URL('../lib/launch.mjs', import.meta.url));
 let dir;
@@ -90,10 +90,15 @@ describe('payload', () => {
       'bundle/resources/app/node_modules/@libsql/linux-arm64-gnu/index.node',
       '\x7fELF',
     );
+    await put(
+      'bundle/resources/app/node_modules/@libsql/linux-arm64-gnu/package.json',
+      '{"os":["linux"]}',
+    );
   });
 
   it('keeps the app and drops what was built for Linux', async () => {
-    const { files, server } = await stage();
+    const { files, omitted, server } = await stage();
+    assert.deepEqual(omitted, ['app/node_modules/@libsql/linux-arm64-gnu']);
     assert.deepEqual(files, ['app/build/index.js', 'launch.mjs', 'licenses/LICENSE']);
     assert.equal(server.files, 3);
     assert.equal(server.entry, 'app/build/index.js');
@@ -123,9 +128,55 @@ describe('payload', () => {
     assert.notEqual((await stage()).server.id, first);
   });
 
+  it('leaves out a whole native package, wherever it is nested', async () => {
+    const modules = 'bundle/resources/app/node_modules';
+    const addon = `${modules}/canvas/node_modules/@scope/canvas-linux`;
+    await put(`${modules}/canvas/package.json`, '{}');
+    await put(`${modules}/canvas/index.js`);
+    // Sorts before the native file, so it is seen first.
+    await put(`${addon}/a.js`);
+    await put(`${addon}/lib/z.so`, '\x7fELF');
+    await put(`${addon}/package.json`, '{"os":["linux"]}');
+    // A similar name, and an `os` list without native code, are kept.
+    await put(`${addon}-extra/index.js`);
+    await put(`${modules}/plain/package.json`, '{"os":["linux","darwin"]}');
+    const { files, omitted } = await stage();
+    assert.equal(omitted.length, 2);
+    assert.deepEqual(
+      files.filter((name) => name.includes('node_modules')),
+      [
+        'app/node_modules/canvas/index.js',
+        'app/node_modules/canvas/node_modules/@scope/canvas-linux-extra/index.js',
+        'app/node_modules/canvas/package.json',
+        'app/node_modules/plain/package.json',
+      ],
+    );
+    assert.ok(
+      !existsSync(
+        join(dir, 'stage/app/node_modules/canvas/node_modules/@scope/canvas-linux'),
+      ),
+    );
+  });
+
+  it('reads `os` as package managers do', () => {
+    for (const os of [['linux'], 'linux', ['!android'], ['darwin', 'linux']])
+      assert.equal(excludesAndroid(os), true);
+    for (const os of [undefined, [], ['android', 'linux'], ['!win32'], ['any']])
+      assert.equal(excludesAndroid(os), false);
+  });
+
   it('refuses other native code and links', async () => {
-    await put('bundle/resources/app/node_modules/other/addon.node', '\x7fELF');
-    await assert.rejects(stage(), /ELF code Android cannot run/);
+    const other = 'bundle/resources/app/node_modules/other';
+    await put(`${other}/addon.node`, '\x7fELF');
+    for (const manifest of ['{}', '{"os":["linux","android"]}']) {
+      await put(`${other}/package.json`, manifest);
+      await assert.rejects(stage(), /ELF code Android cannot run: .*other\/addon\.node/);
+    }
+    await put('bundle/resources/app/build/addon.node', '\x7fELF');
+    await rm(join(dir, other), { recursive: true });
+    await assert.rejects(stage(), /ELF code Android cannot run: app\/build/);
+    await rm(join(dir, 'bundle/resources/app/build/addon.node'));
+    await put(`${other}/index.js`);
     await rm(join(dir, 'bundle/resources/app/node_modules/other'), { recursive: true });
     await symlink('/etc', join(dir, 'bundle/resources/app/link'));
     await assert.rejects(stage(), /symbolic link/);
@@ -169,6 +220,15 @@ describe('Node archive', () => {
     );
     await assert.rejects(nodeArchive({ version: '9.9.9' }), /No pinned/);
   });
+});
+
+it('runs a Gradle wrapper that is not executable', async () => {
+  await writeFile(join(dir, 'gradlew'), 'echo "$@" > ran; test "$3" != :fail', {
+    mode: 0o644,
+  });
+  await gradle(dir, ':app:build');
+  assert.match(await readFile(join(dir, 'ran'), 'utf8'), /:app:build/);
+  await assert.rejects(gradle(dir, ':fail'), /Gradle :fail failed \(exit 1\)/);
 });
 
 it('requires 16 KB page alignment', () => {
