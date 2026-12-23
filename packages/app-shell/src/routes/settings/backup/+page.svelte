@@ -475,9 +475,8 @@ $effect(() => {
 </ConfirmDialog>
 
 <style>
-  h2 {
-    font-size: 1.125rem;
-  }
+@layer smrt.reset, smrt.structure, smrt.theme;
+@layer smrt.structure {
   form {
     display: grid;
     gap: 0.75rem;
@@ -486,14 +485,10 @@ $effect(() => {
   form > :global(button) {
     justify-self: start;
   }
-  dt {
-    font-weight: 600;
-  }
   dd {
     margin: 0 0 0.75rem;
   }
   .smrt-app-shell__recovery {
-    font-size: 1.25rem;
     overflow-wrap: anywhere;
     user-select: all;
   }
@@ -502,4 +497,18 @@ $effect(() => {
     gap: 0.5rem;
     align-items: baseline;
   }
+}
+
+@layer smrt.theme {
+  h2 {
+    font-size: 1.125rem;
+  }
+  dt {
+    font-weight: 600;
+  }
+  .smrt-app-shell__recovery {
+    font-size: 1.25rem;
+  }
+}
+
 </style>

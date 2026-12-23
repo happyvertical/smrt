@@ -400,21 +400,30 @@ onMount(() => {
 </ConfirmDialog>
 
 <style>
+@layer smrt.reset, smrt.structure, smrt.theme;
+@layer smrt.structure {
   .smrt-app-shell__qr {
     display: block;
     width: min(100%, 24rem);
     height: auto;
     margin-block-start: 0.75rem;
   }
+  h3 {
+    margin-block-start: 1rem;
+  }
+  form > :global(button) {
+    justify-self: start;
+  }
+}
+
+@layer smrt.theme {
   /* Below the page's own title, which the shell keeps small. */
   h2 {
     font-size: 1.125rem;
   }
   h3 {
     font-size: 1rem;
-    margin-block-start: 1rem;
   }
-  form > :global(button) {
-    justify-self: start;
-  }
+}
+
 </style>
