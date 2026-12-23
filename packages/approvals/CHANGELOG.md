@@ -1,5 +1,14 @@
 # @happyvertical/smrt-approvals
 
+## 0.80.3
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.80.3
+  - @happyvertical/smrt-tenancy@0.80.3
+  - @happyvertical/smrt-users@0.80.3
+
 ## 0.80.2
 
 ### Patch Changes

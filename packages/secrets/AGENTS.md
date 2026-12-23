@@ -34,6 +34,17 @@ no default key anywhere in this package.
 | `reencryptAll()` | Decrypt with old TDEK, re-encrypt with new — **must call separately after rotateKey()** |
 | `disable(name)` / `enable(name)` | Toggle status |
 
+## Replacing the AMK
+
+`replaceApplicationMasterKey()` (`src/maintenance/`) rewraps all tenants' key
+rows and envelopes; see README for the operating order (stop writers, dry run,
+apply, start with the new key). Keep it a plain function: never a `@smrt()`
+method or a REST/MCP/CLI/agent surface, since its arguments are master keys.
+This is the deliberate exception to UI/API/MCP parity (there is no UI action).
+**Never answer a changed AMK with `repairTenantSecretKeyDrift()`: it deletes
+data.** A new table or column holding AMK-wrapped material must be added to
+`TABLES` there.
+
 ## Credential connect (`@happyvertical/smrt-secrets/connect`)
 
 Provider-neutral kernel shared by smrt-social and smrt-messages: `beginConnect` /

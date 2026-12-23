@@ -1,5 +1,36 @@
 # @happyvertical/smrt-app-shell
 
+## 0.80.3
+
+### Patch Changes
+
+- Updated dependencies
+  - @happyvertical/smrt-core@0.80.3
+  - @happyvertical/smrt-app-runtime@0.80.3
+  - @happyvertical/smrt-chat@0.80.3
+  - @happyvertical/smrt-features@0.80.3
+  - @happyvertical/smrt-inference@0.80.3
+  - @happyvertical/smrt-jobs@0.80.3
+  - @happyvertical/smrt-preferences@0.80.3
+  - @happyvertical/smrt-profiles@0.80.3
+  - @happyvertical/smrt-prompts@0.80.3
+  - @happyvertical/smrt-reports@0.80.3
+  - @happyvertical/smrt-secrets@0.80.3
+  - @happyvertical/smrt-app-mcp@0.80.3
+  - @happyvertical/smrt-desktop@0.80.3
+  - @happyvertical/smrt-product-kit@0.80.3
+  - @happyvertical/smrt-svelte@0.80.3
+  - @happyvertical/smrt-web@0.80.3
+  - @happyvertical/smrt-subscriptions@0.80.3
+  - @happyvertical/smrt-tenancy@0.80.3
+  - @happyvertical/smrt-users@0.80.3
+  - @happyvertical/smrt-workflows@0.80.3
+  - @happyvertical/smrt-attention@0.80.3
+  - @happyvertical/smrt-manual@0.80.3
+  - @happyvertical/smrt-spreadsheets@0.80.3
+  - @happyvertical/smrt-config@0.80.3
+  - @happyvertical/smrt-ui@0.80.3
+
 ## 0.80.2
 
 ### Patch Changes
