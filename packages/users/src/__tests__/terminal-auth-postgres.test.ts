@@ -174,7 +174,9 @@ describePostgres('TerminalAuthService on PostgreSQL', () => {
     expect(new Set(approvals.map((approval) => approval.sessionId))).toEqual(
       new Set([approvals[0]?.sessionId]),
     );
-    expect(await sessions.findByUser(userId)).toHaveLength(1);
+    // One approved session waits for its token; it signs nobody in until then.
+    expect(await sessions.list({ where: { userId } })).toHaveLength(1);
+    expect(await sessions.findByUser(userId)).toHaveLength(0);
 
     const results = await Promise.all(
       Array.from({ length: 8 }, () =>
@@ -187,6 +189,7 @@ describePostgres('TerminalAuthService on PostgreSQL', () => {
     expect(
       results.filter((result) => result.status === 'expired'),
     ).toHaveLength(7);
+    expect(await sessions.findByUser(userId)).toHaveLength(1);
     const stored = await requests.findByUserCode(started.userCode);
     expect(stored?.userId).toBe(userId);
     expect(stored?.tenantId).toBe(tenantId);
