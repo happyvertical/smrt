@@ -42,7 +42,7 @@ itself still starts, so test a sign-in. Pass
 `password: { pepper }` and `pin: { pepper }` where you create the services or
 handlers, and the same password policy as app-runtime's `passwordPolicy`. To run
 without one, say so with `allowUnpepperedPasswords` or `allowUnpepperedPins`.
-See [Peppers](../../packages/users/README.md#peppers) for builds that do not
+See [Peppers](https://github.com/happyvertical/smrt/blob/main/packages/users/README.md#peppers) for builds that do not
 have the secret. If you already use a pepper, keep its value.
 
 New PINs need 6 to 8 digits. Shorter PINs that exist keep working. To keep
@@ -122,7 +122,7 @@ standard decorators and no decorator metadata, declare
 `static backgroundEligibleMethods = ['refresh']` in place of the decorator.
 
 Named job handlers and `Agent.run()` need no mark. See
-[Background methods are default-deny](../../packages/jobs/README.md#background-methods-are-default-deny).
+[Background methods are default-deny](https://github.com/happyvertical/smrt/blob/main/packages/jobs/README.md#background-methods-are-default-deny).
 
 ### Search text
 
@@ -244,7 +244,7 @@ servers with `smrt generate-mcp`.
 
 7. **Lists made by owners** (applications on the cookbook template host only):
    run the script in
-   [Lists published before this rule](../../packages/template-sveltekit/agents/cookbook-host.md#lists-published-before-this-rule)
+   [Lists published before this rule](https://github.com/happyvertical/smrt/blob/main/packages/template-sveltekit/agents/cookbook-host.md#lists-published-before-this-rule)
    once for each list published before the upgrade. Until then only `owner` can
    write to it.
 
