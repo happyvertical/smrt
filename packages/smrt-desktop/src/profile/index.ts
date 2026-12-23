@@ -1,6 +1,5 @@
 import { constants, type Stats } from 'node:fs';
 import {
-  link,
   lstat,
   mkdir,
   mkdtemp,
@@ -18,6 +17,7 @@ import {
   resolveApplicationStateRoot,
 } from '@happyvertical/smrt-app-runtime';
 import { asciiLower, isPortableSegment } from '../internal/grammar.js';
+import { publishFile } from '../internal/publish-file.js';
 
 export interface DesktopProfileOptions {
   readonly appId: string;
@@ -286,7 +286,7 @@ async function publishChoice(marker: string, contents: string): Promise<void> {
     // The destination appears complete and can never replace another writer's
     // choice. A crash before the link leaves only disposable scratch data.
     try {
-      await link(path, marker);
+      await publishFile(path, marker);
     } catch (error) {
       if (!hasCode(error, 'EEXIST')) throw error;
     }
