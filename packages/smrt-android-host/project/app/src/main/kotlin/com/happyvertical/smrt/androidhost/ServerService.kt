@@ -138,11 +138,12 @@ class ServerService : Service() {
                 Os.setenv(name, value, true)
             }
             thread(name = "ready") {
-                val limit = SystemClock.elapsedRealtime() + START_LIMIT_MS
+                // Uptime, so a phone that sleeps during a start loses none of it.
+                val limit = SystemClock.uptimeMillis() + START_LIMIT_MS
                 while (!files.ready.exists()) {
                     // Watched from here because a stuck server blocks its own
                     // timers. The activity counts this as a failed start.
-                    if (SystemClock.elapsedRealtime() > limit) {
+                    if (SystemClock.uptimeMillis() > limit) {
                         Log.e(TAG, "the server was not ready in time")
                         Process.killProcess(Process.myPid())
                     }
