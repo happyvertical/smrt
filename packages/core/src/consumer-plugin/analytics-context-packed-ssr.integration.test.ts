@@ -72,7 +72,7 @@ describe('packed UI analytics production SSR (#4302)', () => {
         '@sveltejs/adapter-node': '6.0.6',
         vite:
           runtime === 'minimum patched Vite 8'
-            ? '8.1.6'
+            ? '8.1.7'
             : core.devDependencies.vite,
         svelte: core.devDependencies.svelte,
       },
