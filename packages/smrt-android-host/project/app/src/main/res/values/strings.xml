@@ -7,5 +7,7 @@
     <string name="retry">Try again</string>
     <string name="saved">Saved</string>
     <string name="save_failed">The file could not be saved</string>
+    <string name="working">Finishing what you started</string>
+    <string name="working_channel">Finishing in the background</string>
     <string name="no_app">No app on this phone can open that</string>
 </resources>
