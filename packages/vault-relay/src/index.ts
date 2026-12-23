@@ -79,6 +79,7 @@ export {
 export {
   jsonLineLogger,
   type LapseSweepAccount,
+  type LapseSweepFailure,
   type LapseSweepOptions,
   type LapseSweepResult,
   type OperatorAccountView,

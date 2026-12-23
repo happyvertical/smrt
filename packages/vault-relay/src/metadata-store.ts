@@ -254,6 +254,15 @@ function chunkFromRow(row: Row): ChunkRecord {
 const SNAPSHOT_COLUMNS =
   'account_id, sequence, upload_id, device_id, status, byte_size, chunk_size, chunk_count, sha256, created_at, committed_at';
 
+/**
+ * A fence row `f` whose snapshot row is gone while chunk rows remain. Chunk
+ * rows carry no account id, so the fence row is what names their account.
+ */
+const LEFTOVER_UPLOAD = `NOT EXISTS (SELECT 1 FROM vault_relay_snapshots AS s
+                           WHERE s.upload_id = f.upload_id)
+          AND EXISTS (SELECT 1 FROM vault_relay_chunks AS c
+                       WHERE c.upload_id = f.upload_id)`;
+
 /** Result of {@link VaultRelayStore.supersede}. */
 export type SupersedeResult =
   | 'superseded'
@@ -573,11 +582,19 @@ export class VaultRelayStore {
     return removed.rows.length === 1;
   }
 
-  /** Mark a lapse swept, once; `false` when it was swept or cleared. */
+  /**
+   * Mark a lapse swept, once; `false` when it was swept or cleared, or while
+   * a snapshot or an object still to be deleted remains.
+   */
   async markLapseSwept(accountId: string, now: number): Promise<boolean> {
     const updated = await this.db.query(
       `UPDATE vault_relay_lapses SET swept_at = ?
         WHERE account_id = ? AND swept_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM vault_relay_snapshots AS s
+                           WHERE s.account_id = vault_relay_lapses.account_id)
+          AND NOT EXISTS (SELECT 1 FROM vault_relay_upload_fences AS f
+                           WHERE f.account_id = vault_relay_lapses.account_id
+                             AND ${LEFTOVER_UPLOAD})
         RETURNING account_id`,
       now,
       accountId,
@@ -585,11 +602,97 @@ export class VaultRelayStore {
     return updated.rows.length === 1;
   }
 
-  /** Unswept lapses recorded at or before `cutoff`, oldest first. */
+  /**
+   * Remove every snapshot of a lapsed account, in one transaction that holds
+   * only while `lapse` still stands: it locks the lapse row first, so a
+   * `clearLapse` either comes before (`null`, nothing removed) or waits until
+   * the removal is complete. The chunk rows stay, with a fence row that names
+   * their account, until the store has deleted their objects, so no object is
+   * ever left without a record: see {@link listLeftoverUploads}.
+   */
+  async removeLapsedSnapshots(
+    lapse: Pick<LapseRecord, 'accountId' | 'lapsedAt'>,
+  ): Promise<SnapshotRecord[] | null> {
+    return this.transaction(async (tx) => {
+      const store = new VaultRelayStore(tx);
+      const standing = await tx.query(
+        `UPDATE vault_relay_lapses SET lapsed_at = lapsed_at
+          WHERE account_id = ? AND lapsed_at = ? AND swept_at IS NULL
+          RETURNING account_id`,
+        lapse.accountId,
+        lapse.lapsedAt,
+      );
+      if (standing.rows.length !== 1) return null;
+      const deleted = await tx.query(
+        `DELETE FROM vault_relay_snapshots
+          WHERE account_id = ?
+            AND EXISTS (SELECT 1 FROM vault_relay_lapses
+                         WHERE account_id = ? AND lapsed_at = ?
+                           AND swept_at IS NULL)
+          RETURNING ${SNAPSHOT_COLUMNS}`,
+        lapse.accountId,
+        lapse.accountId,
+        lapse.lapsedAt,
+      );
+      const removed = deleted.rows.map(snapshotFromRow);
+      // On SQLite the lock does not hold back a request on this connection,
+      // so the delete carries the condition too.
+      if (removed.length === 0) {
+        const now = await store.getLapse(lapse.accountId);
+        if (now?.lapsedAt !== lapse.lapsedAt) return null;
+      }
+      for (const record of removed) {
+        await store.release(record.accountId, record.byteSize);
+        // Commit drops the fence row, so a published upload has none.
+        await tx.query(
+          `INSERT INTO vault_relay_upload_fences (upload_id, account_id, fencing_token)
+           VALUES (?, ?, 0)
+           ON CONFLICT (upload_id) DO NOTHING`,
+          record.uploadId,
+          record.accountId,
+        );
+      }
+      return removed;
+    });
+  }
+
+  /** Accounts with objects an earlier lapse sweep could not delete. */
+  async listAccountsWithLeftoverUploads(limit: number): Promise<string[]> {
+    const found = await this.db.query(
+      `SELECT f.account_id FROM vault_relay_upload_fences AS f
+        WHERE ${LEFTOVER_UPLOAD}
+        GROUP BY f.account_id ORDER BY f.account_id LIMIT ?`,
+      limit,
+    );
+    return found.rows.map((row) => String(row.account_id));
+  }
+
+  /**
+   * Uploads of the account whose snapshot row is gone while chunk rows remain:
+   * each chunk row is an object that still has to be deleted.
+   */
+  async listLeftoverUploads(accountId: string): Promise<string[]> {
+    const found = await this.db.query(
+      `SELECT f.upload_id FROM vault_relay_upload_fences AS f
+        WHERE f.account_id = ? AND ${LEFTOVER_UPLOAD}
+        ORDER BY f.upload_id`,
+      accountId,
+    );
+    return found.rows.map((row) => String(row.upload_id));
+  }
+
+  /**
+   * Unswept lapses recorded at or before `cutoff`, oldest first. An account
+   * whose objects are still being deleted is not listed: its snapshots are
+   * gone, and it must not hold up the accounts after it.
+   */
   async listDueLapses(cutoff: number, limit: number): Promise<LapseRecord[]> {
     const found = await this.db.query(
       `SELECT account_id, lapsed_at, swept_at FROM vault_relay_lapses
         WHERE swept_at IS NULL AND lapsed_at <= ?
+          AND NOT EXISTS (SELECT 1 FROM vault_relay_upload_fences AS f
+                           WHERE f.account_id = vault_relay_lapses.account_id
+                             AND ${LEFTOVER_UPLOAD})
         ORDER BY lapsed_at, account_id LIMIT ?`,
       cutoff,
       limit,
@@ -609,7 +712,8 @@ export class VaultRelayStore {
 
   /**
    * Accounts above `afterAccountId` (ordered) that hold a committed snapshot
-   * and have no lapse record: the candidates for the sweep's discovery pass.
+   * and have no lapse record. For hosts that record lapses themselves; the
+   * sweep uses {@link listAccountsToCheck}.
    */
   async listUnrecordedAccounts(
     afterAccountId: string,
@@ -627,6 +731,36 @@ export class VaultRelayStore {
       limit,
     );
     return found.rows.map((row) => String(row.account_id));
+  }
+
+  /**
+   * Accounts above `afterAccountId` (ordered) that hold a committed snapshot
+   * and whose entitlement the sweep should look at: those with no lapse
+   * record (`lapsed: false`), and those with an unswept one recorded after
+   * `cutoff` (`lapsed: true`), which may have been renewed since.
+   */
+  async listAccountsToCheck(
+    afterAccountId: string,
+    cutoff: number,
+    limit: number,
+  ): Promise<Array<{ accountId: string; lapsed: boolean }>> {
+    const found = await this.db.query(
+      `SELECT s.account_id, MAX(l.lapsed_at) AS lapsed_at
+         FROM vault_relay_snapshots AS s
+         LEFT JOIN vault_relay_lapses AS l ON l.account_id = s.account_id
+        WHERE s.status = 'committed' AND s.account_id > ?
+          AND (l.account_id IS NULL
+               OR (l.swept_at IS NULL AND l.lapsed_at > ?))
+        GROUP BY s.account_id
+        ORDER BY s.account_id LIMIT ?`,
+      afterAccountId,
+      cutoff,
+      limit,
+    );
+    return found.rows.map((row) => ({
+      accountId: String(row.account_id),
+      lapsed: row.lapsed_at !== null && row.lapsed_at !== undefined,
+    }));
   }
 
   /** Append an audit record. The audit table is never updated or deleted. */

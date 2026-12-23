@@ -260,18 +260,37 @@ committed snapshots:
   `POST /admin/v1/lapse-sweep` (admin token) with `{ dryRun?, limit?, cursor? }`
   and an optional `x-vault-operator` label header. Per run it handles at most
   `limit` accounts (default 10, at most 100) in two phases: a discovery pass
-  over accounts with snapshots but no lapse record (resume with the returned
-  `nextCursor`), which starts the window for lapses no device reported; and a
-  deletion pass over lapses whose window has elapsed. Each account is
-  re-checked first: one that is entitled again keeps its data and has its
-  lapse cleared. Deletion uses the normal removal path (rows, counters,
-  objects). Every deleted account writes a `lapse_sweep_started` and a
-  `lapse_sweep_completed` record to the append-only `vault_relay_audit` table:
-  time, operator (label plus a fingerprint of the admin token, never the
-  token), hashed account handle, snapshot count and bytes. Re-running is
+  over accounts with snapshots (resume with the returned `nextCursor`), which
+  starts the window for lapses no device reported (`discovered`) and clears a
+  recorded lapse of an account that is entitled again (`cleared`); and a
+  deletion pass over lapses whose window has elapsed.
+- **A renewal during the sweep keeps the data.** The entitlement is asked
+  before the deletion and once more immediately before it, and the rows are
+  removed in one transaction that needs the same lapse record to be there
+  still. An account that is entitled again is `skipped` (`entitled`,
+  `lapse_cleared`) with everything it had. A host that learns of a renewal
+  should call `store.clearLapse(accountId)` at once: it either comes first and
+  keeps the data, or waits until the removal is complete. The point of no
+  return is the commit of that transaction. The window that remains is a
+  renewal the relay is not told of (no `clearLapse`, no device request) between
+  the second answer of the entitlement lookup and that commit: a few database
+  statements, no object store call. A renewal after the commit finds an empty
+  account, never a snapshot with missing chunks.
+- **An account is swept only when its objects are gone.** An object the store
+  refuses to delete keeps its chunk row (no device can reach it), the
+  account is reported in `failed` (`{ account, objects }`) and not marked
+  swept, and every later sweep tries again. `snapshots` and `bytes` count what
+  that run removed, so the run that finishes such an account reports 0. In a
+  dry run `failed` lists what is still waiting.
+- **Audit.** Every deleted account writes a `lapse_sweep_started` record, then
+  `lapse_sweep_completed`, `lapse_sweep_incomplete` (objects remain) or
+  `lapse_sweep_cancelled` (nothing removed), to the append-only
+  `vault_relay_audit` table: time, operator (label plus a fingerprint of the
+  admin token, never the token), hashed account handle, snapshot count and bytes. Re-running is
   idempotent; a run that crashed mid-account is finished by the next one. A
-  dry run reports the same result and changes and audits nothing. A sweep
-  leaves the account's high-water mark and lease head as they were.
+  dry run reports the same result and changes and audits nothing, so it does
+  not start a window: run a real sweep for that, or call `store.recordLapse`.
+  A sweep leaves the account's high-water mark and lease head as they were.
 
 ## Admin API (account layer and operator)
 
@@ -295,6 +314,33 @@ fingerprint of the admin token.
 
 The same hooks are available in-process: `relay.registerDevice()`,
 `relay.revokeDevice()`, `relay.operatorView()`.
+
+### Hosts that are not a generated smrt app
+
+The relay's own tables are plain SQL, and nothing here checks them against a
+smrt build. The plan lookup usually does: reading smrt collections (such as the
+subscriptions behind `SubscriptionFeatureSource`) runs core's start-up check,
+`assertDatabaseMigratedForBuild`. In a process that has no build manifest the
+check cannot tell which build it is and refuses the first query, unless
+`NODE_ENV` is unset, `development` or `test`. Such a host therefore works in
+development and answers `503 entitlement_unavailable` in production.
+
+If the host creates and versions that database's schema itself, declare it once,
+where the handle is opened and before the first query:
+
+```ts
+import { declareRuntimeManagedDatabase } from '@happyvertical/smrt-core/migrations';
+
+declareRuntimeManagedDatabase(db, {
+  owner: '@example/vault-host',
+  reason: 'This service creates and versions the schema in its own migration step.',
+});
+```
+
+It covers this handle and its transactions, not another handle on the same
+database, and is logged once. Collections still check that their tables exist.
+If `smrt db:migrate` does migrate the database, do not declare it: point
+`SMRT_BUILD_MANIFEST` at the build's `.smrt/manifest.json` instead.
 
 ## Storage
 
@@ -425,7 +471,7 @@ since stored objects would be orphaned.
 | Sequence rollback or overwrite | Account high-water mark advanced conditionally; unique (account, sequence) | `relay.test.ts` atomic publish |
 | One commit pins the high-water mark out of reach, so every later upload is stale | Step cap at begin and inside the advance statement; operator reset on the admin listener, audited | `relay.test.ts` sequence step cap and high-water reset |
 | Entitlement bypass, off plan | `requireFeature('backup.vault')` per request from server-side grants; fails closed | `entitlements.test.ts` |
-| Writing after the plan lapsed; data lingering forever, or a family locked out of its own data (#4819) | Writes `402 entitlement_lapsed`; reads open for `lapseRetentionDays` from the first observed lapse, then `410`; audited operator sweep deletes | `lapse.test.ts` |
+| Writing after the plan lapsed; data lingering forever, or a family locked out of its own data (#4819) | Writes `402 entitlement_lapsed`; reads open for `lapseRetentionDays` from the first observed lapse, then `410`; audited operator sweep deletes, tied to the lapse still standing, and retries refused objects | `lapse.test.ts` |
 | Leakage through logs, listings, or storage | Logs carry route, status, and a hashed account handle only; operator view is sizes and dates | `blind-operator.test.ts` |
 | Two devices publishing divergent lines | Lease row: one holder, base must be the head, head advanced at commit only by the holder's recorded fencing token | `lease.test.ts` |
 | Lease theft or reuse after expiry; stale fencing token | Holder and token must both match; relay-clock expiry; token bumped on every grant and on revocation | `lease.test.ts` expiry and takeover, re-acquire fencing |

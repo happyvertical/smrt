@@ -180,12 +180,27 @@ export interface LapseSweepAccount {
   bytes: number;
 }
 
+/**
+ * An account whose snapshots are gone but whose objects the store refused to
+ * delete. It is not swept: every later sweep tries these objects again.
+ */
+export interface LapseSweepFailure {
+  /** Hashed handle, never the account id. */
+  account: string;
+  /** Objects still to be deleted. */
+  objects: number;
+}
+
 export interface LapseSweepResult {
   dryRun: boolean;
   operator: string;
   /** Accounts newly found lapsed by the discovery pass. */
   discovered: number;
+  /** Lapses cleared because the discovery pass found the account entitled. */
+  cleared: number;
   swept: LapseSweepAccount[];
+  /** Accounts with objects the store refused to delete; retried next run. */
+  failed: LapseSweepFailure[];
   skipped: Array<{ account: string; reason: string }>;
   /** Pass as `cursor` to continue the discovery pass; null when finished. */
   nextCursor: string | null;
@@ -1500,14 +1515,16 @@ export class VaultRelay {
     }
   }
 
-  private async deleteObject(key: string, handle: string): Promise<void> {
+  private async deleteObject(key: string, handle: string): Promise<boolean> {
     try {
       await this.objects.delete(key);
+      return true;
     } catch (error) {
       this.logger.warn('object_delete_failed', {
         account: handle,
         error: error instanceof Error ? error.name : 'unknown',
       });
+      return false;
     }
   }
 
@@ -1547,21 +1564,31 @@ export class VaultRelay {
   // Lapse sweep (#4819) -----------------------------------------------------
 
   /**
-   * Operator sweep of lapsed accounts. Two bounded phases per run:
+   * Operator sweep of lapsed accounts. Three bounded phases per run:
    *
-   * 1. *Discovery* walks accounts that hold committed snapshots but have no
-   *    lapse record (`cursor`/`nextCursor` resume it) and records those whose
-   *    entitlement is lapsed, so an account whose devices never call again
-   *    still starts its window.
-   * 2. *Deletion* takes lapses whose window (`lapseRetentionDays` from the
-   *    first observation) has elapsed, re-checks the entitlement, and deletes
-   *    the account's snapshots through the normal removal path. An account
-   *    that is entitled again has its lapse cleared and keeps its data.
+   * 1. *Discovery* walks accounts that hold committed snapshots
+   *    (`cursor`/`nextCursor` resume it) and asks for their entitlement. A
+   *    lapse without a record is recorded, so an account whose devices never
+   *    call again still starts its window. A recorded lapse of an account that
+   *    is entitled again is cleared, so a later lapse gets a full window.
+   * 2. *Retry* deletes objects an earlier run could not delete.
+   * 3. *Deletion* takes lapses whose window (`lapseRetentionDays` from the
+   *    first observation) has elapsed and deletes the account's snapshots. An
+   *    account that is entitled again has its lapse cleared and keeps its
+   *    data.
+   *
+   * The deletion is tied to the lapse. The entitlement is asked again right
+   * before it, and the rows go in one transaction that holds the lapse record:
+   * a renewal seen by either keeps everything, and a renewal after it finds
+   * an empty account, never half of one. Objects are deleted after that; an
+   * account is swept only when the store has deleted every one of them.
    *
    * Every account deleted gets a `lapse_sweep_started` audit record (what is
-   * about to go) before anything is removed and a `lapse_sweep_completed`
-   * record (what went) after, so a crash leaves the intent on record and the
-   * next run finishes the job. A dry run changes and audits nothing.
+   * about to go) before anything is removed, then `lapse_sweep_completed`
+   * (what this run removed), `lapse_sweep_incomplete` (objects remain) or
+   * `lapse_sweep_cancelled` (renewed; nothing removed). A crash leaves the
+   * intent on record and the next run finishes the job. A dry run changes and
+   * audits nothing, so it does not start a window either.
    */
   async sweepLapsedAccounts(
     options: LapseSweepOptions,
@@ -1593,19 +1620,31 @@ export class VaultRelay {
       dryRun,
       operator,
       discovered: 0,
+      cleared: 0,
       swept: [],
       skipped: [],
+      failed: [],
       nextCursor: null,
       more: false,
     };
+    const cutoff = now - retentionMs;
 
-    const unrecorded = await this.store.listUnrecordedAccounts(cursor, limit);
-    for (const accountId of unrecorded) {
+    const candidates = await this.store.listAccountsToCheck(
+      cursor,
+      cutoff,
+      limit,
+    );
+    for (const { accountId, lapsed } of candidates) {
       try {
         const denial = await this.checkEntitlement(accountId);
-        if (denial?.code !== 'feature_upgrade_required') continue;
-        if (!dryRun) await this.store.recordLapse(accountId, now);
-        result.discovered += 1;
+        if (lapsed) {
+          if (denial) continue;
+          if (!dryRun) await this.store.clearLapse(accountId);
+          result.cleared += 1;
+        } else if (denial?.code === 'feature_upgrade_required') {
+          if (!dryRun) await this.store.recordLapse(accountId, now);
+          result.discovered += 1;
+        }
       } catch {
         result.skipped.push({
           account: await this.accountHandle(accountId),
@@ -1613,31 +1652,44 @@ export class VaultRelay {
         });
       }
     }
-    if (unrecorded.length === limit) {
-      result.nextCursor = unrecorded[unrecorded.length - 1] ?? null;
+    if (candidates.length === limit) {
+      result.nextCursor = candidates[candidates.length - 1]?.accountId ?? null;
     }
 
-    const due = await this.store.listDueLapses(now - retentionMs, limit);
+    const unfinished = await this.store.listAccountsWithLeftoverUploads(limit);
+    for (const accountId of unfinished) {
+      const handle = await this.accountHandle(accountId);
+      if (dryRun) {
+        let objects = 0;
+        for (const upload of await this.store.listLeftoverUploads(accountId)) {
+          objects += (await this.store.listChunks(upload)).length;
+        }
+        result.failed.push({ account: handle, objects });
+        continue;
+      }
+      // Null when the account was renewed after its snapshots were removed.
+      const lapse = await this.store.getLapse(accountId);
+      await this.finishSweep(
+        accountId,
+        {
+          account: handle,
+          lapsedAt: iso(lapse?.lapsedAt ?? now),
+          retentionEndedAt: iso((lapse?.lapsedAt ?? now) + retentionMs),
+          snapshots: 0,
+          bytes: 0,
+        },
+        operator,
+        result,
+      );
+    }
+
+    const due = await this.store.listDueLapses(cutoff, limit);
     result.more = due.length === limit;
     for (const lapse of due) {
       const handle = await this.accountHandle(lapse.accountId);
-      let denial: FeatureUnavailableError | null;
-      try {
-        denial = await this.checkEntitlement(lapse.accountId);
-      } catch {
-        result.skipped.push({
-          account: handle,
-          reason: 'entitlement_unavailable',
-        });
-        continue;
-      }
-      if (!denial) {
-        if (!dryRun) await this.store.clearLapse(lapse.accountId);
-        result.skipped.push({ account: handle, reason: 'entitled' });
-        continue;
-      }
-      if (denial.code !== 'feature_upgrade_required') {
-        result.skipped.push({ account: handle, reason: 'not_lapsed' });
+      const before = await this.keptBecause(lapse.accountId, dryRun);
+      if (before) {
+        result.skipped.push({ account: handle, reason: before });
         continue;
       }
       const records = await this.store.listSnapshots(lapse.accountId);
@@ -1653,35 +1705,115 @@ export class VaultRelay {
         continue;
       }
       await this.audit('lapse_sweep_started', operator, handle, planned, now);
-      let removedSnapshots = 0;
-      let removedBytes = 0;
-      for (const record of records) {
-        if (await this.removeSnapshot(record, handle, record.status)) {
-          removedSnapshots += 1;
-          removedBytes += record.byteSize;
-        }
+      // Asked again as late as possible; the transaction then holds the lapse.
+      let kept = await this.keptBecause(lapse.accountId, dryRun);
+      const removed = kept
+        ? null
+        : await this.store.removeLapsedSnapshots(lapse);
+      if (!removed) {
+        kept ??= 'lapse_cleared';
+        await this.audit(
+          'lapse_sweep_cancelled',
+          operator,
+          handle,
+          { ...planned, snapshots: 0, bytes: 0, reason: kept },
+          this.now(),
+        );
+        result.skipped.push({ account: handle, reason: kept });
+        continue;
       }
-      await this.store.markLapseSwept(lapse.accountId, this.now());
-      const done = {
-        ...planned,
-        snapshots: removedSnapshots,
-        bytes: removedBytes,
-      };
-      await this.audit(
-        'lapse_sweep_completed',
+      await this.finishSweep(
+        lapse.accountId,
+        {
+          ...planned,
+          snapshots: removed.length,
+          bytes: removed.reduce((total, record) => total + record.byteSize, 0),
+        },
         operator,
-        handle,
-        done,
-        this.now(),
+        result,
       );
-      this.logger.warn('lapse_swept', {
-        account: handle,
-        snapshots: removedSnapshots,
-        bytes: removedBytes,
-      });
-      result.swept.push(done);
     }
     return result;
+  }
+
+  /**
+   * Why the sweep must not delete a due account now, or `null`. An entitled
+   * account has its lapse cleared (not in a dry run).
+   */
+  private async keptBecause(
+    accountId: string,
+    dryRun: boolean,
+  ): Promise<string | null> {
+    let denial: FeatureUnavailableError | null;
+    try {
+      denial = await this.checkEntitlement(accountId);
+    } catch {
+      return 'entitlement_unavailable';
+    }
+    if (!denial) {
+      if (!dryRun) await this.store.clearLapse(accountId);
+      return 'entitled';
+    }
+    return denial.code === 'feature_upgrade_required' ? null : 'not_lapsed';
+  }
+
+  /**
+   * Delete the objects of an account whose snapshots the sweep removed, each
+   * chunk row after its object, and mark the account swept once none is left.
+   * Deleting an object that is already gone succeeds, so a retry is safe.
+   */
+  private async finishSweep(
+    accountId: string,
+    account: LapseSweepAccount,
+    operator: string,
+    result: LapseSweepResult,
+  ): Promise<void> {
+    const handle = account.account;
+    let objects = 0;
+    for (const upload of await this.store.listLeftoverUploads(accountId)) {
+      let refused = 0;
+      for (const chunk of await this.store.listChunks(upload)) {
+        const { index, objectId } = chunk;
+        const key = chunkObjectKey(handle, upload, index, objectId);
+        if (await this.deleteObject(key, handle)) {
+          await this.store.deleteChunkAttempt(upload, index, objectId);
+        } else {
+          refused += 1;
+        }
+      }
+      if (refused === 0) await this.leaseStore.deleteFence(upload);
+      objects += refused;
+    }
+    if (objects > 0) {
+      result.failed.push({ account: handle, objects });
+      // Once, by the run that removed the snapshots; not on every retry.
+      if (account.snapshots > 0) {
+        await this.audit(
+          'lapse_sweep_incomplete',
+          operator,
+          handle,
+          { ...account, objects },
+          this.now(),
+        );
+      }
+      return;
+    }
+    // False when the lapse was cleared meanwhile, or another run finished it.
+    const swept = await this.store.markLapseSwept(accountId, this.now());
+    if (!swept && account.snapshots === 0) return;
+    await this.audit(
+      'lapse_sweep_completed',
+      operator,
+      handle,
+      { ...account },
+      this.now(),
+    );
+    this.logger.warn('lapse_swept', {
+      account: handle,
+      snapshots: account.snapshots,
+      bytes: account.bytes,
+    });
+    result.swept.push(account);
   }
 
   private async audit(
