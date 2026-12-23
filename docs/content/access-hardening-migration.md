@@ -68,6 +68,23 @@ needs its own `minLength`.
   `locals.permissions` (the session handler does this), `permissions` from REST
   `resolvePrincipal`, or `permissions` on an in-process `MCPGenerator` context.
 - A caller who may write but not read gets back the `id` and the fields it sent.
+  An assistant write answers with the same short receipt.
+- A request create that matches a stored row answers 409 `CREATE_CONFLICT`
+  unless the caller also holds that model's `.update` and the model opens
+  `update` on that surface. Before, it replaced the row. Any other unique value
+  that is taken answers 409 too, also when another tenant holds it. Clients that
+  create to overwrite must update instead, or need both.
+- A subtype's row needs the subtype's own permission as well, for custom actions
+  and `sync/apply` as for updates and deletes. Assistant reads leave out subtypes
+  the caller may not read.
+- A linked record's label in an MCP or assistant list needs `.read` on the
+  linked model; without it the label is left out. Filtering or sorting by it
+  answers 403.
+- Reading, answering or cancelling an MCP task needs the permission of the
+  action that the task runs, also for tasks that a workflow created. Without it
+  the task is reported as unknown.
+- `sync/apply` tells a caller without `.read` nothing about a stored row: a
+  replayed create answers `id_conflict` and results have no `updatedAt`.
 - A `deviceCeiling` for PIN sign-in must list the reads the device needs, not
   only the writes. A ceiling without `.read` leaves the person unable to list
   anything.
@@ -266,11 +283,17 @@ servers with `smrt generate-mcp`.
 
 6. **Grant what the seed does not.** Nothing changes these for you:
 
-   - custom and tenant-owned roles: the `.read` of every list they show, and the
-     write permissions of any MCP tool they use
+   - custom and tenant-owned roles: the `.read` of every list they show and of
+     every model whose label it shows, and the write permissions of any MCP tool
+     they use
+   - roles whose clients sync: the `.read` of each model they write. An offline
+     client cannot settle a replayed create without it
+   - roles that act on a subtype's rows: the subtype's permissions too
+   - roles whose clients create over existing rows: `.update`
    - `admin` and `member`, for writes on models that are new to the catalog
    - MCP tokens limited by scopes: mint them again with
-     `smrt app token --scopes ...`, listing reads and writes
+     `smrt app token --scopes ...`, listing reads and writes, and the action of
+     every task they follow (`<collection>.<action>`), workflow tasks included
    - hosted OAuth: advertise the slugs in `SMRT_MCP_SCOPES` and authorize again
    - emitted MCP servers that set `SMRT_MCP_PERMISSIONS`: list reads and writes.
      Unset, a server checks no permission and prints one warning
@@ -289,7 +312,9 @@ servers with `smrt generate-mcp`.
 
    It changes nothing. A model with its own table name can differ by more than
    underscores; compare the `new:` list with the old names of that model. Change
-   code, token scopes and handwritten policies that use an old name too.
+   code, token scopes and handwritten policies that use an old name too. The
+   stock-level lookup of `@happyvertical/smrt-inventory` now asks for
+   `stocklevels.read` and `inventorylocations.read`.
 
    ```js
    // roleId: the role to extend
