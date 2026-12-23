@@ -392,6 +392,7 @@ export async function settlePendingRestore(
     }));
     if (problem) warn(`The restore did not happen (${problem})`);
   };
+  let owned = false;
   try {
     const interrupted = dataRootSwapPending(stateRoot);
     let request: RestoreRequest | null = null;
@@ -409,26 +410,31 @@ export async function settlePendingRestore(
       managed
         ? run({ instance: managed })
         : withOperationLock(stateRoot, 'restore', run);
-    const settled = await exclusively(async (lock) => {
+    await exclusively(async (lock) => {
       const writer = acquireWriterLease(stateRoot, {
         operationInstance: lock.instance,
         dataRootSwapRecovery: true,
       });
+      // From here this process owns the restore. The result is saved, and the
+      // request and its files removed, while both locks are still held.
+      owned = true;
       try {
-        recoverDataRootSwap(stateRoot, place.dataRoot);
-        if (!request) {
-          removeStaleRestoreSiblings(place.dataRoot);
-          return null;
-        }
-        if (request.attempts >= MAX_ATTEMPTS)
-          throw new RestoreRefused('failed');
-        writeRestoreRequest(stateRoot, {
-          ...request,
-          attempts: request.attempts + 1,
-        });
-        const { source } = request;
-        return {
-          previous:
+        let previous: string | null = null;
+        try {
+          recoverDataRootSwap(stateRoot, place.dataRoot);
+          if (!request) {
+            removeStaleRestoreSiblings(place.dataRoot);
+            if (unreadable) await done('failed', null);
+            return;
+          }
+          if (request.attempts >= MAX_ATTEMPTS)
+            throw new RestoreRefused('failed');
+          writeRestoreRequest(stateRoot, {
+            ...request,
+            attempts: request.attempts + 1,
+          });
+          const { source } = request;
+          previous =
             source.kind === 'folder'
               ? await installFolder(
                   place,
@@ -440,22 +446,27 @@ export async function settlePendingRestore(
                   { ...request, source },
                   lock.instance,
                   options.service ?? vaultServiceFromEnv(),
-                ),
-        };
+                );
+        } catch (error) {
+          await done(restoreProblemOf(error), null);
+          return;
+        }
+        await done(
+          null,
+          previous,
+          request.source.kind === 'folder' ? request.source.adopt : undefined,
+        );
       } finally {
         writer.release();
       }
     });
-    if (settled)
-      await done(
-        null,
-        settled.previous,
-        request?.source.kind === 'folder' ? request.source.adopt : undefined,
-      );
-    else if (unreadable) await done('failed', null);
-  } catch (error) {
-    await done(restoreProblemOf(error), null).catch(() =>
-      warn('The restore result could not be saved'),
+  } catch {
+    // Another instance holds the lock or the writer lease: the restore is
+    // its to finish, so the request and its files stay as they are.
+    warn(
+      owned
+        ? 'The restore result could not be saved'
+        : 'A restore is waiting; another instance of the app holds the lock',
     );
   }
 }

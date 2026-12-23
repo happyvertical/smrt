@@ -519,6 +519,45 @@ describe('restore from a folder', () => {
     expect(existsSync(join(previous, 'application.sqlite'))).toBe(true);
   });
 
+  it('leaves a prepared restore alone while another instance of the app holds the data', async () => {
+    const place = computer('one');
+    await boot(place);
+    write(place, 'first');
+    const folder = join(root, 'drive');
+    const service = serve(place);
+    await enrolFolder(service, folder);
+    write(place, 'second');
+    await service.prepareRestore(TENANT, { source: 'folder', folder });
+    await service.close();
+
+    // The first instance is still running: a second launch cannot own it.
+    // The lease of another live process, as the first instance wrote it.
+    const lease = join(place.stateRoot, 'writer.lease');
+    writeFileSync(
+      lease,
+      `${JSON.stringify({ schemaVersion: 1, pid: process.ppid, instance: 'a'.repeat(32) })}\n`,
+      { mode: 0o600 },
+    );
+    const warnings: string[] = [];
+    try {
+      await settlePendingRestore(place, {
+        warn: (line) => warnings.push(line),
+      });
+    } finally {
+      rmSync(lease, { force: true });
+    }
+    expect(warnings).toHaveLength(1);
+    expect(await readRestoreRequest(place.stateRoot)).not.toBeNull();
+    expect(note(place)).toBe('second');
+    expect(
+      (await readBackupSettings(place.stateRoot)).saved.restored ?? null,
+    ).toBe(null);
+
+    await boot(place);
+    expect(note(place)).toBe('first');
+    expect(await readRestoreRequest(place.stateRoot)).toBeNull();
+  });
+
   it('can be cancelled', async () => {
     const place = computer('one');
     await boot(place);
