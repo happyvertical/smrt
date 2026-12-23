@@ -1,8 +1,14 @@
+import {
+  DEFAULT_ROLE_SLUGS,
+  MembershipCollection,
+  RoleCollection,
+} from '@happyvertical/smrt-users';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { hostOwner } from '../../test/engine-principal.ts';
 import { decideApproval, listApprovalViews } from './approvals.ts';
+import { dispatchTool } from './catalog.ts';
 import { discardChanges } from './changes.ts';
-import { getHost } from './host.ts';
+import { getHost, getShellDb } from './host.ts';
 import { createShellMcpServer } from './mcp-server.ts';
 import { PolicyError } from './owner.ts';
 import { authorizeCall, callTool, toolsFor } from './policy.ts';
@@ -173,6 +179,77 @@ describe('merged catalog and policy', () => {
     await expect(
       callTool(h.member, 'approval_pending', {}),
     ).rejects.toMatchObject({ status: 403 });
+  });
+});
+
+describe('the shell tools run with the owner permissions', () => {
+  // The scopes a caller claims never stand in for the owner's role.
+  const claiming = (p: { id: string; tenantId: string }) => ({
+    ...mcp(p),
+    scopes: ['apps.read', 'apps.update', 'approvals.read', 'approvals.update'],
+  });
+  const shellTools = async () => {
+    const tools = (await toolsFor(h.owner)).filter((t) => t.side === 'shell');
+    const pick = (name: string) => {
+      const tool = tools.find((t) => t.name === name);
+      if (!tool) throw new Error(`no shell tool ${name}`);
+      return tool;
+    };
+    return [
+      [pick('app_describe'), {}],
+      [pick('approval_pending'), {}],
+      [pick('app_definemodel'), { name: 'Sneaky', fields: { a: 'text' } }],
+    ] as const;
+  };
+  const refusesAll = async (person: { id: string; tenantId: string }) => {
+    for (const [tool, args] of await shellTools())
+      await expect(
+        dispatchTool(claiming(person), tool, args),
+        tool.name,
+      ).rejects.toMatchObject({ status: 403 });
+  };
+  const waiting = async () =>
+    JSON.stringify(await runAs(h.owner, () => listApprovalViews()));
+
+  it('refuses a non-owner who holds a tool the owner listed', async () => {
+    const before = await waiting();
+    await refusesAll(h.member);
+    expect(await waiting()).toBe(before);
+  });
+
+  it('refuses an owner demoted between listing and calling', async () => {
+    const before = await waiting();
+    const held = await shellTools();
+    const [describeTool] = held[0];
+    await expect(
+      dispatchTool(claiming(h.owner), describeTool, {}),
+    ).resolves.toBeDefined();
+
+    const db = await getShellDb();
+    const memberships = await MembershipCollection.create({ db });
+    const roles = await RoleCollection.create({ db });
+    const setRole = (slug: string) =>
+      runAs(h.owner, async () => {
+        const membership = await memberships.findByUserAndTenant(
+          h.owner.id,
+          h.owner.tenantId,
+        );
+        const role = await roles.findSystemRoleBySlug(slug);
+        if (!membership || !role?.id) throw new Error('no owner membership');
+        membership.roleId = role.id;
+        await membership.save();
+      });
+    await setRole(DEFAULT_ROLE_SLUGS.ADMIN);
+    try {
+      for (const [tool, args] of held)
+        await expect(
+          dispatchTool(claiming(h.owner), tool, args),
+          tool.name,
+        ).rejects.toMatchObject({ status: 403 });
+    } finally {
+      await setRole(DEFAULT_ROLE_SLUGS.OWNER);
+    }
+    expect(await waiting()).toBe(before);
   });
 });
 
