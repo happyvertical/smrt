@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="surface">#141414</color>
+    <color name="on_surface">#ececec</color>
+
+    <style name="Host" parent="android:Theme.DeviceDefault.NoActionBar">
+        <item name="android:windowBackground">@color/surface</item>
+    </style>
+</resources>

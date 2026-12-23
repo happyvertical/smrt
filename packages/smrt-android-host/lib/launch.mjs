@@ -1,0 +1,61 @@
+/**
+ * Runs inside the Android app, before the server.
+ *
+ * The host cannot tell from outside who answers on a loopback port: any app on
+ * the phone can listen on one, and the page it opens carries the launch
+ * secret. So this process reports for itself, through a file only this app can
+ * write, once its own server listens on the assigned port and answers its
+ * health check. If another app holds the port, listening fails, the process
+ * exits and nothing is ever reported.
+ */
+import { renameSync, writeFileSync } from 'node:fs';
+import { get } from 'node:http';
+import { Server } from 'node:net';
+import { resolve } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+function take(name) {
+  const value = process.env[name];
+  delete process.env[name];
+  if (!value) throw new Error(`${name} is not set`);
+  return value;
+}
+
+const readyFile = take('SMRT_ANDROID_READY_FILE');
+const entry = take('SMRT_ANDROID_ENTRY');
+const healthRoute = take('SMRT_ANDROID_HEALTH_ROUTE');
+const port = Number(process.env.PORT);
+const host = process.env.HOST;
+
+function healthy() {
+  return new Promise((done) => {
+    const request = get(
+      { host, port, path: healthRoute, agent: false, timeout: 10_000 },
+      (response) => {
+        response.resume();
+        done(response.statusCode >= 200 && response.statusCode < 300);
+      },
+    );
+    request.on('timeout', () => request.destroy());
+    request.on('error', () => done(false));
+  });
+}
+
+async function report() {
+  while (!(await healthy())) await new Promise((done) => setTimeout(done, 100));
+  writeFileSync(`${readyFile}.partial`, String(port), { mode: 0o600 });
+  renameSync(`${readyFile}.partial`, readyFile);
+}
+
+const { listen } = Server.prototype;
+Server.prototype.listen = function (...args) {
+  this.once('listening', () => {
+    const address = this.address();
+    if (address?.port !== port || address.address !== host) return;
+    Server.prototype.listen = listen;
+    void report();
+  });
+  return listen.apply(this, args);
+};
+
+await import(pathToFileURL(resolve(entry)).href);

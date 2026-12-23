@@ -1,0 +1,49 @@
+# @happyvertical/smrt-android-host
+
+Packages a `smrt-desktop` app as an Android app that works on its own: the
+same server, run by Node inside the app, behind a WebView. Nothing is
+reimplemented for the phone. Decision record:
+[ADR 0005](../../docs/adr/0005-standalone-android-host.md).
+
+## Layout
+
+- `bin/`, `lib/`: the build tool (plain ESM, no build step).
+  `lib/payload.mjs` turns a `smrt desktop bundle` output into the packaged
+  server; `lib/build.mjs` adds Node, the native bridge and Gradle.
+- `lib/launch.mjs`: ships **inside** the app and runs before its server.
+- `project/`: the Gradle project, copied to the output folder for each build.
+  Never build in place from an installed package.
+
+## Rules
+
+- **The server runs in its own process** (`ServerService`, `:server`). Node
+  starts once per process and the app's server exits its process on a fatal
+  error. The activity shows a retry screen after three failures.
+- **Readiness comes from inside.** Any app on the phone can listen on a
+  loopback port and answer a health check, and the first page carries the launch
+  secret. `launch.mjs` writes `run/ready` only when this process's own server
+  listens on the assigned port and is healthy. Never replace that with a probe
+  from outside, and never log the sign-in address.
+- **Paths are canonical and inside `<data dir>/smrt`** (mode 0700, created by
+  the host). It is exported as `SMRT_APP_PRIVATE_ROOT`, the custody boundary of
+  `smrt-app-runtime` and `@happyvertical/sql`. Android's own `files/` is
+  group-writable and is refused.
+- **Server versions are unpacked beside each other** (`server/<content hash>`),
+  flushed, then renamed into place. Data lives in `data/` and `state/`; an
+  update never touches them.
+- **No native addons.** `stagePayload` drops LibSQL's Linux prebuilt and refuses
+  any other native file. Android has no LibSQL; databases use `node:sqlite`.
+- **A page crash must not end the app**: keep `onRenderProcessGone`.
+- Only the exact `http://127.0.0.1:<port>` origin opens in the WebView.
+- Node comes from a community build pinned in `lib/node-pins.mjs`, for test
+  builds only. The tool builds debug APKs only until SMRT has its own.
+
+## Validation
+
+```bash
+pnpm test                       # build tool and launcher (no Android tools)
+cd project && ./gradlew :app:testDebugUnitTest :app:assembleDebug   # host alone
+```
+
+The storage, restart, page and file behaviour needs a device: package a real
+app and use it.

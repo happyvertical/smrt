@@ -1,0 +1,169 @@
+package com.happyvertical.smrt.androidhost
+
+import android.app.Service
+import android.content.Intent
+import android.os.Bundle
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.Message
+import android.os.Messenger
+import android.os.Process
+import android.os.RemoteException
+import android.system.Os
+import android.util.Log
+import java.io.File
+import java.net.InetAddress
+import java.net.ServerSocket
+import java.security.SecureRandom
+import java.util.Locale
+import java.util.TimeZone
+import kotlin.concurrent.thread
+
+/**
+ * Runs the app's server, in a process of its own.
+ *
+ * Bound and never started: Android keeps the process as long as it keeps the
+ * activity, and may stop both in the background. Everything the server has
+ * saved is on disk by then, and the activity starts it again when it returns.
+ */
+class ServerService : Service() {
+    private val messenger = Messenger(
+        Handler(Looper.getMainLooper()) { message ->
+            if (message.what == MSG_WATCH) watch(message.replyTo)
+            true
+        },
+    )
+
+    override fun onBind(intent: Intent): IBinder = messenger.binder
+
+    private fun watch(client: Messenger?) {
+        if (client == null) return
+        Server.clients += client
+        Server.current?.let { Server.send(client, it) }
+        Server.start(this)
+    }
+
+    /** One per process, because Node can start only once in a process. */
+    private object Server {
+        val clients = mutableListOf<Messenger>()
+        var current: Message? = null
+        private var started = false
+        private val main = Handler(Looper.getMainLooper())
+
+        fun send(client: Messenger, message: Message) {
+            try {
+                client.send(Message.obtain(message))
+            } catch (_: RemoteException) {
+                clients -= client
+            }
+        }
+
+        private fun publish(what: Int, data: Bundle = Bundle()) = main.post {
+            val message = Message.obtain(null, what).also { it.data = data }
+            current = message
+            clients.toList().forEach { send(it, message) }
+        }
+
+        fun start(service: Service) {
+            if (started) return
+            started = true
+            val context = service.applicationContext
+            // Node's main thread needs more than Java's default stack.
+            Thread(null, {
+                try {
+                    run(ServerDescription.read(context), ServerFiles(context))
+                } catch (error: NoSpaceException) {
+                    Log.e(TAG, "no space", error)
+                    publish(MSG_NO_SPACE)
+                    // A retry needs a fresh process; leave time for the message.
+                    Thread.sleep(500)
+                } catch (error: Throwable) {
+                    Log.e(TAG, "the server could not start", error)
+                }
+                Process.killProcess(Process.myPid())
+            }, "node", 16L shl 20).start()
+        }
+
+        private fun run(server: ServerDescription, files: ServerFiles) {
+            if (!files.isUnpacked(server)) publish(MSG_UNPACKING)
+            val directory = files.unpack(server)
+            files.ready.delete()
+            val port = choosePort(files.lastPort)
+            val secret = randomSecret()
+            val origin = "http://$HOST:$port"
+            environment(server, files, port, origin, secret).forEach { (name, value) ->
+                Os.setenv(name, value, true)
+            }
+            thread(name = "ready") {
+                while (!files.ready.exists()) Thread.sleep(50)
+                files.lastPort.writeText(port.toString())
+                publish(
+                    MSG_READY,
+                    Bundle().apply {
+                        putString(KEY_ORIGIN, origin)
+                        putString(KEY_SIGN_IN, "$origin${server.ownerClaimRoute}?launch=$secret")
+                    },
+                )
+                runCatching { files.removeOtherVersions(server) }
+                    .onFailure { Log.w(TAG, "old versions remain", it) }
+            }
+            val code = Native.runNode(
+                arrayOf("node", File(directory, "launch.mjs").path),
+                directory.path,
+                files.log.path,
+            )
+            Log.e(TAG, "the server stopped with code $code")
+        }
+
+        private fun environment(
+            server: ServerDescription,
+            files: ServerFiles,
+            port: Int,
+            origin: String,
+            secret: String,
+        ): Map<String, String> = server.env + mapOf(
+            "HOST" to HOST,
+            "PORT" to port.toString(),
+            "ORIGIN" to origin,
+            "HOME" to files.root.path,
+            "TMPDIR" to files.temporary.path,
+            "XDG_STATE_HOME" to files.state.path,
+            "XDG_DATA_HOME" to files.data.path,
+            "TZ" to TimeZone.getDefault().id,
+            "LANG" to Locale.getDefault().let { "${it.language}_${it.country}.UTF-8" },
+            "SMRT_APP_PRIVATE_ROOT" to files.root.path,
+            "SMRT_DATA_DIR" to File(files.data, server.dataDirectory).path,
+            "SMRT_DESKTOP_OWNER_LINK_SECRET" to secret,
+            "SMRT_ANDROID_READY_FILE" to files.ready.path,
+            "SMRT_ANDROID_ENTRY" to server.entry,
+            "SMRT_ANDROID_HEALTH_ROUTE" to server.healthRoute,
+        )
+
+        /** The previous port when it is free, so the page keeps its settings. */
+        private fun choosePort(last: File): Int {
+            val preferred = runCatching { last.readText().trim().toInt() }.getOrNull()
+            return preferred?.let(::bindable) ?: bindable(0) ?: error("No free port")
+        }
+
+        private fun bindable(port: Int): Int? = runCatching {
+            ServerSocket(port, 1, InetAddress.getByName(HOST)).use { it.localPort }
+        }.getOrNull()
+
+        private fun randomSecret(): String {
+            val bytes = ByteArray(32).also(SecureRandom()::nextBytes)
+            return bytes.joinToString("") { "%02x".format(it) }
+        }
+    }
+
+    companion object {
+        private const val TAG = "SmrtServer"
+        private const val HOST = "127.0.0.1"
+        const val MSG_WATCH = 1
+        const val MSG_UNPACKING = 2
+        const val MSG_READY = 3
+        const val MSG_NO_SPACE = 4
+        const val KEY_ORIGIN = "origin"
+        const val KEY_SIGN_IN = "signIn"
+    }
+}

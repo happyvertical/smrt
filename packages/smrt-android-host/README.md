@@ -1,0 +1,60 @@
+# @happyvertical/smrt-android-host
+
+Turns a [`smrt-desktop`](../smrt-desktop) app into an Android app that works on
+its own. The phone runs the same server as the desktop, keeps its data in the
+app's private storage and needs no account or connection.
+
+> Test builds only. The tool makes debug APKs with a community build of Node for
+> Android. Signing, store releases and iOS are not covered.
+
+## Use
+
+Add `smrt-android.json` beside your app's Android files:
+
+```json
+{
+  "version": 1,
+  "app": "../desktop",
+  "applicationId": "com.example.app",
+  "icon": "icon.png",
+  "iconBackground": "#ffffff"
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `app` | The `smrt-desktop` app to package. Its `smrt-desktop.json` supplies the name, look, help pages and routes, and its `package.json` the version. |
+| `applicationId` | The permanent Android identity. Test builds add `.dev`, so they install beside a release and never share its data. |
+| `icon`, `iconBackground` | A square PNG and the colour behind it. |
+
+Build the app, then package it:
+
+```sh
+smrt app build
+smrt-android build --config apps/android
+adb install -r apps/android/dist/com.example.app.dev-0.1.0.apk
+```
+
+It needs JDK 21, the Android SDK (`ANDROID_HOME`), the NDK
+(`ANDROID_NDK_HOME`), and `zip` and `unzip`. Node for Android is downloaded once
+into `~/.cache/smrt-android` and checked against a pinned SHA-256.
+
+`--bundle DIR` packages an existing
+`smrt desktop bundle --target aarch64-unknown-linux-gnu` output.
+
+## What the app does
+
+- **First start** unpacks the server (a few seconds); later starts reuse it. An
+  update unpacks beside the old version and switches only when complete.
+- **Storage** is `<data dir>/smrt`, open to this app only. smrt checks
+  everything inside it as strictly as on a desktop and refuses anything outside.
+  Android backup and device transfer are off, because a copied installation would
+  fail smrt's ownership check. Use the app's own export.
+- **Sign-in** uses a new secret for each start. Another app on the phone can
+  reach the port but cannot sign in.
+- **In the background** Android may stop the server to free memory. Saved data
+  is on disk, and the app starts again where it was.
+- **Files**: uploads use the system file picker, downloads are saved through it,
+  and links to other sites open in the browser.
+
+Requirements: Android 10 or newer on a 64-bit ARM phone.

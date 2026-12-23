@@ -3890,6 +3890,12 @@ importers:
 
   packages/smrt-android: {}
 
+  packages/smrt-android-host:
+    dependencies:
+      '@happyvertical/smrt-desktop':
+        specifier: workspace:*
+        version: link:../smrt-desktop
+
   packages/smrt-app-mcp:
     dependencies:
       '@happyvertical/smrt-core':

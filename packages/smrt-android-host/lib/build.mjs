@@ -1,0 +1,247 @@
+import { execFile, spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { createReadStream, createWriteStream, existsSync } from 'node:fs';
+import {
+  copyFile,
+  cp,
+  mkdir,
+  readdir,
+  readFile,
+  rename,
+  rm,
+  stat,
+  writeFile,
+} from 'node:fs/promises';
+import { createRequire } from 'node:module';
+import { homedir } from 'node:os';
+import { dirname, join, resolve } from 'node:path';
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+import { fileURLToPath } from 'node:url';
+import { promisify } from 'node:util';
+import { readConfig, versionCode } from './config.mjs';
+import { DEFAULT_NODE_VERSION, NODE_PINS } from './node-pins.mjs';
+import { stagePayload, writeServerDescription } from './payload.mjs';
+
+const PACKAGE = join(dirname(fileURLToPath(import.meta.url)), '..');
+const ABI = 'arm64-v8a';
+const MIN_SDK = 29;
+/** Google Play requires native code to work with 16 KB memory pages. */
+const PAGE_SIZE = 16_384;
+const run = promisify(execFile);
+
+async function sha256(path) {
+  const hash = createHash('sha256');
+  for await (const chunk of createReadStream(path)) hash.update(chunk);
+  return hash.digest('hex');
+}
+
+/** The pinned Node archive, from the cache or downloaded and checked. */
+export async function nodeArchive({
+  version = DEFAULT_NODE_VERSION,
+  cacheDir = join(homedir(), '.cache', 'smrt-android'),
+  pins = NODE_PINS,
+  fetchArchive = fetch,
+} = {}) {
+  const pin = pins[version];
+  if (!pin) throw new Error(`No pinned Android build of Node ${version}`);
+  const path = join(cacheDir, `node-${version}-${pin.sha256.slice(0, 16)}.zip`);
+  if (existsSync(path) && (await sha256(path)) === pin.sha256) return path;
+  await mkdir(cacheDir, { recursive: true });
+  const partial = `${path}.${process.pid}.partial`;
+  try {
+    const response = await fetchArchive(pin.url);
+    if (!response.ok) throw new Error(`Node download failed: HTTP ${response.status}`);
+    await pipeline(Readable.fromWeb(response.body), createWriteStream(partial));
+    if ((await sha256(partial)) !== pin.sha256)
+      throw new Error(`The Node ${version} download does not match its pinned SHA-256`);
+    await rename(partial, path);
+  } finally {
+    await rm(partial, { force: true });
+  }
+  return path;
+}
+
+export async function findNdk(env = process.env) {
+  const candidates = [env.ANDROID_NDK_HOME, env.ANDROID_NDK_ROOT];
+  const sdk = env.ANDROID_HOME ?? env.ANDROID_SDK_ROOT;
+  if (sdk && existsSync(join(sdk, 'ndk'))) {
+    const versions = (await readdir(join(sdk, 'ndk'))).sort((a, b) =>
+      b.localeCompare(a, 'en', { numeric: true }),
+    );
+    candidates.push(...versions.map((version) => join(sdk, 'ndk', version)));
+  }
+  for (const candidate of candidates) {
+    if (!candidate) continue;
+    const prebuilt = join(candidate, 'toolchains', 'llvm', 'prebuilt');
+    if (!existsSync(prebuilt)) continue;
+    const [host] = await readdir(prebuilt);
+    if (host) return join(prebuilt, host);
+  }
+  throw new Error('No Android NDK found. Set ANDROID_NDK_HOME.');
+}
+
+/** Refuse a library whose segments do not suit 16 KB pages. */
+export function assertPageAligned(name, readelfOutput) {
+  const loads = readelfOutput
+    .split('\n')
+    .filter((line) => line.trim().startsWith('LOAD'));
+  if (
+    loads.length === 0 ||
+    loads.some((line) => Number(line.trim().split(/\s+/).at(-1)) < PAGE_SIZE)
+  )
+    throw new Error(`${name} does not support 16 KB memory pages`);
+}
+
+const xml = (text) =>
+  text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/(['"\\@?])/g, '\\$1');
+
+async function bundleApp({ appDir, outDir, log }) {
+  const bundler = await import('@happyvertical/smrt-desktop/bundler');
+  const bridge = createRequire(join(appDir, 'package.json')).resolve(
+    '@happyvertical/smrt-app-cli/package.json',
+  );
+  const plan = await bundler.createBundlePlan({
+    appDir,
+    outDir,
+    // The closest supported target: the same processor, and JavaScript is the
+    // same everywhere. `stagePayload` drops the two Linux binaries.
+    target: 'aarch64-unknown-linux-gnu',
+    bridgeFile: join(dirname(bridge), 'dist', 'bin', 'smrt-mcp-bridge.mjs'),
+    force: true,
+  });
+  const { warnings } = await bundler.runBundle(
+    plan,
+    bundler.createBundleSeams({ onStage: (stage) => log(`bundle: ${stage}`) }),
+  );
+  for (const warning of warnings) log(`warning: ${warning}`);
+}
+
+async function buildNative({ nodeZip, jniDir, workDir }) {
+  const toolchain = await findNdk();
+  const bin = join(toolchain, 'bin');
+  await mkdir(jniDir, { recursive: true });
+  await run('unzip', ['-oq', nodeZip, `bin/${ABI}/libnode.so`, '-d', workDir]);
+  await rename(join(workDir, 'bin', ABI, 'libnode.so'), join(jniDir, 'libnode.so'));
+  await copyFile(
+    join(toolchain, 'sysroot/usr/lib/aarch64-linux-android/libc++_shared.so'),
+    join(jniDir, 'libc++_shared.so'),
+  );
+  await run(join(bin, `aarch64-linux-android${MIN_SDK}-clang++`), [
+    '-shared',
+    '-fPIC',
+    '-O2',
+    '-Wall',
+    '-Werror',
+    `-Wl,-z,max-page-size=${PAGE_SIZE}`,
+    join(PACKAGE, 'project/app/src/main/cpp/host.cpp'),
+    `-L${jniDir}`,
+    '-lnode',
+    '-llog',
+    '-o',
+    join(jniDir, 'libsmrthost.so'),
+  ]);
+  for (const name of await readdir(jniDir)) {
+    const { stdout } = await run(join(bin, 'llvm-readelf'), [
+      '-lW',
+      join(jniDir, name),
+    ]);
+    assertPageAligned(name, stdout);
+  }
+}
+
+async function gradle(projectDir, task) {
+  const child = spawn(
+    join(projectDir, 'gradlew'),
+    ['--console=plain', '--quiet', task],
+    { cwd: projectDir, stdio: 'inherit' },
+  );
+  const code = await new Promise((done, fail) => {
+    child.on('error', fail);
+    child.on('exit', done);
+  });
+  if (code !== 0) throw new Error(`Gradle ${task} failed (exit ${code})`);
+}
+
+/**
+ * Build a debug APK. `bundleDir` reuses an existing `smrt desktop bundle`
+ * output for `aarch64-unknown-linux-gnu`.
+ */
+export async function buildAndroid({
+  configDir,
+  outDir,
+  bundleDir,
+  nodeVersion,
+  log = () => {},
+}) {
+  const config = await readConfig(configDir);
+  const work = resolve(outDir, 'work');
+  const project = join(work, 'project');
+  await mkdir(work, { recursive: true });
+  // Gradle's caches in the project survive; everything we write is replaced.
+  // An APK updated in place keeps the space of what it replaced.
+  for (const stale of ['app/src', 'app/build/outputs'])
+    await rm(join(project, stale), { recursive: true, force: true });
+
+  const bundle = bundleDir ? resolve(bundleDir) : join(work, 'bundle');
+  if (!bundleDir) await bundleApp({ appDir: config.appDir, outDir: bundle, log });
+  const read = async (path) => JSON.parse(await readFile(path, 'utf8'));
+  const { version } = await read(join(config.appDir, 'package.json'));
+
+  log('staging the server');
+  const stage = join(work, 'server');
+  const { files, server } = await stagePayload({
+    bundleDir: bundle,
+    stageDir: stage,
+    launcher: join(PACKAGE, 'lib', 'launch.mjs'),
+  });
+
+  await cp(join(PACKAGE, 'project'), project, { recursive: true });
+  const main = join(project, 'app/src/main');
+  const assets = join(main, 'assets');
+  await mkdir(assets, { recursive: true });
+  const list = join(work, 'files.txt');
+  await writeFile(list, `${files.join('\n')}\n`);
+  await run(
+    'sh',
+    ['-c', 'zip -q -X -6 "$1" -@ < "$2"', 'zip', join(assets, 'server.zip'), list],
+    { cwd: stage },
+  );
+  await writeServerDescription(join(assets, 'server.json'), server);
+
+  log('building the native host');
+  await buildNative({
+    nodeZip: await nodeArchive({ version: nodeVersion }),
+    jniDir: join(main, 'jniLibs', ABI),
+    workDir: work,
+  });
+
+  const name = server.env.SMRT_APP_SHELL_NAME;
+  if (!name) throw new Error('The app has no displayName');
+  await rm(join(main, 'res/drawable/icon_image.xml'));
+  await mkdir(join(main, 'res/drawable-nodpi'), { recursive: true });
+  await copyFile(config.icon, join(main, 'res/drawable-nodpi/icon_image.png'));
+  await writeFile(
+    join(main, 'res/values/product.xml'),
+    `<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">${xml(name)}</string>
+    <color name="icon_background">${config.iconBackground}</color>
+</resources>
+`,
+  );
+  await writeFile(
+    join(project, 'product.properties'),
+    `applicationId=${config.applicationId}\nversionName=${version}\nversionCode=${versionCode(version)}\n`,
+  );
+
+  log('building the app');
+  await gradle(project, ':app:testDebugUnitTest');
+  await gradle(project, ':app:assembleDebug');
+  const apk = join(resolve(outDir), `${config.applicationId}.dev-${version}.apk`);
+  await copyFile(join(project, 'app/build/outputs/apk/debug/app-debug.apk'), apk);
+  return { apk, bytes: (await stat(apk)).size, server };
+}

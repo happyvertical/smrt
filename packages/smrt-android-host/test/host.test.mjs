@@ -1,0 +1,242 @@
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
+import { mkdir, mkdtemp, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { createServer } from 'node:net';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { afterEach, beforeEach, describe, it } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { assertPageAligned, nodeArchive } from '../lib/build.mjs';
+import { parseConfig, versionCode } from '../lib/config.mjs';
+import { stagePayload } from '../lib/payload.mjs';
+
+const LAUNCHER = fileURLToPath(new URL('../lib/launch.mjs', import.meta.url));
+let dir;
+beforeEach(async () => {
+  dir = await mkdtemp(join(tmpdir(), 'smrt-android-host-'));
+});
+afterEach(() => rm(dir, { recursive: true, force: true }));
+
+async function put(path, content = '') {
+  await mkdir(dirname(join(dir, path)), { recursive: true });
+  await writeFile(join(dir, path), content);
+}
+
+describe('smrt-android.json', () => {
+  const valid = {
+    version: 1,
+    app: '../desktop',
+    applicationId: 'com.example.app',
+    icon: 'icon.png',
+    iconBackground: '#1a1a1a',
+  };
+
+  it('resolves paths against the file', () => {
+    assert.deepEqual(parseConfig(valid, '/repo/apps/android'), {
+      applicationId: 'com.example.app',
+      appDir: '/repo/apps/desktop',
+      icon: '/repo/apps/android/icon.png',
+      iconBackground: '#1a1a1a',
+    });
+  });
+
+  it('refuses unknown keys and out-of-grammar values', () => {
+    for (const change of [
+      { extra: true },
+      { version: 2 },
+      { app: '' },
+      { applicationId: 'app' },
+      { applicationId: 'com.example.app\nversionCode=1' },
+      { icon: 'icon.svg' },
+      { iconBackground: 'red' },
+    ])
+      assert.throws(() => parseConfig({ ...valid, ...change }, '/'), /smrt-android\.json/);
+  });
+
+  it('derives increasing version codes', () => {
+    assert.equal(versionCode('0.1.0'), 1000);
+    assert.ok(versionCode('0.2.0') > versionCode('0.1.999'));
+    assert.ok(versionCode('1.0.0') > versionCode('0.999.999'));
+    assert.throws(() => versionCode('1.0.0-beta.1'));
+    assert.throws(() => versionCode('0.1.1000'));
+  });
+});
+
+describe('payload', () => {
+  const manifest = {
+    version: 1,
+    executable: 'app-node',
+    args: ['app/build/index.js'],
+    healthRoute: '/health',
+    ownerClaimRoute: '/claim',
+    dataDirectory: 'runtime',
+    env: { SMRT_APP_ID: 'demo' },
+  };
+  const stage = () =>
+    stagePayload({
+      bundleDir: join(dir, 'bundle'),
+      stageDir: join(dir, 'stage'),
+      launcher: LAUNCHER,
+    });
+
+  beforeEach(async () => {
+    await put('bundle/resources/sidecar-manifest.json', JSON.stringify(manifest));
+    await put('bundle/resources/app/build/index.js', 'export {};');
+    await put('bundle/resources/licenses/LICENSE', 'MIT');
+    await put('bundle/binaries/app-node', '\x7fELF');
+    await put(
+      'bundle/resources/app/node_modules/@libsql/linux-arm64-gnu/index.node',
+      '\x7fELF',
+    );
+  });
+
+  it('keeps the app and drops what was built for Linux', async () => {
+    const { files, server } = await stage();
+    assert.deepEqual(files, ['app/build/index.js', 'launch.mjs', 'licenses/LICENSE']);
+    assert.equal(server.files, 3);
+    assert.equal(server.entry, 'app/build/index.js');
+    assert.deepEqual(server.env, { SMRT_APP_ID: 'demo' });
+    assert.ok(!existsSync(join(dir, 'stage/app/node_modules/@libsql/linux-arm64-gnu')));
+  });
+
+  it('names a version by its content', async () => {
+    const first = (await stage()).server.id;
+    assert.equal((await stage()).server.id, first);
+    await put('bundle/resources/app/build/index.js', 'export { };');
+    assert.notEqual((await stage()).server.id, first);
+  });
+
+  it('refuses other native code and links', async () => {
+    await put('bundle/resources/app/node_modules/other/addon.node', '\x7fELF');
+    await assert.rejects(stage(), /ELF code Android cannot run/);
+    await rm(join(dir, 'bundle/resources/app/node_modules/other'), { recursive: true });
+    await symlink('/etc', join(dir, 'bundle/resources/app/link'));
+    await assert.rejects(stage(), /symbolic link/);
+  });
+});
+
+describe('Node archive', () => {
+  const body = 'node';
+  const pins = {
+    '1.0.0': {
+      url: 'https://example.com/node.zip',
+      sha256: createHash('sha256').update(body).digest('hex'),
+    },
+  };
+  const options = (fetchArchive) => ({
+    version: '1.0.0',
+    cacheDir: join(dir, 'cache'),
+    pins,
+    fetchArchive,
+  });
+
+  it('downloads once and rechecks the cached copy', async () => {
+    let downloads = 0;
+    const fetchArchive = async () => {
+      downloads += 1;
+      return new Response(body);
+    };
+    const path = await nodeArchive(options(fetchArchive));
+    await nodeArchive(options(fetchArchive));
+    assert.equal(downloads, 1);
+    await writeFile(path, 'changed');
+    await nodeArchive(options(fetchArchive));
+    assert.equal(downloads, 2);
+    assert.equal(await readFile(path, 'utf8'), body);
+  });
+
+  it('refuses a file that does not match its pin, and unpinned versions', async () => {
+    await assert.rejects(
+      nodeArchive(options(async () => new Response('other'))),
+      /does not match its pinned SHA-256/,
+    );
+    await assert.rejects(nodeArchive({ version: '9.9.9' }), /No pinned/);
+  });
+});
+
+it('requires 16 KB page alignment', () => {
+  const load = (align) => `  LOAD  0x0 0x0 0x0 0x1 0x1 R E ${align}\n`;
+  assertPageAligned('a.so', load('0x4000') + load('0x10000'));
+  assert.throws(() => assertPageAligned('a.so', load('0x4000') + load('0x1000')));
+  assert.throws(() => assertPageAligned('a.so', ''));
+});
+
+describe('launcher', () => {
+  async function freePort() {
+    const server = createServer().listen(0, '127.0.0.1');
+    await new Promise((done) => server.once('listening', done));
+    const { port } = server.address();
+    await new Promise((done) => server.close(done));
+    return port;
+  }
+
+  function launch(port) {
+    const child = spawn(process.execPath, [LAUNCHER], {
+      cwd: dir,
+      stdio: ['ignore', 'ignore', 'pipe'],
+      env: {
+        PATH: process.env.PATH,
+        HOST: '127.0.0.1',
+        PORT: String(port),
+        SMRT_ANDROID_READY_FILE: join(dir, 'ready'),
+        SMRT_ANDROID_ENTRY: 'server.mjs',
+        SMRT_ANDROID_HEALTH_ROUTE: '/health',
+      },
+    });
+    child.stderr.resume();
+    return child;
+  }
+
+  const until = async (condition) => {
+    for (let i = 0; i < 200 && !condition(); i += 1)
+      await new Promise((done) => setTimeout(done, 50));
+    assert.ok(condition());
+  };
+
+  it('reports only after its own server is healthy', async () => {
+    // Listens on another port first, and is unhealthy until told otherwise.
+    await put(
+      'server.mjs',
+      `import { createServer } from 'node:http';
+import { existsSync } from 'node:fs';
+createServer().listen(0, '127.0.0.1');
+createServer((q, r) => { r.statusCode = existsSync('healthy') ? 200 : 503; r.end(); })
+  .listen(Number(process.env.PORT), process.env.HOST);`,
+    );
+    const port = await freePort();
+    const child = launch(port);
+    try {
+      let up = false;
+      await until(() => {
+        fetch(`http://127.0.0.1:${port}/health`).then(() => { up = true; }, () => {});
+        return up;
+      });
+      await new Promise((done) => setTimeout(done, 300));
+      assert.ok(!existsSync(join(dir, 'ready')));
+      await put('healthy');
+      await until(() => existsSync(join(dir, 'ready')));
+      assert.equal(await readFile(join(dir, 'ready'), 'utf8'), String(port));
+    } finally {
+      child.kill();
+    }
+  });
+
+  it('never reports when another process answers on the port', async () => {
+    await put(
+      'server.mjs',
+      `import { createServer } from 'node:http';
+createServer((q, r) => r.end()).listen(Number(process.env.PORT), process.env.HOST);`,
+    );
+    const other = createServer((socket) =>
+      socket.end('HTTP/1.1 200 OK\r\nContent-Length: 0\r\n\r\n'),
+    ).listen(0, '127.0.0.1');
+    await new Promise((done) => other.once('listening', done));
+    const child = launch(other.address().port);
+    const code = await new Promise((done) => child.once('exit', done));
+    other.close();
+    assert.notEqual(code, 0);
+    assert.ok(!existsSync(join(dir, 'ready')));
+  });
+});
