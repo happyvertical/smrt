@@ -198,7 +198,7 @@ it('shows evidence, supports destination remapping and requires a second explici
   } finally { await unmount(page); target.remove(); change.mockReset(); }
 });
 
-it('offers a way out when reading a workbook stalls', async () => {
+it('sends the workbook itself, and sends it again when that stalls', async () => {
   const { target, page } = render({ ...start, step: 'template' });
   const button = (label: string) => [...target.querySelectorAll('button')].find((item) => item.textContent?.includes(label));
   try {
@@ -208,7 +208,11 @@ it('offers a way out when reading a workbook stalls', async () => {
     const input = target.querySelector<HTMLInputElement>('input[type=file]')!;
     Object.defineProperty(input, 'files', { value: [new File(['rows'], 'farm.xlsx')] });
     vi.useFakeTimers();
-    input.form!.addEventListener('submit', (event) => event.preventDefault());
+    const sent = vi.fn((_url: unknown, init: RequestInit) => new Promise<Response>((resolve, reject) => {
+      init.signal!.addEventListener('abort', () => reject(new Error('aborted')));
+      if (sent.mock.calls.length > 1) resolve(new Response(JSON.stringify({ type: 'failure', data: { invalidFile: true } })));
+    }));
+    vi.stubGlobal('fetch', sent);
     input.form!.requestSubmit();
     await tick();
     expect(target.textContent).toContain('Reading your workbook');
@@ -216,6 +220,12 @@ it('offers a way out when reading a workbook stalls', async () => {
     expect(button('Try again')).toBeUndefined();
     await vi.advanceTimersByTimeAsync(1_500);
     expect(target.textContent).toContain('taking longer than usual');
-    expect(button('Try again')!.disabled).toBe(false);
-  } finally { vi.useRealTimers(); await unmount(page); target.remove(); }
+    button('Try again')!.click();
+    await vi.advanceTimersByTimeAsync(10);
+    expect(sent).toHaveBeenCalledTimes(2);
+    expect(sent.mock.calls[0][1].signal!.aborted).toBe(true);
+    expect((sent.mock.calls[1][1].body as FormData).get('workbook')).toMatchObject({ name: 'farm.xlsx' });
+    expect(target.textContent).not.toContain('Reading your workbook');
+    expect(target.querySelector('[role=alert]')).not.toBeNull();
+  } finally { vi.unstubAllGlobals(); vi.useRealTimers(); await unmount(page); target.remove(); }
 });

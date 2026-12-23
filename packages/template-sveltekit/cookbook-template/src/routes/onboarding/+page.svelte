@@ -1,4 +1,5 @@
 <script lang="ts">
+import { deserialize } from '$app/forms';
 import { goto } from '$app/navigation';
 import { AssistantApprovalCard, createAssistantHttpTransport } from '@happyvertical/smrt-chat/svelte';
 import { ConnectAi, connectAiNavigation, createConnectAiClient, engineReady, type ConnectAiState } from '@happyvertical/smrt-svelte/connect-ai';
@@ -72,7 +73,7 @@ let startView = $state<'options' | 'import'>(untrack(() => data.uploadId ? 'impo
 let dragging = $state(false);
 let reading = $state(false);
 let readingSlowly = $state(false);
-// The browser sends this form itself, so an upload that stalls never reports back.
+let resend = $state<() => void>();
 $effect(() => {
   if (!reading) return;
   const timer = setTimeout(() => (readingSlowly = true), 20_000);
@@ -95,14 +96,46 @@ async function keyReady() {
   answersOnly = false;
   await run({ action: 'continue' });
 }
-function onUpload(event: SubmitEvent) {
-  if (busy) { event.preventDefault(); return; }
-  const file = fileInput?.files?.[0];
-  if (!file?.name.toLowerCase().endsWith('.xlsx') || !file.size) { event.preventDefault(); fileError = 'invalid'; if (fileInput) fileInput.value = ''; return; }
-  if (file.size > data.maxWorkbookBytes) { event.preventDefault(); fileError = 'size'; if (fileInput) fileInput.value = ''; return; }
+let sending: AbortController | undefined;
+/**
+ * The page sends the workbook itself: a browser's own form submission can be
+ * dropped without a word, and then the page waits for ever.
+ */
+async function onUpload(event: SubmitEvent) {
+  event.preventDefault();
+  const form = event.currentTarget as HTMLFormElement;
+  if (busy) return;
+  const input = form.querySelector<HTMLInputElement>('input[type=file]');
+  const file = input?.files?.[0];
+  const refuse = (reason: 'invalid' | 'size') => { fileError = reason; if (input) input.value = ''; };
+  if (!file?.name.toLowerCase().endsWith('.xlsx') || !file.size) return refuse('invalid');
+  if (file.size > data.maxWorkbookBytes) return refuse('size');
+  await sendWorkbook(form.action, file, refuse);
+}
+async function sendWorkbook(action: string, file: File, refuse: (reason: 'invalid' | 'size') => void) {
   fileError = null;
+  failed = false;
   busy = true;
   reading = true;
+  readingSlowly = false;
+  resend = () => { sending?.abort(); void sendWorkbook(action, file, refuse); };
+  const attempt = (sending = new AbortController());
+  try {
+    const body = new FormData();
+    body.set('workbook', file);
+    const response = await fetch(action, { method: 'POST', body, headers: { accept: 'application/json', 'x-sveltekit-action': 'true' }, signal: attempt.signal });
+    const result = deserialize(await response.text());
+    // A whole page load, so the review starts from what the app saved.
+    if (result.type === 'redirect') { location.assign(result.location); return; }
+    if (result.type === 'failure' && result.data?.invalidFile) refuse('invalid');
+    else if (result.type === 'failure' && result.data?.tooLarge) refuse('size');
+    else failed = true;
+  } catch {
+    if (attempt.signal.aborted) return;
+    failed = true;
+  }
+  busy = false;
+  reading = false;
 }
 function drop(event: DragEvent) {
   event.preventDefault();
@@ -223,6 +256,12 @@ function mapField(index: number, field: string, value: string) {
 onMount(() => { heading?.focus(); if (data.workbookAvailable) void connectAi.state(active.signal).then((state) => { ready = engineReady(state); answersOnly = state.managedModelActive === true; }).catch(() => {}); return () => active.abort(); });
 </script>
 
+{#snippet uploadStatus()}
+    {#if reading}<p role="status" class="reading">{t(M[readingSlowly ? 'cookbook.wizard.reading_slowly' : 'cookbook.wizard.reading'])}</p>{/if}
+    {#if reading && readingSlowly}<Button variant="secondary" onclick={() => resend?.()}>{t(M['cookbook.wizard.reading_retry'])}</Button>{/if}
+    {#if fileError}<p role="alert">{t(M[fileError === 'size' ? 'cookbook.workbook.file_limit' : 'cookbook.wizard.invalid_file'])}</p>{/if}
+{/snippet}
+
 <svelte:head><title>{t(M['cookbook.onboarding.title'])} {data.productName ?? t(M['template_sveltekit.onboarding.app_name'])}</title></svelte:head>
 
 {#snippet keyForm()}
@@ -262,9 +301,7 @@ onMount(() => { heading?.focus(); if (data.workbookAvailable) void connectAi.sta
         <p>{t(M[dragging ? 'cookbook.wizard.drop_over' : 'cookbook.wizard.drop'])}</p>
         <Button loading={busy} onclick={() => fileInput?.click()}>{t(M['cookbook.wizard.file'])}</Button>
         <input bind:this={fileInput} class="file-input" type="file" name="workbook" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" tabindex="-1" aria-hidden="true" onchange={() => uploadForm?.requestSubmit()} />
-        {#if busy}<p role="status" class="reading">{t(M[readingSlowly ? 'cookbook.wizard.reading_slowly' : 'cookbook.wizard.reading'])}</p>{/if}
-        {#if readingSlowly}<Button variant="secondary" onclick={() => location.reload()}>{t(M['cookbook.wizard.reading_retry'])}</Button>{/if}
-        {#if fileError}<p role="alert">{t(M[fileError === 'size' ? 'cookbook.workbook.file_limit' : 'cookbook.wizard.invalid_file'])}</p>{/if}
+        {@render uploadStatus()}
       </form>
     {/if}
   {:else}
@@ -339,11 +376,12 @@ onMount(() => { heading?.focus(); if (data.workbookAvailable) void connectAi.sta
       {#if !pending && data.workbookAvailable}
         <details class="another">
         <summary>{t(M[proposal && !proposal.uploadId ? 'cookbook.onboarding.import_instead' : 'cookbook.workbook.upload_another'])}</summary>
-        <form method="POST" enctype="multipart/form-data" action="/workbook?/inspect" class="upload" onsubmit={(event) => { if (busy) event.preventDefault(); else busy = true; }}>
+        <form method="POST" enctype="multipart/form-data" action="/workbook?/inspect" class="upload" onsubmit={onUpload}>
           <FormGroup label={t(M['cookbook.workbook.file'])}>
             <Input type="file" name="workbook" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" required interaction={false} />
           </FormGroup>
           <Button type="submit" variant="secondary" disabled={busy}>{t(M['cookbook.onboarding.inspect'])}</Button>
+          {@render uploadStatus()}
         </form>
         </details>
       {/if}
