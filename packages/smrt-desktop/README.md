@@ -1141,56 +1141,184 @@ stops with a conflict and both data directories are preserved.
 ### Serving paired clients on the local network
 
 The wrapper starts the sidecar on loopback only. An app that lets phones or
-tablets reach it on the local network starts a second, TLS listener with the
-Node-only `@happyvertical/smrt-desktop/lan`, from its own sidecar entry
-(`sidecar.args`, for example `["app/server.js"]`):
+tablets reach it on the local network opens phone access with the Node-only
+`@happyvertical/smrt-desktop/lan`, from its own sidecar entry (`sidecar.args`,
+for example `["app/server.js"]`):
 
 ```js
 // server.js, beside build/
 import { join } from 'node:path';
 import './build/index.js'; // the loopback server, unchanged
 import { handler } from './build/handler.js';
-import {
-  lanEndpoints,
-  loadLanIdentity,
-  startLanServer,
-} from '@happyvertical/smrt-desktop/lan';
+import { createPhoneAccess } from '@happyvertical/smrt-desktop/lan';
 
-const identity = await loadLanIdentity({
+const phones = await createPhoneAccess({
   directory: join(process.env.SMRT_DATA_DIR, 'lan'),
+  handler,
+  port: 47110, // keep it fixed: paired phones come back to it
 });
-const lan = await startLanServer({ identity, handler, port: 47110 });
-// Each endpoint plus identity.pin is what a connection ticket names.
-console.log(lanEndpoints(lan.port), identity.pin);
+
+await phones.start(); // once the owner has turned phone access on
+const { ticket, expiresAt } = await phones.createPairingTicket(); // QR text
+phones.listDevices(); // [{ id, name, pairedAt, lastSeenAt }]
+await phones.revokeDevice(id);
+await phones.stop(); // nothing listens beyond loopback
 ```
+
+Nothing listens on the network until `start()`. Listing and revoking also work
+while access is off, and `stop()` keeps phones paired. Use one phone access
+object per directory: the running sidecar owns its files. `createPhoneAccess`
+rejects when the list of phones is damaged and `start` when the identity is;
+catch both so that the desktop app itself still opens.
+
+**Pairing.** `createPairingTicket()` makes a connection ticket
+(`@happyvertical/smrt-connection-ticket`) with the scope `smrt.lan.pair`. It
+lives 5 minutes (at most 15) and works once. The phone reads `ep` and `pin`
+from it, opens a TLS connection that accepts only that key (`connectPinned`),
+and sends:
+
+```http
+POST /api/mobile/pair
+{ "ticket": "<scanned text>", "deviceName": "Ana's phone" }
+
+200 { "accessToken": "smrt_phone_…", "tokenType": "Bearer",
+      "device": { "id": "…", "name": "…", "pairedAt": "…" } }
+401 { "error": "…", "code": "pairing_ticket_expired" }
+```
+
+The other 401 codes are `pairing_ticket_used` and `pairing_ticket_invalid`.
+The phone stores `accessToken` with the pin and sends it as `Authorization:
+Bearer` from then on. It has no expiry and works until it is revoked. The
+desktop keeps only its SHA-256, in the owner-only `lan-devices.json` beside the
+identity.
+
+**Every other request** must carry the credential of a phone that is paired
+now, or it gets a 401 (`missing_bearer_token` or `invalid_bearer_token`) before
+the app's handler runs. The handler receives neither that credential nor any
+`Cookie`. It learns who is calling in one of two ways:
+
+- `pairedDeviceOf(event.platform.req)` returns the phone, and undefined for a
+  request that did not come through the gate. No header can set it.
+- The `bearerFor(device)` option returns the app session the phone acts as,
+  for routes behind a bearer guard such as `createMobileAuthHandlers()` from
+  `@happyvertical/smrt-users`. It replaces the phone's credential inside the
+  desktop and is never sent out. Return a session that is live now, because a
+  phone treats a 401 as unpaired; return `null` to answer 503 instead.
+
+**The listener**
 
 - **Identity.** `loadLanIdentity` creates an ECDSA P-256 key and a
   self-signed certificate once, in one owner-only file, and reloads it after
-  that. Its `pin` is the connection ticket `pin`
-  (`@happyvertical/smrt-connection-ticket`). Clients trust the desktop by
-  that pin, not by a name or a certificate authority, so the certificate
-  names no address and never expires. A damaged file, a file others can read,
-  or a directory others can write stops startup instead of the key being
-  replaced, because a new key would break every pairing.
-- **Same handler, real peer.** The listener runs the app's request handler in
-  the sidecar process. It never forwards to the loopback server, where owner
-  setup, the owner link and local MCP credentials trust loopback callers.
-  `getClientAddress()` is the client's LAN address. The listener drops
-  `Forwarded`, `X-Forwarded-*` and `X-Real-IP`, and any header the app names
-  in `ADDRESS_HEADER`, `HOST_HEADER` or `PROTOCOL_HEADER` (with any
-  `envPrefix`).
-- **Allowlist.** Only the `paths` prefixes are served (default
-  `['/api/mobile/']`). Any other path, and any target a URL parser would
-  rewrite (dot segments, backslashes, `//`), gets a 404 before the handler
-  runs. Who may use the served routes is the app's guard, such as the mobile
-  session guard from `@happyvertical/smrt-users`.
+  that. Clients trust the desktop by its `pin`, not by a name or a certificate
+  authority, so the certificate names no address and never expires. A damaged
+  file, a file others can read, or a directory others can write stops phone
+  access instead of the key being replaced, because a new key would break
+  every pairing.
+- **Same handler, never loopback.** The listener runs the app's request handler
+  in the sidecar process. It never forwards to the loopback server, where
+  owner setup, the owner link and local MCP credentials trust loopback
+  callers. `getClientAddress()` is the client's LAN address, or the reserved
+  address `192.0.2.1` when the connection comes from this machine, as a relay
+  client's does. The listener drops `Forwarded`, `X-Forwarded-*` and
+  `X-Real-IP`, and any header the app names in `ADDRESS_HEADER`, `HOST_HEADER`
+  or `PROTOCOL_HEADER` (with any `envPrefix`). `event.url` keeps the loopback
+  `ORIGIN` the wrapper sets.
+- **Allowlist.** Only `/api/mobile/` is served. Any other path, and any target
+  a URL parser would rewrite (dot segments, backslashes, `//`), gets a 404
+  before the handler runs.
 - **Limits.** TLS 1.2 or later, 15-second header and 60-second request
-  timeouts, 16 KiB of headers, and 64 connections unless `maxConnections` says
-  otherwise.
+  timeouts, 16 KiB of headers, 64 connections unless `maxConnections` says
+  otherwise, and 100 paired phones.
 
-Nothing listens on the network unless the entry calls `startLanServer`, so
-start it only once the owner has turned access on. `event.url` keeps the
-loopback `ORIGIN` the wrapper sets.
+`phones.listener()` gives the running listener and its identity to a transport
+that brings phones in another way, such as a relay client. Requests it puts on
+`lan.server` pass the same gate. Each start makes a new listener.
+
+`startLanServer`, `loadLanIdentity` and `lanEndpoints` are also exported for an
+app with other clients. `startLanServer` alone has no gate: the app's own guard
+decides who may use the routes in its `paths`.
+
+**Threats tested**
+
+| Threat | Result |
+| --- | --- |
+| An unpaired client, or one with a made-up credential | 401 before the handler runs |
+| Any path outside `/api/mobile/`, paired or not | 404 before the handler runs |
+| A pairing ticket used twice, or by two phones at once | one pairs, the rest are refused |
+| A ticket that expired, is for another desktop, lacks the scope, or predates a stop or restart | refused, nothing paired |
+| Another machine at the desktop's address | the phone refuses its key before sending the ticket |
+| A revoked phone, also with a request open or in progress | open requests end, the next is refused |
+| A phone's connection arriving through a process on this machine | the handler never sees a loopback address |
+| A copied `lan-devices.json` | holds hashes, no usable credential |
+
+**What remains**
+
+- Whoever scans the code first within its lifetime is paired. Show it only
+  while pairing, and show the new phone's name to the owner afterwards.
+- A credential copied off a phone works until that phone is revoked.
+- If the answer to a pairing request is lost, the phone is listed but holds no
+  credential. Revoke it and pair again.
+- A client on the network can hold the listener's connections open and keep
+  phones out. The loopback app is unaffected.
+- Restoring an old copy of the data directory restores the phones paired then,
+  including any revoked since. Check the list after a restore.
+- On Windows the files are as private as the directory's own access list.
+
+### Remote access
+
+`@happyvertical/smrt-desktop/remote` lets paired phones reach the LAN listener
+from outside the home network, without port forwarding or a VPN. The desktop
+connects out to a relay (`@happyvertical/smrt-access-relay`), which announces
+phones and forwards their bytes. It is Node-only and needs a relay the product
+configures; everything else works without it.
+
+```js
+import { createRemoteAccess } from '@happyvertical/smrt-desktop/remote';
+
+const remote = await createRemoteAccess({
+  relay: process.env.MY_APP_RELAY_URL, // 'wss://relay.example/', or undefined
+  identity, // from loadLanIdentity: the key phones already pin
+  lan, // the running LAN listener (`{ server }`)
+  onStatus: (status) => show(status),
+});
+remote.start(); // only once the owner has turned remote access on
+remote.stop(); // drops the connection and every relayed phone
+```
+
+- **Opt-in.** Nothing connects out before `start()`. Without a `relay`, `start()`
+  does nothing and the status stays `off`. The app stores the owner's choice.
+- **One pairing.** Put `remote.endpoint` last in the ticket's `endpoints`, after
+  the LAN addresses. The pin is the same, so a phone uses the home network when
+  it can and the relay otherwise. A phone paired before remote access existed
+  has to learn the endpoint: pair it again.
+- **Same handling as the LAN.** A relayed connection ends its TLS here, with the
+  LAN identity, and enters the LAN listener itself: the same path allowlist,
+  dropped headers, gate and limits on time and size. It never reaches the
+  loopback server. `getClientAddress()` is `192.0.2.1`
+  (`RELAYED_CLIENT_ADDRESS`), a reserved address, whatever the phone or the relay
+  claims, so a limit per client address treats all relayed phones as one. Relayed
+  connections do not count towards the listener's `maxConnections`; `maxStreams`
+  (32) limits them.
+- **Use it only with a listener that checks credentials.** Anyone who knows the
+  relay endpoint can open a connection. `startLanServer` alone has no gate.
+- **Unattended.** After a network failure it retries within a second, then
+  waits longer each time, up to a minute, with a random part. It pings every 20
+  seconds, so a connection that died during sleep is replaced within about 35
+  seconds of waking. It never stops trying; `retryNow()` skips a wait.
+- **Refused.** `status()` is `{ state: 'refused', reason, retryAt }` when the
+  relay says no: `entitlement` (the account does not include remote access),
+  `limit` (too many desktops), `replaced` (a copy of this install is connected)
+  or `unauthorized`. It tries again about every 5 minutes. A relay that is down
+  or cannot decide is `waiting`, not `refused`. The app and the LAN listener
+  carry on in every case.
+- **Register `remote.desktopId`** with the service that grants access. It is the
+  hash of a key derived from the LAN identity, and no secret: register it before
+  showing the first ticket that contains it.
+
+Phones are served only while the LAN listener is listening. After stopping and
+starting it, create a new remote access object for the new listener. The
+protocol, threats and what a relay can still see are in the
+[relay's README](../access-relay/README.md).
 
 ### Idle sleep, folder picker and wrapper exit
 
