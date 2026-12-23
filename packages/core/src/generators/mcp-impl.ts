@@ -218,7 +218,7 @@ function warnUnmarkedTask(objectType: string, method: string): void {
   if (warnedUnmarkedTasks.has(target)) return;
   warnedUnmarkedTasks.add(target);
   logger.warn(
-    'MCP task not offered: mark the method with @backgroundEligible()',
+    'MCP task not offered: mark the method with @backgroundEligible() or, in a build without decorator metadata, list it in static backgroundEligibleMethods',
     { objectType, method },
   );
 }
