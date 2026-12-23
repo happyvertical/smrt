@@ -3,6 +3,8 @@ import {
   type IssueTicketInput,
   issueTicket,
   readTicketUnverified,
+  relayEndpoint,
+  ticketEndpoints,
 } from '@happyvertical/smrt-connection-ticket';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
@@ -27,7 +29,7 @@ beforeAll(async () => {
 });
 
 describe('createPairingDesk', () => {
-  it('issues a short-lived ticket naming the endpoint, the pin and the pairing scope only', async () => {
+  it('issues a short-lived ticket naming every endpoint in order, the pin and the pairing scope only', async () => {
     const now = Date.UTC(2026, 0, 1);
     const desk = await createPairingDesk({ pin, now: () => now });
     const issued = await desk.issue({ endpoints });
@@ -35,10 +37,11 @@ describe('createPairingDesk', () => {
     expect(claims).toMatchObject({
       iss: lanDesktopId(pin),
       aud: lanDesktopId(pin),
-      ep: endpoints[0],
+      v: 2,
       pin,
       scope: [LAN_PAIRING_SCOPE],
     });
+    expect(ticketEndpoints(claims)).toEqual(endpoints);
     expect(claims.exp - claims.iat).toBe(300);
     expect(issued.expiresAt).toBe(new Date(claims.exp * 1000).toISOString());
     expect(issued.endpoints).toEqual(endpoints);
@@ -48,6 +51,21 @@ describe('createPairingDesk', () => {
       );
     }
     await expect(desk.issue({ endpoints: [] })).rejects.toThrow(TypeError);
+  });
+
+  it('keeps the tailnet and relay endpoints when there are too many addresses', async () => {
+    const desk = await createPairingDesk({ pin });
+    const lan = Array.from({ length: 9 }, (_, i) => `https://10.0.0.${i}:1/`);
+    const others = [
+      'https://100.101.102.103:1/',
+      'https://my-mac.example.ts.net:1/',
+      relayEndpoint({ relayUrl: 'wss://relay.example/', desktopId: pin }),
+    ];
+    const issued = await desk.issue({ endpoints: [...lan, ...others] });
+    expect(issued.endpoints).toEqual([...lan.slice(0, 5), ...others]);
+    expect(ticketEndpoints(readTicketUnverified(issued.ticket))).toEqual(
+      issued.endpoints,
+    );
   });
 
   it('accepts a ticket once, also when two phones present it together', async () => {

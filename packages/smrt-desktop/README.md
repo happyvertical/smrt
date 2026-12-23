@@ -1138,10 +1138,10 @@ executable continues to use only the original legacy path. If it creates a
 legacy profile on a machine already using the new runtime, a later upgrade
 stops with a conflict and both data directories are preserved.
 
-### Serving paired clients on the local network
+### Phone access
 
 The wrapper starts the sidecar on loopback only. An app that lets phones or
-tablets reach it on the local network opens phone access with the Node-only
+tablets reach it opens phone access with the Node-only
 `@happyvertical/smrt-desktop/lan`, from its own sidecar entry (`sidecar.args`,
 for example `["app/server.js"]`):
 
@@ -1156,14 +1156,47 @@ const phones = await createPhoneAccess({
   directory: join(process.env.SMRT_DATA_DIR, 'lan'),
   handler,
   port: 47110, // keep it fixed: paired phones come back to it
+  // Both optional; what the app stored from the owner's choices:
+  tailnetHost: saved.tailnetHost, // 'my-mac.example.ts.net', or null
+  remoteEnabled: saved.remoteEnabled,
+  // Only for a product with a relay:
+  relay: relayUrl ? { url: relayUrl } : undefined, // 'wss://relay.example/'
+  relayGranted: entitled, // the account includes it
+  onStatus: (status) => show(status),
 });
 
 await phones.start(); // once the owner has turned phone access on
 const { ticket, expiresAt } = await phones.createPairingTicket(); // QR text
 phones.listDevices(); // [{ id, name, pairedAt, lastSeenAt }]
 await phones.revokeDevice(id);
-await phones.stop(); // nothing listens beyond loopback
+await phones.configure({ remoteEnabled: true }); // while on or off
+await phones.stop(); // nothing listens beyond loopback, nothing connects out
 ```
+
+**Three ways in, one switch.** `start()` opens the listener, and a pairing
+ticket names every way to reach it, in the order the phone tries them:
+
+| Way | Needs | `status()` |
+| --- | --- | --- |
+| Local network | nothing | `lan`: endpoints |
+| The owner's tailnet | [their own tailnet](#reach-the-desktop-over-your-own-tailnet) | `tailnet`: endpoints |
+| [Relay](#remote-access) | a `relay` the product configured, `relayGranted` and `remoteEnabled` | `relay`: `off`, `connecting`, `connected`, `waiting`, `refused` with a `reason`, or `failed` |
+
+All three lead to the same listener, gate and pin, so a phone pairs once and
+`revokeDevice()` stops it on all of them, open requests included. They fail
+separately: a relay that refuses, is down or cannot be set up (`failed`, such
+as a wrong URL) never stops the listener, and `start()` does not wait for it. `status()` is null while
+phone access is off, and reads the network interfaces each time.
+
+`relayOffered()` says whether to show the owner the relay choice at all. This
+library knows no entitlements: the host passes `relayGranted`. `configure()`
+applies a change at once without disturbing phones on the local network.
+`retryRelay()` skips a wait, for example when the system wakes.
+`relayDesktopId()` is the id to register with the service that grants access,
+before the relay is first enabled. A ticket holds 8 endpoints; beyond that the
+last LAN addresses are left out first, never the relay. A phone knows only the
+endpoints of the ticket it paired with: after adding a tailnet name or the
+relay, pair it again.
 
 Nothing listens on the network until `start()`. Listing and revoking also work
 while access is off, and `stop()` keeps phones paired. Use one phone access
@@ -1173,9 +1206,9 @@ catch both so that the desktop app itself still opens.
 
 **Pairing.** `createPairingTicket()` makes a connection ticket
 (`@happyvertical/smrt-connection-ticket`) with the scope `smrt.lan.pair`. It
-lives 5 minutes (at most 15) and works once. The phone reads `ep` and `pin`
-from it, opens a TLS connection that accepts only that key (`connectPinned`),
-and sends:
+lives 5 minutes (at most 15) and works once. The phone reads the endpoints
+(`ticketEndpoints(claims)`) and `pin` from it, opens a TLS connection to the
+first one that holds that key (`connectEndpoints`), and sends:
 
 ```http
 POST /api/mobile/pair
@@ -1205,6 +1238,25 @@ the app's handler runs. The handler receives neither that credential nor any
   desktop and is never sent out. Return a session that is live now, because a
   phone treats a 401 as unpaired; return `null` to answer 503 instead.
 
+**Uploads and `Origin`.** Nothing in the listener or the app depends on the
+address a phone used, so a LAN, tailnet or relay address needs no trusted-origin
+setting. `event.url` always has the `ORIGIN` the wrapper sets. SvelteKit does
+refuse a form, an upload or a request without a content type whose `Origin` is
+not the app's own; a phone cannot know that loopback origin. After it has checked
+the credential, the gate therefore sets `Origin` to `ORIGIN`, or to the
+`appOrigin` option for an app that renames that variable. The check protects a
+browser's cookies, and the gate lets none through. adapter-node also limits
+bodies to 512 KB: set `BODY_SIZE_LIMIT` for larger uploads.
+
+**Pairing over the relay or a tailnet** is allowed, because it rests on nothing
+the local network adds. The gate never looks at where a request comes from. The
+phone checks the desktop's key before it sends the ticket, inside TLS that the
+relay cannot open; the ticket is signed by a key that never leaves the running
+sidecar, lives minutes and works once. What changes is reach: with a relay,
+someone who photographs the code can use it from anywhere, not only from the
+same network, until it is used or expires. The owner sees it either way, as an
+unknown phone in the list or as a code that was already used.
+
 **The listener**
 
 - **Identity.** `loadLanIdentity` creates an ECDSA P-256 key and a
@@ -1217,25 +1269,30 @@ the app's handler runs. The handler receives neither that credential nor any
 - **Same handler, never loopback.** The listener runs the app's request handler
   in the sidecar process. It never forwards to the loopback server, where
   owner setup, the owner link and local MCP credentials trust loopback
-  callers. `getClientAddress()` is the client's LAN address, or the reserved
-  address `192.0.2.1` when the connection comes from this machine, as a relay
-  client's does. The listener drops `Forwarded`, `X-Forwarded-*` and
+  callers. `getClientAddress()` is the client's LAN or tailnet address, or the
+  reserved address `192.0.2.1` (`RELAYED_CLIENT_ADDRESS`) when the relay or a
+  tunnel on this machine carries the connection. The listener drops `Forwarded`, `X-Forwarded-*` and
   `X-Real-IP`, and any header the app names in `ADDRESS_HEADER`, `HOST_HEADER`
   or `PROTOCOL_HEADER` (with any `envPrefix`). `event.url` keeps the loopback
   `ORIGIN` the wrapper sets.
 - **Allowlist.** Only `/api/mobile/` is served. Any other path, and any target
   a URL parser would rewrite (dot segments, backslashes, `//`), gets a 404
   before the handler runs.
+- **Address.** It binds every interface, a tailnet's included, also one that
+  appears later. With `host` it serves that address only, and `status()` and
+  tickets name nothing else: a LAN address leaves the tailnet out, a
+  `tailnetHost` too, and a tailnet address leaves the LAN out. `0.0.0.0` leaves
+  out IPv6. The relay does not depend on it.
 - **Limits.** TLS 1.2 or later, 15-second header and 60-second request
   timeouts, 16 KiB of headers, 64 connections unless `maxConnections` says
   otherwise, and 100 paired phones.
 
 `phones.listener()` gives the running listener and its identity to a transport
-that brings phones in another way, such as a relay client. Requests it puts on
-`lan.server` pass the same gate. Each start makes a new listener.
+that brings phones in another way. Requests it puts on `lan.server` pass the
+same gate. Each start makes a new listener.
 
-`startLanServer`, `loadLanIdentity` and `lanEndpoints` are also exported for an
-app with other clients. `startLanServer` alone has no gate: the app's own guard
+`startLanServer`, `loadLanIdentity`, `lanEndpoints` and `tailnetEndpoints` are
+also exported for an app with other clients. `startLanServer` alone has no gate: the app's own guard
 decides who may use the routes in its `paths`.
 
 **Threats tested**
@@ -1247,8 +1304,8 @@ decides who may use the routes in its `paths`.
 | A pairing ticket used twice, or by two phones at once | one pairs, the rest are refused |
 | A ticket that expired, is for another desktop, lacks the scope, or predates a stop or restart | refused, nothing paired |
 | Another machine at the desktop's address | the phone refuses its key before sending the ticket |
-| A revoked phone, also with a request open or in progress | open requests end, the next is refused |
-| A phone's connection arriving through a process on this machine | the handler never sees a loopback address |
+| A revoked phone, also with a request open or in progress, on the LAN or the relay | open requests end, the next is refused |
+| A phone's connection arriving through the relay or a process on this machine | the same gate and allowlist; the handler never sees a loopback address |
 | A copied `lan-devices.json` | holds hashes, no usable credential |
 
 **What remains**
@@ -1264,13 +1321,48 @@ decides who may use the routes in its `paths`.
   including any revoked since. Check the list after a restore.
 - On Windows the files are as private as the directory's own access list.
 
+#### Reach the desktop over your own tailnet
+
+For the person using the app. It needs a tailnet of your own (Tailscale, or a
+compatible server) and nothing from us: no account, no service, no relay.
+
+1. Put the desktop and the phone on the same tailnet, and allow the phone to
+   reach the desktop in its access rules, on the phone access port. If the
+   desktop has a firewall, allow the port there too.
+2. Turn phone access on in the app. It finds the tailnet address by itself.
+3. Optional: enter the computer's tailnet name, such as `my-mac` or
+   `my-mac.example.ts.net`. Do this when the app does not find the address, or
+   to have a name that stays the same if the address changes.
+4. Scan the code with the phone, at home or away. A phone that was paired before
+   the desktop joined the tailnet must be paired again to learn the address.
+
+Away from home, keep the tailnet connected on the phone. At home the phone uses
+the local network first.
+
+- **Protected:** the same as on the local network. The phone accepts only the
+  key from the code, so another device on the tailnet, or whoever runs its
+  coordination server, cannot pose as the desktop. An unpaired device gets a 401
+  and nothing outside the app's phone routes. Revoking the phone in the app stops
+  it on the tailnet too.
+- **Not protected:** the operator of the tailnet sees that the two devices talk.
+  Everyone your access rules allow can reach the port and hold connections open.
+  Removing a phone from the tailnet does not unpair it: revoke it in the app.
+- **Not needed:** Funnel, `tailscale serve`, a public DNS name or a certificate.
+  Do not publish the port with Funnel: that opens it to the whole internet.
+
+Detection knows Tailscale's ranges, `100.64.0.0/10` and `fd7a:115c:a1e0::/48`
+(`isTailnetAddress`). Some internet providers use the first one too; such an
+address is listed as a tailnet one and only its place in the ticket changes. For
+a server with other ranges, enter the address or name.
+
 ### Remote access
 
-`@happyvertical/smrt-desktop/remote` lets paired phones reach the LAN listener
-from outside the home network, without port forwarding or a VPN. The desktop
-connects out to a relay (`@happyvertical/smrt-access-relay`), which announces
-phones and forwards their bytes. It is Node-only and needs a relay the product
-configures; everything else works without it.
+Paired phones can reach the listener from outside the home network without port
+forwarding or a VPN. The desktop connects out to a relay
+(`@happyvertical/smrt-access-relay`), which announces phones and forwards their
+bytes. It needs a relay the product configures; everything else works without
+it. `createPhoneAccess` does all of this when it is given a `relay`. An app that
+runs its own listener uses the Node-only `@happyvertical/smrt-desktop/remote`:
 
 ```js
 import { createRemoteAccess } from '@happyvertical/smrt-desktop/remote';

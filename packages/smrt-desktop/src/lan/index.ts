@@ -10,12 +10,17 @@ export {
   LanDevicesError,
   type PairedDevice,
 } from './devices.js';
-export { lanEndpoints } from './endpoints.js';
 export {
-  LAN_LOCAL_PEER_ADDRESS,
+  isTailnetAddress,
+  lanEndpoints,
+  parseTailnetHost,
+  tailnetEndpoints,
+} from './endpoints.js';
+export {
   LAN_PAIRING_PATH,
   type LanPairingResponse,
   pairedDeviceOf,
+  RELAYED_CLIENT_ADDRESS,
 } from './gate.js';
 export {
   LAN_IDENTITY_FILENAME,
@@ -37,6 +42,9 @@ export {
   type PhoneAccessErrorCode,
   type PhoneAccessListener,
   type PhoneAccessOptions,
+  type PhoneAccessRelay,
+  type PhoneAccessRelayStatus,
+  type PhoneAccessSettings,
   type PhoneAccessStatus,
 } from './phone-access.js';
 export {

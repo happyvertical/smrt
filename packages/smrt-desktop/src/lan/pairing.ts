@@ -15,6 +15,7 @@ import {
   type TicketIssuerKey,
   verifyTicket,
 } from '@happyvertical/smrt-connection-ticket';
+import { capEndpoints } from './endpoints.js';
 
 /** The scope a pairing ticket carries. It grants pairing and nothing else. */
 export const LAN_PAIRING_SCOPE = 'smrt.lan.pair';
@@ -29,7 +30,7 @@ const MAX_OPEN_TICKETS = 32;
 /** A pairing ticket to show as a QR code (encode `ticket` as is). */
 export interface PairingTicket {
   readonly ticket: string;
-  /** Where the phone connects, best first. */
+  /** Where the phone connects, best first: exactly what the ticket carries. */
   readonly endpoints: readonly string[];
   /** ISO time after which the ticket is refused. */
   readonly expiresAt: string;
@@ -64,8 +65,7 @@ export function lanDesktopId(pin: string): string {
 
 /**
  * Build the signed ticket for a list of endpoints. The ONLY place a pairing
- * ticket is constructed: format version 1 carries one endpoint, so the first
- * is used; a format that carries several changes this function alone.
+ * ticket is constructed. It carries every endpoint, in order.
  */
 async function signPairingTicket(
   endpoints: readonly string[],
@@ -77,8 +77,7 @@ async function signPairingTicket(
   },
   key: TicketIssuerKey,
 ): Promise<string> {
-  const [endpoint] = endpoints;
-  if (endpoint === undefined) {
+  if (endpoints.length === 0) {
     throw new TypeError('a pairing ticket needs at least one endpoint');
   }
   return issueTicket(
@@ -86,7 +85,7 @@ async function signPairingTicket(
       issuer: lanDesktopId(claims.pin),
       subject: 'phone',
       audience: lanDesktopId(claims.pin),
-      endpoint,
+      endpoints: [...endpoints],
       pin: claims.pin,
       scopes: [LAN_PAIRING_SCOPE],
       lifetimeSeconds: claims.lifetimeSeconds,
@@ -98,6 +97,7 @@ async function signPairingTicket(
 }
 
 export interface PairingDesk {
+  /** Too many endpoints for a ticket are cut by `capEndpoints`. */
   issue(options: {
     readonly endpoints: readonly string[];
     readonly lifetimeSeconds?: number;
@@ -141,8 +141,9 @@ export async function createPairingDesk(options: {
       const ticketId = encodeBase64url(
         globalThis.crypto.getRandomValues(new Uint8Array(16)),
       );
+      const carried = capEndpoints(endpoints);
       const ticket = await signPairingTicket(
-        endpoints,
+        carried,
         { pin: options.pin, id: ticketId, lifetimeSeconds, now: issuedAt },
         key,
       );
@@ -160,7 +161,7 @@ export async function createPairingDesk(options: {
       open.set(ticketId, { until: expiresAt, used: false });
       return Object.freeze({
         ticket,
-        endpoints: Object.freeze([...endpoints]),
+        endpoints: Object.freeze(carried),
         expiresAt: new Date(expiresAt).toISOString(),
       });
     },

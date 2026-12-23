@@ -3,18 +3,22 @@ import type { IncomingMessage } from 'node:http';
 import { connect } from 'node:net';
 import { networkInterfaces, tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { readTicketUnverified } from '@happyvertical/smrt-connection-ticket';
+import {
+  readTicketUnverified,
+  ticketEndpoints,
+} from '@happyvertical/smrt-connection-ticket';
 import {
   connectPinned,
   PinMismatchError,
 } from '@happyvertical/smrt-connection-ticket/node';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { LAN_DEVICES_FILENAME, type PairedDevice } from './devices.js';
+import { isTailnetAddress } from './endpoints.js';
 import {
-  LAN_LOCAL_PEER_ADDRESS,
   LAN_PAIRING_PATH,
   type LanPairingResponse,
   pairedDeviceOf,
+  RELAYED_CLIENT_ADDRESS,
 } from './gate.js';
 import {
   createPhoneAccess,
@@ -39,6 +43,7 @@ beforeEach(async () => {
   seen = [];
 });
 afterEach(async () => {
+  vi.unstubAllEnvs();
   await Promise.all(opened.splice(0).map((access) => access.stop()));
 });
 
@@ -139,7 +144,7 @@ describe('phone access', () => {
     // The phone learns the pin from the ticket, and connects with it.
     const claims = readTicketUnverified(issued.ticket);
     expect(claims.pin).toBe(status.pin);
-    expect(claims.ep).toBe(endpoints[0]);
+    expect(ticketEndpoints(claims)).toEqual(endpoints);
 
     const reply = await redeem(access, issued.ticket, 'Ana’s phone');
     expect(reply.status).toBe(200);
@@ -326,15 +331,78 @@ describe('phone access', () => {
         'X-Forwarded-For': '127.0.0.1',
       },
     });
-    expect(seen[0]?.remoteAddress).toBe(LAN_LOCAL_PEER_ADDRESS);
+    expect(seen[0]?.remoteAddress).toBe(RELAYED_CLIENT_ADDRESS);
     expect(seen[0]?.headers.authorization).toBeUndefined();
     expect(seen[0]?.headers.cookie).toBeUndefined();
     expect(seen[0]?.headers['x-forwarded-for']).toBeUndefined();
   });
 
-  const lanAddress = Object.values(networkInterfaces())
+  it("shows the app its own origin, so SvelteKit accepts a phone's uploads", async () => {
+    vi.stubEnv('ORIGIN', 'http://127.0.0.1:3000/');
+    // SvelteKit's `is_csrf_forbidden` for a request without a JSON body.
+    const origins: unknown[] = [];
+    const access = await open({
+      handler: (request, response) => {
+        origins.push(request.headers.origin);
+        response.statusCode =
+          request.headers.origin === 'http://127.0.0.1:3000' ? 200 : 403;
+        response.end();
+      },
+    });
+    await access.start();
+    const { accessToken } = await pairPhone(access);
+    const upload = (headers: Record<string, string>) =>
+      send(access, 'POST', '/api/mobile/captures', {
+        headers: { 'Content-Type': 'multipart/form-data', ...headers },
+        body: 'photo',
+      });
+    expect((await upload(bearer(accessToken))).status).toBe(200);
+    expect(
+      (await upload({ ...bearer(accessToken), Origin: 'https://evil.test' }))
+        .status,
+    ).toBe(200);
+    // Only the credential buys that: the claim alone reaches nothing.
+    expect((await upload({ Origin: 'http://127.0.0.1:3000' })).status).toBe(
+      401,
+    );
+    expect(origins).toHaveLength(2);
+
+    vi.stubEnv('ORIGIN', undefined);
+    const named = await open({
+      directory: await mkdtemp(join(tmpdir(), 'smrt-phone-other-')),
+      appOrigin: 'https://app.test',
+    });
+    await named.start();
+    await send(named, 'GET', '/api/mobile/session', {
+      headers: bearer((await pairPhone(named)).accessToken),
+    });
+    expect(seen[0]?.headers.origin).toBe('https://app.test');
+  });
+
+  const external = Object.values(networkInterfaces())
     .flat()
-    .find((info) => info && !info.internal && info.family === 'IPv4')?.address;
+    .filter((info) => info && !info.internal && info.family === 'IPv4')
+    .map((info) => info?.address as string);
+  const lanAddress = external.find((address) => !isTailnetAddress(address));
+  const tailnetAddress = external.find(isTailnetAddress);
+
+  it.runIf(tailnetAddress)(
+    'serves a phone on a real tailnet interface when no address is given',
+    async () => {
+      const access = await open({ host: undefined });
+      const status = await access.start();
+      expect(status.tailnet).toContain(
+        `https://${tailnetAddress}:${status.port}/`,
+      );
+      const { accessToken } = await pairPhone(access);
+      const reply = await send(access, 'GET', '/api/mobile/session', {
+        host: tailnetAddress,
+        headers: bearer(accessToken),
+      });
+      expect(reply.status).toBe(200);
+      expect(seen[0]?.remoteAddress).toContain(tailnetAddress);
+    },
+  );
 
   it.runIf(lanAddress)(
     'shows the handler the LAN address of a client on a real interface, and names it in tickets',

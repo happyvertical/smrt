@@ -12,12 +12,12 @@ import type { LanRequestHandler } from './server.js';
 export const LAN_PAIRING_PATH = '/api/mobile/pair';
 
 /**
- * The client address the app sees for a peer that connects from this machine
- * itself, such as a relay or tunnel client carrying a phone's connection.
- * From a reserved documentation range (RFC 5737), so it is nobody's address
- * and never loopback.
+ * The client address the app sees for a phone whose connection someone
+ * carries: a relay, or a tunnel client on this machine. From a reserved
+ * documentation range (RFC 5737), so it is nobody's address and never
+ * loopback. A carrier is not asked for the phone's address: it could lie.
  */
-export const LAN_LOCAL_PEER_ADDRESS = '192.0.2.1';
+export const RELAYED_CLIENT_ADDRESS = '192.0.2.1';
 
 const MAX_PAIR_BODY_BYTES = 16_384;
 
@@ -55,6 +55,8 @@ export interface LanGateOptions {
   readonly bearerFor?: (
     device: PairedDevice,
   ) => string | null | Promise<string | null>;
+  /** The app's own origin. Default: `ORIGIN`, which the wrapper sets. */
+  readonly appOrigin?: string;
 }
 
 export interface LanGate {
@@ -97,7 +99,7 @@ function hideLoopbackPeer(request: IncomingMessage): void {
   const address = request.socket.remoteAddress;
   if (address && !/^(?:::1$|(?:::ffff:)?127\.)/i.test(address)) return;
   Object.defineProperty(request.socket, 'remoteAddress', {
-    value: LAN_LOCAL_PEER_ADDRESS,
+    value: RELAYED_CLIENT_ADDRESS,
     configurable: true,
   });
 }
@@ -105,6 +107,8 @@ function hideLoopbackPeer(request: IncomingMessage): void {
 export function createLanGate(options: LanGateOptions): LanGate {
   const { devices, pairing } = options;
   const active = new Map<string, Set<ServerResponse>>();
+  const configuredOrigin = options.appOrigin ?? process.env.ORIGIN;
+  const appOrigin = configuredOrigin && new URL(configuredOrigin).origin;
 
   async function pair(
     request: IncomingMessage,
@@ -181,6 +185,11 @@ export function createLanGate(options: LanGateOptions): LanGate {
       // neither its credential nor a session cookie sent along with it.
       delete request.headers.authorization;
       delete request.headers.cookie;
+      // SvelteKit refuses uploads and requests without a content type unless
+      // `Origin` is the app's own, to stop a web page from using the cookies
+      // of a browser. Here there are none and the credential was sent on
+      // purpose, and a phone cannot know the origin: it is a loopback one.
+      request.headers.origin = appOrigin ?? `https://${request.headers.host}`;
       if (options.bearerFor) {
         const bearer = await options.bearerFor(device);
         if (bearer === null) {
