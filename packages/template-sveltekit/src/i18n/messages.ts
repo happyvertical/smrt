@@ -229,7 +229,13 @@ export const M = defineMessages({
   'cookbook.intake.intro':
     'Add a PDF and read what is in it. Each document waits here until you close it.',
   'cookbook.intake.privacy':
-    'The file stays on this computer. Its text is read here and is never sent anywhere.',
+    'The file stays on this computer. An AI on this computer can read its text; an online AI only when you allow it on the document’s page.',
+  'cookbook.intake.not_shared':
+    'Online AI cannot read this document. If you allow it, its text is sent to that AI when it answers you.',
+  'cookbook.intake.shared':
+    'Online AI can read this document. Its text is sent to that AI when it answers you.',
+  'cookbook.intake.share': 'Let online AI read it',
+  'cookbook.intake.stop_sharing': 'Stop online AI reading it',
   'cookbook.intake.limits':
     'PDF files only, up to {size} MB. Scanned documents are not supported yet.',
   'cookbook.intake.refuse_too_large': 'That file is larger than {size} MB.',

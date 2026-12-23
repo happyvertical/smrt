@@ -1,6 +1,8 @@
 <script lang="ts">
   import { IntakeReview } from '@happyvertical/smrt-ingestion/svelte';
   import { useI18n } from '@happyvertical/smrt-ui/i18n';
+  import { Button } from '@happyvertical/smrt-ui/ui';
+  import { enhance } from '$app/forms';
   import { invalidateAll } from '$app/navigation';
   import { M } from '../../../lib/i18n/cookbook.js';
   import IntakeScope from '../../../lib/IntakeScope.svelte';
@@ -52,6 +54,12 @@
     <IntakeReview {host} itemId={data.id} pollMs={2000} />
   </IntakeScope>
 
+  <form class="cookbook-intake__share" method="POST" action="?/share" use:enhance data-testid="intake-share">
+    <p>{t(data.shared ? M['cookbook.intake.shared'] : M['cookbook.intake.not_shared'])}</p>
+    <input type="hidden" name="on" value={String(!data.shared)} />
+    <Button type="submit" variant="secondary">{t(data.shared ? M['cookbook.intake.stop_sharing'] : M['cookbook.intake.share'])}</Button>
+  </form>
+
   <p class="cookbook-intake__muted" data-testid="intake-privacy">{t(M['cookbook.intake.privacy'])}</p>
 </main>
 
@@ -68,6 +76,11 @@
     }
     .cookbook-intake p {
       margin: 0;
+    }
+    .cookbook-intake__share {
+      display: grid;
+      gap: var(--smrt-spacing-sm, 0.75rem);
+      justify-items: start;
     }
     /* The review brings its own margins; line it up with the page. */
     .cookbook-intake :global([data-testid='intake-review']) {

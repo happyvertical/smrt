@@ -238,7 +238,13 @@ export const spanishMessages = {
   'cookbook.intake.intro':
     'Añade un PDF y lee lo que contiene. Cada documento espera aquí hasta que lo cierres.',
   'cookbook.intake.privacy':
-    'El archivo se queda en este equipo. Su texto se lee aquí y nunca se envía a ningún sitio.',
+    'El archivo se queda en este equipo. Una IA de este equipo puede leer su texto; una IA en línea, solo si lo permites en la página del documento.',
+  'cookbook.intake.not_shared':
+    'La IA en línea no puede leer este documento. Si lo permites, su texto se envía a esa IA cuando te responde.',
+  'cookbook.intake.shared':
+    'La IA en línea puede leer este documento. Su texto se envía a esa IA cuando te responde.',
+  'cookbook.intake.share': 'Permitir que la IA en línea lo lea',
+  'cookbook.intake.stop_sharing': 'No permitir que la IA en línea lo lea',
   'cookbook.intake.limits':
     'Solo archivos PDF, de hasta {size} MB. Los documentos escaneados aún no son compatibles.',
   'cookbook.intake.refuse_too_large': 'Ese archivo pesa más de {size} MB.',

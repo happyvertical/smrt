@@ -214,6 +214,11 @@ import {
   desktopSpeechHelper,
   type MacSpeechHelper,
 } from './dictation.js';
+import {
+  createDocumentTools,
+  DOCUMENT_TOOLS,
+  DOCUMENTS_PERMISSION,
+} from './document-tools.js';
 import { withoutHostOwned } from './host-owned.js';
 import { createCookbookIntake, IntakeError, readPdfUpload } from './intake.js';
 import { createIntakeApi, intakeFailureResponse } from './intake-api.js';
@@ -557,6 +562,8 @@ export function createCookbookApplication(
   running[APPLICATION] = retire;
   return host;
 }
+/** A year: in practice, until the owner decides. */
+const APPROVAL_LIFETIME_MS = 365 * 24 * 60 * 60_000;
 const APPLICATION = Symbol.for(
   '@happyvertical/smrt-template-sveltekit/cookbook-application',
 );
@@ -648,6 +655,13 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       name: 'Raise decisions for the owner',
       description:
         'Raise a decision for the owner, and read the outcome of the ones you raised. Answering stays with the owner in the app',
+    },
+    {
+      slug: DOCUMENTS_PERMISSION,
+      category: 'app',
+      name: 'Read the documents you added',
+      description:
+        'Find and read documents with your AI. An online AI reads only the ones you let it read',
     },
     {
       slug: PLUGIN_PERMISSION,
@@ -1104,6 +1118,10 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
     const authority = new OwnerApprovalAuthority(
       await createSqliteOwnerApprovalStore(db),
       (actor) => isApprovalOwner(db, actor),
+      Date.now,
+      // The owner answers when they get to it. A change that no longer fits the
+      // app by then is refused when it runs, not by a clock.
+      { ttlMs: APPROVAL_LIFETIME_MS },
     );
     const preferences = createPrebuiltComponentsPreference({
       store: createPreferenceStore({ db }),
@@ -2532,6 +2550,36 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
         tools.push(spec.effect === 'read' ? readOnlyExtra(tool) : tool);
       }
     }
+    if (
+      context.principal.permissions?.includes(DOCUMENTS_PERMISSION) &&
+      (await isOwner(context.principal.tenantId, context.principal.userId))
+    )
+      for (const { name, description, inputSchema } of DOCUMENT_TOOLS)
+        tools.push(
+          readOnlyExtra({
+            slug: DOCUMENTS_PERMISSION,
+            aiTool: {
+              type: 'function',
+              function: { name, description, parameters: inputSchema },
+            },
+            execute: async ({ run, args }) => {
+              run.assertToolAllowed(DOCUMENTS_PERMISSION);
+              await run.assertOperation('app', 'documents');
+              const { userId, tenantId } = context.principal;
+              if (
+                run.context.userId !== userId ||
+                run.context.tenantId !== tenantId
+              )
+                throw new Error('Documents principal changed');
+              return documents.run(
+                name,
+                { tenantId, userId },
+                args as Record<string, unknown>,
+                leavesComputer(context.event?.request),
+              );
+            },
+          }),
+        );
     const records = await recordLookups(context);
     tools.push(...records.tools.map(readOnlyExtra));
     if (!workflow)
@@ -2714,6 +2762,22 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       ...(await extra(context)).map((t) => t.slug),
     ];
   };
+  /** The read permissions behind the stock and record lookups an owner holds. */
+  const lookupPermissions = async (principal: {
+    tenantId: string;
+    userId: string;
+    permissions: string[];
+  }) => {
+    const levels = await recipeSurfaces?.stockLevels({
+      tenantId: principal.tenantId,
+      actor: { id: principal.userId, type: 'user' },
+      permissions: principal.permissions,
+    });
+    return [
+      ...(levels?.requires ?? []),
+      ...(await recordLookups({ principal })).requires,
+    ];
+  };
   // Exactly the execution memo generation. Never key a fallback by its resolved model.
   async function modelConnectionKey(tenantId: string, ownerId: string) {
     const host = await ready();
@@ -2878,10 +2942,17 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
         status.account?.label,
       ]);
     }
-    if (workbook || protectedModels.size) return null;
+    // A workbook proposal needs a client of its own; a chat turn runs the
+    // terminal assistant itself, over this app's MCP endpoint only.
+    if (workbook) return null;
     const selection = await engineSelection(engine, tier);
     return selection.model
-      ? result(engine, selection.model, 'Terminal assistant', true, [])
+      ? result(engine, selection.model, 'Terminal assistant', true, [
+          await (await ready()).state.engineGeneration(
+            context.principal.tenantId,
+            context.principal.userId,
+          ),
+        ])
       : null;
   }
 
@@ -2973,6 +3044,11 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
    * replayed outside a turn, with every tool the owner is allowed.
    */
   const localTurns = new WeakSet<Request>();
+  /** Whether what this turn's AI reads leaves the computer. Unknown means yes. */
+  const leavesComputer = (request?: Request) =>
+    !request ||
+    (nativeTextRoutes.get(request)?.destination.offDevice ??
+      !localTurns.has(request));
 
   const recordToolsets = new WeakMap<
     Request,
@@ -3037,7 +3113,10 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       extra: [
         ...(lookups
           ? extraTools.filter(
-              (tool) => isRecordTool(tool.slug) || !readOnlyExtras.has(tool),
+              (tool) =>
+                isRecordTool(tool.slug) ||
+                tool.slug === DOCUMENTS_PERMISSION ||
+                !readOnlyExtras.has(tool),
             )
           : extraTools),
         ...lists,
@@ -3254,13 +3333,6 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
         'local_ai_not_answering',
         "The AI on this computer isn't answering. Open the app that runs it, such as Ollama, and try again, or choose another AI in Settings.",
       );
-    if (
-      protectedModels.size &&
-      (chosen?.engine === 'codex' || chosen?.engine === 'claude-code')
-    )
-      throw unavailableNativeSelection(
-        'Terminal assistants are unavailable in this app. Choose another AI in settings.',
-      );
     throw unavailableNativeSelection();
   }
 
@@ -3476,13 +3548,14 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
           }
         : { api: chosenAssistantAI }),
     cli: (tool, context) => {
-      if (protectedModels.size)
-        throw new Error(
-          'This cookbook uses scoped native operations and cannot run a terminal assistant.',
-        );
+      // Protected models are safe here: unless the owner turned protection off,
+      // the assistant has no tools of its own, only the ones this app offers it
+      // over MCP, each checked against the owner's permissions.
       return createAgentCliTurnDriver({
         tool,
         bind: async (turn) => {
+          if (options.nativeRecipes && !options.assistant?.ai)
+            await verifyNativeTextRoute(context);
           const host = await ready();
           if (
             !(await isOwner(
@@ -3515,7 +3588,15 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
             scopes: [
               // Mint only tools actually offered by this MCP bridge, not the
               // larger API permission catalog (which can exceed the token bound).
-              ...new Set(names.values()),
+              // A stock or record lookup reads through the lists behind it.
+              ...new Set([
+                ...names.values(),
+                ...(await lookupPermissions({
+                  userId: context.principal.userId,
+                  tenantId: context.principal.tenantId,
+                  permissions: [...(turn.permissions ?? [])],
+                })),
+              ]),
             ].filter((s) => !turn.permissions || turn.permissions.includes(s)),
             label: 'Assistant turn',
           });
@@ -4599,7 +4680,6 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
     };
   }
   const connectAiBase = mountConnectAiRoutes<RequestEvent>({
-    supportsCli: protectedModels.size === 0,
     authorize: async (event) => {
       const principal = resolveAssistantPrincipalFromLocals(event.locals);
       if (
@@ -4967,6 +5047,11 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
     return intake.session(principal);
   };
   const intakeFailure = intakeFailureResponse;
+  const documents = createDocumentTools({
+    database: () => runtime.database(),
+    owner: intake.owner,
+    session: intake.session,
+  });
   const intakeApi = createIntakeApi({
     session: intakeSession,
     owner: intake.owner,
@@ -5166,6 +5251,15 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
           return intakeFailure(error);
         }
         return intakeApi.handle(event);
+      },
+      /** Whether online AI may read this document: the owner's choice alone. */
+      async shared(event: RequestEvent, id: string) {
+        await ready();
+        return documents.shared(await intakeSession(event, false), id);
+      },
+      async share(event: RequestEvent, id: string, on: boolean) {
+        await ready();
+        await documents.share(await intakeSession(event, true), id, on);
       },
       /** State and extracted text of one item, for the owner. */
       async get(event: RequestEvent, id: string) {
@@ -5405,13 +5499,6 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
               await PermissionResolver.create({ db: await runtime.database() })
             ).resolvePermissions(verified.id, verified.tenantId)
           ).permissions;
-          const levels = recipeSurfaces
-            ? await recipeSurfaces.stockLevels({
-                tenantId: verified.tenantId,
-                actor: { id: verified.id, type: 'user' },
-                permissions: [...held],
-              })
-            : null;
           const offered = new Set([
             ...(await manifest(verified.tenantId, verified.id, [...held])).map(
               (tool) => tool.slug,
@@ -5425,16 +5512,11 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
                 },
               } as AssistantRequestContext)
             ).map((tool) => tool.slug),
-            ...(levels?.requires ?? []),
-            ...(
-              await recordLookups({
-                principal: {
-                  userId: verified.id,
-                  tenantId: verified.tenantId,
-                  permissions: [...held],
-                },
-              })
-            ).requires,
+            ...(await lookupPermissions({
+              userId: verified.id,
+              tenantId: verified.tenantId,
+              permissions: [...held],
+            })),
           ]);
           return {
             ...verified,
@@ -5983,6 +6065,50 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
                 });
               }
             }
+            if (
+              principal.id &&
+              principal.tenantId &&
+              scope.has(DOCUMENTS_PERMISSION) &&
+              (!binding ||
+                binding.turn.extraTools.some(
+                  (tool) => tool.slug === DOCUMENTS_PERMISSION,
+                )) &&
+              (await isOwner(principal.tenantId, principal.id))
+            )
+              for (const { name, description, inputSchema } of DOCUMENT_TOOLS)
+                workflows.push({
+                  name,
+                  description,
+                  inputSchema,
+                  outputSchema: { type: 'object', additionalProperties: true },
+                  effect: 'read',
+                  idempotent: true,
+                  openWorld: false,
+                  mapError: (error) =>
+                    error instanceof IntakeError
+                      ? { code: error.code, message: error.message }
+                      : undefined,
+                  execute: async ({ arguments: args, principal: caller }) => {
+                    if (
+                      !caller?.id ||
+                      !caller.tenantId ||
+                      caller.id !== principal.id ||
+                      caller.tenantId !== principal.tenantId
+                    )
+                      throw new Error('Principal changed');
+                    // Whatever is connected here may pass on what it reads.
+                    const result = await documents.run(
+                      name,
+                      { tenantId: caller.tenantId, userId: caller.id },
+                      args as Record<string, unknown>,
+                      true,
+                    );
+                    return {
+                      content: [{ type: 'text', text: JSON.stringify(result) }],
+                      structuredContent: result,
+                    };
+                  },
+                });
             if (
               (!pluginDelegated || scope.has('app.approvals')) &&
               (!binding ||

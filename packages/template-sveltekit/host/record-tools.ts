@@ -47,7 +47,7 @@ export interface RecordSource {
 }
 
 /** Most rows one report reads. Past it the owner is told, never given a part. */
-export const MAX_RECORD_ROWS = 20_000;
+export const MAX_RECORD_ROWS = 250_000;
 export const tooManyRecords = () =>
   new OperationError(
     'invalid',

@@ -1,6 +1,7 @@
-// Nothing an assistant, an MCP client or a generic REST/CLI surface can reach
-// uploads, lists file names, returns stored bytes or extracted text, or closes a
-// document. Driven on a real boot, with the widest owner token and the plugin's
+// An assistant or MCP client reads a document only through the two document
+// tools, and one that is not on this computer only after the owner let online AI
+// read that document. Nothing uploads, returns stored bytes or closes one, and
+// no generic REST/CLI surface reaches a document at all. Driven on a real boot, with the widest owner token and the plugin's
 // delegated one, and with the one thing that used to open `Asset` (an enabled
 // `assets.library`) attempted for real.
 
@@ -45,6 +46,8 @@ const PACKAGES = ['assets', 'tags', 'ingestion'] as const;
 /** Anything that names a document, a file, a store or a decision about one. */
 const DOCUMENT_WORDS =
   /intake|document|asset|evidence|upload|file|pdf|attach|tag|resolve|decide|approve/i;
+
+const DOCUMENT_TOOL = /^documents_(find|read)$/;
 
 type App = Awaited<ReturnType<typeof application>>;
 
@@ -108,7 +111,7 @@ it('the host lists assets and tags as its own, beside ingestion', () => {
     expect(HOST_OWNED_PACKAGES).toContain(`@happyvertical/smrt-${name}`);
 });
 
-it('no assistant, MCP client or generic surface can reach a document, even with assets.library enabled', async () => {
+it('reaches a document only through the document tools, and off this computer only when the owner allowed it', async () => {
   const app = await application(join(root, 'profile-surfaces'), fixtureData);
   try {
     const require = createRequire(import.meta.url);
@@ -216,7 +219,12 @@ it('no assistant, MCP client or generic surface can reach a document, even with 
     ] as const) {
       const listed = (await mcp(app, token, 'tools/list')).result?.tools ?? [];
       expect(listed.length, label).toBeGreaterThan(5);
+      expect(
+        listed.filter(({ name }) => DOCUMENT_TOOL.test(name)).length,
+        label,
+      ).toBe(2);
       for (const tool of listed) {
+        if (DOCUMENT_TOOL.test(tool.name)) continue;
         expect(tool.name, `${label}: ${tool.name}`).not.toMatch(DOCUMENT_WORDS);
         expect(
           JSON.stringify([tool.description, tool.inputSchema]),
@@ -225,7 +233,44 @@ it('no assistant, MCP client or generic surface can reach a document, even with 
       }
     }
     for (const tool of await app.assistantTools())
-      expect(tool.definition.name).not.toMatch(DOCUMENT_WORDS);
+      if (!DOCUMENT_TOOL.test(tool.definition.name))
+        expect(tool.definition.name).not.toMatch(DOCUMENT_WORDS);
+
+    // Neither its name nor its text leaves before the owner allows it.
+    const ask = (name: string, args: object) =>
+      mcp(app, plugin, 'tools/call', { name, arguments: args });
+    const share = async (on: boolean, authenticated = true) =>
+      app.request('/fixture/share', {}, authenticated, async (event) => {
+        try {
+          await app.host().intake.share(event, id, on);
+          return new Response(null, { status: 204 });
+        } catch {
+          return new Response(null, { status: 403 });
+        }
+      });
+    const refused = async () => {
+      const found = await ask('documents_find', {});
+      expect(found.result?.structuredContent).toMatchObject({
+        documents: [],
+        notShared: 1,
+      });
+      const read = await ask('documents_read', { id });
+      expect(JSON.stringify([found, read])).not.toMatch(/canary/i);
+      expect(read.result?.isError).toBe(true);
+    };
+    await refused();
+    expect((await share(true, false)).ok).toBe(false);
+    await refused();
+    expect((await share(true)).status).toBe(204);
+    expect(
+      (await ask('documents_find', { name: 'canary' })).result
+        ?.structuredContent,
+    ).toMatchObject({ documents: [{ id, name: 'secret-CANARY.pdf' }] });
+    expect(
+      (await ask('documents_read', { id })).result?.structuredContent,
+    ).toMatchObject({ text: expect.stringContaining('Secret CANARY text') });
+    expect((await share(false)).status).toBe(204);
+    await refused();
 
     // 4. The one thing an MCP client can learn: a count by kind.
     const summary = await mcp(app, wide, 'tools/call', {

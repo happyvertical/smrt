@@ -274,9 +274,12 @@ it('refuses every route to anyone but the owner own browser session', async () =
     const local = await app.runtime().localRuntime();
     // The owner's own MCP token, a narrow one, and the plugin's delegated one.
     const tokens = await Promise.all(
-      [['app.plugin'], ['app.approvals'], ['app.waiting']].map(
-        async (scopes) => (await local.mcpTokens!.issue({ scopes })).token,
-      ),
+      [
+        ['app.plugin'],
+        ['app.approvals'],
+        ['app.waiting'],
+        ['app.documents'],
+      ].map(async (scopes) => (await local.mcpTokens!.issue({ scopes })).token),
     );
     const file = new FormData();
     file.set('file', new File([pdf(['x'])], 'a.pdf'));

@@ -133,6 +133,8 @@ export async function application(
   options: {
     configuredAssistant?: boolean;
     chatgpt?: ChatGPTPlanConnection;
+    /** Stand-ins for Claude Code and Codex. */
+    cli?: Parameters<typeof createCookbookApplication>[0]['cli'];
     /**
      * Models a build does not know about, read on every open: an older build
      * booting a profile written by a newer one.
@@ -205,6 +207,7 @@ export async function application(
       onboarding: true,
       app: data.app,
       ...(options.chatgpt ? { chatgpt: options.chatgpt } : {}),
+      ...(options.cli ? { cli: options.cli } : {}),
       nativeRecipes,
       workflowBudget: { steps: 3 },
       ...(options.intake ? { intake: options.intake } : {}),

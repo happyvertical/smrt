@@ -204,10 +204,11 @@ Native text and workbook requests use the owner's stored engine. A native
 API connection needs a single resolved provider and model. ChatGPT uses its
 own sign-in and the model available for the requested tier. Native workflow
 runs keep that route pinned and stop when the selection changes. Earlier
-unbound native workflow runs require a fresh request. Cookbook profiles with
-protected native models do not offer terminal assistants because the CLI
-transport requires access this host cannot grant. An existing terminal choice
-remains visible so the owner can choose a supported connection.
+unbound native workflow runs require a fresh request. Claude Code and Codex
+answer chat and workflow steps in profiles with protected native models too:
+their own file and terminal tools stay off unless the owner turns protection
+off, so the app's MCP tools, each checked against the owner's permissions, are
+their only access. Workbook proposals still need another AI or manual design.
 
 Design requests use bounded proposal metadata and structural workbook evidence.
 Workbook row samples and app records stay out of the messages. AI suggests

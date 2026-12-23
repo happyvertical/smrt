@@ -1,11 +1,22 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readFile,
+  realpath,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { readAssistantTurnStream } from '@happyvertical/smrt-chat/assistant-turn';
 import { isRuntimeModelEnabled } from '@happyvertical/smrt-core/runtime-exposure';
-import type { ChatGPTPlanConnection } from '@happyvertical/smrt-inference/server';
+import {
+  type ChatGPTPlanConnection,
+  createAgentCliService,
+} from '@happyvertical/smrt-inference/server';
 import {
   InventoryLocationCollection,
   StockRecipe,
@@ -18,6 +29,7 @@ import {
 } from '@happyvertical/smrt-tenancy';
 import type { RequestEvent } from '@sveltejs/kit';
 import { afterAll, beforeAll, expect, it, vi } from 'vitest';
+import { testHomeEnvironment } from '../../vitest/src/test-home.js';
 import { changeProblem } from '../host/approval-details.js';
 import {
   type App,
@@ -289,8 +301,6 @@ it('interprets a workbook through the explicitly selected ChatGPT plan with no t
       engine: null,
       configured: false,
       chatgpt: { signedIn: true },
-      cliAvailable: false,
-      tools: [],
     });
     expect(
       (
@@ -1251,6 +1261,127 @@ it('answers authorized stock-level reads exactly as the Stock levels view shows 
     disableTenancy();
   }
 }, 180000);
+
+it('runs Claude Code and Codex on stock through the app’s own checked tools only', async () => {
+  const home = join(root, 'terminal-home');
+  const bin = join(home, 'bin');
+  await mkdir(bin, { recursive: true });
+  const stub = (
+    await readFile(
+      new URL(
+        '../../inference/src/agent-cli/test-fixtures/stub-cli.mjs',
+        import.meta.url,
+      ),
+      'utf8',
+    )
+  ).replace(
+    '#!/usr/bin/env node',
+    `#!${process.execPath}
+const asked = process.argv.slice(2).join(' ');
+if (asked === '--version') { console.log('1.2.3'); process.exit(0); }
+if (asked === 'auth status') { console.log('{"loggedIn":true}'); process.exit(0); }
+if (asked === 'login status') { console.log('Logged in using ChatGPT'); process.exit(0); }`,
+  );
+  for (const binary of ['claude', 'codex'])
+    await writeFile(join(bin, binary), stub, { mode: 0o700 });
+  const app = await application(join(root, 'terminal'), fixtureData, {
+    configuredAssistant: true,
+    cli: createAgentCliService({
+      env: Object.fromEntries([
+        ...Object.entries(testHomeEnvironment()),
+        ['HOME', home],
+        ['PATH', `${bin}:${dirname(process.execPath)}:/usr/bin:/bin`],
+      ]),
+      platform: process.platform,
+      home,
+      loginShell: false,
+      systemDirs: [],
+    }),
+  });
+  const replies: string[] = [];
+  const http = createServer(async (incoming, outgoing) => {
+    const chunks: Buffer[] = [];
+    for await (const chunk of incoming) chunks.push(Buffer.from(chunk));
+    const url = new URL('/mcp', 'http://127.0.0.1:4999');
+    const response = await app.host().mcp({
+      url,
+      request: new Request(url, {
+        method: 'POST',
+        headers: Object.entries(incoming.headers).filter(
+          (entry): entry is [string, string] => typeof entry[1] === 'string',
+        ),
+        body: Buffer.concat(chunks),
+      }),
+      params: {},
+      locals: {},
+      cookies: { get: () => undefined, getAll: () => [] },
+      getClientAddress: () => '127.0.0.1',
+      route: { id: null },
+    } as unknown as RequestEvent);
+    outgoing.writeHead(response.status, Object.fromEntries(response.headers));
+    const sent = await response.text();
+    replies.push(sent);
+    outgoing.end(sent);
+  });
+  try {
+    await new Promise<void>((done) => http.listen(4999, '127.0.0.1', done));
+    await stock(
+      app,
+      [{ name: 'Carrots', unit: 'kg' }],
+      [{ product: 'Carrots', location: 'Shed', qty: 12.5 }],
+    );
+    const before = await snapshot(app);
+    for (const engine of ['claude-code', 'codex']) {
+      const connection = async (body?: object) => {
+        const response = await app.request(
+          '/api/connect-ai',
+          body,
+          true,
+          async (event) =>
+            body
+              ? app.host().connectAi.POST(event)
+              : app.host().connectAi.GET(event),
+        );
+        expect(response.status, await response.clone().text()).toBe(200);
+        return response.json();
+      };
+      expect(
+        (await connection()).tools.find(
+          ({ tool }: { tool: string }) => tool === engine,
+        ),
+      ).toMatchObject({ installed: true, signedIn: true, ready: true });
+      await connection({ action: 'select', engine });
+      const { thread } = await app.dataOf<{ thread: { id: string } }>(
+        '/api/assistant/threads',
+        { title: engine },
+      );
+      const ask = async (content: string) => {
+        const response = await app.request(
+          `/api/assistant/threads/${thread.id}/messages`,
+          { content, clientRequestId: randomUUID() },
+        );
+        expect(response.status, await response.clone().text()).toBe(200);
+        const seen: unknown[] = [];
+        await readAssistantTurnStream(response, (event) => {
+          seen.push(event);
+        });
+        return JSON.stringify(seen);
+      };
+      const answer = await ask(`tool ${toolName} {"product":"Carrots"}`);
+      expect(replies.pop()).toContain('"available":12.5');
+      expect(answer).toContain('All done.');
+      expect(answer).not.toContain('"error"');
+      // A stock level is only ever changed by its own operations.
+      await expect(ask('tool stock_levels_create {}')).rejects.toThrow(
+        'Could not complete this request',
+      );
+      expect(await snapshot(app)).toBe(before);
+    }
+  } finally {
+    http.close();
+    await app.close();
+  }
+});
 
 it('keeps each tenant to its own stock', async () => {
   let first: App | undefined;
