@@ -88,6 +88,75 @@ it('reads past sales by product, and only lines of sales it may see', async () =
   });
 });
 
+const list = (
+  label: string,
+  fields: string[],
+  lookup: Record<string, unknown> = {},
+) => ({
+  model: label,
+  fields,
+  permission: 'x',
+  lookup: { label, ...lookup },
+});
+
+it('leaves out a supplier whose name this person may not read', async () => {
+  vi.spyOn(ObjectRegistry, 'getAllFields').mockResolvedValue(new Map() as never);
+  const [find] = createRecordTools(
+    await sources({
+      readableLists: async () => [
+        list('Suppliers', ['profileId'], {
+          names: { profileId: 'name' },
+          namedBy: 'profileId',
+        }),
+      ],
+      listRows: async () => [
+        { id: 'v1', profileId: 'p1' },
+        { id: 'v2', profileId: 'p2' },
+      ],
+      recordNames: async () => new Map([['p1', 'Hill Farm']]),
+    }),
+  );
+  expect(
+    await find.execute({ run, args: { list: 'Suppliers' } } as never),
+  ).toMatchObject({ found: 1, records: [{ name: 'Hill Farm' }] });
+});
+
+it('reads only the days asked for, so a long list still answers', async () => {
+  const asked: unknown[] = [];
+  const [find] = createRecordTools(
+    await sources({
+      readableLists: async () => [
+        list('Orders', ['createdAt']),
+        list('Order items', ['orderId'], {
+          date: 'createdAt',
+          parent: { field: 'orderId', models: ['Orders'], fields: ['createdAt'] },
+        }),
+      ],
+      listRows: async (model, _locals, _most, only) => {
+        asked.push([model, only]);
+        return model === 'Orders'
+          ? [{ id: 'o1', createdAt: '2026-06-04T12:00:00.000Z' }]
+          : [{ id: 'i1', orderId: 'o1' }];
+      },
+    }),
+  );
+  expect(
+    await find.execute({
+      run,
+      args: { list: 'Order items', from: '2026-06-01', to: '2026-06-30' },
+    } as never),
+  ).toMatchObject({ found: 1 });
+  expect(asked).toEqual([
+    [
+      'Orders',
+      {
+        between: { field: 'createdAt', from: '2026-06-01', to: '2026-06-30' },
+      },
+    ],
+    ['Order items', { among: { field: 'orderId', values: ['o1'] } }],
+  ]);
+});
+
 it('offers no lookups to someone who can see no lists', async () => {
   expect(createRecordTools(await sources({ pastSales: async () => null }))).toEqual(
     [],

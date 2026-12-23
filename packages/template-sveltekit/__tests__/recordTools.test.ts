@@ -1,6 +1,7 @@
 import type { PrincipalRun } from '@happyvertical/smrt-agents';
 import { describe, expect, it } from 'vitest';
 import {
+  addExactly,
   createRecordTools,
   localMoment,
   MAX_RECORD_ROWS,
@@ -80,6 +81,32 @@ describe('records_report', () => {
     expect(best.rows).toEqual([{ product: 'Eggs', 'sum amount': '30.00 CAD' }]);
     expect(best.rowsNotShown).toBe(1);
     expect(best.overall).toEqual([{ 'sum amount': '31.01 CAD' }]);
+  });
+
+    it('keeps currencies apart in the whole total when grouped by them', async () => {
+    const report = await call('report', {
+      calculate: sum('amount'),
+      groupBy: ['currency', 'product'],
+    });
+    expect(report.overall).toEqual([
+      { currency: 'CAD', 'sum amount': '31.01 CAD' },
+      { currency: 'USD', 'sum amount': '2.02 USD' },
+    ]);
+  });
+
+  it('adds small and long quantities exactly', async () => {
+    const tiny = ['0.0000004', '0.000000000001', 0.1, 0.2].map((quantity) => ({
+      ...rows[1],
+      quantity,
+    }));
+    const report = await call(
+      'report',
+      { calculate: sum('quantity') },
+      source({ load: async () => tiny }),
+    );
+    expect(report.rows).toEqual([{ 'sum quantity': '0.300000400001 kg' }]);
+    expect(addExactly(['0.0000004'])).toBe(4e-7);
+    expect(addExactly([-1.5, '2', null, 'x'])).toBe(0.5);
   });
 
   it('counts a sale once, however many products it held', async () => {

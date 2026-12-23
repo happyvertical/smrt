@@ -13,10 +13,13 @@ import type {
 } from '@happyvertical/smrt-desktop/local-inference';
 import type { RequestEvent } from '@sveltejs/kit';
 import {
+  checkedAnswer,
+  convertAmounts,
   fitLocalTools,
   localAnswer,
   localConversation,
   type ReplayedMessage,
+  withPlainAmounts,
 } from './managed-tools.js';
 
 export const MANAGED_INPUT_BYTES = 16 * 1024;
@@ -102,11 +105,39 @@ export function managedCookbookAI(input: {
     options: Parameters<ReturnType<typeof managedCookbookAI>['chat']>[1],
     isRead: (name: string) => boolean,
   ) => {
-    const conversation = localConversation(messages);
+    const schemas = new Map(
+      (options?.tools ?? []).map(({ function: tool }) => [
+        tool.name,
+        tool.parameters,
+      ]),
+    );
+    // The model sees its own earlier calls as it made them.
+    const replayed = messages.map((message) =>
+      message.tool_calls
+        ? {
+            ...message,
+            // biome-ignore lint/style/useNamingConvention: the AI client's own field
+            tool_calls: message.tool_calls.map((call) => ({
+              ...call,
+              function: {
+                ...call.function,
+                arguments: convertAmounts(
+                  schemas.get(call.function.name),
+                  call.function.arguments,
+                  'plain',
+                ),
+              },
+            })),
+          }
+        : message,
+    );
+    const conversation = localConversation(replayed);
     if (!conversation || options?.responseFormat || options?.signal?.aborted)
       throw input.unavailable();
     const tools = fitLocalTools(
-      (options?.tools ?? []).map(({ function: tool }) => tool),
+      (options?.tools ?? []).map(({ function: tool }) =>
+        withPlainAmounts(tool),
+      ),
       isRead,
     );
     const provider = await input.selected().catch(() => null);
@@ -129,7 +160,7 @@ export function managedCookbookAI(input: {
       reply = await ask(conversation).catch((error: unknown) => {
         // Once more without the notes and with short results, then say so.
         const shorter = exceeded(error)
-          ? localConversation(messages, { notes: false, short: true })
+          ? localConversation(replayed, { notes: false, short: true })
           : null;
         if (!shorter) throw error;
         return ask(shorter);
@@ -146,7 +177,9 @@ export function managedCookbookAI(input: {
     if (options?.signal?.aborted || !(await input.permitted()))
       throw input.unavailable();
     return {
-      content: localAnswer(reply.text),
+      content: reply.toolCalls.length
+        ? localAnswer(reply.text)
+        : checkedAnswer(localAnswer(reply.text), messages),
       model: input.model,
       ...(reply.toolCalls.length
         ? {
@@ -154,7 +187,14 @@ export function managedCookbookAI(input: {
             toolCalls: reply.toolCalls.map((call) => ({
               id: call.id,
               type: 'function' as const,
-              function: { name: call.name, arguments: call.arguments },
+              function: {
+                name: call.name,
+                arguments: convertAmounts(
+                  schemas.get(call.name),
+                  call.arguments,
+                  'minor',
+                ),
+              },
             })),
           }
         : { finishReason: 'stop' as const }),

@@ -30,6 +30,8 @@ export interface RecordSource {
   /** What one row is, when the label does not say. */
   about?: string;
   fields: readonly RecordField[];
+  /** Another list that may hold the answer when this one does not. */
+  seeAlso?: string;
   /** The date `from`, `to` and `period` use. */
   date?: string;
   /** Amounts in different currencies, or quantities in different units, are never added up. */
@@ -96,8 +98,37 @@ const numeric = (value: unknown): number | null => {
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
 };
-/** Drops binary dust such as 0.30000000000000004. */
-const tidy = (value: number) => Number(value.toFixed(6));
+const DECIMAL = /^(-?)(\d*)\.?(\d*)(?:e([+-]?\d+))?$/i;
+/** Whole digits, and how many of them follow the point. */
+function decimal(value: unknown): { digits: bigint; places: number } | null {
+  const [, sign, whole, part, power] = DECIMAL.exec(String(value).trim()) ?? [];
+  if (whole === undefined || !(whole || part)) return null;
+  const places = part.length - Number(power ?? 0);
+  // Nothing anyone counts needs more; it only guards the arithmetic.
+  if (Math.abs(places) > 60) return null;
+  const digits =
+    BigInt(whole + part) *
+    10n ** BigInt(Math.max(0, -places)) *
+    (sign ? -1n : 1n);
+  return { digits, places: Math.max(0, places) };
+}
+/** An exact sum: 0.1 + 0.2 is 0.3, and nothing small is rounded away. */
+export function addExactly(values: readonly unknown[]): number {
+  const parts = values.flatMap((value) => decimal(value) ?? []);
+  const places = parts.reduce((most, part) => Math.max(most, part.places), 0);
+  const total = parts.reduce(
+    (sum, part) => sum + part.digits * 10n ** BigInt(places - part.places),
+    0n,
+  );
+  return Number(`${total}e-${places}`);
+}
+/** Without an exponent: 0.0000004, never 4e-7. */
+const written = (value: number) => {
+  const part = decimal(value);
+  return part && /e/i.test(String(value))
+    ? value.toFixed(part.places)
+    : String(value);
+};
 
 /** Decimal places of a currency, 2 for one this computer does not know. */
 export function currencyDigits(currency: unknown): number {
@@ -341,10 +372,21 @@ export function createRecordTools(
           return !!on && (!from || on >= from) && (!to || on <= to);
         });
         if (all.length > MAX_RECORD_ROWS) throw tooManyRecords();
+        const other = labels.includes(source.seeAlso ?? '');
         const kept = filtered(source, all, (args.filters ?? []) as Filter[]);
         return {
           ...execute(args, source, kept),
-          ...(kept.note ? { note: kept.note } : {}),
+          ...(kept.note || other
+            ? {
+                note: [
+                  kept.note,
+                  other &&
+                    `${all.length ? '' : `${source.label} is empty. `}${source.seeAlso} is a separate list${all.length ? '' : ': look there before you answer'}.`,
+                ]
+                  .filter(Boolean)
+                  .join(' '),
+              }
+            : {}),
           ...(kept.choices
             ? { nothingMatched: true, choices: kept.choices }
             : {}),
@@ -478,24 +520,22 @@ export function createRecordTools(
           ),
         ];
         // Unlike amounts are kept apart, never added together.
-        const apart = (kind: 'money' | 'number', by?: string) =>
-          by &&
-          !groups.includes(by) &&
-          measures.some(({ field }) => field?.type === kind) &&
-          new Set(rows.map((row) => row[by] ?? null)).size > 1
-            ? [by]
-            : [];
-        const split = [
-          ...new Set([
-            ...groups,
-            ...measures.flatMap(({ field }) =>
-              field?.type === 'money'
-                ? apart('money', currencyOf(source, field))
-                : [],
-            ),
-            ...apart('number', source.unit),
-          ]),
+        const separators = [
+          ...new Set(
+            measures.flatMap(({ field }) => {
+              const by =
+                field?.type === 'money'
+                  ? currencyOf(source, field)
+                  : field?.type === 'number'
+                    ? source.unit
+                    : undefined;
+              return by && new Set(rows.map((row) => row[by] ?? null)).size > 1
+                ? [by]
+                : [];
+            }),
+          ),
         ];
+        const split = [...new Set([...groups, ...separators])];
         const period = args.period as Period | undefined;
         const summarize = (
           part: readonly RecordRow[],
@@ -537,8 +577,10 @@ export function createRecordTools(
                 return numbers.reduce((a, b) => Math.min(a, b));
               if (what === 'max')
                 return numbers.reduce((a, b) => Math.max(a, b));
-              const total = numbers.reduce((a, b) => a + b, 0);
-              return tidy(what === 'sum' ? total : total / numbers.length);
+              const total = addExactly(members.map((m) => m[field.name]));
+              return what === 'sum'
+                ? total
+                : Number((total / numbers.length).toPrecision(12));
             });
             const unit = source.unit && members[0]?.[source.unit];
             return {
@@ -559,7 +601,7 @@ export function createRecordTools(
                               members[0]?.[currencyOf(source, field) ?? ''],
                             )
                           : field && unit
-                            ? `${value} ${String(unit)}`
+                            ? `${written(value)} ${String(unit)}`
                             : value,
                     ];
                   }),
@@ -583,9 +625,7 @@ export function createRecordTools(
         const limit = rowsWanted(args.limit, 50);
         const overall =
           lines.length > 1
-            ? summarize(rows, split.slice(groups.length)).map(
-                ({ written }) => written,
-              )
+            ? summarize(rows, separators).map(({ written }) => written)
             : [];
         return {
           list: source.label,

@@ -181,7 +181,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'chat.approval.denied',
       locale: 'en',
-      template: 'Denied. The tool did not run.',
+      template: 'Denied. Nothing was changed.',
     },
     {
       key: 'chat.approval.deny',
@@ -201,7 +201,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'chat.approval.expired',
       locale: 'en',
-      template: 'Expired. The tool did not run.',
+      template: 'This request expired. Nothing was changed.',
     },
     {
       key: 'chat.approval.failed',

@@ -165,6 +165,12 @@ export interface NativeListLookup {
   about?: string;
   date?: string;
   currency?: string;
+  /** Another list that may hold the answer when this one does not. */
+  seeAlso?: string;
+  /** The field holding each quantity's unit, when a row has its own. */
+  unit?: string;
+  /** A row whose record here cannot be named is left out, as on its page. */
+  namedBy?: string;
   /** The item field whose approved stock unit applies to each quantity. */
   unitOf?: string;
   /** Names for id fields, such as `skuId` shown as `product`. */
@@ -259,6 +265,8 @@ type RowRead =
       page: number;
       /** Rows a page, for a lookup that reads a whole list. */
       size?: number;
+      /** Only rows from around these days; the caller settles the exact edge. */
+      between?: { field: string; from?: string; to?: string };
       search: string;
       among?: { field: string; values: readonly string[] };
     };
@@ -1116,6 +1124,16 @@ export function createNativeCookbookRecipes(options: {
         )
           return empty;
         if ('page' in read && read.search && !searchable) return empty;
+        const between: Record<string, string> = {};
+        if ('page' in read && read.between) {
+          const { field, from, to } = read.between;
+          // Days are local and rows are stored in UTC, so ask a little wider.
+          const near = (day: string, shift: number) =>
+            new Date(Date.parse(day) + shift * 86_400_000).toISOString();
+          if (from) between[`${field} >=`] = near(from, -1);
+          if (to) between[`${field} <=`] = near(to, 2);
+          if (!visible.includes(field) || !admitsWhere(between)) return empty;
+        }
         const rows =
           'ids' in read
             ? await collection.listByIds([...new Set(read.ids)])
@@ -1127,9 +1145,10 @@ export function createNativeCookbookRecipes(options: {
                   orderBy: config.orderBy
                     ? [config.orderBy, 'id ASC']
                     : 'id ASC',
-                  ...(read.search || among
+                  ...(read.search || among || read.between
                     ? {
                         where: {
+                          ...between,
                           ...(read.search
                             ? { [searchKey]: `%${read.search}%` }
                             : {}),
@@ -1558,19 +1577,23 @@ export function createNativeCookbookRecipes(options: {
         }
       return lists.filter(({ fields }) => fields.length);
     },
-    /** Every row of one list, or null past `most`. */
-    async listRows(model: string, locals: object, most: number) {
-      const rows: ModelRow[] = [];
-      for (let page = 1; ; page++) {
-        const read = await readRows(model, locals, {
-          page,
-          size: maxNativeSelectedIds,
-          search: '',
-        });
-        rows.push(...read.rows);
-        if (rows.length > most) return null;
-        if (!read.more) return rows;
-      }
+    /** Every row asked for, read at once, or null past `most`. */
+    async listRows(
+      model: string,
+      locals: object,
+      most: number,
+      only: {
+        between?: { field: string; from?: string; to?: string };
+        among?: { field: string; values: readonly string[] };
+      } = {},
+    ) {
+      const read = await readRows(model, locals, {
+        page: 1,
+        size: most,
+        search: '',
+        ...only,
+      });
+      return read.more ? null : read.rows;
     },
     /**
      * Imported past sales, one row for each product sold, or null when this
@@ -1609,6 +1632,14 @@ export function createNativeCookbookRecipes(options: {
         async (bound) => {
           if (!bound?.scopes?.includes(permission)) return null;
           const database = await runtime.database();
+          // Its page is the owner's alone, whatever anyone else was granted.
+          if (
+            !(await isApprovalOwner(database, {
+              id: principal.actor.id,
+              tenantId,
+            }))
+          )
+            return null;
           const scope = { tenantId, permissions: [permission] };
           const sales = new Map<
             string,

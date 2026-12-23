@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest';
+import { MINOR_UNITS_HINT } from '@happyvertical/smrt-chat';
 import { approvalDetails, changeProblem } from '../host/approval-details.js';
 import {
+  checkedAnswer,
+  convertAmounts,
   fitLocalTools,
   localAnswer,
   localConversation,
   localRecordsPrompt,
   localToolResult,
+  withPlainAmounts,
 } from '../host/managed-tools.js';
 
 const tool = (name: string, fields = 1) => ({
@@ -232,4 +236,94 @@ it('leaves record ids out of an answer', () => {
   expect(localAnswer('Eggs (42 dozen) with labels')).toBe(
     'Eggs (42 dozen) with labels',
   );
+});
+
+describe('checkedAnswer', () => {
+  const months = {
+    list: 'Past sales',
+    rows: [
+      { month: '2026-06', 'sum amount': '297.70 CAD' },
+      { month: '2026-07', 'sum amount': '403.80 CAD' },
+      { month: '2026-09', 'sum amount': '1378.30 CAD' },
+    ],
+    overall: [{ 'sum amount': '2079.80 CAD' }],
+  };
+  const check = (text: string, result: unknown = months) =>
+    checkedAnswer(text, [
+      { role: 'user', content: 'How did I do in 2026?' },
+      { role: 'tool', content: JSON.stringify(result) },
+    ]);
+  const written = `Past sales:
+- June 2026: 297.70 CAD
+- July 2026: 403.80 CAD
+- September 2026: 1378.30 CAD
+- Total: 2079.80 CAD`;
+
+  it('replaces a miscopied figure with the app’s own', () => {
+    expect(check('You sold 318.80 CAD in July 2026.')).toBe(written);
+  });
+  it('replaces a real figure given to the wrong month', () => {
+    expect(check('You sold 297.70 CAD in July 2026.')).toBe(written);
+  });
+  it('writes a list of figures itself', () => {
+    expect(
+      check('June 2026: 297.70, July 2026: 403.80, September 2026: 1,378.30'),
+    ).toBe(written);
+  });
+  it('keeps a short answer that matches', () => {
+    for (const text of [
+      'Your best month was September 2026, with 1,378.30 CAD.',
+      'In all you sold 2,079.80 CAD, up to 30 September 2026.',
+      'Two months were slower than July 2026.',
+    ])
+      expect(check(text)).toBe(text);
+  });
+  it('says so when a looked-up record does not hold the figure', () => {
+    const rows = { list: 'Products', records: [{ price: '12.50 CAD' }] };
+    expect(check('It costs 12.50 CAD.', rows)).toBe('It costs 12.50 CAD.');
+    expect(check('It costs 21.50 CAD.', rows)).toMatch(/could not match/);
+  });
+  it('leaves an answer with no lookup alone', () => {
+    expect(
+      checkedAnswer('About 500.', [{ role: 'user', content: 'Hi' }]),
+    ).toBe('About 500.');
+  });
+});
+
+describe('amounts for a small model', () => {
+  const money = { type: 'integer', description: `Price. ${MINOR_UNITS_HINT}` };
+  const parameters = {
+    type: 'object',
+    properties: {
+      creditLimit: money,
+      quantity: { type: 'number' },
+      currency: { type: 'string' },
+      lines: {
+        type: 'array',
+        items: { type: 'object', properties: { unitPrice: money } },
+      },
+    },
+  };
+  it('asks for plain amounts and says nothing of cents', () => {
+    const offered = JSON.stringify(withPlainAmounts({ parameters }));
+    expect(offered).not.toContain('cents');
+    expect(offered).toContain('12.50');
+  });
+  it('stores minor units, nested ones and other currencies included', () => {
+    const convert = (args: unknown) =>
+      JSON.parse(convertAmounts(parameters, JSON.stringify(args), 'minor'));
+    expect(
+      convert({ creditLimit: 500, quantity: 2, lines: [{ unitPrice: 6.5 }] }),
+    ).toEqual({ creditLimit: 50_000, quantity: 2, lines: [{ unitPrice: 650 }] });
+    expect(convert({ creditLimit: '19.99' })).toEqual({ creditLimit: 1999 });
+    expect(convert({ creditLimit: 500, currency: 'JPY' })).toMatchObject({
+      creditLimit: 500,
+    });
+    expect(convert({ creditLimit: 'lots' })).toEqual({ creditLimit: 'lots' });
+  });
+  it('shows the model its own call back as it made it', () => {
+    const made = JSON.stringify({ creditLimit: 12.5 });
+    const kept = convertAmounts(parameters, made, 'minor');
+    expect(convertAmounts(parameters, kept, 'plain')).toBe(made);
+  });
 });

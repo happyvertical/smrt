@@ -1,7 +1,10 @@
+import { MINOR_UNITS_HINT } from '@happyvertical/smrt-chat';
 import type {
   LocalChatMessage,
   LocalChatTool,
 } from '@happyvertical/smrt-desktop/local-inference';
+
+import { currencyDigits } from './record-tools.js';
 
 /**
  * Request shaping for a downloaded model, which has a small context (8,192
@@ -91,6 +94,78 @@ export function fitLocalTools(
   return offered.filter((tool) => kept.has(tool));
 }
 
+type Schema = {
+  description?: string;
+  properties?: Record<string, Schema>;
+  items?: Schema;
+};
+const isMinorUnits = (schema?: Schema) =>
+  !!schema?.description?.includes(MINOR_UNITS_HINT);
+
+/** The same tool, taking amounts as people say them: 12.50, not 1250. */
+export function withPlainAmounts<T extends { parameters?: unknown }>(
+  tool: T,
+): T {
+  const plain = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(plain);
+    if (!value || typeof value !== 'object') return value;
+    if (isMinorUnits(value as Schema))
+      return {
+        ...value,
+        type: 'number',
+        description: 'An amount of money, such as 12.50 or 500.',
+      };
+    return Object.fromEntries(
+      Object.entries(value).map(([key, entry]) => [key, plain(entry)]),
+    );
+  };
+  return { ...tool, parameters: plain(tool.parameters) };
+}
+
+/**
+ * Turns a call's amounts into the minor units the app stores, or back. A small
+ * model told to send cents still sends 500 for 500 dollars, so the app does it.
+ */
+export function convertAmounts(
+  parameters: unknown,
+  json: string,
+  to: 'minor' | 'plain',
+): string {
+  let args: unknown;
+  try {
+    args = JSON.parse(json);
+  } catch {
+    return json;
+  }
+  const top = (args ?? {}) as Record<string, unknown>;
+  const walk = (schema: Schema | undefined, value: unknown): unknown => {
+    if (Array.isArray(value))
+      return value.map((entry) => walk(schema?.items, entry));
+    if (!value || typeof value !== 'object') return value;
+    return Object.fromEntries(
+      Object.entries(value).map(([key, entry]) => {
+        const field = schema?.properties?.[key];
+        if (!isMinorUnits(field)) return [key, walk(field, entry)];
+        const amount =
+          typeof entry === 'string' && entry.trim() ? Number(entry) : entry;
+        if (typeof amount !== 'number' || !Number.isFinite(amount))
+          return [key, entry];
+        const digits = currencyDigits(
+          top[`${key}Currency`] ?? top.currency ?? 'USD',
+        );
+        return [
+          key,
+          to === 'minor'
+            ? // Through text: 1.005 * 100 is not 100.5.
+              Math.round(Number(`${amount}e${digits}`))
+            : amount / 10 ** digits,
+        ];
+      }),
+    );
+  };
+  return JSON.stringify(walk(parameters as Schema, args));
+}
+
 /** Bookkeeping that costs room and answers nothing. */
 const NOISE = new Set([
   'context',
@@ -165,6 +240,148 @@ const SHOWN_ID = new RegExp(
 );
 /** An answer without the record ids a small model sometimes recites. */
 export const localAnswer = (text: string) => text.replace(SHOWN_ID, '');
+
+type Line = Record<string, unknown>;
+interface Report {
+  list: string;
+  from?: string;
+  to?: string;
+  rows: Line[];
+  overall?: Line[];
+  rowsNotShown?: number;
+}
+const isMeasure = (key: string) =>
+  key === 'count' || /^(sum|average|min|max) /.test(key);
+/** "2026-07" as people say it. */
+const said = (value: unknown) => {
+  const text = String(value);
+  const month = /^(\d{4})-(\d{2})$/.exec(text);
+  return month
+    ? new Date(Date.UTC(+month[1], +month[2] - 1)).toLocaleDateString('en', {
+        month: 'long',
+        year: 'numeric',
+        timeZone: 'UTC',
+      })
+    : text;
+};
+const labelOf = (line: Line) =>
+  Object.entries(line)
+    .filter(([key]) => !isMeasure(key))
+    .map(([, value]) => said(value));
+
+/** A report in the app's own words, so no figure passes through the model. */
+function writtenReport(report: Report): string {
+  const write = (line: Line, name: string) => {
+    const measures = Object.entries(line).filter(([key]) => isMeasure(key));
+    const values = measures.map(([key, value]) =>
+      measures.length === 1 && key !== 'count'
+        ? said(value)
+        : `${key === 'count' ? 'number' : key.replace(/^sum /, 'total ')} ${said(value)}`,
+    );
+    return `- ${name}: ${values.join(', ')}`;
+  };
+  const days =
+    report.from && report.to
+      ? `, ${report.from} to ${report.to}`
+      : report.from
+        ? `, from ${report.from}`
+        : report.to
+          ? `, up to ${report.to}`
+          : '';
+  return [
+    `${report.list}${days}:`,
+    ...report.rows.map((line) =>
+      write(line, labelOf(line).join(', ') || 'Total'),
+    ),
+    ...(report.rowsNotShown ? [`- ${report.rowsNotShown} more not shown`] : []),
+    ...(report.overall ?? []).map((line) =>
+      write(line, ['Total', ...labelOf(line)].join(', ')),
+    ),
+  ].join('\n');
+}
+
+const MONTHS =
+  'jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?';
+const DATES = new RegExp(
+  `\\d{4}-\\d{2}(?:-\\d{2})?|(?:\\d{1,2}\\s+)?\\b(?:${MONTHS})\\b\\.?(?:\\s+\\d{1,2}(?:st|nd|rd|th)?\\b(?!\\.\\d))?(?:,?\\s+\\d{4})?|\\b(?:19|20)\\d{2}\\b(?![.,]\\d)`,
+  'gi',
+);
+const figuresIn = (text: string) =>
+  (text.replace(DATES, ' ').match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((figure) =>
+    Number(figure.replaceAll(',', '')),
+  );
+
+/**
+ * An answer whose figures all came from this exchange's lookups. A small model
+ * can miscopy a figure or put it beside the wrong name, so a list of figures
+ * is written by the app, and so is any answer that does not match.
+ */
+export function checkedAnswer(
+  text: string,
+  messages: readonly ReplayedMessage[],
+): string {
+  const start = messages.map(({ role }) => role).lastIndexOf('user');
+  const results = messages.slice(start + 1).flatMap(({ role, content }) => {
+    if (role !== 'tool' || typeof content !== 'string') return [];
+    try {
+      return [JSON.parse(content) as unknown];
+    } catch {
+      return [];
+    }
+  });
+  if (!results.length) return text;
+  const report = results
+    .filter(
+      (result): result is Report =>
+        !!result &&
+        typeof result === 'object' &&
+        'list' in result &&
+        'rows' in result &&
+        Array.isArray(result.rows) &&
+        result.rows.length > 0,
+    )
+    .at(-1);
+  const asked = start < 0 ? '' : String(messages[start].content);
+  const known = new Set(figuresIn(`${JSON.stringify(results)} ${asked}`));
+  const stated = figuresIn(text);
+  // Small whole numbers are mostly counts of what is listed, or days.
+  const unknown = stated.some(
+    (figure) =>
+      !known.has(figure) && !(Number.isInteger(figure) && figure < 10),
+  );
+  if (!report)
+    return unknown
+      ? `${text}\n\nI could not match every figure here to your records. Please check them on the page.`
+      : text;
+  const answer = text.toLowerCase();
+  const measuresOf = (line: Line) =>
+    Object.entries(line).flatMap(([key, value]) =>
+      isMeasure(key) ? figuresIn(String(value)) : [],
+    );
+  const totals = new Set((report.overall ?? []).flatMap(measuresOf));
+  const misplaced = stated.some((figure) => {
+    const lines = report.rows.filter((line) =>
+      measuresOf(line).includes(figure),
+    );
+    return (
+      lines.length > 0 &&
+      !totals.has(figure) &&
+      !lines.some((line) => {
+        const labels = labelOf(line);
+        return (
+          !labels.length ||
+          labels.some((label) => answer.includes(label.toLowerCase()))
+        );
+      })
+    );
+  });
+  const listed = report.rows.filter((line) =>
+    labelOf(line).some((label) => answer.includes(label.toLowerCase())),
+  ).length;
+  return unknown || misplaced || (listed > 2 && stated.length > 2)
+    ? writtenReport(report)
+    : text;
+}
 
 export interface ReplayedMessage {
   role: string;

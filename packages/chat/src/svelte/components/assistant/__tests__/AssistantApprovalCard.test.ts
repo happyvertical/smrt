@@ -131,7 +131,7 @@ describe('AssistantApprovalCard', () => {
     await vi.waitFor(() => expect(deny.hasAttribute('disabled')).toBe(false));
     await userEvent.click(deny);
     expect(
-      await screen.findByText('Denied. The tool did not run.'),
+      await screen.findByText('Denied. Nothing was changed.'),
     ).toBeTruthy();
     expect(transport.decideApproval).toHaveBeenCalledWith('a1', false);
     first.unmount();
@@ -140,7 +140,7 @@ describe('AssistantApprovalCard', () => {
       props: { approval, threadId: 't1', transport },
     });
     expect(
-      await screen.findByText('Expired. The tool did not run.'),
+      await screen.findByText('This request expired. Nothing was changed.'),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Approve' })).toBeNull();
   });
@@ -172,7 +172,7 @@ describe('AssistantApprovalCard', () => {
     ['executing', 'pending', 'Approved. Running…'],
     ['executing', 'approved', 'Approved. Running…'],
     ['succeeded', 'pending', 'Approved and completed'],
-    ['denied', 'pending', 'Denied. The tool did not run.'],
+    ['denied', 'pending', 'Denied. Nothing was changed.'],
     ['failed', 'approved', 'The approved tool failed'],
   ] as const)('keeps decision %s when an older %s poll arrives', async (status, staleStatus, label) => {
     let release!: (rows: AssistantApprovalView[]) => void;

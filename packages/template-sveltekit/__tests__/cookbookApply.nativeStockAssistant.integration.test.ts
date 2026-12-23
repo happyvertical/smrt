@@ -1177,6 +1177,21 @@ it('answers authorized stock-level reads exactly as the Stock levels view shows 
       { unit: 'kg', 'sum qty': '17.5 kg' },
       { unit: 'bunch', 'sum qty': '4 bunch' },
     ]);
+    // Days are asked of the database; the opening stock is dated 14 December.
+    const moved = async (id: number, from: string, to: string) =>
+      (
+        await callMcp(id, 'records_report', {
+          list: 'Stock movements',
+          from,
+          to,
+        })
+      ).structuredContent;
+    expect((await moved(7, '2026-12-14', '2026-12-14')).rows).toEqual([
+      { count: 4 },
+    ]);
+    expect(await moved(8, '2026-11-01', '2026-12-10')).toMatchObject({
+      nothingMatched: true,
+    });
     expect(await snapshot(app)).toBe(beforeMcp);
 
     // Adding a product waits for the owner, then runs once.
@@ -1219,7 +1234,7 @@ it('answers authorized stock-level reads exactly as the Stock levels view shows 
     expect(await labels(owner)).toEqual(
       expect.arrayContaining(['Products', 'Stock levels', 'Stock movements']),
     );
-    expect(await labels(['skus.read'])).toEqual(['Products']);
+    expect(await labels(['skus.read'])).toEqual(['Stock items']);
     expect(await labels([])).toEqual([]);
   } finally {
     await app?.close();

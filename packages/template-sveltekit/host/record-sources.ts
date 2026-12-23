@@ -29,6 +29,10 @@ export interface RecordReaders {
     model: string,
     locals: object,
     most: number,
+    only?: {
+      between?: { field: string; from?: string; to?: string };
+      among?: { field: string; values: readonly string[] };
+    },
   ): Promise<RecordRow[] | null>;
   recordNames(
     ids: readonly string[],
@@ -75,7 +79,15 @@ const TYPES: Readonly<Record<string, RecordFieldType>> = {
   date: 'date',
 };
 /** Kept by the framework; an owner never sees them. */
-const INTERNAL = new Set(['id', 'slug', 'context', 'tenantId', 'updatedAt']);
+const INTERNAL = new Set([
+  'id',
+  'slug',
+  'context',
+  'tenantId',
+  'created_at',
+  'updated_at',
+  'updatedAt',
+]);
 
 /** A declared field as the lookups hold it, or null for one they cannot. */
 export function recordField(
@@ -214,24 +226,46 @@ export function createRecordSources(host: {
         return {
           label: lookup.label,
           about: lookup.about,
+          seeAlso: lookup.seeAlso,
           fields,
           date: has(lookup.date),
           currency: has(lookup.currency),
-          unit: lookup.unitOf ? 'unit' : undefined,
-          async load({ run }) {
+          unit: lookup.unitOf ? 'unit' : has(lookup.unit),
+          async load({ run, from, to }) {
             const now = runLocals(run);
-            const read = async (name: string) => {
-              const found = await readers?.listRows(name, now, MAX_RECORD_ROWS);
+            const date = has(lookup.date);
+            const between =
+              date && (from || to) ? { field: date, from, to } : undefined;
+            const read = async (
+              name: string,
+              only?: Parameters<RecordReaders['listRows']>[3],
+            ) => {
+              const found = await readers?.listRows(
+                name,
+                now,
+                MAX_RECORD_ROWS,
+                only,
+              );
               if (!found) throw tooManyRecords();
               return found;
             };
-            let rows: RecordRow[] = await read(model);
-            if (lookup.parent) {
+            let rows: RecordRow[] = [];
+            if (!lookup.parent) rows = await read(model, { between });
+            else {
               const { field, fields: copied } = lookup.parent;
               const above = new Map<unknown, RecordRow>();
               for (const list of parents)
-                for (const row of await read(list.model))
+                for (const row of await read(list.model, { between }))
                   above.set(row.id, row);
+              if (between) {
+                const ids = [...above.keys()].map(String);
+                for (let at = 0; at < ids.length; at += 1000)
+                  rows.push(
+                    ...(await read(model, {
+                      among: { field, values: ids.slice(at, at + 1000) },
+                    })),
+                  );
+              } else rows = await read(model);
               // A row whose record this person cannot see is left out too.
               rows = rows.flatMap((row) => {
                 const parent = above.get(row[field]);
@@ -259,7 +293,11 @@ export function createRecordSources(host: {
             }
             const derive = lookup.derive;
             if (derive) rows = rows.map((row) => ({ ...row, ...derive(row) }));
-            return named(rows, twins, now);
+            const result = await named(rows, twins, now);
+            const needed = lookup.namedBy && twins.get(lookup.namedBy);
+            return needed
+              ? result.filter((row: RecordRow) => !!row[needed])
+              : result;
           },
         } satisfies RecordSource;
       }),
@@ -297,25 +335,40 @@ export function createRecordSources(host: {
               : typed,
           ];
         });
-        if (!own.some(({ name }) => name === 'createdAt'))
+        if (
+          !own.some(({ name }) => name === 'createdAt') &&
+          !host.isHidden(model, 'createdAt')
+        )
           own.push({ name: 'createdAt', type: 'date' });
         const dates = own.filter(({ type }) => type === 'date');
+        const date = (
+          dates.find(({ name }) => name !== 'createdAt') ?? dates[0]
+        )?.name;
         const { twins, fields } = withNames(own);
         const has = (name: string) =>
           fields.some((field) => field.name === name) ? name : undefined;
         return {
           label,
           fields,
-          date: (dates.find(({ name }) => name !== 'createdAt') ?? dates[0])
-            ?.name,
+          date,
           currency: has('currency'),
-          async load({ run }) {
-            const rows = (await invokeManifestTool(
-              run,
-              tool,
-              { limit: MAX_RECORD_ROWS + 1 },
-              { db: (run.context.database ?? host.db) as never },
-            )) as RecordRow[];
+          async load({ run, from, to }) {
+            const near = (day: string, shift: number) =>
+              new Date(Date.parse(day) + shift * 86_400_000).toISOString();
+            const read = async (where?: Record<string, string>) =>
+              (await invokeManifestTool(
+                run,
+                tool,
+                { limit: MAX_RECORD_ROWS + 1, ...(where ? { where } : {}) },
+                { db: (run.context.database ?? host.db) as never },
+              )) as RecordRow[];
+            let rows = await read();
+            // Only a list too long to read whole needs the narrower query.
+            if (rows.length > MAX_RECORD_ROWS && date && (from || to))
+              rows = await read({
+                ...(from ? { [`${date} >=`]: near(from, -1) } : {}),
+                ...(to ? { [`${date} <=`]: near(to, 2) } : {}),
+              });
             if (rows.length > MAX_RECORD_ROWS) throw tooManyRecords();
             return named(
               rows.map((row) => ({
@@ -349,9 +402,11 @@ export function createRecordSources(host: {
     );
     return {
       label: 'Past sales',
-      about: 'imported sales history, one row for each product sold',
+      about:
+        'sales history imported from a workbook, one row for each product sold; use it for what sold best or who bought most',
       // An imported sale is a record of what happened; nothing can use its id.
       fields: fields.filter(({ name }) => name !== 'id'),
+      seeAlso: 'Sales orders',
       date: 'soldOn',
       currency: 'currency',
       unit: 'unit',
