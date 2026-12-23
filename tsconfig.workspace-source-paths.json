@@ -922,6 +922,9 @@
       "@happyvertical/smrt-messages/providers/slack": [
         "./packages/messages/src/providers/slack.ts"
       ],
+      "@happyvertical/smrt-messages/providers/telnyx": [
+        "./packages/messages/src/providers/telnyx.ts"
+      ],
       "@happyvertical/smrt-messages/providers/twitter": [
         "./packages/messages/src/providers/twitter.ts"
       ],

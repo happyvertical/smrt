@@ -40,14 +40,20 @@ export class VerifiedSmsEndpoint extends SmrtObject {
   @tenantId()
   tenantId = '';
 
-  @crossPackageRef('@happyvertical/smrt-users:User', { required: true })
+  @crossPackageRef('@happyvertical/smrt-users:User', {
+    required: true,
+    requiredFor: 'identity',
+  })
   userId = '';
 
-  @crossPackageRef('@happyvertical/smrt-profiles:Profile', { required: true })
+  @crossPackageRef('@happyvertical/smrt-profiles:Profile', {
+    required: true,
+    requiredFor: 'identity',
+  })
   profileId = '';
 
   /** Opaque identity of this attempt and of the resulting verified binding. */
-  @field({ required: true })
+  @field({ required: true, requiredFor: 'idempotency' })
   revision = '';
 
   @field({ type: 'text', nullable: true, sensitive: true })
