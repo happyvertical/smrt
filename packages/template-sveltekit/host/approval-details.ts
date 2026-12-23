@@ -1,11 +1,5 @@
-/** Bookkeeping the app fills in; it is not part of the owner's decision. */
-const HIDDEN = new Set([
-  'idempotencyKey',
-  'operationId',
-  'sourceId',
-  'sourceType',
-  'tenantId',
-]);
+/** Keys that only stop the same request running twice; they save nothing. */
+const REPEAT_GUARDS = new Set(['idempotencyKey', 'operationId']);
 /** Names people know for the models' own field names. */
 const NAMED: Record<string, string> = {
   effectiveAt: 'Date',
@@ -45,20 +39,30 @@ export async function approvalDetails(
       });
       return;
     }
-    if (value && typeof value === 'object' && !Array.isArray(value)) {
+    if (
+      value &&
+      typeof value === 'object' &&
+      !Array.isArray(value) &&
+      Object.keys(value).length
+    ) {
       for (const [key, entry] of Object.entries(value))
-        if (!HIDDEN.has(key)) walk(entry, key, prefix);
+        if (field || !REPEAT_GUARDS.has(key)) walk(entry, key, prefix);
       return;
     }
     found.push({ label: `${prefix}${labelOf(field)}`, field, value });
   };
-  walk(args, '', '');
+  if (Object.keys(args).length) walk(args, '', '');
   const ids = found.flatMap(({ field, value }) =>
     isReference(field) && typeof value === 'string' && value ? [value] : [],
   );
   const names = ids.length ? await namesOf(ids) : new Map<string, string>();
   const rows = found.map(({ label, field, value }) => {
-    if (value === null || value === undefined || value === '')
+    if (
+      value === null ||
+      value === undefined ||
+      value === '' ||
+      (typeof value === 'object' && !Object.keys(value).length)
+    )
       return { label, value: '(empty)' };
     if (typeof value === 'boolean')
       return { label, value: value ? 'Yes' : 'No' };

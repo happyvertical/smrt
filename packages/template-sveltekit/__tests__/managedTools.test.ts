@@ -114,7 +114,10 @@ it('lists every value of a held change, by name', async () => {
         customerId: 'cust-1',
         taxExempt: false,
         email: '',
-        lines: [{ skuId: 'sku-1', quantity: 5, unitPrice: 3 }, { skuId: 'gone', quantity: 1 }],
+        lines: [{ skuId: 'sku-1', quantity: 5, unitPrice: 3 }, { skuId: 'gone', operationId: 'nested' }],
+        sourceType: 'invoice',
+        tags: [],
+        address: {},
         note: 'n'.repeat(400),
       },
       async () => names,
@@ -127,7 +130,10 @@ it('lists every value of a held change, by name', async () => {
     { label: 'Lines 1: Quantity', value: '5' },
     { label: 'Lines 1: Unit price', value: '3' },
     { label: 'Lines 2: Product', value: 'Unknown record (gone)' },
-    { label: 'Lines 2: Quantity', value: '1' },
+    { label: 'Lines 2: Operation', value: 'Unknown record (nested)' },
+    { label: 'Source type', value: 'invoice' },
+    { label: 'Tags', value: '(empty)' },
+    { label: 'Address', value: '(empty)' },
     { label: 'Note', value: `${'n'.repeat(300)}… (400 characters in all)` },
   ]);
 });
