@@ -7175,6 +7175,16 @@
   },
   {
     "kind": "model",
+    "name": "@happyvertical/smrt-messages:VerifiedSmsEndpoint",
+    "issue": 6444,
+    "nearest": [
+      "@happyvertical/smrt-messages:MessagingEndpoint",
+      "@happyvertical/smrt-messages:NotificationOptOut"
+    ],
+    "reason": "Editable route settings and suppression do not represent recipient possession. This closed service-owned record consumes evidence against an exact destination revision."
+  },
+  {
+    "kind": "model",
     "name": "@happyvertical/smrt-messages:ZulipAccount",
     "grandfathered": true
   },

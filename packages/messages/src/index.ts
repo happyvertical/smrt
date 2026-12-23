@@ -363,9 +363,19 @@ export {
   type NotificationProfileRecipientPlan,
   planNotificationProfileRecipients,
 } from './migrations/profileRecipients.js';
+// Protected SMS destination authority (host service only).
+export { VerifiedSmsEndpoint } from './models/VerifiedSmsEndpoint.js';
 export {
   type NotificationRecipientIdentity,
   PROFILE_NOTIFICATION_POLICY_PREFIX,
   profileNotificationPolicy,
 } from './notification-recipient-identity.js';
 export { MailboxRecipe, NotificationsRecipe, SlackRecipe } from './recipes.js';
+export {
+  type ResolveVerifiedSmsEndpoint,
+  type VerifiedSmsDestination,
+  type VerifiedSmsEndpointAttempt,
+  VerifiedSmsEndpointDeniedError,
+  type VerifiedSmsEndpointOptions,
+  VerifiedSmsEndpointService,
+} from './services/VerifiedSmsEndpointService.js';

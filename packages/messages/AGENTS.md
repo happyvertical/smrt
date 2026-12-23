@@ -196,6 +196,13 @@ change a row, and only in the principal's own `tenantId`, else
 (principal required). `optOutSuppression(service, scopeOf)` builds the
 `isSuppressed` function. Details in the outbox doc; consumers run `db:migrate`.
 
+## Verified SMS destinations
+
+`VerifiedSmsEndpointService` owns the exact recipient's verified SMS binding.
+The table is closed to generated REST/MCP/CLI and independent of persona endpoint
+settings. Use the ordinary schema migration and a synthetic verifier in tests.
+See [the server contract](agents/verified-sms-endpoints.md).
+
 ## Credential Security
 
 Account credentials stored via tenant-bound `credentialSecretId` →
