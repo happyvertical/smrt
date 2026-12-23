@@ -3,6 +3,7 @@ import { EventEmitter } from 'node:events';
 import { Duplex } from 'node:stream';
 import {
   type DesktopControlOptions,
+  type OpenDesktopStreamOptions,
   RELAY_CLOSE,
 } from '@happyvertical/smrt-access-relay/client';
 import { parseRelayEndpoint } from '@happyvertical/smrt-connection-ticket';
@@ -50,10 +51,12 @@ function world() {
   const timers = new Set<{ at: number; run: () => void }>();
   const controls: FakeControl[] = [];
   const streams: Array<{ token: string; duplex: Duplex }> = [];
-  const state = { refuseToOpen: false, streamFails: false };
+  const state = { refuseToOpen: false, streamFails: false, streamHangs: false };
+  const dials: AbortSignal[] = [];
   return {
     controls,
     streams,
+    dials,
     state,
     timers,
     get last(): FakeControl {
@@ -94,7 +97,12 @@ function world() {
           },
         };
       },
-      async openStream({ stream }: { stream: string }) {
+      async openStream({ stream, signal }: OpenDesktopStreamOptions) {
+        if (signal) dials.push(signal);
+        if (state.streamHangs)
+          await new Promise((_resolve, reject) =>
+            signal?.addEventListener('abort', () => reject(signal.reason)),
+          );
         if (state.streamFails) throw new Error('gone');
         const duplex = new Duplex({
           read() {},
@@ -359,6 +367,29 @@ describe('phone streams', () => {
     idle.outside.last.options.onReady();
     idle.outside.last.options.onOpen('a');
     expect(idle.outside.last.declined).toEqual(['a']);
+  });
+
+  it('ends a stream that is still being dialled when it is stopped or reconnects', async () => {
+    const { access, outside } = await remote({ maxStreams: 1 });
+    access.start();
+    outside.last.options.onReady();
+    outside.state.streamHangs = true;
+    outside.last.options.onOpen('a');
+    expect(outside.dials.map(({ aborted }) => aborted)).toEqual([false]);
+    access.stop();
+    expect(outside.dials.map(({ aborted }) => aborted)).toEqual([true]);
+    await settle();
+
+    // Its place is free again, and a lost connection ends its dials too.
+    access.start();
+    outside.last.options.onReady();
+    outside.last.options.onOpen('b');
+    expect(outside.last.declined).toEqual([]);
+    expect(outside.dials.map(({ aborted }) => aborted)).toEqual([true, false]);
+    outside.last.options.onClose(1006);
+    expect(outside.dials.map(({ aborted }) => aborted)).toEqual([true, true]);
+    await settle();
+    expect(outside.streams).toEqual([]);
   });
 
   it('survives a stream that cannot be picked up', async () => {

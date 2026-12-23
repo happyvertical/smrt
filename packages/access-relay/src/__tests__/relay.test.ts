@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto';
-import { connect } from 'node:net';
+import { type AddressInfo, connect, createServer, type Socket } from 'node:net';
 import type { Duplex } from 'node:stream';
 import { relayEndpoint } from '@happyvertical/smrt-connection-ticket';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -214,6 +214,97 @@ describe('forwarding', () => {
     // 300 kB each way is 600 kB: the first 200 kB are free, the rest wait.
     await received;
     expect(Date.now() - started).toBeGreaterThan(200);
+  });
+});
+
+describe('an aborted dial', () => {
+  /** Accepts connections and never says a word. */
+  async function silentRelay() {
+    const sockets: Socket[] = [];
+    let open = 0;
+    const server = createServer((socket) => {
+      sockets.push(socket);
+      open += 1;
+      socket.on('error', () => {});
+      socket.once('close', () => {
+        open -= 1;
+      });
+      socket.resume();
+    });
+    await new Promise<void>((resolve) =>
+      server.listen(0, 'localhost', resolve),
+    );
+    cleanups.push(() => {
+      for (const socket of sockets) socket.destroy();
+      server.close();
+    });
+    const { port } = server.address() as AddressInfo;
+    return {
+      url: `wss://localhost:${port}/`,
+      seen: () => sockets.length,
+      open: () => open,
+    };
+  }
+
+  it('ends at once on both sides, and the connection with it', async () => {
+    const silent = await silentRelay();
+    const { desktopId } = await newKey();
+    const dials = {
+      phone: (signal: AbortSignal) =>
+        dialRelay(relayEndpoint({ relayUrl: silent.url, desktopId }), {
+          signal,
+        }),
+      desktop: (signal: AbortSignal) =>
+        openDesktopStream({
+          relayUrl: silent.url,
+          desktopId,
+          stream: 'token',
+          signal,
+        }),
+    };
+    let connections = 0;
+    for (const [side, dial] of Object.entries(dials)) {
+      const controller = new AbortController();
+      const outcome = dial(controller.signal).then(
+        () => 'opened',
+        (error: unknown) => error,
+      );
+      connections += 1;
+      await until(
+        `the ${side} to connect`,
+        () => silent.seen() === connections,
+      );
+      const reason = new Error('stopped');
+      controller.abort(reason);
+      expect(await outcome).toBe(reason);
+      await until(`the ${side} to hang up`, () => silent.open() === 0, 2_000);
+    }
+  });
+
+  it('never connects when it was aborted before', async () => {
+    const silent = await silentRelay();
+    const { desktopId } = await newKey();
+    const reason = new Error('stopped');
+    await expect(
+      dialRelay(relayEndpoint({ relayUrl: silent.url, desktopId }), {
+        signal: AbortSignal.abort(reason),
+      }),
+    ).rejects.toBe(reason);
+    expect(silent.seen()).toBe(0);
+  });
+
+  it('leaves a stream that is already open alone', async () => {
+    const relay = await start();
+    const { endpoint } = await desktop(relay);
+    const controller = new AbortController();
+    const stream = await dialRelay(endpoint, {
+      ca: relay.ca,
+      signal: controller.signal,
+    });
+    cleanups.push(() => stream.destroy());
+    controller.abort();
+    stream.write('still here');
+    expect(String(await read(stream, 10))).toBe('still here');
   });
 });
 

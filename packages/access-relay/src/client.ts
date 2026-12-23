@@ -33,6 +33,14 @@ interface DialOptions {
   readonly timeoutMs?: number;
 }
 
+export interface StreamDialOptions extends DialOptions {
+  /**
+   * Gives up an unfinished dial at once: the promise rejects with the signal's
+   * reason. A stream that is already open is not affected; destroy that one.
+   */
+  readonly signal?: AbortSignal;
+}
+
 function socketOptions(
   options: DialOptions,
   maxPayload: number,
@@ -102,16 +110,31 @@ function webSocketDuplex(socket: WebSocket): Duplex {
   return stream;
 }
 
-function openStream(url: string, options: ClientOptions): Promise<Duplex> {
+function openStream(
+  url: string,
+  options: ClientOptions,
+  signal: AbortSignal | undefined,
+): Promise<Duplex> {
   return new Promise((resolve, reject) => {
+    signal?.throwIfAborted();
     const socket = new WebSocket(url, options);
-    socket.on('error', reject);
+    const abort = () => {
+      fail(signal?.reason);
+      socket.terminate();
+    };
+    const fail = (error: unknown) => {
+      signal?.removeEventListener('abort', abort);
+      reject(error);
+    };
+    signal?.addEventListener('abort', abort);
+    socket.on('error', fail);
     socket.once('unexpected-response', (request, response) => {
-      reject(new RelayUnavailableError(response.statusCode ?? 0));
+      fail(new RelayUnavailableError(response.statusCode ?? 0));
       request.destroy();
     });
     socket.once('open', () => {
-      socket.off('error', reject);
+      signal?.removeEventListener('abort', abort);
+      socket.off('error', fail);
       resolve(webSocketDuplex(socket));
     });
   });
@@ -124,7 +147,7 @@ function openStream(url: string, options: ClientOptions): Promise<Duplex> {
  */
 export async function dialRelay(
   endpoint: string,
-  options: DialOptions = {},
+  options: StreamDialOptions = {},
 ): Promise<Duplex> {
   const parsed = parseRelayEndpoint(endpoint);
   if (!parsed) throw new TypeError('not a relay endpoint');
@@ -135,10 +158,11 @@ export async function dialRelay(
       { ...options, timeoutMs: options.timeoutMs ?? 15_000 },
       MAX_STREAM_MESSAGE_BYTES,
     ),
+    options.signal,
   );
 }
 
-export interface OpenDesktopStreamOptions extends DialOptions {
+export interface OpenDesktopStreamOptions extends StreamDialOptions {
   readonly relayUrl: string;
   readonly desktopId: string;
   /** From `onOpen`. Works once, for a few seconds. */
@@ -156,6 +180,7 @@ export async function openDesktopStream(
       ...socketOptions(options, MAX_STREAM_MESSAGE_BYTES),
       headers: { authorization: `Bearer ${options.stream}` },
     },
+    options.signal,
   );
 }
 

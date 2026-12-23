@@ -74,7 +74,10 @@ export interface RemoteAccess {
   status(): RemoteAccessStatus;
   /** Turn remote access on. Returns at once and never throws for the network. */
   start(): void;
-  /** Turn it off: drop the connection and every relayed phone. */
+  /**
+   * Turn it off: drop the connection and every relayed phone, also one that
+   * is still being connected.
+   */
   stop(): void;
   /**
    * Try again now instead of at `retryAt`, for example when the system wakes
@@ -155,6 +158,8 @@ export async function createRemoteAccessWith(
   /** The one timer: the next attempt, the next ping or the wait for a pong. */
   let cancelTimer = () => {};
   const streams = new Set<Duplex>();
+  /** Ends the dials of the current connection when it is dropped. */
+  let dials = new AbortController();
   /** Streams being picked up, which count towards `maxStreams`. */
   let opening = 0;
 
@@ -180,6 +185,8 @@ export async function createRemoteAccessWith(
     const dropped = control;
     control = undefined;
     dropped?.terminate();
+    dials.abort();
+    dials = new AbortController();
     for (const stream of streams) stream.destroy();
     streams.clear();
   }
@@ -272,6 +279,7 @@ export async function createRemoteAccessWith(
         stream,
         ca,
         timeoutMs: ANSWER_MS,
+        signal: dials.signal,
       });
       if (!live()) {
         duplex.destroy();

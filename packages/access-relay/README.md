@@ -95,6 +95,9 @@ const { socket } = await connectEndpoints({
 }); // a TLS socket to the desktop itself
 ```
 
+`dialRelay` and `openDesktopStream` take an `AbortSignal` as `signal`. Aborting
+ends an unfinished dial at once; a stream that is already open is not affected.
+
 ## Protocol: `smrt-access-relay-v1`
 
 Every connection is a WebSocket (RFC 6455) over HTTPS, opened by the client.
