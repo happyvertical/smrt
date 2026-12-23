@@ -694,6 +694,24 @@ describe('smrt app recover / open / install', () => {
     expectNoLocks(fixture);
   });
 
+  it('releases the writer lease when closing the database fails', async () => {
+    const fixture = makeFixture();
+    const real = await import('@happyvertical/smrt-app-runtime');
+    const initialize = fakeInitialize(fixture.bootstrapStatus);
+    const runtime = {
+      ...real,
+      initializeLocalApplicationRuntime: async (
+        options: Parameters<typeof initialize>[0],
+      ) => {
+        const initialized = await initialize(options);
+        initialized.runtime.db.close.mockRejectedValue(new Error('close'));
+        return initialized;
+      },
+    } as never;
+    expect(await fixture.run(['recover'], { runtime })).toBe(1);
+    expectNoLocks(fixture);
+  });
+
   it('uses a configured loopback origin for the sign-in link', async () => {
     const fixture = makeFixture();
     fixture.interactive = true;

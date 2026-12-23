@@ -400,8 +400,11 @@ async function recoverOnboarding(
     });
     printOnboardingUrl(context, url);
   } finally {
-    await close?.();
-    operatorLease.release();
+    try {
+      await close?.();
+    } finally {
+      operatorLease.release();
+    }
   }
 }
 
