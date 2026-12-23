@@ -1056,6 +1056,7 @@ async function acquireInitializationDatabaseLease(
   custodyRoot: string,
   lockOnly = false,
 ): Promise<LocalInitializationLock> {
+  const boundary = appPrivateRoot();
   const worker = new Worker(INITIALIZATION_LOCK_WORKER, {
     eval: true,
     workerData: {
@@ -1065,7 +1066,7 @@ async function acquireInitializationDatabaseLease(
       timeout: INITIALIZATION_LOCK_TIMEOUT_MS,
       // Android only; the Windows lease has its own path and its verifier is
       // a function, which cannot cross into the worker.
-      secureFile: { appPrivateRoot: appPrivateRoot() },
+      secureFile: boundary === undefined ? {} : { appPrivateRoot: boundary },
       sqlModuleUrl: import.meta.resolve('@happyvertical/sql'),
     },
   });
