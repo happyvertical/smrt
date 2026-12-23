@@ -2958,6 +2958,11 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
     );
     return choices?.mode === 'local';
   };
+  /**
+   * Raising a question for the owner, and reading what they decided. These
+   * change no records, and each group shares one slug between its tools.
+   */
+  const asksOwner = new Set(['app.waiting', 'app.approvals']);
   /** The recipes' own operations that change something. */
   const changeHolds = async (context: AssistantRequestContext) =>
     Object.fromEntries(
@@ -2965,6 +2970,7 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
         .filter(
           (tool) =>
             !readOnlyExtras.has(tool) &&
+            !asksOwner.has(tool.slug) &&
             !(COOKBOOK_TOOL_NAMES as readonly string[]).includes(tool.slug),
         )
         .map(({ slug }) => [slug, true]),

@@ -65,7 +65,13 @@ describe('browser-speech-source', () => {
     expect(start).not.toHaveBeenCalled();
   });
 
-  it('never constructs or queries a recogniser in an automated browser', async () => {
+  it.each([
+    ['an automated browser', { webdriver: true }],
+    [
+      'an Android WebView',
+      { userAgent: 'Mozilla/5.0 (Linux; Android 16; Pixel 9; wv) Chrome/140' },
+    ],
+  ])('never constructs or queries a recogniser in %s', async (_name, browser) => {
     const constructed = vi.fn();
     class Recognition {
       static available = vi.fn(async () => 'available');
@@ -76,7 +82,7 @@ describe('browser-speech-source', () => {
       }
     }
     (window as { SpeechRecognition?: unknown }).SpeechRecognition = Recognition;
-    vi.stubGlobal('navigator', { webdriver: true });
+    vi.stubGlobal('navigator', browser);
     try {
       expect(await browserLocalSpeechStatus('en-US')).toBe('unavailable');
       const source = await createBrowserSpeechSource({ localOnly: true })();

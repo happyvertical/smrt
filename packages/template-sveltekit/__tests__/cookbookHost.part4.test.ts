@@ -1446,6 +1446,14 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       ['customers_delete', { id: before[0].id }],
     ] as const)
       expect(await say(name, args), name).toBeTruthy();
+    // Asking the owner, and reading what they decided, never waits for them.
+    for (const [name, args] of [
+      ['waiting_raise', { prompt: 'Which price list?', waiting: 'Two exist.' }],
+      ['waiting_list', {}],
+      ['waiting_read', { id: 'missing' }],
+      ['owner_approval_outcome', { id: 'missing' }],
+    ] as const)
+      expect(await say(name, args), name).toBeUndefined();
     expect(await customers()).toEqual(before);
     const { id } = hold!.approval as { id: string };
     const decided = await chat(`approvals/${id}/decide`, { approve: true });

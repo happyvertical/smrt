@@ -107,11 +107,25 @@ function automatedBrowser(): boolean {
   return typeof navigator !== 'undefined' && navigator.webdriver === true;
 }
 
+/**
+ * Android's WebView is the same case: it advertises the API, has no speech
+ * service behind it, and asking ends the page's process. Its user agent always
+ * carries `; wv)`.
+ */
+function androidWebView(): boolean {
+  return (
+    typeof navigator !== 'undefined' && /; wv\)/.test(navigator.userAgent ?? '')
+  );
+}
+
+/** Asking this browser about on-device speech would end the page. */
+const cannotAsk = () => automatedBrowser() || androidWebView();
+
 async function localStatus(
   Ctor: BrowserSpeechRecognitionCtor | null,
   language: string,
 ): Promise<BrowserLocalSpeechStatus> {
-  if (automatedBrowser()) return 'unavailable';
+  if (cannotAsk()) return 'unavailable';
   try {
     switch (await Ctor?.available?.(localOptions(language))) {
       case 'available':
@@ -133,7 +147,7 @@ export async function browserLocalSpeechStatus(
   language: string,
 ): Promise<BrowserLocalSpeechStatus> {
   const Ctor = getSpeechRecognitionCtor();
-  if (!Ctor?.available || automatedBrowser()) return 'unavailable';
+  if (!Ctor?.available || cannotAsk()) return 'unavailable';
   try {
     const recognition = new Ctor();
     if (!enableLocalProcessing(recognition)) return 'unavailable';
