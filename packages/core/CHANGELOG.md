@@ -1,5 +1,20 @@
 # @happyvertical/smrt-core
 
+## 0.80.2
+
+### Patch Changes
+
+- ### Features
+  
+  - bind external SMS verification attempts across replicas (#6453) (messages)
+  
+  ### Bug Fixes
+  
+  - harden input handling, redaction and generated code (#6443)
+- @happyvertical/smrt-config@0.80.2
+  - @happyvertical/smrt-scanner@0.80.2
+  - @happyvertical/smrt-types@0.80.2
+
 ## 0.80.1
 
 ### Patch Changes

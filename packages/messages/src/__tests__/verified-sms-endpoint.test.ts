@@ -4,6 +4,7 @@ import type { DatabaseInterface } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { VerifiedSmsEndpointCollection } from '../collections/VerifiedSmsEndpointCollection.js';
 import {
+  type ExternalSmsVerification,
   VerifiedSmsEndpoint,
   type VerifiedSmsEndpointAttempt,
   VerifiedSmsEndpointService,
@@ -80,6 +81,83 @@ describe('verified SMS endpoint authority', () => {
       service.confirm({ revision: attempt.revision, evidence }),
     );
   }
+
+  it('uses the exact stored reference for a single external proof check', async () => {
+    const check = vi.fn<ExternalSmsVerification<string>['verify']>(
+      ({ attempt, reference, evidence }) =>
+        evidence === proof
+          ? {
+              ...reference,
+              channel: 'sms',
+              status: 'verified',
+              destination: attempt.destination,
+            }
+          : null,
+    );
+    const external = new VerifiedSmsEndpointService<string>({
+      db,
+      verify,
+      authorizeResolution,
+      now: () => new Date(now),
+      externalVerification: {
+        start: ({ revision }) => ({
+          provider: 'test-sms',
+          verificationProfileId: 'test-profile',
+          attemptId: revision,
+        }),
+        verify: check,
+      },
+    });
+    const first = await actor(() =>
+      external.beginExternal({ destination: number }),
+    );
+    await expect(confirm(first)).rejects.toThrow(
+      'SMS endpoint verification was refused',
+    );
+    expect(verify).not.toHaveBeenCalled();
+    await expect(
+      actor(() =>
+        external.confirmExternal({
+          revision: first.revision,
+          evidence: 'uncertain',
+        }),
+      ),
+    ).rejects.toThrow('SMS endpoint verification was refused');
+    await expect(
+      actor(() =>
+        external.confirmExternal({ revision: first.revision, evidence: proof }),
+      ),
+    ).rejects.toThrow('SMS endpoint verification was refused');
+    expect(check).toHaveBeenCalledExactlyOnceWith({
+      attempt: first,
+      reference: {
+        provider: 'test-sms',
+        verificationProfileId: 'test-profile',
+        attemptId: first.revision,
+      },
+      evidence: 'uncertain',
+    });
+
+    const second = await actor(() =>
+      external.beginExternal({ destination: otherNumber }),
+    );
+    await expect(
+      actor(() =>
+        external.confirmExternal({
+          revision: second.revision,
+          evidence: proof,
+        }),
+      ),
+    ).resolves.toMatchObject({
+      ...identity.subject,
+      destination: otherNumber,
+      revision: second.revision,
+    });
+    expect(await resolve(second.revision)).toMatchObject({
+      destination: otherNumber,
+    });
+    expect(check).toHaveBeenCalledTimes(2);
+  });
 
   it('binds only the exact evidence, protects foreign resolution and never stores raw evidence', async () => {
     const attempt = await actor(() => service.begin({ destination: number }));

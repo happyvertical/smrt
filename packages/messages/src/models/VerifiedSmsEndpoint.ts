@@ -62,6 +62,10 @@ export class VerifiedSmsEndpoint extends SmrtObject {
   @field({ type: 'datetime', nullable: true })
   attemptExpiresAt: Date | null = null;
 
+  /** Private external reservation, opaque reference, or consumed marker. */
+  @field({ type: 'text', nullable: true, sensitive: true })
+  externalAttempt: string | null = null;
+
   /** One currently claimed number. The unique index arbitrates parallel claims. */
   @field({ type: 'text', nullable: true, sensitive: true })
   verifiedDestination: string | null = null;

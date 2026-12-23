@@ -372,6 +372,9 @@ export {
 } from './notification-recipient-identity.js';
 export { MailboxRecipe, NotificationsRecipe, SlackRecipe } from './recipes.js';
 export {
+  type ExternalSmsAttemptReference,
+  type ExternalSmsVerification,
+  type ExternalSmsVerificationResult,
   type ResolveVerifiedSmsEndpoint,
   type VerifiedSmsDestination,
   type VerifiedSmsEndpointAttempt,
