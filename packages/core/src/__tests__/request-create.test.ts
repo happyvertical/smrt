@@ -415,6 +415,22 @@ describe(`createForRequest on ${engine}`, () => {
         'Bea:late@x',
       ]);
 
+      const asked: MatchedRow[] = [];
+      await writeForRequest(
+        unlinked,
+        (row) => {
+          asked.push(row);
+          return true;
+        },
+        async () => {
+          applyUpdateInput(unlinked, { name: 'Bea' });
+          await unlinked.save();
+        },
+      );
+      expect(
+        asked.map(({ id, model }) => [id, model?.split(':').at(-1)]),
+      ).toEqual([[unlinked.contactId, 'RcContact']]);
+
       // The decision ended with the call: an in-process save asks nobody.
       applyUpdateInput(unlinked, { name: 'Dee' });
       await unlinked.save();

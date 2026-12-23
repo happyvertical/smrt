@@ -992,7 +992,7 @@ export class SmrtObject extends SmrtClass {
         if (this._mayReplaceRow) {
           this.requireReplaceable(
             {
-              ...this.matchedRowOf(
+              ...target.matchedRowOf(
                 target as unknown as Record<string, unknown>,
               ),
               linked: targetName,

@@ -66,7 +66,26 @@ class LinkedToClosed extends SmrtObject {
   @foreignKey(LinkedClosed) contactId: string | null = null;
 }
 
+/** The link names the base; a linked row may be of its subtype. */
+@smrt({ packageName: '@fixture/linked-write', tableStrategy: 'sti' })
+class LinkedParty extends SmrtObject {
+  @field() name = '';
+}
+@smrt({ packageName: '@fixture/linked-write', collection: 'linkedpeople' })
+class LinkedPerson extends LinkedParty {}
+@smrt({
+  packageName: '@fixture/linked-write',
+  writeThrough: { partyId: { fields: ['name'] } },
+})
+class LinkedMember extends SmrtObject {
+  @field() title = '';
+  @foreignKey(LinkedParty) partyId: string | null = null;
+}
+
 const CLASSES = [
+  LinkedParty,
+  LinkedPerson,
+  LinkedMember,
   LinkedContact,
   LinkedClient,
   LinkedAudited,
@@ -429,6 +448,29 @@ describe('a request that writes a linked record', () => {
         'written',
       );
       expect(await contactsWith(address)).toEqual(['Sent']);
+    });
+
+    it('decides a linked row of a subtype under that subtype', async () => {
+      const partyId = await seed('LinkedPerson', { name: 'stored' });
+      const id = await seed('LinkedMember', { partyId });
+      const held = [
+        ...grants('LinkedMember', 'update'),
+        ...grants('LinkedParty', 'update'),
+      ];
+      const name = async () => (await stored('LinkedPerson', partyId)).name;
+      expectOutcome(
+        await write('LinkedMember', id, { name: 'Sent' }, held),
+        'conflict',
+      );
+      expect(await name()).toBe('stored');
+      expectOutcome(
+        await write('LinkedMember', id, { name: 'Sent' }, [
+          ...held,
+          ...grants('LinkedPerson', 'update'),
+        ]),
+        'written',
+      );
+      expect(await name()).toBe('Sent');
     });
 
     it('leaves a current link its surface closes unchanged', async () => {
