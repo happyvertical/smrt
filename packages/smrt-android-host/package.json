@@ -1,0 +1,41 @@
+{
+  "name": "@happyvertical/smrt-android-host",
+  "version": "0.80.2",
+  "description": "Packages a smrt-desktop app as a standalone Android app: the same server, run by Node inside the app, behind a WebView",
+  "author": "HappyVertical",
+  "license": "MIT",
+  "type": "module",
+  "bin": {
+    "smrt-android": "./bin/smrt-android.mjs"
+  },
+  "files": [
+    "AGENTS.md",
+    "CLAUDE.md",
+    "bin",
+    "lib",
+    "project"
+  ],
+  "scripts": {
+    "build": "node --check bin/smrt-android.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "dependencies": {
+    "@happyvertical/smrt-app-cli": "workspace:*",
+    "@happyvertical/smrt-desktop": "workspace:*",
+    "esbuild": "0.28.2"
+  },
+  "keywords": [
+    "smrt",
+    "android",
+    "local-first"
+  ],
+  "publishConfig": {
+    "registry": "https://registry.npmjs.org",
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/happyvertical/smrt.git",
+    "directory": "packages/smrt-android-host"
+  }
+}

@@ -29,6 +29,7 @@ on:
     paths:
       - 'packages/smrt-mobile/**'
       - 'packages/smrt-android/**'
+      - 'packages/smrt-android-host/project/**'
       - 'packages/smrt-ios/**'
       - '.github/workflows/mobile.yml'
   schedule:
@@ -98,6 +99,31 @@ jobs:
       - name: Build and test (library + sample + unit tests + lint)
         working-directory: packages/smrt-android
         run: ./gradlew build --stacktrace
+
+  gradle-android-host:
+    name: smrt-android-host app
+    runs-on: ubuntu-latest
+    # Deliberately below the 45-minute standard; see `gradle-linux`.
+    timeout-minutes: 30
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@de7274f081f381c8f8158605e0321c36c376e2e6 # v6
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@9c971963bec38e04b3d30dcc455b5382be2fdbfb # v6
+
+      - name: Build and test (without Node or a packaged server)
+        working-directory: packages/smrt-android-host/project
+        run: ./gradlew :app:testDebugUnitTest :app:lintDebug :app:assembleDebug --stacktrace
 
   gradle-macos:
     name: Full lane incl. iOS targets (macOS)

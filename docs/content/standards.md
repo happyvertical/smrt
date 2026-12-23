@@ -80,6 +80,10 @@ versions ride the release train). Their always-on structural gates are
 `validate:shell` / `validate:android` / `validate:ios`, wired as each package's
 `build` script.
 
+`packages/smrt-android-host` is also in that set but does publish to npm: it
+ships a Gradle project and the plain ESM tool that packages an app with it. Its
+Node tests run through its `test` script and its Kotlin tests in `mobile.yml`.
+
 ### Forbidden at any package root or src
 
 See [§11](#11-forbidden-artifacts) for the full list.

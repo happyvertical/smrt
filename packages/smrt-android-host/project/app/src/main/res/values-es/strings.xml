@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="starting">Iniciando…</string>
+    <string name="unpacking">Preparando la aplicación. La primera vez tarda unos segundos.</string>
+    <string name="stopped">La aplicación se detuvo y no pudo reiniciarse. Sus datos guardados siguen en este teléfono.</string>
+    <string name="no_space">No hay suficiente espacio libre en este teléfono. Libere espacio e inténtelo de nuevo.</string>
+    <string name="retry">Reintentar</string>
+    <string name="saved">Guardado</string>
+    <string name="save_failed">No se pudo guardar el archivo</string>
+    <string name="no_app">Ninguna aplicación de este teléfono puede abrir eso</string>
+</resources>

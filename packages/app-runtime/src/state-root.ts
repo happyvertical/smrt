@@ -22,6 +22,7 @@ import {
 } from 'node:fs';
 import { homedir, platform } from 'node:os';
 import { join, parse, resolve, win32 } from 'node:path';
+import { custodyPathComponents } from './app-private-root.js';
 import { custodyContext } from './custody-context.js';
 import { errorCode } from './error-code.js';
 import { resolveLocalRuntimePaths, validateApplicationId } from './index.js';
@@ -226,12 +227,10 @@ export function prepareApplicationStateRoot(
       'Application state requires a numeric current-user identity.',
     );
   }
-  let component = parse(stateRoot).root;
-  for (const part of stateRoot
-    .slice(component.length)
-    .split(/[\\/]+/)
-    .filter(Boolean)) {
-    component = join(component, part);
+  const platformName = options.platformName || platform();
+  const trustSystemOwner = platformName !== 'android';
+  for (const component of custodyPathComponents(stateRoot, platformName)) {
+    if (component === parse(component).root) continue;
     try {
       const details = lstatSync(component);
       if (details.isSymbolicLink()) {
@@ -244,10 +243,10 @@ export function prepareApplicationStateRoot(
           `Application state path component is unsafe: ${component}`,
         );
       }
-      const sharedStickyRoot =
-        details.uid === 0 && (details.mode & 0o1000) !== 0;
+      const systemOwned = trustSystemOwner && details.uid === 0;
+      const sharedStickyRoot = systemOwned && (details.mode & 0o1000) !== 0;
       if (
-        (details.uid !== currentUid && details.uid !== 0) ||
+        (details.uid !== currentUid && !systemOwned) ||
         ((details.mode & 0o022) !== 0 && !sharedStickyRoot)
       ) {
         throw new Error(

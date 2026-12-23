@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="starting">Starting…</string>
+    <string name="unpacking">Getting ready. This takes a few seconds the first time.</string>
+    <string name="stopped">The app stopped and could not restart. Your saved data is still on this phone.</string>
+    <string name="no_space">There is not enough free space on this phone. Free up some space, then try again.</string>
+    <string name="retry">Try again</string>
+    <string name="saved">Saved</string>
+    <string name="save_failed">The file could not be saved</string>
+    <string name="no_app">No app on this phone can open that</string>
+</resources>

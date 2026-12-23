@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Placeholder so the host compiles alone; `smrt-android build` replaces it. -->
+<resources>
+    <string name="app_name" translatable="false">SMRT</string>
+    <color name="icon_background">#ffffff</color>
+</resources>

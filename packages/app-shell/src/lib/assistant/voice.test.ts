@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { collectVoiceReply, createAssistantVoice } from './voice.js';
 
-function harness({ ready = 'available', local = true } = {}) {
+function harness({ ready = 'available', local = true, userAgent = '' } = {}) {
   let active: Recognition | undefined;
   class Recognition {
     static available = vi.fn(async () => ready);
@@ -38,6 +38,7 @@ function harness({ ready = 'available', local = true } = {}) {
   const browser = {
     speechSynthesis: synthesis as unknown as SpeechSynthesis,
     SpeechRecognition: Recognition,
+    navigator: { userAgent },
     SpeechSynthesisUtterance: Utterance as typeof SpeechSynthesisUtterance,
   };
   const values = new Map<string, string>();
@@ -64,6 +65,23 @@ function harness({ ready = 'available', local = true } = {}) {
 }
 
 describe('assistant voice', () => {
+  it('never asks an Android WebView for on-device dictation', async () => {
+    const h = harness({
+      userAgent:
+        'Mozilla/5.0 (Linux; Android 15; SM-G998U1; wv) AppleWebKit/537.36 Chrome/143.0.0.0 Mobile Safari/537.36',
+    });
+    const voice = h.create();
+    await Promise.resolve();
+    expect(h.Recognition.available).not.toHaveBeenCalled();
+    expect(h.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        dictation: 'unavailable',
+        dictationReason: 'browser',
+      }),
+    );
+    voice.destroy();
+  });
+
   it('defaults off, persists per owner, and never plays or starts capture on setup', () => {
     const h = harness();
     const voice = h.create();
