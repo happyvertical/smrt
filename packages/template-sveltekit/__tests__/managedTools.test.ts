@@ -339,3 +339,19 @@ describe('amounts for a small model', () => {
     expect(convertAmounts(parameters, kept, 'plain')).toBe(made);
   });
 });
+
+it('shows the unit a quantity is counted in', async () => {
+  const eggs = '29f46dc6-e395-496f-98e6-1c7e268d5fe8';
+  const units = async () => new Map([[eggs, 'dozen']]);
+  const quantity = async (line: Record<string, unknown>) =>
+    (
+      await approvalDetails(
+        { lines: [{ skuId: eggs, quantity: 24, ...line }] },
+        async () => new Map([[eggs, 'Eggs']]),
+        undefined,
+        units,
+      )
+    ).find(({ label }) => label.endsWith('Quantity'))?.value;
+  expect(await quantity({})).toBe('24 dozen');
+  expect(await quantity({ unit: 'each' })).toBe('24');
+});

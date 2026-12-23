@@ -3030,6 +3030,10 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
             : new Map<string, string>(),
         (field) =>
           fields ? isMoneyField(fields.get(field)) : OPERATION_MONEY.has(field),
+        async (ids) =>
+          recipeSurfaces
+            ? recipeSurfaces.stockUnits(locals, ids)
+            : new Map<string, string>(),
       ),
     };
   }

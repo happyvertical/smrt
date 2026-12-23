@@ -1017,8 +1017,9 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     expect(offered.tools.map(({ name }) => name).sort()).toEqual([
       'customers_create',
       'customers_delete',
-      'customers_read',
       'customers_update',
+      'records_find',
+      'records_report',
     ]);
 
     // It looks up at once; every change waits for the owner.

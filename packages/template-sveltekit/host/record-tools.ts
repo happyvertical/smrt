@@ -551,13 +551,16 @@ export function createRecordTools(
             );
           return { what, field, name: `${what} ${field.name}` };
         });
-        const groups = [
+        const named = [
           ...new Set(
             ((args.groupBy as string[]) ?? []).map(
               (name) => fieldNamed(source, name).name,
             ),
           ),
         ];
+        // "By month" is sometimes asked for as the date field itself.
+        const byDate = !!source.date && named.includes(source.date);
+        const groups = named.filter((name) => name !== source.date);
         // Unlike amounts are kept apart, never added together.
         const separators = [
           ...new Set(
@@ -575,7 +578,15 @@ export function createRecordTools(
           ),
         ];
         const split = [...new Set([...groups, ...separators])];
-        const period = args.period as Period | undefined;
+        const days = byDate
+          ? rows.flatMap(
+              (row) =>
+                localMoment(row[source.date as string])?.slice(0, 10) ?? [],
+            )
+          : [];
+        const period =
+          (args.period as Period | undefined) ??
+          (byDate ? (new Set(days).size > 14 ? 'month' : 'day') : undefined);
         const summarize = (
           part: readonly RecordRow[],
           keys: readonly string[],

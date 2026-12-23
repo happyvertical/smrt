@@ -43,6 +43,13 @@ const labelOf = (field: string) => {
 const isReference = (field: string) =>
   field === 'id' || (field !== 'sourceId' && /[a-z\d]Id$/.test(field));
 
+const isQuantity = (field: string) => field === 'qty' || field === 'quantity';
+/** The stock item a quantity beside it counts, unless a unit is given too. */
+const countedItem = (value: object) => {
+  const { skuId, unit } = value as { skuId?: unknown; unit?: unknown };
+  return typeof skuId === 'string' && !unit ? skuId : undefined;
+};
+
 /**
  * What a held change would save, as rows a person can check before approving.
  * Every value is listed: one that is cut or cannot be named says so.
@@ -52,9 +59,23 @@ export async function approvalDetails(
   namesOf: (ids: readonly string[]) => Promise<ReadonlyMap<string, string>>,
   /** Fields held in minor units, shown as the amount the owner would save. */
   isMoney: (field: string) => boolean = () => false,
+  /** What each stock item is counted in, by its id. */
+  unitsOf: (
+    ids: readonly string[],
+  ) => Promise<ReadonlyMap<string, string>> = async () => new Map(),
 ): Promise<{ label: string; value: string }[]> {
-  const found: { label: string; field: string; value: unknown }[] = [];
-  const walk = (value: unknown, field: string, prefix: string) => {
+  const found: {
+    label: string;
+    field: string;
+    value: unknown;
+    item?: string;
+  }[] = [];
+  const walk = (
+    value: unknown,
+    field: string,
+    prefix: string,
+    item?: string,
+  ) => {
     if (Array.isArray(value) && value.some((v) => v && typeof v === 'object')) {
       value.forEach((entry, index) => {
         walk(entry, field, `${prefix}${labelOf(field)} ${index + 1}: `);
@@ -68,17 +89,22 @@ export async function approvalDetails(
       Object.keys(value).length
     ) {
       for (const [key, entry] of Object.entries(value))
-        if (field || !REPEAT_GUARDS.has(key)) walk(entry, key, prefix);
+        if (field || !REPEAT_GUARDS.has(key))
+          walk(entry, key, prefix, countedItem(value));
       return;
     }
-    found.push({ label: `${prefix}${labelOf(field)}`, field, value });
+    found.push({ label: `${prefix}${labelOf(field)}`, field, value, item });
   };
   if (Object.keys(args).length) walk(args, '', '');
   const ids = found.flatMap(({ field, value }) =>
     isReference(field) && typeof value === 'string' && value ? [value] : [],
   );
   const names = ids.length ? await namesOf(ids) : new Map<string, string>();
-  const rows = found.map(({ label, field, value }) => {
+  const items = found.flatMap(({ field, item }) =>
+    item && isQuantity(field) ? [item] : [],
+  );
+  const units = items.length ? await unitsOf(items) : new Map<string, string>();
+  const rows = found.map(({ label, field, value, item }) => {
     if (
       value === null ||
       value === undefined ||
@@ -100,7 +126,9 @@ export async function approvalDetails(
                   Number(value),
                   args[`${field}Currency`] ?? args.currency,
                 )
-              : String(value);
+              : isQuantity(field) && item && units.has(item)
+                ? `${String(value)} ${units.get(item)}`
+                : String(value);
     return {
       label,
       value:

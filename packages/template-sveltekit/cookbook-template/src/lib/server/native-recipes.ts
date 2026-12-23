@@ -249,7 +249,7 @@ export async function createNativeRecipes(
     installed: mounted,
     providers,
     stockLevels,
-    setupOperations: [inventory.inventoryStockSetupOperation, ...recordSetup.map(({ setup }) => setup)],
+    setupOperations: [inventory.inventoryStockSetupOperation, ...recordSetup.map(({ setup }) => setup)].map((setup) => ({ ...setup, addsRecord: true })),
     workbook: openingOperation ? {
       cookbookRecipeId: 'commerce.market-stock',
       operations: {
@@ -287,7 +287,7 @@ export async function createNativeRecipes(
       validateLocation: inventory.isActiveInventoryStockLocation,
     }),
     references: {
-      [scopeModels.product]: { labelField: 'name', permission: 'skus.read', namesRowsOf: [scopeModels.level, scopeModels.movement], orderBy: 'name ASC', lookup: { label: 'Stock items', about: 'products as stock counts them; the id is the skuId a stock change or order needs' } },
+      [scopeModels.product]: { labelField: 'name', permission: 'skus.read', namesRowsOf: [scopeModels.level, scopeModels.movement], orderBy: 'name ASC', lookup: { label: 'Stock items', about: 'products as stock counts them; the id is the skuId a stock change or order needs, and its quantity is in this unit', unitOf: 'id' } },
       [scopeModels.catalogProduct]: { labelField: 'name', permission: 'products.read', orderBy: 'name ASC', lookup: { label: 'Products' } },
       [scopeModels.location]: { labelField: 'name', permission: 'inventory_locations.read', lookup: { label: 'Locations' } },
       [scopeModels.order]: { labelField: 'reference', permission: 'contracts.read', readFields: ['reference', 'status', 'currency', 'totalAmount', 'customerId', 'createdAt'], orderBy: 'createdAt DESC', lookup: { label: 'Sales orders', about: 'orders recorded in this app', seeAlso: 'Past sales', date: 'createdAt', currency: 'currency' } },

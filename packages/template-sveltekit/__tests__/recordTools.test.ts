@@ -105,6 +105,24 @@ describe('records_report', () => {
     expect(inside('2026-12-25T00:00:00.000Z')).toBe(false);
   });
 
+  it('splits by month, not by every day, when given the date itself', async () => {
+    const many = Array.from({ length: 40 }, (_, index) => ({
+      ...rows[1],
+      saleId: `s${index}`,
+      [source().date as string]: new Date(Date.UTC(2026, 5, 11 + index))
+        .toISOString()
+        .slice(0, 10),
+    }));
+    const long = source({ load: async () => many });
+    const groupBy = [long.date as string];
+    expect((await call('report', { groupBy }, long)).rows).toEqual([
+      { month: '2026-06', count: 20 },
+      { month: '2026-07', count: 20 },
+    ]);
+    const daily = await call('report', { groupBy, period: 'day' }, long);
+    expect(daily.rows).toHaveLength(40);
+  });
+
   it('adds small and long quantities exactly', async () => {
     const tiny = ['0.0000004', '0.000000000001', 0.1, 0.2].map((quantity) => ({
       ...rows[1],

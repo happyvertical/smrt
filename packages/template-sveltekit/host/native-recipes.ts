@@ -62,7 +62,12 @@ export type NativeRecipeSettings = Record<
   Record<string, Record<string, unknown>>
 >;
 
-type SetupOperation = { recipeId: string; operation: string };
+type SetupOperation = {
+  recipeId: string;
+  operation: string;
+  /** It adds a record of the owner's, so an assistant may propose it. */
+  addsRecord?: boolean;
+};
 
 /** The permission-checked reads the host lends to a stock-level lookup. */
 export interface NativeStockLevelsReader {
@@ -343,6 +348,10 @@ export function createNativeCookbookRecipes(options: {
       provider.surface.recipeId,
       provider,
     ]),
+  );
+  // A setup that is also an everyday operation stays behind its approval.
+  const proposable = (installed.setupOperations ?? []).filter(
+    ({ addsRecord }) => addsRecord,
   );
   const setupOperations = (installed.setupOperations ?? []).map((setup) => {
     const provider = byRecipe.get(setup.recipeId);
@@ -1887,7 +1896,7 @@ export function createNativeCookbookRecipes(options: {
     },
     /** Known before any tool loads, so none can run without a hold. */
     setupSlugs: () =>
-      (installed.setupOperations ?? []).flatMap(({ recipeId, operation }) => {
+      proposable.flatMap(({ recipeId, operation }) => {
         const found = byRecipe
           .get(recipeId)
           ?.surface.operations.find(({ name }) => name === operation);
@@ -1902,18 +1911,16 @@ export function createNativeCookbookRecipes(options: {
       if (!setupMount || principal?.actor.type !== 'user') return [];
       const { state } = await options.ready();
       const saved = await state.nativeState(principal.tenantId);
-      return (installed.setupOperations ?? []).flatMap(
-        ({ recipeId, operation: name }) => {
-          const operation = byRecipe
-            .get(recipeId)
-            ?.surface.operations.find((offered) => offered.name === name);
-          return operation &&
-            saved?.cookbook.recipes.includes(recipeId) &&
-            principal.permissions.includes(operation.permission)
-            ? [{ recipeId, operation }]
-            : [];
-        },
-      );
+      return proposable.flatMap(({ recipeId, operation: name }) => {
+        const operation = byRecipe
+          .get(recipeId)
+          ?.surface.operations.find((offered) => offered.name === name);
+        return operation &&
+          saved?.cookbook.recipes.includes(recipeId) &&
+          principal.permissions.includes(operation.permission)
+          ? [{ recipeId, operation }]
+          : [];
+      });
     },
     async invokeSetup(
       by: { tenantId: string; userId: string },
