@@ -114,6 +114,15 @@ because the relay needs the digest before the first byte.
 A lapsed `backup.vault` subscription (#4819): the relay refuses `begin`,
 chunk upload, commit and device delete with `402 entitlement_lapsed`, which
 the vault target reports as `subscription_lapsed` (renew the subscription).
+Any `402`, whatever its code (`VAULT_LAPSED_ERROR_CODE`), reads the same way.
+
+A relay that answers `429` or `503` with `Retry-After` is waited for (at most
+60 s per wait, `attempts` requests in all) on every route; a longer wait fails
+the run, and the next one retries. A lost `begin` answer is repeated unchanged,
+which resumes the same upload. The upload in progress is recorded in
+`<state root>/vault-upload.json`; after a killed process the next run removes
+it before asking for the lease, which the relay otherwise refuses until the
+upload expires.
 List, `latest`, download and the lease routes keep working, so restore is
 never blocked by that error; once the retention window after the lapse ends
 reads answer `410 retention_expired`, reported as `retention_expired`.

@@ -32,6 +32,7 @@ import { runAppCommand } from '../cli.js';
 import { resolveApplicationStateRoot } from '../identity.js';
 import type { AppCommandDependencies } from '../runtime.js';
 import { decryptSnapshot } from '../snapshot-framing.js';
+import { VAULT_EXIT_CODES } from '../vault-exit-codes.js';
 import {
   ACCOUNT,
   DEVICE,
@@ -804,7 +805,7 @@ describe('smrt app backup --encrypted --target', () => {
           snapshotKeys: keys,
           ...vaultDeps(relay),
         }),
-      ).toBe(1);
+      ).toBe(VAULT_EXIT_CODES.must_restore_first);
       expect(f.error().message).toMatch(/restore-latest/);
       expect(keys.sealed).toBe(0);
       expect(relay.relay.snapshots.size).toBe(0);
@@ -830,7 +831,7 @@ describe('smrt app backup --encrypted --target', () => {
           snapshotKeys: keys,
           ...vaultDeps(relay),
         }),
-      ).toBe(1);
+      ).toBe(VAULT_EXIT_CODES.account_mismatch);
       expect(f.error().message).toMatch(/different vault account/);
       expect(relay.relay.snapshots.size).toBe(0);
       expect(readdirSync(join(f.stateRoot, 'backup-staging'))).toEqual([]);

@@ -61,6 +61,7 @@ export {
   DEFAULT_VAULT_CHUNK_BYTES,
   normalizeRelayUrl,
   VAULT_FEATURE_KEY,
+  VAULT_LAPSED_ERROR_CODE,
   VAULT_SIGNATURE_PROTOCOL,
   type VaultDeviceSigner,
   type VaultEntitlementSource,
@@ -229,6 +230,9 @@ export {
   runReceiveOperation,
 } from './receive-transport.js';
 export {
+  type AdoptVaultPositionOptions,
+  type AdoptVaultPositionReport,
+  adoptVaultPosition,
   RESTORE_LATEST_USAGE,
   RestoreLatestError,
   type RestoreLatestOptions,
@@ -297,10 +301,15 @@ export {
   runTokenOperation,
   TOKEN_USAGE,
 } from './tokens.js';
+export { VAULT_EXIT_CODES } from './vault-exit-codes.js';
 export {
   inspectVaultRestart,
+  type ResumeVaultBackupOptions,
+  readVaultBackupOwed,
   restartVault,
+  resumeOwedVaultBackup,
   rotateVaultKeys,
+  VAULT_BACKUP_OWED_FILE,
   type VaultBackupAfterRotation,
   type VaultHostConfig,
   type VaultRestartInspection,

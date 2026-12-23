@@ -27,6 +27,7 @@ import {
 } from '@happyvertical/smrt-app-runtime';
 import { describe, expect, it } from 'vitest';
 import { verifyUserAppDatabase } from '../restore-latest.js';
+import { VAULT_EXIT_CODES } from '../vault-exit-codes.js';
 import {
   ACCOUNT,
   APP_ID,
@@ -97,7 +98,11 @@ describe('smrt app restore-latest', () => {
     // but the app does not yet mark writes made after the last publish.
     const kept = JSON.parse(again.stdout).previousRoot;
     expect(marker(kept)).toBe('v1');
-    expect(siblings(h.root, desktop)).toEqual([kept.slice(h.root.length + 1)]);
+    const keptName = kept.slice(h.root.length + 1);
+    expect(siblings(h.root, desktop).sort()).toEqual([
+      keptName,
+      `${keptName}.set-aside`,
+    ]);
 
     const current = await h.run(desktop, 'device-desktop');
     expect(JSON.parse(current.stdout).status).toBe('up-to-date');
@@ -147,7 +152,7 @@ describe('smrt app restore-latest', () => {
     // A hostile relay now presents the older snapshot as latest.
     h.relay.state.latestOverride = 1;
     const result = await h.run(desktop, 'device-desktop', ['--discard-local']);
-    expect(result.code).toBe(1);
+    expect(result.code).toBe(VAULT_EXIT_CODES.downgrade_refused);
     expect(result.stderr).toContain('older than sequence 2');
   });
 
@@ -167,7 +172,7 @@ describe('smrt app restore-latest', () => {
     setMarker(desktop, 'unpublished edit');
 
     const refused = await h.run(desktop, 'device-desktop');
-    expect(refused.code).toBe(1);
+    expect(refused.code).toBe(VAULT_EXIT_CODES.local_writes_pending);
     expect(refused.stderr).toContain('--discard-local');
     expect(marker(desktop)).toBe('unpublished edit');
 
@@ -210,7 +215,7 @@ describe('smrt app restore-latest', () => {
     await h.boot(desktop, 'independent install');
 
     const refused = await h.run(desktop, 'device-desktop', ['--discard-local']);
-    expect(refused.code).toBe(1);
+    expect(refused.code).toBe(VAULT_EXIT_CODES.installation_mismatch);
     expect(refused.stderr).toContain('different installation');
     expect(marker(desktop)).toBe('independent install');
     expect(siblings(h.root, desktop)).toEqual([]);
@@ -238,7 +243,7 @@ describe('smrt app restore-latest', () => {
     cpSync(laptop, desktop, { recursive: true });
     setMarker(desktop, 'offline edit');
     const refused = await h.run(desktop, 'device-desktop');
-    expect(refused.code).toBe(1);
+    expect(refused.code).toBe(VAULT_EXIT_CODES.local_writes_pending);
     expect(refused.stderr).toContain('--discard-local');
     expect(marker(desktop)).toBe('offline edit');
     expect(h.relay.state.calls).toEqual([]);
@@ -287,7 +292,7 @@ describe('smrt app restore-latest', () => {
 
     for (const argv of [[], ['--origin-retired'], ['--discard-local']]) {
       const refused = await h.run(desktop, 'device-desktop', argv);
-      expect(refused.code).toBe(1);
+      expect(refused.code).toBe(VAULT_EXIT_CODES.location_retired);
       expect(refused.stderr).toContain('retired');
       expect(refused.stderr).toContain('installation restore --origin-retired');
     }
@@ -324,7 +329,7 @@ describe('smrt app restore-latest', () => {
       '--discard-local',
       '--replace-installation',
     ]);
-    expect(result.code).toBe(1);
+    expect(result.code).toBe(VAULT_EXIT_CODES.custody_unusable);
     expect(result.stderr).toContain('custody record');
     expect(marker(desktop)).toBe('desktop local');
     expect(h.relay.state.calls).toEqual([]);
@@ -363,7 +368,7 @@ describe('smrt app restore-latest', () => {
     await h.relay.publish(laptop, 'device-laptop', h.keys);
     const desktop = join(h.root, 'desktop');
     const result = await h.run(desktop, 'device-desktop');
-    expect(result.code).toBe(1);
+    expect(result.code).toBe(VAULT_EXIT_CODES.candidate_invalid);
     expect(result.stderr).toContain('integrity check');
     expect(existsSync(desktop)).toBe(false);
     expect(siblings(h.root, desktop)).toEqual([]);
@@ -449,7 +454,7 @@ describe('smrt app restore-latest', () => {
     await h.relay.publish(laptop, 'device-laptop', h.keys);
     const desktop = join(h.root, 'desktop');
     const result = await h.run(desktop, 'device-desktop');
-    expect(result.code).toBe(1);
+    expect(result.code).toBe(VAULT_EXIT_CODES.candidate_invalid);
     expect(result.stderr).toContain('could not be checked');
     expect(existsSync(desktop)).toBe(false);
     expect(siblings(h.root, desktop)).toEqual([]);
@@ -463,7 +468,7 @@ describe('smrt app restore-latest', () => {
     const desktop = join(h.root, 'desktop');
     h.relay.state.loseLeaseOnRenew = true;
     const result = await h.run(desktop, 'device-desktop');
-    expect(result.code).toBe(1);
+    expect(result.code).toBe(VAULT_EXIT_CODES.lease_lost);
     expect(existsSync(desktop)).toBe(false);
     expect(siblings(h.root, desktop)).toEqual([]);
     expect(readVaultSyncRecord(h.stateRootOf(desktop))).toBeNull();
@@ -481,7 +486,7 @@ describe('smrt app restore-latest', () => {
       };
       const desktop = join(h.root, 'desktop');
       const result = await h.run(desktop, 'device-desktop');
-      expect(result.code).toBe(1);
+      expect(result.code).toBe(VAULT_EXIT_CODES.revoked_device);
       expect(result.stderr).toContain('has been revoked');
       expect(h.relay.state.calls).not.toContain('/v1/lease/acquire');
       expect(existsSync(desktop)).toBe(false);
@@ -514,7 +519,11 @@ describe('smrt app restore-latest', () => {
         const entry = h.relay.state.snapshots.get(2);
         if (entry) entry.deviceId = claimed;
         const result = await h.run(desktop, 'device-desktop');
-        expect(result.code).toBe(1);
+        expect(result.code).toBe(
+          claimed === 'device-lost'
+            ? VAULT_EXIT_CODES.revoked_device
+            : VAULT_EXIT_CODES.generation_too_old,
+        );
         expect(result.stderr).toMatch(/revoked|key generation 1/);
         expect(existsSync(desktop)).toBe(false);
         expect(siblings(h.root, desktop)).toEqual([]);
@@ -571,7 +580,7 @@ describe('smrt app restore-latest', () => {
       };
       const desktop = join(h.root, 'desktop');
       const result = await h.run(desktop, 'device-desktop');
-      expect(result.code).toBe(1);
+      expect(result.code).toBe(VAULT_EXIT_CODES.rotation_pending);
       expect(result.stderr).toContain('rotate the vault keys first');
       expect(h.relay.state.calls).not.toContain('/v1/lease/acquire');
       expect(existsSync(desktop)).toBe(false);
@@ -585,7 +594,7 @@ describe('smrt app restore-latest', () => {
       h.relay.state.trust = null as never;
       const desktop = join(h.root, 'desktop');
       const result = await h.run(desktop, 'device-desktop');
-      expect(result.code).toBe(1);
+      expect(result.code).toBe(VAULT_EXIT_CODES.account_state_unavailable);
       expect(result.stderr).toContain('could not be read');
       expect(existsSync(desktop)).toBe(false);
     });
@@ -659,7 +668,7 @@ describe('smrt app restore-latest', () => {
       const result = await h.run(desktop, 'device-desktop', [], {
         timers: clock.timers,
       });
-      expect(result.code).toBe(1);
+      expect(result.code).toBe(VAULT_EXIT_CODES.lease_lost);
       expect(result.stderr).toContain('no longer holds the vault writer lease');
       expect(existsSync(desktop)).toBe(false);
       expect(siblings(h.root, desktop)).toEqual([]);
@@ -727,7 +736,7 @@ describe('smrt app restore-latest', () => {
       const keys = h.keys;
       const desktop = join(h.root, 'desktop');
       const result = await h.run(desktop, 'device-desktop', [], { keys });
-      expect(result.code).toBe(1);
+      expect(result.code).toBe(VAULT_EXIT_CODES.relay_inconsistent);
       expect(result.stderr).toContain('refuses a head that far ahead');
       expect(keys.advanced).toEqual([]);
       expect(existsSync(desktop)).toBe(false);
@@ -743,7 +752,7 @@ describe('smrt app restore-latest', () => {
     h.relay.state.holder = 'device-laptop';
     const desktop = join(h.root, 'desktop');
     const result = await h.run(desktop, 'device-desktop');
-    expect(result.code).toBe(1);
+    expect(result.code).toBe(VAULT_EXIT_CODES.lease_held);
     expect(result.stderr).toContain('Another device is writing');
     expect(existsSync(desktop)).toBe(false);
   });

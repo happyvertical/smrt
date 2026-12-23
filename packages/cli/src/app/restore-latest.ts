@@ -35,6 +35,7 @@ import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import {
   acquireWriterLease,
+  clearVaultWriterRecord,
   dataRootSiblingPath,
   inspectDataRootInstallation,
   inspectLocationCustodyRecord,
@@ -51,7 +52,7 @@ import {
   withOperationLock,
   writeVaultSyncRecord,
 } from '@happyvertical/smrt-app-runtime';
-import { errorCode } from './errors.js';
+import { AppCommandError, errorCode } from './errors.js';
 import { type AppContext, preparedStateRoot } from './runtime.js';
 import {
   decryptSnapshot,
@@ -150,7 +151,8 @@ export class RestoreLatestError extends Error {
     | 'generation_too_old'
     | 'account_state_unavailable'
     | 'relay_inconsistent'
-    | 'account_superseded';
+    | 'account_superseded'
+    | 'position_exists';
 
   constructor(code: RestoreLatestError['code'], message: string) {
     super(message);
@@ -553,6 +555,7 @@ export async function restoreLatest(
             ),
           )
         : null;
+      clearVaultWriterRecord(stateRoot);
       return {
         schemaVersion: 1,
         status: 'up-to-date',
@@ -665,9 +668,9 @@ export async function restoreLatest(
         stateRoot,
         liveRoot,
         candidateRoot: candidate,
-        // Always kept: nothing in the running app marks writes made after the
-        // last recorded publish yet (#4810), so "published" cannot be proven
-        // from the position record alone. Never auto-deleted.
+        // Always kept: raw SQL and set-based deletes do not mark writes made
+        // after the last publish (#4810), so "published" cannot be proven from
+        // the position record alone. Removed only by `smrt app prune`.
         keepPrevious: true,
         assertWriter: () => {
           if (readActiveWriterLease(stateRoot)?.pid !== process.pid) {
@@ -680,6 +683,8 @@ export async function restoreLatest(
       });
       swapped = true;
       previousRoot = result.previousRoot;
+      // The read-only verdict the running app recorded is settled (#4810).
+      clearVaultWriterRecord(stateRoot);
       // Only after the commit: a rolled-back swap must never claim the new
       // base, or the next acquire would succeed on old data. A failure here
       // fails safe (the old base is refused), but say what to do.
@@ -747,6 +752,151 @@ export async function restoreLatest(
   } finally {
     writer.release();
   }
+}
+
+/** Options for {@link adoptVaultPosition}. */
+export type AdoptVaultPositionOptions = Pick<
+  RestoreLatestOptions,
+  'stateRoot' | 'liveRoot' | 'operationInstance' | 'vault' | 'keys'
+>;
+
+/** Secret-free outcome of an adoption. */
+export interface AdoptVaultPositionReport {
+  schemaVersion: 1;
+  status: 'adopted';
+  /** The account sequence this device's data is now declared to be at. */
+  sequence: number;
+  sealingFloor: number | null;
+}
+
+/**
+ * Declare this device's current data as the vault account's position (#4826),
+ * for an existing account on a location with no `vault-sync.json`. Nothing
+ * local is replaced; the next backup publishes this data as the latest.
+ *
+ * The sequence is not taken on the relay's word: the latest snapshot is
+ * downloaded and authenticated at it (then discarded) before the downgrade
+ * floor is raised to it. The caller holds `operation.lock`.
+ */
+export async function adoptVaultPosition(
+  options: AdoptVaultPositionOptions,
+): Promise<AdoptVaultPositionReport> {
+  const { stateRoot, liveRoot, vault, keys } = options;
+  const writer = acquireWriterLease(stateRoot, {
+    operationInstance: options.operationInstance,
+  });
+  try {
+    if (!vault || !keys) {
+      throw new RestoreLatestError(
+        'vault_not_configured',
+        'Adopting a vault position needs a vault account and key provider, and none is configured for this installation.',
+      );
+    }
+    const location = inspectLocationCustodyRecord(stateRoot);
+    if (location === 'retired') {
+      throw new RestoreLatestError(
+        'location_retired',
+        'This location was retired, so it cannot adopt the vault account position.',
+      );
+    }
+    if (location === 'invalid') {
+      throw new RestoreLatestError(
+        'custody_unusable',
+        'The installation custody record of this location cannot be verified.',
+      );
+    }
+    if (readVaultSyncRecord(stateRoot) !== null) {
+      throw new RestoreLatestError(
+        'position_exists',
+        'This installation already records a vault position; adoption is only for one that records none.',
+      );
+    }
+    const latest = await supersededAware(() => vault.snapshots.latest());
+    const sequence = latest?.sequence ?? 0;
+    if (!Number.isSafeInteger(sequence) || sequence < 0) {
+      throw new RestoreLatestError(
+        'relay_inconsistent',
+        'The vault relay reports an unusable latest sequence.',
+      );
+    }
+    const acquiredAt = (vault.leaseMonotonicNow ?? (() => performance.now()))();
+    const grant = await supersededAware(() => vault.lease.acquire(sequence));
+    const renewal = new LeaseRenewal(vault, grant, acquiredAt);
+    const download = dataRootSiblingPath(liveRoot, 'download');
+    const candidate = dataRootSiblingPath(liveRoot, 'restore');
+    try {
+      const floor = sealingFloorFor(sequence, grant.headSequence);
+      if (latest) {
+        mkdirSync(dirname(liveRoot), { recursive: true, mode: 0o700 });
+        await vault.snapshots.download(sequence, download, {
+          signal: renewal.signal,
+        });
+        const context: Required<SnapshotOpenContext> = {
+          accountId: vault.accountId,
+          deviceId: latest.deviceId,
+          sequence: BigInt(sequence),
+        };
+        await decryptSnapshot({
+          source: download,
+          destination: candidate,
+          context,
+          keys,
+          expectedKind: 'data-root',
+        });
+      }
+      await renewal.check();
+      writeVaultSyncRecord(stateRoot, {
+        accountId: vault.accountId,
+        baseSequence: sequence,
+        highestSeenSequence: sequence,
+        localWritesPending: true,
+      });
+      const sealingFloor = await advanceSealing(keys, floor);
+      clearVaultWriterRecord(stateRoot);
+      return { schemaVersion: 1, status: 'adopted', sequence, sealingFloor };
+    } finally {
+      await renewal.stop();
+      rmSync(download, { force: true });
+      rmSync(candidate, { recursive: true, force: true });
+      await vault.lease.release(renewal.fencingToken).catch(() => undefined);
+    }
+  } finally {
+    writer.release();
+  }
+}
+
+/** `smrt app vault-adopt --yes`. */
+export async function runVaultAdoptOperation(
+  context: AppContext,
+  args: string[],
+): Promise<number> {
+  if (args.length !== 1 || args[0] !== '--yes') {
+    throw new AppCommandError(
+      "Usage: smrt app vault-adopt --yes. It declares this device's current data as the vault account position: the next backup replaces the account's latest snapshot with it.",
+      2,
+    );
+  }
+  const runtime = await context.deps.resolveRuntime(context.sourceRoot);
+  if (runtime.profile !== 'local') {
+    throw new Error('app:vault-adopt is local-profile only.');
+  }
+  const paths = context.deps.runtime.resolveLocalRuntimePaths({
+    appId: context.appId,
+    dataDirectory: process.env.SMRT_DATA_DIR,
+    sourceRoot: context.sourceRoot,
+  });
+  const stateRoot = preparedStateRoot(context);
+  const report = await withOperationLock(stateRoot, 'vault-adopt', (lock) =>
+    adoptVaultPosition({
+      stateRoot,
+      liveRoot: paths.root,
+      operationInstance: lock.instance,
+      vault: context.deps.vaultRestore,
+      keys: context.deps.snapshotKeys,
+    }),
+  );
+  context.io.stdout(`${JSON.stringify(report, null, 2)}\n`);
+  return 0;
 }
 
 /** `smrt app restore-latest [--discard-local] [--replace-installation] [--origin-retired] [--recover]`. */

@@ -24,8 +24,12 @@ import {
   runApplicationOperation,
   START_OUTPUT_TAIL_BYTES,
 } from './operations.js';
+import { runPruneOperation } from './prune.js';
 import { runReceiveOperation } from './receive-transport.js';
-import { runRestoreLatestOperation } from './restore-latest.js';
+import {
+  runRestoreLatestOperation,
+  runVaultAdoptOperation,
+} from './restore-latest.js';
 import {
   type AppCommandDependencies,
   type AppCommandIo,
@@ -35,6 +39,8 @@ import {
   resolveContextApplicationId,
 } from './runtime.js';
 import { runTokenOperation } from './tokens.js';
+import { installCliVaultWriteGate } from './vault-cli-gate.js';
+import { vaultFailure } from './vault-exit-codes.js';
 
 /** Recovery line carried by every error envelope. */
 export const APP_RECOVERY =
@@ -64,6 +70,10 @@ export const APP_COMMANDS: Readonly<Record<string, string>> = Object.freeze({
     'Local: declare a restored move, an independent copy, or a recovered seed',
   'restore-latest [--discard-local] [--replace-installation] [--origin-retired] [--recover]':
     "Local: replace the data root with the vault account's latest snapshot",
+  'vault-adopt --yes':
+    "Local: declare this device's data as the vault account position",
+  'prune [--keep <n>] [--older-than-days <d>] [--yes]':
+    'Local: delete data roots that restores replaced (they hold plaintext seeds)',
   'receive --origin <url> --bundle <file>':
     'Send the desktop user app to the hosted app with an owner-minted link token (SMRT_RECEIVE_TOKEN)',
   'worker [task|schedule]': 'Deployed: run the task or schedule worker',
@@ -105,11 +115,12 @@ export interface AppErrorEnvelope {
 /** Build the stderr envelope for `error`, redacting secret material. */
 export function errorEnvelope(error: unknown): AppErrorEnvelope {
   const runtimeCode =
-    error instanceof Error &&
+    vaultFailure(error)?.code ??
+    (error instanceof Error &&
     error.name === 'LocalRuntimeError' &&
     typeof (error as { code?: unknown }).code === 'string'
       ? (error as unknown as { code: string }).code
-      : undefined;
+      : undefined);
   return {
     schemaVersion: 1,
     status: 'error',
@@ -152,6 +163,8 @@ const ENV_FILE_OPERATIONS = new Set<string>([
   'installation',
   'backups',
   'restore-latest',
+  'vault-adopt',
+  'prune',
   'receive',
   'dev',
   'build',
@@ -251,16 +264,27 @@ export async function runAppCommand(
     if (operation === 'restore-latest') {
       return await runRestoreLatestOperation(context, args);
     }
+    if (operation === 'vault-adopt') {
+      return await runVaultAdoptOperation(context, args);
+    }
+    if (operation === 'prune') return await runPruneOperation(context, args);
     if (!(APP_OPERATIONS as readonly string[]).includes(operation)) {
       throw new Error(`Unknown app operation: ${operation}`);
     }
-    return await runApplicationOperation(
-      context,
-      operation as AppOperation,
-      args,
-    );
+    // `import` writes objects from this process (#4810).
+    const uninstall =
+      operation === 'import' ? installCliVaultWriteGate(sourceRoot) : undefined;
+    try {
+      return await runApplicationOperation(
+        context,
+        operation as AppOperation,
+        args,
+      );
+    } finally {
+      uninstall?.();
+    }
   } catch (error) {
     io.stderr(`${JSON.stringify(errorEnvelope(error))}\n`);
-    return 1;
+    return vaultFailure(error)?.exitCode ?? 1;
   }
 }

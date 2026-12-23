@@ -17,6 +17,10 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import {
+  createVaultWriter,
+  readVaultSyncRecord,
+} from '@happyvertical/smrt-app-runtime';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { FileBackupTarget } from '../backup-target-file.js';
 import {
@@ -828,6 +832,18 @@ describe('vault relay target', () => {
       expect(restore).toBeDefined();
     });
 
+    it('reads any new write refusal code as a lapse, on the lease too', async () => {
+      const root = tempRoot(roots);
+      const relay = relayWithSigner();
+      relay.relay.fail.set('POST /v1/lease/acquire', () =>
+        json(402, { error: 'plan_ended_some_new_code' }),
+      );
+      const error = await failure(
+        make(relay).put((await seal(root, 1n)).request()),
+      );
+      expect(error.code).toBe('subscription_lapsed');
+    });
+
     it('reports the end of the retention window as its own code', async () => {
       const relay = relayWithSigner();
       relay.relay.fail.set('GET /v1/snapshots', () =>
@@ -879,6 +895,146 @@ describe('vault relay target', () => {
         false,
       );
       expect(relay.relay.snapshots.size).toBe(0);
+    });
+
+    it('repeats the same begin when its answer is lost (#4826)', async () => {
+      const root = tempRoot(roots);
+      const relay = relayWithSigner();
+      const bodies: string[] = [];
+      const target = make(relay, {
+        retryDelayMs: 1,
+        fetch: (async (input, init) => {
+          if (String(input).endsWith('/v1/uploads')) {
+            bodies.push(String(init?.body));
+            if (bodies.length === 1) throw new TypeError('connection reset');
+          }
+          return relay.relay.fetch(input, init);
+        }) as typeof fetch,
+      });
+      await target.put((await seal(root, 1n)).request());
+      expect(bodies).toHaveLength(2);
+      expect(bodies[1]).toBe(bodies[0]);
+      expect(relay.relay.snapshots.size).toBe(1);
+    });
+
+    it.each([
+      ['POST /v1/uploads', 503, 'server_busy'],
+      ['POST /v1/uploads/:id/commit', 429, 'rate_limited'],
+      ['POST /v1/lease/acquire', 429, 'too_many_requests'],
+    ])('waits as long as the relay asks, then repeats %s', async (route, status, error) => {
+      const root = tempRoot(roots);
+      const relay = relayWithSigner();
+      relay.relay.fail.set(
+        route,
+        () =>
+          new Response(JSON.stringify({ error, retryAfterSeconds: 7 }), {
+            status,
+            headers: { 'retry-after': '7' },
+          }),
+      );
+      const sleep = vi.fn(async (_milliseconds: number) => {});
+      await make(relay, { sleep }).put((await seal(root, 1n)).request());
+      expect(sleep).toHaveBeenCalledWith(7000);
+      expect(relay.relay.snapshots.size).toBe(1);
+    });
+
+    it('leaves a long wait to the next run instead of sleeping on it', async () => {
+      const root = tempRoot(roots);
+      const relay = relayWithSigner();
+      relay.relay.fail.set(
+        'POST /v1/uploads',
+        () =>
+          new Response('{"error":"rate_limited"}', {
+            status: 429,
+            headers: { 'retry-after': '3600' },
+          }),
+      );
+      const sleep = vi.fn(async (_milliseconds: number) => {});
+      const failed = await failure(
+        make(relay, { sleep }).put((await seal(root, 1n)).request()),
+      );
+      expect(failed.code).toBe('unavailable');
+      expect(sleep).not.toHaveBeenCalled();
+    });
+
+    it('removes an upload it left pending before asking for the lease again (#4826)', async () => {
+      const root = tempRoot(roots);
+      const relay = relayWithSigner();
+      let offline = true;
+      const target = make(relay, {
+        attempts: 1,
+        fetch: (async (input, init) => {
+          const url = String(input);
+          // The network dies after begin: neither chunk nor abort arrives.
+          if (offline && url.includes('/v1/uploads/')) {
+            throw new TypeError('connection reset');
+          }
+          return relay.relay.fetch(input, init);
+        }) as typeof fetch,
+      });
+      await failure(target.put((await seal(root, 1n)).request()));
+      expect(relay.relay.pending.size).toBe(1);
+      offline = false;
+      relay.relay.calls.length = 0;
+      await target.put((await seal(root, 2n)).request());
+      const paths = relay.relay.calls.map((c) => `${c.method} ${c.path}`);
+      const removed = paths.findIndex((p) =>
+        p.startsWith('DELETE /v1/uploads/'),
+      );
+      expect(removed).toBeGreaterThanOrEqual(0);
+      expect(removed).toBeLessThan(paths.indexOf('POST /v1/lease/acquire'));
+      expect(relay.relay.pending.size).toBe(0);
+    });
+
+    it('says to run again when the relay no longer holds the upload', async () => {
+      const root = tempRoot(roots);
+      const relay = relayWithSigner();
+      relay.relay.fail.set('PUT /v1/uploads/:id/chunks/0', () =>
+        json(404, { error: 'no_upload' }),
+      );
+      const error = await failure(
+        make(relay).put((await seal(root, 1n)).request()),
+      );
+      expect(error.code).toBe('unavailable');
+      expect(error.message).toMatch(/run the backup again/);
+    });
+
+    it('ignores the high-water mark a listing now carries', async () => {
+      const root = tempRoot(roots);
+      const relay = relayWithSigner();
+      await make(relay).put((await seal(root, 1n)).request());
+      relay.relay.tamper.list = (body) => ({ ...body, highWaterSequence: 9 });
+      expect((await make(relay).list()).map((o) => o.sequence)).toEqual([1n]);
+    });
+
+    it('publishes under the lease the running app holds, without fencing it', async () => {
+      const root = tempRoot(roots);
+      const relay = relayWithSigner();
+      const stateRoot = tempRoot(roots, 'smrt-vault-state-');
+      const target = make(relay, { stateRoot });
+      const provider = await target.restoreProvider();
+      const writer = createVaultWriter({
+        stateRoot,
+        accountId: provider.accountId,
+        lease: provider.lease,
+      });
+      try {
+        expect(await writer.start()).toBe('held');
+        await target.put((await seal(root, 1n)).request());
+        expect(
+          relay.relay.calls.filter((c) => c.path === '/v1/lease/acquire'),
+        ).toHaveLength(1);
+        expect(writer.writable()).toBe(true);
+        expect(
+          relay.relay.calls.some((c) => c.path === '/v1/lease/release'),
+        ).toBe(false);
+        expect(readVaultSyncRecord(stateRoot)).toMatchObject({
+          baseSequence: 1,
+          localWritesPending: true,
+        });
+      } finally {
+        await writer.stop();
+      }
     });
 
     it('retries a failed chunk and still publishes exactly once', async () => {
@@ -1196,7 +1352,7 @@ describe('vault relay target', () => {
       const relay = relayWithSigner();
       relay.relay.fail.set('POST /v1/uploads', () => json(500, {}));
       const error = await failure(
-        make(relay).put((await seal(root, 1n)).request()),
+        make(relay, { attempts: 1 }).put((await seal(root, 1n)).request()),
       );
       expect(error.message).not.toMatch(/account-1|device-1|signature|nonce/i);
     });

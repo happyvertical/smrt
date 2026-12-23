@@ -22,6 +22,7 @@ import {
   CloudMigrationError,
   readCloudMigrationRecord,
 } from '../cloud-migration.js';
+import { VAULT_EXIT_CODES } from '../vault-exit-codes.js';
 import {
   APP_ID,
   harness,
@@ -99,7 +100,7 @@ describe('restore-latest composed with cloud migration custody', () => {
     const callsBefore = h.relay.state.calls.length;
     for (const argv of [[], ['--origin-retired'], ['--discard-local']]) {
       const refused = await h.run(desktop, 'device-desktop', argv);
-      expect(refused.code).toBe(1);
+      expect(refused.code).toBe(VAULT_EXIT_CODES.location_retired);
       expect(refused.stderr).toContain('retired');
     }
 
@@ -141,7 +142,7 @@ describe('restore-latest composed with cloud migration custody', () => {
     );
     expect((await inspectInstallationCustody(where)).status).toBe('retired');
     const refused = await h.run(desktop, 'device-desktop');
-    expect(refused.code).toBe(1);
+    expect(refused.code).toBe(VAULT_EXIT_CODES.location_retired);
     expect(refused.stderr).toContain('retired');
   });
 });

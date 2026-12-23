@@ -28,15 +28,20 @@
  */
 
 import { createHash, randomBytes } from 'node:crypto';
+import { rmSync } from 'node:fs';
 import { open, rm } from 'node:fs/promises';
-import { isAbsolute } from 'node:path';
+import { isAbsolute, join } from 'node:path';
 import {
+  activeVaultKeeper,
+  markVaultWritesPending,
+  readPrivateFileBounded,
   VaultLeaseClient,
   VaultLeaseError,
   VaultLeaseKeeper,
   type VaultLeaseState,
   type VaultLeaseTimers,
   type VaultRelayTransport,
+  writePrivateFileAtomicSync,
 } from '@happyvertical/smrt-app-runtime';
 import {
   type BackupObject,
@@ -55,6 +60,21 @@ import { SNAPSHOT_HEADER_BYTES } from './snapshot-framing.js';
 
 /** Feature key the relay gates every route on. */
 export const VAULT_FEATURE_KEY = 'backup.vault';
+/**
+ * The relay's refusal of a write once `backup.vault` lapsed (with HTTP 402).
+ * Any 402 is read as this, so a new write-refusal code still says so.
+ */
+export const VAULT_LAPSED_ERROR_CODE = 'entitlement_lapsed';
+/**
+ * The upload this installation began and has not finished. A process killed
+ * mid-upload leaves it pending at the head, where the relay refuses every
+ * lease (this device's too) until it expires, so the next run removes it.
+ */
+export const VAULT_PENDING_UPLOAD_FILE = 'vault-upload.json';
+/** Uploads this process is sending right now; never removed as abandoned. */
+const uploadsInFlight = new Set<string>();
+/** Longest single wait a relay `Retry-After` is honoured for. */
+const MAX_RETRY_AFTER_SECONDS = 60;
 /** Signature protocol tag the relay verifies. */
 export const VAULT_SIGNATURE_PROTOCOL = 'smrt-vault-relay-v1';
 /** Default plaintext-independent upload chunk size (below the relay default cap). */
@@ -209,6 +229,15 @@ interface SnapshotView {
   committedAt: Date;
 }
 
+function processAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === 'EPERM';
+  }
+}
+
 function protocolError(): BackupTargetError {
   return new BackupTargetError(
     'protocol',
@@ -319,6 +348,8 @@ export class VaultRelayBackupTarget implements BackupTarget {
   readonly #leaseTimers?: VaultLeaseTimers;
   readonly #accountTrust?: () => Promise<VaultAccountTrust>;
   #keeper: VaultLeaseKeeper | undefined;
+  /** The keeper belongs to the running app: never stop it here. */
+  #borrowed = false;
 
   constructor(options: VaultRelayBackupTargetOptions) {
     this.name = options.name;
@@ -401,7 +432,9 @@ export class VaultRelayBackupTarget implements BackupTarget {
   async close(): Promise<void> {
     const keeper = this.#keeper;
     this.#keeper = undefined;
-    await keeper?.stop().catch(() => undefined);
+    const borrowed = this.#borrowed;
+    this.#borrowed = false;
+    if (!borrowed) await keeper?.stop().catch(() => undefined);
   }
 
   // Writer lease -------------------------------------------------------------
@@ -420,6 +453,7 @@ export class VaultRelayBackupTarget implements BackupTarget {
           );
           if (
             response.status === 401 ||
+            response.status === 402 ||
             response.status === 403 ||
             response.status === 410
           ) {
@@ -460,6 +494,19 @@ export class VaultRelayBackupTarget implements BackupTarget {
       await this.close();
     }
     const signer = await this.#deviceSigner();
+    await this.#abortAbandonedUpload(signer.accountId);
+    // A running app in this process already holds the lease; a second grant
+    // would fence it (and its retry would fence this upload).
+    const running = activeVaultKeeper(this.#stateRoot, signer.accountId);
+    if (running) {
+      const held = running.writable()
+        ? await running.renew()
+        : await running.start();
+      if (held !== 'held') throw leaseBackupError(held, undefined);
+      this.#keeper = running;
+      this.#borrowed = true;
+      return running;
+    }
     let transportFailure: BackupTargetError | undefined;
     let leaseFailure: VaultLeaseError | undefined;
     const keeper = new VaultLeaseKeeper({
@@ -493,9 +540,85 @@ export class VaultRelayBackupTarget implements BackupTarget {
     return keeper;
   }
 
+  async #abortAbandonedUpload(accountId: string): Promise<void> {
+    let record: { accountId?: unknown; uploadId?: unknown; pid?: unknown };
+    try {
+      const bytes = await readPrivateFileBounded(
+        join(this.#stateRoot, VAULT_PENDING_UPLOAD_FILE),
+        1024,
+      );
+      if (!bytes) return;
+      record = JSON.parse(Buffer.from(bytes).toString('utf8'));
+    } catch {
+      return;
+    }
+    const { uploadId, pid } = record;
+    if (
+      record.accountId !== accountId ||
+      typeof uploadId !== 'string' ||
+      !UPLOAD_ID.test(uploadId) ||
+      uploadsInFlight.has(uploadId) ||
+      // Another live process of this installation may still be sending it.
+      (typeof pid === 'number' && pid !== process.pid && processAlive(pid))
+    ) {
+      return;
+    }
+    await this.#abort(uploadId);
+  }
+
+  #recordPendingUpload(accountId: string, uploadId: string): void {
+    try {
+      writePrivateFileAtomicSync(
+        join(this.#stateRoot, VAULT_PENDING_UPLOAD_FILE),
+        `${JSON.stringify({ accountId, uploadId, pid: process.pid })}\n`,
+      );
+    } catch {
+      // Without the record an abandoned upload waits out its expiry.
+    }
+  }
+
+  #forgetPendingUpload(): void {
+    rmSync(join(this.#stateRoot, VAULT_PENDING_UPLOAD_FILE), { force: true });
+  }
+
   // Transport ----------------------------------------------------------------
 
+  /**
+   * The relay refuses `429`, and `503 server_busy`, before doing anything and
+   * says when to come back, so every route (writes included) waits and sends
+   * again, a bounded number of times. A longer wait than the cap is left to
+   * the next scheduled run.
+   */
   async #request(
+    method: string,
+    path: string,
+    body?: Uint8Array,
+  ): Promise<Response> {
+    for (let attempt = 1; ; attempt += 1) {
+      const response = await this.#send(method, path, body);
+      if (!VaultRelayBackupTarget.#throttled(response)) return response;
+      const seconds = Number(response.headers.get('retry-after'));
+      if (
+        attempt >= this.#attempts ||
+        !Number.isFinite(seconds) ||
+        seconds < 0 ||
+        seconds > MAX_RETRY_AFTER_SECONDS
+      ) {
+        return response;
+      }
+      await this.#sleep(seconds * 1000);
+    }
+  }
+
+  static #throttled(response: Response): boolean {
+    return (
+      (response.status === 429 || response.status === 503) &&
+      response.headers.has('retry-after')
+    );
+  }
+
+  /** One signed request. */
+  async #send(
     method: string,
     path: string,
     body?: Uint8Array,
@@ -590,7 +713,7 @@ export class VaultRelayBackupTarget implements BackupTarget {
     }
     // A lapsed subscription refuses writes only (402); restore keeps working
     // until the retention window ends, then reads answer 410.
-    if (response.status === 402 && code === 'entitlement_lapsed') {
+    if (response.status === 402 || code === VAULT_LAPSED_ERROR_CODE) {
       return new BackupTargetError('subscription_lapsed', LAPSED_MESSAGE);
     }
     if (response.status === 410 && code === 'retention_expired') {
@@ -644,6 +767,13 @@ export class VaultRelayBackupTarget implements BackupTarget {
         'The vault refuses to delete the newest snapshot (the writer lease head); only older snapshots can be removed.',
       );
     }
+    // Superseded by a newer begin, or expired: the next run starts afresh.
+    if (response.status === 404 && code === 'no_upload') {
+      return new BackupTargetError(
+        'unavailable',
+        'The vault relay no longer holds this upload; run the backup again.',
+      );
+    }
     if (response.status === 404) {
       return new BackupTargetError('not_found', 'Unknown snapshot.');
     }
@@ -687,6 +817,7 @@ export class VaultRelayBackupTarget implements BackupTarget {
         if (accept.includes(response.status)) return response;
         const failure = await this.#failure(response);
         if (
+          VaultRelayBackupTarget.#throttled(response) ||
           failure.code !== 'unavailable' ||
           !VaultRelayBackupTarget.#retryable(response.status)
         ) {
@@ -725,16 +856,7 @@ export class VaultRelayBackupTarget implements BackupTarget {
       }),
       'utf8',
     );
-    let response: Response;
-    try {
-      response = await this.#request('POST', '/v1/uploads', body);
-    } catch (error) {
-      if (error instanceof BackupTargetError) throw error;
-      throw new BackupTargetError(
-        'unavailable',
-        'The vault relay could not be reached.',
-      );
-    }
+    const response = await this.#requestBegin(body);
     if (response.status !== 201) {
       if (response.status === 413 && allowShrink) {
         const detail = await readJson(response.clone()).catch(() => null);
@@ -772,6 +894,37 @@ export class VaultRelayBackupTarget implements BackupTarget {
     };
   }
 
+  /**
+   * Ask to begin, repeating the identical request when the answer was lost:
+   * the relay resumes the same upload, so a dropped response never leaves a
+   * pending head that blocks the account until it expires (#4826).
+   */
+  async #requestBegin(body: Uint8Array): Promise<Response> {
+    for (let attempt = 1; ; attempt += 1) {
+      let response: Response | undefined;
+      try {
+        response = await this.#request('POST', '/v1/uploads', body);
+      } catch (error) {
+        if (error instanceof BackupTargetError) throw error;
+      }
+      if (
+        response &&
+        (VaultRelayBackupTarget.#throttled(response) ||
+          !VaultRelayBackupTarget.#retryable(response.status))
+      ) {
+        return response;
+      }
+      if (attempt >= this.#attempts) {
+        if (response) return response;
+        throw new BackupTargetError(
+          'unavailable',
+          'The vault relay could not be reached.',
+        );
+      }
+      await this.#sleep(this.#retryDelayMs * 2 ** (attempt - 1));
+    }
+  }
+
   async accountId(): Promise<string> {
     return (await this.#deviceSigner()).accountId;
   }
@@ -795,6 +948,8 @@ export class VaultRelayBackupTarget implements BackupTarget {
       const committed = await this.#upload(request, keeper);
       try {
         keeper.recordPublished(committed.sequence);
+        // The app kept writing while this uploaded.
+        if (this.#borrowed) markVaultWritesPending(this.#stateRoot);
       } catch {
         // Published, but this installation's position is stale: the next
         // acquire is refused until the position is restored, which is safe.
@@ -823,6 +978,9 @@ export class VaultRelayBackupTarget implements BackupTarget {
     const token = keeper.fencingToken;
     if (token === null) throw leaseBackupError('lost', undefined);
     const upload = await this.#begin(request, this.#chunkBytes, true, token);
+    const { accountId } = await this.#deviceSigner();
+    this.#recordPendingUpload(accountId, upload.uploadId);
+    uploadsInFlight.add(upload.uploadId);
     try {
       let index = 0;
       for await (const piece of rechunk(
@@ -859,7 +1017,9 @@ export class VaultRelayBackupTarget implements BackupTarget {
       if ((await keeper.renew()) !== 'held') {
         throw leaseBackupError(keeper.state, undefined);
       }
-      return await this.#commit(request, upload.uploadId);
+      const committed = await this.#commit(request, upload.uploadId);
+      this.#forgetPendingUpload();
+      return committed;
     } catch (error) {
       await this.#abort(upload.uploadId);
       throw error instanceof BackupTargetError
@@ -868,6 +1028,8 @@ export class VaultRelayBackupTarget implements BackupTarget {
             'unavailable',
             'The vault relay could not complete the upload.',
           );
+    } finally {
+      uploadsInFlight.delete(upload.uploadId);
     }
   }
 
@@ -917,8 +1079,9 @@ export class VaultRelayBackupTarget implements BackupTarget {
   async #abort(uploadId: string): Promise<void> {
     try {
       await this.#exchange('DELETE', `/v1/uploads/${uploadId}`, [204, 404]);
+      this.#forgetPendingUpload();
     } catch {
-      // The relay expires abandoned uploads; abort is best effort.
+      // Best effort: the record stays, and the next run tries again.
     }
   }
 
