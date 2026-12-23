@@ -5,9 +5,35 @@
 import { join } from 'node:path';
 import { getDatabase } from '@happyvertical/sql';
 
+/**
+ * How app.db of a data directory opens.
+ *
+ * LibSQL publishes no Android build, so there app.db opens on Node's built-in
+ * SQLite through the SDK's secure driver, which requires the app's private
+ * directory and refuses a database outside it.
+ */
+export function sqliteOptions(
+  dataDir: string,
+  platform: string = process.platform,
+  env: NodeJS.ProcessEnv = process.env,
+) {
+  const url = join(dataDir, 'app.db');
+  if (platform !== 'android') return { type: 'sqlite', url };
+  return {
+    type: 'sqlite',
+    url,
+    secureFile: {
+      driver: 'node:sqlite',
+      custody: 'trusted-parent',
+      root: dataDir,
+      appPrivateRoot: env.SMRT_APP_PRIVATE_ROOT,
+    },
+  };
+}
+
 /** Open app.db of a data directory. */
 export function openSqlite(dataDir: string) {
-  return getDatabase({ type: 'sqlite', url: join(dataDir, 'app.db') } as any);
+  return getDatabase(sqliteOptions(dataDir) as any);
 }
 
 const literal = (s: string) => `'${s.replace(/'/g, "''")}'`;

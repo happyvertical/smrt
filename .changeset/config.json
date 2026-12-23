@@ -9,6 +9,7 @@
       "@happyvertical/smrt-agents",
       "@happyvertical/smrt-analytics",
       "@happyvertical/smrt-android",
+      "@happyvertical/smrt-android-host",
       "@happyvertical/smrt-app-cli",
       "@happyvertical/smrt-app-mcp",
       "@happyvertical/smrt-app-runtime",

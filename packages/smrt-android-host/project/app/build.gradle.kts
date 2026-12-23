@@ -1,0 +1,38 @@
+import java.util.Properties
+
+plugins {
+    id("com.android.application")
+}
+
+// Written by `smrt-android build`; the defaults let the host compile alone.
+val product = Properties().apply {
+    rootProject.file("product.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) }
+}
+
+android {
+    namespace = "com.happyvertical.smrt.androidhost"
+    compileSdk = 36
+
+    defaultConfig {
+        applicationId = product.getProperty("applicationId", "com.happyvertical.smrt.androidhost")
+        minSdk = 29
+        targetSdk = 36
+        versionCode = product.getProperty("versionCode", "1").toInt()
+        versionName = product.getProperty("versionName", "0.0.0")
+        ndk { abiFilters += "arm64-v8a" }
+    }
+
+    buildTypes {
+        debug {
+            // Never clashes with, or reads the data of, a released app.
+            applicationIdSuffix = ".dev"
+        }
+    }
+
+    // Already a compressed archive.
+    androidResources { noCompress += "zip" }
+}
+
+dependencies {
+    testImplementation("junit:junit:4.13.2")
+}
