@@ -1,6 +1,6 @@
 {
   "name": "@happyvertical/smrt-android-host",
-  "version": "0.80.1",
+  "version": "0.80.2",
   "description": "Packages a smrt-desktop app as a standalone Android app: the same server, run by Node inside the app, behind a WebView",
   "author": "HappyVertical",
   "license": "MIT",
