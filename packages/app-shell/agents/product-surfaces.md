@@ -89,9 +89,15 @@ README ("Needs your attention", "Help and `manual_search`", "Phone access", "Pro
   are in `ASSISTANT_DENIED_TOOLS`.
 - No backup runs before the code was confirmed; vault account records are
   published only then.
-- `vaultWriter` in `smrt.ts` gives the runtime the writer lease. A vault chosen
-  while the app runs is leased from the next start. Screens use
-  `VaultWriterStatus.writable`, never `state`.
+- `vault-follow.ts` (#4810): the runtime's `vaultWriter` at the start of the
+  app, and `followChosenVault` for a vault chosen while it runs (another account
+  than the one already followed waits for the next start). The runtime's gate
+  covers this process's registry only; the person's app runs in a worker, so
+  its engine asks `admitAppWrite` through `HostOptions.admitWrite`. Both refuse
+  with `VaultWriteRefusedError` (409 `must_restore_first`). Not gated: reads,
+  the private draft copy, repairs when the app opens, sign-in, and backup and
+  restore settings (files). Screens use `VaultWriterStatus.writable`, never
+  `state`.
 
 ## Phone access (`@happyvertical/smrt-desktop/lan`, #6447)
 

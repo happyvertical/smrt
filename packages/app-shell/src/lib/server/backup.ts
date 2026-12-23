@@ -79,6 +79,11 @@ import { isDesktopWrapper } from './desktop.ts';
 import { getStorePin, requireLocalProfile } from './host.ts';
 import { HttpError, json } from './http.ts';
 import type { Principal } from './owner.ts';
+import {
+  followChosenVault,
+  stopFollowing,
+  vaultStatusNow,
+} from './vault-follow.ts';
 
 export const BACKUP_PERMISSION = 'backup.customize';
 const FOLDER_TARGET = 'app-folder';
@@ -268,6 +273,8 @@ export interface BackupServiceOptions {
   /** Whether the plan includes the vault; undefined: the last answer stands. */
   granted?: (tenantId: string) => Promise<boolean | undefined>;
   writerStatus?: () => Promise<VaultWriterStatus>;
+  /** Take the writer lease of a vault that was just chosen. Never rejects. */
+  follow?: () => Promise<void>;
   /** End this process so that its supervisor starts it again; absent: the
    * person closes and opens the app. */
   restart?: () => void;
@@ -887,6 +894,8 @@ export function createBackupService(
           }),
           true,
         );
+        // Chosen again, with the code confirmed before: nothing else says so.
+        if (changes.target === 'vault') await options.follow?.();
       }),
 
     async run(tenantId) {
@@ -972,6 +981,8 @@ export function createBackupService(
           failure: null,
         }));
       });
+      // Before the first backup, which then publishes under the same lease.
+      await options.follow?.();
       void service.tick();
       return state(tenantId);
     },
@@ -1094,12 +1105,14 @@ export async function backups(): Promise<BackupService> {
   if (!from) throw new BackupRefusal('busy');
   service ??= (async () => {
     const vault = vaultServiceFromEnv();
+    const place = localPlace(from);
     return createBackupService({
-      place: localPlace(from),
+      place,
       vault,
+      follow: () => followChosenVault(place),
       granted: vaultGrantedTo,
       tenantId: getStorePin,
-      writerStatus: () => from.vaultWriterStatus(),
+      writerStatus: () => vaultStatusNow(from),
       // The desktop wrapper starts the app again whenever it ends. The
       // listener of the build's entry answers the signal: it drains and exits.
       restart:
@@ -1141,6 +1154,7 @@ export async function startBackups(next: BackupRuntime): Promise<void> {
 /** Shutdown: finish a backup that runs; the next start does what is due. */
 export async function stopBackups(): Promise<void> {
   await (await service?.catch(() => undefined))?.close();
+  await stopFollowing();
 }
 
 /** Tests: a service in place of this process's. */

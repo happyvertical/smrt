@@ -35,7 +35,7 @@ import {
 import { createServer as createHttpServer } from 'node:http';
 import { createServer, type Socket } from 'node:net';
 import { tmpdir } from 'node:os';
-import { basename, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, expect, it } from 'vitest';
@@ -480,8 +480,51 @@ it('backs up a running app, and restores it on another computer that then opens 
     restore: { prepared: null, result: { problem: null } },
   });
   // The person's app opens with its record.
-  expect(JSON.stringify(await again.api('records/Contact'))).toContain(name);
+  const [kept] = (await again.api('records/Contact')).records;
+  expect(kept).toMatchObject({ name });
   await again.stop();
+
+  // Its vault account went on somewhere else (#4810): the person's app and the
+  // shell are read-only by the same rule, and Settings can still restore.
+  const file = readdirSync(join(dataRoot, 'two'), {
+    recursive: true,
+    encoding: 'utf8',
+  }).find((path) => basename(path) === 'backup-settings.json') as string;
+  expect(file).toBeTruthy();
+  writeFileSync(
+    join(dataRoot, 'two', dirname(file), 'vault-writer.json'),
+    JSON.stringify({
+      schemaVersion: 1,
+      accountId: 'acct-a',
+      state: 'must-restore',
+      pid: 1,
+      validUntil: null,
+    }),
+    { mode: 0o600 },
+  );
+  const behind = await start('two');
+  const readOnly = { code: 'must_restore_first' };
+  const path = `records/Contact/${kept.id}`;
+  expect(
+    await behind.api('records/Contact', 'POST', { name: 'x' }, 409),
+  ).toMatchObject({
+    ...readOnly,
+    error: expect.stringContaining('Restore the latest snapshot'),
+  });
+  expect(await behind.api(path, 'PUT', { name: 'x' }, 409)).toMatchObject(
+    readOnly,
+  );
+  expect(await behind.api(path, 'DELETE', undefined, 409)).toMatchObject(
+    readOnly,
+  );
+  expect((await behind.api('records/Contact')).records).toEqual([kept]);
+  await behind.api('backup/restore', 'POST', {
+    source: 'folder',
+    folder: drive,
+    code,
+    originRetired: true,
+  });
+  expect(await behind.exited, behind.log()).toBe(0);
 });
 
 it.each([

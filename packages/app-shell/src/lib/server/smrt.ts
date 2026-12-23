@@ -33,7 +33,6 @@ import '../objects/index.ts';
 import { cloudAppDatabase as createCloudAppDatabase } from './app-database.ts';
 import { cloudLimitsFromEnv } from './app-limits-env.ts';
 import { localPlace } from './backup.ts';
-import { vaultWriterConnection } from './backup-vault.ts';
 import { installChangeFeedPolicy } from './change-feed.ts';
 import {
   configureShell,
@@ -47,6 +46,7 @@ import { isMethodCodeEntitled } from './method-code.ts';
 import { cloudMethodExecutor } from './method-runner.ts';
 import { prepareShellSchema } from './schema.ts';
 import { protectShellTables } from './shell-tenancy.ts';
+import { admitAppWrite, vaultWriterAtStart } from './vault-follow.ts';
 
 export const runtime: SmrtSvelteKitRuntime = createSmrtSvelteKitRuntime({
   providerReadiness: createProviderReadinessProbe,
@@ -65,7 +65,7 @@ export const runtime: SmrtSvelteKitRuntime = createSmrtSvelteKitRuntime({
   },
   // Desktop only: the vault's writer lease, once the owner backs up to it
   // (#6445). No answer from the relay never makes the app read-only.
-  vaultWriter: () => vaultWriterConnection(localPlace(runtime)),
+  vaultWriter: () => vaultWriterAtStart(localPlace(runtime)),
   classOverrides: {},
 });
 
@@ -130,6 +130,8 @@ configureShell({
     return cloudLimits.workerLimits;
   },
   appLimits: () => cloudLimits.appLimits(),
+  // Desktop only: the runtime's vault write rule, for the person's own app.
+  admitAppWrite: () => admitAppWrite(runtime),
   // Cloud only (a holder with no tenant never asks): app-authored method code
   // needs the tenant's `app.methods` entitlement (#5194).
   methodCode: (tenantId) => isMethodCodeEntitled(tenantId),

@@ -332,7 +332,10 @@ hours. Nothing here expires, signs the person out or stops the app.
 - **Vault**: offered only when `SMRT_APP_SHELL_VAULT_URL` names the product's
   relay, the product installed its account host, and the account includes the
   `backup.vault` feature. An unreachable relay or a lapsed plan is a line on the
-  page; the app stays writable.
+  page; the app stays writable. Only when the relay said that another device
+  writes, or that this one must restore first, are the person's app and the
+  shell read-only: writes answer 409 `must_restore_first` with the reason, and
+  Settings can still restore.
 
 The product's server code installs the account host before the shell starts. It
 signs relay requests as this device and keeps the account's public records (they

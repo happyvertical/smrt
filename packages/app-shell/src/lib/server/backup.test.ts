@@ -67,6 +67,12 @@ import {
   type VaultAccountRecords,
   type VaultBackupHost,
 } from './vault-backup-host.ts';
+import {
+  admitAppWrite,
+  followChosenVault,
+  stopFollowing,
+  vaultStatusNow,
+} from './vault-follow.ts';
 
 const APP_ID = 'backup-test-app';
 const TENANT = 'tenant-1';
@@ -936,6 +942,121 @@ describe('the vault', () => {
     expect(readVaultWriterRecord(two.stateRoot)).toMatchObject({
       state: 'must-restore',
     });
+  });
+
+  it('is followed from the moment it is chosen, without a restart', async () => {
+    const follower = (place: BackupPlace, vault: VaultService) => {
+      const runtime = {
+        applicationStateRoot: () => place.stateRoot,
+        vaultWriterStatus: async () =>
+          recordedVaultWriterStatus(place.stateRoot),
+      };
+      return {
+        write: () => admitAppWrite(runtime),
+        service: serve(place, {
+          vault,
+          granted,
+          writerStatus: () => vaultStatusNow(runtime),
+          follow: () =>
+            followChosenVault(place, () => vaultWriterConnection(place, vault)),
+        }),
+      };
+    };
+    const one = computer('one');
+    await boot(one);
+    write(one, 'mine');
+    const first = follower(one, await product.device('dev-1'));
+    await first.service.update(TENANT, { target: 'vault' });
+    const { code } = await first.service.createCode(TENANT);
+    // Chosen, but nobody could recover it yet: nothing to follow.
+    expect(readVaultWriterRecord(one.stateRoot)).toBeNull();
+    await first.service.confirmCode(TENANT, code);
+    try {
+      expect(readVaultWriterRecord(one.stateRoot)).toMatchObject({
+        state: 'held',
+      });
+      // The first backup publishes under that same lease, so what the running
+      // app wrote meanwhile counts as unpublished.
+      expect(await settled(first.service)).toMatchObject({
+        problem: null,
+        last: { target: 'vault' },
+        vault: { pending: true, writable: true },
+      });
+      await first.write();
+      expect(await first.service.state(TENANT)).toMatchObject({
+        vault: { pending: true, writable: true },
+      });
+      // The relay does not answer: the last known writer keeps writing.
+      product.net.down = true;
+      await first.write();
+      product.net.down = false;
+    } finally {
+      await stopFollowing();
+    }
+
+    // Chosen again later, with the code confirmed long ago.
+    await first.service.update(TENANT, { target: null });
+    expect(readVaultWriterRecord(one.stateRoot)).toBeNull();
+    await first.service.update(TENANT, { target: 'vault' });
+    try {
+      expect(readVaultWriterRecord(one.stateRoot)).toMatchObject({
+        state: 'held',
+      });
+    } finally {
+      await stopFollowing();
+    }
+
+    // A second computer joins the account: read-only at once, by the relay.
+    const two = computer('two');
+    await boot(two);
+    const second = follower(two, await product.device('dev-2'));
+    await second.write();
+    await second.service.update(TENANT, { target: 'vault' });
+    await second.service.confirmCode(TENANT, code);
+    try {
+      await expect(second.write()).rejects.toMatchObject({
+        code: 'must_restore_first',
+      });
+      expect(await settled(second.service)).toMatchObject({
+        vault: { writable: false, action: 'restore-first' },
+      });
+    } finally {
+      await stopFollowing();
+    }
+  });
+
+  it('stays writable when the relay does not answer the vault that was just chosen', async () => {
+    const one = computer('one');
+    await boot(one);
+    const vault = await product.device('dev-1');
+    const runtime = {
+      applicationStateRoot: () => one.stateRoot,
+      vaultWriterStatus: async () => recordedVaultWriterStatus(one.stateRoot),
+    };
+    const service = serve(one, {
+      vault,
+      granted,
+      writerStatus: () => vaultStatusNow(runtime),
+      follow: () =>
+        followChosenVault(one, () => vaultWriterConnection(one, vault)),
+    });
+    await service.update(TENANT, { target: 'vault' });
+    const { code } = await service.createCode(TENANT);
+    product.net.down = true;
+    await service.confirmCode(TENANT, code);
+    try {
+      await admitAppWrite(runtime);
+      // And the page does not claim that another device has newer data.
+      expect(recordedVaultWriterStatus(one.stateRoot).writable).toBe(false);
+      expect((await settled(service)).vault).toMatchObject({
+        writable: true,
+        action: null,
+        issue: 'relay-unavailable',
+      });
+    } finally {
+      await stopFollowing();
+      product.net.down = false;
+    }
   });
 
   it('refuses another head and an undeclared move, and treats an unreachable relay as a state', async () => {
