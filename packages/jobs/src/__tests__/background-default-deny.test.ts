@@ -4,6 +4,7 @@
  * before the mark existed fails visibly instead of retrying or vanishing.
  */
 import {
+  applyPendingDecoratorRegistrations,
   getTestDatabase,
   ObjectRegistry,
   SmrtObject,
@@ -252,6 +253,41 @@ describe('background marks and inheritance', () => {
     const Unrelated = (() => class Parent {})();
     expect(Unrelated.name).toBe('Parent');
     expect(isBackgroundEligibleMethod(Unrelated, 'run')).toBe(false);
+  });
+
+  it('works as a standard decorator, before the class is constructed', () => {
+    class Report {
+      run(): void {}
+      other(): void {}
+    }
+    const metadata = {};
+    const context = (isStatic: boolean) =>
+      ({
+        kind: 'method',
+        name: 'run',
+        static: isStatic,
+        private: false,
+        addInitializer: () => {},
+        metadata,
+      }) as unknown as ClassMethodDecoratorContext<
+        unknown,
+        typeof Report.prototype.run
+      >;
+
+    backgroundEligible()(Report.prototype.run, context(false));
+    applyPendingDecoratorRegistrations(Report, {
+      kind: 'class',
+      name: 'Report',
+      addInitializer: () => {},
+      metadata,
+    });
+
+    expect(isBackgroundEligibleMethod(Report, 'run')).toBe(true);
+    expect(isBackgroundEligibleMethod(Report, 'other')).toBe(false);
+    expect(isBackgroundEligibleMethod(class {}, 'run')).toBe(false);
+    expect(() =>
+      backgroundEligible()(Report.prototype.run, context(true)),
+    ).toThrow(/instance methods/);
   });
 
   it('rejects a static method, which would mark every class', () => {

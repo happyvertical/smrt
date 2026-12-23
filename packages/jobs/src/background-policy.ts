@@ -1,4 +1,13 @@
-import { ObjectRegistry } from '@happyvertical/smrt-core';
+import {
+  type CompatibleMethodDecorator,
+  type CompatibleMethodDecoratorContext,
+  type LegacyPropertyDecoratorTarget,
+  ObjectRegistry,
+  registerCompatibleMethodDecorator,
+} from '@happyvertical/smrt-core';
+
+// biome-ignore lint/suspicious/noExplicitAny: a method decorator must accept every method signature.
+type AnyMethod = (this: unknown, ...args: any) => any;
 
 /**
  * Policy controls for background job creation and dispatch.
@@ -131,9 +140,11 @@ export function markBackgroundEligible(
  * that is not marked. Subclasses inherit their parent's marks, including for
  * overrides of a marked method.
  *
- * This is a legacy (`experimentalDecorators`) method decorator, the mode the
- * SMRT monorepo compiles with. Static methods are rejected: the runner only
- * calls instance methods.
+ * Works under legacy (`experimentalDecorators`) and standard decorators. A
+ * standard build that emits no decorator metadata applies the mark only when
+ * the class is first constructed, so declare the static
+ * `backgroundEligibleMethods` list there instead. Static methods are rejected:
+ * the runner only calls instance methods.
  *
  * @example
  * ```ts
@@ -145,23 +156,30 @@ export function markBackgroundEligible(
  * }
  * ```
  */
-export function backgroundEligible() {
-  return (
-    target: object,
-    propertyKey: string | symbol,
-    descriptor?: PropertyDescriptor,
-  ): PropertyDescriptor | undefined => {
-    // A static member passes the constructor itself; `target.constructor`
-    // would then be `Function` and every class would inherit the mark.
-    if (typeof target === 'function') {
+export function backgroundEligible(): CompatibleMethodDecorator {
+  return ((
+    targetOrValue: unknown,
+    propertyKeyOrContext: CompatibleMethodDecoratorContext<unknown, AnyMethod>,
+  ) => {
+    const standard = typeof propertyKeyOrContext === 'object';
+    // A legacy static member passes the constructor itself; the mark would
+    // land on `Function` and every class would inherit it.
+    if (
+      standard
+        ? propertyKeyOrContext.static
+        : typeof targetOrValue === 'function'
+    ) {
+      const name = standard ? propertyKeyOrContext.name : propertyKeyOrContext;
       throw new TypeError(
-        `@backgroundEligible() applies to instance methods, not static ${String(propertyKey)}`,
+        `@backgroundEligible() applies to instance methods, not static ${String(name)}`,
       );
     }
-    const ctor = (target as { constructor: object }).constructor;
-    markBackgroundEligible(ctor, String(propertyKey));
-    return descriptor;
-  };
+    registerCompatibleMethodDecorator(
+      targetOrValue as LegacyPropertyDecoratorTarget | undefined,
+      propertyKeyOrContext,
+      (ctor, methodName) => markBackgroundEligible(ctor, methodName),
+    );
+  }) as CompatibleMethodDecorator;
 }
 
 /**
