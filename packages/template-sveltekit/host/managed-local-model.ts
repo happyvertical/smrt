@@ -27,9 +27,8 @@ import {
 } from './managed-tools.js';
 
 export const MANAGED_INPUT_BYTES = 16 * 1024;
-export const MANAGED_OUTPUT_TOKENS = 1024;
-/** A reply in a set form, such as a workflow step's proposal, runs longer. */
-const SCHEMA_OUTPUT_TOKENS = 4096;
+/** The most the model's runtime takes: a reply cut short is refused whole. */
+export const MANAGED_OUTPUT_TOKENS = 4096;
 /** The code of the sentences below, which chat shows as written. */
 export const LOCAL_TOO_LONG = 'local_ai_too_long';
 
@@ -261,14 +260,16 @@ export function managedCookbookAI(input: {
         .map(({ content }) => content)
         .join('\n'),
     );
-    const mostTokens = schema ? SCHEMA_OUTPUT_TOKENS : outputTokens;
     const ask = (request: typeof conversation) =>
       // biome-ignore lint/style/noNonNullAssertion: checked just above.
       provider.chat!({
         messages: request.messages,
         tools,
         ...(schema ? { schema } : {}),
-        maxOutputTokens: Math.min(options?.maxTokens ?? mostTokens, mostTokens),
+        maxOutputTokens: Math.min(
+          options?.maxTokens ?? outputTokens,
+          outputTokens,
+        ),
         signal: options?.signal,
       });
     const exceeded = (error: unknown) =>
@@ -299,7 +300,8 @@ export function managedCookbookAI(input: {
         ? reply.text
         : reply.toolCalls.length
           ? localAnswer(reply.text)
-          : checkedAnswer(localAnswer(reply.text), messages),
+          : // Against the amounts the model was shown, not the stored ones.
+            checkedAnswer(localAnswer(reply.text), replayed),
       model: input.model,
       ...(reply.toolCalls.length
         ? {

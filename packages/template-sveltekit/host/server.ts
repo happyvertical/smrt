@@ -2595,8 +2595,10 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
         tools.push(spec.effect === 'read' ? readOnlyExtra(tool) : tool);
       }
     }
+    // Planning a change needs no Help, and one more tool distracts a small model.
     if (
       helpSearch &&
+      !workflow &&
       context.principal.permissions?.includes(HELP_PERMISSION)
     ) {
       const { name, description, parameters, execute } = helpSearch;
@@ -4334,6 +4336,11 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
                   'action' in tool && tool.action !== 'create'
                     ? (tool.qualifiedName ?? tool.className)
                     : undefined;
+                if (own && !(typeof call.args.id === 'string' && call.args.id))
+                  throw new OperationError(
+                    'invalid',
+                    'Give the id of the record to change. Look it up by name with a tool first.',
+                  );
                 const problem = await changeProblem(
                   call.args,
                   recipeSurfaces?.referenceModels() ?? [],

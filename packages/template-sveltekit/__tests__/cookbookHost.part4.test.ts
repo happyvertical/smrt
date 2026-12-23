@@ -1530,7 +1530,7 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     expect([...offered].sort()).toEqual(tools);
     expect(await say('customers_delete', { id: before[0].id })).toBeTruthy();
     // The owner is never asked about a record that does not exist.
-    for (const id of [randomUUID(), 'Hilltop Cafe'])
+    for (const id of [randomUUID(), 'Hilltop Cafe', ''])
       expect(await say('customers_delete', { id })).toBeUndefined();
     const field = { list: 'Customers', field: 'Region', kind: 'text' };
     expect(

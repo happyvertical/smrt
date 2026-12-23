@@ -1015,7 +1015,7 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     await chat.text();
     expect(complete).not.toHaveBeenCalled();
     expect(localChat).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ maxOutputTokens: 1024 }),
+      expect.objectContaining({ maxOutputTokens: 4096 }),
     );
     const offered = localChat.mock.calls[0][0];
     expect(offered.messages.at(-1)).toEqual({
