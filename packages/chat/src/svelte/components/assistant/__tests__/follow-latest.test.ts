@@ -53,4 +53,21 @@ describe('sharedApprovals', () => {
     await sharedApprovals(transport, 'two');
     expect(listApprovals).toHaveBeenCalledTimes(4);
   });
+
+  it('gives up on a stalled request so the cards can ask again', async () => {
+    vi.useFakeTimers();
+    try {
+      const listApprovals = vi
+        .fn()
+        .mockReturnValueOnce(new Promise(() => {}))
+        .mockResolvedValue([]);
+      const transport = { listApprovals } as unknown as AssistantTransport;
+      const stalled = sharedApprovals(transport, 'one');
+      await vi.advanceTimersByTimeAsync(15_000);
+      await expect(stalled).resolves.toBeUndefined();
+      await expect(sharedApprovals(transport, 'one')).resolves.toEqual([]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

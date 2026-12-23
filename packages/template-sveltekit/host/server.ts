@@ -95,7 +95,10 @@ import {
   type MCPTool,
 } from '@happyvertical/smrt-core/generators/mcp';
 import { APIGenerator } from '@happyvertical/smrt-core/generators/rest';
-import { OperationError } from '@happyvertical/smrt-core/operation-surface';
+import {
+  OperationError,
+  type OperationSchema,
+} from '@happyvertical/smrt-core/operation-surface';
 import {
   createCookbookRuntimeExposure,
   filterRuntimeCookbookSnapshot,
@@ -2239,6 +2242,8 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
   };
   /** Host-mounted read-only assistant tools (stock levels), for catalog hints. */
   const readOnlyExtras = new WeakSet<object>();
+  /** Recipe operations, with the input each one accepts. */
+  const recipeOperations = new WeakMap<object, OperationSchema>();
   const readOnlyExtra = (tool: PrincipalTool): PrincipalTool => {
     readOnlyExtras.add(tool);
     return tool;
@@ -2337,6 +2342,10 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
             });
           },
         };
+        recipeOperations.set(
+          tool,
+          operation.inputSchema as unknown as OperationSchema,
+        );
         tools.push(operation.effect === 'read' ? readOnlyExtra(tool) : tool);
       }
       // Read-only stock levels over the approved Stock levels projection.
@@ -2787,27 +2796,8 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
     };
   }
 
-  /** Decided changes keep the names they were decided under. */
-  const decidedChanges = new Map<
-    string,
-    Awaited<ReturnType<typeof describeChatChange>>
-  >();
   /** A change held in chat, with the values the owner is deciding on. */
   async function presentChatChange(
-    record: import('@happyvertical/smrt-app-runtime').OwnerApproval,
-  ) {
-    const key = `${record.tenantId}:${record.id}`;
-    const known = decidedChanges.get(key);
-    if (known) return known;
-    const described = await describeChatChange(record);
-    if (!['pending', 'approved', 'executing'].includes(record.status)) {
-      if (decidedChanges.size >= 500)
-        decidedChanges.delete(decidedChanges.keys().next().value as string);
-      decidedChanges.set(key, described);
-    }
-    return described;
-  }
-  async function describeChatChange(
     record: import('@happyvertical/smrt-app-runtime').OwnerApproval,
   ) {
     const { tenantId, requestedBy: userId, args } = record;
@@ -3413,27 +3403,28 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
           ? {
               operations: { create: true, update: true, delete: true },
               check: async (call) => {
+                const { tool } = call;
+                const locals = {
+                  user: { id: context.principal.userId },
+                  tenantId: context.principal.tenantId,
+                  principalKind: 'human',
+                  permissions: [...(call.permissions ?? [])],
+                };
                 const problem = await changeProblem(
                   call.args,
                   recipeSurfaces?.referenceModels() ?? [],
-                  async (ids) =>
-                    (await recipeSurfaces?.recordNames(ids, {
-                      user: { id: context.principal.userId },
-                      tenantId: context.principal.tenantId,
-                      principalKind: 'human',
-                      permissions: [...(call.permissions ?? [])],
-                    })) ?? new Map(),
-                  {
-                    instants: !('action' in call.tool),
-                    id:
-                      'action' in call.tool &&
-                      // A new record has no id to look up.
-                      call.tool.action !== 'create' &&
-                      !!call.tool.qualifiedName &&
-                      !!recipeSurfaces?.referenceLabelField(
-                        call.tool.qualifiedName,
-                      ),
-                  },
+                  async (model, ids) =>
+                    (await recipeSurfaces?.findRecords(model, ids, locals)) ??
+                    null,
+                  'action' in tool
+                    ? // A new record has no id to look up.
+                      {
+                        model:
+                          tool.action === 'create'
+                            ? undefined
+                            : tool.qualifiedName,
+                      }
+                    : { schema: recipeOperations.get(tool) },
                 );
                 if (problem) throw new OperationError('invalid', problem);
               },

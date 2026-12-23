@@ -1,3 +1,8 @@
+import {
+  type OperationSchema,
+  validateOperationInput,
+} from '@happyvertical/smrt-core/operation-surface';
+
 /** Keys that only stop the same request running twice; they save nothing. */
 const REPEAT_GUARDS = new Set(['idempotencyKey', 'operationId']);
 /** Names people know for the models' own field names. */
@@ -8,6 +13,8 @@ const NAMED: Record<string, string> = {
   sku: 'Product',
 };
 const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/;
+/** `effectiveAt`: a moment, unlike an id that only looks like one. */
+const isTime = (field: string) => /[a-z]At$/.test(field);
 /** A time as this computer's owner reads it, zone included. */
 const localTime = (value: string) =>
   new Date(value).toLocaleString('en-CA', {
@@ -82,9 +89,7 @@ export async function approvalDetails(
         ? (names.get(value) ?? `Unknown record (${value})`)
         : Array.isArray(value)
           ? value.join(', ')
-          : typeof value === 'string' &&
-              INSTANT.test(value) &&
-              !Number.isNaN(Date.parse(value))
+          : typeof value === 'string' && isTime(field) && isInstant(value)
             ? localTime(value)
             : String(value);
     return {
@@ -103,21 +108,63 @@ export async function approvalDetails(
     : rows;
 }
 
+/** An order is called a contract by the operations that act on it. */
+const ALIASES: Record<string, readonly string[]> = {
+  contract: ['order', 'purchaseorder'],
+};
+
+/** A real moment in full UTC form: 30 February is not one. */
+const isInstant = (value: string) => {
+  if (!INSTANT.test(value)) return false;
+  const time = new Date(value);
+  return (
+    !Number.isNaN(time.getTime()) &&
+    time.toISOString().slice(0, 19) === value.slice(0, 19)
+  );
+};
+
 /**
  * Why a proposed change could not succeed, in words the model can act on, or
  * null. A small model sometimes makes up a record id or shortens a date; the
- * owner should never be asked to approve that. `models` are the kinds of record
- * this app can look up: an id of any other kind is left to the tool itself.
+ * owner should never be asked to approve that.
+ *
+ * `models` are the kinds of record this app can look up, and `find` returns
+ * which ids exist there, or null when this person cannot look there. An id of
+ * any other kind is left to the tool itself.
  */
 export async function changeProblem(
   args: Readonly<Record<string, unknown>>,
   models: readonly string[],
-  namesOf: (ids: readonly string[]) => Promise<ReadonlyMap<string, string>>,
-  options: { instants?: boolean; id?: boolean } = {},
+  find: (
+    model: string,
+    ids: readonly string[],
+  ) => Promise<ReadonlySet<string> | null>,
+  options: {
+    /** The operation's own input schema: recipe operations only. */
+    schema?: OperationSchema;
+    /** The list a record's own `id` belongs to. */
+    model?: string;
+  } = {},
 ): Promise<string | null> {
-  const kinds = models.map((model) =>
-    (model.split(':').at(-1) ?? model).toLowerCase(),
-  );
+  const invalid = options.schema
+    ? validateOperationInput(options.schema, args)
+    : null;
+  if (invalid) return invalid;
+  const kinds = models.map((model) => ({
+    model,
+    name: (model.split(':').at(-1) ?? model).toLowerCase(),
+  }));
+  const modelsOf = (field: string) => {
+    if (field === 'id') return options.model ? [options.model] : [];
+    // `fromLocationId` and `locationId` both mean an InventoryLocation.
+    const kind = field.slice(0, -2).toLowerCase();
+    const wanted = Object.hasOwn(ALIASES, kind) ? ALIASES[kind] : [kind];
+    return kinds.flatMap(({ model, name }) =>
+      wanted.some((want) => want.endsWith(name) || name.endsWith(want))
+        ? [model]
+        : [],
+    );
+  };
   const references: { field: string; value: string }[] = [];
   let date: string | undefined;
   const walk = (value: unknown, field: string) => {
@@ -125,25 +172,21 @@ export async function changeProblem(
     else if (value && typeof value === 'object')
       for (const [key, entry] of Object.entries(value)) walk(entry, key);
     else if (typeof value !== 'string' || !value) return;
-    else if (field === 'id' ? options.id : /[a-z\d]Id$/.test(field)) {
-      // `fromLocationId` and `locationId` both mean an InventoryLocation.
-      const kind = field.slice(0, -2).toLowerCase();
-      if (
-        field === 'id' ||
-        kinds.some((name) => kind.endsWith(name) || name.endsWith(kind))
-      )
-        references.push({ field, value });
-    } else if (options.instants && /[a-z]At$/.test(field))
-      if (!INSTANT.test(value) || Number.isNaN(Date.parse(value)))
-        date ??= field;
+    else if (isReference(field)) references.push({ field, value });
+    else if (options.schema && isTime(field) && !isInstant(value))
+      date ??= field;
   };
   walk(args, '');
   if (date)
     return `${date} must be a full UTC time such as 2026-01-31T12:00:00Z.`;
-  if (!references.length) return null;
-  const names = await namesOf(references.map(({ value }) => value));
-  const wrong = references.find(({ value }) => !names.has(value));
-  return wrong
-    ? `${wrong.field} is not the id of a record in this app. Look the record up by name with a tool first, then use the id from that result.`
-    : null;
+  for (const { field, value } of references) {
+    const places = modelsOf(field);
+    if (!places.length) continue;
+    const found = await Promise.all(
+      places.map((model) => find(model, [value])),
+    );
+    if (found.some((ids) => !ids || ids.has(value))) continue;
+    return `${field} is not the id of such a record in this app. Look the record up by name with a tool first, then use the id from that result.`;
+  }
+  return null;
 }

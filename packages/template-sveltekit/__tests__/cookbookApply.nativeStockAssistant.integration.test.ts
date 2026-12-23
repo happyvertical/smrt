@@ -975,12 +975,10 @@ it('answers authorized stock-level reads exactly as the Stock levels view shows 
     expect((await lookup(app, { unknown: '1' })).status).toBe(400);
 
     // A change naming a record this app does not have never reaches the owner.
+    const mayLook = localsFor(app, owner);
     const problem = (args: Record<string, unknown>) =>
-      changeProblem(
-        args,
-        surface.referenceModels(),
-        (ids) => surface.recordNames(ids, localsFor(app, owner)),
-        { instants: true },
+      changeProblem(args, surface.referenceModels(), (model, ids) =>
+        surface.findRecords(model, ids, mayLook),
       );
     const receipt = {
       skuId: skus.Kale,
@@ -993,7 +991,12 @@ it('answers authorized stock-level reads exactly as the Stock levels view shows 
     expect(await problem({ ...receipt, locationId: 'SHED' })).toMatch(
       /^locationId/,
     );
-    expect(await problem({ customerId: 'made-up' })).toMatch(/^customerId/);
+    // A real record of the wrong kind is no better than a made-up one.
+    expect(await problem({ ...receipt, skuId: locations.Shed })).toMatch(
+      /^skuId/,
+    );
+    // Kinds this person may not look up are left to the operation.
+    expect(await problem({ customerId: 'made-up', lotId: 'any' })).toBeNull();
 
     // A role missing any of the three grants is neither offered nor served.
     for (const missing of heldPermissions) {

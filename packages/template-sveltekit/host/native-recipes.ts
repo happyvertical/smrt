@@ -873,7 +873,13 @@ export function createNativeCookbookRecipes(options: {
     qualifiedName: string,
     locals: object,
     read: RowRead,
-  ): Promise<{ rows: ModelRow[]; more: boolean; searchable: boolean }> {
+  ): Promise<{
+    rows: ModelRow[];
+    more: boolean;
+    searchable: boolean;
+    /** False when this person cannot look here at all. */
+    available?: boolean;
+  }> {
     const filter = 'filter' in read ? read.filter : undefined;
     const empty = { rows: [], more: false, searchable: false };
     const config = own(installed.references, qualifiedName);
@@ -1065,7 +1071,7 @@ export function createNativeCookbookRecipes(options: {
           }
           return [{ ...projection, id: row.id }];
         });
-        return { rows: projected, more, searchable };
+        return { rows: projected, more, searchable, available: true };
       },
     );
   }
@@ -1385,6 +1391,15 @@ export function createNativeCookbookRecipes(options: {
       ids: readonly string[],
     ) {
       return (await readRows(model, locals, { ids })).rows;
+    },
+    /** Which ids are records of `model`, or null if it cannot be looked up. */
+    async findRecords(model: string, ids: readonly string[], locals: object) {
+      const possible = ids.filter((id) => id && id.length <= maxNativeIdLength);
+      if (!possible.length) return new Set<string>();
+      const { rows, available } = await readRows(model, locals, {
+        ids: possible,
+      });
+      return available ? new Set(rows.map(({ id }) => id)) : null;
     },
     /** The kinds of record this app can look up by id. */
     referenceModels: () => Object.keys(installed.references ?? {}),

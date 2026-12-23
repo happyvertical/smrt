@@ -118,6 +118,7 @@ it('lists every value of a held change, by name', async () => {
         email: '',
         lines: [{ skuId: 'sku-1', quantity: 5, unitPrice: 3 }, { skuId: 'gone', operationId: 'nested' }],
         sourceType: 'invoice',
+        sourceId: '2026-12-22T10:00:31Z',
         effectiveAt: '2026-06-15T12:00:00Z',
         tags: [],
         address: {},
@@ -135,6 +136,8 @@ it('lists every value of a held change, by name', async () => {
     { label: 'Lines 2: Product', value: 'Unknown record (gone)' },
     { label: 'Lines 2: Operation', value: 'Unknown record (nested)' },
     { label: 'Source type', value: 'invoice' },
+    // An id that looks like a time is still shown as it is.
+    { label: 'Source', value: '2026-12-22T10:00:31Z' },
     {
       label: 'Date',
       // Local time with its zone, never a bare UTC stamp.
@@ -147,33 +150,61 @@ it('lists every value of a held change, by name', async () => {
 });
 
 it('sends a change that could not succeed back to the model', async () => {
-  const known = new Map([['sku-1', 'Eggs'], ['cust-1', 'Maple Cafe']]);
+  const records: Record<string, string[] | null> = {
+    '@x/products:Sku': ['sku-1'],
+    '@x/inventory:InventoryLocation': ['shed'],
+    '@x/commerce:Order': ['order-1'],
+    '@x/commerce:PurchaseOrder': [],
+    // Not something this person may look up.
+    '@x/commerce:Vendor': null,
+  };
+  const field = { type: 'string' };
+  const schema = {
+    type: 'object',
+    additionalProperties: true,
+    properties: { effectiveAt: field },
+  } as const;
   const check = (
     args: Record<string, unknown>,
-    options: Parameters<typeof changeProblem>[3] = { instants: true },
+    options: Parameters<typeof changeProblem>[3] = { schema },
   ) =>
     changeProblem(
       args,
-      ['@x/products:Sku', '@x/inventory:InventoryLocation', '@x/commerce:Customer'],
-      async () => known,
+      Object.keys(records),
+      async (model) => (records[model] ? new Set(records[model]) : null),
       options,
     );
   const effectiveAt = '2026-12-22T10:00:00Z';
   await expect(
-    check({ skuId: 'sku-1', effectiveAt, sourceId: 'DELIVERY-1', lotId: 'any' }),
+    check({
+      skuId: 'sku-1',
+      locationId: 'shed',
+      contractId: 'order-1',
+      effectiveAt,
+      sourceId: 'DELIVERY-1',
+      vendorId: 'unseen',
+      lotId: 'any',
+    }),
   ).resolves.toBeNull();
-  await expect(check({ skuId: 'EGG-001', effectiveAt })).resolves.toMatch(
-    /^skuId is not the id/,
+  for (const [name, args] of Object.entries({
+    skuId: { lines: [{ skuId: 'sku-1' }, { skuId: 'EGG' }] },
+    locationId: { locationId: 'HENHOUSE' },
+    contractId: { contractId: 'made-up' },
+  }))
+    await expect(check(args)).resolves.toMatch(new RegExp(`^${name} is not`));
+  // A real record of the wrong kind.
+  await expect(check({ skuId: 'shed' })).resolves.toMatch(/^skuId/);
+  for (const wrong of ['2026-12-22', '2026-02-30T12:00:00Z'])
+    await expect(check({ effectiveAt: wrong })).resolves.toMatch(
+      /^effectiveAt must be a full UTC time/,
+    );
+  await expect(check({ effectiveAt: 20261222 })).resolves.toMatch(
+    /effectiveAt must be string/,
   );
-  await expect(
-    check({ customerId: 'cust-1', lines: [{ skuId: 'sku-1' }, { skuId: 'EGG' }] }),
-  ).resolves.toMatch(/^skuId/);
-  await expect(check({ locationId: 'HENHOUSE' })).resolves.toMatch(/^locationId/);
-  await expect(
-    check({ skuId: 'sku-1', effectiveAt: '2026-12-22' }),
-  ).resolves.toMatch(/^effectiveAt must be a full UTC time/);
-  // A list record's own id is checked only where the app can look it up.
-  await expect(check({ id: 'made-up' }, { id: true })).resolves.toMatch(/^id/);
+  // A list record's own id is checked against its own list.
+  const model = '@x/products:Sku';
+  await expect(check({ id: 'shed' }, { model })).resolves.toMatch(/^id/);
+  await expect(check({ id: 'sku-1' }, { model })).resolves.toBeNull();
   await expect(check({ id: 'made-up' }, {})).resolves.toBeNull();
 });
 
