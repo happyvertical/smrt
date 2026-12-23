@@ -159,6 +159,23 @@ async function buildNative({ nodeZip, jniDir, workDir }) {
   }
 }
 
+async function zip(directory, files, archive) {
+  const child = spawn('zip', ['-q', '-X', '-6', archive, '-@'], {
+    cwd: directory,
+    stdio: ['pipe', 'inherit', 'inherit'],
+  });
+  const exit = new Promise((done, fail) => {
+    child.on('error', fail);
+    child.on('exit', done);
+  });
+  await Promise.all([
+    pipeline(Readable.from([`${files.join('\n')}\n`]), child.stdin),
+    exit.then((code) => {
+      if (code !== 0) throw new Error(`zip failed (exit ${code})`);
+    }),
+  ]);
+}
+
 async function gradle(projectDir, task) {
   const child = spawn(
     join(projectDir, 'gradlew'),
@@ -209,13 +226,7 @@ export async function buildAndroid({
   const main = join(project, 'app/src/main');
   const assets = join(main, 'assets');
   await mkdir(assets, { recursive: true });
-  const list = join(work, 'files.txt');
-  await writeFile(list, `${files.join('\n')}\n`);
-  await run(
-    'sh',
-    ['-c', 'zip -q -X -6 "$1" -@ < "$2"', 'zip', join(assets, 'server.zip'), list],
-    { cwd: stage },
-  );
+  await zip(stage, files, join(assets, 'server.zip'));
   await writeServerDescription(join(assets, 'server.json'), server);
 
   log('building the native host');
