@@ -1195,6 +1195,67 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
         ),
       ).toBe(true);
     }
+    // A field linking to the owner's own list takes a record, not a name.
+    const change = async (args: Record<string, unknown>) => {
+      replies.push(call('lists_change', args));
+      await (await send('Change my lists')).text();
+      const [held] = await pendingChange();
+      expect(await (await decide(true, held)).json()).toMatchObject({
+        approval: { status: 'succeeded' },
+      });
+    };
+    await change({ action: 'add_list', newName: 'hives' });
+    await change({
+      action: 'add_field',
+      list: 'Customers',
+      field: 'homeHive',
+      kind: 'link',
+      linkTo: 'hives',
+    });
+    permissions = [
+      ...(
+        await (
+          await PermissionResolver.create({ db })
+        ).resolvePermissions(owner.id, tenantId)
+      ).permissions,
+    ];
+    const hiveId = await withTenant(
+      { tenantId, userId: owner.id, permissions: new Set(permissions) },
+      async () => {
+        const hives = await ObjectRegistry.getCollection(
+          '@fixture/host-app:Hives',
+          { db },
+        );
+        const hive = await hives.create({ name: 'North Field', tenantId });
+        await hive.save();
+        return String(hive.id);
+      },
+    );
+    const linkTo = async (homeHive: string) => {
+      replies.push(
+        call('customers_create', { profileId: owner.profileId, homeHive }),
+      );
+      await (await send('Add a customer with a hive')).text();
+      return pendingChange();
+    };
+    expect(await linkTo('North Field')).toEqual([]);
+    expect(
+      String(localChat.mock.calls.at(-1)?.[0].messages.at(-1)?.content),
+    ).toContain('links to a record in another list');
+    const [linked] = await linkTo(hiveId);
+    expect(linked.presentation.details).toContainEqual({
+      label: 'Home hive',
+      value: 'North Field',
+    });
+    await (await decide(false, linked)).text();
+    // A name field the owner hides is not shown through a link either.
+    await change({ action: 'hide_field', list: 'Hives', field: 'Name' });
+    const [unnamed] = await linkTo(hiveId);
+    expect(unnamed.presentation.details).toContainEqual({
+      label: 'Home hive',
+      value: `Unknown record (${hiveId})`,
+    });
+    await (await decide(false, unnamed)).text();
     // Undo reaches lists and fields only, not a change to the recipes.
     await withTenant({ tenantId, userId: owner.id }, async () => {
       const editor = await host.modelEditor(tenantId);

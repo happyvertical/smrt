@@ -3051,9 +3051,9 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
   ): Promise<ReadonlyMap<string, string>> {
     const names = new Map(await recipeSurfaces?.recordNames(ids, locals));
     const { tenantId, permissions } = locals;
-    const models = (await ready()).state
-      .engineFor({ tenantId })
-      ?.cookbook().models;
+    const { state, catalog } = await ready();
+    const document = state.engineFor({ tenantId })?.cookbook();
+    const models = document?.models;
     const wanted = () =>
       [...new Set(ids)].filter((id) => RecordId.test(id) && !names.has(id));
     if (!models || !wanted().length) return names;
@@ -3066,7 +3066,17 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       const model = `${models.packageName}:${name}`;
       const left = wanted();
       if (!left.length) break;
-      if (!readable.has(model)) continue;
+      if (
+        !readable.has(model) ||
+        // A name the owner has hidden stays hidden here too.
+        isFieldHidden(
+          document,
+          catalog.recipes,
+          new Set([model]),
+          list.displayField,
+        )
+      )
+        continue;
       const collection = await ObjectRegistry.getCollection(model, {
         ...runtime.classOptions(model),
         db: await runtime.database(),
