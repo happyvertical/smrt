@@ -1,5 +1,20 @@
 # @happyvertical/smrt-core
 
+## 0.80.1
+
+### Patch Changes
+
+- ### Features
+  
+  - add protected SMS and verified recipient endpoints (#6449) (messages)
+  
+  ### Bug Fixes
+  
+  - clear open Dependabot alerts (#6439) (deps)
+- @happyvertical/smrt-config@0.80.1
+  - @happyvertical/smrt-scanner@0.80.1
+  - @happyvertical/smrt-types@0.80.1
+
 ## 0.80.0
 
 ### Minor Changes
