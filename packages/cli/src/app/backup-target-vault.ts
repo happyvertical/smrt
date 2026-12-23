@@ -34,6 +34,7 @@ import { isAbsolute, join } from 'node:path';
 import {
   activeVaultKeeper,
   markVaultWritesPending,
+  pinVaultPosition,
   readPrivateFileBounded,
   VaultLeaseClient,
   VaultLeaseError,
@@ -44,6 +45,7 @@ import {
   type VaultRelayTransport,
   vaultSyncFor,
   writePrivateFileAtomicSync,
+  writeVaultSyncRecord,
 } from '@happyvertical/smrt-app-runtime';
 import {
   type BackupObject,
@@ -59,9 +61,12 @@ import type {
   VaultRestoreProvider,
 } from './restore-latest.js';
 import {
+  openSnapshotManifest,
   SNAPSHOT_HEADER_BYTES,
   type SnapshotByteSource,
+  type SnapshotKeyProvider,
 } from './snapshot-framing.js';
+import { snapshotHead } from './vault-head.js';
 
 /** Feature key the relay gates every route on. */
 export const VAULT_FEATURE_KEY = 'backup.vault';
@@ -938,9 +943,58 @@ export class VaultRelayBackupTarget implements BackupTarget {
    * relay lists: the held lease proves nothing was published after it, and
    * the relay could otherwise choose which history is continued.
    */
-  async lineage(): Promise<readonly VaultLineageEntry[]> {
+  async lineage(
+    keys?: Pick<SnapshotKeyProvider, 'openingKey'>,
+  ): Promise<readonly VaultLineageEntry[]> {
     await this.#holdLease();
-    return vaultSyncFor(this.#stateRoot, await this.accountId()).lineage;
+    const accountId = await this.accountId();
+    const sync = vaultSyncFor(this.#stateRoot, accountId);
+    if (sync.baseSequence === 0 || sync.lineage.length > 0) return sync.lineage;
+    return this.#pinPosition(accountId, sync.baseSequence, keys);
+  }
+
+  /**
+   * An installation upgraded from a release without the history knows the
+   * sequence it is based on, not the digest. Read that snapshot's manifest
+   * back once, authenticate it for this account and sequence, and record its
+   * digest, so the next snapshot links to it.
+   */
+  async #pinPosition(
+    accountId: string,
+    sequence: number,
+    keys: Pick<SnapshotKeyProvider, 'openingKey'> | undefined,
+  ): Promise<readonly VaultLineageEntry[]> {
+    if (!keys) {
+      throw new BackupTargetError(
+        'invalid_snapshot',
+        'The snapshot keys are needed once to link the first backup after an upgrade to the previous snapshot; nothing was published.',
+      );
+    }
+    try {
+      const { chain } = await openSnapshotManifest(
+        await this.#openSnapshot(sequence),
+        {
+          context: { accountId, sequence: BigInt(sequence) },
+          keys,
+          expectedKind: 'data-root',
+        },
+      );
+      // Read again: the running app may have marked writes meanwhile.
+      const pinned = pinVaultPosition(
+        vaultSyncFor(this.#stateRoot, accountId),
+        snapshotHead(sequence, chain),
+      );
+      return writeVaultSyncRecord(this.#stateRoot, pinned).lineage;
+    } catch (error) {
+      // An unreachable relay is retried by the next run.
+      if (error instanceof BackupTargetError && error.code !== 'not_found') {
+        throw error;
+      }
+      throw new BackupTargetError(
+        'integrity',
+        `The snapshot this installation is based on (sequence ${sequence}) could not be read back from the vault and verified, so a new one cannot be linked to it; nothing was published.`,
+      );
+    }
   }
 
   async put(request: BackupPutRequest): Promise<BackupObject> {
@@ -966,14 +1020,14 @@ export class VaultRelayBackupTarget implements BackupTarget {
     const owned = this.#keeper === undefined;
     try {
       const keeper = await this.#holdLease();
-      const [previous] = vaultSyncFor(
-        this.#stateRoot,
-        await this.accountId(),
-      ).lineage;
-      if (previous && request.sequence <= BigInt(previous.sequence)) {
+      const sync = vaultSyncFor(this.#stateRoot, await this.accountId());
+      const [previous] = sync.lineage;
+      if (request.sequence <= BigInt(sync.baseSequence)) {
         throw new BackupTargetError('stale_sequence', STALE_SEQUENCE_MESSAGE);
       }
       if (
+        // A position without its digest yet must go through `lineage` first.
+        (sync.baseSequence > 0 && !previous) ||
         chain.lineage[0]?.sequence !== previous?.sequence ||
         chain.lineage[0]?.digest !== previous?.digest
       ) {

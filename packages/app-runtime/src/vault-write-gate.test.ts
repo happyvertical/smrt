@@ -116,6 +116,44 @@ function relayWriter() {
 }
 
 describe('vault write gate', () => {
+  it('an upgraded device with a schema version 1 record stays writable, offline and with the lease', async () => {
+    writeFileSync(
+      join(stateRoot, VAULT_SYNC_FILE),
+      '{"schemaVersion":1,"accountId":"acct-a","baseSequence":3,"highestSeenSequence":3,"localWritesPending":false}',
+      { mode: 0o600 },
+    );
+    // Another process of the location, before the app or the relay answered.
+    expect(recordedVaultWriterStatus(stateRoot).writable).toBe(true);
+    const uninstall = installVaultWriteGate({ stateRoot });
+    await (await note('offline')).save();
+    uninstall();
+    expect(readVaultSyncRecord(stateRoot)).toMatchObject({
+      baseSequence: 3,
+      legacyPosition: true,
+      localWritesPending: true,
+    });
+    const { writer } = relayWriter();
+    installVaultWriteGate({ stateRoot, writer });
+    expect(await writer.start()).toBe('held');
+    expect(writer.status()).toMatchObject({ writable: true });
+    expect(writer.status()).not.toHaveProperty('vaultIssue');
+    await (await note('held')).save();
+    // The next snapshot must link to this position, so its digest comes first.
+    const publish = () => writer.recordPublished(4, 'b'.repeat(64));
+    expect(publish).toThrow('must be recorded first');
+    const migrated = readVaultSyncRecord(stateRoot);
+    if (!migrated) throw new Error('missing');
+    const lineage = [{ sequence: 3, digest: 'a'.repeat(64) }];
+    writeVaultSyncRecord(stateRoot, { ...migrated, lineage });
+    publish();
+    expect(readVaultSyncRecord(stateRoot)?.lineage).toEqual([
+      { sequence: 4, digest: 'b'.repeat(64) },
+      ...lineage,
+    ]);
+    expect(readVaultSyncRecord(stateRoot)).not.toHaveProperty('legacyPosition');
+    await writer.stop();
+  });
+
   it('generated REST API: refuses writes, keeps reads, re-enables on regain', async () => {
     record(false);
     const relay = relayWriter();

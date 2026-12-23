@@ -433,14 +433,24 @@ describe('encrypted snapshot framing', () => {
       ).resolves.toMatchObject({ format: 'hvsf-v2' });
     });
 
-    it('refuses the retired format version 1 and says so', async () => {
+    it('refuses a snapshot relabelled as the other format version', async () => {
       const { ring, source } = await fixture();
       const bytes = readFileSync(source);
+      const open = () =>
+        verifySnapshot({ source, context: ring.context, keys: ring });
       bytes[4] = 1;
       writeFileSync(source, bytes);
-      await expect(
-        verifySnapshot({ source, context: ring.context, keys: ring }),
-      ).rejects.toThrow('format version 1');
+      await expect(open()).rejects.toThrow('length does not match');
+      // Also when the file is cut to the length format 1 implies.
+      const history = 1 + 2 + 256 * 40;
+      const cut = Buffer.from(bytes.subarray(0, bytes.length - history));
+      const [manifest] = records(bytes).slice(-1);
+      cut.writeUInt32BE(bytes.readUInt32BE(manifest[0]) - history, manifest[0]);
+      writeFileSync(source, cut);
+      await expect(open()).rejects.toThrow('failed authentication');
+      bytes[4] = 3;
+      writeFileSync(source, bytes);
+      await expect(open()).rejects.toThrow('Unsupported encrypted snapshot');
     });
 
     it('restores on a new device from the file and the vault key alone', async () => {

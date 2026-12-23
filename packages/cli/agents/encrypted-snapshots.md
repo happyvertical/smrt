@@ -56,9 +56,12 @@ history (in the manifest record, encrypted and authenticated)
   256 slots × (sequence u64 | manifest digest 32), newest first, unused zero
 ```
 
-Version 1 had no history. It was never used in production, so version 2
-replaces it: a version 1 file is refused with an error that says so, and a
-vault account whose latest snapshot is version 1 needs a vault restart.
+Version 1 is the same without the history: its manifest ends after the digest
+and its subkey label is `smrt-hvsf-v1`. It is read, from every target, and never
+written; `put` refuses it. The version byte is part of the authenticated header
+copy and selects the subkey, so a file relabelled as the other version fails.
+How an existing vault account carries on:
+[upgrading](#upgrading-from-format-1).
 
 `data-root` plaintext is an HVSA v1 archive: `"HVSA" 0x01`, then entries
 `type u8 (1 dir, 2 file) | path length u16 | UTF-8 relative path |
@@ -161,6 +164,10 @@ manifest):
 | At N, offered less, or nothing | | `downgrade_refused` |
 | At N, more than 256 snapshots behind | Nothing links the two | `chain_unverified` |
 | No position yet | The snapshot is authentic and linked; its age is **not** proven | `chain_missing` when it is standalone |
+| No position yet, offered format 1 | The snapshot is authentic; nothing about its history | `chain_unverified` |
+| At a format 1 snapshot N, offered N | The digests are equal (before the digest is recorded: it is an authentic format 1 snapshot at N) | `chain_forked` |
+| At a format 1 snapshot N, offered a later format 1 one, or a list that starts after N | Nothing links the two | `chain_unverified` |
+| At a format 2 snapshot, offered a later format 1 one | No release publishes that | `chain_forked` |
 
 `chain_forked` and `downgrade_refused` cannot be overridden. If the history is
 really lost (the relay's store was replaced), start a new line with a
@@ -178,6 +185,38 @@ relay can lower it to hide a gap from a device that never saw more, or raise
 it: accepting an inflated mark silences the question up to that value. It never
 moves the downgrade floor. An answer without a mark is a protocol error.
 `--accept-unverified-head` also covers `chain_unverified`, and nothing else.
+
+### Upgrading from format 1
+
+Releases before #4811 wrote format 1 snapshots and a `vault-sync.json` that
+records the sequence but no digest. Nothing has to be restarted or converted:
+
+1. The record is read as a position whose digest is not known yet
+   (`legacyPosition`). The app stays writable, and the first change rewrites the
+   file. An earlier release cannot read the rewritten file.
+2. The next backup, scheduled or not, reads the manifest of the snapshot it is
+   based on back from the relay under the writer lease, authenticates it for this
+   account and sequence, records its digest and publishes a format 2 snapshot
+   that names it. If that snapshot cannot be read or verified, nothing is
+   published (`integrity`, or `unavailable` when the relay is away) and the next
+   run tries again. An `up-to-date` restore records the digest too.
+3. A device at that same format 1 snapshot finds its position in the new list and
+   follows without a flag.
+
+These cases still need a person:
+
+- A fresh device restoring a format 1 head, a device behind a later format 1
+  head, and a device that was several format 1 snapshots behind when the first
+  format 2 one was published: `--accept-unverified-head` (the same choice on the
+  shell's restore screen), once.
+- The account's format 1 head is permanently gone or damaged on the relay, or no
+  retained key opens it: the writer cannot link to it. Keep its data with a
+  [vault restart](app-commands.md).
+- Every device must be upgraded: an earlier release cannot open format 2.
+
+Until the digest is recorded the relay could present another authentic
+format 1 snapshot with the same sequence, which the earlier releases could not
+notice either. The first one read is recorded and holds from then on.
 
 **The head fingerprint.** A device with no position, given an old but
 consistent history by a relay that hides the rest, cannot notice. Neither can
@@ -209,8 +248,8 @@ Not covered: a device that holds the current key and the writer lease can
 publish any content; a relay can always withhold a new snapshot from a device
 that is behind, which looks like nobody having published.
 
-Tests: `vault-chain.test.ts` (one per attack), `vault-lineage.test.ts` in
-app-runtime.
+Tests: `vault-chain.test.ts` (one per attack), `vault-upgrade.test.ts` (format 1
+and the upgrade), `vault-lineage.test.ts` in app-runtime.
 
 ### Filesystem durability and capability
 

@@ -11,11 +11,13 @@
  * reordering, duplication, cross-snapshot splicing, header edits and key
  * generation substitution therefore all fail authentication or a structural
  * check. The manifest also names the snapshots before this one, so a relay
- * cannot present an older or alternative history unnoticed. Format, limits and failure modes: `agents/encrypted-snapshots.md`.
+ * cannot present an older or alternative history unnoticed. Format 1, which
+ * lacked that history, is still read but never written. Format, limits and
+ * failure modes: `agents/encrypted-snapshots.md`.
  *
  * Keys come from an injected {@link SnapshotKeyProvider}; this module never
  * stores or logs them. It derives one purpose subkey per operation
- * (HKDF-SHA256, info `smrt-hvsf-v2`) and seals and opens every envelope with
+ * (HKDF-SHA256, info `smrt-hvsf-v2`, or `-v1` to read format 1) and seals and opens every envelope with
  * that subkey only, so an HVSF envelope never authenticates under the raw
  * vault data key or for another consumer of the same data key.
  */
@@ -149,6 +151,8 @@ const MANIFEST_LINEAGE_OFFSET = MANIFEST_CHAIN_OFFSET + 1 + 2;
  */
 const MANIFEST_PAYLOAD_BYTES =
   MANIFEST_LINEAGE_OFFSET + MAX_VAULT_LINEAGE * LINEAGE_ENTRY_BYTES;
+/** A format 1 manifest ends after the digest. */
+const V1_MANIFEST_PAYLOAD_BYTES = MANIFEST_CHAIN_OFFSET;
 /** Part of a vault account's line; no entries means its first snapshot. */
 const CHAIN_LINKED = 1;
 /** Sealed for a file or another target; never valid as a vault head. */
@@ -171,6 +175,7 @@ const MAX_UINT64 = (1n << 64n) - 1n;
 const ENVELOPE_FIXED_BYTES = 47 + 16 + 47 + 1 + 1 + 8;
 const ENVELOPE_KEY_ID_OFFSET = 7;
 const MAGIC = Buffer.from('HVSF', 'ascii');
+/** The only format written. Format 1 is read, for backups made before #4811. */
 const FORMAT_VERSION = 2;
 const RECORD_CHUNK = 1;
 const RECORD_MANIFEST = 2;
@@ -182,10 +187,11 @@ const KEY_ID_PATTERN = /^[0-9a-f]{32}$/;
 const KEY_BYTES = 32;
 /** HKDF `info` that binds the derived subkey to HVSF v2. */
 export const SNAPSHOT_SUBKEY_INFO = 'smrt-hvsf-v2';
+const V1_SNAPSHOT_SUBKEY_INFO = 'smrt-hvsf-v1';
 
 /** Parsed clear header. Trust it only after {@link decryptSnapshot} succeeds. */
 export interface SnapshotHeader {
-  formatVersion: 2;
+  formatVersion: 1 | 2;
   kind: SnapshotKind;
   generation: bigint;
   sequence: bigint;
@@ -205,14 +211,16 @@ export interface SnapshotChain {
   manifestDigest: string;
   /**
    * The snapshots before it, newest first; empty for the account's first
-   * one, `null` for a snapshot sealed outside a vault line.
+   * one, `null` for a snapshot sealed outside a vault line or in format 1.
    */
   lineage: readonly VaultLineageEntry[] | null;
+  /** Format 1: whether it was part of a vault line is not recorded. */
+  legacy?: true;
 }
 
 /** Summary of a written or verified snapshot. Carries no secret values. */
 export interface EncryptedSnapshotSummary {
-  format: 'hvsf-v2';
+  format: 'hvsf-v1' | 'hvsf-v2';
   kind: SnapshotKind;
   generation: string;
   sequence: string;
@@ -286,15 +294,19 @@ function assertKey(key: unknown): Uint8Array {
 
 /**
  * Derive the HVSF v2 purpose subkey from a raw vault data key (HKDF-SHA256,
- * empty salt, info `smrt-hvsf-v2`). The caller zeroes the result.
+ * empty salt, info `smrt-hvsf-v2`), or the v1 one to read a format 1
+ * snapshot. The caller zeroes the result.
  */
-export function deriveSnapshotSubkey(dataKey: Uint8Array): Uint8Array {
+export function deriveSnapshotSubkey(
+  dataKey: Uint8Array,
+  formatVersion: SnapshotHeader['formatVersion'] = FORMAT_VERSION,
+): Uint8Array {
   return new Uint8Array(
     hkdfSync(
       'sha256',
       assertKey(dataKey),
       Buffer.alloc(0),
-      SNAPSHOT_SUBKEY_INFO,
+      formatVersion === 1 ? V1_SNAPSHOT_SUBKEY_INFO : SNAPSHOT_SUBKEY_INFO,
       KEY_BYTES,
     ),
   );
@@ -314,7 +326,7 @@ function chunkLength(header: SnapshotHeader, index: number): number {
 function encodeHeader(header: SnapshotHeader): Buffer {
   const bytes = Buffer.alloc(SNAPSHOT_HEADER_BYTES);
   MAGIC.copy(bytes, 0);
-  bytes[4] = FORMAT_VERSION;
+  bytes[4] = header.formatVersion;
   bytes[5] = KIND_CODES[header.kind];
   bytes.writeUInt16BE(
     Buffer.byteLength(header.deviceId, 'utf8'),
@@ -363,12 +375,8 @@ export function parseSnapshotHeader(bytes: Uint8Array): SnapshotHeader {
   ) {
     throw new EncryptedSnapshotError('Not an encrypted SMRT snapshot');
   }
-  if (header[4] === 1) {
-    throw new EncryptedSnapshotError(
-      'This encrypted snapshot uses format version 1, which carries no history to verify and is no longer read; open it with the release that wrote it, or make a new backup',
-    );
-  }
-  if (header[4] !== FORMAT_VERSION) {
+  const formatVersion = header[4];
+  if (formatVersion !== 1 && formatVersion !== FORMAT_VERSION) {
     throw new EncryptedSnapshotError('Unsupported encrypted snapshot format');
   }
   if (header.length !== snapshotHeaderLength(header)) {
@@ -413,7 +421,7 @@ export function parseSnapshotHeader(bytes: Uint8Array): SnapshotHeader {
     );
   }
   return {
-    formatVersion: 2,
+    formatVersion,
     kind,
     generation,
     sequence: header.readBigUInt64BE(16),
@@ -469,6 +477,9 @@ function decodeChain(
     header.deviceId,
     manifest,
   );
+  if (header.formatVersion === 1) {
+    return { manifestDigest, lineage: null, legacy: true };
+  }
   const kind = manifest[MANIFEST_CHAIN_OFFSET];
   const count = manifest.readUInt16BE(MANIFEST_CHAIN_OFFSET + 1);
   if (
@@ -497,7 +508,7 @@ function decodeChain(
 
 function summary(header: SnapshotHeader, digest: string, chain: SnapshotChain) {
   return {
-    format: 'hvsf-v2',
+    format: header.formatVersion === 1 ? 'hvsf-v1' : 'hvsf-v2',
     kind: header.kind,
     generation: header.generation.toString(),
     sequence: header.sequence.toString(),
@@ -625,7 +636,7 @@ export async function writeEncryptedSnapshot(
       throw new EncryptedSnapshotError('Snapshot has too many chunks');
     }
     const header: SnapshotHeader = {
-      formatVersion: 2,
+      formatVersion: FORMAT_VERSION,
       kind: options.kind,
       generation,
       sequence: sealing.sequence,
@@ -880,11 +891,12 @@ async function openSnapshotReader(
   const chunkOverhead = 4 + envelopeOverhead + PAYLOAD_PREFIX_BYTES;
   const manifestPosition =
     headerLength + header.chunkCount * chunkOverhead + header.totalLength;
+  const manifestBytes =
+    header.formatVersion === 1
+      ? V1_MANIFEST_PAYLOAD_BYTES
+      : MANIFEST_PAYLOAD_BYTES;
   // The exact length leaves no room for trailing or missing bytes.
-  if (
-    source.size !==
-    manifestPosition + 4 + envelopeOverhead + MANIFEST_PAYLOAD_BYTES
-  ) {
+  if (source.size !== manifestPosition + 4 + envelopeOverhead + manifestBytes) {
     throw new EncryptedSnapshotError(
       'Encrypted snapshot length does not match its header',
     );
@@ -902,7 +914,7 @@ async function openSnapshotReader(
   }
   let subkey: Uint8Array;
   try {
-    subkey = deriveSnapshotSubkey(key);
+    subkey = deriveSnapshotSubkey(key, header.formatVersion);
   } finally {
     if (key instanceof Uint8Array) key.fill(0);
   }
@@ -987,7 +999,7 @@ async function openSnapshotReader(
       const manifest = await openRecord(
         header.chunkCount,
         manifestPosition,
-        MANIFEST_PAYLOAD_BYTES,
+        manifestBytes,
       );
       if (
         manifest[SNAPSHOT_HEADER_BYTES] !== RECORD_MANIFEST ||

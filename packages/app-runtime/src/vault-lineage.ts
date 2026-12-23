@@ -87,7 +87,18 @@ export interface VaultSnapshotHead extends VaultLineageEntry {
    * for a snapshot that was never part of a vault line.
    */
   readonly lineage: readonly VaultLineageEntry[] | null;
+  /**
+   * Written in snapshot format 1, before the chain existed: it names no
+   * predecessors (`lineage` is `null`) and may have some.
+   */
+  readonly legacy?: boolean;
 }
+
+/** The part of the sync record a head is judged against. */
+export type VaultPosition = Pick<
+  VaultSyncRecord,
+  'baseSequence' | 'lineage' | 'legacyPosition'
+>;
 
 /**
  * - `first`: this device has no position, so any chained head is accepted.
@@ -95,8 +106,9 @@ export interface VaultSnapshotHead extends VaultLineageEntry {
  * - `rolled-back`: the head is older than the position.
  * - `forked`: the head contradicts the position: another snapshot at the same
  *   sequence, or a history that names another one there or skips it.
- * - `unverified`: more than {@link MAX_VAULT_LINEAGE} snapshots lie between,
- *   so the head neither proves nor contradicts the position.
+ * - `unverified`: the head neither proves nor contradicts the position: more
+ *   than {@link MAX_VAULT_LINEAGE} snapshots lie between, or snapshots of
+ *   format 1, which name no predecessors.
  * - `not-chained`: the snapshot was sealed for a file or another target.
  */
 export type VaultHeadRelation =
@@ -108,29 +120,64 @@ export type VaultHeadRelation =
   | 'unverified'
   | 'not-chained';
 
-/** Judge an authenticated `head` against this device's own `lineage`. */
+/**
+ * Judge an authenticated `head` against this device's own position (`null` or
+ * sequence 0 when it has none).
+ *
+ * A position migrated from an older release knows its sequence but not its
+ * digest until {@link pinVaultPosition}. Until then the sequence alone
+ * decides, as it did in that release.
+ */
 export function compareVaultHead(
-  lineage: readonly VaultLineageEntry[],
+  position: VaultPosition | null,
   head: VaultSnapshotHead,
 ): VaultHeadRelation {
-  if (head.lineage === null) return 'not-chained';
-  const position = lineage[0];
-  if (!position) return 'first';
-  if (head.sequence < position.sequence) return 'rolled-back';
-  if (head.sequence === position.sequence) {
-    return head.digest === position.digest ? 'same' : 'forked';
+  const legacyHead = head.legacy === true;
+  if (head.lineage === null && !legacyHead) return 'not-chained';
+  const base = position?.baseSequence ?? 0;
+  if (!position || base === 0) return legacyHead ? 'unverified' : 'first';
+  if (head.sequence < base) return 'rolled-back';
+  const digest = position.lineage[0]?.digest;
+  if (head.sequence === base) {
+    const same = digest === undefined ? legacyHead : head.digest === digest;
+    return same ? 'same' : 'forked';
   }
-  const known = head.lineage.find(
-    (entry) => entry.sequence === position.sequence,
-  );
-  if (known) return known.digest === position.digest ? 'extends' : 'forked';
+  const legacyPosition = position.legacyPosition === true;
+  // No release publishes format 1 on top of a format 2 snapshot.
+  if (head.lineage === null) return legacyPosition ? 'unverified' : 'forked';
+  const known = head.lineage.find((entry) => entry.sequence === base);
+  if (known) {
+    return digest === undefined || known.digest === digest
+      ? 'extends'
+      : 'forked';
+  }
+  // A list may end above the position without contradicting it only when it is
+  // full, or when it can start at a later format 1 snapshot.
   const oldest = head.lineage.at(-1);
-  // Only a full list may end above the position without contradicting it.
-  return head.lineage.length === MAX_VAULT_LINEAGE &&
-    oldest !== undefined &&
-    oldest.sequence > position.sequence
+  return oldest !== undefined &&
+    oldest.sequence > base &&
+    (head.lineage.length === MAX_VAULT_LINEAGE || legacyPosition)
     ? 'unverified'
     : 'forked';
+}
+
+/**
+ * `sync` with the digest of its own snapshot filled in, for a position
+ * migrated from an older release; any other record is returned unchanged.
+ * `head` must have compared as `same`.
+ */
+export function pinVaultPosition(
+  sync: VaultSyncRecord,
+  head: VaultSnapshotHead,
+): VaultSyncRecord {
+  if (sync.baseSequence === 0 || sync.lineage.length > 0) return sync;
+  if (compareVaultHead(sync, head) !== 'same') {
+    throw new Error('The snapshot is not the one at this vault position.');
+  }
+  return {
+    ...sync,
+    lineage: [{ sequence: head.sequence, digest: head.digest }],
+  };
 }
 
 /**

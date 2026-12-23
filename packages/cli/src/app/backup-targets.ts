@@ -26,6 +26,7 @@ import {
   SNAPSHOT_HEADER_BYTES,
   type SnapshotChain,
   type SnapshotHeader,
+  type SnapshotKeyProvider,
   snapshotHeaderLength,
 } from './snapshot-framing.js';
 
@@ -154,8 +155,12 @@ export interface BackupTarget {
    * The snapshots the next one follows, newest first, for a target that keeps
    * a verifiable line (the vault relay). Call after `preflight` and seal with
    * exactly this value; `put` refuses a snapshot that does not follow it.
+   * `keys` lets an installation upgraded from a release without the history
+   * read the snapshot it is based on, once, to link to it.
    */
-  lineage?(): Promise<readonly VaultLineageEntry[]>;
+  lineage?(
+    keys?: Pick<SnapshotKeyProvider, 'openingKey'>,
+  ): Promise<readonly VaultLineageEntry[]>;
 }
 
 /** Retention applied per target. */
@@ -305,6 +310,12 @@ export async function* verifiedCiphertext(
       const buffered = parseBufferedSnapshotHeader(Buffer.concat(head));
       if (!buffered) return false;
       const parsed = buffered.header;
+      if (parsed.formatVersion !== 2) {
+        throw new BackupTargetError(
+          'invalid_snapshot',
+          'New snapshots are stored in format 2 only.',
+        );
+      }
       if (parsed.sequence !== request.sequence) {
         throw new BackupTargetError(
           'invalid_snapshot',

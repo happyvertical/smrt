@@ -458,6 +458,12 @@ export class VaultLeaseKeeper {
     if (!Number.isSafeInteger(sequence) || sequence <= sync.baseSequence) {
       throw new Error('A published sequence must advance the vault position.');
     }
+    if (sync.baseSequence > 0 && sync.lineage.length === 0) {
+      // A migrated position: without its digest the line would start anew.
+      throw new Error(
+        'The digest of the current vault position must be recorded first.',
+      );
+    }
     writeVaultSyncRecord(this.options.stateRoot, {
       ...sync,
       baseSequence: sequence,
@@ -467,6 +473,7 @@ export class VaultLeaseKeeper {
         sequence,
         digest: manifestDigest,
       }),
+      legacyPosition: undefined,
     });
   }
 

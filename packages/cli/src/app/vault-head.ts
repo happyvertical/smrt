@@ -36,7 +36,12 @@ export function snapshotHead(
   sequence: number,
   chain: SnapshotChain,
 ): VaultSnapshotHead {
-  return { sequence, digest: chain.manifestDigest, lineage: chain.lineage };
+  return {
+    sequence,
+    digest: chain.manifestDigest,
+    lineage: chain.lineage,
+    ...(chain.legacy ? { legacy: true } : {}),
+  };
 }
 
 /** Authenticate the offered head's manifest without its content. */
@@ -98,7 +103,8 @@ export function isVaultHeadReport(value: VaultHeadReport): boolean {
  *   publish is just finishing or was cut off.
  * - `rolled-back`: the relay offers less than this device has already seen.
  * - `forked`: the relay offers a history that contradicts this device's.
- * - `unverified`: too many snapshots lie between to prove the head follows.
+ * - `unverified`: the head cannot prove that it follows: too many snapshots
+ *   lie between, or it was written in format 1, which carries no history.
  * - `unauthenticated`: the offered head is not a valid snapshot of this
  *   account, or was not sealed as part of its history.
  * - `untrusted`: its producer is revoked, its key generation too old, or the
@@ -198,7 +204,7 @@ export async function checkVaultHead(options: {
   }
   if (head.generation < minimumGeneration) return as('untrusted');
   check.relay = vaultHeadView(vault.accountId, head);
-  const relation = compareVaultHead(sync?.lineage ?? [], head);
+  const relation = compareVaultHead(sync, head);
   switch (relation) {
     case 'not-chained':
       return as('unauthenticated');

@@ -45,6 +45,7 @@ import {
   inspectLocationCustodyRecord,
   matchesVaultHeadFingerprint,
   missingNewerSnapshot,
+  pinVaultPosition,
   readActiveWriterLease,
   readVaultSyncRecord,
   recoverDataRootSwap,
@@ -458,7 +459,7 @@ function assertHead(
   head: VaultSnapshotHead,
   consent: HeadConsent,
 ): void {
-  switch (compareVaultHead(sync?.lineage ?? [], head)) {
+  switch (compareVaultHead(sync, head)) {
     case 'not-chained':
       throw new RestoreLatestError(
         'chain_missing',
@@ -478,7 +479,9 @@ function assertHead(
       if (consent.acceptUnverifiedHead) break;
       throw new RestoreLatestError(
         'chain_unverified',
-        'So many snapshots were published since this device last synchronized that the latest one cannot prove it follows from it. Compare the head fingerprint with your other device ("smrt app backups status") and pass it as --expect-head together with --accept-unverified-head.',
+        head.legacy
+          ? 'The latest snapshot was written by an earlier release and carries no history, so it cannot prove that it is the newest one. Compare the head fingerprint with your other device ("smrt app backups status") and pass it as --expect-head together with --accept-unverified-head. The next backup of an upgraded device makes the history verifiable.'
+          : 'So many snapshots were published since this device last synchronized, or they were written by an earlier release, that the latest one cannot prove it follows from it. Compare the head fingerprint with your other device ("smrt app backups status") and pass it as --expect-head together with --accept-unverified-head.',
       );
   }
   if (
@@ -744,7 +747,10 @@ export async function restoreLatest(
       // The same sequence is not yet the same snapshot.
       const head = await openVaultHead(vault, keys, latest);
       assertHead(vault.accountId, sync, head, options);
-      writeVaultSyncRecord(stateRoot, { ...sync, ...marks });
+      writeVaultSyncRecord(stateRoot, {
+        ...pinVaultPosition(sync, head),
+        ...marks,
+      });
       // Already at the latest, but a device whose sealing counter sits at or
       // below the head would be refused on every backup, and restoring again
       // is how it is told to recover: so move the counter here too.
@@ -872,6 +878,7 @@ export async function restoreLatest(
           ),
           localWritesPending: false,
           lineage: extendVaultLineage(head.lineage ?? [], head),
+          ...(head.legacy ? { legacyPosition: true } : {}),
           ...marks,
         });
       } catch (error) {
@@ -1047,6 +1054,7 @@ export async function adoptVaultPosition(
         highestSeenSequence: sequence,
         localWritesPending: true,
         lineage: head ? extendVaultLineage(head.lineage ?? [], head) : [],
+        ...(head?.legacy ? { legacyPosition: true } : {}),
         ...marks,
       });
       const sealingFloor = await advanceSealing(keys, floor);

@@ -8,7 +8,9 @@
  * happened since the last publish (`localWritesPending`, so a restore never
  * silently discards them). `lineage` holds the manifest digests of the
  * snapshot at `baseSequence` and those before it (#4811), so a head that does
- * not extend them is refused. The state root is never part of a data-root copy,
+ * not extend them is refused. A record written before that (schema version 1)
+ * is read as a position whose digest is not known yet and is rewritten on the
+ * next change. The state root is never part of a data-root copy,
  * so a copied data root cannot carry a forged position. Holds no secrets.
  */
 
@@ -48,9 +50,15 @@ export interface VaultSyncRecord {
   readonly localWritesPending: boolean;
   /**
    * The chain up to this position, newest first; the first entry is the
-   * snapshot at `baseSequence`. Empty exactly when `baseSequence` is 0.
+   * snapshot at `baseSequence`. Empty when `baseSequence` is 0, or while the
+   * digest of a {@link legacyPosition} is not known yet.
    */
   readonly lineage: readonly VaultLineageEntry[];
+  /**
+   * The snapshot at `baseSequence` has format 1, which names no predecessors.
+   * Absent once this location publishes or restores a format 2 snapshot.
+   */
+  readonly legacyPosition?: true;
   /** Highest sequence the relay ever claimed. Untrusted; a signal only. */
   readonly relayHighWater: number;
   /** Relay claim up to which a person accepted that snapshots are gone. */
@@ -68,10 +76,47 @@ function sequence(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
 }
 
+/** The history fields of a schema version 1 record, which had none. */
+function upgraded(
+  value: Partial<VaultSyncRecord> | null,
+): Partial<VaultSyncRecord> | null {
+  if ((value as { schemaVersion?: unknown } | null)?.schemaVersion !== 1) {
+    return value;
+  }
+  return {
+    accountId: value?.accountId,
+    baseSequence: value?.baseSequence,
+    highestSeenSequence: value?.highestSeenSequence,
+    localWritesPending: value?.localWritesPending,
+    schemaVersion: 2,
+    lineage: [],
+    ...(value?.baseSequence === 0 ? {} : { legacyPosition: true as const }),
+    relayHighWater: 0,
+    acceptedHighWater: 0,
+  };
+}
+
+/** The history belongs to the position; only a legacy one may lack it. */
+function consistentHistory(
+  baseSequence: number,
+  lineage: readonly VaultLineageEntry[],
+  legacyPosition: unknown,
+): boolean {
+  if (legacyPosition === undefined) {
+    return (lineage[0]?.sequence ?? 0) === baseSequence;
+  }
+  return (
+    legacyPosition === true &&
+    baseSequence > 0 &&
+    (lineage.length === 0 ||
+      (lineage.length === 1 && lineage[0]?.sequence === baseSequence))
+  );
+}
+
 function parse(text: string): VaultSyncRecord | null {
   let value: Partial<VaultSyncRecord> | null;
   try {
-    value = JSON.parse(text) as Partial<VaultSyncRecord> | null;
+    value = upgraded(JSON.parse(text) as Partial<VaultSyncRecord> | null);
   } catch {
     return null;
   }
@@ -84,7 +129,11 @@ function parse(text: string): VaultSyncRecord | null {
     value.highestSeenSequence < value.baseSequence ||
     typeof value.localWritesPending !== 'boolean' ||
     !isVaultLineage(value.lineage) ||
-    (value.lineage[0]?.sequence ?? 0) !== value.baseSequence ||
+    !consistentHistory(
+      value.baseSequence,
+      value.lineage,
+      value.legacyPosition,
+    ) ||
     !sequence(value.relayHighWater) ||
     !sequence(value.acceptedHighWater)
   ) {
@@ -100,6 +149,7 @@ function parse(text: string): VaultSyncRecord | null {
       sequence,
       digest,
     })),
+    ...(value.legacyPosition ? { legacyPosition: true as const } : {}),
     relayHighWater: value.relayHighWater,
     acceptedHighWater: value.acceptedHighWater,
   };
@@ -206,7 +256,8 @@ export interface VaultChainStatus {
   accountId: string | null;
   /**
    * The snapshot this device's data is based on, with the fingerprint a
-   * person compares with another device; `null` before the first one.
+   * person compares with another device; `null` before the first one, and
+   * after an upgrade until the next backup or restore has read its digest.
    */
   head: VaultHeadView | null;
   /** The device may hold changes that were never published. */

@@ -472,7 +472,7 @@ async function backupToOpenTarget(
     }
     let lineage: readonly VaultLineageEntry[] | undefined;
     try {
-      lineage = await target.lineage?.();
+      lineage = await target.lineage?.(options.snapshotKeys);
     } catch (error) {
       sealing.key.fill(0);
       throw error;

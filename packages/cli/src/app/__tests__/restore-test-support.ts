@@ -43,6 +43,8 @@ import {
   type SnapshotKeyProvider,
   writeEncryptedSnapshot,
 } from '../snapshot-framing.js';
+import { collect } from './backup-test-support.js';
+import { writeV1Snapshot } from './hvsf-v1-support.js';
 import { loadTestEngine } from './user-app-test-support.js';
 
 export const APP_ID = 'restore-app';
@@ -140,6 +142,8 @@ export interface PublishOptions {
   lineage?: readonly VaultLineageEntry[];
   /** Seal outside any line, as a file or Drive backup is. */
   standalone?: boolean;
+  /** Write the format of releases before the chain. */
+  format1?: boolean;
   /** Publish at this sequence instead of the next one. */
   sequence?: number;
 }
@@ -240,29 +244,37 @@ export function fakeRelay(root: string) {
     ) {
       const { accountId = ACCOUNT, generation = 1n } = options;
       const sequence = options.sequence ?? state.head + 1;
-      const lineage =
-        options.lineage ??
-        state.lineage.filter((entry) => entry.sequence < sequence);
+      const lineage = options.format1
+        ? []
+        : (options.lineage ??
+          state.lineage.filter((entry) => entry.sequence < sequence));
       const file = join(
         root,
         `snapshot-${sequence}-${randomBytes(4).toString('hex')}.hvsnap`,
       );
       const archive = planDataRootArchive(dataRoot);
-      const { chain } = await writeEncryptedSnapshot({
-        destination: file,
-        kind: 'data-root',
-        totalLength: archive.totalLength,
-        source: archive.chunks(),
-        sealing: {
-          accountId,
-          deviceId,
-          sequence: BigInt(sequence),
-          generation,
-          keyId: keys.keyId as string,
-          key: new Uint8Array(keys.key as Buffer),
-        },
-        ...(options.standalone ? {} : { lineage }),
-      });
+      const sealing = {
+        accountId,
+        deviceId,
+        sequence: BigInt(sequence),
+        generation,
+        keyId: keys.keyId as string,
+        key: new Uint8Array(keys.key as Buffer),
+      };
+      const { chain } = options.format1
+        ? writeV1Snapshot({
+            destination: file,
+            plaintext: await collect(archive.chunks()),
+            sealing,
+          })
+        : await writeEncryptedSnapshot({
+            destination: file,
+            kind: 'data-root',
+            totalLength: archive.totalLength,
+            source: archive.chunks(),
+            sealing,
+            ...(options.standalone ? {} : { lineage }),
+          });
       state.snapshots.set(sequence, { file, deviceId, chain });
       state.head = sequence;
       state.highWater = Math.max(state.highWater, sequence);

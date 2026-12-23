@@ -653,6 +653,9 @@ writes.
   Every vault snapshot carries the same list inside its authenticated
   manifest, and `compareVaultHead` accepts a head only when it extends the
   recorded one, so the relay cannot roll a device back or fork it unnoticed.
+  A record of an earlier release (schema version 1) has no digest: it is read as
+  a `legacyPosition`, stays writable, and gets its digest from the next backup
+  or restore (`pinVaultPosition`), with no manual step.
   `relayHighWater` and `acceptedHighWater` hold the relay's untrusted claim
   about the newest sequence, and what a person accepted as missing.
   `vaultChainStatus(stateRoot)` gives a screen the position and its
