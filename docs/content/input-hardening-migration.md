@@ -17,26 +17,36 @@ The `testConnection` and `testCandidate` actions of the inference settings page
 now require the same permission as saving.
 
 Apps generated from the SvelteKit template import these actions from
-`@happyvertical/smrt-template-sveltekit/host/settings`, so upgrading that
-package applies the change. If you copied the actions into your app, add the
-refusal to both, before reading the payload:
+`@happyvertical/smrt-template-sveltekit/host/settings`. Raise that dependency to
+the release that carries this change; a `^0.x` range does not move to a new
+minor version by itself.
 
-```ts
-testConnection: async ({ request, locals }) => {
-  const session = requireSettingsSession(locals);
-  if (!inferenceSettingsController().canCustomize(session)) {
-    return fail(403, { error: 'Not allowed' });
-  }
-  // ...unchanged; do the same in testCandidate
-},
+If you copied the actions into your app, add the refusal to both
+`testConnection` and `testCandidate`, using the same helper your save actions
+use:
+
+```diff
+     testConnection: async ({ request, locals }) => {
+       const session = requireSettingsSession(locals);
++      const refusal = customizeRefusal(session);
++      if (refusal) return refusal;
+       const input = await readPayload<Payload<'testConnection'>>(request);
+
+     testCandidate: async ({ request, locals }) => {
+       const session = requireSettingsSession(locals);
++      const refusal = customizeRefusal(session);
++      if (refusal) return refusal;
+       const candidate = await readPayload<Payload<'testCandidate'>>(request);
 ```
 
 If you copied the settings page too, offer the two test controls only to people
 who may edit:
 
-```svelte
-onTestConnection={data.canEdit ? (request) => probe('testConnection', request) : undefined}
-onTestCandidate={data.canEdit ? (candidate) => probe('testCandidate', candidate) : undefined}
+```diff
+-    onTestConnection={(request) => probe('testConnection', request)}
++    onTestConnection={data.canEdit ? (request) => probe('testConnection', request) : undefined}
+-    onTestCandidate={(candidate) => probe('testCandidate', candidate)}
++    onTestCandidate={data.canEdit ? (candidate) => probe('testCandidate', candidate) : undefined}
 ```
 
 ## Length limits
