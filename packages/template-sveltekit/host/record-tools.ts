@@ -586,23 +586,28 @@ export function createRecordTools(
           asked.some(({ field }) => typeOf(field) === 'number') &&
           !asked.some(({ field }) => typeOf(field) === 'money') &&
           unitsIn(rows) > 1;
-        const measures = [...(unlike ? value : []), ...asked].map(
-          ({ what, field: name }) => {
-            if (what === 'count') return { what, name: 'count' as string };
-            if (!name) throw invalid(`Say which field to ${what}.`);
-            const field = fieldNamed(source, name);
-            if (field.type !== 'number' && field.type !== 'money')
-              throw invalid(
-                `${field.name} is not a number. Numbers here: ${
-                  source.fields
-                    .filter(({ type }) => type === 'number' || type === 'money')
-                    .map((entry) => entry.name)
-                    .join(', ') || 'none'
-                }.`,
-              );
-            return { what, field, name: `${what} ${field.name}` };
-          },
-        );
+        // How often each one bought says little without what they spent.
+        const onlyCounted =
+          groups.length > 0 && asked.every(({ what }) => what === 'count');
+        const measures = [
+          ...(unlike ? value : []),
+          ...asked,
+          ...(onlyCounted ? value : []),
+        ].map(({ what, field: name }) => {
+          if (what === 'count') return { what, name: 'count' as string };
+          if (!name) throw invalid(`Say which field to ${what}.`);
+          const field = fieldNamed(source, name);
+          if (field.type !== 'number' && field.type !== 'money')
+            throw invalid(
+              `${field.name} is not a number. Numbers here: ${
+                source.fields
+                  .filter(({ type }) => type === 'number' || type === 'money')
+                  .map((entry) => entry.name)
+                  .join(', ') || 'none'
+              }.`,
+            );
+          return { what, field, name: `${what} ${field.name}` };
+        });
         // Unlike amounts are kept apart, never added together.
         const separators = [
           ...new Set(

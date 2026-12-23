@@ -63,35 +63,45 @@ const size = (value: unknown) => Buffer.byteLength(JSON.stringify(value));
 
 /**
  * The tools that fit, in their own order. Field descriptions go first when
- * room is short, then removals, then other changes; lookups stay longest.
+ * room is short, one tool at a time, then removals, then other changes. Lookups
+ * keep both longest: without its descriptions a report counts records where the
+ * question was about money.
  */
 export function fitLocalTools(
   tools: readonly LocalChatTool[],
   isRead: (name: string) => boolean,
   maxBytes: number = LOCAL_TOOL_BYTES,
 ): LocalChatTool[] {
-  const compact = (describe: boolean) =>
-    tools.map((tool) => ({
-      ...tool,
-      parameters: compactSchema(tool.parameters ?? {}, describe) as Record<
-        string,
-        unknown
-      >,
-    }));
-  let offered = compact(true);
-  if (size(offered) > maxBytes) offered = compact(false);
-  if (size(offered) <= maxBytes) return offered;
+  const compact = (tool: LocalChatTool, describe: boolean) => ({
+    ...tool,
+    parameters: compactSchema(tool.parameters ?? {}, describe) as Record<
+      string,
+      unknown
+    >,
+  });
   const rank = ({ name }: LocalChatTool) =>
     isRead(name) ? 0 : /_delete$/.test(name) ? 2 : 1;
-  const kept = new Set<LocalChatTool>();
+  const offered = tools.map((tool) => compact(tool, true));
+  const order = tools
+    .map((tool, index) => ({ index, rank: rank(tool) }))
+    .sort((a, b) => a.rank - b.rank);
+  let total = size(offered);
+  for (const { index } of [...order].reverse()) {
+    if (total <= maxBytes) return offered;
+    const bare = compact(tools[index], false);
+    total += size(bare) - size(offered[index]);
+    offered[index] = bare;
+  }
+  if (total <= maxBytes) return offered;
+  const kept = new Set<number>();
   let used = 2;
-  for (const tool of [...offered].sort((a, b) => rank(a) - rank(b))) {
-    const bytes = size(tool) + 1;
+  for (const { index } of order) {
+    const bytes = size(offered[index]) + 1;
     if (used + bytes > maxBytes) continue;
     used += bytes;
-    kept.add(tool);
+    kept.add(index);
   }
-  return offered.filter((tool) => kept.has(tool));
+  return offered.filter((_, index) => kept.has(index));
 }
 
 type Schema = {
@@ -505,6 +515,7 @@ export const localRecordsPrompt = (
 - Look records up with the tools before you state any figure, name or detail. Never guess one.
 - Ids come only from a tool result. To change, remove or use a record, find it first, then use its id.
 - For totals, counts, averages, best, worst or a period, use records_report and repeat its figures exactly. Never add figures up yourself.
+- The best customers or products are the ones that brought in the most money, so sum the amount. Count only for how many or how often.
 - If a filter finds nothing, look again without the filter.
 - Call the tool for a change as soon as you have what it needs. The app then asks the owner to approve it, so do not ask first in words, and never say a change is saved.
 - For operationId make up a short unique text. For effectiveAt use ${facts.now ?? `${today}T12:00:00Z`}, unless the owner gives a date.

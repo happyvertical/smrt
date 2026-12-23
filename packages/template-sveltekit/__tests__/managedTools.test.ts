@@ -59,6 +59,16 @@ describe('tools offered to a downloaded model', () => {
     expect(names(1_000)).toEqual(['a_create', 'a_read', 'a_update']);
     expect(names(350)).toEqual(['a_read']);
   });
+
+  it('keeps the descriptions of lookups when only some have to go', () => {
+    const tools = [tool('a_create', 6), tool('a_delete', 6), tool('a_read', 6), tool('a_update', 6)];
+    const described = (max: number) =>
+      fitLocalTools(tools, isRead, max)
+        .filter((entry) => JSON.stringify(entry).includes('ddd'))
+        .map(({ name }) => name);
+    expect(described(3_600)).toEqual(['a_create', 'a_read', 'a_update']);
+    expect(described(2_300)).toEqual(['a_read']);
+  });
 });
 
 describe('the conversation a downloaded model sees', () => {
