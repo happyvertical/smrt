@@ -18,6 +18,7 @@ export const load: LayoutServerLoad = async (event) => {
   return {
     ...data,
     workbookAvailable,
+    hasHelp: !!host.help,
     ...await loadLanguageState(event),
     qaAvailable: await host.qaAvailable(event),
     desktopSupportMenu: process.env.SMRT_DESKTOP_SUPPORT_MENU === '1',

@@ -1199,3 +1199,11 @@ at once and hold removals.
 Connect AI always offers "Run a model on this computer" when the host can use a
 local server, even before one runs. Where no model can be downloaded (today
 everything except Apple silicon Macs), the screen says to install Ollama.
+
+## Help
+
+A product's own Help is the `.md` files in the directory `SMRT_APP_SHELL_MANUAL_DIR`
+names, one chapter each, in file-name order. With any, the host serves `/help`, adds
+Help to the account menu and offers every AI the read-only `manual_search` tool under
+`app.help`. Without, none of these exist. Help is public product text: never put
+records or credentials in it.

@@ -223,6 +223,36 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'Tell your assistant about your work to add your first lists, or review app setup from a workbook in Settings.',
     },
     {
+      key: 'cookbook.help.chapters',
+      locale: 'en',
+      template: 'Chapters',
+    },
+    {
+      key: 'cookbook.help.no_results',
+      locale: 'en',
+      template: 'Nothing in Help matches that. Try other words.',
+    },
+    {
+      key: 'cookbook.help.results',
+      locale: 'en',
+      template: 'Found in Help',
+    },
+    {
+      key: 'cookbook.help.search',
+      locale: 'en',
+      template: 'Search Help',
+    },
+    {
+      key: 'cookbook.help.search_action',
+      locale: 'en',
+      template: 'Search',
+    },
+    {
+      key: 'cookbook.help.title',
+      locale: 'en',
+      template: 'Help',
+    },
+    {
       key: 'cookbook.intake.add',
       locale: 'en',
       template: 'Add document',

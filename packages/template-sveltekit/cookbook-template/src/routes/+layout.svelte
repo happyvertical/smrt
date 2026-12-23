@@ -69,6 +69,7 @@ async function saveEdits(next: Cookbook) {
     accountMenu={{
       theme: true,
       items: [
+        ...(data.hasHelp && data.session.authenticated && !data.embed ? [{ id: 'help', href: '/help', label: shellT(ShellM['cookbook.help.title']) }] : []),
         ...(data.desktopSupportMenu && data.session.authenticated && !data.embed
         ? [{
           id: 'desktop-support',

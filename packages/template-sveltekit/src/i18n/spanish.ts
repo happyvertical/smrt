@@ -110,6 +110,13 @@ export const spanishMessages = {
   'cookbook.settings.app': 'Aplicación',
   'cookbook.settings.app_line':
     'Lo que puede hacer tu aplicación y cómo está configurada.',
+  'cookbook.help.title': 'Ayuda',
+  'cookbook.help.chapters': 'Capítulos',
+  'cookbook.help.search': 'Buscar en la Ayuda',
+  'cookbook.help.search_action': 'Buscar',
+  'cookbook.help.results': 'Encontrado en la Ayuda',
+  'cookbook.help.no_results':
+    'Nada en la Ayuda coincide. Prueba con otras palabras.',
   'cookbook.settings.operations_help': 'Registra ventas, compras y entregas.',
   'cookbook.settings.workbook_help':
     'Añade listas y registros desde un archivo de Excel.',

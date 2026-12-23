@@ -619,6 +619,8 @@ export const localRecordsPrompt = (
     recipes?: boolean;
     /** Some of its changes are saved without asking. */
     direct?: boolean;
+    /** The app has Help it can search. */
+    help?: boolean;
   } = {},
 ) =>
   `You help the owner with their business records in this app. Today is ${today}.
@@ -653,5 +655,9 @@ ${
 }${
   facts.recordingOff
     ? '- You can look up stock and sales but not record new ones yet: recording is off. If asked to record stock, a sale or a delivery, tell the owner to open Operations and choose "Turn on recording", then ask again.\n'
+    : ''
+}${
+  facts.help
+    ? '- If the owner asks how to use the app, look it up with manual_search and answer only from what it finds.\n'
     : ''
 }Answer briefly in plain words. Do not show ids or tool names.`;

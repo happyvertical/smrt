@@ -4836,6 +4836,9 @@ importers:
       '@happyvertical/smrt-languages':
         specifier: workspace:*
         version: link:../languages
+      '@happyvertical/smrt-manual':
+        specifier: workspace:*
+        version: link:../smrt-manual
       '@happyvertical/smrt-mcp-openai':
         specifier: workspace:*
         version: link:../mcp-openai

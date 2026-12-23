@@ -219,6 +219,12 @@ import {
   DOCUMENT_TOOLS,
   DOCUMENTS_PERMISSION,
 } from './document-tools.js';
+import {
+  HELP_PERMISSION,
+  helpInstruction,
+  helpTool,
+  readProductHelp,
+} from './help.js';
 import { withoutHostOwned } from './host-owned.js';
 import { createCookbookIntake, IntakeError, readPdfUpload } from './intake.js';
 import { createIntakeApi, intakeFailureResponse } from './intake-api.js';
@@ -572,8 +578,8 @@ export function createCookbookApplication(
   running[APPLICATION] = retire;
   return host;
 }
-/** A year: in practice, until the owner decides. */
-const APPROVAL_LIFETIME_MS = 365 * 24 * 60 * 60_000;
+/** A century: until the owner decides. The approval store needs an end date. */
+const APPROVAL_LIFETIME_MS = 100 * 365 * 24 * 60 * 60_000;
 const APPLICATION = Symbol.for(
   '@happyvertical/smrt-template-sveltekit/cookbook-application',
 );
@@ -642,7 +648,19 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
   const protectedModels = new Set(options.nativeRecipes?.readOnlyModels);
   registerPreferenceKind(inferencePreferenceKind, { replace: true });
   const history = options.nativeRecipes?.workbook?.history;
+  const help = readProductHelp();
+  const helpSearch = help && helpTool(help);
   registerPermissionDefinitions([
+    ...(help
+      ? [
+          {
+            slug: HELP_PERMISSION,
+            category: 'app',
+            name: 'Look things up in Help',
+            description: 'Search this app’s Help to answer how to use it',
+          },
+        ]
+      : []),
     ...INFERENCE_PERMISSION_DEFINITIONS,
     {
       slug: QA_PERMISSION,
@@ -2578,6 +2596,25 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
       }
     }
     if (
+      helpSearch &&
+      context.principal.permissions?.includes(HELP_PERMISSION)
+    ) {
+      const { name, description, parameters, execute } = helpSearch;
+      tools.push(
+        readOnlyExtra({
+          slug: HELP_PERMISSION,
+          aiTool: {
+            type: 'function',
+            function: { name, description, parameters },
+          },
+          execute: async ({ run, args }) => {
+            run.assertToolAllowed(HELP_PERMISSION);
+            return execute(args);
+          },
+        }),
+      );
+    }
+    if (
       context.principal.permissions?.includes(DOCUMENTS_PERMISSION) &&
       (await isOwner(context.principal.tenantId, context.principal.userId))
     )
@@ -4337,6 +4374,9 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
             ),
             recordingOff: await recipeSurfaces?.stockLevelsWaiting(tenantId),
             direct: (await directFor(context)) !== 'none',
+            help: (await recordTools(context))?.extra.some(
+              ({ slug }) => slug === HELP_PERMISSION,
+            ),
           },
         );
       }
@@ -4349,7 +4389,11 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
           : (base ??
             "Help the owner work with their business records and installed recipes. Use only the provided tools and their inline inputs. Base current business figures on successful, permitted reads. If the data is unavailable, explain the limit and point to its page when you know where it is. Claim an operation only when it is offered for that list. When deletion is absent, explain the available update or custom actions from that list's tool schemas instead; never invent a delete operation or require the person to manage internal identity records.");
       // A workflow step's registered prompt follows this text (chat adds it).
-      return prompt;
+      return help &&
+        !workflowSteps.has(context.event.request) &&
+        context.principal.permissions?.includes(HELP_PERMISSION)
+        ? `${prompt}\n${helpInstruction(process.env.SMRT_APP_SHELL_NAME?.trim() || undefined)}`
+        : prompt;
     },
     formatAssistantReply: (content, context) => {
       const read = documentsRead.get(context.event.request);
@@ -5565,6 +5609,8 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
         return intake.owner.remove(await intakeSession(event, true), id);
       },
     },
+    /** The product's own Help; null when it has none. */
+    help,
     attention: {
       /** The owner's full queue. Throws `AttentionAccessError` for anyone else. */
       async list(event: RequestEvent) {
@@ -6366,6 +6412,30 @@ function createHost(options: CookbookHostOptions, after?: Promise<void>) {
                 });
               }
             }
+            if (
+              helpSearch &&
+              scope.has(HELP_PERMISSION) &&
+              (!binding ||
+                binding.turn.extraTools.some(
+                  (tool) => tool.slug === HELP_PERMISSION,
+                ))
+            )
+              workflows.push({
+                name: helpSearch.name,
+                description: helpSearch.description,
+                inputSchema: helpSearch.parameters,
+                outputSchema: { type: 'object', additionalProperties: true },
+                effect: 'read',
+                idempotent: true,
+                openWorld: false,
+                execute: async ({ arguments: args }) => {
+                  const result = { ...(await helpSearch.execute(args)) };
+                  return {
+                    content: [{ type: 'text', text: JSON.stringify(result) }],
+                    structuredContent: result,
+                  };
+                },
+              });
             if (
               principal.id &&
               principal.tenantId &&

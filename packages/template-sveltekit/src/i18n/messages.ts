@@ -106,6 +106,12 @@ export const M = defineMessages({
     'Set up your app and choose the AI that helps you.',
   'cookbook.settings.app': 'App',
   'cookbook.settings.app_line': 'What your app can do and how it is set up.',
+  'cookbook.help.title': 'Help',
+  'cookbook.help.chapters': 'Chapters',
+  'cookbook.help.search': 'Search Help',
+  'cookbook.help.search_action': 'Search',
+  'cookbook.help.results': 'Found in Help',
+  'cookbook.help.no_results': 'Nothing in Help matches that. Try other words.',
   'cookbook.settings.operations_help':
     'Record sales, purchases and deliveries.',
   'cookbook.settings.workbook_help':

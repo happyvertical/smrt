@@ -29,6 +29,7 @@ export default {
     '@happyvertical/smrt-ingestion': '^0.80.4',
     '@happyvertical/smrt-jobs': '^0.80.4',
     '@happyvertical/smrt-languages': '^0.80.4',
+    '@happyvertical/smrt-manual': '^0.80.4',
     '@happyvertical/smrt-preferences': '^0.80.4',
     '@happyvertical/smrt-profiles': '^0.80.4',
     '@happyvertical/smrt-projects': '^0.80.4',

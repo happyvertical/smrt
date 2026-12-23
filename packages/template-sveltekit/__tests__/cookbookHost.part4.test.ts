@@ -1561,8 +1561,8 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
       expect(answer.status, await answer.clone().text()).toBe(200);
       return (await answer.json()).approval.status;
     };
-    // Held in the conversation for a month, both still wait and still apply.
-    const later = Date.now() + 30 * 24 * 60 * 60_000;
+    // Held in the conversation for years, both still wait and still apply.
+    const later = Date.now() + 5 * 365 * 24 * 60 * 60_000;
     const clock = vi.spyOn(Date, 'now').mockImplementation(() => later);
     expect(await approve(waiting)).toBe('succeeded');
     expect(await approve(other)).toBe('succeeded');
@@ -1658,6 +1658,63 @@ describe('local cookbook host composition (SQLite, fake model, no providers)', (
     expect(later).not.toContain('1,200');
     expect(later).toContain('What is the rent?');
     expect(later).toContain('Hello.');
+  });
+
+  it('answers how to use the app from its own Help, when it has one', async () => {
+    let offered: string[] = [];
+    let sent = '';
+    const ask = async () => {
+      let round = 0;
+      response = (messages, options) => {
+        offered = (options.tools ?? []).map((t) => t.function.name);
+        sent = JSON.stringify(messages);
+        return ++round === 1 && offered.includes('manual_search')
+          ? tool('manual_search', { query: 'approve a change' })
+          : text();
+      };
+      await turn(await thread(), 'How do I approve a change?');
+    };
+    await ask();
+    expect(host.help).toBeNull();
+    expect(offered).not.toContain('manual_search');
+
+    const directory = join(stateDirectory, 'help');
+    await mkdir(directory);
+    await writeFile(
+      join(directory, '01-approving.md'),
+      '# Approving changes\n\nOpen Attention to approve a change.\n',
+    );
+    vi.stubEnv('SMRT_APP_SHELL_MANUAL_DIR', directory);
+    const { runtime } = host;
+    await host.shutdown();
+    host.dispose();
+    host = createCookbookHost({
+      runtime,
+      cli,
+      app: { cookbook, catalog },
+      assistant: {
+        ai: {
+          chat: async (messages: never, options: never) =>
+            response(messages, options),
+        } as never,
+      },
+    });
+    await host.init();
+    // As every start of the app does.
+    const roles = await RoleCollection.create({ db });
+    await roles.seedSystemRoles({ seedPermissions: true });
+    permissions = [
+      ...(
+        await (
+          await PermissionResolver.create({ db })
+        ).resolvePermissions(owner.id, tenantId)
+      ).permissions,
+    ];
+    await ask();
+    expect(offered).toContain('manual_search');
+    expect(sent).toContain('Open Attention to approve a change.');
+    expect(sent).toContain('/help/approving');
+    vi.unstubAllEnvs();
   });
 
   it('stops using exactly the shown AI, whichever it is, and keeps everything else', async () => {
