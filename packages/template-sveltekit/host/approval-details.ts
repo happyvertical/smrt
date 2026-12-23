@@ -7,6 +7,17 @@ const NAMED: Record<string, string> = {
   qty: 'Quantity',
   sku: 'Product',
 };
+const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/;
+/** A time as this computer's owner reads it, zone included. */
+const localTime = (value: string) =>
+  new Date(value).toLocaleString('en-CA', {
+    year: 'numeric',
+    month: 'short',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    timeZoneName: 'short',
+  });
 const MAX_ROWS = 40;
 const MAX_VALUE = 300;
 
@@ -71,7 +82,11 @@ export async function approvalDetails(
         ? (names.get(value) ?? `Unknown record (${value})`)
         : Array.isArray(value)
           ? value.join(', ')
-          : String(value);
+          : typeof value === 'string' &&
+              INSTANT.test(value) &&
+              !Number.isNaN(Date.parse(value))
+            ? localTime(value)
+            : String(value);
     return {
       label,
       value:
@@ -87,8 +102,6 @@ export async function approvalDetails(
       ]
     : rows;
 }
-
-const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{3})?Z$/;
 
 /**
  * Why a proposed change could not succeed, in words the model can act on, or

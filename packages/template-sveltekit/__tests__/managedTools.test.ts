@@ -118,6 +118,7 @@ it('lists every value of a held change, by name', async () => {
         email: '',
         lines: [{ skuId: 'sku-1', quantity: 5, unitPrice: 3 }, { skuId: 'gone', operationId: 'nested' }],
         sourceType: 'invoice',
+        effectiveAt: '2026-06-15T12:00:00Z',
         tags: [],
         address: {},
         note: 'n'.repeat(400),
@@ -134,6 +135,11 @@ it('lists every value of a held change, by name', async () => {
     { label: 'Lines 2: Product', value: 'Unknown record (gone)' },
     { label: 'Lines 2: Operation', value: 'Unknown record (nested)' },
     { label: 'Source type', value: 'invoice' },
+    {
+      label: 'Date',
+      // Local time with its zone, never a bare UTC stamp.
+      value: expect.stringMatching(/^Jun\.? 1[456], 2026, .*\d:\d\d.*[A-Z]/),
+    },
     { label: 'Tags', value: '(empty)' },
     { label: 'Address', value: '(empty)' },
     { label: 'Note', value: `${'n'.repeat(300)}… (400 characters in all)` },
