@@ -35,9 +35,9 @@ import {
 } from '../../../access-relay/src/__tests__/fixtures.js';
 import { type LanIdentity, loadLanIdentity } from '../lan/identity.js';
 import { type LanServer, startLanServer } from '../lan/server.js';
-import { RELAYED_CLIENT_ADDRESS } from './bridge.js';
 import {
   createRemoteAccess,
+  RELAYED_CLIENT_ADDRESS,
   type RemoteAccess,
   type RemoteAccessStatus,
 } from './index.js';

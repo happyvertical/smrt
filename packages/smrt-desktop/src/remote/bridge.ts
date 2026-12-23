@@ -4,15 +4,9 @@
  */
 import type { Duplex } from 'node:stream';
 import { createSecureContext, type SecureContext, TLSSocket } from 'node:tls';
+import { RELAYED_CLIENT_ADDRESS } from '../lan/gate.js';
 import type { LanIdentity } from '../lan/identity.js';
 import type { LanServer } from '../lan/server.js';
-
-/**
- * The client address the app sees for a phone that came through a relay. A
- * reserved documentation address (RFC 5737): nobody's, and never loopback.
- * The relay is not asked for the phone's address, because it could lie.
- */
-export const RELAYED_CLIENT_ADDRESS = '192.0.2.1';
 
 const HANDSHAKE_TIMEOUT_MS = 10_000;
 

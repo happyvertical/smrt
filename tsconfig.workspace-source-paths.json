@@ -1,6 +1,12 @@
 {
   "compilerOptions": {
     "paths": {
+      "@happyvertical/smrt-access-relay": [
+        "./packages/access-relay/src/index.ts"
+      ],
+      "@happyvertical/smrt-access-relay/client": [
+        "./packages/access-relay/src/client.ts"
+      ],
       "@happyvertical/smrt-ads": [
         "./packages/ads/src/index.ts"
       ],
@@ -540,6 +546,9 @@
       ],
       "@happyvertical/smrt-desktop/profile": [
         "./packages/smrt-desktop/src/profile/index.ts"
+      ],
+      "@happyvertical/smrt-desktop/remote": [
+        "./packages/smrt-desktop/src/remote/index.ts"
       ],
       "@happyvertical/smrt-dev-mcp": [
         "./packages/smrt-dev-mcp/src/index.ts"

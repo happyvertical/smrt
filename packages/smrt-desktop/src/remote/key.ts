@@ -28,3 +28,10 @@ export function remoteAccessKey(
   );
   return accessRelayKey(new Uint8Array(seed));
 }
+
+/** This desktop's id at any relay: `RemoteAccess.desktopId`, before a start. */
+export async function remoteDesktopId(
+  identity: Pick<LanIdentity, 'key'>,
+): Promise<string> {
+  return (await remoteAccessKey(identity)).desktopId;
+}
