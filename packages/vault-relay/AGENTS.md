@@ -27,7 +27,13 @@ service storing encrypted snapshot blobs per account. See
   insert), portable across SQLite and PostgreSQL. Do not split them into
   read-then-write. Counter drift may only over-count. The high-water advance
   also carries the `maxSequenceJump` bound; the admin reset is the only way
-  down.
+  down. Supersession is the one multi-statement decision: a transaction that
+  locks both account rows and writes its audit record.
+- **Quota and limits** (#4819): the byte reservation credits only what
+  retention will prune after this publish; quota never overrides retention. `begin` resumes an identical pending upload. Per-account limits
+  apply after the signature check.
+- **Account handle** is an HMAC under the salt in `vault_relay_settings`
+  (`relay.accountHandle`); object keys depend on it, so never regenerate it.
 - **Primary-writer lease** (#4805, `lease-store.ts`, `lease.ts`): one row per
   account; acquire, renew, release, revoke and the commit-time head advance
   are single conditional statements on it. Publishing needs the holder's

@@ -17,6 +17,7 @@ import {
   randomUUID,
   timingSafeEqual,
 } from 'node:crypto';
+import { BoundedSlidingWindowRateLimiter } from '@happyvertical/smrt-core/http';
 import {
   FEATURE_BACKUP_VAULT,
   type FeatureGrantSource,
@@ -50,6 +51,7 @@ import {
   VAULT_RELAY_LEASE_TABLES,
   VaultRelayLeaseStore,
 } from './lease-store.js';
+import { ConcurrencyLimit } from './limits.js';
 import type {
   AccountUsage,
   DeviceRecord,
@@ -145,6 +147,8 @@ export interface OperatorAccountView {
   lapsedAt: string | null;
   /** End of the post-lapse restore window; the sweep may delete after it. */
   lapseRetentionEndsAt: string | null;
+  /** The handle this account has in logs, object keys and audit records. */
+  accountHandle: string;
 }
 
 /** Options of {@link VaultRelay.sweepLapsedAccounts}. */
@@ -188,12 +192,33 @@ class RelayError extends Error {
   readonly code: string;
   readonly detail: Record<string, unknown> | undefined;
 
-  constructor(status: number, code: string, detail?: Record<string, unknown>) {
+  readonly headers: Record<string, string>;
+
+  constructor(
+    status: number,
+    code: string,
+    detail?: Record<string, unknown>,
+    headers: Record<string, string> = {},
+  ) {
     super(code);
     this.status = status;
     this.code = code;
     this.detail = detail;
+    this.headers = headers;
   }
+}
+
+function retryLater(
+  status: 429 | 503,
+  code: string,
+  seconds: number,
+): RelayError {
+  return new RelayError(
+    status,
+    code,
+    { retryAfterSeconds: seconds },
+    { 'retry-after': String(seconds) },
+  );
 }
 
 const NONCE_PRUNE_INTERVAL_MS = 60_000;
@@ -218,7 +243,11 @@ function json(
 }
 
 function errorResponse(error: RelayError): Response {
-  return json(error.status, { error: error.code, ...error.detail });
+  return json(
+    error.status,
+    { error: error.code, ...error.detail },
+    error.headers,
+  );
 }
 
 /** Content-Length as a safe integer, `null` when absent, error when bad. */
@@ -439,6 +468,12 @@ function isWriteRoute(route: DeviceRoute, method: string): boolean {
   );
 }
 
+/** What a begin asks for; a retry names the same upload. */
+type WantedUpload = Pick<
+  SnapshotRecord,
+  'sequence' | 'deviceId' | 'byteSize' | 'chunkSize' | 'sha256'
+>;
+
 interface AuthenticatedDevice {
   accountId: string;
   deviceId: string;
@@ -457,6 +492,14 @@ export class VaultRelay {
   private readonly logger: VaultRelayLogger;
   private readonly now: () => number;
   private lastNoncePrune = 0;
+  private handleSalt: Promise<string> | null = null;
+  private readiness: {
+    at: number;
+    result: Promise<{ ready: boolean; reason?: string }>;
+  } | null = null;
+  private readonly inFlight: ConcurrencyLimit;
+  private readonly accountInFlight: ConcurrencyLimit;
+  private readonly accountRate: BoundedSlidingWindowRateLimiter;
 
   constructor(options: VaultRelayOptions) {
     this.policy = resolvePolicy(options.policy);
@@ -479,12 +522,50 @@ export class VaultRelay {
       : null;
     this.logger = options.logger ?? jsonLineLogger;
     this.now = options.now ?? Date.now;
+    const { limits } = this.policy;
+    this.inFlight = new ConcurrencyLimit(limits.maxConcurrentRequests);
+    this.accountInFlight = new ConcurrencyLimit(
+      limits.maxConcurrentRequestsPerAccount,
+    );
+    this.accountRate = new BoundedSlidingWindowRateLimiter({
+      maxEvents: limits.requestsPerMinutePerAccount,
+      windowMs: 60_000,
+    });
+  }
+
+  /** The hashed handle of an account, as logs and audit records name it. */
+  async accountHandle(accountId: string): Promise<string> {
+    return accountHandle(accountId, await this.salt());
+  }
+
+  /** The handle salt, read once; a failed read is retried. */
+  private salt(): Promise<string> {
+    this.handleSalt ??= this.store.accountHandleSalt().catch((error) => {
+      this.handleSalt = null;
+      throw error;
+    });
+    return this.handleSalt;
   }
 
   // Health ------------------------------------------------------------------
 
-  /** Readiness: schema migrated and object store reachable. */
-  async ready(): Promise<{ ready: boolean; reason?: string }> {
+  /**
+   * Readiness: schema migrated and object store reachable. The endpoint needs
+   * no authentication, so one result is reused for `readinessCacheMs`, and
+   * concurrent probes share it.
+   */
+  ready(): Promise<{ ready: boolean; reason?: string }> {
+    const now = this.now();
+    if (
+      !this.readiness ||
+      now - this.readiness.at >= this.policy.limits.readinessCacheMs
+    ) {
+      this.readiness = { at: now, result: this.checkReady() };
+    }
+    return this.readiness.result;
+  }
+
+  private async checkReady(): Promise<{ ready: boolean; reason?: string }> {
     try {
       const missing = await this.store.missingTables();
       for (const table of VAULT_RELAY_LEASE_TABLES) {
@@ -523,11 +604,16 @@ export class VaultRelay {
     let route: DeviceRoute | null = null;
     let handle: string | undefined;
     let response: Response;
+    const releases: Array<() => void> = [];
     try {
+      // Probes are answered even when the request slots are full.
       if (method === 'GET') {
         const health = await this.health(url.pathname);
         if (health) return health;
       }
+      const slot = this.inFlight.acquire();
+      if (!slot) throw retryLater(503, 'server_busy', 1);
+      releases.push(slot);
       route = matchDeviceRoute(method, url.pathname);
       if (!route) throw new RelayError(404, 'not_found');
       const device = await this.authenticate(
@@ -536,11 +622,22 @@ export class VaultRelay {
         `${url.pathname}${url.search}`,
       );
       handle = device.handle;
+      // Per-account limits only after the signature: the account header alone
+      // proves nothing.
+      const at = this.now();
+      const wait = this.accountRate.check(device.accountId, at);
+      if (wait !== null) throw retryLater(429, 'rate_limited', wait);
+      this.accountRate.record(device.accountId, at);
+      const accountSlot = this.accountInFlight.acquire(device.accountId);
+      if (!accountSlot) throw retryLater(429, 'too_many_requests', 1);
+      releases.push(accountSlot);
       await this.refuseSuperseded(route, request.method, device.accountId);
       await this.gateEntitlement(route, request.method, device.accountId);
       response = await this.dispatch(route, request, device);
     } catch (error) {
       response = this.toErrorResponse(error, handle);
+    } finally {
+      for (const release of releases) release();
     }
     this.logger.info('request', {
       route: route?.name ?? 'unmatched',
@@ -593,7 +690,7 @@ export class VaultRelay {
     return {
       accountId: parsed.fields.accountId,
       deviceId: parsed.fields.deviceId,
-      handle: accountHandle(parsed.fields.accountId),
+      handle: await this.accountHandle(parsed.fields.accountId),
       contentSha256: parsed.fields.contentSha256,
     };
   }
@@ -655,7 +752,7 @@ export class VaultRelay {
       // Fail closed: an entitlement lookup that cannot complete denies.
       this.logger.error('entitlement_check_failed', {
         error: error instanceof Error ? error.name : 'unknown',
-        account: accountHandle(accountId),
+        account: await this.accountHandle(accountId),
       });
       throw new RelayError(503, 'entitlement_unavailable');
     }
@@ -680,7 +777,7 @@ export class VaultRelay {
       if (await this.store.getLapse(accountId)) {
         await this.store.clearLapse(accountId);
         this.logger.info('entitlement_restored', {
-          account: accountHandle(accountId),
+          account: await this.accountHandle(accountId),
         });
       }
       return;
@@ -710,7 +807,7 @@ export class VaultRelay {
     if (!(await this.store.hasCommitted(accountId))) return null;
     const recorded = await this.store.recordLapse(accountId, this.now());
     this.logger.warn('entitlement_lapsed', {
-      account: accountHandle(accountId),
+      account: await this.accountHandle(accountId),
     });
     return recorded;
   }
@@ -816,17 +913,29 @@ export class VaultRelay {
         return this.dispatchLease(route, request, device);
       case 'list': {
         await this.requireEmptyBody(request, device);
+        // Read the mark before the rows, so a publish in between cannot make
+        // it look higher than what is listed.
+        const mark = await this.highWaterSequence(device.accountId);
         const snapshots = await this.store.listSnapshots(
           device.accountId,
           'committed',
         );
-        return json(200, { snapshots: snapshots.map(snapshotView) });
+        return json(200, {
+          snapshots: snapshots.map(snapshotView),
+          highWaterSequence: Math.max(mark, snapshots[0]?.sequence ?? 0),
+        });
       }
       case 'latest': {
         await this.requireEmptyBody(request, device);
+        const mark = await this.highWaterSequence(device.accountId);
         const latest = await this.store.latestCommitted(device.accountId);
-        if (!latest) throw new RelayError(404, 'no_snapshot');
-        return json(200, snapshotView(latest));
+        if (!latest) {
+          throw new RelayError(404, 'no_snapshot', { highWaterSequence: mark });
+        }
+        return json(200, {
+          ...snapshotView(latest),
+          highWaterSequence: Math.max(mark, latest.sequence),
+        });
       }
       case 'snapshot': {
         await this.requireEmptyBody(request, device);
@@ -863,6 +972,10 @@ export class VaultRelay {
         return json(204, null);
       }
     }
+  }
+
+  private async highWaterSequence(accountId: string): Promise<number> {
+    return (await this.store.getUsage(accountId))?.highWaterSequence ?? 0;
   }
 
   private async beginUpload(
@@ -918,14 +1031,44 @@ export class VaultRelay {
       now,
     );
     if (refused) throw refusalError(refused);
-    // Reserve before inserting, so a failure in between can only over-count.
-    const reserved = await this.store.reserve(
-      device.accountId,
+    const wanted = {
+      sequence,
+      deviceId: device.deviceId,
       byteSize,
-      quota.maxBytes,
-      quota.maxSnapshots,
-    );
+      chunkSize,
+      sha256: input.sha256,
+    };
+    // A retried begin (the answer was lost) resumes its upload. A different
+    // begin supersedes this device's earlier one, so an abandoned upload
+    // never holds quota until it expires.
+    const resumed = await this.resumeUpload(device, wanted, fencingToken);
+    if (resumed) return resumed;
+    await this.supersedeUploads(device, wanted, (id) => id === device.deviceId);
+    // Reserve before inserting, so a failure in between can only over-count.
+    const reserve = () =>
+      this.store.reserve(
+        device.accountId,
+        byteSize,
+        quota.maxBytes,
+        quota.maxSnapshots,
+        {
+          keepLast: this.policy.retention.keepLast,
+          committedBefore: now - this.policy.retention.keepWithinMs,
+        },
+      );
+    let reserved = await reserve();
+    // Another device's upload can never publish once this one holds the lease;
+    // give up its quota only when this upload needs it.
+    if (
+      !reserved &&
+      (await this.supersedeUploads(device, wanted, () => true))
+    ) {
+      reserved = await reserve();
+    }
     if (!reserved) {
+      // The same begin, run twice at once: the first holds the reservation.
+      const raced = await this.resumeUpload(device, wanted, fencingToken);
+      if (raced) return raced;
       throw new RelayError(413, 'quota_exceeded', {
         maxBytes: quota.maxBytes,
         maxSnapshots: quota.maxSnapshots,
@@ -945,6 +1088,8 @@ export class VaultRelay {
     });
     if (!created) {
       await this.store.release(device.accountId, byteSize);
+      const raced = await this.resumeUpload(device, wanted, fencingToken);
+      if (raced) return raced;
       const latest = await this.store.getUsage(device.accountId);
       if (latest && sequence <= latest.highWaterSequence) {
         throw new RelayError(409, 'stale_sequence', {
@@ -954,14 +1099,96 @@ export class VaultRelay {
       throw new RelayError(409, 'sequence_exists');
     }
     await this.leaseStore.recordFence(device.accountId, uploadId, fencingToken);
-    return json(201, {
+    return this.uploadResponse({
       uploadId,
       sequence,
       byteSize,
       chunkSize,
       chunkCount,
-      expiresAt: iso(now + limits.uploadTtlMs),
+      createdAt: now,
     });
+  }
+
+  private uploadResponse(
+    upload: Pick<
+      SnapshotRecord,
+      | 'uploadId'
+      | 'sequence'
+      | 'byteSize'
+      | 'chunkSize'
+      | 'chunkCount'
+      | 'createdAt'
+    >,
+  ): Response {
+    return json(201, {
+      uploadId: upload.uploadId,
+      sequence: upload.sequence,
+      byteSize: upload.byteSize,
+      chunkSize: upload.chunkSize,
+      chunkCount: upload.chunkCount,
+      expiresAt: iso(upload.createdAt + this.policy.limits.uploadTtlMs),
+    });
+  }
+
+  /**
+   * Remove pending uploads of the devices `matches` accepts; true if any. The
+   * upload this begin asks for is kept: a concurrent copy of the same request
+   * may just have created it and answered with its id.
+   */
+  private async supersedeUploads(
+    device: AuthenticatedDevice,
+    wanted: WantedUpload,
+    matches: (deviceId: string) => boolean,
+  ): Promise<boolean> {
+    let removed = false;
+    for (const pending of await this.store.listSnapshots(
+      device.accountId,
+      'pending',
+    )) {
+      if (!matches(pending.deviceId)) continue;
+      if (this.isWanted(pending, wanted)) continue;
+      if (await this.removeSnapshot(pending, device.handle, 'pending')) {
+        removed = true;
+        this.logger.info('upload_superseded', {
+          account: device.handle,
+          device: device.deviceId,
+          sequence: pending.sequence,
+        });
+      }
+    }
+    return removed;
+  }
+
+  /** Same device, sequence, sizes and digest, and not yet expired. */
+  private isWanted(record: SnapshotRecord, wanted: WantedUpload): boolean {
+    return (
+      record.sequence === wanted.sequence &&
+      record.deviceId === wanted.deviceId &&
+      record.byteSize === wanted.byteSize &&
+      record.chunkSize === wanted.chunkSize &&
+      record.sha256 === wanted.sha256 &&
+      this.now() - record.createdAt <= this.policy.limits.uploadTtlMs
+    );
+  }
+
+  /**
+   * The pending upload this begin asks for, if it already exists. It takes the
+   * caller's current fencing token, since a re-acquire in between bumped it.
+   */
+  private async resumeUpload(
+    device: AuthenticatedDevice,
+    wanted: WantedUpload,
+    fencingToken: number,
+  ): Promise<Response | null> {
+    const pending = await this.store.listSnapshots(device.accountId, 'pending');
+    const match = pending.find((record) => this.isWanted(record, wanted));
+    if (!match) return null;
+    await this.leaseStore.recordFence(
+      device.accountId,
+      match.uploadId,
+      fencingToken,
+    );
+    return this.uploadResponse(match);
   }
 
   /**
@@ -1310,7 +1537,7 @@ export class VaultRelay {
     for (const record of stale) {
       await this.removeSnapshot(
         record,
-        accountHandle(record.accountId),
+        await this.accountHandle(record.accountId),
         'pending',
       );
     }
@@ -1382,7 +1609,7 @@ export class VaultRelay {
         result.discovered += 1;
       } catch {
         result.skipped.push({
-          account: accountHandle(accountId),
+          account: await this.accountHandle(accountId),
           reason: 'entitlement_unavailable',
         });
       }
@@ -1394,7 +1621,7 @@ export class VaultRelay {
     const due = await this.store.listDueLapses(now - retentionMs, limit);
     result.more = due.length === limit;
     for (const lapse of due) {
-      const handle = accountHandle(lapse.accountId);
+      const handle = await this.accountHandle(lapse.accountId);
       let denial: FeatureUnavailableError | null;
       try {
         denial = await this.checkEntitlement(lapse.accountId);
@@ -1521,13 +1748,15 @@ export class VaultRelay {
    * `stale_sequence`). The new mark must not be above the current one. Any
    * snapshot or pending upload above it is refused with its sequence listed,
    * unless `removeSnapshotsAbove` is set, in which case those rows and their
-   * objects are deleted first. Every call that changes anything is logged with
-   * the previous mark, the new mark, and the removed sequences.
+   * objects are deleted first. A reset that deletes anything writes a
+   * `high_water_reset_started` audit record naming the sequences before the
+   * first delete, and `high_water_reset` or `high_water_reset_refused` after,
+   * so no outcome, a crash included, loses the record of what was removed.
    */
   async resetHighWater(
     accountId: string,
     highWaterSequence: number,
-    options: { removeSnapshotsAbove?: boolean } = {},
+    options: { removeSnapshotsAbove?: boolean; operator?: string } = {},
   ): Promise<{
     previous: number;
     highWaterSequence: number;
@@ -1546,7 +1775,7 @@ export class VaultRelay {
         highWaterSequence: usage.highWaterSequence,
       });
     }
-    const handle = accountHandle(accountId);
+    const handle = await this.accountHandle(accountId);
     const above = (await this.store.listSnapshots(accountId)).filter(
       (record) => record.sequence > highWaterSequence,
     );
@@ -1555,12 +1784,27 @@ export class VaultRelay {
         sequences: above.map((record) => record.sequence),
       });
     }
+    const operator = options.operator ?? 'in-process';
+    const summary = {
+      snapshots: above.length,
+      bytes: above.reduce((total, record) => total + record.byteSize, 0),
+      previous: usage.highWaterSequence,
+      to: highWaterSequence,
+      sequences: above.map((record) => record.sequence),
+    };
+    if (above.length > 0) {
+      await this.audit(
+        'high_water_reset_started',
+        operator,
+        handle,
+        summary,
+        this.now(),
+      );
+    }
     for (const record of above) {
       await this.removeSnapshot(record, handle, record.status);
     }
     if (above.length > 0) {
-      // The rows are gone whether or not the mark moves below: audit them
-      // before `high_water_changed` can end the call.
       this.logger.warn('high_water_reset_removed', {
         account: handle,
         removed: above.length,
@@ -1570,11 +1814,19 @@ export class VaultRelay {
     if (!(await this.store.resetHighWater(accountId, highWaterSequence))) {
       // A snapshot appeared above the new mark, or the mark moved: nothing
       // was reset, so the operator can look again.
+      await this.audit(
+        'high_water_reset_refused',
+        operator,
+        handle,
+        summary,
+        this.now(),
+      );
       throw new RelayError(409, 'high_water_changed');
     }
     // The lease head follows the mark down, or the next acquire (which must
     // name the head) and publish (which must exceed it) could never succeed.
     await this.leaseStore.resetHead(accountId);
+    await this.audit('high_water_reset', operator, handle, summary, this.now());
     this.logger.warn('high_water_reset', {
       account: handle,
       previous: usage.highWaterSequence,
@@ -1600,6 +1852,7 @@ export class VaultRelay {
   async supersedeAccount(
     accountId: string,
     supersededBy: string,
+    options: { operator?: string } = {},
   ): Promise<'superseded' | 'unchanged'> {
     if (!isIdentifier(accountId)) throw new RelayError(404, 'not_found');
     if (!isIdentifier(supersededBy) || supersededBy === accountId) {
@@ -1608,40 +1861,47 @@ export class VaultRelay {
     if (!(await this.store.getUsage(accountId))) {
       throw new RelayError(404, 'no_account');
     }
+    const salt = await this.salt();
     // The replacement must already be usable, and must not itself be
     // replaced, nor may the replaced account be someone's replacement (no
-    // chains, so no cycles).
-    if (await this.store.isSupersessionTarget(accountId)) {
-      throw new RelayError(409, 'account_is_target');
-    }
-    if ((await this.store.countActiveDevices(supersededBy)) < 1) {
-      throw new RelayError(409, 'target_not_ready');
-    }
-    if (await this.store.getSupersession(supersededBy)) {
-      throw new RelayError(409, 'target_superseded');
-    }
-    const result = await this.store.setSupersession(
+    // chains, so no cycles). Checked and written in one transaction.
+    const result = await this.store.supersede(
       accountId,
       supersededBy,
       this.now(),
+      {
+        operator: options.operator ?? 'in-process',
+        accountHandle: accountHandle(accountId, salt),
+        targetHandle: (target) => accountHandle(target, salt),
+      },
     );
-    if (result === 'conflict') throw new RelayError(409, 'already_superseded');
+    if (result !== 'superseded' && result !== 'unchanged') {
+      throw new RelayError(409, result);
+    }
     if (result === 'superseded') {
       this.logger.warn('account_superseded', {
-        account: accountHandle(accountId),
-        supersededBy: accountHandle(supersededBy),
+        account: accountHandle(accountId, salt),
+        supersededBy: accountHandle(supersededBy, salt),
       });
     }
     return result;
   }
 
-  /** Undo {@link supersedeAccount}, for an operator mistake. */
-  async clearSupersession(accountId: string): Promise<boolean> {
+  /** Undo {@link supersedeAccount}, for an operator mistake. Audited. */
+  async clearSupersession(
+    accountId: string,
+    options: { operator?: string } = {},
+  ): Promise<boolean> {
     if (!isIdentifier(accountId)) return false;
-    const cleared = await this.store.clearSupersession(accountId);
+    const salt = await this.salt();
+    const cleared = await this.store.clearSupersession(accountId, this.now(), {
+      operator: options.operator ?? 'in-process',
+      accountHandle: accountHandle(accountId, salt),
+      targetHandle: (target) => accountHandle(target, salt),
+    });
     if (cleared) {
       this.logger.warn('account_supersession_cleared', {
-        account: accountHandle(accountId),
+        account: accountHandle(accountId, salt),
       });
     }
     return cleared;
@@ -1658,6 +1918,7 @@ export class VaultRelay {
     ]);
     return {
       usage,
+      accountHandle: await this.accountHandle(accountId),
       lapsedAt: lapse ? iso(lapse.lapsedAt) : null,
       lapseRetentionEndsAt: lapse
         ? iso(lapse.lapsedAt + this.policy.retention.lapseRetentionMs)
@@ -1798,6 +2059,7 @@ export class VaultRelay {
         200,
         await this.resetHighWater(m[1], input.highWaterSequence as number, {
           removeSnapshotsAbove: input.removeSnapshotsAbove === true,
+          operator: this.operatorIdentity(request),
         }),
       );
     }
@@ -1805,7 +2067,8 @@ export class VaultRelay {
     if (m && (method === 'PUT' || method === 'DELETE')) {
       if (!isIdentifier(m[1])) throw new RelayError(404, 'not_found');
       if (method === 'DELETE') {
-        if (!(await this.clearSupersession(m[1]))) {
+        const operator = this.operatorIdentity(request);
+        if (!(await this.clearSupersession(m[1], { operator }))) {
           throw new RelayError(404, 'no_supersession');
         }
         return json(204, null);
@@ -1818,7 +2081,9 @@ export class VaultRelay {
           field: 'supersededBy',
         });
       }
-      const result = await this.supersedeAccount(m[1], input.supersededBy);
+      const result = await this.supersedeAccount(m[1], input.supersededBy, {
+        operator: this.operatorIdentity(request),
+      });
       return json(result === 'superseded' ? 201 : 200, { result });
     }
     m = /^\/admin\/v1\/accounts\/([^/]+)\/devices\/([^/]+)$/.exec(path);

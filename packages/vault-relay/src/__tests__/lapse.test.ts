@@ -6,7 +6,6 @@
  */
 import { readdir } from 'node:fs/promises';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { accountHandle } from '../encoding.js';
 import type { VaultRelayEntitlements } from '../relay.js';
 import {
   adminRequest,
@@ -327,7 +326,10 @@ describe('lapse sweep', () => {
     const result = await sweep({ dryRun: true });
     expect(result.dryRun).toBe(true);
     expect(result.swept.map((entry) => entry.account).sort()).toEqual(
-      [accountHandle('acct-old'), accountHandle('acct-old2')].sort(),
+      [
+        await h.relay.accountHandle('acct-old'),
+        await h.relay.accountHandle('acct-old2'),
+      ].sort(),
     );
     expect(result.swept[0]).toMatchObject({ snapshots: 2, bytes: 16 });
     expect(await listObjects()).toBe(before);
@@ -347,7 +349,7 @@ describe('lapse sweep', () => {
     const skipped = Object.fromEntries(
       result.skipped.map((entry) => [entry.account, entry.reason]),
     );
-    expect(skipped[accountHandle('acct-back')]).toBe('entitled');
+    expect(skipped[await h.relay.accountHandle('acct-back')]).toBe('entitled');
 
     for (const account of ['acct-old', 'acct-old2']) {
       const view = await h.relay.operatorView(account);
@@ -405,7 +407,10 @@ describe('lapse sweep', () => {
     }
     expect(runs).toBeGreaterThan(1);
     expect(swept.sort()).toEqual(
-      [accountHandle('acct-old'), accountHandle('acct-old2')].sort(),
+      [
+        await h.relay.accountHandle('acct-old'),
+        await h.relay.accountHandle('acct-old2'),
+      ].sort(),
     );
   });
 
@@ -422,7 +427,7 @@ describe('lapse sweep', () => {
     h.clock.now += (WINDOW_DAYS + 1) * DAY;
     const later = await sweep();
     expect(later.swept.map((entry) => entry.account)).toContain(
-      accountHandle('acct-ok'),
+      await h.relay.accountHandle('acct-ok'),
     );
   });
 

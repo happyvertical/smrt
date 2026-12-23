@@ -187,7 +187,10 @@ describe('cross-account isolation', () => {
       expect(response.status).toBe(404);
     }
     const list = await h.relay.handle(signed(h, b1, 'GET', '/v1/snapshots'));
-    expect(await list.json()).toEqual({ snapshots: [] });
+    expect(await list.json()).toEqual({
+      snapshots: [],
+      highWaterSequence: 0,
+    });
     expect(
       (await h.relay.handle(signed(h, a1, 'GET', '/v1/snapshots/1'))).status,
     ).toBe(200);
@@ -240,7 +243,7 @@ describe('quotas and request bounds', () => {
     expect(await errorCode(response)).toBe('quota_exceeded');
   });
 
-  it('counts pending uploads against the byte quota', async () => {
+  it('supersedes an abandoned upload instead of counting it against the byte quota', async () => {
     const fencingToken = await leaseToken(h, a1);
     const begin = (sequence: number) =>
       h.relay.handle(
@@ -255,9 +258,11 @@ describe('quotas and request bounds', () => {
         }),
       );
     expect((await begin(1)).status).toBe(201);
-    const second = await begin(2);
-    expect(second.status).toBe(413);
-    expect(await errorCode(second)).toBe('quota_exceeded');
+    expect((await begin(2)).status).toBe(201);
+    expect((await h.relay.operatorView('acct-a')).usage).toMatchObject({
+      usedBytes: 600_000,
+      usedSnapshots: 1,
+    });
   });
 
   it('enforces the snapshot-count quota', async () => {

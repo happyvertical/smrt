@@ -18,7 +18,11 @@ export {
   DEFAULT_LEASE_TTL_MS,
   DEFAULT_MAX_CHUNK_BYTES,
   DEFAULT_MAX_CLOCK_SKEW_MS,
+  DEFAULT_MAX_CONCURRENT_REQUESTS,
+  DEFAULT_MAX_CONCURRENT_REQUESTS_PER_ACCOUNT,
   DEFAULT_MAX_SEQUENCE_JUMP,
+  DEFAULT_READINESS_CACHE_MS,
+  DEFAULT_REQUESTS_PER_MINUTE_PER_ACCOUNT,
   DEFAULT_UPLOAD_TTL_MS,
   MAX_CHUNK_BYTES_CEILING,
   MAX_LAPSE_RETENTION_DAYS,
@@ -49,10 +53,18 @@ export {
   type LapseRecord,
   migrateVaultRelayV1,
   type SnapshotRecord,
+  type SupersedeResult,
+  type SupersessionAudit,
+  type SupersessionRecord,
   VAULT_RELAY_TABLES,
   VaultRelayStore,
 } from './metadata-store.js';
-export { createRelayHttpServer, type FetchHandler } from './node-server.js';
+export {
+  createRelayHttpServer,
+  DEFAULT_MAX_CONNECTIONS,
+  type FetchHandler,
+  type NodeServerOptions,
+} from './node-server.js';
 export {
   assertObjectKey,
   createS3ObjectStore,
@@ -73,8 +85,12 @@ export {
   type VaultRelayOptions,
 } from './relay.js';
 export {
+  DEFAULT_ADMIN_HOST,
+  DEFAULT_DATABASE_MAX_CONNECTIONS,
+  loadDatabaseConfig,
   loadServerConfig,
   openRelayDatabase,
+  type RelayDatabaseOptions,
   runMigrations,
   startVaultRelayServer,
   VaultRelayConfigError,

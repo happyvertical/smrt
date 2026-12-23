@@ -4,7 +4,8 @@
  * checked here first, so a hostile header can never become a path segment or
  * an unbounded string.
  */
-import { createHash } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
+import type { VaultRelayStore } from './metadata-store.js';
 
 /** Account and device identifiers: an opaque, URL-safe token. */
 const IDENTIFIER = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
@@ -39,11 +40,16 @@ export function sha256Hex(data: Uint8Array | string): string {
 }
 
 /**
- * The account's storage and log handle: a hash, so object keys and log lines
- * never carry the account identifier itself.
+ * The account's storage and log handle: an HMAC under the relay's salt, so
+ * object keys, log lines and audit records neither carry the account
+ * identifier nor let a reader confirm a guessed one. The salt comes from
+ * {@link VaultRelayStore.accountHandleSalt}.
  */
-export function accountHandle(accountId: string): string {
-  return sha256Hex(`smrt-vault-relay:account:${accountId}`);
+export function accountHandle(accountId: string, salt: string): string {
+  if (!salt) throw new Error('vault relay: the account handle salt is empty');
+  return createHmac('sha256', salt)
+    .update(`smrt-vault-relay:account:${accountId}`)
+    .digest('hex');
 }
 
 export function encodeBase64Url(bytes: Uint8Array): string {

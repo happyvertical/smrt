@@ -37,6 +37,17 @@ export const DEFAULT_LAPSE_RETENTION_DAYS = 90;
 /** Upper bound of the configured lapse window (ten years). */
 export const MAX_LAPSE_RETENTION_DAYS = 3650;
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** Requests the device API handles at once, per process. */
+export const DEFAULT_MAX_CONCURRENT_REQUESTS = 64;
+/** Requests of one authenticated account handled at once, per process. */
+export const DEFAULT_MAX_CONCURRENT_REQUESTS_PER_ACCOUNT = 8;
+/**
+ * Requests one account may make in any 60 seconds, per process. A backup or restore costs one request per 8 MiB chunk plus a
+ * few, so this allows about 9 GiB a minute.
+ */
+export const DEFAULT_REQUESTS_PER_MINUTE_PER_ACCOUNT = 1200;
+/** How long one `/readyz` result is reused. */
+export const DEFAULT_READINESS_CACHE_MS = 5000;
 /** Upper bound of a JSON request body (begin upload, device registration). */
 export const MAX_JSON_BODY_BYTES = 4096;
 
@@ -70,6 +81,11 @@ export interface VaultRelayLimits {
   maxSequenceJump: number;
   /** Primary-writer lease lifetime; holders renew before it lapses. */
   leaseTtlMs: number;
+  maxConcurrentRequests: number;
+  maxConcurrentRequestsPerAccount: number;
+  requestsPerMinutePerAccount: number;
+  /** `0` checks the dependencies on every `/readyz`. */
+  readinessCacheMs: number;
 }
 
 export interface VaultRelayPolicy {
@@ -162,6 +178,24 @@ export function resolvePolicy(input: VaultRelayPolicyInput): VaultRelayPolicy {
     leaseTtlMs: positiveInteger(
       input.limits?.leaseTtlMs ?? DEFAULT_LEASE_TTL_MS,
       'limits.leaseTtlMs',
+    ),
+    maxConcurrentRequests: positiveInteger(
+      input.limits?.maxConcurrentRequests ?? DEFAULT_MAX_CONCURRENT_REQUESTS,
+      'limits.maxConcurrentRequests',
+    ),
+    maxConcurrentRequestsPerAccount: positiveInteger(
+      input.limits?.maxConcurrentRequestsPerAccount ??
+        DEFAULT_MAX_CONCURRENT_REQUESTS_PER_ACCOUNT,
+      'limits.maxConcurrentRequestsPerAccount',
+    ),
+    requestsPerMinutePerAccount: positiveInteger(
+      input.limits?.requestsPerMinutePerAccount ??
+        DEFAULT_REQUESTS_PER_MINUTE_PER_ACCOUNT,
+      'limits.requestsPerMinutePerAccount',
+    ),
+    readinessCacheMs: nonNegativeInteger(
+      input.limits?.readinessCacheMs ?? DEFAULT_READINESS_CACHE_MS,
+      'limits.readinessCacheMs',
     ),
   };
   if (

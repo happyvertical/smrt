@@ -331,6 +331,7 @@ export class VaultRelayLeaseStore {
 
   // Upload fences ----------------------------------------------------------
 
+  /** Record (or, for a resumed upload, replace) the token of an upload. */
   async recordFence(
     accountId: string,
     uploadId: string,
@@ -338,7 +339,8 @@ export class VaultRelayLeaseStore {
   ): Promise<void> {
     await this.db.query(
       `INSERT INTO vault_relay_upload_fences (upload_id, account_id, fencing_token)
-       VALUES (?, ?, ?)`,
+       VALUES (?, ?, ?)
+       ON CONFLICT (upload_id) DO UPDATE SET fencing_token = excluded.fencing_token`,
       uploadId,
       accountId,
       fencingToken,

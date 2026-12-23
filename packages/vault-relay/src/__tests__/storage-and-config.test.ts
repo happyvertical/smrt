@@ -29,7 +29,7 @@ const OBJECT = '0123456789abcdef0123456789abcdef';
 
 describe('object keys', () => {
   it('derives keys only from the account hash, upload id, index, and attempt id', () => {
-    const handle = accountHandle('acct-a');
+    const handle = accountHandle('acct-a', 'test-salt');
     expect(chunkObjectKey(handle, UPLOAD, 7, OBJECT)).toBe(
       `v1/${handle}/${UPLOAD}/7.${OBJECT}`,
     );
@@ -54,10 +54,10 @@ describe('object keys', () => {
   it('rejects path segments in identifiers before they reach a key', () => {
     expect(() => chunkObjectKey('../../x', UPLOAD, 0, OBJECT)).toThrow();
     expect(() =>
-      chunkObjectKey(accountHandle('a'), '../x', 0, OBJECT),
+      chunkObjectKey(accountHandle('a', 'test-salt'), '../x', 0, OBJECT),
     ).toThrow();
     expect(() =>
-      chunkObjectKey(accountHandle('a'), UPLOAD, 0, '../x'),
+      chunkObjectKey(accountHandle('a', 'test-salt'), UPLOAD, 0, '../x'),
     ).toThrow();
   });
 });
@@ -73,7 +73,12 @@ describe('FilesystemObjectStore', () => {
 
   it('writes atomically, reads back, and deletes', async () => {
     const store = new FilesystemObjectStore(root);
-    const key = chunkObjectKey(accountHandle('a'), UPLOAD, 0, OBJECT);
+    const key = chunkObjectKey(
+      accountHandle('a', 'test-salt'),
+      UPLOAD,
+      0,
+      OBJECT,
+    );
     const data = new Uint8Array(randomBytes(1000));
     await store.put(key, data);
     expect(Buffer.from((await store.get(key)) ?? [])).toEqual(
@@ -123,7 +128,12 @@ describe('FilesObjectStore (S3 adapter)', () => {
   it('stores bytes under the validated key and maps missing objects to null', async () => {
     const { objects, fs } = fakeFilesystem();
     const store = new FilesObjectStore(fs);
-    const key = chunkObjectKey(accountHandle('a'), UPLOAD, 3, OBJECT);
+    const key = chunkObjectKey(
+      accountHandle('a', 'test-salt'),
+      UPLOAD,
+      3,
+      OBJECT,
+    );
     await store.put(key, new Uint8Array([1, 2, 3]));
     expect([...objects.keys()]).toEqual([key]);
     expect([...((await store.get(key)) ?? [])]).toEqual([1, 2, 3]);

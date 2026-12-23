@@ -115,7 +115,9 @@ describe.skipIf(!url)('vault relay on PostgreSQL', () => {
     );
     expect(replay.status).toBe(401);
 
-    const tooBig = await h.relay.handle(
+    // Fits only once publishing it prunes the committed snapshots (#4819):
+    // the credit subquery of the reservation, on PostgreSQL.
+    const fitsAfterPruning = await h.relay.handle(
       signed(h, device, 'POST', '/v1/uploads', {
         body: JSON.stringify({
           fencingToken: await leaseToken(h, device),
@@ -126,7 +128,13 @@ describe.skipIf(!url)('vault relay on PostgreSQL', () => {
         }),
       }),
     );
-    expect(tooBig.status).toBe(413);
+    expect(fitsAfterPruning.status).toBe(201);
+    expect(
+      await new VaultRelayStore(db).reserve(account, 6_000, 100_000, 10, {
+        keepLast: 2,
+        committedBefore: h.clock.now,
+      }),
+    ).toBe(false);
 
     // Expiry sweep (LIMIT parameter) and usage repair (SUM/COUNT subqueries).
     const pending = await h.relay.handle(
@@ -295,5 +303,20 @@ describe.skipIf(!url)('vault relay on PostgreSQL', () => {
       snapshots: 2,
       bytes: 16,
     });
+  });
+
+  it('lets only one of two opposite supersede calls win (#4840)', async () => {
+    for (let round = 0; round < 10; round++) {
+      const one = `acct-${randomUUID().slice(0, 8)}`;
+      const two = `acct-${randomUUID().slice(0, 8)}`;
+      for (const id of [one, two]) {
+        await h.relay.registerDevice(id, 'd', newDevice(id, 'd').publicKey);
+      }
+      const results = await Promise.allSettled([
+        h.relay.supersedeAccount(one, two),
+        h.relay.supersedeAccount(two, one),
+      ]);
+      expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    }
   });
 });

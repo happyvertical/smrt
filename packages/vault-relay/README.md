@@ -32,16 +32,16 @@ ciphertext; responses are JSON unless noted.
 | `POST /v1/lease/acquire` | `{ baseSequence, ttlSeconds? }`. Grants `{ fencingToken, expiresAt, ttlMs, headSequence }`, or `409 must_restore_first`, `lease_held`, `publish_in_progress`. |
 | `POST /v1/lease/renew` | `{ fencingToken, ttlSeconds? }`. Extends an unexpired lease; `409 lease_lost` otherwise. |
 | `POST /v1/lease/release` | `{ fencingToken }`. `204`; a wrong token changes nothing. |
-| `POST /v1/uploads` | Begin an upload: `{ fencingToken, sequence, byteSize, chunkSize, sha256 }`. Needs the lease. Reserves quota. Returns `uploadId`, `chunkCount`, `expiresAt`. |
+| `POST /v1/uploads` | Begin an upload: `{ fencingToken, sequence, byteSize, chunkSize, sha256 }`. Needs the lease. Reserves quota. Returns `201` with `uploadId`, `sequence`, `byteSize`, `chunkSize`, `chunkCount`, `expiresAt`. Safe to retry: see [Retrying a begin](#retrying-a-begin). |
 | `PUT /v1/uploads/:uploadId/chunks/:index` | Upload one chunk. Every chunk except the last is exactly `chunkSize` bytes; the request must carry that exact `Content-Length`. A stored chunk is never replaced: an identical retry answers 200, different bytes `409 chunk_exists`. |
 | `POST /v1/uploads/:uploadId/commit` | Publish. The relay checks every chunk is present and the SHA-256 of the whole ciphertext matches the declared digest, then atomically makes it the newest snapshot. |
 | `DELETE /v1/uploads/:uploadId` | Abort a pending upload and release its quota. |
-| `GET /v1/snapshots` | Committed snapshots, newest first. |
-| `GET /v1/snapshots/latest` | The newest committed snapshot. |
+| `GET /v1/snapshots` | `{ snapshots, highWaterSequence }`: committed snapshots, newest first. |
+| `GET /v1/snapshots/latest` | The newest committed snapshot plus `highWaterSequence`. With none, `404 no_snapshot` carries `highWaterSequence` too. |
 | `GET /v1/snapshots/:sequence` | Metadata of one committed snapshot. |
 | `GET /v1/snapshots/:sequence/chunks/:index` | Chunk bytes (`application/octet-stream`, `x-vault-chunk-sha256`). |
 | `DELETE /v1/snapshots/:sequence` | Delete a committed snapshot. The sequence stays used. The account's last committed snapshot is refused with `409 last_snapshot`; delete only while another committed snapshot remains. The head (an in-flight or latest publish position) is refused with `409 head_snapshot`; delete only below both. |
-| `GET /healthz`, `GET /readyz` | Liveness, and readiness (schema present, object store reachable). No authentication. |
+| `GET /healthz`, `GET /readyz` | Liveness, and readiness (schema present, object store reachable). No authentication; a readiness result is reused for 5 seconds and shared by concurrent probes. |
 
 Rules the relay enforces:
 
@@ -66,15 +66,28 @@ Rules the relay enforces:
 - **Quotas count pending uploads.** Bytes and snapshot count are reserved when
   an upload begins (`413 quota_exceeded`) and released on abort, expiry,
   deletion, and retention.
+- **A large snapshot still fits** (#4819). The byte check at begin credits the
+  committed snapshots retention will prune once the new one is published (those
+  outside the newest `keepLast - 1` and older than the age window); nothing is
+  removed before the publish. An account can hold up to about twice `maxBytes`
+  during an upload, so size the bucket for that. Retention is never cut short
+  for quota: snapshots larger than `maxBytes / keepLast` can still fill the
+  account, so size `maxBytes` for `keepLast` full snapshots, or keep one.
+- **`highWaterSequence` shows a rollback.** It is the highest sequence ever
+  published. A `latest` below it means that snapshot is gone (removed by an
+  operator), or that a publish is in flight or was abandoned. An operator
+  high-water reset lowers it.
+- **Request limits** (#4819), counted per process: see
+  [Request limits](#request-limits).
 - **The last snapshot stays.** A device cannot delete the only committed
   snapshot of its account (`409 last_snapshot`), so a compromised or mistaken
   device cannot erase the one restorable copy. Both the refusal
   (`snapshot_delete_refused`) and every successful device delete
   (`snapshot_deleted`) are logged with the hashed account handle, the device id
   and the sequence. The operator can still remove snapshots through the admin
-  high-water reset. Two devices deleting the final two snapshots in the same
-  instant can both pass on PostgreSQL (each sees the other); retention always
-  keeps at least one.
+  high-water reset. The newest committed snapshot is never device-deletable
+  (`409 head_snapshot`), so two devices deleting at the same instant cannot
+  empty an account.
 - **Retention** runs after each commit: the newest `keepLast` committed
   snapshots are kept, plus any committed within the age window. Snapshots
   inside the window count against the snapshot quota, so choose
@@ -83,6 +96,41 @@ Rules the relay enforces:
 - **Bounded requests.** Chunk size is capped (default 8 MiB plus 64 KiB, hard
   ceiling 64 MiB), JSON bodies at 4 KiB. A body without `Content-Length`, or
   with the wrong one, is refused before it is buffered.
+
+### Retrying a begin
+
+A `begin` whose answer was lost is simply sent again (the device re-acquires
+the lease first if it has to):
+
+- the same device, `sequence`, `byteSize`, `chunkSize` and `sha256` answer
+  `201` with the same `uploadId` and `expiresAt`, under the caller's current
+  fencing token. Chunks already stored count: re-sending the same bytes
+  answers `200`;
+- anything else from that device (for example a re-sealed snapshot with a new
+  digest) removes its earlier pending upload and starts a new one;
+- another device's pending upload, which can no longer publish once the caller
+  holds the lease, is removed only when its quota is needed. Until then, a
+  begin at its sequence answers `409 sequence_exists`.
+
+A removed upload answers `404 no_upload` to later chunk and commit requests.
+
+### Request limits
+
+| Limit | Default | Variable | Refusal |
+| --- | --- | --- | --- |
+| Device API requests in progress | 64 | `VAULT_RELAY_MAX_CONCURRENT_REQUESTS` | `503 server_busy` |
+| Requests in progress per account | 8 | `VAULT_RELAY_MAX_CONCURRENT_REQUESTS_PER_ACCOUNT` | `429 too_many_requests` |
+| Requests per account in any 60 seconds | 1200 | `VAULT_RELAY_REQUESTS_PER_MINUTE_PER_ACCOUNT` | `429 rate_limited` |
+| TCP connections per listener | 256 | `VAULT_RELAY_MAX_CONNECTIONS` | connection dropped |
+| PostgreSQL pool per database | 10 | `VAULT_RELAY_DATABASE_MAX_CONNECTIONS` | requests queue |
+| Readiness result reuse, seconds (0 for none) | 5 | `VAULT_RELAY_READINESS_CACHE_SECONDS` | |
+
+Refusals carry a `Retry-After` header and `retryAfterSeconds`. Per-account
+limits apply only after the signature verifies, so nobody can spend another
+account's budget. `/healthz` and `/readyz` are never refused by them. The
+counts are per process: with several replicas the effective bound is
+proportionally higher, and unauthenticated flood protection by source address
+belongs to the ingress.
 
 ### Primary-writer lease
 
@@ -139,7 +187,12 @@ silence or redirect an account. The account layer must re-authenticate the
 human owner first. The `DELETE` is for an operator mistake or a restart that
 never reached the working device; it does not undo a device that already ran
 `restartAccount`, which has no local undo. The replacement must already hold an active
-device and must not be replaced itself, so there are no chains or loops.
+device and must not be replaced itself, so there are no chains or loops; the
+check and the write run in one transaction with both accounts locked, so
+concurrent calls cannot form one. Each set and clear appends a
+`supersession_set` or `supersession_cleared` record to `vault_relay_audit`
+(operator, account handle, the replacement's handle, and the original
+`supersededAt`), which clearing does not remove.
 Existing snapshots stay until an operator deletes them.
 
 ### Request signing
@@ -220,13 +273,16 @@ Served on a separate listener, which must stay cluster-internal, and only when
 | --- | --- |
 | `PUT /admin/v1/accounts/:account/devices/:device` | Register a device key: `{ publicKey }` (raw 32-byte Ed25519 key, base64url). Idempotent for the same key. A revoked id, or a different key under an existing id, is `409`. |
 | `DELETE /admin/v1/accounts/:account/devices/:device` | Revoke a device. Effective on its next request. |
-| `GET /admin/v1/accounts/:account` | Usage, snapshot sizes and dates, device states. Never content. |
-| `POST /admin/v1/accounts/:account/high-water` | Reset the sequence high-water mark of an account whose mark was pushed out of reach: `{ highWaterSequence, removeSnapshotsAbove? }`. The new mark may not exceed the current one. A snapshot or pending upload above it is refused (`409 snapshots_above_high_water`, sequences listed) unless `removeSnapshotsAbove` is `true`, which deletes those rows and their objects first. Logged as `high_water_reset` (hashed account handle, previous and new mark, removed sequences). |
+| `GET /admin/v1/accounts/:account` | Usage, snapshot sizes and dates, device states, and the `accountHandle` used in logs and audit records. Never content. |
+| `POST /admin/v1/accounts/:account/high-water` | Reset the sequence high-water mark of an account whose mark was pushed out of reach: `{ highWaterSequence, removeSnapshotsAbove? }`. The new mark may not exceed the current one. A snapshot or pending upload above it is refused (`409 snapshots_above_high_water`, sequences listed) unless `removeSnapshotsAbove` is `true`, which deletes those rows and their objects first. Logged as `high_water_reset`. Audited in `vault_relay_audit`: when anything is removed, `high_water_reset_started` (hashed account handle, previous and new mark, sequences, bytes) is written before the first delete; then `high_water_reset`, or `high_water_reset_refused` if the mark could not move. |
 | `PUT /admin/v1/accounts/:account/superseded-by` | Replace an account (#4817): `{ supersededBy }`. For the account layer at the start of a vault restart, as soon as the new account exists with an active device (before the first backup into it): from then on a stale device cannot publish into the old line. `201` set, `200` repeated, `404 no_account`, `409 target_not_ready` (no active device), `409 target_superseded` or `409 account_is_target` (no chains or loops), `409 already_superseded` (another target). See [Account supersession](#account-supersession). |
 | `DELETE /admin/v1/accounts/:account/superseded-by` | Undo it, for an operator mistake. `204`, or `404 no_supersession`. |
 | `POST /admin/v1/accounts/:account/reconcile` | Recompute quota counters from snapshot rows. Run it while the account is quiet: a reconcile racing an upload can under-count until the next reconcile. |
 | `POST /admin/v1/sweep` | Expire abandoned uploads and old nonces (also runs every minute). |
 | `POST /admin/v1/lapse-sweep` | Audited deletion of lapsed accounts' snapshots after the retention window (#4819). `{ dryRun?, limit?, cursor? }`; see [Lapsed subscriptions](#lapsed-subscriptions). |
+
+The audit operator is the optional `x-vault-operator` header plus a
+fingerprint of the admin token.
 
 The same hooks are available in-process: `relay.registerDevice()`,
 `relay.revokeDevice()`, `relay.operatorView()`.
@@ -234,14 +290,17 @@ The same hooks are available in-process: `relay.registerDevice()`,
 ## Storage
 
 Chunk bytes live in an object store under relay-derived keys,
-`v1/<sha256 account handle>/<upload uuid>/<index>.<random object id>`; no
-client string becomes part of a key. Each write attempt gets its own object,
+`v1/<account handle>/<upload uuid>/<index>.<random object id>`; no
+client string becomes part of a key. The account handle, also used in logs and
+audit records, is an HMAC of the account id under a random salt that the
+migration generates once (`vault_relay_settings`). Keep that row with the
+database: without it the stored objects cannot be located. Each write attempt gets its own object,
 and a chunk row is recorded only while its upload is still pending, so a write
 that lands after an abort, expiry, or publish is deleted instead of counted. `FilesystemObjectStore` (atomic temp-and-rename writes) serves
 tests and single-node development. `createS3ObjectStore()` uses the
 `@happyvertical/files` S3 provider with path-style addressing for Garage.
 
-Metadata lives in the service database (SQLite or PostgreSQL) in ten
+Metadata lives in the service database (PostgreSQL, or SQLite) in eleven
 `vault_relay_*` tables. `migrateVaultRelayV1(db)` and
 `migrateVaultRelayLeasesV1(db)` create them idempotently.
 Run it as the deployment's migration step (`node dist/cli.js migrate`); the
@@ -260,6 +319,13 @@ renew) fails.
 EXISTS`, no change to existing tables). Re-run the migration job before
 deploying this version; until then `/readyz` reports `schema_missing`.
 
+**Upgrading to the salted account handle and limits (#4819).**
+`migrateVaultRelayV1` also creates `vault_relay_settings`; re-run the migration
+job before deploying. Object keys written by earlier versions used an unsalted
+handle and are not readable afterwards (no deployment held data). A SQLite URL
+now needs `VAULT_RELAY_ALLOW_SQLITE=true`, and the admin listener needs
+`VAULT_RELAY_ADMIN_HOST` to be reachable from another host.
+
 ## Required configuration
 
 These are owner inputs. The relay has no defaults for them and refuses to start
@@ -267,7 +333,7 @@ without them (except the admin token, see its row). Values are not chosen here.
 
 | Variable | Meaning |
 | --- | --- |
-| `VAULT_RELAY_DATABASE_URL` | Relay metadata database (`postgres://…`, or a SQLite path). Secret. |
+| `VAULT_RELAY_DATABASE_URL` | Relay metadata database (`postgres://…`; a SQLite path only with `VAULT_RELAY_ALLOW_SQLITE=true`). Secret. |
 | `VAULT_RELAY_ENTITLEMENTS_DATABASE_URL` | Database holding the platform's feature and subscription tables, read for `backup.vault`. May equal the relay database. Secret; read-only access suffices. |
 | `VAULT_RELAY_STORAGE` | `s3` in deployment (`filesystem` for development). |
 | `VAULT_RELAY_S3_BUCKET` | Garage bucket for ciphertext. |
@@ -285,7 +351,13 @@ Optional technical settings: `VAULT_RELAY_PORT` (8080), `VAULT_RELAY_ADMIN_PORT`
 (86400), `VAULT_RELAY_MAX_CLOCK_SKEW_SECONDS` (300), `VAULT_RELAY_MAX_SEQUENCE_JUMP` (1000),
 `VAULT_RELAY_LEASE_TTL_SECONDS` (300), `VAULT_RELAY_LAPSE_RETENTION_DAYS` (90, 1 to
 3650). With `VAULT_RELAY_STORAGE=filesystem`,
-`VAULT_RELAY_STORAGE_PATH` is required.
+`VAULT_RELAY_STORAGE_PATH` is required. The limits above are optional too.
+
+`VAULT_RELAY_ADMIN_HOST` is the address the admin listener binds, **loopback
+(`127.0.0.1`) by default**. Set it to `0.0.0.0` in a container whose admin port
+is reached through a cluster-internal Service. `VAULT_RELAY_ALLOW_SQLITE=true`
+accepts a SQLite path as a database URL (development and single-node only);
+without it any URL that is not `postgres://` stops startup.
 
 The deployment also needs, from the owner: the namespace, the public domain and
 TLS for the device API, the image registry and digest, and network policy that
@@ -309,7 +381,7 @@ chart (see the [deployment guide](../../docs/content/deployment.md)), model it
 as:
 
 - one `web` workload, `writer: true`, command `["node", "dist/cli.js", "serve"]`,
-  port 8080, `readinessProbe` `GET /readyz`, `livenessProbe` `GET /healthz`,
+  port 8080, `VAULT_RELAY_ADMIN_HOST=0.0.0.0`, `readinessProbe` `GET /readyz`, `livenessProbe` `GET /healthz`,
   every variable above from named, immutable Secret keys, and a pod and
   container security context that is non-root with a read-only root
   filesystem (the relay writes nothing locally with S3 storage);
@@ -329,8 +401,9 @@ horizontally: every security check is a conditional database statement.
 | Unauthenticated or replayed request | Ed25519 signature over method, path, account, device, timestamp, nonce, body digest; skew window; primary-key nonce table | `relay.test.ts` authentication |
 | Revoked device, or another account's device | Device lookup by (account, device), active only; ids never reused | `relay.test.ts` authentication |
 | Cross-account access | Every query scoped by the authenticated account; uploads looked up by (account, upload) | `relay.test.ts` cross-account isolation |
+| Request floods | Global, per-account concurrency and per-account rate limits; connection and pool bounds; cached readiness | `hardening.test.ts` |
 | Quota or size abuse | Atomic conditional reservation; declared length checked before buffering; chunk cap | `relay.test.ts` quotas and request bounds |
-| A device erasing the only restorable snapshot | Conditional delete only while another committed snapshot exists; refusal and removals audited by device and sequence | `relay.test.ts` device deletes |
+| A device erasing the only restorable snapshot | Conditional delete only below the head and below the newest committed snapshot; refusal and removals audited by device and sequence | `relay.test.ts` device deletes |
 | Partial upload becoming latest | Pending status; commit verifies every chunk and the whole digest | `relay.test.ts` atomic publish |
 | Sequence rollback or overwrite | Account high-water mark advanced conditionally; unique (account, sequence) | `relay.test.ts` atomic publish |
 | One commit pins the high-water mark out of reach, so every later upload is stale | Step cap at begin and inside the advance statement; operator reset on the admin listener, audited | `relay.test.ts` sequence step cap and high-water reset |
@@ -342,7 +415,8 @@ horizontally: every security check is a conditional database statement.
 | Replayed acquire | Signed nonce and timestamp | `lease.test.ts` replay |
 | A stale device keeps publishing into a replaced account, or restore-latest is offered the old vault (#4817) | Admin-set supersession; writes, list and latest refuse with `409 account_superseded` | `supersession.test.ts`, `restore-e2e.test.ts` restarted account |
 | A stolen device silences or redirects an account | Supersession exists only on the admin listener; the refusal names no other account | `supersession.test.ts` set by the account layer only |
-| Supersession chains or loops | Target must have an active device and must not be replaced | `supersession.test.ts` target checks |
+| Supersession chains or loops | Target must have an active device and must not be replaced; checked and written in one locking transaction | `supersession.test.ts`, `supersession-audit.test.ts`, `postgres.optional.test.ts` |
+| Untraceable supersession or reset | Append-only audit records that survive clearing | `supersession-audit.test.ts` |
 | Path traversal in object keys | Keys derived from hash, server UUID, and index; regex and containment checks | `storage-and-config.test.ts` |
 
 Residual risks: a publish whose head advanced but whose commit was never
