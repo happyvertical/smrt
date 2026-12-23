@@ -2116,6 +2116,42 @@ describe('runToolLoop', () => {
       allowedTools: [...NOTE_TOOLS, 'data.query'],
     });
 
+    it.each([
+      [true, 1],
+      [false, 2],
+    ])('reruns a repeated host tool unless it is declared read-only (%s)', async (readOnlyHint, times) => {
+      let calls = 0;
+      let runs = 0;
+      await runToolLoop({
+        ai: makeAI((_m, options) =>
+          toolsOffered(options) && calls++ < 2
+            ? toolCall('app-describe', {})
+            : textResponse('Done'),
+        ),
+        db,
+        messages: [{ role: 'user', content: 'describe' }],
+        tools: [],
+        extraTools: [
+          {
+            ...queryTool([]),
+            slug: 'app.describe',
+            aiTool: {
+              type: 'function',
+              function: {
+                name: 'app-describe',
+                description: '',
+                parameters: { type: 'object' },
+              },
+            },
+            annotations: { readOnlyHint },
+            execute: async () => ({ lists: ++runs }),
+          } as never,
+        ],
+        principal: { ...allow(), allowedTools: ['app.describe'] } as never,
+      });
+      expect(runs).toBe(times);
+    });
+
     it('runs an identical read-only call once, even with keys reordered, and audits the repeat', async () => {
       const runs: Array<Record<string, unknown>> = [];
       const sequence = [

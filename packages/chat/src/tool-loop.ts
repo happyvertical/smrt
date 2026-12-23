@@ -2500,7 +2500,12 @@ function isReadOnlyTool(
   extraTool: PrincipalTool | undefined,
 ): boolean {
   if (tool) return tool.action === 'read';
-  return extraTool ? DEDUPABLE_EXTRA_TOOLS.has(extraTool.slug) : false;
+  return extraTool
+    ? DEDUPABLE_EXTRA_TOOLS.has(extraTool.slug) ||
+        // The host's own declaration, never the model's.
+        (extraTool as { annotations?: { readOnlyHint?: boolean } }).annotations
+          ?.readOnlyHint === true
+    : false;
 }
 
 /**

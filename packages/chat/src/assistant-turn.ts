@@ -1181,21 +1181,12 @@ async function runTurn<M>(
       beforeToolExecution: (tool) => assertToolRunType(options, tool),
       holdTool: async ({ id, tool, args, permissions, authorize }) => {
         const asks = requestsOwnApproval(tool);
-        if (
-          !asks &&
-          !requiresOwnerApproval(
-            tool,
-            args,
-            options.approvals?.policy ?? options.approvalPolicy,
-          )
-        )
-          return;
+        const policy = options.approvals?.policy ?? options.approvalPolicy;
+        const held = asks || requiresOwnerApproval(tool, args, policy);
+        if (!held && !policy?.checkUnheld?.(tool)) return;
         await authorize();
-        await (options.approvals?.policy ?? options.approvalPolicy)?.check?.({
-          tool,
-          args,
-          permissions,
-        });
+        await policy?.check?.({ tool, args, permissions });
+        if (!held) return;
         if (!options.approvals)
           throw new AssistantTurnUserError(
             'Owner approval is unavailable.',

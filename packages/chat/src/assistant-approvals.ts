@@ -49,6 +49,8 @@ export interface AssistantApprovalPolicy {
   check?: (
     call: Pick<AssistantApprovalCall, 'tool' | 'args' | 'permissions'>,
   ) => Promise<void>;
+  /** Calls that run without approval but still go through `check` first. */
+  checkUnheld?: (tool: ManifestTool | PrincipalTool) => boolean;
 }
 
 export function requiresOwnerApproval(
