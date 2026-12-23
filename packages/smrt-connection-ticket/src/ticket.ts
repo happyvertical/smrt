@@ -254,7 +254,7 @@ interface ParsedTicket {
   kid: string;
   claims: TicketClaims;
   signingInput: string;
-  signature: Uint8Array;
+  signature: Uint8Array<ArrayBuffer>;
 }
 
 function parseJson(segment: string, what: string): Record<string, unknown> {
