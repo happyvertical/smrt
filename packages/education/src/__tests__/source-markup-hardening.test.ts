@@ -50,6 +50,17 @@ describe('source markup stripping', () => {
 });
 
 describe('source parsers on hostile markup', () => {
+  it('stays linear on long whitespace inside layout divs', () => {
+    for (const run of ['\t'.repeat(400_000), '<div>\t\t'.repeat(50_000)]) {
+      const html = `<h1>Math</h1><h2>Lesson 1</h2><div>${run}x`;
+      expect(
+        elapsed(() =>
+          parseEasyPeasyPage(html, 'https://allinonehomeschool.com/math/'),
+        ),
+      ).toBeLessThan(boundMs);
+    }
+  });
+
   it('stays linear on unclosed comments and scripts in a lesson page', () => {
     for (const run of ['<!--'.repeat(200_000), '<script '.repeat(100_000)]) {
       const html = `<h1>Math</h1><h2>Lesson 1</h2>${run}`;

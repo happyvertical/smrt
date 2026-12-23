@@ -224,12 +224,15 @@ function blankStretches(html: string): (from: number, to: number) => boolean {
 function* directDivBold(
   html: string,
 ): Generator<{ index: number; end: number; content: string }> {
-  const opener = /\s*<(?:strong|b)\b/iy;
+  const opener = /<(?:strong|b)\b/iy;
+  const space = /\s/;
   const closer = /<\/(?:strong|b)\s*>/gi;
   let consumed = 0;
   for (const div of matchOpenTags(html, 'div')) {
     if (div.index < consumed) continue;
-    opener.lastIndex = div.end;
+    let start = div.end;
+    while (space.test(html[start] ?? '')) start += 1;
+    opener.lastIndex = start;
     if (!opener.test(html)) continue;
     const gt = html.indexOf('>', opener.lastIndex);
     if (gt < 0) return;

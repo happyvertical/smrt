@@ -1,5 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import { redactSecretValues, redactUrlUserinfo } from './index.js';
+import {
+  redactSecretValues,
+  redactSecretValuesByName,
+  redactUrlUserinfo,
+} from './index.js';
 
 // The patterns as they were before the scan was made linear.
 const OLD_URL = /([a-z][a-z0-9+.-]*:\/\/)[^/?#@\s]+@/gi;
@@ -104,4 +108,35 @@ describe('secret value redaction scan', () => {
     for (const input of inputs) redactSecretValues(input);
     expect(performance.now() - started).toBeLessThan(2_000);
   }, 120_000);
+});
+
+describe('secret pair scan', () => {
+  const names = /password|token/i;
+  const redact = (input: string) =>
+    redactSecretValuesByName(input, '***', names, []);
+
+  it('stays linear on long runs around keys and values', () => {
+    const inputs = ['\\', '\t'].flatMap((char) => {
+      const run = char.repeat(400_000);
+      return [
+        `password${run}x`,
+        `password=${run}x`,
+        `token={${run}`,
+        `password=a&${run}`,
+        `password=a&b${run}`,
+        `password=a${`&${char}`.repeat(200_000)}`,
+      ];
+    });
+    const started = performance.now();
+    for (const input of inputs) redact(input);
+    expect(performance.now() - started).toBeLessThan(5_000);
+  }, 120_000);
+
+  it('masks all of a long value', () => {
+    for (const char of ['\\', '\t']) {
+      const tail = `${char.repeat(100_000)}END`;
+      expect(redact(`password="a${tail}"`)).not.toContain('END');
+      expect(redact(`password=a${tail}`)).not.toContain('END');
+    }
+  });
 });

@@ -30,8 +30,8 @@ export function redactUrlPassword(text: string, mask: string): string {
 
 /*
  * Secret-bearing `key=value` / `key: value` pairs, with bare or quoted keys and
- * values. Every pattern below is applied to a maximal run once, or is sticky,
- * so scanning stays linear on untrusted input.
+ * values. Punctuation around keys and values is read by the small scanners
+ * below, each forward only, so scanning stays linear on untrusted input.
  */
 const IDENTIFIER_RE = /[A-Za-z0-9_-]+/g;
 const SECRET_NAME_RE =
@@ -41,13 +41,6 @@ const MACHINE_KEY_RE = /api[_-]?key|access[_-]?key|token/i;
 const PASSPHRASE_KEY_RE = /password|passwd|pwd|secret|credential/i;
 /** A first word that is plainly a machine-issued value, not part of a phrase. */
 const OPAQUE_WORD_RE = /^(?=.{8})[^\s]*?[0-9_-]/;
-/** Optional closing quote of the key, then the separator. */
-const SEPARATOR_RE = /(\\*["'])?\s*([:=])\s*/y;
-const OPENING_QUOTE_RE = /(\\*)(["'])/y;
-/** An object literal as a value: its members are scanned individually. */
-const OBJECT_VALUE_RE = /(?:\[\s*)?\{\s*\\*["']?[A-Za-z0-9_-]+\\*["']?\s*:/y;
-/** The start of another `key=value` pair, which ends an unquoted value. */
-const NEXT_PAIR_RE = /\\*["']?[A-Za-z_][A-Za-z0-9_.-]{0,63}\\*["']?[ \t]*[:=]/y;
 const MARKER_RE = /\[redacted(?:-key)?\]/iy;
 const SPACE_RE = /\s*/y;
 const AFTER_CLOSER_RE = /[\s,;.:)}\]"']/;
@@ -60,6 +53,76 @@ function matchAt(
 ): RegExpExecArray | null {
   pattern.lastIndex = index;
   return pattern.exec(text);
+}
+
+/** Index past the run of characters from `index` that `pattern` accepts. */
+function skip(text: string, index: number, pattern: RegExp): number {
+  let end = index;
+  while (end < text.length && pattern.test(text[end])) end += 1;
+  return end;
+}
+
+const BACKSLASH = /\\/;
+const WHITESPACE = /\s/;
+const BLANK = /[ \t]/;
+const QUOTE = /["']/;
+const SEPARATOR = /[:=]/;
+const WORD = /[A-Za-z0-9_-]/;
+const PAIR_KEY_START = /[A-Za-z_]/;
+const PAIR_KEY = /[A-Za-z0-9_.-]/;
+const MAX_PAIR_KEY_LENGTH = 64;
+
+/** A quote at `index`, with the backslashes escaping it. */
+function openingQuote(
+  text: string,
+  index: number,
+): { open: string; escapes: number; quote: string } | null {
+  const at = skip(text, index, BACKSLASH);
+  const quote = text[at];
+  if (quote === undefined || !QUOTE.test(quote)) return null;
+  return { open: text.slice(index, at + 1), escapes: at - index, quote };
+}
+
+/** Index past any backslashes and then an optional quote. */
+function skipKeyQuote(text: string, index: number): number {
+  const at = skip(text, index, BACKSLASH);
+  return at < text.length && QUOTE.test(text[at]) ? at + 1 : at;
+}
+
+/** An optional closing quote of the key, then `:` or `=` and any space. */
+function separatorAt(
+  text: string,
+  index: number,
+): { keyQuote: boolean; end: number } | null {
+  const quoted = openingQuote(text, index);
+  const at = skip(text, index + (quoted?.open.length ?? 0), WHITESPACE);
+  if (at >= text.length || !SEPARATOR.test(text[at])) return null;
+  return { keyQuote: quoted !== null, end: skip(text, at + 1, WHITESPACE) };
+}
+
+/** An object literal as a value: its members are scanned individually. */
+function startsObjectValue(text: string, index: number): boolean {
+  let at = index;
+  if (text[at] === '[') at = skip(text, at + 1, WHITESPACE);
+  if (text[at] !== '{') return false;
+  const key = skipKeyQuote(text, skip(text, at + 1, WHITESPACE));
+  const keyEnd = skip(text, key, WORD);
+  if (keyEnd === key) return false;
+  return text[skip(text, skipKeyQuote(text, keyEnd), WHITESPACE)] === ':';
+}
+
+/** The start of another `key=value` pair, which ends an unquoted value. */
+function startsNextPair(text: string, index: number): boolean {
+  const key = skipKeyQuote(text, index);
+  if (key >= text.length || !PAIR_KEY_START.test(text[key])) return false;
+  let keyEnd = key + 1;
+  while (
+    keyEnd - key < MAX_PAIR_KEY_LENGTH &&
+    PAIR_KEY.test(text[keyEnd] ?? '')
+  )
+    keyEnd += 1;
+  const at = skip(text, skipKeyQuote(text, keyEnd), BLANK);
+  return at < text.length && SEPARATOR.test(text[at]);
 }
 
 /**
@@ -81,11 +144,11 @@ function unquotedEnd(text: string, start: number, machine: boolean): number {
     if (char === '\n' || char === '\r') break;
     if (char === ',' || char === ';') {
       if (next === undefined || /[\s"']/.test(next)) break;
-      if (matchAt(NEXT_PAIR_RE, text, index + 1)) break;
+      if (startsNextPair(text, index + 1)) break;
     } else if (char === ')' || char === '}' || char === ']') {
       if (next === undefined || AFTER_CLOSER_RE.test(next)) break;
     } else if (char === '&') {
-      if (matchAt(NEXT_PAIR_RE, text, index + 1)) break;
+      if (startsNextPair(text, index + 1)) break;
     } else if (/\s/.test(char)) {
       if (machine && OPAQUE_WORD_RE.test(text.slice(start, index))) break;
       machine = false;
@@ -94,7 +157,7 @@ function unquotedEnd(text: string, start: number, machine: boolean): number {
       const resume = SPACE_RE.lastIndex;
       const lineBreak = /[\r\n]/.test(text.slice(index, resume));
       if (lineBreak || resume === text.length) break;
-      if (matchAt(NEXT_PAIR_RE, text, resume)) break;
+      if (startsNextPair(text, resume)) break;
       index = resume;
       continue;
     }
@@ -141,22 +204,21 @@ function findSecretPairs(
     const name = key[0];
     if (!names.test(name)) continue;
     const keyEnd = key.index + name.length;
-    const separator = matchAt(SEPARATOR_RE, text, keyEnd);
+    const separator = separatorAt(text, keyEnd);
     if (!separator) continue;
-    const [matched, keyQuote] = separator;
-    const valueStart = keyEnd + matched.length;
+    const { keyQuote, end: valueStart } = separator;
     const machine = MACHINE_KEY_RE.test(name) && !PASSPHRASE_KEY_RE.test(name);
-    const opening = matchAt(OPENING_QUOTE_RE, text, valueStart);
+    const opening = openingQuote(text, valueStart);
     let start = valueStart;
     let stop: number;
     let end: number;
 
     if (opening) {
-      const [open, escapes, quote] = opening;
+      const { open, escapes, quote } = opening;
       const bodyStart = valueStart + open.length;
       const close = unterminated.has(open)
         ? -1
-        : closingQuote(text, bodyStart, quote, escapes.length);
+        : closingQuote(text, bodyStart, quote, escapes);
       if (close === -1) {
         unterminated.add(open);
         const lineEnd = /[\r\n]|$/g;
@@ -176,9 +238,12 @@ function findSecretPairs(
     } else {
       if (quotedOnly) continue;
       const masked = text.startsWith(mask, valueStart);
-      if (matchAt(OBJECT_VALUE_RE, text, valueStart)) continue;
+      if (startsObjectValue(text, valueStart)) continue;
       // An empty value followed by a pair on a later line is not a value.
-      if (/[\r\n]/.test(matched) && matchAt(NEXT_PAIR_RE, text, valueStart)) {
+      if (
+        /[\r\n]/.test(text.slice(keyEnd, valueStart)) &&
+        startsNextPair(text, valueStart)
+      ) {
         continue;
       }
       end = unquotedEnd(text, valueStart, machine && !masked);
