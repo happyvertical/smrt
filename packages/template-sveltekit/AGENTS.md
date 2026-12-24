@@ -4,7 +4,7 @@
 
 ## Exports
 
-- [Cookbook host](agents/cookbook-host.md); its [workflow runs](agents/cookbook-workflow-runs.md).
+- [Cookbook host](agents/cookbook-host.md); its [workflow runs](agents/cookbook-workflow-runs.md) and [local QA mode](agents/qa.md).
 
 - `getTemplatePath()` returns the template directory.
 - `copyTemplate(destination, options)` copies authored files, substitutes the

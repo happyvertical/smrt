@@ -41,6 +41,7 @@ import {
 import {
   type AssistantApprovalBridge,
   type AssistantApprovalPolicy,
+  approvalIsStale,
   createAssistantApprovalBridge,
 } from './assistant-approvals.js';
 import { sendAgentReply } from './services/ChatService.js';
@@ -113,7 +114,6 @@ import {
   AIProviderNotConfiguredError,
   getConfig,
   loadConfig,
-  resolveConfiguredAIProvider,
   toAIClientOptions,
 } from '@happyvertical/smrt-config';
 import {
@@ -152,10 +152,21 @@ import type {
 } from './assistant-turn-driver.js';
 
 export type * from './assistant-turn-driver.js';
+export {
+  type AssistantService,
+  configuredServiceConnection,
+} from './configured-service.js';
 export { bindAssistantAI } from './turn-tracking.js';
 
-import type { AssistantTurnEvent } from './assistant-turn-events.js';
+import type {
+  AssistantApprovalView,
+  AssistantTurnEvent,
+} from './assistant-turn-events.js';
 import { MAX_CHAT_STREAM_CONTENT_LENGTH } from './chat-stream.js';
+import {
+  type AssistantService,
+  configuredServiceConnection,
+} from './configured-service.js';
 import type { AgentSession } from './models/AgentSession.js';
 import type { ChatMessage } from './models/ChatMessage.js';
 import type { ChatThread } from './models/ChatThread.js';
@@ -393,6 +404,18 @@ export interface MountAssistantRoutesOptions {
   waitForApproval?: AssistantApprovalWaiter;
   /** Host authority override; default uses the runtime database and live owner membership. */
   approvals?: AssistantRouteValue<OwnerApprovalAuthority>;
+  /** How long the default authority keeps a request open for the owner. */
+  approvalTtlMs?: number;
+  /**
+   * Ids of earlier replies this turn's model must not be sent, such as ones a
+   * model on this device wrote from something the owner has not shared online.
+   * A fixed marker takes their place.
+   */
+  withheldReplies?(
+    context: AssistantRequestContext,
+    threadId: string,
+    messages: readonly ChatMessage[],
+  ): Promise<ReadonlySet<string>>;
   /** Shared non-thread tool continuations; the host binds original-principal executors. */
   approvalContinuations?: AssistantRouteValue<
     import('@happyvertical/smrt-app-runtime').OwnerApprovalContinuations
@@ -493,6 +516,8 @@ export interface MountAssistantRoutesOptions {
   maxTurnTokens?: AssistantRouteValue<number | undefined>;
   /** The loop's time limit for the turn; per request when a function. */
   maxTurnMs?: AssistantRouteValue<number | undefined>;
+  /** The turn's reply must be one JSON object of this schema. */
+  replySchema?: AssistantRouteValue<Record<string, unknown> | undefined>;
   /** Per-model-call timeout in ms (see `AssistantTurnOptions`, #4379). */
   requestTimeoutMs?: number;
   /** Reply stored when the turn produced no answer (#4379). */
@@ -526,10 +551,24 @@ export interface MountAssistantRoutesOptions {
   describeTool?: DescribeAssistantTool;
   /** Trusted host presentation. Tool payloads stay in storage/provider history, not public messages. */
   toolPresentation?: 'generic';
+  /**
+   * With `generic` presentation, the turn error codes whose fixed sentence this
+   * host wrote for people. Any other failure keeps the generic one.
+   */
+  publicTurnErrors?: readonly string[];
+  /**
+   * A stable digest of what the owner is shown for a hold, published on each
+   * approval view so the client can send it back as `expectedRevision`.
+   */
+  approvalRevision?(
+    record: import('@happyvertical/smrt-app-runtime').OwnerApproval,
+  ): string;
   /** Trusted presentation of an authorized canonical hold; never reads model-selected UI flags. */
   presentApproval?(
     record: import('@happyvertical/smrt-app-runtime').OwnerApproval,
-  ): { summary: string } | undefined | Promise<{ summary: string } | undefined>;
+  ):
+    | AssistantApprovalView['presentation']
+    | Promise<AssistantApprovalView['presentation']>;
   /**
    * Persist a successful server tool invocation (default: short summary). Its
    * tool name must be on `allowedTools`, which is mirrored onto the session.
@@ -671,6 +710,8 @@ export interface AssistantDuplicateSendWire {
 export const DEFAULT_ASSISTANT_AGENT_ID = 'smrt-assistant';
 
 /** The roles the assistant route replays as history (#4458). */
+const WITHHELD_HISTORY_PLACEHOLDER =
+  '(This answer used something the owner keeps on this computer, so it is not shown here.)';
 const HISTORY_REPLAY_ROLES: readonly ChatMessageRole[] = ['user', 'assistant'];
 /** Session key isolating the dock's session from other uses of the agent id. */
 export const ASSISTANT_DOCK_SESSION_KEY = 'assistant-dock';
@@ -800,6 +841,29 @@ const routeConfiguredUsage = new WeakMap<
 >();
 
 /**
+ * The same assistant client with another `chat` around its own, for a host
+ * that translates what a model is sent and answers. Its attribution and usage
+ * recording stay with it.
+ */
+export function wrapAssistantAI<T extends Pick<AIInterface, 'chat'>>(
+  ai: T,
+  wrap: (chat: T['chat']) => T['chat'],
+): T {
+  const chat = wrap(ai.chat.bind(ai) as T['chat']);
+  const wrapped = new Proxy(ai, {
+    get(target, property) {
+      if (property === 'chat') return chat;
+      const value = Reflect.get(target, property, target);
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  const record = routeConfiguredUsage.get(ai);
+  if (record) routeConfiguredUsage.set(wrapped, record);
+  const provenance = getAssistantAiProvenance(ai);
+  return provenance ? bindAssistantAI(wrapped, provenance) : wrapped;
+}
+
+/**
  * The default AI factory: the principal's stored inference binding (a
  * per-user / per-tenant resolver registered with core, #4756) over the
  * `smrt.config` `ai` block (plus its key variable) through the shared
@@ -812,6 +876,11 @@ const routeConfiguredUsage = new WeakMap<
  */
 export function configuredAssistantAI(
   context: AssistantRequestContext,
+  /**
+   * The service the person chose, read once per request. Only a connection it
+   * accepts may answer then, never another service's configured key.
+   */
+  service?: () => Promise<AssistantService | undefined>,
 ): Promise<AIInterface> {
   const request = context.event.request;
   const existing = configuredClients.get(request);
@@ -821,7 +890,7 @@ export function configuredAssistantAI(
   ) {
     return existing.client;
   }
-  const client = prepareConfiguredAssistantAI(context);
+  const client = prepareConfiguredAssistantAI(context, service);
   configuredClients.set(request, {
     principal: context.principal,
     selection: context.selection,
@@ -832,7 +901,16 @@ export function configuredAssistantAI(
 
 async function prepareConfiguredAssistantAI(
   context: AssistantRequestContext,
+  service?: () => Promise<AssistantService | undefined>,
 ): Promise<AIInterface> {
+  return (await prepareAssistantApiTarget(context, service)).connect();
+}
+
+/** Prepare one target. The host can verify its identity before creating a client. */
+export async function prepareAssistantApiTarget(
+  context: AssistantRequestContext,
+  service?: () => Promise<AssistantService | undefined>,
+) {
   if (getConfig() === null) {
     configLoad ??= loadConfig().catch((error: unknown) => {
       configLoad = undefined;
@@ -842,11 +920,18 @@ async function prepareConfiguredAssistantAI(
   }
   let base: Record<string, unknown> | undefined;
   let notConfigured: unknown;
+  let chosen = false;
+  let otherService = false;
+  const named = await service?.();
   try {
-    base = toAIClientOptions(resolveConfiguredAIProvider()) as Record<
-      string,
-      unknown
-    >;
+    const configured = configuredServiceConnection(named);
+    chosen = configured?.chosen === true;
+    otherService = !configured;
+    if (configured)
+      base = toAIClientOptions(configured.connection) as Record<
+        string,
+        unknown
+      >;
   } catch (error) {
     if (!(error instanceof AIProviderNotConfiguredError)) throw error;
     notConfigured = error;
@@ -868,14 +953,45 @@ async function prepareConfiguredAssistantAI(
         transcript: false,
       }),
   );
+  // A tier bound to another service would run on that service's key.
+  if (
+    resolved.source === 'app' &&
+    (otherService || (chosen && resolved.options?.apiKey !== base?.apiKey))
+  )
+    throw new AIProviderNotConfiguredError(
+      'The configured AI is not the service that was chosen.',
+    );
   if (!resolved.options) throw notConfigured;
+  const { provider, model, baseUrl, source } = resolved.resolution.target;
+  return {
+    target: {
+      kind: inferenceTargetKind(resolved.resolution.target),
+      provider,
+      model,
+      baseUrl,
+      source,
+    },
+    bound: resolved.bound,
+    capabilities: resolved.capabilities,
+    connect: () => connectAssistantApiTarget(context, resolved),
+  };
+}
+
+async function connectAssistantApiTarget(
+  context: AssistantRequestContext,
+  resolved: Awaited<ReturnType<typeof resolveInferenceTarget>>,
+): Promise<AIInterface> {
+  const { principal } = context;
+  const resolvedOptions = resolved.options;
+  if (!resolvedOptions)
+    throw new Error('The prepared AI target has no options.');
   const localContext = localOllamaContext(resolved.resolution.target);
   // Imported per turn, as the dev routes do: mounting (and SvelteKit's
   // build-time route analysis) never loads a provider SDK.
   const { getAI } = await import('@happyvertical/ai');
   const selectedModel = localContext?.model ?? context.selection?.model;
   const options = {
-    ...resolved.options,
+    ...resolvedOptions,
     ...(localContext
       ? {
           contextLength: localContext.contextLength,
@@ -898,14 +1014,14 @@ async function prepareConfiguredAssistantAI(
 
   // These are the allowlisted identity fields of the resolved SDK options.
   // Keep the actual credentialed client and carry only its safe attribution.
-  const provider = resolved.options.type ?? resolved.options.provider;
+  const provider = resolvedOptions.type ?? resolvedOptions.provider;
   const model =
-    selectedModel ?? resolved.options.defaultModel ?? resolved.options.model;
+    selectedModel ?? resolvedOptions.defaultModel ?? resolvedOptions.model;
   const label =
     typeof provider === 'string'
       ? { provider, ...(typeof model === 'string' ? { model } : {}) }
       : undefined;
-  let record = resolved.options.onUsage as AiUsageRecorder;
+  let record = resolvedOptions.onUsage as AiUsageRecorder;
   const sdkClient = await getAI({
     ...options,
     onUsage: (event: unknown) => {
@@ -925,8 +1041,8 @@ async function prepareConfiguredAssistantAI(
     ? await boundLocalOllamaChat(
         sdkClient,
         localContext,
-        resolved.options.contextLength,
-        resolved.options.maxTokens,
+        resolvedOptions.contextLength,
+        resolvedOptions.maxTokens,
       )
     : sdkClient;
   routeConfiguredUsage.set(ai, (db) => {
@@ -1989,6 +2105,9 @@ export function mountAssistantRoutes(
         ...(await resolveValue(options.maxTurnMs, context).then((maxTurnMs) =>
           maxTurnMs !== undefined ? { maxTurnMs } : {},
         )),
+        ...(await resolveValue(options.replySchema, context).then(
+          (replySchema) => (replySchema ? { replySchema } : {}),
+        )),
         ...(options.requestTimeoutMs !== undefined
           ? { requestTimeoutMs: options.requestTimeoutMs }
           : {}),
@@ -2122,7 +2241,10 @@ export function mountAssistantRoutes(
                 summary: 'Review this change',
               },
             };
-          } else if (event.type === 'error') {
+          } else if (
+            event.type === 'error' &&
+            !options.publicTurnErrors?.includes(event.code ?? '')
+          ) {
             yield { ...event, error: 'Could not complete this request.' };
           } else yield event;
         }
@@ -2795,6 +2917,11 @@ export function mountAssistantRoutes(
               roles: HISTORY_REPLAY_ROLES,
             })
           : [];
+      const withheld = await options.withheldReplies?.(
+        context,
+        threadId,
+        earlier,
+      );
       const history: AIMessage[] = earlier
         .filter(
           (message) => message.role === 'user' || message.role === 'assistant',
@@ -2804,7 +2931,9 @@ export function mountAssistantRoutes(
           content:
             message.role === 'assistant' && isFallbackReply(message)
               ? FALLBACK_HISTORY_PLACEHOLDER
-              : message.content,
+              : withheld?.has(String(message.id))
+                ? WITHHELD_HISTORY_PLACEHOLDER
+                : message.content,
         }));
       return respondWithTurn(
         context,
@@ -2929,6 +3058,11 @@ export function mountAssistantRoutes(
             limit: historyLimit + 1,
             roles: HISTORY_REPLAY_ROLES,
           });
+          const withheld = await options.withheldReplies?.(
+            context,
+            threadId,
+            earlier,
+          );
           for (const message of earlier) {
             if (String(message.id) === userWire.id) continue;
             if (message.role !== 'user' && message.role !== 'assistant') {
@@ -2942,7 +3076,9 @@ export function mountAssistantRoutes(
               content:
                 message.role === 'assistant' && isFallbackReply(message)
                   ? FALLBACK_HISTORY_PLACEHOLDER
-                  : message.content,
+                  : withheld?.has(String(message.id))
+                    ? WITHHELD_HISTORY_PLACEHOLDER
+                    : message.content,
             });
           }
         }
@@ -3191,6 +3327,8 @@ export function mountAssistantRoutes(
     return new OwnerApprovalAuthority(
       await createSqliteOwnerApprovalStore(db),
       (actor) => isApprovalOwner(db, actor),
+      Date.now,
+      options.approvalTtlMs ? { ttlMs: options.approvalTtlMs } : {},
     );
   };
   const approvalActor = (context: AssistantRequestContext) => ({
@@ -3216,11 +3354,21 @@ export function mountAssistantRoutes(
           ? (presentation?.summary ?? 'Review this change')
           : record.summary,
       ...(presentation
-        ? { presentation: { summary: presentation.summary } }
+        ? {
+            presentation: {
+              summary: presentation.summary,
+              ...(presentation.details?.length
+                ? { details: presentation.details }
+                : {}),
+            },
+          }
         : {}),
       status: record.status,
       decidedBy: record.decidedBy,
       decidedAt: record.decidedAt,
+      ...(options.approvalRevision
+        ? { revision: options.approvalRevision(record) }
+        : {}),
       ...(options.toolPresentation === 'generic' ||
       record.continuation ||
       record.result === undefined
@@ -3355,7 +3503,13 @@ export function mountAssistantRoutes(
       let result: unknown;
       let ok = false;
       let refused = false;
+      let stale = false;
       try {
+        stale = await approvalIsStale(
+          record,
+          await resolveValue(options.approvalPolicy, originalContext),
+        );
+        if (stale) throw new Error('The approved values changed.');
         // Re-resolve offerings and permissions: the original ceiling can only shrink.
         const allowed = (await allowedToolsFor(originalContext)).filter(
           (name) =>
@@ -3387,6 +3541,7 @@ export function mountAssistantRoutes(
               runAsUserId: original.userId,
               tenantId: original.tenantId,
               allowedTools: allowed,
+              bindingMetadata: { threadId },
             },
             ...(db ? { db } : {}),
             permissions,
@@ -3421,7 +3576,9 @@ export function mountAssistantRoutes(
         refused = error instanceof PrincipalToolNotAllowedError;
         result = {
           ...(refused ? { status: 'refused' } : {}),
-          error: 'The approved tool could not run.',
+          error: stale
+            ? 'This record changed after the change was asked for, so nothing was done. Ask again to change it.'
+            : 'The approved tool could not run.',
         };
       }
       // Complete before authoring: transcript failure must never make effects retryable.

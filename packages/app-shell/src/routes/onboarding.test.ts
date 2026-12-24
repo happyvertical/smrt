@@ -329,7 +329,7 @@ describe('finishing onboarding', () => {
     });
   });
 
-  it('skip persists too, without touching the engine', async () => {
+  it('skip disables text AI until the owner selects a connection again', async () => {
     configureAgentCli(fakeDeps(tempDir(), [tempDir()]));
     await post('engine', { engine: 'api' });
     expect((await post('skip')).body.onboarding).toBe('skipped');
@@ -337,5 +337,37 @@ describe('finishing onboarding', () => {
       onboarding: 'skipped',
       engine: 'api',
     });
+    const routes = mountAssistantRoutes({
+      modelFactory: async () => {
+        throw new Error('must not open a model');
+      },
+    });
+    const paused = await call(
+      h.owner,
+      routes.status,
+      'GET',
+      '/api/assistant/status',
+    );
+    expect(paused.body).toMatchObject({
+      configured: false,
+      code: 'assistant_not_configured',
+    });
+    const turn = await call(
+      h.owner,
+      routes.turn,
+      'POST',
+      '/api/assistant/turn',
+      { message: 'Test' },
+    );
+    expect(turn.status).toBe(503);
+    expect(turn.body).toMatchObject({ code: 'assistant_not_configured' });
+    await post('engine', { engine: 'api' });
+    const reselected = await call(
+      h.owner,
+      routes.status,
+      'GET',
+      '/api/assistant/status',
+    );
+    expect(reselected.body.message).not.toContain('Choose a connection');
   });
 });

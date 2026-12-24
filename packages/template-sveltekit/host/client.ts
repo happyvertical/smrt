@@ -49,8 +49,11 @@ export function createCookbookAssistant(
   return {
     component: OnboardingAssistant,
     toolPresentation: 'generic',
+    speakReplies: true,
     transport: {
       ...transport,
+      // The cookbook host stores no chat files, so the composer offers none.
+      uploadAttachment: undefined,
       sendMessage: (input) => refresh(transport.sendMessage(input)),
       ...(transport.resumeTurn
         ? { resumeTurn: (input) => refresh(transport.resumeTurn!(input)) }
@@ -66,10 +69,12 @@ export function createCookbookAssistant(
         : {}),
       ...(transport.decideApproval
         ? {
-            decideApproval: (id, approve) =>
+            decideApproval: (id, approve, expectedRevision) =>
               refresh(
                 (async () => {
-                  const next = await transport.decideApproval!(id, approve);
+                  const next = await (expectedRevision
+                    ? transport.decideApproval!(id, approve, expectedRevision)
+                    : transport.decideApproval!(id, approve));
                   // The existing decision refresh covers immediate completion.
                   // An approved response still needs its later terminal poll.
                   await observeApprovals([next], false);

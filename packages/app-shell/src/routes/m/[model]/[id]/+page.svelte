@@ -220,6 +220,7 @@ async function postSavedSale() {
     <RecordForm
       model={data.model}
       {description}
+      dictationOwner={data.recordDictationScope}
       record={data.record}
       references={data.references}
       referenceLinks={data.referenceLinks}

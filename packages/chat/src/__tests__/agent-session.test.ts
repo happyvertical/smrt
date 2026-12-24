@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import type { DatabaseInterface } from '@happyvertical/sql';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { AgentSessionCollection } from '../collections/AgentSessionCollection.js';
+import type { AgentSession } from '../models/AgentSession.js';
 import { createChatTestDatabase, seedChatRoom } from './chat-test-db.js';
 
 describe('AgentSession', () => {
@@ -162,6 +163,19 @@ describe('AgentSession', () => {
       await session.recordMessage(100);
       expect(session.isActive()).toBe(false);
       expect(session.messageCount).toBe(3);
+    });
+
+    it('counts messages written at the same time by a turn and its run', async () => {
+      const turn = await sessions.create({
+        agentId: 'agent-1',
+        participantProfileId: 'profile-1',
+      });
+      const run = (await sessions.get({ id: turn.id })) as AgentSession;
+      await run.recordMessage(10);
+      await turn.recordMessage(5);
+      await Promise.all([run.recordMessage(1), turn.recordMessage(1)]);
+      const stored = await sessions.get({ id: turn.id });
+      expect(stored).toMatchObject({ messageCount: 4, totalTokensUsed: 17 });
     });
 
     it('should enforce max tokens limit', async () => {

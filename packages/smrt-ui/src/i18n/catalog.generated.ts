@@ -586,6 +586,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Other',
     },
     {
+      key: 'ui.dictation.cut_off',
+      locale: 'en',
+      template:
+        'Recording was stopped because you left. Anything not written down yet was not kept.',
+    },
+    {
       key: 'ui.dictation.denied',
       locale: 'en',
       template:

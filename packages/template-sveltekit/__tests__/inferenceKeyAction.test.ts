@@ -85,7 +85,7 @@ describe('Inference settings saveKey action', () => {
         expect(messageCatalog.messages).toContainEqual(expect.objectContaining({key, locale, template}));
       }
     }
-    expect(page).toContain("save('saveKey', change)");
+    expect(page).toContain("save('saveKey', service.withKey(");
     expect(page).toContain('data.canEdit');
   });
 });

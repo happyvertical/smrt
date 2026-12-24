@@ -32,6 +32,43 @@ export interface ModelBankDownload {
   onProgress(progress: { bytesWritten: number }): void;
 }
 
+/** Why a prerequisite step failed; the bank reports it as the install result. */
+export type ModelBankPrerequisiteFailure =
+  | 'integrity-failure'
+  | 'transfer-failed'
+  | 'runtime-unavailable';
+
+/** Thrown by a prerequisite's `install` to name its failure. */
+export class ModelBankPrerequisiteError extends Error {
+  constructor(readonly reason: ModelBankPrerequisiteFailure) {
+    super('Model prerequisite failed.');
+  }
+}
+
+/**
+ * A step the bank runs inside `install`, before the pack's files, when
+ * `checkRuntime` reports `runtime-missing`: for example, fetching the pinned
+ * inference runtime. It shares the install's progress, cancellation and
+ * terminal state; the owner accepts its licence with the pack's.
+ */
+export interface ModelBankPrerequisite {
+  label: string;
+  license: { id: string; notice: string };
+  /** Bytes the step downloads. */
+  expectedBytes: number;
+  /** Disk the step needs while it runs (download plus extraction). */
+  requiredDiskBytes: number;
+  /**
+   * Fetch, verify and promote. Throw `ModelBankPrerequisiteError` to name a
+   * failure; anything else is `runtime-unavailable`. Must honour `signal`.
+   */
+  install(input: {
+    target: LocalInferenceTarget;
+    signal: AbortSignal;
+    onProgress(progress: { bytesWritten: number }): void;
+  }): Promise<void>;
+}
+
 export interface ModelBankOptions {
   /** Trusted sidecar setting, normally SMRT_DATA_DIR from the desktop wrapper. */
   dataRoot: string;
@@ -39,7 +76,16 @@ export interface ModelBankOptions {
   checkRuntime(input: {
     target: LocalInferenceTarget;
     backend: string;
-  }): Promise<'ready' | 'unsupported-backend' | 'runtime-unavailable'>;
+  }): Promise<
+    | 'ready'
+    | 'unsupported-backend'
+    | 'insufficient-memory'
+    | 'runtime-unavailable'
+    /** Missing but fetchable by `prerequisite`; otherwise `runtime-unavailable`. */
+    | 'runtime-missing'
+  >;
+  /** Fetches a `runtime-missing` runtime inside `install`. */
+  prerequisite?: ModelBankPrerequisite;
   downloadFile(input: ModelBankDownload): Promise<unknown>;
   /** Lets the host map its SDK's verified-download integrity error. */
   isDownloadIntegrityError?(error: unknown): boolean;
@@ -49,9 +95,23 @@ export interface ModelBankOptions {
   availableBytes?(root: string): Promise<bigint>;
 }
 
+/**
+ * Read-only suitability numbers for one pack. These move with the machine
+ * and must never be part of an offer binding. `disk.freeBytes` is the free
+ * space now; staged bytes from an earlier attempt are not scanned here.
+ */
+export interface ModelPackDisclosure {
+  memory: { requiredBytes: number; totalBytes: number };
+  disk: { requiredBytes: number; freeBytes: number };
+  /** Page with the full text of the model's licence, when the pack names one. */
+  licenseTextUrl?: string;
+}
+
 export interface ModelBank {
   list(): Promise<ManagedLocalInferenceAvailability[]>;
   status(targetId: string): Promise<ManagedLocalInferenceAvailability>;
+  /** Hardware numbers for the pack, available before the license is accepted. */
+  disclose(targetId: string): Promise<ModelPackDisclosure>;
   acknowledgeLicense(targetId: string, revision: string): Promise<void>;
   /** Joins an already-running install. A new call explicitly retries a failure. */
   install(targetId: string): Promise<ManagedLocalInferenceAvailability>;
@@ -110,14 +170,24 @@ async function freeBytes(root: string): Promise<bigint> {
 function availability(
   pack: CuratedPack,
   readiness: LocalInferenceReadiness,
+  runtime?: ModelBankPrerequisite,
 ): ManagedLocalInferenceAvailability {
   return {
     target: { ...pack.target },
     model: {
       revision: pack.revision,
-      license: { ...pack.license },
+      license: { id: pack.license.id, notice: pack.license.notice },
       expectedBytes: pack.expectedBytes,
     },
+    ...(runtime
+      ? {
+          runtime: {
+            label: runtime.label,
+            license: { ...runtime.license },
+            expectedBytes: runtime.expectedBytes,
+          },
+        }
+      : {}),
     readiness: {
       ...readiness,
       ...(readiness.progress && { progress: { ...readiness.progress } }),
@@ -125,8 +195,11 @@ function availability(
   };
 }
 
+const MAX_SAFE = BigInt(Number.MAX_SAFE_INTEGER);
+
 class IntegrityFailure extends Error {}
 class TransferFailure extends Error {}
+class RuntimeFailure extends Error {}
 
 export async function createModelBank(
   options: ModelBankOptions,
@@ -155,9 +228,10 @@ export async function createModelBank(
     return pack;
   }
 
+  /** `missing`: the runtime is absent and `prerequisite` will fetch it. */
   async function incompatible(
     pack: CuratedPack,
-  ): Promise<LocalInferenceReadiness | null> {
+  ): Promise<LocalInferenceReadiness | 'missing' | null> {
     const { platforms, architectures, minimumMemoryBytes, backend } =
       pack.requirements;
     if (platforms && !platforms.includes(hardware.platform)) {
@@ -174,7 +248,8 @@ export async function createModelBank(
       backend,
     }).catch(() => 'runtime-unavailable');
     if (runtime === 'ready') return null;
-    if (runtime === 'unsupported-backend')
+    if (runtime === 'runtime-missing' && options.prerequisite) return 'missing';
+    if (runtime === 'unsupported-backend' || runtime === 'insufficient-memory')
       return { state: 'incompatible', reason: runtime };
     return { state: 'unavailable', reason: 'runtime-unavailable' };
   }
@@ -226,6 +301,8 @@ export async function createModelBank(
   async function stagingCapacity(
     pack: CuratedPack,
     cleanup?: AbortSignal,
+    /** Further bytes needed first, such as a runtime the install fetches. */
+    extraBytes = 0,
   ): Promise<{ enough: boolean; interrupted: boolean }> {
     const stage = await directory(root, packParts(pack, 'staged'), false);
     const payload = stage && (await directory(stage, ['payload'], false));
@@ -253,9 +330,91 @@ export async function createModelBank(
     cleanup?.throwIfAborted();
     const free = await availableBytes(root);
     return {
-      enough: free > 0n && free + retained >= BigInt(pack.expectedBytes),
+      enough:
+        free > 0n &&
+        free + retained >= BigInt(pack.expectedBytes) + BigInt(extraBytes),
       interrupted: interrupted || retained > 0n,
     };
+  }
+
+  /**
+   * Readiness, and whether the install will fetch a missing runtime first
+   * (`missing`). An installed pack whose runtime is missing is
+   * `not-installed` with reason `runtime-unavailable`: the install fetches
+   * only the runtime.
+   */
+  async function assess(
+    pack: CuratedPack,
+    inspectOperations: boolean,
+    signal?: AbortSignal,
+  ): Promise<{ readiness: LocalInferenceReadiness; missing: boolean }> {
+    const active = operations.get(pack.target.id);
+    if (
+      inspectOperations &&
+      active?.kind === 'install' &&
+      active.binding === pack.binding
+    ) {
+      return {
+        readiness: { state: 'installing', progress: { ...active.progress } },
+        missing: false,
+      };
+    }
+    if (active?.kind === 'remove')
+      return { readiness: { state: 'unavailable' }, missing: false };
+
+    let missing = false;
+    const result = (readiness: LocalInferenceReadiness) => ({
+      readiness,
+      missing,
+    });
+    try {
+      const blocked = await incompatible(pack);
+      if (blocked && blocked !== 'missing') return result(blocked);
+      missing = blocked === 'missing';
+      const acknowledged = await directory(
+        root,
+        packParts(pack, 'licenses'),
+        false,
+      );
+      if (!acknowledged)
+        return result({
+          state: 'license-required',
+          reason: 'license-required',
+        });
+      if (await installedPaths(pack, signal))
+        return result(
+          missing
+            ? { state: 'not-installed', reason: 'runtime-unavailable' }
+            : { state: 'ready' },
+        );
+      if (!inspectOperations) return result({ state: 'not-installed' });
+      const last = terminal.get(`${pack.target.id}/${pack.binding}`);
+      if (last) return result(last);
+      const { enough, interrupted } = await stagingCapacity(
+        pack,
+        undefined,
+        missing ? (options.prerequisite?.requiredDiskBytes ?? 0) : 0,
+      );
+      if (!enough)
+        return result({
+          state: 'insufficient-disk',
+          reason: 'insufficient-disk',
+        });
+      return result(
+        interrupted
+          ? { state: 'not-installed', reason: 'interrupted' }
+          : { state: 'not-installed' },
+      );
+    } catch (error) {
+      signal?.throwIfAborted();
+      return result({
+        state: 'failed',
+        reason:
+          error instanceof IntegrityFailure
+            ? 'integrity-failure'
+            : 'storage-unavailable',
+      });
+    }
   }
 
   async function readiness(
@@ -263,53 +422,49 @@ export async function createModelBank(
     inspectOperations: boolean,
     signal?: AbortSignal,
   ): Promise<LocalInferenceReadiness> {
-    const active = operations.get(pack.target.id);
-    if (
-      inspectOperations &&
-      active?.kind === 'install' &&
-      active.binding === pack.binding
-    ) {
-      return { state: 'installing', progress: active.progress };
-    }
-    if (active?.kind === 'remove') return { state: 'unavailable' };
-
-    try {
-      const blocked = await incompatible(pack);
-      if (blocked) return blocked;
-      const acknowledged = await directory(
-        root,
-        packParts(pack, 'licenses'),
-        false,
-      );
-      if (!acknowledged)
-        return { state: 'license-required', reason: 'license-required' };
-      if (await installedPaths(pack, signal)) return { state: 'ready' };
-      if (!inspectOperations) return { state: 'not-installed' };
-      const last = terminal.get(`${pack.target.id}/${pack.binding}`);
-      if (last) return last;
-      const { enough, interrupted } = await stagingCapacity(pack);
-      if (!enough)
-        return { state: 'insufficient-disk', reason: 'insufficient-disk' };
-      return interrupted
-        ? { state: 'not-installed', reason: 'interrupted' }
-        : { state: 'not-installed' };
-    } catch (error) {
-      signal?.throwIfAborted();
-      return {
-        state: 'failed',
-        reason:
-          error instanceof IntegrityFailure
-            ? 'integrity-failure'
-            : 'storage-unavailable',
-      };
-    }
+    return (await assess(pack, inspectOperations, signal)).readiness;
   }
 
   async function status(
     targetId: string,
   ): Promise<ManagedLocalInferenceAvailability> {
     const pack = find(targetId);
-    return availability(pack, await readiness(pack, true));
+    const { readiness: current, missing } = await assess(pack, true);
+    return availability(
+      pack,
+      current,
+      missing ? options.prerequisite : undefined,
+    );
+  }
+
+  async function disclose(targetId: string): Promise<ModelPackDisclosure> {
+    const pack = find(targetId);
+    let runtimeBytes = 0;
+    try {
+      if ((await incompatible(pack)) === 'missing')
+        runtimeBytes = options.prerequisite?.requiredDiskBytes ?? 0;
+    } catch {
+      // The status names a failed runtime check; disclosure stays numeric.
+    }
+    let free = 0n;
+    try {
+      free = await availableBytes(root);
+    } catch {
+      // Unknown free space is disclosed as none rather than failing the list.
+    }
+    const clamp = (value: bigint) =>
+      Number(value < 0n ? 0n : value > MAX_SAFE ? MAX_SAFE : value);
+    return {
+      memory: {
+        requiredBytes: pack.requirements.minimumMemoryBytes,
+        totalBytes: hardware.memoryBytes,
+      },
+      disk: {
+        requiredBytes: pack.expectedBytes + runtimeBytes,
+        freeBytes: clamp(free),
+      },
+      ...(pack.license.textUrl ? { licenseTextUrl: pack.license.textUrl } : {}),
+    };
   }
 
   async function installPack(
@@ -317,10 +472,63 @@ export async function createModelBank(
     operation: ActiveInstall,
   ): Promise<LocalInferenceReadiness> {
     const { signal } = operation.controller;
-    const initial = await readiness(pack, false, signal);
+    const assessed = await assess(pack, false, signal);
+    const initial = assessed.readiness;
     signal.throwIfAborted();
     const repair = initial.reason === 'integrity-failure';
     if (initial.state !== 'not-installed' && !repair) return initial;
+    const { progress } = operation;
+    const prerequisite = assessed.missing ? options.prerequisite : undefined;
+    const runtimeBytes = prerequisite?.expectedBytes ?? 0;
+    progress.expectedBytes = pack.expectedBytes + runtimeBytes;
+    if (prerequisite) {
+      // An installed pack whose runtime is missing fetches only the runtime.
+      const packInstalled =
+        !repair &&
+        initial.reason === 'runtime-unavailable' &&
+        !!(await installedPaths(pack, signal).catch(() => null));
+      const { enough } = packInstalled
+        ? {
+            enough:
+              (await availableBytes(root)) >=
+              BigInt(prerequisite.requiredDiskBytes),
+          }
+        : await stagingCapacity(pack, signal, prerequisite.requiredDiskBytes);
+      signal.throwIfAborted();
+      if (!enough) {
+        return { state: 'insufficient-disk', reason: 'insufficient-disk' };
+      }
+      progress.phase = 'runtime';
+      progress.bytesWritten = 0;
+      try {
+        await prerequisite.install({
+          target: { ...pack.target },
+          signal,
+          onProgress({ bytesWritten }) {
+            if (
+              Number.isSafeInteger(bytesWritten) &&
+              bytesWritten >= 0 &&
+              bytesWritten <= runtimeBytes
+            )
+              progress.bytesWritten = bytesWritten;
+          },
+        });
+      } catch (error) {
+        signal.throwIfAborted();
+        const reason =
+          error instanceof ModelBankPrerequisiteError
+            ? error.reason
+            : 'runtime-unavailable';
+        if (reason === 'integrity-failure') throw new IntegrityFailure();
+        if (reason === 'transfer-failed') throw new TransferFailure();
+        throw new RuntimeFailure();
+      }
+      signal.throwIfAborted();
+      // Installed runtime files must now pass the host's own check.
+      if ((await incompatible(pack)) !== null) throw new RuntimeFailure();
+      progress.bytesWritten = runtimeBytes;
+      if (packInstalled) return { state: 'ready' };
+    }
     if (repair) {
       const damaged = await directory(
         root,
@@ -336,10 +544,11 @@ export async function createModelBank(
     }
     const stage = await requireDirectory(root, ...packParts(pack, 'staged'));
     const payload = await requireDirectory(stage, 'payload');
-    let verifiedBytes = 0;
+    let verifiedBytes = runtimeBytes;
     for (const file of pack.files) {
       signal.throwIfAborted();
       const stagedPath = join(payload, file.name);
+      progress.phase = 'verifying';
       if (!(await verifyFile(stagedPath, file, verified, signal))) {
         const storageRoot = await requireDirectory(
           stage,
@@ -348,6 +557,7 @@ export async function createModelBank(
         );
         const downloaded = join(storageRoot, file.name);
         if (!(await verifyFile(downloaded, file, verified, signal))) {
+          progress.phase = 'downloading';
           try {
             await downloadFile({
               url: file.url,
@@ -377,6 +587,7 @@ export async function createModelBank(
             throw new TransferFailure();
           }
           signal.throwIfAborted();
+          progress.phase = 'verifying';
           if (!(await verifyFile(downloaded, file, verified, signal))) {
             await rm(storageRoot, { force: true, recursive: true });
             throw new IntegrityFailure();
@@ -422,7 +633,11 @@ export async function createModelBank(
       binding: pack.binding,
       controller,
       committing: false,
-      progress: { bytesWritten: 0, expectedBytes: pack.expectedBytes },
+      progress: {
+        bytesWritten: 0,
+        expectedBytes: pack.expectedBytes,
+        phase: 'verifying',
+      },
       // Start on the next microtask, after the guard is registered.
       done: Promise.resolve().then(async () => {
         try {
@@ -440,7 +655,9 @@ export async function createModelBank(
                     ? 'integrity-failure'
                     : error instanceof TransferFailure
                       ? 'transfer-failed'
-                      : 'storage-unavailable',
+                      : error instanceof RuntimeFailure
+                        ? 'runtime-unavailable'
+                        : 'storage-unavailable',
               };
           terminal.set(bindingKey, result);
           return availability(pack, result);
@@ -456,6 +673,7 @@ export async function createModelBank(
   return {
     list: () => Promise.all([...packs.keys()].map(status)),
     status,
+    disclose,
     async acknowledgeLicense(targetId, revision) {
       const pack = find(targetId);
       if (revision !== pack.revision)

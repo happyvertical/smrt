@@ -2,8 +2,13 @@
 import type { AssistantTransport } from '@happyvertical/smrt-chat/svelte';
 import type { Cookbook } from '@happyvertical/smrt-types';
 import type { DataSurfaceRegistry } from '@happyvertical/smrt-ui/data-surface';
+import type {
+  DictationSourceProvider,
+  DictationTranscribe,
+} from '@happyvertical/smrt-ui/forms';
 import type { Component, ComponentProps, Snippet } from 'svelte';
 import type AppShell from '../app/AppShell.svelte';
+import type { DictationSetup } from '../onboarding/types.js';
 import type { RecipeExportResolver } from '../overview/recipe-widgets.js';
 import type { ScreenPolicy } from '../screens/types.js';
 import type { CookbookBadgeSource } from './badges.js';
@@ -45,20 +50,51 @@ export interface CookbookAppProps
       registry: DataSurfaceRegistry;
       contextMode?: 'data-surfaces' | 'server';
       visible?: boolean;
+      currentHref?: string;
       messageFormat?: 'text' | 'markdown';
       toolPresentation?: 'generic';
       introduction?: {
         lists: string[];
         actions: string[];
         configured: boolean;
+        unavailable?: 'built-in';
+        textOnly?: boolean;
       };
+      dictation?: DictationSourceProvider | null;
+      transcribe?: DictationTranscribe | null;
+      dictationSetup?: DictationSetup | null;
+      speakReplies?: boolean;
     }>;
     transport: AssistantTransport;
     registry: DataSurfaceRegistry;
     label?: string;
     /** Host-owned person-facing tool copy; raw provider history stays private. */
     toolPresentation?: 'generic';
-    introduction?: { lists: string[]; actions: string[]; configured: boolean };
+    introduction?: {
+      lists: string[];
+      actions: string[];
+      configured: boolean;
+      unavailable?: 'built-in';
+      textOnly?: boolean;
+    };
+    /**
+     * Speech source for the dock's microphone. The host supplies one only when
+     * recognition is on-device; `null`/absent leaves the composer without a
+     * microphone. Audio never has a cloud fallback here.
+     */
+    dictation?: DictationSourceProvider | null;
+    /**
+     * Writes a recording down where the page has no recogniser of its own. The
+     * same rule: only on this computer.
+     */
+    transcribe?: DictationTranscribe | null;
+    /** This computer could take dictation once its speech files are downloaded. */
+    dictationSetup?: DictationSetup | null;
+    /**
+     * Offer to read replies aloud, only with a voice installed on this
+     * computer. The person turns it on; it is off until then.
+     */
+    speakReplies?: boolean;
   };
   /** Embedded/plugin hosts keep their content and navigation without in-app chat. */
   embed?: boolean;

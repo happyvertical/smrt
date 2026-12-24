@@ -912,6 +912,18 @@ export class ObjectRegistry {
             key,
           );
         } else ObjectRegistry.classes.delete(key);
+        // A default collection made meanwhile builds its records from the
+        // class removed here: the next registration under this key needs its
+        // own, or every row it reads comes back as the discarded class.
+        const collection = ObjectRegistry.collections.get(key) as
+          | { _itemClass?: unknown }
+          | undefined;
+        if (
+          current &&
+          current.constructor !== entry?.constructor &&
+          collection?._itemClass === current.constructor
+        )
+          ObjectRegistry.collections.delete(key);
       }
       restoreLineage();
       restorePolicies();

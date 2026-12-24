@@ -116,10 +116,10 @@ function accessibleName(item: PhoneBottomBarEntry): string {
     display: grid;
     place-items: center;
     align-content: center;
-    gap: var(--smrt-spacing-1);
+    gap: 0.125rem;
     min-inline-size: var(--smrt-touch-target-min);
     min-block-size: var(--smrt-touch-target-min);
-    padding: var(--smrt-spacing-1) 0;
+    padding: 0;
     cursor: pointer;
   }
   .smrt-phone-bottom-bar__item {
@@ -138,6 +138,14 @@ function accessibleName(item: PhoneBottomBarEntry): string {
     place-items: center;
     inline-size: 3.5rem;
     block-size: 1.75rem;
+  }
+  /* One line for every tab, so a long name never pushes its icon up. The full
+  name is the tab's accessible name. */
+  .smrt-phone-bottom-bar__label {
+    max-inline-size: 100%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .smrt-phone-bottom-bar__badge {
     position: absolute;

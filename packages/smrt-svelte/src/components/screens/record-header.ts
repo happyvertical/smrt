@@ -8,7 +8,7 @@
  *   ("Order GRA-3159", never the customer), else the title-role field, else
  *   the identifier, else the class name.
  * - Facts, in order: the party (a link), the lead date, the total money (the
- *   `total` role, else the first money field), then a contact (email, then
+ *   `total` role, else the first nonzero money field), then a contact (email, then
  *   phone) while there is room. Empty values are skipped.
  */
 import {
@@ -131,7 +131,12 @@ export function deriveRecordHeader(
         hasRole(f, 'date') && f.name !== 'createdAt' && f.name !== 'updatedAt',
     ),
   );
-  add('money', find('total') ?? find('money'));
+  // A zero total is a fact; a zero limit or rate is only a setting left alone.
+  add(
+    'money',
+    find('total') ??
+      filled.find((f) => hasRole(f, 'money') && Number(record[f.name]) !== 0),
+  );
   add(
     'contact',
     filled.find((f) => f.kind === 'email'),

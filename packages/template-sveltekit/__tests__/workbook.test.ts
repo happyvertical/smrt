@@ -281,28 +281,28 @@ describe('native workbook preview', () => {
     },
   );
 
-  it('accepts 100 lines per reviewed transaction and refuses a 101st', async () => {
+  it('accepts 1,000 lines per reviewed transaction and refuses a 1,001st', async () => {
     const sales = { ...mapping.sales, lineTotal: 8 };
-    const input = await recordedSales({ count: 101 });
+    const input = await recordedSales({ count: 1001 });
     const limited = await previewNativeWorkbook(
       input,
-      { sales: { ...sales, lastRow: 101 } },
+      { sales: { ...sales, lastRow: 1001 } },
       'many-lines',
     );
-    expect(limited.summary).toMatchObject({ saleLines: 100, saleTransactions: 1 });
+    expect(limited.summary).toMatchObject({ saleLines: 1000, saleTransactions: 1 });
     await expect(
       previewNativeWorkbook(input, { sales }, 'many-lines'),
     ).rejects.toMatchObject({
       code: 'invalid_mapping',
-      row: 102,
-      message: expect.stringContaining('at most 100 lines'),
+      row: 1002,
+      message: expect.stringContaining('at most 1,000 lines'),
     });
     const separate = await previewNativeWorkbook(
       input,
       { sales: { ...sales, transaction: { mode: 'row' } } },
       'many-lines',
     );
-    expect(separate.summary).toMatchObject({ saleLines: 101, saleTransactions: 101 });
+    expect(separate.summary).toMatchObject({ saleLines: 1001, saleTransactions: 1001 });
   });
 
   it('uses exact ISO minor units for original prices and amounts and refuses codes with no minor unit', async () => {

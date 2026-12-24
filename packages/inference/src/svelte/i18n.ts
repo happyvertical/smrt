@@ -34,6 +34,24 @@ export const M = defineMessages({
     'Ask before deleting or removing',
   'inference.interface.applies_to_chat_in_this_app_deleted_records_cannot_be_restored_requests_from_outside_this_app_and_permanent_purges_always_need_owner_approval':
     'Applies to chat in this app. Deleted records cannot be restored. Requests from outside this app and permanent purges always need owner approval.',
+  'inference.interface.local_autonomy':
+    'What the AI on this computer may change without asking',
+  'inference.interface.local_autonomy_graded':
+    'Whatever suits the model’s grade',
+  'inference.interface.local_autonomy_ask': 'Nothing: ask before every change',
+  'inference.interface.local_autonomy_records':
+    'Add and edit records, ask before anything bigger',
+  'inference.interface.local_autonomy_full': 'The same as an online AI',
+  'inference.interface.local_grade_strong':
+    'This model’s grade is Strong, which means it works like an online AI.',
+  'inference.interface.local_grade_good':
+    'This model’s grade is Good, which means adding and editing records itself and asking before anything bigger.',
+  'inference.interface.local_grade_basic':
+    'This model’s grade is Basic, which means asking before every change.',
+  'inference.interface.local_grade_ungraded':
+    'This model has no grade yet, which means asking before every change.',
+  'inference.interface.local_autonomy_hint':
+    'This never limits what it can do, only what waits for you.',
   'inference.interface.protect_this_computer_from_local_ai_tools':
     'Protect this computer from local AI tools',
   'inference.interface.when_on_claude_code_and_codex_use_the_app_s_protected_tool_setup_when_off_they_can_use_their_own_tools_settings_and_plugins_in_the_app_s_data_folder':

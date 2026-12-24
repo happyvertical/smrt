@@ -25,6 +25,7 @@ export type TurnEvent =
       copy?: 'live' | 'draft';
       report?: { result: AppReportResult; href?: string };
       reportFailure?: ReportFailureReason;
+      modelReviewId?: string;
       /** The CLI reports failure status without a trusted report reason. */
       cliReportFailure?: true;
     })
@@ -82,6 +83,7 @@ export interface ThreadMessage {
     ok: boolean;
     summary: string;
     reportHref?: string;
+    modelReviewId?: string;
     reportFailure?: ReportFailureReason;
     cliReportFailure?: true;
     approvalId?: string;

@@ -4,6 +4,208 @@ export const messageCatalog: ApplicationMessageCatalog = {
   packageName: '@happyvertical/smrt-template-sveltekit',
   messages: [
     {
+      key: 'cookbook.approvals.action',
+      locale: 'en',
+      template: 'Action',
+    },
+    {
+      key: 'cookbook.approvals.approve',
+      locale: 'en',
+      template: 'Approve',
+    },
+    {
+      key: 'cookbook.approvals.approved_done',
+      locale: 'en',
+      template: 'Approved and done.',
+    },
+    {
+      key: 'cookbook.approvals.approved_failed',
+      locale: 'en',
+      template: 'Approved, but it could not be completed. Check your app.',
+    },
+    {
+      key: 'cookbook.approvals.asked_by',
+      locale: 'en',
+      template: 'Asked by',
+    },
+    {
+      key: 'cookbook.approvals.details',
+      locale: 'en',
+      template: 'Details',
+    },
+    {
+      key: 'cookbook.approvals.empty',
+      locale: 'en',
+      template: 'Nothing to approve',
+    },
+    {
+      key: 'cookbook.approvals.empty_hint',
+      locale: 'en',
+      template:
+        'When the assistant or a connected tool asks to make a change that needs your OK, it waits here.',
+    },
+    {
+      key: 'cookbook.approvals.if_approved',
+      locale: 'en',
+      template: 'If you approve, this runs once, as you.',
+    },
+    {
+      key: 'cookbook.approvals.if_rejected',
+      locale: 'en',
+      template: 'If you reject, it is cancelled and nothing changes.',
+    },
+    {
+      key: 'cookbook.approvals.intro',
+      locale: 'en',
+      template:
+        'Changes the assistant or a connected tool wants to make. Nothing here happens until you approve it.',
+    },
+    {
+      key: 'cookbook.approvals.list_label',
+      locale: 'en',
+      template: 'Waiting for your approval',
+    },
+    {
+      key: 'cookbook.approvals.no_details',
+      locale: 'en',
+      template: 'No further details.',
+    },
+    {
+      key: 'cookbook.approvals.reject',
+      locale: 'en',
+      template: 'Reject',
+    },
+    {
+      key: 'cookbook.approvals.rejected_done',
+      locale: 'en',
+      template: 'Rejected. Nothing changed.',
+    },
+    {
+      key: 'cookbook.approvals.requester_assistant',
+      locale: 'en',
+      template: 'Your assistant',
+    },
+    {
+      key: 'cookbook.approvals.requester_client',
+      locale: 'en',
+      template: '{name} (connected AI)',
+    },
+    {
+      key: 'cookbook.approvals.requester_tool',
+      locale: 'en',
+      template: 'A connected tool',
+    },
+    {
+      key: 'cookbook.approvals.risky',
+      locale: 'en',
+      template: 'It can remove or turn off parts of your app.',
+    },
+    {
+      key: 'cookbook.approvals.send_failed',
+      locale: 'en',
+      template:
+        'Your decision could not be sent. Nothing was changed. Try again.',
+    },
+    {
+      key: 'cookbook.approvals.stale',
+      locale: 'en',
+      template:
+        'This request changed or was already decided. The list is up to date now.',
+    },
+    {
+      key: 'cookbook.approvals.title',
+      locale: 'en',
+      template: 'Actions to approve',
+    },
+    {
+      key: 'cookbook.approvals.unavailable',
+      locale: 'en',
+      template: 'Approvals could not be loaded. Try again in a moment.',
+    },
+    {
+      key: 'cookbook.approvals.working',
+      locale: 'en',
+      template: 'Working…',
+    },
+    {
+      key: 'cookbook.attention.answered_more',
+      locale: 'en',
+      template: 'Show older',
+    },
+    {
+      key: 'cookbook.attention.answered_title',
+      locale: 'en',
+      template: 'Answered ({count})',
+    },
+    {
+      key: 'cookbook.attention.document_title',
+      locale: 'en',
+      template: 'A document needs your review',
+    },
+    {
+      key: 'cookbook.attention.empty',
+      locale: 'en',
+      template: 'You’re all caught up',
+    },
+    {
+      key: 'cookbook.attention.empty_hint',
+      locale: 'en',
+      template:
+        'Questions, approvals, documents and workbook imports show up here when they need you.',
+    },
+    {
+      key: 'cookbook.attention.kind_approval',
+      locale: 'en',
+      template: 'Waiting for your approval',
+    },
+    {
+      key: 'cookbook.attention.kind_change',
+      locale: 'en',
+      template: 'Workbook import waiting to apply',
+    },
+    {
+      key: 'cookbook.attention.kind_document',
+      locale: 'en',
+      template: 'Document waiting for your review',
+    },
+    {
+      key: 'cookbook.attention.kind_question',
+      locale: 'en',
+      template: 'Waiting for your decision',
+    },
+    {
+      key: 'cookbook.attention.list_label',
+      locale: 'en',
+      template: 'Waiting for you',
+    },
+    {
+      key: 'cookbook.attention.nav',
+      locale: 'en',
+      template: 'Attention',
+    },
+    {
+      key: 'cookbook.attention.nav_count',
+      locale: 'en',
+      template: '{count} waiting for you',
+    },
+    {
+      key: 'cookbook.attention.summary',
+      locale: 'en',
+      template:
+        'Everything waiting for you. Answer questions here; open anything else to deal with it.',
+    },
+    {
+      key: 'cookbook.attention.title',
+      locale: 'en',
+      template: 'Needs your attention',
+    },
+    {
+      key: 'cookbook.attention.unavailable',
+      locale: 'en',
+      template:
+        'Some items could not be loaded, so this list may be incomplete. Try again in a moment.',
+    },
+    {
       key: 'cookbook.fresh.description',
       locale: 'en',
       template:
@@ -13,6 +215,268 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'cookbook.fresh.title',
       locale: 'en',
       template: 'What would you like to build?',
+    },
+    {
+      key: 'cookbook.fresh.workbook_description',
+      locale: 'en',
+      template:
+        'Tell your assistant about your work to add your first lists, or review app setup from a workbook in Settings.',
+    },
+    {
+      key: 'cookbook.help.chapters',
+      locale: 'en',
+      template: 'Chapters',
+    },
+    {
+      key: 'cookbook.help.no_results',
+      locale: 'en',
+      template: 'Nothing in Help matches that. Try other words.',
+    },
+    {
+      key: 'cookbook.help.results',
+      locale: 'en',
+      template: 'Found in Help',
+    },
+    {
+      key: 'cookbook.help.search',
+      locale: 'en',
+      template: 'Search Help',
+    },
+    {
+      key: 'cookbook.help.search_action',
+      locale: 'en',
+      template: 'Search',
+    },
+    {
+      key: 'cookbook.help.title',
+      locale: 'en',
+      template: 'Help',
+    },
+    {
+      key: 'cookbook.intake.add',
+      locale: 'en',
+      template: 'Add document',
+    },
+    {
+      key: 'cookbook.intake.add_failed',
+      locale: 'en',
+      template:
+        'Your document may not have been added. Check the list below, then try again.',
+    },
+    {
+      key: 'cookbook.intake.adding',
+      locale: 'en',
+      template: 'Adding your document…',
+    },
+    {
+      key: 'cookbook.intake.back',
+      locale: 'en',
+      template: 'All documents',
+    },
+    {
+      key: 'cookbook.intake.close',
+      locale: 'en',
+      template: 'Close this document',
+    },
+    {
+      key: 'cookbook.intake.close_note',
+      locale: 'en',
+      template: 'Note (optional)',
+    },
+    {
+      key: 'cookbook.intake.document',
+      locale: 'en',
+      template: 'Document',
+    },
+    {
+      key: 'cookbook.intake.drop_help',
+      locale: 'en',
+      template: 'Or drop it here.',
+    },
+    {
+      key: 'cookbook.intake.empty',
+      locale: 'en',
+      template: 'No documents yet',
+    },
+    {
+      key: 'cookbook.intake.empty_help',
+      locale: 'en',
+      template:
+        'Add a PDF, such as a bill or a letter, and its text appears here.',
+    },
+    {
+      key: 'cookbook.intake.intro',
+      locale: 'en',
+      template:
+        'Add a PDF and read what is in it. Each document waits here until you close it.',
+    },
+    {
+      key: 'cookbook.intake.limits',
+      locale: 'en',
+      template:
+        'PDF files only, up to {size} MB. Scanned pages are read on Apple silicon Macs with macOS 13 or later.',
+    },
+    {
+      key: 'cookbook.intake.list',
+      locale: 'en',
+      template: 'Your documents',
+    },
+    {
+      key: 'cookbook.intake.load_failed',
+      locale: 'en',
+      template: 'Your documents could not be loaded.',
+    },
+    {
+      key: 'cookbook.intake.loading',
+      locale: 'en',
+      template: 'Loading your documents…',
+    },
+    {
+      key: 'cookbook.intake.more',
+      locale: 'en',
+      template: 'Show more',
+    },
+    {
+      key: 'cookbook.intake.nav',
+      locale: 'en',
+      template: 'Documents',
+    },
+    {
+      key: 'cookbook.intake.not_shared',
+      locale: 'en',
+      template:
+        'Online AI cannot read this document. If you allow it, its text is sent to that AI when it answers you.',
+    },
+    {
+      key: 'cookbook.intake.open',
+      locale: 'en',
+      template: 'Open',
+    },
+    {
+      key: 'cookbook.intake.original',
+      locale: 'en',
+      template: 'Your file',
+    },
+    {
+      key: 'cookbook.intake.pick_help',
+      locale: 'en',
+      template: 'Choose a PDF file from this computer.',
+    },
+    {
+      key: 'cookbook.intake.privacy',
+      locale: 'en',
+      template:
+        'The file stays on this computer. An AI on this computer can read its text; an online AI only when you allow it on the document’s page.',
+    },
+    {
+      key: 'cookbook.intake.processing',
+      locale: 'en',
+      template: 'Reading the text on this computer…',
+    },
+    {
+      key: 'cookbook.intake.reason_cut_short',
+      locale: 'en',
+      template:
+        'This document is very long, so part of it was not read. Split it into smaller files to add the rest.',
+    },
+    {
+      key: 'cookbook.intake.reason_failed',
+      locale: 'en',
+      template: 'Needs attention: this document could not be read.',
+    },
+    {
+      key: 'cookbook.intake.reason_no_text',
+      locale: 'en',
+      template:
+        'Needs attention: no text could be read from this PDF. Scanned pages are read only on Apple silicon Macs with macOS 13 or later.',
+    },
+    {
+      key: 'cookbook.intake.reason_some_pages',
+      locale: 'en',
+      template:
+        'Some pages have no text that could be read. Scanned pages are read only on Apple silicon Macs with macOS 13 or later.',
+    },
+    {
+      key: 'cookbook.intake.refuse_invalid',
+      locale: 'en',
+      template: 'Choose one PDF file.',
+    },
+    {
+      key: 'cookbook.intake.refuse_too_large',
+      locale: 'en',
+      template: 'That file is larger than {size} MB.',
+    },
+    {
+      key: 'cookbook.intake.refuse_unsupported',
+      locale: 'en',
+      template: 'Choose a PDF file.',
+    },
+    {
+      key: 'cookbook.intake.retry',
+      locale: 'en',
+      template: 'Try again',
+    },
+    {
+      key: 'cookbook.intake.search',
+      locale: 'en',
+      template: 'Search by file name',
+    },
+    {
+      key: 'cookbook.intake.search_none',
+      locale: 'en',
+      template: 'No document has “{query}” in its name.',
+    },
+    {
+      key: 'cookbook.intake.search_partial',
+      locale: 'en',
+      template:
+        'Only the documents shown so far are searched. Show more to search older ones.',
+    },
+    {
+      key: 'cookbook.intake.share',
+      locale: 'en',
+      template: 'Let online AI read it',
+    },
+    {
+      key: 'cookbook.intake.shared',
+      locale: 'en',
+      template:
+        'Online AI can read this document. Its text is sent to that AI when it answers you.',
+    },
+    {
+      key: 'cookbook.intake.state_closed',
+      locale: 'en',
+      template: 'Closed',
+    },
+    {
+      key: 'cookbook.intake.state_failed',
+      locale: 'en',
+      template: 'Needs attention',
+    },
+    {
+      key: 'cookbook.intake.state_unresolved',
+      locale: 'en',
+      template: 'Ready to read',
+    },
+    {
+      key: 'cookbook.intake.stop_sharing',
+      locale: 'en',
+      template: 'Stop online AI reading it',
+    },
+    {
+      key: 'cookbook.intake.text',
+      locale: 'en',
+      template: 'Text in this document',
+    },
+    {
+      key: 'cookbook.intake.title',
+      locale: 'en',
+      template: 'Documents',
+    },
+    {
+      key: 'cookbook.intake.unnamed',
+      locale: 'en',
+      template: 'Document {id}',
     },
     {
       key: 'cookbook.onboarding.description',
@@ -30,9 +494,368 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Welcome',
     },
     {
+      key: 'cookbook.settings.ai',
+      locale: 'en',
+      template: 'Artificial intelligence',
+    },
+    {
+      key: 'cookbook.settings.ai_checking',
+      locale: 'en',
+      template: 'Checking which AI is in use…',
+    },
+    {
+      key: 'cookbook.settings.ai_choose_first',
+      locale: 'en',
+      template: 'Choose how to connect first. Nothing was saved.',
+    },
+    {
+      key: 'cookbook.settings.ai_connect',
+      locale: 'en',
+      template: 'How to connect',
+    },
+    {
+      key: 'cookbook.settings.ai_line',
+      locale: 'en',
+      template: 'Choose the AI that answers your questions, or use none.',
+    },
+    {
+      key: 'cookbook.settings.ai_local_server',
+      locale: 'en',
+      template: 'A model server on this computer',
+    },
+    {
+      key: 'cookbook.settings.ai_model',
+      locale: 'en',
+      template: 'Model: {model}',
+    },
+    {
+      key: 'cookbook.settings.ai_more',
+      locale: 'en',
+      template: 'More AI settings',
+    },
+    {
+      key: 'cookbook.settings.ai_none',
+      locale: 'en',
+      template: 'No AI is in use',
+    },
+    {
+      key: 'cookbook.settings.ai_none_line',
+      locale: 'en',
+      template: 'The assistant is off until you choose one.',
+    },
+    {
+      key: 'cookbook.settings.ai_not_ready',
+      locale: 'en',
+      template: 'Not answering',
+    },
+    {
+      key: 'cookbook.settings.ai_not_ready_line',
+      locale: 'en',
+      template: 'This is the AI you chose, but it cannot answer right now.',
+    },
+    {
+      key: 'cookbook.settings.ai_now',
+      locale: 'en',
+      template: 'In use now',
+    },
+    {
+      key: 'cookbook.settings.ai_online',
+      locale: 'en',
+      template:
+        'An online service. What you ask, your conversation so far and the app data needed to answer leave this computer.',
+    },
+    {
+      key: 'cookbook.settings.ai_own_key',
+      locale: 'en',
+      template: 'An online service, with your own key',
+    },
+    {
+      key: 'cookbook.settings.ai_quality',
+      locale: 'en',
+      template: 'Answer quality',
+    },
+    {
+      key: 'cookbook.settings.ai_quality_best',
+      locale: 'en',
+      template: 'Most thorough',
+    },
+    {
+      key: 'cookbook.settings.ai_quality_cheap',
+      locale: 'en',
+      template: 'Quick and simple',
+    },
+    {
+      key: 'cookbook.settings.ai_quality_good',
+      locale: 'en',
+      template: 'Balanced',
+    },
+    {
+      key: 'cookbook.settings.ai_quality_great',
+      locale: 'en',
+      template: 'More thorough',
+    },
+    {
+      key: 'cookbook.settings.ai_ready',
+      locale: 'en',
+      template: 'Ready',
+    },
+    {
+      key: 'cookbook.settings.ai_server',
+      locale: 'en',
+      template: 'A model server you set up',
+    },
+    {
+      key: 'cookbook.settings.ai_service',
+      locale: 'en',
+      template: 'Service',
+    },
+    {
+      key: 'cookbook.settings.ai_subtitle',
+      locale: 'en',
+      template: 'See which AI is in use and change how it works.',
+    },
+    {
+      key: 'cookbook.settings.ai_unknown',
+      locale: 'en',
+      template: 'Could not check which AI is in use. Nothing was changed.',
+    },
+    {
+      key: 'cookbook.settings.ai_unselected',
+      locale: 'en',
+      template:
+        'Nothing is selected under “How to connect” because the AI in use was not set up there. Leave it empty unless you want to set up another one.',
+    },
+    {
+      key: 'cookbook.settings.app',
+      locale: 'en',
+      template: 'App',
+    },
+    {
+      key: 'cookbook.settings.app_line',
+      locale: 'en',
+      template: 'What your app can do and how it is set up.',
+    },
+    {
+      key: 'cookbook.settings.approvals_line',
+      locale: 'en',
+      template: 'Changes the assistant wants to make that need your OK first.',
+    },
+    {
+      key: 'cookbook.settings.language',
+      locale: 'en',
+      template: 'Language',
+    },
+    {
+      key: 'cookbook.settings.language_line',
+      locale: 'en',
+      template: 'The language this app is shown in.',
+    },
+    {
+      key: 'cookbook.settings.operations_help',
+      locale: 'en',
+      template: 'Record sales, purchases and deliveries.',
+    },
+    {
+      key: 'cookbook.settings.prebuilt_help',
+      locale: 'en',
+      template: 'Ready-made lists and features your app can use.',
+    },
+    {
+      key: 'cookbook.settings.saving',
+      locale: 'en',
+      template: 'Saving…',
+    },
+    {
+      key: 'cookbook.settings.subtitle',
+      locale: 'en',
+      template: 'Set up your app and choose the AI that helps you.',
+    },
+    {
       key: 'cookbook.settings.template',
       locale: 'en',
-      template: 'Start over from a template',
+      template: 'Review app setup again',
+    },
+    {
+      key: 'cookbook.settings.template_help',
+      locale: 'en',
+      template: 'Go through the setup steps again. Your records are kept.',
+    },
+    {
+      key: 'cookbook.settings.title',
+      locale: 'en',
+      template: 'Settings',
+    },
+    {
+      key: 'cookbook.settings.workbook_help',
+      locale: 'en',
+      template: 'Add lists and records from an Excel file.',
+    },
+    {
+      key: 'cookbook.waiting.answer',
+      locale: 'en',
+      template: 'Answer',
+    },
+    {
+      key: 'cookbook.waiting.choose',
+      locale: 'en',
+      template: 'Your answer',
+    },
+    {
+      key: 'cookbook.waiting.dismiss',
+      locale: 'en',
+      template: 'Dismiss',
+    },
+    {
+      key: 'cookbook.waiting.done_answered',
+      locale: 'en',
+      template: 'Answered. The assistant can carry on from your answer.',
+    },
+    {
+      key: 'cookbook.waiting.done_dismissed',
+      locale: 'en',
+      template: 'Dismissed.',
+    },
+    {
+      key: 'cookbook.waiting.done_reopened',
+      locale: 'en',
+      template: 'Reopened. It is waiting on you again.',
+    },
+    {
+      key: 'cookbook.waiting.failed',
+      locale: 'en',
+      template: 'That did not go through. Try again in a moment.',
+    },
+    {
+      key: 'cookbook.waiting.invalid',
+      locale: 'en',
+      template: 'Choose an option or write an answer first.',
+    },
+    {
+      key: 'cookbook.waiting.link_host',
+      locale: 'en',
+      template: '({host})',
+    },
+    {
+      key: 'cookbook.waiting.more',
+      locale: 'en',
+      template:
+        'Showing {shown} of {total} waiting decisions. Decide some to see the rest.',
+    },
+    {
+      key: 'cookbook.waiting.open_link',
+      locale: 'en',
+      template: 'Open the related record',
+    },
+    {
+      key: 'cookbook.waiting.raised_by_assistant',
+      locale: 'en',
+      template: 'Raised by the assistant',
+    },
+    {
+      key: 'cookbook.waiting.raised_by_client',
+      locale: 'en',
+      template: 'Raised by {name}',
+    },
+    {
+      key: 'cookbook.waiting.raised_by_earlier',
+      locale: 'en',
+      template: 'Raised in an earlier conversation',
+    },
+    {
+      key: 'cookbook.waiting.raised_by_task',
+      locale: 'en',
+      template: 'Raised by the assistant · task named by the requester: {task}',
+    },
+    {
+      key: 'cookbook.waiting.raised_on',
+      locale: 'en',
+      template: '{date}',
+    },
+    {
+      key: 'cookbook.waiting.recommendation',
+      locale: 'en',
+      template: 'Recommendation',
+    },
+    {
+      key: 'cookbook.waiting.recommended',
+      locale: 'en',
+      template: 'Recommended',
+    },
+    {
+      key: 'cookbook.waiting.reopen',
+      locale: 'en',
+      template: 'Reopen',
+    },
+    {
+      key: 'cookbook.waiting.spend',
+      locale: 'en',
+      template: 'Spend',
+    },
+    {
+      key: 'cookbook.waiting.spend_one_time',
+      locale: 'en',
+      template: '{amount} one time',
+    },
+    {
+      key: 'cookbook.waiting.spend_recurring',
+      locale: 'en',
+      template: '{amount} recurring',
+    },
+    {
+      key: 'cookbook.waiting.stale',
+      locale: 'en',
+      template:
+        'This changed or was already decided. Reload the page to review it again.',
+    },
+    {
+      key: 'cookbook.waiting.status_dismissed',
+      locale: 'en',
+      template: 'Dismissed',
+    },
+    {
+      key: 'cookbook.waiting.unblocks',
+      locale: 'en',
+      template: 'Unblocks',
+    },
+    {
+      key: 'cookbook.waiting.urgency_high',
+      locale: 'en',
+      template: 'High',
+    },
+    {
+      key: 'cookbook.waiting.urgency_low',
+      locale: 'en',
+      template: 'Low',
+    },
+    {
+      key: 'cookbook.waiting.urgency_normal',
+      locale: 'en',
+      template: 'Normal',
+    },
+    {
+      key: 'cookbook.waiting.urgency_urgent',
+      locale: 'en',
+      template: 'Urgent',
+    },
+    {
+      key: 'cookbook.waiting.working',
+      locale: 'en',
+      template: 'Saving…',
+    },
+    {
+      key: 'cookbook.waiting.write',
+      locale: 'en',
+      template: 'Write your answer',
+    },
+    {
+      key: 'cookbook.waiting.write_other',
+      locale: 'en',
+      template: 'Or write your own answer',
+    },
+    {
+      key: 'cookbook.waiting.your_answer',
+      locale: 'en',
+      template: 'Your answer: {answer}',
     },
     {
       key: 'template_sveltekit.brand.application_title',
@@ -280,7 +1103,7 @@ export const messageCatalog: ApplicationMessageCatalog = {
     {
       key: 'template_sveltekit.page.settings_my_app',
       locale: 'en',
-      template: 'Settings · My app',
+      template: 'Settings · {application}',
     },
     {
       key: 'template_sveltekit.page.settings_smrt_app',

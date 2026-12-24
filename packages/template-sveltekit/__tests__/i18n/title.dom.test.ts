@@ -26,6 +26,9 @@ it('updates the three actual stock setup/layout titles while preserving equal-lo
     for (const part of ['app-setup', 'template-setup', 'template-layout']) {
       expect(target.querySelector(`[data-test="${part}"]`)?.textContent).toContain('Aplicación s-m-r-t');
     }
+    const branded = target.querySelector('[data-test="branded-template-setup"]');
+    expect(branded?.textContent).toContain('Tricia');
+    expect(branded?.textContent).not.toContain('Aplicación s-m-r-t');
     for (const part of ['literal-setup', 'literal-layout']) {
       const text = target.querySelector(`[data-test="${part}"]`)?.textContent;
       expect(text).toContain('s-m-r-t app');
@@ -34,6 +37,8 @@ it('updates the three actual stock setup/layout titles while preserving equal-lo
     store.snapshot = { locale: 'en', messages: messages('en') };
     await tick();
     expect(target.querySelector('[data-test="template-layout"]')?.textContent).toContain('s-m-r-t app');
+    expect(branded?.textContent).toContain('Tricia');
+    expect(branded?.textContent).not.toContain('s-m-r-t app');
   } finally {
     await unmount(instance);
     target.remove();

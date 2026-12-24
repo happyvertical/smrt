@@ -257,6 +257,60 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Tenant override',
     },
     {
+      key: 'inference.interface.local_autonomy',
+      locale: 'en',
+      template: 'What the AI on this computer may change without asking',
+    },
+    {
+      key: 'inference.interface.local_autonomy_ask',
+      locale: 'en',
+      template: 'Nothing: ask before every change',
+    },
+    {
+      key: 'inference.interface.local_autonomy_full',
+      locale: 'en',
+      template: 'The same as an online AI',
+    },
+    {
+      key: 'inference.interface.local_autonomy_graded',
+      locale: 'en',
+      template: 'Whatever suits the model’s grade',
+    },
+    {
+      key: 'inference.interface.local_autonomy_hint',
+      locale: 'en',
+      template: 'This never limits what it can do, only what waits for you.',
+    },
+    {
+      key: 'inference.interface.local_autonomy_records',
+      locale: 'en',
+      template: 'Add and edit records, ask before anything bigger',
+    },
+    {
+      key: 'inference.interface.local_grade_basic',
+      locale: 'en',
+      template:
+        'This model’s grade is Basic, which means asking before every change.',
+    },
+    {
+      key: 'inference.interface.local_grade_good',
+      locale: 'en',
+      template:
+        'This model’s grade is Good, which means adding and editing records itself and asking before anything bigger.',
+    },
+    {
+      key: 'inference.interface.local_grade_strong',
+      locale: 'en',
+      template:
+        'This model’s grade is Strong, which means it works like an online AI.',
+    },
+    {
+      key: 'inference.interface.local_grade_ungraded',
+      locale: 'en',
+      template:
+        'This model has no grade yet, which means asking before every change.',
+    },
+    {
       key: 'inference.interface.local_model_server',
       locale: 'en',
       template: 'Local model server',

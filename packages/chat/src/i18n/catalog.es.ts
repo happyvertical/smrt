@@ -302,14 +302,35 @@ export const spanishCatalog: ApplicationMessageCatalog = {
       template: 'Adjuntar archivos',
     },
     {
+      key: 'chat.assistant_composer.dictation_language',
+      locale: 'es',
+      template: 'Aquí no se puede dictar en este idioma. Escribe, por favor.',
+    },
+    {
       key: 'chat.assistant_composer.message_label',
       locale: 'es',
       template: 'Mensaje',
     },
     {
+      key: 'chat.assistant_composer.microphone_blocked',
+      locale: 'es',
+      template:
+        'El micrófono está bloqueado. Permite su uso en los ajustes de privacidad del equipo, o para este sitio en la configuración del navegador, y vuelve a intentarlo.',
+    },
+    {
       key: 'chat.assistant_composer.remove_attachment',
       locale: 'es',
       template: 'Eliminar {name}',
+    },
+    {
+      key: 'chat.assistant_composer.awaiting_words',
+      locale: 'es',
+      template: 'Podrás enviar cuando tus palabras estén escritas.',
+    },
+    {
+      key: 'chat.assistant_composer.discard_recording',
+      locale: 'es',
+      template: 'Descartar grabación',
     },
     {
       key: 'chat.assistant_composer.send',
@@ -1030,6 +1051,11 @@ export const spanishCatalog: ApplicationMessageCatalog = {
       key: 'chat.feedback.workflow_handoff',
       locale: 'es',
       template: 'Analizando la situación',
+    },
+    {
+      key: 'chat.feedback.approval_waiting',
+      locale: 'es',
+      template: 'Esperando tu aprobación.',
     },
     {
       key: 'chat.feedback.working_on',
@@ -2929,6 +2955,78 @@ export const spanishCatalog: ApplicationMessageCatalog = {
       locale: 'es',
       template:
         'Es posible que se haya aplicado el cambio. Compruébalo de nuevo.',
+    },
+    {
+      key: 'chat.route_feedback.local_ai_conversation_too_long',
+      locale: 'es',
+      template:
+        'Esta conversación ya es demasiado larga para la IA de este equipo. Empieza una conversación nueva o elige otra IA en Configuración.',
+    },
+    {
+      key: 'chat.route_feedback.local_ai_not_answering',
+      locale: 'es',
+      template:
+        'La IA de este equipo no responde. Abre la aplicación que la ejecuta, como Ollama, e inténtalo de nuevo, o elige otra IA en Configuración.',
+    },
+    {
+      key: 'chat.route_feedback.local_ollama_outdated',
+      locale: 'es',
+      template:
+        'Esta versión de Ollama es demasiado antigua para usarla aquí. Actualiza Ollama a la versión 0.40.22 o posterior e inténtalo de nuevo.',
+    },
+    {
+      key: 'chat.route_feedback.local_ai_message_too_long',
+      locale: 'es',
+      template:
+        'Ese mensaje es demasiado largo para la IA de este equipo. Envía uno más corto o elige otra IA en Configuración.',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_busy',
+      locale: 'es',
+      template:
+        'La IA integrada en este Mac no terminó su respuesta. Inténtalo de nuevo en un momento.',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_conversation_too_long',
+      locale: 'es',
+      template:
+        'Esta conversación ya es demasiado larga para la IA integrada en este Mac. Empieza una conversación nueva o elige otra IA en Configuración.',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_message_too_long',
+      locale: 'es',
+      template:
+        'Ese mensaje es demasiado largo para la IA integrada en este Mac. Envía uno más corto o elige otra IA en Configuración.',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_no_changes',
+      locale: 'es',
+      template:
+        'La IA integrada en este Mac no puede hacer cambios en la aplicación por ti. Elige otra IA en Configuración para eso.',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_off',
+      locale: 'es',
+      template:
+        'La IA integrada en este Mac está desactivada. Activa Apple Intelligence en Ajustes del Sistema o elige otra IA en Configuración.',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_preparing',
+      locale: 'es',
+      template:
+        'Este Mac todavía está preparando su IA integrada. Inténtalo más tarde o elige otra IA en Configuración.',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_refused',
+      locale: 'es',
+      template:
+        'La IA integrada en este Mac no puede responder a eso. Pregunta de otra forma o elige otra IA en Configuración.',
+    },
+    {
+      key: 'chat.route_feedback.built_in_ai_unavailable',
+      locale: 'es',
+      template:
+        'La IA integrada en este Mac no está disponible ahora mismo. Inténtalo de nuevo o elige otra IA en Configuración.',
     },
     {
       key: 'chat.route_feedback.the_file_is_too_large',

@@ -353,6 +353,16 @@ describe('request-owned complete component localization', () => {
     expect(feedbackText('The assistant request failed (429).', t)).toBe(
       'La solicitud al asistente falló (429).',
     );
+    // The host's fixed sentences for this Mac's built-in AI, as it writes them.
+    const sentences = chat.messages.filter(
+      ({ key, locale }) =>
+        locale === 'en' && key.startsWith('chat.route_feedback.built_in_ai_'),
+    );
+    expect(sentences).toHaveLength(8);
+    for (const { template } of sentences) {
+      expect(feedbackText(template, t)).not.toBe(template);
+      expect(feedbackText(template, t)).toContain('Mac');
+    }
     expect(feedbackText('Adding literal.table', t)).toBe(
       'Añadiendo literal.table',
     );

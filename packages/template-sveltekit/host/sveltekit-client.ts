@@ -65,19 +65,19 @@ function errorPresentation(
 }
 
 /**
- * Post a settings change to the current page's form action as JSON in a
- * `payload` field and report the outcome. A saved change reloads the page
- * data, so the panel shows what the server stored.
+ * Post a settings change to a page's form action (`path`, else the current
+ * page's) as JSON in a `payload` field and report the outcome. A saved change
+ * reloads the page data, so the panel shows what the server stored.
  */
 export async function postSetting(
   action: string,
   payload: unknown,
-  options: { reload?: boolean } = {},
+  options: { reload?: boolean; path?: string } = {},
 ): Promise<SettingOutcome> {
   const body = new FormData();
   body.set('payload', JSON.stringify(payload));
   const response = await fetch(
-    settingsActionUrl(action, new URL(window.location.href)),
+    `${options.path ?? ''}${settingsActionUrl(action, new URL(window.location.href))}`,
     {
       method: 'POST',
       body,

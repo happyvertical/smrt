@@ -305,3 +305,23 @@ export function renderAssistantMarkdown(source: string): string {
   flush();
   return blocks.join('');
 }
+
+/**
+ * The words of assistant Markdown, for reading aloud: no markup, link targets
+ * or code blocks, one line per paragraph, list item or table row.
+ */
+export function assistantMarkdownText(source: string): string {
+  // The renderer escapes its input, so every `<...>` here is its own markup.
+  return renderAssistantMarkdown(source)
+    .replace(/<pre>[\s\S]*?<\/pre>/g, '')
+    .replace(/<\/t[hd]>(?=<t[hd]>)/g, ', ')
+    .replace(/<br>|<\/(?:p|h[1-3]|li|tr)>/g, '\n')
+    .split(/<[^>]*>/)
+    .join('')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&')
+    .trim();
+}

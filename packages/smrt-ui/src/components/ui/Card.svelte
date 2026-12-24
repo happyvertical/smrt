@@ -86,7 +86,9 @@ const {
     backdrop-filter: var(--smrt-backdrop-filter-disabled, var(--smrt-panel-backdrop-filter));
     background: var(--smrt-fallback-panel-fill, var(--smrt-card-background, var(--smrt-panel-fill, var(--smrt-surface-panel))));
     border-radius: var(--smrt-panel-radius, var(--smrt-radius-medium));
-    transition: all var(--smrt-duration-short2) var(--smrt-easing-standard);
+    /* Never "all": an inherited text colour would fade again in every nested card. */
+    transition: var(--smrt-duration-short2) var(--smrt-easing-standard);
+    transition-property: background, border-color, box-shadow, transform;
   }
   .smrt-card__default {
     border: var(--smrt-card-border, var(--smrt-hairline));

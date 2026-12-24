@@ -105,6 +105,36 @@ describe(`owner tool holds over the canonical approval ledger (${databaseType})`
     }
   });
 
+  it('keeps a request waiting for the lifetime the host chose', async () => {
+    const year = 365 * 24 * 60 * 60_000;
+    const waiting = async () =>
+      new OwnerApprovalAuthority(
+        await createOwnerApprovalStore(db, () => now),
+        async (actor) => actor.id === owner.id && actor.tenantId === tenantId,
+        () => now,
+        { ttlMs: year },
+      );
+    const { ttlMs: _, ...request } = input;
+    const first = await waiting();
+    const early = await first.request(request);
+    const late = await first.request({ ...request, callId: 'delete-2' });
+    const never = await first.request({ ...request, callId: 'delete-3' });
+
+    now += 16 * 60_000;
+    expect((await first.decide(owner, early.id, true)).status).toBe('approved');
+    // The app is closed and opened again while the owner is away.
+    now += 40 * 24 * 60 * 60_000;
+    const reopened = await waiting();
+    expect((await reopened.list(owner)).map(({ id }) => id).sort()).toEqual(
+      [late.id, never.id].sort(),
+    );
+    expect((await reopened.decide(owner, late.id, true)).status).toBe(
+      'approved',
+    );
+    now += year;
+    expect((await reopened.get(tenantId, never.id))?.status).toBe('expired');
+  });
+
   it.runIf(databaseType === 'pglite')(
     'refuses legacy text hold identifiers before using the ledger',
     async () => {

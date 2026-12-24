@@ -4138,6 +4138,84 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'You can view records in {model}. Ask the owner if you need to add a record.',
     },
     {
+      key: 'app_shell.model_review.app_tier',
+      locale: 'en',
+      template: 'Application tier setting',
+    },
+    {
+      key: 'app_shell.model_review.cancel',
+      locale: 'en',
+      template: 'Cancel',
+    },
+    {
+      key: 'app_shell.model_review.cancelled',
+      locale: 'en',
+      template: 'Model change cancelled.',
+    },
+    {
+      key: 'app_shell.model_review.confirm',
+      locale: 'en',
+      template: 'Confirm model change',
+    },
+    {
+      key: 'app_shell.model_review.confirmed',
+      locale: 'en',
+      template:
+        'Model change saved. The next assistant turn will use the new model.',
+    },
+    {
+      key: 'app_shell.model_review.current',
+      locale: 'en',
+      template: 'Current model',
+    },
+    {
+      key: 'app_shell.model_review.deployment',
+      locale: 'en',
+      template: 'Deployment configuration',
+    },
+    {
+      key: 'app_shell.model_review.failed',
+      locale: 'en',
+      template: 'The change could not be saved. Try again.',
+    },
+    {
+      key: 'app_shell.model_review.local',
+      locale: 'en',
+      template: 'Local connection',
+    },
+    {
+      key: 'app_shell.model_review.proposed',
+      locale: 'en',
+      template: 'Proposed model',
+    },
+    {
+      key: 'app_shell.model_review.review',
+      locale: 'en',
+      template: 'Review model change',
+    },
+    {
+      key: 'app_shell.model_review.saved_api',
+      locale: 'en',
+      template: 'Saved API connection',
+    },
+    {
+      key: 'app_shell.model_review.stale',
+      locale: 'en',
+      template:
+        'Inference settings changed. Ask the assistant for a new proposal.',
+    },
+    {
+      key: 'app_shell.model_review.tenant_tier',
+      locale: 'en',
+      template: 'Workspace tier setting',
+    },
+    {
+      key: 'app_shell.model_review.unavailable',
+      locale: 'en',
+      template:
+        'This model proposal is unavailable. Ask the assistant for a new proposal.',
+    },
+    {
       key: 'app_shell.native.policy.not_member',
       locale: 'en',
       template: 'you are not a member of this app',
@@ -4504,16 +4582,15 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Choose the maximum workbook size in cells.',
     },
     {
+      key: 'app_shell.page.choose_what_runs_the_assistant',
+      locale: 'en',
+      template: 'Choose what runs the assistant.',
+    },
+    {
       key: 'app_shell.page.choose_what_runs_the_assistant_claude_code_codex_or_an_api_key',
       locale: 'en',
       template:
         'Choose what runs the assistant: Claude Code, Codex or an API key.',
-    },
-    {
-      key: 'app_shell.page.choose_what_runs_the_assistant_the_claude_code_you_already_have_installed_y',
-      locale: 'en',
-      template:
-        'Choose what runs the assistant: the Claude Code you already have installed, your ChatGPT plan, or an API key. Codex is under Advanced.',
     },
     {
       key: 'app_shell.page.choose_what_the_people_you_have_added_and_visitors_without_an_account_may_d',
@@ -5165,10 +5242,9 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'The assistant could not work out a plan for this workbook. Your workbook is saved.',
     },
     {
-      key: 'app_shell.page.the_assistant_runs_on_your_own_api_key_save_one_under_advanced',
+      key: 'app_shell.page.the_assistant_runs_on_your_own_api_key',
       locale: 'en',
-      template:
-        'The assistant runs on your own API key. Save one under Advanced.',
+      template: 'The assistant runs on your own API key.',
     },
     {
       key: 'app_shell.page.the_change_was_approved_but_could_not_be_applied',
@@ -5965,6 +6041,32 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.publish.updated_d8d2f0',
       locale: 'en',
       template: '{value1} updated',
+    },
+    {
+      key: 'app_shell.record_dictation.choose_fields',
+      locale: 'en',
+      template: 'Choose the fields where you want to hold to speak.',
+    },
+    {
+      key: 'app_shell.record_dictation.download',
+      locale: 'en',
+      template: 'Download on-device speech pack ({language})',
+    },
+    {
+      key: 'app_shell.record_dictation.download_failed',
+      locale: 'en',
+      template:
+        'The speech pack could not be downloaded. You can try again or type.',
+    },
+    {
+      key: 'app_shell.record_dictation.downloading',
+      locale: 'en',
+      template: 'Downloading the on-device speech pack…',
+    },
+    {
+      key: 'app_shell.record_dictation.settings',
+      locale: 'en',
+      template: 'On-device dictation',
     },
     {
       key: 'app_shell.record_form.actions',
@@ -7784,11 +7886,6 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'app_shell.welcome.template_profiles_title',
       locale: 'en',
       template: 'People and contacts',
-    },
-    {
-      key: 'app_shell.welcome.use_key_title',
-      locale: 'en',
-      template: 'Use an API key',
     },
     {
       key: 'app_shell.workbook_decisions.buyer_column',

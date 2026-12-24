@@ -26,8 +26,11 @@ export {
   pickDictationMimeType,
 } from './audio-capture.js';
 export {
+  type BrowserLocalSpeechStatus,
   type BrowserSpeechSourceOptions,
+  browserLocalSpeechStatus,
   createBrowserSpeechSource,
+  installBrowserLocalSpeech,
   isBrowserSpeechSupported,
 } from './browser-speech-source.js';
 // Camera and signature capture (smrt#3290).
@@ -167,7 +170,7 @@ export {
 } from './hands-free-capture.js';
 export { default as Input } from './Input.svelte';
 export { default as InputGroup } from './InputGroup.svelte';
-export { insertTextAtCursor } from './insert-text.js';
+export { insertDictatedText, insertTextAtCursor } from './insert-text.js';
 export { default as Listbox } from './Listbox.svelte';
 export {
   createLongPress,

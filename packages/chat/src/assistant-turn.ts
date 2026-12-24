@@ -1,6 +1,7 @@
 import {
   type AssistantApprovalBridge,
   type AssistantApprovalPolicy,
+  requestsOwnApproval,
   requiresOwnerApproval,
 } from './assistant-approvals.js';
 import {
@@ -477,6 +478,8 @@ export interface AssistantTurnOptions<M = Record<string, unknown>>
    * time spent waiting on the browser). Same ending as `maxTurnTokens`.
    */
   maxTurnMs?: number;
+  /** The reply must be one JSON object of this schema (see the tool loop). */
+  replySchema?: Record<string, unknown>;
   model?: string;
   temperature?: number;
   maxTokens?: number;
@@ -1177,27 +1180,27 @@ async function runTurn<M>(
       clientTools,
       beforeToolExecution: (tool) => assertToolRunType(options, tool),
       holdTool: async ({ id, tool, args, permissions, authorize }) => {
-        if (
-          !requiresOwnerApproval(
-            tool,
-            args,
-            options.approvals?.policy ?? options.approvalPolicy,
-          )
-        )
-          return;
+        const asks = requestsOwnApproval(tool);
+        const policy = options.approvals?.policy ?? options.approvalPolicy;
+        const held = asks || requiresOwnerApproval(tool, args, policy);
+        if (!held && !policy?.checkUnheld?.(tool)) return;
         await authorize();
+        await policy?.check?.({ tool, args, permissions });
+        if (!held) return;
         if (!options.approvals)
           throw new AssistantTurnUserError(
             'Owner approval is unavailable.',
             'approval_unavailable',
           );
-        const request = await options.approvals.request({
-          id,
-          tool,
-          args,
-          permissions,
-          ...(originMessageId ? { originMessageId } : {}),
-        });
+        const request = asks
+          ? await tool.requestApproval({ callId: id, args, permissions })
+          : await options.approvals.request({
+              id,
+              tool,
+              args,
+              permissions,
+              ...(originMessageId ? { originMessageId } : {}),
+            });
         if (author && sendAgentReply) {
           const message = await sendAgentReply(author.chatService, {
             tenantId: author.tenantId,
@@ -1216,7 +1219,16 @@ async function runTurn<M>(
         return request;
       },
       initialSteps,
-      principal,
+      // The server-selected thread, for tools that must scope to one conversation.
+      principal: options.thread?.id
+        ? {
+            ...principal,
+            bindingMetadata: {
+              ...principal.bindingMetadata,
+              threadId: options.thread.id,
+            },
+          }
+        : principal,
       db: options.db,
       maxSteps: options.maxSteps ?? DEFAULT_MAX_STEPS,
       ...(options.maxRepeatedCalls !== undefined
@@ -1228,6 +1240,7 @@ async function runTurn<M>(
       ...(options.maxTurnMs !== undefined
         ? { deadline: startedAt + options.maxTurnMs, now }
         : {}),
+      ...(options.replySchema ? { replySchema: options.replySchema } : {}),
       model: options.model,
       temperature: options.temperature,
       maxTokens: options.maxTokens,
@@ -1532,6 +1545,9 @@ async function runTurn<M>(
     ...replyMetadataFor(loop, reply),
     ...(reply.fallback && !options.emptyAnswerFallback?.trim()
       ? { _smrtInterfaceMessage: 'empty-answer' }
+      : {}),
+    ...(loop.stoppedReason === 'approval'
+      ? { _smrtInterfaceMessage: 'approval-waiting' }
       : {}),
     ...formatted?.metadata,
   };

@@ -23,6 +23,9 @@ export interface HistoricalSaleInput {
   }>;
 }
 
+/** Most source rows one historical sale holds. */
+export const MAX_HISTORICAL_SALE_LINES = 1_000;
+
 function invalid(message: string): never {
   throw new OperationError('invalid', message);
 }
@@ -112,9 +115,11 @@ export function normalizeHistoricalSale(input: HistoricalSaleInput) {
     !input ||
     !Array.isArray(input.lines) ||
     !input.lines.length ||
-    input.lines.length > 100
+    input.lines.length > MAX_HISTORICAL_SALE_LINES
   )
-    invalid('A historical sale needs between 1 and 100 verified source rows.');
+    invalid(
+      `A historical sale needs between 1 and ${MAX_HISTORICAL_SALE_LINES} verified source rows. Split a longer sale.`,
+    );
   const lines = Array.from(input.lines, (line) => {
     if (!line || typeof line !== 'object')
       invalid('Each historical sale line needs a source row.');

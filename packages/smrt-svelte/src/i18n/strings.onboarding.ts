@@ -38,6 +38,18 @@ export const M = defineMessages({
     'Preview a template before changing this app. Applying it needs your explicit owner approval.',
   'ui.onboarding.cancel': 'Keep my current app',
   'ui.onboarding.connect_prompt': 'Connect an AI to chat',
+  'ui.onboarding.text_only': "This AI can't make changes in the app.",
+  'ui.onboarding.choose_other_ai': 'Choose another AI',
+  'ui.onboarding.speak_replies': 'Speak replies',
+  'ui.onboarding.stop_speaking': 'Stop speaking',
+  'ui.onboarding.dictation_download_hint':
+    'To write down what you say, macOS first needs to download its speech files for {language}.',
+  'ui.onboarding.dictation_download': 'Download',
+  'ui.onboarding.dictation_downloading':
+    'macOS is downloading its speech files. The microphone appears here when they are ready.',
+  'ui.onboarding.dictation_download_failed':
+    'The speech files did not download. Check your internet connection, then try again.',
+  'ui.onboarding.dictation_retry': 'Try again',
   'ui.onboarding.lists': 'I can help you work with {lists}.',
   'ui.onboarding.find_add': 'Ask me to find things or add something new.',
   'ui.onboarding.find': 'Ask me to find what you need.',

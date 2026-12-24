@@ -56,6 +56,13 @@ describe('CookbookApp', () => {
         registry: createDataSurfaceRegistry(),
         transport: {} as AssistantTransport,
         toolPresentation: 'generic',
+        speakReplies: true,
+        introduction: {
+          lists: [],
+          actions: [],
+          configured: true,
+          textOnly: true,
+        },
       },
     });
     const dock = await screen.findByTestId('assistant-dock');
@@ -63,11 +70,50 @@ describe('CookbookApp', () => {
     expect(dock.dataset.registry).toBe('true');
     expect(dock.dataset.transport).toBe('true');
     expect(dock.dataset.toolPresentation).toBe('generic');
+    expect(dock.dataset.speakReplies).toBe('true');
+    expect(dock.dataset.textOnly).toBe('true');
+    // The dock stops dictation when the page beside it changes.
+    expect(dock.dataset.href).toMatch(/^\/s\//);
     const toggles = screen.getAllByRole('button', { name: 'Assistant' });
     expect(toggles.length).toBeGreaterThan(0);
     const before = dock.dataset.visible;
     await fireEvent.click(toggles[0]);
     await waitFor(() => expect(dock.dataset.visible).not.toBe(before));
+  });
+
+  it('forwards the host speech source to the dock, and none when the host has none', async () => {
+    const dictation = vi.fn();
+    const props = {
+      cookbook,
+      catalog,
+      sectionId: 'custom:shop',
+    };
+    const assistant = {
+      component: AssistantFixture,
+      registry: createDataSurfaceRegistry(),
+      transport: {} as AssistantTransport,
+    };
+    const { unmount } = render(Harness, {
+      ...props,
+      assistant: { ...assistant, dictation },
+    });
+    expect(
+      (await screen.findByTestId('assistant-dock')).dataset.dictation,
+    ).toBe('source');
+    unmount();
+    render(Harness, {
+      ...props,
+      assistant: {
+        ...assistant,
+        dictation: null,
+        transcribe: vi.fn(),
+        dictationSetup: { state: 'needed', language: '', download: vi.fn() },
+      },
+    });
+    const { dataset } = await screen.findByTestId('assistant-dock');
+    expect(dataset.dictation).toBe('none');
+    expect(dataset.transcribe).toBe('function');
+    expect(dataset.dictationSetup).toBe('needed');
   });
 
   it('renders the assistant recipe only through the authenticated host panel', async () => {

@@ -85,6 +85,8 @@ export const M = defineMessages({
     'Listening stopped straight away. This browser may not support speaking into text; try Chrome, Edge or Safari, or type instead.',
   'ui.dictation.failed': 'Listening stopped. Tap the microphone to try again.',
   'ui.dictation.transcribing': 'Writing it down…',
+  'ui.dictation.cut_off':
+    'Recording was stopped because you left. Anything not written down yet was not kept.',
   'ui.dictation.too_long':
     'That was too long to write down. Try a shorter message, or type instead.',
   'ui.dictation.not_transcribed':

@@ -21,6 +21,8 @@ export {
   LLAMA_MODEL_CATALOG,
   type LlamaModelId,
   QWEN4_MODEL_PACK,
+  QWEN35_9B_MODEL_PACK,
+  QWEN35_27B_MODEL_PACK,
   QWEN35_MODEL_PACK,
 } from './pins.js';
 export type {
@@ -43,25 +45,49 @@ export function createManagedLlamaProvider(
   return new LlamaRuntime(options);
 }
 
-/** Pre-download check for a ModelBank host's checkRuntime callback. */
+/**
+ * Pre-download check for a ModelBank host's checkRuntime callback. With
+ * `acquirable`, a supported host whose pack fits but whose runtime files are
+ * missing or fail verification reports `runtime-missing`, which a bank with
+ * a runtime `prerequisite` fetches during install; without it the same host
+ * reports `runtime-unavailable`.
+ */
 export async function checkManagedLlamaRuntime(
   binaryDirectory: string,
   selection: ManagedLlamaSelection = {},
-): Promise<'ready' | 'unsupported-backend' | 'runtime-unavailable'> {
+  options: { acquirable?: boolean } = {},
+): Promise<
+  | 'ready'
+  | 'unsupported-backend'
+  | 'insufficient-memory'
+  | 'runtime-unavailable'
+  | 'runtime-missing'
+> {
+  let release: ReturnType<typeof configuredLlamaRuntime>['release'];
   try {
     const config = configuredLlamaRuntime(selection);
-    const qualification = config.qualify();
+    // Static host check only: status and the bank's offer path must not flip
+    // an installed model on a momentary memory reading. The available-memory
+    // floor is applied when offering a download and when starting the model.
+    const qualification = config.qualify('host');
     if (qualification === 'unsupported-platform') return 'unsupported-backend';
-    if (typeof qualification === 'string' || !config.release)
-      return 'runtime-unavailable';
+    // Too large for this machine's memory is a hardware fact.
+    if (qualification === 'insufficient-memory') return 'insufficient-memory';
+    if (typeof qualification === 'string') return 'runtime-unavailable';
+    release = config.release;
+  } catch {
+    return 'runtime-unavailable';
+  }
+  if (!release) return 'runtime-unavailable';
+  try {
     await verifyRuntimeFiles(
       binaryDirectory,
-      config.release,
-      AbortSignal.timeout(config.release.verificationTimeoutMs ?? 3000),
+      release,
+      AbortSignal.timeout(release.verificationTimeoutMs ?? 3000),
     );
     return 'ready';
   } catch {
-    return 'runtime-unavailable';
+    return options.acquirable ? 'runtime-missing' : 'runtime-unavailable';
   }
 }
 
@@ -75,10 +101,14 @@ export function createOnDemandLlamaProvider(
 ): OnDemandLlamaProvider {
   const config = configuredLlamaRuntime(options);
   return withOnDemandStart(new LlamaRuntime(options, config), async () => {
-    if (
-      (await checkManagedLlamaRuntime(options.binaryDirectory, options)) !==
-      'ready'
-    ) {
+    const runtime = await checkManagedLlamaRuntime(
+      options.binaryDirectory,
+      options,
+    );
+    if (runtime === 'insufficient-memory' || runtime === 'unsupported-backend')
+      return { state: 'incompatible', reason: runtime };
+    if (runtime !== 'ready') {
+      // Includes `runtime-missing`: nothing runs until it is installed.
       return { state: 'unavailable', reason: 'runtime-unavailable' };
     }
     try {

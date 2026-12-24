@@ -1,5 +1,6 @@
 <script lang="ts">
 import { useI18n } from '@happyvertical/smrt-ui/i18n';
+import type { LocalAutonomy } from '../../assistant-settings.js';
 import { M } from '../i18n.js';
 
 const { t } = useI18n();
@@ -35,17 +36,35 @@ const editable = $derived(view.editable && !!onSaveAssistant);
 const protectedNow = $derived(view.settings.protectLocalCli !== false);
 let protectOff = $state(false);
 
+const autonomy = [
+  ['graded', M['inference.interface.local_autonomy_graded']],
+  ['ask', M['inference.interface.local_autonomy_ask']],
+  ['records', M['inference.interface.local_autonomy_records']],
+  ['full', M['inference.interface.local_autonomy_full']],
+] as const satisfies readonly (readonly [LocalAutonomy, unknown])[];
+const grades = {
+  strong: M['inference.interface.local_grade_strong'],
+  good: M['inference.interface.local_grade_good'],
+  basic: M['inference.interface.local_grade_basic'],
+  ungraded: M['inference.interface.local_grade_ungraded'],
+};
+
 function save(event: SubmitEvent): void {
   event.preventDefault();
   if (!onSaveAssistant) return;
   const data = new FormData(event.currentTarget as HTMLFormElement);
   const protect = data.get('protectLocalCli') === 'on';
+  // Kept when it is not on the page, because an online AI is chosen just now.
+  const localAutonomy = (data.get('localAutonomy') ??
+    view.settings.localAutonomy ??
+    'graded') as LocalAutonomy;
   onSaveAssistant({
     settings: {
       escalateToWorkflow: data.get('escalateToWorkflow') === 'on',
       previewBeforeApply: data.get('previewBeforeApply') === 'on',
       requireRemovalApproval: data.get('requireRemovalApproval') === 'on',
       protectLocalCli: protect,
+      ...(localAutonomy === 'graded' ? {} : { localAutonomy }),
     },
     ...(!protect && protectedNow
       ? { confirmUnprotectedCli: data.get('confirmUnprotectedCli') === 'on' }
@@ -71,6 +90,20 @@ function save(event: SubmitEvent): void {
     <p class="smrt-inference-assistant-settings__hint" data-smrt-part="description">
       {t(M["inference.interface.applies_to_chat_in_this_app_deleted_records_cannot_be_restored_requests_from_outside_this_app_and_permanent_purges_always_need_owner_approval"])}
     </p>
+    {#if view.localGrade}
+      <label>
+        {t(M['inference.interface.local_autonomy'])}
+        <select name="localAutonomy" value={view.settings.localAutonomy ?? 'graded'} disabled={!editable || busy} aria-describedby="inference-local-autonomy-hint">
+          {#each autonomy as [value, label] (value)}
+            <option {value}>{t(label)}</option>
+          {/each}
+        </select>
+      </label>
+      <p id="inference-local-autonomy-hint" class="smrt-inference-assistant-settings__hint" data-smrt-part="description" data-testid="inference-local-grade">
+        {t(grades[view.localGrade])}
+        {t(M['inference.interface.local_autonomy_hint'])}
+      </p>
+    {/if}
     <label>
       <input
         type="checkbox"

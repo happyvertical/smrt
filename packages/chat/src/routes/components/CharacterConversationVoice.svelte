@@ -10,6 +10,7 @@ import {
   Dictation,
   DictationButton,
   type DictationSourceProvider,
+  type DictationSpeechSource,
   DictationStatus,
   Form,
   Input,
@@ -42,17 +43,24 @@ let deliveryError = $state<string | null>(null);
 const heard = createCaptionChannel('heard', { ttlMs: 12_000 });
 let sourceProvider: DictationSourceProvider | null = null;
 
-async function source() {
-  // This function is called by Dictation only after the microphone button is
-  // clicked. createSttDictationSource itself memoizes the one recognizer.
-  if (!sourceProvider) {
-    const { createSttDictationSource } = await import(
-      '@happyvertical/smrt-svelte/browser-ai'
-    );
-    sourceProvider = createSttDictationSource();
-  }
-  return sourceProvider();
-}
+// Dictation calls this only after the microphone button is clicked.
+// createSttDictationSource itself memoizes the one recognizer, and
+// `invalidate` forwards a retired recognizer so the next click gets a new one.
+const source: DictationSourceProvider = Object.assign(
+  async () => {
+    if (!sourceProvider) {
+      const { createSttDictationSource } = await import(
+        '@happyvertical/smrt-svelte/browser-ai'
+      );
+      sourceProvider = createSttDictationSource();
+    }
+    return sourceProvider();
+  },
+  {
+    invalidate: (retired: DictationSpeechSource) =>
+      sourceProvider?.invalidate?.(retired),
+  },
+);
 
 async function deliver(text: string) {
   const final = text.trim();

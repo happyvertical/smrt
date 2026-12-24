@@ -4852,6 +4852,9 @@ importers:
       '@happyvertical/smrt-assets':
         specifier: workspace:*
         version: link:../assets
+      '@happyvertical/smrt-attention':
+        specifier: workspace:*
+        version: link:../attention
       '@happyvertical/smrt-cli':
         specifier: workspace:*
         version: link:../cli
@@ -4867,6 +4870,9 @@ importers:
       '@happyvertical/smrt-inference':
         specifier: workspace:*
         version: link:../inference
+      '@happyvertical/smrt-ingestion':
+        specifier: workspace:*
+        version: link:../ingestion
       '@happyvertical/smrt-inventory':
         specifier: workspace:*
         version: link:../inventory
@@ -4876,6 +4882,9 @@ importers:
       '@happyvertical/smrt-languages':
         specifier: workspace:*
         version: link:../languages
+      '@happyvertical/smrt-manual':
+        specifier: workspace:*
+        version: link:../smrt-manual
       '@happyvertical/smrt-mcp-openai':
         specifier: workspace:*
         version: link:../mcp-openai
@@ -4891,6 +4900,9 @@ importers:
       '@happyvertical/smrt-profiles':
         specifier: workspace:*
         version: link:../profiles
+      '@happyvertical/smrt-projects':
+        specifier: workspace:*
+        version: link:../projects
       '@happyvertical/smrt-prompts':
         specifier: workspace:*
         version: link:../prompts
@@ -4906,6 +4918,9 @@ importers:
       '@happyvertical/smrt-svelte':
         specifier: workspace:*
         version: link:../smrt-svelte
+      '@happyvertical/smrt-tags':
+        specifier: workspace:*
+        version: link:../tags
       '@happyvertical/smrt-tenancy':
         specifier: workspace:*
         version: link:../tenancy

@@ -43,6 +43,37 @@ function speechSource() {
   };
 }
 
+/** A source an interrupted capture can retire: it errors and can be aborted. */
+function retirableSource() {
+  const errors = new Set<(error: Error) => void>();
+  const results = new Set<(result: DictationSpeechResult) => void>();
+  const source: DictationSpeechSource = {
+    start: vi.fn(async () => {}),
+    stop: vi.fn(async () => {}),
+    abort: vi.fn(async () => {}),
+    onResult(callback) {
+      results.add(callback);
+      return () => results.delete(callback);
+    },
+    onError(callback) {
+      errors.add(callback);
+      return () => errors.delete(callback);
+    },
+    onEnd() {
+      return () => {};
+    },
+  };
+  return {
+    source,
+    fail(message: string) {
+      for (const callback of errors) callback(new Error(message));
+    },
+    say(text: string) {
+      for (const callback of results) callback({ text, isFinal: true });
+    },
+  };
+}
+
 describe('CharacterConversationVoice', () => {
   afterEach(() => vi.clearAllMocks());
 
@@ -69,6 +100,44 @@ describe('CharacterConversationVoice', () => {
     await vi.waitFor(() =>
       expect(speech.source.start).toHaveBeenCalledTimes(2),
     );
+    expect(mocks.createSttDictationSource).toHaveBeenCalledTimes(1);
+  });
+
+  it('retires an interrupted recognizer through the provider and retries on a fresh one after no-speech', async () => {
+    const first = retirableSource();
+    const second = retirableSource();
+    let cached = first.source;
+    const invalidate = vi.fn((retired: DictationSpeechSource) => {
+      if (retired === cached) cached = second.source;
+    });
+    mocks.createSttDictationSource.mockReturnValue(
+      Object.assign(async () => cached, { invalidate }),
+    );
+    const onfinal = vi.fn();
+    render(CharacterConversationVoice, { props: { onfinal } });
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Speak to your assistant' }),
+    );
+    await vi.waitFor(() => expect(first.source.start).toHaveBeenCalledTimes(1));
+    first.fail('no-speech');
+    await vi.waitFor(() =>
+      expect(invalidate).toHaveBeenCalledWith(first.source),
+    );
+    expect(first.source.abort).toHaveBeenCalledOnce();
+
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Speak to your assistant' }),
+    );
+    await vi.waitFor(() =>
+      expect(second.source.start).toHaveBeenCalledTimes(1),
+    );
+    expect(first.source.start).toHaveBeenCalledTimes(1);
+    // The retired recognizer is fenced: a late result does not reach the host.
+    first.say('stale words');
+    second.say('fresh words');
+    await vi.waitFor(() => expect(onfinal).toHaveBeenCalledWith('fresh words'));
+    expect(onfinal).not.toHaveBeenCalledWith('stale words');
     expect(mocks.createSttDictationSource).toHaveBeenCalledTimes(1);
   });
 

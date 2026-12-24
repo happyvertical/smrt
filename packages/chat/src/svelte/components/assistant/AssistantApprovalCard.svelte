@@ -14,6 +14,7 @@ import {
 } from '../../../assistant-turn-events.js';
 import { M } from '../../i18n.js';
 import type { AssistantTransport } from './assistant-transport.js';
+import { sharedApprovals } from './shared-approvals.js';
 
 export interface Props {
   /** The pending request this card asks the owner to approve or deny. */
@@ -84,7 +85,7 @@ onMount(() => {
   let timer: ReturnType<typeof setTimeout>;
   const refresh = async () => {
     try {
-      const rows = await boundTransport.listApprovals?.(boundThread);
+      const rows = await sharedApprovals(boundTransport, boundThread);
       if (!active) return;
       const current = rows?.find((row) => row.id === boundApproval.id);
       if (current) {
@@ -118,7 +119,9 @@ async function decide(approve: boolean) {
   try {
     view = reconcileAssistantApprovalView(
       view,
-      await transport.decideApproval(approval.id, approve),
+      await (view.revision
+        ? transport.decideApproval(approval.id, approve, view.revision)
+        : transport.decideApproval(approval.id, approve)),
     );
     await ondecided?.();
   } catch {
@@ -149,6 +152,13 @@ async function decide(approve: boolean) {
 <Card padding="sm">
   <div class="smrt-assistant-approval-card__approval" aria-busy={busy}>
     <p>{toolPresentation === 'generic' ? view.presentation?.summary ?? t(M['chat.approval.review_change']) : view.summary}</p>
+    {#if view.presentation?.details?.length}
+      <dl class="smrt-assistant-approval-card__details">
+        {#each view.presentation.details as row, index (index)}
+          <div><dt>{row.label}</dt><dd>{row.value}</dd></div>
+        {/each}
+      </dl>
+    {/if}
     <p role="status" aria-live="polite">{t(labels[view.status])}</p>
     {#if view.status === 'pending' && transport.decideApproval && transport.listApprovals}
       <div class="smrt-assistant-approval-card__actions">
@@ -185,6 +195,21 @@ async function decide(approve: boolean) {
   .smrt-assistant-approval-card__approval p {
     margin: var(--smrt-spacing-0);
   }
+  .smrt-assistant-approval-card__details {
+    display: grid;
+    gap: var(--smrt-spacing-1);
+    margin: var(--smrt-spacing-0);
+  }
+  .smrt-assistant-approval-card__details div {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: var(--smrt-spacing-2);
+  }
+  .smrt-assistant-approval-card__details dd {
+    margin: var(--smrt-spacing-0);
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
   .smrt-assistant-approval-card__actions {
     display: flex;
     gap: var(--smrt-spacing-2);
@@ -198,6 +223,9 @@ async function decide(approve: boolean) {
   }
   .smrt-assistant-approval-card__approval {
     color: var(--smrt-color-on-surface);
+  }
+  .smrt-assistant-approval-card__details dt {
+    color: var(--smrt-color-on-surface-variant);
   }
 }
 </style>

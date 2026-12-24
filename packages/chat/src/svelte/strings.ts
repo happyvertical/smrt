@@ -456,6 +456,7 @@ export const L = defineMessages({
   'chat.feedback.turn_budget':
     'I reached the limit for this turn before finishing. Ask again to continue.',
   'chat.feedback.workflow_handoff': 'Thinking this through',
+  'chat.feedback.approval_waiting': 'Waiting for your approval.',
   'chat.route_feedback.the_assistant_sent_no_response':
     'The assistant sent no response.',
   'chat.route_feedback.the_assistant_failed': 'The assistant failed.',
@@ -481,6 +482,30 @@ export const L = defineMessages({
     'Select an organization to use the assistant.',
   'chat.route_feedback.conversation_not_found': 'Conversation not found.',
   'chat.route_feedback.the_request_is_too_large': 'The request is too large.',
+  'chat.route_feedback.local_ai_message_too_long':
+    'That message is too long for the AI on this computer. Send a shorter one, or choose another AI in Settings.',
+  'chat.route_feedback.local_ai_conversation_too_long':
+    'This conversation is now too long for the AI on this computer. Start a new conversation, or choose another AI in Settings.',
+  'chat.route_feedback.local_ai_not_answering':
+    "The AI on this computer isn't answering. Open the app that runs it, such as Ollama, and try again, or choose another AI in Settings.",
+  'chat.route_feedback.local_ollama_outdated':
+    'This version of Ollama is too old to use here. Update Ollama to 0.40.22 or newer, then try again.',
+  'chat.route_feedback.built_in_ai_no_changes':
+    "This Mac's built-in AI can't make changes in the app for you. Choose another AI in Settings to do that.",
+  'chat.route_feedback.built_in_ai_off':
+    "This Mac's built-in AI is turned off. Turn on Apple Intelligence in System Settings, or choose another AI in Settings.",
+  'chat.route_feedback.built_in_ai_preparing':
+    'This Mac is still getting its built-in AI ready. Try again later, or choose another AI in Settings.',
+  'chat.route_feedback.built_in_ai_unavailable':
+    "This Mac's built-in AI isn't available right now. Try again, or choose another AI in Settings.",
+  'chat.route_feedback.built_in_ai_message_too_long':
+    "That message is too long for this Mac's built-in AI. Send a shorter one, or choose another AI in Settings.",
+  'chat.route_feedback.built_in_ai_conversation_too_long':
+    "This conversation is now too long for this Mac's built-in AI. Start a new conversation, or choose another AI in Settings.",
+  'chat.route_feedback.built_in_ai_refused':
+    "This Mac's built-in AI can't answer that. Ask another way, or choose another AI in Settings.",
+  'chat.route_feedback.built_in_ai_busy':
+    "This Mac's built-in AI didn't finish its answer. Try again in a moment.",
   'chat.route_feedback.the_model_is_invalid': 'The model is invalid.',
   'chat.route_feedback.that_model_is_not_available':
     'That model is not available.',

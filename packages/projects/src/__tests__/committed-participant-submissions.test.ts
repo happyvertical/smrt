@@ -155,7 +155,7 @@ describe.runIf(Boolean(postgresUrl) || pglite)(
 
     it('skips history on an unchanged snapshot and refuses foreign tenant and invalid horizons', async () => {
       const project = scope();
-      const captured = await captureCommittedParticipantSubmissionHead(
+      let captured = await captureCommittedParticipantSubmissionHead(
         reader,
         project,
       );
@@ -168,11 +168,23 @@ describe.runIf(Boolean(postgresUrl) || pglite)(
           limit: 1,
         });
 
-      expect(await read()).toEqual({
-        rows: [],
-        checkpoint: captured,
-        hasMore: false,
-      });
+      // The snapshot is the whole server's, so a commit by another package's
+      // suite can land between the two reads (#6353). Any quiet moment will do.
+      await vi.waitFor(
+        async () => {
+          captured = await captureCommittedParticipantSubmissionHead(
+            reader,
+            project,
+          );
+          query.mockClear();
+          expect(await read()).toEqual({
+            rows: [],
+            checkpoint: captured,
+            hasMore: false,
+          });
+        },
+        { timeout: 15_000 },
+      );
       expect(query).toHaveBeenCalledOnce();
       expect(query.mock.calls[0][0]).toContain('pg_current_snapshot()');
       await expect(
@@ -230,8 +242,10 @@ describe.runIf(Boolean(postgresUrl) || pglite)(
           limit: 1,
         });
       const requestId = await reader.transaction(async (tx) => {
+        // Accepted. Not compared with the checkpoint: another package's commit
+        // on the same server may have advanced the snapshot since (#6353).
         await expect(capture(tx)).resolves.toMatchObject({
-          completed: checkpoint.completed,
+          completed: expect.any(String),
         });
         await expect(observe(tx)).resolves.toMatchObject({ rows: [] });
         const request = await submission(tx, project).submit();

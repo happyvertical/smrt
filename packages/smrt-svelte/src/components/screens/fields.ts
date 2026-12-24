@@ -409,7 +409,15 @@ export function deriveScreenFields(
       help: help && help.trim() !== '' ? localized(helpKey, help) : null,
       type: c.definition.type,
       kind,
-      required: isRequired(c.definition, policyField?.required),
+      // A record named through a linked contact is nameless without this one.
+      // Choosing an existing contact instead lifts it (see `parseDraft`). A
+      // resolved policy always says `required: false` here, so it cannot lift it.
+      required:
+        isRequired(c.definition, policyField?.required) ||
+        (!!c.definition.writeThrough &&
+          c.definition.writeThrough ===
+            definition.displayLabelProjection?.via &&
+          c.name === definition.displayLabelProjection.field),
       tier,
       group: policyField?.group ?? c.definition.ui?.group ?? null,
       order: policyField?.order ?? c.definition.ui?.order ?? null,

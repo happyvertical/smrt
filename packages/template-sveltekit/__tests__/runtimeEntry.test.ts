@@ -100,6 +100,24 @@ describe('template runtime entry', () => {
     });
   });
 
+  it('projects optional desktop product branding for the setup page', async () => {
+    const event = {
+      url: new URL('https://app.test/setup'),
+      request: new Request('https://app.test/setup'),
+      cookies: { get: () => undefined } as never,
+      depends: () => {},
+      locals: anonymousLocals,
+    };
+    try {
+      vi.stubEnv('SMRT_APP_SHELL_NAME', ' Tricia ');
+      expect(await layoutLoad(event)).toMatchObject({ productName: 'Tricia' });
+      vi.stubEnv('SMRT_APP_SHELL_NAME', '  ');
+      expect(await layoutLoad(event)).toMatchObject({ productName: null });
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
   it('rejects unauthenticated diagnostics before reading the runtime', async () => {
     const response = (await diagnosticsGet({
       locals: anonymousLocals,

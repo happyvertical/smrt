@@ -67,6 +67,7 @@ import {
   selectedKeylessLocalServer,
   shellInferenceController,
 } from './inference.ts';
+import { writeInferenceSettings } from './inference-settings-gate.ts';
 import { principalFromLocals, requireOwner, runAs } from './owner.ts';
 
 type Handler = ReturnType<typeof guarded>;
@@ -124,7 +125,7 @@ export async function isOnboardingReady(
     assistantSettings().read(),
   );
   const engine = (await shellProfile()) === 'cloud' ? 'api' : settings.engine;
-  return ready(engine, owner, config);
+  return !settings.aiSkipped && ready(engine, owner, config);
 }
 
 export function mountOnboardingRoutes(
@@ -145,9 +146,11 @@ export function mountOnboardingRoutes(
             async () => (await assistantSettings().read()).engine,
           ),
         select: (engine) =>
-          asSettingsOwner(owner, async () => {
-            await assistantSettings().write({ engine });
-          }),
+          writeInferenceSettings(() =>
+            asSettingsOwner(owner, async () => {
+              await assistantSettings().write({ engine });
+            }),
+          ),
         cli: { cliStatus, agentLogin },
         chatgpt: await chatgptConnection(),
         apiStatus: () => assistantStatus(owner, options.config),
@@ -253,6 +256,7 @@ export function mountOnboardingRoutes(
       );
       const active =
         settings.engine === 'api' &&
+        !settings.managedLocal &&
         defaults.model &&
         LOCAL_MODEL_ID.test(defaults.model)
           ? (selectedKeylessLocalServer(defaults)?.id ?? null)
@@ -278,25 +282,30 @@ export function mountOnboardingRoutes(
         throw new HttpError(409, 'Not found. Start it, then tap it again.');
       // The preference store checks the principal's rights: the one desktop
       // owner holds them, as in Settings > Inference.
-      const outcome = await runAs(
-        {
-          ...owner,
-          scopes: [
-            ...(owner.scopes ?? []),
-            CUSTOMIZE_INFERENCE_PERMISSION,
-            PERSONALIZE_INFERENCE_PERMISSION,
-          ],
-        },
-        async () => {
-          const { defaultTier } = await readShellInferenceDefaults();
-          return shellInferenceController().saveDefaults(ownerSession(owner), {
-            mode: 'local',
-            provider: server.id,
-            baseUrl: server.baseUrl,
-            model,
-            defaultTier,
-          });
-        },
+      const outcome = await writeInferenceSettings(() =>
+        runAs(
+          {
+            ...owner,
+            scopes: [
+              ...(owner.scopes ?? []),
+              CUSTOMIZE_INFERENCE_PERMISSION,
+              PERSONALIZE_INFERENCE_PERMISSION,
+            ],
+          },
+          async () => {
+            const { defaultTier } = await readShellInferenceDefaults();
+            return shellInferenceController().saveDefaults(
+              ownerSession(owner),
+              {
+                mode: 'local',
+                provider: server.id,
+                baseUrl: server.baseUrl,
+                model,
+                defaultTier,
+              },
+            );
+          },
+        ),
       );
       if (!outcome.ok)
         throw new HttpError(outcome.status, 'Could not connect your AI.');
@@ -370,14 +379,6 @@ export function mountOnboardingRoutes(
       }
       if (body.action === 'sign-out') {
         const out = await sharedAction(event, { action: 'chatgpt-sign-out' });
-        const settings = await asSettingsOwner(owner, () =>
-          assistantSettings().read(),
-        );
-        // Signed out of the plan: the engine falls back to nothing chosen.
-        if (settings.engine === 'chatgpt')
-          await asSettingsOwner(owner, () =>
-            assistantSettings().write({ engine: 'api' }),
-          );
         return json({
           result: 'signed_out',
           remoteRevocationConfirmed: out.remoteRevocationConfirmed,

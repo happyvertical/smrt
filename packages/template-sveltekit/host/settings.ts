@@ -1,6 +1,7 @@
 /** The existing template inference page, exposed as a controller-bound host mount. */
 
 import type { SmrtRuntimeLocals } from '@happyvertical/smrt-app-runtime/sveltekit';
+import { createInferenceEndpointPolicy } from '@happyvertical/smrt-inference/provider-settings';
 import type {
   InferenceControllerSession,
   InferenceSettingsController,
@@ -10,6 +11,11 @@ import {
   inferenceHistoryResponse,
   inferenceTranscriptResponse,
 } from '@happyvertical/smrt-inference/server';
+import type {
+  ApiKeyChange,
+  ApiKeyModel,
+} from '@happyvertical/smrt-svelte/connect-ai';
+import type { ApiKeyOutcome } from '@happyvertical/smrt-svelte/connect-ai/server';
 import type { Actions, ServerLoad } from '@sveltejs/kit';
 import { error, fail } from '@sveltejs/kit';
 import type { createCookbookHost } from './server.js';
@@ -61,8 +67,23 @@ export async function readPayload<T>(request: Request): Promise<T> {
   }
 }
 
+/** A host's controller; `connectKey` saves an API key screen as one change. */
+export interface ApiKeySettingsController extends InferenceSettingsController {
+  connectKey?(
+    session: InferenceControllerSession,
+    change: ApiKeyChange,
+  ): Promise<ApiKeyOutcome>;
+  /** Ask the service which models the key may use. Saves nothing. */
+  listModels?(
+    session: InferenceControllerSession,
+    change: ApiKeyChange,
+  ): Promise<
+    { ok: true; models: ApiKeyModel[] } | Extract<ApiKeyOutcome, { ok: false }>
+  >;
+}
+
 export function createInferenceSettingsPage(
-  controller: InferenceSettingsController,
+  controller: ApiKeySettingsController,
   assistantSettings?: ReturnType<
     typeof createCookbookHost
   >['assistantSettings'],
@@ -75,7 +96,9 @@ export function createInferenceSettingsPage(
   /** An outcome from the controller as the page's action result. */
   function result<T extends Record<string, unknown>>(
     outcome: InferenceSettingsOutcome<T>,
-    errorPresentation?: SettingErrorPresentation,
+    errorPresentation = (
+      outcome as { errorPresentation?: SettingErrorPresentation }
+    ).errorPresentation,
   ) {
     if (outcome.ok) return outcome;
     return fail(outcome.status, {
@@ -185,6 +208,32 @@ export function createInferenceSettingsPage(
       return result(await controller.saveKey(session, change));
     },
 
+    // The Connect AI key screen: the service, its key and the choice to use it
+    // are saved together or not at all. Refused before the body is read.
+    connectKey: async ({ request, locals }) => {
+      if (!controller.connectKey) error(404, 'Unavailable');
+      const session = requireSettingsSession(locals);
+      const refusal = customizeRefusal(session);
+      if (refusal) return refusal;
+      const outcome = await controller.connectKey(
+        session,
+        await readPayload<ApiKeyChange>(request),
+      );
+      return outcome.ok ? outcome : result(outcome, outcome.errorPresentation);
+    },
+
+    listModels: async ({ request, locals }) => {
+      if (!controller.listModels) error(404, 'Unavailable');
+      const session = requireSettingsSession(locals);
+      const refusal = customizeRefusal(session);
+      if (refusal) return refusal;
+      const outcome = await controller.listModels(
+        session,
+        await readPayload<ApiKeyChange>(request),
+      );
+      return outcome.ok ? outcome : result(outcome, outcome.errorPresentation);
+    },
+
     saveTier: async ({ request, locals }) => {
       const session = requireSettingsSession(locals);
       const refusal = customizeRefusal(session);
@@ -265,6 +314,50 @@ export function createInferenceSettingsPage(
   };
 
   return { load, actions };
+}
+
+type KeyPage = Pick<
+  Awaited<ReturnType<InferenceSettingsController['load']>>,
+  'defaults' | 'providers'
+>;
+/** The API key screen's id for an OpenAI-compatible service at any address. */
+export const OTHER_KEY_SERVICE = 'other';
+/**
+ * What the API key screen lists: the vendors smrt-inference offers for an API
+ * key and chat, by its names and in its order, then any OpenAI-compatible
+ * address. AI settings still lists, and keeps, every other saved choice, so one
+ * of those opens here with nothing chosen.
+ */
+export function apiKeyServices({ defaults, providers }: KeyPage): KeyPage {
+  const policy = createInferenceEndpointPolicy();
+  const services = policy.choices().flatMap(({ id, label, requiresApiKey }) => {
+    const option = providers.find((candidate) => candidate.id === id);
+    return option && requiresApiKey
+      ? [{ ...option, label, requiresApiKey }]
+      : [];
+  });
+  const openai = services.find(({ id }) => id === 'openai');
+  if (openai)
+    services.push({
+      ...openai,
+      id: OTHER_KEY_SERVICE,
+      label: 'Other (OpenAI-compatible)',
+      baseUrl: 'https://example.com/v1',
+      needsBaseUrl: true,
+    });
+  const provider =
+    defaults.provider === 'openai' &&
+    defaults.baseUrl &&
+    !policy.allows(defaults.baseUrl, 'openai')
+      ? OTHER_KEY_SERVICE
+      : defaults.provider;
+  const { defaultTier, keySet } = defaults;
+  return {
+    providers: services,
+    defaults: services.some(({ id }) => id === provider)
+      ? { ...defaults, provider }
+      : { mode: 'byo', defaultTier, keySet },
+  };
 }
 
 /** Both scaffold and cookbook host mount the same session-bound reads. */

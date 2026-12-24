@@ -58,6 +58,21 @@ describe('deriveRecordHeader', () => {
     expect(header.shown).toEqual(['name', 'status', 'email']);
   });
 
+  it('leads with a money field that is not a total only when it is set', () => {
+    const money = view(orders).find((f) => f.name === 'totalAmount');
+    if (!money) throw new Error('fixture has no money field');
+    const limit = { ...money, name: 'creditLimit', roles: ['money'] as const };
+    const facts = (creditLimit: number) =>
+      deriveRecordHeader(
+        customers,
+        [limit as unknown as typeof money],
+        { creditLimit },
+        deriveFieldRoles(customers),
+      ).facts.map((f) => f.field.name);
+    expect(facts(0)).toEqual([]);
+    expect(facts(5000)).toEqual(['creditLimit']);
+  });
+
   it('honours an explicit title, skips empty values and never reads fields the policy omits', () => {
     const policy: ScreenPolicy = {
       objectRef: orders.objectRef,

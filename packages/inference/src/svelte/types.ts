@@ -9,6 +9,7 @@
  *
  * @module
  */
+import type { LocalAutonomy } from '../assistant-settings.js';
 
 export const INFERENCE_SETTINGS_TIERS = [
   'cheap',
@@ -237,7 +238,14 @@ export interface InferenceAssistantSettingsView {
     previewBeforeApply?: boolean;
     requireRemovalApproval?: boolean;
     protectLocalCli?: boolean;
+    /** What an AI on this computer may change without asking. */
+    localAutonomy?: LocalAutonomy;
   };
+  /**
+   * How well the chosen model on this computer did in this app's test. Absent
+   * when the chosen AI is not one the app gives its tools to on this computer.
+   */
+  localGrade?: 'strong' | 'good' | 'basic' | 'ungraded';
   /** The owner, in a browser session: only then may they be changed. */
   editable: boolean;
 }

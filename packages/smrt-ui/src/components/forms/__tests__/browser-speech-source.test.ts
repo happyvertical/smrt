@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { DictationError } from '../audio-capture.js';
 import {
+  browserLocalSpeechStatus,
   createBrowserSpeechSource,
   isBrowserSpeechSupported,
 } from '../browser-speech-source.js';
@@ -48,6 +49,75 @@ describe('browser-speech-source', () => {
     (window as { webkitSpeechRecognition?: unknown }).webkitSpeechRecognition =
       class {};
     expect(isBrowserSpeechSupported()).toBe(true);
+  });
+
+  it('rejects a browser that advertises an available pack without a local flag', async () => {
+    const start = vi.fn();
+    class RecognitionWithoutLocalMode {
+      static available = vi.fn(async () => 'available');
+      start = start;
+    }
+    (window as { SpeechRecognition?: unknown }).SpeechRecognition =
+      RecognitionWithoutLocalMode;
+    expect(await browserLocalSpeechStatus('en-US')).toBe('unavailable');
+    const source = await createBrowserSpeechSource({ localOnly: true })();
+    await expect(source.start()).rejects.toBeInstanceOf(DictationError);
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['an automated browser', { webdriver: true }],
+    [
+      'an Android WebView',
+      { userAgent: 'Mozilla/5.0 (Linux; Android 16; Pixel 9; wv) Chrome/140' },
+    ],
+  ])('never constructs or queries a recogniser in %s', async (_name, browser) => {
+    const constructed = vi.fn();
+    class Recognition {
+      static available = vi.fn(async () => 'available');
+      static install = vi.fn(async () => true);
+      processLocally = false;
+      constructor() {
+        constructed();
+      }
+    }
+    (window as { SpeechRecognition?: unknown }).SpeechRecognition = Recognition;
+    vi.stubGlobal('navigator', browser);
+    try {
+      expect(await browserLocalSpeechStatus('en-US')).toBe('unavailable');
+      const source = await createBrowserSpeechSource({ localOnly: true })();
+      await expect(source.start()).rejects.toBeInstanceOf(DictationError);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(Recognition.available).not.toHaveBeenCalled();
+    expect(constructed).toHaveBeenCalledTimes(1); // the source's own, unused
+  });
+
+  it('cannot open the mic when release or cancellation wins the availability check', async () => {
+    const start = vi.fn();
+    let ready!: (status: string) => void;
+    class RecognitionWithLocalMode {
+      static available = () =>
+        new Promise<string>((resolve) => (ready = resolve));
+      processLocally = false;
+      start = start;
+    }
+    (window as { SpeechRecognition?: unknown }).SpeechRecognition =
+      RecognitionWithLocalMode;
+    const source = await createBrowserSpeechSource({ localOnly: true })();
+
+    const releasing = source.start();
+    await source.stop();
+    ready('available');
+    await releasing;
+    expect(start).not.toHaveBeenCalled();
+
+    const aborting = source.start();
+    await source.abort?.();
+    ready('available');
+    await aborting;
+    expect(start).not.toHaveBeenCalled();
   });
 
   it('wires start, stop, results, errors, and end events on SpeechRecognition', async () => {

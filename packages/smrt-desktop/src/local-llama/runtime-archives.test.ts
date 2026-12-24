@@ -25,12 +25,15 @@ it('recommends the light model and retains exact separate optional Qwen4 pins', 
   const catalog = curateCatalog(LLAMA_MODEL_CATALOG);
   expect([...catalog.keys()]).toEqual([
     DEFAULT_LLAMA_MODEL_PACK.target.id,
+    'qwen3.5-9b-q4-k-m',
+    'qwen3.5-27b-q4-k-m',
     QWEN4_MODEL_PACK.target.id,
   ]);
   const light = catalog.get(DEFAULT_LLAMA_MODEL_PACK.target.id);
   if (!light) throw new Error('Missing lightweight candidate.');
   expect(light.expectedBytes).toBe(3_413_361_504);
-  expect(light.requirements.minimumMemoryBytes).toBe(16 * 1024 ** 3);
+  // The fit estimate, so a 16 GB computer is offered the light model.
+  expect(light.requirements.minimumMemoryBytes).toBeLessThan(16 * 1024 ** 3);
   expect(light.files[1].name).toBe('mmproj-F16.gguf');
   expect(Object.isFrozen(DEFAULT_LLAMA_MODEL_PACK.files[1])).toBe(true);
 });

@@ -100,6 +100,8 @@ export interface DictationFieldOptions {
   showStatus?: boolean;
   /** Called with each finalised phrase after it has been inserted into the field. */
   onText?: (text: string) => void;
+  /** Discard capture on Escape, focus leaving the field, or a draft edit. */
+  protectDraft?: boolean;
   /** Called with interim (in-progress) speech text. */
   onInterim?: (text: string) => void;
 }
@@ -113,6 +115,10 @@ export interface FieldDictationBinding {
   getProp: () => DictationFieldProp | undefined;
   /** Reactive getter for the underlying native input/textarea element. */
   getElement: () => HTMLInputElement | HTMLTextAreaElement | null;
+  /** Input and microphone focus region. */
+  getFocusRegion?: () => HTMLElement | null;
+  /** Current bound value, which can change before the DOM updates. */
+  getValue?: () => unknown;
   /** Reactive getter for whether the field is disabled or read-only. */
   isDisabled: () => boolean;
   /** Syncs the component's bindable `value` after inserting text into the DOM element. */
@@ -144,6 +150,8 @@ export interface FieldDictationController {
 
 const DEFAULT_BROWSER_SPEECH_SOURCE = createBrowserSpeechSource();
 
+type SavedSelection = { start: number; end: number; value: string };
+
 function normalizeOptions(
   prop: DictationFieldProp | undefined,
 ): DictationFieldOptions | null {
@@ -166,8 +174,27 @@ export function createFieldDictation(
   let cachedHttpOptions: HttpTranscriberOptions | undefined;
   let cachedHttpTranscriber: DictationTranscribe | null = null;
   let longPressSessionBehavior: DictationLongPressBehavior | null = null;
-  let savedSelection: { start: number; end: number; value: string } | null =
-    null;
+  let savedSelection: SavedSelection | null = null;
+
+  let revision = $state(0);
+  let initialValue: unknown;
+  let initialDomValue: string | undefined;
+  let sessionSelection: SavedSelection | null = null;
+  let inserting = false;
+  let cancelPendingHold: (() => boolean) | null = null;
+  let pendingDraftMatches: (() => boolean) | null = null;
+
+  function cancelDraft(): boolean {
+    const canceledHold = cancelPendingHold?.() ?? false;
+    cancelPendingHold = null;
+    if (!activeInstance?.active && activeInstance?.state !== 'stopping')
+      return canceledHold;
+    longPressSessionBehavior = null;
+    activeInstance.dispose();
+    activeInstance = null;
+    revision++;
+    return true;
+  }
 
   const options = $derived(normalizeOptions(binding.getProp()));
   const enabled = $derived(options !== null);
@@ -229,16 +256,42 @@ export function createFieldDictation(
       capture: opts.capture,
       log: opts.log,
       onInterim: opts.onInterim,
+      onStartRequest: opts.protectDraft
+        ? () => {
+            const element = binding.getElement();
+            initialValue = binding.getValue?.();
+            initialDomValue = element?.value;
+            if (element === element?.ownerDocument.activeElement && element)
+              captureSelection(element);
+            sessionSelection = savedSelection;
+          }
+        : undefined,
       onText: (text: string) => {
         const element = binding.getElement();
-        if (element && !element.disabled && !element.readOnly) {
-          const selection =
-            savedSelection && savedSelection.value === element.value
-              ? savedSelection
-              : null;
-          insertTextAtCursor(element, text, selection);
+        if (!element || element.disabled || element.readOnly) return;
+        const selection = opts.protectDraft ? sessionSelection : savedSelection;
+        if (
+          opts.protectDraft &&
+          (binding.getValue?.() !== initialValue ||
+            element.value !== initialDomValue)
+        )
+          return;
+        inserting = true;
+        try {
+          insertTextAtCursor(
+            element,
+            text,
+            selection?.value === element.value ? selection : null,
+          );
           captureSelection(element);
           binding.onValueSync(element.value);
+          if (opts.protectDraft) {
+            sessionSelection = savedSelection;
+            initialValue = binding.getValue?.();
+            initialDomValue = element.value;
+          }
+        } finally {
+          inserting = false;
         }
         opts.onText?.(text);
       },
@@ -257,6 +310,7 @@ export function createFieldDictation(
     const sync = () => captureSelection(element);
     const events = [
       'focus',
+      'blur',
       'keyup',
       'mouseup',
       'select',
@@ -278,6 +332,8 @@ export function createFieldDictation(
   // Recreate if the resolved speech source provider changes so Dictation never
   // keeps using a stale cached source.
   const instance = $derived.by(() => {
+    // A canceled source can deliver late events; the replacement owns a new source.
+    void revision;
     if (!options) return null;
     const nextSource =
       options.source === undefined
@@ -344,6 +400,31 @@ export function createFieldDictation(
     }
   });
 
+  $effect(() => {
+    const region = binding.getFocusRegion?.();
+    const element = binding.getElement();
+    const win = region?.ownerDocument.defaultView;
+    if (!options?.protectDraft || !region || !element || !win) return;
+
+    const onEdit = () => {
+      if (!inserting) cancelDraft();
+    };
+    const onFocusOut = (event: FocusEvent) => {
+      if (!region.contains(event.relatedTarget as Node | null)) cancelDraft();
+    };
+    const onExit = () => cancelDraft();
+    region.addEventListener('focusout', onFocusOut);
+    element.addEventListener('input', onEdit);
+    win.addEventListener('blur', onExit);
+    win.addEventListener('pagehide', onExit);
+    return () => {
+      region.removeEventListener('focusout', onFocusOut);
+      element.removeEventListener('input', onEdit);
+      win.removeEventListener('blur', onExit);
+      win.removeEventListener('pagehide', onExit);
+    };
+  });
+
   // Final cleanup on component unmount.
   $effect(() => {
     return () => {
@@ -369,16 +450,42 @@ export function createFieldDictation(
       moveTolerance:
         opts?.longPressMoveTolerance ?? LONG_PRESS_DEFAULT_MOVE_TOLERANCE_PX,
       disabled: holdDisabled,
-      onPressStart: () => {
+      onPressStart: (_press, cancel) => {
+        if (opts?.protectDraft) {
+          cancelPendingHold = cancel;
+          const element = binding.getElement();
+          const domValue = element?.value;
+          const boundValue = binding.getValue?.();
+          pendingDraftMatches = () =>
+            element === binding.getElement() &&
+            element?.value === domValue &&
+            binding.getValue?.() === boundValue;
+        }
         primeReadyBeep();
       },
-      onLongPress: () => {
-        if (!activeInstance || binding.isDisabled()) return;
-        if (!activeInstance.active) {
-          longPressSessionBehavior = behavior;
-          void activeInstance.start();
-        }
+      onCancel: () => {
+        cancelPendingHold = null;
+        pendingDraftMatches = null;
       },
+      // Claim the press (and swallow its click) only when a hold can really
+      // start dictation: not while a session is stopping or writing down.
+      canClaim: () =>
+        (!opts?.protectDraft || Boolean(pendingDraftMatches?.())) &&
+        Boolean(activeInstance?.canStart) &&
+        !binding.isDisabled(),
+      onLongPress: () => {
+        cancelPendingHold = null;
+        pendingDraftMatches = null;
+        if (!activeInstance?.canStart || binding.isDisabled()) return;
+        longPressSessionBehavior = behavior;
+        void activeInstance.start();
+      },
+      preventContextMenu: opts?.protectDraft,
+      onInterrupted: opts?.protectDraft
+        ? () => {
+            if (longPressSessionBehavior !== null) cancelDraft();
+          }
+        : undefined,
       onRelease: () => {
         if (!activeInstance) return;
         void activeInstance.unlock();
@@ -413,13 +520,16 @@ export function createFieldDictation(
       return longPressOptions;
     },
     handleEscape(event: KeyboardEvent): boolean {
-      if (event.key !== 'Escape' || !activeInstance?.active) {
-        return false;
+      if (event.key !== 'Escape') return false;
+      if (options?.protectDraft) {
+        if (!cancelDraft()) return false;
+      } else {
+        if (!activeInstance?.active) return false;
+        longPressSessionBehavior = null;
+        void activeInstance.stop();
       }
       event.preventDefault();
       event.stopPropagation();
-      longPressSessionBehavior = null;
-      void activeInstance.stop();
       return true;
     },
     dispose() {

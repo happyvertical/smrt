@@ -705,12 +705,15 @@ describe('mountAssistantRoutes defaults (#3414)', () => {
     });
 
     it.each([
-      'old',
-      'remote',
-    ] as const)('refuses %s daemon metadata before generation', async (kind) => {
+      ['closed', 'local_ai_not_answering'],
+      ['old', 'local_ollama_outdated'],
+      ['remote', 'local_ollama_model_unverified'],
+    ] as const)('refuses %s daemon metadata before generation', async (kind, code) => {
       useCookbookOllama(32_768);
       const metadata = stubOllamaMetadata();
-      if (kind === 'old') {
+      if (kind === 'closed') {
+        metadata.mockRejectedValueOnce(new TypeError('fetch failed'));
+      } else if (kind === 'old') {
         metadata.mockResolvedValueOnce(Response.json({ version: '0.40.21' }));
       } else {
         metadata.mockResolvedValueOnce(Response.json({ version: '0.40.22' }));
@@ -731,9 +734,9 @@ describe('mountAssistantRoutes defaults (#3414)', () => {
       const response = await send(routes, thread, ownerA, 'unverified');
       expect(response.status).toBe(503);
       expect(await response.json()).toMatchObject({
-        code: 'local_ollama_model_unverified',
+        code,
       });
-      expect(metadata).toHaveBeenCalledTimes(kind === 'old' ? 1 : 2);
+      expect(metadata).toHaveBeenCalledTimes(kind === 'remote' ? 2 : 1);
       expect(chat).not.toHaveBeenCalled();
     });
 

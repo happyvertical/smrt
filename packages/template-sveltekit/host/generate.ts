@@ -11,6 +11,12 @@ import {
 } from '@happyvertical/smrt-svelte/cookbook/server';
 import type { Cookbook } from '@happyvertical/smrt-types';
 import type { Plugin } from 'vite';
+import {
+  hostCompositionIdentity,
+  hostCookbookLibrary,
+} from './cookbook-library.js';
+import { withoutHostOwned } from './host-owned.js';
+import { INTAKE_PACKAGES } from './intake-models.js';
 import { compileCookbookNativeProfile } from './native-profile.js';
 
 const cookbookFile = 'smrt.cookbook.json';
@@ -64,7 +70,7 @@ export async function generateCookbookSubclasses(
   const path = relative(root, directory);
   if (path.startsWith('..') || isAbsolute(path))
     throw new Error('objectsDir must be inside the app');
-  const manifests = await readInstalledManifests(root);
+  const manifests = withoutHostOwned(await readInstalledManifests(root));
   const catalog = catalogFromManifests(manifests);
   const checked = validateCookbook(
     options.composition ?? (await readComposition(root)).document,
@@ -150,7 +156,9 @@ export async function prepareCookbookHost(
   const root = await realpath(resolve(options.root ?? process.cwd()));
   const objectsDir = options.objectsDir ?? 'src/lib/objects';
   const source = await readComposition(root);
-  const manifests = (await readInstalledManifests(root)).filter(
+  const manifests = withoutHostOwned(await readInstalledManifests(root)).filter(
+    // Host-owned packages (host-owned.ts) are left out of the catalog: the
+    // host registers the models it needs below, never their recipes.
     (manifest) => manifest.packageName !== '@happyvertical/smrt-core',
   );
   const packageJson = JSON.parse(
@@ -167,7 +175,44 @@ export async function prepareCookbookHost(
     packageJson.smrtNativeProfile,
     manifests,
   );
-  const providers = manifests.map((manifest) => manifest.packageName).sort();
+  // Host-owned models: the narrow questions set behind owner questions, never
+  // the whole of smrt-projects, and never part of the recipe catalog or the
+  // hosted (REST, MCP) model list. The host imports it unconditionally, so an
+  // app without it cannot build: say so here rather than fail later.
+  const hostOwned = ['@happyvertical/smrt-projects/questions'];
+  for (const name of hostOwned)
+    if (
+      !existsSync(
+        join(
+          root,
+          'node_modules',
+          ...name.split('/').slice(0, 2),
+          'package.json',
+        ),
+      )
+    )
+      throw new Error(
+        `[smrt] ${name.split('/').slice(0, 2).join('/')} must be installed: the cookbook host imports it for owner questions.`,
+      );
+  // Document intake: the host registers smrt-ingestion's models and the assets
+  // and tags behind them (never their recipes: `withoutHostOwned` above). The
+  // host imports ingestion unconditionally, like smrt-projects.
+  for (const name of INTAKE_PACKAGES)
+    if (
+      !existsSync(
+        join(root, 'node_modules', ...name.split('/'), 'package.json'),
+      )
+    )
+      throw new Error(
+        `[smrt] ${name} must be installed: the cookbook host imports it for document intake.`,
+      );
+  const providers = [
+    ...new Set([
+      ...manifests.map((manifest) => manifest.packageName),
+      ...hostOwned,
+      ...INTAKE_PACKAGES,
+    ]),
+  ].sort();
   const catalog = catalogFromManifests(manifests, true);
   const checked = validateCookbook(source.document, {
     recipes: catalog.recipes.map((r) => r.id),
@@ -177,6 +222,11 @@ export async function prepareCookbookHost(
     throw new Error(`[smrt] ${input}: ${checked.errors.join('; ')}`);
   }
   const { cookbook } = checked;
+  const cookbooks = hostCookbookLibrary(
+    packageJson.smrtNativeProfile,
+    cookbook,
+  );
+  const declared = new Set(catalog.models.map((model) => model.id));
   const expose =
     source.expose ??
     [
@@ -186,9 +236,11 @@ export async function prepareCookbookHost(
           ...recipe.nav.map((entry) => entry.model),
         ]),
         ...(cookbook.features ?? []),
+        ...(cookbooks ?? []).flatMap(({ document }) =>
+          document.features.filter((ref) => declared.has(ref)),
+        ),
       ]),
     ].sort();
-  const declared = new Set(catalog.models.map((model) => model.id));
   const missing = expose.filter((ref) => !declared.has(ref));
   if (source.expose && missing.length > 0)
     throw new Error(
@@ -318,18 +370,14 @@ export async function prepareCookbookHost(
   );
   const app = {
     cookbook: checked.cookbook,
+    compositionIdentity: hostCompositionIdentity(
+      manifests,
+      packageJson.smrtNativeProfile,
+    ),
     ...(source.expose === undefined ? {} : { hostedModels: expose }),
     catalog: {
       ...catalog,
-      ...(packageJson.smrtNativeProfile === 'stock-market' && {
-        cookbooks: [
-          {
-            id: 'stock-market',
-            name: checked.cookbook.name ?? 'Stock and orders',
-            document: checked.cookbook,
-          },
-        ],
-      }),
+      ...(cookbooks ? { cookbooks } : {}),
       recipes: catalog.recipes.map((r) => ({
         ...r,
         requires: r.requires ?? [],

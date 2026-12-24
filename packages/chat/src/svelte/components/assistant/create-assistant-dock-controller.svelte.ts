@@ -349,6 +349,12 @@ export interface AssistantDockControllerOptions {
   clientToolPolicy?: (tool: AssistantClientTool) => AssistantClientToolPolicy;
   /** Called whenever `status` changes (#2908). */
   onStatus?: (status: AssistantStatus) => void;
+  /** Called when a message sent (or retried) from this dock starts a turn. */
+  onTurnStart?: () => void;
+  /** Called once with the reply when a turn sent from this dock finishes, for
+   * a host that reads replies aloud. Never called for history, a poll, a
+   * stopped or failed turn, or a conversation that is no longer open. */
+  onReply?: (message: AssistantMessage) => void;
   /**
    * Waits for the page to settle after the browser tools of one step ran,
    * before the turn resumes and the model is shown the page's tools again
@@ -1388,7 +1394,10 @@ export function createAssistantDockControllerView(
         epoch !== contextEpoch
       )
         return;
+      // Together: the composer opens with the thread, and a message sent while
+      // the run below is still loading must not be overwritten by history.
       activeThreadId = threadId;
+      messages = fresh;
       workflowRun = undefined;
       await refreshWorkflowRun(threadId, epoch);
       if (
@@ -1397,7 +1406,6 @@ export function createAssistantDockControllerView(
         epoch !== contextEpoch
       )
         return;
-      messages = fresh;
       error = null;
     } catch (err) {
       if (
@@ -1480,6 +1488,11 @@ export function createAssistantDockControllerView(
     const turn = beginTurn();
     startRun(clientRequestId, content);
     try {
+      options.onTurnStart?.();
+    } catch {
+      // A host callback never breaks the dock.
+    }
+    try {
       const result = await options.transport.sendMessage({
         threadId,
         content,
@@ -1548,6 +1561,19 @@ export function createAssistantDockControllerView(
         (p) => p.clientRequestId !== clientRequestId,
       );
       endTurn(turn, turn.signal.aborted ? 'cancelled' : 'done');
+      if (
+        !turn.signal.aborted &&
+        !disposed &&
+        epoch === contextEpoch &&
+        activeThreadId === threadId &&
+        current.assistantMessage
+      ) {
+        try {
+          options.onReply?.(current.assistantMessage);
+        } catch {
+          // A host callback never breaks the dock.
+        }
+      }
     } catch (error) {
       draftIds.delete(draftKey(threadId, content, attachments));
       if (turn.signal.aborted) {

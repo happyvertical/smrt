@@ -13,6 +13,28 @@ export function insertTextAtCursor(
   text: string,
   selection?: { start: number; end: number } | null,
 ): void {
+  insert(field, text, selection, false);
+}
+
+/**
+ * Put heard words into a text field: like `insertTextAtCursor`, but after a
+ * selection instead of over it. Someone who selected text and then spoke did
+ * not ask to delete it, and cannot see it go until the words arrive.
+ */
+export function insertDictatedText(
+  field: HTMLTextAreaElement | HTMLInputElement,
+  text: string,
+  selection?: { start: number; end: number } | null,
+): void {
+  insert(field, text, selection, true);
+}
+
+function insert(
+  field: HTMLTextAreaElement | HTMLInputElement,
+  text: string,
+  selection: { start: number; end: number } | null | undefined,
+  keepSelected: boolean,
+): void {
   const words = text.trim();
   if (!words) return;
   const value = field.value;
@@ -32,6 +54,7 @@ export function insertTextAtCursor(
       end = value.length;
     }
   }
+  if (keepSelected) start = end;
   const before = value.slice(0, start);
   const after = value.slice(end);
   const lead = before.length > 0 && !/\s$/.test(before) ? ' ' : '';

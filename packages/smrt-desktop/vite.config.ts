@@ -22,6 +22,7 @@ export default createPackageConfig('smrt-desktop', {
     { name: 'local-inference', source: 'src/local-inference/index.ts' },
     { name: 'model-bank', source: 'src/model-bank/index.ts' },
     { name: 'local-llama', source: 'src/local-llama/index.ts' },
+    { name: 'managed-local-model', source: 'src/managed-local-model/index.ts' },
   ],
   // Test-only fixtures must not ship as published types.
   dtsExclude: ['src/testing/**', 'src/**/testing/**'],

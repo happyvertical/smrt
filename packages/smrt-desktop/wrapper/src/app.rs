@@ -13,9 +13,10 @@ use std::time::{Duration, Instant};
 use tauri::image::Image;
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{TrayIcon, TrayIconBuilder};
+use tauri::webview::PageLoadEvent;
 #[cfg(target_os = "macos")]
-use tauri::{webview::PageLoadEvent, Url, WebviewWindow};
-use tauri::{AppHandle, Manager, RunEvent, WindowEvent, Wry};
+use tauri::WebviewWindow;
+use tauri::{AppHandle, Manager, RunEvent, Url, WindowEvent, Wry};
 use tauri_plugin_shell::process::{CommandChild, CommandEvent};
 use tauri_plugin_shell::ShellExt;
 
@@ -589,6 +590,27 @@ pub(crate) fn product_window(app: &AppHandle) -> Option<tauri::WebviewWindow> {
         .or_else(|| app.get_webview_window(CLOUD_WINDOW))
 }
 
+/// Reloads after a page process ends, unless the page itself keeps failing.
+#[cfg(target_os = "macos")]
+#[derive(Default)]
+struct PageReloads(Vec<Instant>);
+
+#[cfg(target_os = "macos")]
+impl PageReloads {
+    const LIMIT: usize = 3;
+    const WINDOW: Duration = Duration::from_secs(60);
+
+    fn allow(&mut self, now: Instant) -> bool {
+        self.0
+            .retain(|at| now.saturating_duration_since(*at) < Self::WINDOW);
+        if self.0.len() >= Self::LIMIT {
+            return false;
+        }
+        self.0.push(now);
+        true
+    }
+}
+
 pub(crate) fn is_quitting(app: &AppHandle) -> bool {
     app.try_state::<Wrapper>()
         .is_some_and(|wrapper| wrapper.is_quitting())
@@ -612,6 +634,30 @@ fn status_text(text: &str) -> String {
     }
     text
 }
+
+/// The wrapper's own bundled page, shown until the product is ready.
+fn is_starting_page(url: &Url) -> bool {
+    url.scheme() == "tauri" || (url.scheme() == "http" && url.host_str() == Some("tauri.localhost"))
+}
+
+/// WKWebView goes back a page when Backspace is pressed outside a text field,
+/// which silently discards a half-filled form. Only text editing may use it.
+/// The window listener runs after the page's own handlers, so a page that
+/// gives Backspace a meaning still gets the key first.
+const KEEP_PAGE_ON_BACKSPACE: &str = r#"
+(() => {
+  const untyped = new Set(['button', 'checkbox', 'color', 'file', 'image', 'radio', 'range', 'reset', 'submit']);
+  window.addEventListener('keydown', (event) => {
+    if (event.key !== 'Backspace' || event.defaultPrevented) return;
+    const field = event.composedPath()[0];
+    if (!(field instanceof Element)) return event.preventDefault();
+    if (field instanceof HTMLElement && field.isContentEditable) return;
+    if (field instanceof HTMLTextAreaElement && !field.readOnly && !field.disabled) return;
+    if (field instanceof HTMLInputElement && !field.readOnly && !field.disabled && !untyped.has(field.type)) return;
+    event.preventDefault();
+  });
+})();
+"#;
 
 /// Update tray text and (on first ready) point the window at the sidecar.
 /// `ready_url` is the origin plus the manifest's owner route and the launch
@@ -869,8 +915,24 @@ fn build_local_window(
     app.manage(folder_picker);
     let popup_app = app.handle().clone();
     let nav_app = app.handle().clone();
-    let main = tauri::WebviewWindowBuilder::from_config(app, &main_config)?.on_page_load(
-        |window, _payload| {
+    let page = Arc::new(Mutex::new(None::<Url>));
+    let loaded_page = page.clone();
+    let permission_app = app.handle().clone();
+    let main = tauri::WebviewWindowBuilder::from_config(app, &main_config)?
+        .on_permission_request(move |_, kind| {
+            crate::permissions::respond(
+                kind,
+                locked(&page).as_ref(),
+                locked(
+                    &permission_app
+                        .state::<crate::document_ui::Documents>()
+                        .origin,
+                )
+                .as_ref(),
+            )
+        })
+        .on_page_load(move |window, _payload| {
+            *locked(&loaded_page) = Some(_payload.url().clone());
             #[cfg(target_os = "macos")]
             TransactionPrint::update(window.app_handle(), |preview| match _payload.event() {
                 // On WKWebView, Started is emitted at navigation commit.
@@ -878,8 +940,16 @@ fn build_local_window(
                 PageLoadEvent::Finished => preview.finished(_payload.url()),
             });
             crate::appearance::schedule_refresh(window.app_handle());
-        },
-    );
+            // Going back past the product's first page returns here, and
+            // nothing would lead out again: the product is already running.
+            if matches!(_payload.event(), PageLoadEvent::Finished)
+                && is_starting_page(_payload.url())
+                && window.state::<Wrapper>().shown_once.load(Ordering::SeqCst)
+            {
+                let _ = window.eval("history.forward()");
+            }
+        });
+    let main = main.initialization_script(KEEP_PAGE_ON_BACKSPACE);
     let main = main.initialization_script(folder_script);
     let main = if documents_enabled {
         main.initialization_script(
@@ -907,8 +977,7 @@ fn build_local_window(
         }
         // Opt-out products retain the original navigation and popup behavior.
         let allowed = !documents_enabled
-            || url.scheme() == "tauri"
-            || (url.scheme() == "http" && url.host_str() == Some("tauri.localhost"))
+            || is_starting_page(url)
             || nav_app
                 .state::<crate::document_ui::Documents>()
                 .origin
@@ -979,6 +1048,7 @@ fn setup(
         main_config.label = CLOUD_WINDOW.into();
         main_config.url = origin.window_url();
         tauri::WebviewWindowBuilder::from_config(app, &main_config)?
+            .initialization_script(KEEP_PAGE_ON_BACKSPACE)
             .on_page_load(|window, _| crate::appearance::schedule_refresh(window.app_handle()))
             // A named store keeps cloud cookies across launches without
             // sharing the default profile used by the loopback window.
@@ -987,6 +1057,8 @@ fn setup(
             .devtools(false)
             .on_navigation(move |url| origin.permits(url))
             .on_new_window(|_, _| tauri::webview::NewWindowResponse::Deny)
+            // A hosted page is not the companion: no microphone or camera.
+            .on_permission_request(|_, kind| crate::permissions::respond(kind, None, None))
             .build()?;
         logger.info(&log_line);
         show_product_window(&handle);
@@ -1164,11 +1236,17 @@ pub fn run() {
     }
     #[cfg(target_os = "macos")]
     {
+        let page_reloads = Mutex::new(PageReloads::default());
         builder = builder
             .on_menu_event(|app, event| TransactionPrint::on_menu_event(app, &event))
-            .on_web_content_process_terminate(|webview| {
+            .on_web_content_process_terminate(move |webview| {
                 if webview.label() == MAIN_WINDOW {
                     TransactionPrint::update(webview.app_handle(), PrintPreview::loading);
+                }
+                // macOS may end a page's process to reclaim memory. Nothing else
+                // loads the page again, which leaves an empty window.
+                if locked(&page_reloads).allow(Instant::now()) {
+                    let _ = webview.reload();
                 }
             });
     }
@@ -1239,6 +1317,18 @@ pub fn run() {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(target_os = "macos")]
+    #[test]
+    fn a_page_that_keeps_failing_stops_reloading_for_a_minute() {
+        let start = Instant::now();
+        let mut reloads = PageReloads::default();
+        for second in 0..3 {
+            assert!(reloads.allow(start + Duration::from_secs(second)));
+        }
+        assert!(!reloads.allow(start + Duration::from_secs(3)));
+        assert!(reloads.allow(start + Duration::from_secs(60)));
+    }
 
     #[cfg(target_os = "macos")]
     #[test]
@@ -1375,6 +1465,16 @@ mod tests {
             "app.rs must resolve the data directory with app_local_data_dir"
         );
         assert!(production.contains(".app_local_data_dir()"));
+    }
+
+    #[test]
+    fn only_the_bundled_page_counts_as_the_starting_page() {
+        for own in ["tauri://localhost/", "http://tauri.localhost/index.html"] {
+            assert!(is_starting_page(&Url::parse(own).unwrap()));
+        }
+        for product in ["http://127.0.0.1:4797/", "https://example.test/"] {
+            assert!(!is_starting_page(&Url::parse(product).unwrap()));
+        }
     }
 
     #[test]

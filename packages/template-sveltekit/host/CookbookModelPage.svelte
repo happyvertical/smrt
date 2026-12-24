@@ -22,8 +22,10 @@ interface Props {
   collectionDefinitions: Definitions & {
     [Key in keyof Definitions]: ScreenCollectionDefinition;
   };
+  /** Open the empty form instead of the list. */
+  creating?: boolean;
 }
-let { data, collectionDefinitions }: Props = $props();
+let { data, collectionDefinitions, creating = false }: Props = $props();
 
 // The generated web definition of the entry's model and a source over its
 // `/api/<collection>` routes. `@smrt/web` covers the cookbook's package models,
@@ -82,7 +84,7 @@ const references = $derived(
 <main data-smrt-component="CookbookModelPage">
   {#if records}
     {#key data.entry.id}
-      <RecipeScreens definition={records.definition} source={records.source} entryId={data.entry.id} title={entryLabel} {definitions} {references} view={data.recordId ? 'view' : 'list'} recordId={data.recordId} />
+      <RecipeScreens definition={records.definition} source={records.source} entryId={data.entry.id} title={entryLabel} {definitions} {references} view={data.recordId ? 'view' : creating ? 'create' : 'list'} recordId={data.recordId} />
     {/key}
   {:else}
     <h1>{entryLabel}</h1>

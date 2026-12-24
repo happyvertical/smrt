@@ -3,9 +3,11 @@
 // none of it is, or derives from, a real credential.
 
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import {
   chmodSync,
+  copyFileSync,
   existsSync,
   lstatSync,
   mkdirSync,
@@ -16,7 +18,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -25,6 +27,7 @@ import {
   checkProductInputs,
   checkSecrets,
   checkUpdaterPubkey,
+  MACOS_ENTITLEMENTS,
   main,
   parseNodePins,
   REQUIRED_SECRETS,
@@ -863,6 +866,122 @@ const NODE_PIN_PROVENANCE_DATA: NodePinProvenanceTable = {
     );
     return path;
   };
+
+  const macosApp = (infoPlist) => {
+    const dir = mkdtempSync(join(tmpdir(), 'macos-app-'));
+    dirs.push(dir);
+    mkdirSync(join(dir, 'Contents'));
+    if (infoPlist !== undefined) {
+      writeFileSync(join(dir, 'Contents', 'Info.plist'), infoPlist);
+    }
+    return dir;
+  };
+
+  it('writes the microphone entitlement for an app that says why it asks', () => {
+    const app = macosApp(
+      readFileSync(join(here, '..', 'src', 'macos', 'Info.plist'), 'utf8'),
+    );
+    const file = join(app, 'app.entitlements');
+    const { code } = run([
+      '--macos-app',
+      app,
+      '--write-entitlements',
+      file,
+    ]);
+    assert.equal(code, 0);
+    const keys = readFileSync(file, 'utf8').match(/<key>[^<]*<\/key>/g);
+    assert.deepEqual(keys, [
+      '<key>com.apple.security.device.audio-input</key>',
+    ]);
+  });
+
+  it('writes no entitlement for an app that does not, or that asks for more', () => {
+    const usage = (key, text) => `<key>${key}</key>\n\t<string>${text}</string>`;
+    for (const plist of [
+      undefined,
+      '<dict/>',
+      usage('NSMicrophoneUsageDescription', ' '),
+      usage('NSMicrophoneUsageDescription', 'To listen.') +
+        usage('NSCameraUsageDescription', 'To look.'),
+    ]) {
+      const app = macosApp(plist);
+      const file = join(app, 'app.entitlements');
+      assert.equal(
+        run(['--macos-app', app, '--write-entitlements', file]).code,
+        1,
+      );
+      assert.equal(existsSync(file), false);
+    }
+    assert.equal(run(['--write-entitlements', 'x']).code, 2);
+  });
+
+  describe('a signed macOS app', { skip: process.platform !== 'darwin' }, () => {
+    const MAIN = 'smrt-desktop-wrapper';
+    const SIDECAR = 'fixture-node';
+    /** Ad-hoc signed copies of a system program; no identity or keychain. */
+    const signedApp = (entitled, main = MAIN) => {
+      const app = macosApp(
+        `<plist version="1.0"><dict><key>CFBundleExecutable</key><string>${main}</string><key>CFBundleIdentifier</key><string>test.fixture</string></dict></plist>`,
+      );
+      const file = join(app, '..', `${basename(app)}.entitlements`);
+      writeFileSync(file, MACOS_ENTITLEMENTS);
+      dirs.push(file);
+      const sign = (path, name) =>
+        execFileSync(
+          'codesign',
+          [
+            '--force',
+            '--sign',
+            '-',
+            ...(entitled.includes(name) ? ['--entitlements', file] : []),
+            path,
+          ],
+          { stdio: 'ignore' },
+        );
+      mkdirSync(join(app, 'Contents', 'MacOS'));
+      mkdirSync(join(app, 'Contents', 'Resources'));
+      writeFileSync(join(app, 'Contents', 'Resources', 'notes.txt'), 'text');
+      const nested = [`MacOS/${SIDECAR}`, 'Resources/helper'];
+      for (const name of [...nested, `MacOS/${MAIN}`]) {
+        copyFileSync('/usr/bin/true', join(app, 'Contents', name));
+      }
+      for (const name of nested) sign(join(app, 'Contents', name), basename(name));
+      sign(app, MAIN);
+      return app;
+    };
+    const check = (app) => run(['--signed-macos-app', app]);
+
+    it('passes when only its own executable may use the microphone', () => {
+      const { code, text } = check(signedApp([MAIN]));
+      assert.equal(code, 0, text);
+    });
+
+    it('fails when the app lacks the entitlement', () => {
+      const { code, text } = check(signedApp([]));
+      assert.equal(code, 1);
+      assert.match(text, /signed without the microphone entitlement/);
+    });
+
+    it('fails when the sidecar or a helper has it', () => {
+      for (const name of [SIDECAR, 'helper']) {
+        const { code, text } = check(signedApp([MAIN, name]));
+        assert.equal(code, 1, name);
+        assert.match(text, new RegExp(`${name} is signed with the microphone`));
+      }
+    });
+
+    it('fails when the app starts the sidecar, or cannot be read', () => {
+      assert.equal(check(signedApp([SIDECAR], SIDECAR)).code, 1);
+      assert.equal(check(macosApp(undefined)).code, 1);
+    });
+
+    it('fails when a program is not signed at all', () => {
+      const app = signedApp([MAIN]);
+      const helper = join(app, 'Contents', 'Resources', 'helper');
+      execFileSync('codesign', ['--remove-signature', helper]);
+      assert.equal(check(app).code, 1);
+    });
+  });
 
   it('needs the committed pin table with a bundle', () => {
     assert.equal(run(['--bundle', 'x', '--target', TARGET]).code, 2);

@@ -8,4 +8,5 @@ const sessionLoad = createSessionLayoutLoad();
 export const load = async (event: Pick<ServerLoadEvent, 'locals' | 'url' | 'request' | 'cookies' | 'depends'>) => ({
   ...sessionLoad(event),
   ...await loadLanguageState(event),
+  productName: process.env.SMRT_APP_SHELL_NAME?.trim() || null,
 });

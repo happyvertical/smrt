@@ -1,3 +1,4 @@
+import { createReplyPlayback } from '@happyvertical/smrt-ui/utils/reply-playback.js';
 import type { TurnEvent } from './events.js';
 
 type ControlState = 'off' | 'on' | 'unavailable';
@@ -73,16 +74,13 @@ export function createAssistantVoice(
   update: (state: VoiceState) => void,
   insertDraft: (text: string) => void,
 ) {
-  const preference = `smrt-app-shell:speak-replies:${ownerId}`;
-  let enabled = false;
-  try {
-    enabled = storage?.getItem(preference) === '1';
-  } catch {
-    // Private browser sessions may block storage.
-  }
-
-  const synthesis = browser.speechSynthesis;
-  const Utterance = browser.SpeechSynthesisUtterance;
+  const playback = createReplyPlayback({
+    browser,
+    language,
+    storage,
+    preference: `smrt-app-shell:speak-replies:${ownerId}`,
+    onchange: () => publish(),
+  });
   const Recognition = isAndroidWebView(browser)
     ? undefined
     : [browser.SpeechRecognition, browser.webkitSpeechRecognition].find(
@@ -91,41 +89,15 @@ export function createAssistantVoice(
   let dictation: ControlState = 'unavailable';
   let dictationReason = initialVoiceState.dictationReason;
   let recognition: LocalRecognition | undefined;
-  let utterance: SpeechSynthesisUtterance | undefined;
   let disposed = false;
-  let generation = 0;
-
-  function localVoice() {
-    if (!Utterance || !synthesis) return;
-    const local = synthesis
-      .getVoices()
-      .filter((voice) => voice.localService === true);
-    const lang = language.toLowerCase();
-    const base = lang.split('-')[0];
-    const matching = local.filter(
-      (voice) => voice.lang.toLowerCase().split('-')[0] === base,
-    );
-    return (
-      matching.find((voice) => voice.lang.toLowerCase() === lang) ??
-      matching.find((voice) => voice.default) ??
-      matching[0]
-    );
-  }
 
   function publish() {
     if (disposed) return;
     update({
-      playback: localVoice() ? (enabled ? 'on' : 'off') : 'unavailable',
+      playback: playback.status,
       dictation,
       dictationReason,
     });
-  }
-
-  function stopPlayback() {
-    generation += 1;
-    if (!utterance) return;
-    utterance = undefined;
-    synthesis.cancel();
   }
 
   function stopDictation() {
@@ -141,50 +113,24 @@ export function createAssistantVoice(
     publish();
   }
 
+  /** A microphone must not stay on where nobody can see that it is. */
+  function pageChanged() {
+    if (document.visibilityState === 'hidden') stopDictation();
+  }
+  if (typeof document !== 'undefined' && typeof window !== 'undefined') {
+    document.addEventListener('visibilitychange', pageChanged);
+    window.addEventListener('pagehide', stopDictation);
+  }
+
   function cancel() {
-    stopPlayback();
+    playback.stop();
     stopDictation();
   }
 
-  function togglePlayback() {
-    if (disposed || !localVoice()) return;
-    enabled = !enabled;
-    if (!enabled) stopPlayback();
-    try {
-      storage?.setItem(preference, enabled ? '1' : '0');
-    } catch {
-      // The in-memory choice is still effective for this session.
-    }
-    publish();
-  }
-
-  function beginReply() {
-    if (disposed || !enabled || !localVoice()) return;
-    const token = generation;
-    return (text: string) => {
-      if (disposed || !enabled || token !== generation || !text.trim()) return;
-      const voice = localVoice();
-      if (!voice || !Utterance) return;
-      stopPlayback();
-      const reply = new Utterance(text);
-      reply.lang = voice.lang;
-      reply.voice = voice;
-      const finished = () => {
-        if (utterance === reply) utterance = undefined;
-      };
-      reply.onend = finished;
-      reply.onerror = finished;
-      utterance = reply;
-      try {
-        synthesis.speak(reply);
-      } catch {
-        finished();
-      }
-    };
-  }
-
   async function probeDictation() {
-    if (!Recognition?.available) {
+    // Headless Chromium's available() has no on-device service behind it and
+    // terminates the renderer, so an automated browser is never probed.
+    if (!Recognition?.available || navigator.webdriver === true) {
       dictationReason = 'browser';
       publish();
       return;
@@ -258,7 +204,7 @@ export function createAssistantVoice(
         publish();
       };
       recognition = active;
-      stopPlayback();
+      playback.stop();
       dictation = 'on';
       active.start();
     } catch (error) {
@@ -272,18 +218,22 @@ export function createAssistantVoice(
     publish();
   }
 
-  synthesis?.addEventListener('voiceschanged', publish);
+  playback.connect();
   publish();
   void probeDictation();
   return {
-    beginReply,
+    beginReply: playback.beginReply,
     cancel,
     toggleDictation,
-    togglePlayback,
+    togglePlayback: playback.toggle,
     destroy() {
       disposed = true;
-      synthesis?.removeEventListener('voiceschanged', publish);
-      cancel();
+      if (typeof document !== 'undefined' && typeof window !== 'undefined') {
+        document.removeEventListener('visibilitychange', pageChanged);
+        window.removeEventListener('pagehide', stopDictation);
+      }
+      stopDictation();
+      playback.destroy();
     },
   };
 }

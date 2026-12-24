@@ -398,3 +398,108 @@ export async function extractTarMember(
   const members = await extractTarMembers(source, [request], limits);
   return members.get(request.name) as Buffer;
 }
+
+/** One header of a tar archive, as `listTarMembers` reports it. */
+export interface TarMemberHeader {
+  readonly name: string;
+  /** Typeflag: `0` regular, `1` hardlink, `2` symlink, `5` directory, ... */
+  readonly type: string;
+  readonly size: number;
+  /** Link target for `1` and `2`, else empty. */
+  readonly linkName: string;
+}
+
+/**
+ * List every member header without returning any data. Same parsing and
+ * caps as `extractTarMembers` (checksums, pax `path`/`linkpath`/`size`, GNU
+ * `L`/`K`, `maxArchiveBytes`), plus a cap on the number of members. Names
+ * and link targets are reported as stored; the caller decides what is safe.
+ */
+export async function listTarMembers(
+  source: ByteSource,
+  limits: TarLimits & { readonly maxMembers: number },
+): Promise<TarMemberHeader[]> {
+  const members: TarMemberHeader[] = [];
+  const reader = new ByteReader(source, limits.maxArchiveBytes);
+  try {
+    let longName: string | undefined;
+    let longLink: string | undefined;
+    let paxName: string | undefined;
+    let paxLink: string | undefined;
+    let paxSize: number | undefined;
+    for (;;) {
+      const header = await reader.read(BLOCK, true);
+      if (header === null || isZeroBlock(header)) return members;
+      verifyChecksum(header);
+      const magic = header.toString('latin1', 257, 262);
+      if (magic !== 'ustar') throw new NodeDistError('archive_invalid');
+      const type = String.fromCharCode(header[156] as number);
+      let size = parseSize(header.subarray(124, 136));
+      if (type === 'x' || type === 'g' || type === 'L' || type === 'K') {
+        if (size > MAX_METADATA_BYTES)
+          throw new NodeDistError('archive_invalid');
+        const data = (await reader.read(paddedSize(size))) as Buffer;
+        const body = data.subarray(0, size);
+        if (type === 'x') {
+          const records = parsePax(body);
+          const path = records.get('path');
+          if (path !== undefined)
+            paxName = decodeName(Buffer.from(path, 'utf8'));
+          const link = records.get('linkpath');
+          if (link !== undefined)
+            paxLink = decodeName(Buffer.from(link, 'utf8'));
+          const paxSizeText = records.get('size');
+          if (paxSizeText !== undefined) {
+            if (!/^[0-9]{1,15}$/.test(paxSizeText)) {
+              throw new NodeDistError('archive_invalid');
+            }
+            paxSize = Number.parseInt(paxSizeText, 10);
+          }
+        } else if (type === 'g') {
+          const records = parsePax(body);
+          if (
+            records.has('path') ||
+            records.has('linkpath') ||
+            records.has('size')
+          ) {
+            throw new NodeDistError('archive_invalid');
+          }
+        } else if (type === 'L') {
+          longName = decodeName(cString(body));
+        } else {
+          longLink = decodeName(cString(body));
+        }
+        continue;
+      }
+      let name: string;
+      if (paxName !== undefined) name = paxName;
+      else if (longName !== undefined) name = longName;
+      else {
+        const base = cString(header.subarray(0, 100));
+        const posix = header[262] === 0;
+        const prefix = posix
+          ? cString(header.subarray(345, 500))
+          : Buffer.alloc(0);
+        name = decodeName(
+          prefix.length > 0
+            ? Buffer.concat([prefix, Buffer.from('/'), base])
+            : base,
+        );
+      }
+      const linkName =
+        paxLink ?? longLink ?? decodeName(cString(header.subarray(157, 257)));
+      if (paxSize !== undefined) size = paxSize;
+      longName = undefined;
+      longLink = undefined;
+      paxName = undefined;
+      paxLink = undefined;
+      paxSize = undefined;
+      if (members.length >= limits.maxMembers)
+        throw new NodeDistError('archive_too_large');
+      members.push({ name, type, size, linkName });
+      await reader.skip(NO_DATA_TYPES.has(type) ? 0 : paddedSize(size));
+    }
+  } finally {
+    await reader.close();
+  }
+}

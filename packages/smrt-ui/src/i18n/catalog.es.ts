@@ -107,6 +107,8 @@ export const spanishMessages: readonly ApplicationMessage[] = Object.entries({
   'ui.dictation.failed':
     'La escucha se ha detenido. Toca el micrófono para volver a intentarlo.',
   'ui.dictation.transcribing': 'Escribiendo…',
+  'ui.dictation.cut_off':
+    'La grabación se detuvo porque saliste. Lo que aún no estaba escrito no se conservó.',
   'ui.dictation.too_long':
     'El mensaje era demasiado largo para transcribirlo. Prueba con uno más corto o escribe.',
   'ui.dictation.not_transcribed':

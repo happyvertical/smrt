@@ -6,6 +6,7 @@ import {
   type WorkbookMappedValue,
   NATIVE_WORKBOOK_MAX_BYTES,
 } from '@happyvertical/smrt-template-sveltekit/host/workbook';
+import type { OnboardingState } from '@happyvertical/smrt-svelte/onboarding';
 import { error, fail, redirect } from '@sveltejs/kit';
 import type { Actions, PageServerLoad } from './$types';
 
@@ -65,7 +66,7 @@ function regionsFor(inspection: Uploaded['inspection']) {
       key: JSON.stringify([sheet.name, headerRow]),
       sheet: sheet.name,
       headerRow,
-      columns: region.columns,
+      columns: region.columns.map(({ column, header }) => ({ column, header })),
     })),
   ));
 }
@@ -181,6 +182,32 @@ function valuesFor(mapping: NativeWorkbookMapping) {
   return result;
 }
 
+/** Columns matched for this upload: as reviewed in setup, else as read from the workbook. */
+function advisedValues(state: OnboardingState | null, upload: Uploaded | null) {
+  if (!upload) return {};
+  const proposal = state?.proposal?.uploadId === upload.uploadId ? state.proposal : null;
+  const selected = proposal && new Set(proposal.recipes.filter((recipe) => recipe.selected).map(({id}) => id));
+  if (selected && !selected.has('commerce.market-stock')) return {};
+  const hints = proposal?.mappingHints ?? upload.mappingHints;
+  const result: Record<string, string> = {};
+  for (const role of ['stock', 'sales'] as const) {
+    const candidates = hints.filter((hint) => hint.role === role && (!selected || selected.has(hint.recipeId)));
+    if (candidates.length !== 1) continue;
+    const hint = candidates[0];
+    const target = role === 'stock' ? 'opening' : role;
+    const allowed = new Set(regionsFor(upload.inspection).find((region) => region.sheet === hint.sheet && region.headerRow === hint.headerRow)?.columns.map(({column}) => column) ?? []);
+    if (!allowed.size) continue;
+    result[target + '.region'] = JSON.stringify([hint.sheet, hint.headerRow]);
+    const supported = role === 'stock'
+      ? ['product', 'productKey', 'sku', 'rowKey', 'quantity', 'unit', 'location']
+      : ['product', 'productKey', 'sku', 'rowKey', 'quantity', 'unit', 'date', 'unitPrice', 'lineTotal', 'currency', 'counterparty', 'location', 'transaction'];
+    for (const [field, column] of Object.entries(hint.fields)) {
+      if (supported.includes(field) && allowed.has(column)) result[target + '.' + field] = String(column);
+    }
+  }
+  return result;
+}
+
 function previewView(preview: NativeWorkbookPreview) {
   const opening = new Map<string, { location: string; unit: string; quantity: number }>();
   for (const row of preview.opening) {
@@ -212,6 +239,35 @@ function previewView(preview: NativeWorkbookPreview) {
   };
 }
 
+function receiptView(saved: Awaited<ReturnType<Service['load']>>) {
+  if (!saved?.receipt) return null;
+  const { receipt, preview } = saved;
+  const totals = new Map<string, number>();
+  const salesRows = receipt.sales.reduce((sum, sale) => {
+    totals.set(sale.currency, (totals.get(sale.currency) ?? 0) + sale.amountMinor);
+    return sum + sale.rowCount;
+  }, 0);
+  const openings = new Set(receipt.openings.map(({ sourceRowId }) => sourceRowId));
+  const expectedOpenings = preview.opening.filter(({ quantity }) => quantity !== 0);
+  const expectedTotals = Object.entries(preview.summary.salesTotalsMinor);
+  const verified =
+    receipt.products.length === preview.summary.products &&
+    receipt.openings.length === expectedOpenings.length &&
+    expectedOpenings.every(({ sourceRowId }) => openings.has(sourceRowId)) &&
+    receipt.sales.length === preview.summary.saleTransactions &&
+    salesRows === preview.summary.saleLines &&
+    expectedTotals.length === totals.size &&
+    expectedTotals.every(([currency, amount]) => totals.get(currency) === amount);
+  return {
+    verified,
+    products: receipt.products.length,
+    openings: receipt.openings.length,
+    sales: receipt.sales.length,
+    salesRows,
+    salesTotals: [...totals].map(([currency, amountMinor]) => ({ currency, amountMinor })),
+  };
+}
+
 export const load: PageServerLoad = async (event) => {
   if (!event.locals.user) redirect(303, '/setup');
   const workbook = service();
@@ -229,7 +285,15 @@ export const load: PageServerLoad = async (event) => {
       listing ? workbook.list({ event, before: event.url.searchParams.get('before') ?? undefined }) : { entries: [], next: null },
     ]);
     if (proposalId && !saved) error(404);
+    // It went on after its page was reloaded, so nobody was told how it ended.
+    const run = proposalId ? workbook.importRun(event, proposalId) : null;
+    const failed = run?.state === 'failed' ? run.failure : undefined;
     return {
+      importFailure: failed ? {
+        message: failed.message || null,
+        recoveryHref: failed.recovery ? query({ proposal: failed.recovery }) : null,
+      } : null,
+      maxWorkbookBytes: NATIVE_WORKBOOK_MAX_BYTES,
       upload: upload ? {
         uploadId: upload.uploadId,
         filename: upload.filename,
@@ -240,10 +304,12 @@ export const load: PageServerLoad = async (event) => {
       } : null,
       expired: !!uploadId && !upload,
       saved: saved ? {
-        proposalId: saved.proposalId, digest: saved.digest, canApply: saved.canApply,
+        proposalId: saved.proposalId, filename: saved.filename, digest: saved.digest, canApply: saved.canApply,
         canReconfirm: saved.canReconfirm, refreshReason: saved.refreshReason,
-        applied: !!saved.receipt, review: previewView(saved.preview), openingOn: saved.openingOn,
+        applied: !!saved.receipt, receipt: receiptView(saved), review: previewView(saved.preview), openingOn: saved.openingOn,
       } : null,
+      designed: !!navigation.onboarding?.proposal?.sourceDigest &&
+        navigation.onboarding.proposal.sourceDigest === (upload?.inspection.sourceDigest ?? saved?.preview.sourceDigest),
       listing,
       olderHref: previous.next ? '/workbook?' + new URLSearchParams({ before: previous.next }) + '#saved-imports' : null,
       previous: previous.entries.map((entry) => ({
@@ -253,7 +319,7 @@ export const load: PageServerLoad = async (event) => {
       })),
       values: upload?.draft
         ? { ...valuesFor(upload.draft.mapping), ...(upload.draft.openingOn && { openingOn: upload.draft.openingOn }) }
-        : saved ? { ...valuesFor(saved.preview.mapping), ...(saved.openingOn && { openingOn: saved.openingOn }) } : {},
+        : saved ? { ...valuesFor(saved.preview.mapping), ...(saved.openingOn && { openingOn: saved.openingOn }) } : advisedValues(navigation.onboarding, upload),
       refreshing,
       setupComplete,
       canOpenRecords,
@@ -261,7 +327,7 @@ export const load: PageServerLoad = async (event) => {
       refreshHref: proposalId ? query({ proposal: proposalId, refresh: true }) : null,
       backHref: canOpenRecords ? '/operations' : '/onboarding',
       onboardingHref: onboardingLink(upload?.uploadId, saved?.proposalId, setupComplete),
-      catalog: Object.fromEntries((navigation.onboarding?.templates ?? []).map(({ id, name }) => [id, name])),
+      initialSetup: !canOpenRecords,
     };
   } catch (cause) {
     if (cause instanceof OperationError) error(cause.status, cause.message);
@@ -277,11 +343,25 @@ export const actions: Actions = {
     if (!(file instanceof File) || !file.size || !file.name.toLowerCase().endsWith('.xlsx')) return fail(400, { invalidFile: true });
     if (file.size > NATIVE_WORKBOOK_MAX_BYTES) return fail(413, { tooLarge: true });
     const proposalId = event.url.searchParams.get('proposal');
-    let upload: Uploaded;
+    let upload: Awaited<ReturnType<typeof workbook.inspect>>;
     try {
       upload = await workbook.inspect({ event, filename: file.name, bytes: new Uint8Array(await file.arrayBuffer()) });
     } catch (cause) {
       return failure(cause);
+    }
+    const stateResponse = await event.fetch('/api/onboarding');
+    if (stateResponse.ok) {
+      const state: OnboardingState = await stateResponse.json();
+      if (!state.completed || state.rerunning) {
+        await event.fetch('/api/onboarding', {
+          method: 'POST',
+          headers: { 'content-type': 'application/json', origin: event.url.origin },
+          body: JSON.stringify({ action: 'propose', revision: state.revision, uploadId: upload.uploadId }),
+        });
+        // Even if proposal generation fails (for example a stale revision), the
+        // retained, owner-scoped upload can be reviewed again from setup.
+        redirect(303, onboardingLink(upload.uploadId, proposalId ?? undefined, false));
+      }
     }
     redirect(303, query({ upload: upload.uploadId, proposal: proposalId ?? undefined, refresh: !!proposalId }));
   },
@@ -307,8 +387,13 @@ export const actions: Actions = {
   apply: async (event) => {
     const workbook = service();
     const proposalId = requiredId(event.url.searchParams.get('proposal'));
-    const value = (await event.request.formData()).get('digest');
+    const fields = await event.request.formData();
+    const value = fields.get('digest');
     if (typeof value !== 'string' || !value) return fail(400, { applyFailed: true });
+    // Pressed again while it runs: join, without waiting on the database.
+    const running = workbook.importRun(event, proposalId);
+    if (running?.state === 'running') return { running };
+    const waiting = String(fields.get('waiting') ?? '').slice(0, 300);
     let target = { proposalId, digest: value };
     try {
       const saved = await workbook.load({ event, proposalId });
@@ -321,8 +406,9 @@ export const actions: Actions = {
       const approved = saved.canReconfirm ? await workbook.reconfirm({ event, ...target }) : saved;
       target = { proposalId: approved.proposalId, digest: approved.digest };
       if (!approved.receipt) {
-        const applied = await workbook.apply({ event, ...target });
-        target.proposalId = applied.proposalId;
+        const run = await workbook.startApply({ event, ...target, waiting });
+        if (run.state === 'running') return { running: run };
+        target.proposalId = run.proposalId;
       }
     } catch (cause) {
       return failure(cause);

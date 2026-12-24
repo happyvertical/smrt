@@ -168,6 +168,9 @@ export async function reviewBatch(
     state.batchId !== info.batchId ||
     state.generation !== info.generation ||
     state.status !== 'open' ||
+    state.cards.some(
+      (c) => c.source === 'import' && c.group.startsWith('import:'),
+    ) ||
     !state.cards.some((c) => c.status === 'active' && !c.opaque)
   )
     return;

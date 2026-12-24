@@ -786,6 +786,138 @@ describe(`installed recipe server tools (${databaseType}, in process)`, () => {
       ).status,
     ).toBe('approval_required');
   });
+  it('requires an explicit onboarding preview even when the owner skips assistant previews', async () => {
+    options.previewBeforeApply = () => false;
+    context.initialSetup = true;
+    context.requireTemplatePreview = true;
+    const preview = await call('cookbook.apply', { id: 'small-shop' });
+    expect(preview.status).toBe('preview');
+    expect(revision()).toBe(0);
+    const apply = {
+      id: 'small-shop',
+      apply: true,
+      expectedRevision: 0,
+    };
+    await expect(call('cookbook.apply', apply)).rejects.toMatchObject({
+      code: 'conflict',
+    });
+    expect(
+      (
+        await call('cookbook.apply', {
+          ...apply,
+          previewToken: preview.previewToken,
+        })
+      ).status,
+    ).toBe('ok');
+    await expect(
+      call('cookbook.apply', { ...apply, previewToken: preview.previewToken }),
+    ).rejects.toMatchObject({ code: 'conflict' });
+  });
+
+  it('refuses a durable template approval when the compiled provider or profile identity changed', async () => {
+    await enable();
+    options.compositionIdentity = 'original-provider-closure';
+    service = createCookbookToolService(options);
+    const before = engines.get(context.tenantId!)!.state();
+    const preview = await call('cookbook.apply', { id: 'small-shop' });
+    const args = {
+      id: 'small-shop',
+      apply: true,
+      expectedRevision: revision(),
+      previewToken: preview.previewToken,
+    };
+    const hold = await call('cookbook.apply', args);
+    await authority.decide(
+      { id: context.userId!, tenantId: context.tenantId! },
+      String(hold.approvalId),
+      true,
+    );
+    service = createCookbookToolService({
+      ...options,
+      compositionIdentity: 'changed-provider-closure',
+    });
+    await expect(
+      call('cookbook.apply', { ...args, approvalId: hold.approvalId }),
+    ).rejects.toMatchObject({ code: 'conflict' });
+    expect(engines.get(context.tenantId!)!.state()).toEqual(before);
+    service = createCookbookToolService(options);
+    expect(
+      (await call('cookbook.apply', { ...args, approvalId: hold.approvalId }))
+        .status,
+    ).toBe('ok');
+  });
+
+  it('reconstructs an owner-scoped proposal, rejects edited mapping identity and applies atomically', async () => {
+    const proposal = {
+      ...catalog.cookbooks![0],
+      id: 'owner-proposal',
+      identity: 'workbook-mapping-a',
+    };
+    options.resolveTemplate = async (id, principal) =>
+      id === proposal.id &&
+      principal.userId === context.userId &&
+      principal.tenantId === context.tenantId
+        ? { ...proposal }
+        : null;
+    context.initialSetup = true;
+    const preview = await call('cookbook.apply', { id: proposal.id });
+    expect(preview.status).toBe('preview');
+    const args = {
+      id: proposal.id,
+      apply: true,
+      expectedRevision: revision(),
+      previewToken: preview.previewToken,
+    };
+    proposal.identity = 'workbook-mapping-b';
+    await expect(call('cookbook.apply', args)).rejects.toMatchObject({
+      code: 'conflict',
+    });
+    expect(revision()).toBe(0);
+    const edited = await call('cookbook.apply', { id: proposal.id });
+    const editedArgs = { ...args, previewToken: edited.previewToken };
+    failCommit = true;
+    await expect(call('cookbook.apply', editedArgs)).rejects.toThrow(
+      'storage failure',
+    );
+    expect(revision()).toBe(0);
+    failCommit = false;
+    expect((await call('cookbook.apply', editedArgs)).status).toBe('ok');
+    await expect(call('cookbook.apply', editedArgs)).rejects.toMatchObject({
+      code: 'conflict',
+    });
+  });
+
+  it('refuses an approved workbook proposal if its source is unavailable after restart', async () => {
+    await enable();
+    const proposal = {
+      ...catalog.cookbooks![0],
+      id: 'workbook-proposal',
+      identity: 'source-digest-and-mapping',
+    };
+    let available = true;
+    options.resolveTemplate = async (id) =>
+      available && id === proposal.id ? proposal : null;
+    const preview = await call('cookbook.apply', { id: proposal.id });
+    const args = {
+      id: proposal.id,
+      apply: true,
+      expectedRevision: revision(),
+      previewToken: preview.previewToken,
+    };
+    const hold = await call('cookbook.apply', args);
+    await authority.decide(
+      { id: context.userId!, tenantId: context.tenantId! },
+      String(hold.approvalId),
+      true,
+    );
+    available = false;
+    service = createCookbookToolService(options);
+    const before = engines.get(context.tenantId!)!.state();
+    await expect(
+      call('cookbook.apply', { ...args, approvalId: hold.approvalId }),
+    ).rejects.toMatchObject({ code: 'not_found' });
+    expect(engines.get(context.tenantId!)!.state()).toEqual(before);
+  });
   it('allows only trusted initial setup to replace an empty configured app without an extra hold', async () => {
     await enable();
     expect(

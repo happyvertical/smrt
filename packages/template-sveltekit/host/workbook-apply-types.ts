@@ -62,6 +62,8 @@ export interface WorkbookHistoryFilters {
   from?: string;
   to?: string;
   cursor?: string;
+  /** Sales a page; the package decides when it is left out. */
+  limit?: number;
 }
 
 export type WorkbookHistoryPeriod = { from: string; to: string };

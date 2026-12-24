@@ -1,7 +1,10 @@
 import type { InferencePreferences } from '@happyvertical/smrt-inference/server';
 import { withTenant } from '@happyvertical/smrt-tenancy';
 import { describe, expect, it, vi } from 'vitest';
-import { createCookbookLocalSelection } from '../host/local-inference.js';
+import {
+  cookbookOllamaModels,
+  createCookbookLocalSelection,
+} from '../host/local-inference.js';
 
 const owner = { tenantId: 'tenant', userId: 'owner' };
 
@@ -93,4 +96,26 @@ describe('cookbook keyless local inference selection', () => {
       withTenant(owner, () => fixture(defaults).read(owner)),
     ).resolves.toBeUndefined();
   });
+});
+
+it('exposes only valid model ids from the fixed trusted discovery inventory', () => {
+  expect(
+    cookbookOllamaModels([
+      {
+        service: 'ollama',
+        baseUrl: 'https://example.test',
+        models: ['remote'],
+      },
+      {
+        service: 'lemonade',
+        baseUrl: 'http://127.0.0.1:13305',
+        models: ['lemonade'],
+      },
+      {
+        service: 'ollama',
+        baseUrl: 'http://127.0.0.1:11434',
+        models: ['fixture', 'fixture', 'with spaces', '', null, 'two:4b'],
+      },
+    ]),
+  ).toEqual(['fixture', 'two:4b']);
 });

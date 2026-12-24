@@ -95,6 +95,9 @@ it('updates mounted compact helper text and completed action status after a loca
   } as ConnectAiClient;
   render(Harness, { client });
   await fireEvent.click(
+    await screen.findByRole('button', { name: /Sign in with ChatGPT/ }),
+  );
+  await fireEvent.click(
     await screen.findByRole('button', { name: 'Use ChatGPT' }),
   );
   expect(await screen.findByText('Using ChatGPT.')).toBeTruthy();
@@ -103,5 +106,5 @@ it('updates mounted compact helper text and completed action status after a loca
   );
   expect(await screen.findByText('Usando ChatGPT.')).toBeTruthy();
   expect(screen.queryByText('Using ChatGPT.')).toBeNull();
-  expect(screen.getByText('En uso')).toBeTruthy();
+  expect(screen.getByText('Conectado')).toBeTruthy();
 });

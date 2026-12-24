@@ -2113,6 +2113,21 @@ async function openAppModelEditor(
     snapshot,
     export: () => JSON.stringify(snapshot().cookbook, null, 2),
     history: () => store.read(),
+    /**
+     * Throw what adding this list would throw about its name, saving nothing,
+     * so nobody is asked to approve a name the app cannot use.
+     */
+    async assertListAvailable(name: string, list: CookbookCustomList) {
+      const next = structuredClone(doc);
+      next.models ??= {
+        version: 1,
+        packageName: options.packageName,
+        lists: {},
+        fields: {},
+      };
+      next.models.lists[name] = structuredClone(list);
+      await validate(next, storage(), options.db);
+    },
     subscribe(listener: (snapshot: AppModelSnapshot) => void) {
       listeners.add(listener);
       return () => {

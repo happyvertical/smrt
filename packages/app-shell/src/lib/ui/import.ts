@@ -354,3 +354,22 @@ export const {
   previewCell,
   importTotal,
 } = createLocalizedImport();
+
+/** Let the server identify the actual remote recipient before submitting consent. */
+export async function submitWorkbookRequest(url: string, options: RequestInit) {
+  const response = await fetch(url, options);
+  if (response.status !== 428) return response;
+  const challenge = await response
+    .clone()
+    .json()
+    .catch(() => null);
+  if (
+    typeof challenge?.error !== 'string' ||
+    typeof challenge?.consent !== 'string'
+  )
+    return response;
+  if (!window.confirm(challenge.error)) return null;
+  const headers = new Headers(options.headers);
+  headers.set('x-workbook-consent', challenge.consent);
+  return fetch(url, { ...options, headers });
+}

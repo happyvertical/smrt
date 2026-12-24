@@ -24,8 +24,8 @@ export const MAX_REQUIRED_APPROVALS = 25;
 /** Default lifetime of a request: seven days. */
 export const DEFAULT_APPROVAL_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
-/** Longest lifetime a kind may declare: one year. */
-export const MAX_APPROVAL_TTL_MS = 366 * 24 * 60 * 60 * 1000;
+/** Longest lifetime a kind may declare: a century, for requests that wait until someone decides. */
+export const MAX_APPROVAL_TTL_MS = 36_525 * 24 * 60 * 60 * 1000;
 
 /** Shortest lifetime anything may set: one minute. */
 export const MIN_APPROVAL_TTL_MS = 60 * 1000;

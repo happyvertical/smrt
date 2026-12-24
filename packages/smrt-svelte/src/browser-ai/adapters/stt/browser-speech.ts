@@ -49,6 +49,12 @@ export class BrowserSpeechSTTAdapter implements STTAdapter {
   private recognition: SpeechRecognition | null = null;
   private options: BrowserSpeechSTTOptions;
   private _isListening = false;
+  /**
+   * `start()` was called on the native recognition and `onstart` has not
+   * arrived yet. Teardown in this window must still abort the attempt, or the
+   * browser captures the microphone after the owner has gone.
+   */
+  private _starting = false;
   /** Set while our own `abort()` runs, so its `aborted` error is not reported. */
   private aborting = false;
 
@@ -136,6 +142,7 @@ export class BrowserSpeechSTTAdapter implements STTAdapter {
     };
 
     this.recognition.onerror = (event: SpeechRecognitionErrorEvent) => {
+      this._starting = false;
       const code = event.error;
       if (code === 'aborted' && this.aborting) {
         // We called abort() ourselves: not an error.
@@ -176,7 +183,14 @@ export class BrowserSpeechSTTAdapter implements STTAdapter {
       }
     };
 
-    this.recognition.onstart = () => {
+    const recognition = this.recognition;
+    recognition.onstart = () => {
+      this._starting = false;
+      if (this.aborting) {
+        // Torn down before the browser began listening: end it right away.
+        recognition.abort();
+        return;
+      }
       this._isListening = true;
       for (const cb of this.startListeners) {
         cb();
@@ -184,6 +198,7 @@ export class BrowserSpeechSTTAdapter implements STTAdapter {
     };
 
     this.recognition.onend = () => {
+      this._starting = false;
       this._isListening = false;
       this.aborting = false;
       for (const cb of this.endListeners) {
@@ -226,8 +241,8 @@ export class BrowserSpeechSTTAdapter implements STTAdapter {
       throw new Error('Recognition not initialized');
     }
 
-    if (this._isListening) {
-      return; // Already listening
+    if (this._isListening || this._starting) {
+      return; // Already listening or starting
     }
 
     // Configure recognition
@@ -237,17 +252,25 @@ export class BrowserSpeechSTTAdapter implements STTAdapter {
     this.recognition.interimResults = options.interimResults ?? true;
     this.recognition.maxAlternatives = this.options.maxAlternatives || 3;
 
-    this.recognition.start();
-  }
-
-  async stop(): Promise<void> {
-    if (this.recognition && this._isListening) {
-      this.recognition.stop();
+    this.aborting = false;
+    this._starting = true;
+    try {
+      this.recognition.start();
+    } catch (error) {
+      this._starting = false;
+      throw error;
     }
   }
 
+  async stop(): Promise<void> {
+    if (!this.recognition) return;
+    if (this._isListening) this.recognition.stop();
+    // Nothing to finish before the browser starts: cancel the attempt.
+    else if (this._starting) this.abort();
+  }
+
   abort(): void {
-    if (this.recognition && this._isListening) {
+    if (this.recognition && (this._isListening || this._starting)) {
       this.aborting = true;
       this.recognition.abort();
     }

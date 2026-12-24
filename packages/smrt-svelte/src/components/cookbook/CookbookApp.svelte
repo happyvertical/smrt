@@ -80,6 +80,11 @@ const localizedCatalog = $derived({
   ...catalog,
   recipes: catalog.recipes.map((recipe) => localizeRecipeDefinition(recipe, t)),
 });
+// A host may rebuild `assistant` whenever its page data reloads. The dock
+// starts over for a new transport or registry, so pass each on only when it is
+// a different one, or the composer would lose its focus and attachments.
+const assistantTransport = $derived(assistant?.transport);
+const assistantRegistry = $derived(assistant?.registry);
 const assistantLabel = $derived(
   assistant?.label ?? t(M['ui.cookbook.assistant']),
 );
@@ -365,7 +370,7 @@ setCookbookContext({
   {#if assistant && !embed}
     {@const Dock = assistant.component}
     <section class="smrt-cookbook-app__cookbook-assistant" aria-label={assistantLabel} hidden={!open}>
-      <Dock transport={assistant.transport} registry={assistant.registry} contextMode="server" visible={open} messageFormat="markdown" toolPresentation={assistant.toolPresentation} introduction={assistant.introduction} />
+      <Dock transport={assistantTransport!} registry={assistantRegistry!} contextMode="server" visible={open} currentHref={shellProps.currentHref} messageFormat="markdown" toolPresentation={assistant.toolPresentation} introduction={assistant.introduction} dictation={assistant.dictation ?? null} transcribe={assistant.transcribe ?? null} dictationSetup={assistant.dictationSetup ?? null} speakReplies={assistant.speakReplies} />
     </section>
   {/if}
 {/snippet}

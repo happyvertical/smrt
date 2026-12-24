@@ -1,7 +1,6 @@
 import { once } from 'node:events';
-import { mkdirSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
-import { dirname, join } from 'node:path';
+import { join } from 'node:path';
 import type { AIClientOptions } from '@happyvertical/ai';
 import { AssistantTurnUserError } from '@happyvertical/smrt-chat';
 import {
@@ -202,7 +201,7 @@ it.each([
       }),
     ).resolves.toMatchObject({ ok: true });
   });
-  const assistant = createImportAssistant({ db: h.db, root: h.dir });
+  const assistant = createImportAssistant({ db: h.db });
   await assistant.ready(h.owner);
   expect(requests).toHaveLength(0);
 
@@ -276,58 +275,14 @@ it.each([
 it.each([
   'claude-code',
   'codex',
-] as const)('binds the saved %s engine to the shared CLI driver with no app tools', async (engine) => {
+] as const)('refuses %s for workbook design without trying another provider', async (engine) => {
   await asSettingsOwner(h.owner, () => assistantSettings().write({ engine }));
-  const bin = join(h.dir, 'fake-bin');
-  mkdirSync(bin);
-  const executable = join(bin, engine === 'codex' ? 'codex' : 'claude');
-  const plan = JSON.stringify(businessWorkbook().plan);
-  // Same stream shapes as inference's stub CLI; this fake never opens a socket.
-  writeFileSync(
-    executable,
-    `#!/usr/bin/env node
-import {readFileSync} from 'node:fs';
-const a=process.argv.slice(2), codex=a[0]==='exec';
-readFileSync(0,'utf8');
-if(a.includes('--output-schema') || a.includes('--json-schema')) process.exit(2);
-const url=codex ? JSON.parse(a.find(x=>x.startsWith('mcp_servers.smrt.url=')).slice('mcp_servers.smrt.url='.length)) : JSON.parse(readFileSync(a[a.indexOf('--mcp-config')+1],'utf8')).mcpServers.smrt.url;
-if(new URL(url).searchParams.get('scope')!=='import-plan') process.exit(2);
-const out=x=>process.stdout.write(JSON.stringify(x)+'\\n'), text=${JSON.stringify(plan)};
-if(codex){out({type:'thread.started',thread_id:'fake-thread'});out({type:'item.completed',item:{id:'answer',type:'agent_message',text}});out({type:'turn.completed',usage:{}});}
-else{out({type:'system',subtype:'init',session_id:'fake-session',tools:[]});out({type:'result',subtype:'success',is_error:false,result:text,usage:{input_tokens:11,output_tokens:7}});}
-`,
-    { mode: 0o700 },
+  const assistant = createImportAssistant({ db: h.db });
+  await expect(assistant.ready(h.owner)).rejects.toMatchObject({ status: 409 });
+  await expect(assistant.plan(h.owner, await input())).rejects.toThrow(
+    'Workbook design needs a connection that answers without tools',
   );
-  let revoked = 0;
-  const assistant = createImportAssistant({
-    db: h.db,
-    root: h.dir,
-    agent: {
-      locate: async () => ({
-        path: executable,
-        extraPath: [dirname(process.execPath)],
-      }),
-      credentials: {
-        mint: async () => 'fake-planning-credential',
-        revoke: async () => {
-          revoked++;
-        },
-      },
-      stateDir: async () => join(h.dir, 'agent-state'),
-      baseEnv: { PATH: process.env.PATH, HOME: h.dir },
-    },
-  });
-  const request = await input();
-  expect(
-    JSON.parse(await assistant.plan(h.owner, { ...request, format })),
-  ).toEqual(businessWorkbook().plan);
-  expect(await usage(request.parent.context.runId)).toMatchObject({
-    provider: engine,
-    prompt_key: importPlanPrompt.key,
-    prompt_tokens: engine === 'codex' ? null : 11,
-    completion_tokens: engine === 'codex' ? null : 7,
-  });
-  expect(revoked).toBe(1);
+  expect(providerSend).not.toHaveBeenCalled();
 });
 
 function fakeConnection(signedIn = true): ChatGPTPlanConnection {
@@ -348,7 +303,7 @@ async function useChatGPT(chatgptModel?: string) {
   await asSettingsOwner(h.owner, () =>
     assistantSettings().write({ engine: 'chatgpt', chatgptModel }),
   );
-  return createImportAssistant({ db: h.db, root: h.dir });
+  return createImportAssistant({ db: h.db });
 }
 
 it('reserves and sends on the selected ChatGPT plan when the API key vault is unavailable', async () => {
@@ -436,7 +391,7 @@ it('refuses a disconnected chosen engine with plain connection instructions', as
   await asSettingsOwner(h.owner, () =>
     assistantSettings().write({ engine: 'chatgpt' }),
   );
-  const assistant = createImportAssistant({ db: h.db, root: h.dir });
+  const assistant = createImportAssistant({ db: h.db });
   await expect(assistant.ready(h.owner)).rejects.toThrow(
     /Sign in with ChatGPT/,
   );

@@ -4,7 +4,8 @@
  *
  * `STTAdapter` already has the shape `Dictation` needs (`start`, `stop`,
  * `onResult`, `onError`, `onStart`, `onEnd`), so this only creates the
- * adapter lazily, once, the first time someone starts dictating: nothing
+ * adapter lazily, the first time someone starts dictating and again if an
+ * interrupted capture retires it: nothing
  * loads and no microphone prompt appears until then. Defaults to the
  * browser's own speech recognition (`browser-speech`), which needs no
  * download; an on-device model is never downloaded by dictation (see
@@ -26,9 +27,10 @@ import type { GetSTTOptions, STTAdapter } from './types.js';
 
 export function createSttDictationSource(
   options: GetSTTOptions = { type: 'browser-speech' },
-): () => Promise<STTAdapter> {
+) {
   let adapter: Promise<STTAdapter> | null = null;
-  return () => {
+  let current: STTAdapter | null = null;
+  function provide(): Promise<STTAdapter> {
     adapter ??= (async () => {
       const created = await getSTT(options);
       // An adapter that needs a download is never loaded here: dictation must
@@ -37,6 +39,7 @@ export function createSttDictationSource(
       if (!created.getCapabilities().requiresDownload) {
         await created.ensureInitialized();
       }
+      current = created;
       return created;
     })().catch((error: unknown) => {
       // Let a later tap try again (for example after a permission change).
@@ -44,5 +47,17 @@ export function createSttDictationSource(
       throw error;
     });
     return adapter;
-  };
+  }
+
+  return Object.assign(provide, {
+    invalidate(source: object) {
+      if (!current || source !== current) return;
+      const retired = current;
+      current = null;
+      adapter = null;
+      // The retired adapter may own a loaded worker. A host-supplied model
+      // handle remains owned by the host, as with ordinary adapter disposal.
+      void retired.dispose().catch(() => undefined);
+    },
+  });
 }

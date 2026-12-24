@@ -112,9 +112,22 @@ describe('FirstRunOnboarding', () => {
       '2',
     );
     expect(screen.getByRole('button', { name: 'Continue' })).toBeDisabled();
+    // A method's screen stays inside this step: one Back, to the choices.
+    await user.click(
+      await screen.findByRole('button', { name: 'Use Codex instead' }),
+    );
     expect(
-      await screen.findByRole('button', { name: /Use my Codex/ }),
+      await screen.findByRole('button', { name: 'Use Codex' }),
     ).toBeInTheDocument();
+    expect(screen.getByRole('progressbar')).toHaveAttribute(
+      'aria-valuenow',
+      '2',
+    );
+    await user.click(screen.getByRole('button', { name: 'Back' }));
+    expect(
+      await screen.findByRole('button', { name: 'Use Codex instead' }),
+    ).toBeInTheDocument();
+    expect(f.api.change).toHaveBeenCalledTimes(1);
     await user.click(screen.getByRole('button', { name: 'Skip for now' }));
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Start from' }),

@@ -33,11 +33,60 @@ reports the selected engine's readiness to the host's next-step button.
 <ConnectAi {client} apiKeyHref="/settings/inference" />
 ```
 
+## Screens
+
+Onboarding and Settings show the same screens. The first is a short list of
+choices, at most four, always in this order and only when they can work here:
+this Mac's built-in AI, Sign in with ChatGPT, Run a model on this computer, I
+have an API key. It waits (at most three seconds) for the local reads, so a
+choice never appears and then goes. What is connected sits above the list with
+**Change**. Installed CLIs are one quiet link ("Use Claude Code instead"), not a
+choice. No form, licence, model detail or legal text belongs on this screen.
+
+Each method has its own screen with Back, a heading that takes focus, and only
+what it needs. ChatGPT: the official button, waiting, errors, the preview note.
+On this computer: the managed model card, then detected local servers. API key:
+the host's form. Tools: one row per installed CLI. The ChatGPT, API key and
+tools screens say that what is asked leaves this computer. A screen that does
+not exist here (hosted, or no such capability) falls back to the choices.
+
+- `screen` (bindable) is the open screen. `connectAiNavigation(() => page.url,
+  goto)` keeps it in the address as `?ai=`, so browser Back and reload work;
+  opening pushes an entry and Back to the choices replaces it.
+- `apiKeyForm` (snippet) shows the host's existing key form on the API key
+  screen. Without it the screen links to `apiKeyHref`.
+- `presentation="compact"` only leaves out this component's own title, for a
+  host that shows one. `additionalProvidersLabel` is ignored and `onUseApiKey`
+  is deprecated.
+- `client.stopUsing` is optional. With it, and a `selection` revision from the
+  host, the connected method's screen has "Stop using this" and says what stays.
+  It goes back to no AI: a host with `selection`/`stop` forgets only the choice
+  it was shown (409 when that changed), never a download, key or sign-in, and
+  nothing may answer until the person chooses again, not even a default.
+- `client.builtInModel` (`state`, `use`) is optional:
+  `createConnectAiClient({ endpoint, builtInModel: true })` reads and selects it
+  through the host's authenticated `/api/connect-ai/built-in-model` route. The
+  Mac choice is listed only when `ready`. `turned-off` and `preparing` show one
+  sentence about System Settings instead, and `unsupported` shows nothing. When
+  it is the selected AI and cannot answer, Connect AI says so and nothing else
+  is chosen (`builtInModelActive: false`).
+
+Opening, leaving or abandoning a screen saves nothing. Only an explicit action
+or the completion of a sign-in started here changes the selected AI. The latest
+explicit choice wins: after another choice, "Stop using this" or a pressed key
+Save, the sign-in still completes but selects nothing. One recovered after a
+reload selects its AI only where none is chosen.
+
 `apiKeyHref` points to the host's existing inference settings panel/controller
 (`@happyvertical/smrt-inference/svelte`, `createInferenceSettingsController`).
 That surface owns provider choice, key entry, origin binding and smrt-secrets
-storage. Connect AI receives only `apiReady`; there is no second key form or
-key storage API. Returning from settings/focusing the page refreshes status.
+storage. Connect AI receives only `apiReady`; it has no key form or key storage
+API of its own (`apiKeyForm` renders the host's). Such a form saves through
+`saveApiKeyChoice` (`./connect-ai/server`): all checks first, then the service,
+key and engine in the host's one transaction, read back before it commits.
+`apiKeySubmission` turns the compact form's two callbacks into that one request,
+and `showApiKeyProblem` moves to the refused field. `apiKeyMatchesService` is the
+host's check that a stored key belongs to the service named on screen. Returning from settings/focusing the page refreshes status.
 The component never reads or renders tokens, account credentials or upstream
 errors. It translates fixed errors and only renders an inference-validated
 ChatGPT authorization link, with another browser protocol/host guard. Installation
@@ -54,7 +103,7 @@ chat's `createInferenceAssistantAdapters`; no engine preference schema is added.
 
 GET projects a key-free `ConnectAiState` using inference's `inferenceEngineStatus`,
 `createAgentCliService` status and login snapshots, connection status and host API
-resolution. POST accepts `connect`, `select`, `chatgpt-start`, `chatgpt-sign-out`.
+resolution. POST accepts `connect`, `select`, `stop`, `chatgpt-start`, `chatgpt-sign-out`.
 It enforces exact same-origin JSON, bounded bodies, known actions/engine/tool
 values and live readiness before saving a selection. Every response is no-store.
 Failures return fixed codes, never caught error text. Hosts supply their canonical
@@ -122,12 +171,11 @@ onboarding creates its model offerings. The route regression installs a closed
 core gate, verifies API readiness and selection, and proves no model exposure
 lookup is used. No screen, picker, or cookbook module is changed.
 
-Saved-product hosts can opt into `presentation="compact"` for the original
-Tricia visual layout: ordered connection options, account/version
-text is optional host-projected data, and a login started here selects its
-engine after completion. Optional client `modelState`/`chooseModel` methods
-connect the settings-only model picker to the host's existing preference.
-Both presentations use the same serialized request/poll/abort lifecycle.
+Account and version text is optional host-projected data, and a login started
+here selects its engine after completion. Optional client
+`modelState`/`chooseModel` methods connect the settings-only model picker to the
+host's existing preference. One serialized request/poll/abort lifecycle serves
+every screen.
 `./connect-ai/client` exposes the browser-safe transport and pure presentation
 functions without importing a Svelte component (Node adapter tests can use it).
 The route mount's `allowUnconfiguredApiSelection` and
@@ -135,10 +183,75 @@ The route mount's `allowUnconfiguredApiSelection` and
 false. Fresh/Skip, saved model validation and a sign-out fallback preference
 remain host policy. No new key form, credential store, model or route file.
 
-Compact host clients may additionally supply `connectOutcome` for their existing
+Host clients may additionally supply `connectOutcome` for their existing
 ready/login/missing DTO and `errorMessage` to project fixed key-free errors. The
 ordinary `connect(): Promise<void>` contract and default error policy stay
 unchanged. Tricia uses these hooks for a CLI removed between status and click.
+
+## Managed local model: a choice card, not a disclosure
+
+Hosts with the authenticated `/api/connect-ai/managed-local-model` subroute
+can opt in with `createConnectAiClient({ endpoint, managedLocalModel: true })`.
+The "Download a local model" card (`ManagedLocalModel.svelte`, built on the
+shared `ChoiceCard.svelte`) is the first thing on the **Run a model on this
+computer** screen and is always open: there is no setup toggle. Detected servers
+such as Ollama (read when the host's client enables `localServers`) follow under
+"Already running on this computer". The choice is offered when at least one
+model or server can work here (`managedModelCanWork`), so `desktop-required`, an
+empty list or an all-`qualification-required` list (older hosts only) offers
+nothing. A hosted deployment never reads the routes. Cards share one look and
+one status ("Connected" badge, never colour alone).
+
+`headingLevel` (default 2) is the level of the first heading the component
+renders: its title, or the open screen's heading when the host shows the title.
+Everything else nests below it.
+
+Reading the card never selects an engine. With `availabilities[]` every model is a
+radio with its download size (including a runtime it still needs) and one plain
+sentence: the estimated `fit` (`comfortable` or `tight`, plus a line when
+`verified`), or the per-model `blockedReason`: `insufficient-memory` ("Too large
+for this computer"), `insufficient-disk`, `unsupported-platform`,
+`memory-unreadable`, `runtime-unavailable`, `unavailable`. Hosts that send no
+`fit` still get the sentence built from `memory` and `disk`. Without `availabilities` the top-level `availability`, `offer`
+and `blockedReason` are one model. The privacy line sits above the per-model
+licence checkbox; Download (or Resume after `reason: 'interrupted'`, or Retry)
+stays disabled until that model's current `offer` is acknowledged, and only one
+download runs at a time (another model's Download waits, and a 409
+`download_in_progress` is shown as such). Progress distinguishes
+`phase: 'downloading'` from `'verifying'`. **Use this local model** is a
+separate explicit action after verification. A failed, cancelled or refused
+download changes nothing about which AI is shown as connected.
+
+When `availability.runtime` is present the install fetches the local model
+runtime first. The panel then names its size and licence with a link, the one
+checkbox accepts both licences, and progress starts with `phase: 'runtime'`;
+`progress.expectedBytes` covers the runtime and the model.
+
+The fit is an estimate, not a hardware allowlist.
+
+Offered models lead with a plain name ("Smaller model", "Larger model", by
+download size) and show the exact model beneath it; no quality claim is made.
+Each shows the same facts: one download size (runtime included), the free space
+it needs when that is larger, and memory. Downloads and disk use decimal GB and
+memory uses the binary GB macOS shows, to at most one decimal; needs round up,
+free space rounds down. The licence link opens `licenseTextUrl` when the host
+sends one, otherwise the pack's `notice`, and names what it opens. The controls show
+reported download bytes, allow cancellation, and require a fresh acceptance
+before retrying a cancelled, failed or interrupted download. Connect AI
+refreshes engine readiness only once the host confirms that the selected model
+is ready. The host authorizes the principal, binds offers, and owns download and
+selection state. An offer has no time limit. One the host no longer knows is read again
+and sent once more, only if the model, licences and state shown are unchanged.
+Switching steps or unmounting aborts browser requests and
+polling.
+
+| Invariant | Trigger | Allow | Failure/deny | Actor, executor and runtime | Edge and validation |
+| --- | --- | --- | --- | --- | --- |
+| Fail closed | Card read on mount | Eligible offer exposes exact model, bytes and license | Browser, too-large or absent offer exposes no download or use | Browser receiving a key-free owner-scoped projection; Node/jsdom, no SQL in UI | Connect AI DOM and same-origin Fetch fixtures |
+| Explicit download and retry | Accept license and click Download | Current offer sent once; reported progress and Cancel work | Unchecked or changed offer, interruption, failed request and cancel never select | Browser dispatches; desktop model bank owns download and integrity, no UI persistence | Connect AI DOM fixtures (single and multi-model); isolated Node model-bank proofs belong to its package |
+| Explicit activation | Click Use after verification | Host confirms selected and ready; refresh reports readiness | No Use while downloading; rejected Use preserves prior connection | Browser dispatches; host owns saved binding and its transaction | Connect AI DOM qualified fixture and installed host readback |
+
+Run `pnpm --dir packages/smrt-svelte exec vitest run src/components/connect-ai/__tests__/ConnectAi.test.ts` for the browser fixture rows.
 
 `./onboarding` composes this step with durable template selection; see
 [host first-run contract](../../template-sveltekit/agents/onboarding.md).
@@ -161,11 +274,9 @@ three failures and accessible presentation. No new component/helper file.
 
 ## OpenAI route ordering and first-run follow-up
 
-Both presentations now show Claude Code, ChatGPT (recommended OpenAI-plan sign-in),
-Codex CLI (an existing-CLI alternative), then API key. Codex is no longer hidden
-under Settings-only Advanced. Shared status/route preflight and strict `ready ===
+Claude Code and Codex share the tools screen (see Screens). Shared status/route preflight and strict `ready ===
 true` remain unchanged; Tricia still consumes the canonical handler. Compatible
-Codex no longer receives a version refusal. Tests cover both orders and wording,
+Codex no longer receives a version refusal. Tests cover the screens and wording,
 ready/unready states, model preference, sign-in completion and Tricia composer refresh.
 FirstRunOnboarding shows Settings only for a completed/restarted app, hides Skip
 and its hint after readiness, and exposes `aiAlternative` (the existing `InferenceEngineAction` label/href DTO)
@@ -180,4 +291,4 @@ Component tests cover placement, disappearance after the AI step and unsafe URLs
 product svelte-check verifies the real cross-version boundary. No type assertion,
 new action type, helper, component or dependency override is needed.
 
-S1: failed engine selection stays visible across focus/status refresh. Pending ChatGPT sign-in recovers its validated link through `chatgpt-start` after reload without reopening the system browser. The link, ten-minute expiry explanation and Cancel live inside the ChatGPT card in both presentations. `chatgpt-cancel` invokes the authenticated connection's cancellation handle; unsupported SDK cancellation returns a fixed 409 and is never shown as success. No raw remote errors/URLs enter logs. The default-on removal and local-CLI protection settings live in the inference settings panel's assistant section; disabling protection requires the explicit command/file risk confirmation. The ChatGPT engine choice links to Connect AI when signed out.
+S1: failed engine selection stays visible across focus/status refresh. Pending ChatGPT sign-in recovers its validated link through `chatgpt-start` after reload without reopening the system browser. The link, ten-minute expiry explanation and Cancel live on the ChatGPT screen. `chatgpt-cancel` invokes the authenticated connection's cancellation handle; unsupported SDK cancellation returns a fixed 409 and is never shown as success. No raw remote errors/URLs enter logs. The default-on removal and local-CLI protection settings live in the inference settings panel's assistant section; disabling protection requires the explicit command/file risk confirmation. The ChatGPT engine choice links to Connect AI when signed out.

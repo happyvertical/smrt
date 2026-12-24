@@ -161,6 +161,63 @@ describe('assistant voice', () => {
     expect(voice.beginReply()).toBeUndefined();
   });
 
+  it('stops capture when the page is hidden or closed, and only then', async () => {
+    const page = Object.assign(new EventTarget(), {
+      visibilityState: 'visible',
+    });
+    const frame = new EventTarget();
+    vi.stubGlobal('document', page);
+    vi.stubGlobal('window', frame);
+    try {
+      const h = harness();
+      const voice = h.create();
+      await Promise.resolve();
+      for (const leave of [
+        () => {
+          page.visibilityState = 'hidden';
+          page.dispatchEvent(new Event('visibilitychange'));
+        },
+        () => frame.dispatchEvent(new Event('pagehide')),
+      ]) {
+        page.visibilityState = 'visible';
+        voice.toggleDictation();
+        const active = h.active();
+        page.dispatchEvent(new Event('visibilitychange'));
+        expect(active?.abort).not.toHaveBeenCalled();
+        leave();
+        expect(active?.abort).toHaveBeenCalledOnce();
+        active?.onresult?.({ results: [[{ transcript: 'late' }]] });
+        expect(h.insertDraft).not.toHaveBeenCalled();
+        expect(h.update).toHaveBeenLastCalledWith(
+          expect.objectContaining({ dictation: 'off' }),
+        );
+      }
+      // Nothing is left listening to the page.
+      voice.destroy();
+      h.update.mockClear();
+      page.dispatchEvent(new Event('visibilitychange'));
+      frame.dispatchEvent(new Event('pagehide'));
+      expect(h.update).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('never queries on-device speech in an automated browser', async () => {
+    const h = harness();
+    vi.stubGlobal('navigator', { webdriver: true });
+    try {
+      h.create();
+      await Promise.resolve();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(h.Recognition.available).not.toHaveBeenCalled();
+    expect(h.update).toHaveBeenLastCalledWith(
+      expect.objectContaining({ dictation: 'unavailable' }),
+    );
+  });
+
   it('shows microphone denial without a retry or remote fallback', async () => {
     const h = harness();
     const voice = h.create();

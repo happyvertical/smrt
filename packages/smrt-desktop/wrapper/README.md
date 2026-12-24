@@ -186,6 +186,7 @@ terminal commands).
 | `log.rs` | Size-capped append-only file log; infallible API. |
 | `supervisor.rs` | State machine, restart budget, failure classification, panic-path kill switch. |
 | `signals.rs` | Unix termination signals as a quit request. |
+| `permissions.rs` | Microphone for the companion's page only; camera and screen capture refused (see Microphone). |
 | `app.rs` | Thin Tauri glue (tray, window, plugins, shell-plugin launcher). |
 
 ## Building a bundle
@@ -825,6 +826,32 @@ and signed distribution and update trust have separate acceptance checks.
 
 For normal built apps, app-root cwd, optional quit-on-close, unsigned macOS
 archives and headless persistence smoke, see [built apps](../agents/built-apps.md).
+
+## Microphone
+
+A product page may use the microphone for dictation. The wrapper asks for
+nothing itself: the request happens when the page opens the microphone, which
+the assistant does only after the person presses the button.
+
+- `src/permissions.rs` answers the webview. Only the companion's own loopback
+  origin gets the microphone; another page, the hosted (`cloudOrigin`) window,
+  the camera and screen capture are refused. macOS asks the person itself and
+  WebView2 shows its own prompt; WebKitGTK on Linux has none.
+- `src/macos/Info.plist` holds the text macOS shows. `smrt desktop build` puts
+  the product's `displayName` in it. Without the text macOS ends the app.
+- The hardened runtime also needs `com.apple.security.device.audio-input` on the
+  `.app`, and on nothing it carries (the Node sidecar, the Swift helpers, the
+  llama files). Both release workflows run
+  `release-preflight.mjs --macos-app "$app" --write-entitlements "$file"` before
+  any secret is in reach, sign the nested files without it, and sign the `.app`
+  last with `--entitlements "$file"`. The preflight writes the file from its own
+  constant and refuses an app that has no usage text or asks for another device.
+  After signing, `--signed-macos-app "$app"` stops the release when the app lacks
+  the entitlement or a file inside it has it.
+
+A bare WKWebView on macOS 26 treats `http://127.0.0.1` as a secure context and
+offers `getUserMedia` and `MediaRecorder`. Not verified: an actual recording,
+the prompt in a built app, and a signed app.
 
 ## Printing transaction previews
 

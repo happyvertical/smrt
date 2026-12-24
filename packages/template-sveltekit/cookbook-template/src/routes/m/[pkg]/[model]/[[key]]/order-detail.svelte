@@ -3,21 +3,26 @@ import { useI18n } from '@happyvertical/smrt-ui/i18n';
 import { CurrencyDisplay } from '@happyvertical/smrt-ui/display';
 import { Button } from '@happyvertical/smrt-ui/ui';
 import { M } from '../../../../../lib/i18n/cookbook.js';
+import { listWord, readableCode } from '../../../../../lib/native-operations/list.js';
 import type { OrderDetail } from './order-detail.js';
 let { detail, backHref }: { detail: OrderDetail; backHref: string } = $props();
 const { t } = useI18n();
+const statusText = (code: string) => {
+  const known = listWord('status', code);
+  return known ? t(M[known]) : readableCode(code);
+};
 </script>
 
 <article class="order-document">
   <nav class="document-actions" aria-label={t(M['cookbook.order.actions'])}>
-    <Button href={backHref}>{t(M['cookbook.order.back'])}</Button>
-    <Button onclick={() => window.print()}>{t(M['cookbook.order.print'])}</Button>
+    <Button href={backHref} variant="ghost">{t(M['cookbook.order.back'])}</Button>
+    <Button variant="secondary" onclick={() => window.print()}>{t(M['cookbook.order.print'])}</Button>
   </nav>
   <h1>{t(M[detail.purchase ? 'cookbook.order.purchase' : 'cookbook.order.sale'])}</h1>
   <p>{t(M['cookbook.order.not_invoice'])}</p>
   <dl>
     <dt>{t(M['cookbook.order.reference'])}</dt><dd>{detail.reference}</dd>
-    <dt>{t(M['cookbook.order.status'])}</dt><dd>{detail.status ?? t(M['cookbook.order.unavailable'])}</dd>
+    <dt>{t(M['cookbook.order.status'])}</dt><dd>{detail.status ? statusText(detail.status) : t(M['cookbook.order.unavailable'])}</dd>
     <dt>{t(M[detail.purchase ? 'cookbook.order.vendor' : 'cookbook.order.customer'])}</dt><dd>{detail.party ?? t(M['cookbook.order.unavailable'])}</dd>
   </dl>
   {#if detail.lines.length}
@@ -35,10 +40,10 @@ const { t } = useI18n();
 </article>
 
 <style>
-.order-document { display: grid; gap: var(--smrt-spacing-4); max-inline-size: 60rem; margin: var(--smrt-spacing-4); }
-.document-actions { display: flex; flex-wrap: wrap; gap: var(--smrt-spacing-2); }
-dl { display: grid; grid-template-columns: auto 1fr; gap: var(--smrt-spacing-2) var(--smrt-spacing-4); } dd { margin: 0; overflow-wrap: anywhere; }
-.line-table { overflow-x: auto; } table { inline-size: 100%; border-collapse: collapse; } caption, th, td { text-align: start; padding: var(--smrt-spacing-2); } th, td { border-block-end: 1px solid currentColor; }
+.order-document { display: grid; gap: var(--smrt-spacing-4); max-inline-size: 60rem; margin: var(--smrt-spacing-6); }
+.document-actions { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--smrt-spacing-2); }
+dl { display: grid; grid-template-columns: auto 1fr; gap: var(--smrt-spacing-2) var(--smrt-spacing-4); } dt { color: var(--smrt-color-on-surface-variant); } dd { margin: 0; overflow-wrap: anywhere; }
+.line-table { overflow-x: auto; } table { inline-size: 100%; border-collapse: collapse; } caption, th, td { text-align: start; padding: var(--smrt-spacing-2); } th, td { border-block-end: var(--smrt-hairline, 1px solid currentColor); }
 @page { margin: 16mm; }
 @media print {
   /* Remove shell siblings from print flow, then release every document ancestor

@@ -1731,6 +1731,7 @@ export async function finishOnboarding(
       }
       await settings.write({
         onboarding: outcome,
+        aiSkipped: outcome === 'skipped' ? true : undefined,
         onboardingStart: start === 'blank' ? 'blank' : undefined,
         onboardingTemplate: undefined,
         completedOnboardingTemplate:
@@ -2225,6 +2226,11 @@ export function beginCardComment(
     if (!clean) throw new EngineError('write what to change', 'invalid');
     return serial(async () => {
       const { batch, card } = await openCard(cardId, owner);
+      if (card.source === 'import' && card.cardGroup.startsWith('import:'))
+        throw new EngineError(
+          'Use the workbook review to request changes to this import.',
+          'refused',
+        );
       const entries = commentsOf(card);
       if (isRevising(entries))
         throw new EngineError(

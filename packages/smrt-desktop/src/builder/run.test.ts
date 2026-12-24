@@ -167,6 +167,25 @@ describe('runBuild', () => {
     });
   });
 
+  it('names the product where macOS says why the app asks for the microphone', async () => {
+    const fixture = createFixture();
+    let plist = '';
+    await runBuild(plan(), {
+      ...fixture.seams,
+      async run(request) {
+        if (request.command === 'tauri' && request.args[0] === 'build') {
+          plist = new TextDecoder().decode(
+            fixture.fs.files.get(`${request.cwd}/src/macos/Info.plist`),
+          );
+        }
+        return fixture.seams.run(request);
+      },
+    });
+    expect(plist).toBe(
+      '<key>NSMicrophoneUsageDescription</key><string>Demo App listens.</string>',
+    );
+  });
+
   it('compiles and bundles the opt-in Apple bridge only for Apple silicon', async () => {
     const config = {
       appleFoundationModels: true,
@@ -193,7 +212,7 @@ describe('runBuild', () => {
       'swiftc',
       '-parse-as-library',
       '-target',
-      'arm64-apple-macosx26.0',
+      'arm64-apple-macosx13.0',
       '-O',
       'native/apple-foundation-models.swift',
       '-o',

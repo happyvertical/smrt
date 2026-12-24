@@ -493,7 +493,7 @@ const dockToggles = $derived(
 {#snippet assistantDock(registry: DataSurfaceRegistry)}
   <ShellDockTool id="assistant" label={i18n.t(M["planner.copy.assistant_391e40"])}>
     {#snippet render()}
-      <BrowserAssistant {registry} settingsHref={appHref('/ai/')} />
+      <BrowserAssistant {registry} settingsHref={appHref('/ai/')} currentHref={routeParts.path} />
     {/snippet}
   </ShellDockTool>
 {/snippet}

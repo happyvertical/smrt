@@ -617,7 +617,7 @@ describe('inline contact prerequisites', () => {
       definition: memberDefinition,
       record: member,
     });
-    expect(screen.getByLabelText('Name')).toHaveValue(ada.name);
+    expect(screen.getByLabelText(/^Name/)).toHaveValue(ada.name);
     expect(screen.getByLabelText('Email')).toHaveValue('ada@example.test');
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     edit.unmount();
@@ -651,8 +651,8 @@ describe('inline contact prerequisites', () => {
     await userEvent.click(
       screen.getByRole('button', { name: 'Edit', exact: true }),
     );
-    await userEvent.clear(screen.getByLabelText('Name'));
-    await userEvent.type(screen.getByLabelText('Name'), 'Grace Member');
+    await userEvent.clear(screen.getByLabelText(/^Name/));
+    await userEvent.type(screen.getByLabelText(/^Name/), 'Grace Member');
     await userEvent.clear(screen.getByLabelText('Email'));
     await userEvent.type(screen.getByLabelText('Email'), 'grace@example.test');
     await userEvent.clear(screen.getByLabelText('Phone'));

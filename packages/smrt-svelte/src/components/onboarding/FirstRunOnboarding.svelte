@@ -17,7 +17,7 @@ import { Button, Card } from '@happyvertical/smrt-ui/ui';
 import { onMount, tick, untrack } from 'svelte';
 import { M } from '../../i18n/strings.onboarding.js';
 import ConnectAi from '../connect-ai/ConnectAi.svelte';
-import type { ConnectAiClient } from '../connect-ai/types.js';
+import type { ConnectAiClient, ConnectAiScreen } from '../connect-ai/types.js';
 import { safeHref } from '../overview/markdown.js';
 import type {
   OnboardingAction,
@@ -63,6 +63,7 @@ let progress = $state<OnboardingState>(untrack(() => initialState));
 let busy = $state(false);
 let failed = $state(false);
 let ready = $state(false);
+let aiScreen = $state<ConnectAiScreen>('choices');
 let confirming = $state(false);
 let heading: HTMLHeadingElement;
 let reviewHeading = $state<HTMLHeadingElement>();
@@ -74,6 +75,7 @@ let disposed = false;
 async function accept(next: OnboardingState) {
   if (disposed) return;
   progress = next;
+  if (next.step !== 'ai') aiScreen = 'choices';
   if (next.step === 'done' && !next.rerunning) {
     await oncomplete();
     return;
@@ -152,13 +154,13 @@ const step = $derived(
       <Button disabled={busy} onclick={() => change({ action: 'welcome' })}>{t(M['ui.onboarding.start'])}</Button>
       {#if progress.completed || progress.rerunning}<Button variant="ghost" href={backHref}>{t(M['ui.onboarding.back_settings'])}</Button>{/if}
     {:else if progress.step === 'ai'}
-      <ConnectAi client={connectAi} {apiKeyHref} {headingId} onchange={(_, configured) => { ready = configured; }} />
-      {#if aiAlternative && safeHref(aiAlternative.href)}
+      <ConnectAi client={connectAi} {apiKeyHref} {headingId} bind:screen={aiScreen} onchange={(_, configured) => { ready = configured; }} />
+      {#if aiScreen === 'choices' && aiAlternative && safeHref(aiAlternative.href)}
         <Button variant="secondary" href={safeHref(aiAlternative.href) ?? undefined}>{aiAlternative.label}</Button>
       {/if}
       {#if !ready}<p>{t(M['ui.onboarding.skip_hint'])}</p>{/if}
       <div class="smrt-first-run-onboarding__actions">
-        <Button variant="ghost" disabled={busy} onclick={() => change({ action: 'back' })}>{t(M['ui.onboarding.back'])}</Button>
+        {#if aiScreen === 'choices'}<Button variant="ghost" disabled={busy} onclick={() => change({ action: 'back' })}>{t(M['ui.onboarding.back'])}</Button>{/if}
         {#if !ready}<Button variant="secondary" disabled={busy} onclick={() => change({ action: 'skip' })}>{t(M['ui.onboarding.skip'])}</Button>{/if}
         <Button disabled={busy || !ready} onclick={() => change({ action: 'continue' })}>{t(M['ui.onboarding.continue'])}</Button>
       </div>

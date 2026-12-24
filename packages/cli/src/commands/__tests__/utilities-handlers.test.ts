@@ -1633,6 +1633,34 @@ describe('utility command handlers', () => {
     }
   });
 
+  it.each([
+    ['a failing test', 'close', 1, 'exit:1'],
+    ['another vitest failure', 'close', 3, 'exit:3'],
+    ['a killed run', 'close', null, 'exit:1'],
+    ['a run that cannot start', 'error', new Error('EACCES'), 'exit:1'],
+  ])('test command fails on %s', async (_name, event, value, exit) => {
+    const dir = await mkdtemp(resolve(process.cwd(), '.tmp-test-fail-'));
+    tempDirs.push(dir);
+    const originalCwd = process.cwd();
+    process.chdir(dir);
+    try {
+      manifestGenerate.mockResolvedValue({ objects: {} });
+      discoverBaseClasses.mockResolvedValue(['B1', 'B2', 'B3']);
+      spawn.mockReturnValue({
+        on: (name: string, cb: (value?: never) => void) => {
+          if (name === event) cb(value as never);
+        },
+      });
+      await expect(
+        requireCommandHandler(utilityCommands.test)(['a.test.ts'], {}),
+      ).rejects.toThrow(exit);
+      expect(logged()).not.toContain('Vitest not found');
+      expect(errSpy.mock.calls.flat().join(' ')).not.toContain('manifest');
+    } finally {
+      process.chdir(originalCwd);
+    }
+  });
+
   it('test command runs vitest after generating the manifest', async () => {
     const dir = await mkdtemp(resolve(process.cwd(), '.tmp-test-run-'));
     tempDirs.push(dir);

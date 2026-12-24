@@ -274,7 +274,12 @@ export interface AssistantTransport {
   stopWorkflowRun?(runId: string): Promise<AssistantWorkflowRun | undefined>;
   resumeWorkflowRun?(runId: string): Promise<AssistantWorkflowRun | undefined>;
   listApprovals?(threadId?: string): Promise<AssistantApprovalView[]>;
-  decideApproval?(id: string, approve: boolean): Promise<AssistantApprovalView>;
+  decideApproval?(
+    id: string,
+    approve: boolean,
+    /** The revision the owner was shown (`AssistantApprovalView.revision`). */
+    expectedRevision?: string,
+  ): Promise<AssistantApprovalView>;
   listThreads(): Promise<AssistantThreadSummary[]>;
   /** Creates another conversation when the backend supports multiple threads.
    * Omit this method for a fixed, single-session assistant. */

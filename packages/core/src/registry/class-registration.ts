@@ -1788,6 +1788,9 @@ function registerUntracked(
     if (
       (existing.constructor as { _isManifestStub?: boolean })
         ._isManifestStub === true &&
+      // An earlier stub of the same entry, registering again because a caller
+      // still held it, is no real class: a run-time model keeps its origin.
+      !Object.hasOwn(ctor, '_isManifestStub') &&
       newSourceFile
     ) {
       existing.sourceFilePath = newSourceFile;

@@ -1,3 +1,7 @@
 allowBuilds:
   esbuild: true
   protobufjs: true
+  # Document reading brings these in. Neither script is needed: one downloads
+  # GPU libraries, the other asks for a donation. The CPU runtime is packed.
+  onnxruntime-node: false
+  tesseract.js: false

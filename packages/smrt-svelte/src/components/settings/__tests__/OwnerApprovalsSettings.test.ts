@@ -383,6 +383,38 @@ describe('OwnerApprovalsSettings', () => {
       screen.queryByText('Approved and completed'),
     ).not.toBeInTheDocument();
   });
+  it('decides at the revision the owner was shown', async () => {
+    const pending = {
+      id: 'a1',
+      callId: 'c1',
+      tool: 'app.addField',
+      summary: 'Use Fresh.',
+      status: 'pending' as const,
+      revision: 'rev-3',
+    };
+    const finished = { ...pending, status: 'succeeded' as const };
+    const decideApproval = vi.fn(async () => finished);
+    render(OwnerApprovalsSettings, {
+      props: {
+        approvals: [pending],
+        transport: {
+          sendMessage: vi.fn(),
+          listApprovals: vi.fn(async () => [pending]),
+          decideApproval,
+        },
+      },
+    });
+    const approve = await screen.findByRole('button', { name: 'Approve' });
+    await waitFor(() => expect(approve).toBeEnabled());
+    await userEvent.setup().click(approve);
+    await waitFor(() =>
+      expect(decideApproval).toHaveBeenCalledExactlyOnceWith(
+        'a1',
+        true,
+        'rev-3',
+      ),
+    );
+  });
   it('labels the owner section and excludes terminal outcomes from its empty state', async () => {
     const { container } = render(OwnerApprovalsSettings, {
       props: {

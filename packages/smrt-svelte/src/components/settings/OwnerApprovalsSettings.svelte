@@ -133,8 +133,14 @@ const settingsTransport = $derived.by(() => {
       : {}),
     ...(decide
       ? {
-          decideApproval: async (id: string, approve: boolean) => {
-            const next = await decide.call(source, id, approve);
+          decideApproval: async (
+            id: string,
+            approve: boolean,
+            expectedRevision?: string,
+          ) => {
+            const next = await (expectedRevision
+              ? decide.call(source, id, approve, expectedRevision)
+              : decide.call(source, id, approve));
             const rows = await observe([
               ...views.filter((view) => view.id !== next.id),
               next,

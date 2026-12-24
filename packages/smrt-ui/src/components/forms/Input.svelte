@@ -76,6 +76,8 @@ const fieldDictation = createFieldDictation({
   getProp: () =>
     DICTATION_COMPATIBLE_INPUT_TYPES.has(type ?? 'text') ? dictation : false,
   getElement: () => inputEl,
+  getFocusRegion: () => wrapperEl,
+  getValue: () => value,
   isDisabled: () => Boolean(disabled || readonly),
   onValueSync: (nextValue) => {
     value = nextValue;

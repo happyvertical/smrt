@@ -222,7 +222,8 @@ describe.each(
       const host = await hostFor('live');
       await host.create(hostOwner(host), 'Catalog', { title: 'Bob Catalog' });
     });
-  });
+    // Two tenants, two apps and their schemas: over a minute on a busy runner.
+  }, 180_000);
 
   afterAll(async () => {
     await resetGuestAccess();

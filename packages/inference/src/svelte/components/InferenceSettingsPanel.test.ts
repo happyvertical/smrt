@@ -2,6 +2,7 @@
 
 import { flushSync, mount, tick, unmount } from 'svelte';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { LOCAL_AUTONOMY_CHOICES } from '../../assistant-settings.js';
 import type {
   InferenceAliasView,
   InferenceFusionView,
@@ -835,6 +836,43 @@ describe('assistant settings (#5005)', () => {
         requireRemovalApproval: true,
         protectLocalCli: true,
       },
+    });
+  });
+
+  it('offers how freely the AI on this computer may act, beside its grade', () => {
+    const onSaveAssistant = vi.fn();
+    const target = render({
+      assistant: { settings: {}, localGrade: 'basic', editable: true },
+      onSaveAssistant,
+    });
+    const choice = target.querySelector<HTMLSelectElement>(
+      'select[name="localAutonomy"]',
+    )!;
+    expect(choice.value).toBe('graded');
+    expect([...choice.options].map(({ value }) => value)).toEqual([
+      ...LOCAL_AUTONOMY_CHOICES,
+    ]);
+    expect(
+      target.querySelector('[data-testid="inference-local-grade"]')
+        ?.textContent,
+    ).toContain('Basic');
+    choice.value = 'records';
+    form(target).requestSubmit();
+    expect(onSaveAssistant).toHaveBeenCalledWith({
+      settings: expect.objectContaining({ localAutonomy: 'records' }),
+    });
+  });
+
+  it('keeps that choice while an online AI is chosen and it is not shown', () => {
+    const onSaveAssistant = vi.fn();
+    const target = render({
+      assistant: { settings: { localAutonomy: 'full' }, editable: true },
+      onSaveAssistant,
+    });
+    expect(target.querySelector('select[name="localAutonomy"]')).toBeNull();
+    form(target).requestSubmit();
+    expect(onSaveAssistant).toHaveBeenCalledWith({
+      settings: expect.objectContaining({ localAutonomy: 'full' }),
     });
   });
 
