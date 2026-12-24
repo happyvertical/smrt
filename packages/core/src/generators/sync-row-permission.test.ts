@@ -28,6 +28,13 @@ class SyncNote extends SmrtObject {
 class SyncOpen extends SmrtObject {
   @field() body = '';
 }
+/** Two fields a caller may write and not read. */
+@smrt({ packageName: '@fixture/sync-rows' })
+class SyncVault extends SmrtObject {
+  @field() body = '';
+  @field({ sensitive: true }) code = '';
+  @field({ readPermission: 'vault.margin' }) margin = '';
+}
 @smrt({ packageName: '@fixture/sync-rows', tableStrategy: 'sti' })
 class SyncBase extends SmrtObject {
   @field() body = '';
@@ -42,9 +49,14 @@ class SyncSpecial extends SyncBase {}
 })
 class SyncClosed extends SyncBase {}
 
-const CLASSES = [SyncNote, SyncOpen, SyncBase, SyncSpecial, SyncClosed].map(
-  ({ name }) => name,
-);
+const CLASSES = [
+  SyncNote,
+  SyncOpen,
+  SyncVault,
+  SyncBase,
+  SyncSpecial,
+  SyncClosed,
+].map(({ name }) => name);
 const segmentOf = (model: string) =>
   ObjectRegistry.getClass(model)?.collection as string;
 const grants = (model: string, ...actions: string[]) =>
@@ -292,6 +304,92 @@ describe('a sync item is decided for the row it names', () => {
           held,
         ),
       ).toEqual({ ...applied, id: created });
+    });
+
+    it.each([
+      'code',
+      'margin',
+    ])('answers alike whatever is sent for %s, which the caller may not read', async (name) => {
+      const object = segmentOf('SyncVault');
+      const held = grants('SyncVault', 'read', 'create', 'update');
+      const vaults = await ObjectRegistry.getCollection('SyncVault', { db });
+      const row = await vaults.create({ body: 'b', [name]: 'stored' });
+      const id = String(row.id);
+      const send = (op: 'create' | 'update', value: string, held: string[]) =>
+        apply(
+          {
+            object,
+            op,
+            id,
+            payload: { body: 'b', [name]: value },
+            ...(op === 'update' ? { baseUpdatedAt: OLD } : {}),
+          },
+          held,
+        );
+      for (const [op, reason] of [
+        ['create', 'create_conflict'],
+        ['update', 'stale_write'],
+      ] as const) {
+        const answers = [
+          await send(op, 'stored', held),
+          await send(op, 'guess', held),
+        ];
+        expect(answers[0]).toEqual(answers[1]);
+        expect(answers[0]).toMatchObject({ status: 'conflict', reason });
+      }
+      // A holder of the field's permission is still answered a replay.
+      const replay = await send('update', 'stored', [...held, 'vault.margin']);
+      expect(replay.status).toBe(name === 'margin' ? 'applied' : 'conflict');
+      const [stored] = (
+        await db.query(
+          `SELECT * FROM ${ObjectRegistry.getTableName('SyncVault')} WHERE id = $1`,
+          id,
+        )
+      ).rows;
+      expect(stored).toMatchObject({ body: 'b', [name]: 'stored' });
+    });
+
+    it('replays a write of a field its caller may not read without losing it', async () => {
+      const object = segmentOf('SyncVault');
+      const held = grants('SyncVault', 'read', 'create', 'update');
+      const id = randomUUID();
+      const code = async () =>
+        (
+          await db.query(
+            `SELECT code FROM ${ObjectRegistry.getTableName('SyncVault')} WHERE id = $1`,
+            id,
+          )
+        ).rows[0]?.code;
+      const create: Item = { object, op: 'create', id, payload: { code: 'a' } };
+      const created = await apply(create, held);
+      expect(created.status).toBe('applied');
+      expect(await apply(create, held)).toMatchObject({
+        status: 'conflict',
+        reason: 'create_conflict',
+        updatedAt: created.updatedAt,
+      });
+
+      // Later than the base, whatever the clock's resolution.
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      const update: Item = {
+        object,
+        op: 'update',
+        id,
+        payload: { code: 'b' },
+        baseUpdatedAt: created.updatedAt,
+      };
+      const updated = await apply(update, held);
+      expect(updated.status).toBe('applied');
+      expect(await code()).toBe('b');
+      expect(await apply(update, held)).toMatchObject({
+        status: 'conflict',
+        reason: 'stale_write',
+        updatedAt: updated.updatedAt,
+      });
+      // Without a base there is no guard: the same values are written again.
+      const { baseUpdatedAt: _base, ...unguarded } = update;
+      expect((await apply(unguarded, held)).status).toBe('applied');
+      expect(await code()).toBe('b');
     });
 
     it.each([

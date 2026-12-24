@@ -49,6 +49,8 @@
  */
 
 import { isUniqueViolationError } from '../db-errors.js';
+import type { PublicJsonOptions } from '../object.js';
+import { readabilityOf } from '../public-json.js';
 import type { MayReplaceRow } from '../request-create.js';
 import { isServiceOptionInput } from '../service-options.js';
 import { jsonValuesEqual } from '../utils/json-equal.js';
@@ -244,6 +246,14 @@ export interface SyncApplyTarget {
    * a host with callers who may write but not read must supply it.
    */
   mayRead?: (row: SyncApplyRowLike) => boolean | Promise<boolean>;
+  /**
+   * The caller's read projection (their permissions), the one the host
+   * serialises responses with. A payload naming a field it leaves out
+   * (`sensitive`, a `readPermission` the caller does not hold) is not compared
+   * with the row, so a replay of it is never `applied` as a no-op. Without it
+   * no permission is held.
+   */
+  read?: PublicJsonOptions;
   /**
    * Whether the caller may write a linked record a create writes in the same
    * save (`writeThrough`): asked as `createForRequest` asks. A refusal rejects
@@ -717,6 +727,12 @@ async function applyAuthorizedItem(
   const mayRead = async (stored: SyncApplyRowLike) =>
     !target.mayRead || (await target.mayRead(stored)) === true;
   const readable = !!row && (await mayRead(row));
+  // Whether the row holds the payload already, for a caller who may read every
+  // field it names: the answer would confirm the value of any other.
+  const holds = (stored: SyncApplyRowLike, data: Record<string, unknown>) =>
+    readable &&
+    Object.keys(data).every(readabilityOf(stored, target.read)) &&
+    payloadMatchesRow(data, stored);
   // The row's `updated_at`, for a caller who may read the row.
   const updatedAtOf = (stored: SyncApplyRowLike, visible = readable) =>
     visible ? { updatedAt: rowUpdatedAtIso(stored) } : {};
@@ -746,12 +762,13 @@ async function applyAuthorizedItem(
         if (!readable) {
           return { ...base, status: 'rejected', reason: 'id_conflict' };
         }
-        if (payloadMatchesRow(data, row)) {
+        if (holds(row, data)) {
           // Idempotent replay of an already-applied create.
           return { ...base, status: 'applied', ...updatedAtOf(row) };
         }
-        // The id exists with different content — the server state wins (LWW
-        // skip) and the client is told to rebase.
+        // The id exists with different content, or content the caller may not
+        // compare: the server state wins (LWW skip) and the client is told to
+        // rebase.
         return {
           ...base,
           status: 'conflict',
@@ -801,7 +818,7 @@ async function applyAuthorizedItem(
       const data = target.prepare(item.payload ?? {}, row, readable);
       if (target.assertUpdate) target.assertUpdate(row, data);
       else resolveUpdateInput(row, data, STRUCTURAL_UPDATE_RULES);
-      if (readable && payloadMatchesRow(data, row)) {
+      if (holds(row, data)) {
         // Idempotent replay of an already-applied update (checked before the
         // stale guard: our own earlier apply advanced `updated_at`).
         return { ...base, status: 'applied', ...updatedAtOf(row) };

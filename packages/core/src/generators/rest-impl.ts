@@ -2916,6 +2916,7 @@ export class APIGeneratorImpl {
       // and its own model authorizes the write too.
       admitRow: (row, op) => admitSyncRow(row, op, rowAccess()),
       mayRead: (row) => maySyncReadRow(row, rowAccess()),
+      read: { permissions: principal.permissions },
       assertUpdate: (row, data) => assertUpdateInput(row, data, resolvedName),
       assertCreate: (data) =>
         assertCreateInput(resolvedName, data, resolvedCollection),

@@ -1216,7 +1216,8 @@ grants nothing.
   SvelteKit, in-process MCP, emitted MCP servers and the assistant share it; `sync/apply`
   returns no row field but `updatedAt`, and to a non-reader not that either: a
   create over a stored row is `id_conflict` and an update is never compared
-  with it (`maySyncReadRow`, `admitSyncRow`). A custom action's result is the action's own: a
+  with it (`maySyncReadRow`, `admitSyncRow`). Nor is a payload naming a field its
+  caller may not read (`SyncApplyTarget.read`). A custom action's result is the action's own: a
   method that returns the model returns it to whoever may run the action.
 - **Create over a stored row**: in process, a save whose natural key matches a
   stored row updates it. A request-facing create (`createForRequest`) does so

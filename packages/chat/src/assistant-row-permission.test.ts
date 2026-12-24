@@ -2,14 +2,18 @@
  * The assistant writes a stored row only for a principal allowed that write on
  * the row's own model: a create that matches a row needs its update permission.
  */
+
+import { PrincipalToolNotAllowedError } from '@happyvertical/smrt-agents';
 import {
   field,
   foreignKey,
   getTestDatabase,
+  linkedWritePermissions,
   ObjectRegistry,
   SmrtObject,
   smrt,
 } from '@happyvertical/smrt-core';
+import { setRuntimeExposureGate } from '@happyvertical/smrt-core/runtime-exposure';
 import { OperationPermissionError } from '@happyvertical/smrt-users';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { snapshotObjectRegistryState } from '../../core/src/test-utils.js';
@@ -100,6 +104,13 @@ describe('assistant writes to a stored row', () => {
         }
       },
     }) as unknown as Parameters<typeof invokeManifestTool>[0];
+  /** `runWith`, for a persona offered only `tools`. */
+  const offered = (tools: string[], ...permissions: string[]) => ({
+    ...runWith(...permissions),
+    assertToolAllowed: (tool: string) => {
+      if (!tools.includes(tool)) throw new PrincipalToolNotAllowedError(tool);
+    },
+  });
   const seed = async (model: string, code: string) => {
     const rows = await ObjectRegistry.getCollection(model, { db });
     return String((await rows.create({ code, title: 'stored' })).id);
@@ -114,6 +125,7 @@ describe('assistant writes to a stored row', () => {
     db = await getTestDatabase({ classes: [base, special, owner, memo, card] });
   });
   afterEach(async () => {
+    setRuntimeExposureGate(undefined);
     await db?.close?.();
     restore();
   });
@@ -168,6 +180,93 @@ describe('assistant writes to a stored row', () => {
       { id, name: 'Bea' },
     );
     expect(await names()).toEqual(['Bea']);
+  });
+
+  it('replaces a matched row only for a persona offered its update', async () => {
+    await seed(base, 'taken');
+    const held = ['assistant_rows.create', 'assistant_rows.update'];
+    const args = { code: 'taken', title: 'new' };
+    const create = (...tools: string[]) =>
+      invokeManifestTool(offered(tools, ...held), toolFor('create'), {
+        ...args,
+      });
+    await expect(create('assistant_rows.create')).rejects.toMatchObject({
+      code: 'CREATE_CONFLICT',
+    });
+    expect(await titles()).toEqual(['stored']);
+    await create(...held);
+    expect(await titles()).toEqual(['new']);
+  });
+
+  it('changes a stored linked record only for a persona offered its update', async () => {
+    const tool: ManifestTool = {
+      slug: 'assistant_cards.update',
+      collection: 'assistant_cards',
+      action: 'update',
+      className: 'AssistantCard',
+      qualifiedName: card,
+    };
+    const cards = await ObjectRegistry.getCollection(card, { db });
+    const id = String((await cards.create({ title: 'stored' })).id);
+    const held = [
+      'assistant_cards.update',
+      'assistant_owners.create',
+      'assistant_owners.update',
+    ];
+    const update = (name: string, ...tools: string[]) =>
+      invokeManifestTool(
+        offered(['assistant_cards.update', ...tools], ...held),
+        tool,
+        { id, title: name, name },
+      );
+    const names = async () =>
+      (await db.query('SELECT name FROM assistant_owners')).rows.map(
+        ({ name }) => name,
+      );
+    // A new linked record is part of the offered tool.
+    await update('Ada');
+    expect(await names()).toEqual(['Ada']);
+    await expect(
+      update('Bea', 'assistant_owners.create'),
+    ).rejects.toMatchObject({ code: 'CREATE_CONFLICT' });
+    expect(await names()).toEqual(['Ada']);
+    await update('Bea', 'assistant_owners.update');
+    expect(await names()).toEqual(['Bea']);
+    // What a host that runs one tool adds to its allow-list.
+    await update('Cal', ...(await linkedWritePermissions(card, 'update')));
+    expect(await names()).toEqual(['Cal']);
+  });
+
+  it('reaches no row of a subtype switched off for the assistant', async () => {
+    const id = await seed(special, 'one');
+    await seed(base, 'two');
+    const actions = ['read', 'update', 'delete', 'markDone'];
+    const run = runWith(
+      ...actions.map((action) => `assistant_rows.${action}`),
+      ...actions.map((action) => `assistant_row_specials.${action}`),
+    );
+    const call = (action: string, args: Record<string, unknown> = {}) =>
+      invokeManifestTool(run, toolFor(action), args);
+    let off = true;
+    setRuntimeExposureGate({
+      isEnabled: (model, { surface }) =>
+        !(off && surface === 'assistant' && model.qualifiedName === special),
+    });
+
+    for (const action of ['update', 'delete', 'markDone']) {
+      await expect(
+        call(action, { id, ...(action === 'update' ? { title: 'new' } : {}) }),
+      ).rejects.toBeInstanceOf(PrincipalToolNotAllowedError);
+    }
+    expect(await titles()).toEqual(['stored', 'stored']);
+    expect(await call('read', { id })).toEqual({ found: false });
+    expect(await call('read')).toMatchObject([{ code: 'two' }]);
+
+    off = false;
+    expect(await call('read', { id })).toMatchObject({ code: 'one' });
+    expect(await call('read')).toHaveLength(2);
+    await call('update', { id, title: 'new' });
+    expect((await titles()).sort()).toEqual(['new', 'stored']);
   });
 
   it.each([

@@ -10,7 +10,22 @@ A tool on an STI base serves a subtype's row only to a principal that holds the
 subtype's own permission as well, as the generated routes and MCP tools do: a
 read leaves out the subtypes it may not read, a create asks for the selected
 subtype's `.create`, and an update, delete or custom action asks again for the
-loaded row's model, by the alias that model declares for the action.
+loaded row's model, by the alias that model declares for the action. A subtype
+switched off for the assistant at runtime is left out of reads and refused for
+every write in the same way.
+
+## Rows a tool writes besides its own
+
+A create that matches a stored row, and a tool that writes a linked record
+(`writeThrough`), write a row the call does not name. The principal needs the
+permission a direct write of that row needs. To change a stored one, the
+persona's `allowedTools` must also name the tool that updates it directly:
+`<collection>.update` of the tool's own model for a matched row, or of the linked
+model for a linked record. Otherwise the write answers 409 `CREATE_CONFLICT` and
+saves nothing. Creating a new linked record is part of the offered tool. A host
+that runs one tool under an allow-list of its own adds
+`linkedWritePermissions(model, action)` (`@happyvertical/smrt-core`): its entries
+are tool slugs too.
 
 ## Termination
 

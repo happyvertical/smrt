@@ -141,8 +141,10 @@ double-apply effects. This is by construction, not by ledger:
    create can never adopt or rewrite a different row whose natural key
    happens to collide — it rejects with `id_conflict` instead. A re-delivered
    create finds its own row by id and reports `applied` as a no-op.
-2. **No-op detection.** Before writing, each create/update is compared with
-   the current row; if the row already reflects every payload field, nothing
+2. **No-op detection.** Before writing, each create/update whose fields the
+   caller may all read (see
+   [Payloads with a field the caller may not read](#payloads-with-a-field-the-caller-may-not-read))
+   is compared with the current row; if the row already reflects every payload field, nothing
    is written and the item reports `applied` with the row's existing
    `updatedAt`. Replays therefore cause **zero write amplification**: no
    `updated_at` churn, no phantom change-feed entries, no cache invalidation.
@@ -195,6 +197,26 @@ Database state is still safe to replay. Grant a role that syncs `.read` as well
 as its writes to get the replay guarantees above. A custom host opts in with
 `SyncApplyTarget.mayRead`; both built-in hosts supply it.
 
+### Payloads with a field the caller may not read
+
+A caller may write a field their own responses leave out: one that is
+`sensitive`, or has a `readPermission` they do not hold. A payload naming such a
+field is never compared with the row, since the answer would confirm its value.
+A replay is then answered like any other write to an existing row, whatever the
+payload holds:
+
+- a create whose id names an existing row is `conflict`/`create_conflict`;
+- an update with a `baseUpdatedAt` older than the row is
+  `conflict`/`stale_write`. That includes a replay of the caller's own update,
+  because the first delivery moved `updated_at`;
+- an update without `baseUpdatedAt` writes the same values again (one more
+  `updated_at` change).
+
+No replay loses the first write. A client handles these as any conflict: the
+row exists, refetch it. A custom host passes the caller's permissions as
+`SyncApplyTarget.read`; both built-in hosts do. Without it no permission is
+held, so a field with a `readPermission` counts as unreadable.
+
 ### Linked records
 
 An item that writes a linked record (`writeThrough`) needs what a request on the
@@ -218,7 +240,7 @@ The guard fires only when the mutation would actually change server state —
 two idempotency rules deliberately take precedence over "stale ⇒ conflict":
 
 - **No-op detection runs first.** A stale update whose payload already
-  matches the row is a replay of a write that already landed (typically this
+  matches the row, and names only fields the caller may read, is a replay of a write that already landed (typically this
   very item, delivered earlier with the response lost) and reports `applied`.
   Clients must not assume a stale `baseUpdatedAt` unconditionally yields
   `conflict`.
