@@ -19,6 +19,8 @@ export const enumSpanishMessages = {
     'Tarjeta de crédito',
   'commerce.fields.Payment.method.values.bank_transfer.label':
     'Transferencia bancaria',
+  'commerce.fields.Payment.method.values.e_transfer.label':
+    'Transferencia electrónica (e-Transfer)',
   'commerce.fields.Payment.method.values.crypto.label': 'Criptomoneda',
   'commerce.fields.Payment.method.values.other.label': 'Otro',
   'commerce.fields.Payment.status.values.pending.label': 'Pendiente',

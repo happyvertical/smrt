@@ -439,6 +439,12 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'The date it was paid in full.',
     },
     {
+      key: 'commerce.fields.invoice.paymentinstructions.description',
+      locale: 'en',
+      template:
+        'How to pay this invoice. Leave blank to use your usual instructions.',
+    },
+    {
       key: 'commerce.fields.invoice.status.description',
       locale: 'en',
       template:
@@ -685,6 +691,32 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'The default tax code for sales documents.',
     },
     {
+      key: 'commerce.fields.taxsettings.selleraddress.description',
+      locale: 'en',
+      template: 'The business address printed on invoices.',
+    },
+    {
+      key: 'commerce.fields.taxsettings.selleremail.description',
+      locale: 'en',
+      template: 'The contact email printed on invoices.',
+    },
+    {
+      key: 'commerce.fields.taxsettings.sellerlegalname.description',
+      locale: 'en',
+      template: 'The legal name printed on invoices.',
+    },
+    {
+      key: 'commerce.fields.taxsettings.sellerpaymentinstructions.description',
+      locale: 'en',
+      template:
+        'How customers should pay, unless an invoice has its own instructions.',
+    },
+    {
+      key: 'commerce.fields.taxsettings.sellerphone.description',
+      locale: 'en',
+      template: 'The contact phone number printed on invoices.',
+    },
+    {
       key: 'commerce.fields.taxsettings.taxregistrations.description',
       locale: 'en',
       template:
@@ -922,6 +954,176 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'commerce.invoice_card.overdue',
       locale: 'en',
       template: 'Overdue',
+    },
+    {
+      key: 'commerce.invoice_document.amount',
+      locale: 'en',
+      template: 'Amount',
+    },
+    {
+      key: 'commerce.invoice_document.balance_due',
+      locale: 'en',
+      template: 'Balance due',
+    },
+    {
+      key: 'commerce.invoice_document.bill_to',
+      locale: 'en',
+      template: 'Bill to',
+    },
+    {
+      key: 'commerce.invoice_document.cancelled',
+      locale: 'en',
+      template: 'Cancelled',
+    },
+    {
+      key: 'commerce.invoice_document.credit_note',
+      locale: 'en',
+      template: 'Credit note',
+    },
+    {
+      key: 'commerce.invoice_document.credited_invoice',
+      locale: 'en',
+      template: 'For invoice',
+    },
+    {
+      key: 'commerce.invoice_document.credits',
+      locale: 'en',
+      template: 'Credits',
+    },
+    {
+      key: 'commerce.invoice_document.customer_tax_number',
+      locale: 'en',
+      template: 'Tax number: {number}',
+    },
+    {
+      key: 'commerce.invoice_document.date',
+      locale: 'en',
+      template: 'Date',
+    },
+    {
+      key: 'commerce.invoice_document.description',
+      locale: 'en',
+      template: 'Description',
+    },
+    {
+      key: 'commerce.invoice_document.discount',
+      locale: 'en',
+      template: 'Discount included: {amount}',
+    },
+    {
+      key: 'commerce.invoice_document.draft',
+      locale: 'en',
+      template: 'Draft — not issued',
+    },
+    {
+      key: 'commerce.invoice_document.due',
+      locale: 'en',
+      template: 'Due',
+    },
+    {
+      key: 'commerce.invoice_document.holdback',
+      locale: 'en',
+      template: 'Holdback, billed later',
+    },
+    {
+      key: 'commerce.invoice_document.how_to_pay',
+      locale: 'en',
+      template: 'How to pay',
+    },
+    {
+      key: 'commerce.invoice_document.includes_tax',
+      locale: 'en',
+      template: 'Line amounts include tax.',
+    },
+    {
+      key: 'commerce.invoice_document.invoice',
+      locale: 'en',
+      template: 'Invoice',
+    },
+    {
+      key: 'commerce.invoice_document.method_bank_transfer',
+      locale: 'en',
+      template: 'Bank transfer',
+    },
+    {
+      key: 'commerce.invoice_document.method_cash',
+      locale: 'en',
+      template: 'Cash payment',
+    },
+    {
+      key: 'commerce.invoice_document.method_check',
+      locale: 'en',
+      template: 'Check payment',
+    },
+    {
+      key: 'commerce.invoice_document.method_credit_card',
+      locale: 'en',
+      template: 'Credit card payment',
+    },
+    {
+      key: 'commerce.invoice_document.method_crypto',
+      locale: 'en',
+      template: 'Crypto payment',
+    },
+    {
+      key: 'commerce.invoice_document.method_e_transfer',
+      locale: 'en',
+      template: 'e-Transfer',
+    },
+    {
+      key: 'commerce.invoice_document.number',
+      locale: 'en',
+      template: 'Number',
+    },
+    {
+      key: 'commerce.invoice_document.payment',
+      locale: 'en',
+      template: 'Payment',
+    },
+    {
+      key: 'commerce.invoice_document.quantity',
+      locale: 'en',
+      template: 'Quantity',
+    },
+    {
+      key: 'commerce.invoice_document.reference',
+      locale: 'en',
+      template: 'Reference',
+    },
+    {
+      key: 'commerce.invoice_document.registration',
+      locale: 'en',
+      template: 'Registration no. {number}',
+    },
+    {
+      key: 'commerce.invoice_document.registration_named',
+      locale: 'en',
+      template: '{label} no. {number}',
+    },
+    {
+      key: 'commerce.invoice_document.subtotal',
+      locale: 'en',
+      template: 'Subtotal',
+    },
+    {
+      key: 'commerce.invoice_document.tax',
+      locale: 'en',
+      template: 'Tax',
+    },
+    {
+      key: 'commerce.invoice_document.terms',
+      locale: 'en',
+      template: 'Terms',
+    },
+    {
+      key: 'commerce.invoice_document.total',
+      locale: 'en',
+      template: 'Total ({currency})',
+    },
+    {
+      key: 'commerce.invoice_document.unit_price',
+      locale: 'en',
+      template: 'Unit price',
     },
     {
       key: 'commerce.invoice_header.cancelled',
@@ -1179,6 +1381,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       template: 'Action buttons for invoice operations',
     },
     {
+      key: 'commerce.metadata.business_details_form',
+      locale: 'en',
+      template: 'Business Details Form',
+    },
+    {
       key: 'commerce.metadata.caller_authoritative_review_and_approval_presentation',
       locale: 'en',
       template: 'Caller-authoritative review and approval presentation',
@@ -1326,6 +1533,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
         'Invoice lines with tax codes and server-computed money totals; frozen documents show stored facts',
     },
     {
+      key: 'commerce.metadata.invoice_or_credit_note_laid_out_for_a4_or_letter_paper',
+      locale: 'en',
+      template: 'Invoice or credit note laid out for A4 or Letter paper',
+    },
+    {
       key: 'commerce.metadata.invoice_preparation',
       locale: 'en',
       template: 'Invoice Preparation',
@@ -1419,6 +1631,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'commerce.metadata.pricing_version_summary',
       locale: 'en',
       template: 'Pricing Version Summary',
+    },
+    {
+      key: 'commerce.metadata.printable_invoice',
+      locale: 'en',
+      template: 'Printable Invoice',
     },
     {
       key: 'commerce.metadata.profile_identity_commercial_terms_addresses_and_contacts',
@@ -1535,6 +1752,11 @@ export const messageCatalog: ApplicationMessageCatalog = {
       locale: 'en',
       template:
         'Selectable unbilled work list for creating a new invoice from accumulated items.',
+    },
+    {
+      key: 'commerce.metadata.seller_details_and_payment_instructions_printed_on_invoices',
+      locale: 'en',
+      template: 'Seller details and payment instructions printed on invoices',
     },
     {
       key: 'commerce.metadata.status_aware_billing_actions_for_sending_printing_exporting_and_payment_confirmation',
@@ -3194,6 +3416,52 @@ export const messageCatalog: ApplicationMessageCatalog = {
       key: 'commerce.select.searching',
       locale: 'en',
       template: 'Searching…',
+    },
+    {
+      key: 'commerce.seller_identity.actions',
+      locale: 'en',
+      template: 'Business details actions',
+    },
+    {
+      key: 'commerce.seller_identity.address',
+      locale: 'en',
+      template: 'Address',
+    },
+    {
+      key: 'commerce.seller_identity.email',
+      locale: 'en',
+      template: 'Contact email',
+    },
+    {
+      key: 'commerce.seller_identity.legal_name',
+      locale: 'en',
+      template: 'Legal name',
+    },
+    {
+      key: 'commerce.seller_identity.payment_instructions',
+      locale: 'en',
+      template: 'Payment instructions',
+    },
+    {
+      key: 'commerce.seller_identity.payment_instructions_hint',
+      locale: 'en',
+      template:
+        'Printed on every new invoice, for example where to send an e-Transfer. Invoices already sent do not change.',
+    },
+    {
+      key: 'commerce.seller_identity.phone',
+      locale: 'en',
+      template: 'Contact phone',
+    },
+    {
+      key: 'commerce.seller_identity.save',
+      locale: 'en',
+      template: 'Save details',
+    },
+    {
+      key: 'commerce.seller_identity.tax_number',
+      locale: 'en',
+      template: '{tax} number',
     },
     {
       key: 'commerce.status.cancelled',
