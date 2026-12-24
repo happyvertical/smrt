@@ -1,3 +1,4 @@
+// @vitest-environment jsdom
 import { render } from 'svelte/server';
 import { describe, expect, it } from 'vitest';
 import type { InvoiceDocumentData } from '../../invoice-document-types.js';
@@ -62,19 +63,34 @@ const invoice: InvoiceDocumentData = {
   message: '',
 };
 
+/** The visible words, with `|` wherever one element ends and another starts. */
+function visibleText(html: string): string {
+  const { body } = new DOMParser().parseFromString(html, 'text/html');
+  const collect = (filter: number) => {
+    const walker = document.createTreeWalker(body, filter);
+    const nodes: Node[] = [];
+    while (walker.nextNode()) nodes.push(walker.currentNode);
+    return nodes;
+  };
+  for (const comment of collect(NodeFilter.SHOW_COMMENT))
+    comment.parentNode?.removeChild(comment);
+  body.normalize();
+  const words = collect(NodeFilter.SHOW_TEXT)
+    .map((node) => node.textContent?.trim())
+    .filter(Boolean);
+  return `|${words.join('|')}|`;
+}
+
 function text(
-  document: Partial<InvoiceDocumentData> = {},
+  overrides: Partial<InvoiceDocumentData> = {},
   paper?: 'a4' | 'letter',
 ) {
   const { body } = render(InvoiceDocument, {
-    props: { document: { ...invoice, ...document }, paper },
+    props: { document: { ...invoice, ...overrides }, paper },
   });
   return {
     body,
-    text: body
-      .replace(/<!--.*?-->/gu, '')
-      .replace(/<[^>]+>/gu, '|')
-      .replace(/\|+/gu, '|'),
+    text: visibleText(body),
   };
 }
 
