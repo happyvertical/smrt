@@ -265,6 +265,28 @@ describe.each(['sqlite', 'duckdb'] as const)('harness on %s', (engine) => {
     expect(f.worker).not.toHaveBeenCalled();
   });
 
+  it.each([
+    ['cancel-timeout', 'worker-failed'],
+    ['free provider text', 'adapter-failed'],
+  ])('records a worker failure detail only from the fixed list (%s)', async (detail, reason) => {
+    const f = hostFixture();
+    f.worker.mockResolvedValueOnce({
+      status: 'failed',
+      feedback: [],
+      detail,
+    } as never);
+    await expect(f.orchestrator.run(job)).resolves.toMatchObject({
+      status: 'failed',
+    });
+    const report = [...f.reports.values()].find(
+      (entry) => (entry as { worker: string }).worker === 'renderer',
+    );
+    expect(report).toMatchObject({ reason });
+    expect((report as { detail?: string }).detail).toBe(
+      reason === 'worker-failed' ? detail : undefined,
+    );
+  });
+
   it('keeps artifact authorization ahead of fixed-worker dispatch', async () => {
     const f = hostFixture();
     job.workspace.inputs = [{ kind: 'preview', ref: 'foreign:input' }];

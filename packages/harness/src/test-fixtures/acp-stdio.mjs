@@ -44,6 +44,18 @@ for await (const line of input) {
       continue;
     }
     if (text === 'oversize') { update('x'.repeat(70_000)); continue; }
+    if (text === 'bulk-tool-output') {
+      // What a command with large output looks like: one very large update.
+      send({ method: 'session/update', params: { sessionId: session, update: { sessionUpdate: 'tool_call_update', toolCallId: 'bulk', status: 'completed', rawOutput: 'x'.repeat(250_000) } } });
+      result(id, { stopReason: 'end_turn' });
+      continue;
+    }
+    if (text === 'prompt-error') { send({ id, error: { code: -32603, message: 'provider text that must not travel' } }); continue; }
+    if (['slow-cancel', 'error-cancel', 'bad-stop-cancel', 'null-cancel', 'ignore-cancel'].includes(text)) {
+      active = { id, cancel: text };
+      update('holding');
+      continue;
+    }
     if (text === 'foreign-session') { const bound = session; session = 'foreign'; update('not owned'); session = bound; continue; }
     active = { id, hold: text === 'hold' };
     if (active.hold) update('holding');
@@ -53,7 +65,13 @@ for await (const line of input) {
     } else complete();
   } else if (method === 'session/cancel') {
     if (params.sessionId !== session || !active) process.exit(45);
-    result(active.id, { stopReason: 'cancelled' });
-    active = undefined;
+    const { id: pending, cancel } = active;
+    const settle = (answer) => { answer(); active = undefined; };
+    if (cancel === 'ignore-cancel') continue;
+    if (cancel === 'slow-cancel') setTimeout(() => settle(() => result(pending, { stopReason: 'cancelled' })), 6_000);
+    else if (cancel === 'error-cancel') settle(() => send({ id: pending, error: { code: -32603, message: 'interrupted badly' } }));
+    else if (cancel === 'bad-stop-cancel') settle(() => result(pending, { stopReason: 'error' }));
+    else if (cancel === 'null-cancel') settle(() => result(pending, null));
+    else settle(() => result(pending, { stopReason: 'cancelled' }));
   } else process.exit(46);
 }
