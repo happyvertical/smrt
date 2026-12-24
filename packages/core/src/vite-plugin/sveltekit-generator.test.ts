@@ -2841,6 +2841,69 @@ describe('SvelteKit Route Generator', () => {
     });
   });
 
+  describe('STI family sharing one route directory', () => {
+    const model = (className: string, base: string, include: string[]) =>
+      ({
+        className,
+        name: className,
+        filePath: '',
+        collection: 'sharedFamily',
+        extends: base,
+        fields: {},
+        methods: {},
+        decoratorConfig: {
+          ...(base === 'SmrtObject' ? { tableStrategy: 'sti' } : {}),
+          api: { include },
+        },
+      }) as any;
+
+    async function familyRoutes(childInclude: string[]) {
+      vi.mocked(existsSync).mockReturnValue(false);
+      vi.mocked(readFileSync).mockReturnValue('');
+      vi.mocked(readdirSync).mockReturnValue([]);
+      await generateSvelteKitRoutes(
+        '/test/project',
+        {
+          version: '1.0.0',
+          timestamp: 1,
+          objects: {
+            Entry: model('Entry', 'SmrtObject', ['list', 'get', 'create']),
+            Note: model('Note', 'Entry', childInclude),
+          },
+        },
+        {
+          enabled: true,
+          routesDir: 'src/routes/api',
+          objectsDir: 'src/lib/objects',
+        },
+      );
+      const calls = [...vi.mocked(writeFileSync).mock.calls].reverse();
+      const written = (suffix: string) =>
+        calls.find((call) =>
+          call[0].toString().endsWith(suffix),
+        )?.[1] as string;
+      return {
+        collection: written('sharedFamily/+server.ts'),
+        item: written('sharedFamily/[id]/+server.ts'),
+      };
+    }
+
+    it('leaves the base its handlers when a subtype opens fewer', async () => {
+      const { collection, item } = await familyRoutes(['list', 'get']);
+
+      expectGetCollectionCall(collection, 'Entry', 'Entry');
+      expect(collection).toContain('export const POST');
+      expectGetCollectionCall(item, 'Entry', 'Entry');
+    });
+
+    it('still writes the file a subtype opens more of', async () => {
+      const { collection, item } = await familyRoutes(['list', 'update']);
+
+      expect(collection).toContain('export const POST');
+      expect(item).toContain('export const PUT');
+    });
+  });
+
   describe('.gitignore Updates', () => {
     it('should add exact generated route paths to .gitignore', async () => {
       vi.mocked(existsSync).mockReturnValue(true);

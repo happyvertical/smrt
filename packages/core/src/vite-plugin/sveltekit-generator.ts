@@ -1673,6 +1673,7 @@ export async function generateSvelteKitRoutes(
       semanticManifest,
       options,
       plan,
+      routeManifest,
     );
     generatedCount++;
   }
@@ -2631,6 +2632,27 @@ export async function getCollection<
 /**
  * Generates route files for a single SMRT object
  */
+/** STI ancestors of a model that write into the same route directory. */
+function stiRouteAncestors(
+  objectDef: SmartObjectDefinition,
+  manifest: SmartObjectManifest,
+): SmartObjectDefinition[] {
+  const family = new Set(collectStiHierarchyObjects(objectDef, manifest));
+  // A replaced ancestor writes nothing, so it holds no file.
+  const emitted = new Set(
+    orderedManifestObjectEntries(manifest).map(([, model]) => model),
+  );
+  const ancestors: SmartObjectDefinition[] = [];
+  let cursor = findManifestParent(objectDef, manifest);
+  while (cursor && family.has(cursor)) {
+    if (cursor.collection === objectDef.collection && emitted.has(cursor)) {
+      ancestors.push(cursor);
+    }
+    cursor = findManifestParent(cursor, manifest);
+  }
+  return ancestors;
+}
+
 async function generateRoutesForObject(
   projectRoot: string,
   className: string,
@@ -2638,6 +2660,7 @@ async function generateRoutesForObject(
   semanticManifest: SmartObjectManifest,
   options: SvelteKitOptions,
   plan: RouteFilePlan,
+  routeManifest: SmartObjectManifest,
 ): Promise<string[]> {
   const collectionName = objectDef.collection;
   const routesRoot = join(projectRoot, options.routesDir);
@@ -2654,8 +2677,22 @@ async function generateRoutesForObject(
   // Determine which CRUD actions to include via the shared resolver.
   const includedActions = resolveStandardCrudActions(apiConfig);
 
+  // An STI subtype sharing its ancestor's route directory leaves a file to
+  // the ancestor when that one opens every operation this model would write
+  // there. Writing over it would narrow the base route to the subtype's rows.
+  const writesFile = (actions: readonly string[]) => {
+    const own = actions.filter((action) => includedActions.includes(action));
+    return (
+      own.length > 0 &&
+      !stiRouteAncestors(objectDef, routeManifest).some((ancestor) => {
+        const open = resolveStandardCrudActions(ancestor.decoratorConfig?.api);
+        return own.every((action) => open.includes(action));
+      })
+    );
+  };
+
   // Generate collection route (list, create)
-  if (includedActions.includes('list') || includedActions.includes('create')) {
+  if (writesFile(['list', 'create'])) {
     const collectionRoute = generateCollectionRouteTemplate(
       projectRoot,
       className,
@@ -2679,11 +2716,7 @@ async function generateRoutesForObject(
   }
 
   // Generate item route (get, update, delete)
-  if (
-    includedActions.includes('get') ||
-    includedActions.includes('update') ||
-    includedActions.includes('delete')
-  ) {
+  if (writesFile(['get', 'update', 'delete'])) {
     const itemRoute = generateItemRouteTemplate(
       projectRoot,
       className,
