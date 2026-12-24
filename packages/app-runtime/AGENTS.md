@@ -312,7 +312,9 @@
   root; the writer lease record is unchanged. So do `vault-sync.json` and,
   only during a restore, `data-root-swap.json`: while that journal exists
   `acquireWriterLease` refuses every writer except `dataRootSwapRecovery`
-  (#4805; README "Vault primary writer and restore-latest"). `vault-writer.json`
+  (#4805; README "Vault primary writer and restore-latest").
+  `restore-request.json` is smrt-cli's prepared restore; `interruptedRestoreOf`
+  reads its `dataRoot`, `attempts` and `installed`. `vault-writer.json`
   records the running app's writer lease for the write gate (#4810); it is
   deleted when the owner stops using the vault (`leaveVaultAccount`).
 - A vault restart is orchestrated by `restartVault` in

@@ -25,6 +25,7 @@ import {
   fitsWindowsPathLimit,
   inspectDataRootInstallation,
   inspectInstallationCustody,
+  isLocationsOwnInstallation,
   MAX_RESTORE_REQUEST_BYTES,
   RESTORE_REQUEST_FILENAME,
   readPrivateFileBounded,
@@ -190,7 +191,10 @@ export async function discardRestoreRequest(place: BackupPlace): Promise<void> {
  */
 export async function assertUsableCandidate(
   candidate: string,
-  liveRoot: string,
+  {
+    dataRoot: liveRoot,
+    stateRoot,
+  }: Pick<BackupPlace, 'dataRoot' | 'stateRoot'>,
   originRetired: boolean,
   rules: CandidateRules,
   platformName: NodeJS.Platform = process.platform,
@@ -219,7 +223,12 @@ export async function assertUsableCandidate(
   if (restored.status !== 'consistent' && restored.status !== 'unrecorded')
     throw new RestoreRefused('backup_damaged');
   const here = installationOf(liveRoot);
-  if (!originRetired && here !== restored.installationId)
+  // The same installation too, once another computer has taken it over.
+  if (
+    !originRetired &&
+    (here !== restored.installationId ||
+      !isLocationsOwnInstallation(join(candidate, 'secrets'), stateRoot))
+  )
     throw new RestoreRefused('other_computer');
   // Without a record of its own, another installation's data can never be
   // taken into custody here.
@@ -292,7 +301,7 @@ export async function openCandidate(
     }
     await assertUsableCandidate(
       candidate,
-      place.dataRoot,
+      place,
       options.originRetired,
       options.rules,
     );
@@ -481,12 +490,7 @@ function vaultPositionKept({ place, request }: Carrying): boolean {
 async function installFolder(work: Carrying, candidate: string): Promise<void> {
   const { place, request, rules } = work;
   const { stateRoot, dataRoot: liveRoot } = place;
-  await assertUsableCandidate(
-    candidate,
-    liveRoot,
-    request.originRetired,
-    rules,
-  );
+  await assertUsableCandidate(candidate, place, request.originRetired, rules);
   await swapDataRoot({
     stateRoot,
     liveRoot,
@@ -535,7 +539,7 @@ async function installVault(
       // Before the swap: `restoreLatest` alone would leave an app that cannot
       // start if the installation is another one and nobody declared it.
       verifyCandidate: (candidate) =>
-        assertUsableCandidate(candidate, place.dataRoot, originRetired, rules),
+        assertUsableCandidate(candidate, place, originRetired, rules),
     },
     beforeCommit: noteInstalled(work),
     // The owner was shown what is replaced; the old data is always kept.

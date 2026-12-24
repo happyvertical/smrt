@@ -31,7 +31,7 @@ import {
 import { selectDesktopProfile } from '@happyvertical/smrt-desktop/profile';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { abandonLocks, cutOff, type Step } from './__tests__/cut-off.js';
-import { vaultProduct } from './__tests__/vault-product.js';
+import type { vaultProduct } from './__tests__/vault-product.js';
 import { type BackupService, createBackupService } from './backup.js';
 import {
   assertUsableCandidate,
@@ -271,7 +271,11 @@ const kinds: Kind[] = ['folder', 'vault'];
 describe.each(kinds)('a restore from the %s', (kind) => {
   let product: Product | undefined;
   beforeEach(async () => {
-    product = kind === 'vault' ? await vaultProduct() : undefined;
+    // Loaded here: the relay's sources must not stop the folder tests.
+    product =
+      kind === 'vault'
+        ? await (await import('./__tests__/vault-product.js')).vaultProduct()
+        : undefined;
   });
   afterEach(() => product?.relay.close());
 
@@ -522,6 +526,24 @@ it('puts an older backup of the same installation back without a question', asyn
   expect(await custody(place)).toBe('in-custody');
 });
 
+it('asks again when another computer has taken the installation over', async () => {
+  const state = await prepared('folder');
+  const { on, from, folder } = state;
+  const second = serve(await start(on));
+  expect((await backUp(second)).problem).toBeNull();
+  await second.close();
+  // The first computer still has the same installation, but not custody.
+  const first = await start(from);
+  const service = serve(first);
+  const choice = { source: 'folder' as const, folder };
+  await expect(service.prepareRestore(TENANT, choice)).rejects.toMatchObject({
+    code: 'other_computer',
+  });
+  await service.prepareRestore(TENANT, { ...choice, originRetired: true });
+  await service.close();
+  expect(await custody(await start(from))).toBe('in-custody');
+});
+
 describe('a backup with long file names', () => {
   it('is refused for its length on Windows, before anything is replaced', async () => {
     const candidate = dataRootSiblingPath(join(root, 'data'), 'restore');
@@ -529,7 +551,13 @@ describe('a backup with long file names', () => {
     const place = await start(on);
     cpSync(place.dataRoot, candidate, { recursive: true });
     const check = (dataRoot: string, system: NodeJS.Platform) =>
-      assertUsableCandidate(candidate, dataRoot, true, rules, system);
+      assertUsableCandidate(
+        candidate,
+        { ...place, dataRoot },
+        true,
+        rules,
+        system,
+      );
     const deep = join(candidate, 'assets', 'x'.repeat(100));
     mkdirSync(deep, { recursive: true });
     // 6 + 1 + 100 + 1 + 5 below the root: it has 126 characters left of 240.
