@@ -481,7 +481,8 @@ npx --package @happyvertical/smrt-cli smrt app token revoke <id>
 ```
 
 To cover more, list the permissions together, such as
-`--scopes assistant.use,backup.customize`. The Claude and Codex engines in the
+`--scopes assistant.use,backup.customize`. A key can only carry permissions its
+owner's role holds; the `owner` and `admin` roles hold these. The Claude and Codex engines in the
 assistant, and workbook import, make their own keys and need nothing. A desktop
 product that starts the MCP bridge itself with `runLauncher` for an app
 shell passes `assistant.use` in its `scopes`.
