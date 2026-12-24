@@ -21,6 +21,7 @@ describe('isPhonePage', () => {
     '/approvals/__data.json',
     '/approvals/__route.js',
     '/report.html__data.json',
+    '/report.html/__data.json',
     '/m/Chore',
     '/m/Chore/__data.json',
     '/m/Chore/new?x=/../setup',

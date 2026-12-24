@@ -109,8 +109,9 @@ export function isPhonePage(
       path === entry ||
       PAGE_REQUESTS.some(
         (suffix) =>
-          // SvelteKit asks for `/a.html__data.json`, without a slash.
-          path === page + (page.endsWith('.html') ? suffix.slice(1) : suffix),
+          path === page + suffix ||
+          // SvelteKit also asks for `/a.html__data.json`, without the slash.
+          (page.endsWith('.html') && path === page + suffix.slice(1)),
       )
     );
   });

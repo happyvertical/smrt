@@ -142,11 +142,15 @@ class ComputerService : NodeService() {
             }
         }
 
-        fun tellVisible() = post(if (visible) "active" else "away")
+        /** Read when it is sent, so the last call always tells the truth. */
+        fun tellVisible() = send { if (visible) "active" else "away" }
 
-        fun post(path: String) {
+        fun post(path: String) = send { path }
+
+        private fun send(choose: () -> String) {
             if (origin == null) return
             inOrder.execute {
+                val path = choose()
                 runCatching { call("POST", path) }.onFailure { Log.w(TAG, "$path failed", it) }
             }
         }
